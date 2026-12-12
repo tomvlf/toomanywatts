@@ -412,6 +412,120 @@ describe('adaptive reconciliation and guardrails', () => {
 		);
 	});
 
+	it('shares the same reduction when Foster weekly strain is high with monotony below its own limit', () => {
+		const plan = seedPlan();
+		const nextWeek = plan.weeks.find((week) => week.startDate === '2026-01-15');
+		if (!nextWeek || nextWeek.targetTss === null) return;
+		// Alternating 300/100 TSS: monotony is exactly 2.0 (not a breach), but the
+		// 1400 weekly load makes the strain product exceed the limit.
+		const recordings = Array.from({ length: 14 }, (_, day) => ({
+			id: `high-volume-${day}`,
+			recordedAt: Date.parse('2025-12-25T12:00:00Z') + day * 86_400_000,
+			plannedSessionId: null,
+			durationMinutes: 30,
+			tss: day % 2 === 0 ? 300 : 100,
+			zoneMinutesTotal: null,
+			z1z2Minutes: null,
+			z4plusMinutes: null,
+			z5plusMinutes: null,
+			sessionRpe: null
+		}));
+		const result = adaptPlan({
+			plan,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				recordings,
+				wellness: [],
+				recordingsComplete: true,
+				wellnessComplete: false
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-training-strain');
+		expect(result.value.appliedRules.map((item) => item.id)).not.toContain(
+			'guardrail-training-monotony'
+		);
+		expect(
+			result.value.appliedRules.find((item) => item.id === 'guardrail-training-strain')
+				?.explanation ?? ''
+		).toContain('weekly load 1400');
+		expect(result.value.plan.weeks.find((week) => week.id === nextWeek.id)?.targetTss).toBe(
+			Math.floor(nextWeek.targetTss * 0.85)
+		);
+	});
+
+	it('leaves both Foster rules alone for varied low-volume weeks and constant tiny loads', () => {
+		const varied = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				recordings: Array.from({ length: 14 }, (_, day) => ({
+					id: `low-volume-${day}`,
+					recordedAt: Date.parse('2025-12-25T12:00:00Z') + day * 86_400_000,
+					plannedSessionId: null,
+					durationMinutes: 30,
+					// Monotony exactly 2.0 with a 140 weekly load; strain stays far below the limit.
+					tss: day % 2 === 0 ? 30 : 10,
+					zoneMinutesTotal: null,
+					z1z2Minutes: null,
+					z4plusMinutes: null,
+					z5plusMinutes: null,
+					sessionRpe: null
+				})),
+				wellness: [],
+				recordingsComplete: true,
+				wellnessComplete: false
+			},
+			workouts
+		});
+		expect(varied.ok).toBe(true);
+		if (varied.ok)
+			expect(
+				varied.value.appliedRules
+					.map((item) => item.id)
+					.filter((id) => id.startsWith('guardrail-training'))
+			).toEqual([]);
+
+		// Constant tiny load has no variation: the monotony breach covers it and
+		// no strain ratio is invented for a zero standard deviation.
+		const constant = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				recordings: Array.from({ length: 14 }, (_, day) => ({
+					id: `tiny-load-${day}`,
+					recordedAt: Date.parse('2025-12-25T12:00:00Z') + day * 86_400_000,
+					plannedSessionId: null,
+					durationMinutes: 10,
+					tss: 10,
+					zoneMinutesTotal: null,
+					z1z2Minutes: null,
+					z4plusMinutes: null,
+					z5plusMinutes: null,
+					sessionRpe: null
+				})),
+				wellness: [],
+				recordingsComplete: true,
+				wellnessComplete: false
+			},
+			workouts
+		});
+		expect(constant.ok).toBe(true);
+		if (constant.ok) {
+			expect(constant.value.appliedRules.map((item) => item.id)).toContain(
+				'guardrail-training-monotony'
+			);
+			expect(constant.value.appliedRules.map((item) => item.id)).not.toContain(
+				'guardrail-training-strain'
+			);
+		}
+	});
+
 	it('uses Hooper and three-day session-RPE flags without treating missing values as recovery', () => {
 		const plan = seedPlan();
 		const result = adaptPlan({

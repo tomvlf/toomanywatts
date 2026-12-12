@@ -93,7 +93,11 @@ SOFTWARE.
   three-day mean session-RPE at least 7 before a hard session.
 - Also adapted the separately documented Foster monotony signal: daily TSS
   mean/standard deviation above 2.0 over fourteen days shares the
-  next-microcycle 15% reduction and one-hard-session reduction.
+  next-microcycle 15% reduction and one-hard-session reduction. The companion
+  Foster strain index (weekly load x monotony over the same fourteen-day
+  series) is added as a TMW engineering heuristic above 2000 weekly units;
+  the source publishes no strain threshold, and constant daily load is left
+  to the monotony breach instead of inventing a ratio.
 - Adaptation: thresholds are evaluated only with complete coverage and
   non-null measurements. Polarization requires explicit plan targets rather
   than inferring a zone distribution from periodization. A triggered reduction

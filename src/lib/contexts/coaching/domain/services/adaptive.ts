@@ -33,6 +33,13 @@ export type AdaptivePlanResult = Readonly<{
 }>;
 
 const DAY = 86_400_000;
+/**
+ * Foster (1998) strain = weekly load x monotony. No universal threshold exists
+ * in the source; this limit only adds protection beyond the monotony rule for
+ * weekly loads above 1000, where high volume needs less monotony to concentrate
+ * risk. An engineering heuristic, not a validated overreaching threshold.
+ */
+const FOSTER_STRAIN_LIMIT = 2000;
 /** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 /** Sum known values only; callers verify measurements cover the required period before aggregation. */
@@ -548,13 +555,29 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 					'guardrail-training-monotony-unavailable',
 					'Training monotony is undefined when measured load is zero for the full period.'
 				);
-			} else if (standardDeviation === 0 || meanDailyTss / standardDeviation > 2) {
-				weeklyScaleReasons.push(
-					rule(
-						'guardrail-training-monotony',
-						`Foster daily-load monotony for ${sport} over the prior fourteen days exceeded 2.0.`
-					)
-				);
+			} else {
+				if (standardDeviation === 0 || meanDailyTss / standardDeviation > 2) {
+					weeklyScaleReasons.push(
+						rule(
+							'guardrail-training-monotony',
+							`Foster daily-load monotony for ${sport} over the prior fourteen days exceeded 2.0.`
+						)
+					);
+				}
+				// Foster strain = weekly load x monotony over the same fourteen-day
+				// series. Zero variation has no meaningful product; the monotony
+				// breach already covers constant load.
+				if (standardDeviation > 0) {
+					const weeklyLoad = total(measuredDailyLoads) / 2;
+					if ((weeklyLoad * meanDailyTss) / standardDeviation > FOSTER_STRAIN_LIMIT) {
+						weeklyScaleReasons.push(
+							rule(
+								'guardrail-training-strain',
+								`Foster weekly strain for ${sport} over the prior fourteen days (weekly load ${Math.round(weeklyLoad)} x monotony) exceeded ${FOSTER_STRAIN_LIMIT}; an engineering heuristic, not a validated overreaching threshold.`
+							)
+						);
+					}
+				}
 			}
 		}
 	}

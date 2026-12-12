@@ -195,8 +195,13 @@ No workout steps or foreign aggregates are stored in a plan.
   added or moved. Missed/short/over sessions never create make-up load;
   remaining hard sessions keep two-day spacing and the existing taper is only
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
-  next-microcycle reduction with the weekly-load-spike rule when both fire.
-  Each known sport budget is reduced once, even when several sports trigger.
+  next-microcycle reduction with the weekly-load-spike rule when both fire,
+  as does the Foster strain index (weekly load x monotony over the same
+  fourteen-day per-sport series, above a 2000-unit engineering heuristic with
+  no validated source threshold). Strain is not evaluated for constant daily
+  load, where the monotony breach already fires; its evidence gaps are the
+  monotony rule's. Each known sport budget is reduced once, even when
+  several sports trigger.
 - Saves the new plan revision and audit atomically using an expected revision;
   emits `PlanAdapted` only after a successful save. Repeated identical requests
   are idempotent. Production composition supplies the public Analysis evidence
