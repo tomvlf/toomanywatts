@@ -97,8 +97,9 @@ No workout steps or foreign aggregates are stored in a plan.
 - Selects the newest saved plan by generation time, with descending plan ID as
   the stable tie-break. No saved plan returns an explicit empty result.
 - Uses `GetTodaysSession` for the deterministic recommendation and includes the
-  saved audit trail. The `/coach` route displays the newest plan, today's
-  applied rules, and recent audit entries; it does not create or alter plans.
+  saved audit trail. The overview query is read-only; `/coach` displays the
+  newest plan, today's applied rules, and recent audit entries. Plan changes
+  use the separate explicit missed-session adaptation action.
 
 ### Implemented use case: ReviewSession
 
@@ -150,7 +151,12 @@ No workout steps or foreign aggregates are stored in a plan.
   Each known sport budget is reduced once, even when several sports trigger.
 - Saves the new plan revision and audit atomically using an expected revision;
   emits `PlanAdapted` only after a successful save. Repeated identical requests
-  are idempotent. The command is not yet registered in production composition.
+  are idempotent. Production composition supplies the public Analysis evidence
+  query and Workouts catalog query through Coaching ACLs. `/coach` lists only
+  past, still-planned sessions without a saved review and requires both session
+  selection and a separate confirmation before submitting missed-session IDs.
+  The command rejects IDs already present in a saved session review. A
+  successful save reloads the plan and audit; failures remain visible.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
 
@@ -175,22 +181,26 @@ No workout steps or foreign aggregates are stored in a plan.
 
 ### Deferred integration
 
-Adaptation is not yet registered in production composition. Missed sessions
-still require explicit user confirmation; no absence of a recording is treated
-as proof of a miss.
+Adaptation is registered in production composition. Missed sessions still
+require explicit user confirmation; no absence of a recording is treated as
+proof of a miss. Analysis currently reports incomplete recording and wellness
+coverage, so dependent guardrails remain unavailable and are explained in the
+audit rather than treating missing measurements as zero.
 
 - The production IndexedDB `PlanRepository` persists plans and audit entries in
   the single `tmw` database. `coaching-003` indexes audits by plan and
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
-  atomic and decision/review writes are idempotent. Production catalog and
-  complete adaptation-evidence coverage remain pending. The ACLs consume only public
-  application query contracts; never call a foreign use case or use a
+  atomic and decision/review writes are idempotent. The production catalog is
+  connected through its public query; complete adaptation-evidence coverage
+  remains pending. ACLs consume only public application query contracts; never
+  call a foreign use case or use a
   sibling's internals to bypass them.
 - Coaching, Riding, Analysis and persistence modules register the review
   subscriber, session producer, repositories and read-only recording queries
-  through the shared composition root. The read-only `/coach` route and its
-  seeded browser flow are implemented. Any future planner UI must run compute
-  in a lazy worker, outside ride main-thread work.
+  through the shared composition root. `/coach` displays the read-only overview
+  and audit, with a separate confirmation flow for missed-session adaptation.
+  Any future planner UI must run compute in a lazy worker, outside ride
+  main-thread work.
 - The glossary above must be coordinated into `docs/ubiquitous-language.md` in
   the integration PR. Source versions, adaptations and licenses are recorded
   in [THIRD-PARTY.md](./THIRD-PARTY.md).

@@ -2,9 +2,12 @@
 	import { onMount } from 'svelte';
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import type { CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
+	import type { AdaptAfterMissedSessionsInput } from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
+	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import { application, send } from '$lib/composition';
+	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -38,6 +41,38 @@
 			active = false;
 		};
 	});
+
+	/**
+	 * Apply only the IDs selected in the confirmation form, then reload the saved
+	 * overview so the revised schedule and its audit become visible together.
+	 */
+	async function adaptMissedSessions(
+		input: AdaptAfterMissedSessionsInput
+	): Promise<Result<void>> {
+		try {
+			const app = await application();
+			const adapted = await app.adaptAfterMissedSessions(input);
+			if (!adapted.ok)
+				return err(`We couldn't adapt the plan. ${adapted.error} Review your selection and try again.`);
+
+			const refreshed = await app.coachOverview();
+			if (!refreshed.ok)
+				return err(
+					`The plan was adapted, but we couldn't reload the coach view. Refresh the page to see the audit. ${refreshed.error}`
+				);
+			if (!refreshed.value)
+				return err('The plan was adapted, but it is no longer available. Refresh the page.');
+
+			overview = refreshed.value;
+			return ok(undefined);
+		} catch (error) {
+			return err(
+				`We couldn't finish the adaptation. Refresh the page and try again. ${
+					error instanceof Error ? error.message : String(error)
+				}`
+			);
+		}
+	}
 </script>
 
 <svelte:head>
@@ -64,6 +99,12 @@
 	</section>
 {:else if overview}
 	<CoachToday decision={overview.decision} />
+	<ConfirmMissedSessions
+		plan={overview.plan}
+		audit={overview.audit}
+		today={overview.decision.date}
+		adapt={adaptMissedSessions}
+	/>
 	<PlanView plan={overview.plan} audit={overview.audit} />
 {/if}
 

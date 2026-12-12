@@ -25,8 +25,9 @@ export type AdaptAfterMissedSessionsResult = Readonly<{
 
 /**
  * Bind the command that reconciles confirmed misses against Analysis evidence.
- * Save the resulting schedule and reasons against the revision we read; failed
- * reads, invalid evidence and conflicting writes must not publish PlanAdapted.
+ * Saved review audits cannot be contradicted by a miss confirmation. Save the
+ * schedule and reasons against the revision read; failed reads, invalid
+ * evidence and conflicting writes must not publish PlanAdapted.
  */
 export const AdaptAfterMissedSessions =
 	(
@@ -62,6 +63,17 @@ export const AdaptAfterMissedSessions =
 				entry.kind === 'plan-adapted' && entry.id === requestId
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
+		// A persisted review is stronger evidence than a later missed-session claim.
+		const reviewedSessionIds = new Set(
+			existingAudit.value.flatMap((entry) =>
+				entry.kind === 'session-reviewed' ? [entry.plannedSessionId] : []
+			)
+		);
+		const contradictorySession = missedSessionIds.find((id) => reviewedSessionIds.has(id));
+		if (contradictorySession)
+			return err(
+				`Session ${contradictorySession} already has a saved review and cannot be marked missed.`
+			);
 
 		// Monotony needs fourteen complete UTC days; today's checks also need the partial day.
 		const evidence = await evidenceReader.get(Date.parse(`${date}T00:00:00Z`) - 14 * DAY, at);
