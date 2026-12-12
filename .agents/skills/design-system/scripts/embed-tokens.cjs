@@ -10,8 +10,8 @@
  *   node embed-tokens.cjs --style   # Wrap in <style> tags
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = process.getBuiltinModule('fs');
+const path = process.getBuiltinModule('path');
 
 // Find project root (look for assets/design-tokens.css)
 function findProjectRoot(startDir) {

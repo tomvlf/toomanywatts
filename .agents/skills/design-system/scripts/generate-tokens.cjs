@@ -7,8 +7,8 @@
  *   node generate-tokens.cjs --config tokens.json --format tailwind
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = process.getBuiltinModule('fs');
+const path = process.getBuiltinModule('path');
 
 /**
  * Parse command line arguments
@@ -145,7 +145,7 @@ function generateTailwind(tokens) {
 
   // Extract colors for Tailwind
   const colors = {};
-  for (const [key, value] of Object.entries(semantic)) {
+  for (const key of Object.keys(semantic)) {
     if (key.includes('color')) {
       const name = key.replace('--color-', '').replace(/-/g, '.');
       colors[name] = `var(${key})`;

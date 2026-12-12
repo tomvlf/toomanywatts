@@ -12,8 +12,8 @@
  * Default path: docs/brand-guidelines.md
  */
 
-const fs = require("fs");
-const path = require("path");
+const fs = process.getBuiltinModule("fs");
+const path = process.getBuiltinModule("path");
 
 // Default brand guidelines path
 const DEFAULT_GUIDELINES_PATH = "docs/brand-guidelines.md";

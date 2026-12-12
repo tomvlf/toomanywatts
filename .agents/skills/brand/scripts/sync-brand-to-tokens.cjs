@@ -10,9 +10,9 @@
  *   node sync-brand-to-tokens.cjs --force
  */
 
-const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
+const fs = process.getBuiltinModule('fs');
+const path = process.getBuiltinModule('path');
+const { execFileSync } = process.getBuiltinModule('child_process');
 
 // Paths
 const BRAND_GUIDELINES = 'docs/brand-guidelines.md';

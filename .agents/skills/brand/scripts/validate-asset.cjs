@@ -13,8 +13,8 @@
  * For color validation of images, use with extract-colors.cjs
  */
 
-const fs = require("fs");
-const path = require("path");
+const fs = process.getBuiltinModule("fs");
+const path = process.getBuiltinModule("path");
 
 // Validation rules
 const RULES = {

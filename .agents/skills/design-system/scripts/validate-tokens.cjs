@@ -8,8 +8,8 @@
  *   node validate-tokens.cjs --dir src/ --fix
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = process.getBuiltinModule('fs');
+const path = process.getBuiltinModule('path');
 
 /**
  * Parse command line arguments
