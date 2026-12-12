@@ -20,7 +20,9 @@ jobs:
       - name: Build and scan the release archive
         run: |
           docker buildx build --provenance=true --sbom=true --output "type=oci,dest=$RUNNER_TEMP/image.tar" .
-          trivy image --input "$RUNNER_TEMP/image.tar" --image-config-scanners misconfig --severity HIGH,CRITICAL --exit-code 1
+          mkdir "$RUNNER_TEMP/oci-layout"
+          tar -xf "$RUNNER_TEMP/image.tar" -C "$RUNNER_TEMP/oci-layout"
+          trivy image --input "$RUNNER_TEMP/oci-layout" --image-config-scanners misconfig --severity HIGH,CRITICAL --exit-code 1
       - name: Publish scanned bytes and sign the index
         env:
           GH_TOKEN: ${{ github.token }}
