@@ -1,4 +1,12 @@
+import { err, ok, type Result } from './types';
+
 type Quantity<Unit extends string> = number & { readonly unit: Unit };
+export type Pace = Quantity<'s/km'>;
+export function pace(secondsPerKm: number): Result<Pace> {
+	return Number.isFinite(secondsPerKm) && secondsPerKm > 0
+		? ok(secondsPerKm as Pace)
+		: err('Pace must be positive seconds per kilometre.');
+}
 export type Power = Quantity<'W'>;
 export type Duration = Quantity<'s'>;
 export type Zone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
