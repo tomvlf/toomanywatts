@@ -33,8 +33,11 @@ export const locationGateway: LocationGateway = (() => {
 			if (watch !== undefined) return err('Location is already running.');
 			// Admit the first fix immediately, then limit deliveries to roughly 1 Hz.
 			let last = -Infinity;
+			// A watch may deliver its first fix synchronously, before the id is assigned;
+			// a let-binding keeps that delivery inside the guard instead of throwing.
+			let id: number;
 			try {
-				const id = navigator.geolocation.watchPosition(
+				id = navigator.geolocation.watchPosition(
 					({ coords, timestamp }) => {
 						// A delivery racing with stop() must not resurrect the session.
 						if (watch !== id) return;

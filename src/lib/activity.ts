@@ -201,6 +201,9 @@ export async function beginActivity(
 			).start({
 				id: active.session.trackId!,
 				sport,
+				// Per-fix batches keep the newest processed point within riding's 2 s GPS
+				// freshness window, so grade and auto-pause reach every tick.
+				batchSize: 1,
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),

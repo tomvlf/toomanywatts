@@ -104,3 +104,28 @@ it('reports missing browser geolocation instead of pretending a fix', async () =
 	expect(await locationGateway.locate()).toEqual(err('Location unavailable.'));
 	locationGateway.stop();
 });
+
+it('admits a first fix delivered synchronously by the watch registration', () => {
+	const fixes: Fix[] = [];
+	// A watch may deliver its first fix before watchPosition returns; the id guard
+	// must not throw on that delivery.
+	vi.stubGlobal('navigator', {
+		geolocation: {
+			watchPosition: (success: (position: GeolocationPosition) => void) => {
+				success({
+					timestamp: 0,
+					coords: { latitude: 51, longitude: 3, altitude: 12, accuracy: 5, speed: 3 }
+				} as GeolocationPosition);
+				return 7;
+			},
+			clearWatch: () => {}
+		}
+	});
+	try {
+		expect(locationGateway.start((fix) => fix.ok && fixes.push(fix.value))).toEqual(ok(undefined));
+		expect(fixes.map((fix) => fix.lat)).toEqual([51]);
+	} finally {
+		locationGateway.stop();
+		vi.unstubAllGlobals();
+	}
+});
