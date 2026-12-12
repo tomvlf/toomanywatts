@@ -23,6 +23,14 @@
   stable workout references instead of generating/copying prescriptions;
   atomic generation audit and post-save PlanGenerated event. This is a bounded
   port, not a claim that the complete v1 coach is implemented.
+- Capacity sources at the same commit: `src/analysis/ftp-test.js`,
+  `src/analysis/ftp.js`, the Ramp Test and Ramp Test Lite definitions in
+  `src/workouts/workouts.js`, and `test/analysis/ftp-test.test.js`.
+  Adapted the rolling effort durations and factors, scripted ramp progression,
+  and ceiling behavior. Tests retain the v1 formula scenarios; unlike v1's
+  guided estimator, a missing sample breaks the rolling interval. The preview
+  stops at the scripted endpoint; live extension and trainer control are not
+  ported.
 
 ## Cycling-coach / enduragent
 
@@ -36,8 +44,9 @@
   templates, not verified session-level intensity distributions.
 - `packages/sport-cycling/src/feasibility.ts` was inspected for reference only.
   Its FTP-gain projections and advisory/enricher messages were not copied.
-  This use case only explains declared volume versus calendar capacity; it
-  does not estimate performance gains or promise event feasibility.
+  The capacity use case applies the general benchmark-versus-requested gap
+  pattern to calendar time and observed weekly volume; it does not estimate
+  performance gains or promise event feasibility.
 - License notice for the adapted templates/ranges:
 
 ```text

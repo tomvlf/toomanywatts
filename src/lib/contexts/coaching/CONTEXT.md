@@ -119,11 +119,28 @@ No workout steps or foreign aggregates are stored in a plan.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
 
-### Deferred integration and later use cases
+### Implemented use case: EstimateCapacity
 
-This branch implements **GeneratePlan, GetTodaysSession, ReviewSession and
-AdaptAfterMissedSessions**. `EstimateCapacity` remains for a later use-case
-branch. No SessionSaved/FitnessUpdated subscription or adaptation command is
+- Estimates FTP from contiguous one-second power readings supplied by the
+  caller. Ramp and ramp-lite use 75% of the best full minute; 20-minute
+  and 8-minute efforts use 95% and 90%, respectively. Null gaps break an
+  interval; measured zero is retained. An absent or unusable effort produces
+  no estimate. The caller must identify the relevant effort; the estimate
+  does not establish that a test was maximal or measure a threshold directly.
+- Builds a bounded ramp preview from a known reference FTP and an explicit
+  watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
+  ends before exceeding the ceiling or the scripted endpoint. Does not
+  start a ride, control a trainer, or update FTP, targets or plans.
+- Compares requested volume separately with calendar capacity and observed
+  recent volume. Missing history stays null. Neither comparison predicts
+  performance or determines whether the goal is attainable.
+- This is a read-only calculation: no writes, events, clock or network.
+  Any future browser integration must run power-series computation off the
+  main thread.
+
+### Deferred integration
+
+No SessionSaved/FitnessUpdated subscription or adaptation command is
 registered in the production composition; ReviewSession exposes its
 subscription for a future local registration.
 
