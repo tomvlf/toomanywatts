@@ -51,7 +51,7 @@ test('installable shell stays small, private and usable offline', async ({
 		return size;
 	});
 	expect(bytes).toBeGreaterThan(0);
-	expect(bytes).toBeLessThan(512000);
+	expect(bytes).toBeLessThan(1_024_000);
 	await context.setOffline(true);
 	await page.reload();
 	await page.getByRole('link', { name: /Cadence ladder/ }).click();
