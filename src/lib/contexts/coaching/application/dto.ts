@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { AuditEntry, CoachDecision, Plan } from '../domain/model';
 import { getSport, sportId, type LoadStrategy, type SportId } from '$lib/shared-kernel/sports';
 export type {

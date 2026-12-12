@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err } from '$lib/shared-kernel/types';
 import { restoreToken } from '../../domain/confirmation';
 import type { BackupStore, Clock } from '../../domain/ports';

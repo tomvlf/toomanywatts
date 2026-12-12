@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { gzipSync, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
 import { SPORTS } from '$lib/shared-kernel/sports';

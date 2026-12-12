@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Contexts extend this interface locally so publishers and subscribers agree on payloads. */
 export interface EventMap {
 	'pwa:error': string;

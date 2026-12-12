@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { memoryRegistry } from '../../domain/ports';
 import { ForgetDevice } from './ForgetDevice';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { PlanAdaptedAuditEntry } from '../../domain/model';

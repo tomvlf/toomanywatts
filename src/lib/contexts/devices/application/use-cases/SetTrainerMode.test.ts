@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { fixture } from './ConnectDevice.test';
 import { ConnectDevice } from './ConnectDevice';

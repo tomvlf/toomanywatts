@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '@playwright/test';
 
 test('defaults to cycling and routes only selected simulator controls', async ({ page }) => {

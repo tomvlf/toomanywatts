@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import { page } from '$app/state';

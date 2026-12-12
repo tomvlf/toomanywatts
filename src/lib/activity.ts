@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { application, bus, devices } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
 import { SPORTS, type SportRegistry, type IndoorControl } from './shared-kernel/sports';

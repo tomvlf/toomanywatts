@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';

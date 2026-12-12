@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { err, fixedClock } from '$lib/shared-kernel/types';
 import { memorySnapshots } from '../../domain/memory';

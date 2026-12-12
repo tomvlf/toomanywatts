@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { tracker, type TrackRequest } from '../../domain/tracking';
 // Retain state across messages, not across sessions: the cockpit terminates this worker on stop.
 const processBatch = tracker();

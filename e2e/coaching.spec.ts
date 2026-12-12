@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
 
 /** Seed one past planned session plus today's session to exercise explicit confirmation. */

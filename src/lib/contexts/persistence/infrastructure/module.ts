@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { Container } from '$lib/composition';
 import { planRepository } from './repositories/plan.idb';
 import { recordingRepository } from './repositories/training';

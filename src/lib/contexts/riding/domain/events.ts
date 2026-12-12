@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 /** The recording ID connects subscribers to measured data without copying samples into the bus. */
 export type SessionSavedEvent = Readonly<{

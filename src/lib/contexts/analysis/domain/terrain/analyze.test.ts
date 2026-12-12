@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { analyzeTerrain, projectHeatmap } from './analyze';
 it('limits climbs and uninterrupted segments to eligible sports but keeps both GPS heatmaps', () => {

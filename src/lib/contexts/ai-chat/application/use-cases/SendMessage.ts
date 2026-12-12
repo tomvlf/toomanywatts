@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { LlmGateway } from '../../domain/ports';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';

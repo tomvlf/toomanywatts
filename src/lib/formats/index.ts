@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err } from '$lib/shared-kernel/types';
 export { parseZwo } from './zwo';
 /** Report unavailable route decoding to Outdoor rather than manufacturing an empty route. */

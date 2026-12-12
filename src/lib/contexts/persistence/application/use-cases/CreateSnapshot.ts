@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Clock, SnapshotStore } from '../../domain/ports';
 

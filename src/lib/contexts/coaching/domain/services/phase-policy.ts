@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { GeneratePlanInput, Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
 

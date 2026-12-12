@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Display a measured zero with its unit, reserving the placeholder for missing data. */
 export const reading = (value: number | null, unit: string) =>
 	value === null ? '--' : `${value} ${unit}`;

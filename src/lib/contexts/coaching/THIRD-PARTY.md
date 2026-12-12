@@ -4,7 +4,9 @@
 
 - Repository: https://github.com/tomvlf/too-many-watts
 - Commit: `9bf6f11137225389d60159fcc7fff9e82bbe52e3`
-- License: AGPL-3.0, matching this repository's [LICENSE](../../../../LICENSE).
+- License: AGPL-3.0-only in the v1 repository. This repository is now Apache-2.0; this
+  bounded port is known clean-room debt pending removal and reimplementation (root
+  [THIRD-PARTY.md](../../../../THIRD-PARTY.md)).
 - Actual source paths at this commit are `src/coaching/planner.js`,
   `src/coaching/domain.js`, `src/coaching/state.js`,
   `test/coaching/planning.test.js`, `test/coaching/fixtures.js` and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { EventBus } from '$lib/shared-kernel/events';
 /**
  * Connect the SPA shell to offline installation and forward failures to the layout.

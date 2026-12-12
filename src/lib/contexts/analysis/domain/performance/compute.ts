@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { MeasuredHighZone, Observation, Performance, PerformanceInput } from '../model';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { registerSports, SPORTS } from '$lib/shared-kernel/sports';
 import type { TrackRequest } from '../../domain/tracking';

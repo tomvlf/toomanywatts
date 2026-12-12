@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { ok, err } from '$lib/shared-kernel/types';
 import type { Cadence, Power, Timestamp } from '$lib/shared-kernel/value-objects';

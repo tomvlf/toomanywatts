@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { ControlMode, Protocol, SensorSample } from './model';
 declare module '$lib/shared-kernel/events' {

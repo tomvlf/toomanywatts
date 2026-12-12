@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { builtins, type Workout } from '../../domain/model';
 import type { WorkoutRepository } from '../../domain/ports';
 import type { DatabasePort } from '../../../persistence/domain/ports';

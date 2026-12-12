@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
 set -eu
 if [ "${1:-}" = optional ] && ! docker info >/dev/null 2>&1; then
  echo "Docker unavailable; skipping container check"

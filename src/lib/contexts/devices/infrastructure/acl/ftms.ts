@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { bytes, reader, s16le, u16le } from './bytes';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { defineConfig } from 'vitest/config';
 import { withPwa as SvelteKitPWA } from '@vite-pwa/sveltekit';
 import ssl from '@vitejs/plugin-basic-ssl';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { afterEach, expect, it } from 'vitest';
 import { deleteDB } from 'idb';
 import { registerSports, SPORTS } from './shared-kernel/sports';

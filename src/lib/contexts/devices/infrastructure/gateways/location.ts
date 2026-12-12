@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { LocationGateway, LocationStream } from '../../../outdoor/domain/ports';
 import { ok, err } from '$lib/shared-kernel/types';
 export const locationGateway: LocationGateway = {

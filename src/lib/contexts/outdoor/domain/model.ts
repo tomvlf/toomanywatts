@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { SportId } from '$lib/shared-kernel/sports';
 

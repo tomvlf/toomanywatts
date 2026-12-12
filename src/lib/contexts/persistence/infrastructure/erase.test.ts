@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { deleteDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import { withTrainingDB } from './db';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { buildSeasonPlan } from '../../domain/services/season-planner';
 import type { GeneratePlanInput, WorkoutReference } from '../../domain/model';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { parseZwo } from '$lib/formats';
 import { defaultSport, getSport, type SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';

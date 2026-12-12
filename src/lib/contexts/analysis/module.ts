@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { readCoachingAdaptationEvidence } from './application/queries/coaching-adaptation';
 import { readRecordingForCoaching } from './application/queries/recording-review';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,

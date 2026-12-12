@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';

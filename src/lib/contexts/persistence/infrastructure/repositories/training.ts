@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ChatRepository } from '../../../ai-chat/domain/ports';
 import type { RecordingRepository } from '../../../analysis/domain/ports';
 import type { RouteRepository, TrackRepository } from '../../../outdoor/domain/ports';

@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 

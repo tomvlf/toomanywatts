@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** The few Web Bluetooth types the gateways use; the DOM lib does not ship them. */
 export interface BleCharacteristic extends EventTarget {
 	readonly value?: DataView;

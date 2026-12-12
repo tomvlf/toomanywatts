@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 declare module '$lib/shared-kernel/events' {
 	/** Post-save notifications carry IDs so subscribers can trace a change to its persisted reasoning. */

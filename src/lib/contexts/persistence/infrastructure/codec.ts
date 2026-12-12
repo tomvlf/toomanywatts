@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { Result } from '$lib/shared-kernel/types';
 import type { CodecOperation, CodecOutputs, CodecRequest } from '../domain/backup-codec';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // All participating tabs must use the same origin-scoped name, regardless of store.
 const writeLock = 'tmw:storage-write';
 

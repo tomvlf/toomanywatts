@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '@playwright/test';
 
 test('GPS and a paired footpod produce a saved graded pace load and progress without power', async ({

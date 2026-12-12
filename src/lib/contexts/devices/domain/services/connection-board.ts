@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { Timestamp } from '$lib/shared-kernel/value-objects';
 import type {
 	ConnectionState,

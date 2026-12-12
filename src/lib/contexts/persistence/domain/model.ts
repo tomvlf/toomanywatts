@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Live stores replaced together on restore and copied into each recovery snapshot. */
 export const aggregateStores = [
 	'ai-chat.conversations',

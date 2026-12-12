@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { GetCoachOverview } from './application/use-cases/GetCoachOverview';
 import { ReviewSession } from './application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './application/use-cases/AdaptAfterMissedSessions';

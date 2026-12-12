@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
 import type { RecordingRepository } from './contexts/analysis/domain/ports';
 import type { AnalysisRecordingQueries } from './contexts/analysis/module';

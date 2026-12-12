@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { BackupStore, Clock } from '../../domain/ports';
 
 /** Date each user-initiated export in UTC so its envelope and filename agree. */

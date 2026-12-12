@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { controlTarget, sensorSample } from './model';
 it('keeps missing or broken readings null instead of zero', () => {

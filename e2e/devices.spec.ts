@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 test('connect the simulator, set ERG 200 W and see the stream', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });

@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import WorkoutList from '$lib/contexts/workouts/ui/WorkoutList.svelte';

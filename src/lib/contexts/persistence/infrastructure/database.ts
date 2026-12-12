@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { DatabasePort, RecordStorePort } from '../domain/ports';
 import type { Workout } from '../../workouts/application/dto';
 import { withTrainingDB } from './db';

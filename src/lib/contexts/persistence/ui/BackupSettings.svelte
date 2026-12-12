@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { restoreToken } from '../application/dto';
 	import type { ExportBackup } from '../application/use-cases/ExportBackup';

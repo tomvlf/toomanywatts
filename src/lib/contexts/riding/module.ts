@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { SaveSession } from './application/use-cases/SaveSession';
 
 type SaveSessionRegistrar = Readonly<{

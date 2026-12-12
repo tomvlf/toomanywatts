@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 test.use({ permissions: ['geolocation'], geolocation: { latitude: 51.1, longitude: 3.7 } });
 test('GPS is read only on request', async ({ page }) => {

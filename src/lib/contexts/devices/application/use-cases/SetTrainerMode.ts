@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { controlTarget, label, type ControlMode, type Protocol } from '../../domain/model';
 import type { DeviceDeps } from '../deps';

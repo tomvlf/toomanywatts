@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { SPORTS } from '$lib/shared-kernel/sports';

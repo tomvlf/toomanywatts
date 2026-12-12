@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
 	import { bus } from '$lib/composition';

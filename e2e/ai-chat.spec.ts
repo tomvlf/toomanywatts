@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 test('renders streamed gateway chunks as text', async ({ page }) => {
 	await page.route('**/gateways/llm-gateway.ts*', (route) =>

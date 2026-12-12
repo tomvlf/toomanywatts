@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordStorePort } from '../persistence/domain/ports';

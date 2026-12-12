@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID } from '$lib/shared-kernel/types';
 import type { ReadRecordingForCoaching } from '$lib/contexts/analysis/application/queries/recording-review';
 import type { RecordingReader } from '../../domain/ports';

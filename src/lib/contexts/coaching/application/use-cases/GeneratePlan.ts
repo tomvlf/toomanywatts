@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportRegistry } from '$lib/shared-kernel/sports';

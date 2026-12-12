@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { defineConfig } from '@playwright/test';
 const baseURL = 'https://localhost:5174';
 export default defineConfig({

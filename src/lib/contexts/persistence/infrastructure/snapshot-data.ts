@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { IDBPDatabase, IDBPObjectStore, StoreNames } from 'idb';
 import {
 	aggregateStores,

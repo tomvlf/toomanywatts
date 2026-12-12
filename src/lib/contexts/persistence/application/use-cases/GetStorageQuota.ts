@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { StorageQuota } from '../dto';
 import type { StorageQuotaPort } from '../../domain/ports';

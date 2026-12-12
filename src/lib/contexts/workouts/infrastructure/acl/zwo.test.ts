@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { importZwo } from './zwo';

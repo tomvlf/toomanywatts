@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository } from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import fixtures from '../__fixtures__/running.json';
 import { fromHex, hex } from './bytes';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { manualClock, SimulatedTrainerGateway, type DeviceGateway } from '../../domain/ports';
 import { ScanDevices } from './ScanDevices';

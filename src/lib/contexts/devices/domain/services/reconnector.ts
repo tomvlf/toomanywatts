@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { Connection } from '../model';
 import type { DeviceClock, DeviceGateway } from '../ports';

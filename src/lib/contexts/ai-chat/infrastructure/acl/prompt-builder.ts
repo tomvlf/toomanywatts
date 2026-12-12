@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { Message } from '../../domain/model';
 /**
  * Serialize a caller-selected exchange and at most one reference. This adapter does not

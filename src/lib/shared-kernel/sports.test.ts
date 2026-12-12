@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { getSport, registerSports, sportId, SPORTS } from './sports';
 import { formatPace } from './units';

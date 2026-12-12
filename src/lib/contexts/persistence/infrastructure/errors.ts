@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err } from '$lib/shared-kernel/types';
 
 /** Translate a rejected browser operation into an action-specific failure for the caller. */

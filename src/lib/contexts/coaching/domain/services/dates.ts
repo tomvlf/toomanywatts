@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // All plan boundaries use UTC midnight so daylight saving changes never shorten a day.
 const DAY = 86_400_000;
 

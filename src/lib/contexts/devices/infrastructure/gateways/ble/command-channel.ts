@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import type { DeviceClock } from '../../../domain/ports';
 import { write, type BleCharacteristic } from './web-bluetooth';

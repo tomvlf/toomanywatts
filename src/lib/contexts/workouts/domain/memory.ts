@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { memoryReader } from '$lib/shared-kernel/types';
 import type { Workout } from './model';
 import type { WorkoutRepository } from './ports';

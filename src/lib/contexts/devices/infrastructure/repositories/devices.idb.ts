@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { SavedDevice } from '../../domain/model';
 import type { DeviceRegistry } from '../../domain/ports';

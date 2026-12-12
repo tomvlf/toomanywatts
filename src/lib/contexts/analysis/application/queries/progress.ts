@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository } from '../../domain/ports';

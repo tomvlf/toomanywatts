@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Connection, ControlTarget, Protocol } from '../../domain/model';
 import type { DeviceGateway } from '../../domain/ports';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { AdaptationEvidence, GeneratePlanInput, Plan, WorkoutReference } from '../model';
 import { buildSeasonPlan } from './season-planner';

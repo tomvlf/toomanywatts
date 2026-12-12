@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { readHeatmap, selectedSport } from '$lib/composition';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ConnectionBoard } from '../../domain/services/connection-board';
 import type { DeviceRegistry } from '../../domain/ports';
 import type { ConnectionDto, SavedDevice } from '../dto';

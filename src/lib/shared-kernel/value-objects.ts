@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from './types';
 
 // Brands prevent mixing units in TypeScript; persisted data is still plain numbers.

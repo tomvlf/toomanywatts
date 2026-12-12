@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { eraseToken } from '../application/dto';
 	import type { EraseAllData } from '../application/use-cases/EraseAllData';

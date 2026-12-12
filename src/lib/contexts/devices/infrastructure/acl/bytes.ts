@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Little-endian cursor that reports truncation instead of reading past the end. */
 export function reader(bytes: Uint8Array) {
 	// A packet may be a slice of a larger Bluetooth buffer; never expose neighbouring bytes.

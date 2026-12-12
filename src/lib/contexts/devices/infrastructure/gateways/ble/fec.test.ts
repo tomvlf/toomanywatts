@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { manualClock } from '../../../domain/ports';
 import type { SensorSample } from '../../../domain/model';

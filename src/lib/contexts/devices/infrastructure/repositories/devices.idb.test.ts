@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect, vi } from 'vitest';
 import { memoryRecords } from '../../../persistence/domain/memory';
 import type { SavedDevice } from '../../domain/model';

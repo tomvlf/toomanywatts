@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { fixedLocation } from '../../domain/ports';
 import { err } from '$lib/shared-kernel/types';

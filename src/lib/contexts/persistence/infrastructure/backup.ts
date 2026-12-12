@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { fileOpen, fileSave } from 'browser-fs-access';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BackupSource, EncodedBackup } from '../domain/backup-codec';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 test('installable shell stays small, private and usable offline', async ({
 	page,

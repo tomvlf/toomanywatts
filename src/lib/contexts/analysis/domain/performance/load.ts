@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { LoadStrategy, SportDescriptor } from '$lib/shared-kernel/sports';
 import type { Observation, Performance, PerformanceInput } from '../model';
 

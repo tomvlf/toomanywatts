@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ConnectionStatus } from '../domain/services/connection-board';
 export type {
 	ControlMode,

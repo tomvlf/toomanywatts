@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { memoryRecords } from '../persistence/domain/memory';

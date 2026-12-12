@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 export type ID = string;
 /** Shared, structured-cloneable outcome when the payload itself can cross a worker boundary. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };

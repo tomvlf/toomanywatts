@@ -1,15 +1,76 @@
 # Third-party sources
 
-Code ported (rewritten in TypeScript, not imported) into Too Many Watts. Upstream licenses apply to the ported logic.
+Too Many Watts v2 is licensed under [Apache-2.0](LICENSE). Policy: external code may only
+come from permissively licensed sources (MIT, BSD-2/3-Clause, Apache-2.0, ISC, MPL-2.0),
+and every external source must be recorded here with its SPDX license id, repository and
+commit.
 
-| Source                                                                          | Commit                                     | Path                                                                              | What was taken                                                                                                 | Used in                                                                                         |
-| ------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) (GPL-3.0) | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/fakebike/fakebike.cpp`                                               | Emulated bike: ERG holds the requested power, speed derived from power by a steady-state physics model         | `src/lib/contexts/devices/domain/simulator.ts`                                                  |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/reconnector.js`                                                          | Reconnect policy: immediate first attempt, delays 1/2/5/10/30 s with the last repeating, close semantics       | `src/lib/contexts/devices/domain/services/reconnector.ts`                                       |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/ftms/*.js`, `test/ble/ftms.test.js`, `test/ble/indoor-bike-data.test.js` | FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces | `src/lib/contexts/devices/infrastructure/acl/ftms.ts`, `__fixtures__/ftms.json`                 |
-| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) (GPL-3.0) | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/ftmsbike/ftmsbike.cpp` (`init`)                                      | FTMS start sequence: request control, then start/resume                                                        | `src/lib/contexts/devices/infrastructure/gateways/ble/ftms.ts`                                  |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/hrs/`, `src/ble/cscs/`, `src/ble/cps/`, matching tests                   | HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces                                       | `src/lib/contexts/devices/infrastructure/acl/gatt-sensors.ts`, `__fixtures__/gatt-sensors.json` |
-| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) (GPL-3.0) | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/wahookickrsnapbike/wahookickrsnapbike.{h,cpp}`                       | WCPS opcodes, unlock/SIM/wheel init, grade/resistance/SIM scaling, restoring SIM before grade                  | `src/lib/contexts/devices/infrastructure/acl/wcps.ts`, `gateways/ble/wcps.ts`                   |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/wcps/`, `src/ble/web-ble.js`, `test/ble/wcps.test.js`                    | WCPS characteristic UUID, reply shape, grade byte traces                                                       | `__fixtures__/wcps.json`                                                                        |
-| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) (GPL-3.0) | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/tacxneo2/tacxneo2.cpp`                                               | FE-C tunnel UUIDs, page 49 (ERG) and page 51 (grade) frame layouts                                             | `src/lib/contexts/devices/infrastructure/acl/fec.ts`, `gateways/ble/fec.ts`                     |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js`                                            | ANT message framing, page 48 resistance scaling, page 16 byte trace                                            | `__fixtures__/fec.json`                                                                         |
+## Ported sources
+
+Code ported (rewritten in TypeScript, not imported) into Too Many Watts. Upstream
+licenses apply to the ported logic.
+
+The GPL/AGPL entries below are **known clean-room debt**: they predate the Apache-2.0
+decision and are scheduled for removal and clean-room reimplementation. Until then they
+must not be extended, and no new non-permissive source may be added (enforced by
+`tests/agentic/license.test.ts`). The v1 repository (too-many-watts) stays
+AGPL-3.0-only; v2 must not import from it. No code from dvmarinoff/Auuki has been
+copied.
+
+| Source | License (SPDX) | Commit | Path | What was taken | Used in |
+| --- | --- | --- | --- | --- | --- |
+| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/fakebike/fakebike.cpp` | Emulated bike: ERG holds the requested power, speed derived from power by a steady-state physics model | `src/lib/contexts/devices/domain/simulator.ts` |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/reconnector.js` | Reconnect policy: immediate first attempt, delays 1/2/5/10/30 s with the last repeating, close semantics | `src/lib/contexts/devices/domain/services/reconnector.ts` |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/ftms/*.js`, `test/ble/ftms.test.js`, `test/ble/indoor-bike-data.test.js` | FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces | `src/lib/contexts/devices/infrastructure/acl/ftms.ts`, `__fixtures__/ftms.json` |
+| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/ftmsbike/ftmsbike.cpp` (`init`) | FTMS start sequence: request control, then start/resume | `src/lib/contexts/devices/infrastructure/gateways/ble/ftms.ts` |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/hrs/`, `src/ble/cscs/`, `src/ble/cps/`, matching tests | HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces | `src/lib/contexts/devices/infrastructure/acl/gatt-sensors.ts`, `__fixtures__/gatt-sensors.json` |
+| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/wahookickrsnapbike/wahookickrsnapbike.{h,cpp}` | WCPS opcodes, unlock/SIM/wheel init, grade/resistance/SIM scaling, restoring SIM before grade | `src/lib/contexts/devices/infrastructure/acl/wcps.ts`, `gateways/ble/wcps.ts` |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/wcps/`, `src/ble/web-ble.js`, `test/ble/wcps.test.js` | WCPS characteristic UUID, reply shape, grade byte traces | `__fixtures__/wcps.json` |
+| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/tacxneo2/tacxneo2.cpp` | FE-C tunnel UUIDs, page 49 (ERG) and page 51 (grade) frame layouts | `src/lib/contexts/devices/infrastructure/acl/fec.ts`, `gateways/ble/fec.ts` |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js` | ANT message framing, page 48 resistance scaling, page 16 byte trace | `__fixtures__/fec.json` |
+
+The coaching context records its own provenance in
+[src/lib/contexts/coaching/THIRD-PARTY.md](src/lib/contexts/coaching/THIRD-PARTY.md).
+
+## Dependency licenses
+
+All 35 direct dependencies, checked against the npm registry (2026-12-12). Every one is
+permissive; nothing copyleft is bundled or built into the shipped app.
+
+| Package | Kind | License (SPDX) |
+| --- | --- | --- |
+| browser-fs-access | runtime | Apache-2.0 |
+| fflate | runtime | MIT |
+| idb | runtime | ISC |
+| leaflet | runtime | BSD-2-Clause |
+| uplot | runtime | MIT |
+| zod | runtime | MIT |
+| @eslint/js | dev | MIT |
+| @playwright/test | dev | Apache-2.0 |
+| @sveltejs/adapter-static | dev | MIT |
+| @sveltejs/kit | dev | MIT |
+| @sveltejs/vite-plugin-svelte | dev | MIT |
+| @types/leaflet | dev | MIT |
+| @types/node | dev | MIT |
+| @vite-pwa/sveltekit | dev | MIT |
+| @vitejs/plugin-basic-ssl | dev | MIT |
+| @vitest/coverage-v8 | dev | MIT |
+| eslint | dev | MIT |
+| eslint-config-prettier | dev | MIT |
+| eslint-import-resolver-typescript | dev | ISC |
+| eslint-plugin-import-x | dev | MIT |
+| eslint-plugin-svelte | dev | MIT |
+| fake-indexeddb | dev | Apache-2.0 |
+| globals | dev | MIT |
+| jsdom | dev | MIT |
+| prettier | dev | MIT |
+| prettier-plugin-svelte | dev | MIT |
+| svelte | dev | MIT |
+| svelte-check | dev | MIT |
+| typescript | dev | Apache-2.0 |
+| typescript-eslint | dev | MIT |
+| vite | dev | MIT |
+| vitest | dev | MIT |
+| workbox-precaching | dev | MIT |
+| workbox-routing | dev | MIT |
+| workbox-strategies | dev | MIT |

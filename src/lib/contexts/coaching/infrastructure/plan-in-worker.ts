@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { err } from '$lib/shared-kernel/types';
 import type { buildSeasonPlan } from '../domain/services/season-planner';
 import type { SeasonPlanRequest } from './workers/season-planner.worker';

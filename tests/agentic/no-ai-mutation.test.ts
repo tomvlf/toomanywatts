@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { files, root } from './files';
 it('keeps chat read-only and provider access inside its gateway', () => {
@@ -15,7 +16,7 @@ it('keeps chat read-only and provider access inside its gateway', () => {
 			}
 			if (
 				imports.some((path) => path.startsWith('src/lib/composition')) &&
-				!/^import type \{ Container \} from ['"]\$lib\/composition['"];\s*export function register/.test(
+				!/^\/\/[^\n]*\n\s*import type \{ Container \} from ['"]\$lib\/composition['"];\s*export function register/.test(
 					source
 				)
 			)

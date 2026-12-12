@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { ConnectionDto } from '../application/dto';
 	let { row }: { row: ConnectionDto } = $props();

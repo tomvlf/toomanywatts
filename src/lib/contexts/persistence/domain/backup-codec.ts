@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { AggregateStore, BackupStores, BackupV3, RestoreData, Snapshot } from './model';
 import { migrationsStore, snapshotsStore } from './model';
 

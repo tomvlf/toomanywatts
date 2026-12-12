@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { files, root } from './files';
 it('keeps layers, shared code, workers and subdomains isolated', () => {
