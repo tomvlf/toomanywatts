@@ -1,6 +1,7 @@
 import { GetCoachOverview } from './application/use-cases/GetCoachOverview';
 import { ReviewSession } from './application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './application/use-cases/AdaptAfterMissedSessions';
+import { GeneratePlan } from './application/use-cases/GeneratePlan';
 
 type CoachRegistrar = Readonly<{
 	/** Supply the coach page's read model factory for dependency binding. */
@@ -9,6 +10,8 @@ type CoachRegistrar = Readonly<{
 	bindReviewSession(factory: typeof ReviewSession): void;
 	/** Supply the explicit missed-session command for the coach page. */
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
+	/** Supply the create-only plan command for the coach page. */
+	bindGeneratePlan(factory: typeof GeneratePlan): void;
 }>;
 
 /** Expose coach application factories to composition without starting side effects here. */
@@ -16,4 +19,5 @@ export function register(container: CoachRegistrar): void {
 	container.bindCoachOverview(GetCoachOverview);
 	container.bindReviewSession(ReviewSession);
 	container.bindAdaptAfterMissedSessions(AdaptAfterMissedSessions);
+	container.bindGeneratePlan(GeneratePlan);
 }

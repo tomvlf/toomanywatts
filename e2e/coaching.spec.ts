@@ -123,6 +123,7 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 	await page.addInitScript(() => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
+
 	await page.goto('/coach');
 	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
 
@@ -157,4 +158,35 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 	await expect(page.getByText('Ride · easy session, missed')).toBeVisible();
 	await expect(page.getByText(/missed-session-no-make-up/)).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+/** Start from a fresh database, exercise the worker-backed planner, and verify the saved audit after reload. */
+test('creates a conservative cycling plan without seeded history', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await page.getByLabel('Goal name').fill('Winter fondo');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
+	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
+	await page.getByLabel('Monday').fill('45');
+	// Waiting for the worker itself ensures the browser cannot silently plan on the UI thread.
+	const worker = page.waitForEvent('worker', (item) => item.url().includes('season-planner.worker'));
+	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await worker;
+	await expect(
+		page.getByRole('region', { name: 'No saved plan yet' }).getByRole('alert')
+	).toContainText('No complete easy workout fits');
+
+	await page.getByLabel('Monday').fill('60');
+	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
+	await expect(page.getByText('Workout reference: endurance').first()).toBeVisible();
+	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
+	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
 });

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
-	import type { CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
+	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
 	import type { AdaptAfterMissedSessionsInput } from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
+	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import { application, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -41,6 +42,27 @@
 			active = false;
 		};
 	});
+
+	/**
+	 * Create the plan and then display its saved overview. If only the refresh
+	 * fails, show a load error instead of leaving the create form open for retry.
+	 */
+	async function createPlan(input: GeneratePlanInput): Promise<Result<void>> {
+		const app = await application();
+		const created = await app.generatePlan(input);
+		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+		try {
+			const refreshed = await app.coachOverview();
+			if (!refreshed.ok || !refreshed.value)
+				throw new Error(refreshed.ok ? 'The saved plan was not found.' : refreshed.error);
+			overview = refreshed.value;
+			state = 'ready';
+		} catch (cause) {
+			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
+			state = 'error';
+		}
+		return ok(undefined);
+	}
 
 	/**
 	 * Apply only the IDs selected in the confirmation form, then reload the saved
@@ -92,10 +114,7 @@
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
 		<h2 id="empty-heading">No saved plan yet</h2>
-		<p>
-			The coach only recommends sessions from a saved plan. It will not invent a workout or treat
-			missing training data as zero.
-		</p>
+		<CreatePlan create={createPlan} />
 	</section>
 {:else if overview}
 	<CoachToday decision={overview.decision} />
@@ -137,7 +156,6 @@
 	.advisor h2 {
 		font-size: clamp(1.35rem, 3.5vw, 1.8rem);
 	}
-	.empty p,
 	.advisor p {
 		max-width: 65ch;
 	}

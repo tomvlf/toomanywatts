@@ -32,7 +32,14 @@ No workout steps or foreign aggregates are stored in a plan.
   and audit are saved together.
 - `PlanRepository` creates the plan and audit atomically and rejects competing
   creates. Its in-memory fake isolates stored data; `WorkoutCatalog` also has
-  an in-memory fake. The production adapters are not wired yet.
+  an in-memory fake. Browser composition binds the local repository and
+  Workouts catalog and creates a one-shot worker only when generation is requested.
+- When no plan is saved, `/coach` accepts a cycling goal, UTC start and goal
+  dates, a weekly limit in minutes and daily availability. This first flow
+  uses linear periodization, the low volume tier and goal priority B.
+  No verified planning history is available, so the plan only uses easy
+  workouts. Days without a fitting whole workout stay empty; if none fits
+  anywhere, generation fails without saving. The flow never replaces a saved plan.
 - Five periodization templates: linear, block, reverse-linear, polarized and
   pyramidal. These select phase purposes only; they do not claim to reproduce a
   physiological intensity distribution.

@@ -5,6 +5,8 @@ import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
+import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
 import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
@@ -72,6 +74,8 @@ export interface Container {
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
 	/** Supply the explicitly confirmed plan adaptation command. */
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
+	/** Supply the create-only plan command without starting a worker at startup. */
+	bindGeneratePlan(factory: typeof GeneratePlan): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
@@ -99,6 +103,7 @@ async function compose() {
 		planRepository?: PlanRepository;
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
+		generatePlan?: typeof GeneratePlan;
 		recordingRepository?: RecordingRepository;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
 		rideSessionRepository?: RideSessionRepository;
@@ -124,6 +129,10 @@ async function compose() {
 		/** Defer adaptation until the plan, read-only evidence and workout catalog are available. */
 		bindAdaptAfterMissedSessions(factory) {
 			bindings.adaptAfterMissedSessions = factory;
+		},
+		/** Bind generation after the catalog and atomic plan repository have registered. */
+		bindGeneratePlan(factory) {
+			bindings.generatePlan = factory;
 		},
 		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
@@ -153,6 +162,7 @@ async function compose() {
 	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
 	if (!bindings.adaptAfterMissedSessions)
 		throw Error('Missing coaching missed-session adaptation use case');
+	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
@@ -180,6 +190,14 @@ async function compose() {
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		generatePlan: bindings.generatePlan(
+			bindings.planRepository,
+			workoutCatalog,
+			container.clock,
+			bus,
+			undefined,
+			planInWorker
+		),
 		adaptAfterMissedSessions: bindings.adaptAfterMissedSessions(
 			bindings.planRepository,
 			adaptationEvidenceReader,
