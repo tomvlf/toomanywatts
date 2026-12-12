@@ -193,6 +193,8 @@ No workout steps or foreign aggregates are stored in a plan.
   watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
   ends before exceeding the ceiling or the scripted endpoint. Does not
   start a ride, control a trainer, or update FTP, targets or plans.
+- Coach can preview either ramp from a user-entered FTP and maximum target,
+  with or without a saved plan. Inputs and results are not saved.
 - Compares requested volume separately with calendar capacity and observed
   recent volume. Missing history stays null. Neither comparison predicts
   performance or determines whether the goal is attainable.

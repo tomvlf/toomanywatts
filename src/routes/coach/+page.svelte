@@ -12,6 +12,7 @@
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
+	import RampTestPreview from '$lib/contexts/coaching/ui/RampTestPreview.svelte';
 	import { application, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
@@ -142,6 +143,8 @@
 	/>
 	<PlanView plan={overview.plan} audit={overview.audit} />
 {/if}
+
+<RampTestPreview />
 
 <section class="advisor" aria-labelledby="advisor-heading">
 	<h2 id="advisor-heading">Optional AI advisor</h2>
