@@ -10,6 +10,7 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp } from './dates';
+import { durationDeviation } from './session-duration';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
 /** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
@@ -247,22 +248,9 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		const recording = evidence.recordings.find(
 			(item) => item.plannedSessionId === session.id && session.status === 'planned'
 		);
-		if (!recording || recording.durationMinutes === null) continue;
-		if (recording.durationMinutes < session.minutes) {
-			appliedRules.push(
-				rule(
-					'session-short',
-					`Recorded duration for ${session.id} was shorter than planned; do not add make-up duration.`
-				)
-			);
-		} else if (recording.durationMinutes > session.minutes) {
-			appliedRules.push(
-				rule(
-					'session-over',
-					`Recorded duration for ${session.id} exceeded planned duration; preserve recovery and evaluate measured load before adding any work.`
-				)
-			);
-		}
+		if (!recording) continue;
+		const deviation = durationDeviation(session.id, session.minutes, recording.durationMinutes);
+		if (deviation) appliedRules.push(deviation);
 	}
 	for (const id of missedSessionIds) {
 		if (changed.has(id))

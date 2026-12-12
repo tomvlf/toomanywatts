@@ -43,7 +43,15 @@ async function seedPlan(repo: MemoryPlanRepository): Promise<Plan> {
 	return result.value;
 }
 
-it('reviews only the explicitly matched planned session, preserves null TSS and audits before emitting', async () => {
+it.each([
+	[25, ['session-short']],
+	[35, ['session-over']],
+	[30, []],
+	[null, []]
+] as const)('reviews saved duration %s without changing other sessions and audits before emitting', async (
+	actualMinutes,
+	durationRules
+) => {
 	const repo = new MemoryPlanRepository();
 	const plan = await seedPlan(repo);
 	const plannedSession = plan.weeks
@@ -69,7 +77,7 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 	});
 	ReviewSession(
 		repo,
-		memoryRecordingReader([{ id: 'recording', durationMinutes: 35, tss: null }]),
+		memoryRecordingReader([{ id: 'recording', durationMinutes: actualMinutes, tss: null }]),
 		clock,
 		bus,
 		errors
@@ -105,8 +113,8 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 		recordingId: 'recording',
 		plannedSessionId: plannedSession.id,
 		plannedMinutes: plannedSession.minutes,
-		actualMinutes: 35,
-		minutesDelta: 35 - plannedSession.minutes,
+		actualMinutes,
+		minutesDelta: actualMinutes === null ? null : actualMinutes - plannedSession.minutes,
 		plannedTss: null,
 		actualTss: null,
 		tssDelta: null,
@@ -114,6 +122,9 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 	});
 	expect(review?.explanation).toContain('missing load is not treated as zero');
 	expect(review?.explanation).toContain('linked-session-completed');
+	expect(
+		review?.appliedRules.map(({ id }) => id).filter((id) => id === 'session-short' || id === 'session-over')
+	).toEqual(durationRules);
 });
 
 it('records a matched TSS comparison and emits only once for duplicate saved events', async () => {

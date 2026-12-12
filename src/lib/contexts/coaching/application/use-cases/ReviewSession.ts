@@ -4,6 +4,7 @@ import { sportId } from '$lib/shared-kernel/sports';
 import type { SessionSavedEvent } from '$lib/contexts/riding/application/dto';
 import type { SessionReview, SessionReviewAuditEntry } from '../../domain/model';
 import type { Clock, PlanRepository, RecordingReader } from '../../domain/ports';
+import { durationDeviation } from '../../domain/services/session-duration';
 import { comparable, method } from '../../domain/services/sport-load';
 import '../../domain/events';
 
@@ -93,6 +94,8 @@ async function reviewSavedSession(
 	];
 	const confidence =
 		recording.durationMinutes !== null && tssDelta !== null ? plan.confidence : 'low';
+	const deviation = durationDeviation(plannedSession.id, plannedSession.minutes, recording.durationMinutes);
+	if (deviation) appliedRules.push(deviation);
 	const completesSession = plannedSession.status === 'planned';
 	if (completesSession) {
 		appliedRules.push({

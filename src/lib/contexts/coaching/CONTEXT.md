@@ -120,6 +120,10 @@ No workout steps or foreign aggregates are stored in a plan.
   still-planned session, even when the ride was shorter than prescribed. The audit
   records the actual-minus-planned differences; the plan's future sessions and
   training targets do not change. Cross-sport associations are rejected.
+  Saved-session reviews and adaptation share the shorter/longer duration rules:
+  either deviation is explained explicitly, never creates make-up work, and
+  does not imply a measured load difference. Matched or missing duration
+  does not trigger a deviation rule.
   A method mismatch preserves actual and estimated values separately, with a
   null delta and low confidence.
 - Decision and plan history displays the saved planned and recorded duration
