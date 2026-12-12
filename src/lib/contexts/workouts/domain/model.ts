@@ -1,9 +1,20 @@
 import type { ID } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
+
+export type StepTarget =
+	| Readonly<{ kind: 'power'; watts: number }>
+	| Readonly<{ kind: 'pace'; min: number; max: number }> // seconds per kilometre
+	| Readonly<{ kind: 'hr'; min: number; max: number }>; // beats per minute
+
+export type WorkoutStep =
+	| Readonly<{ minutes: number; target: StepTarget; percent?: never }>
+	| Readonly<{ minutes: number; percent: number; target?: never }>;
+
 export type Workout = Readonly<{
 	id: ID;
 	name: string;
-	sport: 'Ride' | 'Run';
-	steps: readonly Readonly<{ minutes: number; percent: number }>[];
+	sport: SportId;
+	steps: readonly WorkoutStep[];
 }>;
 export const builtins: readonly Workout[] = [
 	{

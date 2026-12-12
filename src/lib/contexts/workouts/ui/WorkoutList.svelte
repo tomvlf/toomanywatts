@@ -2,11 +2,13 @@
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import type { WorkoutDto } from '../application/dto';
+
 	function profile(canvas: HTMLCanvasElement, item: WorkoutDto) {
 		const context = canvas.getContext('2d');
 		if (!context) return;
 		let x = 0;
 		for (const step of item.steps) {
+			if (step.percent === undefined) return;
 			const width = (step.minutes / item.minutes) * 300;
 			context.fillStyle = step.percent >= 80 ? '#154fbf' : '#168976';
 			context.fillRect(x, 100 - step.percent, width - 3, step.percent);
@@ -19,9 +21,21 @@
 {:then result}
 	{#if result.ok}
 		{#each result.value as item (item.id)}
-			<a href={resolve('/workout/[id]', { id: item.id })}>
-				<canvas width="300" height="100" aria-hidden="true" use:profile={item}></canvas>
-				<span>{item.name}<small>{item.sport} / {item.steps.length} blocks</small></span><strong>
+			{@const relative = item.steps.every((step) => step.percent !== undefined)}
+			<a class:relative href={resolve('/workout/[id]', { id: item.id })}>
+				{#if relative}
+					<canvas width="300" height="100" aria-hidden="true" use:profile={item}></canvas>
+				{/if}
+				<span>
+					{item.name}
+					<small>
+						{item.sportLabel} / {item.steps.length}
+						{item.steps.length === 1 ? 'block' : 'blocks'}
+					</small>
+					{#if !relative}
+						<small>First target: {item.targets[0]}</small>
+					{/if}
+				</span><strong>
 					{item.minutes} min
 				</strong>
 			</a>
@@ -32,7 +46,8 @@
 <style>
 	a {
 		display: grid;
-		grid-template-columns: 20% 1fr auto;
+		grid-template-columns: minmax(0, 1fr) auto;
+		overflow-wrap: anywhere;
 		gap: 4%;
 		padding: 1.25rem 1%;
 		border-bottom: 1px solid #cad6e6;
@@ -48,6 +63,9 @@
 	canvas {
 		width: 100%;
 		max-width: 150px;
+	}
+	.relative {
+		grid-template-columns: 20% minmax(0, 1fr) auto;
 	}
 	strong {
 		font-variant-numeric: tabular-nums;

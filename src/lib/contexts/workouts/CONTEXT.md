@@ -2,11 +2,20 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Workout: immutable, stable ID; built-ins append only. Import ZWO/FIT through ACL.
+Workout: immutable, stable ID; append missing records only. The editor generates a local UUID.
+`SaveWorkout(repository, bus, registry?)` validates the entire workout before writing and
+publishes `WorkoutAdded` only after verifying the stored row.
 
+- Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
+  `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
+  in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.
+- Keep original `Ride`/`Run` labels and `{ minutes, percent }` rows unchanged.
+  Resolve descriptors for display only. Never infer watts, speed or pace from percentages.
+- The ZWO ACL accepts explicit `bike` files only. `SteadyState` and `IntervalsT` keep their
+  relative FTP targets. Reject unsupported blocks instead of approximating them.
 - Events: WorkoutAdded
-- Use cases (including planned): ListWorkouts GetWorkout ImportWorkout
-- Ports: WorkoutRepository
+- Use cases: ListWorkouts GetWorkout SaveWorkout
+- Ports: WorkoutReader WorkoutRepository
 
 ## Do not
 

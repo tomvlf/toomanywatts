@@ -9,6 +9,7 @@ import type { RideSessionRepository } from './contexts/riding/domain/ports';
 import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import { ListWorkouts } from './contexts/workouts/application/use-cases/ListWorkouts';
 import { GetWorkout } from './contexts/workouts/application/use-cases/GetWorkout';
+import { SaveWorkout } from './contexts/workouts/application/use-cases/SaveWorkout';
 import type { WorkoutRepository } from './contexts/workouts/domain/ports';
 import { EventBus } from './shared-kernel/events';
 import { CheckLocation } from './contexts/outdoor/application/use-cases/CheckLocation';
@@ -96,6 +97,7 @@ async function compose() {
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
+		saveWorkout: SaveWorkout(bindings.repo, bus),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository

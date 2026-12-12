@@ -24,6 +24,7 @@ export interface SportDescriptor {
 	/** Metres per second. */
 	readonly autoPauseSpeed: number;
 	readonly unit: 'watts' | 'pace';
+	readonly acceptsZwo?: boolean;
 }
 export type Sport = Readonly<Pick<SportDescriptor, 'id' | 'label'>>;
 export type SportRegistry = Readonly<Record<SportId, SportDescriptor>>;
@@ -48,6 +49,7 @@ export const SPORTS: SportRegistry = Object.freeze({
 	ride: descriptor({
 		id: 'ride',
 		label: 'Ride',
+		acceptsZwo: true,
 		indoorControl: ['erg', 'resistance', 'slope'],
 		outdoorSensors: ['gps', 'hr', 'cadence', 'power'],
 		metrics: ['powerCurve', 'bestEfforts', 'decoupling', 'load', 'eddington', 'climbs', 'segments'],

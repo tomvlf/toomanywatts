@@ -1,5 +1,5 @@
 import { err } from '$lib/shared-kernel/types';
-export const parseZwo = (_xml: string) => err('ZWO import is not available yet.');
+export { parseZwo } from './zwo';
 export const parseGpx = (_xml: string) => err('GPX import is not available yet.');
 export const parseFit = (_input: ReadableStream<Uint8Array>) =>
 	err('FIT import is not available yet.');

@@ -10,14 +10,18 @@
 {:then result}
 	{#if result.ok}
 		<h1>{result.value.name}</h1>
-		<p>{result.value.sport} / {result.value.minutes} min</p>
+		<p>{result.value.sportLabel} / {result.value.minutes} min</p>
 		<ol>
 			{#each result.value.steps as step, i (i)}<li>
-					{step.minutes} min at {step.percent}% of threshold {result.value.sport === 'Ride'
-						? 'power'
-						: 'speed'}
+					{step.minutes} min at {result.value.targets[i]}
 				</li>{/each}
 		</ol>
 		<a href={resolve(`/chat#workoutId=${encodeURIComponent(id)}`)}>Ask about this workout</a>
 	{:else}<p role="alert">{result.error}</p>{/if}
 {:catch error}<p role="alert">{String(error)}</p>{/await}
+
+<style>
+	h1 {
+		overflow-wrap: anywhere;
+	}
+</style>
