@@ -1,0 +1,5 @@
+import type { IDBPDatabase } from 'idb';
+import type { Schema } from '../infrastructure/database';
+export function migrate(db: IDBPDatabase<Schema>) {
+	db.createObjectStore('devices.saved', { keyPath: 'id' });
+}

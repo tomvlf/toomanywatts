@@ -1,4 +1,5 @@
-import { workoutStore } from './contexts/persistence/infrastructure/database';
+import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
+import type { DevicesApp } from './contexts/devices/module';
 import { ListWorkouts } from './contexts/workouts/application/use-cases/ListWorkouts';
 import { GetWorkout } from './contexts/workouts/application/use-cases/GetWorkout';
 import type { WorkoutRepository } from './contexts/workouts/domain/ports';
@@ -35,3 +36,8 @@ async function compose() {
 }
 let ready: ReturnType<typeof compose> | undefined;
 export const application = () => (ready ??= compose());
+let deviceApp: Promise<DevicesApp> | undefined;
+export const devices = () =>
+	(deviceApp ??= import('./contexts/devices/module').then((mod) =>
+		mod.devices({ bus, store: recordStore('devices.saved') })
+	));

@@ -1,0 +1,102 @@
+{
+	"source": "v1 test/ble/ftms.test.js, test/ble/indoor-bike-data.test.js (tomvlf/too-many-watts@9bf6f11)",
+	"indoorBikeData": [
+		{
+			"name": "speed, cadence, power",
+			"hex": "44 00 ca 0c a0 00 2c 01",
+			"expected": { "speed": 32.74, "cadence": 80, "power": 300, "hr": null, "distance": null }
+		},
+		{
+			"name": "speed, cadence, power, heart rate",
+			"hex": "44 02 ca 0c a0 00 2c 01 8f",
+			"expected": { "speed": 32.74, "cadence": 80, "power": 300, "hr": 143 }
+		},
+		{
+			"name": "Elite Suito: speed, cadence, distance, power, elapsed time",
+			"hex": "54 08 b9 06 b0 00 86 0d 00 45 00 20 01",
+			"expected": {
+				"speed": 17.21,
+				"cadence": 88,
+				"distance": 3462,
+				"power": 69,
+				"elapsed": 288,
+				"hr": null
+			}
+		},
+		{
+			"name": "more data: speed absent, negative freewheel power",
+			"hex": "41 00 fc ff",
+			"expected": { "speed": null, "cadence": null, "power": -4 }
+		},
+		{
+			"name": "more data: cadence, power, heart rate",
+			"hex": "45 02 2d 01 2c 01 8f",
+			"expected": { "speed": null, "cadence": 150.5, "power": 300, "hr": 143 }
+		},
+		{
+			"name": "distance at the 24-bit maximum",
+			"hex": "11 00 ff ff ff",
+			"expected": { "speed": null, "distance": 16777215 }
+		},
+		{
+			"name": "every field",
+			"hex": "fe 1f ca 0c b8 0b a1 00 97 00 56 34 12 0a 00 2c 01 fa 00 f4 01 58 02 0a 8f 19 10 0e 08 07",
+			"expected": {
+				"speed": 32.74,
+				"cadence": 80.5,
+				"distance": 1193046,
+				"resistance": 10,
+				"power": 300,
+				"hr": 143,
+				"elapsed": 3600
+			}
+		}
+	],
+	"truncated": ["00 02 8f", "51 00 2c 01", "41 02 8f", "01 03 f4 01 8f", "44"],
+	"commands": [
+		{ "name": "request control", "encode": "requestControl", "hex": "00" },
+		{ "name": "start", "encode": "start", "hex": "07" },
+		{ "name": "ERG 300 W", "encode": "power", "value": 300, "hex": "05 2c 01" },
+		{ "name": "resistance 40 %", "encode": "resistance", "value": 40, "hex": "04 28" },
+		{
+			"name": "simulation wind 3 m/s, grade 8.1 %, crr 0.004, cw 0.49",
+			"encode": "simulation",
+			"value": { "wind": 3, "grade": 8.1, "crr": 0.004, "cw": 0.49 },
+			"hex": "11 b8 0b 2a 03 28 31"
+		},
+		{
+			"name": "simulation grade -5 % with defaults",
+			"encode": "simulation",
+			"value": { "grade": -5 },
+			"hex": "11 00 00 0c fe 28 33"
+		}
+	],
+	"powerRange": [
+		{ "hex": "00 00 20 03 01 00", "expected": { "min": 0, "max": 800, "inc": 1 } },
+		{ "hex": "00 00 e8 03 01 00", "expected": { "min": 0, "max": 1000, "inc": 1 } }
+	],
+	"features": [
+		{
+			"name": "cadence and power; ERG, resistance and simulation targets (spec layout)",
+			"hex": "83 40 00 00 0c 20 00 00",
+			"expected": {
+				"cadence": true,
+				"hr": false,
+				"power": true,
+				"resistanceTarget": true,
+				"powerTarget": true,
+				"simulation": true
+			}
+		}
+	],
+	"responses": [
+		{ "request": "00", "reply": "80 00 01", "ok": true },
+		{ "request": "05 2c 01", "reply": "80 05 03", "error": "The trainer rejected the value." },
+		{
+			"request": "11 00 00 0c fe 28 33",
+			"reply": "80 11 02",
+			"error": "The trainer does not support this command."
+		},
+		{ "request": "05 2c 01", "reply": "80 00 01", "ignored": true }
+	]
+}

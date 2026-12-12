@@ -1,0 +1,7 @@
+import type { IDBPDatabase } from 'idb';
+import type { Schema } from '../infrastructure/db';
+
+export const version = 9;
+export function migrate(db: IDBPDatabase<Schema>) {
+	db.createObjectStore('coaching.audit', { keyPath: 'id' });
+}

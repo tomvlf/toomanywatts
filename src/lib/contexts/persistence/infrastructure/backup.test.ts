@@ -1,0 +1,189 @@
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { deleteDB } from 'idb';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { BackupV3 } from '../domain/model';
+import { backupStores } from '../domain/model';
+import { browserBackupStore, readBackupSource } from './backup';
+import { withTrainingDB } from './db';
+import { captureSnapshot } from './snapshot-data';
+import { decodeBackup, encodeBackup, encodeSnapshot } from './workers/backup.codec.worker';
+
+const exportedAt = '2026-01-01T00:00:00.000Z';
+afterEach(async () => deleteDB('tmw'));
+const capture: typeof captureSnapshot = (db, at, reason) =>
+	captureSnapshot(db, at, reason, encodeSnapshot);
+
+it('exports all stores, base64-encodes snapshot bytes and excludes nested credentials', async () => {
+	const conversation = {
+		id: 'chat',
+		messages: [
+			{ role: 'user' as const, text: 'Question', 'tmw.ai-chat.api-key': 'never-export-this' }
+		]
+	};
+	await withTrainingDB(async (db) => {
+		await db.put('ai-chat.conversations', conversation);
+		await db.put('persistence.snapshots', {
+			id: 'snapshot',
+			at: exportedAt,
+			bytes: Uint8Array.of(5, 9),
+			sha256: 'example',
+			reason: 'manual'
+		});
+	});
+
+	let saved = '';
+	const save = vi.fn(async (content: Response) => {
+		saved = gunzipSync(await content.arrayBuffer()).toString();
+		return null;
+	});
+	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 12, savedToFile: false } });
+	expect(save).toHaveBeenCalledOnce();
+	expect(saved).not.toContain('never-export-this');
+	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
+	expect(backup).toMatchObject({
+		version: 3,
+		exportedAt,
+		stores: {
+			'ai-chat.conversations': [{ id: 'chat', messages: [{ role: 'user', text: 'Question' }] }],
+			'persistence.snapshots': [{ id: 'snapshot', bytes: 'BQk=' }]
+		}
+	});
+	expect(Object.keys(backup.stores).sort()).toEqual([...backupStores].sort());
+	expect(checksum).toBe(createHash('sha256').update(JSON.stringify(backup)).digest('hex'));
+});
+
+async function backupFixture(): Promise<Omit<BackupV3, 'checksum'>> {
+	const source = await readBackupSource(exportedAt);
+	const { bytes } = await encodeBackup(source);
+	const {
+		version,
+		exportedAt: at,
+		device,
+		stores
+	}: BackupV3 = JSON.parse(gunzipSync(bytes).toString('utf8'));
+	return { version, exportedAt: at, device, stores };
+}
+
+function signedFile(value: object, checksumOverride?: string) {
+	const checksum =
+		checksumOverride ?? createHash('sha256').update(JSON.stringify(value)).digest('hex');
+	const bytes = gzipSync(JSON.stringify({ ...value, checksum }));
+	return new File([new Uint8Array(bytes)], 'fixture.json.gz', { type: 'application/gzip' });
+}
+
+it('replaces aggregates in one import, restoring snapshot history and keeping a rollback checkpoint', async () => {
+	await withTrainingDB((db) => db.put('riding.sessions', { id: 'old' }));
+	const saved = await withTrainingDB((db) => capture(db, exportedAt, 'manual'));
+	await withTrainingDB((db) => db.put('persistence.snapshots', saved));
+	const payload = await backupFixture();
+	await withTrainingDB(async (db) => {
+		await db.clear('riding.sessions');
+		await db.put('riding.sessions', { id: 'new' });
+	});
+	const choose = async () => signedFile(payload);
+	const result = await browserBackupStore({ choose, decode: decodeBackup, capture }).importBackup(
+		exportedAt
+	);
+	expect(result).toMatchObject({ ok: true, value: { records: 1, snapshots: 1 } });
+	if (!result.ok) throw Error(result.error);
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'old' }]);
+		expect(await db.get('persistence.snapshots', saved.id)).toBeDefined();
+		const snapshot = await db.get('persistence.snapshots', result.value.checkpointId);
+		expect(snapshot?.reason).toBe('restore');
+		if (!snapshot) throw Error('Missing pre-restore checkpoint.');
+		expect((await decodeBackup(snapshot.bytes)).data['riding.sessions']).toEqual([{ id: 'new' }]);
+	});
+});
+
+it.each([
+	[
+		'bad checksum',
+		/checksum does not match/,
+		(payload: Omit<BackupV3, 'checksum'>) => signedFile(payload, '0'.repeat(64))
+	],
+	[
+		'future version',
+		/only version 3/i,
+		(payload: Omit<BackupV3, 'checksum'>) => signedFile({ ...payload, version: 4 })
+	],
+	[
+		'unknown store',
+		/unknown store: unknown.items/,
+		(payload: Omit<BackupV3, 'checksum'>) =>
+			signedFile({ ...payload, stores: { ...payload.stores, 'unknown.items': [] } })
+	],
+	[
+		'secret',
+		/prohibited credential field/,
+		(payload: Omit<BackupV3, 'checksum'>) =>
+			signedFile({
+				...payload,
+				stores: {
+					...payload.stores,
+					'ai-chat.conversations': [{ id: 'chat', nested: { apiKey: 'not-real' } }]
+				}
+			})
+	],
+	[
+		'malformed workout',
+		/invalid records in workouts.items/,
+		(payload: Omit<BackupV3, 'checksum'>) =>
+			signedFile({
+				...payload,
+				stores: { ...payload.stores, 'workouts.items': [{ id: 'workout', steps: null }] }
+			})
+	]
+])(
+	'rejects a backup with %s without opening a storage writer',
+	async (_name, message, makeFile) => {
+		await withTrainingDB((db) => db.put('riding.sessions', { id: 'keep' }));
+		const payload = await backupFixture();
+		const open = vi.fn();
+		const choose = async () => makeFile(payload);
+		const result = await browserBackupStore({ choose, open, decode: decodeBackup }).importBackup(
+			exportedAt
+		);
+		expect(result).toEqual({ ok: false, error: expect.stringMatching(message) });
+		expect(open).not.toHaveBeenCalled();
+		await withTrainingDB(async (db) => {
+			expect(await db.getAll('riding.sessions')).toEqual([{ id: 'keep' }]);
+			expect(await db.count('persistence.snapshots')).toBe(0);
+		});
+	}
+);
+
+it('rolls back every store and the checkpoint if a write in the restore transaction fails', async () => {
+	await withTrainingDB(async (db) => {
+		await db.put('outdoor.tracks', { id: 'track', points: [] });
+		await db.put('riding.sessions', { id: 'keep' });
+	});
+	const payload = await backupFixture();
+	const original = IDBObjectStore.prototype.add;
+	const add = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
+		this: IDBObjectStore,
+		value,
+		key
+	) {
+		if (this.name === 'outdoor.tracks')
+			throw new DOMException('Disk is full.', 'QuotaExceededError');
+		return original.call(this, value, key);
+	});
+	try {
+		const result = await browserBackupStore({
+			choose: async () => signedFile(payload),
+			decode: decodeBackup,
+			capture
+		}).importBackup(exportedAt);
+		expect(result).toEqual({ ok: false, error: expect.stringContaining('Disk is full') });
+	} finally {
+		add.mockRestore();
+	}
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'track', points: [] }]);
+		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'keep' }]);
+		expect(await db.count('persistence.snapshots')).toBe(0);
+	});
+});

@@ -1,0 +1,153 @@
+import { gzipSync, strFromU8, strToU8 } from 'fflate';
+import * as z from 'zod/mini';
+
+export const gzipBackup = (bytes: Uint8Array) => gzipSync(bytes, { mtime: 0 });
+export const encodeBackupBytes = (bytes: Uint8Array) => btoa(strFromU8(bytes, true));
+export const decodeBackupBytes = (encoded: string) => strToU8(atob(encoded), true);
+
+// The decoded-size limit applies before parsing, including to gzip files with a bogus size footer.
+export async function readBackupJson(file: Blob, decodedLimit: number): Promise<unknown> {
+	const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
+	const reader = stream.getReader();
+	const decoder = new TextDecoder('utf-8', { fatal: true });
+	let total = 0;
+	const chunks: string[] = [];
+	try {
+		for (let next = await reader.read(); !next.done; next = await reader.read()) {
+			total += next.value.byteLength;
+			if (total > decodedLimit) {
+				await reader.cancel();
+				throw new Error(
+					`Backup exceeds the ${decodedLimit / (1024 * 1024)} MiB decoded size limit.`
+				);
+			}
+			chunks.push(decoder.decode(next.value, { stream: true }));
+		}
+		chunks.push(decoder.decode());
+	} finally {
+		reader.releaseLock();
+	}
+	try {
+		return JSON.parse(chunks.join(''));
+	} catch {
+		throw new Error('Backup contains invalid JSON.');
+	}
+}
+
+const nonempty = z.string().check(z.minLength(1));
+const sha256Hex = z.string().check(z.regex(/^[0-9a-f]{64}$/));
+export const backupEnvelope = z.strictObject({
+	version: z.literal(3),
+	exportedAt: z.iso.datetime(),
+	device: nonempty,
+	stores: z.record(z.string(), z.unknown()),
+	checksum: sha256Hex
+});
+export const backupRows = z.array(
+	z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()))
+);
+export const backupMigrations = z.array(
+	z.strictObject({
+		name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
+		appliedAt: z.nullable(z.iso.datetime())
+	})
+);
+export const backupSnapshots = z.array(
+	z.strictObject({
+		id: nonempty,
+		at: z.iso.datetime(),
+		bytes: nonempty,
+		sha256: sha256Hex,
+		reason: z.enum(['manual', 'restore', 'erase', 'migration'])
+	})
+);
+
+const text = z.string();
+const number = z.number();
+const maybeNumber = z.nullable(number);
+const point = z.object({ lat: number, lng: number });
+const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
+const confidence = z.enum(['low', 'medium']);
+const rules = z.array(z.object({ id: text, explanation: text }));
+const session = z.object({
+	id: text,
+	date: text,
+	phase,
+	workoutId: text,
+	minutes: number,
+	intensity: z.enum(['easy', 'hard']),
+	estimatedTss: maybeNumber,
+	appliedRules: rules
+});
+const week = z.object({
+	id: text,
+	startDate: text,
+	endDate: text,
+	phase,
+	targetMinutes: number,
+	scheduledMinutes: number,
+	targetTss: maybeNumber,
+	scheduledTss: maybeNumber,
+	rampRate: number,
+	sessions: z.array(session),
+	appliedRules: rules
+});
+const aggregateSchemas = new Map<string, z.ZodMiniType>([
+	[
+		'ai-chat.conversations',
+		z.object({
+			messages: z.array(z.object({ text, role: z.enum(['user', 'assistant']) }))
+		})
+	],
+	['analysis.recordings', z.object({ trackId: z.optional(text) })],
+	[
+		'coaching.audit',
+		z.object({
+			planId: text,
+			at: number,
+			kind: z.literal('plan-generated'),
+			explanation: text,
+			confidence,
+			appliedRules: rules
+		})
+	],
+	[
+		'coaching.plan',
+		z.object({
+			goal: z.object({ id: text, name: text, date: text, priority: z.enum(['A', 'B', 'C']) }),
+			startDate: text,
+			generatedAt: number,
+			revision: number,
+			phase,
+			periodization: z.enum(['linear', 'block', 'reverse-linear', 'pyramidal']),
+			volumeTier: z.enum(['low', 'medium', 'high']),
+			evidence: z.object({
+				asOf: z.nullable(text),
+				sufficiency: z.enum(['supported', 'limited', 'missing']),
+				ftpWatts: maybeNumber,
+				recentWeeklyMinutes: maybeNumber,
+				recentWeeklyTss: maybeNumber,
+				longestSessionMinutes: maybeNumber
+			}),
+			confidence,
+			weeks: z.array(week),
+			workoutIds: z.array(text),
+			appliedRules: rules
+		})
+	],
+	['outdoor.routes', z.object({ path: z.array(point) })],
+	['outdoor.tracks', z.object({ points: z.array(z.nullable(point)) })],
+	[
+		'workouts.items',
+		z.object({
+			name: text,
+			sport: z.enum(['Ride', 'Run']),
+			steps: z.array(z.object({ minutes: number, percent: number }))
+		})
+	]
+]);
+
+export function isBackupAggregateRecord(store: string, value: unknown): boolean {
+	const schema = aggregateSchemas.get(store);
+	return !schema || schema.safeParse(value).success;
+}

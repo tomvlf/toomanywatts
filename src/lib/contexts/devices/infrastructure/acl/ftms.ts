@@ -1,0 +1,123 @@
+import { ok, err, type Result } from '$lib/shared-kernel/types';
+import { bytes, reader, s16le, u16le } from './bytes';
+
+/** Fitness Machine Service (Bluetooth SIG FTMS 1.0) and the characteristics an indoor bike uses. */
+export const FTMS = {
+	service: 0x1826,
+	feature: 0x2acc,
+	indoorBikeData: 0x2ad2,
+	supportedPowerRange: 0x2ad8,
+	controlPoint: 0x2ad9
+} as const;
+
+export type IndoorBikeData = Readonly<{
+	speed: number | null;
+	cadence: number | null;
+	distance: number | null;
+	resistance: number | null;
+	power: number | null;
+	hr: number | null;
+	elapsed: number | null;
+}>;
+
+/** Indoor Bike Data (FTMS 4.9). Bit 0 set means "more data": instantaneous speed is absent. */
+export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
+	try {
+		const read = reader(data);
+		const flags = read.u16();
+		const has = (bit: number) => (flags & (1 << bit)) !== 0;
+		const speed = has(0) ? null : read.u16() / 100;
+		if (has(1)) read.skip(2);
+		const cadence = has(2) ? read.u16() / 2 : null;
+		if (has(3)) read.skip(2);
+		const distance = has(4) ? read.u24() : null;
+		const resistance = has(5) ? read.s16() : null;
+		const power = has(6) ? read.s16() : null;
+		if (has(7)) read.skip(2);
+		if (has(8)) read.skip(5);
+		const hr = has(9) ? read.u8() : null;
+		if (has(10)) read.skip(1);
+		const elapsed = has(11) ? read.u16() : null;
+		if (has(12)) read.skip(2);
+		return ok({ speed, cadence, distance, resistance, power, hr, elapsed });
+	} catch {
+		return err('Truncated indoor bike data.');
+	}
+}
+
+export type FtmsFeatures = Readonly<{
+	cadence: boolean;
+	hr: boolean;
+	power: boolean;
+	resistanceTarget: boolean;
+	powerTarget: boolean;
+	simulation: boolean;
+}>;
+/** Fitness Machine Feature (FTMS 4.3): machine features, then target setting features. */
+export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
+	try {
+		const read = reader(data);
+		const machine = read.u32();
+		const target = read.u32();
+		const bit = (field: number, index: number) => (field & (1 << index)) !== 0;
+		return ok({
+			cadence: bit(machine, 1),
+			hr: bit(machine, 10),
+			power: bit(machine, 14),
+			resistanceTarget: bit(target, 2),
+			powerTarget: bit(target, 3),
+			simulation: bit(target, 13)
+		});
+	} catch {
+		return err('Truncated fitness machine features.');
+	}
+}
+
+export type PowerRange = Readonly<{ min: number; max: number; inc: number }>;
+export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
+	try {
+		const read = reader(data);
+		return ok({ min: read.s16(), max: read.s16(), inc: read.u16() });
+	} catch {
+		return err('Truncated supported power range.');
+	}
+}
+
+export const OP = {
+	requestControl: 0x00,
+	reset: 0x01,
+	resistance: 0x04,
+	power: 0x05,
+	start: 0x07,
+	simulation: 0x11,
+	response: 0x80
+} as const;
+export const encodeRequestControl = () => bytes(OP.requestControl);
+export const encodeStart = () => bytes(OP.start);
+/** Resistance level as one unsigned byte in percent, as v1 trainers accept (spec: 0.1 resolution). */
+export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
+export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));
+export type Simulation = Readonly<{ wind?: number; grade: number; crr?: number; cw?: number }>;
+/** Indoor Bike Simulation Parameters: wind 0.001 m/s, grade 0.01 %, crr 0.0001, cw 0.01 kg/m. */
+export const encodeSimulation = ({ wind = 0, grade, crr = 0.004, cw = 0.51 }: Simulation) =>
+	bytes(
+		OP.simulation,
+		...s16le(Math.round(wind * 1000)),
+		...s16le(Math.round(grade * 100)),
+		Math.round(crr * 10000),
+		Math.round(cw * 100)
+	);
+
+const RESULTS: Record<number, string> = {
+	2: 'The trainer does not support this command.',
+	3: 'The trainer rejected the value.',
+	4: 'The trainer could not apply the command.',
+	5: 'The trainer did not grant control.'
+};
+/** Control Point response `[0x80, request opcode, result]`; `undefined` when it answers another request. */
+export function decodeResponse(request: Uint8Array, reply: Uint8Array): Result<void> | undefined {
+	if (reply.length < 3 || reply[0] !== OP.response || reply[1] !== request[0]) return undefined;
+	return reply[2] === 1
+		? ok(undefined)
+		: err(RESULTS[reply[2]] ?? 'The trainer reported an error.');
+}

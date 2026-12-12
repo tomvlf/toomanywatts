@@ -1,4 +1,38 @@
+<script lang="ts">
+	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
+	import { bus } from '$lib/composition';
+	import {
+		createSnapshot,
+		deleteSnapshot,
+		eraseAllData,
+		exportBackup,
+		importBackup,
+		listSnapshots,
+		restoreSnapshot,
+		storageQuota
+	} from '$lib/contexts/persistence/module';
+	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
+	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
+	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
+	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
+	let restoreRevision = $state(0);
+</script>
+
 <h1>Settings</h1>
-<h2>Device storage</h2>
-<p>Quota and backup controls are not available yet.</p>
+<StorageQuota getQuota={storageQuota()} />
+<BackupSettings
+	exportBackup={exportBackup()}
+	importBackup={importBackup()}
+	onRestored={() => restoreRevision++}
+/>
+{#key restoreRevision}
+	<SnapshotsSettings
+		createSnapshot={createSnapshot(bus)}
+		deleteSnapshot={deleteSnapshot()}
+		listSnapshots={listSnapshots()}
+		restoreSnapshot={restoreSnapshot()}
+	/>
+{/key}
+<EraseSettings eraseAllData={eraseAllData()} />
 <label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>
+<DevicePicker />
