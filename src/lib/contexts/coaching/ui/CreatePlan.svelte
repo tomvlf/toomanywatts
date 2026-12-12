@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { GeneratePlanInput } from '../application/dto';
+	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 
 	let { create }: { create: (input: GeneratePlanInput) => Promise<Result<void>> } = $props();
 
@@ -16,6 +17,28 @@
 	];
 	let saving = $state(false);
 	let error = $state('');
+	let weeklyMinutes = $state<number | null | undefined>(90);
+	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
+	const availability = $derived(
+		days.flatMap(({ weekday }) => {
+			const minutes = dailyMinutes[weekday];
+			return typeof minutes === 'number' ? [{ weekday, minutes, sport: 'ride' }] : [];
+		})
+	);
+	const availableMinutes = $derived(availability.reduce((total, day) => total + day.minutes, 0));
+	const capacity = $derived(
+		typeof weeklyMinutes === 'number' &&
+			Number.isInteger(weeklyMinutes) &&
+			weeklyMinutes >= 1 &&
+			weeklyMinutes <= 360 &&
+			availability.every(({ minutes }) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440)
+			? EstimateCapacity({
+					effort: null,
+					ramp: null,
+					volume: { requestedMinutes: weeklyMinutes, availableMinutes, recentWeeklyMinutes: null }
+				})
+			: null
+	);
 
 	/**
 	 * Translate the rider's dates and minute ceilings into the first-release cycling
@@ -27,10 +50,6 @@
 		if (saving) return;
 		const data = new FormData(event.currentTarget);
 		const goalName = String(data.get('goalName')).trim();
-		const availability = days.flatMap(({ weekday }) => {
-			const minutes = Number(data.get(`day-${weekday}`));
-			return minutes > 0 ? [{ weekday, minutes, sport: 'ride' }] : [];
-		});
 		if (!goalName || !availability.length) {
 			error = 'Enter a goal name and available minutes for at least one day.';
 			return;
@@ -81,7 +100,7 @@
 		<label>Goal date (UTC) <input name="goalDate" type="date" required /></label>
 		<label>
 			Weekly riding limit (minutes)
-			<input name="weeklyMinutes" type="number" min="1" max="360" value="90" required />
+			<input name="weeklyMinutes" type="number" min="1" max="360" bind:value={weeklyMinutes} required />
 		</label>
 	</fieldset>
 	<fieldset disabled={saving} aria-describedby="available-hint">
@@ -90,10 +109,27 @@
 		{#each days as day (day.weekday)}
 			<label>
 				{day.label}
-				<input name={`day-${day.weekday}`} type="number" min="1" max="1440" />
+				<input name={`day-${day.weekday}`} type="number" min="1" max="1440" bind:value={dailyMinutes[day.weekday]} />
 			</label>
 		{/each}
 	</fieldset>
+	<div aria-live="polite">
+		{#if capacity?.ok}
+			<p>
+				{availableMinutes} minutes available per week.
+				{#if capacity.value.volume.calendarGapMinutes > 0}
+					Your riding limit is {capacity.value.volume.calendarGapMinutes} minutes higher.
+				{:else}
+					Your riding limit fits the time you entered.
+				{/if}
+			</p>
+			<p>Recent training volume is unknown. Calendar fit does not show what you can sustain.</p>
+		{:else if capacity}
+			<p role="alert">Couldn't compare weekly time. {capacity.error}</p>
+		{:else}
+			<p>Enter valid minutes to compare your weekly limit with your available time.</p>
+		{/if}
+	</div>
 	<button type="submit" disabled={saving}>
 		{saving ? 'Creating plan...' : 'Create cycling plan'}
 	</button>

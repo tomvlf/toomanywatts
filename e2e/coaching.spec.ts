@@ -209,6 +209,12 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
 	await page.getByLabel('Monday').fill('45');
+	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
+	await expect(page.getByText(/Recent training volume is unknown/)).toBeVisible();
+	await page.getByLabel('Wednesday').fill('45');
+	await expect(page.getByText(/90 minutes available per week.*fits the time you entered/)).toBeVisible();
+	await page.getByLabel('Wednesday').clear();
+	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	// Waiting for the worker itself ensures the browser cannot silently plan on the UI thread.
 	const worker = page.waitForEvent('worker', (item) => item.url().includes('season-planner.worker'));
 	await page.getByRole('button', { name: 'Create cycling plan' }).click();

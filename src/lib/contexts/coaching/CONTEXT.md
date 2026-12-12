@@ -196,6 +196,10 @@ No workout steps or foreign aggregates are stored in a plan.
 - Compares requested volume separately with calendar capacity and observed
   recent volume. Missing history stays null. Neither comparison predicts
   performance or determines whether the goal is attainable.
+- Before creating a cycling plan, the form compares the weekly riding limit
+  with the sum of available daily minutes. It states that recent volume is
+  unknown. This preview is advisory: it does not promise whole workouts will
+  fit or change the planner's limits.
 - This is a read-only calculation: no writes, events, clock or network.
   Any future browser integration must run power-series computation off the
   main thread.
