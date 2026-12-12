@@ -279,3 +279,11 @@ Never exceed 50 ms ride tasks or 200 KB gzip initial JS. Lazy modules/data, work
 ## Test
 
 `CTX=coaching npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`.
+
+`e2e/coaching.spec.ts` also follows one persisted flow: a local soreness check-in
+replaces an unsupported hard recommendation with a catalog easy workout, the
+athlete records it, and `SessionSaved` automatically reviews completion and runs
+adaptation. After reload, the history links the automatic check to its saved
+session review, retains the wellness reason, and explains when no further
+schedule reduction was needed. Missing sensor load remains `--`; an unrecorded
+past session is never silently marked missed.

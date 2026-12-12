@@ -435,6 +435,79 @@ test('records the recommended session and shows completion with its review after
 	await expect(comparison).toBeVisible();
 });
 
+test('local evidence changes today’s guidance and a saved ride automatically rechecks the plan', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedPlans(page, false, true);
+	await page.reload();
+
+	const today = page.getByRole('region', { name: "Today's recommendation" });
+	await expect(today.getByRole('heading', { name: 'No workout scheduled' })).toBeVisible();
+	await expect(today.getByText('conservative-session', { exact: true })).toBeVisible();
+	await expect(page.getByText('Ride · hard session, planned')).toBeVisible();
+
+	const wellness = page.getByRole('region', { name: 'How do you feel today?' });
+	await wellness
+		.getByRole('group', { name: 'How sore are your muscles?' })
+		.getByRole('radio', { name: '6 of 7' })
+		.check();
+	await wellness.getByRole('button', { name: 'Save check-in' }).click();
+	await expect(wellness.getByRole('status')).toHaveText(
+		'Check-in saved. Coach rechecked today’s session.'
+	);
+	await expect(today.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
+	await expect(today.getByText('guardrail-soreness', { exact: true })).toBeVisible();
+	await expect(today.getByText(/Reported soreness is at least 6/)).toBeVisible();
+
+	await page.reload();
+	await expect(today.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
+	await expect(today.getByText('guardrail-soreness', { exact: true })).toBeVisible();
+	await today.getByRole('button', { name: 'Record planned session' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Recording / 0 s' })).toBeVisible();
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
+	// A timer wake-up must record a second before saving; no sensor readings are invented.
+	await expect(
+		page.getByRole('status').filter({ hasText: /^Recording \/ [1-9]\d* s/ })
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
+	const recordingId = new URL(page.url()).pathname.split('/').at(-1)!;
+
+	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	const history = page.getByRole('region', { name: 'Decision and plan history' });
+	const automaticCheck = history.getByRole('listitem').filter({
+		hasText: 'automatic-session-review:'
+	});
+	await expect(automaticCheck).toContainText(`latest:review:latest-session:${recordingId}`);
+	await expect(automaticCheck).toContainText('No missed sessions were confirmed.');
+	await expect(automaticCheck).toContainText('guardrail-soreness:');
+	await expect(automaticCheck).toContainText('No eligible hard session remained to change.');
+	await expect(automaticCheck.getByText('Plan reviewed', { exact: true })).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
+	await expect(page.getByText('Ride · easy session, planned')).toBeVisible();
+	await expect(page.getByText('Ride · easy session, missed')).toHaveCount(0);
+	await expect(today.getByText('reconciled-session', { exact: true })).toBeVisible();
+	await expect(today.getByRole('button', { name: 'Record planned session' })).toHaveCount(0);
+	await expect(history.getByText('Session reviewed', { exact: true })).toHaveCount(1);
+	await expect(automaticCheck).toHaveCount(1);
+	await expect(automaticCheck).toContainText('guardrail-soreness:');
+	await expect(
+		history.getByRole('listitem').filter({ hasText: 'automatic-evidence-check:' })
+	).toContainText('guardrail-soreness:');
+
+	const comparison = history.getByRole('table', { name: 'Planned vs. recorded' });
+	await expect(
+		comparison.getByRole('row', { name: /Training stress/ }).getByRole('cell')
+	).toHaveText(['--', '--']);
+});
+
 test("today's card prescribes a calibrated library workout and opens it", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.addInitScript(() => {
