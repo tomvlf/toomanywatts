@@ -7,6 +7,7 @@ import type {
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
+	PlanningEvidence,
 	RecordingSummary,
 	SessionReviewAuditEntry,
 	WorkoutReference
@@ -53,4 +54,12 @@ export interface RecordingReader {
 export interface WorkoutCatalog {
 	/** Supply whole-workout candidates for scheduling and substitutions without exposing workout steps. */
 	list(): Promise<Result<readonly WorkoutReference[]>>;
+}
+
+export interface PlanningHistoryReader {
+	/**
+	 * Read each recorded sport's dated history snapshot. An absent sport has no entry,
+	 * never a zeroed one; storage failures stay errors instead of becoming missing data.
+	 */
+	get(): Promise<Result<readonly PlanningEvidence[]>>;
 }

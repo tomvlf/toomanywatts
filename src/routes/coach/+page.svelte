@@ -9,6 +9,8 @@
 		AdaptAfterMissedSessionsInput,
 		AdaptAfterMissedSessionsResult
 	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
+	import { planningEvidenceFor } from '$lib/contexts/coaching/application/queries/planning-history';
+	import type { PlanningEvidence } from '$lib/contexts/coaching/application/dto';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
@@ -32,6 +34,9 @@
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
 	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
 	let inputsError = '';
+	// Saved history prefill's the create form's advisory preview; generation re-reads it at submit.
+	let history: readonly PlanningEvidence[] | null = null;
+	let historyError = '';
 	// Opening today's workout also stores a library copy, so it can be ridden offline later.
 	let workout: { id: string; title: string | null; error: string | null } | null = null;
 
@@ -91,6 +96,16 @@
 			})
 			.catch((error: unknown) => {
 				if (active) inputsError = String(error);
+			});
+		void application()
+			.then((app) => app.readPlanningEvidence())
+			.then((result) => {
+				if (!active) return;
+				if (result.ok) history = result.value;
+				else historyError = result.error;
+			})
+			.catch((error: unknown) => {
+				if (active) historyError = String(error);
 			});
 		return () => {
 			active = false;
@@ -190,7 +205,16 @@
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
 		<h2 id="empty-heading">No saved plan yet</h2>
-		<CreatePlan create={createPlan} />
+		{#if historyError}
+			<p role="alert">
+				Couldn't read your saved riding history: {historyError} The form assumes none until it can be
+				read.
+			</p>
+		{/if}
+		<CreatePlan
+			create={createPlan}
+			history={history ? planningEvidenceFor(history, 'ride', 'powerTSS') : null}
+		/>
 	</section>
 {:else if overview}
 	<CoachToday decision={overview.decision} {openSession} {workout} />

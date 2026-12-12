@@ -18,6 +18,7 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import type { GeneratePlanInput } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
@@ -34,6 +35,8 @@ import { gateway } from './contexts/ai-chat/infrastructure/gateways/llm-gateway'
 import { SendMessage } from './contexts/ai-chat/application/use-cases/SendMessage';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
+import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
+import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
@@ -208,6 +211,9 @@ async function compose() {
 		bindings.athleteInputs
 	);
 	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
+	const planningHistory = analysisPlanningHistoryReader(
+		bindings.analysisRecordingQueries.readCoachingPlanningHistory(bindings.recordingRepository)
+	);
 	const workoutCatalog = workoutsCatalogReader(
 		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
 	);
@@ -237,6 +243,14 @@ async function compose() {
 		}
 	);
 	const planRepository = bindings.planRepository;
+	const generate = bindings.generatePlan(
+		bindings.planRepository,
+		workoutCatalog,
+		container.clock,
+		bus,
+		undefined,
+		planInWorker
+	);
 	/**
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
@@ -270,14 +284,17 @@ async function compose() {
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
-		generatePlan: bindings.generatePlan(
-			bindings.planRepository,
-			workoutCatalog,
-			container.clock,
-			bus,
-			undefined,
-			planInWorker
-		),
+		/**
+		 * Read the athlete's saved history at submit time, so a stale page can never
+		 * plant outdated evidence into a plan. An unreadable history blocks generation
+		 * rather than silently planning as if none existed.
+		 */
+		generatePlan: async (input: GeneratePlanInput) => {
+			const history = await planningHistory.get();
+			if (!history.ok) return err(`Cannot read your saved training history. ${history.error}`);
+			return generate(withPlanningEvidence(input, history.value));
+		},
+		readPlanningEvidence: () => planningHistory.get(),
 		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository

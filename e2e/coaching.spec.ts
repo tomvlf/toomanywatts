@@ -308,6 +308,88 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
 });
 
+/** Seed one week of real rides every seven days so history stays fresh and supported. */
+async function seedRidingHistory(page: Page) {
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		const ride = (id: string, month: number, day: number) =>
+			recordings.put({
+				id,
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				recordedAt: Date.UTC(2026, month, day, 10),
+				durationMinutes: 150,
+				tss: 100,
+				thresholds: { ftp: 250 }
+			});
+		ride('history-ride-1', 10, 14);
+		ride('history-ride-2', 10, 21);
+		ride('history-ride-3', 10, 28);
+		// The newest ride is exactly seven days old, still within the freshness check.
+		ride('history-ride-4', 11, 5);
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+}
+
+/**
+ * Real saved riding history must reach the generated plan: the form states the
+ * measured weekly average, the plan starts from it instead of the no-history
+ * ceiling, projected TSS comes from saved load, and hard work is allowed.
+ */
+test('generates a plan from saved riding history instead of assuming none', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedRidingHistory(page);
+	await page.reload();
+
+	await page.getByLabel('Goal name').fill('History fondo');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
+	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
+	await page.getByLabel('Weekly riding limit (minutes)').fill('240');
+	await page.getByLabel('Monday').fill('120');
+	await page.getByLabel('Thursday').fill('120');
+	await expect(
+		page.getByText(/240 minutes available per week.*fits the time you entered/)
+	).toBeVisible();
+	await expect(
+		page.getByText('Your saved rides average 150 minutes per week over the last four weeks.')
+	).toBeVisible();
+	await expect(
+		page.getByText('Your riding limit is 90 minutes above that average')
+	).toBeVisible();
+
+	const worker = page.waitForEvent('worker', (item) =>
+		item.url().includes('season-planner.worker')
+	);
+	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await worker;
+	await expect(page.getByRole('heading', { name: 'History fondo' })).toBeVisible();
+	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
+	await expect(page.getByText(/\d+ of 150 minutes/)).toBeVisible();
+	// Calibrated history projects a known TSS budget; without it both values stay `--`.
+	await expect(page.getByText(/Ride · powerTSS\s*[\d.]+\s*of\s*[\d.]+/).first()).toBeVisible();
+	// Supported evidence permits hard sessions in the build phase.
+	await expect(page.getByText('Ride · hard session, planned').first()).toBeVisible();
+	await expect(page.getByText(/at most 5% above the prior four-week envelope/)).toBeVisible();
+	await expect(page.getByText(/missing-evidence/)).toHaveCount(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
 test('previews bounded ramp steps without requiring a plan or saving settings', async ({
 	page
 }) => {

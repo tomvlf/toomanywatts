@@ -5,7 +5,7 @@
 	"src/lib/contexts/coaching/**/*.ts": { "lines": 0 },
 	"src/lib/contexts/devices/**/*.ts": { "lines": 95 },
 	"src/lib/contexts/outdoor/**/*.ts": { "lines": 100 },
-	"src/lib/contexts/analysis/**/*.ts": { "lines": 93 },
+	"src/lib/contexts/analysis/**/*.ts": { "lines": 95 },
 	"src/lib/contexts/ai-chat/**/*.ts": { "lines": 33 },
 	"src/lib/contexts/persistence/**/*.ts": { "lines": 79 }
 }

@@ -23,6 +23,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   one row, withdrawable); windows starting earlier stay incomplete. Wellness is
   entered only in this app, so a successful read of `analysis.wellness` is
   complete. No absence is interpreted as zero.
+- Plan generation reads a per-sport, per-load-method training-history snapshot:
+  dated at the newest recording, weekly-averaged minutes and TSS over the four
+  weeks ending there, the longest session, the newest entered FTP and an
+  explicit sufficiency assessment (positive recent volume plus a usable
+  calibration for that method). Simulations and undated recordings never
+  contribute; missing measurements stay null and snapshot freshness stays the
+  consumer's decision.
 - Athlete inputs: one Hooper check-in per UTC date (sleep, fatigue, stress,
   soreness, each 1 best to 7 worst or null; at least one answer), a recording
   coverage statement (UTC date, not in the future), and session RPE on a real

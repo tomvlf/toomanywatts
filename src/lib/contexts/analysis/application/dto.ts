@@ -64,3 +64,21 @@ export type CoachingAdaptationEvidenceDto = Readonly<{
 	/** True only when the query can account for every wellness check-in in the requested interval. */
 	wellnessComplete: boolean;
 }>;
+
+/**
+ * One sport's dated training-history snapshot for plan generation, grouped by the
+ * load method its recordings actually used. Unknown measurements stay null; the
+ * consumer checks snapshot freshness against its own clock.
+ */
+export type CoachingPlanningHistoryDto = Readonly<{
+	sport?: SportId;
+	loadMethod?: LoadStrategy;
+	/** UTC date of the newest dated recording; null is impossible once an entry exists. */
+	asOf: string | null;
+	/** Analysis's own assessment, not a promise that the history is safe to train on. */
+	sufficiency: 'supported' | 'limited' | 'missing';
+	ftpWatts: number | null;
+	recentWeeklyMinutes: number | null;
+	recentWeeklyTss: number | null;
+	longestSessionMinutes: number | null;
+}>;

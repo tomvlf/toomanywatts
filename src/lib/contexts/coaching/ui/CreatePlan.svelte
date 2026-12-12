@@ -1,10 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { GeneratePlanInput } from '../application/dto';
+	import type { GeneratePlanInput, PlanningEvidence } from '../application/dto';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 
-	let { create }: { create: (input: GeneratePlanInput) => Promise<Result<void>> } = $props();
+	let {
+		create,
+		history = null
+	}: {
+		create: (input: GeneratePlanInput) => Promise<Result<void>>;
+		/** The ride history read for this page; composition re-reads history when generating. */
+		history: PlanningEvidence | null;
+	} = $props();
 
 	// Sunday is index zero in the planner's UTC calendar, even when displayed last.
 	const days = [
@@ -27,6 +34,8 @@
 		})
 	);
 	const availableMinutes = $derived(availability.reduce((total, day) => total + day.minutes, 0));
+	// Missing history stays null so the preview states what is unknown instead of guessing.
+	const recentMinutes = $derived(history?.recentWeeklyMinutes ?? null);
 	const capacity = $derived(
 		typeof weeklyMinutes === 'number' &&
 			Number.isInteger(weeklyMinutes) &&
@@ -38,15 +47,22 @@
 			? EstimateCapacity({
 					effort: null,
 					ramp: null,
-					volume: { requestedMinutes: weeklyMinutes, availableMinutes, recentWeeklyMinutes: null }
+					volume: {
+						requestedMinutes: weeklyMinutes,
+						availableMinutes,
+						recentWeeklyMinutes: recentMinutes
+					}
 				})
 			: null
 	);
+	const recentGap = $derived(capacity?.ok ? capacity.value.volume.recentVolumeGapMinutes : null);
 
 	/**
 	 * Translate the rider's dates and minute ceilings into the first-release cycling
-	 * request. Blank days are unavailable, while missing training history stays
-	 * null. The goal and dates identify the plan without randomness.
+	 * request. Blank days are unavailable, and the evidence below is the no-history
+	 * placeholder: composition replaces it with the athlete's current saved history
+	 * when the request is submitted, and with no saved history it stays missing.
+	 * The goal and dates identify the plan without randomness.
 	 */
 	async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }): Promise<void> {
 		event.preventDefault();
@@ -139,7 +155,19 @@
 					Your riding limit fits the time you entered.
 				{/if}
 			</p>
-			<p>Recent training volume is unknown. Calendar fit does not show what you can sustain.</p>
+			{#if recentMinutes === null}
+				<p>Recent training volume is unknown. Calendar fit does not show what you can sustain.</p>
+			{:else if recentGap !== null && recentGap > 0}
+				<p>
+					Your saved rides average {recentMinutes} minutes per week over the last four weeks. Your riding
+					limit is {recentGap} minutes above that average; calendar fit does not show what you can sustain.
+				</p>
+			{:else}
+				<p>
+					Your saved rides average {recentMinutes} minutes per week over the last four weeks, at or above
+					your riding limit. This does not establish readiness or goal feasibility.
+				</p>
+			{/if}
 		{:else if capacity}
 			<p role="alert">Couldn't compare weekly time. {capacity.error}</p>
 		{:else}

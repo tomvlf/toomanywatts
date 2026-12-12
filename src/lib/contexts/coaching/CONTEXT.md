@@ -40,8 +40,13 @@ No workout steps or foreign aggregates are stored in a plan.
 - When no plan is saved, `/coach` accepts a cycling goal, UTC start and goal
   dates, a weekly limit in minutes and daily availability. This first flow
   uses linear periodization, the low volume tier and goal priority B.
-  No verified planning history is available, so the plan only uses easy
-  workouts. Days without a fitting whole workout stay empty; if none fits
+  The form's evidence is a no-history placeholder: composition reads the
+  athlete's current saved history through the public Analysis query when the
+  request is submitted and replaces it, so a stale page cannot plant outdated
+  evidence into a plan. An unreadable history blocks generation instead of
+  planning as if none existed; with no saved history the plan only uses easy
+  workouts. The form previews the measured weekly average and states when it
+  is unknown. Days without a fitting whole workout stay empty; if none fits
   anywhere, generation fails without saving. The flow never replaces a saved plan.
 - Five periodization templates: linear, block, reverse-linear, polarized and
   pyramidal. These select phase purposes only; they do not claim to reproduce a
@@ -66,10 +71,17 @@ No workout steps or foreign aggregates are stored in a plan.
 - Volume tiers: low 240-360, medium 420-600, high 660-900 minutes per week.
   Requested volume, availability and the tier maximum are ceilings, not quotas.
   Below-tier volume is explained honestly; achieving the event is not promised.
-- History sufficiency is explicit input from the future read-only analysis
-  adapter, not inferred from a single summary value. Supported history must have
-  positive recent volume, calibration (FTP for powerTSS) and a snapshot no
-  more than seven days old for each scheduled sport.
+- History sufficiency is explicit input from the read-only Analysis
+  planning-history query, not inferred from a single summary value. Each
+  recorded sport and load method gets a snapshot dated at its newest
+  recording: weekly-averaged minutes and TSS over the four weeks ending
+  there, the longest session, the newest calibration FTP actually used on a
+  saved ride, and Analysis's own sufficiency assessment. Missing values stay
+  null; simulations and undated recordings never contribute. The coach still
+  checks that the snapshot is no more than seven days old, with its own
+  clock, at generation and for daily advice. Supported history must have
+  positive recent volume, calibration (FTP for powerTSS) and a fresh
+  snapshot for each scheduled sport.
   Otherwise all sessions are easy, confidence is low, first-week volume is
   capped at 90 minutes, and projected TSS stays null for unsupported sports. A tiny ride with limited
   evidence does not shrink the starting ceiling below the no-history ceiling.
@@ -253,7 +265,8 @@ checks it can never confirm a miss.
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
   atomic, as are session completions and their reviews. Decision and review
   writes are idempotent. The production catalog is
-  connected through its public query. ACLs consume only public application query contracts; never
+  connected through its public query, and the planning-history reader is bound
+  from Analysis's public query through the Coaching ACL. ACLs consume only public application query contracts; never
   call a foreign use case or use a
   sibling's internals to bypass them.
 - Coaching, Riding, Analysis and persistence modules register the review
@@ -286,4 +299,7 @@ athlete records it, and `SessionSaved` automatically reviews completion and runs
 adaptation. After reload, the history links the automatic check to its saved
 session review, retains the wellness reason, and explains when no further
 schedule reduction was needed. Missing sensor load remains `--`; an unrecorded
-past session is never silently marked missed.
+past session is never silently marked missed. A second persisted flow seeds real
+saved rides and proves a generated plan starts from their measured weekly volume
+with a known TSS budget and build-phase hard sessions, while the same form
+without history still states that recent volume is unknown.

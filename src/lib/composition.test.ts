@@ -163,6 +163,22 @@ it('persists built-ins and records their schema migration', async () => {
 			wellnessComplete: true
 		}
 	});
+	// The same saved rides feed plan generation: dated volume is real, the missing FTP stays null.
+	expect(await app.readPlanningEvidence()).toEqual({
+		ok: true,
+		value: [
+			{
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				asOf: '2026-01-03',
+				sufficiency: 'limited',
+				ftpWatts: null,
+				recentWeeklyMinutes: 8,
+				recentWeeklyTss: 10,
+				longestSessionMinutes: 30
+			}
+		]
+	});
 	expect(await reviewResult).toEqual({
 		ok: true,
 		event: {

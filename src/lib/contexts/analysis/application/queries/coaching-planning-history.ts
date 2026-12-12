@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+	defaultSport,
+	getSport,
+	sportId,
+	type LoadStrategy,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { RecordingRepository } from '../../domain/ports';
+import type { CoachingPlanningHistoryDto, Recording } from '../dto';
+
+export type ReadCoachingPlanningHistory = () => Promise<
+	Result<readonly CoachingPlanningHistoryDto[]>
+>;
+
+/** Four weeks of dated recordings end the snapshot at the newest ride, without a clock. */
+const WINDOW_DAYS = 28;
+const DAY_MS = 86_400_000;
+
+/**
+ * Project each recorded sport's recent training history for plan generation.
+ * Simulations and undated recordings never contribute; unknown measurements stay
+ * null instead of zero. Sufficiency is this adapter's explicit assessment: positive
+ * recent volume plus a usable calibration for the group's load method. How fresh
+ * the snapshot must be stays the consumer's decision, made with its own clock.
+ */
+export const readCoachingPlanningHistory =
+	(repository: RecordingRepository, registry?: SportRegistry): ReadCoachingPlanningHistory =>
+	async () => {
+		try {
+			const records = (await repository.list()).filter(dated);
+			for (const recording of records) {
+				if (!validMeasurements(recording))
+					return err(`Recording ${recording.id} contains invalid planning measurements.`);
+			}
+			const sports = new Map<string, { asOf: number; recordings: Recording[] }>();
+			for (const recording of records) {
+				const sport = sportId(recording.sport);
+				const group = sports.get(sport);
+				if (group) {
+					group.recordings.push(recording);
+					if (recording.recordedAt! > group.asOf) group.asOf = recording.recordedAt!;
+				} else sports.set(sport, { asOf: recording.recordedAt!, recordings: [recording] });
+			}
+			const history: CoachingPlanningHistoryDto[] = [];
+			for (const [sport, group] of sports) {
+				const descriptor = getSport(sport, registry);
+				if (!descriptor.ok) return descriptor;
+				// The window ends at the newest recording so the snapshot needs no clock.
+				const asOfDate = new Date(group.asOf).toISOString().slice(0, 10);
+				const windowStart = Date.parse(`${asOfDate}T00:00:00Z`) - (WINDOW_DAYS - 1) * DAY_MS;
+				const recent = group.recordings.filter((recording) => recording.recordedAt! >= windowStart);
+				const durations = recent.flatMap((recording) =>
+					recording.durationMinutes == null ? [] : [recording.durationMinutes]
+				);
+				const minutes = sumPerWeek(durations);
+				const longest = durations.length ? Math.max(...durations) : null;
+				// The newest calibration actually used on a saved ride; null when no ride carried one.
+				let ftpSource: Recording | null = null;
+				for (const recording of group.recordings) {
+					if (
+						(recording.thresholds?.ftp ?? 0) > 0 &&
+						(!ftpSource || recording.recordedAt! > ftpSource.recordedAt!)
+					)
+						ftpSource = recording;
+				}
+				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
+				// Only the legacy power-based history has a known default method.
+				const method = (recording: Recording): LoadStrategy =>
+					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
+				const tssByMethod = new Map<LoadStrategy, number[]>();
+				for (const recording of recent) {
+					if (recording.tss == null) continue;
+					const values = tssByMethod.get(method(recording)) ?? [];
+					values.push(recording.tss);
+					tssByMethod.set(method(recording), values);
+				}
+				for (const loadMethod of [...new Set(recent.map(method))].sort()) {
+					history.push({
+						sport,
+						loadMethod,
+						asOf: asOfDate,
+						sufficiency: sufficiencyOf(loadMethod, minutes, ftpWatts),
+						ftpWatts,
+						recentWeeklyMinutes: minutes,
+						recentWeeklyTss: sumPerWeek(tssByMethod.get(loadMethod) ?? []),
+						longestSessionMinutes: longest
+					});
+				}
+			}
+			history.sort(bySportThenMethod);
+			return ok(history);
+		} catch (error) {
+			return err(`Cannot read training history from Analysis: ${describeError(error)}`);
+		}
+	};
+
+/** Simulations and undated activities prove nothing about a dated training history. */
+function dated(recording: Recording): boolean {
+	return (
+		!recording.simulated &&
+		typeof recording.recordedAt === 'number' &&
+		Number.isFinite(recording.recordedAt)
+	);
+}
+
+/**
+ * Supported needs positive recent volume and a method this stored data can calibrate:
+ * power-based history with a known FTP. Other methods need a calibration confirmation
+ * this app cannot make yet, and history without any measured volume cannot be assessed.
+ */
+function sufficiencyOf(
+	loadMethod: LoadStrategy,
+	recentWeeklyMinutes: number | null,
+	ftpWatts: number | null
+): CoachingPlanningHistoryDto['sufficiency'] {
+	if (recentWeeklyMinutes === null) return 'missing';
+	if (loadMethod === 'powerTSS' && recentWeeklyMinutes > 0 && ftpWatts !== null && ftpWatts > 0)
+		return 'supported';
+	return 'limited';
+}
+
+/** Weekly average over the four-week window; no measurements means unknown, not zero. */
+function sumPerWeek(values: readonly number[]): number | null {
+	return values.length
+		? Math.round(values.reduce((sum, value) => sum + value, 0) / (WINDOW_DAYS / 7))
+		: null;
+}
+
+/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
+function validMeasurements(recording: Recording) {
+	return (
+		Number.isFinite(recording.durationMinutes ?? 0) &&
+		(recording.durationMinutes ?? 0) >= 0 &&
+		Number.isFinite(recording.tss ?? 0) &&
+		(recording.tss ?? 0) >= 0 &&
+		Number.isFinite(recording.thresholds?.ftp ?? 0) &&
+		(recording.thresholds?.ftp ?? 0) >= 0
+	);
+}
+
+/** Deterministic order across calls, independent of storage iteration order. */
+function bySportThenMethod(a: CoachingPlanningHistoryDto, b: CoachingPlanningHistoryDto): number {
+	const key = (entry: CoachingPlanningHistoryDto) =>
+		`${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
+	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+}
+
+/** Retain the storage failure's explanation even for non-Error rejections. */
+function describeError(error: unknown): string {
+	return error instanceof Error && error.message ? error.message : String(error);
+}
