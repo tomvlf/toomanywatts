@@ -7,7 +7,7 @@ import thresholds from './tests/coverage.json' with { type: 'json' };
 
 export default defineConfig(({ command, isPreview }) =>
 	isPreview
-		? { build: { outDir: 'build' } }
+		? { build: { outDir: 'build' }, preview: { host: '0.0.0.0', port: 4173, allowedHosts: ['coding.vanliefde.eu'] } }
 		: {
 				resolve: { alias: { $lib: resolve('src/lib') } },
 				plugins: [

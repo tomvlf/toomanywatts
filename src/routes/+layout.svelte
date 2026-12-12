@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { resolve, asset } from '$app/paths';
 	import { bus } from '$lib/composition';
 	import { register } from '$lib/contexts/app-shell/infrastructure/pwa/register';
 	import './base.css';
@@ -62,7 +62,7 @@
 <header>
 	<div class="wrap">
 		<a class="brand" href={resolve('/')}>
-			<img src="/icons/192.png" alt="" width="38" height="38" />Too Many Watts
+			<img src={asset('icons/192.png')} alt="" width="38" height="38" />Too Many Watts
 		</a>
 		<nav>
 			{#each links as link (link[0])}<a

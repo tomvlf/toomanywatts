@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
 // Kit's bootstrap needs document.currentScript, so keep a classic external script.
+const base = process.env.TMW_BASE ?? '';
 const hashes = [];
 const workerPath = 'build/service-worker.js';
 let worker = readFileSync(workerPath, 'utf8');
@@ -17,7 +18,7 @@ for (const page of ['200', 'privacy']) {
 		worker = worker.replaceAll(marker, filename);
 		hashes.push(`'sha256-${hash}'`);
 		writeFileSync(`build/${filename}`, code);
-		return `<script src="/${filename}" integrity="sha256-${hash}"></script>`;
+		return `<script src="${base}/${filename}" integrity="sha256-${hash}"></script>`;
 	});
 	if (/<script(?![^>]*src=)/.test(html) || !html.includes(`bootstrap-${page}.`))
 		throw Error(`Unexpected bootstrap: ${path}`);
