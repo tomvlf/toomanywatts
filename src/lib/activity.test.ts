@@ -56,6 +56,7 @@ it('takes an isolated third descriptor through simulation, analysis, commit and 
 	expect(stored?.performance?.bestEfforts?.[0]).toEqual({ seconds: 1, value: 400 });
 	expect(stored?.performance).not.toHaveProperty('paceCurve');
 	expect(stored?.samples?.every((s) => s.power === null)).toBe(true);
+	expect(stored).toMatchObject({ zoneMinutesTotal: null, z1z2Minutes: null, z5plusMinutes: null });
 	const reader = analysisRecordingReader(readRecordingForCoaching(recordingRepository()));
 	expect(await reader.get('test-recording')).toMatchObject({
 		ok: true,

@@ -8,7 +8,9 @@ export type {
 	PerformanceInput,
 	Performance,
 	Recording,
-	Thresholds
+	RecordingCoverage,
+	Thresholds,
+	WellnessCheckIn
 } from '../domain/model';
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
@@ -18,6 +20,12 @@ export type RecordingReviewDto = Readonly<{
 	id: ID;
 	durationMinutes: number | null;
 	tss: number | null;
+}>;
+
+/** Best uninterrupted mean power for each supported steady-effort duration. */
+export type SavedPowerEffortsDto = Readonly<{
+	eightMinuteWatts: number | null;
+	twentyMinuteWatts: number | null;
 }>;
 
 /** Adaptation also needs timing, zone exposure and perceived effort, but not the GPS trace. */
@@ -51,6 +59,8 @@ export type CoachingAdaptationEvidenceDto = Readonly<{
 	wellness: readonly CoachingWellnessCheckInDto[];
 	/** True only when the query can account for every recording in the requested interval. */
 	recordingsComplete: boolean;
+	/** Declared coverage start inside the interval; later windows are complete. */
+	recordingsCompleteFrom?: number | null;
 	/** True only when the query can account for every wellness check-in in the requested interval. */
 	wellnessComplete: boolean;
 }>;

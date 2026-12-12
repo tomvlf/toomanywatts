@@ -194,6 +194,58 @@ describe('adaptive reconciliation and guardrails', () => {
 		expect(today?.intensity).toBe(breach ? 'easy' : 'hard');
 	});
 
+	it.each([
+		['2026-01-06T00:00:00Z', true],
+		['2026-01-06T00:00:01Z', false]
+	])('evaluates only windows that start inside declared coverage from %s', (from, rpeRuns) => {
+		const recording: AdaptationEvidence['recordings'][number] = {
+			id: 'hard-ride',
+			recordedAt: Date.parse('2026-01-07T08:00:00Z'),
+			plannedSessionId: null,
+			durationMinutes: 60,
+			tss: null,
+			zoneMinutesTotal: null,
+			z1z2Minutes: null,
+			z4plusMinutes: null,
+			z5plusMinutes: null,
+			sessionRpe: 8
+		};
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: { ...noEvidence, recordings: [recording], recordingsCompleteFrom: Date.parse(from) },
+			workouts
+		});
+		if (!result.ok) throw Error(result.error);
+		const unavailable = result.value.unavailableRules.map((item) => item.id);
+		expect(result.value.appliedRules.some((item) => item.id === 'guardrail-high-session-rpe')).toBe(
+			rpeRuns
+		);
+		expect(unavailable.includes('guardrail-session-rpe-unavailable')).toBe(!rpeRuns);
+		expect(unavailable).toEqual(
+			expect.arrayContaining([
+				'guardrail-polarization-unavailable',
+				'guardrail-training-monotony-unavailable'
+			])
+		);
+		const today = result.value.plan.weeks
+			.flatMap((week) => week.sessions)
+			.find((session) => session.date === '2026-01-08');
+		expect(today?.intensity).toBe(rpeRuns ? 'easy' : 'hard');
+	});
+
+	it('rejects a non-finite coverage start', () => {
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: { ...noEvidence, recordingsCompleteFrom: Number.NaN },
+			workouts
+		});
+		expect(result.ok).toBe(false);
+	});
+
 	it('marks linked recorded sessions completed and never infers a miss from absence', () => {
 		const plan = seedPlan();
 		const session = plan.weeks.flatMap((week) => week.sessions)[0]!;

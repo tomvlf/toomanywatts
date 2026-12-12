@@ -9,7 +9,11 @@ import {
 import type { Workout } from '../../workouts/application/dto';
 import type { PlanDto, AuditEntry } from '../../coaching/application/dto';
 import type { ChatRepository } from '../../ai-chat/domain/ports';
-import type { RecordingRepository } from '../../analysis/domain/ports';
+import type {
+	RecordingCoverageRepository,
+	RecordingRepository,
+	WellnessRepository
+} from '../../analysis/domain/ports';
 import type { RouteRepository, TrackRepository } from '../../outdoor/domain/ports';
 import {
 	migrationsStore,
@@ -42,6 +46,8 @@ export interface Schema extends DBSchema {
 		indexes: { planId: string };
 	};
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
+	'analysis.wellness': RepositoryRow<WellnessRepository>;
+	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'outdoor.tracks': RepositoryRow<TrackRepository>;
 	'outdoor.routes': RepositoryRow<RouteRepository>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;

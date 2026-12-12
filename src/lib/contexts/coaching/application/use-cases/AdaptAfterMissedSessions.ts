@@ -19,6 +19,14 @@ export type AdaptAfterMissedSessionsInput = Readonly<{
 	missedSessionIds: readonly ID[];
 }>;
 
+/**
+ * An automatic recheck: a saved review ID, or new athlete evidence such as a
+ * wellness check-in. Neither may confirm misses.
+ */
+export type AdaptationTrigger =
+	| ID
+	| Readonly<{ evidenceId: ID; explanation: string }>;
+
 export type AdaptAfterMissedSessionsResult = Readonly<{
 	planRevision: number;
 	audit: PlanAdaptedAuditEntry;
@@ -38,7 +46,10 @@ export const AdaptAfterMissedSessions =
 		clock: Clock,
 		bus: EventBus
 	) =>
-	async (input: AdaptAfterMissedSessionsInput): Promise<Result<AdaptAfterMissedSessionsResult>> => {
+	async (
+		input: AdaptAfterMissedSessionsInput,
+		trigger?: AdaptationTrigger
+	): Promise<Result<AdaptAfterMissedSessionsResult>> => {
 		if (!input.planId.trim()) return err('Plan ID is required.');
 		const at = clock.now();
 		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
@@ -47,11 +58,20 @@ export const AdaptAfterMissedSessions =
 		const missedSessionIds = [...new Set(input.missedSessionIds)].sort();
 		if (missedSessionIds.length !== input.missedSessionIds.length)
 			return err('Confirmed missed session IDs must be unique.');
+		if (typeof trigger === 'object' && (!trigger.evidenceId.trim() || !trigger.explanation.trim()))
+			return err('Automatic evidence checks need an ID and explanation.');
+		if (trigger !== undefined && missedSessionIds.length)
+			return err('Automatic adaptation cannot confirm missed sessions.');
 		// ID order is immaterial. Including the exact clock reading lets a later
 		// request on the same day evaluate new evidence rather than replay this audit.
-		const requestId = `${input.planId}:adaptation:${date}:${
-			missedSessionIds.map((id) => encodeURIComponent(id)).join('.') || 'none'
-		}:${at}`;
+		const requestId =
+			trigger === undefined
+				? `${input.planId}:adaptation:${date}:${
+						missedSessionIds.map((id) => encodeURIComponent(id)).join('.') || 'none'
+					}:${at}`
+				: typeof trigger === 'string'
+					? `${input.planId}:adaptation:review:${encodeURIComponent(trigger)}`
+					: `${input.planId}:adaptation:evidence:${encodeURIComponent(trigger.evidenceId)}`;
 
 		const planResult = await repo.get(input.planId);
 		if (!planResult.ok) return err(`Cannot load plan for adaptation: ${planResult.error}`);
@@ -93,7 +113,21 @@ export const AdaptAfterMissedSessions =
 		if (!adapted.ok) return adapted;
 
 		// An unevaluated guardrail lowers audit confidence even if other checks could act.
-		const appliedRules = adapted.value.appliedRules;
+		const appliedRules =
+			trigger === undefined
+				? adapted.value.appliedRules
+				: [
+						typeof trigger === 'string'
+							? {
+									id: 'automatic-session-review',
+									explanation: `Coach checked the plan after saved session review ${trigger}. No missed sessions were confirmed.`
+								}
+							: {
+									id: 'automatic-evidence-check',
+									explanation: `${trigger.explanation} No missed sessions were confirmed.`
+								},
+						...adapted.value.appliedRules
+					];
 		const audit: PlanAdaptedAuditEntry = {
 			id: requestId,
 			planId: input.planId,

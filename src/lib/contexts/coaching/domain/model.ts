@@ -195,6 +195,11 @@ export type AdaptationEvidence = Readonly<{
 	recordings: readonly AdaptationRecording[];
 	wellness: readonly WellnessCheckIn[];
 	recordingsComplete: boolean;
+	/**
+	 * Earliest epoch ms from which every recording is known, when coverage starts
+	 * inside the requested interval. Windows starting earlier remain incomplete.
+	 */
+	recordingsCompleteFrom?: number | null;
 	wellnessComplete: boolean;
 }>;
 

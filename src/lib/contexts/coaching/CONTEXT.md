@@ -118,8 +118,12 @@ No workout steps or foreign aggregates are stored in a plan.
   backed by an Analysis application DTO/query contract. Missing duration/TSS
   remains null and lowers confidence. An explicitly linked recording closes a
   still-planned session, even when the ride was shorter than prescribed. The audit
-  records the actual-minus-planned differences; the plan's future sessions and
-  training targets do not change. Cross-sport associations are rejected.
+  records the actual-minus-planned differences without changing future sessions
+  or targets during the review itself. Cross-sport associations are rejected.
+  Saved-session reviews and adaptation share the shorter/longer duration rules:
+  either deviation is explained explicitly, never creates make-up work, and
+  does not imply a measured load difference. Matched or missing duration
+  does not trigger a deviation rule.
   A method mismatch preserves actual and estimated values separately, with a
   null delta and low confidence.
 - Decision and plan history displays the saved planned and recorded duration
@@ -181,6 +185,13 @@ No workout steps or foreign aggregates are stored in a plan.
 - **Review training load** runs the same command with no confirmed misses.
   Guardrails can revise the plan; a review that leaves it unchanged still
   records the evidence and reasons without incrementing the revision.
+- After a linked ride's review is first saved, Coach automatically runs the
+  guardrails with no confirmed misses. Checks for the same plan run in review
+  order. The adaptation audit names the triggering review and is keyed to its
+  ID. Replayed ride notifications can retry an interrupted check without
+  duplicating the session review or reapplying a committed adaptation. Failures
+  are reported separately from ride save; **Review training load** remains
+  available to rerun the checks manually.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
 
@@ -206,25 +217,32 @@ No workout steps or foreign aggregates are stored in a plan.
   unknown. This preview is advisory: it does not promise whole workouts will
   fit or change the planner's limits.
 - This is a read-only calculation: no writes, events, clock or network.
-  Any future browser integration must run power-series computation off the
-  main thread.
+- Saved cycling activities offer a read-only FTP preview for an explicitly
+  selected 8- or 20-minute test. Coaching uses Analysis's stored continuous
+  power average, not sensor samples. Older rides may lack the 8-minute
+  summary; no shorter interval is substituted. Simulations and non-cycling
+  activities are excluded. The preview cannot verify that the effort was
+  maximal and does not update FTP, targets or plans.
 
 ### Deferred integration
 
 Adaptation is registered in production composition. Missed sessions still
 require explicit user confirmation; no absence of a recording is treated as
-proof of a miss. Analysis currently reports incomplete recording and wellness
-coverage, so coverage-dependent checks remain unavailable and are explained in
-the audit rather than treating missing measurements as zero. Measured cycling
-exposure can establish a high-zone breach without proving coverage.
+proof of a miss. Recording coverage comes from the athlete's opt-in statement
+in Analysis; each guardrail window is evaluated only if it starts on or after
+the declared date (`recordingsCompleteFrom`), otherwise it is audited as
+unavailable. Wellness is complete when the local check-ins are readable.
+Measured cycling exposure can establish a high-zone breach without proving
+coverage. A wellness check-in, coverage change or session-RPE rating rechecks
+the latest plan with the `automatic-evidence-check` rule; like review-triggered
+checks it can never confirm a miss.
 
 - The production IndexedDB `PlanRepository` persists plans and audit entries in
   the single `tmw` database. `coaching-003` indexes audits by plan and
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
   atomic, as are session completions and their reviews. Decision and review
   writes are idempotent. The production catalog is
-  connected through its public query; complete adaptation-evidence coverage
-  remains pending. ACLs consume only public application query contracts; never
+  connected through its public query. ACLs consume only public application query contracts; never
   call a foreign use case or use a
   sibling's internals to bypass them.
 - Coaching, Riding, Analysis and persistence modules register the review

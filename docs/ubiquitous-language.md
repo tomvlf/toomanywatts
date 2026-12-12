@@ -20,6 +20,10 @@
 | Intended path                                            | outdoor     | Route                     |
 | Observed path                                            | outdoor     | Track                     |
 | Completed activity for analysis                          | analysis    | Recording                 |
+| Minutes with measured power in a band of FTP (Z1-Z2 <=75%, Z4+ >90%, Z5+ >105%) | analysis | Zone minutes |
+| Athlete's 0-10 (CR-10) rating of a whole saved session   | analysis    | Session RPE               |
+| Daily 1-7 sleep, fatigue, stress and soreness self-report | analysis   | Hooper wellness check-in  |
+| Athlete's statement that every session since a date is recorded here | analysis | Recording coverage |
 | Versioned schedule for one goal event                    | coaching    | Plan                      |
 | Training purpose such as base, build, peak, taper or recovery | coaching | Phase                  |
 | Up-to-seven-day block of planned sessions and load       | coaching    | Microcycle                |

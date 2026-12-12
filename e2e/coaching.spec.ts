@@ -2,8 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Seed one past planned session plus today's session to exercise explicit confirmation. */
-async function seedPlans(page: Page, highZone = false) {
-	await page.evaluate(async (highZone) => {
+async function seedPlans(page: Page, highZone = false, hardToday = highZone) {
+	await page.evaluate(async ([highZone, hardToday]) => {
 		const openRequest = indexedDB.open('tmw');
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			openRequest.onsuccess = () => resolve(openRequest.result);
@@ -73,7 +73,7 @@ async function seedPlans(page: Page, highZone = false) {
 									phase: 'base',
 									workoutId: 'easy-30',
 									minutes: 30,
-									intensity: highZone ? 'hard' : 'easy',
+									intensity: hardToday ? 'hard' : 'easy',
 									estimatedTss: null,
 									appliedRules: []
 								}
@@ -126,7 +126,7 @@ async function seedPlans(page: Page, highZone = false) {
 			tx.onabort = () => reject(tx.error);
 		});
 		db.close();
-	}, highZone);
+	}, [highZone, hardToday]);
 }
 
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
@@ -198,6 +198,50 @@ test('reviews measured training load without confirming a missed session', async
 	await expect(page.getByText('Plan reviewed', { exact: true })).toBeVisible();
 });
 
+test('a sore wellness check-in withholds today’s hard session and the history says why', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.clock.setFixedTime(new Date('2026-12-12T07:00:00Z'));
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedPlans(page, false, true);
+	await page.reload();
+
+	await expect(page.getByText('Ride · hard session, planned')).toBeVisible();
+	const wellness = page.getByRole('region', { name: 'How do you feel today?' });
+	await expect(wellness.getByRole('button', { name: 'Save check-in' })).toBeDisabled();
+	await wellness
+		.getByRole('group', { name: 'How sore are your muscles?' })
+		.getByRole('radio', { name: '6 of 7' })
+		.check();
+	await wellness.getByRole('button', { name: 'Save check-in' }).click();
+	await expect(wellness.getByRole('status')).toHaveText(
+		'Check-in saved. Coach rechecked today’s session.'
+	);
+	await expect(page.getByText('Ride · hard session, withheld')).toBeVisible();
+	await expect(page.getByText(/automatic-evidence-check/).first()).toBeVisible();
+	await expect(page.getByText(/guardrail-soreness:/).first()).toBeVisible();
+
+	const coverage = page.getByRole('region', { name: 'Complete recording history' });
+	await expect(coverage.getByText('No statement yet.', { exact: false })).toBeVisible();
+	await coverage.getByLabel('Recording everything since').fill('2026-12-01');
+	await coverage.getByRole('checkbox', { name: /every training session I’ve done is recorded in this app/ }).check();
+	await coverage.getByRole('button', { name: 'Save statement' }).click();
+	await expect(coverage.getByText('Statement saved. Coach rechecked your plan.')).toBeVisible();
+
+	await page.reload();
+	await expect(
+		page
+			.getByRole('group', { name: 'How sore are your muscles?' })
+			.getByRole('radio', { name: '6 of 7' })
+	).toBeChecked();
+	await expect(
+		page.getByRole('region', { name: 'Complete recording history' }).getByText('2026-12-01')
+	).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
 /** Start from a fresh database, exercise the worker-backed planner, and verify the saved audit after reload. */
 test('creates a conservative cycling plan without seeded history', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
@@ -261,6 +305,58 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 	await page.getByText('Preview a cycling ramp test', { exact: true }).click();
 	await expect(page.getByLabel('Known FTP (W)')).toHaveValue('');
 	await expect(steps).toHaveCount(0);
+});
+
+test('previews FTP only for an explicitly selected test effort on a saved ride', async ({ page }) => {
+	await page.goto('/activity/test-effort');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		const ride = {
+			id: 'test-effort',
+			sport: 'ride',
+			performance: {
+				tss: null,
+				loadMethod: 'none',
+				powerCurve: [{ seconds: 600, value: 280 }, { seconds: 1200, value: 240 }]
+			}
+		};
+		recordings.put(ride);
+		recordings.put({ ...ride, id: 'simulated-effort', simulated: true });
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await page.getByText('Estimate FTP from this ride', { exact: true }).click();
+	const effort = page.getByRole('combobox', { name: 'Test effort', exact: true });
+	await expect(effort).toHaveValue('');
+	await expect(page.getByText('Estimated FTP:', { exact: false })).toHaveCount(0);
+	await effort.selectOption('twenty-minute');
+	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Estimated FTP:' })).toContainText('228 W');
+	await effort.selectOption('eight-minute');
+	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'FTP estimate:' })).toContainText('--');
+	const effortRating = page.getByRole('region', { name: 'How hard was this session?' });
+	await expect(effortRating.getByText('Saved rating: --')).toBeVisible();
+	await effortRating.getByRole('radio', { name: '7, Very hard' }).check();
+	await effortRating.getByRole('button', { name: 'Save rating' }).click();
+	await expect(effortRating.getByText('Rating saved.', { exact: false })).toBeVisible();
+	await page.reload();
+	await expect(effortRating.getByText('Saved rating: 7')).toBeVisible();
+	await page.goto('/activity/simulated-effort');
+	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
+	await expect(page.getByText('Estimate FTP from this ride', { exact: true })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'How hard was this session?' })).toHaveCount(0);
 });
 
 test('records the recommended session and shows completion with its review after reload', async ({

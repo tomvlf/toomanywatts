@@ -56,7 +56,7 @@ export async function saveRecorded(
 	try {
 		const result = await compute({ sport: session.sport, registry, samples, thresholds });
 		if (!result.ok) return result;
-		const { tss, loadMethod } = result.value;
+		const { tss, loadMethod, zoneMinutes } = result.value;
 		// Store the calibration and actual load method together so later settings do not
 		// silently change the meaning of this result. Paused or missed ticks add no time.
 		const recording: Recording = {
@@ -71,6 +71,11 @@ export async function saveRecorded(
 			thresholds,
 			tss,
 			loadMethod,
+			// Without FTP and measured power the zones are unknown, not zero minutes.
+			zoneMinutesTotal: zoneMinutes?.total ?? null,
+			z1z2Minutes: zoneMinutes?.z1z2 ?? null,
+			z4plusMinutes: zoneMinutes?.z4plus ?? null,
+			z5plusMinutes: zoneMinutes?.z5plus ?? null,
 			performance: result.value
 		};
 		const track = session.trackId

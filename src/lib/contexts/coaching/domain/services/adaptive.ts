@@ -11,6 +11,7 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp } from './dates';
+import { durationDeviation } from './session-duration';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
 /** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
@@ -69,7 +70,10 @@ function validate(input: AdaptivePlanInput): string | null {
 		!Array.isArray(input.evidence.recordings) ||
 		!Array.isArray(input.evidence.wellness) ||
 		typeof input.evidence.recordingsComplete !== 'boolean' ||
-		typeof input.evidence.wellnessComplete !== 'boolean'
+		typeof input.evidence.wellnessComplete !== 'boolean' ||
+		(input.evidence.recordingsCompleteFrom !== undefined &&
+			input.evidence.recordingsCompleteFrom !== null &&
+			!Number.isFinite(input.evidence.recordingsCompleteFrom))
 	)
 		return 'Adaptation evidence must include recording and wellness arrays with explicit coverage.';
 	const recordings = input.evidence.recordings;
@@ -189,6 +193,12 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const todayStart = dateTimestamp(today)!;
 	const unavailableRules: AppliedRule[] = [];
 	const appliedRules: AppliedRule[] = [];
+	// A coverage start lets windows inside it run while older windows stay unknown.
+	const coveredFrom = (start: number | null): boolean =>
+		start !== null &&
+		(evidence.recordingsComplete ||
+			(typeof evidence.recordingsCompleteFrom === 'number' &&
+				start >= evidence.recordingsCompleteFrom));
 	const missedSessionIds = [...input.confirmedMissedSessionIds].sort();
 	// Recordings outside this plan can still affect load checks. Only a matching
 	// session ID creates an association, and its sport must agree.
@@ -248,22 +258,9 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		const recording = evidence.recordings.find(
 			(item) => item.plannedSessionId === session.id && session.status === 'planned'
 		);
-		if (!recording || recording.durationMinutes === null) continue;
-		if (recording.durationMinutes < session.minutes) {
-			appliedRules.push(
-				rule(
-					'session-short',
-					`Recorded duration for ${session.id} was shorter than planned; do not add make-up duration.`
-				)
-			);
-		} else if (recording.durationMinutes > session.minutes) {
-			appliedRules.push(
-				rule(
-					'session-over',
-					`Recorded duration for ${session.id} exceeded planned duration; preserve recovery and evaluate measured load before adding any work.`
-				)
-			);
-		}
+		if (!recording) continue;
+		const deviation = durationDeviation(session.id, session.minutes, recording.durationMinutes);
+		if (deviation) appliedRules.push(deviation);
 	}
 	for (const id of missedSessionIds) {
 		if (changed.has(id))
@@ -385,14 +382,15 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		recordingWindow(yesterdayStart, todayStart - 1),
 		yesterday
 	);
-	if (!evidence.recordingsComplete || daily.incomplete) {
+	const yesterdayCovered = coveredFrom(yesterdayStart);
+	if (!yesterdayCovered || daily.incomplete) {
 		unavailable(
 			'guardrail-yesterday-hard-unavailable',
 			'Yesterday’s comparison needs complete recording coverage and compatible measured and planned load for each sport.'
 		);
 	}
 	// Independent branches allow a known breach and another sport's evidence gap to coexist.
-	if (evidence.recordingsComplete && daily.breaches.length) {
+	if (yesterdayCovered && daily.breaches.length) {
 		keepTodayEasy(
 			'guardrail-yesterday-hard',
 			`Yesterday’s ${daily.breaches.join(', ')} exceeded 1.5 times the greater of planned daily load and the phase daily average; keep today easy.`
@@ -423,7 +421,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		lastMeasuredAt = span.lastAt;
 	}
 	measuredSeconds = Math.max(measuredSeconds, longestSpanSeconds);
-	const z5Plus = evidence.recordingsComplete
+	const z5Plus = coveredFrom(last48Start)
 		? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
 		: null;
 	if (measuredSeconds >= 25 * 60) {
@@ -448,8 +446,9 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const sevenDayThrough = todayStart - 1;
 	const recent = recordingWindow(sevenDayStart, sevenDayThrough);
 	const targets = plan.polarizationTargets;
+	const sevenDaysCovered = coveredFrom(sevenDayStart);
 	const zoneTotals =
-		evidence.recordingsComplete &&
+		sevenDaysCovered &&
 		recent.every(
 			(item) =>
 				item.zoneMinutesTotal !== null && item.z1z2Minutes !== null && item.z4plusMinutes !== null
@@ -460,7 +459,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 					z4plus: total(recent.map((item) => item.z4plusMinutes!))
 				}
 			: null;
-	if (!targets || !evidence.recordingsComplete || !zoneTotals || zoneTotals.total === 0) {
+	if (!targets || !sevenDaysCovered || !zoneTotals || zoneTotals.total === 0) {
 		unavailable(
 			'guardrail-polarization-unavailable',
 			'Polarization comparison requires explicit plan targets, complete recording coverage and measured zone totals.'
@@ -492,13 +491,14 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			: null;
 	// Accumulate every cause but apply only one budget cut per evaluation.
 	const weeklyScaleReasons: AppliedRule[] = [];
-	if (!evidence.recordingsComplete || !weekly || weekly.incomplete) {
+	const lastWeekCovered = coveredFrom(lastWeekStart);
+	if (!lastWeekCovered || !weekly || weekly.incomplete) {
 		unavailable(
 			'guardrail-weekly-load-spike-unavailable',
 			'Previous-plan-week comparison requires complete coverage and compatible measured and positive planned load for each sport.'
 		);
 	}
-	if (evidence.recordingsComplete && weekly?.breaches.length) {
+	if (lastWeekCovered && weekly?.breaches.length) {
 		weeklyScaleReasons.push(
 			rule(
 				'guardrail-weekly-load-spike',
@@ -510,13 +510,14 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const fourteenDayStart = todayStart - 14 * DAY;
 	const history = recordingWindow(fourteenDayStart, todayStart - 1);
 	const sports = [...new Set(history.map((recording) => sportId(recording.sport)))].sort();
-	if (!evidence.recordingsComplete || !sports.length)
+	const fourteenDaysCovered = coveredFrom(fourteenDayStart);
+	if (!fourteenDaysCovered || !sports.length)
 		unavailable(
 			'guardrail-training-monotony-unavailable',
 			'Training monotony requires fourteen complete days and positive measured load.'
 		);
 	for (const sport of sports) {
-		if (!evidence.recordingsComplete) break;
+		if (!fourteenDaysCovered) break;
 		const records = history.filter((item) => sportId(item.sport) === sport);
 		// Require one comparable method per sport over all fourteen complete
 		// UTC days. A method change invalidates the affected day's sum.
@@ -709,7 +710,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const threeDayStart = todayStart - 2 * DAY;
 	const threeDayRecordings = recordingWindow(threeDayStart, at);
 	if (
-		!evidence.recordingsComplete ||
+		!coveredFrom(threeDayStart) ||
 		!threeDayRecordings.length ||
 		threeDayRecordings.some((item) => item.sessionRpe === null)
 	) {

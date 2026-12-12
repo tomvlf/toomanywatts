@@ -33,6 +33,24 @@ it('counts only measured, non-overlapping seconds above 105% of entered cycling 
 	expect(computePerformance({ ...ride, sport: 'run' })).not.toHaveProperty('value.measuredHighZone');
 });
 
+it('buckets measured cycling power seconds by FTP band without counting gaps or duplicates', () => {
+	const watts = [150, 140, 170, 181, 211, 300, null];
+	const ride = {
+		sport: 'ride',
+		thresholds: { ftp: 200 },
+		samples: watts.map((power, i) => ({ ...samples[i], power }))
+	};
+	ride.samples.splice(1, 0, { ...samples[0], at: 500, power: 400 });
+	expect(computePerformance(ride)).toMatchObject({
+		ok: true,
+		value: { zoneMinutes: { total: 6 / 60, z1z2: 2 / 60, z4plus: 3 / 60, z5plus: 2 / 60 } }
+	});
+	expect(computePerformance({ ...ride, thresholds: {} })).not.toHaveProperty('value.zoneMinutes');
+	expect(
+		computePerformance({ ...ride, samples: ride.samples.map((s) => ({ ...s, power: null })) })
+	).not.toHaveProperty('value.zoneMinutes');
+});
+
 it('scores an hour at threshold, chooses grade before HR and compares pace in the right direction', () => {
 	const result = computePerformance(run);
 	expect(result).toMatchObject({
@@ -72,4 +90,22 @@ it('uses measured power only and never uses bike speed for running load', () => 
 	expect(
 		computePerformance({ ...ride, samples: samples.map((s) => ({ ...s, power: 200 })) })
 	).toMatchObject({ value: { tss: 100, loadMethod: 'powerTSS' } });
+});
+
+it('stores an eight-minute cycling effort only when all 480 seconds are continuous', () => {
+	const measured = samples.slice(0, 480).map((sample, i) => ({
+		...sample,
+		power: i < 240 ? 180 : 260
+	}));
+	const ride = { sport: 'ride', thresholds: {}, samples: measured };
+	const complete = computePerformance(ride);
+	if (!complete.ok) throw Error(complete.error);
+	expect(complete.value.powerCurve).toContainEqual({ seconds: 480, value: 220 });
+
+	const gapped = computePerformance({
+		...ride,
+		samples: [...measured.filter((_, i) => i !== 200), { ...samples[480], power: 260 }]
+	});
+	if (!gapped.ok) throw Error(gapped.error);
+	expect(gapped.value.powerCurve?.map(({ seconds }) => seconds)).not.toContain(480);
 });

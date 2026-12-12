@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
-import type { RecordingRepository } from './contexts/analysis/domain/ports';
+import type {
+	RecordingCoverageRepository,
+	RecordingRepository,
+	SessionEffortWriter,
+	WellnessRepository
+} from './contexts/analysis/domain/ports';
+import {
+	RecordWellnessCheckIn,
+	type WellnessAnswers
+} from './contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
+import { DeclareRecordingCoverage } from './contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
+import { RateSessionEffort } from './contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import type { AnalysisRecordingQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
@@ -28,7 +39,7 @@ import { readActivity, readProgress } from './contexts/analysis/application/quer
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/persistence/infrastructure/repositories/training';
 import { sportId } from './shared-kernel/sports';
-import { err, type Result } from './shared-kernel/types';
+import { err, ok, type ID, type Result } from './shared-kernel/types';
 import type { Heatmap } from './contexts/analysis/application/dto';
 /** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
@@ -79,6 +90,8 @@ export interface Container {
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
+	/** Supply athlete-reported wellness, coverage and session effort storage. */
+	bindAthleteInputRepositories(repos: AthleteInputRepositories): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
 	/** Supply storage for session identities, distinct from the recording reader. */
@@ -90,6 +103,11 @@ export interface Container {
 	bus: EventBus;
 	clock: ClockPort;
 }
+export type AthleteInputRepositories = Readonly<{
+	wellness: WellnessRepository;
+	coverage: RecordingCoverageRepository;
+	effort: SessionEffortWriter;
+}>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
 /**
@@ -106,6 +124,7 @@ async function compose() {
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
 		recordingRepository?: RecordingRepository;
+		athleteInputs?: AthleteInputRepositories;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
 		rideSessionRepository?: RideSessionRepository;
 		saveSession?: typeof SaveSession;
@@ -139,6 +158,10 @@ async function compose() {
 		bindRecordingRepository(repo) {
 			bindings.recordingRepository = repo;
 		},
+		/** Keep athlete-reported inputs in Analysis storage, separate from recordings. */
+		bindAthleteInputRepositories(repos) {
+			bindings.athleteInputs = repos;
+		},
 		/** Let Analysis define what Coaching can read rather than handing it raw recordings. */
 		bindAnalysisRecordingQueries(queries) {
 			bindings.analysisRecordingQueries = queries;
@@ -165,10 +188,26 @@ async function compose() {
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
+	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
+	// Coaching receives only Analysis and Workouts application query projections.
+	const adaptationEvidenceQuery =
+		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
+			bindings.recordingRepository,
+			bindings.athleteInputs
+		);
+	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
+	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
+	const adapt = bindings.adaptAfterMissedSessions(
+		bindings.planRepository,
+		adaptationEvidenceReader,
+		workoutCatalog,
+		container.clock,
+		bus
+	);
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
 	bindings.reviewSession(
 		bindings.planRepository,
@@ -177,13 +216,42 @@ async function compose() {
 		),
 		container.clock,
 		bus,
-		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`)
+		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`),
+		async (review) => {
+			try {
+				const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
+				if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
+			} catch (error) {
+				bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
+			}
+		}
 	);
-	// Coaching receives only Analysis and Workouts application query projections.
-	const adaptationEvidenceQuery =
-		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(bindings.recordingRepository);
-	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
-	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
+	const planRepository = bindings.planRepository;
+	/**
+	 * Recheck the newest plan after the athlete adds evidence. A failed check is
+	 * reported separately so the saved input is never presented as lost.
+	 */
+	const recheck = async (evidenceId: ID, explanation: string) => {
+		try {
+			const latest = await planRepository.getLatest();
+			if (!latest.ok) throw Error(latest.error);
+			if (!latest.value) return;
+			const result = await adapt(
+				{ planId: latest.value.id, missedSessionIds: [] },
+				{ evidenceId, explanation }
+			);
+			if (!result.ok) throw Error(result.error);
+		} catch (error) {
+			bus.emit(
+				'pwa:error',
+				`Automatic coaching check failed: ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
+	};
+	const { wellness, coverage, effort } = bindings.athleteInputs;
+	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
+	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
+	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
@@ -199,18 +267,52 @@ async function compose() {
 			undefined,
 			planInWorker
 		),
-		adaptAfterMissedSessions: bindings.adaptAfterMissedSessions(
-			bindings.planRepository,
-			adaptationEvidenceReader,
-			workoutCatalog,
-			container.clock,
-			bus
-		),
+		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),
 		readCoachingAdaptationEvidence: adaptationEvidenceQuery,
-		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus)
+		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus),
+		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
+		readAthleteInputs: async () => {
+			try {
+				const today = new Date(container.clock.now()).toISOString().slice(0, 10);
+				const declared = await coverage.get();
+				if (!declared.ok) return declared;
+				return ok({ wellness: (await wellness.get(today)) ?? null, coverage: declared.value });
+			} catch (error) {
+				return err(`Cannot read athlete inputs: ${String(error)}`);
+			}
+		},
+		checkInWellness: async (answers: WellnessAnswers) => {
+			const saved = await recordWellness(answers);
+			if (saved.ok)
+				await recheck(
+					`wellness:${saved.value.id}:${saved.value.at}`,
+					`Coach checked the plan after the wellness check-in for ${saved.value.id}.`
+				);
+			return saved;
+		},
+		declareRecordingCoverage: async (since: string | null) => {
+			const saved = await declareCoverage(since);
+			if (saved.ok)
+				await recheck(
+					`coverage:${saved.value?.declaredAt ?? container.clock.now()}`,
+					saved.value
+						? `Coach checked the plan after you declared complete recording from ${new Date(saved.value.since).toISOString().slice(0, 10)}.`
+						: 'Coach checked the plan after you withdrew the complete-recording declaration.'
+				);
+			return saved;
+		},
+		rateSessionEffort: async (id: ID, sessionRpe: number | null) => {
+			const saved = await rateEffort(id, sessionRpe);
+			if (saved.ok)
+				await recheck(
+					`rpe:${id}:${container.clock.now()}`,
+					`Coach checked the plan after you rated session effort for activity ${id}.`
+				);
+			return saved;
+		}
 	};
 }
 // Cache the in-flight promise, not just its result: parallel route loads must not subscribe twice.
