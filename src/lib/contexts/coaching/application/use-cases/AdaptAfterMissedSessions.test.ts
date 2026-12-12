@@ -85,6 +85,11 @@ it('saves the adapted plan and reasoning before emitting, then makes the same re
 		Date.parse('2026-01-08T10:00:00Z')
 	);
 	expect(emit).toHaveBeenCalledOnce();
+	const adaptedPlan = await repo.get(generated.value.id);
+	if (!adaptedPlan.ok || !adaptedPlan.value) throw Error('Expected the adapted plan to be saved.');
+	expect(await repo.saveAdapted(adaptedPlan.value, first.value.audit, first.value.audit.fromRevision)).toEqual(
+		ok(false)
+	);
 
 	const second = await adapt(request);
 	expect(second).toEqual(first);

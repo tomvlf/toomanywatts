@@ -42,6 +42,8 @@ const plan: PlanDto = {
 	phase: 'base',
 	periodization: 'linear',
 	volumeTier: 'low',
+	availability: [],
+	polarizationTargets: null,
 	evidence: {
 		asOf: null,
 		sufficiency: 'missing',

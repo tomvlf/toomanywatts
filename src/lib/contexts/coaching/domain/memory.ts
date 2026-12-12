@@ -56,8 +56,6 @@ export class MemoryPlanRepository implements PlanRepository {
 	): Promise<Result<boolean>> {
 		const current = this.plans.get(plan.id);
 		if (!current) return err(`Plan ${plan.id} does not exist.`);
-		if (current.revision !== expectedRevision)
-			return err(`Plan ${plan.id} changed before adaptation could be saved.`);
 		if (
 			audit.planId !== plan.id ||
 			audit.fromRevision !== expectedRevision ||
@@ -66,6 +64,8 @@ export class MemoryPlanRepository implements PlanRepository {
 		)
 			return err('Adaptation audit does not match the plan revision.');
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		if (current.revision !== expectedRevision)
+			return err(`Plan ${plan.id} changed before adaptation could be saved.`);
 		this.plans.set(plan.id, structuredClone(plan));
 		this.audit.push(structuredClone(audit));
 		return ok(true);

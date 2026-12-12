@@ -22,7 +22,7 @@ Storage quota: the browser's estimated usage and capacity for this origin, not a
 - Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData
 - Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
-Persistence provides typed readers for recordings, tracks, routes, and conversations, and a coaching adapter that inserts the generated plan and its audit entry atomically. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
+Persistence provides typed readers for recordings, tracks, routes, and conversations, and an IndexedDB coaching repository for plans and audit entries. Plan creation and adaptation update the plan and audit in one transaction; decision and review audit writes are idempotent. Audit entries are indexed by plan ID and returned in stable time order. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
 
 ## Do not
 

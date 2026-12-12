@@ -151,16 +151,15 @@ contracts and Riding event fields needed for explicit plan association,
 recording metrics and wellness evidence. Concrete producers and query
 implementations remain pending. Therefore:
 
-- Production repository/catalog bindings and concrete read-only Analysis
-  queries are pending. The ACLs consume only public application query contracts;
-  never call a foreign use case or use a sibling's internals to bypass them.
-- Persist plans in `coaching.plan` and audits in `coaching.audit` in the single
-  `tmw` database once a coordinated persistence PR supplies an atomic storage
-  port and an appended `coaching-NNN` migration. No second database or
-  unversioned object-store creation is permitted.
+- The production IndexedDB `PlanRepository` adapter now persists plans and
+  their audit entries in the single `tmw` database. `coaching-003` adds an
+  indexed audit lookup; generated/adapted writes are atomic and decision/review
+  writes are idempotent. Production catalog and concrete read-only Analysis
+  queries remain pending. The ACLs consume only public application query
+  contracts; never call a foreign use case or use a sibling's internals to
+  bypass them.
 - Keep registration local in `module.ts` once the composition container exposes
-  the approved binding. The scaffold registration is deliberately unchanged;
-  nothing claims successful production persistence.
+  the approved binding. Production composition wiring is still pending.
 - Browser wiring must run planner compute in a lazy worker, outside ride
   main-thread work, and expose audit reasoning in the Today/plan UI. No UI,
   browser flow or e2e test is shipped here while the route remains unwired.
