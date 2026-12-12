@@ -135,20 +135,25 @@ it('holds without persisting, and transforms fixes before they are recorded', as
 		sport: 'run',
 		// The measured 5 m/s would stay moving; the transform forces the auto-pause dwell.
 		transform: (fix) => ({ ...fix, speedMps: 0 }),
+		// Per-fix batches, like the cockpit: every processed point arrives immediately.
+		batchSize: 1,
 		onBatch: (points) => batches.push(points.map((point) => ({ paused: point.paused })))
 	});
 	if (!session.ok) throw Error(session.error);
 	for (let i = 0; i < 6; i++) gateway.send({ ok: true, value: fix(i) });
 	await settle();
-	// The first five fixes flush as one batch; the sixth waits in the buffer.
+	// Five slow seconds complete the dwell; the sixth point is the first paused one.
 	expect(batches).toEqual([
-		[{ paused: false }, { paused: false }, { paused: false }, { paused: false }, { paused: false }]
+		[{ paused: false }],
+		[{ paused: false }],
+		[{ paused: false }],
+		[{ paused: false }],
+		[{ paused: false }],
+		[{ paused: true }]
 	]);
-	// A hold stops the watch, flushes the buffer and closes the segment, storing nothing.
+	// A hold stops the watch and closes the segment without storing a paused track.
 	expect(await session.value.hold()).toEqual({ ok: true, value: undefined });
 	expect(gateway.running()).toBe(false);
-	// The flushed sixth fix completed the 5 s auto-pause dwell the transform forced.
-	expect(batches[1]).toEqual([{ paused: true }]);
 	expect(await tracks.get('track')).toBeUndefined();
 	expect(events).toEqual(['TrackStarted:track', 'TrackPaused:track']);
 });

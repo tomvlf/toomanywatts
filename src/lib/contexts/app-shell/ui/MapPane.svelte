@@ -26,8 +26,9 @@
 	} = $props();
 
 	let container: HTMLDivElement;
-	let map: LeafletMap | undefined;
-	let leaflet: typeof import('leaflet') | undefined;
+	// Reactive so the redraw effect runs again once the lazy chunk has loaded the map.
+	let map = $state<LeafletMap | undefined>();
+	let leaflet = $state<typeof import('leaflet') | undefined>();
 	let trackLine: Polyline | undefined;
 	let routeLine: Polyline | undefined;
 	let dot: CircleMarker | undefined;

@@ -21,6 +21,8 @@ export type StartInput = {
 	highAccuracy?: boolean;
 	/** Live UI notification after every processed batch. */
 	onChange?: (live: LiveTrack) => void;
+	/** Smaller batches trade worker messages for fresher points; the cockpit passes 1. */
+	batchSize?: number;
 	/** Last chance to enrich each raw fix before it is recorded, e.g. sensor speed. */
 	transform?: (fix: GeoFix) => GeoFix;
 	/** Delivery of each processed batch's points, e.g. a cockpit's sample buffer. */
@@ -49,7 +51,8 @@ export const StartOutdoorTracking =
 		const baseRecorder = RecordTrackPoint({
 			processor: deps.processor,
 			sport: sport.value.id,
-			...(input.registry && { registry: input.registry })
+			...(input.registry && { registry: input.registry }),
+			...(input.batchSize && { batchSize: input.batchSize })
 		});
 		// A flush from pause or save must deliver its points too, or the last buffered
 		// fixes of the session would never reach a cockpit's sample buffer.
