@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { decodePolyline, encodePolyline } from '$lib/formats/polyline';
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	EncodedRouteSegment,
 	EncodedSegment,

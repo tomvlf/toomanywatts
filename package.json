@@ -66,6 +66,7 @@
 		"@tmcw/togeojson": "7.1.4",
 		"@xmldom/xmldom": "0.9.12",
 		"browser-fs-access": "^0.39.0",
+		"downsample-lttb": "^0.0.1",
 		"fflate": "^0.8.4",
 		"fit-file-parser": "6.2.12",
 		"idb": "^8.0.4",

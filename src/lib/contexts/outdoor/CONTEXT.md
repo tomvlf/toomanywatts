@@ -17,8 +17,8 @@ altitude. Grade is rise/run over measured 10-30 m spans. LocationGateway starts 
 worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported
-- Use cases (including planned): StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ImportGpxRoute PlanRoute ListTracks GetTrack
-- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository
+- Use cases: CheckLocation ImportGpxRoute PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
+- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter
 
 ## Do not
 

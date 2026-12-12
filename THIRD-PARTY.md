@@ -52,13 +52,15 @@ copied.
 | [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/wcps/`, `src/ble/web-ble.js`, `test/ble/wcps.test.js` | WCPS characteristic UUID, reply shape, grade byte traces | `__fixtures__/wcps.json` |
 | [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/tacxneo2/tacxneo2.cpp` | FE-C tunnel UUIDs, page 49 (ERG) and page 51 (grade) frame layouts | `src/lib/contexts/devices/infrastructure/acl/fec.ts`, `gateways/ble/fec.ts` |
 | [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js` | ANT message framing, page 48 resistance scaling, page 16 byte trace | `__fixtures__/fec.json` |
+| [pingec/downsample-lttb](https://github.com/pingec/downsample-lttb) | MIT | `e6473596fbd969f3afb0f457cc4790b0a9b42790` | npm package `downsample-lttb@0.0.1` | Largest-Triangle-Three-Buckets display downsampling (Steinarsson's algorithm) | `src/lib/contexts/outdoor/application/queries/display-path.ts` |
+| [YusufEminoglu/trackclean_sdk](https://github.com/YusufEminoglu/trackclean_sdk) | MIT | `7219e6fb5302e5bcada5f04c664be2f5500fb386` | `tests/test_track_clean.py` (`test_remove_outliers_spike_and_burst`, `test_remove_outliers_teleport_and_bad_first_point`), `src/trackclean/modes.py` | Kinematic gate on implied speed with a sigma-noise allowance; spike bursts dropped; persistent displacement treated as a teleport that re-anchors instead of bridging; ported as streaming scenarios | `src/lib/contexts/outdoor/domain/tracking.ts`, `tracking.test.ts` |
 
 The coaching context records its own provenance in
 [src/lib/contexts/coaching/THIRD-PARTY.md](src/lib/contexts/coaching/THIRD-PARTY.md).
 
 ## Dependency licenses
 
-All 38 direct dependencies, checked against the npm registry (2026-12-12). Every one is
+All 39 direct dependencies, checked against the npm registry (2026-12-12). Every one is
 permissive; nothing copyleft is bundled or built into the shipped app.
 
 | Package | Kind | License (SPDX) |
@@ -71,6 +73,7 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | idb | runtime | ISC |
 | leaflet | runtime | BSD-2-Clause |
 | uplot | runtime | MIT |
+| downsample-lttb | runtime | MIT |
 | zod | runtime | MIT |
 | @eslint/js | dev | MIT |
 | @playwright/test | dev | Apache-2.0 |

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok } from '$lib/shared-kernel/types';
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { StoredTrack, Track } from '../../domain/model';
 import type { TrackRepository } from '../../domain/ports';

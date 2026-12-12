@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { tracker, type TrackBatch, type TrackRequest } from '../../domain/tracking';
+import { tracker, type TrackRequest } from '../../domain/tracking';
 import { haversineMetres } from '../../domain/services/distance';
 import type { SegmentRollup } from '../../domain/services/rollup';
 import type { GeoFix, TrackPoint } from '../../domain/model';
@@ -18,7 +18,8 @@ function accumulate(points: readonly TrackPoint[]): SegmentRollup {
 	for (const point of points) {
 		if (point.split || !lastPoint) {
 			segment = { distance: 0, elevationGain: 0, movingTime: 0 };
-		} else {
+		} else if (!point.paused) {
+			// Paused fixes contribute nothing: standing still must not add jitter distance or gain.
 			segment = {
 				distance: segment.distance + haversineMetres(lastPoint, point),
 				elevationGain:
@@ -26,9 +27,7 @@ function accumulate(points: readonly TrackPoint[]): SegmentRollup {
 					(lastPoint.elevation !== null && point.elevation !== null
 						? Math.max(0, point.elevation - lastPoint.elevation)
 						: 0),
-				movingTime:
-					segment.movingTime +
-					(point.paused || point.at <= lastPoint.at ? 0 : point.at - lastPoint.at)
+				movingTime: segment.movingTime + (point.at <= lastPoint.at ? 0 : point.at - lastPoint.at)
 			};
 		}
 		lastPoint = point;

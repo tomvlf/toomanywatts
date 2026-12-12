@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import { EventBus } from '$lib/shared-kernel/events';
+import { fixedClock } from '$lib/shared-kernel/types';
+import { fakeLocationGateway, fakeTrackProcessor, memoryTrackRepository } from '../../domain/ports';
+import { StartOutdoorTracking } from './StartOutdoorTracking';
+
+const fix = (second: number, speedMps: number | null = 5) => ({
+	at: second * 1000,
+	lat: 51,
+	lng: 4 + second / 10000,
+	elevation: 10 as number | null,
+	accuracy: 5 as number | null,
+	speedMps
+});
+
+function harness() {
+	const gateway = fakeLocationGateway();
+	const tracks = memoryTrackRepository();
+	const bus = new EventBus();
+	const events: string[] = [];
+	for (const key of [
+		'TrackStarted',
+		'TrackSegmentBuffered',
+		'TrackPaused',
+		'TrackResumed',
+		'TrackSaved'
+	] as const)
+		bus.on(key, ({ id }) => events.push(`${key}:${id}`));
+	const start = StartOutdoorTracking({
+		gateway,
+		processor: fakeTrackProcessor(),
+		tracks,
+		clock: fixedClock(1000),
+		bus
+	});
+	return { gateway, tracks, bus, events, start };
+}
+
+/** Let the session's fire-and-forget intake finish its pending microtasks. */
+const settle = async () => {
+	for (let i = 0; i < 6; i++) await Promise.resolve();
+};
+
+it('starts on explicit request, records buffered fixes and saves a decoded track', async () => {
+	const { gateway, tracks, events, start } = harness();
+	const updates: unknown[] = [];
+	const session = await start({
+		id: 'track',
+		sport: 'ride',
+		onChange: (live) => updates.push(live),
+		onError: (message) => events.push(message)
+	});
+	if (!session.ok) throw Error(session.error);
+	expect(gateway.running()).toBe(true);
+	expect(events).toEqual(['TrackStarted:track']);
+	for (let i = 0; i < 7; i++) gateway.send({ ok: true, value: fix(i) });
+	// A fix error reaches the UI without stopping the session.
+	gateway.send({ ok: false, error: 'GPS timed out.' });
+	expect(events).toContain('GPS timed out.');
+	expect(session.value.live().fixes).toBe(7);
+	const saved = await session.value.save();
+	expect(saved.ok && saved.value.status).toBe('saved');
+	expect(saved.ok && saved.value.segments[0].points).toHaveLength(7);
+	// Saving stops the watch and persists exactly one track row.
+	expect(gateway.running()).toBe(false);
+	expect(await tracks.list()).toHaveLength(1);
+	expect(events).toEqual([
+		'TrackStarted:track',
+		'GPS timed out.',
+		'TrackSegmentBuffered:track',
+		'TrackSaved:track'
+	]);
+});
+
+it('pauses and resumes with a fresh segment, persisting the paused track', async () => {
+	const { gateway, tracks, events, start } = harness();
+	const session = await start({ id: 'track', sport: 'run' });
+	if (!session.ok) throw Error(session.error);
+	for (let i = 0; i < 5; i++) gateway.send({ ok: true, value: fix(i) });
+	expect(await session.value.pause()).toEqual({ ok: true, value: undefined });
+	expect(gateway.running()).toBe(false);
+	const stored = await tracks.get('track');
+	expect(stored?.status).toBe('paused');
+	expect(stored?.segments).toHaveLength(1);
+	// Resume opens a new segment; the paused one stays closed.
+	expect(await session.value.resume()).toEqual({ ok: true, value: undefined });
+	expect(gateway.running()).toBe(true);
+	for (let i = 5; i < 10; i++) gateway.send({ ok: true, value: fix(i) });
+	await settle();
+	const snapshot = session.value.snapshot();
+	expect(snapshot.status).toBe('recording');
+	expect(snapshot.segments).toHaveLength(2);
+	expect(events).toEqual([
+		'TrackStarted:track',
+		'TrackSegmentBuffered:track',
+		'TrackPaused:track',
+		'TrackResumed:track'
+	]);
+});
+
+it('refuses to save without a single fix and reports a denied watch start', async () => {
+	const refusing = fakeLocationGateway();
+	// A watch start that never succeeds (permission denied) leaves no session behind.
+	refusing.stop();
+	const denied = await StartOutdoorTracking({
+		gateway: { ...refusing, start: () => ({ ok: false as const, error: 'Permission denied.' }) },
+		processor: fakeTrackProcessor(),
+		tracks: memoryTrackRepository(),
+		clock: fixedClock(0),
+		bus: new EventBus()
+	})({ id: 'track', sport: 'ride' });
+	expect(denied).toEqual({ ok: false, error: 'Permission denied.' });
+	const { start } = harness();
+	const session = await start({ id: 'track', sport: 'ride' });
+	if (!session.ok) throw Error(session.error);
+	const saved = await session.value.save();
+	expect(saved.ok).toBe(false);
+	if (!saved.ok) expect(saved.error).toContain('No GPS fixes recorded');
+});
+
+it('rejects unsupported sports before requesting any permission', async () => {
+	const { gateway, start } = harness();
+	expect((await start({ id: 'x', sport: 'missing' })).ok).toBe(false);
+	// A registered sport without GPS support must not open a watch either.
+	expect((await start({ id: 'x', sport: 'swim' })).ok).toBe(false);
+	expect(gateway.running()).toBe(false);
+});

@@ -20,10 +20,13 @@ export function rollup(points: readonly TrackPoint[]): SegmentRollup {
 	let previous: TrackPoint | undefined;
 	for (const point of points) {
 		if (previous) {
-			distance += haversineMetres(previous, point);
-			if (previous.elevation !== null && point.elevation !== null)
-				elevationGain += Math.max(0, point.elevation - previous.elevation);
-			if (!point.paused && point.at > previous.at) movingTime += point.at - previous.at;
+			// Paused fixes contribute nothing: standing still must not add jitter distance or gain.
+			if (!point.paused) {
+				distance += haversineMetres(previous, point);
+				if (previous.elevation !== null && point.elevation !== null)
+					elevationGain += Math.max(0, point.elevation - previous.elevation);
+				if (point.at > previous.at) movingTime += point.at - previous.at;
+			}
 		}
 		previous = point;
 	}

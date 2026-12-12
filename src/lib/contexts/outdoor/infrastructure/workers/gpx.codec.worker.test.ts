@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { ok } from '$lib/shared-kernel/types';
 import { zipEntries } from '$lib/formats/zip';
 import type { GpxRequest } from './gpx.codec.worker';
 
@@ -11,10 +10,7 @@ const GPX =
 	'</trkseg></trk></gpx>';
 
 /** Fresh module state per test: the worker binds its handler on import. */
-async function load(scope: {
-	postMessage: ReturnType<typeof vi.fn>;
-	onmessage: (event: MessageEvent<GpxRequest>) => void;
-}) {
+async function load() {
 	vi.resetModules();
 	await import('./gpx.codec.worker');
 }
@@ -23,7 +19,7 @@ it('parses one GPX document', async () => {
 	const scope = { postMessage: vi.fn(), onmessage: (_: MessageEvent<GpxRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await load(scope);
+		await load();
 		scope.onmessage(new MessageEvent('message', { data: { xml: GPX } }));
 		expect(scope.postMessage.mock.calls[0][0]).toMatchObject({
 			ok: true,
@@ -47,7 +43,7 @@ it('imports the single GPX file inside a Strava-style archive', async () => {
 	const scope = { postMessage: vi.fn(), onmessage: (_: MessageEvent<GpxRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await load(scope);
+		await load();
 		const zip = zipEntries(new Map([['activities/ride.gpx', new TextEncoder().encode(GPX)]]));
 		scope.onmessage(new MessageEvent('message', { data: { zip } }));
 		expect(scope.postMessage.mock.calls[0][0]).toMatchObject({
@@ -63,7 +59,7 @@ it('rejects archives without or with multiple GPX files, and corrupt documents',
 	const scope = { postMessage: vi.fn(), onmessage: (_: MessageEvent<GpxRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await load(scope);
+		await load();
 		scope.onmessage(
 			new MessageEvent('message', {
 				data: { zip: zipEntries(new Map([['activities/ride.fit', new Uint8Array()]])) }

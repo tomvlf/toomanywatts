@@ -13,10 +13,7 @@ const fix = (second: number, speedMps: number | null = 0.1) => ({
 });
 
 /** Fresh module state per test: the worker retains batch, downsample and rollup state. */
-async function loadWorker(scope: {
-	postMessage: ReturnType<typeof vi.fn>;
-	onmessage: (event: MessageEvent<TrackRequest>) => void;
-}) {
+async function loadWorker() {
 	vi.resetModules();
 	await import('./track.worker');
 }
@@ -27,7 +24,7 @@ it('uses the transferred sport threshold over successive worker messages', async
 	const scope = { postMessage: vi.fn(), onmessage: (_event: MessageEvent<TrackRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await loadWorker(scope);
+		await loadWorker();
 		for (let i = 0; i < 6; i++) {
 			const data = {
 				sport: 'walk',
@@ -51,7 +48,7 @@ it('downsamples bursts to one fix per 900 ms and accumulates the segment rollup'
 	const scope = { postMessage: vi.fn(), onmessage: (_event: MessageEvent<TrackRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await loadWorker(scope);
+		await loadWorker();
 		// A 20 Hz burst inside one second collapses to its first fix.
 		scope.onmessage(
 			new MessageEvent('message', {
@@ -74,7 +71,7 @@ it('restarts the rollup at a marked teleport split', async () => {
 	const scope = { postMessage: vi.fn(), onmessage: (_event: MessageEvent<TrackRequest>) => {} };
 	vi.stubGlobal('self', scope);
 	try {
-		await loadWorker(scope);
+		await loadWorker();
 		scope.onmessage(new MessageEvent('message', { data: { sport: 'ride', fixes: [fix(0, 5)] } }));
 		// A 500 km jump in one second: violation one, dropped.
 		scope.onmessage(

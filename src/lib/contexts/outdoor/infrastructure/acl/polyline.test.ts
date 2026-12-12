@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { err } from '$lib/shared-kernel/types';
 import type {
 	Track,
 	TrackPoint,

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import type { GeoFix, Route, Track } from './model';
+import type { GeoFix, Route, RouteDraft, Track } from './model';
+import { tracker } from './tracking';
+import { haversineMetres } from './services/distance';
+import type { SegmentRollup } from './services/rollup';
 import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
@@ -53,6 +56,47 @@ export interface RouteRepository extends Reader<Route> {
 	save(route: Route): Promise<Result<void>>;
 }
 
+/** One queued GPX text or Strava archive import, parsed off the main thread. */
+export interface RouteImporter {
+	/** Corrupt or ambiguous input is an honest error, never an empty path. */
+	import(request: GpxImport): Promise<Result<RouteDraft>>;
+}
+export type GpxImport = { xml: string } | { zip: Uint8Array };
+
+/** In-memory track storage for tests and offline flows. */
+export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepository {
+	let tracks = [...initial];
+	return {
+		async list() {
+			return [...tracks];
+		},
+		async get(id) {
+			return tracks.find((track) => track.id === id);
+		},
+		async save(track) {
+			tracks = [...tracks.filter((item) => item.id !== track.id), track];
+			return ok(undefined);
+		}
+	};
+}
+
+/** In-memory route storage for tests and offline flows. */
+export function memoryRouteRepository(initial: readonly Route[] = []): RouteRepository {
+	let routes = [...initial];
+	return {
+		async list() {
+			return [...routes];
+		},
+		async get(id) {
+			return routes.find((route) => route.id === id);
+		},
+		async save(route) {
+			routes = [...routes.filter((item) => item.id !== route.id), route];
+			return ok(undefined);
+		}
+	};
+}
+
 /**
  * Scripted gateway for tests and offline flows: a fixed locate outcome plus fixes pushed
  * by the test. Unscripted locate reports missing data instead of inventing a position.
@@ -81,6 +125,38 @@ export function fakeLocationGateway(script: { locate?: Result<LatLng> } = {}): L
 		},
 		running() {
 			return listener !== undefined;
+		}
+	};
+}
+
+/**
+ * In-memory fix processor for tests: same batch contract as the worker adapter, with the
+ * tracker and the segment rollup running on the caller's thread instead of a worker.
+ */
+export function fakeTrackProcessor(): TrackProcessor {
+	const processBatch = tracker();
+	let last: TrackBatch['points'][number] | undefined;
+	let rollup: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
+	return {
+		async process(request) {
+			const result = processBatch(request);
+			if (!result.ok) return result;
+			for (const point of result.value) {
+				if (point.split || !last) rollup = { distance: 0, elevationGain: 0, movingTime: 0 };
+				else if (!point.paused) {
+					rollup = {
+						distance: rollup.distance + haversineMetres(last, point),
+						elevationGain:
+							rollup.elevationGain +
+							(last.elevation !== null && point.elevation !== null
+								? Math.max(0, point.elevation - last.elevation)
+								: 0),
+						movingTime: rollup.movingTime + (point.at <= last.at ? 0 : point.at - last.at)
+					};
+				}
+				last = point;
+			}
+			return ok({ points: result.value, rollup });
 		}
 	};
 }

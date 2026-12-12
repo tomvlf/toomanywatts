@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { ClockPort } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import type { LocationGateway, TrackProcessor, TrackRepository } from '../../domain/ports';
+import type { Track } from '../../domain/model';
+import type { LiveTrack, SessionCore, TrackingSession } from '../dto';
+import { RecordTrackPoint } from './RecordTrackPoint';
+import { PauseTracking } from './PauseTracking';
+import { ResumeTracking } from './ResumeTracking';
+import { SaveTrack } from './SaveTrack';
+import '../../domain/events';
+
+/** Start options: one track per explicit user action; GPS permission is requested here. */
+export type StartInput = {
+	id: string;
+	sport: SportId;
+	registry?: SportRegistry;
+	/** High accuracy costs battery; pass it only while navigating a route. */
+	highAccuracy?: boolean;
+	/** Live UI notification after every processed batch. */
+	onChange?: (live: LiveTrack) => void;
+	/** Delivery of fix failures to the UI; the session itself keeps recording. */
+	onError?: (message: string) => void;
+};
+
+/**
+ * Start one outdoor tracking session: validate the sport, open the ~1 Hz watch and feed
+ * buffered fixes to the processor. Nothing is persisted until a segment closes, so a
+ * discarded session leaves no partial record behind.
+ */
+export const StartOutdoorTracking =
+	(deps: {
+		gateway: LocationGateway;
+		processor: TrackProcessor;
+		tracks: TrackRepository;
+		clock: ClockPort;
+		bus: EventBus;
+	}) =>
+	async (input: StartInput): Promise<Result<TrackingSession>> => {
+		const sport = getSport(sportId(input.sport), input.registry);
+		if (!sport.ok) return sport;
+		if (!sport.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
+		const recorder = RecordTrackPoint({
+			processor: deps.processor,
+			sport: sport.value.id,
+			...(input.registry && { registry: input.registry })
+		});
+		const publish = () => input.onChange?.(recorder.live());
+		const core: SessionCore = {
+			head: {
+				id: input.id,
+				sport: sport.value.id,
+				startedAt: deps.clock.now(),
+				status: 'recording'
+			},
+			recorder,
+			receive: (fix) => {
+				if (!fix.ok) {
+					input.onError?.(fix.error);
+					return;
+				}
+				void recorder.record(fix.value).then((batch) => {
+					if (!batch.ok) input.onError?.(batch.error);
+					publish();
+				});
+			},
+			publish,
+			highAccuracy: input.highAccuracy === true
+		};
+		// Permission is requested by this explicit start; a denial keeps the session unstarted.
+		const started = deps.gateway.start(core.receive, { highAccuracy: core.highAccuracy });
+		if (!started.ok) return started;
+		deps.bus.emit('TrackStarted', { id: core.head.id });
+		publish();
+		const commands = {
+			gateway: deps.gateway,
+			tracks: deps.tracks,
+			bus: deps.bus
+		};
+		return ok({
+			pause: () => PauseTracking(commands)(core),
+			resume: () => ResumeTracking(commands)(core),
+			save: () => SaveTrack(commands)(core),
+			discard: () => deps.gateway.stop(),
+			live: () => recorder.live(),
+			snapshot: (): Track => ({ ...core.head, segments: recorder.segments() })
+		});
+	};
