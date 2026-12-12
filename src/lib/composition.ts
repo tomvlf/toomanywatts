@@ -1,4 +1,6 @@
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
+import type { RecordingRepository } from './contexts/analysis/domain/ports';
+import type { AnalysisRecordingQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
@@ -18,6 +20,8 @@ export interface Container {
 	bindWorkouts(repo: WorkoutRepository): void;
 	bindPlanRepository(repo: PlanRepository): void;
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
+	bindRecordingRepository(repo: RecordingRepository): void;
+	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
 	bus: EventBus;
 	clock: ClockPort;
 }
@@ -28,6 +32,8 @@ async function compose() {
 		repo?: WorkoutRepository;
 		planRepository?: PlanRepository;
 		coachOverview?: typeof GetCoachOverview;
+		recordingRepository?: RecordingRepository;
+		analysisRecordingQueries?: AnalysisRecordingQueries;
 	} = {};
 	const container: Container = {
 		bus,
@@ -41,6 +47,12 @@ async function compose() {
 		},
 		bindCoachOverview(factory) {
 			bindings.coachOverview = factory;
+		},
+		bindRecordingRepository(repo) {
+			bindings.recordingRepository = repo;
+		},
+		bindAnalysisRecordingQueries(queries) {
+			bindings.analysisRecordingQueries = queries;
 		}
 	};
 	for (const mod of await Promise.all(Object.values(modules).map((load) => load())))
@@ -48,10 +60,19 @@ async function compose() {
 	if (!bindings.repo) throw Error('Missing workout repository');
 	if (!bindings.planRepository) throw Error('Missing coaching plan repository');
 	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
+	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
+	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
-		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus)
+		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
+			bindings.recordingRepository
+		),
+		readCoachingAdaptationEvidence:
+			bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
+				bindings.recordingRepository
+			)
 	};
 }
 let ready: ReturnType<typeof compose> | undefined;

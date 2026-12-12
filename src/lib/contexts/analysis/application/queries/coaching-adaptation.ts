@@ -1,8 +1,64 @@
-import type { Result } from '$lib/shared-kernel/types';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { RecordingRepository } from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';
 
-/** Returns the complete known adaptation evidence within inclusive UTC millisecond bounds. */
+/** Coverage stays false until ingestion can report completeness. */
 export type ReadCoachingAdaptationEvidence = (
 	from: number,
 	through: number
 ) => Promise<Result<CoachingAdaptationEvidenceDto>>;
+
+export const readCoachingAdaptationEvidence =
+	(repository: RecordingRepository): ReadCoachingAdaptationEvidence =>
+	async (from, through) => {
+		if (!Number.isFinite(from) || !Number.isFinite(through) || from > through)
+			return err('Adaptation evidence bounds must be finite timestamps in ascending order.');
+
+		try {
+			const records = await repository.list();
+			const recordings: CoachingAdaptationEvidenceDto['recordings'][number][] = [];
+			for (const recording of records) {
+				const recordedAt = recording.recordedAt;
+				if (typeof recordedAt !== 'number' || !Number.isFinite(recordedAt)) continue;
+				if (recordedAt < from || recordedAt > through) continue;
+				if (!validMeasurements(recording))
+					return err(`Recording ${recording.id} contains invalid adaptation measurements.`);
+				recordings.push({
+					id: recording.id,
+					recordedAt,
+					plannedSessionId: recording.plannedSessionId ?? null,
+					durationMinutes: recording.durationMinutes ?? null,
+					tss: recording.tss ?? null,
+					zoneMinutesTotal: recording.zoneMinutesTotal ?? null,
+					z1z2Minutes: recording.z1z2Minutes ?? null,
+					z4plusMinutes: recording.z4plusMinutes ?? null,
+					z5plusMinutes: recording.z5plusMinutes ?? null,
+					sessionRpe: recording.sessionRpe ?? null
+				});
+			}
+			return ok({
+				recordings,
+				wellness: [],
+				recordingsComplete: false,
+				wellnessComplete: false
+			});
+		} catch (error) {
+			return err(`Cannot read adaptation evidence from Analysis: ${describeError(error)}`);
+		}
+	};
+
+function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['list']>>[number]) {
+	return [
+		recording.durationMinutes,
+		recording.tss,
+		recording.zoneMinutesTotal,
+		recording.z1z2Minutes,
+		recording.z4plusMinutes,
+		recording.z5plusMinutes,
+		recording.sessionRpe
+	].every((value) => value === undefined || value === null || (Number.isFinite(value) && value >= 0));
+}
+
+function describeError(error: unknown): string {
+	return error instanceof Error && error.message ? error.message : String(error);
+}
