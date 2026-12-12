@@ -26,7 +26,10 @@ export const workoutsCatalogReader = (readCatalog: ReadWorkoutCatalog): WorkoutC
 					sport: item.sport,
 					minutes: item.minutes,
 					intensity: item.trainingIntensity,
-					estimatedTss: item.estimatedTss
+					// Library load is calibrated per sport; an absent method keeps the estimate non-comparable.
+					...(item.loadMethod && { loadMethod: item.loadMethod }),
+					estimatedTss: item.estimatedTss,
+					emphasis: item.emphasis
 				}))
 		);
 	}

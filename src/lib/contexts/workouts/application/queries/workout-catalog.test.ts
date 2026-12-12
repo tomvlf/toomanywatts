@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { memoryReader } from '$lib/shared-kernel/types';
-import type { Workout } from '../../domain/model';
-import { readWorkoutCatalog } from './workout-catalog';
+import type { CatalogEntry, Workout } from '../../domain/model';
+import { memoryLibrary } from '../../domain/memory';
+import { readWorkoutCatalog, readWorkoutCatalogStatus } from './workout-catalog';
 
 /** Represent a workout with explicit author intent rather than inferred target zones. */
 const easyRide: Workout = {
@@ -46,23 +47,38 @@ it('projects stable workout facts without steps or invented load', async () => {
 			{
 				id: 'easy-ride',
 				sport: 'Ride',
+				title: 'Easy ride',
 				minutes: 30,
 				trainingIntensity: 'easy',
-				estimatedTss: null
+				estimatedTss: null,
+				loadMethod: null,
+				difficulty: null,
+				emphasis: null,
+				source: 'local'
 			},
 			{
 				id: 'endurance',
 				sport: 'Ride',
+				title: 'Steady endurance',
 				minutes: 60,
 				trainingIntensity: 'easy',
-				estimatedTss: null
+				estimatedTss: null,
+				loadMethod: null,
+				difficulty: null,
+				emphasis: null,
+				source: 'local'
 			},
 			{
 				id: 'legacy-run',
 				sport: 'Run',
+				title: 'Legacy run',
 				minutes: 20,
 				trainingIntensity: null,
-				estimatedTss: null
+				estimatedTss: null,
+				loadMethod: null,
+				difficulty: null,
+				emphasis: null,
+				source: 'local'
 			}
 		]
 	});
@@ -112,5 +128,49 @@ it('rejects blank IDs and workouts without steps', async () => {
 	expect(await readWithoutSteps()).toEqual({
 		ok: false,
 		error: 'Workout empty-workout has no steps for a catalog duration.'
+	});
+});
+
+const sweetSpot: CatalogEntry = {
+	id: 'library:sweet-spot-4x8',
+	sport: 'ride',
+	title: 'Sweet spot 4x8',
+	category: 'sweetspot',
+	durationMin: 68,
+	tssAtFtp: 67.2,
+	if: 0.77,
+	difficulty: 'moderate',
+	emphasis: 'sweetspot',
+	loadMethod: 'powerTSS',
+	zones: [0, 0, 1920, 0, 0, 0, 0],
+	tags: []
+};
+
+/** Library rows carry calibrated load; moderate work is spaced like hard work. */
+it('merges calibrated library entries after local workouts and lets them replace local copies', async () => {
+	const localCopy: Workout = { ...easyRide, id: sweetSpot.id, name: 'Saved copy' };
+	const read = readWorkoutCatalog(memoryReader([easyRide, localCopy]), memoryLibrary([sweetSpot]));
+	const result = await read();
+	expect(result.ok && result.value.map((item) => item.id)).toEqual(['easy-ride', sweetSpot.id]);
+	expect(result.ok && result.value[1]).toEqual({
+		id: sweetSpot.id,
+		sport: 'ride',
+		title: 'Sweet spot 4x8',
+		minutes: 68,
+		trainingIntensity: 'hard',
+		estimatedTss: 67.2,
+		loadMethod: 'powerTSS',
+		difficulty: 'moderate',
+		emphasis: 'sweetspot',
+		source: 'library'
+	});
+});
+
+/** Offline before the library ever loaded: keep built-ins usable and say the library is missing. */
+it('labels an unreachable library instead of hiding it in an apparently complete list', async () => {
+	const read = readWorkoutCatalogStatus(memoryReader([easyRide]), memoryLibrary([], [], 'offline'));
+	expect(await read()).toMatchObject({
+		ok: true,
+		value: { items: [{ id: 'easy-ride' }], library: { available: false, error: 'offline' } }
 	});
 });

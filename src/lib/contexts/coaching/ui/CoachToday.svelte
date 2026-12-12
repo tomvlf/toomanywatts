@@ -1,14 +1,23 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { loadLabel, sportLabel, type CoachDecision } from '../application/dto';
 
 	// Use the audited UTC date and selection together. A withheld session must not
 	// reappear through a separate calendar lookup in the browser's time zone.
+	// The workout title comes from the app shell by stable ID; Coaching never copies workouts.
 	let {
 		decision,
-		openSession
-	}: { decision: CoachDecision; openSession: (planId: string, sessionId: string) => void } =
-		$props();
+		openSession,
+		workout = null
+	}: {
+		decision: CoachDecision;
+		openSession: (planId: string, sessionId: string) => void;
+		workout?: { id: string; title: string | null; error: string | null } | null;
+	} = $props();
+	const current = $derived(
+		decision.session && workout?.id === decision.session.workoutId ? workout : null
+	);
 </script>
 
 <section class="today" aria-labelledby="today-heading">
@@ -24,7 +33,14 @@
 			{decision.session.minutes} minutes
 			<span>{loadLabel(decision.session.loadMethod)}: {decision.session.estimatedTss ?? '--'}</span>
 		</p>
-		<p class="workout-reference">Workout reference: {decision.session.workoutId}</p>
+		<p class="workout-reference">
+			<a href={resolve('/workout/[id]', { id: decision.session.workoutId })}>
+				{current?.title ?? 'Open the prescribed workout'}
+			</a>
+			{#if current?.error}
+				<small role="status">Workout details unavailable: {current.error}</small>
+			{/if}
+		</p>
 		<button onclick={() => decision.session && openSession(decision.planId, decision.session.id)}>
 			Record planned session
 		</button>
@@ -58,6 +74,12 @@
 		color: #455777;
 		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
+	}
+	.workout-reference a {
+		font-weight: 650;
+	}
+	.workout-reference small {
+		display: block;
 	}
 	.today-date {
 		margin: 0 0 0.3rem;

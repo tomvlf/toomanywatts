@@ -21,5 +21,7 @@ it('never substitutes a different duration or reports invalid saved power as an 
 		ok: true,
 		value: null
 	});
-	expect(PreviewSavedEffortFtp({ ...efforts, eightMinuteWatts: Infinity }, 'eight-minute').ok).toBe(false);
+	expect(PreviewSavedEffortFtp({ ...efforts, eightMinuteWatts: Infinity }, 'eight-minute').ok).toBe(
+		false
+	);
 });

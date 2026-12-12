@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getSport, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
-import type { Workout, WorkoutStep } from '../domain/model';
+import type { Difficulty, Emphasis, Workout, WorkoutStep } from '../domain/model';
 import { validateStep } from '../domain/services/targets';
-export type { Workout, WorkoutStep, StepTarget } from '../domain/model';
+export type {
+	Workout,
+	WorkoutStep,
+	StepTarget,
+	Difficulty,
+	Emphasis,
+	LibraryCategory
+} from '../domain/model';
 
 export type WorkoutDto = Workout & {
 	readonly minutes: number;
@@ -11,13 +18,28 @@ export type WorkoutDto = Workout & {
 	readonly targets: readonly string[];
 };
 
-/** Safe catalog facts for Coaching; steps stay private and unsupported load estimates stay null. */
+/**
+ * Safe catalog facts for Coaching and the library list; steps stay private. Library rows carry
+ * load calibrated at threshold = 100, valid for any athlete because targets are relative.
+ * Local rows have no calibrated load, so their estimate, method and classification stay null.
+ */
 export type WorkoutCatalogItemDto = Readonly<{
 	id: Workout['id'];
 	sport: Workout['sport'];
+	title: string;
 	minutes: number;
 	trainingIntensity: 'easy' | 'hard' | null;
-	estimatedTss: null;
+	estimatedTss: number | null;
+	loadMethod: 'powerTSS' | 'rTSS' | null;
+	difficulty: Difficulty | null;
+	emphasis: Emphasis | null;
+	source: 'local' | 'library';
+}>;
+
+/** Catalog plus whether the generated library could be read, so a local-only list is labelled. */
+export type WorkoutCatalogDto = Readonly<{
+	items: readonly WorkoutCatalogItemDto[];
+	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 
 /**

@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: Apache-2.0
+import FitParser, { type ParsedFit } from 'fit-file-parser';
+import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
+import type { SportId } from '$lib/shared-kernel/sports';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { collectBytes, FORMAT_LIMITS } from './limits';
+
+/** Unix milliseconds, watts, bpm, rpm, m/s, degrees and metres; absent measurements stay null. */
+export interface ActivitySample {
+	at: number;
+	power: number | null;
+	hr: number | null;
+	cadence: number | null;
+	speed: number | null;
+	lat: number | null;
+	lng: number | null;
+	alt: number | null;
+}
+
+export interface ActivityLap {
+	startedAt: number | null;
+	endedAt: number | null;
+}
+
+export interface ParsedActivity {
+	sport: SportId | null;
+	startedAt: number | null;
+	samples: ActivitySample[];
+	laps: ActivityLap[];
+}
+
+const finite = (value: number | undefined): number | null =>
+	value !== undefined && Number.isFinite(value) ? value : null;
+const timestamp = (value: Date | undefined): number | null =>
+	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
+
+function normalize(data: ParsedFit): Result<ParsedActivity> {
+	if ((data.sessions?.length ?? 0) > 1)
+		return err('Multi-session FIT activities must be imported separately.');
+	const session = data.sessions?.[0];
+	const records = data.records ?? [];
+	if (!records.length || records.length > FORMAT_LIMITS.points)
+		return err('FIT needs 1 to 200000 timestamped records.');
+	const samples: ActivitySample[] = [];
+	for (const record of records) {
+		const at = timestamp(record.timestamp);
+		if (at === null) return err('FIT record has no valid timestamp.');
+		const sample: ActivitySample = {
+			at,
+			power: finite(record.power),
+			hr: finite(record.heart_rate),
+			cadence: finite(record.cadence),
+			speed: finite(record.enhanced_speed ?? record.speed),
+			lat: finite(record.position_lat),
+			lng: finite(record.position_long),
+			alt: finite(record.enhanced_altitude ?? record.altitude)
+		};
+		if (
+			(sample.lat !== null && Math.abs(sample.lat) > 90) ||
+			(sample.lng !== null && Math.abs(sample.lng) > 180) ||
+			[sample.power, sample.hr, sample.cadence, sample.speed].some(
+				(value) => value !== null && value < 0
+			) ||
+			(samples.length > 0 && at < samples[samples.length - 1].at)
+		)
+			return err('FIT has invalid measurements or unordered timestamps.');
+		samples.push(sample);
+	}
+	return ok({
+		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,
+		startedAt: timestamp(session?.start_time),
+		samples,
+		laps: (data.laps ?? []).map((lap) => ({
+			startedAt: timestamp(lap.start_time),
+			endedAt: timestamp(lap.timestamp)
+		}))
+	});
+}
+
+export function parseFit(bytes: Uint8Array): Result<ParsedActivity>;
+export function parseFit(input: ReadableStream<Uint8Array>): Promise<Result<ParsedActivity>>;
+export function parseFit(
+	input: Uint8Array | ReadableStream<Uint8Array>
+): Result<ParsedActivity> | Promise<Result<ParsedActivity>> {
+	if (!(input instanceof Uint8Array))
+		return collectBytes(input).then((result) => (result.ok ? parseFit(result.value) : result));
+	if (input.byteLength > FORMAT_LIMITS.inputBytes)
+		return err('FIT exceeds the 16 MiB input limit.');
+	try {
+		let result: Result<ParsedActivity> = err('FIT decoder did not return an activity.');
+		new FitParser({
+			force: false,
+			strict: true,
+			mode: 'list',
+			speedUnit: 'm/s',
+			lengthUnit: 'm'
+		}).parse(new Uint8Array(input).buffer, (error, data) => {
+			result = error || !data ? err(`Invalid FIT: ${error ?? 'no decoded data'}`) : normalize(data);
+		});
+		return result;
+	} catch (error) {
+		return err(`Invalid FIT: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
+
+function field(
+	number: number,
+	baseType: FitBaseType,
+	value: number,
+	size: number
+): FitEncoderField {
+	return { number, baseType, value, size };
+}
+
+function timeField(number: number, at: number): FitEncoderField {
+	if (!Number.isSafeInteger(at) || at % 1000)
+		throw new RangeError('FIT timestamps must be whole Unix seconds in milliseconds.');
+	const value = FitEncoder.toFitTimestamp(new Date(at));
+	if (value === 0xffffffff) throw new RangeError('FIT timestamp is reserved as missing.');
+	return field(number, FitBaseType.Uint32, value, 4);
+}
+
+function measurement(
+	fields: FitEncoderField[],
+	number: number,
+	value: number | null,
+	baseType: FitBaseType,
+	size: number,
+	min: number,
+	max: number,
+	scale = 1,
+	offset = 0
+): void {
+	if (value === null) return;
+	if (!Number.isFinite(value) || value < min || value > max)
+		throw new RangeError(`FIT field ${number} is outside its supported range.`);
+	fields.push(field(number, baseType, Math.round((value + offset) * scale), size));
+}
+
+/** Encode the normalized subset only, not a lossless copy of device/developer metadata. */
+export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
+	try {
+		if (
+			!['ride', 'run'].includes(activity.sport ?? '') ||
+			activity.startedAt === null ||
+			!activity.samples.length ||
+			activity.samples.length > FORMAT_LIMITS.points ||
+			activity.laps.length > FORMAT_LIMITS.points
+		)
+			return err('FIT export needs a ride/run, a start time and 1 to 200000 samples.');
+		const encoder = new FitEncoder();
+		encoder.writeMessage(0, [
+			field(0, FitBaseType.Enum, 4, 1),
+			field(1, FitBaseType.Uint16, 255, 2),
+			timeField(4, activity.startedAt)
+		]);
+		let previous = activity.startedAt;
+		for (const sample of activity.samples) {
+			if (sample.at < previous) return err('FIT samples must follow the activity start in order.');
+			previous = sample.at;
+			const fields = [timeField(253, sample.at)];
+			measurement(fields, 7, sample.power, FitBaseType.Uint16, 2, 0, 65534);
+			measurement(fields, 3, sample.hr, FitBaseType.Uint8, 1, 0, 254);
+			measurement(fields, 4, sample.cadence, FitBaseType.Uint8, 1, 0, 254);
+			measurement(fields, 73, sample.speed, FitBaseType.Uint32, 4, 0, 4294967.294, 1000);
+			measurement(fields, 0, sample.lat, FitBaseType.Sint32, 4, -90, 90, 2 ** 31 / 180);
+			measurement(fields, 1, sample.lng, FitBaseType.Sint32, 4, -180, 179.9999998, 2 ** 31 / 180);
+			measurement(fields, 78, sample.alt, FitBaseType.Uint32, 4, -500, 858992958.8, 5, 500);
+			encoder.writeMessage(20, fields);
+		}
+		for (const lap of activity.laps) {
+			if (
+				lap.startedAt === null ||
+				lap.endedAt === null ||
+				lap.startedAt < activity.startedAt ||
+				lap.endedAt < lap.startedAt ||
+				lap.endedAt > previous
+			)
+				return err('FIT lap needs start/end timestamps inside the activity.');
+			encoder.writeMessage(19, [timeField(2, lap.startedAt), timeField(253, lap.endedAt)]);
+		}
+		encoder.writeMessage(18, [
+			timeField(2, activity.startedAt),
+			timeField(253, previous),
+			field(5, FitBaseType.Enum, activity.sport === 'ride' ? 2 : 1, 1)
+		]);
+		encoder.writeMessage(34, [timeField(253, previous), field(1, FitBaseType.Uint16, 1, 2)]);
+		const bytes = encoder.close();
+		return bytes.length <= FORMAT_LIMITS.inputBytes
+			? ok(bytes)
+			: err('Encoded FIT exceeds the 16 MiB limit.');
+	} catch (error) {
+		return err(`FIT export failed: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}

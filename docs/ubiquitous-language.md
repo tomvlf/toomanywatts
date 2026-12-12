@@ -1,42 +1,51 @@
 # Ubiquitous language
 
-| Term                                                     | Context     | Type                      |
-| -------------------------------------------------------- | ----------- | ------------------------- |
-| Sport: stable, open ID; missing legacy field means ride  | shared-kernel | SportId                 |
-| Descriptor: sport label, units, capabilities and load strategy | shared-kernel | SportDescriptor     |
-| Pace: positive seconds per kilometre displayed as min/km | shared-kernel | Pace                     |
-| Split: elapsed time for a measured distance              | analysis    | Distance effort           |
-| Footpod: running speed and step cadence sensor            | devices     | RSC sensor                |
-| rTSS: estimated running stress relative to threshold pace using measured grade | analysis | LoadStrategy |
-| Decoupling: change in speed/HR (Pa:HR) or power/HR (Pw:HR) between halves | analysis | Performance |
-| Structured exercise prescription                         | workouts    | Workout                   |
-| Indoor or outdoor execution                              | riding      | RideSession               |
-| Measured input (null when not measured)                  | devices     | SensorSample              |
-| Protocol adapter for one sensor or trainer               | devices     | DeviceGateway             |
-| Requested ERG watts, resistance %, slope %, speed km/h or incline % | devices | ControlTarget |
-| Hardware-free scripted trainer                           | devices     | SimulatedTrainerGateway   |
-| Link recovery with escalating delays                     | devices     | Reconnector               |
-| Remembered paired device                                 | devices     | SavedDevice               |
-| Intended path                                            | outdoor     | Route                     |
-| Observed path                                            | outdoor     | Track                     |
-| Completed activity for analysis                          | analysis    | Recording                 |
-| Minutes with measured power in a band of FTP (Z1-Z2 <=75%, Z4+ >90%, Z5+ >105%) | analysis | Zone minutes |
-| Athlete's 0-10 (CR-10) rating of a whole saved session   | analysis    | Session RPE               |
-| Daily 1-7 sleep, fatigue, stress and soreness self-report | analysis   | Hooper wellness check-in  |
-| Athlete's statement that every session since a date is recorded here | analysis | Recording coverage |
-| Versioned schedule for one goal event                    | coaching    | Plan                      |
-| Training purpose such as base, build, peak, taper or recovery | coaching | Phase                  |
-| Up-to-seven-day block of planned sessions and load       | coaching    | Microcycle                |
-| Sport- and method-specific training-load estimate; unknown stays null | coaching | TSS             |
-| Projected increase in volume or known load; not a safety guarantee | coaching | Ramp rate            |
-| Explained software limit, not an injury prediction       | coaching    | Guardrail                 |
-| Auditable recommendation for a plan and date            | coaching    | CoachDecision             |
-| Actual-versus-planned saved-session record               | coaching    | SessionReview             |
-| Selected advisory exchange                               | ai-chat     | Conversation, Message     |
-| Recovery copy                                            | persistence | Snapshot                  |
-| Versioned copy saved to a local file                     | persistence | BackupV3                  |
-| Append-only storage schema change                        | persistence | MigrationRecord           |
-| SHA-256 digest used to verify backup or snapshot bytes   | persistence | Checksum                  |
-| Confirmed removal of all origin-local app data           | persistence | Erase                     |
-| Browser-estimated space used and allowed for this origin | persistence | Storage quota             |
-| Offline registration                                     | app-shell   | ServiceWorkerRegistration |
+| Term                                                                                                                            | Context       | Type                      |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------- |
+| Sport: stable, open ID; missing legacy field means ride                                                                         | shared-kernel | SportId                   |
+| Descriptor: sport label, units, capabilities and load strategy                                                                  | shared-kernel | SportDescriptor           |
+| Pace: positive seconds per kilometre displayed as min/km                                                                        | shared-kernel | Pace                      |
+| Split: elapsed time for a measured distance                                                                                     | analysis      | Distance effort           |
+| Footpod: running speed and step cadence sensor                                                                                  | devices       | RSC sensor                |
+| rTSS: estimated running stress relative to threshold pace using measured grade                                                  | analysis      | LoadStrategy              |
+| Decoupling: change in speed/HR (Pa:HR) or power/HR (Pw:HR) between halves                                                       | analysis      | Performance               |
+| Structured exercise prescription                                                                                                | workouts      | Workout                   |
+| Indoor or outdoor execution                                                                                                     | riding        | RideSession               |
+| Measured input (null when not measured)                                                                                         | devices       | SensorSample              |
+| Protocol adapter for one sensor or trainer                                                                                      | devices       | DeviceGateway             |
+| Requested ERG watts, resistance %, slope %, speed km/h or incline %                                                             | devices       | ControlTarget             |
+| Hardware-free scripted trainer                                                                                                  | devices       | SimulatedTrainerGateway   |
+| Link recovery with escalating delays                                                                                            | devices       | Reconnector               |
+| Remembered paired device                                                                                                        | devices       | SavedDevice               |
+| Intended path                                                                                                                   | outdoor       | Route                     |
+| Unstored imported path, retaining separate segments and nullable metadata                                                       | formats       | RouteDraft                |
+| Normalized FIT activity; Unix ms, SI units, nullable measurements and sport                                                     | formats       | ParsedActivity            |
+| Pure local file codecs, consumed by context ACLs or codec workers                                                               | formats       | Formats                   |
+| Structured workout document (SweatStack spec 0.4.0): sections of steps with duration and %FTP or pace targets                   | formats       | SWF                       |
+| Generated, gzip-chunked metadata for the bundled workout library, simulated at FTP 100                                          | formats       | Calibrated index          |
+| Planned load of a workout ridden exactly at threshold; a prescription, not a measurement                                        | workouts      | TSS at threshold          |
+| easy (IF < 0.75, mostly Z1-Z2), moderate or hard (meaningful Z4+ time)                                                          | workouts      | Difficulty                |
+| Dominant training purpose: recovery, endurance, tempo, sweetspot, threshold, vo2, anaerobic or test                             | workouts      | Emphasis                  |
+| Read model of local and library workouts the planner may prescribe, filterable by sport, difficulty, emphasis, duration and TSS | workouts      | Catalog                   |
+| Observed path                                                                                                                   | outdoor       | Track                     |
+| Completed activity for analysis                                                                                                 | analysis      | Recording                 |
+| Minutes with measured power in a band of FTP (Z1-Z2 <=75%, Z4+ >90%, Z5+ >105%)                                                 | analysis      | Zone minutes              |
+| Athlete's 0-10 (CR-10) rating of a whole saved session                                                                          | analysis      | Session RPE               |
+| Daily 1-7 sleep, fatigue, stress and soreness self-report                                                                       | analysis      | Hooper wellness check-in  |
+| Athlete's statement that every session since a date is recorded here                                                            | analysis      | Recording coverage        |
+| Versioned schedule for one goal event                                                                                           | coaching      | Plan                      |
+| Training purpose such as base, build, peak, taper or recovery                                                                   | coaching      | Phase                     |
+| Up-to-seven-day block of planned sessions and load                                                                              | coaching      | Microcycle                |
+| Sport- and method-specific training-load estimate; unknown stays null                                                           | coaching      | TSS                       |
+| Projected increase in volume or known load; not a safety guarantee                                                              | coaching      | Ramp rate                 |
+| Explained software limit, not an injury prediction                                                                              | coaching      | Guardrail                 |
+| Auditable recommendation for a plan and date                                                                                    | coaching      | CoachDecision             |
+| Actual-versus-planned saved-session record                                                                                      | coaching      | SessionReview             |
+| Selected advisory exchange                                                                                                      | ai-chat       | Conversation, Message     |
+| Recovery copy                                                                                                                   | persistence   | Snapshot                  |
+| Versioned copy saved to a local file                                                                                            | persistence   | BackupV3                  |
+| Append-only storage schema change                                                                                               | persistence   | MigrationRecord           |
+| SHA-256 digest used to verify backup or snapshot bytes                                                                          | persistence   | Checksum                  |
+| Confirmed removal of all origin-local app data                                                                                  | persistence   | Erase                     |
+| Browser-estimated space used and allowed for this origin                                                                        | persistence   | Storage quota             |
+| Offline registration                                                                                                            | app-shell     | ServiceWorkerRegistration |

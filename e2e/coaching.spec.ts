@@ -2,131 +2,142 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Seed one past planned session plus today's session to exercise explicit confirmation. */
-async function seedPlans(page: Page, highZone = false, hardToday = highZone) {
-	await page.evaluate(async ([highZone, hardToday]) => {
-		const openRequest = indexedDB.open('tmw');
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			openRequest.onsuccess = () => resolve(openRequest.result);
-			openRequest.onerror = () => reject(openRequest.error);
-		});
-		const tx = db.transaction(['coaching.plan', 'coaching.audit', 'analysis.recordings'], 'readwrite');
-		const plans = tx.objectStore('coaching.plan');
-		const audits = tx.objectStore('coaching.audit');
-		const now = Date.now();
-		const today = new Date(now).toISOString().slice(0, 10);
-		const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
-			.toISOString()
-			.slice(0, 10);
-		// The latest plan has one eligible miss and one current session; the older plan stays empty.
-		const makePlan = (id: string, generatedAt: number, withSession: boolean) => ({
-			id,
-			goal: { id: `${id}-goal`, name: `${id} fondo`, date: '2027-03-01', priority: 'B' },
-			startDate: withSession ? yesterday : today,
-			generatedAt,
-			revision: 1,
-			phase: 'base',
-			periodization: 'linear',
-			volumeTier: 'low',
-			availability: [],
-			polarizationTargets: null,
-			evidence: {
-				asOf: null,
-				sufficiency: 'missing',
-				ftpWatts: null,
-				recentWeeklyMinutes: null,
-				recentWeeklyTss: null,
-				longestSessionMinutes: null
-			},
-			confidence: 'low',
-			weeks: withSession
-				? [
-						{
-							id: `${id}-week`,
-							startDate: withSession ? yesterday : today,
-							endDate: today,
-							phase: 'base',
-							targetMinutes: withSession ? 60 : 30,
-							scheduledMinutes: withSession ? 60 : 30,
-							targetTss: null,
-							scheduledTss: null,
-							rampRate: 0,
-							sessions: [
-								...(withSession
-									? [
-											{
-												id: `${id}-missed`,
-												date: yesterday,
-												status: 'planned',
-												phase: 'base',
-												workoutId: 'easy-30',
-												minutes: 30,
-												intensity: 'easy',
-												estimatedTss: null,
-												appliedRules: []
-											}
-										]
-									: []),
-								{
-									id: `${id}-session`,
-									date: today,
-									status: 'planned',
-									phase: 'base',
-									workoutId: 'easy-30',
-									minutes: 30,
-									intensity: hardToday ? 'hard' : 'easy',
-									estimatedTss: null,
-									appliedRules: []
-								}
-							],
-							appliedRules: []
-						}
-					]
-				: [],
-			workoutIds: withSession ? ['easy-30'] : [],
-			appliedRules: []
-		});
-		const older = makePlan('older', now - 1000, false);
-		const latest = makePlan('latest', now, true);
-		plans.put(older);
-		plans.put(latest);
-		if (highZone) {
-			const firstAt = now - 3_600_000;
-			tx.objectStore('analysis.recordings').put({
-				id: 'high-zone-ride',
-				sport: 'ride',
-				recordedAt: firstAt,
-				performance: {
-					tss: null,
-					loadMethod: 'none',
-					measuredHighZone: { seconds: 1500, firstAt, lastAt: firstAt + 1_499_000 }
-				}
+async function seedPlans(
+	page: Page,
+	highZone = false,
+	hardToday = highZone,
+	todayWorkout = 'easy-30'
+) {
+	await page.evaluate(
+		async ([highZone, hardToday, todayWorkout]) => {
+			const openRequest = indexedDB.open('tmw');
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				openRequest.onsuccess = () => resolve(openRequest.result);
+				openRequest.onerror = () => reject(openRequest.error);
 			});
-		}
-		audits.put({
-			id: 'older-generated',
-			planId: older.id,
-			at: older.generatedAt,
-			kind: 'plan-generated',
-			confidence: 'low',
-			explanation: 'Older plan saved for the earlier event.',
-			appliedRules: []
-		});
-		audits.put({
-			id: 'latest-generated',
-			planId: latest.id,
-			at: latest.generatedAt,
-			kind: 'plan-generated',
-			confidence: 'low',
-			explanation: 'Latest plan saved for the upcoming fondo.',
-			appliedRules: []
-		});
-		await new Promise<void>((resolve, reject) => {
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(tx.error);
-			tx.onabort = () => reject(tx.error);
-		});
-		db.close();
-	}, [highZone, hardToday]);
+			const tx = db.transaction(
+				['coaching.plan', 'coaching.audit', 'analysis.recordings'],
+				'readwrite'
+			);
+			const plans = tx.objectStore('coaching.plan');
+			const audits = tx.objectStore('coaching.audit');
+			const now = Date.now();
+			const today = new Date(now).toISOString().slice(0, 10);
+			const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
+				.toISOString()
+				.slice(0, 10);
+			// The latest plan has one eligible miss and one current session; the older plan stays empty.
+			const makePlan = (id: string, generatedAt: number, withSession: boolean) => ({
+				id,
+				goal: { id: `${id}-goal`, name: `${id} fondo`, date: '2027-03-01', priority: 'B' },
+				startDate: withSession ? yesterday : today,
+				generatedAt,
+				revision: 1,
+				phase: 'base',
+				periodization: 'linear',
+				volumeTier: 'low',
+				availability: [],
+				polarizationTargets: null,
+				evidence: {
+					asOf: null,
+					sufficiency: 'missing',
+					ftpWatts: null,
+					recentWeeklyMinutes: null,
+					recentWeeklyTss: null,
+					longestSessionMinutes: null
+				},
+				confidence: 'low',
+				weeks: withSession
+					? [
+							{
+								id: `${id}-week`,
+								startDate: withSession ? yesterday : today,
+								endDate: today,
+								phase: 'base',
+								targetMinutes: withSession ? 60 : 30,
+								scheduledMinutes: withSession ? 60 : 30,
+								targetTss: null,
+								scheduledTss: null,
+								rampRate: 0,
+								sessions: [
+									...(withSession
+										? [
+												{
+													id: `${id}-missed`,
+													date: yesterday,
+													status: 'planned',
+													phase: 'base',
+													workoutId: 'easy-30',
+													minutes: 30,
+													intensity: 'easy',
+													estimatedTss: null,
+													appliedRules: []
+												}
+											]
+										: []),
+									{
+										id: `${id}-session`,
+										date: today,
+										status: 'planned',
+										phase: 'base',
+										workoutId: todayWorkout,
+										minutes: 30,
+										intensity: hardToday ? 'hard' : 'easy',
+										estimatedTss: null,
+										appliedRules: []
+									}
+								],
+								appliedRules: []
+							}
+						]
+					: [],
+				workoutIds: withSession ? [...new Set(['easy-30', todayWorkout])].sort() : [],
+				appliedRules: []
+			});
+			const older = makePlan('older', now - 1000, false);
+			const latest = makePlan('latest', now, true);
+			plans.put(older);
+			plans.put(latest);
+			if (highZone) {
+				const firstAt = now - 3_600_000;
+				tx.objectStore('analysis.recordings').put({
+					id: 'high-zone-ride',
+					sport: 'ride',
+					recordedAt: firstAt,
+					performance: {
+						tss: null,
+						loadMethod: 'none',
+						measuredHighZone: { seconds: 1500, firstAt, lastAt: firstAt + 1_499_000 }
+					}
+				});
+			}
+			audits.put({
+				id: 'older-generated',
+				planId: older.id,
+				at: older.generatedAt,
+				kind: 'plan-generated',
+				confidence: 'low',
+				explanation: 'Older plan saved for the earlier event.',
+				appliedRules: []
+			});
+			audits.put({
+				id: 'latest-generated',
+				planId: latest.id,
+				at: latest.generatedAt,
+				kind: 'plan-generated',
+				confidence: 'low',
+				explanation: 'Latest plan saved for the upcoming fondo.',
+				appliedRules: []
+			});
+			await new Promise<void>((resolve, reject) => {
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+				tx.onabort = () => reject(tx.error);
+			});
+			db.close();
+		},
+		[highZone, hardToday, todayWorkout] as const
+	);
 }
 
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
@@ -152,9 +163,11 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 		})
 	).toBeVisible();
 	await expect(
-		page.getByRole('region', { name: "Today's recommendation" }).getByText('missing-or-limited-evidence', {
-			exact: true
-		})
+		page
+			.getByRole('region', { name: "Today's recommendation" })
+			.getByText('missing-or-limited-evidence', {
+				exact: true
+			})
 	).toBeVisible();
 	await expect(page.getByText('TSS --').first()).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Decision and plan history' })).toBeVisible();
@@ -165,9 +178,9 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 	await expect(page.getByRole('button', { name: 'Adapt plan' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Adapt plan' }).click();
 	await expect(
-		page.getByRole('status').getByText(
-			'Plan adapted. See the decision and plan history for the reasons.'
-		)
+		page
+			.getByRole('status')
+			.getByText('Plan adapted. See the decision and plan history for the reasons.')
 	).toBeVisible();
 	await expect(page.getByText('Ride · easy session, missed')).toBeVisible();
 	await expect(page.getByText(/missed-session-no-make-up/)).toBeVisible();
@@ -186,13 +199,16 @@ test('reviews measured training load without confirming a missed session', async
 	const review = page.getByRole('region', { name: 'Review training load' });
 	await review.getByRole('button', { name: 'Review training load' }).click();
 	await expect(review.getByRole('status')).toContainText('Plan updated.');
-	await expect(page.getByText('Ride · hard session, withheld')).toBeVisible();
-	await expect(page.getByText('Ride · easy session, planned')).toBeVisible();
-	await expect(page.getByText(/Saved rides show at least 25 minutes above 105% FTP/)).toBeVisible();
+	// A calibrated easy library ride fits the same minutes, so the hard session is replaced.
+	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
+	await expect(page.getByText('Ride · hard session, planned')).toHaveCount(0);
+	await expect(
+		page.getByText(/guardrail-high-zone-time: Saved rides show at least 25 minutes/).first()
+	).toBeVisible();
 
 	await page.clock.setFixedTime(new Date('2026-12-12T12:01:00Z'));
 	await page.reload();
-	await expect(page.getByText('Ride · hard session, withheld')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
 	await review.getByRole('button', { name: 'Review training load' }).click();
 	await expect(review.getByRole('status')).toContainText('Review saved. No plan changes.');
 	await expect(page.getByText('Plan reviewed', { exact: true })).toBeVisible();
@@ -219,14 +235,17 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	await expect(wellness.getByRole('status')).toHaveText(
 		'Check-in saved. Coach rechecked today’s session.'
 	);
-	await expect(page.getByText('Ride · hard session, withheld')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
+	await expect(page.getByText('Ride · hard session, planned')).toHaveCount(0);
 	await expect(page.getByText(/automatic-evidence-check/).first()).toBeVisible();
 	await expect(page.getByText(/guardrail-soreness:/).first()).toBeVisible();
 
 	const coverage = page.getByRole('region', { name: 'Complete recording history' });
 	await expect(coverage.getByText('No statement yet.', { exact: false })).toBeVisible();
 	await coverage.getByLabel('Recording everything since').fill('2026-12-01');
-	await coverage.getByRole('checkbox', { name: /every training session I’ve done is recorded in this app/ }).check();
+	await coverage
+		.getByRole('checkbox', { name: /every training session I’ve done is recorded in this app/ })
+		.check();
 	await coverage.getByRole('button', { name: 'Save statement' }).click();
 	await expect(coverage.getByText('Statement saved. Coach rechecked your plan.')).toBeVisible();
 
@@ -257,21 +276,30 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	await expect(page.getByText(/Recent training volume is unknown/)).toBeVisible();
 	await page.getByLabel('Wednesday').fill('45');
-	await expect(page.getByText(/90 minutes available per week.*fits the time you entered/)).toBeVisible();
+	await expect(
+		page.getByText(/90 minutes available per week.*fits the time you entered/)
+	).toBeVisible();
 	await page.getByLabel('Wednesday').clear();
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
+	// Before the calibrated library ever loaded, only built-ins exist and none fits 45 minutes.
+	await page.route('**/workouts/index.json.gz', (route) => route.abort());
 	// Waiting for the worker itself ensures the browser cannot silently plan on the UI thread.
-	const worker = page.waitForEvent('worker', (item) => item.url().includes('season-planner.worker'));
+	const worker = page.waitForEvent('worker', (item) =>
+		item.url().includes('season-planner.worker')
+	);
 	await page.getByRole('button', { name: 'Create cycling plan' }).click();
 	await worker;
 	await expect(
 		page.getByRole('region', { name: 'No saved plan yet' }).getByRole('alert')
 	).toContainText('No complete easy workout fits');
 
-	await page.getByLabel('Monday').fill('60');
+	// Online again: the library supplies a calibrated easy ride that fits the same 45 minutes.
+	await page.unroute('**/workouts/index.json.gz');
 	await page.getByRole('button', { name: 'Create cycling plan' }).click();
 	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
-	await expect(page.getByText('Workout reference: endurance').first()).toBeVisible();
+	const prescribed = page.getByRole('link', { name: /^Workout / }).first();
+	await expect(prescribed).toBeVisible();
+	expect(await prescribed.getAttribute('href')).toMatch(/^\/workout\/library(:|%3A)/);
 	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
@@ -280,19 +308,25 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
 });
 
-test('previews bounded ramp steps without requiring a plan or saving settings', async ({ page }) => {
+test('previews bounded ramp steps without requiring a plan or saving settings', async ({
+	page
+}) => {
 	await page.goto('/coach');
 	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
 	await page.getByText('Preview a cycling ramp test', { exact: true }).click();
 	await page.getByLabel('Known FTP (W)').fill('250');
 	await page.getByLabel('Maximum target (W)').fill('115');
 	await page.getByRole('button', { name: 'Preview ramp steps' }).click();
-	await expect(page.locator('details').filter({ hasText: 'Preview a cycling ramp test' }).getByRole('alert'))
-		.toContainText('does not allow a warm-up and an effort');
+	await expect(
+		page.locator('details').filter({ hasText: 'Preview a cycling ramp test' }).getByRole('alert')
+	).toContainText('does not allow a warm-up and an effort');
 	await page.getByLabel('Maximum target (W)').fill('130');
 	await page.getByRole('button', { name: 'Preview ramp steps' }).click();
 	const steps = page.getByRole('list', { name: 'Ramp steps' });
-	await expect(steps.getByRole('listitem')).toHaveText(['Warm-up: 5 min at 115 W', 'Effort: 1 min at 130 W']);
+	await expect(steps.getByRole('listitem')).toHaveText([
+		'Warm-up: 5 min at 115 W',
+		'Effort: 1 min at 130 W'
+	]);
 	await page.getByLabel('Test type').selectOption('ramp-lite');
 	await expect(steps).toHaveCount(0);
 	await page.getByRole('button', { name: 'Preview ramp steps' }).click();
@@ -307,7 +341,9 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 	await expect(steps).toHaveCount(0);
 });
 
-test('previews FTP only for an explicitly selected test effort on a saved ride', async ({ page }) => {
+test('previews FTP only for an explicitly selected test effort on a saved ride', async ({
+	page
+}) => {
 	await page.goto('/activity/test-effort');
 	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
 	await page.evaluate(async () => {
@@ -324,7 +360,10 @@ test('previews FTP only for an explicitly selected test effort on a saved ride',
 			performance: {
 				tss: null,
 				loadMethod: 'none',
-				powerCurve: [{ seconds: 600, value: 280 }, { seconds: 1200, value: 240 }]
+				powerCurve: [
+					{ seconds: 600, value: 280 },
+					{ seconds: 1200, value: 240 }
+				]
 			}
 		};
 		recordings.put(ride);
@@ -342,7 +381,9 @@ test('previews FTP only for an explicitly selected test effort on a saved ride',
 	await expect(page.getByText('Estimated FTP:', { exact: false })).toHaveCount(0);
 	await effort.selectOption('twenty-minute');
 	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Estimated FTP:' })).toContainText('228 W');
+	await expect(page.getByRole('status').filter({ hasText: 'Estimated FTP:' })).toContainText(
+		'228 W'
+	);
 	await effort.selectOption('eight-minute');
 	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'FTP estimate:' })).toContainText('--');
@@ -384,13 +425,30 @@ test('records the recommended session and shows completion with its review after
 		'30 min',
 		/^\d+(?:[.,]\d+)? min$/
 	]);
-	await expect(comparison.getByRole('row', { name: /Training stress/ }).getByRole('cell')).toHaveText([
-		'--',
-		'--'
-	]);
+	await expect(
+		comparison.getByRole('row', { name: /Training stress/ }).getByRole('cell')
+	).toHaveText(['--', '--']);
 	await expect(page.getByRole('button', { name: 'Record planned session' })).toHaveCount(0);
 	await page.reload();
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
 	await expect(comparison).toBeVisible();
+});
+
+test("today's card prescribes a calibrated library workout and opens it", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedPlans(page, false, false, 'library:z2_steady_68pct_45min');
+	await page.reload();
+
+	const today = page.getByRole('region', { name: "Today's recommendation" });
+	const workout = today.getByRole('link', { name: 'Endurance (45min)' });
+	await expect(workout).toBeVisible();
+	await workout.click();
+	await expect(page.getByRole('heading', { name: 'Endurance (45min)' })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+import { gpxGen } from '@tmcw/togeojson';
+import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
+import type { SportId } from '$lib/shared-kernel/sports';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { FORMAT_LIMITS } from './limits';
+
+export interface RoutePoint {
+	lat: number;
+	lng: number;
+	alt: number | null;
+	time: number | null;
+}
+
+/** Separate segments must not be joined across an unrecorded gap. */
+export interface RouteDraft {
+	name: string | null;
+	sport: SportId | null;
+	segments: RoutePoint[][];
+}
+
+function children(element: Element, name: string): Element[] {
+	return Array.from(element.childNodes).filter(
+		(node): node is Element => node.nodeType === 1 && 'tagName' in node && node.localName === name
+	);
+}
+
+function text(element: Element, name: string): string | null {
+	return children(element, name)[0]?.textContent?.trim() || null;
+}
+
+function number(value: string | null): number | null {
+	if (
+		value === null ||
+		!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()) ||
+		!Number.isFinite(Number(value))
+	)
+		return null;
+	return Number(value);
+}
+
+function time(value: string | null): number | null {
+	if (value === null) return null;
+	if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return null;
+	const at = Date.parse(value);
+	const day = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+	return Number.isFinite(at) &&
+		Number.isFinite(day) &&
+		new Date(day).toISOString().slice(0, 10) === value.slice(0, 10)
+		? at
+		: null;
+}
+
+export function parseGpx(xml: string): Result<RouteDraft> {
+	if (
+		xml.length > FORMAT_LIMITS.inputBytes ||
+		new TextEncoder().encode(xml).length > FORMAT_LIMITS.inputBytes ||
+		/<!DOCTYPE|<!ENTITY/i.test(xml)
+	)
+		return err('GPX exceeds 16 MiB or contains unsupported XML declarations.');
+	try {
+		const document = new DOMParser({ onError: onErrorStopParsing }).parseFromString(
+			xml,
+			'application/xml'
+		);
+		const root = document.documentElement;
+		if (!root || root.localName !== 'gpx') return err('Invalid GPX document.');
+		const paths = [...children(root, 'trk'), ...children(root, 'rte')];
+		if (paths.length !== 1) return err('GPX must contain exactly one track or route.');
+		const path = paths[0];
+		const sourceSegments = path.localName === 'trk' ? children(path, 'trkseg') : [path];
+		const sourcePoints = sourceSegments.map((segment) =>
+			children(segment, path.localName === 'trk' ? 'trkpt' : 'rtept')
+		);
+		const count = sourcePoints.reduce((sum, segment) => sum + segment.length, 0);
+		if (
+			!count ||
+			count > FORMAT_LIMITS.points ||
+			sourcePoints.some((segment) => segment.length < 2)
+		)
+			return err('GPX needs at least two points per segment and at most 200000 points.');
+		for (const segment of sourcePoints) {
+			for (const point of segment) {
+				const lat = number(point.getAttribute('lat'));
+				const lng = number(point.getAttribute('lon'));
+				if (
+					lat === null ||
+					lng === null ||
+					Math.abs(lat) > 90 ||
+					Math.abs(lng) > 180 ||
+					(children(point, 'ele').length > 0 && number(text(point, 'ele')) === null) ||
+					(children(point, 'time').length > 0 && time(text(point, 'time')) === null)
+				)
+					return err('GPX contains an invalid coordinate, altitude or timestamp.');
+			}
+		}
+		let segments: RoutePoint[][] | undefined;
+		for (const feature of gpxGen(document)) {
+			if (feature.geometry?.type !== 'LineString' && feature.geometry?.type !== 'MultiLineString')
+				continue;
+			if (segments) return err('GPX contains more than one path.');
+			const coordinates =
+				feature.geometry.type === 'LineString'
+					? [feature.geometry.coordinates]
+					: feature.geometry.coordinates;
+			if (
+				coordinates.length !== sourcePoints.length ||
+				coordinates.some((segment, i) => segment.length !== sourcePoints[i].length)
+			)
+				return err('GPX conversion would drop track points.');
+			segments = coordinates.map((segment, i) =>
+				segment.map((position, j) => ({
+					lat: position[1],
+					lng: position[0],
+					alt: position[2] ?? null,
+					time: time(text(sourcePoints[i][j], 'time'))
+				}))
+			);
+		}
+		if (!segments) return err('GPX has no supported path.');
+		const type = text(path, 'type')?.toLowerCase();
+		return ok({
+			name: text(path, 'name') ?? text(children(root, 'metadata')[0] ?? root, 'name'),
+			sport:
+				type && /^(cycling|biking|bike|ride)$/.test(type)
+					? 'ride'
+					: type && /^(running|run)$/.test(type)
+						? 'run'
+						: null,
+			segments
+		});
+	} catch (error) {
+		return err(`Invalid GPX: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
+
+function escapeXml(value: string): string {
+	for (const char of value) {
+		const code = char.codePointAt(0)!;
+		if (
+			![9, 10, 13].includes(code) &&
+			!(code >= 32 && code <= 0xd7ff) &&
+			!(code >= 0xe000 && code <= 0xfffd) &&
+			!(code >= 0x10000 && code <= 0x10ffff)
+		)
+			throw new RangeError('GPX text contains unsupported XML characters.');
+	}
+	return value.replace(/[&<>"']/g, (char) => {
+		return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]!;
+	});
+}
+
+/** Builders require valid typed input and throw RangeError on values XML cannot represent. */
+export function buildGpx(route: RouteDraft): string {
+	const parts = [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<gpx version="1.1" creator="Too Many Watts" xmlns="http://www.topografix.com/GPX/1/1"><trk>'
+	];
+	if (route.name !== null) parts.push(`<name>${escapeXml(route.name)}</name>`);
+	if (route.sport !== null) parts.push(`<type>${escapeXml(route.sport)}</type>`);
+	if (
+		!route.segments.length ||
+		route.segments.some((segment) => segment.length < 2) ||
+		route.segments.reduce((count, segment) => count + segment.length, 0) > FORMAT_LIMITS.points
+	)
+		throw new RangeError('GPX needs 2 to 200000 points in nonempty segments.');
+	for (const segment of route.segments) {
+		parts.push('<trkseg>');
+		for (const point of segment) {
+			if (
+				!Number.isFinite(point.lat) ||
+				!Number.isFinite(point.lng) ||
+				Math.abs(point.lat) > 90 ||
+				Math.abs(point.lng) > 180 ||
+				(point.alt !== null && !Number.isFinite(point.alt)) ||
+				(point.time !== null && !Number.isFinite(new Date(point.time).getTime()))
+			)
+				throw new RangeError('GPX point contains an invalid coordinate, altitude or timestamp.');
+			parts.push(`<trkpt lat="${point.lat}" lon="${point.lng}">`);
+			if (point.alt !== null) parts.push(`<ele>${point.alt}</ele>`);
+			if (point.time !== null) parts.push(`<time>${new Date(point.time).toISOString()}</time>`);
+			parts.push('</trkpt>');
+		}
+		parts.push('</trkseg>');
+	}
+	parts.push('</trk></gpx>');
+	const xml = parts.join('');
+	if (new TextEncoder().encode(xml).length > FORMAT_LIMITS.inputBytes)
+		throw new RangeError('GPX exceeds the 16 MiB limit.');
+	return xml;
+}

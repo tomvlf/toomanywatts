@@ -33,6 +33,10 @@ export type PlanningEvidence = LoadSource &
 		longestSessionMinutes: number | null;
 	}>;
 
+/** Main physiological target of a calibrated catalog workout; Coaching's own vocabulary. */
+export type TrainingEmphasis =
+	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+
 /** Prescription metadata supplied through a port, not a copy of a foreign workout. */
 export type WorkoutReference = LoadSource &
 	Readonly<{
@@ -40,6 +44,8 @@ export type WorkoutReference = LoadSource &
 		minutes: number;
 		intensity: 'easy' | 'hard';
 		estimatedTss: number | null;
+		/** Null or absent for workouts without calibration; selection then ignores emphasis. */
+		emphasis?: TrainingEmphasis | null;
 	}>;
 
 /** One primary history plus optional histories for distinct sports, keyed by sport rather than slot. */

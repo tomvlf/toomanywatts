@@ -36,3 +36,23 @@ it('refuses non-cycling sources and destinations and malformed or unsupported st
 	])
 		expect(importZwo(xml).ok).toBe(false);
 });
+
+it('imports warmup and cooldown ramps as one-minute steps at each part midpoint', () => {
+	const xml = cycling.replace(
+		'<SteadyState Duration="300" Power="0.55"/>',
+		'<Warmup Duration="120" PowerLow="0.5" PowerHigh="0.7" pace="0"/>'
+	);
+	const imported = importZwo(xml);
+	expect(imported.ok && imported.value.steps.slice(0, 2)).toEqual([
+		{ minutes: 1, percent: 55 },
+		{ minutes: 1, percent: 65 }
+	]);
+});
+
+it('rejects free ride blocks instead of inventing a target', () => {
+	const xml = cycling.replace(
+		'<SteadyState Duration="300" Power="0.55"/>',
+		'<FreeRide Duration="300"/>'
+	);
+	expect(importZwo(xml)).toMatchObject({ ok: false, error: expect.stringContaining('free ride') });
+});

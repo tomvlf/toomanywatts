@@ -50,84 +50,86 @@ it.each([
 	[35, ['session-over']],
 	[30, []],
 	[null, []]
-] as const)('reviews saved duration %s without changing other sessions and audits before emitting', async (
-	actualMinutes,
-	durationRules
-) => {
-	const repo = new MemoryPlanRepository();
-	const plan = await seedPlan(repo);
-	const plannedSession = plan.weeks
-		.flatMap((week) => week.sessions)
-		.find((item) => item.date === '2026-01-01');
-	expect(plannedSession).toBeDefined();
-	if (!plannedSession) return;
+] as const)(
+	'reviews saved duration %s without changing other sessions and audits before emitting',
+	async (actualMinutes, durationRules) => {
+		const repo = new MemoryPlanRepository();
+		const plan = await seedPlan(repo);
+		const plannedSession = plan.weeks
+			.flatMap((week) => week.sessions)
+			.find((item) => item.date === '2026-01-01');
+		expect(plannedSession).toBeDefined();
+		if (!plannedSession) return;
 
-	const bus = new EventBus();
-	const errors = vi.fn();
-	let auditSaved = false;
-	const recordReview = repo.recordSessionReview.bind(repo);
-	vi.spyOn(repo, 'recordSessionReview').mockImplementation(async (...args) => {
-		const result = await recordReview(...args);
-		auditSaved = result.ok;
-		return result;
-	});
-	const reviewed = new Promise<{ auditId: string; recordingId: string }>((resolve) => {
-		bus.on('SessionReviewed', (event) => {
-			expect(auditSaved).toBe(true);
-			resolve(event);
+		const bus = new EventBus();
+		const errors = vi.fn();
+		let auditSaved = false;
+		const recordReview = repo.recordSessionReview.bind(repo);
+		vi.spyOn(repo, 'recordSessionReview').mockImplementation(async (...args) => {
+			const result = await recordReview(...args);
+			auditSaved = result.ok;
+			return result;
 		});
-	});
-	ReviewSession(
-		repo,
-		memoryRecordingReader([{ id: 'recording', durationMinutes: actualMinutes, tss: null }]),
-		clock,
-		bus,
-		errors
-	);
+		const reviewed = new Promise<{ auditId: string; recordingId: string }>((resolve) => {
+			bus.on('SessionReviewed', (event) => {
+				expect(auditSaved).toBe(true);
+				resolve(event);
+			});
+		});
+		ReviewSession(
+			repo,
+			memoryRecordingReader([{ id: 'recording', durationMinutes: actualMinutes, tss: null }]),
+			clock,
+			bus,
+			errors
+		);
 
-	bus.emit('SessionSaved', {
-		id: 'recording',
-		planId: plan.id,
-		plannedSessionId: plannedSession.id
-	});
-	const event = await reviewed;
-	expect(event.recordingId).toBe('recording');
-	expect(event.auditId).toContain(plannedSession.id);
-	expect(errors).not.toHaveBeenCalled();
-	expect(await repo.get(plan.id)).toEqual(
-		ok({
-			...plan,
-			revision: plan.revision + 1,
-			weeks: plan.weeks.map((week) => ({
-				...week,
-				sessions: week.sessions.map((session) =>
-					session.id === plannedSession.id ? { ...session, status: 'completed' } : session
-				)
-			}))
-		})
-	);
+		bus.emit('SessionSaved', {
+			id: 'recording',
+			planId: plan.id,
+			plannedSessionId: plannedSession.id
+		});
+		const event = await reviewed;
+		expect(event.recordingId).toBe('recording');
+		expect(event.auditId).toContain(plannedSession.id);
+		expect(errors).not.toHaveBeenCalled();
+		expect(await repo.get(plan.id)).toEqual(
+			ok({
+				...plan,
+				revision: plan.revision + 1,
+				weeks: plan.weeks.map((week) => ({
+					...week,
+					sessions: week.sessions.map((session) =>
+						session.id === plannedSession.id ? { ...session, status: 'completed' } : session
+					)
+				}))
+			})
+		);
 
-	const audit = await repo.listAudit(plan.id);
-	const review = audit.ok
-		? audit.value.find((entry) => entry.kind === 'session-reviewed')
-		: undefined;
-	expect(review).toMatchObject({
-		recordingId: 'recording',
-		plannedSessionId: plannedSession.id,
-		plannedMinutes: plannedSession.minutes,
-		actualMinutes,
-		minutesDelta: actualMinutes === null ? null : actualMinutes - plannedSession.minutes,
-		plannedTss: null,
-		actualTss: null,
-		tssDelta: null,
-		confidence: 'low'
-	});
-	expect(review?.explanation).toContain('missing load is not treated as zero');
-	expect(review?.explanation).toContain('linked-session-completed');
-	expect(
-		review?.appliedRules.map(({ id }) => id).filter((id) => id === 'session-short' || id === 'session-over')
-	).toEqual(durationRules);
-});
+		const audit = await repo.listAudit(plan.id);
+		const review = audit.ok
+			? audit.value.find((entry) => entry.kind === 'session-reviewed')
+			: undefined;
+		expect(review).toMatchObject({
+			recordingId: 'recording',
+			plannedSessionId: plannedSession.id,
+			plannedMinutes: plannedSession.minutes,
+			actualMinutes,
+			minutesDelta: actualMinutes === null ? null : actualMinutes - plannedSession.minutes,
+			plannedTss: null,
+			actualTss: null,
+			tssDelta: null,
+			confidence: 'low'
+		});
+		expect(review?.explanation).toContain('missing load is not treated as zero');
+		expect(review?.explanation).toContain('linked-session-completed');
+		expect(
+			review?.appliedRules
+				.map(({ id }) => id)
+				.filter((id) => id === 'session-short' || id === 'session-over')
+		).toEqual(durationRules);
+	}
+);
 
 it('records a matched TSS comparison and emits only once for duplicate saved events', async () => {
 	const supportedInput: GeneratePlanInput = {
@@ -203,9 +205,11 @@ it('retries interrupted adaptation on a save replay and never reapplies a commit
 	const failures = vi.fn();
 	bus.on('SessionReviewed', reviewed);
 	bus.on('PlanAdapted', adapted);
-	const get = vi.fn(async () =>
-		ok({ recordings: [], wellness: [], recordingsComplete: false, wellnessComplete: false })
-	).mockResolvedValueOnce(err('Recording storage unavailable.'));
+	const get = vi
+		.fn(async () =>
+			ok({ recordings: [], wellness: [], recordingsComplete: false, wellnessComplete: false })
+		)
+		.mockResolvedValueOnce(err('Recording storage unavailable.'));
 	const adapt = AdaptAfterMissedSessions(repo, { get }, catalog, clock, bus);
 	const afterReview = vi.fn(async (review: SessionReview) => {
 		const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
@@ -221,9 +225,9 @@ it('retries interrupted adaptation on a save replay and never reapplies a commit
 	);
 	const event = { id: 'ride', planId: plan.id, plannedSessionId: planned.id };
 	bus.emit('SessionSaved', event);
-	await vi.waitFor(() => expect(failures).toHaveBeenCalledWith(
-		expect.stringContaining('Recording storage unavailable.')
-	));
+	await vi.waitFor(() =>
+		expect(failures).toHaveBeenCalledWith(expect.stringContaining('Recording storage unavailable.'))
+	);
 	expect(reviewed).toHaveBeenCalledOnce();
 	expect(adapted).not.toHaveBeenCalled();
 

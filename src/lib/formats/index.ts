@@ -1,17 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err } from '$lib/shared-kernel/types';
+import { parseZwo } from './zwo';
+import { parseSwf, flattenSwf } from './swf';
+import { zwoToSwf } from './zwo-swf';
+import { parseFit, encodeFit } from './fit';
+import { parseGpx, buildGpx } from './gpx';
+import { unzipEntries, zipEntries, readZip, writeZip } from './zip';
+
 export { parseZwo } from './zwo';
-/** Report unavailable route decoding to Outdoor rather than manufacturing an empty route. */
-export const parseGpx = (_xml: string) => err('GPX import is not available yet.');
-/** Reserve a streaming activity input; unsupported FIT data is not consumed. */
-export const parseFit = (_input: ReadableStream<Uint8Array>) =>
-	err('FIT import is not available yet.');
-/** Refuse FIT export before reading records so callers cannot mistake an empty file for success. */
-export const encodeFit = (_records: AsyncIterable<unknown>) =>
-	err('FIT export is not available yet.');
-/** Keep unavailable archive ingestion distinct from a valid archive with no activities. */
-export const readZip = (_input: ReadableStream<Uint8Array>) =>
-	err('ZIP import is not available yet.');
-/** Report archive export as unsupported without draining the caller's entry stream. */
-export const writeZip = (_entries: AsyncIterable<unknown>) =>
-	err('ZIP export is not available yet.');
+export {
+	parseSwf,
+	flattenSwf,
+	percentOf,
+	SWF_VERSION,
+	SWF_LIMITS,
+	type SwfWorkout,
+	type SwfItem,
+	type SwfStep,
+	type SwfIntensity,
+	type SwfValue,
+	type FlatSwfStep
+} from './swf';
+export { zwoToSwf, type ZwoConversion } from './zwo-swf';
+export {
+	parseFit,
+	encodeFit,
+	type ParsedActivity,
+	type ActivitySample,
+	type ActivityLap
+} from './fit';
+export { parseGpx, buildGpx, type RouteDraft, type RoutePoint } from './gpx';
+export { unzipEntries, zipEntries, readZip, writeZip } from './zip';
+export { FORMAT_LIMITS } from './limits';
+
+export const Formats = Object.freeze({
+	parseZwo,
+	parseSwf,
+	flattenSwf,
+	zwoToSwf,
+	parseFit,
+	encodeFit,
+	parseGpx,
+	buildGpx,
+	unzipEntries,
+	zipEntries,
+	readZip,
+	writeZip
+});

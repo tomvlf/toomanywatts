@@ -2,6 +2,27 @@
 
 ## Working
 
+- Shared formats now provide strict FIT activity parsing/encoding, segmented GPX parsing/building
+  and bounded ZIP decoding/export, with synthetic binary round-trip/corrupt-input fixtures.
+  `Formats` and individual functions are exported; contexts may use them only through ACLs
+  (or codec workers). FIT/ZIP stream adapters bound input collection to 16 MiB. The upstream FIT
+  decoder requires a full buffer; GPX's feature generator still requires a full XML DOM, so
+  neither is a constant-memory streaming parser. Run them in lazy codec workers, never on a ride's
+  main thread. XML works in workers without a browser DOM. ZIP decoding inflates in 1 KiB input
+  chunks after directory validation, checks actual sizes and CRCs, and rejects unsafe/duplicate
+  paths, encryption, unsupported methods and ZIP64/multi-disk archives. Limits: 1,024 entries,
+  16 MiB/entry, 64 MiB total expansion, 200:1 per-entry ratio; FIT/GPX accept at most 200,000 points.
+  All parsers return `Result`; `buildGpx`/`zipEntries` have the requested direct-return signatures
+  and throw on invalid export input (`encodeFit` and async `writeZip` return `Result`).
+  FIT preserves only the normalized ride/run subset, not device/developer metadata; unknown
+  sport/start time remains null and prevents export rather than defaulting to cycling.
+  GPX accepts one track/route with two or more points per segment and keeps gaps separate.
+  These codecs do not yet provide end-user import/export flows.
+- Calibrated workout catalog: SWF schema and ZWO→SWF converter, 303 curated domestique rides and
+  10 native runs, and a build-time index (about 46 KiB gzip, lazy, chunked by category) with
+  TSS at threshold, IF, zone split, difficulty and emphasis. The Library page lists and filters
+  it; the planner prescribes from it with audited `catalog-selection` rules. The index is not
+  precached yet, so the library needs a connection until a workout has been opened once.
 - Nine bounded contexts with registration, event-map extensions, agent routes and contracts. `workouts` is the vertical slice: append missing defaults in one IndexedDB transaction, list and look up stable IDs, view duration and threshold blocks, report missing data or storage errors. `tmw` has seven ordered migrations, eight aggregate stores and a migration ledger. Only workouts have a complete storage adapter.
 - Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 200,000-byte gzip check conservatively counts **all** shipped JS. Chromium checks 1,024,000 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
 - Typed test fakes, architecture scans, per-context Vitest line floors, Playwright, static nginx image, Compose variants and CI/release definitions. Empty contexts start at zero coverage. Local verification does not publish a release or enforce remote branch policy.
@@ -14,10 +35,10 @@
 
 ## Deliberately not implemented
 
-Trainer protocols, recording, timer and analytics workers, live Leaflet/uPlot rendering, planning and adaptation, codecs/imports, editing, quota, snapshots and destructive controls remain contracts or shells. The GPS check reads a single permission-gated position and stores nothing. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
+Trainer protocols, recording, timer and analytics workers, live Leaflet/uPlot rendering, planning and adaptation, FIT/GPX/ZIP application import flows, editing, quota, snapshots and destructive controls remain contracts or shells. The GPS check reads a single permission-gated position and stores nothing. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
 
 ## Next three tasks
 
-1. Add a streamed ZWO import through the workout ACL with malformed-input tests and stable IDs.
+1. Precache `/workouts/*.json.gz` in the service worker (platform PR) so the library works offline.
 2. Implement the riding timer worker, session checkpoints and ride lifecycle update lock; profile under sustained load on a low-powered phone.
 3. Add permission-gated outdoor tracking with batched writes, auto-pause and lazy map rendering.

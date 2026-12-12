@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+// Synthetic test data only. Run with Node to regenerate the binary fixtures.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { FitEncoder, FitBaseType as T } from 'fit-file-parser/encoder';
+import { zipSync, strToU8 } from 'fflate';
+
+const start = FitEncoder.toFitTimestamp(new Date('2026-01-01T10:00:00Z'));
+/** @type {(number: number, baseType: number, size: number, value: number) => import('fit-file-parser/encoder').FitEncoderField} */
+const f = (number, baseType, size, value) => ({ number, baseType, size, value });
+
+/** @param {number} sport */
+function activity(sport, sparse = false) {
+	const encoder = new FitEncoder();
+	encoder.writeMessage(0, [f(0, T.Enum, 1, 4), f(4, T.Uint32, 4, start)]);
+	encoder.writeMessage(20, [
+		f(253, T.Uint32, 4, start),
+		f(7, T.Uint16, 2, 180),
+		f(3, T.Uint8, 1, 135),
+		f(4, T.Uint8, 1, 85),
+		f(6, T.Uint16, 2, 7000),
+		f(73, T.Uint32, 4, 8500),
+		f(0, T.Sint32, 4, Math.round((51 / 180) * 2 ** 31)),
+		f(1, T.Sint32, 4, Math.round((4 / 180) * 2 ** 31)),
+		f(2, T.Uint16, 2, 2561),
+		f(78, T.Uint32, 4, 2562)
+	]);
+	encoder.writeMessage(
+		20,
+		sparse
+			? [
+					f(253, T.Uint32, 4, start + 1),
+					f(7, T.Uint16, 2, 65535),
+					f(3, T.Uint8, 1, 255),
+					f(4, T.Uint8, 1, 255),
+					f(0, T.Sint32, 4, 0x7fffffff),
+					f(1, T.Sint32, 4, 0x7fffffff),
+					f(6, T.Uint16, 2, 65535),
+					f(2, T.Uint16, 2, 65535)
+				]
+			: [f(253, T.Uint32, 4, start + 1), f(7, T.Uint16, 2, 0)]
+	);
+	encoder.writeMessage(19, [f(2, T.Uint32, 4, start), f(253, T.Uint32, 4, start + 1)]);
+	encoder.writeMessage(18, [
+		f(2, T.Uint32, 4, start),
+		f(253, T.Uint32, 4, start + 1),
+		f(5, T.Enum, 1, sport)
+	]);
+	return encoder.close();
+}
+
+/** @type {[string, Uint8Array][]} */
+const fixtures = [
+	['ride.fit', activity(2)],
+	['run.fit', activity(1)],
+	['missing.fit', activity(2, true)],
+	['unknown-sport.fit', activity(5)]
+];
+for (const [name, bytes] of fixtures) {
+	writeFileSync(new URL(name, import.meta.url), bytes);
+}
+/** @type {import('fflate').ZipOptions} */
+const options = { level: 6, mtime: new Date('2000-01-01T00:00:00Z') };
+writeFileSync(
+	new URL('files.zip', import.meta.url),
+	zipSync({
+		'route.gpx': [readFileSync(new URL('route.gpx', import.meta.url)), options],
+		'notes.txt': [strToU8('Synthetic fixture, not athlete data.\n'), options]
+	})
+);
+writeFileSync(
+	new URL('strava.zip', import.meta.url),
+	zipSync({
+		'activities.csv': [
+			strToU8('Activity ID,Activity Type,Filename\n42,Ride,activities/42.fit\n'),
+			options
+		],
+		'activities/42.fit': [activity(2), options]
+	})
+);

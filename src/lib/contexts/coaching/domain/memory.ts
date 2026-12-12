@@ -31,8 +31,7 @@ export class MemoryPlanRepository implements PlanRepository {
 	/** Match overview selection by generation time, then descending ID, regardless of later edits. */
 	async getLatest(): Promise<Result<Plan | null>> {
 		const latest = [...this.plans.values()].sort(
-			(left, right) =>
-				right.generatedAt - left.generatedAt || compareIds(right.id, left.id)
+			(left, right) => right.generatedAt - left.generatedAt || compareIds(right.id, left.id)
 		)[0];
 		return ok(structuredClone(latest ?? null));
 	}

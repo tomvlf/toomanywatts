@@ -5,6 +5,30 @@ come from permissively licensed sources (MIT, BSD-2/3-Clause, Apache-2.0, ISC, M
 and every external source must be recorded here with its SPDX license id, repository and
 commit.
 
+## Formats dependencies
+
+These are npm dependencies, not vendored source. Wrappers and synthetic fixtures are authored
+in this repository. No Garmin SDK, zwoparse, zwiftout or other reference-only source was copied.
+
+| Source                                                          | Pinned release / commit                                              | What is used                                                                                    | License                                                                                                      |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [jimmykane/fit-parser](https://github.com/jimmykane/fit-parser) | `fit-file-parser@6.2.12`, `ff3c5767a02d6983b7b9b317561bcd7cf27d5eae` | Strict, CRC-checked FIT parsing; profile-independent encoder for the normalized activity subset | [MIT](https://github.com/jimmykane/fit-parser/blob/ff3c5767a02d6983b7b9b317561bcd7cf27d5eae/LICENSE)         |
+| [placemark/togeojson](https://github.com/placemark/togeojson)   | `@tmcw/togeojson@7.1.4`, `c59c674a10f125bf1ce632dfd20813a1998253dd`  | `gpxGen` feature-by-feature GPX conversion                                                      | [BSD-2-Clause](https://github.com/placemark/togeojson/blob/c59c674a10f125bf1ce632dfd20813a1998253dd/LICENSE) |
+| [xmldom/xmldom](https://github.com/xmldom/xmldom)               | `@xmldom/xmldom@0.9.12`, `0af8cf829d8a92bbac612903422c6947f5458f06`  | Local XML DOM in codec workers and Node tests; parsing stops on XML warnings/errors             | [MIT](https://github.com/xmldom/xmldom/blob/0af8cf829d8a92bbac612903422c6947f5458f06/LICENSE)                |
+| [101arrowz/fflate](https://github.com/101arrowz/fflate)         | Existing `fflate@0.8.4`, `f64ca79db88dbb021bd9f16191dbe212ed66515d`  | Incremental raw DEFLATE decoding and ZIP construction                                           | [MIT](https://github.com/101arrowz/fflate/blob/f64ca79db88dbb021bd9f16191dbe212ed66515d/LICENSE)             |
+
+## Workout library and schema
+
+| Source                                                                                          | Pinned release / commit                                     | What is used                                                                                                                                                                                                                       | License                                                                                                              |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [conmi-8/domestique](https://github.com/conmi-8/domestique)                                     | `554dd52734e5ba1b66634d9c4e65b9a3b42cc033`, `src/workouts/` | 303 curated `.zwo` files copied unchanged into `src/lib/contexts/workouts/data/library/` (list and commit in `SOURCE.json`, upstream notice in `NOTICE`). The calibrated index is generated from them; originals are never edited. | [Apache-2.0](https://github.com/conmi-8/domestique/blob/554dd52734e5ba1b66634d9c4e65b9a3b42cc033/LICENSE)            |
+| [SweatStack structured-workout-format](https://github.com/SweatStack/structured-workout-format) | Spec `0.4.0`, `8aa40ae9e0def4ea00484efadec6cf5a6ecf097b`    | Document shape (sections, steps, constant/ramp volume and intensity) re-expressed as the zod schema in `src/lib/formats/swf.ts`                                                                                                    | [MIT](https://github.com/SweatStack/structured-workout-format/blob/8aa40ae9e0def4ea00484efadec6cf5a6ecf097b/LICENSE) |
+
+Reference only, nothing copied: nene/zwiftout (NP/IF/TSS simulation approach; math re-derived from
+the shared `load-math` functions), mhanney/zwoparse (ZWO edge cases), steffenr/zwo-trainer
+(ramp/CP test detection idea). These repositories have no license or a non-permissive one.
+The 10 running workouts in `workouts/data/running/` are authored in this repository.
+
 ## Ported sources
 
 Code ported (rewritten in TypeScript, not imported) into Too Many Watts. Upstream
@@ -34,11 +58,14 @@ The coaching context records its own provenance in
 
 ## Dependency licenses
 
-All 35 direct dependencies, checked against the npm registry (2026-12-12). Every one is
+All 38 direct dependencies, checked against the npm registry (2026-12-12). Every one is
 permissive; nothing copyleft is bundled or built into the shipped app.
 
 | Package | Kind | License (SPDX) |
 | --- | --- | --- |
+| @tmcw/togeojson | runtime | BSD-2-Clause |
+| @xmldom/xmldom | runtime | MIT |
+| fit-file-parser | runtime | MIT |
 | browser-fs-access | runtime | Apache-2.0 |
 | fflate | runtime | MIT |
 | idb | runtime | ISC |

@@ -45,3 +45,19 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 		'3 min at 115–130 bpm'
 	]);
 });
+
+test('library lists calibrated workouts with difficulty and training stress', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/library');
+	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
+	await expect(catalog.getByText(/workouts match/)).toBeVisible();
+	await catalog.getByLabel('Difficulty').selectOption('hard');
+	await catalog.getByLabel('Longest').selectOption('60');
+	const first = catalog.getByRole('listitem').first().getByRole('link');
+	await expect(first).toContainText('Hard');
+	await expect(first).toContainText(/\d+\s*TSS/);
+	await catalog.getByLabel('Sport').selectOption('run');
+	await catalog.getByLabel('Difficulty').selectOption('easy');
+	await expect(catalog.getByRole('listitem').first()).toContainText('Easy');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});

@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: Apache-2.0
+import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
+
+export const INDEX_CATEGORIES = [
+	'recovery',
+	'endurance',
+	'tempo',
+	'sweetspot',
+	'threshold',
+	'vo2max',
+	'anaerobic',
+	'test'
+] as const;
+export type IndexCategory = (typeof INDEX_CATEGORIES)[number];
+export type Difficulty = 'easy' | 'moderate' | 'hard';
+export type Emphasis =
+	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+
+export type IndexSource = Readonly<{
+	id: string;
+	category: string;
+	workout: SwfWorkout;
+	tags?: readonly string[];
+}>;
+
+/** Load and intensity of one workout followed exactly at threshold = 100. Unknown stays null. */
+export type Calibration = Readonly<{
+	durationMin: number;
+	tssAtFtp: number | null;
+	if: number | null;
+	/** Seconds per zone Z1..Z7; prescribed time without a target is not counted in any zone. */
+	zones: readonly number[];
+	difficulty: Difficulty | null;
+	emphasis: Emphasis | null;
+}>;
+
+export type IndexEntry = Readonly<
+	{
+		id: string;
+		sport: 'ride' | 'run';
+		title: string;
+		category: IndexCategory;
+		loadMethod: 'powerTSS' | 'rTSS';
+		tags: readonly string[];
+	} & Calibration
+>;
+
+export type WorkoutIndex = Readonly<{
+	entries: readonly IndexEntry[];
+	/** Full SWF documents grouped by category and keyed by ID, loaded only when opened. */
+	chunks: Readonly<Record<IndexCategory, Readonly<Record<string, SwfWorkout>>>>;
+}>;
+
+/**
+ * Sport-specific calibration. Cycling uses Coggan %FTP power zones; running uses % of
+ * threshold speed with narrower bands, since equal speed ratios cost more than power ratios.
+ * `zones` are the lower bounds of Z2..Z7. `bands` are emphasis floors with the seconds needed
+ * at or above them, checked from the most intense down; `recoveryIf` separates recovery.
+ */
+const PROFILES = {
+	cycling: {
+		sport: 'ride',
+		quantity: 'power',
+		loadMethod: 'powerTSS',
+		zones: [55, 76, 91, 106, 121, 151],
+		bands: [
+			['anaerobic', 121, 120],
+			['vo2', 106, 240],
+			['threshold', 95, 600],
+			['sweetspot', 88, 600],
+			['tempo', 76, 900]
+		],
+		recoveryIf: 0.56,
+		easyIf: 0.75,
+		hardIf: 0.85,
+		hardFloor: 88
+	},
+	running: {
+		sport: 'run',
+		quantity: 'speed',
+		loadMethod: 'rTSS',
+		zones: [78, 88, 95, 101, 107, 116],
+		bands: [
+			['anaerobic', 116, 120],
+			['vo2', 104, 240],
+			['threshold', 95, 600],
+			['tempo', 88, 900]
+		],
+		recoveryIf: 0.72,
+		easyIf: 0.82,
+		hardIf: 0.9,
+		hardFloor: 94
+	}
+} as const satisfies Record<
+	SwfWorkout['sport'],
+	{ bands: readonly (readonly [Emphasis, number, number])[]; [key: string]: unknown }
+>;
+
+/**
+ * Hard: ten minutes at or above the sweet spot/threshold floor, five minutes in Z5 or above,
+ * or a high average. Easy: low average, mostly Z1-2 and under two minutes in Z4 or above.
+ */
+const HARD_SECONDS = 600;
+const HARD_Z5_SECONDS = 300;
+const EASY_Z4_SECONDS = 120;
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
+
+/** Per-second target as % of threshold; free ride, RPE and absolute targets are null. */
+function sampler(intensity: SwfIntensity | null, quantity: string, seconds: number) {
+	if (!intensity || intensity.quantity !== quantity) return () => null;
+	const [from, to] = (
+		intensity.type === 'constant'
+			? [intensity.value, intensity.value]
+			: intensity.type === 'range'
+				? [intensity.min, intensity.max]
+				: [intensity.start, intensity.end]
+	).map(percentOf);
+	if (from === null || to === null) return () => null;
+	if (intensity.type !== 'ramp') return () => (from + to) / 2;
+	return (second: number) => from + ((to - from) * (second + 0.5)) / seconds;
+}
+
+/**
+ * Detect ramp tests: at least eight minutes of small, never-falling increments from an easy
+ * start to 110% of threshold or more. A warmup that jumps into an interval does not qualify.
+ */
+function isRampTest(values: readonly (number | null)[]) {
+	let start = -1;
+	for (let i = 1; i < values.length; i++) {
+		const previous = values[i - 1],
+			value = values[i];
+		if (value === null || previous === null || value < previous || value - previous > 10)
+			start = -1;
+		else if (start < 0) start = i - 1;
+		if (start >= 0 && value !== null && previous !== null && i - start >= 480 && value >= 110)
+			return values[start]! <= 60;
+	}
+	return false;
+}
+
+function emphasisOf(
+	values: readonly (number | null)[],
+	ifValue: number | null,
+	category: IndexCategory,
+	title: string,
+	profile: (typeof PROFILES)[keyof typeof PROFILES]
+): Emphasis | null {
+	if (category === 'test' || /\b(ftp|ramp|cp)[ _-]?test\b/i.test(title) || isRampTest(values))
+		return 'test';
+	for (const [emphasis, floor, seconds] of profile.bands)
+		if (values.filter((value) => value !== null && value >= floor).length >= seconds)
+			return emphasis;
+	if (ifValue === null) return null;
+	return ifValue < profile.recoveryIf ? 'recovery' : 'endurance';
+}
+
+/**
+ * Simulate a workout at threshold = 100 with 1 s resolution and classify it. Distance
+ * volumes cannot be timed without a pace, so they fail rather than being estimated.
+ */
+export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<Calibration> {
+	const profile = PROFILES[workout.sport];
+	const flat = flattenSwf(workout);
+	if (!flat.ok) return flat;
+	const values: (number | null)[] = [];
+	for (const step of flat.value) {
+		if (step.seconds === null) return err('Distance steps cannot be calibrated without a pace.');
+		const seconds = Math.round(step.seconds);
+		const at = sampler(step.intensity, profile.quantity, seconds);
+		for (let second = 0; second < seconds; second++) values.push(at(second));
+	}
+	if (!values.length) return err('Workout has no timed steps.');
+	const stress =
+		profile.loadMethod === 'powerTSS'
+			? powerStress(
+					values.map((value, i): TimedValue => ({ at: i * 1000, value })),
+					100
+				)
+			: intensityStress(values, 100);
+	const known = values.filter((value) => value !== null).length;
+	const intensity =
+		stress === null
+			? null
+			: profile.loadMethod === 'powerTSS'
+				? Math.sqrt((stress * 36) / values.length)
+				: Math.sqrt((stress * 36) / known);
+	const zones = [0, 0, 0, 0, 0, 0, 0];
+	for (const value of values)
+		if (value !== null) zones[profile.zones.filter((floor) => value >= floor).length]++;
+	const hardSeconds = values.filter((value) => value !== null && value >= profile.hardFloor).length;
+	const easyShare = known ? (zones[0] + zones[1]) / known : 0;
+	const z4 = zones[3] + zones[4] + zones[5] + zones[6];
+	const z5 = z4 - zones[3];
+	const difficulty: Difficulty | null =
+		intensity === null
+			? null
+			: hardSeconds >= HARD_SECONDS || z5 >= HARD_Z5_SECONDS || intensity >= profile.hardIf
+				? 'hard'
+				: intensity < profile.easyIf && easyShare >= 0.85 && z4 < EASY_Z4_SECONDS
+					? 'easy'
+					: 'moderate';
+	return ok({
+		durationMin: round(values.length / 60, 1),
+		tssAtFtp: stress === null ? null : round(stress, 1),
+		if: intensity === null ? null : round(intensity, 3),
+		zones,
+		difficulty,
+		emphasis: emphasisOf(values, intensity, category, workout.title, profile)
+	});
+}
+
+const isCategory = (value: string): value is IndexCategory =>
+	(INDEX_CATEGORIES as readonly string[]).includes(value);
+
+/**
+ * Calibrate every source into a sorted, deterministic index. Duplicate IDs, unknown
+ * categories and uncalibratable workouts reject the whole build so nothing ships half-indexed.
+ */
+export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<WorkoutIndex> {
+	const seen = new Set<string>();
+	const entries: IndexEntry[] = [];
+	const chunks = Object.fromEntries(INDEX_CATEGORIES.map((category) => [category, {}])) as Record<
+		IndexCategory,
+		Record<string, SwfWorkout>
+	>;
+	for (const source of [...sources].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+		if (!/^library:[a-z0-9][a-z0-9_.-]*$/.test(source.id))
+			return err(`Invalid workout ID: ${source.id}`);
+		if (seen.has(source.id)) return err(`Duplicate workout ID: ${source.id}`);
+		if (!isCategory(source.category))
+			return err(`Unknown category "${source.category}" for ${source.id}`);
+		seen.add(source.id);
+		const calibration = calibrate(source.workout, source.category);
+		if (!calibration.ok) return err(`${source.id}: ${calibration.error}`);
+		const profile = PROFILES[source.workout.sport];
+		entries.push({
+			id: source.id,
+			sport: profile.sport,
+			title: source.workout.title,
+			category: source.category,
+			loadMethod: profile.loadMethod,
+			tags: [...(source.tags ?? [])],
+			...calibration.value
+		});
+		chunks[source.category][source.id] = source.workout;
+	}
+	return ok({ entries, chunks });
+}

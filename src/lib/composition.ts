@@ -24,8 +24,9 @@ import type { RideSessionRepository } from './contexts/riding/domain/ports';
 import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import { ListWorkouts } from './contexts/workouts/application/use-cases/ListWorkouts';
 import { GetWorkout } from './contexts/workouts/application/use-cases/GetWorkout';
+import { ListCatalog } from './contexts/workouts/application/use-cases/ListCatalog';
 import { SaveWorkout } from './contexts/workouts/application/use-cases/SaveWorkout';
-import type { WorkoutRepository } from './contexts/workouts/domain/ports';
+import type { WorkoutLibrary, WorkoutRepository } from './contexts/workouts/domain/ports';
 import { EventBus } from './shared-kernel/events';
 import { CheckLocation } from './contexts/outdoor/application/use-cases/CheckLocation';
 import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
@@ -80,6 +81,8 @@ export interface Container {
 	store: ReturnType<typeof workoutStore>;
 	/** Workouts decorates the generic store with its own seeding and append rules. */
 	bindWorkouts(repo: WorkoutRepository): void;
+	/** The generated, lazily fetched calibrated workout library. */
+	bindWorkoutLibrary(library: WorkoutLibrary): void;
 	/** Provide the durable plan and audit history used by Coaching. */
 	bindPlanRepository(repo: PlanRepository): void;
 	/** Supply the use case that combines the persisted plan with today's decision. */
@@ -119,6 +122,7 @@ async function compose() {
 	// Optional only during registration. A missing provider must fail startup, not look like no data.
 	const bindings: {
 		repo?: WorkoutRepository;
+		workoutLibrary?: WorkoutLibrary;
 		planRepository?: PlanRepository;
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
@@ -137,6 +141,10 @@ async function compose() {
 		/** Share the seeded library between list, detail and editor operations. */
 		bindWorkouts(repo) {
 			bindings.repo = repo;
+		},
+		/** One memoized library instance so the index downloads at most once per session. */
+		bindWorkoutLibrary(library) {
+			bindings.workoutLibrary = library;
 		},
 		/** Keep the overview and post-session reviews on the same plan history. */
 		bindPlanRepository(repo) {
@@ -182,6 +190,7 @@ async function compose() {
 	for (const mod of await Promise.all(Object.values(modules).map((load) => load())))
 		mod.register(container);
 	if (!bindings.repo) throw Error('Missing workout repository');
+	if (!bindings.workoutLibrary) throw Error('Missing workout library');
 	if (!bindings.planRepository) throw Error('Missing coaching plan repository');
 	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
 	if (!bindings.adaptAfterMissedSessions)
@@ -194,13 +203,14 @@ async function compose() {
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
 	// Coaching receives only Analysis and Workouts application query projections.
-	const adaptationEvidenceQuery =
-		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
-			bindings.recordingRepository,
-			bindings.athleteInputs
-		);
+	const adaptationEvidenceQuery = bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
+		bindings.recordingRepository,
+		bindings.athleteInputs
+	);
 	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
-	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
+	const workoutCatalog = workoutsCatalogReader(
+		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
+	);
 	const adapt = bindings.adaptAfterMissedSessions(
 		bindings.planRepository,
 		adaptationEvidenceReader,
@@ -254,7 +264,8 @@ async function compose() {
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	return {
 		list: ListWorkouts(bindings.repo),
-		get: GetWorkout(bindings.repo),
+		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
+		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),

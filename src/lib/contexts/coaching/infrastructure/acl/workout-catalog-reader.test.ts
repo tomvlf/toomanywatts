@@ -11,16 +11,38 @@ it('projects only explicitly classified workout references for Coaching', async 
 			{
 				id: 'easy-ride',
 				sport: 'Ride',
+				title: 'Easy ride',
 				minutes: 45,
 				trainingIntensity: 'easy',
-				estimatedTss: null
+				estimatedTss: null,
+				loadMethod: null,
+				difficulty: null,
+				emphasis: null,
+				source: 'local'
+			},
+			{
+				id: 'library:sweet-spot',
+				sport: 'ride',
+				title: 'Sweet spot',
+				minutes: 60,
+				trainingIntensity: 'hard',
+				estimatedTss: 64.5,
+				loadMethod: 'powerTSS',
+				difficulty: 'moderate',
+				emphasis: 'sweetspot',
+				source: 'library'
 			},
 			{
 				id: 'unknown-ride',
 				sport: 'Ride',
+				title: 'Unknown ride',
 				minutes: 30,
 				trainingIntensity: null,
-				estimatedTss: null
+				estimatedTss: null,
+				loadMethod: null,
+				difficulty: null,
+				emphasis: null,
+				source: 'local'
 			}
 		])
 	);
@@ -33,7 +55,17 @@ it('projects only explicitly classified workout references for Coaching', async 
 				sport: 'Ride',
 				minutes: 45,
 				intensity: 'easy',
-				estimatedTss: null
+				estimatedTss: null,
+				emphasis: null
+			},
+			{
+				id: 'library:sweet-spot',
+				sport: 'ride',
+				minutes: 60,
+				intensity: 'hard',
+				loadMethod: 'powerTSS',
+				estimatedTss: 64.5,
+				emphasis: 'sweetspot'
 			}
 		]
 	});

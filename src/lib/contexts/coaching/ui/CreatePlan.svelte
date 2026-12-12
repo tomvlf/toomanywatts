@@ -32,7 +32,9 @@
 			Number.isInteger(weeklyMinutes) &&
 			weeklyMinutes >= 1 &&
 			weeklyMinutes <= 360 &&
-			availability.every(({ minutes }) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440)
+			availability.every(
+				({ minutes }) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
+			)
 			? EstimateCapacity({
 					effort: null,
 					ramp: null,
@@ -101,7 +103,14 @@
 		<label>Goal date (UTC) <input name="goalDate" type="date" required /></label>
 		<label>
 			Weekly riding limit (minutes)
-			<input name="weeklyMinutes" type="number" min="1" max="360" bind:value={weeklyMinutes} required />
+			<input
+				name="weeklyMinutes"
+				type="number"
+				min="1"
+				max="360"
+				bind:value={weeklyMinutes}
+				required
+			/>
 		</label>
 	</fieldset>
 	<fieldset disabled={saving} aria-describedby="available-hint">
@@ -110,7 +119,13 @@
 		{#each days as day (day.weekday)}
 			<label>
 				{day.label}
-				<input name={`day-${day.weekday}`} type="number" min="1" max="1440" bind:value={dailyMinutes[day.weekday]} />
+				<input
+					name={`day-${day.weekday}`}
+					type="number"
+					min="1"
+					max="1440"
+					bind:value={dailyMinutes[day.weekday]}
+				/>
 			</label>
 		{/each}
 	</fieldset>

@@ -9,7 +9,9 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
+		"predev": "node scripts/build-workout-index.mjs",
 		"dev": "vite dev",
+		"prebuild": "node scripts/build-workout-index.mjs",
 		"build": "vite build && node scripts/finalize.mjs",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync",
@@ -23,6 +25,9 @@
 		"test:e2e": "playwright test",
 		"test:e2e:pwa": "playwright test -c playwright.pwa.config.ts",
 		"route": "node scripts/agent-route.mjs",
+		"workouts:index": "node scripts/build-workout-index.mjs",
+		"workouts:curate": "node scripts/curate-workout-library.mjs",
+		"workouts:zwo-to-swf": "node scripts/zwo-to-swf.mjs",
 		"lint": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && eslint .",
 		"format": "prettier --write ."
 	},
@@ -58,8 +63,11 @@
 		"workbox-strategies": "^7.4.1"
 	},
 	"dependencies": {
+		"@tmcw/togeojson": "7.1.4",
+		"@xmldom/xmldom": "0.9.12",
 		"browser-fs-access": "^0.39.0",
 		"fflate": "^0.8.4",
+		"fit-file-parser": "6.2.12",
 		"idb": "^8.0.4",
 		"leaflet": "^1.9.4",
 		"uplot": "^1.6.32",

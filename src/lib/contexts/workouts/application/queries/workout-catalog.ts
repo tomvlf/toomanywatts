@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { builtins, type Workout } from '../../domain/model';
-import type { WorkoutReader } from '../../domain/ports';
-import type { WorkoutCatalogItemDto } from '../dto';
+import { builtins, coachIntensity, type CatalogEntry, type Workout } from '../../domain/model';
+import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
+import type { WorkoutCatalogDto, WorkoutCatalogItemDto } from '../dto';
 
 /**
- * Validate and project one stored workout for Coaching. Duration is the sum
- * of positive step minutes; intensity must be explicitly authored and TSS is
- * null because the Workouts context stores no calibrated load estimate.
+ * Validate and project one stored workout. Duration is the sum of positive step minutes;
+ * intensity must be explicitly authored and TSS is null because local workouts are not
+ * calibrated.
  */
 function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 	if (!workout.id.trim()) return err('Workout catalog contains an empty workout ID.');
@@ -30,32 +30,68 @@ function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 	return ok({
 		id: workout.id,
 		sport: workout.sport,
+		title: workout.name,
 		minutes,
 		trainingIntensity,
-		estimatedTss: null
+		estimatedTss: null,
+		loadMethod: null,
+		difficulty: null,
+		emphasis: null,
+		source: 'local'
 	});
 }
 
+const fromLibrary = (entry: CatalogEntry): WorkoutCatalogItemDto => ({
+	id: entry.id,
+	sport: entry.sport,
+	title: entry.title,
+	minutes: entry.durationMin,
+	trainingIntensity: coachIntensity(entry.difficulty),
+	estimatedTss: entry.tssAtFtp,
+	loadMethod: entry.tssAtFtp === null ? null : entry.loadMethod,
+	difficulty: entry.difficulty,
+	emphasis: entry.emphasis,
+	source: 'library'
+});
+
 /**
- * Provide the public, read-only catalog projection used by Coaching plan and
- * adaptation flows. Repository failures or malformed workouts fail the
- * whole query so callers never mistake a partial catalog for an empty one.
+ * Merge local workouts with the calibrated library. Local storage failures and malformed
+ * local rows fail the whole query. An unreachable library is reported in `library` and the
+ * local rows are still returned, so planning keeps working offline with built-ins.
+ * A local copy of a library workout yields to the library row, which carries calibration.
  */
-export const readWorkoutCatalog =
-	(reader: WorkoutReader) => async (): Promise<Result<readonly WorkoutCatalogItemDto[]>> => {
+export const readWorkoutCatalogStatus =
+	(reader: WorkoutReader, library?: WorkoutLibrary) =>
+	async (): Promise<Result<WorkoutCatalogDto>> => {
 		let workouts: readonly Workout[];
 		try {
 			workouts = await reader.list();
 		} catch (error) {
 			return err(`Cannot read workout catalog: ${String(error)}`);
 		}
+		const index = library ? await library.index() : ok([]);
+		const libraryIds = new Set(index.ok ? index.value.map((entry) => entry.id) : []);
 
-		// Preserve library order and expose stable IDs, never workout step copies.
-		const catalog: WorkoutCatalogItemDto[] = [];
+		// Preserve local order, then the deterministic generated order; expose IDs, never steps.
+		const items: WorkoutCatalogItemDto[] = [];
 		for (const workout of workouts) {
+			if (libraryIds.has(workout.id)) continue;
 			const item = toCatalogItem(workout);
 			if (!item.ok) return item;
-			catalog.push(item.value);
+			items.push(item.value);
 		}
-		return ok(catalog);
+		if (index.ok) items.push(...index.value.map(fromLibrary));
+		return ok({
+			items,
+			library: index.ok ? { available: true } : { available: false, error: index.error }
+		});
 	};
+
+/** Provide the read-only catalog projection used by Coaching plan and adaptation flows. */
+export const readWorkoutCatalog = (reader: WorkoutReader, library?: WorkoutLibrary) => {
+	const read = readWorkoutCatalogStatus(reader, library);
+	return async (): Promise<Result<readonly WorkoutCatalogItemDto[]>> => {
+		const result = await read();
+		return result.ok ? ok(result.value.items) : result;
+	};
+};
