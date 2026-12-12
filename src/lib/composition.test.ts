@@ -4,6 +4,7 @@ import { openTrainingDB } from './contexts/persistence/infrastructure/database';
 import type { Plan } from './contexts/coaching/domain/model';
 
 const recordedAt = Date.UTC(2026, 0, 1);
+/** Keep one recorded and one unrecorded past slot to verify reconciliation and confirmation conflicts. */
 const plan: Plan = {
 	id: 'plan-composition-test',
 	goal: { id: 'event-composition-test', name: 'Test event', date: '2026-03-01', priority: 'A' },
@@ -30,8 +31,8 @@ const plan: Plan = {
 			startDate: '2026-01-01',
 			endDate: '2026-01-07',
 			phase: 'base',
-			targetMinutes: 30,
-			scheduledMinutes: 30,
+			targetMinutes: 60,
+			scheduledMinutes: 60,
 			targetTss: null,
 			scheduledTss: null,
 			rampRate: 0,
@@ -46,15 +47,27 @@ const plan: Plan = {
 					intensity: 'easy',
 					estimatedTss: 35,
 					appliedRules: []
+				},
+				{
+					id: 'session-composition-test-missed',
+					date: '2026-01-02',
+					status: 'planned',
+					phase: 'base',
+					workoutId: 'endurance',
+					minutes: 30,
+					intensity: 'easy',
+					estimatedTss: null,
+					appliedRules: []
 				}
 			],
 			appliedRules: []
 		}
 	],
-	workoutIds: ['cadence'],
+	workoutIds: ['cadence', 'endurance'],
 	appliedRules: []
 };
 
+/** Verify composition binds the production evidence, catalog and atomic plan-adaptation ports. */
 it('persists built-ins and records their schema migration', async () => {
 	const app = await application();
 	expect((await app.list()).ok).toBe(true);
@@ -124,6 +137,51 @@ it('persists built-ins and records their schema migration', async () => {
 			auditId: `${plan.id}:review:${session.plannedSessionId}:${session.recordingId}`
 		}
 	});
+	expect(
+		await app.adaptAfterMissedSessions({
+			planId: plan.id,
+			missedSessionIds: [session.plannedSessionId]
+		})
+	).toEqual({
+		ok: false,
+		error: 'Session session-composition-test already has a saved review and cannot be marked missed.'
+	});
+	const adapted = await app.adaptAfterMissedSessions({
+		planId: plan.id,
+		missedSessionIds: ['session-composition-test-missed']
+	});
+	expect(adapted).toMatchObject({
+		ok: true,
+		value: {
+			planRevision: 2,
+			audit: {
+				kind: 'plan-adapted',
+				missedSessionIds: ['session-composition-test-missed'],
+				unavailableRules: expect.arrayContaining([
+					expect.objectContaining({ id: 'guardrail-soreness-unavailable' })
+				])
+			}
+		}
+	});
+	expect(await db.get('coaching.plan', plan.id)).toMatchObject({
+		revision: 2,
+		weeks: [
+			{
+				sessions: [
+					{},
+					{ id: 'session-composition-test-missed', status: 'missed' }
+				]
+			}
+		]
+	});
+	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
+		expect.objectContaining({
+			kind: 'plan-adapted',
+			fromRevision: 1,
+			toRevision: 2,
+			explanation: expect.stringContaining('missed-session-no-make-up')
+		})
+	);
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'session-reviewed',

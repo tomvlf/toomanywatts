@@ -4,6 +4,7 @@ import type { AnalysisRecordingQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
+import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
 import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
@@ -17,6 +18,9 @@ import { locationGateway } from './contexts/devices/infrastructure/gateways/loca
 import { gateway } from './contexts/ai-chat/infrastructure/gateways/llm-gateway';
 import { SendMessage } from './contexts/ai-chat/application/use-cases/SendMessage';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
+import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
+import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
+import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/persistence/infrastructure/repositories/training';
@@ -66,6 +70,8 @@ export interface Container {
 	bindPlanRepository(repo: PlanRepository): void;
 	/** Supply the use case that combines the persisted plan with today's decision. */
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
+	/** Supply the explicitly confirmed plan adaptation command. */
+	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
@@ -92,6 +98,7 @@ async function compose() {
 		repo?: WorkoutRepository;
 		planRepository?: PlanRepository;
 		coachOverview?: typeof GetCoachOverview;
+		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		recordingRepository?: RecordingRepository;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
 		rideSessionRepository?: RideSessionRepository;
@@ -113,6 +120,10 @@ async function compose() {
 		/** Defer today's decision until the plan reader and application clock are available. */
 		bindCoachOverview(factory) {
 			bindings.coachOverview = factory;
+		},
+		/** Defer adaptation until the plan, read-only evidence and workout catalog are available. */
+		bindAdaptAfterMissedSessions(factory) {
+			bindings.adaptAfterMissedSessions = factory;
 		},
 		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
@@ -140,6 +151,8 @@ async function compose() {
 	if (!bindings.repo) throw Error('Missing workout repository');
 	if (!bindings.planRepository) throw Error('Missing coaching plan repository');
 	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
+	if (!bindings.adaptAfterMissedSessions)
+		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
@@ -155,6 +168,11 @@ async function compose() {
 		bus,
 		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`)
 	);
+	// Coaching receives only Analysis and Workouts application query projections.
+	const adaptationEvidenceQuery =
+		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(bindings.recordingRepository);
+	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
+	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
@@ -162,13 +180,17 @@ async function compose() {
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		adaptAfterMissedSessions: bindings.adaptAfterMissedSessions(
+			bindings.planRepository,
+			adaptationEvidenceReader,
+			workoutCatalog,
+			container.clock,
+			bus
+		),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),
-		readCoachingAdaptationEvidence:
-			bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
-				bindings.recordingRepository
-			),
+		readCoachingAdaptationEvidence: adaptationEvidenceQuery,
 		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus)
 	};
 }
