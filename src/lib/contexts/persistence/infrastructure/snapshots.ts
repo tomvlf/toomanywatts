@@ -1,4 +1,4 @@
-import { ok } from '$lib/shared-kernel/types';
+import { err, ok } from '$lib/shared-kernel/types';
 import { snapshotsStore, type Snapshot, type SnapshotInfo } from '../domain/model';
 import type { SnapshotStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
@@ -33,6 +33,24 @@ export function browserSnapshotStore(
 				return ok(snapshots.sort(newestFirst).map(info));
 			} catch (error) {
 				return storageError('Listing recovery snapshots', error);
+			}
+		},
+		async delete(id) {
+			try {
+				return await withTrainingDB(async (db) => {
+					const tx = db.transaction(snapshotsStore, 'readwrite');
+					const [found] = await Promise.all([
+						tx.store.getKey(id).then(async (key) => {
+							if (key === undefined) return false;
+							await tx.store.delete(key);
+							return true;
+						}),
+						tx.done
+					]);
+					return found ? ok(undefined) : err('Recovery snapshot not found.');
+				}, open);
+			} catch (error) {
+				return storageError('Deleting a recovery snapshot', error);
 			}
 		}
 	};

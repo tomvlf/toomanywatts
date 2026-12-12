@@ -55,7 +55,7 @@ test('downloads a gzip backup of local workouts from Settings', async ({ page })
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
 });
 
-test('Settings saves a local recovery snapshot', async ({ page }) => {
+test('Settings saves, lists, and deletes a local recovery snapshot', async ({ page }) => {
 	await page.goto('/settings');
 	const section = page.getByRole('region', { name: 'Recovery snapshots' });
 	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
@@ -63,4 +63,9 @@ test('Settings saves a local recovery snapshot', async ({ page }) => {
 	await expect(section.getByRole('status')).toHaveText('Recovery snapshot saved on this device.');
 	await page.reload();
 	await expect(section.getByRole('listitem')).toContainText(/manual, \d+ bytes/);
+	await section.getByRole('button', { name: 'Delete snapshot' }).click();
+	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
+	await expect(section.getByRole('button', { name: 'Create snapshot' })).toBeFocused();
+	await page.reload();
+	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
 });

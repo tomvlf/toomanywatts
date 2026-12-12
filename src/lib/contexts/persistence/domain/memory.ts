@@ -7,7 +7,7 @@ import type {
 	StorageQuotaPort
 } from './ports';
 import type { BackupExport, MigrationRecord, SnapshotInfo, StorageEstimate } from './model';
-import { memoryReader, ok } from '$lib/shared-kernel/types';
+import { err, memoryReader, ok } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
 	return {
@@ -72,6 +72,12 @@ export function memorySnapshots(sizeBytes: number): SnapshotStore {
 		},
 		async list() {
 			return ok([...snapshots]);
+		},
+		async delete(id) {
+			const index = snapshots.findIndex((snapshot) => snapshot.id === id);
+			if (index < 0) return err('Recovery snapshot not found.');
+			snapshots.splice(index, 1);
+			return ok(undefined);
 		}
 	};
 }

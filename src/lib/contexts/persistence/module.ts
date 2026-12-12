@@ -11,6 +11,8 @@ export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date
 export const createSnapshot = (bus: EventBus) =>
 	CreateSnapshot(browserSnapshotStore(), { now: Date.now }, bus);
 export const listSnapshots = () => ListSnapshots(browserSnapshotStore());
+export const deleteSnapshot = () => DeleteSnapshot(browserSnapshotStore());
 import type { EventBus } from '$lib/shared-kernel/events';
 import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
+import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
 import { ListSnapshots } from './application/use-cases/ListSnapshots';

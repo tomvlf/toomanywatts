@@ -3,6 +3,7 @@
 	import { bus } from '$lib/composition';
 	import {
 		createSnapshot,
+		deleteSnapshot,
 		exportBackup,
 		listSnapshots,
 		storageQuota
@@ -15,6 +16,10 @@
 <h1>Settings</h1>
 <StorageQuota getQuota={storageQuota()} />
 <BackupSettings exportBackup={exportBackup()} />
-<SnapshotsSettings createSnapshot={createSnapshot(bus)} listSnapshots={listSnapshots()} />
+<SnapshotsSettings
+	createSnapshot={createSnapshot(bus)}
+	deleteSnapshot={deleteSnapshot()}
+	listSnapshots={listSnapshots()}
+/>
 <label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>
 <DevicePicker />
