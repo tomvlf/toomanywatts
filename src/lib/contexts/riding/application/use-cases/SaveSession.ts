@@ -1,0 +1,42 @@
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import type { RideSession } from '../../domain/model';
+import type { RideSessionRepository } from '../../domain/ports';
+import '../../domain/events';
+
+export type SaveSessionInput = RideSession;
+
+export const SaveSession =
+	(repository: RideSessionRepository, bus: EventBus) =>
+	async (session: SaveSessionInput): Promise<Result<void>> => {
+		if (!session.id.trim()) return err('Ride session ID is required.');
+		if (!session.recordingId.trim()) return err('Saved recording ID is required.');
+		if (session.mode !== 'indoor' && session.mode !== 'outdoor')
+			return err('Ride session mode must be indoor or outdoor.');
+		if ((session.planId === undefined) !== (session.plannedSessionId === undefined))
+			return err('A planned ride must include both planId and plannedSessionId.');
+		if (session.planId !== undefined && !session.planId.trim())
+			return err('Plan ID must not be empty.');
+		if (session.plannedSessionId !== undefined && !session.plannedSessionId.trim())
+			return err('Planned session ID must not be empty.');
+		if (session.trackId !== undefined && !session.trackId.trim())
+			return err('Track ID must not be empty.');
+
+		let saved: Result<void>;
+		try {
+			saved = await repository.save(session);
+		} catch (error) {
+			return err(`Cannot save ride session: ${String(error)}`);
+		}
+		if (!saved.ok) return err(`Cannot save ride session: ${saved.error}`);
+
+		bus.emit('SessionSaved', {
+			id: session.recordingId,
+			...(session.trackId === undefined ? {} : { trackId: session.trackId }),
+			...(session.planId === undefined ? {} : { planId: session.planId }),
+			...(session.plannedSessionId === undefined
+				? {}
+				: { plannedSessionId: session.plannedSessionId })
+		});
+		return ok(undefined);
+	};
