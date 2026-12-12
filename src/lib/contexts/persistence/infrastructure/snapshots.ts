@@ -3,7 +3,7 @@ import { snapshotsStore, type Snapshot, type SnapshotInfo } from '../domain/mode
 import type { SnapshotStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
-import { addBoundedSnapshot, captureSnapshot } from './snapshot-data';
+import { addBoundedSnapshot, captureSnapshot, newestFirst } from './snapshot-data';
 
 const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
 	...snapshot,
@@ -25,6 +25,14 @@ export function browserSnapshotStore(
 				}, open);
 			} catch (error) {
 				return storageError('Creating a recovery snapshot', error);
+			}
+		},
+		async list() {
+			try {
+				const snapshots = await withTrainingDB((db) => db.getAll(snapshotsStore), open);
+				return ok(snapshots.sort(newestFirst).map(info));
+			} catch (error) {
+				return storageError('Listing recovery snapshots', error);
 			}
 		}
 	};

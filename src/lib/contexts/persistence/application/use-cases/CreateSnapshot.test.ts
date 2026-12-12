@@ -22,6 +22,8 @@ it('does not publish when the snapshot cannot be saved', async () => {
 	bus.on('SnapshotCreated', listener);
 	const failure = err('Out of storage.');
 
-	expect(await CreateSnapshot({ create: async () => failure }, clock, bus)()).toEqual(failure);
+	expect(
+		await CreateSnapshot({ ...memorySnapshots(205), create: async () => failure }, clock, bus)()
+	).toEqual(failure);
 	expect(listener).not.toHaveBeenCalled();
 });

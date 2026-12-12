@@ -31,4 +31,5 @@ export interface MigrationLog {
 
 export interface SnapshotStore {
 	create(at: string, reason: Snapshot['reason']): Promise<Result<SnapshotInfo>>;
+	list(): Promise<Result<SnapshotInfo[]>>;
 }

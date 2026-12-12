@@ -63,10 +63,15 @@ export const memoryMigrationLog = (records: MigrationRecord[] = []): MigrationLo
 
 export function memorySnapshots(sizeBytes: number): SnapshotStore {
 	let lastId = 0;
+	const snapshots: SnapshotInfo[] = [];
 	return {
 		async create(at, reason) {
 			const info: SnapshotInfo = { id: String(++lastId), at, reason, sizeBytes, sha256: 'test' };
+			snapshots.unshift(info);
 			return ok(info);
+		},
+		async list() {
+			return ok([...snapshots]);
 		}
 	};
 }

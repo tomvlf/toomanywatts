@@ -13,7 +13,7 @@
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases (including planned): GetStorageQuota, ExportBackup, CreateSnapshot, Restore, Erase
+- Use cases (including planned): GetStorageQuota, ExportBackup, CreateSnapshot, ListSnapshots, Restore, Erase
 - Ports: BackupStore, DatabasePort, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
 ## Do not

@@ -10,5 +10,7 @@ export const storageQuota = () => GetStorageQuota(browserStorageQuota());
 export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });
 export const createSnapshot = (bus: EventBus) =>
 	CreateSnapshot(browserSnapshotStore(), { now: Date.now }, bus);
+export const listSnapshots = () => ListSnapshots(browserSnapshotStore());
 import type { EventBus } from '$lib/shared-kernel/events';
 import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
+import { ListSnapshots } from './application/use-cases/ListSnapshots';
