@@ -1,9 +1,10 @@
-import { it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { application, bus } from '$lib/composition';
 import { openTrainingDB } from './contexts/persistence/infrastructure/database';
 import type { Plan } from './contexts/coaching/domain/model';
 
 const recordedAt = Date.UTC(2026, 0, 1);
+afterEach(() => vi.restoreAllMocks());
 /** Keep one recorded and one unrecorded past slot to verify reconciliation and confirmation conflicts. */
 const plan: Plan = {
 	id: 'plan-composition-test',
@@ -31,8 +32,8 @@ const plan: Plan = {
 			startDate: '2026-01-01',
 			endDate: '2026-01-07',
 			phase: 'base',
-			targetMinutes: 60,
-			scheduledMinutes: 60,
+			targetMinutes: 90,
+			scheduledMinutes: 90,
 			targetTss: null,
 			scheduledTss: null,
 			rampRate: 0,
@@ -58,6 +59,17 @@ const plan: Plan = {
 					intensity: 'easy',
 					estimatedTss: null,
 					appliedRules: []
+				},
+				{
+					id: 'session-composition-test-today',
+					date: '2026-01-03',
+					status: 'planned',
+					phase: 'base',
+					workoutId: 'cadence',
+					minutes: 30,
+					intensity: 'hard',
+					estimatedTss: 35,
+					appliedRules: []
 				}
 			],
 			appliedRules: []
@@ -69,6 +81,8 @@ const plan: Plan = {
 
 /** Verify composition binds the production evidence, catalog and atomic plan-adaptation ports. */
 it('persists built-ins and records their schema migration', async () => {
+	const now = Date.UTC(2026, 0, 3, 12);
+	vi.spyOn(Date, 'now').mockReturnValue(now);
 	const app = await application();
 	expect((await app.list()).ok).toBe(true);
 	expect(await app.coachOverview()).toMatchObject({ ok: true, value: null });
@@ -90,6 +104,20 @@ it('persists built-ins and records their schema migration', async () => {
 		durationMinutes: 30,
 		tss: 40
 	});
+	await db.put('analysis.recordings', {
+		id: 'recent-high-zone',
+		recordedAt: now - 3_600_000,
+		sport: 'ride',
+		performance: {
+			tss: null,
+			loadMethod: 'none',
+			measuredHighZone: {
+				seconds: 1500,
+				firstAt: now - 3_600_000,
+				lastAt: now - 2_101_000
+			}
+		}
+	});
 	let stopReview = () => {};
 	let stopError = () => {};
 	const reviewResult = new Promise<
@@ -105,6 +133,12 @@ it('persists built-ins and records their schema migration', async () => {
 			stopReview();
 			stopError();
 			resolve({ ok: false, message });
+		});
+	});
+	const autoAdapted = new Promise<void>((resolve) => {
+		const stop = bus.on('PlanAdapted', () => {
+			stop();
+			resolve();
 		});
 	});
 	expect(await app.saveSession(session)).toMatchObject({ ok: true });
@@ -137,6 +171,23 @@ it('persists built-ins and records their schema migration', async () => {
 			auditId: `${plan.id}:review:${session.plannedSessionId}:${session.recordingId}`
 		}
 	});
+	await autoAdapted;
+	const afterReview = await db.get('coaching.plan', plan.id);
+	expect(afterReview?.revision).toBe(3);
+	expect(afterReview?.weeks[0].sessions[1].status).toBe('planned');
+	expect(afterReview?.weeks[0].sessions[2].status).toBe('withheld');
+	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
+		expect.objectContaining({
+			kind: 'plan-adapted',
+			fromRevision: 2,
+			toRevision: 3,
+			missedSessionIds: [],
+			changedSessionIds: ['session-composition-test-today'],
+			explanation: expect.stringContaining(
+				`automatic-session-review: Coach checked the plan after saved session review ${plan.id}:review:${session.plannedSessionId}:${session.recordingId}.`
+			)
+		})
+	);
 	expect(
 		await app.adaptAfterMissedSessions({
 			planId: plan.id,
@@ -153,7 +204,7 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(adapted).toMatchObject({
 		ok: true,
 		value: {
-			planRevision: 3,
+			planRevision: 4,
 			audit: {
 				kind: 'plan-adapted',
 				missedSessionIds: ['session-composition-test-missed'],
@@ -164,12 +215,13 @@ it('persists built-ins and records their schema migration', async () => {
 		}
 	});
 	expect(await db.get('coaching.plan', plan.id)).toMatchObject({
-		revision: 3,
+		revision: 4,
 		weeks: [
 			{
 				sessions: [
 					{ id: session.plannedSessionId, status: 'completed' },
-					{ id: 'session-composition-test-missed', status: 'missed' }
+					{ id: 'session-composition-test-missed', status: 'missed' },
+					{ id: 'session-composition-test-today', status: 'withheld' }
 				]
 			}
 		]
@@ -177,8 +229,8 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'plan-adapted',
-			fromRevision: 2,
-			toRevision: 3,
+			fromRevision: 3,
+			toRevision: 4,
 			explanation: expect.stringContaining('missed-session-no-make-up')
 		})
 	);

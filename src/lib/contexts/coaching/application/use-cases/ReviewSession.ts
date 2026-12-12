@@ -28,7 +28,8 @@ async function reviewSavedSession(
 	repo: PlanRepository,
 	recordings: RecordingReader,
 	clock: Clock,
-	bus: EventBus
+	bus: EventBus,
+	afterReview?: (review: SessionReview) => Promise<void>
 ): Promise<Result<SessionReview | null>> {
 	if (event.planId === undefined && event.plannedSessionId === undefined) return ok(null);
 	if (!event.planId || !event.plannedSessionId)
@@ -152,6 +153,7 @@ async function reviewSavedSession(
 			recordingId: review.recordingId,
 			auditId: audit.id
 		});
+		await afterReview?.(review);
 	}
 	return ok(review);
 }
@@ -166,7 +168,8 @@ export const ReviewSession = (
 	recordings: RecordingReader,
 	clock: Clock,
 	bus: EventBus,
-	onError: (message: string) => void
+	onError: (message: string) => void,
+	afterReview?: (review: SessionReview) => Promise<void>
 ) => {
 	const pending = new Map<string, Promise<void>>();
 	return bus.on('SessionSaved', (event) => {
@@ -175,7 +178,7 @@ export const ReviewSession = (
 		// Two recordings may arrive together; each review must read the preceding revision.
 		const next = (pending.get(key) ?? Promise.resolve())
 			.then(async () => {
-				const result = await reviewSavedSession(event, repo, recordings, clock, bus);
+				const result = await reviewSavedSession(event, repo, recordings, clock, bus, afterReview);
 				if (!result.ok) onError(result.error);
 			})
 			.catch((cause: unknown) => onError(`Cannot review saved session: ${String(cause)}`));

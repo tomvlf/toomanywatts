@@ -168,6 +168,18 @@ async function compose() {
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
+	// Coaching receives only Analysis and Workouts application query projections.
+	const adaptationEvidenceQuery =
+		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(bindings.recordingRepository);
+	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
+	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
+	const adapt = bindings.adaptAfterMissedSessions(
+		bindings.planRepository,
+		adaptationEvidenceReader,
+		workoutCatalog,
+		container.clock,
+		bus
+	);
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
 	bindings.reviewSession(
 		bindings.planRepository,
@@ -176,13 +188,16 @@ async function compose() {
 		),
 		container.clock,
 		bus,
-		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`)
+		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`),
+		async (review) => {
+			try {
+				const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
+				if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
+			} catch (error) {
+				bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
+			}
+		}
 	);
-	// Coaching receives only Analysis and Workouts application query projections.
-	const adaptationEvidenceQuery =
-		bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(bindings.recordingRepository);
-	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
-	const workoutCatalog = workoutsCatalogReader(readWorkoutCatalog(bindings.repo));
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
@@ -198,13 +213,7 @@ async function compose() {
 			undefined,
 			planInWorker
 		),
-		adaptAfterMissedSessions: bindings.adaptAfterMissedSessions(
-			bindings.planRepository,
-			adaptationEvidenceReader,
-			workoutCatalog,
-			container.clock,
-			bus
-		),
+		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),

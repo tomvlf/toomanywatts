@@ -118,8 +118,8 @@ No workout steps or foreign aggregates are stored in a plan.
   backed by an Analysis application DTO/query contract. Missing duration/TSS
   remains null and lowers confidence. An explicitly linked recording closes a
   still-planned session, even when the ride was shorter than prescribed. The audit
-  records the actual-minus-planned differences; the plan's future sessions and
-  training targets do not change. Cross-sport associations are rejected.
+  records the actual-minus-planned differences without changing future sessions
+  or targets during the review itself. Cross-sport associations are rejected.
   Saved-session reviews and adaptation share the shorter/longer duration rules:
   either deviation is explained explicitly, never creates make-up work, and
   does not imply a measured load difference. Matched or missing duration
@@ -185,6 +185,12 @@ No workout steps or foreign aggregates are stored in a plan.
 - **Review training load** runs the same command with no confirmed misses.
   Guardrails can revise the plan; a review that leaves it unchanged still
   records the evidence and reasons without incrementing the revision.
+- After a linked ride's review is first saved, Coach automatically runs the
+  guardrails with no confirmed misses. Checks for the same plan run in review
+  order. The adaptation audit names the triggering review and is keyed to its
+  ID. Replayed ride notifications do not rerun a completed review. Failures
+  are reported separately from ride save; **Review training load** remains
+  available to rerun the checks manually.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
 

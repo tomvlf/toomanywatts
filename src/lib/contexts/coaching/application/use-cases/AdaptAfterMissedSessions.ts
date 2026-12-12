@@ -37,7 +37,10 @@ export const AdaptAfterMissedSessions =
 		clock: Clock,
 		bus: EventBus
 	) =>
-	async (input: AdaptAfterMissedSessionsInput): Promise<Result<AdaptAfterMissedSessionsResult>> => {
+	async (
+		input: AdaptAfterMissedSessionsInput,
+		triggerReviewId?: ID
+	): Promise<Result<AdaptAfterMissedSessionsResult>> => {
 		if (!input.planId.trim()) return err('Plan ID is required.');
 		const at = clock.now();
 		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
@@ -46,11 +49,13 @@ export const AdaptAfterMissedSessions =
 		const missedSessionIds = [...new Set(input.missedSessionIds)].sort();
 		if (missedSessionIds.length !== input.missedSessionIds.length)
 			return err('Confirmed missed session IDs must be unique.');
+		if (triggerReviewId !== undefined && missedSessionIds.length)
+			return err('Automatic adaptation cannot confirm missed sessions.');
 		// ID order is immaterial. Including the exact clock reading lets a later
 		// request on the same day evaluate new evidence rather than replay this audit.
-		const requestId = `${input.planId}:adaptation:${date}:${
+		const requestId = triggerReviewId === undefined ? `${input.planId}:adaptation:${date}:${
 			missedSessionIds.map((id) => encodeURIComponent(id)).join('.') || 'none'
-		}:${at}`;
+		}:${at}` : `${input.planId}:adaptation:review:${encodeURIComponent(triggerReviewId)}`;
 
 		const planResult = await repo.get(input.planId);
 		if (!planResult.ok) return err(`Cannot load plan for adaptation: ${planResult.error}`);
@@ -92,7 +97,15 @@ export const AdaptAfterMissedSessions =
 		if (!adapted.ok) return adapted;
 
 		// An unevaluated guardrail lowers audit confidence even if other checks could act.
-		const appliedRules = adapted.value.appliedRules;
+		const appliedRules = triggerReviewId === undefined
+			? adapted.value.appliedRules
+			: [
+					{
+						id: 'automatic-session-review',
+						explanation: `Coach checked the plan after saved session review ${triggerReviewId}. No missed sessions were confirmed.`
+					},
+					...adapted.value.appliedRules
+				];
 		const audit: PlanAdaptedAuditEntry = {
 			id: requestId,
 			planId: input.planId,

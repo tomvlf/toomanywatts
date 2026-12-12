@@ -161,8 +161,9 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 	const emitted = vi.fn();
 	bus.on('SessionReviewed', emitted);
 	const recordings = memoryRecordingReader([{ id: 'recording', durationMinutes: 30, tss: 45 }]);
-	vi.spyOn(recordings, 'get');
-	ReviewSession(repo, recordings, clock, bus, errors);
+	const writes = vi.spyOn(repo, 'recordSessionReview');
+	const afterReview = vi.fn(async () => {});
+	ReviewSession(repo, recordings, clock, bus, errors, afterReview);
 	const event = {
 		id: 'recording',
 		planId: generated.value.id,
@@ -171,7 +172,9 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 	bus.emit('SessionSaved', event);
 	await vi.waitFor(() => expect(emitted).toHaveBeenCalledOnce());
 	bus.emit('SessionSaved', event);
-	await vi.waitFor(() => expect(recordings.get).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(2));
+	expect(await writes.mock.results[1].value).toEqual(ok(false));
+	expect(afterReview).toHaveBeenCalledOnce();
 
 	expect(errors).not.toHaveBeenCalled();
 	const audit = await repo.listAudit(generated.value.id);
