@@ -43,6 +43,12 @@ export type Route = Readonly<{
 	sport: SportId;
 	segments: readonly (readonly RoutePoint[])[];
 }>;
+/** An imported path before it is stored: nullable metadata, segment gaps preserved. */
+export type RouteDraft = Readonly<{
+	name: string | null;
+	sport: SportId | null;
+	segments: readonly (readonly RoutePoint[])[];
+}>;
 /** Track rows written before startedAt, status and segments existed; points may be plain coordinates. */
 export type LegacyTrackRow = Readonly<{
 	id: ID;
@@ -51,6 +57,40 @@ export type LegacyTrackRow = Readonly<{
 }>;
 /** Route rows written before name and segments existed. */
 export type LegacyRouteRow = Readonly<{ id: ID; sport?: SportId; path: readonly LatLng[] }>;
+/** Compact track segment at rest: polyline coordinates plus measured sidecar arrays. */
+export type EncodedSegment = Readonly<{
+	poly: string;
+	at: readonly number[];
+	paused: readonly number[];
+	/** Sidecar arrays are omitted from storage while they carry no measurement at all. */
+	elevation?: readonly (number | null)[];
+	speed?: readonly (number | null)[];
+	accuracy?: readonly (number | null)[];
+	grade?: readonly (number | null)[];
+	/** Indexes of the points that start a disconnected span. */
+	split?: readonly number[];
+}>;
+/** Track rows stored polyline-encoded since the storage migration. */
+export type TrackRow = Readonly<{
+	id: ID;
+	sport: SportId;
+	startedAt: number;
+	status: TrackStatus;
+	segments: readonly EncodedSegment[];
+}>;
+/** Compact route segment at rest. */
+export type EncodedRouteSegment = Readonly<{
+	poly: string;
+	alt?: readonly (number | null)[];
+	time?: readonly (number | null)[];
+}>;
+/** Route rows stored polyline-encoded since the storage migration. */
+export type RouteRow = Readonly<{
+	id: ID;
+	name: string | null;
+	sport: SportId;
+	segments: readonly EncodedRouteSegment[];
+}>;
 /** Anything the outdoor stores may hold, from any app generation. */
-export type StoredTrack = Track | LegacyTrackRow;
-export type StoredRoute = Route | LegacyRouteRow;
+export type StoredTrack = Track | TrackRow | LegacyTrackRow;
+export type StoredRoute = Route | RouteRow | LegacyRouteRow;

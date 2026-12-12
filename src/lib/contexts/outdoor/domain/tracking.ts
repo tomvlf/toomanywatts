@@ -5,8 +5,11 @@ import type { GeoFix, TrackPoint } from './model';
 import { autoPause, type AutoPause } from './services/auto-pause';
 import { haversineMetres } from './services/distance';
 import { elevationFilter, type ElevationFilter } from './services/elevation';
+import type { SegmentRollup } from './services/rollup';
 
 export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly GeoFix[] };
+/** One processed batch: enriched points plus the current segment's cumulative rollup. */
+export type TrackBatch = Readonly<{ points: readonly TrackPoint[]; rollup: SegmentRollup }>;
 
 /** Plausible top speed per sport in m/s; unfamiliar sports get a generous physical limit. */
 const GATE_MPS: Record<string, number> = { ride: 22, run: 8 };

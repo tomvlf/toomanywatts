@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ChatRepository } from '../../../ai-chat/domain/ports';
 import type { RecordingRepository } from '../../../analysis/domain/ports';
-import type { Route, Track } from '../../../outdoor/domain/ports';
-import { normalizeRouteRow, normalizeTrackRow } from '../../../outdoor/domain/ports';
-import type { Reader } from '$lib/shared-kernel/types';
 import { withTrainingDB } from '../db';
 import { defaultSport } from '$lib/shared-kernel/sports';
 export { planRepository } from './plan.idb';
 
 type ReadOnlyStores = 'ai-chat.conversations' | 'analysis.recordings';
+
 /** Build a read-only port over one store, opening a short-lived connection per query. */
 function reader<S extends ReadOnlyStores>(name: S) {
 	/** Supply a missing sport on read only; leave chat and existing sport identifiers untouched. */
@@ -33,23 +31,3 @@ function reader<S extends ReadOnlyStores>(name: S) {
 export const conversationRepository = (): ChatRepository => reader('ai-chat.conversations');
 /** Supply analysis with recording reads that also handle pre-sport data. */
 export const recordingRepository = (): RecordingRepository => reader('analysis.recordings');
-/** Expose saved route paths to outdoor queries, upgrading rows from every app generation. */
-export const routeRepository = (): Reader<Route> => ({
-	list: () =>
-		withTrainingDB(async (db) => (await db.getAll('outdoor.routes')).map(normalizeRouteRow)),
-	get: (id: string) =>
-		withTrainingDB(async (db) => {
-			const row = await db.get('outdoor.routes', id);
-			return row && normalizeRouteRow(row);
-		})
-});
-/** Read recorded GPS tracks separately from planned routes, preserving the segments. */
-export const trackRepository = (): Reader<Track> => ({
-	list: () =>
-		withTrainingDB(async (db) => (await db.getAll('outdoor.tracks')).map(normalizeTrackRow)),
-	get: (id: string) =>
-		withTrainingDB(async (db) => {
-			const row = await db.get('outdoor.tracks', id);
-			return row && normalizeTrackRow(row);
-		})
-});

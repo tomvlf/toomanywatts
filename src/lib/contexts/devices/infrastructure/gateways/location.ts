@@ -36,6 +36,8 @@ export const locationGateway: LocationGateway = (() => {
 			try {
 				const id = navigator.geolocation.watchPosition(
 					({ coords, timestamp }) => {
+						// A delivery racing with stop() must not resurrect the session.
+						if (watch !== id) return;
 						if (timestamp - last < 900) return;
 						last = timestamp;
 						// Keep browser metres and m/s, including null altitude or speed when unavailable.
@@ -50,7 +52,9 @@ export const locationGateway: LocationGateway = (() => {
 							})
 						);
 					},
-					(error) => onFix(err(error.message)),
+					(error) => {
+						if (watch === id) onFix(err(error.message));
+					},
 					{
 						enableHighAccuracy: options?.highAccuracy === true,
 						maximumAge: 0,

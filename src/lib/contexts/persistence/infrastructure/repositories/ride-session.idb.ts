@@ -2,7 +2,7 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
-import type { Track } from '../../../outdoor/application/dto';
+import type { TrackRow } from '../../../outdoor/domain/ports';
 import type { RideSessionRepository } from '../../../riding/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
@@ -16,7 +16,7 @@ type RideSession = Parameters<RideSessionRepository['save']>[0];
  */
 export function rideSessionRepository(activity?: {
 	recording: Recording;
-	track?: Track;
+	track?: TrackRow;
 }): RideSessionRepository {
 	return {
 		/** Reject inconsistent references before writing and acknowledge success only after commit. */

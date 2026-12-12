@@ -9,7 +9,8 @@ import type {
 	Recording,
 	Thresholds
 } from './contexts/analysis/application/dto';
-import type { TrackPoint } from './contexts/outdoor/application/dto';
+import type { TrackBatch } from './contexts/outdoor/application/dto';
+import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import type { RideSession } from './contexts/riding/application/dto';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
@@ -90,7 +91,7 @@ export async function saveRecorded(
 		// Stage all three records in one repository transaction. Coaching reads the
 		// recording as soon as SaveSession publishes, so separate writes could race.
 		const saved = await SaveSession(
-			rideSessionRepository({ recording, track }),
+			rideSessionRepository({ recording, track: track && encodeTrack(track) }),
 			bus,
 			registry
 		)(session);
@@ -173,8 +174,8 @@ export async function beginActivity(
 				{ type: 'module' }
 			);
 			cleanup.push(() => worker.terminate());
-			worker.onmessage = ({ data }: MessageEvent<Result<TrackPoint[]>>) => {
-				if (data.ok) active.points.push(...data.value);
+			worker.onmessage = ({ data }: MessageEvent<Result<TrackBatch>>) => {
+				if (data.ok) active.points.push(...data.value.points);
 				else report(data.error);
 			};
 			worker.onerror = () => report('The GPS worker failed. Stop and retry.');

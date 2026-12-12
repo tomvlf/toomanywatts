@@ -29,8 +29,10 @@ export function workoutStore(): DatabasePort<Workout> {
 		get: (id) => withTrainingDB((db) => db.get(key, id))
 	};
 }
-/** Bind saved devices to IndexedDB; the owning context supplies the row shape beyond its ID. */
-export function recordStore<T extends { id: string }>(key: 'devices.saved'): RecordStorePort<T> {
+/** Bind one record store to IndexedDB; the owning context supplies the row shape beyond its ID. */
+export function recordStore<T extends { id: string }>(
+	key: 'devices.saved' | 'outdoor.tracks' | 'outdoor.routes'
+): RecordStorePort<T> {
 	return {
 		/** Commit device updates together, replacing rows that already have those IDs. */
 		putAll: (rows) =>

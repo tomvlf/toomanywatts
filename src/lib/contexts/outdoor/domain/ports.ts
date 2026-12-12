@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import type { GeoFix, Route, Track, TrackPoint } from './model';
-import type { TrackRequest } from './tracking';
+import type { GeoFix, Route, Track } from './model';
+import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
 	GeoFix,
@@ -10,16 +10,16 @@ export type {
 	LegacyTrackRow,
 	Route,
 	RoutePoint,
+	RouteRow,
 	StoredRoute,
 	StoredTrack,
 	Track,
 	TrackPoint,
+	TrackRow,
 	TrackSegment,
 	TrackStatus
 } from './model';
-export type { TrackRequest } from './tracking';
-/** Legacy row upgrades are part of the storage contract other contexts read through. */
-export { normalizeRouteRow, normalizeTrackRow } from './services/normalize';
+export type { TrackBatch, TrackRequest } from './tracking';
 
 /** Browser GPS behind one session. Only the returned actions can trigger a permission prompt. */
 export interface LocationGateway {
@@ -38,7 +38,7 @@ export interface LocationGateway {
 /** Enrich and validate fixes off the main thread; the real adapter owns the track worker. */
 export interface TrackProcessor {
 	/** Process one batch of fixes, retaining filter and pause state between batches. */
-	process(request: TrackRequest): Promise<Result<TrackPoint[]>>;
+	process(request: TrackRequest): Promise<Result<TrackBatch>>;
 }
 
 /** Persisted tracks, including legacy records that predate sport, startedAt or segments. */

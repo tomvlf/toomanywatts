@@ -4,8 +4,6 @@ import type {
 	LegacyRouteRow,
 	LegacyTrackRow,
 	Route,
-	StoredRoute,
-	StoredTrack,
 	Track,
 	TrackPoint,
 	TrackSegment,
@@ -20,7 +18,7 @@ const SAVED: TrackStatus = 'saved';
  * null separators in legacy flat points become segment boundaries, and plain coordinate
  * points are preserved as-is rather than decorated with fabricated measurements.
  */
-export function normalizeTrackRow(row: StoredTrack): Track {
+export function normalizeTrackRow(row: Track | LegacyTrackRow): Track {
 	if ('segments' in row) return { ...row, sport: sportId(row.sport) };
 	const legacy = row as LegacyTrackRow;
 	const segments: TrackSegment[] = [];
@@ -45,7 +43,7 @@ export function normalizeTrackRow(row: StoredTrack): Track {
 }
 
 /** Upgrade a stored route row from any app generation; a legacy path is one nameless segment. */
-export function normalizeRouteRow(row: StoredRoute): Route {
+export function normalizeRouteRow(row: Route | LegacyRouteRow): Route {
 	if ('segments' in row) return { ...row, sport: sportId(row.sport) };
 	const legacy = row as LegacyRouteRow;
 	return {

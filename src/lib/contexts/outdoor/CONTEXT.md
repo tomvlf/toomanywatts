@@ -7,11 +7,14 @@ five seconds below the sport's m/s limit, a 3 s GPS gap resets the dwell and the
 Route: name, sport and segments of nullable altitude/time points, imported via the GPX ACL.
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).
-Start one tracking accumulator per session. The stream supplies timestamped GeoFixes; the
+Tracks and routes are stored polyline-encoded with measured sidecars; every earlier row
+generation decodes transparently and corrupt rows never block storage. Start one tracking
+accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
-teleport split instead of bridging it, and never assumes missing altitude. Grade is rise/run
-over measured 10-30 m spans. LocationGateway starts and stops one ~1 Hz watch; high accuracy
-only while navigating.
+teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing
+altitude. Grade is rise/run over measured 10-30 m spans. LocationGateway starts and stops one
+~1 Hz watch; high accuracy only while navigating. GPX and Strava ZIP imports run in a codec
+worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported
 - Use cases (including planned): StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ImportGpxRoute PlanRoute ListTracks GetTrack

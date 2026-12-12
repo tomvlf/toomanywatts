@@ -1,2 +1,51 @@
 // SPDX-License-Identifier: Apache-2.0
-export { parseGpx as importGpx } from '$lib/formats/gpx';
+import { err, type Result } from '$lib/shared-kernel/types';
+import type { RouteDraft } from '../../domain/model';
+import type { GpxRequest } from '../workers/gpx.codec.worker';
+import type { RouteDraft as ParsedDraft } from '$lib/formats/gpx';
+
+/** The codec worker is a one-shot process per import; it terminates after its single reply. */
+type CodecWorker = {
+	onmessage: ((event: MessageEvent<Result<ParsedDraft>>) => void) | null;
+	onerror: ((event: ErrorEvent) => void) | null;
+	onmessageerror: ((event: MessageEvent) => void) | null;
+	postMessage(request: GpxRequest): void;
+	terminate(): void;
+};
+
+const spawnCodecWorker = (): CodecWorker =>
+	new Worker(new URL('../workers/gpx.codec.worker.ts', import.meta.url), { type: 'module' });
+
+/** Present the parser's honest output through the domain's own draft shape. */
+function toDraft(parsed: ParsedDraft): RouteDraft {
+	return { name: parsed.name, sport: parsed.sport, segments: parsed.segments };
+}
+
+/**
+ * Import one GPX document or Strava ZIP archive through the bounded codec worker. The
+ * ride's main thread never parses XML or inflates archives, and failures are honest
+ * results, never an empty path.
+ */
+export function importGpx(
+	request: GpxRequest,
+	spawn: () => CodecWorker = spawnCodecWorker
+): Promise<Result<RouteDraft>> {
+	return new Promise((resolve) => {
+		let worker: CodecWorker;
+		try {
+			worker = spawn();
+		} catch (error) {
+			resolve(err(`Cannot start the GPX worker: ${String(error)}`));
+			return;
+		}
+		/** Both a reply and a transport failure end this worker's lifetime. */
+		const finish = (result: Result<RouteDraft>) => {
+			worker.terminate();
+			resolve(result);
+		};
+		worker.onmessage = ({ data }: MessageEvent<Result<ParsedDraft>>) =>
+			finish(data.ok ? { ok: true, value: toDraft(data.value) } : data);
+		worker.onerror = worker.onmessageerror = () => finish(err('The GPX worker failed.'));
+		worker.postMessage(request);
+	});
+}

@@ -17,9 +17,7 @@ export { register } from './infrastructure/module';
 export {
 	conversationRepository,
 	planRepository,
-	recordingRepository,
-	routeRepository,
-	trackRepository
+	recordingRepository
 } from './infrastructure/repositories/training';
 
 /** Give Settings a quota query that requests persistence only on explicit opt-in. */

@@ -41,7 +41,7 @@ import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/wo
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { defaultSport } from './shared-kernel/sports';
-import { trackRepository } from './contexts/persistence/infrastructure/repositories/training';
+import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { sportId } from './shared-kernel/sports';
 import { err, ok, type ID, type Result } from './shared-kernel/types';
 import type { Heatmap } from './contexts/analysis/application/dto';
@@ -53,7 +53,7 @@ export const selectedSport = { id: defaultSport };
  */
 export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 	try {
-		const tracks = (await trackRepository().list()).filter(
+		const tracks = (await trackRepository(recordStore('outdoor.tracks')).list()).filter(
 			(track) => sportId(track.sport) === sport
 		);
 		// Flatten segments per track; a null keeps the terrain scan from inventing a climb
