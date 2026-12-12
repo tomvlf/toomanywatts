@@ -1,4 +1,4 @@
-import type { DatabasePort } from './ports';
+import type { DatabasePort, RecordStorePort } from './ports';
 import { memoryReader } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
@@ -6,6 +6,23 @@ export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 		...memoryReader(items),
 		async appendMissing(rows) {
 			for (const row of rows) if (!items.some((item) => item.id === row.id)) items.push(row);
+		}
+	};
+}
+export function memoryRecords<T extends { id: string }>(): RecordStorePort<T> {
+	const items: T[] = [];
+	return {
+		...memoryReader(items),
+		async putAll(rows) {
+			for (const row of rows) {
+				const index = items.findIndex((item) => item.id === row.id);
+				if (index < 0) items.push(row);
+				else items[index] = row;
+			}
+		},
+		async remove(id) {
+			const index = items.findIndex((item) => item.id === id);
+			if (index >= 0) items.splice(index, 1);
 		}
 	};
 }
