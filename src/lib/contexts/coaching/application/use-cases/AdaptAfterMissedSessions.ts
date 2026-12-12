@@ -1,0 +1,105 @@
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import type { PlanAdaptedAuditEntry } from '../../domain/model';
+import type {
+	AdaptationEvidenceReader,
+	Clock,
+	PlanRepository,
+	WorkoutCatalog
+} from '../../domain/ports';
+import { adaptPlan } from '../../domain/services/adaptive';
+import '../../domain/events';
+
+const DAY = 86_400_000;
+
+export type AdaptAfterMissedSessionsInput = Readonly<{
+	planId: ID;
+	/** IDs explicitly confirmed as missed; absence of a recording is not confirmation. */
+	missedSessionIds: readonly ID[];
+}>;
+
+export type AdaptAfterMissedSessionsResult = Readonly<{
+	planRevision: number;
+	audit: PlanAdaptedAuditEntry;
+}>;
+
+export const AdaptAfterMissedSessions =
+	(
+		repo: PlanRepository,
+		evidenceReader: AdaptationEvidenceReader,
+		catalog: WorkoutCatalog,
+		clock: Clock,
+		bus: EventBus
+	) =>
+	async (input: AdaptAfterMissedSessionsInput): Promise<Result<AdaptAfterMissedSessionsResult>> => {
+		if (!input.planId.trim()) return err('Plan ID is required.');
+		const at = clock.now();
+		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
+			return err('Cannot adapt plan: clock must supply a valid timestamp.');
+		const date = new Date(at).toISOString().slice(0, 10);
+		const missedSessionIds = [...new Set(input.missedSessionIds)].sort();
+		if (missedSessionIds.length !== input.missedSessionIds.length)
+			return err('Confirmed missed session IDs must be unique.');
+		const requestId = `${input.planId}:adaptation:${date}:${
+			missedSessionIds.map((id) => encodeURIComponent(id)).join('.') || 'none'
+		}:${at}`;
+
+		const planResult = await repo.get(input.planId);
+		if (!planResult.ok) return err(`Cannot load plan for adaptation: ${planResult.error}`);
+		if (!planResult.value) return err(`Plan ${input.planId} was not found.`);
+		const existingAudit = await repo.listAudit(input.planId);
+		if (!existingAudit.ok)
+			return err(`Cannot load plan audit for adaptation: ${existingAudit.error}`);
+		const previous = existingAudit.value.find(
+			(entry): entry is PlanAdaptedAuditEntry =>
+				entry.kind === 'plan-adapted' && entry.id === requestId
+		);
+		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
+
+		const evidence = await evidenceReader.get(Date.parse(`${date}T00:00:00Z`) - 14 * DAY, at);
+		if (!evidence.ok) return err(`Cannot read adaptation evidence: ${evidence.error}`);
+		const workouts = await catalog.list();
+		if (!workouts.ok)
+			return err(`Cannot load workout references for adaptation: ${workouts.error}`);
+
+		const adapted = adaptPlan({
+			plan: planResult.value,
+			at,
+			confirmedMissedSessionIds: missedSessionIds,
+			evidence: evidence.value,
+			workouts: workouts.value
+		});
+		if (!adapted.ok) return adapted;
+
+		const appliedRules = adapted.value.appliedRules;
+		const audit: PlanAdaptedAuditEntry = {
+			id: requestId,
+			planId: input.planId,
+			at,
+			kind: 'plan-adapted',
+			fromRevision: planResult.value.revision,
+			toRevision: adapted.value.plan.revision,
+			missedSessionIds: adapted.value.missedSessionIds,
+			changedSessionIds: adapted.value.changedSessionIds,
+			explanation: [
+				...appliedRules.map((item) => `${item.id}: ${item.explanation}`),
+				...adapted.value.unavailableRules.map(
+					(item) => `${item.id}: Not evaluated. ${item.explanation}`
+				)
+			].join('\n'),
+			confidence: adapted.value.unavailableRules.length ? 'low' : planResult.value.confidence,
+			appliedRules,
+			unavailableRules: adapted.value.unavailableRules
+		};
+		const saved = await repo.saveAdapted(adapted.value.plan, audit, planResult.value.revision);
+		if (!saved.ok) return err(`Cannot save adapted plan and audit: ${saved.error}`);
+		if (saved.value) {
+			bus.emit('PlanAdapted', {
+				id: audit.id,
+				planId: input.planId,
+				revision: audit.toRevision,
+				auditId: audit.id
+			});
+		}
+		return ok({ planRevision: adapted.value.plan.revision, audit });
+	};

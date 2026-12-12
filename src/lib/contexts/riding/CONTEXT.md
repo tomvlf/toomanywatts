@@ -4,6 +4,11 @@
 
 RideSession: indoor ERG or outdoor GPS via LocationGateway with live map. Timer worker and recovery checkpoints. SessionSaved may reference a track ID.
 
+- `SaveSession` stores an immutable ride session before publishing
+  `SessionSaved`. The event references the recording ID and may include both
+  `planId` and `plannedSessionId` when explicitly started from a planned
+  session; unplanned rides omit both. Identical retries are safe and republish
+  the event so local subscribers can recover from an interrupted notification.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession
 - Ports: ClockPort

@@ -61,30 +61,111 @@ No workout steps or foreign aggregates are stored in a plan.
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
 
-### Deferred integration and later use cases
+### Implemented use case: GetTodaysSession
 
-This branch implements **GeneratePlan only**. `GetTodaysSession`, `ReviewSession`,
-`AdaptAfterMissedSessions` and `EstimateCapacity`, the planned/actual loop and the
-seven domestique guardrails belong to subsequent use-case branches. No
-SessionSaved/FitnessUpdated subscription is registered in this branch.
+- Uses the injected clock's UTC calendar date to select only a session already
+  in the plan. Missing, unsupported or over-seven-day-old evidence/FTP lowers
+  confidence and prevents hard recommendations; no replacement workout is
+  invented.
+- Every decision records its applied rules and explanation. The decision ID is
+  stable per plan revision and UTC date, so repeated reads do not duplicate the
+  audit record or event. `CoachDecisionMade` is emitted only after the audit is
+  stored successfully.
+- Invalid clock values, missing plans and repository failures return explicit
+  errors. A rest day is explained and never filled with make-up work.
 
-Strict editing scope prevents changing `/coach`, the shared composition root,
-analysis DTOs/queries, persistence ports/schema/migrations, the shared glossary
-or coverage floors. Therefore:
+### Implemented use case: GetCoachOverview
 
-- Production repository/catalog bindings and a read-only analysis adapter are
-  pending; the analysis DTO/query is currently only a scaffold. Never call a
-  foreign use case or use a sibling's internals to bypass it.
-- Persist plans in `coaching.plan` and audits in `coaching.audit` in the single
-  `tmw` database once a coordinated persistence PR supplies an atomic storage
-  port and an appended `coaching-NNN` migration. No second database or
-  unversioned object-store creation is permitted.
-- Keep registration local in `module.ts` once the composition container exposes
-  the approved binding. The scaffold registration is deliberately unchanged;
-  nothing claims successful production persistence.
-- Browser wiring must run planner compute in a lazy worker, outside ride
-  main-thread work, and expose audit reasoning in the Today/plan UI. No UI,
-  browser flow or e2e test is shipped here while the route remains unwired.
+- Selects the newest saved plan by generation time, with descending plan ID as
+  the stable tie-break. No saved plan returns an explicit empty result.
+- Uses `GetTodaysSession` for the deterministic recommendation and includes the
+  saved audit trail. The `/coach` route displays the newest plan, today's
+  applied rules, and recent audit entries; it does not create or alter plans.
+
+### Implemented use case: ReviewSession
+
+- Subscribes to `SessionSaved` and reviews only rides carrying an explicit
+  `planId` and `plannedSessionId`. Unplanned rides are ignored; incomplete
+  associations and missing data are reported through the injected error
+  handler.
+- Reads recording duration and TSS only through the `RecordingReader` port,
+  backed by an Analysis application DTO/query contract. Missing duration/TSS
+  remains null and lowers confidence; actual-minus-planned differences are
+  recorded without changing the plan.
+- Each matched recording is audited once. `SessionReviewed` is emitted only
+  after audit persistence succeeds. Production composition subscribes to
+  `SessionSaved`; the Riding producer persists the ride first, and Analysis
+  supplies recording metrics through its public query. Subscription failures
+  are surfaced through the app-shell error event.
+
+### Implemented use case: AdaptAfterMissedSessions
+
+- Accepts only explicitly confirmed missed-session IDs; absence of a recording
+  is never taken as proof that a session was missed. Linked recordings update
+  planned sessions to completed, and confirmed misses remain visible in the
+  plan without make-up load.
+- Stores original weekday availability and optional explicit Z1-Z2/Z4+ target
+  percentages with the plan. No periodization model is assumed to imply a zone
+  distribution.
+- Reads adaptation measurements through the Analysis application query
+  contract: recording timestamp, plan-session association, duration, TSS, zone
+  minutes, session-RPE, Hooper wellness values (1-7 scale) and independent
+  recording/wellness coverage flags. Its production query is not implemented yet; incomplete
+  coverage or null measurements make the relevant guardrail unavailable rather
+  than zero.
+- Evaluates the seven Domestique thresholds when the required inputs exist:
+  yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
+  TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
+  and unavailable rules are both persisted in the adaptation audit.
+- Guardrail reductions use an existing easy workout ID that fits the original
+  session and known load, or withhold the hard session. No new sessions are
+  added or moved. Missed/short/over sessions never create make-up load;
+  remaining hard sessions keep two-day spacing and the existing taper is only
+  maintained or reduced. Foster monotony over 14 daily loads shares the 15%
+  next-microcycle reduction with the weekly-load-spike rule when both fire.
+- Saves the new plan revision and audit atomically using an expected revision;
+  emits `PlanAdapted` only after a successful save. Repeated identical requests
+  are idempotent. The command is not yet registered in production composition.
+- These software thresholds are screening heuristics, not validated injury
+  predictions, medical advice or an assessment of an individual's readiness.
+
+### Implemented use case: EstimateCapacity
+
+- Estimates FTP from contiguous one-second power readings supplied by the
+  caller. Ramp and ramp-lite use 75% of the best full minute; 20-minute
+  and 8-minute efforts use 95% and 90%, respectively. Null gaps break an
+  interval; measured zero is retained. An absent or unusable effort produces
+  no estimate. The caller must identify the relevant effort; the estimate
+  does not establish that a test was maximal or measure a threshold directly.
+- Builds a bounded ramp preview from a known reference FTP and an explicit
+  watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
+  ends before exceeding the ceiling or the scripted endpoint. Does not
+  start a ride, control a trainer, or update FTP, targets or plans.
+- Compares requested volume separately with calendar capacity and observed
+  recent volume. Missing history stays null. Neither comparison predicts
+  performance or determines whether the goal is attainable.
+- This is a read-only calculation: no writes, events, clock or network.
+  Any future browser integration must run power-series computation off the
+  main thread.
+
+### Deferred integration
+
+Adaptation is not yet registered in production composition. Missed sessions
+still require explicit user confirmation; no absence of a recording is treated
+as proof of a miss.
+
+- The production IndexedDB `PlanRepository` persists plans and audit entries in
+  the single `tmw` database. `coaching-003` indexes audits by plan and
+  `coaching-004` indexes plans by generation time. Generated/adapted writes are
+  atomic and decision/review writes are idempotent. Production catalog and
+  adaptation-evidence query remain pending. The ACLs consume only public
+  application query contracts; never call a foreign use case or use a
+  sibling's internals to bypass them.
+- Coaching, Riding, Analysis and persistence modules register the review
+  subscriber, session producer, repositories and read-only recording queries
+  through the shared composition root. The read-only `/coach` route and its
+  seeded browser flow are implemented. Any future planner UI must run compute
+  in a lazy worker, outside ride main-thread work.
 - The glossary above must be coordinated into `docs/ubiquitous-language.md` in
   the integration PR. Source versions, adaptations and licenses are recorded
   in [THIRD-PARTY.md](./THIRD-PARTY.md).

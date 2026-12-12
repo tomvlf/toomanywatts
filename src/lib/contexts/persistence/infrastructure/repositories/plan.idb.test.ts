@@ -1,0 +1,176 @@
+import { deleteDB } from 'idb';
+import { afterEach, expect, it } from 'vitest';
+import { err, ok } from '$lib/shared-kernel/types';
+import type { AuditEntry, PlanDto } from '../../../coaching/application/dto';
+import type { PlanRepository } from '../../../coaching/domain/ports';
+import { planRepository } from './plan.idb';
+
+afterEach(async () => deleteDB('tmw'));
+
+const plan: PlanDto = {
+	id: 'plan',
+	goal: { id: 'goal', name: 'Club ride', date: '2026-03-01', priority: 'B' },
+	startDate: '2026-01-01',
+	generatedAt: 0,
+	revision: 1,
+	phase: 'base',
+	periodization: 'linear',
+	volumeTier: 'low',
+	availability: [],
+	polarizationTargets: null,
+	evidence: {
+		asOf: null,
+		sufficiency: 'missing',
+		ftpWatts: null,
+		recentWeeklyMinutes: null,
+		recentWeeklyTss: null,
+		longestSessionMinutes: null
+	},
+	confidence: 'low',
+	weeks: [],
+	workoutIds: [],
+	appliedRules: []
+};
+
+function generatedAudit(
+	id: string,
+	planId: string
+): Parameters<PlanRepository['saveGenerated']>[1] {
+	return {
+		id,
+		planId,
+		at: 1,
+		kind: 'plan-generated',
+		confidence: 'low',
+		explanation: 'Initial plan.',
+		appliedRules: []
+	};
+}
+
+it('atomically creates a plan and audit, and makes audit writes idempotent and plan-scoped', async () => {
+	const repo = planRepository();
+	expect(await repo.saveGenerated(plan, generatedAudit('generated', plan.id))).toEqual(ok(undefined));
+	expect(await repo.recordDecision({
+		id: 'decision',
+		planId: plan.id,
+		at: 3,
+		kind: 'coach-decision-made',
+		confidence: 'low',
+		explanation: 'Rest day.',
+		appliedRules: []
+	})).toEqual(ok(true));
+	expect(await repo.recordDecision({
+		id: 'decision',
+		planId: plan.id,
+		at: 3,
+		kind: 'coach-decision-made',
+		confidence: 'low',
+		explanation: 'Rest day.',
+		appliedRules: []
+	})).toEqual(ok(false));
+	expect(await repo.recordDecision({
+		id: 'missing-plan-decision',
+		planId: 'missing',
+		at: 4,
+		kind: 'coach-decision-made',
+		confidence: 'low',
+		explanation: 'Not written.',
+		appliedRules: []
+	})).toEqual(err('Plan missing does not exist.'));
+
+	const otherPlan = { ...plan, id: 'other' };
+	expect(await repo.saveGenerated(otherPlan, generatedAudit('other-generated', otherPlan.id))).toEqual(
+		ok(undefined)
+	);
+	expect(await repo.listAudit(plan.id)).toEqual(
+		ok([
+			generatedAudit('generated', plan.id),
+			{
+				id: 'decision',
+				planId: plan.id,
+				at: 3,
+				kind: 'coach-decision-made',
+				confidence: 'low',
+				explanation: 'Rest day.',
+				appliedRules: []
+			}
+		])
+	);
+	expect(await repo.listAudit('other')).toEqual(ok([generatedAudit('other-generated', 'other')]));
+});
+
+it('appends session reviews once and sorts audit entries by time then ID', async () => {
+	const repo = planRepository();
+	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
+	const review = {
+		id: 'review',
+		planId: plan.id,
+		plannedSessionId: 'session',
+		recordingId: 'recording',
+		at: 2,
+		kind: 'session-reviewed' as const,
+		plannedMinutes: 30,
+		actualMinutes: null,
+		minutesDelta: null,
+		plannedTss: null,
+		actualTss: null,
+		tssDelta: null,
+		explanation: 'Duration is unavailable.',
+		confidence: 'low' as const,
+		appliedRules: []
+	};
+	expect(await repo.recordSessionReview(review)).toEqual(ok(true));
+	expect(await repo.recordSessionReview(review)).toEqual(ok(false));
+	expect(await repo.listAudit(plan.id)).toEqual(
+		ok([generatedAudit('generated', plan.id), review])
+	);
+});
+
+it('updates the plan and audit atomically only at the expected revision', async () => {
+	const repo = planRepository();
+	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
+	const adapted = { ...plan, revision: 2 };
+	const audit: AuditEntry = {
+		id: 'adapted',
+		planId: plan.id,
+		at: 2,
+		kind: 'plan-adapted',
+		fromRevision: 1,
+		toRevision: 2,
+		missedSessionIds: [],
+		changedSessionIds: [],
+		unavailableRules: [],
+		confidence: 'low',
+		explanation: 'No additional work added.',
+		appliedRules: []
+	};
+	expect(await repo.saveAdapted(adapted, audit, 1)).toEqual(ok(true));
+	expect(await repo.get(plan.id)).toEqual(ok(adapted));
+	expect(await repo.saveAdapted(adapted, audit, 1)).toEqual(ok(false));
+	expect(await repo.saveAdapted(adapted, { ...audit, id: 'stale' }, 1)).toEqual(
+		err('Plan plan changed before adaptation could be saved.')
+	);
+	expect(await repo.get(plan.id)).toEqual(ok(adapted));
+	expect(await repo.listAudit(plan.id)).toEqual(ok([generatedAudit('generated', plan.id), audit]));
+});
+
+it('does not create a plan when its generated audit ID is already in use', async () => {
+	const repo = planRepository();
+	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
+	expect(await repo.saveGenerated({ ...plan, id: 'other' }, generatedAudit('generated', 'other'))).toEqual(
+		err('Audit entry generated already exists.')
+	);
+	expect(await repo.get('other')).toEqual(ok(null));
+});
+
+it('returns the newest plan and resolves generation-time ties by descending ID', async () => {
+	const repo = planRepository();
+	const older = { ...plan, id: 'older', generatedAt: 1 };
+	const firstTie = { ...plan, id: 'tie-a', generatedAt: 2 };
+	const secondTie = { ...plan, id: 'tie-b', generatedAt: 2 };
+	await repo.saveGenerated(older, generatedAudit('older-generated', older.id));
+	await repo.saveGenerated(firstTie, generatedAudit('tie-a-generated', firstTie.id));
+	await repo.saveGenerated(secondTie, generatedAudit('tie-b-generated', secondTie.id));
+
+	expect(await repo.getLatest()).toEqual(ok(secondTie));
+});

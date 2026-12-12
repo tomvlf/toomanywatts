@@ -1,8 +1,105 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
-	import { send } from '$lib/composition';
+	import type { CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
+	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
+	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
+	import { application, send } from '$lib/composition';
+
+	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
+	let overview: CoachOverviewDto | null = null;
+	let errorMessage = '';
+
+	onMount(() => {
+		let active = true;
+		void application()
+			.then((app) => app.coachOverview())
+			.then((result) => {
+				if (!active) return;
+				if (!result.ok) {
+					errorMessage = result.error;
+					state = 'error';
+				} else if (!result.value) {
+					state = 'empty';
+				} else {
+					overview = result.value;
+					state = 'ready';
+				}
+			})
+			.catch((error: unknown) => {
+				if (!active) return;
+				errorMessage = String(error);
+				state = 'error';
+			});
+		return () => {
+			active = false;
+		};
+	});
 </script>
 
-<h1>Coach</h1>
-<p>Rule-based plans are not available yet. Coaching is not medical advice.</p>
-<ChatPanel {send} />
+<svelte:head>
+	<title>Coach | Too Many Watts</title>
+</svelte:head>
+
+<section class="page-heading" aria-labelledby="page-title">
+	<h1 id="page-title">Coach</h1>
+	<p>Deterministic training guidance, grounded in your saved plan and local evidence.</p>
+	<p class="limit">Coaching is not medical advice.</p>
+</section>
+
+{#if state === 'loading'}
+	<p role="status" aria-live="polite">Loading your saved plan...</p>
+{:else if state === 'error'}
+	<p role="alert">Could not load coaching data: {errorMessage}</p>
+{:else if state === 'empty'}
+	<section class="empty" aria-labelledby="empty-heading">
+		<h2 id="empty-heading">No saved plan yet</h2>
+		<p>
+			The coach only recommends sessions from a saved plan. It will not invent a workout or treat
+			missing training data as zero.
+		</p>
+	</section>
+{:else if overview}
+	<CoachToday decision={overview.decision} />
+	<PlanView plan={overview.plan} audit={overview.audit} />
+{/if}
+
+<section class="advisor" aria-labelledby="advisor-heading">
+	<h2 id="advisor-heading">Optional AI advisor</h2>
+	<p>
+		The AI advisor is separate from the deterministic coach. It can discuss your question but cannot
+		change plans, targets, or workouts.
+	</p>
+	<ChatPanel {send} />
+</section>
+
+<style>
+	.page-heading {
+		max-width: 62ch;
+	}
+	.page-heading p {
+		margin: 0.4rem 0;
+	}
+	.limit {
+		color: #455777;
+		font-size: 0.95rem;
+	}
+	.empty {
+		margin-top: 2rem;
+		padding: 1.25rem 0;
+		border-block: 1px solid #b7c8dc;
+	}
+	.empty h2,
+	.advisor h2 {
+		font-size: clamp(1.35rem, 3.5vw, 1.8rem);
+	}
+	.empty p,
+	.advisor p {
+		max-width: 65ch;
+	}
+	.advisor {
+		margin-top: 3rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid #b7c8dc;
+	}
+</style>

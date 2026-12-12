@@ -28,8 +28,16 @@ export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
 	'workouts.items': Row<Workout>;
 	'riding.sessions': Row;
-	'coaching.plan': Row<PlanDto>;
-	'coaching.audit': Row<AuditEntry>;
+	'coaching.plan': {
+		key: string;
+		value: PlanDto;
+		indexes: { generatedAt: number };
+	};
+	'coaching.audit': {
+		key: string;
+		value: AuditEntry;
+		indexes: { planId: string };
+	};
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
 	'outdoor.tracks': RepositoryRow<TrackRepository>;
 	'outdoor.routes': RepositoryRow<RouteRepository>;
@@ -40,7 +48,10 @@ export interface Schema extends DBSchema {
 }
 
 const legacyVersion = 8;
-type Migration = { version?: number; migrate(db: IDBPDatabase<Schema>): void };
+type Migration = {
+	version?: number;
+	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void;
+};
 const modules = import.meta.glob<Migration>('../migrations/*.ts', { eager: true });
 const migrations = Object.keys(modules)
 	.sort()
@@ -73,7 +84,7 @@ async function upgrade(
 	const pending = migrations.filter(
 		(migration) => migration.version > from && !applied.has(migration.name)
 	);
-	for (const { migrate } of pending) migrate(db);
+	for (const { migrate } of pending) migrate(db, tx);
 
 	const log = tx.objectStore(migrationsStore);
 	const appliedAt = new Date(clock.now()).toISOString();

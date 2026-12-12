@@ -24,6 +24,8 @@ it('applies append-only migrations in filename order and timestamps each one', a
 	try {
 		await withTrainingDB(async (db) => {
 			expect([...db.objectStoreNames].sort()).toEqual([...backupStores].sort());
+			expect([...db.transaction('coaching.audit').store.indexNames]).toContain('planId');
+			expect([...db.transaction('coaching.plan').store.indexNames]).toContain('generatedAt');
 		}, open);
 		expect(create.mock.calls.map(([name]) => name)).toEqual([
 			'ai-chat.conversations',
@@ -43,6 +45,8 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			ok: true,
 			value: expect.arrayContaining([
 				{ name: 'coaching-002.ts', appliedAt },
+				{ name: 'coaching-003.ts', appliedAt },
+				{ name: 'coaching-004.ts', appliedAt },
 				{ name: 'persistence-002.ts', appliedAt }
 			])
 		});

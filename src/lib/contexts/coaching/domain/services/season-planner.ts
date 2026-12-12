@@ -84,6 +84,18 @@ function validate(
 		new Set(catalog.map((workout) => workout.id)).size !== catalog.length
 	)
 		return 'Workout references must have unique IDs, positive duration and valid intensity/load.';
+	if (
+		input.polarizationTargets !== undefined &&
+		input.polarizationTargets !== null &&
+		(!Number.isFinite(input.polarizationTargets.z1z2Percent) ||
+			!Number.isFinite(input.polarizationTargets.z4plusPercent) ||
+			input.polarizationTargets.z1z2Percent < 0 ||
+			input.polarizationTargets.z4plusPercent < 0 ||
+			input.polarizationTargets.z1z2Percent > 100 ||
+			input.polarizationTargets.z4plusPercent > 100 ||
+			input.polarizationTargets.z1z2Percent + input.polarizationTargets.z4plusPercent > 100)
+	)
+		return 'Polarization targets must be finite percentages totaling no more than 100%.';
 	return null;
 }
 
@@ -322,6 +334,7 @@ export function buildSeasonPlan(
 			sessions.push({
 				id: `${input.id}:${slot.date}`,
 				date: slot.date,
+				status: 'planned',
 				phase: sessionPhase,
 				workoutId: selected.id,
 				minutes: selected.minutes,
@@ -368,6 +381,8 @@ export function buildSeasonPlan(
 		phase: phaseOnDate(input, input.startDate),
 		periodization: input.periodization,
 		volumeTier: input.volumeTier,
+		availability: input.availability.map((day) => ({ ...day })),
+		polarizationTargets: input.polarizationTargets ? { ...input.polarizationTargets } : null,
 		evidence: { ...evidence },
 		confidence: supported ? 'medium' : 'low',
 		weeks,
