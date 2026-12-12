@@ -1,7 +1,14 @@
+import type { EventBus } from '$lib/shared-kernel/events';
+import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
+import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
+import { EraseAllData } from './application/use-cases/EraseAllData';
 import { ExportBackup } from './application/use-cases/ExportBackup';
 import { GetStorageQuota } from './application/use-cases/GetStorageQuota';
 import { ImportBackup } from './application/use-cases/ImportBackup';
+import { ListSnapshots } from './application/use-cases/ListSnapshots';
+import { RestoreSnapshot } from './application/use-cases/RestoreSnapshot';
 import { browserBackupStore } from './infrastructure/backup';
+import { browserEraseStore } from './infrastructure/erase';
 import { browserStorageQuota } from './infrastructure/quota';
 import { browserSnapshotStore } from './infrastructure/snapshots';
 
@@ -15,8 +22,4 @@ export const createSnapshot = (bus: EventBus) =>
 export const listSnapshots = () => ListSnapshots(browserSnapshotStore());
 export const deleteSnapshot = () => DeleteSnapshot(browserSnapshotStore());
 export const restoreSnapshot = () => RestoreSnapshot(browserSnapshotStore(), { now: Date.now });
-import type { EventBus } from '$lib/shared-kernel/events';
-import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
-import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
-import { ListSnapshots } from './application/use-cases/ListSnapshots';
-import { RestoreSnapshot } from './application/use-cases/RestoreSnapshot';
+export const eraseAllData = () => EraseAllData(browserEraseStore(), { now: Date.now });

@@ -1,6 +1,7 @@
 import type {
 	BackupStore,
 	DatabasePort,
+	EraseStore,
 	MigrationLog,
 	RecordStorePort,
 	SnapshotStore,
@@ -95,6 +96,17 @@ export function memorySnapshots(sizeBytes: number): SnapshotStore {
 			const checkpointId = String(++lastId);
 			snapshots.unshift({ id: checkpointId, at, reason: 'restore', sizeBytes, sha256: 'test' });
 			return ok({ records: 0, snapshots: 0, checkpointId });
+		}
+	};
+}
+
+export function memoryEraseStore(initial: readonly unknown[]): EraseStore {
+	let records = [...initial];
+	return {
+		async eraseAll() {
+			const count = records.length;
+			records = [];
+			return ok({ records: count });
 		}
 	};
 }

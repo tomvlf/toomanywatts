@@ -19,5 +19,6 @@
 | Versioned copy saved to a local file                     | persistence | BackupV3                  |
 | Append-only storage schema change                        | persistence | MigrationRecord           |
 | SHA-256 digest used to verify backup or snapshot bytes   | persistence | Checksum                  |
+| Confirmed removal of all origin-local app data           | persistence | Erase                     |
 | Browser-estimated space used and allowed for this origin | persistence | Storage quota             |
 | Offline registration                                     | app-shell   | ServiceWorkerRegistration |

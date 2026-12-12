@@ -1,6 +1,7 @@
 import type { Reader, Result } from '$lib/shared-kernel/types';
 import type {
 	BackupExport,
+	EraseReceipt,
 	MigrationRecord,
 	RestoreReceipt,
 	Snapshot,
@@ -36,4 +37,8 @@ export interface SnapshotStore {
 	list(): Promise<Result<SnapshotInfo[]>>;
 	delete(id: string): Promise<Result<void>>;
 	restore(id: string, at: string): Promise<Result<RestoreReceipt>>;
+}
+
+export interface EraseStore {
+	eraseAll(at: string): Promise<Result<EraseReceipt>>;
 }

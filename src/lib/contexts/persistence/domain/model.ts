@@ -64,6 +64,8 @@ export interface RestoreReceipt {
 	checkpointId: string;
 }
 
+export type EraseReceipt = { records: number };
+
 export interface StorageEstimate {
 	usageBytes: number | null;
 	quotaBytes: number | null;

@@ -31,13 +31,17 @@ test('Settings shows quota and requests persistence only on user action', async 
 	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
 });
 
-test('downloads and restores a gzip backup of local workouts from Settings', async ({ page }) => {
+test('exports, confirms erasure, and restores local data from Settings', async ({ page }) => {
 	await page.addInitScript(() => {
 		Reflect.deleteProperty(window, 'showOpenFilePicker');
 	});
 	await page.goto('/library');
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	const devices = page.getByRole('heading', { name: 'Known devices' });
+	await expect(devices).toBeVisible();
+	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
 	const backup = page.getByRole('region', { name: 'Backups' });
 	const downloaded = page.waitForEvent('download');
 	await backup.getByRole('button', { name: 'Export backup' }).click();
@@ -52,7 +56,23 @@ test('downloads and restores a gzip backup of local workouts from Settings', asy
 			{ id: 'cadence', name: 'Cadence ladder', sport: 'Ride', steps: expect.any(Array) }
 		])
 	);
+	expect(stores['devices.saved']).toHaveLength(1);
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
+
+	const erase = page.getByRole('region', { name: 'Erase local data' });
+	const eraseButton = erase.getByRole('button', { name: 'Erase all local data' });
+	await eraseButton.click();
+	await expect(erase.getByRole('alert')).toContainText('Type ERASE');
+	await expect(devices).toBeVisible();
+	await erase.getByLabel('Type ERASE to erase all local data').fill('ERASE');
+	const reloaded = page.waitForEvent('framenavigated', {
+		predicate: (frame) => frame === page.mainFrame()
+	});
+	await eraseButton.click();
+	await reloaded;
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(devices).toBeHidden();
+
 	const restore = backup.getByRole('button', { name: 'Choose backup and restore' });
 	await restore.click();
 	await expect(backup.getByRole('alert')).toContainText('Type RESTORE');
@@ -61,10 +81,12 @@ test('downloads and restores a gzip backup of local workouts from Settings', asy
 	const selected = page.waitForEvent('filechooser');
 	await restore.click();
 	await (await selected).setFiles(await download.path());
-	await expect(backup.getByRole('status')).toContainText('Backup restored: 3 data records');
+	await expect(backup.getByRole('status')).toContainText('Backup restored: 4 data records');
 	await expect(
 		page.getByRole('region', { name: 'Recovery snapshots' }).getByRole('listitem')
 	).toContainText('restore');
+	await page.reload();
+	await expect(devices).toBeVisible();
 });
 
 test('Settings saves, lists, and deletes a local recovery snapshot', async ({ page }) => {
