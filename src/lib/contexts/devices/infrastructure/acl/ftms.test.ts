@@ -41,7 +41,10 @@ describe('FTMS codec', () => {
 		expect(decodePowerRange(fromHex('00 00')).ok).toBe(false);
 	});
 	it.each(fixtures.features)('decodes features: $name', ({ hex: trace, expected }) => {
-		expect(decodeFeatures(fromHex(trace))).toEqual({ ok: true, value: expected });
+		expect(decodeFeatures(fromHex(trace))).toEqual({
+			ok: true,
+			value: { ...expected, speedTarget: false, inclineTarget: false }
+		});
 		expect(decodeFeatures(fromHex('83 40')).ok).toBe(false);
 	});
 	it.each(fixtures.responses)('maps response $reply to $request', (row) => {

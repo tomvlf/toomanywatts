@@ -3,6 +3,7 @@ import type { ID } from '$lib/shared-kernel/types';
 import { manualClock } from '../../../domain/ports';
 import type { SensorSample } from '../../../domain/model';
 import { FakeCharacteristic, FakeDevice, fakeBluetooth } from '../../__fixtures__/fake-bluetooth';
+import running from '../../__fixtures__/running.json';
 import { fromHex, hex } from '../../acl/bytes';
 import { FTMS } from '../../acl/ftms';
 import { CONNECT_TIMEOUT_MS } from './ble-gateway';
@@ -43,6 +44,85 @@ async function picked(gateway: ReturnType<typeof trainer>['gateway']) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const writes = (point: FakeCharacteristic) => point.writes.map(hex);
 
+function treadmill(features = running.features) {
+	const data = new FakeCharacteristic();
+	const point = new FakeCharacteristic(undefined, ([op]) => Uint8Array.of(0x80, op, 1));
+	const characteristics: Record<string, FakeCharacteristic> = {
+		[uuid(0x2acc)]: new FakeCharacteristic(fromHex(features)),
+		[uuid(0x2acd)]: data,
+		[uuid(0x2ad4)]: new FakeCharacteristic(fromHex(running.speedRange)),
+		[uuid(0x2ad5)]: new FakeCharacteristic(fromHex(running.inclineRange)),
+		[uuid(0x2ad9)]: point
+	};
+	const device = new FakeDevice('treadmill', 'Treadmill', { [uuid(0x1826)]: characteristics });
+	const bluetooth = fakeBluetooth([device]);
+	const gateway = FtmsGateway({ clock: manualClock(), bluetooth: () => bluetooth.api });
+	return { gateway, device, data, point, characteristics };
+}
+
+describe('FTMS treadmill', () => {
+	it('never starts the belt and only writes explicit, in-range, on-step targets', async () => {
+		const { gateway, device, data, point } = treadmill();
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(writes(point)).toEqual(['00']);
+		expect(gateway.capabilitiesFor('run')).toMatchObject({
+			erg: false,
+			speed: true,
+			incline: true,
+			telemetry: { power: false, speed: true, hr: true }
+		});
+		expect(gateway.capabilitiesFor('ride')).toMatchObject({
+			erg: false,
+			speed: false,
+			incline: false
+		});
+		const samples: SensorSample[] = [];
+		gateway.onSample((sample) => samples.push(sample));
+		for (const item of running.treadmill) data.push(fromHex(item.hex));
+		data.push(fromHex('00 00 00'));
+		expect(samples).toEqual(
+			running.treadmill.map(({ expected: { speed, hr } }) => ({
+				at: 0,
+				power: null,
+				cadence: null,
+				speed,
+				hr
+			}))
+		);
+		for (const speed of [0, 20.1, 10.05, NaN])
+			expect((await gateway.setSpeedTarget(speed)).ok).toBe(false);
+		for (const incline of [-4, 16, 2.3]) expect((await gateway.setIncline(incline)).ok).toBe(false);
+		expect((await gateway.setErgTarget(100)).ok).toBe(false);
+		expect((await gateway.setSpeedTarget(6.1)).ok).toBe(true);
+		expect((await gateway.setIncline(-2.5)).ok).toBe(true);
+		expect(writes(point)).toEqual(['00', running.speedTarget, running.inclineTarget]);
+	});
+
+	it('keeps telemetry without allowing unsupported controls or invalid ranges', async () => {
+		const { gateway, device, data, characteristics } = treadmill('08 04 00 00 02 00 00 00');
+		delete characteristics[uuid(0x2ad5)];
+		delete characteristics[uuid(0x2ad9)];
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(data.notifying).toBe(true);
+		expect(gateway.getCapabilities()).toMatchObject({ speed: false, incline: false });
+		expect((await gateway.setSpeedTarget(6.1)).ok).toBe(false);
+		expect((await gateway.setIncline(1)).ok).toBe(false);
+	});
+
+	it('discards queued commands when a connection drops', async () => {
+		const { gateway, device, point } = treadmill();
+		await gateway.connect(device.id);
+		const pending = gateway.setSpeedTarget(6.1);
+		const queued = gateway.setIncline(1);
+		await Promise.resolve();
+		device.drop();
+		expect((await pending).ok).toBe(false);
+		expect((await queued).ok).toBe(false);
+		await gateway.connect(device.id);
+		expect(writes(point)).toEqual(['00', running.speedTarget, '00']);
+	});
+});
+
 describe('FtmsGateway', () => {
 	it('opens the picker filtered on the FTMS service and connects with control granted', async () => {
 		const { gateway, bluetooth, point } = trainer();
@@ -59,6 +139,8 @@ describe('FtmsGateway', () => {
 			erg: true,
 			resistance: true,
 			slope: true,
+			speed: false,
+			incline: false,
 			telemetry: { power: true, cadence: true, speed: true, hr: false }
 		});
 		expect(writes(point)).toEqual(['00', '07']);

@@ -18,3 +18,10 @@ it('rejects out-of-range targets instead of clamping them', () => {
 	});
 	expect(controlTarget('resistance', NaN).ok).toBe(false);
 });
+it('rejects nonfinite or unrepresentable treadmill targets without rounding', () => {
+	for (const speed of [-0.1, 41, Infinity, 6.101])
+		expect(controlTarget('speed', speed).ok).toBe(false);
+	for (const incline of [-41, NaN, 2.51]) expect(controlTarget('incline', incline).ok).toBe(false);
+	expect(controlTarget('speed', 10.12).ok).toBe(true);
+	expect(controlTarget('incline', -3.5).ok).toBe(true);
+});

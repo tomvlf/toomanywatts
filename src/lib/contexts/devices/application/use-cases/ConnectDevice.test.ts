@@ -6,9 +6,9 @@ import { ConnectDevice } from './ConnectDevice';
 import { DisconnectDevice } from './DisconnectDevice';
 import { SetTrainerMode } from './SetTrainerMode';
 
-export function fixture() {
+export function fixture(sport?: string) {
 	const clock = manualClock(1_000);
-	const sim = SimulatedTrainerGateway({ clock });
+	const sim = SimulatedTrainerGateway({ clock, sport });
 	const bus = new EventBus();
 	const board = connectionBoard(clock);
 	const registry = memoryRegistry();
@@ -73,4 +73,13 @@ it('reconnects after a dropout and restores the last ERG target', async () => {
 	sim.drop();
 	await clock.advance(60_000);
 	expect(board.get('simulator')?.state).toBe('disconnected');
+});
+it.each(['speed', 'incline'] as const)('does not restore %s after link loss', async (mode) => {
+	const { clock, sim, board, deps } = fixture('run');
+	await ConnectDevice(deps)('simulator', 'simulator');
+	expect((await SetTrainerMode(deps)(mode, 8)).ok).toBe(true);
+	sim.drop();
+	await clock.advance(1000);
+	expect(board.get('simulator')).toMatchObject({ state: 'connected', control: null });
+	expect(sim.target).toBeNull();
 });

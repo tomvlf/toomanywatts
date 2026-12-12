@@ -1,11 +1,14 @@
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { bytes, reader, s16le, u16le } from './bytes';
 
-/** Fitness Machine Service (Bluetooth SIG FTMS 1.0) and the characteristics an indoor bike uses. */
+/** Bluetooth SIG Fitness Machine Service (FTMS 1.0). */
 export const FTMS = {
 	service: 0x1826,
 	feature: 0x2acc,
+	treadmillData: 0x2acd,
 	indoorBikeData: 0x2ad2,
+	supportedSpeedRange: 0x2ad4,
+	supportedInclinationRange: 0x2ad5,
 	supportedPowerRange: 0x2ad8,
 	controlPoint: 0x2ad9
 } as const;
@@ -45,10 +48,46 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 	}
 }
 
+export type TreadmillData = Readonly<{
+	speed: number | null;
+	incline: number | null;
+	distance: number | null;
+	hr: number | null;
+	elapsed: number | null;
+}>;
+
+/** Treadmill Data (0x2ACD) has a different flags layout from Indoor Bike Data. */
+export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
+	try {
+		const read = reader(data);
+		const flags = read.u16();
+		const has = (bit: number) => (flags & (1 << bit)) !== 0;
+		const speed = has(0) ? null : read.u16() / 100;
+		if (has(1)) read.skip(2);
+		const distance = has(2) ? read.u24() : null;
+		const incline = has(3) ? read.s16() / 10 : null;
+		if (has(3)) read.skip(2); // Ramp angle
+		if (has(4)) read.skip(4); // Positive and negative elevation gain
+		if (has(5)) read.skip(1);
+		if (has(6)) read.skip(1);
+		if (has(7)) read.skip(5);
+		const hr = has(8) ? read.u8() : null;
+		if (has(9)) read.skip(1);
+		const elapsed = has(10) ? read.u16() : null;
+		if (has(11)) read.skip(2);
+		if (has(12)) read.skip(4); // Belt force and output aren't cycling power.
+		return ok({ speed, distance, incline, hr: hr || null, elapsed });
+	} catch {
+		return err('Truncated treadmill data.');
+	}
+}
+
 export type FtmsFeatures = Readonly<{
 	cadence: boolean;
 	hr: boolean;
 	power: boolean;
+	speedTarget: boolean;
+	inclineTarget: boolean;
 	resistanceTarget: boolean;
 	powerTarget: boolean;
 	simulation: boolean;
@@ -64,6 +103,8 @@ export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 			cadence: bit(machine, 1),
 			hr: bit(machine, 10),
 			power: bit(machine, 14),
+			speedTarget: bit(target, 0),
+			inclineTarget: bit(target, 1),
 			resistanceTarget: bit(target, 2),
 			powerTarget: bit(target, 3),
 			simulation: bit(target, 13)
@@ -73,7 +114,8 @@ export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 	}
 }
 
-export type PowerRange = Readonly<{ min: number; max: number; inc: number }>;
+export type TargetRange = Readonly<{ min: number; max: number; inc: number }>;
+export type PowerRange = TargetRange;
 export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	try {
 		const read = reader(data);
@@ -83,9 +125,28 @@ export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	}
 }
 
+function treadmillRange(data: Uint8Array, signed: boolean, scale: number): Result<TargetRange> {
+	try {
+		const read = reader(data);
+		const value = signed ? read.s16 : read.u16;
+		const min = value() / scale;
+		const max = value() / scale;
+		const inc = read.u16() / scale;
+		if (min > max || !inc) return err('Invalid treadmill range.');
+		return ok({ min, max, inc });
+	} catch {
+		return err('Truncated treadmill range.');
+	}
+}
+
+export const decodeSpeedRange = (data: Uint8Array) => treadmillRange(data, false, 100);
+export const decodeInclineRange = (data: Uint8Array) => treadmillRange(data, true, 10);
+
 export const OP = {
 	requestControl: 0x00,
 	reset: 0x01,
+	speed: 0x02,
+	incline: 0x03,
 	resistance: 0x04,
 	power: 0x05,
 	start: 0x07,
@@ -94,6 +155,9 @@ export const OP = {
 } as const;
 export const encodeRequestControl = () => bytes(OP.requestControl);
 export const encodeStart = () => bytes(OP.start);
+export const encodeSpeed = (kmh: number) => bytes(OP.speed, ...u16le(Math.round(kmh * 100)));
+export const encodeIncline = (percent: number) =>
+	bytes(OP.incline, ...s16le(Math.round(percent * 10)));
 /** Resistance level as one unsigned byte in percent, as v1 trainers accept (spec: 0.1 resolution). */
 export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
 export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));

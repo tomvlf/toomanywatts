@@ -17,6 +17,47 @@ test('connect the simulator, set ERG 200 W and see the stream', async ({ page })
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
+test('pair a running footpod and show speed and cadence without invented power', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const measurement = Object.assign(new EventTarget(), {
+			value: new DataView(Uint8Array.of(4, 0, 3, 180).buffer),
+			async startNotifications() {
+				window.addEventListener('footstep', () =>
+					measurement.dispatchEvent(new Event('characteristicvaluechanged'))
+				);
+				return this;
+			}
+		});
+		const gatt = {
+			connected: true,
+			async connect() {
+				return this;
+			},
+			async getPrimaryService() {
+				return { getCharacteristic: async () => measurement };
+			}
+		};
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: {
+				requestDevice: async () =>
+					Object.assign(new EventTarget(), { id: 'pod', name: 'Footpod', gatt })
+			}
+		});
+	});
+	await page.goto('/settings');
+	await page.getByLabel('Device type').selectOption({ label: 'Running footpod (RSC)' });
+	await page.getByRole('button', { name: 'Connect' }).click();
+	const pod = page.getByRole('article', { name: 'Footpod' });
+	await expect(pod.getByRole('status')).toHaveText('Connected');
+	await page.evaluate(() => window.dispatchEvent(new Event('footstep')));
+	await expect(pod.locator('[data-metric="speed"]')).toHaveText('10.8 km/h');
+	await expect(pod.locator('[data-metric="cadence"]')).toHaveText('180 spm');
+	await expect(pod.locator('[data-metric="power"]')).toHaveText('--');
+	await expect(page.getByLabel('Trainer mode')).toHaveCount(0);
+});
+
 const hardware = !!process.env.TMW_HARDWARE;
 if (hardware)
 	test.use({ headless: false, launchOptions: { args: ['--enable-features=WebBluetooth'] } });

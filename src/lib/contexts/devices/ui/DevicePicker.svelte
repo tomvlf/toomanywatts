@@ -7,21 +7,42 @@
 
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
-		ftms: 'Smart trainer (FTMS)',
+		ftms: 'Smart trainer or treadmill (FTMS)',
 		wcps: 'Wahoo KICKR',
 		'fec-ble': 'Tacx / FE-C over Bluetooth',
 		'ant-fec': 'ANT+ USB dongle',
 		hrs: 'Heart rate strap',
 		cscs: 'Speed / cadence sensor',
-		cps: 'Power meter'
+		cps: 'Power meter',
+		rscs: 'Running footpod (RSC)'
 	};
-	const units: Record<ControlMode, string> = { erg: 'W', resistance: '%', slope: '%' };
+	const units: Record<ControlMode, string> = {
+		erg: 'W',
+		resistance: '%',
+		slope: '%',
+		speed: 'km/h',
+		incline: '%'
+	};
+	const labels: Record<ControlMode, string> = {
+		erg: 'ERG',
+		resistance: 'Resistance',
+		slope: 'Slope',
+		speed: 'Speed',
+		incline: 'Incline'
+	};
+	const modes = Object.keys(labels) as ControlMode[];
 	let protocols = $state<Protocol[]>([]);
 	let rows = $state<ConnectionDto[]>([]);
 	let saved = $state<SavedDevice[]>([]);
 	let chosen = $state<Protocol>('simulator');
-	let mode = $state<ControlMode>('erg');
-	let value = $state(200);
+	const supported = $derived(
+		modes.filter((mode) =>
+			rows.some((row) => row.state === 'connected' && row.capabilities?.[mode])
+		)
+	);
+	let selectedMode = $state<ControlMode>('erg');
+	const mode = $derived(supported.includes(selectedMode) ? selectedMode : (supported[0] ?? 'erg'));
+	let value = $derived<number | undefined>(mode === 'erg' ? 200 : undefined);
 	let message = $state('');
 	let busy = $state(false);
 
@@ -52,16 +73,20 @@
 		});
 	const disconnect = (protocol: Protocol) =>
 		run(async () => (await devices()).disconnect(protocol), 'Disconnected.');
-	const apply = () =>
-		run(async () => (await devices()).setMode(mode, value), `Sent ${value} ${units[mode]}.`);
+	function apply() {
+		const target = value;
+		const selected = mode;
+		if (target === undefined) return;
+		return run(
+			async () => (await devices()).setMode(selected, target),
+			`Sent ${target} ${units[selected]}.`
+		);
+	}
 	async function forget(id: string) {
 		const app = await devices();
 		await app.forget(id);
 		saved = await app.status.saved();
 	}
-	const trainer = $derived(
-		rows.find((row) => row.state === 'connected' && row.capabilities?.[mode])
-	);
 </script>
 
 <section aria-labelledby="devices-title">
@@ -90,7 +115,12 @@
 				<dt>Power</dt>
 				<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
 				<dt>Cadence</dt>
-				<dd data-metric="cadence">{reading(row.sample?.cadence ?? null, 'rpm')}</dd>
+				<dd data-metric="cadence">
+					{reading(
+						row.sample?.cadence ?? null,
+						row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
+					)}
+				</dd>
 				<dt>Heart rate</dt>
 				<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
 				<dt>Speed</dt>
@@ -102,20 +132,27 @@
 		</article>
 	{/each}
 
-	{#if rows.some((row) => row.state === 'connected' && row.device?.kind === 'trainer')}
+	{#if supported.length}
 		<div class="row">
 			<label>
 				Trainer mode
-				<select bind:value={mode}>
-					<option value="erg">ERG (W)</option>
-					<option value="resistance">Resistance (%)</option>
-					<option value="slope">Slope (%)</option>
+				<select bind:value={() => mode, (next: ControlMode) => (selectedMode = next)}>
+					{#each supported as option (option)}
+						<option value={option}>{labels[option]} ({units[option]})</option>
+					{/each}
 				</select>
 			</label>
-			<label>Target <input type="number" bind:value step={mode === 'erg' ? 5 : 0.5} /></label>
-			<button onclick={apply} disabled={busy || !trainer}>Apply</button>
+			<label>
+				Target <input
+					type="number"
+					bind:value
+					step={mode === 'speed' ? 0.01 : mode === 'incline' ? 0.1 : mode === 'erg' ? 5 : 0.5}
+				/>
+			</label>
+			<button onclick={apply} disabled={busy || value === undefined}>Apply</button>
 		</div>
-		{#if !trainer}<p>The connected trainer does not support this mode.</p>{/if}
+	{:else if rows.some((row) => row.state === 'connected' && row.device?.kind === 'trainer')}
+		<p>Telemetry only. No supported control range is available.</p>
 	{/if}
 	<p role="status">{message}</p>
 

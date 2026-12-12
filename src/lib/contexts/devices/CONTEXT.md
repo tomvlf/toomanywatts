@@ -2,7 +2,7 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). A `SensorSample` carries power, cadence, speed and heart rate; anything not measured is `null` and shows `--`. A `ControlTarget` (ERG W 0–2000, resistance % 0–100, slope % −40–40) is validated in the domain and rejected, never clamped. The `ConnectionBoard` aggregate holds one live connection per protocol; the `reconnector` domain service retries a dropped link immediately, then after 1, 2, 5, 10 and 30 s (repeating), driven by an injected `DeviceClock`, and re-applies the last accepted target. Also implements outdoor `LocationGateway`. Explicit permission first: Web Bluetooth/Serial open the browser picker from a user gesture and never auto-connect a new device.
+Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). A `SensorSample` carries power, cadence (rpm or steps/minute), speed (km/h) and heart rate; anything not measured is `null` and shows `--`. `capabilitiesFor(sport)` intersects hardware capabilities with the sport descriptor. A `ControlTarget` (ERG W 0–2000, resistance % 0–100, slope % −40–40, speed km/h 0–40, incline % −40–40) is validated in the domain and rejected, never clamped. The `ConnectionBoard` aggregate holds one live connection per protocol; the `reconnector` domain service retries a dropped link immediately, then after 1, 2, 5, 10 and 30 s (repeating), driven by an injected `DeviceClock`. Only cycling targets are restored. Also implements outdoor `LocationGateway`. Explicit permission first: Web Bluetooth/Serial open the browser picker from a user gesture and never auto-connect a new device.
 
 - Events: DeviceConnected, DeviceDisconnected (`user` | `lost`), SensorSample (raw rate; riding throttles), ControlRejected
 - Use cases: ScanDevices, ConnectDevice, DisconnectDevice, SetTrainerMode, ForgetDevice; query GetConnectionStatus (live rows + saved devices)
@@ -11,18 +11,23 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 
 ## Gateways
 
-| Gateway                                             | Protocol                               | Control                                  | Telemetry                      |
-| --------------------------------------------------- | -------------------------------------- | ---------------------------------------- | ------------------------------ |
-| SimulatedTrainerGateway (`domain/simulator.ts`)     | `simulator`                            | ERG, resistance, slope                   | power, cadence, speed, HR      |
-| FtmsGateway (`infrastructure/gateways/ble/ftms.ts`) | `ftms` (0x1826)                        | as advertised in Fitness Machine Feature | Indoor Bike Data 0x2AD2        |
-| WahooWcpsGateway (`gateways/ble/wcps.ts`)           | `wcps` (control `a026e005…` in 0x1818) | ERG, resistance, slope                   | Cycling Power Measurement      |
-| FecBleGateway (`gateways/ble/fec.ts`)               | `fec-ble` (ANT tunnel `6e40fec1…`)     | ERG, resistance, slope                   | FE-C pages 16 and 25           |
-| HeartRateGateway (`gateways/ble/gatt-sensors.ts`)   | `hrs` (0x180D)                         | none                                     | HR                             |
-| CadenceSpeedGateway                                 | `cscs` (0x1816)                        | none                                     | cadence, speed (wheel 2.105 m) |
-| CyclingPowerGateway                                 | `cps` (0x1818)                         | none                                     | power, cadence, speed          |
-| Planned: ANT+ FE-C over Web Serial                  | `ant-fec`                              | —                                        | —                              |
+| Gateway                                             | Protocol                               | Control                                  | Telemetry                                        |
+| --------------------------------------------------- | -------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
+| SimulatedTrainerGateway (`domain/simulator.ts`)     | `simulator`                            | descriptor indoor controls               | cadence, speed, HR; bike power                   |
+| FtmsGateway (`infrastructure/gateways/ble/ftms.ts`) | `ftms` (0x1826)                        | as advertised in Fitness Machine Feature | Indoor Bike Data 0x2AD2 or Treadmill Data 0x2ACD |
+| WahooWcpsGateway (`gateways/ble/wcps.ts`)           | `wcps` (control `a026e005…` in 0x1818) | ERG, resistance, slope                   | Cycling Power Measurement                        |
+| FecBleGateway (`gateways/ble/fec.ts`)               | `fec-ble` (ANT tunnel `6e40fec1…`)     | ERG, resistance, slope                   | FE-C pages 16 and 25                             |
+| HeartRateGateway (`gateways/ble/gatt-sensors.ts`)   | `hrs` (0x180D)                         | none                                     | HR                                               |
+| CadenceSpeedGateway                                 | `cscs` (0x1816)                        | none                                     | cadence, speed (wheel 2.105 m)                   |
+| CyclingPowerGateway                                 | `cps` (0x1818)                         | none                                     | power, cadence, speed                            |
+| FootpodGateway                                      | `rscs` (0x1814)                        | none                                     | RSC 0x2A53 speed and cadence                     |
+| Planned: ANT+ FE-C over Web Serial                  | `ant-fec`                              | —                                        | —                                                |
 
 Web Bluetooth gateways share `ble-gateway.ts` (picker, GATT connect with a 20 s timeout, drop detection, previously permitted devices via `getDevices()`) and `command-channel.ts` (one command at a time, 3 s reply timeout). Byte codecs are pure modules in `infrastructure/acl/`. FTMS asks for control, then start/resume; ERG outside the Supported Power Range is rejected. Resistance is sent as a whole percent byte like v1 and most trainers, although the spec says 0.1 resolution. WCPS connects with unlock → SIM mode (80 kg, crr 0.004, cw 0.4) → wheel 2105 mm, each awaiting `[1, opcode]`. ERG or resistance leaves SIM mode, so a later slope restores SIM first. Grade and resistance scaling follow qdomyos-zwift; v1 differs by one count at 0 % grade. CSC/CPS cadence and speed come from counter deltas with wraparound: the first event is only a baseline (null, unlike v1's 0); no new revolution for 3 s is a measured stop (0). FE-C over BLE writes one ANT broadcast message per command (`a4 09 4e 05 <page> <xor>`) without waiting for a reply, like qdomyos-zwift; we always use the ANT XOR checksum where qdomyos-zwift's page 51 uses a nonstandard sum. Pages 16 (speed, HR) and 25 (cadence, power) become samples; invalid markers (0xFF, 0xFFF, 0xFFFF, HR 0) are null and corrupt frames are dropped.
+
+FTMS Start/Resume is **bike only**. Treadmills never receive automatic start, speed or incline commands, including after reconnect. Explicit `setSpeedTarget(kmh)` and `setIncline(percent)` require the corresponding feature and a readable supported range (0x2AD4/0x2AD5); reject off-step targets. A treadmill without usable controls can still stream speed and optional HR. Neither the footpod nor the treadmill produces cycling power.
+
+`devices({ ..., sport?, registry? })` configures the simulator. `SimulatedTrainerGateway({ clock, sport, registry, script })` accepts a `RideScript` or `RunScript`; a pace descriptor defaults to 12 km/h with cadence and HR and null power. Omitting sport preserves the bike ramp.
 
 ## Fixtures and hardware
 
@@ -42,4 +47,4 @@ Domain code never touches `navigator.bluetooth`/`navigator.serial`; browser APIs
 
 ## Test
 
-`CTX=devices npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`, `npx playwright test e2e/devices.spec.ts` (simulator only, no hardware).
+`CTX=devices npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`, `npx playwright test e2e/devices.spec.ts` (simulator and mocked footpod, no hardware).

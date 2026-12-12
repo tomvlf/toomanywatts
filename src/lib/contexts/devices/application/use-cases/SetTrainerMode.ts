@@ -2,7 +2,15 @@ import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { controlTarget, label, type ControlMode, type Protocol } from '../../domain/model';
 import type { DeviceDeps } from '../deps';
 
-/** Sends ERG, resistance or slope to a connected trainer that supports that mode. */
+const commands = {
+	erg: 'setErgTarget',
+	resistance: 'setResistance',
+	slope: 'setSlope',
+	speed: 'setSpeedTarget',
+	incline: 'setIncline'
+} as const;
+
+/** Send only a validated command supported by the connected trainer. */
 export const SetTrainerMode =
 	({ gateways, board, bus }: Pick<DeviceDeps, 'gateways' | 'board' | 'bus'>) =>
 	async (mode: ControlMode, value: number, protocol?: Protocol): Promise<Result<void>> => {
@@ -19,12 +27,7 @@ export const SetTrainerMode =
 		const gateway = row && gateways(row.protocol);
 		if (!row || !gateway) return err(`No connected trainer supports ${label(mode)}.`);
 		const target = checked.value;
-		const result =
-			mode === 'erg'
-				? await gateway.setErgTarget(target.value)
-				: mode === 'resistance'
-					? await gateway.setResistance(target.value)
-					: await gateway.setSlope(target.value);
+		const result = await gateway[commands[mode]](target.value);
 		if (!result.ok) {
 			bus.emit('ControlRejected', {
 				id: row.device?.id ?? '',

@@ -1,4 +1,5 @@
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
+import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	ControlMode,
 	DeviceCapabilities,
@@ -7,7 +8,7 @@ import type {
 	Protocol,
 	SensorSample
 } from '../../../domain/model';
-import { sensorSample } from '../../../domain/model';
+import { capabilitiesFor, controlTarget, sensorSample } from '../../../domain/model';
 import type { DeviceClock, DeviceGateway, ScanFilter } from '../../../domain/ports';
 import {
 	UNSUPPORTED,
@@ -42,6 +43,11 @@ export type BleProfile = Readonly<{
 }>;
 export const CONNECT_TIMEOUT_MS = 20000;
 const LOST = 'The Bluetooth link was lost.';
+export type BleDeps = {
+	clock: DeviceClock;
+	bluetooth?: () => BleApi | undefined;
+	registry?: SportRegistry;
+};
 
 /**
  * Shared Web Bluetooth lifecycle: browser picker, GATT connect with timeout, drop detection and
@@ -49,10 +55,7 @@ const LOST = 'The Bluetooth link was lost.';
  */
 export function bleGateway(
 	profile: BleProfile,
-	{
-		clock,
-		bluetooth = browserBluetooth
-	}: { clock: DeviceClock; bluetooth?: () => BleApi | undefined }
+	{ clock, bluetooth = browserBluetooth, registry }: BleDeps
 ): DeviceGateway {
 	const known = new Map<ID, BleDevice>();
 	const watched = new WeakSet<BleDevice>();
@@ -112,7 +115,9 @@ export function bleGateway(
 		async (value: number): Promise<Result<void>> => {
 			if (!session) return err('No trainer is connected.');
 			const command = session.control[mode];
-			return command ? command(value) : err(`This device does not support ${mode} control.`);
+			if (!command) return err(`This device does not support ${mode} control.`);
+			const target = controlTarget(mode, value);
+			return target.ok ? command(target.value.value) : target;
 		};
 	return {
 		protocol: profile.protocol,
@@ -169,6 +174,10 @@ export function bleGateway(
 		setErgTarget: control('erg'),
 		setResistance: control('resistance'),
 		setSlope: control('slope'),
+		setSpeedTarget: control('speed'),
+		setIncline: control('incline'),
+		capabilitiesFor: (sport) =>
+			capabilitiesFor(session?.capabilities ?? profile.capabilities, sport, registry),
 		getCapabilities: () => session?.capabilities ?? profile.capabilities
 	};
 }

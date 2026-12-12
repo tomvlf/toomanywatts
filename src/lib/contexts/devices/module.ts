@@ -1,4 +1,5 @@
 import type { EventBus } from '$lib/shared-kernel/events';
+import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordStorePort } from '../persistence/domain/ports';
 import type { Protocol, SavedDevice } from './domain/model';
 import type { DeviceClock, DeviceGateway } from './domain/ports';
@@ -20,18 +21,23 @@ export function devices({
 	bus,
 	store,
 	clock = browserClock,
+	sport,
+	registry: sports,
 	extra
 }: {
 	bus: EventBus;
 	store: RecordStorePort<SavedDevice>;
 	clock?: DeviceClock;
+	sport?: SportId;
+	registry?: SportRegistry;
 	/** Defaults to the Web Bluetooth gateways. */
 	extra?: readonly DeviceGateway[];
 }) {
 	const all = new Map<Protocol, DeviceGateway>(
-		[SimulatedTrainerGateway({ clock }), ...(extra ?? bluetoothGateways({ clock }))].map(
-			(gateway) => [gateway.protocol, gateway]
-		)
+		[
+			SimulatedTrainerGateway({ clock, sport, registry: sports }),
+			...(extra ?? bluetoothGateways({ clock, registry: sports }))
+		].map((gateway) => [gateway.protocol, gateway])
 	);
 	const gateways = (protocol: Protocol) => all.get(protocol);
 	const board = connectionBoard(clock);

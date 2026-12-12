@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { manualClock } from '../../../domain/ports';
 import type { SensorSample } from '../../../domain/model';
 import fixtures from '../../__fixtures__/gatt-sensors.json';
+import running from '../../__fixtures__/running.json';
 import { FakeCharacteristic, FakeDevice, fakeBluetooth } from '../../__fixtures__/fake-bluetooth';
 import { fromHex } from '../../acl/bytes';
 import { GATT } from '../../acl/gatt-sensors';
-import { CadenceSpeedGateway, CyclingPowerGateway, HeartRateGateway } from './gatt-sensors';
+import {
+	CadenceSpeedGateway,
+	CyclingPowerGateway,
+	HeartRateGateway,
+	FootpodGateway
+} from './gatt-sensors';
 import { uuid } from './web-bluetooth';
 
 function sensor(
@@ -29,6 +35,22 @@ async function connect({ gateway }: { gateway: ReturnType<typeof HeartRateGatewa
 }
 
 describe('GATT sensor gateways', () => {
+	it('pairs a read-only RSC footpod and streams steps/minute and km/h', async () => {
+		const pod = sensor(FootpodGateway, GATT.runningSpeedCadence);
+		expect(await connect(pod)).toMatchObject({
+			ok: true,
+			value: { protocol: 'rscs', device: { kind: 'footpod' } }
+		});
+		expect(pod.bluetooth.requests[0].filters).toEqual([{ services: [uuid(0x1814)] }]);
+		for (const item of running.footpod) pod.characteristic.push(fromHex(item.hex));
+		pod.characteristic.push(fromHex('00 01'));
+		await pod.gateway.disconnect();
+		pod.characteristic.push(fromHex(running.footpod[0].hex));
+		expect(pod.samples).toEqual(
+			running.footpod.map(({ expected }) => ({ at: 0, ...expected, hr: null, power: null }))
+		);
+	});
+
 	it('streams heart rate only and offers no trainer control', async () => {
 		const hr = sensor(HeartRateGateway, GATT.heartRate);
 		const connected = await connect(hr);

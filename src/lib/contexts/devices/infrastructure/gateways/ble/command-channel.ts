@@ -7,6 +7,7 @@ export type ReplyMatcher = (request: Uint8Array, reply: Uint8Array) => Result<vo
 export type CommandChannel = Readonly<{
 	send(bytes: Uint8Array): Promise<Result<void>>;
 	receive(reply: Uint8Array): void;
+	close(): void;
 }>;
 export const REPLY_TIMEOUT_MS = 3000;
 
@@ -20,6 +21,8 @@ export function commandChannel(
 	matcher?: ReplyMatcher
 ): CommandChannel {
 	let queue: Promise<unknown> = Promise.resolve();
+	let closed = false;
+	const disconnected = err('The trainer disconnected before confirming the command.');
 	let pending: { request: Uint8Array; settle: (result: Result<void>) => void } | null = null;
 	const run = (bytes: Uint8Array) =>
 		new Promise<Result<void>>((resolve) => {
@@ -43,7 +46,7 @@ export function commandChannel(
 		});
 	return {
 		send(bytes) {
-			const next = queue.then(() => run(bytes));
+			const next = queue.then(() => (closed ? disconnected : run(bytes)));
 			queue = next;
 			return next;
 		},
@@ -51,6 +54,10 @@ export function commandChannel(
 			if (!pending || !matcher) return;
 			const result = matcher(pending.request, reply);
 			if (result) pending.settle(result);
+		},
+		close() {
+			closed = true;
+			pending?.settle(disconnected);
 		}
 	};
 }

@@ -42,7 +42,13 @@ export const ConnectDevice =
 			}
 		});
 		const stopDrops = gateway.onDisconnect((reason) => {
-			board.set(protocol, { state: 'reconnecting', error: reason, sample: null });
+			const control = board.get(protocol)?.control;
+			board.set(protocol, {
+				state: 'reconnecting',
+				error: reason,
+				sample: null,
+				control: control?.mode === 'speed' || control?.mode === 'incline' ? null : (control ?? null)
+			});
 			bus.emit('DeviceDisconnected', { id: device.id, protocol, reason: 'lost', detail: reason });
 			keeper.lost();
 		});
@@ -66,10 +72,10 @@ export const ConnectDevice =
 		return ok(board.get(protocol)!);
 	};
 
-/** A trainer forgets its target across a dropout; restore the last accepted one. */
+/** Only cycling controls may resume automatically after a dropout. */
 function reapply(gateway: DeviceGateway, control: ControlTarget | null) {
 	if (!control) return;
 	if (control.mode === 'erg') return gateway.setErgTarget(control.value);
 	if (control.mode === 'resistance') return gateway.setResistance(control.value);
-	return gateway.setSlope(control.value);
+	if (control.mode === 'slope') return gateway.setSlope(control.value);
 }

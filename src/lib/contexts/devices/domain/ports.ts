@@ -1,4 +1,5 @@
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
 import type {
 	Connection,
 	DeviceCapabilities,
@@ -36,6 +37,9 @@ export interface DeviceGateway {
 	setErgTarget(watts: number): Promise<Result<void>>;
 	setResistance(level: number): Promise<Result<void>>;
 	setSlope(grade: number): Promise<Result<void>>;
+	setSpeedTarget(kmh: number): Promise<Result<void>>;
+	setIncline(percent: number): Promise<Result<void>>;
+	capabilitiesFor(sport: SportId): DeviceCapabilities;
 	getCapabilities(): DeviceCapabilities;
 }
 export type GatewayLookup = (protocol: Protocol) => DeviceGateway | undefined;
@@ -90,4 +94,4 @@ export function memoryRegistry(initial: readonly SavedDevice[] = []): DeviceRegi
 		}
 	};
 }
-export { SimulatedTrainerGateway, ramp, type RideScript } from './simulator';
+export { SimulatedTrainerGateway, ramp, type RideScript, type RunScript } from './simulator';

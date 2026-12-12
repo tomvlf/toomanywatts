@@ -6,15 +6,15 @@ import {
 	decodeCsc,
 	decodeCyclingPower,
 	decodeHeartRate,
+	decodeRsc,
 	kmh,
 	revolutionRate,
 	rpm,
 	type CscMeasurement
 } from '../../acl/gatt-sensors';
-import { bleGateway, type BleProfile, type Readings } from './ble-gateway';
-import { notify, uuid, type BleApi, type BleServer } from './web-bluetooth';
+import { bleGateway, type BleDeps, type BleProfile, type Readings } from './ble-gateway';
+import { notify, uuid, type BleServer } from './web-bluetooth';
 
-type Deps = { clock: DeviceClock; bluetooth?: () => BleApi | undefined };
 const subscribe = async (
 	server: BleServer,
 	{ service, measurement }: { service: number; measurement: number },
@@ -79,6 +79,21 @@ export const cyclingPowerProfile: BleProfile = {
 	}
 };
 
-export const HeartRateGateway = (deps: Deps) => bleGateway(heartRateProfile, deps);
-export const CadenceSpeedGateway = (deps: Deps) => bleGateway(cadenceSpeedProfile, deps);
-export const CyclingPowerGateway = (deps: Deps) => bleGateway(cyclingPowerProfile, deps);
+export const footpodProfile: BleProfile = {
+	protocol: 'rscs',
+	kind: 'footpod',
+	services: [uuid(GATT.runningSpeedCadence.service)],
+	capabilities: capabilities({}, { cadence: true, speed: true }),
+	async open(server, emit) {
+		const stop = await subscribe(server, GATT.runningSpeedCadence, (bytes) => {
+			const measurement = decodeRsc(bytes);
+			if (measurement.ok) emit(measurement.value);
+		});
+		return ok({ capabilities: this.capabilities, control: {}, close: stop });
+	}
+};
+
+export const HeartRateGateway = (deps: BleDeps) => bleGateway(heartRateProfile, deps);
+export const CadenceSpeedGateway = (deps: BleDeps) => bleGateway(cadenceSpeedProfile, deps);
+export const CyclingPowerGateway = (deps: BleDeps) => bleGateway(cyclingPowerProfile, deps);
+export const FootpodGateway = (deps: BleDeps) => bleGateway(footpodProfile, deps);

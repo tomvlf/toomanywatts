@@ -1,0 +1,33 @@
+{
+	"source": {
+		"treadmill": "BH Fitness live BLE capture at 6.10 km/h, 0x2ACD; standard wire incline, not the vendor's physical grade. https://github.com/duhow/ftms-bridge/blob/main/docs/research/ftms-treadmill-bh-quirks.md",
+		"footpod": "RSC Measurement 0x2A53 published example https://bytescope.dev/en/ble-explorer/uuids/2a53/",
+		"additional": "Constructed boundary vectors per Bluetooth SIG Fitness Machine Service 1.0 0x2ACC, 0x2ACD, 0x2AD4, 0x2AD5 and 0x2AD9, and Running Speed and Cadence Service 1.0 0x2A53"
+	},
+	"treadmill": [
+		{
+			"name": "BH Fitness capture without chest strap",
+			"hex": "8c 01 62 02 00 00 00 b4 00 00 00 00 00 00 00 00 00 00",
+			"expected": { "speed": 6.1, "hr": null, "incline": 18, "distance": 0, "elapsed": null }
+		},
+		{
+			"name": "all optional fields with negative inclination",
+			"hex": "fe 1f b0 04 4c 04 56 34 12 e7 ff 00 00 01 00 02 00 18 19 05 00 07 00 01 95 01 10 0e 02 00 03 00 04 00",
+			"expected": { "speed": 12, "hr": 149, "incline": -2.5, "distance": 1193046, "elapsed": 3600 }
+		},
+		{
+			"name": "more data without instantaneous speed",
+			"hex": "01 01 93",
+			"expected": { "speed": null, "hr": 147, "incline": null, "distance": null, "elapsed": null }
+		}
+	],
+	"footpod": [
+		{ "hex": "07 00 03 b4 78 00 04 a6 00 00", "expected": { "speed": 10.8, "cadence": 180 } },
+		{ "hex": "00 00 00 00", "expected": { "speed": 0, "cadence": 0 } }
+	],
+	"features": "08 04 00 00 03 00 00 00",
+	"speedRange": "32 00 d0 07 0a 00",
+	"inclineRange": "e2 ff 96 00 05 00",
+	"speedTarget": "02 62 02",
+	"inclineTarget": "03 e7 ff"
+}

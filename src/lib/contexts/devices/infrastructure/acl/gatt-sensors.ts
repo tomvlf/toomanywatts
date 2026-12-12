@@ -1,12 +1,28 @@
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { reader } from './bytes';
 
-/** Bluetooth SIG Heart Rate, Cycling Speed and Cadence, and Cycling Power services. */
+/** Bluetooth SIG sensor services. */
 export const GATT = {
 	heartRate: { service: 0x180d, measurement: 0x2a37 },
 	cadenceSpeed: { service: 0x1816, measurement: 0x2a5b },
+	runningSpeedCadence: { service: 0x1814, measurement: 0x2a53 },
 	cyclingPower: { service: 0x1818, measurement: 0x2a63 }
 } as const;
+
+/** RSC Measurement: speed in 1/256 m/s, cadence in steps/minute (both feet). */
+export function decodeRsc(data: Uint8Array): Result<{ speed: number; cadence: number }> {
+	try {
+		const read = reader(data);
+		const flags = read.u8();
+		const speed = (read.u16() / 256) * 3.6;
+		const cadence = read.u8();
+		if (flags & 1) read.skip(2); // Stride length
+		if (flags & 2) read.skip(4); // Total distance
+		return ok({ speed, cadence });
+	} catch {
+		return err('Truncated running speed and cadence measurement.');
+	}
+}
 
 /** Heart Rate Measurement: flag bit 0 selects a 16-bit value. */
 export function decodeHeartRate(data: Uint8Array): Result<number> {

@@ -1,6 +1,13 @@
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import {
+	defaultSport,
+	getSport,
+	type SportId,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
+import {
 	capabilities,
+	capabilitiesFor,
 	controlTarget,
 	sensorSample,
 	type ControlTarget,
@@ -15,6 +22,17 @@ export type RideScript = (elapsedMs: number) => {
 	cadence: number | null;
 	hr: number | null;
 };
+export type RunScript = (elapsedMs: number) => {
+	speed: number | null;
+	cadence: number | null;
+	hr: number | null;
+};
+
+const steadyRun: RunScript = (elapsed) => ({
+	speed: 12,
+	cadence: 170,
+	hr: Math.round(110 + 40 * Math.min(1, elapsed / 600_000))
+});
 
 export const ramp =
 	({
@@ -62,12 +80,16 @@ export const simulatedTrainer: DeviceInfo = {
  */
 export function SimulatedTrainerGateway({
 	clock,
-	script = ramp(),
+	sport = defaultSport,
+	registry,
+	script,
 	intervalMs = 1000,
 	device = simulatedTrainer
 }: {
 	clock: DeviceClock;
-	script?: RideScript;
+	sport?: SportId;
+	registry?: SportRegistry;
+	script?: RideScript | RunScript;
 	intervalMs?: number;
 	device?: DeviceInfo;
 }): DeviceGateway & {
@@ -77,42 +99,67 @@ export function SimulatedTrainerGateway({
 	readonly target: ControlTarget | null;
 	readonly connected: boolean;
 } {
+	const descriptor = getSport(sport, registry);
+	const pace = descriptor.ok && descriptor.value.unit === 'pace';
+	const output = script ?? (pace ? steadyRun : ramp());
+	const supported = capabilities(
+		{ erg: true, resistance: true, slope: true, speed: true, incline: true },
+		{ power: true, cadence: true, speed: true, hr: true }
+	);
+	const forSport = (id: SportId) => capabilitiesFor(supported, id, registry);
+	const active = forSport(sport);
 	const samples = new Set<(sample: SensorSample) => void>();
 	const drops = new Set<(reason: string) => void>();
 	let started = 0;
 	let stop: (() => void) | undefined;
 	let target: ControlTarget | null = null;
+	let speedTarget: number | null = null;
 	let failures = 0;
 	let failure = 'Simulated trainer is out of range.';
 	let rejection: string | null = null;
 
-	function tick() {
-		const base = script(clock.now() - started);
-		let power = base.power;
+	function sampleAt(now: number) {
+		const base = output(now - started);
+		if (pace) {
+			const speed = 'speed' in base ? base.speed : null;
+			return sensorSample(now, {
+				speed: speed === null ? null : (speedTarget ?? speed),
+				cadence: base.cadence,
+				hr: base.hr
+			});
+		}
+		let power = 'power' in base ? base.power : null;
 		if (power !== null && target?.mode === 'erg') power = target.value;
 		else if (power !== null && target?.mode === 'resistance') power *= 0.5 + target.value / 100;
 		else if (power !== null && target?.mode === 'slope') power += 30 * target.value;
 		power = power === null ? null : Math.max(0, Math.round(power));
 		const grade = target?.mode === 'slope' ? target.value : 0;
-		const sample = sensorSample(clock.now(), {
+		return sensorSample(now, {
 			power,
 			cadence: base.cadence,
 			hr: base.hr,
 			speed: power === null ? null : speedFromPower(power, grade)
 		});
-		for (const listener of samples) listener(sample);
+	}
+	function tick() {
+		const sample = sampleAt(clock.now());
 		stop = clock.after(intervalMs, tick);
+		for (const listener of samples) listener(sample);
 	}
 	function halt() {
 		stop?.();
 		stop = undefined;
+		speedTarget = null;
+		target = null;
 	}
 	async function control(mode: ControlTarget['mode'], value: number): Promise<Result<void>> {
 		if (!stop) return err('Simulated trainer is not connected.');
+		if (!active[mode]) return err(`This device does not support ${mode} control.`);
 		if (rejection) return err(rejection);
 		const checked = controlTarget(mode, value);
 		if (!checked.ok) return checked;
 		target = checked.value;
+		if (mode === 'speed') speedTarget = target.value;
 		return ok(undefined);
 	}
 	return {
@@ -121,6 +168,7 @@ export function SimulatedTrainerGateway({
 			yield device;
 		},
 		async connect(deviceId: ID) {
+			if (!descriptor.ok) return descriptor;
 			if (deviceId !== device.id) return err(`Unknown simulated device ${deviceId}.`);
 			if (failures > 0) {
 				failures--;
@@ -133,7 +181,6 @@ export function SimulatedTrainerGateway({
 		},
 		async disconnect() {
 			halt();
-			target = null;
 		},
 		onSample(listener) {
 			samples.add(listener);
@@ -146,11 +193,10 @@ export function SimulatedTrainerGateway({
 		setErgTarget: (watts) => control('erg', watts),
 		setResistance: (level) => control('resistance', level),
 		setSlope: (grade) => control('slope', grade),
-		getCapabilities: () =>
-			capabilities(
-				{ erg: true, resistance: true, slope: true },
-				{ power: true, cadence: true, speed: true, hr: true }
-			),
+		setSpeedTarget: (kmh) => control('speed', kmh),
+		setIncline: (percent) => control('incline', percent),
+		capabilitiesFor: forSport,
+		getCapabilities: () => active,
 		drop(reason = 'Simulated link loss.') {
 			halt();
 			for (const listener of drops) listener(reason);
