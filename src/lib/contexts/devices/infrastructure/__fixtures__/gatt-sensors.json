@@ -1,0 +1,166 @@
+{
+	"source": "v1 test/ble/heart-rate-measurement.test.js, cscs.test.js, cps.test.js (tomvlf/too-many-watts@9bf6f11); wrap and stop sequences derived from the GATT specs",
+	"heartRate": [
+		{
+			"name": "8-bit",
+			"hex": "00 51",
+			"expected": 81
+		},
+		{
+			"name": "16-bit",
+			"hex": "01 2c 01",
+			"expected": 300
+		},
+		{
+			"name": "8-bit with RR interval",
+			"hex": "10 43 72 03",
+			"expected": 67
+		}
+	],
+	"heartRateTruncated": ["", "01 2c"],
+	"csc": [
+		{
+			"name": "wheel only",
+			"hex": "01 0c 00 00 00 44 1a",
+			"expected": {
+				"wheel": {
+					"revs": 12,
+					"time": 6724
+				},
+				"crank": null
+			}
+		},
+		{
+			"name": "crank only",
+			"hex": "02 02 00 99 1d",
+			"expected": {
+				"wheel": null,
+				"crank": {
+					"revs": 2,
+					"time": 7577
+				}
+			}
+		},
+		{
+			"name": "wheel and crank",
+			"hex": "03 0c 00 00 00 44 1a 02 00 99 1d",
+			"expected": {
+				"wheel": {
+					"revs": 12,
+					"time": 6724
+				},
+				"crank": {
+					"revs": 2,
+					"time": 7577
+				}
+			}
+		}
+	],
+	"cscTruncated": ["03 0c 00 00 00 44 1a 02 00", "01 0c 00"],
+	"power": [
+		{
+			"name": "power only",
+			"hex": "00 00 2c 01",
+			"expected": {
+				"power": 300,
+				"wheel": null,
+				"crank": null
+			}
+		},
+		{
+			"name": "negative power",
+			"hex": "00 00 9c ff",
+			"expected": {
+				"power": -100
+			}
+		},
+		{
+			"name": "wheel and crank at their wire offsets",
+			"hex": "30 00 21 00 2a 00 00 00 c4 60 12 00 f7 04",
+			"expected": {
+				"power": 33,
+				"wheel": {
+					"revs": 42,
+					"time": 24772
+				},
+				"crank": {
+					"revs": 18,
+					"time": 1271
+				}
+			}
+		},
+		{
+			"name": "balance and torque before crank",
+			"hex": "25 00 c8 00 64 40 00 01 00 00 04",
+			"expected": {
+				"power": 200,
+				"wheel": null,
+				"crank": {
+					"revs": 1,
+					"time": 1024
+				}
+			}
+		}
+	],
+	"powerTruncated": ["00 00 2c", "20 00 2c 01 01 00"],
+	"cadenceSequence": [
+		{
+			"at": 0,
+			"hex": "02 01 00 00 04",
+			"cadence": null
+		},
+		{
+			"at": 1000,
+			"hex": "02 02 00 00 08",
+			"cadence": 60
+		},
+		{
+			"at": 2000,
+			"hex": "02 02 00 00 08",
+			"cadence": 60
+		},
+		{
+			"at": 4000,
+			"hex": "02 02 00 00 08",
+			"cadence": 0
+		}
+	],
+	"speedSequence": [
+		{
+			"at": 0,
+			"hex": "01 00 00 00 00 00 00",
+			"speed": null
+		},
+		{
+			"at": 1000,
+			"hex": "01 04 00 00 00 00 04",
+			"speed": 30.312
+		}
+	],
+	"powerSequence": [
+		{
+			"at": 0,
+			"hex": "25 00 c8 00 64 40 00 01 00 00 04",
+			"power": 200,
+			"cadence": null
+		},
+		{
+			"at": 1000,
+			"hex": "25 00 d2 00 5a 60 00 02 00 00 08",
+			"power": 210,
+			"cadence": 60
+		}
+	],
+	"wrapSequence": [
+		{
+			"at": 0,
+			"hex": "02 fe ff 00 f8",
+			"cadence": null
+		},
+		{
+			"at": 1000,
+			"hex": "02 00 00 00 00",
+			"cadence": 60
+		}
+	]
+}

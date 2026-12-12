@@ -1,0 +1,87 @@
+import { ok, err, type Result } from '$lib/shared-kernel/types';
+import { reader } from './bytes';
+
+/** Bluetooth SIG Heart Rate, Cycling Speed and Cadence, and Cycling Power services. */
+export const GATT = {
+	heartRate: { service: 0x180d, measurement: 0x2a37 },
+	cadenceSpeed: { service: 0x1816, measurement: 0x2a5b },
+	cyclingPower: { service: 0x1818, measurement: 0x2a63 }
+} as const;
+
+/** Heart Rate Measurement: flag bit 0 selects a 16-bit value. */
+export function decodeHeartRate(data: Uint8Array): Result<number> {
+	try {
+		const read = reader(data);
+		return ok(read.u8() & 1 ? read.u16() : read.u8());
+	} catch {
+		return err('Truncated heart rate measurement.');
+	}
+}
+
+export type Revolutions = Readonly<{ revs: number; time: number }>;
+export type CscMeasurement = Readonly<{ wheel: Revolutions | null; crank: Revolutions | null }>;
+/** CSC Measurement: wheel uint32 + uint16 (1/1024 s), crank uint16 + uint16 (1/1024 s). */
+export function decodeCsc(data: Uint8Array): Result<CscMeasurement> {
+	try {
+		const read = reader(data);
+		const flags = read.u8();
+		const wheel = flags & 1 ? { revs: read.u32(), time: read.u16() } : null;
+		const crank = flags & 2 ? { revs: read.u16(), time: read.u16() } : null;
+		return ok({ wheel, crank });
+	} catch {
+		return err('Truncated speed and cadence measurement.');
+	}
+}
+
+export type PowerMeasurement = CscMeasurement & Readonly<{ power: number }>;
+/** Cycling Power Measurement: signed watts, then optional fields; wheel time is 1/2048 s. */
+export function decodeCyclingPower(data: Uint8Array): Result<PowerMeasurement> {
+	try {
+		const read = reader(data);
+		const flags = read.u16();
+		const power = read.s16();
+		if (flags & 0x01) read.skip(1);
+		if (flags & 0x04) read.skip(2);
+		const wheel = flags & 0x10 ? { revs: read.u32(), time: read.u16() } : null;
+		const crank = flags & 0x20 ? { revs: read.u16(), time: read.u16() } : null;
+		return ok({ power, wheel, crank });
+	} catch {
+		return err('Truncated cycling power measurement.');
+	}
+}
+
+export const STOPPED_AFTER_MS = 3000;
+/**
+ * Turns cumulative revolution counters into revolutions per second. The first event only sets a
+ * baseline (null, not zero); no new revolution for STOPPED_AFTER_MS is a measured stop (0).
+ */
+export function revolutionRate({
+	revBits,
+	ticksPerSecond
+}: {
+	revBits: 16 | 32;
+	ticksPerSecond: number;
+}) {
+	const revSpan = 2 ** revBits;
+	let last: (Revolutions & { at: number }) | null = null;
+	let rate: number | null = null;
+	return (event: Revolutions, now: number): number | null => {
+		if (!last) {
+			last = { ...event, at: now };
+			return null;
+		}
+		const revs = (event.revs - last.revs + revSpan) % revSpan;
+		const seconds = ((event.time - last.time + 0x10000) % 0x10000) / ticksPerSecond;
+		if (revs === 0 || seconds === 0) {
+			if (now - last.at >= STOPPED_AFTER_MS) rate = 0;
+			return rate;
+		}
+		last = { ...event, at: now };
+		rate = revs / seconds;
+		return rate;
+	};
+}
+export const DEFAULT_WHEEL_CIRCUMFERENCE_M = 2.105;
+export const rpm = (perSecond: number | null) => (perSecond === null ? null : perSecond * 60);
+export const kmh = (perSecond: number | null, circumference = DEFAULT_WHEEL_CIRCUMFERENCE_M) =>
+	perSecond === null ? null : perSecond * circumference * 3.6;

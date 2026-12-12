@@ -11,13 +11,16 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 
 ## Gateways
 
-| Gateway                                             | Protocol        | Control                                  | Telemetry                 |
-| --------------------------------------------------- | --------------- | ---------------------------------------- | ------------------------- |
-| SimulatedTrainerGateway (`domain/simulator.ts`)     | `simulator`     | ERG, resistance, slope                   | power, cadence, speed, HR |
-| FtmsGateway (`infrastructure/gateways/ble/ftms.ts`) | `ftms` (0x1826) | as advertised in Fitness Machine Feature | Indoor Bike Data 0x2AD2   |
-| Planned: ANT+ FE-C over Web Serial                  | `ant-fec`       | —                                        | —                         |
+| Gateway                                             | Protocol        | Control                                  | Telemetry                      |
+| --------------------------------------------------- | --------------- | ---------------------------------------- | ------------------------------ |
+| SimulatedTrainerGateway (`domain/simulator.ts`)     | `simulator`     | ERG, resistance, slope                   | power, cadence, speed, HR      |
+| FtmsGateway (`infrastructure/gateways/ble/ftms.ts`) | `ftms` (0x1826) | as advertised in Fitness Machine Feature | Indoor Bike Data 0x2AD2        |
+| HeartRateGateway (`gateways/ble/gatt-sensors.ts`)   | `hrs` (0x180D)  | none                                     | HR                             |
+| CadenceSpeedGateway                                 | `cscs` (0x1816) | none                                     | cadence, speed (wheel 2.105 m) |
+| CyclingPowerGateway                                 | `cps` (0x1818)  | none                                     | power, cadence, speed          |
+| Planned: ANT+ FE-C over Web Serial                  | `ant-fec`       | —                                        | —                              |
 
-Web Bluetooth gateways share `ble-gateway.ts` (picker, GATT connect with a 20 s timeout, drop detection, previously permitted devices via `getDevices()`) and `command-channel.ts` (one command at a time, 3 s reply timeout). Byte codecs are pure modules in `infrastructure/acl/`. FTMS asks for control, then start/resume; ERG outside the Supported Power Range is rejected. Resistance is sent as a whole percent byte like v1 and most trainers, although the spec says 0.1 resolution.
+Web Bluetooth gateways share `ble-gateway.ts` (picker, GATT connect with a 20 s timeout, drop detection, previously permitted devices via `getDevices()`) and `command-channel.ts` (one command at a time, 3 s reply timeout). Byte codecs are pure modules in `infrastructure/acl/`. FTMS asks for control, then start/resume; ERG outside the Supported Power Range is rejected. Resistance is sent as a whole percent byte like v1 and most trainers, although the spec says 0.1 resolution. CSC/CPS cadence and speed come from counter deltas with wraparound: the first event is only a baseline (null, unlike v1's 0); no new revolution for 3 s is a measured stop (0).
 
 ## Fixtures and hardware
 
