@@ -1,1 +1,87 @@
-export type Plan = Readonly<{ id: string; workoutIds: readonly string[] }>;
+import type { ID } from '$lib/shared-kernel/types';
+
+export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
+export type Periodization = 'linear' | 'block' | 'reverse-linear' | 'polarized' | 'pyramidal';
+export type VolumeTier = 'low' | 'medium' | 'high';
+export type AppliedRule = Readonly<{ id: string; explanation: string }>;
+export type GoalEvent = Readonly<{ id: ID; name: string; date: string; priority: 'A' | 'B' | 'C' }>;
+export type Availability = Readonly<{ weekday: number; minutes: number }>;
+
+export type PlanningEvidence = Readonly<{
+	asOf: string | null;
+	sufficiency: 'supported' | 'limited' | 'missing';
+	ftpWatts: number | null;
+	recentWeeklyMinutes: number | null;
+	recentWeeklyTss: number | null;
+	longestSessionMinutes: number | null;
+}>;
+
+/** Prescription metadata supplied through a port, not a copy of a foreign workout. */
+export type WorkoutReference = Readonly<{
+	id: ID;
+	minutes: number;
+	intensity: 'easy' | 'hard';
+	estimatedTss: number | null;
+}>;
+
+export type GeneratePlanInput = Readonly<{
+	id: ID;
+	goal: GoalEvent;
+	startDate: string;
+	availability: readonly Availability[];
+	weeklyMinutes: number;
+	volumeTier: VolumeTier;
+	periodization: Periodization;
+	evidence: PlanningEvidence;
+}>;
+
+export type PlannedSession = Readonly<{
+	id: ID;
+	date: string;
+	phase: Phase;
+	workoutId: ID;
+	minutes: number;
+	intensity: 'easy' | 'hard';
+	estimatedTss: number | null;
+	appliedRules: readonly AppliedRule[];
+}>;
+
+export type PlanWeek = Readonly<{
+	id: ID;
+	startDate: string;
+	endDate: string;
+	phase: Phase;
+	targetMinutes: number;
+	scheduledMinutes: number;
+	targetTss: number | null;
+	scheduledTss: number | null;
+	rampRate: number;
+	sessions: readonly PlannedSession[];
+	appliedRules: readonly AppliedRule[];
+}>;
+
+export type Plan = Readonly<{
+	id: ID;
+	goal: GoalEvent;
+	startDate: string;
+	generatedAt: number;
+	revision: number;
+	phase: Phase;
+	periodization: Periodization;
+	volumeTier: VolumeTier;
+	evidence: PlanningEvidence;
+	confidence: 'low' | 'medium';
+	weeks: readonly PlanWeek[];
+	workoutIds: readonly ID[];
+	appliedRules: readonly AppliedRule[];
+}>;
+
+export type AuditEntry = Readonly<{
+	id: ID;
+	planId: ID;
+	at: number;
+	kind: 'plan-generated';
+	explanation: string;
+	confidence: Plan['confidence'];
+	appliedRules: readonly AppliedRule[];
+}>;

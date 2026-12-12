@@ -2,11 +2,96 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Plan: deterministic training science with auditable microcycle adjustments. Subscribe to SessionSaved and FitnessUpdated. No LLM or medical advice.
+Plan: a deterministic, dated training schedule referencing workouts by stable ID.
+One goal event, a starting phase, seven-day microcycles (the last may be shorter),
+whole-workout sessions, evidence, confidence and applied rules form the aggregate.
+No workout steps or foreign aggregates are stored in a plan.
 
-- Events: PlanAdapted
-- Use cases (including planned): AdaptPlan
-- Ports: ClockPort
+| Term              | Meaning                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan              | Versioned schedule for a named goal event and date.                                                                                                       |
+| Phase             | Base, build, peak, taper or recovery training purpose.                                                                                                    |
+| Microcycle        | Up to seven calendar days of planned sessions and a volume/load budget.                                                                                   |
+| TSS               | Training Stress Score: a power/FTP-based load estimate, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
+| Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
+| Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
+| Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
+| Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules.                                                                           |
+| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and FTP. Never certainty.                                              |
+| Availability      | Explicit maximum minutes by weekday, with Sunday = 0.                                                                                                     |
+| Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                    |
+
+### Implemented use case: GeneratePlan
+
+- Pure `phase-policy` and `season-planner` services; injected clock, catalog and
+  repository; real shared EventBus. The clock is read once for a successful new
+  generation. All calendar arithmetic is UTC and independent of host timezone.
+- `GeneratePlan` returns Result. Invalid input, unavailable storage/catalog,
+  duplicate plan IDs and no fitting easy workout are explicit errors. Existing
+  plans are never overwritten. `PlanGenerated` is emitted only after the plan
+  and audit are saved together.
+- `PlanRepository` creates the plan and audit atomically and rejects competing
+  creates. Its in-memory fake isolates stored data; `WorkoutCatalog` also has
+  an in-memory fake. The production adapters are not wired yet.
+- Five periodization templates: linear, block, reverse-linear, polarized and
+  pyramidal. These select phase purposes only; they do not claim to reproduce a
+  physiological intensity distribution.
+- Volume tiers: low 240-360, medium 420-600, high 660-900 minutes per week.
+  Requested volume, availability and the tier maximum are ceilings, not quotas.
+  Below-tier volume is explained honestly; achieving the event is not promised.
+- History sufficiency is explicit input from the future read-only analysis
+  adapter, not inferred from a single summary value. Supported history must have
+  positive recent volume, FTP and a snapshot no more than seven days old.
+  Otherwise all sessions are easy, confidence is low, first-week volume is
+  capped at 90 minutes, and projected TSS stays null. A tiny ride with limited
+  evidence does not shrink the starting ceiling below the no-history ceiling.
+- Volume/known-load ramp ceilings: 5% with supported evidence, 2.5% otherwise.
+  Every fourth week is reduced to 70%, except immediately before taper.
+  Sessions are capped at 125% of the recent exposure/planned reference and
+  selected unchanged from the catalog. A slot without a fitting whole workout
+  stays empty with an explanation; no session is invented.
+- Hard sessions require supported evidence, build/peak or a brief taper touch,
+  at least two calendar days separation across week boundaries and at most two
+  per week (one in taper). A horizon shorter than 21 days never compresses hard
+  work. Taper length is priority-dependent (A/B/C: 14/7/3 days), capped at a
+  quarter of the horizon, with progressive reduction toward 55% of the last
+  normal scheduled week.
+- Limits are conservative engineering heuristics informed by training science,
+  not universal safety thresholds, medical advice, diagnosis, recovery
+  measurements or guaranteed performance/injury prevention. Missing data is not
+  evidence of rest. No randomness, network or LLM is used.
+
+### Deferred integration and later use cases
+
+This branch implements **GeneratePlan only**. `GetTodaysSession`, `ReviewSession`,
+`AdaptAfterMissedSessions` and `EstimateCapacity`, the planned/actual loop and the
+seven domestique guardrails belong to subsequent use-case branches. No
+SessionSaved/FitnessUpdated subscription is registered in this branch.
+
+Strict editing scope prevents changing `/coach`, the shared composition root,
+analysis DTOs/queries, persistence ports/schema/migrations, the shared glossary
+or coverage floors. Therefore:
+
+- Production repository/catalog bindings and a read-only analysis adapter are
+  pending; the analysis DTO/query is currently only a scaffold. Never call a
+  foreign use case or use a sibling's internals to bypass it.
+- Persist plans in `coaching.plan` and audits in `coaching.audit` in the single
+  `tmw` database once a coordinated persistence PR supplies an atomic storage
+  port and an appended `coaching-NNN` migration. No second database or
+  unversioned object-store creation is permitted.
+- Keep registration local in `module.ts` once the composition container exposes
+  the approved binding. The scaffold registration is deliberately unchanged;
+  nothing claims successful production persistence.
+- Browser wiring must run planner compute in a lazy worker, outside ride
+  main-thread work, and expose audit reasoning in the Today/plan UI. No UI,
+  browser flow or e2e test is shipped here while the route remains unwired.
+- The glossary above must be coordinated into `docs/ubiquitous-language.md` in
+  the integration PR. Source versions, adaptations and licenses are recorded
+  in [THIRD-PARTY.md](./THIRD-PARTY.md).
+
+Science background: Bosquet et al. (2007), taper meta-analysis,
+doi:10.1249/mss.0b013e31806010e0; Meeusen et al. (2013), overtraining consensus,
+doi:10.1249/MSS.0b013e318279a10a. No fixed weekly increase is universally safe.
 
 ## Do not
 
