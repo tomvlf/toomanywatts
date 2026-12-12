@@ -2,10 +2,20 @@ import type { Container } from '$lib/composition';
 import { planRepository } from './repositories/plan.idb';
 import { recordingRepository } from './repositories/training';
 import { rideSessionRepository } from './repositories/ride-session.idb';
+import {
+	recordingCoverageRepository,
+	sessionEffortWriter,
+	wellnessRepository
+} from './repositories/athlete-inputs.idb';
 
 /** Supply composition with the IndexedDB adapters used by coaching, analysis and riding. */
 export function register(container: Container): void {
 	container.bindPlanRepository(planRepository());
 	container.bindRecordingRepository(recordingRepository());
 	container.bindRideSessionRepository(rideSessionRepository());
+	container.bindAthleteInputRepositories({
+		wellness: wellnessRepository(),
+		coverage: recordingCoverageRepository(),
+		effort: sessionEffortWriter()
+	});
 }

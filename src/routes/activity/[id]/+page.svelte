@@ -6,6 +6,7 @@
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
 	import { readSavedPowerEfforts } from '$lib/contexts/analysis/application/queries/saved-power-efforts';
 	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
+	import SessionEffortRating from '$lib/contexts/analysis/ui/SessionEffortRating.svelte';
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
 </script>
@@ -17,6 +18,14 @@
 	{#if result.ok}
 		{@const efforts = readSavedPowerEfforts(result.value)}
 		<ActivityMetrics record={result.value} />
+		{#if !result.value.simulated}
+			{#key result.value.id}
+				<SessionEffortRating
+					current={result.value.sessionRpe}
+					save={(rpe) => application().then((app) => app.rateSessionEffort(result.value.id, rpe))}
+				/>
+			{/key}
+		{/if}
 		{#if efforts}
 			{#key result.value.id}
 				<SavedEffortFtpPreview {efforts} />

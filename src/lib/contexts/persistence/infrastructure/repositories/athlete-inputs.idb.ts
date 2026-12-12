@@ -1,0 +1,93 @@
+import { ok } from '$lib/shared-kernel/types';
+import type {
+	RecordingCoverageRepository,
+	SessionEffortWriter,
+	WellnessRepository
+} from '../../../analysis/domain/ports';
+import { withTrainingDB } from '../db';
+import { abortTransaction, storageError } from '../errors';
+import { withStorageWrite } from '../write-lock';
+
+// The coverage store holds a single row under the key the Analysis model fixes.
+const recordingCoverageId: Parameters<RecordingCoverageRepository['save']>[0]['id'] =
+	'recording-coverage';
+
+/** Store one Hooper check-in per UTC date; a later save replaces that day's answers. */
+export function wellnessRepository(): WellnessRepository {
+	return {
+		list: () => withTrainingDB((db) => db.getAll('analysis.wellness')),
+		get: (id) => withTrainingDB((db) => db.get('analysis.wellness', id)),
+		async save(checkIn) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.wellness', checkIn)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Saving the wellness check-in', error);
+			}
+		}
+	};
+}
+
+/** Keep the single recording-coverage declaration under a fixed key. */
+export function recordingCoverageRepository(): RecordingCoverageRepository {
+	return {
+		async get() {
+			try {
+				return ok(
+					(await withTrainingDB((db) => db.get('analysis.coverage', recordingCoverageId))) ?? null
+				);
+			} catch (error) {
+				return storageError('Reading recording coverage', error);
+			}
+		},
+		async save(coverage) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.coverage', coverage)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Saving recording coverage', error);
+			}
+		},
+		async clear() {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB((db) => db.delete('analysis.coverage', recordingCoverageId))
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Withdrawing recording coverage', error);
+			}
+		}
+	};
+}
+
+/** Change only session RPE on an existing recording, in one read-write transaction. */
+export function sessionEffortWriter(): SessionEffortWriter {
+	return {
+		async rate(recordingId, sessionRpe) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.recordings', 'readwrite');
+						const update = async () => {
+							const recording = await tx.store.get(recordingId);
+							if (!recording) return ok(false);
+							await tx.store.put({ ...recording, sessionRpe });
+							return ok(true);
+						};
+						const [result] = await Promise.all([
+							update().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Saving session RPE', error);
+			}
+		}
+	};
+}

@@ -157,8 +157,9 @@ it('persists built-ins and records their schema migration', async () => {
 		value: {
 			recordings: [{ id: session.recordingId, recordedAt, durationMinutes: 30, tss: 40 }],
 			recordingsComplete: false,
+			recordingsCompleteFrom: null,
 			wellness: [],
-			wellnessComplete: false
+			wellnessComplete: true
 		}
 	});
 	expect(await reviewResult).toEqual({
@@ -232,6 +233,19 @@ it('persists built-ins and records their schema migration', async () => {
 			fromRevision: 3,
 			toRevision: 4,
 			explanation: expect.stringContaining('missed-session-no-make-up')
+		})
+	);
+	const checkIn = await app.checkInWellness({ sleep: 2, fatigue: 2, stress: 2, soreness: 2 });
+	expect(checkIn).toMatchObject({ ok: true, value: { soreness: 2 } });
+	expect(await app.readAthleteInputs()).toMatchObject({
+		ok: true,
+		value: { wellness: { soreness: 2 }, coverage: null }
+	});
+	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
+		expect.objectContaining({
+			kind: 'plan-adapted',
+			fromRevision: 4,
+			explanation: expect.stringContaining('automatic-evidence-check: Coach checked the plan after the wellness check-in')
 		})
 	);
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(

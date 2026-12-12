@@ -38,7 +38,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 15, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 16, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -116,6 +116,24 @@ it('verifies original bytes before defaulting legacy workouts and preserves futu
 		{ ...future, steps: [{ minutes: 1, target: { kind: 'pace', min: 320, max: 200 } }] }
 	];
 	await expect(decode()).rejects.toThrow(/invalid records/);
+});
+
+it('restores an older file without the later athlete-input stores as empty, but validates them when present', async () => {
+	const payload = await backupFixture();
+	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	const stores: Record<string, unknown> = payload.stores;
+	delete stores['analysis.wellness'];
+	delete stores['analysis.coverage'];
+	const restored = await decode();
+	expect(restored.data['analysis.wellness']).toEqual([]);
+	expect(restored.data['analysis.coverage']).toEqual([]);
+	stores['analysis.wellness'] = [
+		{ id: '2026-01-01', at: 0, sleep: 8, fatigue: null, stress: null, soreness: null }
+	];
+	await expect(decode()).rejects.toThrow(/invalid records in analysis.wellness/);
+	delete stores['analysis.wellness'];
+	delete stores['analysis.recordings'];
+	await expect(decode()).rejects.toThrow(/missing store: analysis.recordings/);
 });
 
 it.each([

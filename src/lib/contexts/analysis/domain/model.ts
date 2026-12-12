@@ -34,7 +34,14 @@ export type Performance = {
 	loadMethod: LoadStrategy;
 	loadReason?: string;
 	measuredHighZone?: MeasuredHighZone;
+	zoneMinutes?: ZoneMinutes;
 };
+
+/**
+ * Measured cycling power minutes by FTP band: Z1-Z2 up to 75%, Z4+ above 90% and
+ * Z5+ above 105%. The total counts only seconds with power, so Z3 stays in the denominator.
+ */
+export type ZoneMinutes = Readonly<{ total: number; z1z2: number; z4plus: number; z5plus: number }>;
 
 /** Observed cycling seconds above 105% FTP and the inclusive bounds of those observations. */
 export type MeasuredHighZone = Readonly<{ seconds: number; firstAt: number; lastAt: number }>;
@@ -61,4 +68,29 @@ export type Recording = Readonly<{
 	z4plusMinutes?: number | null;
 	z5plusMinutes?: number | null;
 	sessionRpe?: number | null;
+}>;
+
+/**
+ * Athlete-reported Hooper items for one UTC date, each 1 (very, very good) to
+ * 7 (very, very bad). Null means not reported; the latest save for a date replaces it.
+ */
+export type WellnessCheckIn = Readonly<{
+	/** UTC date `YYYY-MM-DD`; one check-in per day. */
+	id: string;
+	at: number;
+	sleep: number | null;
+	fatigue: number | null;
+	stress: number | null;
+	soreness: number | null;
+}>;
+
+export const recordingCoverageId = 'recording-coverage';
+/**
+ * The athlete's statement that every training session on or after `since` (UTC midnight)
+ * is recorded in this app. Only this statement lets absence of a recording mean no training.
+ */
+export type RecordingCoverage = Readonly<{
+	id: typeof recordingCoverageId;
+	since: number;
+	declaredAt: number;
 }>;

@@ -88,6 +88,7 @@ const target = z.union([
 		.check(z.refine((range) => range.min <= range.max))
 ]);
 const point = z.object({ lat: number, lng: number });
+const hooper = z.nullable(z.int().check(z.minimum(1), z.maximum(7)));
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
 const confidence = z.enum(['low', 'medium']);
 const rules = z.array(z.object({ id: text, explanation: text }));
@@ -125,6 +126,21 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 	],
 	['riding.sessions', z.object({ sport })],
 	['analysis.recordings', z.object({ sport, trackId: z.optional(text) })],
+	[
+		'analysis.wellness',
+		z.object({
+			id: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)),
+			at: number,
+			sleep: hooper,
+			fatigue: hooper,
+			stress: hooper,
+			soreness: hooper
+		})
+	],
+	[
+		'analysis.coverage',
+		z.object({ id: z.literal('recording-coverage'), since: number, declaredAt: number })
+	],
 	[
 		'coaching.audit',
 		z.object({

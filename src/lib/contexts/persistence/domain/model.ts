@@ -1,7 +1,9 @@
 /** Live stores replaced together on restore and copied into each recovery snapshot. */
 export const aggregateStores = [
 	'ai-chat.conversations',
+	'analysis.coverage',
 	'analysis.recordings',
+	'analysis.wellness',
 	'coaching.audit',
 	'coaching.plan',
 	'devices.saved',
@@ -13,6 +15,11 @@ export const aggregateStores = [
 export type AggregateStore = (typeof aggregateStores)[number];
 export const snapshotsStore = 'persistence.snapshots';
 export const migrationsStore = 'persistence.migrations';
+/**
+ * Stores added after the v3 format shipped. Older files and checkpoints may omit
+ * them; restore treats an omitted store as empty rather than rejecting the file.
+ */
+export const laterBackupStores: readonly AggregateStore[] = ['analysis.coverage', 'analysis.wellness'];
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
 /** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
