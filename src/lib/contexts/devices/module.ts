@@ -11,6 +11,7 @@ import { SetTrainerMode } from './application/use-cases/SetTrainerMode';
 import { ForgetDevice } from './application/use-cases/ForgetDevice';
 import { GetConnectionStatus } from './application/queries/GetConnectionStatus';
 import { browserClock } from './infrastructure/gateways/clock';
+import { bluetoothGateways } from './infrastructure/gateways/ble';
 import { deviceRegistry } from './infrastructure/repositories/devices.idb';
 export { register } from './infrastructure/module';
 
@@ -19,15 +20,18 @@ export function devices({
 	bus,
 	store,
 	clock = browserClock,
-	extra = []
+	extra
 }: {
 	bus: EventBus;
 	store: RecordStorePort<SavedDevice>;
 	clock?: DeviceClock;
+	/** Defaults to the Web Bluetooth gateways. */
 	extra?: readonly DeviceGateway[];
 }) {
 	const all = new Map<Protocol, DeviceGateway>(
-		[SimulatedTrainerGateway({ clock }), ...extra].map((gateway) => [gateway.protocol, gateway])
+		[SimulatedTrainerGateway({ clock }), ...(extra ?? bluetoothGateways({ clock }))].map(
+			(gateway) => [gateway.protocol, gateway]
+		)
 	);
 	const gateways = (protocol: Protocol) => all.get(protocol);
 	const board = connectionBoard(clock);
