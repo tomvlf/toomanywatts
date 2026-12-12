@@ -9,9 +9,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - `trainingIntensity` is optional explicit metadata (`easy`/`hard`). Missing custom values stay
   unclassified; legacy built-in rows may recover canonical metadata by stable ID. Neither names
   nor target steps are used to guess it. The steady-endurance built-in is explicitly tagged `easy`.
-- `ReadWorkoutCatalog` exposes only stable ID, sport, summed step minutes and explicit
-  training intensity to Coaching. It never exports workout steps or fabricates TSS;
-  load estimates are null because the Workouts context does not store them.
+- `ReadWorkoutCatalog` exposes stable ID, title, sport, minutes, explicit training intensity
+  and, for library rows only, calibrated TSS at threshold, difficulty and emphasis. It never
+  exports workout steps or fabricates TSS; local workouts keep null load estimates.
 - Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
   `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
   in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.
@@ -19,9 +19,29 @@ publishes `WorkoutAdded` only after verifying the stored row.
   Resolve descriptors for display only. Never infer watts, speed or pace from percentages.
 - The ZWO ACL accepts explicit `bike` files only. `SteadyState` and `IntervalsT` keep their
   relative FTP targets. Reject unsupported blocks instead of approximating them.
+- Shared FIT/GPX/ZIP codecs are available via ACL/codec-worker boundaries, but do not change
+  workout storage or catalog classification.
+- SWF (SweatStack 0.4.0) is the interchange schema. Its zod schema lives in `lib/formats/swf.ts`
+  (the converter and index build need it, and the domain may not import zod-backed formats);
+  `domain/model.ts` mirrors the types. `npm run workouts:zwo-to-swf` converts one `.zwo`.
+- Library: 303 curated domestique `.zwo` rides plus 10 native running SWF files under `data/`.
+  Originals are immutable. `npm run workouts:index` (run by `predev`/`prebuild`) simulates each at
+  FTP 100, 1 s resolution, and writes `static/workouts/index.json.gz`, one chunk per category and
+  a manifest (generated, not committed). Categories follow calibrated emphasis, not upstream file
+  names. Runs use rTSS from pace, not power TSS. Duplicate IDs or unknown categories fail the build.
+- Library IDs are `library:<file stem>`. The index is fetched lazily by `WorkoutLibrary`
+  (`httpWorkoutLibrary`); only successful loads are memoized. `GetWorkout` falls back to the
+  library for `library:` IDs and appends the opened workout locally so it opens offline later.
+- `ListCatalog(filter)` takes `sport` and optional `difficulty`, `emphasis`, `minDuration`,
+  `maxDuration` and `targetTss`; invalid filters return `err`. Rows sort by distance to the
+  target TSS, then ID; unknown TSS sorts last. `ReadWorkoutCatalog` merges local rows with library
+  rows (a library row wins for the same ID) and exposes `estimatedTss`, `loadMethod`,
+  `difficulty` and `emphasis`; local rows keep null load and difficulty.
+- Limit: `/workouts/*.json.gz` is not yet precached by the service worker. Offline, the catalog
+  lists local workouts only and says the library is unavailable; precaching needs a platform PR.
 - Events: WorkoutAdded
-- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ReadWorkoutCatalog
-- Ports: WorkoutReader WorkoutRepository
+- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog
+- Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not
 

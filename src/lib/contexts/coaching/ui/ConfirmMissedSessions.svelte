@@ -15,7 +15,9 @@
 		plan: PlanDto;
 		audit: readonly AuditEntry[];
 		today: string;
-		adapt: (input: AdaptAfterMissedSessionsInput) => Promise<Result<AdaptAfterMissedSessionsResult>>;
+		adapt: (
+			input: AdaptAfterMissedSessionsInput
+		) => Promise<Result<AdaptAfterMissedSessionsResult>>;
 	} = $props();
 
 	// Selection is explicit user evidence; no absent recording is inferred as a miss.
@@ -29,9 +31,7 @@
 	// Review audits exclude recorded sessions even when they are older than the guardrail window.
 	const reviewedSessionIds = $derived(
 		new Set(
-			audit.flatMap((entry) =>
-				entry.kind === 'session-reviewed' ? [entry.plannedSessionId] : []
-			)
+			audit.flatMap((entry) => (entry.kind === 'session-reviewed' ? [entry.plannedSessionId] : []))
 		)
 	);
 	// Only earlier, still-planned, unreviewed sessions are eligible; today's and future work stays untouched.
@@ -88,15 +88,18 @@
 
 <section class="adaptation" aria-labelledby="review-heading">
 	<h2 id="review-heading">Review training load</h2>
-	<p>Check your saved training. Coach may reduce or withhold hard sessions but won’t mark anything missed.</p>
+	<p>
+		Check your saved training. Coach may reduce or withhold hard sessions but won’t mark anything
+		missed.
+	</p>
 	<button type="button" disabled={saving !== null} onclick={() => runAdaptation('review', [])}>
 		{saving === 'review' ? 'Reviewing training load...' : 'Review training load'}
 	</button>
 
 	<h2>Confirm missed sessions</h2>
 	<p>
-		Choose only sessions you know you missed. Missing recordings are not treated as proof.
-		Sessions with a saved recording review are not listed.
+		Choose only sessions you know you missed. Missing recordings are not treated as proof. Sessions
+		with a saved recording review are not listed.
 	</p>
 	<p>Incomplete local data can leave some guardrails unavailable; the audit explains which.</p>
 
@@ -117,7 +120,10 @@
 									bind:group={selectedSessionIds}
 								/>
 								<span>
-									<strong>{session.date}: {sportLabel(session.sport)} {session.intensity} session</strong>
+									<strong>
+										{session.date}: {sportLabel(session.sport)}
+										{session.intensity} session
+									</strong>
 									<small>{session.minutes} min · workout {session.workoutId}</small>
 								</span>
 							</label>
@@ -131,7 +137,10 @@
 				<span>I confirm these sessions were missed.</span>
 			</label>
 
-			<button type="submit" disabled={saving !== null || !confirmed || selectedSessionIds.length === 0}>
+			<button
+				type="submit"
+				disabled={saving !== null || !confirmed || selectedSessionIds.length === 0}
+			>
 				{saving === 'missed' ? 'Updating plan...' : 'Adapt plan'}
 			</button>
 		</form>

@@ -1,36 +1,10 @@
+import { intensityStress, powerStress } from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportDescriptor } from '$lib/shared-kernel/sports';
 import type { Observation, Performance, PerformanceInput } from '../model';
 
 /** A measured score of zero is valid. Only null asks the dispatcher to try another method. */
 export type LoadAdapter = (input: PerformanceInput) => number | null;
 type Load = Pick<Performance, 'tss' | 'loadMethod' | 'loadReason'>;
-
-/**
- * Estimate sustained cycling effort from the fourth-power mean of rolling 30 s averages.
- * Missing watts or a time jump invalidate overlapping windows rather than adding rest.
- */
-function normalizedPower(samples: readonly Observation[]) {
-	let sum = 0,
-		fourth = 0,
-		count = 0,
-		span = 0;
-	for (let i = 0; i < samples.length; i++) {
-		const { at, power } = samples[i];
-		if (power === null || (i && at - samples[i - 1].at !== 1000)) {
-			span = 0;
-			sum = 0;
-		}
-		if (power === null) continue;
-		sum += power;
-		if (++span > 30) sum -= Number(samples[i - 30].power);
-		if (span >= 30) {
-			fourth += (sum / 30) ** 4;
-			count++;
-		}
-	}
-	// N seconds admit N - 29 complete windows. Require at least one and 80% coverage.
-	return count && count >= (samples.length - 29) * 0.8 ? (fourth / count) ** 0.25 : null;
-}
 
 /** Estimate level-equivalent running speed. Grade is a ratio, not a percentage. */
 // Minetti et al. (2002), doi:10.1152/japplphysiol.01177.2001: running cost relative to level.
@@ -42,32 +16,22 @@ function adjustedSpeed({ speedMps, grade: g }: Observation) {
 }
 
 /** Integrate squared intensity relative to an explicit threshold in the same units as read(). */
-function stress(
+const stress = (
 	samples: readonly Observation[],
 	read: (sample: Observation) => number | null,
 	threshold: number
-) {
-	let count = 0,
-		squared = 0;
-	for (const sample of samples) {
-		const value = read(sample);
-		if (value === null) continue;
-		squared += (value / threshold) ** 2;
-		count++;
-	}
-	// 3,600 seconds at threshold earn 100 points. Do not extrapolate across missing seconds.
-	return count && count >= samples.length * 0.8 ? squared / 36 : null;
-}
+) => intensityStress(samples.map(read), threshold);
 
 // Keep calibration conversions here so no adapter needs to know a sport ID.
 const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	/** Apply the normalized effort ratio to the duration of the sampled activity. */
-	powerTSS: ({ samples, thresholds }) => {
-		const np = normalizedPower(samples);
-		return np === null || !thresholds.ftp
-			? null
-			: (samples.length / 36) * (np / thresholds.ftp) ** 2;
-	},
+	powerTSS: ({ samples, thresholds }) =>
+		thresholds.ftp
+			? powerStress(
+					samples.map(({ at, power }) => ({ at, value: power })),
+					thresholds.ftp
+				)
+			: null,
 	/** Convert threshold seconds/km to m/s before comparing against graded speed. */
 	rTSS: ({ samples, thresholds }) =>
 		thresholds.paceSeconds ? stress(samples, adjustedSpeed, 1000 / thresholds.paceSeconds) : null,

@@ -95,7 +95,11 @@ async function reviewSavedSession(
 	];
 	const confidence =
 		recording.durationMinutes !== null && tssDelta !== null ? plan.confidence : 'low';
-	const deviation = durationDeviation(plannedSession.id, plannedSession.minutes, recording.durationMinutes);
+	const deviation = durationDeviation(
+		plannedSession.id,
+		plannedSession.minutes,
+		recording.durationMinutes
+	);
 	if (deviation) appliedRules.push(deviation);
 	const completesSession = plannedSession.status === 'planned';
 	if (completesSession) {
@@ -136,7 +140,9 @@ async function reviewSavedSession(
 						? {
 								...week,
 								sessions: week.sessions.map((session) =>
-									session === plannedSession ? { ...session, status: 'completed' as const } : session
+									session === plannedSession
+										? { ...session, status: 'completed' as const }
+										: session
 								)
 							}
 						: week

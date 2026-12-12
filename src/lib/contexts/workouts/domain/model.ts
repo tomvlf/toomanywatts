@@ -22,6 +22,82 @@ export type Workout = Readonly<{
 	 */
 	trainingIntensity?: 'easy' | 'hard' | null;
 }>;
+/**
+ * Canonical library/interchange workout: the Structured Workout Format (SweatStack, MIT),
+ * pinned to a 0.4.0 subset. The zod validator lives in lib/formats/swf.ts because the domain
+ * depends only on the shared kernel; these types must stay structurally identical to it.
+ */
+export type SwfValue = number | Readonly<{ percent: number; of: 'ftp' | 'threshold' }>;
+export type SwfQuantity = 'power' | 'speed' | 'heart_rate' | 'rpe_cr10';
+export type SwfIntensity =
+	| Readonly<{ type: 'constant'; quantity: SwfQuantity; value: SwfValue }>
+	| Readonly<{ type: 'range'; quantity: SwfQuantity; min: SwfValue; max: SwfValue }>
+	| Readonly<{ type: 'ramp'; quantity: SwfQuantity; start: SwfValue; end: SwfValue }>;
+export type SwfItem =
+	| Readonly<{
+			type: 'step';
+			effort?: 'work' | 'rest';
+			note?: string;
+			volume?: Readonly<{ type: 'constant'; quantity: 'duration' | 'distance'; value: number }>;
+			intensity?: SwfIntensity;
+	  }>
+	| Readonly<{ type: 'repeat'; note?: string; count: number; content: readonly SwfItem[] }>
+	| Readonly<{
+			type: 'section';
+			note?: string;
+			phase: 'warmup' | 'main' | 'cooldown';
+			content: readonly SwfItem[];
+	  }>;
+export type SwfWorkout = Readonly<{
+	version?: '0.4.0';
+	title: string;
+	description?: string;
+	sport: 'cycling' | 'running';
+	content: readonly SwfItem[];
+}>;
+
+/** Calibrated intensity class of a library workout, computed at build time from its profile. */
+export type Difficulty = 'easy' | 'moderate' | 'hard';
+export type Emphasis =
+	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+export const LIBRARY_CATEGORIES = [
+	'recovery',
+	'endurance',
+	'tempo',
+	'sweetspot',
+	'threshold',
+	'vo2max',
+	'anaerobic',
+	'test'
+] as const;
+export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
+
+/**
+ * One generated index row. Load and intensity are simulated at threshold = 100 at 1 s
+ * resolution, so tssAtFtp and if hold for any athlete who follows the relative targets.
+ */
+export type CatalogEntry = Readonly<{
+	id: ID;
+	sport: SportId;
+	title: string;
+	category: LibraryCategory;
+	durationMin: number;
+	tssAtFtp: number | null;
+	if: number | null;
+	difficulty: Difficulty | null;
+	emphasis: Emphasis | null;
+	loadMethod: 'powerTSS' | 'rTSS';
+	zones: readonly number[];
+	tags: readonly string[];
+}>;
+
+/**
+ * Coach intensity for a calibrated difficulty. Moderate (tempo) work is spaced and capped
+ * like hard work, the conservative side; an uncalibrated workout stays unclassified.
+ */
+export const coachIntensity = (difficulty: Difficulty | null): 'easy' | 'hard' | null =>
+	difficulty === null ? null : difficulty === 'easy' ? 'easy' : 'hard';
+
 // The repository seeds by ID, never by translated name. Keep these historical identifiers
 // and sport spellings stable so a new installation and an upgraded library share links.
 // Only explicitly classified workouts enter Coaching's intensity-filtered catalog.

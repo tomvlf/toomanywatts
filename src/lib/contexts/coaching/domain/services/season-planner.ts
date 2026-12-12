@@ -5,7 +5,9 @@ import type {
 	GeneratePlanInput,
 	Plan,
 	PlannedSession,
+	Phase,
 	PlanWeek,
+	TrainingEmphasis,
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
@@ -88,7 +90,8 @@ function validate(
 				!workout.id.trim() ||
 				!positive(workout.minutes) ||
 				!['easy', 'hard'].includes(workout.intensity) ||
-				!measured(workout.estimatedTss)
+				!measured(workout.estimatedTss) ||
+				(workout.emphasis != null && !EMPHASES.includes(workout.emphasis))
 		) ||
 		new Set(catalog.map((workout) => workout.id)).size !== catalog.length
 	)
@@ -106,6 +109,33 @@ function validate(
 	)
 		return 'Polarization targets must be finite percentages totaling no more than 100%.';
 	return null;
+}
+
+const EMPHASES: readonly TrainingEmphasis[] = [
+	'recovery',
+	'endurance',
+	'tempo',
+	'sweetspot',
+	'threshold',
+	'vo2',
+	'anaerobic',
+	'test'
+];
+/** Ordered emphasis groups per phase; earlier groups are preferred, unlisted emphasis last. */
+const PHASE_EMPHASIS: Record<Phase, readonly (readonly TrainingEmphasis[])[]> = {
+	base: [['endurance'], ['recovery'], ['tempo'], ['sweetspot']],
+	build: [['endurance'], ['sweetspot', 'threshold'], ['vo2', 'tempo'], ['recovery']],
+	peak: [['endurance'], ['vo2', 'threshold'], ['anaerobic'], ['recovery']],
+	taper: [
+		['recovery', 'endurance'],
+		['vo2', 'threshold']
+	],
+	recovery: [['recovery'], ['endurance']]
+};
+function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
+	const groups = PHASE_EMPHASIS[phase];
+	const index = groups.findIndex((group) => group.includes(emphasis));
+	return index === -1 ? groups.length : index;
 }
 
 /**
@@ -194,9 +224,20 @@ export function buildSeasonPlan(
 				'Less than 21 days remain: do not compress hard build work into the available days.'
 			)
 		);
+	// Fitness tests are chosen deliberately by the athlete, never slotted automatically.
 	const workouts = catalog
-		.filter((workout) => sports.includes(sportId(workout.sport)))
+		.filter((workout) => sports.includes(sportId(workout.sport)) && workout.emphasis !== 'test')
 		.sort(compareId);
+	if (workouts.some((workout) => workout.emphasis))
+		rules.push(
+			rule(
+				'catalog-emphasis',
+				'Calibrated catalog: prefer the phase emphasis (base endurance, build sweet spot/threshold, peak VO2/threshold, recovery and taper easy), alternate hard emphasis and rotate workouts of similar length. Fitness tests are never scheduled automatically.'
+			)
+		);
+	// Stable variety bookkeeping across the whole plan; ordering stays deterministic.
+	const uses = new Map<string, number>();
+	let lastHardEmphasis: TrainingEmphasis | null = null;
 	if (workouts.every((workout) => workout.intensity === 'hard'))
 		return err(
 			'No easy workout is available. Supply an easy stable workout ID; sessions will not be fabricated.'
@@ -362,10 +403,34 @@ export function buildSeasonPlan(
 							workout.estimatedTss !== null &&
 							workout.estimatedTss <= remainingTss))
 			);
-			// Prefer permitted intensity, then duration, then the stable workout ID.
+			// Prefer permitted intensity, then duration, then the stable workout ID. Calibrated
+			// rows within 85% of the longest fitting option of their intensity count as an equal
+			// fit, so phase emphasis and variety decide; uncalibrated rows keep longest-first.
+			const longest = (intensity: WorkoutReference['intensity']) =>
+				Math.max(
+					0,
+					...candidates.filter((item) => item.intensity === intensity).map((item) => item.minutes)
+				);
+			const fit = { easy: longest('easy'), hard: longest('hard') };
+			const rank = (workout: WorkoutReference) =>
+				workout.emphasis ? emphasisRank(sessionPhase, workout.emphasis) : 0;
+			const bucket = (workout: WorkoutReference) =>
+				workout.emphasis && workout.minutes >= fit[workout.intensity] * 0.85
+					? fit[workout.intensity]
+					: workout.minutes;
+			const repeatsHard = (workout: WorkoutReference) =>
+				Number(
+					workout.intensity === 'hard' &&
+						!!workout.emphasis &&
+						workout.emphasis === lastHardEmphasis
+				);
 			candidates.sort(
 				(a, b) =>
 					Number(b.intensity === 'hard') - Number(a.intensity === 'hard') ||
+					bucket(b) - bucket(a) ||
+					rank(a) - rank(b) ||
+					repeatsHard(a) - repeatsHard(b) ||
+					(uses.get(a.id) ?? 0) - (uses.get(b.id) ?? 0) ||
 					b.minutes - a.minutes ||
 					compareId(a, b)
 			);
@@ -393,9 +458,18 @@ export function buildSeasonPlan(
 					`${sessionPhase}: ${selected.intensity} session.${!supported ? ' Conservative choice because evidence is incomplete.' : ''}`
 				)
 			];
+			uses.set(selected.id, (uses.get(selected.id) ?? 0) + 1);
+			if (selected.emphasis)
+				sessionRules.push(
+					rule(
+						'catalog-selection',
+						`Filter: ${budget.label}, ${hardAllowed ? 'easy or hard' : 'easy only'}, at most ${minutesCap} minutes${remainingTss === null ? '' : ` and ${Math.max(0, Math.floor(remainingTss))} TSS`}; ${candidates.length} candidate${candidates.length === 1 ? '' : 's'}. Chose ${selected.id} (${selected.emphasis}, ${selected.minutes} min${selected.estimatedTss === null ? '' : `, ${Math.round(selected.estimatedTss)} TSS at threshold`}) for the ${sessionPhase} phase emphasis.`
+					)
+				);
 			if (selected.intensity === 'hard') {
 				hardCount += 1;
 				lastHard = slot.date;
+				lastHardEmphasis = selected.emphasis ?? null;
 				sessionRules.push(
 					rule(
 						'hard-spacing',

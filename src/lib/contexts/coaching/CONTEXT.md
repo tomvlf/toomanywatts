@@ -1,5 +1,8 @@
 # coaching
 
+The planner prescribes from the Workouts catalog (local workouts plus the calibrated library),
+read through the coaching ACL. A prescribed session is a stable workout ID plus planned TSS.
+
 ## Glossary, subdomains, aggregates and invariants
 
 Plan: a deterministic, dated training schedule referencing workouts by stable ID.
@@ -17,8 +20,8 @@ No workout steps or foreign aggregates are stored in a plan.
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules.                                                                           |
-| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                        |
-| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                |
+| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                       |
+| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                 |
 | Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                    |
 
 ### Implemented use case: GeneratePlan
@@ -75,6 +78,14 @@ No workout steps or foreign aggregates are stored in a plan.
   Sessions are capped at 125% of the recent exposure/planned reference and
   selected unchanged from the catalog. A slot without a fitting whole workout
   stays empty with an explanation; no session is invented.
+- Catalog selection: minutes are split across the week's remaining slots. Candidates are
+  ranked hard first (when allowed), then by fit (calibrated rows within 85% of the longest
+  fitting length count as equal), phase emphasis (base: endurance, recovery, tempo, sweet spot;
+  build: endurance, sweet spot/threshold, VO2/tempo; peak: endurance, VO2/threshold, anaerobic;
+  taper and recovery: easy work), not repeating the last hard emphasis, least-used ID, then ID.
+  Every calibrated pick audits a `catalog-selection` rule with the filter, candidate count and
+  chosen ID; the plan audits `catalog-emphasis`. Fitness tests (`emphasis: test`) are never
+  scheduled automatically. Library rides use power TSS; hard library runs still need rTSS evidence.
 - Hard sessions require supported evidence, build/peak or a brief taper touch,
   at least two calendar days separation across week boundaries and at most two
   per week (one in taper). A horizon shorter than 21 days never compresses hard

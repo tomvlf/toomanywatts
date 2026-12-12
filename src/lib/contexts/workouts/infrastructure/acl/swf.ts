@@ -1,0 +1,61 @@
+import { flattenSwf, percentOf, type FlatSwfStep, type SwfIntensity } from '$lib/formats/swf';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { SwfWorkout, Workout, WorkoutStep } from '../../domain/model';
+
+/** Ramps become short constant steps so ERG can follow them without interpolation support. */
+export const RAMP_STEP_SECONDS = 60;
+
+const SPORT = {
+	cycling: { id: 'ride', quantity: 'power' },
+	running: { id: 'run', quantity: 'speed' }
+} as const;
+
+const round = (value: number) => Number(value.toPrecision(12));
+
+/** Threshold-relative target at a fraction of the step; absolute or other-quantity targets fail. */
+function relative(intensity: SwfIntensity, quantity: string): ((at: number) => number) | null {
+	if (intensity.quantity !== quantity) return null;
+	const pair =
+		intensity.type === 'constant'
+			? [intensity.value, intensity.value]
+			: intensity.type === 'range'
+				? [intensity.min, intensity.max]
+				: [intensity.start, intensity.end];
+	const [from, to] = pair.map(percentOf);
+	if (from === null || to === null) return null;
+	// A range prescribes its midpoint for the whole step; only a ramp changes over time.
+	if (intensity.type === 'range') return () => round((from + to) / 2);
+	return (at) => round(from + (to - from) * at);
+}
+
+function expand(step: FlatSwfStep, quantity: string): WorkoutStep[] | string {
+	if (step.seconds === null)
+		return 'Library steps need a duration; distance steps are not supported yet.';
+	if (!step.intensity) return 'This workout has a step without a target, such as free ride.';
+	const target = relative(step.intensity, quantity);
+	if (!target) return `Library steps need a ${quantity} target relative to threshold.`;
+	if (step.intensity.type !== 'ramp') return [{ minutes: step.seconds / 60, percent: target(0.5) }];
+	const parts = Math.max(1, Math.ceil(step.seconds / RAMP_STEP_SECONDS));
+	const seconds = step.seconds / parts;
+	return Array.from({ length: parts }, (_, index) => ({
+		minutes: seconds / 60,
+		percent: target((index + 0.5) / parts)
+	}));
+}
+
+/**
+ * Translate a canonical SWF document into the executable workout model. Each part of a ramp
+ * uses the ramp's value at that part's midpoint. Never guesses an absent target.
+ */
+export function swfToWorkout(workout: SwfWorkout): Result<Omit<Workout, 'id'>> {
+	const sport = SPORT[workout.sport];
+	const flat = flattenSwf(workout);
+	if (!flat.ok) return flat;
+	const steps: WorkoutStep[] = [];
+	for (const step of flat.value) {
+		const converted = expand(step, sport.quantity);
+		if (typeof converted === 'string') return err(converted);
+		steps.push(...converted);
+	}
+	return ok({ name: workout.title, sport: sport.id, steps });
+}

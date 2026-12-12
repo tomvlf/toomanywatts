@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 
 	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
@@ -62,7 +63,11 @@
 								<strong>
 									{sportLabel(session.sport)} · {session.intensity} session, {session.status}
 								</strong>
-								<small>Workout reference: {session.workoutId}</small>
+								<small>
+									<a href={resolve('/workout/[id]', { id: session.workoutId })}>
+										Workout {session.workoutId.replace(/^library:/, '')}
+									</a>
+								</small>
 							</span>
 							<span class="minutes">{session.minutes} min</span>
 							<span class="load">

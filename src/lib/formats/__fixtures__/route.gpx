@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="TMW synthetic fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Canal &amp; bridge</name>
+    <type>cycling</type>
+    <trkseg>
+      <trkpt lat="51" lon="4"><ele>12.2</ele><time>2026-01-01T10:00:00Z</time></trkpt>
+      <trkpt lat="51.0001" lon="4.0002"/>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="51.0003" lon="4.0004"><ele>0</ele><time>2026-01-01T10:00:03Z</time></trkpt>
+      <trkpt lat="51.0004" lon="4.0005"><time>2026-01-01T10:00:04Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

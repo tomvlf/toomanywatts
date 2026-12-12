@@ -4,6 +4,11 @@
 
 Track: batch smoothed elevation samples at ~1 Hz; show auto-pause after sustained near-zero speed. Route: GPX via ACL; track worker.
 
+The GPX ACL now exposes the shared `Result<RouteDraft>` parser: one track/route, separate
+segments, nullable name/sport/altitude/time. Unsupported or corrupt input is an error, never an
+empty path. Application import/storage remains a separate use case; do not flatten segment
+gaps or run the bounded XML/feature conversion on a ride's main thread.
+
 Track and Route carry a sport ID (legacy omission means ride). Start one tracking worker per
 session. The stream supplies timestamped fixes; five seconds below the descriptor's m/s limit
 pauses tracking. GPS gaps over three seconds reset the dwell and elevation baseline. Grade is

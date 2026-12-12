@@ -1,0 +1,105 @@
+{
+	"version": "0.4.0",
+	"title": "Threshold run 4x8 min",
+	"description": "Cruise intervals at threshold pace.",
+	"sport": "running",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 65,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "repeat",
+					"count": 4,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 480
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 99,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 120
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 75,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 65,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		}
+	]
+}

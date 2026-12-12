@@ -10,7 +10,10 @@
 
 <details>
 	<summary>Preview a cycling ramp test</summary>
-	<p>See how targets would rise from your known FTP. This does not run the test or control your trainer.</p>
+	<p>
+		See how targets would rise from your known FTP. This does not run the test or control your
+		trainer.
+	</p>
 	<form
 		oninput={() => (preview = undefined)}
 		onsubmit={(event) => {
@@ -34,7 +37,10 @@
 		<p role="status">{preview.value.length} steps in the preview. No settings or plans changed.</p>
 		<ol aria-label="Ramp steps">
 			{#each preview.value as step (step)}
-				<li>{step.kind === 'warm-up' ? 'Warm-up' : 'Effort'}: {step.seconds / 60} min at {step.targetWatts} W</li>
+				<li>
+					{step.kind === 'warm-up' ? 'Warm-up' : 'Effort'}: {step.seconds / 60} min at {step.targetWatts}
+					W
+				</li>
 			{/each}
 		</ol>
 	{:else if preview && !preview.ok}

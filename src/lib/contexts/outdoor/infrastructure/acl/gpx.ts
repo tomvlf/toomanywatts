@@ -1,1 +1,1 @@
-export { parseGpx as importGpx } from '$lib/formats';
+export { parseGpx as importGpx } from '$lib/formats/gpx';

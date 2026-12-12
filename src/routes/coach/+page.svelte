@@ -31,6 +31,23 @@
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
 	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
 	let inputsError = '';
+	// Opening today's workout also stores a library copy, so it can be ridden offline later.
+	let workout: { id: string; title: string | null; error: string | null } | null = null;
+
+	async function loadWorkout(id: string | null) {
+		if (!id || workout?.id === id) return;
+		workout = { id, title: null, error: null };
+		try {
+			const result = await (await application()).get(id);
+			if (workout?.id !== id) return;
+			workout = result.ok
+				? { id, title: result.value.name, error: null }
+				: { id, title: null, error: result.error };
+		} catch (error) {
+			if (workout?.id === id) workout = { id, title: null, error: String(error) };
+		}
+	}
+	$: void loadWorkout(overview?.decision.session?.workoutId ?? null);
 
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
@@ -175,7 +192,7 @@
 		<CreatePlan create={createPlan} />
 	</section>
 {:else if overview}
-	<CoachToday decision={overview.decision} {openSession} />
+	<CoachToday decision={overview.decision} {openSession} {workout} />
 	{#if launchError}<p role="alert">{launchError}</p>{/if}
 	{#if inputs}
 		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />

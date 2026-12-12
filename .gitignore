@@ -26,3 +26,6 @@ vite.config.ts.timestamp-*
 test-results
 coverage
 playwright-report
+
+# Generated workout index (npm run workouts:index)
+/static/workouts

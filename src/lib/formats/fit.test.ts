@@ -1,0 +1,120 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
+import { encodeFit, parseFit, type ParsedActivity } from './fit';
+import { FORMAT_LIMITS } from './limits';
+
+const fixture = (name: string) =>
+	new Uint8Array(readFileSync(new URL(`__fixtures__/${name}`, import.meta.url)));
+const start = Date.parse('2026-01-01T10:00:00Z');
+
+describe('FIT normalized activity codec', () => {
+	it.each([
+		['ride.fit', 'ride'],
+		['run.fit', 'run']
+	])('decodes %s in SI units with known sport %s', (file, sport) => {
+		const result = parseFit(fixture(file));
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error(result.error);
+		expect(result.value).toMatchObject({
+			sport,
+			startedAt: start,
+			laps: [{ startedAt: start, endedAt: start + 1000 }]
+		});
+		const [first, second] = result.value.samples;
+		expect(first).toMatchObject({ at: start, power: 180, hr: 135, cadence: 85, speed: 8.5 });
+		expect(first.alt).toBeCloseTo(12.4, 8);
+		expect(first.lat).toBeCloseTo(51, 6);
+		expect(first.lng).toBeCloseTo(4, 6);
+		expect(second).toEqual({
+			at: start + 1000,
+			power: 0,
+			hr: null,
+			cadence: null,
+			speed: null,
+			lat: null,
+			lng: null,
+			alt: null
+		});
+	});
+
+	it('preserves FIT invalid sentinels as missing, not sensor zeroes', () => {
+		const result = parseFit(fixture('missing.fit'));
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error(result.error);
+		expect(result.value.samples[1]).toEqual({
+			at: start + 1000,
+			power: null,
+			hr: null,
+			cadence: null,
+			speed: null,
+			lat: null,
+			lng: null,
+			alt: null
+		});
+	});
+
+	it('does not guess an unsupported sport', () => {
+		const result = parseFit(fixture('unknown-sport.fit'));
+		expect(result.ok && result.value.sport).toBeNull();
+	});
+
+	it.each(['ride.fit', 'run.fit'])('round-trips the supported subset of %s', (name) => {
+		const parsed = parseFit(fixture(name));
+		if (!parsed.ok) throw new Error(parsed.error);
+		const encoded = encodeFit(parsed.value);
+		if (!encoded.ok) throw new Error(encoded.error);
+		expect(parseFit(encoded.value)).toEqual(parsed);
+	});
+
+	it('honors byte views and bounded stream inputs', async () => {
+		const bytes = fixture('ride.fit');
+		const padded = new Uint8Array(bytes.length + 20);
+		padded.set(bytes, 10);
+		const view = padded.subarray(10, -10);
+		expect(parseFit(view)).toEqual(parseFit(bytes));
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (let i = 0; i < view.length; i += 17) controller.enqueue(view.subarray(i, i + 17));
+				controller.close();
+			}
+		});
+		expect(await parseFit(stream)).toEqual(parseFit(bytes));
+	});
+
+	it('rejects CRC damage, truncation, non-FIT bytes and an oversized file', () => {
+		const damaged = fixture('ride.fit');
+		damaged[damaged.length - 1] ^= 0xff;
+		for (const bytes of [
+			damaged,
+			fixture('ride.fit').subarray(0, -1),
+			new Uint8Array([0, 1, 2]),
+			new Uint8Array(FORMAT_LIMITS.inputBytes + 1)
+		]) {
+			expect(parseFit(bytes).ok).toBe(false);
+		}
+	});
+
+	it('rejects records without timestamps rather than dropping or inventing samples', () => {
+		const encoder = new FitEncoder();
+		encoder.writeMessage(20, [{ number: 7, baseType: FitBaseType.Uint16, size: 2, value: 100 }]);
+		expect(parseFit(encoder.close()).ok).toBe(false);
+	});
+
+	it('rejects unsupported, unordered or unrepresentable export values', () => {
+		const parsed = parseFit(fixture('ride.fit'));
+		if (!parsed.ok) throw new Error(parsed.error);
+		const activity = parsed.value;
+		const invalid: ParsedActivity[] = [
+			{ ...activity, sport: null },
+			{ ...activity, startedAt: null },
+			{ ...activity, samples: [] },
+			{ ...activity, samples: [...activity.samples].reverse() },
+			{ ...activity, samples: [{ ...activity.samples[0], power: NaN }] },
+			{ ...activity, samples: [{ ...activity.samples[0], hr: 255 }] },
+			{ ...activity, samples: [{ ...activity.samples[0], at: start + 1 }] },
+			{ ...activity, laps: [{ startedAt: start, endedAt: start + 3000 }] }
+		];
+		for (const value of invalid) expect(encodeFit(value).ok).toBe(false);
+	});
+});

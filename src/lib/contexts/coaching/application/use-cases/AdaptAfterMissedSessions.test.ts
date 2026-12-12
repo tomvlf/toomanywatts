@@ -87,9 +87,9 @@ it('saves the adapted plan and reasoning before emitting, then makes the same re
 	expect(emit).toHaveBeenCalledOnce();
 	const adaptedPlan = await repo.get(generated.value.id);
 	if (!adaptedPlan.ok || !adaptedPlan.value) throw Error('Expected the adapted plan to be saved.');
-	expect(await repo.saveAdapted(adaptedPlan.value, first.value.audit, first.value.audit.fromRevision)).toEqual(
-		ok(false)
-	);
+	expect(
+		await repo.saveAdapted(adaptedPlan.value, first.value.audit, first.value.audit.fromRevision)
+	).toEqual(ok(false));
 
 	const second = await adapt(request);
 	expect(second).toEqual(first);
@@ -166,19 +166,23 @@ it('rechecks after new athlete evidence with its own audit ID and the guardrails
 		fixedClock(at),
 		new EventBus()
 	);
-	const trigger = { evidenceId: 'wellness:day', explanation: 'Coach checked the plan after the wellness check-in.' };
+	const trigger = {
+		evidenceId: 'wellness:day',
+		explanation: 'Coach checked the plan after the wellness check-in.'
+	};
 	expect(await adapt({ planId: 'plan', missedSessionIds: [hard.id] }, trigger)).toEqual(
 		err('Automatic adaptation cannot confirm missed sessions.')
 	);
-	expect(await adapt({ planId: 'plan', missedSessionIds: [] }, { ...trigger, explanation: ' ' })).toEqual(
-		err('Automatic evidence checks need an ID and explanation.')
-	);
+	expect(
+		await adapt({ planId: 'plan', missedSessionIds: [] }, { ...trigger, explanation: ' ' })
+	).toEqual(err('Automatic evidence checks need an ID and explanation.'));
 	const result = await adapt({ planId: 'plan', missedSessionIds: [] }, trigger);
 	if (!result.ok) throw Error(result.error);
 	expect(result.value.audit.id).toBe('plan:adaptation:evidence:wellness%3Aday');
 	expect(result.value.audit.appliedRules[0]).toEqual({
 		id: 'automatic-evidence-check',
-		explanation: 'Coach checked the plan after the wellness check-in. No missed sessions were confirmed.'
+		explanation:
+			'Coach checked the plan after the wellness check-in. No missed sessions were confirmed.'
 	});
 	expect(result.value.audit.explanation).toContain('guardrail-soreness:');
 	expect(result.value.audit.explanation).not.toContain('guardrail-soreness-unavailable');

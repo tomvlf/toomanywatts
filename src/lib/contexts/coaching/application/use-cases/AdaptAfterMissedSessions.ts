@@ -22,9 +22,7 @@ export type AdaptAfterMissedSessionsInput = Readonly<{
  * An automatic recheck: a saved review ID, or new athlete evidence such as a
  * wellness check-in. Neither may confirm misses.
  */
-export type AdaptationTrigger =
-	| ID
-	| Readonly<{ evidenceId: ID; explanation: string }>;
+export type AdaptationTrigger = ID | Readonly<{ evidenceId: ID; explanation: string }>;
 
 export type AdaptAfterMissedSessionsResult = Readonly<{
 	planRevision: number;
