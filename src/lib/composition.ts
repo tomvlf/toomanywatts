@@ -42,6 +42,10 @@ import { readWorkoutCatalog } from './contexts/workouts/application/queries/work
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
+import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
+import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
+import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
+import type { OutdoorApp } from './contexts/outdoor/module';
 import { sportId } from './shared-kernel/sports';
 import { err, ok, type ID, type Result } from './shared-kernel/types';
 import type { Heatmap } from './contexts/analysis/application/dto';
@@ -358,4 +362,18 @@ let deviceApp: Promise<DevicesApp> | undefined;
 export const devices = () =>
 	(deviceApp ??= import('./contexts/devices/module').then((mod) =>
 		mod.devices({ bus, store: recordStore('devices.saved') })
+	));
+let outdoorApp: Promise<OutdoorApp> | undefined;
+/** Route pages and GPS sessions share one outdoor app and the cockpit's location gateway. */
+export const outdoor = () =>
+	(outdoorApp ??= import('./contexts/outdoor/module').then((mod) =>
+		mod.outdoor({
+			gateway: locationGateway,
+			processor: trackProcessor(),
+			tracks: trackRepository(recordStore('outdoor.tracks')),
+			routes: routeRepository(recordStore('outdoor.routes')),
+			importer: routeImporter(),
+			bus,
+			clock: { now: Date.now }
+		})
 	));

@@ -32,6 +32,9 @@
 				<SavedEffortFtpPreview {efforts} />
 			{/key}
 		{/if}
+		{#if result.value.trackId}
+			<a href={resolve('/tracks/[id]', { id: result.value.trackId })}>View GPS track</a>
+		{/if}
 		<a href={resolve('/progress')} onclick={() => (selectedSport.id = sportId(result.value.sport))}>
 			View progress
 		</a>

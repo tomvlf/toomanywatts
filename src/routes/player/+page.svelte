@@ -9,6 +9,8 @@
 	import { err, ok } from '$lib/shared-kernel/types';
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
+	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import type { Cockpit, LiveReading } from '$lib/activity';
 	import { application, selectedSport } from '$lib/composition';
 
@@ -31,6 +33,7 @@
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	let busy = $state(false),
 		stopped = $state(false),
+		gpsHeld = $state(false),
 		error = $state(''),
 		status = $state('');
 	let disposed = false;
@@ -40,6 +43,15 @@
 			threshold = '';
 			hr = command = target = undefined;
 		}
+	});
+	// The map redraws once per reading tick; displayPath keeps the line under 600 points.
+	let mapPath = $derived.by(() => {
+		void live.fixes;
+		return active && mode === 'outdoor' ? displayPath(active.track()) : [];
+	});
+	let position = $derived.by(() => {
+		void live.fixes;
+		return mode === 'outdoor' && active ? active.where() : null;
 	});
 	const labels = {
 		erg: 'ERG (W)',
@@ -175,6 +187,36 @@
 			busy = false;
 		}
 	}
+	/** Pause the GPS watch without storing anything; the ride itself keeps running. */
+	async function hold() {
+		if (!active || busy) return;
+		busy = true;
+		error = '';
+		try {
+			const result = await active.hold();
+			if (!result.ok) error = result.error;
+			else gpsHeld = true;
+		} catch (reason) {
+			error = `Cannot pause GPS: ${String(reason)}`;
+		} finally {
+			busy = false;
+		}
+	}
+	/** Restart a held GPS watch; recording continues in a fresh segment. */
+	async function resume() {
+		if (!active || busy) return;
+		busy = true;
+		error = '';
+		try {
+			const result = await active.resume();
+			if (!result.ok) error = result.error;
+			else gpsHeld = false;
+		} catch (reason) {
+			error = `Cannot resume GPS: ${String(reason)}`;
+		} finally {
+			busy = false;
+		}
+	}
 </script>
 
 {#if selected.ok}
@@ -205,12 +247,12 @@
 						</select>
 					</label>
 					{#if !link}<label>
-						Sensor source
-						<select bind:value={simulate}>
-							<option value={false}>Connected devices</option>
-							<option value={true}>Simulator</option>
-						</select>
-					</label>{/if}
+							Sensor source
+							<select bind:value={simulate}>
+								<option value={false}>Connected devices</option>
+								<option value={true}>Simulator</option>
+							</select>
+						</label>{/if}
 				</div>
 				{#if simulate}
 					<p>Simulated readings will be saved as a simulated activity.</p>
@@ -238,10 +280,21 @@
 		<p role="status">
 			{simulate ? 'Simulator / ' : ''}{stopped
 				? 'Stopped'
-				: live.paused
-					? 'Auto-paused'
-					: 'Recording'} / {live.seconds} s{mode === 'outdoor' ? ` / ${live.fixes} GPS fixes` : ''}
+				: gpsHeld
+					? 'GPS paused'
+					: live.paused
+						? 'Auto-paused'
+						: 'Recording'} / {live.seconds} s{mode === 'outdoor'
+				? ` / ${live.fixes} GPS fixes`
+				: ''}
 		</p>
+		{#if mode === 'outdoor' && !stopped}
+			<div class="training-fields">
+				<button disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
+				<button disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
+			</div>
+			{#if active}<MapPane path={mapPath} {position} label="Live map of the recording" />{/if}
+		{/if}
 		{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped}
 			<div class="training-fields">
 				<label>
@@ -298,6 +351,7 @@
 					active?.stop();
 					active = undefined;
 					stopped = false;
+					gpsHeld = false;
 					error = status = '';
 					live = { seconds: 0, paused: false, fixes: 0 };
 				}}

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { application, bus, devices } from './composition';
+import { application, bus, devices, outdoor as outdoorApp } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
 import { SPORTS, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
+import type { LatLng } from './shared-kernel/value-objects';
 import type {
 	Observation,
 	Performance,
@@ -9,13 +10,13 @@ import type {
 	Recording,
 	Thresholds
 } from './contexts/analysis/application/dto';
-import type { TrackBatch } from './contexts/outdoor/application/dto';
+import type { TrackPoint } from './contexts/outdoor/application/dto';
+import type { TrackingSession } from './contexts/outdoor/application/dto';
 import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import type { RideSession } from './contexts/riding/application/dto';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import { rideSessionRepository } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
-import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 
@@ -85,7 +86,8 @@ export async function saveRecorded(
 					sport: session.sport,
 					startedAt: started,
 					status: 'saved' as const,
-					segments: [{ points }]
+					// Teleport re-acquisitions marked by the tracker end a segment here too.
+					segments: splitSegments(points)
 				}
 			: undefined;
 		// Stage all three records in one repository transaction. Coaching reads the
@@ -103,6 +105,20 @@ export async function saveRecorded(
 
 /** A tick can update the pause indicator or fix count without adding a measured second. */
 export type LiveReading = { sample?: Observation; seconds: number; paused: boolean; fixes: number };
+/** Split processed points into segments at every marked teleport re-acquisition. */
+function splitSegments(points: readonly TrackPoint[]) {
+	const segments: { points: TrackPoint[] }[] = [];
+	let current: TrackPoint[] = [];
+	for (const point of points) {
+		if (point.split && current.length) {
+			segments.push({ points: current });
+			current = [];
+		}
+		current.push(point);
+	}
+	segments.push({ points: current });
+	return segments;
+}
 export type Cockpit = {
 	/** Release device listeners, GPS and timers without committing any measurements. */
 	stop(): void;
@@ -110,6 +126,14 @@ export type Cockpit = {
 	save(): Promise<Result<string>>;
 	/** Ask for a device target; success does not imply that the athlete reached it. */
 	control(mode: IndoorControl, value: number): Promise<Result<void>>;
+	/** Stop the GPS watch without storing anything; the atomic save stays possible. */
+	hold(): Promise<Result<void>>;
+	/** Restart a held GPS watch into a fresh segment. */
+	resume(): Promise<Result<void>>;
+	/** The recorded GPS path so far, for the live map. */
+	track(): LatLng[];
+	/** The newest recorded position, for the live map marker. */
+	where(): LatLng | null;
 };
 /**
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
@@ -168,28 +192,27 @@ export async function beginActivity(
 				})
 			);
 		}
+		/** A held GPS watch reports paused without waiting for the next processed point. */
+		let held = false;
+		let tracking: TrackingSession | undefined;
 		if (outdoor) {
-			const worker = new Worker(
-				new URL('./contexts/outdoor/infrastructure/workers/track.worker.ts', import.meta.url),
-				{ type: 'module' }
-			);
-			cleanup.push(() => worker.terminate());
-			worker.onmessage = ({ data }: MessageEvent<Result<TrackBatch>>) => {
-				if (data.ok) active.points.push(...data.value.points);
-				else report(data.error);
-			};
-			worker.onerror = () => report('The GPS worker failed. Stop and retry.');
-			// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
-			// the cockpit and the track could disagree about whether the athlete is moving.
-			const startedWatch = locationGateway.start((fix) => {
-				if (!fix.ok) report(fix.error);
-				else worker.postMessage({ sport, fixes: [active.withSensorSpeed(fix.value)] });
+			const startedTracking = await (
+				await outdoorApp()
+			).start({
+				id: active.session.trackId!,
+				sport,
+				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
+				// the cockpit and the track could disagree about whether the athlete is moving.
+				transform: (fix) => active.withSensorSpeed(fix),
+				onBatch: (points) => active.points.push(...points),
+				onError: report
 			});
-			if (!startedWatch.ok) {
+			if (!startedTracking.ok) {
 				stop();
-				return startedWatch;
+				return startedTracking;
 			}
-			cleanup.push(() => locationGateway.stop());
+			tracking = startedTracking.value;
+			cleanup.push(() => tracking?.discard());
 		}
 		const timer = new Worker(
 			new URL('./contexts/riding/infrastructure/workers/timer.worker.ts', import.meta.url),
@@ -203,7 +226,7 @@ export async function beginActivity(
 			update({
 				sample,
 				seconds: active.samples.length,
-				paused: !sample && !!active.points.at(-1)?.paused,
+				paused: held || (!sample && !!active.points.at(-1)?.paused),
 				fixes: active.points.length
 			});
 		};
@@ -218,7 +241,14 @@ export async function beginActivity(
 		return ok({
 			stop,
 			/** Freeze capture before analysis so the saved track and observations cannot drift. */
-			save: () => {
+			save: async () => {
+				// A held session flushes the fix buffer and stops the watch before the
+				// atomic save, so the last fixes are not lost and no paused row is stored.
+				if (tracking) {
+					const flushed = await tracking.hold();
+					if (!flushed.ok) return flushed;
+					held = true;
+				}
 				stop();
 				return saveRecorded(active, thresholds, SPORTS, analyze, simulate);
 			},
@@ -234,7 +264,24 @@ export async function beginActivity(
 						);
 					if (!device) return err('Connect a compatible device in Settings first.');
 					return hardware.setMode(key, amount, device.protocol);
-				})
+				}),
+			hold: async () => {
+				if (!tracking) return err('No GPS session to pause.');
+				const result = await tracking.hold();
+				if (result.ok) held = true;
+				return result;
+			},
+			resume: async () => {
+				if (!tracking) return err('No GPS session to resume.');
+				const result = await tracking.resume();
+				if (result.ok) held = false;
+				return result;
+			},
+			track: () => active.points.map((point) => ({ lat: point.lat, lng: point.lng })),
+			where: () => {
+				const last = active.points.at(-1);
+				return last ? { lat: last.lat, lng: last.lng } : null;
+			}
 		});
 	} catch (error) {
 		stop();

@@ -35,19 +35,23 @@ function accumulate(points: readonly TrackPoint[]): SegmentRollup {
 	return segment;
 }
 
+/** Request envelope from the track-processor gateway: one reply per posted id. */
+type Envelope = { id: number; payload: TrackRequest };
+
 /** Reply with the enriched batch and the live segment rollup, never the full growing track. */
-self.onmessage = ({ data }: MessageEvent<TrackRequest>) => {
+self.onmessage = ({ data }: MessageEvent<Envelope>) => {
 	// Admit the first fix of every ~1 Hz slice and drop the burst in between.
 	const fixes: GeoFix[] = [];
-	for (const fix of data.fixes) {
+	for (const fix of data.payload.fixes) {
 		if (lastKept && fix.at - lastKept.at < MIN_FIX_SPACING_MS) continue;
 		lastKept = fix;
 		fixes.push(fix);
 	}
-	const result = processBatch({ ...data, fixes });
-	self.postMessage(
-		result.ok
+	const result = processBatch({ ...data.payload, fixes });
+	self.postMessage({
+		id: data.id,
+		result: result.ok
 			? { ok: true as const, value: { points: result.value, rollup: accumulate(result.value) } }
 			: result
-	);
+	});
 };

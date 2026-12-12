@@ -1,2 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
+import { StartOutdoorTracking } from './application/use-cases/StartOutdoorTracking';
+import { ImportGpxRoute } from './application/use-cases/ImportGpxRoute';
+import { PlanRoute } from './application/use-cases/PlanRoute';
+import { ListTracks } from './application/use-cases/ListTracks';
+import { GetTrack } from './application/use-cases/GetTrack';
+import { ListRoutes, GetRoute } from './application/queries/routes';
+import type { OutdoorDeps } from './application/dto';
+
 export { register } from './infrastructure/module';
+
+/**
+ * Compose the outdoor application: pages and the cockpit receive use cases and
+ * queries, never the gateways or repositories. The caller owns the shared
+ * LocationGateway so the cockpit and a standalone session never double-watch.
+ */
+export function outdoor(deps: OutdoorDeps) {
+	return {
+		start: StartOutdoorTracking({
+			gateway: deps.gateway,
+			processor: deps.processor,
+			tracks: deps.tracks,
+			clock: deps.clock,
+			bus: deps.bus
+		}),
+		importRoute: ImportGpxRoute({ importer: deps.importer, routes: deps.routes, bus: deps.bus }),
+		planRoute: PlanRoute({ tracks: deps.tracks, routes: deps.routes, bus: deps.bus }),
+		listTracks: ListTracks(deps.tracks),
+		getTrack: GetTrack(deps.tracks),
+		listRoutes: ListRoutes(deps.routes),
+		getRoute: GetRoute(deps.routes)
+	};
+}
+
+export type OutdoorApp = ReturnType<typeof outdoor>;

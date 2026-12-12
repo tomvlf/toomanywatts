@@ -6,20 +6,24 @@ import type { SessionCore } from '../dto';
 import '../../domain/events';
 
 /**
- * Close the open segment, persist the paused track and stop the GPS watch. The stored
+ * Close the open segment and stop the GPS watch. By default the paused track is
+ * persisted for crash recovery; a hold (persist = false) only stops the watch, for
+ * riders whose cockpit saves the track atomically with its recording. The stored
  * track keeps every measured point; pausing never rewrites history.
  */
 export const PauseTracking =
 	(deps: { gateway: LocationGateway; tracks: TrackRepository; bus: EventBus }) =>
-	async (core: SessionCore): Promise<Result<void>> => {
+	async (core: SessionCore, persist = true): Promise<Result<void>> => {
 		const flushed = await core.recorder.flush();
 		if (!flushed.ok) return flushed;
 		core.recorder.closeSegment();
 		core.head.status = 'paused';
-		const saved = await deps.tracks.save({ ...core.head, segments: core.recorder.segments() });
-		if (!saved.ok) return saved;
+		if (persist) {
+			const saved = await deps.tracks.save({ ...core.head, segments: core.recorder.segments() });
+			if (!saved.ok) return saved;
+			deps.bus.emit('TrackSegmentBuffered', { id: core.head.id });
+		}
 		deps.gateway.stop();
-		deps.bus.emit('TrackSegmentBuffered', { id: core.head.id });
 		deps.bus.emit('TrackPaused', { id: core.head.id });
 		core.publish();
 		return ok(undefined);

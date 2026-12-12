@@ -126,3 +126,29 @@ it('rejects unsupported sports before requesting any permission', async () => {
 	expect((await start({ id: 'x', sport: 'swim' })).ok).toBe(false);
 	expect(gateway.running()).toBe(false);
 });
+
+it('holds without persisting, and transforms fixes before they are recorded', async () => {
+	const { gateway, tracks, events, start } = harness();
+	const batches: { paused: boolean }[][] = [];
+	const session = await start({
+		id: 'track',
+		sport: 'run',
+		// The measured 5 m/s would stay moving; the transform forces the auto-pause dwell.
+		transform: (fix) => ({ ...fix, speedMps: 0 }),
+		onBatch: (points) => batches.push(points.map((point) => ({ paused: point.paused })))
+	});
+	if (!session.ok) throw Error(session.error);
+	for (let i = 0; i < 6; i++) gateway.send({ ok: true, value: fix(i) });
+	await settle();
+	// The first five fixes flush as one batch; the sixth waits in the buffer.
+	expect(batches).toEqual([
+		[{ paused: false }, { paused: false }, { paused: false }, { paused: false }, { paused: false }]
+	]);
+	// A hold stops the watch, flushes the buffer and closes the segment, storing nothing.
+	expect(await session.value.hold()).toEqual({ ok: true, value: undefined });
+	expect(gateway.running()).toBe(false);
+	// The flushed sixth fix completed the 5 s auto-pause dwell the transform forced.
+	expect(batches[1]).toEqual([{ paused: true }]);
+	expect(await tracks.get('track')).toBeUndefined();
+	expect(events).toEqual(['TrackStarted:track', 'TrackPaused:track']);
+});
