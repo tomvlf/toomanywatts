@@ -61,12 +61,26 @@ No workout steps or foreign aggregates are stored in a plan.
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
 
+### Implemented use case: GetTodaysSession
+
+- Uses the injected clock's UTC calendar date to select only a session already
+  in the plan. Missing, unsupported or over-seven-day-old evidence/FTP lowers
+  confidence and prevents hard recommendations; no replacement workout is
+  invented.
+- Every decision records its applied rules and explanation. The decision ID is
+  stable per plan revision and UTC date, so repeated reads do not duplicate the
+  audit record or event. `CoachDecisionMade` is emitted only after the audit is
+  stored successfully.
+- Invalid clock values, missing plans and repository failures return explicit
+  errors. A rest day is explained and never filled with make-up work.
+
 ### Deferred integration and later use cases
 
-This branch implements **GeneratePlan only**. `GetTodaysSession`, `ReviewSession`,
-`AdaptAfterMissedSessions` and `EstimateCapacity`, the planned/actual loop and the
-seven domestique guardrails belong to subsequent use-case branches. No
-SessionSaved/FitnessUpdated subscription is registered in this branch.
+This branch implements **GeneratePlan and GetTodaysSession only**.
+`ReviewSession`, `AdaptAfterMissedSessions` and `EstimateCapacity`, the
+planned/actual loop and the seven domestique guardrails belong to subsequent
+use-case branches. No SessionSaved/FitnessUpdated subscription is registered in
+this branch.
 
 Strict editing scope prevents changing `/coach`, the shared composition root,
 analysis DTOs/queries, persistence ports/schema/migrations, the shared glossary

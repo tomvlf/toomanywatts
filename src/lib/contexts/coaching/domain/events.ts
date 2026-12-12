@@ -3,5 +3,6 @@ declare module '$lib/shared-kernel/events' {
 	interface EventMap {
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
 		PlanAdapted: { id: ID };
+		CoachDecisionMade: { id: ID; planId: ID; revision: number; date: string; auditId: ID };
 	}
 }

@@ -1,5 +1,11 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { AuditEntry, Plan, WorkoutReference } from './model';
+import type {
+	AuditEntry,
+	CoachDecisionAuditEntry,
+	Plan,
+	PlanGeneratedAuditEntry,
+	WorkoutReference
+} from './model';
 import type { PlanRepository, WorkoutCatalog } from './ports';
 
 export class MemoryPlanRepository implements PlanRepository {
@@ -10,7 +16,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(structuredClone(this.plans.get(id) ?? null));
 	}
 
-	async saveGenerated(plan: Plan, audit: AuditEntry): Promise<Result<void>> {
+	async saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>> {
 		if (this.plans.has(plan.id)) return err(`Plan ${plan.id} already exists.`);
 		if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
 		const savedPlan = structuredClone(plan);
@@ -18,6 +24,13 @@ export class MemoryPlanRepository implements PlanRepository {
 		this.plans.set(plan.id, savedPlan);
 		this.audit.push(savedAudit);
 		return ok(undefined);
+	}
+
+	async recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>> {
+		if (!this.plans.has(audit.planId)) return err(`Plan ${audit.planId} does not exist.`);
+		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		this.audit.push(structuredClone(audit));
+		return ok(true);
 	}
 
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {

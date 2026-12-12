@@ -1,6 +1,6 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import type { AuditEntry, GeneratePlanInput } from '../../domain/model';
+import type { GeneratePlanInput, PlanGeneratedAuditEntry } from '../../domain/model';
 import type { Clock, PlanRepository, WorkoutCatalog } from '../../domain/ports';
 import { buildSeasonPlan } from '../../domain/services/season-planner';
 import '../../domain/events';
@@ -24,7 +24,7 @@ export const GeneratePlan =
 				...week.sessions.flatMap((session) => session.appliedRules)
 			])
 		];
-		const audit: AuditEntry = {
+		const audit: PlanGeneratedAuditEntry = {
 			id: `${plan.id}:generated:1`,
 			planId: plan.id,
 			at: plan.generatedAt,

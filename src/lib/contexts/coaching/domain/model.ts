@@ -76,12 +76,26 @@ export type Plan = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
-export type AuditEntry = Readonly<{
+export type CoachDecision = Readonly<{
 	id: ID;
 	planId: ID;
+	date: string;
 	at: number;
-	kind: 'plan-generated';
+	session: PlannedSession | null;
 	explanation: string;
 	confidence: Plan['confidence'];
 	appliedRules: readonly AppliedRule[];
 }>;
+
+type AuditEntryBase = Readonly<{
+	id: ID;
+	planId: ID;
+	at: number;
+	explanation: string;
+	confidence: Plan['confidence'];
+	appliedRules: readonly AppliedRule[];
+}>;
+
+export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
+export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
+export type AuditEntry = PlanGeneratedAuditEntry | CoachDecisionAuditEntry;
