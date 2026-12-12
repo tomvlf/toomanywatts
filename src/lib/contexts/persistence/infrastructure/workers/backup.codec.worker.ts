@@ -1,12 +1,14 @@
 /// <reference lib="webworker" />
 import { encodeBackupBytes, gzipBackup } from '$lib/formats/backup';
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok } from '$lib/shared-kernel/types';
 import {
 	type BackupSource,
+	type CodecRequest,
 	type EncodedBackup,
+	type SnapshotSource,
 	isCredentialField
 } from '../../domain/backup-codec';
-import { snapshotsStore } from '../../domain/model';
+import { migrationsStore, snapshotsStore, type Snapshot } from '../../domain/model';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -44,14 +46,25 @@ export async function encodeBackup(source: BackupSource): Promise<EncodedBackup>
 	return { bytes, records };
 }
 
+export async function encodeSnapshot({ data, at, reason }: SnapshotSource): Promise<Snapshot> {
+	const { bytes } = await encodeBackup({
+		exportedAt: at,
+		stores: { ...data, [snapshotsStore]: [], [migrationsStore]: [] }
+	});
+	return { id: crypto.randomUUID(), at, reason, bytes, sha256: await sha256(bytes) };
+}
+
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-	self.onmessage = async ({ data }: MessageEvent<BackupSource>) => {
+	self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
 		try {
-			const encoded = await encodeBackup(data);
-			self.postMessage(ok(encoded) satisfies Result<EncodedBackup>, [encoded.bytes.buffer]);
+			const encoded =
+				data.operation === 'backup'
+					? await encodeBackup(data.input)
+					: await encodeSnapshot(data.input);
+			self.postMessage(ok(encoded), [encoded.bytes.buffer]);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'Unknown encoding error.';
-			self.postMessage(err(reason) satisfies Result<EncodedBackup>);
+			self.postMessage(err(reason));
 		}
 	};
 }

@@ -1,5 +1,11 @@
 import type { Reader, Result } from '$lib/shared-kernel/types';
-import type { BackupExport, MigrationRecord, StorageEstimate } from './model';
+import type {
+	BackupExport,
+	MigrationRecord,
+	Snapshot,
+	SnapshotInfo,
+	StorageEstimate
+} from './model';
 export type { ClockPort as Clock } from '$lib/shared-kernel/types';
 export interface DatabasePort<T> extends Reader<T> {
 	appendMissing(rows: readonly T[]): Promise<void>;
@@ -21,4 +27,8 @@ export interface BackupStore {
 
 export interface MigrationLog {
 	list(): Promise<Result<MigrationRecord[]>>;
+}
+
+export interface SnapshotStore {
+	create(at: string, reason: Snapshot['reason']): Promise<Result<SnapshotInfo>>;
 }

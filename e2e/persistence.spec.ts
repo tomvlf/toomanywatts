@@ -54,3 +54,10 @@ test('downloads a gzip backup of local workouts from Settings', async ({ page })
 	);
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
 });
+
+test('Settings saves a local recovery snapshot', async ({ page }) => {
+	await page.goto('/settings');
+	const section = page.getByRole('region', { name: 'Recovery snapshots' });
+	await section.getByRole('button', { name: 'Create snapshot' }).click();
+	await expect(section.getByRole('status')).toHaveText('Recovery snapshot saved on this device.');
+});

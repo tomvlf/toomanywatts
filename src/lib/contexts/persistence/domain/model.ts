@@ -27,6 +27,8 @@ export interface Snapshot {
 	reason: 'manual' | 'restore' | 'erase' | 'migration';
 }
 
+export type SnapshotInfo = Omit<Snapshot, 'bytes'> & { sizeBytes: number };
+
 export type JsonValue =
 	null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type BackupRow = { id: string; [key: string]: JsonValue };

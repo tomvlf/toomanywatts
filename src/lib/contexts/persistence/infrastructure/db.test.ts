@@ -3,9 +3,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { backupStores, migrationsStore } from '../domain/model';
 import { migrationLog, openTrainingDB, withTrainingDB, type Schema } from './db';
+import { captureSnapshot } from './snapshot-data';
+import { encodeSnapshot } from './workers/backup.codec.worker';
+import { gunzipSync } from 'node:zlib';
 
 const appliedAt = '2026-01-01T00:00:00.000Z';
-const open = () => openTrainingDB(fixedClock(Date.parse(appliedAt)));
+const open = () =>
+	openTrainingDB(fixedClock(Date.parse(appliedAt)), (db, at, reason) =>
+		captureSnapshot(db, at, reason, encodeSnapshot)
+	);
 const legacyMigrations = import.meta.glob<{ migrate(db: Awaited<ReturnType<typeof open>>): void }>(
 	'../migrations/*-001.ts',
 	{ eager: true }
@@ -69,5 +75,10 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 			name: 'persistence-002.ts',
 			appliedAt
 		});
+		const [checkpoint] = await current.getAll('persistence.snapshots');
+		expect(checkpoint).toMatchObject({ reason: 'migration', at: appliedAt });
+		expect(JSON.parse(gunzipSync(checkpoint.bytes).toString()).stores['devices.saved']).toEqual([
+			{ id: 'existing' }
+		]);
 	}, open);
 });

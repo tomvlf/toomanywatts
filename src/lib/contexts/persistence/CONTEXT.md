@@ -8,13 +8,13 @@
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
 
-**Snapshot**: a compressed recovery copy with its own SHA-256 checksum.
+**Snapshot**: an on-device recovery copy of the aggregate stores. It reuses the backup worker's fflate gzip format, leaves snapshot history and migration metadata empty to avoid nesting, and stores a second SHA-256 checksum over the compressed bytes. Only the newest 10 copies are kept. Upgrades of an existing database capture a pre-migration checkpoint and record it in the schema transaction; fresh databases have no prior data to capture.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases (including planned): GetStorageQuota, ExportBackup, Restore, Erase
-- Ports: BackupStore, DatabasePort, MigrationLog, RecordStorePort, StorageQuotaPort
+- Use cases (including planned): GetStorageQuota, ExportBackup, CreateSnapshot, Restore, Erase
+- Ports: BackupStore, DatabasePort, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
 ## Do not
 

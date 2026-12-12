@@ -3,9 +3,10 @@ import type {
 	DatabasePort,
 	MigrationLog,
 	RecordStorePort,
+	SnapshotStore,
 	StorageQuotaPort
 } from './ports';
-import type { BackupExport, MigrationRecord, StorageEstimate } from './model';
+import type { BackupExport, MigrationRecord, SnapshotInfo, StorageEstimate } from './model';
 import { memoryReader, ok } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
@@ -59,3 +60,13 @@ export const memoryBackupStore = (receipt: BackupExport): BackupStore => ({
 export const memoryMigrationLog = (records: MigrationRecord[] = []): MigrationLog => ({
 	list: async () => ok([...records])
 });
+
+export function memorySnapshots(sizeBytes: number): SnapshotStore {
+	let lastId = 0;
+	return {
+		async create(at, reason) {
+			const info: SnapshotInfo = { id: String(++lastId), at, reason, sizeBytes, sha256: 'test' };
+			return ok(info);
+		}
+	};
+}

@@ -2,8 +2,13 @@ import { ExportBackup } from './application/use-cases/ExportBackup';
 import { GetStorageQuota } from './application/use-cases/GetStorageQuota';
 import { browserBackupStore } from './infrastructure/backup';
 import { browserStorageQuota } from './infrastructure/quota';
+import { browserSnapshotStore } from './infrastructure/snapshots';
 
 export { register } from './infrastructure/module';
 
 export const storageQuota = () => GetStorageQuota(browserStorageQuota());
 export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });
+export const createSnapshot = (bus: EventBus) =>
+	CreateSnapshot(browserSnapshotStore(), { now: Date.now }, bus);
+import type { EventBus } from '$lib/shared-kernel/events';
+import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
