@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
-import { scriptedLocations, type Fix } from './ports';
+import { fakeLocationGateway, type GeoFix } from './ports';
 import { tracker } from './tracking';
+import { rollup } from './services/rollup';
 
-const fix = (second: number, speedMps: number | null = 0.5): Fix => ({
+const fix = (second: number, speedMps: number | null = 0.5): GeoFix => ({
 	at: second * 1000,
 	speedMps,
 	lat: 0,
@@ -45,12 +46,48 @@ it('maintains a moving grade baseline across long steady tracks', () => {
 	expect(batch.ok && batch.value.slice(1).every((p) => p.grade === 0)).toBe(true);
 });
 
+// Scenarios ported from YusufEminoglu/trackclean_sdk (MIT): a kinematic gate on implied
+// speed drops displaced spikes; a persistent displacement is a teleport that re-anchors
+// the track instead of bridging the jump with fake distance.
+it('drops a displaced spike and keeps the surrounding track connected', () => {
+	const line = Array.from({ length: 6 }, (_, i) => fix(i, 1.2));
+	const spiked = tracker()({
+		sport: 'run',
+		fixes: line.map((f, i) => (i === 3 ? { ...f, lat: 0.006 } : f))
+	});
+	expect(spiked.ok && spiked.value.length).toBe(5);
+	// The neighbours still connect through the pre-spike position: no detour distance.
+	expect(spiked.ok && rollup(spiked.value).distance).toBeGreaterThan(0);
+	expect(spiked.ok && rollup(spiked.value).distance).toBeLessThan(700);
+});
+
+it('treats a permanent displacement as a teleport re-acquisition, not a bridge', () => {
+	const before = Array.from({ length: 3 }, (_, i) => fix(i, 1.2));
+	const jump = { ...fix(3, null), lat: 0.05 };
+	const after = Array.from({ length: 4 }, (_, i) => ({
+		...fix(4 + i, null),
+		lat: 0.05 + (4 + i - 4) / 10000
+	}));
+	const teleported = tracker()({ sport: 'run', fixes: [...before, jump, ...after] });
+	expect(teleported.ok).toBe(true);
+	if (!teleported.ok) return;
+	// fix(3) is dropped as the first violation; the displaced fixes re-anchor the track.
+	expect(teleported.value.map((p) => Number(p.lat.toFixed(6)))).toEqual([
+		0, 0, 0, 0.05, 0.0501, 0.0502, 0.0503
+	]);
+	// The 5.5 km jump is marked as a segment split, so per-segment rollups never bridge it.
+	expect(teleported.value[3].split).toBe(true);
+	expect(rollup(teleported.value.slice(0, 3)).distance).toBeLessThan(100);
+	expect(rollup(teleported.value.slice(3)).distance).toBeLessThan(100);
+	expect(teleported.value[3].grade).toBeNull();
+});
+
 it('stops delivering location samples on cleanup', () => {
-	const stream = scriptedLocations();
+	const gateway = fakeLocationGateway();
 	const received: unknown[] = [];
-	const stop = stream.watch((sample) => received.push(sample));
-	stream.send(ok(fix(0)));
-	if (stop.ok) stop.value();
-	stream.send(ok(fix(1)));
+	expect(gateway.start((sample) => received.push(sample))).toMatchObject({ ok: true });
+	gateway.send(ok(fix(0)));
+	gateway.stop();
+	gateway.send(ok(fix(1)));
 	expect(received).toEqual([ok(fix(0))]);
 });

@@ -36,7 +36,7 @@ it('commits a recording and track with its session or rolls back all new rows', 
 		mode: 'outdoor' as const,
 		sport: 'run'
 	};
-	const track = { id: 'track', points: [], sport: 'run' };
+	const track = { id: 'track', sport: 'run', startedAt: 0, status: 'saved' as const, segments: [] };
 	const recording = { id: 'recording', sport: 'run', trackId: 'track' };
 	const repo = rideSessionRepository({ track, recording });
 	expect(await repo.save(session)).toEqual(ok(undefined));

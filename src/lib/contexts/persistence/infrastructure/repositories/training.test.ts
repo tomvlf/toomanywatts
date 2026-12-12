@@ -30,8 +30,23 @@ it('reads each aggregate from its own store across connections', async () => {
 	});
 	expect(await conversationRepository().get(id)).toEqual(conversation);
 	expect(await recordingRepository().list()).toEqual([{ ...recording, sport: 'ride' }]);
-	expect(await routeRepository().get(id)).toEqual({ ...route, sport: 'ride' });
-	expect(await trackRepository().list()).toEqual([{ ...track, sport: 'ride' }]);
+	// Legacy outdoor rows are upgraded on read: sport defaults to ride and flat points
+	// with null separators become segment boundaries.
+	expect(await routeRepository().get(id)).toEqual({
+		id,
+		name: null,
+		sport: 'ride',
+		segments: [[{ lat: 51.2, lng: 4.4, alt: null, time: null }]]
+	});
+	expect(await trackRepository().list()).toEqual([
+		{
+			id,
+			sport: 'ride',
+			startedAt: 0,
+			status: 'saved',
+			segments: [{ points: [{ lat: 51.3, lng: 4.5 }] }]
+		}
+	]);
 });
 
 const plan: PlanDto = {

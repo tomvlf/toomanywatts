@@ -56,6 +56,12 @@ export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 		const tracks = (await trackRepository().list()).filter(
 			(track) => sportId(track.sport) === sport
 		);
+		// Flatten segments per track; a null keeps the terrain scan from inventing a climb
+		// between separate outings. Reads upgrade legacy rows, so segments always exist.
+		const points = tracks.flatMap((track) => [
+			...track.segments.flatMap((segment) => segment.points),
+			null
+		]);
 		const worker = new Worker(
 			new URL('./contexts/analysis/infrastructure/workers/terrain.worker.ts', import.meta.url),
 			{ type: 'module' }
@@ -65,7 +71,7 @@ export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 				worker.onmessage = ({ data }: MessageEvent<Result<Heatmap>>) => resolve(data);
 				worker.onerror = worker.onmessageerror = () => resolve(err('The terrain worker failed.'));
 				// A gap prevents the terrain scan from inventing a climb between separate outings.
-				worker.postMessage({ sport, points: tracks.flatMap((track) => [...track.points, null]) });
+				worker.postMessage({ sport, points });
 			});
 		} finally {
 			worker.terminate();

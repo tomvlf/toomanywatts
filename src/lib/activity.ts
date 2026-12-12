@@ -14,7 +14,7 @@ import type { RideSession } from './contexts/riding/application/dto';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import { rideSessionRepository } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
-import { locationStream } from './contexts/devices/infrastructure/gateways/location';
+import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 
@@ -79,7 +79,13 @@ export async function saveRecorded(
 			performance: result.value
 		};
 		const track = session.trackId
-			? { id: session.trackId, sport: session.sport, points }
+			? {
+					id: session.trackId,
+					sport: session.sport,
+					startedAt: started,
+					status: 'saved' as const,
+					segments: [{ points }]
+				}
 			: undefined;
 		// Stage all three records in one repository transaction. Coaching reads the
 		// recording as soon as SaveSession publishes, so separate writes could race.
@@ -118,7 +124,8 @@ export async function beginActivity(
 	report: (message: string) => void,
 	plannedSession?: Required<Pick<RideSession, 'planId' | 'plannedSessionId'>>
 ): Promise<Result<Cockpit>> {
-	if (plannedSession && simulate) return err('A simulated session cannot complete a planned session.');
+	if (plannedSession && simulate)
+		return err('A simulated session cannot complete a planned session.');
 	const cleanup: (() => void)[] = [];
 	/** Drain subscriptions once, including resources acquired before a partial startup failure. */
 	const stop = () => {
@@ -173,15 +180,15 @@ export async function beginActivity(
 			worker.onerror = () => report('The GPS worker failed. Stop and retry.');
 			// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 			// the cockpit and the track could disagree about whether the athlete is moving.
-			const watched = locationStream.watch((fix) => {
+			const startedWatch = locationGateway.start((fix) => {
 				if (!fix.ok) report(fix.error);
 				else worker.postMessage({ sport, fixes: [active.withSensorSpeed(fix.value)] });
 			});
-			if (!watched.ok) {
+			if (!startedWatch.ok) {
 				stop();
-				return watched;
+				return startedWatch;
 			}
-			cleanup.push(watched.value);
+			cleanup.push(() => locationGateway.stop());
 		}
 		const timer = new Worker(
 			new URL('./contexts/riding/infrastructure/workers/timer.worker.ts', import.meta.url),

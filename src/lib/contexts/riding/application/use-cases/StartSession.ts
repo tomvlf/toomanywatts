@@ -7,7 +7,7 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 import type { Observation } from '../../../analysis/application/dto';
-import type { Fix, TrackPoint } from '../../../outdoor/application/dto';
+import type { GeoFix, TrackPoint } from '../../../outdoor/application/dto';
 import type { RideSession, Telemetry } from '../dto';
 
 type Command = (mode: IndoorControl, value: number) => Promise<Result<void>>;
@@ -51,7 +51,7 @@ export function StartSession(session: RideSession, clock: ClockPort, registry?: 
 		}
 	}
 	/** Prefer a fresh footpod or wheel speed for auto-pause, converting device km/h to GPS m/s. */
-	function withSensorSpeed(fix: Fix): Fix {
+	function withSensorSpeed(fix: GeoFix): GeoFix {
 		const speed = read('speed', fix.at);
 		return speed === null ? fix : { ...fix, speedMps: speed / 3.6 };
 	}

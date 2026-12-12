@@ -14,7 +14,7 @@ import type {
 	RecordingRepository,
 	WellnessRepository
 } from '../../analysis/domain/ports';
-import type { RouteRepository, TrackRepository } from '../../outdoor/domain/ports';
+import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import {
 	migrationsStore,
 	snapshotsStore,
@@ -48,8 +48,8 @@ export interface Schema extends DBSchema {
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
 	'analysis.wellness': RepositoryRow<WellnessRepository>;
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
-	'outdoor.tracks': RepositoryRow<TrackRepository>;
-	'outdoor.routes': RepositoryRow<RouteRepository>;
+	'outdoor.tracks': Row<StoredTrack>;
+	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;
 	'persistence.snapshots': { key: string; value: Snapshot };
 	'persistence.migrations': { key: string; value: MigrationRecord };

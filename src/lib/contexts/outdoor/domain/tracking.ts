@@ -1,26 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { Fix, TrackPoint } from './model';
+import type { GeoFix, TrackPoint } from './model';
+import { autoPause, type AutoPause } from './services/auto-pause';
+import { haversineMetres } from './services/distance';
+import { elevationFilter, type ElevationFilter } from './services/elevation';
 
-export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly Fix[] };
+export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly GeoFix[] };
+
+/** Plausible top speed per sport in m/s; unfamiliar sports get a generous physical limit. */
+const GATE_MPS: Record<string, number> = { ride: 22, run: 8 };
+const UNKNOWN_SPORT_GATE_MPS = 35;
+/** Horizontal noise in metres assumed per fix when the browser reports no accuracy. */
+const NOISE_SIGMA_M = 6;
+/** Outlier gate tolerance in sigmas; ordinary GPS scatter must not drop real fixes. */
+const GATE_SIGMAS = 4;
+/** Consecutive gate violations before the new position counts as a teleport re-acquisition. */
+const REACQUIRE_VIOLATIONS = 2;
 
 /**
  * Create one accumulator per outdoor session. Batch boundaries preserve the pause timer
  * and elevation baseline; a long gap between fixes breaks both, even within one batch.
+ * Fixes implying kinematically impossible travel are GPS outliers: the first is dropped,
+ * and a persistent displacement re-anchors the track like a GPS gap, never bridging the
+ * jump with fabricated distance.
  */
 export function tracker() {
-	let previous: Fix | undefined;
-	let belowSince: number | undefined;
-	let paused = false;
+	let previous: GeoFix | undefined;
 	// Cumulative metres let us move the grade baseline without summing the path for every fix.
 	const elevations: { height: number; distance: number }[] = [];
 	let distance = 0;
+	let violations = 0;
+	let engine: { id: SportId; pause: AutoPause; filter: ElevationFilter } | undefined;
 	/** Enrich chronological fixes before Riding decides which seconds to keep for analysis. */
 	return ({ sport, registry, fixes }: TrackRequest): Result<TrackPoint[]> => {
 		const found = getSport(sport, registry);
 		if (!found.ok) return found;
 		if (!found.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
+		if (!engine || engine.id !== found.value.id) {
+			engine = { id: found.value.id, pause: autoPause(found.value), filter: elevationFilter() };
+			elevations.length = 0;
+		}
+		const { pause, filter } = engine;
+		const gate = GATE_MPS[found.value.id] ?? UNKNOWN_SPORT_GATE_MPS;
 		const points: TrackPoint[] = [];
 		for (const fix of fixes) {
 			if (
@@ -32,47 +54,57 @@ export function tracker() {
 				return err('Invalid or out-of-order GPS fix.');
 			if (previous && fix.at - previous.at > 3000) {
 				previous = undefined;
-				belowSince = undefined;
+				pause.reset();
+				filter.reset();
 				elevations.length = 0;
+				violations = 0;
 			}
-			const metres = previous ? separation(previous, fix) : null;
+			let metres: number | null = null;
+			if (previous) {
+				metres = haversineMetres(previous, fix);
+				const seconds = (fix.at - previous.at) / 1000;
+				const noise =
+					GATE_SIGMAS *
+					Math.hypot(fix.accuracy ?? NOISE_SIGMA_M, previous.accuracy ?? NOISE_SIGMA_M);
+				if (metres > gate * seconds + noise) {
+					violations++;
+					if (violations < REACQUIRE_VIOLATIONS) continue;
+					// The receiver re-acquired elsewhere: keep the measured position, drop the bridge.
+					previous = undefined;
+					pause.reset();
+					filter.reset();
+					elevations.length = 0;
+					violations = 0;
+					metres = null;
+				} else violations = 0;
+			}
 			// Sensor or GPS speed takes precedence. Derive speed only from a usable pair of fixes.
 			const speed =
 				fix.speedMps ??
-				(previous && metres !== null ? (1000 * metres) / (fix.at - previous.at) : null);
-			// Unknown speed cannot prove a stop. Count elapsed milliseconds, not GPS packets.
-			if (speed === null) belowSince = undefined;
-			else if (speed < found.value.autoPauseSpeed) {
-				belowSince ??= fix.at;
-				paused = fix.at - belowSince >= 5000;
-			} else {
-				paused = false;
-				belowSince = undefined;
-			}
+				(previous && metres !== null ? metres / ((fix.at - previous.at) / 1000) : null);
+			const paused = pause.decide(fix.at, speed);
+			const elevation = filter.smooth(fix.elevation);
 			let grade: number | null = null;
-			if (paused || fix.elevation === null) elevations.length = 0;
+			if (paused || elevation === null) elevations.length = 0;
 			else {
 				distance += metres ?? 0;
-				elevations.push({ height: fix.elevation, distance });
+				elevations.push({ height: elevation, distance });
 				// Bound memory even when stationary. Use 10-30 m of travel to reduce altitude
 				// noise; with less evidence report unknown grade, never an assumed flat road.
-				while (elevations.length > 60 || distance - elevations[0].distance > 30)
-					elevations.shift();
+				while (elevations.length > 60 || distance - elevations[0].distance > 30) elevations.shift();
 				const span = distance - elevations[0].distance;
-				if (span >= 10) grade = (fix.elevation - elevations[0].height) / span;
+				if (span >= 10) grade = (elevation - elevations[0].height) / span;
 			}
-			points.push({ ...fix, speedMps: speed, paused, grade });
+			points.push({
+				...fix,
+				elevation,
+				speedMps: speed,
+				paused,
+				grade,
+				...(previous ? {} : { split: true })
+			});
 			previous = fix;
 		}
 		return ok(points);
 	};
-}
-
-/** Haversine surface distance in metres. Elevation belongs in the numerator of grade only. */
-function separation(a: Fix, b: Fix) {
-	const rad = Math.PI / 180;
-	const h =
-		Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
-		Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
-	return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
