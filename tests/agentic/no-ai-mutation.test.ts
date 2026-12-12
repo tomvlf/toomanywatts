@@ -1,0 +1,35 @@
+import { expect, it } from 'vitest';
+import { files, root } from './files';
+it('keeps chat read-only and provider access inside its gateway', () => {
+	const chat = `${root}/ai-chat/`;
+	const violations: string[] = [];
+	for (const { file, source, imports } of files) {
+		if (file.startsWith(chat)) {
+			for (const path of imports) {
+				if (
+					path.startsWith(root + '/') &&
+					!path.startsWith(chat) &&
+					!/^src\/lib\/contexts\/[^/]+\/application\/(dto(?:\.ts)?$|queries\/)/.test(path)
+				)
+					violations.push(`${file} -> ${path}`);
+			}
+			if (
+				imports.some((path) => path.startsWith('src/lib/composition')) &&
+				!/^import type \{ Container \} from ['"]\$lib\/composition['"];\s*export function register/.test(
+					source
+				)
+			)
+				violations.push(file);
+		}
+		if (
+			!file.startsWith(chat + 'infrastructure/gateways/') &&
+			(/api\.(openai|anthropic)|generativelanguage\.googleapis|@ai-sdk|new (OpenAI|Anthropic)\b/i.test(
+				source
+			) ||
+				(file.startsWith(chat) && /\b(fetch|XMLHttpRequest|WebSocket)\s*\(/.test(source)) ||
+				imports.some((path) => /^(openai|@anthropic-ai|@google\/genai)/.test(path)))
+		)
+			violations.push(file);
+	}
+	expect(violations).toEqual([]);
+});

@@ -1,0 +1,19 @@
+services:
+  app:
+    image: ${TMW_IMAGE:-ghcr.io/tomvlf/too-many-watts:latest}
+    user: "101:101"
+    ports: ["8080:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+      - /var/cache/nginx:rw,noexec,nosuid,size=8m,mode=1777
+    pids_limit: 32
+    mem_limit: 96m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3

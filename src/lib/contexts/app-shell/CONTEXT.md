@@ -1,0 +1,19 @@
+# app-shell
+
+## Glossary, subdomains, aggregates and invariants
+
+Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firefox trainer paths. Mobile tabs below 700px; prompt for updates outside rides only. Lazy Leaflet and uPlot.
+
+- Events: PlatformChecked
+- Use cases (including planned): CheckPlatform RegisterPwa
+- Ports: ClockPort
+
+## Do not
+
+Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
+
+Never exceed 50 ms ride tasks or 200 KB gzip initial JS. Lazy modules/data, workers for compute, streamed imports, capped canvas uPlot, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+
+## Test
+
+`CTX=app-shell npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`.

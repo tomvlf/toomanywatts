@@ -1,0 +1,61 @@
+import { defineConfig } from 'vitest/config';
+import { withPwa as SvelteKitPWA } from '@vite-pwa/sveltekit';
+import ssl from '@vitejs/plugin-basic-ssl';
+import kit from './kit.config.js';
+import { resolve } from 'node:path';
+import thresholds from './tests/coverage.json' with { type: 'json' };
+
+export default defineConfig(({ command, isPreview }) =>
+	isPreview
+		? { build: { outDir: 'build' } }
+		: {
+				resolve: { alias: { $lib: resolve('src/lib') } },
+				plugins: [
+					command === 'serve' && !isPreview && !process.env.VITEST && ssl(),
+					SvelteKitPWA(kit, {
+						strategies: 'buildSW',
+						filename: 'service-worker.js',
+						registerType: 'prompt',
+						injectRegister: 'script',
+						devOptions: { enabled: true, type: 'module' },
+						kit: { adapterFallback: '200.html', spa: true },
+						buildSW: {
+							swSrc: 'src/service-worker.ts',
+							globPatterns: [
+								'client/_app/immutable/**/*.{js,css}',
+								'client/icons/*.png',
+								'client/manifest.webmanifest'
+							]
+						},
+						manifest: {
+							name: 'Too Many Watts',
+							short_name: 'TMW',
+							display: 'standalone',
+							orientation: 'any',
+							start_url: '/',
+							scope: '/',
+							theme_color: '#f4f7fa',
+							background_color: '#f4f7fa',
+							icons: ['192', '512', 'maskable-512', '1024'].map((name) => {
+								const size = name.replace('maskable-', '');
+								return {
+									src: `/icons/${name}.png`,
+									sizes: `${size}x${size}`,
+									type: 'image/png',
+									purpose: name === size ? 'any' : 'maskable'
+								};
+							})
+						}
+					})
+				],
+				test: {
+					setupFiles: ['fake-indexeddb/auto'],
+					include: ['src/**/*.test.ts', 'tests/agentic/*.test.ts'],
+					coverage: {
+						provider: 'v8',
+						include: ['src/lib/contexts/**/{domain,application,infrastructure}/**/*.ts'],
+						thresholds
+					}
+				}
+			}
+);

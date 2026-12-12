@@ -1,0 +1,98 @@
+import { test, expect } from '@playwright/test';
+test('installable shell stays small, private and usable offline', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	const outside: string[] = [];
+	context.on('request', (request) => {
+		if (new URL(request.url()).origin !== baseURL) outside.push(request.url());
+	});
+	await page.goto('/');
+	await expect(page.getByText('Cadence ladder')).toBeVisible();
+	const cdp = await context.newCDPSession(page);
+	expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
+	const manifest = await page.evaluate(
+		async () => await (await fetch('/manifest.webmanifest')).json()
+	);
+	expect(manifest).toMatchObject({
+		name: 'Too Many Watts',
+		display: 'standalone',
+		start_url: '/',
+		scope: '/'
+	});
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await page.evaluate(() => {
+		const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+			prompt: async () => {
+				document.documentElement.dataset.prompted = 'yes';
+			}
+		});
+		window.dispatchEvent(event);
+	});
+	await page.getByRole('button', { name: 'Install app' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-prompted', 'yes');
+	const bytes = await page.evaluate(async () => {
+		let size = 0;
+		for (const key of await caches.keys()) {
+			const cache = await caches.open(key);
+			for (const request of await cache.keys()) {
+				const url = new URL(request.url);
+				if (
+					url.origin !== location.origin ||
+					!/^\/($|privacy$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest)/.test(
+						url.pathname
+					)
+				)
+					throw Error(request.url);
+				size += (await (await cache.match(request))!.arrayBuffer()).byteLength;
+			}
+		}
+		return size;
+	});
+	expect(bytes).toBeGreaterThan(0);
+	expect(bytes).toBeLessThan(512000);
+	await context.setOffline(true);
+	await page.reload();
+	await page.getByRole('link', { name: /Cadence ladder/ }).click();
+	await expect(page.getByText('Ride / 30 min')).toBeVisible();
+	await page.reload();
+	await expect(page.getByText('Ride / 30 min')).toBeVisible();
+	expect(outside).toEqual([]);
+});
+test('cockpit stays within the 50 ms steady-state task budget', async ({ page }) => {
+	await page.goto('/player');
+	await expect(page.getByText('Ride cockpit')).toBeVisible();
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	const durations = await page.evaluate(async () => {
+		const tasks: number[] = [];
+		const observer = new PerformanceObserver((list) =>
+			tasks.push(...list.getEntries().map((entry) => entry.duration))
+		);
+		observer.observe({ entryTypes: ['longtask'] });
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		observer.disconnect();
+		return tasks;
+	});
+	expect(Math.max(0, ...durations)).toBeLessThanOrEqual(50);
+});
+test('update requires an explicit action outside the cockpit', async ({ page }) => {
+	await page.addInitScript(() => {
+		const worker = new EventTarget();
+		Object.assign(worker, {
+			state: 'installed',
+			postMessage: () => {
+				document.title = 'Applied';
+			}
+		});
+		Object.defineProperty(navigator.serviceWorker, 'register', {
+			value: async () => Object.assign(new EventTarget(), { waiting: worker })
+		});
+	});
+	await page.goto('/player');
+	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await expect(page.getByText('Apply update')).toHaveCount(0);
+	await page.getByText('Home', { exact: true }).click();
+	await page.getByText('Apply update').click();
+	await expect(page).toHaveTitle('Applied');
+});

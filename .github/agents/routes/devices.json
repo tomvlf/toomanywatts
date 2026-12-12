@@ -1,0 +1,14 @@
+[
+	"device",
+	"ble",
+	"ftms",
+	"serial",
+	"sensor",
+	"trainer",
+	"ant",
+	"geolocation",
+	"hr",
+	"csc",
+	"moxy",
+	"wahoo"
+]

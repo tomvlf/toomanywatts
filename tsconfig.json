@@ -1,0 +1,20 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"paths": { "$lib/*": ["./src/lib/*"] },
+		"types": ["$app/types", "node", "vite/client"]
+	},
+	"include": [
+		"src",
+		"tests",
+		"e2e",
+		"e2e-pwa",
+		"playwright.pwa.config.ts",
+		"kit.config.js",
+		"vite.config.ts",
+		"playwright.config.ts",
+		"eslint.config.js",
+		"prettier.config.js"
+	]
+}

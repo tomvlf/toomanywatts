@@ -1,0 +1,9 @@
+type Quantity<Unit extends string> = number & { readonly unit: Unit };
+export type Power = Quantity<'W'>;
+export type Duration = Quantity<'s'>;
+export type Zone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Cadence = Quantity<'rpm'>;
+export type Timestamp = Quantity<'ms'>;
+export type LatLng = Readonly<{ lat: number; lng: number }>;
+export type Elevation = Quantity<'altitude-m'>;
+export type Distance = Quantity<'m'>;
