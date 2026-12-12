@@ -1,6 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { MemoryRecordingRepository } from '../../domain/memory';
+import {
+	MemoryRecordingCoverageRepository,
+	MemoryRecordingRepository,
+	MemoryWellnessRepository
+} from '../../domain/memory';
 import { readCoachingAdaptationEvidence } from './coaching-adaptation';
 
 const start = Date.UTC(2026, 0, 1);
@@ -85,4 +89,47 @@ it('rejects invalid bounds, measurements, and repository failures', async () => 
 	expect(await query(start, end)).toEqual(
 		err('Cannot read adaptation evidence from Analysis: database closed')
 	);
+});
+
+it('reports declared coverage and every wellness check-in inside the window', async () => {
+	const day = 86_400_000;
+	const checkIn = (at: number, soreness: number | null) => ({
+		id: new Date(at).toISOString().slice(0, 10),
+		at,
+		sleep: 3,
+		fatigue: null,
+		stress: 3,
+		soreness
+	});
+	const wellness = new MemoryWellnessRepository([
+		checkIn(start - day, 7),
+		checkIn(start + 2 * day, 6),
+		checkIn(start + day, 2)
+	]);
+	const since = start + 3 * day;
+	const coverage = new MemoryRecordingCoverageRepository({
+		id: 'recording-coverage',
+		since,
+		declaredAt: since
+	});
+	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository(), { wellness, coverage });
+	expect(await query(start, end)).toEqual(
+		ok({
+			recordings: [],
+			wellness: [
+				{ at: start + day, sleep: 3, fatigue: null, stress: 3, soreness: 2 },
+				{ at: start + 2 * day, sleep: 3, fatigue: null, stress: 3, soreness: 6 }
+			],
+			recordingsComplete: false,
+			recordingsCompleteFrom: since,
+			wellnessComplete: true
+		})
+	);
+	expect(await query(since, end)).toMatchObject(ok({ recordingsComplete: true }));
+	await coverage.clear();
+	expect(await query(since, end)).toMatchObject(
+		ok({ recordingsComplete: false, recordingsCompleteFrom: null })
+	);
+	vi.spyOn(coverage, 'get').mockResolvedValue(err('Reading recording coverage failed.'));
+	expect(await query(start, end)).toEqual(err('Reading recording coverage failed.'));
 });

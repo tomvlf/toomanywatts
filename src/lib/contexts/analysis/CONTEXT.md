@@ -18,10 +18,20 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
-  evidence for adaptation. Missing measurements remain null. Adaptation queries
-  mark recording coverage incomplete until import completeness is tracked, and
-  wellness coverage remains incomplete because no local wellness source exists;
-  neither absence is interpreted as zero.
+  evidence for adaptation. Missing measurements remain null. Recording coverage
+  is complete only from the athlete's declared start date (`analysis.coverage`,
+  one row, withdrawable); windows starting earlier stay incomplete. Wellness is
+  entered only in this app, so a successful read of `analysis.wellness` is
+  complete. No absence is interpreted as zero.
+- Athlete inputs: one Hooper check-in per UTC date (sleep, fatigue, stress,
+  soreness, each 1 best to 7 worst or null; at least one answer), a recording
+  coverage statement (UTC date, not in the future), and session RPE on a real
+  saved recording (CR-10 integer 0-10 or null; simulations rejected). Saving any
+  input rechecks the latest plan through Coaching's adaptation command.
+- For newly recorded cycling activities with entered FTP, the worker stores
+  measured-power zone minutes: Z1-Z2 at or below 75% FTP, Z4+ above 90% and
+  Z5+ above 105%. Seconds without power are not counted; the field is absent
+  without FTP or power.
 - For newly recorded cycling activities with entered FTP, the performance
   worker stores a compact lower bound of observed seconds above 105% FTP and
   their timestamp bounds. Missing power and gaps do not add time. Coaching
@@ -29,9 +39,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - The activity FTP preview reads only the saved 8- and 20-minute best mean
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.
-- Events: FitnessUpdated
-- Use cases (including planned): ComputePerformance AnalyzeTerrain
-- Ports: RecordingRepository
+- Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
+- Use cases (including planned): ComputePerformance AnalyzeTerrain RecordWellnessCheckIn
+  DeclareRecordingCoverage RateSessionEffort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter
 
 ## Do not
 

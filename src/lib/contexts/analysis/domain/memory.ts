@@ -1,8 +1,13 @@
-import type { ID } from '$lib/shared-kernel/types';
-import type { Recording } from './model';
-import type { RecordingRepository } from './ports';
+import { ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
+import type {
+	RecordingCoverageRepository,
+	RecordingRepository,
+	SessionEffortWriter,
+	WellnessRepository
+} from './ports';
 
-export class MemoryRecordingRepository implements RecordingRepository {
+export class MemoryRecordingRepository implements RecordingRepository, SessionEffortWriter {
 	private recordings: Map<ID, Recording>;
 
 	/** Snapshot fixtures on entry so later test edits cannot mutate the simulated database. */
@@ -18,5 +23,52 @@ export class MemoryRecordingRepository implements RecordingRepository {
 	/** Give progress and adaptation queries independent snapshots of the same history. */
 	async list(): Promise<Recording[]> {
 		return structuredClone([...this.recordings.values()]);
+	}
+
+	/** Mirror the IndexedDB writer: update only session RPE and report a missing recording. */
+	async rate(id: ID, sessionRpe: number | null): Promise<Result<boolean>> {
+		const recording = this.recordings.get(id);
+		if (!recording) return ok(false);
+		this.recordings.set(id, { ...recording, sessionRpe });
+		return ok(true);
+	}
+}
+
+export class MemoryWellnessRepository implements WellnessRepository {
+	private checkIns = new Map<ID, WellnessCheckIn>();
+
+	constructor(checkIns: readonly WellnessCheckIn[] = []) {
+		for (const checkIn of checkIns) this.checkIns.set(checkIn.id, structuredClone(checkIn));
+	}
+
+	async get(id: ID) {
+		return structuredClone(this.checkIns.get(id));
+	}
+
+	async list() {
+		return structuredClone([...this.checkIns.values()]);
+	}
+
+	async save(checkIn: WellnessCheckIn): Promise<Result<void>> {
+		this.checkIns.set(checkIn.id, structuredClone(checkIn));
+		return ok(undefined);
+	}
+}
+
+export class MemoryRecordingCoverageRepository implements RecordingCoverageRepository {
+	constructor(private coverage: RecordingCoverage | null = null) {}
+
+	async get(): Promise<Result<RecordingCoverage | null>> {
+		return ok(structuredClone(this.coverage));
+	}
+
+	async save(coverage: RecordingCoverage): Promise<Result<void>> {
+		this.coverage = structuredClone(coverage);
+		return ok(undefined);
+	}
+
+	async clear(): Promise<Result<void>> {
+		this.coverage = null;
+		return ok(undefined);
 	}
 }

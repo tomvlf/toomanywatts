@@ -1,8 +1,12 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { RecordingRepository } from '../../domain/ports';
+import type {
+	RecordingCoverageRepository,
+	RecordingRepository,
+	WellnessRepository
+} from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';
 
-/** Coverage stays false until ingestion can report completeness. */
+/** Recording coverage follows the athlete's declaration; wellness is entered only here. */
 export type ReadCoachingAdaptationEvidence = (
 	from: number,
 	through: number
@@ -12,8 +16,13 @@ export type ReadCoachingAdaptationEvidence = (
  * Project real, dated recordings in an inclusive time window for Coaching. Preserve
  * unknown measurements; neither an undated activity nor a simulation proves adherence.
  */
+export type AthleteInputSources = Readonly<{
+	wellness: WellnessRepository;
+	coverage: RecordingCoverageRepository;
+}>;
+
 export const readCoachingAdaptationEvidence =
-	(repository: RecordingRepository): ReadCoachingAdaptationEvidence =>
+	(repository: RecordingRepository, inputs?: AthleteInputSources): ReadCoachingAdaptationEvidence =>
 	async (from, through) => {
 		if (!Number.isFinite(from) || !Number.isFinite(through) || from > through)
 			return err('Adaptation evidence bounds must be finite timestamps in ascending order.');
@@ -45,13 +54,24 @@ export const readCoachingAdaptationEvidence =
 					sessionRpe: recording.sessionRpe ?? null
 				});
 			}
-			// Local history is not guaranteed exhaustive. Empty arrays must not authorize
-			// a conclusion that all training was missed or that wellness was normal.
+			// Without the athlete's declaration local history is not exhaustive. Empty arrays
+			// must not authorize a conclusion that all training was missed or that wellness was normal.
+			if (!inputs)
+				return ok({ recordings, wellness: [], recordingsComplete: false, wellnessComplete: false });
+			const coverage = await inputs.coverage.get();
+			if (!coverage.ok) return coverage;
+			const since = coverage.value?.since ?? null;
+			// Check-ins exist only in this app, so a successful read accounts for all of them.
+			const wellness = (await inputs.wellness.list())
+				.filter((checkIn) => checkIn.at >= from && checkIn.at <= through)
+				.sort((a, b) => a.at - b.at)
+				.map(({ at, sleep, fatigue, stress, soreness }) => ({ at, sleep, fatigue, stress, soreness }));
 			return ok({
 				recordings,
-				wellness: [],
-				recordingsComplete: false,
-				wellnessComplete: false
+				wellness,
+				recordingsComplete: since !== null && since <= from,
+				recordingsCompleteFrom: since,
+				wellnessComplete: true
 			});
 		} catch (error) {
 			return err(`Cannot read adaptation evidence from Analysis: ${describeError(error)}`);

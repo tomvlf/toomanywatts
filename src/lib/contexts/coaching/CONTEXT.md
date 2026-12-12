@@ -228,18 +228,21 @@ No workout steps or foreign aggregates are stored in a plan.
 
 Adaptation is registered in production composition. Missed sessions still
 require explicit user confirmation; no absence of a recording is treated as
-proof of a miss. Analysis currently reports incomplete recording and wellness
-coverage, so coverage-dependent checks remain unavailable and are explained in
-the audit rather than treating missing measurements as zero. Measured cycling
-exposure can establish a high-zone breach without proving coverage.
+proof of a miss. Recording coverage comes from the athlete's opt-in statement
+in Analysis; each guardrail window is evaluated only if it starts on or after
+the declared date (`recordingsCompleteFrom`), otherwise it is audited as
+unavailable. Wellness is complete when the local check-ins are readable.
+Measured cycling exposure can establish a high-zone breach without proving
+coverage. A wellness check-in, coverage change or session-RPE rating rechecks
+the latest plan with the `automatic-evidence-check` rule; like review-triggered
+checks it can never confirm a miss.
 
 - The production IndexedDB `PlanRepository` persists plans and audit entries in
   the single `tmw` database. `coaching-003` indexes audits by plan and
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
   atomic, as are session completions and their reviews. Decision and review
   writes are idempotent. The production catalog is
-  connected through its public query; complete adaptation-evidence coverage
-  remains pending. ACLs consume only public application query contracts; never
+  connected through its public query. ACLs consume only public application query contracts; never
   call a foreign use case or use a
   sibling's internals to bypass them.
 - Coaching, Riding, Analysis and persistence modules register the review

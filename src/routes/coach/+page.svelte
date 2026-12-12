@@ -13,6 +13,13 @@
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import RampTestPreview from '$lib/contexts/coaching/ui/RampTestPreview.svelte';
+	import RecordingCoverage from '$lib/contexts/analysis/ui/RecordingCoverage.svelte';
+	import WellnessCheckIn from '$lib/contexts/analysis/ui/WellnessCheckIn.svelte';
+	import type {
+		RecordingCoverage as Coverage,
+		WellnessCheckIn as CheckIn
+	} from '$lib/contexts/analysis/application/dto';
+	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 	import { application, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
@@ -21,6 +28,9 @@
 	let overview: CoachOverviewDto | null = null;
 	let errorMessage = '';
 	let launchError = '';
+	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
+	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
+	let inputsError = '';
 
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
@@ -54,10 +64,42 @@
 				errorMessage = String(error);
 				state = 'error';
 			});
+		void application()
+			.then((app) => app.readAthleteInputs())
+			.then((result) => {
+				if (!active) return;
+				if (result.ok) inputs = result.value;
+				else inputsError = result.error;
+			})
+			.catch((error: unknown) => {
+				if (active) inputsError = String(error);
+			});
 		return () => {
 			active = false;
 		};
 	});
+
+	/** Save the input, whose use case rechecks the plan, then show the revised decision. */
+	async function saveInput<T>(
+		action: (app: Awaited<ReturnType<typeof application>>) => Promise<Result<T>>
+	): Promise<Result<T>> {
+		try {
+			const app = await application();
+			const saved = await action(app);
+			if (!saved.ok) return saved;
+			const refreshed = await app.coachOverview();
+			if (refreshed.ok && refreshed.value) overview = refreshed.value;
+			else
+				launchError = `Your input was saved, but Coach couldn't reload. Refresh to see the result.`;
+			return saved;
+		} catch (error) {
+			return err(error instanceof Error ? error.message : String(error));
+		}
+	}
+	const saveWellness = (answers: WellnessAnswers) =>
+		saveInput((app) => app.checkInWellness(answers));
+	const saveCoverage = (since: string | null) =>
+		saveInput((app) => app.declareRecordingCoverage(since));
 
 	/**
 	 * Create the plan and then display its saved overview. If only the refresh
@@ -135,12 +177,24 @@
 {:else if overview}
 	<CoachToday decision={overview.decision} {openSession} />
 	{#if launchError}<p role="alert">{launchError}</p>{/if}
+	{#if inputs}
+		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
+	{:else if inputsError}
+		<p role="alert">Couldn't load your check-in. {inputsError}</p>
+	{/if}
 	<ConfirmMissedSessions
 		plan={overview.plan}
 		audit={overview.audit}
 		today={overview.decision.date}
 		adapt={adaptMissedSessions}
 	/>
+	{#if inputs}
+		<RecordingCoverage
+			current={inputs.coverage}
+			today={overview.decision.date}
+			save={saveCoverage}
+		/>
+	{/if}
 	<PlanView plan={overview.plan} audit={overview.audit} />
 {/if}
 

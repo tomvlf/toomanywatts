@@ -139,3 +139,48 @@ it('surfaces missing plan and repository write failures without emitting success
 	).toMatchObject({ ok: false, error: 'Cannot save adapted plan and audit: quota' });
 	expect(emitted).not.toHaveBeenCalled();
 });
+
+it('rechecks after new athlete evidence with its own audit ID and the guardrails it unlocked', async () => {
+	const repo = new MemoryPlanRepository();
+	const generated = await GeneratePlan(
+		repo,
+		workouts,
+		fixedClock(Date.parse('2026-01-01T10:00:00Z')),
+		new EventBus()
+	)(input);
+	if (!generated.ok) throw Error(generated.error);
+	const hard = generated.value.weeks
+		.flatMap((week) => week.sessions)
+		.find((session) => session.intensity === 'hard' && session.date > '2026-01-01');
+	if (!hard) throw Error('Expected a hard session in the generated plan.');
+	const at = Date.parse(`${hard.date}T07:00:00Z`);
+	const evidence: AdaptationEvidence = {
+		...emptyEvidence,
+		wellness: [{ at: at - 1000, sleep: 3, fatigue: 3, stress: 3, soreness: 6 }],
+		wellnessComplete: true
+	};
+	const adapt = AdaptAfterMissedSessions(
+		repo,
+		memoryAdaptationEvidenceReader(evidence),
+		workouts,
+		fixedClock(at),
+		new EventBus()
+	);
+	const trigger = { evidenceId: 'wellness:day', explanation: 'Coach checked the plan after the wellness check-in.' };
+	expect(await adapt({ planId: 'plan', missedSessionIds: [hard.id] }, trigger)).toEqual(
+		err('Automatic adaptation cannot confirm missed sessions.')
+	);
+	expect(await adapt({ planId: 'plan', missedSessionIds: [] }, { ...trigger, explanation: ' ' })).toEqual(
+		err('Automatic evidence checks need an ID and explanation.')
+	);
+	const result = await adapt({ planId: 'plan', missedSessionIds: [] }, trigger);
+	if (!result.ok) throw Error(result.error);
+	expect(result.value.audit.id).toBe('plan:adaptation:evidence:wellness%3Aday');
+	expect(result.value.audit.appliedRules[0]).toEqual({
+		id: 'automatic-evidence-check',
+		explanation: 'Coach checked the plan after the wellness check-in. No missed sessions were confirmed.'
+	});
+	expect(result.value.audit.explanation).toContain('guardrail-soreness:');
+	expect(result.value.audit.explanation).not.toContain('guardrail-soreness-unavailable');
+	expect(result.value.audit.changedSessionIds).toContain(hard.id);
+});

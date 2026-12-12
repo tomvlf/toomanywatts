@@ -23,6 +23,7 @@ import {
 	aggregateStores,
 	backupSizeLimit,
 	backupStores,
+	laterBackupStores,
 	migrationsStore,
 	snapshotsStore,
 	snapshotLimit,
@@ -134,13 +135,16 @@ async function decodeDocument(
 	if (!envelope.success) throw new Error('Backup does not match the version 3 format.');
 	const { checksum, ...payload } = envelope.data;
 	const { stores } = payload;
-	// Reject both unknown stores and omissions: replacement must cover the entire v3 manifest.
+	// Reject unknown stores and omissions: replacement must cover the entire v3 manifest.
+	// Stores added later are absent from older files and restore as empty.
 	const names = new Set<string>(backupStores);
+	const optional = new Set<string>(laterBackupStores);
 	for (const name of Object.keys(stores)) {
 		if (!names.has(name)) throw new Error(`Backup contains unknown store: ${name}.`);
 	}
 	for (const name of names) {
-		if (!Object.hasOwn(stores, name)) throw new Error(`Backup is missing store: ${name}.`);
+		if (!Object.hasOwn(stores, name) && !optional.has(name))
+			throw new Error(`Backup is missing store: ${name}.`);
 	}
 	// Verify the file as exported before adding compatibility defaults to legacy rows.
 	const digest = await sha256(new TextEncoder().encode(JSON.stringify(payload)));
@@ -156,7 +160,7 @@ async function decodeDocument(
 		'workouts.items'
 	];
 	for (const name of aggregateStores) {
-		const rows = backupRows.safeParse(stores[name]);
+		const rows = backupRows.safeParse(Object.hasOwn(stores, name) ? stores[name] : []);
 		if (!rows.success || !rows.data.every((row) => isBackupAggregateRecord(name, row)))
 			throw new Error(`Backup contains invalid records in ${name}.`);
 		checkUnique(rows.data, ({ id }) => id, name);

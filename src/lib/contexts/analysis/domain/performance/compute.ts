@@ -1,6 +1,12 @@
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { MeasuredHighZone, Observation, Performance, PerformanceInput } from '../model';
+import type {
+	MeasuredHighZone,
+	Observation,
+	Performance,
+	PerformanceInput,
+	ZoneMinutes
+} from '../model';
 import { load } from './load';
 
 /**
@@ -95,6 +101,26 @@ function measuredHighZone(
 	return seconds ? { seconds, firstAt, lastAt } : undefined;
 }
 
+/** Bucket measured power seconds once each; duplicate timestamps inside a second add nothing. */
+function zoneMinutes(samples: readonly Observation[], ftp: number): ZoneMinutes | undefined {
+	let total = 0;
+	let z1z2 = 0;
+	let z4plus = 0;
+	let z5plus = 0;
+	let lastAt = -Infinity;
+	for (const { at, power } of samples) {
+		if (power === null || at - lastAt < 1000) continue;
+		lastAt = at;
+		total++;
+		if (power * 100 <= ftp * 75) z1z2++;
+		if (power * 100 > ftp * 90) z4plus++;
+		if (power * 100 > ftp * 105) z5plus++;
+	}
+	return total
+		? { total: total / 60, z1z2: z1z2 / 60, z4plus: z4plus / 60, z5plus: z5plus / 60 }
+		: undefined;
+}
+
 /**
  * Worker entry into performance analysis. Validate once, then project only the metrics
  * enabled by the descriptor. Missing measurements are valid input, unlike corrupt values
@@ -127,6 +153,8 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	if (sport.id === defaultSport && thresholds.ftp !== undefined) {
 		const highZone = measuredHighZone(samples, thresholds.ftp);
 		if (highZone) performance.measuredHighZone = highZone;
+		const zones = zoneMinutes(samples, thresholds.ftp);
+		if (zones) performance.zoneMinutes = zones;
 	}
 	const pace = sport.unit === 'pace';
 	// Average speed before converting to seconds/km. Averaging reciprocal paces would

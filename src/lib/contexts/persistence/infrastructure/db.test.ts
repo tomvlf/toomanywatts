@@ -30,6 +30,8 @@ it('applies append-only migrations in filename order and timestamps each one', a
 		expect(create.mock.calls.map(([name]) => name)).toEqual([
 			'ai-chat.conversations',
 			'analysis.recordings',
+			'analysis.wellness',
+			'analysis.coverage',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
@@ -44,6 +46,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 		expect(entries).toMatchObject({
 			ok: true,
 			value: expect.arrayContaining([
+				{ name: 'analysis-002.ts', appliedAt },
 				{ name: 'coaching-002.ts', appliedAt },
 				{ name: 'coaching-003.ts', appliedAt },
 				{ name: 'coaching-004.ts', appliedAt },
