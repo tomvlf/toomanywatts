@@ -15,7 +15,7 @@ it('wires the simulator end to end', async () => {
 });
 it('offers the Bluetooth gateways and reports an unsupported browser honestly', async () => {
 	const app = devices({ bus: new EventBus(), store: memoryRecords(), clock: manualClock() });
-	expect(app.protocols).toEqual(['simulator', 'ftms', 'hrs', 'cscs', 'cps']);
+	expect(app.protocols).toEqual(['simulator', 'ftms', 'wcps', 'hrs', 'cscs', 'cps']);
 	const found = await app.scan('ftms');
 	expect(found.ok || found.error).toMatch(/Web Bluetooth is unavailable/);
 });

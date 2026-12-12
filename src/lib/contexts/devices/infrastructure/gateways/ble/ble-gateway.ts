@@ -29,6 +29,8 @@ export type BleProfile = Readonly<{
 	kind: DeviceKind;
 	/** Picker filter: a device advertising any of these services is offered. */
 	services: readonly string[];
+	/** Narrows the picker to devices whose name starts with one of these. */
+	namePrefixes?: readonly string[];
 	optionalServices?: readonly string[];
 	/** What the protocol can do before a device reports its own features. */
 	capabilities: DeviceCapabilities;
@@ -117,11 +119,14 @@ export function bleGateway(
 		async *scan(filter?: ScanFilter) {
 			const api = bluetooth();
 			if (!api) throw new Error(UNSUPPORTED);
+			const prefixes = filter?.namePrefix ? [filter.namePrefix] : (profile.namePrefixes ?? [null]);
 			const picked = await api.requestDevice({
-				filters: profile.services.map((service) => ({
-					services: [service],
-					...(filter?.namePrefix ? { namePrefix: filter.namePrefix } : {})
-				})),
+				filters: profile.services.flatMap((service) =>
+					prefixes.map((namePrefix) => ({
+						services: [service],
+						...(namePrefix ? { namePrefix } : {})
+					}))
+				),
 				optionalServices: profile.optionalServices ?? []
 			});
 			known.set(picked.id as ID, picked);

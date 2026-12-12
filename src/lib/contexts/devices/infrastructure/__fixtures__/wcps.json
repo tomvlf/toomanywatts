@@ -1,0 +1,32 @@
+{
+	"source": "v1 test/ble/wcps.test.js (tomvlf/too-many-watts@9bf6f11) where it agrees with qdomyos-zwift wahookickrsnapbike.cpp (cagnulein/qdomyos-zwift@d4a43ff); otherwise qdomyos-zwift scaling",
+	"commands": [
+		{ "name": "unlock", "encode": "unlock", "hex": "20 ee fc" },
+		{ "name": "ERG 200 W", "encode": "erg", "value": 200, "hex": "42 c8 00" },
+		{ "name": "grade 4.8 % (v1 34340)", "encode": "grade", "value": 4.8, "hex": "46 24 86" },
+		{ "name": "grade 1 % (v1 33095)", "encode": "grade", "value": 1, "hex": "46 47 81" },
+		{ "name": "grade 10 % (v1 36044)", "encode": "grade", "value": 10, "hex": "46 cc 8c" },
+		{ "name": "grade 0 % (qz 32767; v1 32768)", "encode": "grade", "value": 0, "hex": "46 ff 7f" },
+		{
+			"name": "grade -1 % (qz 32439; v1 32440)",
+			"encode": "grade",
+			"value": -1,
+			"hex": "46 b7 7e"
+		},
+		{ "name": "resistance 40 %", "encode": "resistance", "value": 40, "hex": "40 65 26" },
+		{ "name": "resistance 0 %", "encode": "resistance", "value": 0, "hex": "40 ff 3f" },
+		{
+			"name": "sim mode 80 kg, crr 0.004, cw 0.4",
+			"encode": "sim",
+			"value": { "weight": 80, "crr": 0.004, "cw": 0.4 },
+			"hex": "43 40 1f 04 00 90 01"
+		},
+		{ "name": "wheel 2105 mm", "encode": "wheel", "value": 2105, "hex": "48 3a 52" }
+	],
+	"replies": [
+		{ "request": "20 ee fc", "reply": "01 20 02", "ok": true },
+		{ "request": "42 c8 00", "reply": "01 42 01 00 32 00", "ok": true },
+		{ "request": "46 24 86", "reply": "02 46", "error": "The trainer rejected the command." },
+		{ "request": "42 c8 00", "reply": "01 20", "ignored": true }
+	]
+}
