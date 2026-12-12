@@ -2,6 +2,8 @@ import { recordStore, workoutStore } from './contexts/persistence/infrastructure
 import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
+import type { RideSessionRepository } from './contexts/riding/domain/ports';
+import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import { ListWorkouts } from './contexts/workouts/application/use-cases/ListWorkouts';
 import { GetWorkout } from './contexts/workouts/application/use-cases/GetWorkout';
 import type { WorkoutRepository } from './contexts/workouts/domain/ports';
@@ -18,6 +20,8 @@ export interface Container {
 	bindWorkouts(repo: WorkoutRepository): void;
 	bindPlanRepository(repo: PlanRepository): void;
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
+	bindRideSessionRepository(repo: RideSessionRepository): void;
+	bindSaveSession(factory: typeof SaveSession): void;
 	bus: EventBus;
 	clock: ClockPort;
 }
@@ -28,6 +32,8 @@ async function compose() {
 		repo?: WorkoutRepository;
 		planRepository?: PlanRepository;
 		coachOverview?: typeof GetCoachOverview;
+		rideSessionRepository?: RideSessionRepository;
+		saveSession?: typeof SaveSession;
 	} = {};
 	const container: Container = {
 		bus,
@@ -41,6 +47,12 @@ async function compose() {
 		},
 		bindCoachOverview(factory) {
 			bindings.coachOverview = factory;
+		},
+		bindRideSessionRepository(repo) {
+			bindings.rideSessionRepository = repo;
+		},
+		bindSaveSession(factory) {
+			bindings.saveSession = factory;
 		}
 	};
 	for (const mod of await Promise.all(Object.values(modules).map((load) => load())))
@@ -48,10 +60,13 @@ async function compose() {
 	if (!bindings.repo) throw Error('Missing workout repository');
 	if (!bindings.planRepository) throw Error('Missing coaching plan repository');
 	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
+	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
+	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
-		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus)
+		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus)
 	};
 }
 let ready: ReturnType<typeof compose> | undefined;
