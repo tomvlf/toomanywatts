@@ -64,9 +64,36 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Not ported in this use-case branch
+## Domestique adaptation and guardrails
 
-No domestique planned/actual or injury-monitoring code has been taken; reserve
-its source/commit/license attribution for the adaptation use-case branch.
+- Repository: https://github.com/conmi-8/domestique
+- Commit: `554dd52734e5ba1b66634d9c4e65b9a3b42cc033` (`clean-main`)
+- License: Apache-2.0; source license:
+  https://github.com/conmi-8/domestique/blob/554dd52734e5ba1b66634d9c4e65b9a3b42cc033/LICENSE
+- Sources inspected: `README.md` core mechanics and seven injury-prevention
+  guardrails; `docs/SCIENCE.md`.
+- Adapted guardrail thresholds and decisions: yesterday actual TSS greater than
+  1.5 times the larger of planned daily TSS and phase daily average; at least
+  25 minutes of Z5-Z7 in 48 hours; polarization breach above target by 8 points
+  or below target by 10 points; previous-plan-week actual/planned TSS ratio
+  above 1.5 leading to a 15% next-microcycle TSS reduction and one fewer hard
+  session; soreness at least 6 on its source scale; Hooper
+  sleep+fatigue+stress+soreness score at least 18 on four 1-7 ratings; and
+  three-day mean session-RPE at least 7 before a hard session.
+- Also adapted the separately documented Foster monotony signal: daily TSS
+  mean/standard deviation above 2.0 over fourteen days shares the
+  next-microcycle 15% reduction and one-hard-session reduction.
+- Adaptation: thresholds are evaluated only with complete coverage and
+  non-null measurements. Polarization requires explicit plan targets rather
+  than inferring a zone distribution from periodization. A triggered reduction
+  selects an existing easy workout that fits known duration/load or withholds
+  the hard session. Missed sessions require explicit confirmation; absence of
+  recordings does not prove a miss. No missed work is rescheduled. Unlike the
+  source's UI-specific daily short-circuit priority chain, TMW evaluates
+  available guardrails independently; all changes only maintain or reduce load,
+  and every trigger/unavailable input is audited.
+- No assertion of validated injury prediction is made. Rules are auditable
+  software heuristics; the original clinical/science caveats remain applicable.
+
 No openathlete, triathlon_planning or rampwise code has been copied. No LLM
 code or dependencies have been introduced.

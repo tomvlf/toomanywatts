@@ -1,14 +1,21 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,
+	AdaptationEvidence,
 	CoachDecisionAuditEntry,
 	Plan,
+	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
 	RecordingSummary,
 	SessionReviewAuditEntry,
 	WorkoutReference
 } from './model';
-import type { PlanRepository, RecordingReader, WorkoutCatalog } from './ports';
+import type {
+	AdaptationEvidenceReader,
+	PlanRepository,
+	RecordingReader,
+	WorkoutCatalog
+} from './ports';
 
 export class MemoryPlanRepository implements PlanRepository {
 	private plans = new Map<ID, Plan>();
@@ -42,10 +49,40 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	async saveAdapted(
+		plan: Plan,
+		audit: PlanAdaptedAuditEntry,
+		expectedRevision: number
+	): Promise<Result<boolean>> {
+		const current = this.plans.get(plan.id);
+		if (!current) return err(`Plan ${plan.id} does not exist.`);
+		if (current.revision !== expectedRevision)
+			return err(`Plan ${plan.id} changed before adaptation could be saved.`);
+		if (
+			audit.planId !== plan.id ||
+			audit.fromRevision !== expectedRevision ||
+			audit.toRevision !== plan.revision ||
+			(plan.revision !== expectedRevision && plan.revision !== expectedRevision + 1)
+		)
+			return err('Adaptation audit does not match the plan revision.');
+		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		this.plans.set(plan.id, structuredClone(plan));
+		this.audit.push(structuredClone(audit));
+		return ok(true);
+	}
+
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));
 	}
 }
+
+export const memoryAdaptationEvidenceReader = (
+	evidence: AdaptationEvidence
+): AdaptationEvidenceReader => ({
+	async get() {
+		return ok(structuredClone(evidence));
+	}
+});
 
 export const memoryRecordingReader = (items: readonly RecordingSummary[]): RecordingReader => ({
 	async get(id) {

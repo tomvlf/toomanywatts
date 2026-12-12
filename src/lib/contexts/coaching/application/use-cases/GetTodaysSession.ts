@@ -15,8 +15,11 @@ function decide(plan: Plan, at: number): CoachDecision {
 			: null;
 	const scheduled = plan.weeks
 		.flatMap((week) => week.sessions)
-		.filter((session) => session.date === date)
+		.filter((session) => session.date === date && session.status === 'planned')
 		.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+	const reconciled = plan.weeks
+		.flatMap((week) => week.sessions)
+		.filter((session) => session.date === date && session.status !== 'planned');
 	const supportedEvidence =
 		plan.evidence.sufficiency === 'supported' &&
 		plan.evidence.ftpWatts !== null &&
@@ -64,6 +67,13 @@ function decide(plan: Plan, at: number): CoachDecision {
 			rule(
 				'conservative-rest',
 				'No safe planned session is available for today; the coach does not substitute an unplanned workout.'
+			)
+		);
+	} else if (reconciled.length > 0) {
+		appliedRules.push(
+			rule(
+				'reconciled-session',
+				"Today's planned session is already recorded, marked missed or withheld; the coach does not add replacement work."
 			)
 		);
 	} else {

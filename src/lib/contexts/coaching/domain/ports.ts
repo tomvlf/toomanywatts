@@ -2,7 +2,9 @@ import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,
 	CoachDecisionAuditEntry,
+	AdaptationEvidence,
 	Plan,
+	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
 	RecordingSummary,
 	SessionReviewAuditEntry,
@@ -20,7 +22,17 @@ export interface PlanRepository {
 	recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>>;
 	/** Add a matched session review once; return false when it already exists. */
 	recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>>;
+	/** Atomically replace the expected plan revision and append its adaptation audit; false means duplicate audit. */
+	saveAdapted(
+		plan: Plan,
+		audit: PlanAdaptedAuditEntry,
+		expectedRevision: number
+	): Promise<Result<boolean>>;
 	listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>>;
+}
+
+export interface AdaptationEvidenceReader {
+	get(from: number, through: number): Promise<Result<AdaptationEvidence>>;
 }
 
 export interface RecordingReader {

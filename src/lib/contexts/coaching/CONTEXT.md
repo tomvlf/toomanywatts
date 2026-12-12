@@ -88,25 +88,55 @@ No workout steps or foreign aggregates are stored in a plan.
   after audit persistence succeeds. The concrete Analysis query and Riding
   `SessionSaved` producer still need their own implementations.
 
+### Implemented use case: AdaptAfterMissedSessions
+
+- Accepts only explicitly confirmed missed-session IDs; absence of a recording
+  is never taken as proof that a session was missed. Linked recordings update
+  planned sessions to completed, and confirmed misses remain visible in the
+  plan without make-up load.
+- Stores original weekday availability and optional explicit Z1-Z2/Z4+ target
+  percentages with the plan. No periodization model is assumed to imply a zone
+  distribution.
+- Reads adaptation measurements through the Analysis application query
+  contract: recording timestamp, plan-session association, duration, TSS, zone
+  minutes, session-RPE, Hooper wellness values (1-7 scale) and independent
+  recording/wellness coverage flags. Its production query is not implemented yet; incomplete
+  coverage or null measurements make the relevant guardrail unavailable rather
+  than zero.
+- Evaluates the seven Domestique thresholds when the required inputs exist:
+  yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
+  TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
+  and unavailable rules are both persisted in the adaptation audit.
+- Guardrail reductions use an existing easy workout ID that fits the original
+  session and known load, or withhold the hard session. No new sessions are
+  added or moved. Missed/short/over sessions never create make-up load;
+  remaining hard sessions keep two-day spacing and the existing taper is only
+  maintained or reduced. Foster monotony over 14 daily loads shares the 15%
+  next-microcycle reduction with the weekly-load-spike rule when both fire.
+- Saves the new plan revision and audit atomically using an expected revision;
+  emits `PlanAdapted` only after a successful save. Repeated identical requests
+  are idempotent. The command is not yet registered in production composition.
+- These software thresholds are screening heuristics, not validated injury
+  predictions, medical advice or an assessment of an individual's readiness.
+
 ### Deferred integration and later use cases
 
-This branch implements **GeneratePlan, GetTodaysSession and ReviewSession**.
-`AdaptAfterMissedSessions` and `EstimateCapacity`, the planned/actual loop and
-the seven domestique guardrails belong to subsequent
-use-case branches. No SessionSaved/FitnessUpdated subscription is registered in
-the production composition; ReviewSession exposes the subscription for a
-future local registration.
+This branch implements **GeneratePlan, GetTodaysSession, ReviewSession and
+AdaptAfterMissedSessions**. `EstimateCapacity` remains for a later use-case
+branch. No SessionSaved/FitnessUpdated subscription or adaptation command is
+registered in the production composition; ReviewSession exposes its
+subscription for a future local registration.
 
 Strict editing scope prevents changing `/coach`, the shared composition root,
 persistence ports/schema/migrations, the shared glossary or coverage floors.
-The ReviewSession branch adds only the public Analysis DTO/query and Riding
-event fields needed to carry explicit plan association and read actual duration
-and TSS; concrete producers and query implementation remain pending. Therefore:
+The ReviewSession and adaptation branches add only public Analysis DTO/query
+contracts and Riding event fields needed for explicit plan association,
+recording metrics and wellness evidence. Concrete producers and query
+implementations remain pending. Therefore:
 
-- Production repository/catalog bindings and the concrete read-only analysis
-  query are pending. The ReviewSession ACL consumes only the public application
-  query contract; never call a foreign use case or use a sibling's internals to
-  bypass it.
+- Production repository/catalog bindings and concrete read-only Analysis
+  queries are pending. The ACLs consume only public application query contracts;
+  never call a foreign use case or use a sibling's internals to bypass them.
 - Persist plans in `coaching.plan` and audits in `coaching.audit` in the single
   `tmw` database once a coordinated persistence PR supplies an atomic storage
   port and an appended `coaching-NNN` migration. No second database or

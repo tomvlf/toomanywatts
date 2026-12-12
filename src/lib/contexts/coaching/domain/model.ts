@@ -6,6 +6,10 @@ export type VolumeTier = 'low' | 'medium' | 'high';
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
 export type GoalEvent = Readonly<{ id: ID; name: string; date: string; priority: 'A' | 'B' | 'C' }>;
 export type Availability = Readonly<{ weekday: number; minutes: number }>;
+export type PolarizationTargets = Readonly<{
+	z1z2Percent: number;
+	z4plusPercent: number;
+}>;
 
 export type PlanningEvidence = Readonly<{
 	asOf: string | null;
@@ -33,11 +37,13 @@ export type GeneratePlanInput = Readonly<{
 	volumeTier: VolumeTier;
 	periodization: Periodization;
 	evidence: PlanningEvidence;
+	polarizationTargets?: PolarizationTargets | null;
 }>;
 
 export type PlannedSession = Readonly<{
 	id: ID;
 	date: string;
+	status: 'planned' | 'completed' | 'missed' | 'withheld';
 	phase: Phase;
 	workoutId: ID;
 	minutes: number;
@@ -69,6 +75,8 @@ export type Plan = Readonly<{
 	phase: Phase;
 	periodization: Periodization;
 	volumeTier: VolumeTier;
+	availability: readonly Availability[];
+	polarizationTargets: PolarizationTargets | null;
 	evidence: PlanningEvidence;
 	confidence: 'low' | 'medium';
 	weeks: readonly PlanWeek[];
@@ -110,6 +118,34 @@ export type SessionReview = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+export type AdaptationRecording = Readonly<{
+	id: ID;
+	recordedAt: number;
+	plannedSessionId: ID | null;
+	durationMinutes: number | null;
+	tss: number | null;
+	zoneMinutesTotal: number | null;
+	z1z2Minutes: number | null;
+	z4plusMinutes: number | null;
+	z5plusMinutes: number | null;
+	sessionRpe: number | null;
+}>;
+
+export type WellnessCheckIn = Readonly<{
+	at: number;
+	sleep: number | null;
+	fatigue: number | null;
+	stress: number | null;
+	soreness: number | null;
+}>;
+
+export type AdaptationEvidence = Readonly<{
+	recordings: readonly AdaptationRecording[];
+	wellness: readonly WellnessCheckIn[];
+	recordingsComplete: boolean;
+	wellnessComplete: boolean;
+}>;
+
 type AuditEntryBase = Readonly<{
 	id: ID;
 	planId: ID;
@@ -122,5 +158,17 @@ type AuditEntryBase = Readonly<{
 export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
 export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
 export type SessionReviewAuditEntry = SessionReview & Readonly<{ kind: 'session-reviewed' }>;
+export type PlanAdaptedAuditEntry = AuditEntryBase &
+	Readonly<{
+		kind: 'plan-adapted';
+		fromRevision: number;
+		toRevision: number;
+		missedSessionIds: readonly ID[];
+		changedSessionIds: readonly ID[];
+		unavailableRules: readonly AppliedRule[];
+	}>;
 export type AuditEntry =
-	PlanGeneratedAuditEntry | CoachDecisionAuditEntry | SessionReviewAuditEntry;
+	| PlanGeneratedAuditEntry
+	| CoachDecisionAuditEntry
+	| SessionReviewAuditEntry
+	| PlanAdaptedAuditEntry;
