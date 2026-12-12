@@ -5,8 +5,13 @@ import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
+/**
+ * Persist coaching plans alongside their audit trail. Plan changes and their
+ * explanations share a transaction so readers never see one without the other.
+ */
 export function planRepository(): PlanRepository {
 	return {
+		/** Return null for a missing plan, reserving failed Results for storage errors. */
 		async get(id) {
 			try {
 				return ok((await withTrainingDB((db) => db.get('coaching.plan', id))) ?? null);
@@ -14,6 +19,7 @@ export function planRepository(): PlanRepository {
 				return storageError('Reading a plan', error);
 			}
 		},
+		/** Read the newest generated plan from the end of the time index without loading all plans. */
 		async getLatest() {
 			try {
 				const plan = await withTrainingDB(async (db) => {
@@ -28,6 +34,7 @@ export function planRepository(): PlanRepository {
 				return storageError('Reading the latest plan', error);
 			}
 		},
+		/** Insert a new plan and its matching audit entry; duplicate IDs are generation conflicts. */
 		async saveGenerated(plan, audit) {
 			if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
 			try {
@@ -36,6 +43,7 @@ export function planRepository(): PlanRepository {
 						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
 						const plans = tx.objectStore('coaching.plan');
 						const audits = tx.objectStore('coaching.audit');
+						/** Check both keys before issuing either insert so a conflict leaves both stores intact. */
 						const write = async (): Promise<Result<void>> => {
 							if ((await plans.getKey(plan.id)) !== undefined)
 								return err(`Plan ${plan.id} already exists.`);
@@ -44,6 +52,7 @@ export function planRepository(): PlanRepository {
 							await Promise.all([plans.add(plan), audits.add(audit)]);
 							return ok(undefined);
 						};
+						// Explicitly abort thrown failures and wait for commit even if both requests succeeded.
 						const [result] = await Promise.all([
 							write().catch((error: unknown) => {
 								abortTransaction(tx);
@@ -58,8 +67,14 @@ export function planRepository(): PlanRepository {
 				return storageError('Saving a plan and its audit entry', error);
 			}
 		},
+		/** Add a decision to an existing plan without advancing its revision. */
 		recordDecision: (audit) => appendAudit(audit, 'Recording a coach decision'),
+		/** Record a completed review once, returning false on replay of its audit ID. */
 		recordSessionReview: (audit) => appendAudit(audit, 'Recording a session review'),
+		/**
+		 * Save an adaptation against the revision used to compute it. The audit may
+		 * document an unchanged revision or a single step forward, never a skipped revision.
+		 */
 		async saveAdapted(plan, audit, expectedRevision) {
 			if (
 				audit.planId !== plan.id ||
@@ -74,9 +89,11 @@ export function planRepository(): PlanRepository {
 						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
 						const plans = tx.objectStore('coaching.plan');
 						const audits = tx.objectStore('coaching.audit');
+						/** Check the stored revision inside the write transaction to catch stale adaptations. */
 						const write = async (): Promise<Result<boolean>> => {
 							const current = await plans.get(plan.id);
 							if (!current) return err(`Plan ${plan.id} does not exist.`);
+							// Recognize a replay before treating its already-advanced revision as stale.
 							if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
 							if (current.revision !== expectedRevision)
 								return err(`Plan ${plan.id} changed before adaptation could be saved.`);
@@ -97,6 +114,7 @@ export function planRepository(): PlanRepository {
 				return storageError('Saving an adapted plan and its audit entry', error);
 			}
 		},
+		/** Read one plan's history in chronological order with a stable tie-breaker. */
 		async listAudit(planId) {
 			try {
 				const entries = await withTrainingDB((db) =>
@@ -112,6 +130,10 @@ export function planRepository(): PlanRepository {
 	};
 }
 
+/**
+ * Append a standalone decision or review only if its plan exists. Return false
+ * for an already-recorded ID, distinct from a missing plan or failed transaction.
+ */
 async function appendAudit(audit: AuditEntry, action: string): Promise<Result<boolean>> {
 	try {
 		return await withStorageWrite(() =>
@@ -119,6 +141,7 @@ async function appendAudit(audit: AuditEntry, action: string): Promise<Result<bo
 				const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
 				const plans = tx.objectStore('coaching.plan');
 				const audits = tx.objectStore('coaching.audit');
+				/** Check the parent and the idempotency key in the same scope as the insert. */
 				const write = async (): Promise<Result<boolean>> => {
 					if ((await plans.getKey(audit.planId)) === undefined)
 						return err(`Plan ${audit.planId} does not exist.`);
@@ -141,6 +164,7 @@ async function appendAudit(audit: AuditEntry, action: string): Promise<Result<bo
 	}
 }
 
+/** Break equal audit timestamps by ID without depending on the viewer's locale. */
 function compareIds(left: string, right: string): number {
 	return left < right ? -1 : left > right ? 1 : 0;
 }

@@ -15,6 +15,7 @@ type SnapshotObjectStore = Pick<
 	'add' | 'delete' | 'getAll'
 >;
 
+/** Collect store-keyed rows for export or recovery using the caller's single read transaction. */
 export async function readAggregateRows(
 	names: readonly AggregateStore[],
 	read: (name: AggregateStore) => Promise<readonly unknown[]>
@@ -24,10 +25,16 @@ export async function readAggregateRows(
 	);
 }
 
+/**
+ * Prepare a compressed checkpoint without writing it. Callers can therefore
+ * include it in a later restore, erase or version-change transaction without
+ * waiting on worker computation inside that transaction.
+ */
 export async function captureSnapshot(
 	db: IDBPDatabase<Schema>,
 	at: string,
 	reason: Snapshot['reason'],
+	/** Hand the collected rows to the codec after the read transaction completes. */
 	encode: (input: SnapshotSource) => Promise<Snapshot> = (input) =>
 		runCodec({ operation: 'snapshot', input })
 ) {
@@ -44,10 +51,15 @@ export async function captureSnapshot(
 	return encode({ data, at, reason });
 }
 
+/** Order ISO timestamp strings descending and break ties by ID for repeatable retention. */
 export function newestFirst(a: Snapshot, b: Snapshot) {
 	return b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
 }
 
+/**
+ * Always keep the incoming checkpoint. Trim older existing copies in the caller's
+ * transaction so a failed insert cannot leave history partially pruned.
+ */
 export async function addBoundedSnapshot(store: SnapshotObjectStore, snapshot: Snapshot) {
 	const discard = (await store.getAll()).sort(newestFirst).slice(snapshotLimit - 1);
 	await Promise.all([store.add(snapshot), ...discard.map(({ id }) => store.delete(id))]);

@@ -35,6 +35,7 @@
 	let rows = $state<ConnectionDto[]>([]);
 	let saved = $state<SavedDevice[]>([]);
 	let chosen = $state<Protocol>('simulator');
+	// Controls span all connected rows; the type picker only chooses which protocol to scan next.
 	const supported = $derived(
 		modes.filter((mode) =>
 			rows.some((row) => row.state === 'connected' && row.capabilities?.[mode])
@@ -42,11 +43,13 @@
 	);
 	let selectedMode = $state<ControlMode>('erg');
 	const mode = $derived(supported.includes(selectedMode) ? selectedMode : (supported[0] ?? 'erg'));
+	// Other modes start blank so switching units cannot carry a watt target into a speed command.
 	let value = $derived<number | undefined>(mode === 'erg' ? 200 : undefined);
 	let message = $state('');
 	let busy = $state(false);
 
 	onMount(() => {
+		/** Placeholder until the lazy devices module provides the live status unsubscribe. */
 		let stop = () => {};
 		void devices().then(async (app) => {
 			protocols = app.protocols;
@@ -55,6 +58,7 @@
 		});
 		return () => stop();
 	});
+	/** Disable conflicting actions while a use case runs; expected failures arrive as Results. */
 	async function run(task: () => Promise<{ ok: boolean; error?: string }>, done = '') {
 		busy = true;
 		message = '';
@@ -62,6 +66,7 @@
 		message = result.ok ? done : (result.error ?? 'Failed.');
 		busy = false;
 	}
+	/** Open the picker from the rider's click, then connect the first selection and refresh history. */
 	const connect = () =>
 		run(async () => {
 			const app = await devices();
@@ -71,8 +76,10 @@
 			saved = await app.status.saved();
 			return result;
 		});
+	/** End just the selected protocol's session, leaving its saved entry available. */
 	const disconnect = (protocol: Protocol) =>
 		run(async () => (await devices()).disconnect(protocol), 'Disconnected.');
+	/** Capture the mode and target together so the confirmation reflects the submitted units. */
 	function apply() {
 		const target = value;
 		const selected = mode;
@@ -82,6 +89,7 @@
 			`Sent ${target} ${units[selected]}.`
 		);
 	}
+	/** Refresh the known-device list after removal; live rows come from a separate subscription. */
 	async function forget(id: string) {
 		const app = await devices();
 		await app.forget(id);

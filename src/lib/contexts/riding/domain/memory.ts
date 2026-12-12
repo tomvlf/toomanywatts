@@ -6,6 +6,7 @@ import { sportId } from '$lib/shared-kernel/sports';
 export class MemoryRideSessionRepository implements RideSessionRepository {
 	private sessions = new Map<string, RideSession>();
 
+	/** Mirror write-once storage in use-case tests, including the distinction between retries and edits. */
 	async save(session: RideSession): Promise<Result<void>> {
 		const existing = this.sessions.get(session.id);
 		if (existing) {
@@ -18,6 +19,7 @@ export class MemoryRideSessionRepository implements RideSessionRepository {
 	}
 }
 
+/** Compare links and execution details after normalizing legacy sport omissions. */
 function sameSession(left: RideSession, right: RideSession): boolean {
 	return (
 		left.id === right.id &&

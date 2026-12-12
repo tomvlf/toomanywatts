@@ -23,7 +23,12 @@ import { trackRepository } from './contexts/persistence/infrastructure/repositor
 import { sportId } from './shared-kernel/sports';
 import { err, type Result } from './shared-kernel/types';
 import type { Heatmap } from './contexts/analysis/application/dto';
+/** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
+/**
+ * Project local tracks for one sport on demand. The page receives a bounded density grid,
+ * not the individual routes; the worker belongs to this request even when decoding fails.
+ */
 export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 	try {
 		const tracks = (await trackRepository().list()).filter(
@@ -37,6 +42,7 @@ export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 			return await new Promise<Result<Heatmap>>((resolve) => {
 				worker.onmessage = ({ data }: MessageEvent<Result<Heatmap>>) => resolve(data);
 				worker.onerror = worker.onmessageerror = () => resolve(err('The terrain worker failed.'));
+				// A gap prevents the terrain scan from inventing a climb between separate outings.
 				worker.postMessage({ sport, points: tracks.flatMap((track) => [...track.points, null]) });
 			});
 		} finally {
@@ -46,25 +52,42 @@ export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 		return err(`Cannot load tracks: ${String(reason)}`);
 	}
 }
+/** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
+/** Expose advisory text streaming without giving the chat panel any repository writes. */
 export const send = SendMessage(gateway);
 import type { ClockPort } from './shared-kernel/types';
+/** Registration surface for context modules. Pages consume bound operations, not this container. */
 export interface Container {
 	store: ReturnType<typeof workoutStore>;
+	/** Workouts decorates the generic store with its own seeding and append rules. */
 	bindWorkouts(repo: WorkoutRepository): void;
+	/** Provide the durable plan and audit history used by Coaching. */
 	bindPlanRepository(repo: PlanRepository): void;
+	/** Supply the use case that combines the persisted plan with today's decision. */
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
+	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
+	/** Define the review and adaptation projections that may cross into Coaching. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
+	/** Supply storage for session identities, distinct from the recording reader. */
 	bindRideSessionRepository(repo: RideSessionRepository): void;
+	/** Register the producer of SessionSaved without subscribing to it. */
 	bindSaveSession(factory: typeof SaveSession): void;
+	/** Register the post-save consumer; composition attaches it once per application. */
 	bindReviewSession(factory: typeof ReviewSession): void;
 	bus: EventBus;
 	clock: ClockPort;
 }
+/** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
+/**
+ * Discover context entry points, then connect their repositories and use cases. Registration
+ * order is not a dependency order: only assemble cross-context flows after every module ran.
+ */
 async function compose() {
 	const modules = import.meta.glob<{ register(c: Container): void }>('./contexts/*/module.ts');
+	// Optional only during registration. A missing provider must fail startup, not look like no data.
 	const bindings: {
 		repo?: WorkoutRepository;
 		planRepository?: PlanRepository;
@@ -79,27 +102,35 @@ async function compose() {
 		bus,
 		clock: { now: Date.now },
 		store: workoutStore(),
+		/** Share the seeded library between list, detail and editor operations. */
 		bindWorkouts(repo) {
 			bindings.repo = repo;
 		},
+		/** Keep the overview and post-session reviews on the same plan history. */
 		bindPlanRepository(repo) {
 			bindings.planRepository = repo;
 		},
+		/** Defer today's decision until the plan reader and application clock are available. */
 		bindCoachOverview(factory) {
 			bindings.coachOverview = factory;
 		},
+		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
 			bindings.recordingRepository = repo;
 		},
+		/** Let Analysis define what Coaching can read rather than handing it raw recordings. */
 		bindAnalysisRecordingQueries(queries) {
 			bindings.analysisRecordingQueries = queries;
 		},
+		/** Provide the immutable session store for the standalone save use case. */
 		bindRideSessionRepository(repo) {
 			bindings.rideSessionRepository = repo;
 		},
+		/** Keep save validation and event publication in Riding, independent of IndexedDB. */
 		bindSaveSession(factory) {
 			bindings.saveSession = factory;
 		},
+		/** Collect the subscriber factory without attaching it to a partially built application. */
 		bindReviewSession(factory) {
 			bindings.reviewSession = factory;
 		}
@@ -114,6 +145,7 @@ async function compose() {
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
+	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
 	bindings.reviewSession(
 		bindings.planRepository,
 		analysisRecordingReader(
@@ -140,9 +172,12 @@ async function compose() {
 		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus)
 	};
 }
+// Cache the in-flight promise, not just its result: parallel route loads must not subscribe twice.
 let ready: ReturnType<typeof compose> | undefined;
+/** Resolve the page-facing operations once per loaded SPA. */
 export const application = () => (ready ??= compose());
 let deviceApp: Promise<DevicesApp> | undefined;
+/** Settings and the cockpit share one set of connections, loaded only when needed. */
 export const devices = () =>
 	(deviceApp ??= import('./contexts/devices/module').then((mod) =>
 		mod.devices({ bus, store: recordStore('devices.saved') })

@@ -4,13 +4,18 @@ import type { Fix, TrackPoint } from './model';
 
 export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly Fix[] };
 
-/** Reuse this accumulator across batches. Gaps break the grade baseline and stop timer. */
+/**
+ * Create one accumulator per outdoor session. Batch boundaries preserve the pause timer
+ * and elevation baseline; a long gap between fixes breaks both, even within one batch.
+ */
 export function tracker() {
 	let previous: Fix | undefined;
 	let belowSince: number | undefined;
 	let paused = false;
+	// Cumulative metres let us move the grade baseline without summing the path for every fix.
 	const elevations: { height: number; distance: number }[] = [];
 	let distance = 0;
+	/** Enrich chronological fixes before Riding decides which seconds to keep for analysis. */
 	return ({ sport, registry, fixes }: TrackRequest): Result<TrackPoint[]> => {
 		const found = getSport(sport, registry);
 		if (!found.ok) return found;
@@ -30,9 +35,11 @@ export function tracker() {
 				elevations.length = 0;
 			}
 			const metres = previous ? separation(previous, fix) : null;
+			// Sensor or GPS speed takes precedence. Derive speed only from a usable pair of fixes.
 			const speed =
 				fix.speedMps ??
 				(previous && metres !== null ? (1000 * metres) / (fix.at - previous.at) : null);
+			// Unknown speed cannot prove a stop. Count elapsed milliseconds, not GPS packets.
 			if (speed === null) belowSince = undefined;
 			else if (speed < found.value.autoPauseSpeed) {
 				belowSince ??= fix.at;
@@ -46,6 +53,8 @@ export function tracker() {
 			else {
 				distance += metres ?? 0;
 				elevations.push({ height: fix.elevation, distance });
+				// Bound memory even when stationary. Use 10-30 m of travel to reduce altitude
+				// noise; with less evidence report unknown grade, never an assumed flat road.
 				while (elevations.length > 60 || distance - elevations[0].distance > 30)
 					elevations.shift();
 				const span = distance - elevations[0].distance;
@@ -58,6 +67,7 @@ export function tracker() {
 	};
 }
 
+/** Haversine surface distance in metres. Elevation belongs in the numerator of grade only. */
 function separation(a: Fix, b: Fix) {
 	const rad = Math.PI / 180;
 	const h =

@@ -14,15 +14,22 @@ export type MetricKind =
 	| 'climbs'
 	| 'segments';
 export type LoadStrategy = 'powerTSS' | 'rTSS' | 'hrTSS' | 'sTSS' | 'none';
+/**
+ * Common contract for the editor, live controls, workers and progress views. Keep this
+ * data-only: a worker receives a structured clone, not functions or registry identity.
+ */
 export interface SportDescriptor {
 	readonly id: SportId;
 	readonly label: string;
 	readonly indoorControl: readonly IndoorControl[];
 	readonly outdoorSensors: readonly OutdoorSensor[];
+	/** Unsupported metrics are omitted from results and views, not displayed as zero. */
 	readonly metrics: readonly MetricKind[];
+	/** Entry point into the load fallback chain, not necessarily the method used on a given day. */
 	readonly load: LoadStrategy;
 	/** Metres per second. */
 	readonly autoPauseSpeed: number;
+	/** Primary intensity; raw speed and interval targets retain their own measurement units. */
 	readonly unit: 'watts' | 'pace';
 	readonly acceptsZwo?: boolean;
 }
@@ -36,6 +43,7 @@ export function sportId(id?: SportId): SportId {
 	return id === 'Run' ? 'run' : id;
 }
 
+/** Snapshot nested lists too: freezing the descriptor alone would leave caller-owned arrays live. */
 function descriptor(value: SportDescriptor): SportDescriptor {
 	return Object.freeze({
 		...value,
@@ -45,6 +53,7 @@ function descriptor(value: SportDescriptor): SportDescriptor {
 	});
 }
 
+/** Built-ins shared by default across the browser and worker entry points. Keys match stored IDs. */
 export const SPORTS: SportRegistry = Object.freeze({
 	ride: descriptor({
 		id: 'ride',
@@ -71,6 +80,7 @@ export const SPORTS: SportRegistry = Object.freeze({
 
 /** Compose once, then pass the same serializable registry to workers and application services. */
 export function registerSports(...additional: SportDescriptor[]): Result<SportRegistry> {
+	// Extend a private copy so failed registration cannot partially change any running session.
 	const registry = new Map(Object.entries(SPORTS));
 	for (const entry of additional) {
 		if (!entry.id.trim() || entry.id.trim() !== entry.id || !entry.label.trim())
@@ -83,6 +93,10 @@ export function registerSports(...additional: SportDescriptor[]): Result<SportRe
 	return ok(Object.freeze(Object.fromEntries(registry)));
 }
 
+/**
+ * Resolve a stored selection before executing sport-specific behavior. IDs from newer
+ * backups can be preserved without executing them under another sport's rules.
+ */
 export function getSport(id: SportId, registry: SportRegistry = SPORTS): Result<SportDescriptor> {
 	const key = sportId(id);
 	return Object.hasOwn(registry, key) && registry[key].id === key

@@ -6,6 +6,7 @@ export type StepTarget =
 	| Readonly<{ kind: 'pace'; min: number; max: number }> // seconds per kilometre
 	| Readonly<{ kind: 'hr'; min: number; max: number }>; // beats per minute
 
+/** Native absolute targets and legacy threshold percentages are mutually exclusive. */
 export type WorkoutStep =
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never }>
 	| Readonly<{ minutes: number; percent: number; target?: never }>;
@@ -16,6 +17,8 @@ export type Workout = Readonly<{
 	sport: SportId;
 	steps: readonly WorkoutStep[];
 }>;
+// The repository seeds by ID, never by translated name. Keep these historical identifiers
+// and sport spellings stable so a new installation and an upgraded library share links.
 export const builtins: readonly Workout[] = [
 	{
 		id: 'cadence',

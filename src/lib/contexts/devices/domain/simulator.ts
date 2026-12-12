@@ -22,18 +22,21 @@ export type RideScript = (elapsedMs: number) => {
 	cadence: number | null;
 	hr: number | null;
 };
+/** Running output at elapsed session time: km/h, steps/min and bpm, never cycling power. */
 export type RunScript = (elapsedMs: number) => {
 	speed: number | null;
 	cadence: number | null;
 	hr: number | null;
 };
 
+/** Default pace script: hold speed and cadence while heart rate rises for ten minutes. */
 const steadyRun: RunScript = (elapsed) => ({
 	speed: 12,
 	cadence: 170,
 	hr: Math.round(110 + 40 * Math.min(1, elapsed / 600_000))
 });
 
+/** Build a cycling script for a positive duration, holding the final watts and bpm after the ramp. */
 export const ramp =
 	({
 		from = 100,
@@ -54,6 +57,7 @@ export const ramp =
 /** Steady-state road speed in km/h for an 80 kg rider, solved by bisection. */
 export function speedFromPower(watts: number, grade = 0) {
 	if (watts <= 0) return 0;
+	/** Watts needed at v m/s to balance rolling resistance, signed grade (%) and air drag. */
 	const resist = (v: number) =>
 		(0.004 * 80 * 9.81 + 80 * 9.81 * (grade / 100) + 0.5 * 1.225 * 0.32 * v * v) * v;
 	let low = 0;
@@ -93,8 +97,11 @@ export function SimulatedTrainerGateway({
 	intervalMs?: number;
 	device?: DeviceInfo;
 }): DeviceGateway & {
+	/** Trigger the same unsolicited loss callback that real transports deliver. */
 	drop(reason?: string): void;
+	/** Configure transient connection errors for deterministic retry tests. */
 	failConnects(count: number, reason?: string): void;
+	/** Set a persistent command error or clear it with null. */
 	reject(reason: string | null): void;
 	readonly target: ControlTarget | null;
 	readonly connected: boolean;
@@ -106,6 +113,7 @@ export function SimulatedTrainerGateway({
 		{ erg: true, resistance: true, slope: true, speed: true, incline: true },
 		{ power: true, cadence: true, speed: true, hr: true }
 	);
+	/** Project the full simulated hardware onto a sport without changing the running script. */
 	const forSport = (id: SportId) => capabilitiesFor(supported, id, registry);
 	const active = forSport(sport);
 	const samples = new Set<(sample: SensorSample) => void>();
@@ -113,11 +121,13 @@ export function SimulatedTrainerGateway({
 	let started = 0;
 	let stop: (() => void) | undefined;
 	let target: ControlTarget | null = null;
+	// An incline command replaces the latest target but must not erase the chosen belt speed.
 	let speedTarget: number | null = null;
 	let failures = 0;
 	let failure = 'Simulated trainer is out of range.';
 	let rejection: string | null = null;
 
+	/** Apply current controls to the elapsed script, preserving missing channels even in ERG mode. */
 	function sampleAt(now: number) {
 		const base = output(now - started);
 		if (pace) {
@@ -129,6 +139,7 @@ export function SimulatedTrainerGateway({
 			});
 		}
 		let power = 'power' in base ? base.power : null;
+		// Simulation conventions: 50% resistance is neutral and each positive grade point adds 30 W.
 		if (power !== null && target?.mode === 'erg') power = target.value;
 		else if (power !== null && target?.mode === 'resistance') power *= 0.5 + target.value / 100;
 		else if (power !== null && target?.mode === 'slope') power += 30 * target.value;
@@ -141,17 +152,20 @@ export function SimulatedTrainerGateway({
 			speed: power === null ? null : speedFromPower(power, grade)
 		});
 	}
+	/** Arm the next tick before dispatch so a listener can disconnect and cancel it immediately. */
 	function tick() {
 		const sample = sampleAt(clock.now());
 		stop = clock.after(intervalMs, tick);
 		for (const listener of samples) listener(sample);
 	}
+	/** Cancel sampling and clear commands on every link boundary, leaving subscriptions intact. */
 	function halt() {
 		stop?.();
 		stop = undefined;
 		speedTarget = null;
 		target = null;
 	}
+	/** Accept only connected, sport-supported and valid commands; failures leave prior targets intact. */
 	async function control(mode: ControlTarget['mode'], value: number): Promise<Result<void>> {
 		if (!stop) return err('Simulated trainer is not connected.');
 		if (!active[mode]) return err(`This device does not support ${mode} control.`);
@@ -164,9 +178,11 @@ export function SimulatedTrainerGateway({
 	}
 	return {
 		protocol: 'simulator',
+		/** Offer the configured virtual device without touching a browser permission API. */
 		async *scan() {
 			yield device;
 		},
+		/** Validate sport and identity, consume any scripted failure, then restart the sample clock. */
 		async connect(deviceId: ID) {
 			if (!descriptor.ok) return descriptor;
 			if (deviceId !== device.id) return err(`Unknown simulated device ${deviceId}.`);
@@ -179,38 +195,52 @@ export function SimulatedTrainerGateway({
 			stop = clock.after(intervalMs, tick);
 			return ok({ device, protocol: 'simulator' as const, capabilities: this.getCapabilities() });
 		},
+		/** Stop deliberately without invoking the link-loss listeners. */
 		async disconnect() {
 			halt();
 		},
+		/** Receive each scripted tick across reconnects until unsubscribed. */
 		onSample(listener) {
 			samples.add(listener);
 			return () => samples.delete(listener);
 		},
+		/** Register for injected drops and return a disposer for the session owner. */
 		onDisconnect(listener) {
 			drops.add(listener);
 			return () => drops.delete(listener);
 		},
+		/** Hold measured bike power at the requested watts on subsequent ticks. */
 		setErgTarget: (watts) => control('erg', watts),
+		/** Scale scripted cycling power by the requested resistance percentage. */
 		setResistance: (level) => control('resistance', level),
+		/** Apply signed percent grade to simulated load and road speed. */
 		setSlope: (grade) => control('slope', grade),
+		/** Override available running speed readings in km/h until changed or disconnected. */
 		setSpeedTarget: (kmh) => control('speed', kmh),
+		/** Record incline in percent; the running script does not model its physiological effects. */
 		setIncline: (percent) => control('incline', percent),
 		capabilitiesFor: forSport,
+		/** Report only the controls and telemetry allowed by the configured sport. */
 		getCapabilities: () => active,
+		/** Exercise the real reconnect policy by stopping output and reporting an unexpected loss. */
 		drop(reason = 'Simulated link loss.') {
 			halt();
 			for (const listener of drops) listener(reason);
 		},
+		/** Make the next count valid connection attempts fail to exercise backoff and recovery. */
 		failConnects(count, reason = failure) {
 			failures = count;
 			failure = reason;
 		},
+		/** Inject a command rejection until cleared with null, without interrupting telemetry. */
 		reject(reason) {
 			rejection = reason;
 		},
+		/** Expose the last accepted command for assertions, or null after teardown. */
 		get target() {
 			return target;
 		},
+		/** A scheduled sample marks an active simulated link. */
 		get connected() {
 			return stop !== undefined;
 		}

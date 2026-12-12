@@ -6,8 +6,14 @@ import type { Clock, PlanRepository } from '../../domain/ports';
 import { comparable, evidenceFor, supportedOn } from '../../domain/services/sport-load';
 import '../../domain/events';
 
+/** Pair a decision reason with the stable identifier shared by the UI and audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 
+/**
+ * Choose from this UTC day's outstanding sessions without editing the plan.
+ * The caller validates the timestamp. Session ID breaks ties independently
+ * of storage order; reconciled sessions can explain rest but cannot be reused.
+ */
 function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision {
 	const date = new Date(at).toISOString().slice(0, 10);
 	const scheduled = plan.weeks
@@ -17,6 +23,8 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 	const reconciled = plan.weeks
 		.flatMap((week) => week.sessions)
 		.filter((session) => session.date === date && session.status !== 'planned');
+	// Recheck freshness at recommendation time. One unsupported sport rules out
+	// all hard options today; on a rest day the primary history informs confidence.
 	const supportedEvidence = scheduled.length
 		? scheduled.every((session) => {
 				const evidence = evidenceFor(plan, sportId(session.sport));
@@ -81,6 +89,7 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 	}
 
 	const confidence = supportedEvidence ? plan.confidence : 'low';
+	// A changed plan merits a new decision even on the same UTC date.
 	const id = `${plan.id}:decision:${plan.revision}:${date}`;
 	return {
 		id,
@@ -94,6 +103,11 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 	};
 }
 
+/**
+ * Bind the overview's daily recommendation reader. Missing plans, bad clocks
+ * and audit failures are errors, not rest days. Only a newly stored decision
+ * triggers an event, including when several readers ask concurrently.
+ */
 export const GetTodaysSession =
 	(repo: PlanRepository, clock: Clock, bus: EventBus, registry?: SportRegistry) =>
 	async (planId: ID): Promise<Result<CoachDecision>> => {

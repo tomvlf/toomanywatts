@@ -6,11 +6,14 @@
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import { application, send } from '$lib/composition';
 
+	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
 	let overview: CoachOverviewDto | null = null;
 	let errorMessage = '';
 
+	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */
 	onMount(() => {
+		// The local read may finish after navigation; ignore its outcome once this view is gone.
 		let active = true;
 		void application()
 			.then((app) => app.coachOverview())

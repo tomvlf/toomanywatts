@@ -15,6 +15,7 @@ import {
 import { bleGateway, type BleDeps, type BleProfile, type Readings } from './ble-gateway';
 import { notify, uuid, type BleServer } from './web-bluetooth';
 
+/** Discover a SIG measurement characteristic and return the session's notification disposer. */
 const subscribe = async (
 	server: BleServer,
 	{ service, measurement }: { service: number; measurement: number },
@@ -40,6 +41,7 @@ export const heartRateProfile: BleProfile = {
 	kind: 'hr',
 	services: [uuid(GATT.heartRate.service)],
 	capabilities: capabilities({}, { hr: true }),
+	/** Stream valid strap readings in bpm; a malformed packet must not become a zero reading. */
 	async open(server, emit) {
 		const stop = await subscribe(server, GATT.heartRate, (bytes) => {
 			const hr = decodeHeartRate(bytes);
@@ -54,6 +56,7 @@ export const cadenceSpeedProfile: BleProfile = {
 	kind: 'csc',
 	services: [uuid(GATT.cadenceSpeed.service)],
 	capabilities: capabilities({}, { cadence: true, speed: true }),
+	/** Start fresh CSC counter baselines on each link; both event clocks tick at 1024 Hz. */
 	async open(server, emit, clock) {
 		const next = rates(clock, 1024);
 		const stop = await subscribe(server, GATT.cadenceSpeed, (bytes) => {
@@ -69,6 +72,7 @@ export const cyclingPowerProfile: BleProfile = {
 	kind: 'cps',
 	services: [uuid(GATT.cyclingPower.service)],
 	capabilities: capabilities({}, { power: true, cadence: true, speed: true }),
+	/** Emit watts immediately, adding optional rates using the CPS wheel clock of 2048 Hz. */
 	async open(server, emit, clock) {
 		const next = rates(clock, 2048);
 		const stop = await subscribe(server, GATT.cyclingPower, (bytes) => {
@@ -84,6 +88,7 @@ export const footpodProfile: BleProfile = {
 	kind: 'footpod',
 	services: [uuid(GATT.runningSpeedCadence.service)],
 	capabilities: capabilities({}, { cadence: true, speed: true }),
+	/** Forward footpod speed and steps/min directly; unlike cycling sensors RSC needs no deltas. */
 	async open(server, emit) {
 		const stop = await subscribe(server, GATT.runningSpeedCadence, (bytes) => {
 			const measurement = decodeRsc(bytes);
@@ -93,7 +98,11 @@ export const footpodProfile: BleProfile = {
 	}
 };
 
+/** Register a telemetry-only Heart Rate Service link in the device picker. */
 export const HeartRateGateway = (deps: BleDeps) => bleGateway(heartRateProfile, deps);
+/** Build one CSC link supporting wheel-only, crank-only or combined sensors. */
 export const CadenceSpeedGateway = (deps: BleDeps) => bleGateway(cadenceSpeedProfile, deps);
+/** Expose a standard cycling power meter without assuming proprietary trainer control. */
 export const CyclingPowerGateway = (deps: BleDeps) => bleGateway(cyclingPowerProfile, deps);
+/** Use the running measurement profile, not the cycling cadence counter decoder. */
 export const FootpodGateway = (deps: BleDeps) => bleGateway(footpodProfile, deps);

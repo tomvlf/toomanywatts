@@ -7,9 +7,11 @@ export type AnalysisRecordingQueries = Readonly<{
 }>;
 
 type AnalysisRegistrar = Readonly<{
+	/** Analysis needs permission to publish projections, not access to the rest of the container. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
 }>;
 
+/** Publish read-only query factories. Composition supplies storage and the Coaching adapter. */
 export function register(container: AnalysisRegistrar): void {
 	container.bindAnalysisRecordingQueries({
 		readRecordingForCoaching,

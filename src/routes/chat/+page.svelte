@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import { page } from '$app/state';
+	// A workout fragment is a selection hint only; the panel receives no workout data or attachment.
 	import { send } from '$lib/composition';
 </script>
 

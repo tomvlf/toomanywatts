@@ -9,6 +9,7 @@ export type {
 	Thresholds
 } from '../domain/model';
 
+/** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
@@ -17,6 +18,7 @@ export type RecordingReviewDto = Readonly<{
 	tss: number | null;
 }>;
 
+/** Adaptation also needs timing, zone exposure and perceived effort, but not the GPS trace. */
 export type CoachingAdaptationRecordingDto = Readonly<{
 	sport?: SportId;
 	loadMethod?: LoadStrategy;

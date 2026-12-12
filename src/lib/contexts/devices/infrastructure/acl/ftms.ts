@@ -13,6 +13,7 @@ export const FTMS = {
 	controlPoint: 0x2ad9
 } as const;
 
+/** Bike packet in km/h, rpm, metres, raw resistance level, watts, bpm and elapsed seconds. */
 export type IndoorBikeData = Readonly<{
 	speed: number | null;
 	cadence: number | null;
@@ -28,6 +29,7 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 	try {
 		const read = reader(data);
 		const flags = read.u16();
+		/** Test this packet's layout before consuming or skipping each optional field in order. */
 		const has = (bit: number) => (flags & (1 << bit)) !== 0;
 		const speed = has(0) ? null : read.u16() / 100;
 		if (has(1)) read.skip(2);
@@ -36,6 +38,7 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 		const distance = has(4) ? read.u24() : null;
 		const resistance = has(5) ? read.s16() : null;
 		const power = has(6) ? read.s16() : null;
+		// Average power and the energy block precede heart rate, even when not displayed.
 		if (has(7)) read.skip(2);
 		if (has(8)) read.skip(5);
 		const hr = has(9) ? read.u8() : null;
@@ -48,6 +51,7 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 	}
 }
 
+/** Belt speed in km/h, signed incline in percent, distance in metres, bpm and elapsed seconds. */
 export type TreadmillData = Readonly<{
 	speed: number | null;
 	incline: number | null;
@@ -61,6 +65,7 @@ export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
 	try {
 		const read = reader(data);
 		const flags = read.u16();
+		/** Interpret treadmill flags, including the inverted presence rule for speed at bit zero. */
 		const has = (bit: number) => (flags & (1 << bit)) !== 0;
 		const speed = has(0) ? null : read.u16() / 100;
 		if (has(1)) read.skip(2);
@@ -98,6 +103,7 @@ export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 		const read = reader(data);
 		const machine = read.u32();
 		const target = read.u32();
+		/** Test a bit in its own feature word: reading a metric never implies target support. */
 		const bit = (field: number, index: number) => (field & (1 << index)) !== 0;
 		return ok({
 			cadence: bit(machine, 1),
@@ -114,8 +120,10 @@ export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 	}
 }
 
+/** Inclusive limits and increment from min, all in the target's application units. */
 export type TargetRange = Readonly<{ min: number; max: number; inc: number }>;
 export type PowerRange = TargetRange;
+/** Decode signed watt bounds and an unsigned watt increment; the bike gateway checks bounds. */
 export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	try {
 		const read = reader(data);
@@ -125,6 +133,7 @@ export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	}
 }
 
+/** Scale belt limits and the unsigned step, rejecting truncation, reversed bounds or a zero step. */
 function treadmillRange(data: Uint8Array, signed: boolean, scale: number): Result<TargetRange> {
 	try {
 		const read = reader(data);
@@ -139,7 +148,9 @@ function treadmillRange(data: Uint8Array, signed: boolean, scale: number): Resul
 	}
 }
 
+/** Convert the supported unsigned speed range from hundredths of a km/h. */
 export const decodeSpeedRange = (data: Uint8Array) => treadmillRange(data, false, 100);
+/** Convert signed inclination bounds from tenths of a percent, preserving declines. */
 export const decodeInclineRange = (data: Uint8Array) => treadmillRange(data, true, 10);
 
 export const OP = {
@@ -153,13 +164,18 @@ export const OP = {
 	simulation: 0x11,
 	response: 0x80
 } as const;
+/** Ask for control-point ownership without starting the machine. */
 export const encodeRequestControl = () => bytes(OP.requestControl);
+/** Encode Start/Resume for bike setup only; treadmill sessions must never send it automatically. */
 export const encodeStart = () => bytes(OP.start);
+/** Pack an explicit, range-checked belt speed as unsigned hundredths of a km/h. */
 export const encodeSpeed = (kmh: number) => bytes(OP.speed, ...u16le(Math.round(kmh * 100)));
+/** Pack a validated treadmill incline as signed tenths of a percent. */
 export const encodeIncline = (percent: number) =>
 	bytes(OP.incline, ...s16le(Math.round(percent * 10)));
 /** Resistance level as one unsigned byte in percent, as v1 trainers accept (spec: 0.1 resolution). */
 export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
+/** Encode a nonnegative bike ERG target in whole watts. */
 export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));
 export type Simulation = Readonly<{ wind?: number; grade: number; crr?: number; cw?: number }>;
 /** Indoor Bike Simulation Parameters: wind 0.001 m/s, grade 0.01 %, crr 0.0001, cw 0.01 kg/m. */

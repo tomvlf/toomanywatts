@@ -17,6 +17,10 @@ import { captureSnapshot, readAggregateRows } from './snapshot-data';
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
 
+/**
+ * Read live rows, recovery copies and migration metadata in one consistent transaction.
+ * Refuse an unrecognized store rather than silently exporting an incomplete database.
+ */
 export async function readBackupSource(
 	exportedAt: string,
 	open = openTrainingDB
@@ -43,30 +47,44 @@ export async function readBackupSource(
 	}, open);
 }
 
+/**
+ * Connect Settings' file actions to IndexedDB and the codec worker. Injected
+ * picker and codec functions let tests exercise cancellation and rejected input.
+ */
 export function browserBackupStore({
 	open = openTrainingDB,
+	/** Move serialization, checksumming and compression off the UI thread. */
 	encode = (input) => runCodec({ operation: 'backup', input }),
 	save = fileSave,
+	/** Offer gzip files in the picker; the worker still checks the actual content. */
 	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
+	/** Resolve only after validation of the file and its embedded recovery copies. */
 	decode = (input) => runCodec({ operation: 'decode', input }),
 	capture = captureSnapshot
 }: {
 	open?: typeof openTrainingDB;
+	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
 	encode?: (source: BackupSource) => Promise<EncodedBackup>;
+	/** Hand the encoded response to the browser's save flow, which the user may cancel. */
 	save?: (
 		content: Response,
 		options: Parameters<typeof fileSave>[1]
 	) => ReturnType<typeof fileSave>;
+	/** Select the user's local file before reading any restore data. */
 	choose?: () => Promise<File>;
+	/** Validate the incoming bytes before they can reach the database replacement step. */
 	decode?: (bytes: Uint8Array<ArrayBuffer>) => Promise<RestoreData>;
 	capture?: typeof captureSnapshot;
 } = {}): BackupStore {
 	return {
+		/** Start saving from the click handler and distinguish file handles from download fallback. */
 		async exportBackup(exportedAt) {
 			try {
+				// Share one encoding between the response body and the size/count receipt.
 				const encoded = readBackupSource(exportedAt, open).then(encode);
 				const content = new Response(
 					new ReadableStream<Uint8Array<ArrayBuffer>>({
+						/** Let the picker receive a Response now and its single gzip chunk when ready. */
 						async start(controller) {
 							controller.enqueue((await encoded).bytes);
 							controller.close();
@@ -93,6 +111,10 @@ export function browserBackupStore({
 				return storageError('Backup export', error);
 			}
 		},
+		/**
+		 * Select and verify a backup before taking the write lock. Only then capture
+		 * current local data and replace the live stores and retained snapshot history.
+		 */
 		async importBackup(at) {
 			let file: File;
 			try {
@@ -103,6 +125,7 @@ export function browserBackupStore({
 				return storageError('Selecting a backup file', error);
 			}
 			try {
+				// Bound the file allocation here; the worker independently caps decompressed bytes.
 				if (file.size > backupSizeLimit) return err('Backup file exceeds the 64 MiB size limit.');
 				const data = await decode(new Uint8Array(await file.arrayBuffer()));
 				return await withStorageWrite(() =>

@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { AppliedRule } from '../model';
 
+// Protocol-specific fractions of sustained mean power are estimates, not measured thresholds.
 const FTP_METHODS = {
 	ramp: { seconds: 60, factor: 0.75 },
 	'ramp-lite': { seconds: 60, factor: 0.75 },
@@ -14,6 +15,7 @@ export type PowerEffort = Readonly<{
 	powerWatts: ReadonlyArray<number | null>;
 }>;
 
+/** A preview requires an explicit watt ceiling independent of the known reference FTP. */
 export type RampProtocolInput = Readonly<{
 	variant: 'ramp' | 'ramp-lite';
 	referenceFtpWatts: number | null;
@@ -26,8 +28,14 @@ export type WeeklyVolumeInput = Readonly<{
 	recentWeeklyMinutes: number | null;
 }>;
 
+/** Exclude unusable watt targets and minute requests before scaling or rounding. */
 const positive = (value: number): boolean => Number.isFinite(value) && value > 0;
 
+/**
+ * Estimate FTP for EstimateCapacity from the caller's isolated one-hertz effort.
+ * Return null unless a full interval yields positive rounded watts. Invalid
+ * methods, measurements and numerical overflow are errors, not missing effort.
+ */
 export function estimateFtp(effort: PowerEffort | null) {
 	if (effort === null) return ok(null);
 	if (!Object.hasOwn(FTP_METHODS, effort.method)) return err('Unknown FTP estimation method.');
@@ -37,6 +45,7 @@ export function estimateFtp(effort: PowerEffort | null) {
 	let best = 0;
 	for (let i = 0; i < effort.powerWatts.length; i++) {
 		const watts = effort.powerWatts[i];
+		// A gap breaks continuity; measured zero still participates in the rolling mean.
 		if (watts === null) {
 			sum = 0;
 			consecutive = 0;
@@ -44,6 +53,8 @@ export function estimateFtp(effort: PowerEffort | null) {
 		}
 		if (!Number.isFinite(watts) || watts < 0)
 			return err('Power samples must be finite non-negative watts or null.');
+		// Once full, the outgoing slot belongs to this uninterrupted run. All
+		// windows are equally long, so compare sums and divide just the best one.
 		if (consecutive >= seconds) sum -= effort.powerWatts[i - seconds]!;
 		sum += watts;
 		consecutive++;
@@ -61,6 +72,11 @@ type RampStep = Readonly<{
 	targetWatts: number;
 }>;
 
+/**
+ * Preview a bounded test without controlling a trainer. No request or no
+ * reference yields null; a supplied ceiling must allow both a warm-up and
+ * at least one effort, otherwise the preview fails rather than clipping steps.
+ */
 export function buildRampProtocol(
 	input: RampProtocolInput | null
 ): Result<readonly RampStep[] | null> {
@@ -71,6 +87,8 @@ export function buildRampProtocol(
 		return err('Ramp target ceiling and any supplied reference FTP must be positive finite watts.');
 	if (referenceFtpWatts === null) return ok(null);
 
+	// Progress by percentage points of the same reference, not compound increases
+	// on rounded watts. The scripted endpoint and both watt ceilings apply.
 	const increment = variant === 'ramp' ? 6 : 3;
 	const end = variant === 'ramp' ? 202 : 163;
 	const ceiling = Math.min(maxTargetWatts, 2000);
@@ -89,6 +107,11 @@ export function buildRampProtocol(
 	return ok(steps);
 }
 
+/**
+ * Explain the shortfall against calendar time separately from recent exposure.
+ * Only excess demand counts as a gap; missing history never implies zero
+ * training, and fitting either bound does not establish readiness.
+ */
 export function assessWeeklyVolume(input: WeeklyVolumeInput) {
 	const { requestedMinutes, availableMinutes, recentWeeklyMinutes } = input;
 	if (

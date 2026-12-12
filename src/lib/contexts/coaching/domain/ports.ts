@@ -15,6 +15,7 @@ export type { ClockPort } from '$lib/shared-kernel/types';
 export type Clock = ClockPort;
 
 export interface PlanRepository {
+	/** Read a saved revision by plan ID; null means absent, not a storage error. */
 	get(id: ID): Promise<Result<Plan | null>>;
 	/** Return the newest generated plan; break timestamp ties by descending ID. */
 	getLatest(): Promise<Result<Plan | null>>;
@@ -30,17 +31,21 @@ export interface PlanRepository {
 		audit: PlanAdaptedAuditEntry,
 		expectedRevision: number
 	): Promise<Result<boolean>>;
+	/** Return this plan's history across revisions for overview display and adaptation replay. */
 	listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>>;
 }
 
 export interface AdaptationEvidenceReader {
+	/** Request guardrail evidence between inclusive epoch timestamps (ms), including coverage flags. */
 	get(from: number, through: number): Promise<Result<AdaptationEvidence>>;
 }
 
 export interface RecordingReader {
+	/** Resolve a saved recording ID to review metrics; null means Analysis has no such recording. */
 	get(id: ID): Promise<Result<RecordingSummary | null>>;
 }
 
 export interface WorkoutCatalog {
+	/** Supply whole-workout candidates for scheduling and substitutions without exposing workout steps. */
 	list(): Promise<Result<readonly WorkoutReference[]>>;
 }

@@ -10,8 +10,13 @@ export type WorkoutDto = Workout & {
 	readonly targets: readonly string[];
 };
 
+/**
+ * Give the library, detail page and save response the same duration and target labels.
+ * Keep original sport IDs and intervals intact so displaying legacy records is not a migration.
+ */
 export function describeWorkout(workout: Workout, registry: SportRegistry = SPORTS): WorkoutDto {
 	const sport = getSport(workout.sport, registry);
+	/** Preserve relative targets without guessing a threshold. Uninterpretable steps stay visible. */
 	function label(step: WorkoutStep) {
 		if (!sport.ok) return '--';
 		if (step.percent !== undefined && !step.target && Number.isFinite(step.percent))

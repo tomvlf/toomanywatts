@@ -21,10 +21,12 @@ export const fecProfile: BleProfile = {
 		{ erg: true, resistance: true, slope: true },
 		{ power: true, cadence: true, speed: true, hr: true }
 	),
+	/** Bind separate tunnel characteristics; writes have no FE-C reply matcher or reply timeout. */
 	async open(server, emit, clock) {
 		const service = await server.getPrimaryService(FEC.service);
 		const channel = commandChannel(await service.getCharacteristic(FEC.write), clock);
 		const stop = await notify(await service.getCharacteristic(FEC.notify), (message) => {
+			// Ignore corrupt frames and unrelated ANT traffic rather than emitting an empty sample.
 			const page = unframe(message);
 			const readings = page?.ok ? decodePage(page.value) : undefined;
 			if (readings) emit(readings);
@@ -32,8 +34,11 @@ export const fecProfile: BleProfile = {
 		return ok({
 			capabilities: this.capabilities,
 			control: {
+				/** Send page 49 for constant power, accepting watts in application units. */
 				erg: (watts) => channel.send(encodeTargetPower(watts)),
+				/** Send basic resistance as page 48, independent of simulated road grade. */
 				resistance: (percent) => channel.send(encodeResistance(percent)),
+				/** Send signed grade on page 51 without overriding rolling resistance. */
 				slope: (grade) => channel.send(encodeTrackResistance(grade))
 			},
 			close: stop

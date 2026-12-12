@@ -32,11 +32,17 @@ import {
 
 declare const self: DedicatedWorkerGlobalScope;
 
+/** Produce the lowercase, zero-padded hex used for both payload and compressed-copy digests. */
 export async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 	return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * JSON.stringify replacer for stored rows. Omit credential fields and absent
+ * object properties, but reject values such as undefined array items or non-finite
+ * numbers that would silently turn into null. The receiver is the containing object.
+ */
 function jsonValue(this: object, key: string, value: unknown): unknown {
 	if (isCredentialField(key)) return undefined;
 	if (value === undefined && !Array.isArray(this)) return undefined;
@@ -47,6 +53,10 @@ function jsonValue(this: object, key: string, value: unknown): unknown {
 	throw new Error('A stored value cannot be represented in backup JSON.');
 }
 
+/**
+ * Build the v3 file shared by full exports and local checkpoints. Count all
+ * included rows and reject documents that exceed the reader's expanded byte limit.
+ */
 export async function encodeBackup(source: BackupSource): Promise<EncodedBackup> {
 	const stores = {
 		...source.stores,
@@ -60,6 +70,7 @@ export async function encodeBackup(source: BackupSource): Promise<EncodedBackup>
 		jsonValue
 	);
 	const utf8 = new TextEncoder();
+	// Hash the serialized payload in its original field order, excluding the checksum itself.
 	const checksum = await sha256(utf8.encode(payload));
 	const checked = utf8.encode(`${payload.slice(0, -1)},"checksum":"${checksum}"}`);
 	if (checked.byteLength > backupSizeLimit)
@@ -69,6 +80,7 @@ export async function encodeBackup(source: BackupSource): Promise<EncodedBackup>
 	return { bytes, records };
 }
 
+/** Keep snapshots self-contained and nonrecursive, with an extra digest over the gzip bytes. */
 export async function encodeSnapshot({ data, at, reason }: SnapshotSource): Promise<Snapshot> {
 	const { bytes } = await encodeBackup({
 		exportedAt: at,
@@ -77,6 +89,7 @@ export async function encodeSnapshot({ data, at, reason }: SnapshotSource): Prom
 	return { id: crypto.randomUUID(), at, reason, bytes, sha256: await sha256(bytes) };
 }
 
+/** Reject prohibited keys throughout the decoded JSON before schema parsing or row copying. */
 function rejectPrivateFields(value: unknown, depth = 0): void {
 	if (depth > 128) throw new Error('Backup contains data nested too deeply.');
 	if (Array.isArray(value)) {
@@ -91,11 +104,17 @@ function rejectPrivateFields(value: unknown, depth = 0): void {
 	}
 }
 
+/** Catch conflicting primary keys before import, including filenames in the migration log. */
 function checkUnique<T>(rows: T[], key: (row: T) => string, store: string) {
 	if (new Set(rows.map(key)).size !== rows.length)
 		throw new Error(`Backup has duplicate record IDs in ${store}.`);
 }
 
+/**
+ * Validate a gzip backup before the browser adapter opens a restore transaction.
+ * Nested documents are recovery copies: they may contain live records but no
+ * history or migration entries. Any invalid copy rejects the containing file.
+ */
 async function decodeDocument(
 	bytes: Uint8Array<ArrayBuffer>,
 	nested: boolean
@@ -115,6 +134,7 @@ async function decodeDocument(
 	if (!envelope.success) throw new Error('Backup does not match the version 3 format.');
 	const { checksum, ...payload } = envelope.data;
 	const { stores } = payload;
+	// Reject both unknown stores and omissions: replacement must cover the entire v3 manifest.
 	const names = new Set<string>(backupStores);
 	for (const name of Object.keys(stores)) {
 		if (!names.has(name)) throw new Error(`Backup contains unknown store: ${name}.`);
@@ -122,10 +142,12 @@ async function decodeDocument(
 	for (const name of names) {
 		if (!Object.hasOwn(stores, name)) throw new Error(`Backup is missing store: ${name}.`);
 	}
+	// Verify the file as exported before adding compatibility defaults to legacy rows.
 	const digest = await sha256(new TextEncoder().encode(JSON.stringify(payload)));
 	if (digest !== checksum) throw new Error('Backup checksum does not match its contents.');
 
 	const data: RestoreData['data'] = {};
+	// Only these top-level records default a missing sport. Preserve nonempty unfamiliar IDs.
 	const sportRows = [
 		'riding.sessions',
 		'analysis.recordings',
@@ -143,6 +165,7 @@ async function decodeDocument(
 		}
 		data[name] = rows.data;
 	}
+	// Check migration metadata for consistency but never replay it against the local schema.
 	const migrations = backupMigrations.safeParse(stores[migrationsStore]);
 	const snapshots = backupSnapshots.safeParse(stores[snapshotsStore]);
 	if (!migrations.success || !snapshots.success)
@@ -154,6 +177,7 @@ async function decodeDocument(
 	if (snapshots.data.length > snapshotLimit)
 		throw new Error(`Backup contains more than ${snapshotLimit} recovery snapshots.`);
 	const decodedSnapshots: Snapshot[] = [];
+	// Verify one copy at a time, retaining only its compressed bytes for IndexedDB.
 	for (const { bytes: encoded, ...snapshot } of snapshots.data) {
 		const content = decodeBackupBytes(encoded);
 		await decodeSnapshot({ ...snapshot, bytes: content });
@@ -162,8 +186,10 @@ async function decodeDocument(
 	return { data, snapshots: decodedSnapshots };
 }
 
+/** Read an external v3 backup, allowing one level of validated snapshot history. */
 export const decodeBackup = (bytes: Uint8Array<ArrayBuffer>) => decodeDocument(bytes, false);
 
+/** Check compressed bytes before decompression, then verify the inner payload as a snapshot. */
 export async function decodeSnapshot(snapshot: Snapshot) {
 	if ((await sha256(snapshot.bytes)) !== snapshot.sha256)
 		throw new Error('A recovery snapshot checksum does not match its contents.');
@@ -171,6 +197,7 @@ export async function decodeSnapshot(snapshot: Snapshot) {
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+	/** Dispatch one codec request and transfer binary outputs back without cloning their buffers. */
 	self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
 		try {
 			switch (data.operation) {

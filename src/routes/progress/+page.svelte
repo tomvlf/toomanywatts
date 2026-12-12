@@ -5,8 +5,10 @@
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
 	import PerformanceChart from '$lib/contexts/app-shell/ui/PerformanceChart.svelte';
+	// Start with the sport handed off by the activity page, then let the local picker drive queries.
 	let sport = $state(selectedSport.id);
 	let selected = $derived(getSport(sport));
+	/** Ask Analysis for history and method-specific load series together on each sport selection. */
 	async function progress(id: string) {
 		return (await application()).progress(id);
 	}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { loadLabel, sportLabel, type CoachDecision } from '../application/dto';
 
+	// Use the audited UTC date and selection together. A withheld session must not
+	// reappear through a separate calendar lookup in the browser's time zone.
 	let { decision }: { decision: CoachDecision } = $props();
 </script>
 

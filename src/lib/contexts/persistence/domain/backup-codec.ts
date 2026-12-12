@@ -1,6 +1,7 @@
 import type { AggregateStore, BackupStores, BackupV3, RestoreData, Snapshot } from './model';
 import { migrationsStore, snapshotsStore } from './model';
 
+/** IndexedDB rows before JSON conversion, including snapshots in their binary form. */
 export type BackupSource = {
 	exportedAt: string;
 	stores: Partial<Record<AggregateStore, readonly unknown[]>> & {
@@ -11,6 +12,7 @@ export type BackupSource = {
 
 export type BackupPayload = Omit<BackupV3, 'checksum'>;
 export type EncodedBackup = { bytes: Uint8Array<ArrayBuffer>; records: number };
+/** Only live data belongs in a checkpoint, so recovery history cannot grow recursively. */
 export type SnapshotSource = {
 	data: Omit<BackupSource['stores'], typeof snapshotsStore | typeof migrationsStore>;
 	at: string;
@@ -30,10 +32,15 @@ export type CodecOutputs = {
 	verifySnapshot: RestoreData;
 };
 export type CodecOperation = keyof Inputs;
+/** Pair each worker operation with its own input so binary and structured requests cannot mix. */
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {
 	[P in K]: { operation: P; input: Inputs[P] };
 }[K];
 
+/**
+ * Match known credential field names despite casing or separators. The worker
+ * omits these properties on export and refuses them on import; values are not scanned.
+ */
 export function isCredentialField(key: string) {
 	const compact = key.toLowerCase().replace(/[^a-z]/g, '');
 	return (

@@ -1,6 +1,10 @@
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Clock, SnapshotStore } from '../../domain/ports';
 
+/**
+ * Build the manual recovery action. Date the copy when requested and notify
+ * subscribers only after the store confirms that the snapshot was saved.
+ */
 export function CreateSnapshot(store: SnapshotStore, clock: Clock, bus: EventBus) {
 	return async () => {
 		const result = await store.create(new Date(clock.now()).toISOString(), 'manual');

@@ -12,6 +12,7 @@ import type {
 import { addDays, dateTimestamp } from './dates';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
+/** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
 export type AdaptivePlanInput = Readonly<{
 	plan: Plan;
 	at: number;
@@ -20,6 +21,7 @@ export type AdaptivePlanInput = Readonly<{
 	workouts: readonly WorkoutReference[];
 }>;
 
+/** Separate actions from unevaluable checks so the command can audit both and adjust confidence. */
 export type AdaptivePlanResult = Readonly<{
 	plan: Plan;
 	appliedRules: readonly AppliedRule[];
@@ -29,13 +31,22 @@ export type AdaptivePlanResult = Readonly<{
 }>;
 
 const DAY = 86_400_000;
+/** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
+/** Sum known values only; callers verify measurements cover the required period before aggregation. */
 const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
+/** Allow missing observations without admitting negative, infinite or nonnumeric measurements. */
 const within = (value: number | null): boolean =>
 	value === null || (Number.isFinite(value) && value >= 0);
+/** Match an already validated check-in timestamp to the plan's UTC calendar day. */
 const onDate = (timestamp: number, date: string): boolean =>
 	new Date(timestamp).toISOString().slice(0, 10) === date;
 
+/**
+ * Reject invalid snapshots and candidate metadata before changing any session.
+ * Incomplete coverage or a null measurement is not malformed evidence: the
+ * corresponding check can report why it could not run.
+ */
 function validate(input: AdaptivePlanInput): string | null {
 	if (!Number.isFinite(input.at) || !Number.isFinite(new Date(input.at).getTime()))
 		return 'Adaptation requires a valid clock timestamp.';
@@ -108,6 +119,11 @@ function validate(input: AdaptivePlanInput): string | null {
 	return null;
 }
 
+/**
+ * Sum one measure over inclusive millisecond bounds. Call only with complete
+ * recording coverage: an empty interval contributes zero, whereas even one
+ * missing or incompatible reading makes the interval total unknown.
+ */
 function sumRecordings(
 	recordings: readonly AdaptationRecording[],
 	from: number,
@@ -121,6 +137,11 @@ function sumRecordings(
 	return total(selected.map((recording) => select(recording)!));
 }
 
+/**
+ * Rebuild scheduled totals after status changes or substitutions. Completed
+ * sessions retain their prescribed values here; measured load belongs to
+ * the evidence comparisons. Keep missed and withheld rows for history only.
+ */
 function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): PlanWeek {
 	const scheduled = sessions.filter(
 		(session) => session.status === 'planned' || session.status === 'completed'
@@ -138,6 +159,12 @@ function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): P
 	};
 }
 
+/**
+ * Propose a revision for AdaptAfterMissedSessions without mutating the saved
+ * plan. Reconcile explicit links and misses, then let successive guardrails
+ * reduce work in place on the calendar. Contradictory associations fail the
+ * request; missing evidence never counts as confirmation of a missed session.
+ */
 export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> {
 	const invalid = validate(input);
 	if (invalid) return err(invalid);
@@ -147,6 +174,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const unavailableRules: AppliedRule[] = [];
 	const appliedRules: AppliedRule[] = [];
 	const missedSessionIds = [...input.confirmedMissedSessionIds].sort();
+	// Recordings outside this plan can still affect load checks. Only a matching
+	// session ID creates an association, and its sport must agree.
 	const knownSessions = new Map(
 		plan.weeks.flatMap((week) => week.sessions.map((session) => [session.id, session] as const))
 	);
@@ -167,6 +196,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			return err(`Session ${id} cannot be both recorded and confirmed missed.`);
 	}
 	const markedMissed = new Set(missedSessionIds);
+	// Several guardrails may touch the same prescription. Report its ID once.
 	const changed = new Set<ID>();
 	let weeks = plan.weeks.map((week) =>
 		recalculateWeek(
@@ -196,6 +226,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			)
 		);
 	}
+	// Compare against the original status so only newly reconciled sessions
+	// explain a duration mismatch. Neither short nor long rides shift future minutes.
 	for (const session of plan.weeks.flatMap((week) => week.sessions)) {
 		const recording = evidence.recordings.find(
 			(item) => item.plannedSessionId === session.id && session.status === 'planned'
@@ -227,7 +259,13 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			);
 	}
 
+	/** Read the current working schedule in plan order, including changes made by earlier rules. */
 	const flatSessions = (): PlannedSession[] => weeks.flatMap((week) => week.sessions);
+	/**
+	 * Downgrade one still-planned hard session without moving it or changing
+	 * its ID. Choose the longest fitting easy option or withhold the session.
+	 * Update working weeks and audit reasons; false means the ID was not eligible.
+	 */
 	const replaceHardSession = (sessionId: ID, ruleId: string, explanation: string): boolean => {
 		let found = false;
 		weeks = weeks.map((week) =>
@@ -241,6 +279,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 					)
 						return session;
 					found = true;
+					// A known prescription requires a comparable, no-higher estimate.
+					// A missing estimate stays unknown even if a replacement supplies one.
 					const easyWorkouts = workouts
 						.filter(
 							(workout) =>
@@ -276,6 +316,10 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		if (found) appliedRules.push(rule(ruleId, explanation));
 		return found;
 	};
+	/**
+	 * Apply a guardrail in candidate order, counting only actual downgrades or
+	 * withdrawals against its limit. Record the breach even if nothing remains.
+	 */
 	const reduceSessions = (
 		sessions: readonly PlannedSession[],
 		maximum: number,
@@ -295,6 +339,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			);
 		return reduced;
 	};
+	/** Act only on today's hard slot, logging a no-op rather than borrowing another day's session. */
 	const keepTodayEasy = (ruleId: string, explanation: string): void => {
 		const todayHard = flatSessions().find(
 			(session) =>
@@ -303,13 +348,17 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		if (todayHard) replaceHardSession(todayHard.id, ruleId, explanation);
 		else appliedRules.push(rule(ruleId, `${explanation} No hard session is scheduled today.`));
 	};
+	/** Record an evidence gap separately from a guardrail breach for the adaptation audit. */
 	const unavailable = (id: string, explanation: string): void => {
 		unavailableRules.push(rule(id, explanation));
 	};
+	/** Select all sports within inclusive bounds; callers decide which measures can be pooled. */
 	const recordingWindow = (from: number, through: number) =>
 		evidence.recordings.filter(
 			(recording) => recording.recordedAt >= from && recording.recordedAt <= through
 		);
+	// Compare actual load with the original prescription, not the reduced
+	// schedule under construction. A breach in one sport can protect any sport today.
 	const yesterday = addDays(today, -1);
 	const yesterdayStart = dateTimestamp(yesterday)!;
 	const yesterdayWeek = plan.weeks.find(
@@ -326,6 +375,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			'Yesterday’s comparison needs complete recording coverage and compatible measured and planned load for each sport.'
 		);
 	}
+	// Independent branches allow a known breach and another sport's evidence gap to coexist.
 	if (evidence.recordingsComplete && daily.breaches.length) {
 		keepTodayEasy(
 			'guardrail-yesterday-hard',
@@ -333,6 +383,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 	}
 
+	// High-zone exposure uses a rolling period ending now, not the last two calendar days.
 	const last48Start = at - 48 * 60 * 60 * 1000;
 	const z5Plus = evidence.recordingsComplete
 		? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
@@ -348,6 +399,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			`Recorded Z5-Z7 time in the rolling 48-hour period is ${z5Plus} minutes (at least 25); keep today's planned session easy.`
 		);
 	}
+	// Pool measured zone minutes over seven completed days. A ratio of totals
+	// weights long sessions correctly and keeps Z3 in the denominator.
 	const sevenDayStart = todayStart - 7 * DAY;
 	const sevenDayThrough = todayStart - 1;
 	const recent = recordingWindow(sevenDayStart, sevenDayThrough);
@@ -372,6 +425,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	} else {
 		const z1z2Percent = (zoneTotals.z1z2 / zoneTotals.total) * 100;
 		const z4plusPercent = (zoneTotals.z4plus / zoneTotals.total) * 100;
+		// Tolerances are percentage points above the hard target or below the easy target.
 		if (z4plusPercent > targets.z4plusPercent + 8 || z1z2Percent < targets.z1z2Percent - 10) {
 			reduceSessions(
 				flatSessions().filter((session) => session.date >= today),
@@ -382,6 +436,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		}
 	}
 
+	// Load spikes use the most recent finished plan week, which need not align
+	// with either a calendar week or the seven-day zone totals.
 	const lastPlanWeek = [...plan.weeks]
 		.filter((week) => week.endDate < today)
 		.sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
@@ -391,6 +447,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		lastWeekStart !== null && lastWeekEnd !== null
 			? loadSpikes(lastPlanWeek, recordingWindow(lastWeekStart, lastWeekEnd))
 			: null;
+	// Accumulate every cause but apply only one budget cut per evaluation.
 	const weeklyScaleReasons: AppliedRule[] = [];
 	if (!evidence.recordingsComplete || !weekly || weekly.incomplete) {
 		unavailable(
@@ -418,6 +475,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	for (const sport of sports) {
 		if (!evidence.recordingsComplete) break;
 		const records = history.filter((item) => sportId(item.sport) === sport);
+		// Require one comparable method per sport over all fourteen complete
+		// UTC days. A method change invalidates the affected day's sum.
 		const dailyLoads = Array.from({ length: 14 }, (_, day) =>
 			sumRecordings(
 				records,
@@ -433,6 +492,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				`Fourteen complete calendar days of compatible ${sport} load are required to evaluate training monotony.`
 			);
 		} else {
+			// Foster monotony = mean daily load / population standard deviation.
+			// Constant positive load trips the rule; an all-zero series has no ratio.
 			const meanDailyTss = total(measuredDailyLoads) / measuredDailyLoads.length;
 			const standardDeviation = Math.sqrt(
 				total(measuredDailyLoads.map((load) => (load - meanDailyTss) ** 2)) /
@@ -455,6 +516,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	}
 
 	if (weeklyScaleReasons.length) {
+		// Skip the current partial week. Do not search past the next planned
+		// microcycle merely to find a later week with a known budget.
 		const nextWeek = weeks.find(
 			(week) =>
 				week.startDate > today && week.sessions.some((session) => session.status === 'planned')
@@ -462,6 +525,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		const reasonText = weeklyScaleReasons.map((item) => item.explanation).join(' ');
 		appliedRules.push(...weeklyScaleReasons);
 		if (nextWeek && weekLoads(nextWeek).some((item) => item.targetTss !== null)) {
+			// One trigger scales every known sport target, without summing unlike methods.
 			const sportLoads = weekLoads(nextWeek).map((item) => ({
 				...item,
 				targetTss: item.targetTss === null ? null : Math.floor(item.targetTss * 0.85)
@@ -483,6 +547,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				'guardrail-weekly-load-reduction',
 				`${reasonText} Reduce next-microcycle TSS budget by 15% and remove one hard session.`
 			);
+			// After the shared hard-session reduction, enforce each remaining known
+			// ceiling separately. Re-read totals after every change to avoid overcutting.
 			for (const budget of sportLoads) {
 				let updatedWeek = weeks.find((week) => week.id === nextWeek.id)!;
 				while (
@@ -507,6 +573,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 							'Reduce scheduled load to the lower next-microcycle TSS budget; do not move removed load to another day.'
 						);
 					} else {
+						// If no compatible hard option remains, withhold whole planned
+						// sessions in descending load order. Never undo completed work.
 						const highestLoad = [...updatedWeek.sessions]
 							.filter((session) => session.status === 'planned' && comparable(session, budget))
 							.sort(
@@ -552,6 +620,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		}
 	}
 
+	// Evaluate both wellness checks from the same latest check-in. Soreness
+	// alone can be usable even if another missing item prevents a Hooper score.
 	const todayCheckIn = evidence.wellness
 		.filter((item) => onDate(item.at, today))
 		.sort((a, b) => b.at - a.at)[0];
@@ -591,6 +661,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 	}
 
+	// Unlike the completed-day load windows, session RPE includes today and
+	// the two prior UTC days. Each recording has equal weight regardless of duration.
 	const threeDayStart = todayStart - 2 * DAY;
 	const threeDayRecordings = recordingWindow(threeDayStart, at);
 	if (
@@ -624,6 +696,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			);
 	}
 
+	// Check adjacent hard dates across sport and week boundaries after all
+	// reductions. Resolve a spacing conflict at the later slot, never by moving it.
 	const futureHard = flatSessions()
 		.filter(
 			(session) =>
@@ -655,6 +729,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		)
 	);
 
+	// A budget-only change also advances the revision. Reasons alone belong
+	// in the audit and should not invalidate today's decision ID.
 	const normalizedWeeks = weeks.map((week) => recalculateWeek(week, week.sessions));
 	const wasChanged =
 		changed.size > 0 ||

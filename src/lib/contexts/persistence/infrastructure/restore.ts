@@ -11,6 +11,11 @@ import type { Schema } from './db';
 import { abortTransaction } from './errors';
 import { addBoundedSnapshot, newestFirst } from './snapshot-data';
 
+/**
+ * Install verified data and a checkpoint of the state it replaces atomically.
+ * File imports supply history (possibly empty); local recovery omits it to retain
+ * existing copies. The local schema log is outside the transaction in both cases.
+ */
 export async function replaceTrainingData(
 	db: IDBPDatabase<Schema>,
 	data: RestoreData['data'],
@@ -18,10 +23,12 @@ export async function replaceTrainingData(
 	restoreHistory?: Snapshot[]
 ): Promise<RestoreReceipt> {
 	const tx = db.transaction([...aggregateStores, snapshotsStore], 'readwrite');
+	/** Stage all replacements and validate the receipt counts before allowing the commit. */
 	const replace = async () => {
 		const counts = await Promise.all(
 			aggregateStores.map(async (name) => {
 				const store = tx.objectStore(name);
+				// Restore replaces rather than merges, so an absent collection also clears old rows.
 				const rows = data[name] ?? [];
 				await store.clear();
 				await Promise.all(rows.map((row) => store.add(row)));
@@ -34,6 +41,7 @@ export async function replaceTrainingData(
 		const snapshots = tx.objectStore(snapshotsStore);
 		let imported = 0;
 		if (restoreHistory) {
+			// Reserve a local rollback slot even if every imported copy has a later timestamp.
 			const keep = [...restoreHistory].sort(newestFirst).slice(0, snapshotLimit - 1);
 			await snapshots.clear();
 			await Promise.all([
@@ -52,6 +60,7 @@ export async function replaceTrainingData(
 			checkpointId: checkpoint.id
 		};
 	};
+	// Explicitly abort on validation errors too; never return a receipt before tx.done.
 	const [receipt] = await Promise.all([
 		replace().catch((error: unknown) => {
 			abortTransaction(tx);

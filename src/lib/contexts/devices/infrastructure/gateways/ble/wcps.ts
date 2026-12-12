@@ -27,6 +27,7 @@ export const wcpsProfile: BleProfile = {
 		{ erg: true, resistance: true, slope: true },
 		{ power: true, cadence: true, speed: true }
 	),
+	/** Unlock the KICKR and establish simulation parameters before subscribing to power telemetry. */
 	async open(server, emit, clock) {
 		const service = await server.getPrimaryService(uuid(WCPS.service));
 		const point = await service.getCharacteristic(WCPS.control);
@@ -41,6 +42,7 @@ export const wcpsProfile: BleProfile = {
 			stops.forEach((stop) => stop());
 			return err(`The KICKR did not unlock: ${init.error}`);
 		}
+		// CPS wheel and crank events use different tick rates and counter widths, reset per link.
 		const crank = revolutionRate({ revBits: 16, ticksPerSecond: 1024 });
 		const wheel = revolutionRate({ revBits: 32, ticksPerSecond: 2048 });
 		stops.push(
@@ -57,6 +59,7 @@ export const wcpsProfile: BleProfile = {
 		);
 		// ERG and resistance leave SIM mode; KICKRs may reject a grade until SIM is restored.
 		let simulating = true;
+		/** Mark SIM inactive only after the device acknowledges a change of mode. */
 		const leaveSim = (send: () => Promise<Result<void>>) => async () => {
 			const result = await send();
 			if (result.ok) simulating = false;
@@ -65,8 +68,11 @@ export const wcpsProfile: BleProfile = {
 		return ok({
 			capabilities: this.capabilities,
 			control: {
+				/** Request constant watts and track the mode change for the next grade command. */
 				erg: (watts) => leaveSim(() => channel.send(encodeErg(watts)))(),
+				/** Send fixed resistance on the inverted WCPS scale, leaving SIM on success. */
 				resistance: (percent) => leaveSim(() => channel.send(encodeResistance(percent)))(),
+				/** Restore SIM when needed; never send a grade after a failed mode transition. */
 				slope: async (grade) => {
 					if (!simulating) {
 						const sim = await channel.send(encodeSimMode(SIM_DEFAULTS));
@@ -76,11 +82,13 @@ export const wcpsProfile: BleProfile = {
 					return channel.send(encodeGrade(grade));
 				}
 			},
+			/** Detach both control-point and cycling-power listeners from this GATT session. */
 			close: () => stops.forEach((stop) => stop())
 		});
 	}
 };
 
+/** Run dependent initialization commands in order, stopping at the first unconfirmed step. */
 async function sequence(steps: (() => Promise<Result<void>>)[]): Promise<Result<void>> {
 	for (const step of steps) {
 		const result = await step();

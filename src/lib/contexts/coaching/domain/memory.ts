@@ -17,14 +17,17 @@ import type {
 	WorkoutCatalog
 } from './ports';
 
+/** Repository fake that isolates stored snapshots from callers and performs writes without yielding. */
 export class MemoryPlanRepository implements PlanRepository {
 	private plans = new Map<ID, Plan>();
 	private audit: AuditEntry[] = [];
 
+	/** Return a detached revision for planning or review, or null before the first save. */
 	async get(id: ID): Promise<Result<Plan | null>> {
 		return ok(structuredClone(this.plans.get(id) ?? null));
 	}
 
+	/** Match overview selection by generation time, then descending ID, regardless of later edits. */
 	async getLatest(): Promise<Result<Plan | null>> {
 		const latest = [...this.plans.values()].sort(
 			(left, right) =>
@@ -33,6 +36,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(structuredClone(latest ?? null));
 	}
 
+	/** Reject duplicate IDs and mismatched audits before installing either half of a generation. */
 	async saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>> {
 		if (this.plans.has(plan.id)) return err(`Plan ${plan.id} already exists.`);
 		if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
@@ -43,6 +47,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(undefined);
 	}
 
+	/** Require an existing plan and tell the daily reader whether to publish a new decision. */
 	async recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>> {
 		if (!this.plans.has(audit.planId)) return err(`Plan ${audit.planId} does not exist.`);
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
@@ -50,6 +55,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	/** Append a linked review once; a replay returns false so the subscriber will not emit twice. */
 	async recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>> {
 		if (!this.plans.has(audit.planId)) return err(`Plan ${audit.planId} does not exist.`);
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
@@ -57,6 +63,10 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	/**
+	 * Model the revision check used by adaptation. An audit may accompany a
+	 * no-op or one revision advance; a known audit wins over a stale-write error.
+	 */
 	async saveAdapted(
 		plan: Plan,
 		audit: PlanAdaptedAuditEntry,
@@ -79,30 +89,38 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	/** Copy only this plan's entries, retaining insertion order for history display. */
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));
 	}
 }
 
+/** Break generation-time ties without relying on the host's locale. */
 function compareIds(left: string, right: string): number {
 	return left < right ? -1 : left > right ? 1 : 0;
 }
 
+/** Stand in for Analysis with evidence already scoped to the intended adaptation period. */
 export const memoryAdaptationEvidenceReader = (
 	evidence: AdaptationEvidence
 ): AdaptationEvidenceReader => ({
+	/** Ignore range arguments and isolate each evaluation from mutations to earlier results. */
 	async get() {
 		return ok(structuredClone(evidence));
 	}
 });
 
+/** Provide review metrics from fixtures rather than a live Analysis query. */
 export const memoryRecordingReader = (items: readonly RecordingSummary[]): RecordingReader => ({
+	/** Return a detached first match, preserving the port's null result for unknown IDs. */
 	async get(id) {
 		return ok(structuredClone(items.find((recording) => recording.id === id) ?? null));
 	}
 });
 
+/** Supply a repeatable candidate pool to generation and adaptation without a workout store. */
 export const memoryWorkoutCatalog = (items: readonly WorkoutReference[]): WorkoutCatalog => ({
+	/** Give each scheduling pass its own copy in the supplied catalog order. */
 	async list() {
 		return ok(structuredClone(items));
 	}

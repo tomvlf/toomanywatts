@@ -12,11 +12,13 @@
 		importBackup: ReturnType<typeof ImportBackup>;
 		onRestored: () => void;
 	} = $props();
+	// Both file actions share one busy state so a second picker cannot open mid-operation.
 	let busy = $state(false);
 	let confirmation = $state('');
 	let status = $state('');
 	let error = $state('');
 
+	/** Start export on the user gesture; a download start is not confirmation of a saved file. */
 	async function save() {
 		busy = true;
 		status = 'Preparing backup...';
@@ -34,6 +36,10 @@
 		busy = false;
 	}
 
+	/**
+	 * Submit typed confirmation to the use case before file selection. On success,
+	 * notify the parent because the import replaced the local snapshot history.
+	 */
 	async function restore(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;

@@ -18,11 +18,13 @@ import {
 	type BleServer
 } from './web-bluetooth';
 
+/** One decoded packet in application units; emit timestamps it and fills missing channels with null. */
 export type Readings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
 /** The protocol-specific part of one live GATT connection. */
 export type Session = Readonly<{
 	capabilities: DeviceCapabilities;
 	control: Partial<Record<ControlMode, (value: number) => Promise<Result<void>>>>;
+	/** Release profile subscriptions; the shared gateway owns the underlying GATT disconnect. */
 	close(): void;
 }>;
 export type BleProfile = Readonly<{
@@ -35,6 +37,7 @@ export type BleProfile = Readonly<{
 	optionalServices?: readonly string[];
 	/** What the protocol can do before a device reports its own features. */
 	capabilities: DeviceCapabilities;
+	/** Discover characteristics and attach the session's packet handlers on an already open server. */
 	open(
 		server: BleServer,
 		emit: (readings: Readings) => void,
@@ -45,6 +48,7 @@ export const CONNECT_TIMEOUT_MS = 20000;
 const LOST = 'The Bluetooth link was lost.';
 export type BleDeps = {
 	clock: DeviceClock;
+	/** Resolve Web Bluetooth lazily, or supply a scripted adapter for gateway tests. */
 	bluetooth?: () => BleApi | undefined;
 	registry?: SportRegistry;
 };
@@ -57,23 +61,28 @@ export function bleGateway(
 	profile: BleProfile,
 	{ clock, bluetooth = browserBluetooth, registry }: BleDeps
 ): DeviceGateway {
+	// Browser device handles stay local to this gateway; the registry stores only metadata.
 	const known = new Map<ID, BleDevice>();
+	// Reconnecting the same object must not install a second disconnect handler.
 	const watched = new WeakSet<BleDevice>();
 	const samples = new Set<(sample: SensorSample) => void>();
 	const drops = new Set<(reason: string) => void>();
 	let device: BleDevice | null = null;
 	let session: Session | null = null;
 	let closing = false;
+	/** Timestamp once per notification so all listeners receive the same normalized sample. */
 	const emit = (readings: Readings) => {
 		const sample = sensorSample(clock.now(), readings);
 		for (const listener of samples) listener(sample);
 	};
+	/** Project a browser handle into portable identity data for the board and saved-device list. */
 	const info = (picked: BleDevice): DeviceInfo => ({
 		id: picked.id as ID,
 		name: picked.name || 'Unnamed device',
 		kind: profile.kind,
 		protocols: [profile.protocol]
 	});
+	/** Forward unexpected drops from the active session only, ignoring old or user-closed links. */
 	function watch(picked: BleDevice) {
 		if (watched.has(picked)) return;
 		watched.add(picked);
@@ -84,6 +93,7 @@ export function bleGateway(
 			for (const listener of drops) listener(LOST);
 		});
 	}
+	/** Resolve a known or still-permitted ID without prompting; failed enumeration requires repicking. */
 	async function find(id: ID) {
 		const cached = known.get(id);
 		if (cached) return cached;
@@ -95,6 +105,10 @@ export function bleGateway(
 		if (match) known.set(id, match);
 		return match;
 	}
+	/**
+	 * Bound the wait for both GATT connection and profile setup. Disconnect an already open
+	 * server on failure; the deadline resolves the wait but cannot abort the browser promise.
+	 */
 	async function open(picked: BleDevice): Promise<Result<Session>> {
 		const gatt = picked.gatt;
 		if (!gatt) return err('This device has no GATT server.');
@@ -110,6 +124,7 @@ export function bleGateway(
 		if (!result.ok && gatt.connected) gatt.disconnect();
 		return result;
 	}
+	/** Bind a mode to the current session at call time, checking support and limits before encoding. */
 	const control =
 		(mode: ControlMode) =>
 		async (value: number): Promise<Result<void>> => {
@@ -121,10 +136,12 @@ export function bleGateway(
 		};
 	return {
 		protocol: profile.protocol,
+		/** Open the user-initiated chooser; unsupported browsers and cancellations reject iteration. */
 		async *scan(filter?: ScanFilter) {
 			const api = bluetooth();
 			if (!api) throw new Error(UNSUPPORTED);
 			const prefixes = filter?.namePrefix ? [filter.namePrefix] : (profile.namePrefixes ?? [null]);
+			// Filters are alternatives; each combines one advertised service with one name prefix.
 			const picked = await api.requestDevice({
 				filters: profile.services.flatMap((service) =>
 					prefixes.map((namePrefix) => ({
@@ -137,6 +154,7 @@ export function bleGateway(
 			known.set(picked.id as ID, picked);
 			yield info(picked);
 		},
+		/** Rebuild profile state for a permitted device, retaining gateway subscribers across retries. */
 		async connect(deviceId) {
 			if (!bluetooth()) return err(UNSUPPORTED);
 			const picked = await find(deviceId);
@@ -156,6 +174,7 @@ export function bleGateway(
 				capabilities: session.capabilities
 			});
 		},
+		/** Suppress loss reporting before releasing subscriptions and closing the browser link. */
 		async disconnect() {
 			closing = true;
 			session?.close();
@@ -163,24 +182,34 @@ export function bleGateway(
 			if (device?.gatt?.connected) device.gatt.disconnect();
 			device = null;
 		},
+		/** Subscribe to normalized packets until the session owner calls the returned disposer. */
 		onSample(listener) {
 			samples.add(listener);
 			return () => samples.delete(listener);
 		},
+		/** Attach a link-loss observer without starting a retry loop in the transport layer. */
 		onDisconnect(listener) {
 			drops.add(listener);
 			return () => drops.delete(listener);
 		},
+		/** Dispatch a constant-power target in watts through the active profile. */
 		setErgTarget: control('erg'),
+		/** Send a percentage for conversion to the trainer's native resistance scale. */
 		setResistance: control('resistance'),
+		/** Set simulated road grade in percent, independent of treadmill incline. */
 		setSlope: control('slope'),
+		/** Pass an explicit km/h target to the treadmill's range-checked command. */
 		setSpeedTarget: control('speed'),
+		/** Pass a signed percent incline to the treadmill's range-checked command. */
 		setIncline: control('incline'),
+		/** Restrict negotiated features, or the preconnection profile, to a selected sport. */
 		capabilitiesFor: (sport) =>
 			capabilitiesFor(session?.capabilities ?? profile.capabilities, sport, registry),
+		/** Prefer actual session support over the protocol's potential features. */
 		getCapabilities: () => session?.capabilities ?? profile.capabilities
 	};
 }
 
+/** Convert browser connection exceptions into text suitable for the connection status row. */
 export const failure = (reason: unknown) =>
 	reason instanceof Error ? reason.message || reason.name : 'The device could not be reached.';

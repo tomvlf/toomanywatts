@@ -5,11 +5,13 @@
 
 	let { getQuota }: { getQuota: ReturnType<typeof GetStorageQuota> } = $props();
 	let quota = $state<StorageQuota>();
+	// A passive read and an explicit persistence request have different progress messages.
 	let pending = $state<'read' | 'request' | null>('read');
 	let denied = $state(false);
 	let error = $state('');
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+	/** Format the estimate in decimal units while distinguishing unknown usage from zero bytes. */
 	function bytes(value: number | null) {
 		if (value === null) return '--';
 		const units = ['B', 'kB', 'MB', 'GB', 'TB'];
@@ -21,6 +23,10 @@
 		return `${number.format(value)} ${units[unit]}`;
 	}
 
+	/**
+	 * Inspect storage passively on mount. Only the button requests protection,
+	 * so a false status counts as a denial only after that explicit request.
+	 */
 	async function refresh(request = false) {
 		pending = request ? 'request' : 'read';
 		error = '';

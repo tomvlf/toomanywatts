@@ -13,18 +13,22 @@ import { withStorageWrite } from './write-lock';
 import { replaceTrainingData } from './restore';
 import { runCodec } from './codec';
 
+/** Return the compressed size to Settings without retaining the private payload in UI state. */
 const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
 	...snapshot,
 	sizeBytes: bytes.byteLength
 });
 
+/** Provide local recovery actions using the same capture and validation paths as file restore. */
 export function browserSnapshotStore(
 	open = openTrainingDB,
 	capture = captureSnapshot,
+	/** Verify the stored byte digest and the enclosed v3 document before replacing live data. */
 	decode: (snapshot: Snapshot) => Promise<RestoreData> = (input) =>
 		runCodec({ operation: 'verifySnapshot', input })
 ): SnapshotStore {
 	return {
+		/** Keep cooperating writers out from capture through the retention transaction's commit. */
 		async create(at, reason) {
 			try {
 				return await withStorageWrite(() =>
@@ -39,6 +43,7 @@ export function browserSnapshotStore(
 				return storageError('Creating a recovery snapshot', error);
 			}
 		},
+		/** Supply newest-first metadata without decompressing the stored copies. */
 		async list() {
 			try {
 				const snapshots = await withTrainingDB((db) => db.getAll(snapshotsStore), open);
@@ -47,6 +52,7 @@ export function browserSnapshotStore(
 				return storageError('Listing recovery snapshots', error);
 			}
 		},
+		/** Check existence and delete together so a stale selection is not reported as removed. */
 		async delete(id) {
 			try {
 				return await withStorageWrite(() =>
@@ -67,6 +73,10 @@ export function browserSnapshotStore(
 				return storageError('Deleting a recovery snapshot', error);
 			}
 		},
+		/**
+		 * Validate the selected copy under the write lock, then checkpoint and replace
+		 * live rows. Omit imported history so local copies survive subject to retention.
+		 */
 		async restore(id, at) {
 			try {
 				return await withStorageWrite(() =>

@@ -1,7 +1,9 @@
 import { err, ok, type Result } from './types';
 
+// Brands prevent mixing units in TypeScript; persisted data is still plain numbers.
 type Quantity<Unit extends string> = number & { readonly unit: Unit };
 export type Pace = Quantity<'s/km'>;
+/** Validate before branding. Faster means fewer seconds per km; zero is not a stopped pace. */
 export function pace(secondsPerKm: number): Result<Pace> {
 	return Number.isFinite(secondsPerKm) && secondsPerKm > 0
 		? ok(secondsPerKm as Pace)

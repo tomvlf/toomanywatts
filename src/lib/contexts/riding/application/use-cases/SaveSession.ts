@@ -7,6 +7,10 @@ import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports
 
 export type SaveSessionInput = RideSession;
 
+/**
+ * Validate links and commit an immutable session before notifying local consumers.
+ * An identical retry republishes the event so a missed review can be recovered.
+ */
 export const SaveSession =
 	(repository: RideSessionRepository, bus: EventBus, registry?: SportRegistry) =>
 	async (session: SaveSessionInput): Promise<Result<void>> => {
@@ -16,6 +20,7 @@ export const SaveSession =
 		if (!session.recordingId.trim()) return err('Saved recording ID is required.');
 		if (session.mode !== 'indoor' && session.mode !== 'outdoor')
 			return err('Ride session mode must be indoor or outdoor.');
+		// An unplanned activity has neither link. One alone cannot identify the plan entry to review.
 		if ((session.planId === undefined) !== (session.plannedSessionId === undefined))
 			return err('A planned ride must include both planId and plannedSessionId.');
 		if (session.planId !== undefined && !session.planId.trim())
@@ -33,6 +38,7 @@ export const SaveSession =
 		}
 		if (!saved.ok) return err(`Cannot save ride session: ${saved.error}`);
 
+		// Coaching looks up Analysis data, not the session envelope. Keep the event keyed accordingly.
 		bus.emit('SessionSaved', {
 			id: session.recordingId,
 			...(session.trackId === undefined ? {} : { trackId: session.trackId }),

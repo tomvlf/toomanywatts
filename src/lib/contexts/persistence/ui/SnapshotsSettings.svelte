@@ -21,13 +21,16 @@
 	let busy = $state(false);
 	let createButton: HTMLButtonElement;
 	let confirmInput = $state<HTMLInputElement>();
+	// Hold only the displayed metadata; the store re-reads and verifies the copy by ID.
 	let selected = $state<SnapshotInfo>();
 	let confirmation = $state('');
+	// Undefined means not yet loaded, distinct from a successful empty history.
 	let snapshots = $state<SnapshotInfo[]>();
 	let status = $state('');
 	let error = $state('');
 	const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+	/** Reload history on mount or after a write and dismiss selections lost to deletion or pruning. */
 	async function refresh() {
 		const result = await listSnapshots();
 		if (result.ok) {
@@ -39,6 +42,7 @@
 		void refresh();
 	});
 
+	/** Refresh after a successful manual save because retention may also remove an older copy. */
 	async function create() {
 		busy = true;
 		status = 'Creating snapshot...';
@@ -50,6 +54,7 @@
 		busy = false;
 	}
 
+	/** Require fresh confirmation for each selection and focus its input once Svelte renders it. */
 	async function select(item: SnapshotInfo) {
 		selected = item;
 		confirmation = '';
@@ -58,6 +63,10 @@
 		confirmInput?.focus();
 	}
 
+	/**
+	 * Recover the selected ID with typed confirmation. On success, refresh the new
+	 * checkpoint list and return focus to a stable control after the form disappears.
+	 */
 	async function restore(event: SubmitEvent) {
 		event.preventDefault();
 		if (!selected) return;
@@ -80,6 +89,7 @@
 		}
 	}
 
+	/** Discard the pending confirmation without touching storage and restore keyboard focus. */
 	async function cancel() {
 		selected = undefined;
 		confirmation = '';
@@ -88,6 +98,7 @@
 		createButton.focus();
 	}
 
+	/** Remove a local copy and move focus off its disappearing action only after success. */
 	async function remove(id: string) {
 		busy = true;
 		status = 'Deleting snapshot...';

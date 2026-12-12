@@ -3,6 +3,10 @@
 	import { application } from '$lib/composition';
 	import type { WorkoutDto } from '../application/dto';
 
+	/**
+	 * Draw a compact threshold profile for percentage workouts. Width encodes the share
+	 * of total time; absolute targets have no comparable height without athlete calibration.
+	 */
 	function profile(canvas: HTMLCanvasElement, item: WorkoutDto) {
 		const context = canvas.getContext('2d');
 		if (!context) return;

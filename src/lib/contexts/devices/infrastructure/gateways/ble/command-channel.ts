@@ -5,8 +5,11 @@ import { write, type BleCharacteristic } from './web-bluetooth';
 /** Matches a control-point reply to its request: `undefined` means "not a reply to this request". */
 export type ReplyMatcher = (request: Uint8Array, reply: Uint8Array) => Result<void> | undefined;
 export type CommandChannel = Readonly<{
+	/** Queue a complete encoded command and resolve with its transport or protocol outcome. */
 	send(bytes: Uint8Array): Promise<Result<void>>;
+	/** Offer one notification to the active request's reply matcher. */
 	receive(reply: Uint8Array): void;
+	/** Fail any pending reply wait and prevent queued commands from starting. */
 	close(): void;
 }>;
 export const REPLY_TIMEOUT_MS = 3000;
@@ -20,19 +23,26 @@ export function commandChannel(
 	clock: DeviceClock,
 	matcher?: ReplyMatcher
 ): CommandChannel {
+	// The promise chain tracks the queue's tail; pending identifies the request awaiting a reply.
 	let queue: Promise<unknown> = Promise.resolve();
 	let closed = false;
 	const disconnected = err('The trainer disconnected before confirming the command.');
+	// Keep the request beside its completion callback so a reply can be matched to the
+	// in-flight command rather than accidentally acknowledging the next queued write.
 	let pending: { request: Uint8Array; settle: (result: Result<void>) => void } | null = null;
+	/** Start one write when it reaches the head; with a matcher only a reply can confirm success. */
 	const run = (bytes: Uint8Array) =>
 		new Promise<Result<void>>((resolve) => {
+			/** No deadline to cancel on write-only channels such as FE-C. */
 			let cancel = () => {};
+			/** Release the reply slot and timer on completion, transport error, timeout or closure. */
 			const settle = (result: Result<void>) => {
 				cancel();
 				pending = null;
 				resolve(result);
 			};
 			if (matcher) {
+				// An indication can arrive before the browser resolves the write promise.
 				pending = { request: bytes, settle };
 				cancel = clock.after(REPLY_TIMEOUT_MS, () =>
 					settle(err('The trainer did not answer the command.'))
@@ -45,16 +55,19 @@ export function commandChannel(
 			);
 		});
 	return {
+		/** Chain on completion, not success: a rejected target must not block subsequent commands. */
 		send(bytes) {
 			const next = queue.then(() => (closed ? disconnected : run(bytes)));
 			queue = next;
 			return next;
 		},
+		/** Ignore unrelated indications without cancelling the current command's deadline. */
 		receive(reply) {
 			if (!pending || !matcher) return;
 			const result = matcher(pending.request, reply);
 			if (result) pending.settle(result);
 		},
+		/** Stop admitting writes and release the current matcher without waiting for its timeout. */
 		close() {
 			closed = true;
 			pending?.settle(disconnected);

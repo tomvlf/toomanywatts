@@ -1,18 +1,26 @@
 /** The few Web Bluetooth types the gateways use; the DOM lib does not ship them. */
 export interface BleCharacteristic extends EventTarget {
 	readonly value?: DataView;
+	/** Fetch a feature or range value rather than waiting for a notification. */
 	readValue(): Promise<DataView>;
+	/** Legacy write path for browsers without an explicit response method. */
 	writeValue(value: BufferSource): Promise<void>;
+	/** Await GATT write confirmation, which is distinct from a trainer command reply. */
 	writeValueWithResponse?(value: BufferSource): Promise<void>;
+	/** Enable characteristicvaluechanged delivery for control replies or measurements. */
 	startNotifications(): Promise<BleCharacteristic>;
 }
 export interface BleService {
+	/** Resolve a characteristic within this service; absent UUIDs reject with NotFoundError. */
 	getCharacteristic(uuid: string): Promise<BleCharacteristic>;
 }
 export interface BleServer {
 	readonly connected: boolean;
+	/** Establish the GATT link before the profile attempts service discovery. */
 	connect(): Promise<BleServer>;
+	/** Release the browser link, which may also dispatch a disconnect event. */
 	disconnect(): void;
+	/** Discover a service accessible under the device's chooser grant. */
 	getPrimaryService(uuid: string): Promise<BleService>;
 }
 export interface BleDevice extends EventTarget {
@@ -25,7 +33,9 @@ export type BleRequest = Readonly<{
 	optionalServices?: readonly string[];
 }>;
 export interface BleApi {
+	/** Prompt from a user gesture; cancellation rejects rather than returning an empty handle. */
 	requestDevice(options: BleRequest): Promise<BleDevice>;
+	/** Enumerate prior grants without prompting, when supported by the browser. */
 	getDevices?(): Promise<BleDevice[]>;
 }
 
@@ -38,11 +48,13 @@ export const uuid = (alias: number | string) =>
 		? alias.toLowerCase()
 		: `0000${alias.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
 
+/** Defer browser access until needed, returning undefined in unsupported or non-DOM runtimes. */
 export const browserBluetooth = (): BleApi | undefined =>
 	typeof navigator === 'undefined'
 		? undefined
 		: (navigator as Navigator & { bluetooth?: BleApi }).bluetooth;
 
+/** Borrow only the view's byte window; absent data becomes an empty packet for codec validation. */
 export const bytesOf = (view: DataView | undefined) =>
 	view ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength) : new Uint8Array();
 
@@ -51,13 +63,16 @@ export async function notify(
 	characteristic: BleCharacteristic,
 	listener: (bytes: Uint8Array) => void
 ): Promise<() => void> {
+	/** Prefer the notifying target's current value, falling back to the subscribed characteristic. */
 	const handle = (event: Event) =>
 		listener(bytesOf((event.target as BleCharacteristic | null)?.value ?? characteristic.value));
+	// Install before enabling notifications so an immediate first measurement is not missed.
 	characteristic.addEventListener('characteristicvaluechanged', handle);
 	await characteristic.startNotifications();
 	return () => characteristic.removeEventListener('characteristicvaluechanged', handle);
 }
 
+/** Prefer confirmed GATT writes and let the command channel translate transport rejections. */
 export const write = (characteristic: BleCharacteristic, bytes: Uint8Array) =>
 	characteristic.writeValueWithResponse
 		? characteristic.writeValueWithResponse(bytes as Uint8Array<ArrayBuffer>)

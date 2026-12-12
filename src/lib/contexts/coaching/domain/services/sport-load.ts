@@ -21,10 +21,12 @@ export function method(source: LoadSource): LoadStrategy {
 	return source.loadMethod ?? (sportId(source.sport) === defaultSport ? 'powerTSS' : 'none');
 }
 
+/** Gate all load arithmetic on the same sport and a shared, known method; two unknowns never match. */
 export function comparable(a: LoadSource, b: LoadSource): boolean {
 	return sportId(a.sport) === sportId(b.sport) && method(a) !== 'none' && method(a) === method(b);
 }
 
+/** Find a normalized sport's own history for generation or daily advice, never another sport's FTP. */
 export function evidenceFor(
 	plan: { evidence: PlanningEvidence; sportEvidence?: readonly PlanningEvidence[] },
 	sport: SportId
@@ -34,6 +36,11 @@ export function evidenceFor(
 	);
 }
 
+/**
+ * Check whether history supports intensity and projected load on the supplied
+ * UTC date. Generation and daily advice can give different answers as a
+ * snapshot ages; even a supported history needs positive recent volume.
+ */
 export function supportedOn(
 	evidence: PlanningEvidence | undefined,
 	date: string,
@@ -57,6 +64,8 @@ export function supportedOn(
 	const descriptor = getSport(sportId(evidence.sport), registry);
 	const load = method(evidence);
 	if (!descriptor.ok || descriptor.value.load === 'none' || load === 'none') return false;
+	// Only hrTSS may substitute for the registry method. Non-power methods need
+	// their own calibration confirmation, not merely a known cycling FTP.
 	if (load !== descriptor.value.load && load !== 'hrTSS') return false;
 	return load === 'powerTSS'
 		? evidence.ftpWatts !== null && evidence.ftpWatts > 0
@@ -69,6 +78,7 @@ export function weekLoads(week: PlanWeek): readonly SportLoad[] {
 	const sources = new Map(
 		week.sessions.map((session) => [sportId(session.sport), method(session)])
 	);
+	// Older empty weeks carry no session tags from which to recover the cycling default.
 	if (!sources.size) sources.set(defaultSport, method({}));
 	return [...sources].map(([sport, loadMethod]) => ({
 		sport,
@@ -78,6 +88,11 @@ export function weekLoads(week: PlanWeek): readonly SportLoad[] {
 	}));
 }
 
+/**
+ * Sum the caller's selected prescriptions for one source. A known method and
+ * no sessions in that sport give zero; one incompatible or missing estimate
+ * makes the whole sport total unavailable instead of understating it.
+ */
 export function plannedLoad(
 	source: LoadSource,
 	sessions: readonly PlannedSession[]
@@ -99,18 +114,23 @@ export function loadSpikes(
 	day?: string
 ) {
 	const sources = week ? weekLoads(week) : [];
+	// Weekly comparisons retain the original commitment for missed sessions.
+	// A daily comparison excludes misses; neither comparison counts withheld work.
 	const planned =
 		week?.sessions.filter(
 			(session) =>
 				session.status !== 'withheld' &&
 				(!day || (session.date === day && session.status !== 'missed'))
 		) ?? [];
+	// A gap in one sport need not erase a measurable breach in a different sport.
 	let incomplete =
 		!week || recordings.some((item) => !sources.some((source) => comparable(source, item)));
 	const breaches: string[] = [];
 	for (const source of sources) {
 		const actual = recordings.filter((item) => sportId(item.sport) === source.sport);
 		const estimate = plannedLoad(source, planned);
+		// Protect low-volume days from a tiny denominator by using at least a
+		// seventh of the weekly target. The weekly check uses fitted workouts alone.
 		const reference =
 			day && estimate !== null
 				? source.targetTss === null

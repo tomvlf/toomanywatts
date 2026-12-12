@@ -1,11 +1,13 @@
 <script lang="ts">
 	import type { SendMessage } from '../application/use-cases/SendMessage';
 	import { SPORTS } from '$lib/shared-kernel/sports';
+	// Unlike the cockpit, chat starts with no sport context. Selection must be deliberate.
 	let sport = $state('');
 	let { send }: { send: ReturnType<typeof SendMessage> } = $props();
 	let question = $state(''),
 		response = $state(''),
 		busy = $state(false);
+	/** Replace the prior answer and append streamed output as plain text, never as HTML or actions. */
 	async function ask(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;

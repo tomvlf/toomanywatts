@@ -15,6 +15,11 @@ export type EstimateCapacityInput = Readonly<{
 	volume: WeeklyVolumeInput;
 }>;
 
+/**
+ * Combine three read-only assessments, returning the first validation error.
+ * A missing effort or ramp reference still permits a volume comparison. The
+ * preview uses the caller's FTP, never the estimate computed alongside it.
+ */
 export function EstimateCapacity(input: EstimateCapacityInput) {
 	const ftp = estimateFtp(input.effort);
 	if (!ftp.ok) return ftp;
@@ -35,6 +40,7 @@ export function EstimateCapacity(input: EstimateCapacityInput) {
 					explanation: 'No usable continuous power effort is available; FTP was not estimated.'
 				}
 	);
+	// An omitted preview is intentional; only a requested but unavailable one needs a reason.
 	if (input.ramp && ramp.value === null)
 		appliedRules.push({
 			id: 'ramp-reference-unavailable',

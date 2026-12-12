@@ -10,6 +10,7 @@ import {
 
 export type Speed = number & { readonly unit: 'km/h' };
 export type HeartRate = number & { readonly unit: 'bpm' };
+/** Gateway and board key; a protocol in the model need not be available in this browser. */
 export type Protocol =
 	'simulator' | 'ftms' | 'fec-ble' | 'wcps' | 'ant-fec' | 'hrs' | 'cscs' | 'cps' | 'rscs';
 export type DeviceKind = 'trainer' | 'hr' | 'csc' | 'cps' | 'footpod';
@@ -19,6 +20,10 @@ export type DeviceInfo = Readonly<{
 	kind: DeviceKind;
 	protocols: readonly Protocol[];
 }>;
+/**
+ * One notification at device-clock time (ms), not a merge with the previous sample.
+ * Units are W, crank rpm or running steps/min, km/h and bpm; null denotes no measurement.
+ */
 export type SensorSample = Readonly<{
 	at: Timestamp;
 	power: Power | null;
@@ -28,7 +33,9 @@ export type SensorSample = Readonly<{
 }>;
 export type Telemetry = Readonly<{ power: boolean; cadence: boolean; speed: boolean; hr: boolean }>;
 export type ControlMode = IndoorControl;
+/** Top-level flags permit commands; telemetry.speed alone never authorizes speed changes. */
 export type DeviceCapabilities = Readonly<Record<ControlMode, boolean> & { telemetry: Telemetry }>;
+/** ERG uses watts, speed uses km/h, and resistance, grade and incline use percentages. */
 export type ControlTarget = Readonly<{ mode: ControlMode; value: number }>;
 export type Connection = Readonly<{
 	device: DeviceInfo;
@@ -39,6 +46,7 @@ export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'dis
 export type SavedDevice = DeviceInfo & Readonly<{ protocol: Protocol; lastConnectedAt: number }>;
 
 type Reading = number | null | undefined;
+/** Keep finite readings, including measured stops; codecs handle protocol-specific sentinels. */
 const measured = (value: Reading) =>
 	typeof value === 'number' && Number.isFinite(value) ? value : null;
 
@@ -55,6 +63,7 @@ export const sensorSample = (
 });
 
 export const noTelemetry: Telemetry = { power: false, cadence: false, speed: false, hr: false };
+/** Expand a gateway's partial feature report, treating unspecified capabilities as unsupported. */
 export const capabilities = (
 	control: Partial<Record<ControlMode, boolean>>,
 	telemetry: Partial<Telemetry>
@@ -74,6 +83,7 @@ export function capabilitiesFor(
 	registry?: SportRegistry
 ): DeviceCapabilities {
 	const descriptor = getSport(sport, registry);
+	// An unknown sport grants neither telemetry nor controls.
 	if (!descriptor.ok) return capabilities({}, {});
 	const { indoorControl, outdoorSensors } = descriptor.value;
 	const control: Partial<Record<ControlMode, boolean>> = {};
@@ -82,6 +92,7 @@ export function capabilitiesFor(
 	return capabilities(control, {
 		power: power && outdoorSensors.includes('power'),
 		cadence: cadence && outdoorSensors.includes('cadence'),
+		// Speed readout is independent of both the outdoor sensor list and speed control.
 		speed,
 		hr: hr && outdoorSensors.includes('hr')
 	});
@@ -102,12 +113,14 @@ export function controlTarget(mode: ControlMode, value: number): Result<ControlT
 	const { min, max } = CONTROL_LIMITS[mode];
 	if (!Number.isFinite(value)) return err(`${label(mode)} needs a number.`);
 	if (value < min || value > max) return err(`${label(mode)} must be between ${min} and ${max}.`);
+	// FTMS encodes hundredths of km/h and tenths of a percent; only ERG rounds to whole watts.
 	const resolution = mode === 'speed' ? 100 : mode === 'incline' ? 10 : null;
 	if (resolution && Math.round(value * resolution) / resolution !== value)
 		return err(`${label(mode)} requires increments of ${1 / resolution}.`);
 	return ok({ mode, value: mode === 'erg' ? Math.round(value) : value });
 }
 
+/** Share rider-facing mode names between target validation and missing-trainer errors. */
 export const label = (mode: ControlMode) =>
 	({
 		erg: 'ERG target',

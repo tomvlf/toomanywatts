@@ -1,5 +1,6 @@
 import type { ID } from '$lib/shared-kernel/types';
 declare module '$lib/shared-kernel/events' {
+	/** Post-save notifications carry IDs so subscribers can trace a change to its persisted reasoning. */
 	interface EventMap {
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
 		PlanAdapted: { id: ID; planId: ID; revision: number; auditId: ID };

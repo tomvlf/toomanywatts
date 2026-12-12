@@ -24,14 +24,18 @@ export function reconnector({
 	gateway: DeviceGateway;
 	deviceId: ID;
 	clock: DeviceClock;
+	/** Notify the session owner after each failed attempt or the first successful recovery. */
 	onEvent(event: ReconnectEvent): void;
+	/** Nonempty backoff schedule in milliseconds; the first attempt does not use a delay. */
 	delays?: readonly number[];
 }) {
+	// A scheduled wait and an in-flight connect both suppress duplicate loss notifications.
 	let cancel: (() => void) | undefined;
 	let attempt = 0;
 	let closed = false;
 	let busy = false;
 
+	/** Try the same authorized device; report recovery or schedule the next attempt on failure. */
 	async function retry() {
 		cancel = undefined;
 		if (closed) return;
@@ -39,6 +43,7 @@ export function reconnector({
 		const result = await gateway.connect(deviceId);
 		busy = false;
 		if (closed) {
+			// Closing cancels timers, not an in-flight GATT connect. Release a late success.
 			if (result.ok) await gateway.disconnect();
 			return;
 		}
@@ -53,16 +58,19 @@ export function reconnector({
 		cancel = clock.after(inMs, () => void retry());
 	}
 	return {
+		/** Start a single immediate recovery loop for an unexpected drop. */
 		lost() {
 			if (closed || busy || cancel) return;
 			attempt = 0;
 			void retry();
 		},
+		/** Permanently retire this loop when the board releases its protocol. */
 		close() {
 			closed = true;
 			cancel?.();
 			cancel = undefined;
 		},
+		/** Distinguish permanent teardown from an idle loop ready for the next drop. */
 		get closed() {
 			return closed;
 		}

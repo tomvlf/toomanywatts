@@ -9,11 +9,16 @@ import { withStorageWrite } from '../write-lock';
 
 type RideSession = Parameters<RideSessionRepository['save']>[0];
 
+/**
+ * Bind the session writer either to an incoming activity bundle or to session-only saves.
+ * Bundled recordings and optional tracks must commit with the immutable session.
+ */
 export function rideSessionRepository(activity?: {
 	recording: Recording;
 	track?: Track;
 }): RideSessionRepository {
 	return {
+		/** Reject inconsistent references before writing and acknowledge success only after commit. */
 		async save(session) {
 			if (
 				activity &&
@@ -32,6 +37,7 @@ export function rideSessionRepository(activity?: {
 							'readwrite'
 						);
 						const store = tx.objectStore('riding.sessions');
+						/** Treat a matching stored session as a retry, not a request to rewrite its activity. */
 						const write = async () => {
 							const existing = await store.get(session.id);
 							if (existing) {
@@ -40,6 +46,7 @@ export function rideSessionRepository(activity?: {
 									: err(`Ride session ${session.id} already exists with different details.`);
 							}
 							if (activity) {
+								// Insert rather than upsert: an occupied recording or track ID aborts the bundle.
 								await tx.objectStore('analysis.recordings').add(activity.recording);
 								if (activity.track) await tx.objectStore('outdoor.tracks').add(activity.track);
 							}
@@ -63,6 +70,7 @@ export function rideSessionRepository(activity?: {
 	};
 }
 
+/** Guard legacy or imported rows before comparing them with an incoming session. */
 function isRideSession(value: unknown): value is RideSession {
 	if (typeof value !== 'object' || value === null) return false;
 	const candidate = value as Record<string, unknown>;
@@ -77,6 +85,7 @@ function isRideSession(value: unknown): value is RideSession {
 	);
 }
 
+/** Compare immutable session details, normalizing absent sports and legacy labels for retries. */
 function sameSession(left: RideSession, right: RideSession): boolean {
 	return (
 		left.id === right.id &&

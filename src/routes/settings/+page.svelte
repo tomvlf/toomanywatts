@@ -15,6 +15,8 @@
 	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
+	// A backup restore can replace snapshot metadata. Remount the list so old snapshot
+	// selections and confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
 </script>
 

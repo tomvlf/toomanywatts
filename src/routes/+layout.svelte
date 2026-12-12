@@ -17,12 +17,14 @@
 		error = $state(''),
 		update = $state<ServiceWorker>(),
 		install = $state<Event & { prompt: () => Promise<void> }>();
+	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
 	function offer(event: Event) {
 		if ('prompt' in event && typeof event.prompt === 'function') {
 			event.preventDefault();
 			install = event as typeof install;
 		}
 	}
+	/** Check the host platform once for the whole SPA before registering offline support. */
 	onMount(() => {
 		supported =
 			isSecureContext &&
@@ -32,6 +34,10 @@
 		if (supported) void register(bus, (worker) => (update = worker));
 		return stop;
 	});
+	/**
+	 * Recheck the cockpit guard at click time. Wait for the new controller before reloading
+	 * so the current shell cannot be restarted under the previous worker.
+	 */
 	function applyUpdate() {
 		if (!update || page.url.pathname.startsWith('/player')) return;
 		navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
@@ -39,6 +45,7 @@
 		});
 		update.postMessage({ type: 'SKIP_WAITING' });
 	}
+	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {
 		const event = install;
 		install = undefined;

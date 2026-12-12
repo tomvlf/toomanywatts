@@ -13,6 +13,7 @@ export const ConnectDevice =
 		if (!gateway) return err(`${protocol} is not available in this browser.`);
 		const current = board.get(protocol)?.state;
 		if (current && current !== 'disconnected') return err('Disconnect the current device first.');
+		// Reserve the protocol before awaiting GATT so a second request cannot claim it.
 		board.set(protocol, { state: 'connecting', error: null, attempt: 0, sample: null });
 		const result = await gateway.connect(deviceId);
 		if (!result.ok) {
@@ -20,6 +21,7 @@ export const ConnectDevice =
 			return result;
 		}
 		const { device } = result.value;
+		// Subscribe once per session, not per attempt: the same gateway handles recovered links.
 		const stopSamples = gateway.onSample((sample) => {
 			board.set(protocol, { sample });
 			bus.emit('SensorSample', { id: device.id, protocol, sample });
@@ -28,6 +30,7 @@ export const ConnectDevice =
 			gateway,
 			deviceId,
 			clock,
+			/** Surface failed attempts to the badge; on recovery publish the link before restoring load. */
 			onEvent(event) {
 				if (event.type === 'retrying') {
 					board.set(protocol, {
@@ -42,6 +45,7 @@ export const ConnectDevice =
 			}
 		});
 		const stopDrops = gateway.onDisconnect((reason) => {
+			// A treadmill needs a fresh rider command even if the same unit reconnects.
 			const control = board.get(protocol)?.control;
 			board.set(protocol, {
 				state: 'reconnecting',
@@ -57,6 +61,7 @@ export const ConnectDevice =
 			stopDrops();
 			keeper.close();
 		});
+		/** Publish negotiated capabilities on both initial connection and automatic recovery. */
 		function online(connection: Connection) {
 			board.set(protocol, {
 				state: 'connected',
@@ -68,6 +73,7 @@ export const ConnectDevice =
 			bus.emit('DeviceConnected', { id: device.id, protocol, name: connection.device.name });
 		}
 		online(result.value);
+		// Only an explicit connection updates the saved-device timestamp, not background retries.
 		await registry.save({ ...device, protocol, lastConnectedAt: clock.now() });
 		return ok(board.get(protocol)!);
 	};

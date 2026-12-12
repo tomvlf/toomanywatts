@@ -7,13 +7,21 @@ import type { Clock, PlanRepository, RecordingReader } from '../../domain/ports'
 import { comparable, method } from '../../domain/services/sport-load';
 import '../../domain/events';
 
+/** Accept missing Analysis metrics but reject invalid measurements before computing deltas. */
 const validMeasure = (value: number | null): boolean =>
 	value === null || (Number.isFinite(value) && value >= 0);
 
+/** Keep an unknown measurement distinct from a recorded zero in the saved explanation. */
 const format = (value: number | null): string => (value === null ? '--' : `${value}`);
+/** Mark excess over the prescription explicitly while leaving zero unsigned. */
 const signed = (value: number | null): string =>
 	value === null ? '--' : `${value > 0 ? '+' : ''}${value}`;
 
+/**
+ * Match a saved recording by its explicit plan and session IDs, never by date.
+ * Ignore unplanned activity, reject broken associations, and audit a valid
+ * comparison without marking completion or changing future prescriptions.
+ */
 async function reviewSavedSession(
 	event: SessionSavedEvent,
 	repo: PlanRepository,
@@ -53,6 +61,7 @@ async function reviewSavedSession(
 	if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
 		return err('Cannot review saved session: clock must supply a valid timestamp.');
 
+	// Duration remains comparable even when different load methods preclude a TSS delta.
 	const minutesDelta =
 		recording.durationMinutes === null ? null : recording.durationMinutes - plannedSession.minutes;
 	const tssDelta =
@@ -83,6 +92,7 @@ async function reviewSavedSession(
 	];
 	const confidence =
 		recording.durationMinutes !== null && tssDelta !== null ? planResult.value.confidence : 'low';
+	// Deduplicate event delivery across plan revisions, not distinct recordings of one session.
 	const id = `${event.planId}:review:${plannedSession.id}:${recording.id}`;
 	const review: SessionReview = {
 		id,
@@ -118,6 +128,11 @@ async function reviewSavedSession(
 	return ok(review);
 }
 
+/**
+ * Subscribe to SessionSaved at composition time and return the unsubscribe
+ * handle. The event producer does not await review; route Result errors to
+ * the injected reporter and emit SessionReviewed only for a new audit.
+ */
 export const ReviewSession = (
 	repo: PlanRepository,
 	recordings: RecordingReader,

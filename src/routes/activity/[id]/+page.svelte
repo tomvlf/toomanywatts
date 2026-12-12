@@ -4,6 +4,7 @@
 	import { application, selectedSport } from '$lib/composition';
 	import { sportId } from '$lib/shared-kernel/sports';
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
+	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
 </script>
 

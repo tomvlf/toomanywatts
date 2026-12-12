@@ -9,6 +9,7 @@ import type {
 } from '../model';
 import type { ClockPort } from '../ports';
 
+/** Latest protocol snapshot; device identity can outlive the link, but the sample is cleared on loss. */
 export type ConnectionStatus = Readonly<{
 	protocol: Protocol;
 	state: ConnectionState;
@@ -18,6 +19,7 @@ export type ConnectionStatus = Readonly<{
 	sample: SensorSample | null;
 	attempt: number;
 	error: string | null;
+	/** Time this state began, not the time of the most recent sample or retry. */
 	since: Timestamp;
 }>;
 
@@ -26,10 +28,13 @@ export function connectionBoard(clock: ClockPort) {
 	const rows = new Map<Protocol, ConnectionStatus>();
 	const teardowns = new Map<Protocol, () => void>();
 	const listeners = new Set<(rows: ConnectionStatus[]) => void>();
+	/** Copy rows in protocol insertion order, also the default trainer selection order. */
 	const list = () => [...rows.values()];
 	return {
 		list,
+		/** Distinguish a never-seen protocol from one with a disconnected status row. */
 		get: (protocol: Protocol) => rows.get(protocol),
+		/** Merge one session update and notify synchronously; omitted fields retain their last value. */
 		set(protocol: Protocol, patch: Partial<Omit<ConnectionStatus, 'protocol' | 'since'>>) {
 			const previous = rows.get(protocol);
 			const state = patch.state ?? previous?.state ?? 'disconnected';
@@ -48,14 +53,17 @@ export function connectionBoard(clock: ClockPort) {
 			});
 			for (const listener of listeners) listener(list());
 		},
+		/** Retire any previous session's listeners and retry loop before taking ownership of this one. */
 		track(protocol: Protocol, teardown: () => void) {
 			teardowns.get(protocol)?.();
 			teardowns.set(protocol, teardown);
 		},
+		/** Stop session callbacks without closing the gateway or removing the status row. */
 		release(protocol: Protocol) {
 			teardowns.get(protocol)?.();
 			teardowns.delete(protocol);
 		},
+		/** Seed a view immediately, then push full snapshots until the returned disposer runs. */
 		subscribe(listener: (rows: ConnectionStatus[]) => void) {
 			listeners.add(listener);
 			listener(list());

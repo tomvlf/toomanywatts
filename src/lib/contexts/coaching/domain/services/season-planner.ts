@@ -12,14 +12,25 @@ import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
 import { PERIODIZATION_TEMPLATES, phaseOnDate, taperDays } from './phase-policy';
 import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './sport-load';
 
+// Weekly minutes: falling below the first value calls for an explanation;
+// the second is a ceiling even if the calendar could hold more.
 const VOLUME_TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] } as const;
+/** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
+/** Require usable durations and FTP values wherever the caller supplies them. */
 const positive = (value: number): boolean => Number.isFinite(value) && value > 0;
+/** Distinguish absent history or estimated load from invalid or negative numbers. */
 const measured = (value: number | null): boolean =>
 	value === null || (Number.isFinite(value) && value >= 0);
+/** Make equal workout choices reproducible regardless of catalog order or browser locale. */
 const compareId = (a: WorkoutReference, b: WorkoutReference): number =>
 	a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
+/**
+ * Check calendar, history and catalog invariants before allocating weeks.
+ * Return the first input error or null. Unknown measurements are permitted;
+ * the scheduling pass separately decides whether each sport has enough history.
+ */
 function validate(
 	input: GeneratePlanInput,
 	catalog: readonly WorkoutReference[],
@@ -54,6 +65,7 @@ function validate(
 		new Set(input.availability.map((day) => day.weekday)).size !== input.availability.length
 	)
 		return 'Availability must contain unique weekdays (0-6) with positive, finite minutes.';
+	// Legacy aliases and current sport IDs must not supply two competing baselines.
 	const histories = [input.evidence, ...(input.sportEvidence ?? [])];
 	if (new Set(histories.map((item) => sportId(item.sport))).size !== histories.length)
 		return 'Provide one training history per sport.';
@@ -96,6 +108,12 @@ function validate(
 	return null;
 }
 
+/**
+ * Construct the first revision for GeneratePlan from fixed inputs, without
+ * saving it. Fit whole catalog workouts in date order up to, but not on,
+ * the event date. Individual slots may stay empty; reject an unsupported
+ * sport, a catalog without an eligible sport's easy option, or an empty season.
+ */
 export function buildSeasonPlan(
 	input: GeneratePlanInput,
 	catalog: readonly WorkoutReference[],
@@ -106,6 +124,8 @@ export function buildSeasonPlan(
 	if (invalid) return err(invalid);
 	const today = new Date(generatedAt).toISOString().slice(0, 10);
 	const sports = [...new Set(input.availability.map((day) => sportId(day.sport)))].sort();
+	// Availability determines which sports need evidence. Evaluate the snapshot
+	// at generation time; the daily recommendation checks freshness again.
 	const profiles = [];
 	for (const sport of sports) {
 		const descriptor = getSport(sport, registry);
@@ -120,6 +140,8 @@ export function buildSeasonPlan(
 			label: descriptor.value.label
 		});
 	}
+	// Minutes and hard-work limits protect the whole schedule. An unsupported
+	// sport triggers the conservative start, without discarding other sports' load data.
 	const supported = profiles.every((item) => item.calibrated);
 	const startingMinutes = supported
 		? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
@@ -181,10 +203,13 @@ export function buildSeasonPlan(
 		);
 
 	const weeks: PlanWeek[] = [];
+	// The weekly hard count resets, but a boundary must not reset spacing.
 	let lastHard: string | null = null;
+	// Recovery and taper do not become the baseline for subsequent reductions.
 	let normalMinutes = Math.min(capacity, startingMinutes);
 	let normalWeek: PlanWeek | undefined;
 	const taperStart = addDays(input.goal.date, -taperDays(input));
+	// Count every plan-aligned week touched by taper, including partial weeks at either end.
 	const taperWeekCount = Math.ceil(
 		(total - Math.floor(daysBetween(input.startDate, taperStart) / 7) * 7) / 7
 	);
@@ -197,9 +222,11 @@ export function buildSeasonPlan(
 			addDays(startDate, i)
 		);
 		const taperCount = dates.filter((date) => phaseOnDate(input, date) === 'taper').length;
+		// A mixed week uses taper limits, but each session still has its own date's phase.
 		const phase = taperCount ? 'taper' : phaseOnDate(input, startDate);
 		const weekRules: AppliedRule[] = [];
 		const envelope = Math.max(normalMinutes, ...weeks.slice(-4).map((week) => week.targetMinutes));
+		// Week one starts at the baseline. Only subsequent normal weeks get a growth allowance.
 		let factor = weeks.length ? 1 + rampRate : 1;
 		if (phase === 'recovery') {
 			factor = 0.7;
@@ -211,6 +238,8 @@ export function buildSeasonPlan(
 			);
 		} else if (taperCount) {
 			taperIndex += 1;
+			// A geometric progression reaches 55% on the final taper week. Give
+			// non-taper days full weight and days beyond the horizon no share.
 			const taperFactor = 0.55 ** (taperIndex / taperWeekCount);
 			factor = (dates.length - taperCount + taperCount * taperFactor) / 7;
 			weekRules.push(
@@ -233,17 +262,21 @@ export function buildSeasonPlan(
 				(taperCount ? (normalWeek?.scheduledMinutes ?? normalMinutes) : envelope) * factor
 			)
 		);
+		// Catalog fit can leave target minutes unused. Cap scheduling against the
+		// highest recent fitted week as well, so unused capacity cannot accumulate.
 		const priorWeeks = weeks.slice(-4);
 		const priorMinutes = priorWeeks.map((week) => week.scheduledMinutes);
 		let remaining = priorWeeks.length
 			? Math.min(targetMinutes, Math.floor(Math.max(...priorMinutes) * (1 + rampRate)))
 			: targetMinutes;
+		// Mirror the target and fitted ceilings independently for each load system.
 		const budgets = profiles.map((profile) => {
 			const { sport, calibrated, evidence } = profile;
 			const normal = normalWeek?.sportLoads?.find((load) => load.sport === sport);
 			const prior = priorWeeks.flatMap(
 				(week) => week.sportLoads?.filter((load) => load.sport === sport) ?? []
 			);
+			// Taper from scheduled load, not an aspirational target that may never have fitted.
 			const reference =
 				normal && taperCount
 					? normal.scheduledTss
@@ -261,6 +294,7 @@ export function buildSeasonPlan(
 			const priorTss = prior.flatMap((load) =>
 				load.scheduledTss === null ? [] : [load.scheduledTss]
 			);
+			// Apply the extra scheduled-load cap only with a complete comparison period.
 			const remainingTss =
 				targetTss !== null && priorTss.length === priorWeeks.length && priorWeeks.length
 					? Math.min(targetTss, Math.floor(Math.max(...priorTss) * (1 + rampRate)))
@@ -279,6 +313,8 @@ export function buildSeasonPlan(
 			);
 		let hardCount = 0;
 		const sessions: PlannedSession[] = [];
+		// Freeze exposure at week start so a long selection cannot justify a
+		// second increase later in the same week.
 		const recentPlannedSessions = weeks
 			.flatMap((week) => week.sessions)
 			.filter((session) => daysBetween(session.date, startDate) <= 30);
@@ -289,6 +325,8 @@ export function buildSeasonPlan(
 				budget.calibrated && evidence?.asOf && daysBetween(evidence.asOf, startDate) <= 30
 					? evidence.longestSessionMinutes
 					: null;
+			// Missing recent exposure uses a 60-minute planning reference, not a
+			// fabricated measurement. Known short sessions have a 10-minute floor.
 			const longestReference = Math.max(
 				measuredLongest === null ? 60 : Math.max(10, measuredLongest),
 				...recentPlannedSessions
@@ -305,11 +343,15 @@ export function buildSeasonPlan(
 					(sessionPhase === 'taper' && daysBetween(slot.date, input.goal.date) >= 3)) &&
 				hardCount < (phase === 'taper' ? 1 : 2) &&
 				(lastHard === null || daysBetween(lastHard, slot.date) >= 2);
+			// Share remaining time across unvisited slots; a later slot can use
+			// slack only within its own availability and 125% exposure cap.
 			const minutesCap = Math.min(
 				slot.minutes,
 				Math.floor(remaining / (slots.length - index)),
 				Math.floor(longestReference * 1.25)
 			);
+			// A known load budget requires a comparable estimate even for easy
+			// work. With no budget, hard work still needs a compatible method.
 			const candidates = workouts.filter(
 				(workout) =>
 					sportId(workout.sport) === slot.sport &&
@@ -320,6 +362,7 @@ export function buildSeasonPlan(
 							workout.estimatedTss !== null &&
 							workout.estimatedTss <= remainingTss))
 			);
+			// Prefer permitted intensity, then duration, then the stable workout ID.
 			candidates.sort(
 				(a, b) =>
 					Number(b.intensity === 'hard') - Number(a.intensity === 'hard') ||
@@ -360,6 +403,7 @@ export function buildSeasonPlan(
 					)
 				);
 			}
+			// A catalog estimate alone cannot establish sport-specific calibration.
 			const calibrated = comparable(budget, selected);
 			sessions.push({
 				id: `${input.id}:${slot.date}`,
@@ -374,6 +418,7 @@ export function buildSeasonPlan(
 				estimatedTss: calibrated ? selected.estimatedTss : null,
 				appliedRules: sessionRules
 			});
+			// Spend minutes globally, but only debit the selected sport's load budget.
 			remaining -= selected.minutes;
 			if (remainingTss !== null && selected.estimatedTss !== null)
 				budget.remainingTss = remainingTss - selected.estimatedTss;

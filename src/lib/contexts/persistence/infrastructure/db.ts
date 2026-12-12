@@ -23,7 +23,9 @@ import { addBoundedSnapshot, captureSnapshot } from './snapshot-data';
 import type { Reader } from '$lib/shared-kernel/types';
 
 type Row<T extends { id: string } = { id: string }> = { key: string; value: T };
+// Derive foreign row shapes from public readers rather than duplicating their domain models.
 type RepositoryRow<T extends Reader<{ id: string }>> = Row<Awaited<ReturnType<T['list']>>[number]>;
+/** Typed view of the shared database, including the old log needed only during upgrade. */
 export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
 	'workouts.items': Row<Workout>;
@@ -47,12 +49,16 @@ export interface Schema extends DBSchema {
 	'devices.saved': Row;
 }
 
+// Migrations predating explicit version declarations belong to the v8 baseline.
 const legacyVersion = 8;
 type Migration = {
 	version?: number;
+	/** Apply schema and row changes using the caller's active version-change transaction. */
 	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void | Promise<void>;
 };
+// Load before opening IndexedDB: waiting on module imports could leave the transaction idle.
 const modules = import.meta.glob<Migration>('../migrations/*.ts', { eager: true });
+// Filenames define execution order; the version only determines upgrade eligibility.
 const migrations = Object.keys(modules)
 	.sort()
 	.map((path) => ({
@@ -64,6 +70,10 @@ export const VERSION = Math.max(...migrations.map((migration) => migration.versi
 type Upgrade = IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>;
 const databaseName = 'tmw';
 
+/**
+ * Advance the schema, migration log and recovery history in one version change.
+ * The caller aborts the entire upgrade if a migration or checkpoint write fails.
+ */
 async function upgrade(
 	db: IDBPDatabase<Schema>,
 	from: number,
@@ -71,10 +81,12 @@ async function upgrade(
 	clock: Clock,
 	checkpoint?: { version: number; snapshot: Snapshot }
 ) {
+	// A fresh database has no prior state. Otherwise a checkpoint of another version is unsafe.
 	if (from > 0 && checkpoint?.version !== from) {
 		throw new Error('Storage changed while preparing the migration snapshot. Try again.');
 	}
 	const hasLegacyLog = db.objectStoreNames.contains('migrations');
+	// Older entries used module paths. Compare basenames so they match today's manifest.
 	const legacyNames = hasLegacyLog
 		? (await tx.objectStore('migrations').getAll()).map((path) =>
 				path.slice(path.lastIndexOf('/') + 1)
@@ -86,6 +98,7 @@ async function upgrade(
 	);
 	for (const { migrate } of pending) await migrate(db, tx);
 
+	// The migrations themselves may create these stores. Do not invent dates for old entries.
 	const log = tx.objectStore(migrationsStore);
 	const appliedAt = new Date(clock.now()).toISOString();
 	await Promise.all([
@@ -98,6 +111,11 @@ async function upgrade(
 	if (hasLegacyLog) db.deleteObjectStore('migrations');
 }
 
+/**
+ * Open the shared training database at the highest declared migration version.
+ * Compress any pre-upgrade copy on a separate connection before starting the
+ * version change. Capture failures prevent the upgrade rather than skipping recovery.
+ */
 export async function openTrainingDB(clock: Clock = { now: Date.now }, capture = captureSnapshot) {
 	const previous = (await globalThis.indexedDB.databases()).find(
 		({ name }) => name === databaseName
@@ -106,6 +124,7 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 	if (previous?.version && previous.version < VERSION) {
 		const db = await openDB<Schema>(databaseName);
 		try {
+			// Another tab may have completed the upgrade since databases() returned.
 			if (db.version < VERSION) {
 				const at = new Date(clock.now()).toISOString();
 				checkpoint = { version: db.version, snapshot: await capture(db, at, 'migration') };
@@ -114,19 +133,23 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 			db.close();
 		}
 	}
+	// Preserve the original migration error instead of exposing only IndexedDB's abort.
 	let upgradeError: unknown;
 	let connection: IDBPDatabase<Schema> | undefined;
 	try {
 		connection = await openDB<Schema>(databaseName, VERSION, {
+			/** Bridge async migration failures to the synchronous IndexedDB upgrade callback. */
 			upgrade(db, from, _to, tx) {
 				void upgrade(db, from, tx, clock, checkpoint).catch((error: unknown) => {
 					upgradeError = error;
 					abortTransaction(tx);
 				});
 			},
+			/** Existing connections must close before this tab can change the schema. */
 			blocked() {
 				console.error('Close other training tabs to upgrade storage.');
 			},
+			/** Release our connection when another tab needs a version change. */
 			blocking() {
 				connection?.close();
 			}
@@ -137,8 +160,10 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 	}
 }
 
+/** Expose the local migration log without keeping a connection open between queries. */
 export function migrationLog(open = openTrainingDB): MigrationLog {
 	return {
+		/** Read entries in IndexedDB key order, not necessarily in application-time order. */
 		async list() {
 			try {
 				return ok(await withTrainingDB((db) => db.getAll(migrationsStore), open));
@@ -149,6 +174,7 @@ export function migrationLog(open = openTrainingDB): MigrationLog {
 	};
 }
 
+/** Scope a connection to one awaited operation and release it even when that operation rejects. */
 export async function withTrainingDB<T>(
 	operation: (db: IDBPDatabase<Schema>) => Promise<T>,
 	open = openTrainingDB

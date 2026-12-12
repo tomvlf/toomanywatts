@@ -2,6 +2,10 @@
 	import { readHeatmap, selectedSport } from '$lib/composition';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	let sport = $state(selectedSport.id);
+	/**
+	 * Render the worker's north-up 120 x 72 grid at five pixels per cell. Opacity is
+	 * relative to the busiest cell in this selection, not comparable across sports.
+	 */
 	function draw(canvas: HTMLCanvasElement, counts: number[]) {
 		const context = canvas.getContext('2d');
 		if (!context) return;

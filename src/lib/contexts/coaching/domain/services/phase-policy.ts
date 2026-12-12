@@ -2,6 +2,7 @@ import type { GeneratePlanInput, Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
 
 type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
+/** Shares partition the pre-taper calendar, not workout minutes or measured intensity zones. */
 type Template = readonly Readonly<{ focus: Focus; share: number }>[];
 
 // Adapted from enduragent's MIT-licensed PHASE_TEMPLATES; see ../../THIRD-PARTY.md.
@@ -35,6 +36,7 @@ export const PERIODIZATION_TEMPLATES: Readonly<Record<Periodization, Template>> 
 	]
 };
 
+/** Limit the priority-based taper to a rounded quarter of the validated horizon, with a one-day floor. */
 export function taperDays(input: GeneratePlanInput): number {
 	const configured = { A: 14, B: 7, C: 3 }[input.goal.priority];
 	return Math.max(
@@ -43,6 +45,11 @@ export function taperDays(input: GeneratePlanInput): number {
 	);
 }
 
+/**
+ * Classify a date within the season for weekly budgets and individual slots.
+ * Taper overrides the template, and short horizons stay in base until taper
+ * rather than compressing build or peak into the remaining days.
+ */
 export function phaseOnDate(input: GeneratePlanInput, date: string): Phase {
 	const total = daysBetween(input.startDate, input.goal.date);
 	const offset = daysBetween(input.startDate, date);
@@ -50,7 +57,9 @@ export function phaseOnDate(input: GeneratePlanInput, date: string): Phase {
 	if (total < 21) return 'base';
 	const week = Math.floor(offset / 7);
 	// Do not stack a routine recovery week immediately before taper.
+	// Offset 13 is the last day of the following microcycle; it too must precede taper.
 	if (week % 4 === 3 && total - week * 7 - 13 > taperDays(input)) return 'recovery';
+	// Recovery overlays calendar time rather than shifting subsequent stage boundaries.
 	const fraction = offset / (total - taperDays(input));
 	let boundary = 0;
 	for (const stage of PERIODIZATION_TEMPLATES[input.periodization]) {

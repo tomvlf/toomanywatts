@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
+	// Reopen by library ID, not list position. The chat link references this ID, not the intervals.
 	let id = $derived(page.params.id ?? '');
 </script>
 

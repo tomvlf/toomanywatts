@@ -2,8 +2,10 @@
 	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 
 	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
+	// The history arrives oldest first. Reverse only the visible tail, never the source.
 	let recentAudit = $derived([...audit].slice(-20).reverse());
 
+	/** Label each audit kind for the history list without rewriting its saved explanation. */
 	function auditLabel(entry: AuditEntry): string {
 		switch (entry.kind) {
 			case 'plan-generated':

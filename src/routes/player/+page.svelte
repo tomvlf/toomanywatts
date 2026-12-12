@@ -16,13 +16,16 @@
 	let hr = $state<number>();
 	let command = $state<IndoorControl>();
 	let target = $state<number>();
+	// Only the latest snapshot is reactive. The recorder keeps the growing sample and GPS buffers.
 	let live = $state.raw<LiveReading>({ seconds: 0, paused: false, fixes: 0 });
 	let active = $state.raw<Cockpit>();
+	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	let busy = $state(false),
 		stopped = $state(false),
 		error = $state(''),
 		status = $state('');
 	let disposed = false;
+	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
 	$effect(() => {
 		if (selected.ok) {
 			threshold = '';
@@ -36,11 +39,16 @@
 		speed: 'Speed (km/h)',
 		incline: 'Incline (%)'
 	};
+	// A pending start can outlive navigation. Also check disposed after acquiring resources.
 	onDestroy(() => {
 		disposed = true;
 		active?.stop();
 	});
 
+	/**
+	 * Validate optional calibration before starting any device or GPS work. Load the
+	 * capture module only on submit, keeping permission requests behind a deliberate action.
+	 */
 	async function start(event: SubmitEvent) {
 		event.preventDefault();
 		if (!selected.ok || busy) return;
@@ -65,6 +73,7 @@
 				mode,
 				simulate,
 				{
+					// Omit blank thresholds: the load chain can fall back, but must never infer them.
 					...(threshold && (pace ? { paceSeconds: value } : { ftp: value })),
 					...(hr !== undefined && { hr })
 				},
@@ -80,6 +89,7 @@
 			busy = false;
 		}
 	}
+	/** Stop once, retain unsaved data on failure, and open the recording only after commit. */
 	async function save() {
 		if (!active || busy) return;
 		busy = stopped = true;
@@ -97,6 +107,7 @@
 			busy = false;
 		}
 	}
+	/** Report command acceptance, not attainment: actual measured output still comes from sensors. */
 	async function apply() {
 		if (!active || !command || target === undefined || busy) return;
 		busy = true;
@@ -221,6 +232,7 @@
 				class="cancel"
 				disabled={busy}
 				onclick={() => {
+					// Discard releases resources without passing the buffers to the save pipeline.
 					active?.stop();
 					active = undefined;
 					stopped = false;

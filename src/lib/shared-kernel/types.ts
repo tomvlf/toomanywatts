@@ -1,20 +1,31 @@
 export type ID = string;
+/** Shared, structured-cloneable outcome when the payload itself can cross a worker boundary. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+/** Keep a successful empty or nullable measurement distinct from a failed operation. */
 export const ok = <T>(value: T): Result<T> => ({ ok: true, value });
+/** Propagate a failure through any result type without supplying a substitute value. */
 export const err = (error: string): Result<never> => ({ ok: false, error });
 export interface ClockPort {
+	/** Milliseconds on the caller's time base; use the same clock for related observations. */
 	now(): number;
 }
+/** Freeze the decision time so date-sensitive use cases can be replayed deterministically. */
 export const fixedClock = (time: number): ClockPort => ({ now: () => time });
+/** Common read side of local repositories. A missing ID is not a storage failure. */
 export interface Reader<T> {
+	/** Retrieve the collection for queries that aggregate or filter across local records. */
 	list(): Promise<T[]>;
+	/** Look up one record directly for detail pages and event-driven consumers. */
 	get(id: ID): Promise<T | undefined>;
 }
+/** Expose a live backing array through the same asynchronous contract as storage adapters. */
 export function memoryReader<T extends { id: ID }>(items: readonly T[]): Reader<T> {
 	return {
+		/** Callers may sort the result without reordering the repository; rows are still shared. */
 		async list() {
 			return [...items];
 		},
+		/** Match stable IDs, not positions that change as new records arrive. */
 		async get(id) {
 			return items.find((item) => item.id === id);
 		}

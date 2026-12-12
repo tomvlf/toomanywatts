@@ -34,6 +34,7 @@ export function decodeHeartRate(data: Uint8Array): Result<number> {
 	}
 }
 
+/** Cumulative count and last event's 16-bit device tick, not the notification's arrival time. */
 export type Revolutions = Readonly<{ revs: number; time: number }>;
 export type CscMeasurement = Readonly<{ wheel: Revolutions | null; crank: Revolutions | null }>;
 /** CSC Measurement: wheel uint32 + uint16 (1/1024 s), crank uint16 + uint16 (1/1024 s). */
@@ -56,6 +57,7 @@ export function decodeCyclingPower(data: Uint8Array): Result<PowerMeasurement> {
 		const read = reader(data);
 		const flags = read.u16();
 		const power = read.s16();
+		// Pedal balance and accumulated torque, if present, shift the counter offsets.
 		if (flags & 0x01) read.skip(1);
 		if (flags & 0x04) read.skip(2);
 		const wheel = flags & 0x10 ? { revs: read.u32(), time: read.u16() } : null;
@@ -81,14 +83,17 @@ export function revolutionRate({
 	const revSpan = 2 ** revBits;
 	let last: (Revolutions & { at: number }) | null = null;
 	let rate: number | null = null;
+	/** Feed successive packets from one counter, using local arrival time only to detect a stop. */
 	return (event: Revolutions, now: number): number | null => {
 		if (!last) {
 			last = { ...event, at: now };
 			return null;
 		}
+		// Each counter wraps independently; assume less than one full span between observations.
 		const revs = (event.revs - last.revs + revSpan) % revSpan;
 		const seconds = ((event.time - last.time + 0x10000) % 0x10000) / ticksPerSecond;
 		if (revs === 0 || seconds === 0) {
+			// Repeated packets must not reset the age of the last usable event.
 			if (now - last.at >= STOPPED_AFTER_MS) rate = 0;
 			return rate;
 		}
@@ -98,6 +103,8 @@ export function revolutionRate({
 	};
 }
 export const DEFAULT_WHEEL_CIRCUMFERENCE_M = 2.105;
+/** Convert crank revolutions per second to rpm without treating the baseline as zero. */
 export const rpm = (perSecond: number | null) => (perSecond === null ? null : perSecond * 60);
+/** Convert wheel revolutions per second using circumference in metres, preserving missing rates. */
 export const kmh = (perSecond: number | null, circumference = DEFAULT_WHEEL_CIRCUMFERENCE_M) =>
 	perSecond === null ? null : perSecond * circumference * 3.6;

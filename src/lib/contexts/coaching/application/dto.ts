@@ -10,18 +10,21 @@ export type {
 	PlanningEvidence
 } from '../domain/model';
 
+/** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{
 	plan: Plan;
 	decision: CoachDecision;
 	audit: readonly AuditEntry[];
 }>;
 
+/** Resolve plan and recommendation labels, retaining the normalized ID for an unknown sport. */
 export function sportLabel(sport?: SportId): string {
 	const id = sportId(sport);
 	const result = getSport(id);
 	return result.ok ? result.value.label : id;
 }
 
+/** Display explicit methods by name without implying a TSS method when the coach chose none. */
 export function loadLabel(load?: LoadStrategy): string {
 	return load === 'none' ? 'Training stress' : (load ?? 'TSS');
 }

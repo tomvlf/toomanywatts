@@ -4,6 +4,10 @@ import type { RecordingReviewDto } from '../dto';
 
 export type ReadRecordingForCoaching = (id: ID) => Promise<Result<RecordingReviewDto | null>>;
 
+/**
+ * Resolve the recording ID from SessionSaved without sharing sensor streams with Coaching.
+ * A missing row is a valid lookup outcome; a mismatched ID must never be credited.
+ */
 export const readRecordingForCoaching =
 	(repository: RecordingRepository): ReadRecordingForCoaching =>
 	async (id) => {
@@ -24,6 +28,7 @@ export const readRecordingForCoaching =
 		}
 	};
 
+/** Preserve the repository's reason when reporting a failed post-save lookup. */
 function describeError(error: unknown): string {
 	return error instanceof Error && error.message ? error.message : String(error);
 }

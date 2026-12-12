@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	// The owning page decides the initial sport and when it may change; bind IDs, not display labels.
 	let { value = $bindable(), disabled = false }: { value: SportId; disabled?: boolean } = $props();
 </script>
 

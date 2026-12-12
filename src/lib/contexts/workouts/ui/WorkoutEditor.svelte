@@ -10,16 +10,19 @@
 	const initial = sports.find((entry) => entry.id === defaultSport) ?? sports[0];
 	let sport = $state.raw(initial);
 	let name = $state('');
+	// Drafts retain text like "4:" during input. Unit conversion happens on submit only.
 	let steps = $state<DraftStep[]>([{ kind: initial.kinds[0], from: '', to: '' }]);
 	let error = $state('');
 	let saving = $state(false);
 
+	/** Keep duration but clear values that would change meaning under a different target or sport. */
 	function resetTarget(step: DraftStep, kind: DraftStep['kind']) {
 		step.kind = kind;
 		step.from = step.to = '';
 		error = '';
 	}
 
+	/** Submit one new prescription and navigate by its verified ID. A failed save keeps the draft. */
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (saving) return;

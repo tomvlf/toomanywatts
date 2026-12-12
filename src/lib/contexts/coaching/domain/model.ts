@@ -2,17 +2,24 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
 export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
+/** Selects a sequence of training purposes, not a prescribed distribution of time in zones. */
 export type Periodization = 'linear' | 'block' | 'reverse-linear' | 'polarized' | 'pyramidal';
 export type VolumeTier = 'low' | 'medium' | 'high';
+/** Stable policy identifier plus the explanation captured when the decision was made. */
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
+/** The UTC calendar date ends the planning horizon; the event itself is not a workout slot. */
 export type GoalEvent = Readonly<{ id: ID; name: string; date: string; priority: 'A' | 'B' | 'C' }>;
+/** One sport per weekday (Sunday = 0); minutes are an upper bound, not a booking. */
 export type Availability = Readonly<{ weekday: number; minutes: number; sport?: SportId }>;
+/** Legacy untagged data means cycling with powerTSS. Other sports need an explicit method. */
 export type LoadSource = Readonly<{ sport?: SportId; loadMethod?: LoadStrategy }>;
+/** Explicit percentages of total measured zone time, leaving room for Z3. */
 export type PolarizationTargets = Readonly<{
 	z1z2Percent: number;
 	z4plusPercent: number;
 }>;
 
+/** One sport's dated history. The provider assesses sufficiency; the coach also checks freshness. */
 export type PlanningEvidence = LoadSource &
 	Readonly<{
 		/** Explicit confirmation of a sport-specific threshold for a non-power estimate. */
@@ -34,6 +41,7 @@ export type WorkoutReference = LoadSource &
 		estimatedTss: number | null;
 	}>;
 
+/** One primary history plus optional histories for distinct sports, keyed by sport rather than slot. */
 export type GeneratePlanInput = Readonly<{
 	id: ID;
 	goal: GoalEvent;
@@ -47,6 +55,10 @@ export type GeneratePlanInput = Readonly<{
 	polarizationTargets?: PolarizationTargets | null;
 }>;
 
+/**
+ * A dated prescription, not an observation. Adaptation can change the referenced
+ * workout or status while retaining the session ID used to link recordings.
+ */
 export type PlannedSession = LoadSource &
 	Readonly<{
 		id: ID;
@@ -60,6 +72,7 @@ export type PlannedSession = LoadSource &
 		appliedRules: readonly AppliedRule[];
 	}>;
 
+/** Compare a budget with the sum of fitted workouts only within one sport and load method. */
 export type SportLoad = Readonly<{
 	sport: SportId;
 	loadMethod: LoadStrategy;
@@ -67,6 +80,10 @@ export type SportLoad = Readonly<{
 	scheduledTss: number | null;
 }>;
 
+/**
+ * Inclusive microcycle of at most seven days. Minutes span sports; scalar TSS
+ * is null for mixed plans. Older single-sport weeks may lack the breakdown.
+ */
 export type PlanWeek = Readonly<{
 	id: ID;
 	startDate: string;
@@ -82,12 +99,14 @@ export type PlanWeek = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/** Generated schedule and its original inputs. Revision changes do not reset generation time. */
 export type Plan = Readonly<{
 	id: ID;
 	goal: GoalEvent;
 	startDate: string;
 	generatedAt: number;
 	revision: number;
+	/** Starting phase, not a live indication of the rider's current phase. */
 	phase: Phase;
 	periodization: Periodization;
 	volumeTier: VolumeTier;
@@ -101,6 +120,7 @@ export type Plan = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/** A null session is an explained recommendation to do no planned work, not a lookup failure. */
 export type CoachDecision = Readonly<{
 	id: ID;
 	planId: ID;
@@ -112,6 +132,7 @@ export type CoachDecision = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/** Analysis measurements for a single review; zero is observed, null is unavailable. */
 export type RecordingSummary = LoadSource &
 	Readonly<{
 		id: ID;
@@ -119,6 +140,10 @@ export type RecordingSummary = LoadSource &
 		tss: number | null;
 	}>;
 
+/**
+ * Actual minus prescribed. Keep both load values even when their methods
+ * differ and subtraction would be meaningless. The source describes the recording.
+ */
 export type SessionReview = LoadSource &
 	Readonly<{
 		plannedLoadMethod?: LoadStrategy;
@@ -138,6 +163,7 @@ export type SessionReview = LoadSource &
 		appliedRules: readonly AppliedRule[];
 	}>;
 
+/** Unlinked recordings still count in time windows; only an explicit link can complete a session. */
 export type AdaptationRecording = LoadSource &
 	Readonly<{
 		id: ID;
@@ -145,6 +171,7 @@ export type AdaptationRecording = LoadSource &
 		plannedSessionId: ID | null;
 		durationMinutes: number | null;
 		tss: number | null;
+		/** Denominator for polarization; Z5+ is already included in Z4+. */
 		zoneMinutesTotal: number | null;
 		z1z2Minutes: number | null;
 		z4plusMinutes: number | null;
@@ -152,6 +179,7 @@ export type AdaptationRecording = LoadSource &
 		sessionRpe: number | null;
 	}>;
 
+/** Same-observation Hooper items on a 1–7 scale; missing items prevent a composite score. */
 export type WellnessCheckIn = Readonly<{
 	at: number;
 	sleep: number | null;
@@ -160,6 +188,7 @@ export type WellnessCheckIn = Readonly<{
 	soreness: number | null;
 }>;
 
+/** Coverage of the requested interval is independent of missing fields in individual observations. */
 export type AdaptationEvidence = Readonly<{
 	recordings: readonly AdaptationRecording[];
 	wellness: readonly WellnessCheckIn[];
@@ -179,6 +208,7 @@ type AuditEntryBase = Readonly<{
 export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
 export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
 export type SessionReviewAuditEntry = SessionReview & Readonly<{ kind: 'session-reviewed' }>;
+/** An evaluation may leave the revision unchanged; skipped checks are distinct from applied rules. */
 export type PlanAdaptedAuditEntry = AuditEntryBase &
 	Readonly<{
 		kind: 'plan-adapted';

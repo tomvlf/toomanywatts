@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ConnectionDto } from '../application/dto';
 	let { row }: { row: ConnectionDto } = $props();
+	// The immediate reconnect starts before the first failed attempt is counted.
 	const text = $derived(
 		{
 			connecting: 'Connecting',

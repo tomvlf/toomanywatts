@@ -8,23 +8,39 @@ import { withStorageWrite } from './write-lock';
 
 type Registration = Pick<ServiceWorkerRegistration, 'unregister'>;
 type Directory = Pick<FileSystemDirectoryHandle, 'keys' | 'removeEntry'>;
+/** Defer browser access until each cleanup step so an unavailable API does not block the rest. */
 interface BrowserStorage {
+	/** Include settings and credentials that never enter IndexedDB backups. */
 	local: () => Pick<Storage, 'clear' | 'length'> | undefined;
+	/** Enumerate origin caches, including any retained offline shell. */
 	caches: () => Pick<CacheStorage, 'keys' | 'delete'> | undefined;
+	/** Supply the registration list used both before and after removal. */
 	workers: () => { getRegistrations(): Promise<readonly Registration[]> } | undefined;
+	/** Resolve the private origin root, not a user-selected directory. */
 	directory: () => Promise<Directory> | undefined;
+	/** Discard in-memory state after successful cleanup. */
 	reload: () => void;
 }
 
 const browser: BrowserStorage = {
+	/** Access localStorage lazily because reading the browser property itself can throw. */
 	local: () => globalThis.localStorage,
+	/** Open Cache Storage for the current origin rather than targeting one shell version. */
 	caches: () => globalThis.caches,
+	/** Include inactive registrations, not just the worker controlling this page. */
 	workers: () => globalThis.navigator?.serviceWorker,
+	/** Leave an unsupported private file system detectable as an incomplete cleanup step. */
 	directory: () => globalThis.navigator?.storage?.getDirectory?.(),
+	/** Re-enter Settings at the current URL once the storage checks have passed. */
 	reload: () => globalThis.location.reload()
 };
 
+/**
+ * Attempt each non-transactional cleanup even after a previous failure.
+ * Recheck each storage surface and return all failures for a partial-erase report.
+ */
 async function eraseBrowserStorage(storage: BrowserStorage) {
+	// Unregister workers before deleting caches to reduce the risk of repopulating the shell.
 	const steps = [
 		[
 			'Local settings',
@@ -59,6 +75,7 @@ async function eraseBrowserStorage(storage: BrowserStorage) {
 			async () => {
 				const root = await storage.directory();
 				if (!root) throw new Error('The origin private file system is unavailable.');
+				// Finish enumerating before mutating the directory behind the iterator.
 				const entries: string[] = [];
 				for await (const name of root.keys()) entries.push(name);
 				await Promise.all(entries.map((name) => root.removeEntry(name, { recursive: true })));
@@ -79,18 +96,24 @@ async function eraseBrowserStorage(storage: BrowserStorage) {
 	return failures;
 }
 
+/** Bind the confirmed erase action to the shared database and the rest of this origin. */
 export function browserEraseStore({
 	open = openTrainingDB,
 	capture = captureSnapshot,
 	storage = browser
 } = {}): EraseStore {
 	return {
+		/**
+		 * Verify and commit the database wipe before attempting browser cleanup.
+		 * Later failures cannot roll back that commit; keep Settings open to report them.
+		 */
 		async eraseAll(at) {
 			try {
 				return await withStorageWrite(async () => {
 					const records = await withTrainingDB(async (db) => {
 						const snapshot = await capture(db, at, 'erase');
 						const tx = db.transaction([...db.objectStoreNames], 'readwrite');
+						/** Count original rows across all stores and reject any incomplete wipe. */
 						const clear = async () => {
 							const stores = [...tx.objectStoreNames].map((name) => tx.objectStore(name));
 							const initial = await Promise.all(stores.map((store) => store.count()));
@@ -102,6 +125,7 @@ export function browserEraseStore({
 								throw new Error('Some IndexedDB records remain.');
 							return initial.reduce((total, count) => total + count, 0);
 						};
+						// A failed count check is application-level, so explicitly abort outstanding writes.
 						const [count] = await Promise.all([
 							clear().catch((error: unknown) => {
 								abortTransaction(tx);

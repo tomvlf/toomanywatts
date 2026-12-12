@@ -3,6 +3,8 @@
 	import type uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 
+	// Column zero is elapsed seconds for efforts or Unix seconds for dated training load.
+	// Each subsequent column must align with its label and the same x coordinates.
 	let {
 		data,
 		labels,
@@ -10,9 +12,12 @@
 	}: { data: uPlot.AlignedData; labels: string[]; time?: boolean } = $props();
 	let host: HTMLDivElement;
 	let failure = $state('');
+	/** Lazy-load one canvas chart per mounted data set and release it when the route changes. */
 	onMount(() => {
+		// Navigation can destroy the component before the dynamic import resolves.
 		let disposed = false;
 		let chart: uPlot | undefined;
+		/** Size against the actual chart host so changes in available layout width are respected. */
 		const size = () => ({ width: host.clientWidth, height: 220 });
 		const resize = new ResizeObserver(() => chart?.setSize(size()));
 		const colors = ['#154fbf', '#087362', '#a2380b'];

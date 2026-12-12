@@ -5,6 +5,10 @@ import type { CoachOverviewDto } from '../dto';
 import type { Clock, PlanRepository } from '../../domain/ports';
 import { GetTodaysSession } from './GetTodaysSession';
 
+/**
+ * Bind the coach page query. An empty repository is a valid empty state.
+ * Reading today's recommendation can append its audit, so read history last.
+ */
 export const GetCoachOverview =
 	(repo: PlanRepository, clock: Clock, bus: EventBus, registry?: SportRegistry) =>
 	async (): Promise<Result<CoachOverviewDto | null>> => {
@@ -15,6 +19,7 @@ export const GetCoachOverview =
 		const decision = await GetTodaysSession(repo, clock, bus, registry)(latest.value.id);
 		if (!decision.ok) return decision;
 
+		// These reads are not one transaction. Keep the chosen ID and detect removal mid-query.
 		const currentPlan = await repo.get(latest.value.id);
 		if (!currentPlan.ok) return err(`Cannot reload coaching plan: ${currentPlan.error}`);
 		if (!currentPlan.value)

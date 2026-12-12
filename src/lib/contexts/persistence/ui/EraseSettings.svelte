@@ -8,6 +8,10 @@
 	let status = $state('');
 	let error = $state('');
 
+	/**
+	 * Submit the exact typed value and clear it after every attempt. Keep partial
+	 * cleanup failures visible; the browser adapter handles reloading on success.
+	 */
 	async function erase(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;

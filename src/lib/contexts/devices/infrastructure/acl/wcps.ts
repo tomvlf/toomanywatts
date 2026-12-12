@@ -17,11 +17,14 @@ export const OP = {
 	wheelCircumference: 0x48
 } as const;
 
+/** Saturate and truncate scaled WCPS counts before packing; domain validation precedes encoding. */
 const u16 = (value: number) => u16le(Math.trunc(Math.min(0xffff, Math.max(0, value))));
+/** Begin KICKR initialization with the fixed WCPS unlock payload before sending mode commands. */
 export const encodeUnlock = () => bytes(OP.unlock, 0xee, 0xfc);
 /** Resistance fraction 0–1, inverted onto 14 bits as qdomyos-zwift does. */
 export const encodeResistance = (percent: number) =>
 	bytes(OP.resistance, ...u16((1 - percent / 100) * 16383));
+/** Encode a whole-watt constant-power target, which takes the trainer out of SIM mode. */
 export const encodeErg = (watts: number) => bytes(OP.erg, ...u16(Math.round(watts)));
 /** Simulation mode: rider+bike weight 0.01 kg, rolling resistance 0.001, wind resistance 0.001. */
 export const encodeSimMode = ({ weight, crr, cw }: { weight: number; crr: number; cw: number }) =>
@@ -29,6 +32,7 @@ export const encodeSimMode = ({ weight, crr, cw }: { weight: number; crr: number
 /** Grade percent mapped from −100…100 % onto 0…65535 (0x7FFF is flat). */
 export const encodeGrade = (percent: number) =>
 	bytes(OP.grade, ...u16(((Math.min(1, Math.max(-1, percent / 100)) + 1) * 65535) / 2));
+/** Convert wheel circumference from millimetres to the trainer's tenths of a millimetre. */
 export const encodeWheelCircumference = (millimetres: number) =>
 	bytes(OP.wheelCircumference, ...u16(millimetres * 10));
 

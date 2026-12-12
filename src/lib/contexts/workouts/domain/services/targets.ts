@@ -2,20 +2,28 @@ import type { SportDescriptor } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StepTarget, WorkoutStep } from '../model';
 
+/** Put the sport's primary intensity first for new steps; HR is a capability, not a sport ID. */
 export function targetKinds(sport: SportDescriptor): StepTarget['kind'][] {
 	const kinds: StepTarget['kind'][] = [sport.unit === 'pace' ? 'pace' : 'power'];
 	if (sport.outdoorSensors.includes('hr')) kinds.push('hr');
 	return kinds;
 }
 
+/** Require whole, exactly representable target units; duration has separate fractional rules. */
 function positive(value: number) {
 	return Number.isSafeInteger(value) && value > 0;
 }
 
+/**
+ * Check a single prescription independently of the editor. Incoming data can violate the
+ * TypeScript union, so reject ambiguous targets as well as unsupported units and ranges.
+ */
 export function validateStep(step: WorkoutStep, sport: SportDescriptor): Result<void> {
 	if (!Number.isFinite(step.minutes) || step.minutes <= 0)
 		return err('Enter a duration greater than zero.');
 	const { target, percent } = step;
+	// Relative cycling blocks are valid imports. Historical percentage runs remain readable
+	// through describeWorkout, but newly authored runs must specify a native target.
 	if (!target || percent !== undefined) {
 		if (
 			!target &&
@@ -31,6 +39,7 @@ export function validateStep(step: WorkoutStep, sport: SportDescriptor): Result<
 		return err(`This target is unavailable for ${sport.label}.`);
 	if (target.kind === 'power')
 		return positive(target.watts) ? ok(undefined) : err('Enter positive whole watts.');
+	// Both ranges increase numerically: for seconds/km the lower endpoint is the faster pace.
 	if (!positive(target.min) || !positive(target.max) || target.min > target.max)
 		return err(
 			target.kind === 'pace'

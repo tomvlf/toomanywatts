@@ -6,6 +6,11 @@ import type { Clock, PlanRepository, WorkoutCatalog } from '../../domain/ports';
 import { buildSeasonPlan } from '../../domain/services/season-planner';
 import '../../domain/events';
 
+/**
+ * Bind the create-only planning command. Give the pure planner one clock
+ * reading and a catalog snapshot, then publish only after the first revision
+ * and its reasoning are stored together.
+ */
 export const GeneratePlan =
 	(
 		repo: PlanRepository,
@@ -15,6 +20,7 @@ export const GeneratePlan =
 		registry?: SportRegistry
 	) =>
 	async (input: GeneratePlanInput) => {
+		// Fail fast on reuse; saveGenerated must still reject a concurrent create.
 		const existing = await repo.get(input.id);
 		if (!existing.ok) return err(`Cannot load plan: ${existing.error}`);
 		if (existing.value)
@@ -24,6 +30,7 @@ export const GeneratePlan =
 		const result = buildSeasonPlan(input, references.value, clock.now(), registry);
 		if (!result.ok) return result;
 		const plan = result.value;
+		// Preserve repeated week and session reasons so the audit explains individual choices.
 		const appliedRules = [
 			...plan.appliedRules,
 			...plan.weeks.flatMap((week) => [

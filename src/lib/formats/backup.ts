@@ -2,11 +2,18 @@ import { gzipSync, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
 import { SPORTS } from '$lib/shared-kernel/sports';
 
+/** Compress checked JSON bytes without embedding the current time in the gzip header. */
 export const gzipBackup = (bytes: Uint8Array) => gzipSync(bytes, { mtime: 0 });
+/** Encode a binary checkpoint as base64, mapping each byte to one character rather than UTF-8. */
 export const encodeBackupBytes = (bytes: Uint8Array) => btoa(strFromU8(bytes, true));
+/** Recover the original gzip bytes for digest verification; malformed base64 can throw. */
 export const decodeBackupBytes = (encoded: string) => strToU8(atob(encoded), true);
 
 // The decoded-size limit applies before parsing, including to gzip files with a bogus size footer.
+/**
+ * Decompress and strictly decode UTF-8 for the backup worker. Count actual output
+ * bytes, cancel on overflow and leave version, checksum and row checks to the caller.
+ */
 export async function readBackupJson(file: Blob, decodedLimit: number): Promise<unknown> {
 	const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
 	const reader = stream.getReader();
@@ -22,6 +29,7 @@ export async function readBackupJson(file: Blob, decodedLimit: number): Promise<
 					`Backup exceeds the ${decodedLimit / (1024 * 1024)} MiB decoded size limit.`
 				);
 			}
+			// A code point may span chunks. The final flush rejects an incomplete sequence.
 			chunks.push(decoder.decode(next.value, { stream: true }));
 		}
 		chunks.push(decoder.decode());
@@ -37,6 +45,7 @@ export async function readBackupJson(file: Blob, decodedLimit: number): Promise<
 
 const nonempty = z.string().check(z.minLength(1));
 const sha256Hex = z.string().check(z.regex(/^[0-9a-f]{64}$/));
+/** Validate the v3 header while preserving store contents for checksum and per-store checks. */
 export const backupEnvelope = z.strictObject({
 	version: z.literal(3),
 	exportedAt: z.iso.datetime(),
@@ -44,15 +53,18 @@ export const backupEnvelope = z.strictObject({
 	stores: z.record(z.string(), z.unknown()),
 	checksum: sha256Hex
 });
+/** Require a nonempty primary key while retaining context-specific JSON fields on each row. */
 export const backupRows = z.array(
 	z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()))
 );
+/** Legacy migration names can predate timestamp tracking; null preserves that distinction. */
 export const backupMigrations = z.array(
 	z.strictObject({
 		name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
 		appliedAt: z.nullable(z.iso.datetime())
 	})
 );
+/** File metadata only: the worker decodes and verifies the base64 content separately. */
 export const backupSnapshots = z.array(
 	z.strictObject({
 		id: nonempty,
@@ -66,6 +78,7 @@ export const backupSnapshots = z.array(
 const text = z.string();
 const number = z.number();
 const maybeNumber = z.nullable(number);
+// A v3 file may predate sports or carry nonblank IDs unknown to this build.
 const sport = z.optional(z.union([z.enum(Object.keys(SPORTS)), z.string().check(z.regex(/\S/))]));
 const positive = z.number().check(z.positive());
 const target = z.union([
@@ -102,6 +115,7 @@ const week = z.object({
 	sessions: z.array(session),
 	appliedRules: rules
 });
+// These are additional shape checks, not projections: the worker keeps the original JSON fields.
 const aggregateSchemas = new Map<string, z.ZodMiniType>([
 	[
 		'ai-chat.conversations',
@@ -155,6 +169,7 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		z.object({
 			name: text,
 			sport,
+			// A step uses either the legacy percentage or a typed target, never both.
 			steps: z.array(
 				z.union([
 					z.object({ minutes: number, percent: number, target: z.optional(z.never()) }),
@@ -165,6 +180,10 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 	]
 ]);
 
+/**
+ * Check a row against any additional constraints for its store. The caller must
+ * first verify the store manifest and common row shape; a missing schema passes here.
+ */
 export function isBackupAggregateRecord(store: string, value: unknown): boolean {
 	const schema = aggregateSchemas.get(store);
 	return !schema || schema.safeParse(value).success;

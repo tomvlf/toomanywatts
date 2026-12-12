@@ -8,6 +8,10 @@ export type ReadCoachingAdaptationEvidence = (
 	through: number
 ) => Promise<Result<CoachingAdaptationEvidenceDto>>;
 
+/**
+ * Project real, dated recordings in an inclusive time window for Coaching. Preserve
+ * unknown measurements; neither an undated activity nor a simulation proves adherence.
+ */
 export const readCoachingAdaptationEvidence =
 	(repository: RecordingRepository): ReadCoachingAdaptationEvidence =>
 	async (from, through) => {
@@ -39,6 +43,8 @@ export const readCoachingAdaptationEvidence =
 					sessionRpe: recording.sessionRpe ?? null
 				});
 			}
+			// Local history is not guaranteed exhaustive. Empty arrays must not authorize
+			// a conclusion that all training was missed or that wellness was normal.
 			return ok({
 				recordings,
 				wellness: [],
@@ -50,6 +56,7 @@ export const readCoachingAdaptationEvidence =
 		}
 	};
 
+/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan decision. */
 function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['list']>>[number]) {
 	return [
 		recording.durationMinutes,
@@ -62,6 +69,7 @@ function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['li
 	].every((value) => value === undefined || value === null || (Number.isFinite(value) && value >= 0));
 }
 
+/** Retain the storage failure's explanation even for non-Error rejections. */
 function describeError(error: unknown): string {
 	return error instanceof Error && error.message ? error.message : String(error);
 }

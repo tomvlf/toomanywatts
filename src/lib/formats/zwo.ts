@@ -5,6 +5,10 @@ interface ZwoBlock {
 	fraction: number;
 }
 
+/**
+ * Decode one constant effort in file units. The prefix selects the work or recovery
+ * half of a repeat; both halves must meet the same rules as standalone efforts.
+ */
 function block(element: Element, prefix = ''): ZwoBlock | undefined {
 	const duration = element.getAttribute(`${prefix}Duration`) ?? '';
 	const power = element.getAttribute(`${prefix}Power`) ?? '';
@@ -27,6 +31,7 @@ export function parseZwo(xml: string): Result<{ name: string; blocks: ZwoBlock[]
 	const root = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
 	if (root.tagName !== 'workout_file' || root.querySelector('parsererror'))
 		return err('Invalid ZWO document.');
+	// Require explicit document-level cycling intent; a Power attribute alone is not enough.
 	const sport = root.querySelectorAll('sportType');
 	if (
 		sport.length !== 1 ||
@@ -46,6 +51,7 @@ export function parseZwo(xml: string): Result<{ name: string; blocks: ZwoBlock[]
 			if (!steady || blocks.length >= 1000) return err('Invalid ZWO steady step.');
 			blocks.push(steady);
 		} else if (step.tagName === 'IntervalsT') {
+			// Enforce the limit on expanded steps before allocating repeated on/off pairs.
 			const repeats = Number(step.getAttribute('Repeat'));
 			const on = block(step, 'On');
 			const off = block(step, 'Off');

@@ -31,9 +31,11 @@ import {
 import { commandChannel } from './command-channel';
 import { notify, bytesOf, uuid, type BleCharacteristic, type BleService } from './web-bluetooth';
 
+/** Read a SIG characteristic by alias; callers decide whether a missing feature or range is fatal. */
 const read = async (service: BleService, characteristic: number) =>
 	bytesOf(await (await service.getCharacteristic(uuid(characteristic))).readValue());
 
+/** Subscribe before requesting FTMS control and release the reply listener if the request fails. */
 async function requestControl(service: BleService, clock: DeviceClock) {
 	const point = await service.getCharacteristic(uuid(FTMS.controlPoint));
 	const channel = commandChannel(point, clock, decodeResponse);
@@ -45,6 +47,7 @@ async function requestControl(service: BleService, clock: DeviceClock) {
 	}
 	return ok({
 		send: channel.send,
+		/** Fail outstanding command waits before detaching control-point indications. */
 		close: () => {
 			channel.close();
 			stop();
@@ -52,6 +55,10 @@ async function requestControl(service: BleService, clock: DeviceClock) {
 	});
 }
 
+/**
+ * Subscribe to belt telemetry without starting the machine. Expose only advertised controls
+ * with usable ranges; if control is requested but refused, fail session setup.
+ */
 async function openTreadmill(
 	service: BleService,
 	data: BleCharacteristic,
@@ -59,6 +66,7 @@ async function openTreadmill(
 	clock: DeviceClock,
 	emit: (readings: Readings) => void
 ): Promise<Result<Session>> {
+	/** Disable just this target when its range cannot be read or decoded. */
 	const range = async (id: number, decode: (data: Uint8Array) => Result<TargetRange>) => {
 		const result = await read(service, id)
 			.then(decode)
@@ -74,9 +82,11 @@ async function openTreadmill(
 		const channel = await requestControl(service, clock);
 		if (!channel.ok) return channel;
 		stops.push(channel.value.close);
+		/** Bind an encoder to a device-specific range; reject off-step inputs rather than rounding. */
 		const target =
 			({ min, max, inc }: TargetRange, unit: string, encode: (value: number) => Uint8Array) =>
 			async (value: number): Promise<Result<void>> => {
+				// Steps start at the advertised minimum; tolerate floating-point division noise.
 				const steps = (value - min) / inc;
 				if (value < min || value > max || Math.abs(steps - Math.round(steps)) > 1e-8)
 					return err(`This treadmill accepts ${min} to ${max} ${unit} in steps of ${inc}.`);
@@ -97,6 +107,7 @@ async function openTreadmill(
 			{ speed: true, hr: features.hr }
 		),
 		control,
+		/** Release treadmill notifications and the optional control channel together. */
 		close: () => stops.forEach((stop) => stop())
 	});
 }
@@ -109,6 +120,7 @@ export const ftmsProfile: BleProfile = {
 		{ erg: true, resistance: true, slope: true, speed: true, incline: true },
 		{ power: true, cadence: true, speed: true, hr: true }
 	),
+	/** Negotiate features on each link and select the treadmill or indoor-bike session by data UUID. */
 	async open(server, emit, clock) {
 		const service = await server.getPrimaryService(uuid(FTMS.service));
 		const features = decodeFeatures(await read(service, FTMS.feature));
@@ -121,6 +133,7 @@ export const ftmsProfile: BleProfile = {
 		});
 		if (treadmill) return openTreadmill(service, treadmill, features.value, clock, emit);
 		const data = await service.getCharacteristic(uuid(FTMS.indoorBikeData));
+		// Unlike treadmill limits, a missing bike power range does not disable advertised ERG.
 		const range = await read(service, FTMS.supportedPowerRange)
 			.then(decodePowerRange)
 			.catch(() => err('No supported power range.'));
@@ -128,6 +141,7 @@ export const ftmsProfile: BleProfile = {
 		if (!requested.ok) return requested;
 		const channel = requested.value;
 		const stops = [channel.close];
+		// Bike Start/Resume is best effort; a negative reply does not prevent telemetry setup.
 		await channel.send(encodeStart());
 		stops.push(
 			await notify(data, (bytes) => {
@@ -143,21 +157,26 @@ export const ftmsProfile: BleProfile = {
 			),
 			control: {
 				...(powerTarget && {
+					/** Reject watts outside a usable machine range before writing the power target. */
 					erg: (watts: number) => {
 						const outside = range.ok && outsideRange(range.value, watts);
 						return outside ? Promise.resolve(err(outside)) : channel.send(encodePower(watts));
 					}
 				}),
 				...(resistanceTarget && {
+					/** Translate the rider's percent setting into the bike's resistance command. */
 					resistance: (percent: number) => channel.send(encodeResistance(percent))
 				}),
+				/** Apply signed grade using the codec's default wind and rolling resistance. */
 				...(simulation && { slope: (grade: number) => channel.send(encodeSimulation({ grade })) })
 			},
+			/** Stop bike notifications and settle any pending control request on teardown. */
 			close: () => stops.forEach((stop) => stop())
 		});
 	}
 };
 
+/** Return an ERG error only for meaningful bounds; equal or inverted endpoints are ignored. */
 const outsideRange = ({ min, max }: PowerRange, watts: number) =>
 	max > min && (watts < min || watts > max) ? `This trainer accepts ${min} to ${max} W.` : null;
 

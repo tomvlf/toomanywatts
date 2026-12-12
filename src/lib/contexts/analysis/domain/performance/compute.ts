@@ -3,12 +3,17 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { Observation, Performance, PerformanceInput } from '../model';
 import { load } from './load';
 
+/**
+ * Produce rolling intensity means for a duration in seconds. Both arrays share indices:
+ * the observations establish continuity and the values supply the sport's primary series.
+ */
 function windows(samples: readonly Observation[], values: (number | null)[], size: number) {
 	const averages: number[] = [];
 	let sum = 0,
 		span = 0;
 	for (let i = 0; i < values.length; i++) {
 		const value = values[i];
+		// Drop the running sum on a dropout. A valid post-gap sample starts a new span.
 		if (value === null || (i && samples[i].at - samples[i - 1].at !== 1000)) {
 			span = 0;
 			sum = 0;
@@ -21,6 +26,11 @@ function windows(samples: readonly Observation[], values: (number | null)[], siz
 	return averages;
 }
 
+/**
+ * Find the shortest uninterrupted, whole-second split covering a target distance.
+ * Speed in m/s contributes that many metres per observation. An unreached distance
+ * contributes no row to the activity's distance efforts.
+ */
 function fastest(samples: readonly Observation[], metres: number) {
 	let distance = 0,
 		start = 0,
@@ -36,6 +46,7 @@ function fastest(samples: readonly Observation[], metres: number) {
 			continue;
 		}
 		distance += speedMps;
+		// Shrink from the left until removing another second would lose the target.
 		while (distance >= metres) {
 			best = Math.min(best, i - start + 1);
 			distance -= Number(samples[start++].speedMps);
@@ -44,6 +55,10 @@ function fastest(samples: readonly Observation[], metres: number) {
 	return Number.isFinite(best) ? [{ metres, seconds: best }] : [];
 }
 
+/**
+ * Estimate Pa:HR or Pw:HR as the percentage drop in output per heartbeat. Compare equal
+ * halves (skip an odd centre sample) and require paired values throughout both halves.
+ */
 function drift(samples: readonly Observation[], values: (number | null)[]) {
 	const ratios: number[] = [];
 	const half = Math.floor(samples.length / 2);
@@ -63,6 +78,11 @@ function drift(samples: readonly Observation[], values: (number | null)[]) {
 	return ratios[0] ? 100 * (1 - ratios[1] / ratios[0]) : null;
 }
 
+/**
+ * Worker entry into performance analysis. Validate once, then project only the metrics
+ * enabled by the descriptor. Missing measurements are valid input, unlike corrupt values
+ * or reordered timestamps, which would invalidate the sliding windows.
+ */
 export function computePerformance(input: PerformanceInput): Result<Performance> {
 	const found = getSport(input.sport, input.registry);
 	if (!found.ok) return found;
@@ -82,11 +102,14 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		)
 	)
 		return err('Invalid sample or time order.');
+	/** Gate output by capability, not by whether this particular session supplied enough samples. */
 	const has = (metric: (typeof sport.metrics)[number]) => sport.metrics.includes(metric);
 	const performance: Performance = has('load')
 		? load(sport, input)
 		: { tss: null, loadMethod: 'none' };
 	const pace = sport.unit === 'pace';
+	// Average speed before converting to seconds/km. Averaging reciprocal paces would
+	// over-weight slow seconds and make a measured standstill impossible to represent.
 	const values = samples.map((s) => (pace ? s.speedMps : s.power));
 	const curve = [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600].flatMap((seconds) => {
 		if (seconds > samples.length) return [];
@@ -104,6 +127,8 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	}
 	if (has('decoupling')) performance.decoupling = drift(samples, values);
 	if (has('eddington')) {
+		// Eddington uses disjoint, complete minutes, not the overlapping curve windows.
+		// Ranking descending gives the largest N with N minutes at >= N watts or km/h.
 		const minutes: number[] = [];
 		for (let i = 0; i + 60 <= samples.length; i += 60) {
 			const [avg] = windows(samples.slice(i, i + 60), values.slice(i, i + 60), 60);

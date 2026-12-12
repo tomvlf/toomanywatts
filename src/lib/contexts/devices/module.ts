@@ -33,12 +33,14 @@ export function devices({
 	/** Defaults to the Web Bluetooth gateways. */
 	extra?: readonly DeviceGateway[];
 }) {
+	// All use cases must share the same gateway instance for a protocol: it owns the live link.
 	const all = new Map<Protocol, DeviceGateway>(
 		[
 			SimulatedTrainerGateway({ clock, sport, registry: sports }),
 			...(extra ?? bluetoothGateways({ clock, registry: sports }))
 		].map((gateway) => [gateway.protocol, gateway])
 	);
+	/** Resolve a protocol without instantiating hardware; absent entries signal unavailable transports. */
 	const gateways = (protocol: Protocol) => all.get(protocol);
 	const board = connectionBoard(clock);
 	const registry = deviceRegistry(store);

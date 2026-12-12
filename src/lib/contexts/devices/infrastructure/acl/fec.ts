@@ -11,6 +11,7 @@ const SYNC = 0xa4;
 const BROADCAST = 0x4e;
 const ACKNOWLEDGED = 0x4f;
 const CHANNEL = 0x05;
+/** ANT checksum over header and payload; including the checksum itself must yield zero. */
 function xor(data: ArrayLike<number>) {
 	let sum = 0;
 	for (let i = 0; i < data.length; i++) sum ^= data[i];
@@ -26,6 +27,7 @@ export function frame(page: readonly number[]) {
 /** Returns the 8-byte data page, `undefined` for non-data messages, or an error for corruption. */
 export function unframe(message: Uint8Array): Result<Uint8Array> | undefined {
 	if (message[0] !== SYNC || message.length < 4) return err('Not an ANT message.');
+	// Length includes the channel byte but excludes sync, length, message ID and checksum.
 	const length = message[1];
 	if (message.length < length + 4) return err('Truncated ANT message.');
 	if (xor(message.subarray(0, length + 4)) !== 0) return err('ANT checksum mismatch.');
@@ -47,8 +49,10 @@ export const encodeTrackResistance = (grade: number) =>
 export type FecReadings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
 /** Page 16 (general FE data) and page 25 (trainer data); other pages carry nothing we display. */
 export function decodePage(page: Uint8Array): FecReadings | undefined {
+	// unframe guarantees an eight-byte page; 0xFF-style sentinels are missing, not measurements.
 	const view = new DataView(page.buffer, page.byteOffset, page.byteLength);
 	if (page[0] === 0x10) {
+		// Speed is millimetres per second on the wire; heart rate zero also denotes no signal.
 		const speed = view.getUint16(4, true);
 		return {
 			speed: speed === 0xffff ? null : (speed / 1000) * 3.6,
@@ -56,6 +60,7 @@ export function decodePage(page: Uint8Array): FecReadings | undefined {
 		};
 	}
 	if (page[0] === 0x19) {
+		// The upper nibble carries trainer status; only the low 12 bits are instantaneous watts.
 		const power = view.getUint16(5, true) & 0x0fff;
 		return {
 			cadence: page[2] === 0xff ? null : page[2],

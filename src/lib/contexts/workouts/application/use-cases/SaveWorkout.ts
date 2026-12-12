@@ -6,6 +6,10 @@ import type { WorkoutRepository } from '../../domain/ports';
 import { validateStep } from '../../domain/services/targets';
 import { describeWorkout, type Workout, type WorkoutDto } from '../dto';
 
+/**
+ * Create, never overwrite, a library entry. Validate every step before touching storage
+ * and publish only once the append has been verified against the submitted workout.
+ */
 export const SaveWorkout =
 	(repo: WorkoutRepository, bus: EventBus, registry: SportRegistry = SPORTS) =>
 	async (workout: Workout): Promise<Result<WorkoutDto>> => {

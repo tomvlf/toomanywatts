@@ -23,6 +23,11 @@ export type AdaptAfterMissedSessionsResult = Readonly<{
 	audit: PlanAdaptedAuditEntry;
 }>;
 
+/**
+ * Bind the command that reconciles confirmed misses against Analysis evidence.
+ * Save the resulting schedule and reasons against the revision we read; failed
+ * reads, invalid evidence and conflicting writes must not publish PlanAdapted.
+ */
 export const AdaptAfterMissedSessions =
 	(
 		repo: PlanRepository,
@@ -40,6 +45,8 @@ export const AdaptAfterMissedSessions =
 		const missedSessionIds = [...new Set(input.missedSessionIds)].sort();
 		if (missedSessionIds.length !== input.missedSessionIds.length)
 			return err('Confirmed missed session IDs must be unique.');
+		// ID order is immaterial. Including the exact clock reading lets a later
+		// request on the same day evaluate new evidence rather than replay this audit.
 		const requestId = `${input.planId}:adaptation:${date}:${
 			missedSessionIds.map((id) => encodeURIComponent(id)).join('.') || 'none'
 		}:${at}`;
@@ -56,6 +63,7 @@ export const AdaptAfterMissedSessions =
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
 
+		// Monotony needs fourteen complete UTC days; today's checks also need the partial day.
 		const evidence = await evidenceReader.get(Date.parse(`${date}T00:00:00Z`) - 14 * DAY, at);
 		if (!evidence.ok) return err(`Cannot read adaptation evidence: ${evidence.error}`);
 		const workouts = await catalog.list();
@@ -71,6 +79,7 @@ export const AdaptAfterMissedSessions =
 		});
 		if (!adapted.ok) return adapted;
 
+		// An unevaluated guardrail lowers audit confidence even if other checks could act.
 		const appliedRules = adapted.value.appliedRules;
 		const audit: PlanAdaptedAuditEntry = {
 			id: requestId,
@@ -93,6 +102,7 @@ export const AdaptAfterMissedSessions =
 		};
 		const saved = await repo.saveAdapted(adapted.value.plan, audit, planResult.value.revision);
 		if (!saved.ok) return err(`Cannot save adapted plan and audit: ${saved.error}`);
+		// A concurrent replay may have written this audit after the initial lookup.
 		if (saved.value) {
 			bus.emit('PlanAdapted', {
 				id: audit.id,

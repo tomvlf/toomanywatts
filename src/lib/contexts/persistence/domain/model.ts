@@ -1,3 +1,4 @@
+/** Live stores replaced together on restore and copied into each recovery snapshot. */
 export const aggregateStores = [
 	'ai-chat.conversations',
 	'analysis.recordings',
@@ -12,19 +13,26 @@ export const aggregateStores = [
 export type AggregateStore = (typeof aggregateStores)[number];
 export const snapshotsStore = 'persistence.snapshots';
 export const migrationsStore = 'persistence.migrations';
+/** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
+/** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
 export const backupSizeLimit = 64 * 1024 * 1024;
+/** A pre-restore checkpoint takes one of these slots, even with a full imported history. */
 export const snapshotLimit = 10;
 
 export interface MigrationRecord {
+	/** Stable migration filename, independent of the bundler's module path. */
 	name: string;
+	/** UTC application time, unknown for entries carried forward from the legacy log. */
 	appliedAt: string | null;
 }
 
+/** Local recovery copy: a gzip-compressed v3 backup with no nested snapshots or migration log. */
 export interface Snapshot {
 	id: string;
 	at: string;
 	bytes: Uint8Array<ArrayBuffer>;
+	/** Digest of the compressed bytes, separate from the checksum inside the backup. */
 	sha256: string;
 	reason: 'manual' | 'restore' | 'erase' | 'migration';
 }
@@ -34,6 +42,7 @@ export type SnapshotInfo = Omit<Snapshot, 'bytes'> & { sizeBytes: number };
 export type JsonValue =
 	null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type BackupRow = { id: string; [key: string]: JsonValue };
+/** JSON representation: snapshot bytes cross the file boundary as base64 strings. */
 export type BackupStores = Record<AggregateStore, BackupRow[]> & {
 	[snapshotsStore]: (Omit<Snapshot, 'bytes'> & { bytes: string })[];
 	[migrationsStore]: MigrationRecord[];
@@ -42,30 +51,38 @@ export type BackupStores = Record<AggregateStore, BackupRow[]> & {
 export interface BackupV3 {
 	version: 3;
 	exportedAt: string;
+	/** New exports use the literal "browser", not an identifier for the user's device. */
 	device: string;
 	stores: BackupStores;
+	/** Lowercase SHA-256 of the UTF-8 JSON of the preceding fields in declaration order. */
 	checksum: string;
 }
 
 export interface BackupExport {
+	/** Includes metadata and history rows as well as live data. */
 	records: number;
 	bytes: number;
+	/** False means the browser initiated a download without returning a file handle. */
 	savedToFile: boolean;
 }
 
+/** Verified restore input deliberately omits the exporting database's migration log. */
 export type RestoreData = {
 	data: Partial<Record<AggregateStore, BackupRow[]>>;
 	snapshots: Snapshot[];
 };
 
 export interface RestoreReceipt {
+	/** Number of aggregate rows written, excluding recovery copies. */
 	records: number;
+	/** Imported history only; the new local checkpoint is reported separately. */
 	snapshots: number;
 	checkpointId: string;
 }
 
 export type EraseReceipt = { records: number };
 
+/** Approximate origin-wide byte counts; null means the browser omitted the measurement. */
 export interface StorageEstimate {
 	usageBytes: number | null;
 	quotaBytes: number | null;

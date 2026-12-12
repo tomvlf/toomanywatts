@@ -21,6 +21,7 @@ export type {
 
 /** A clock that can also wake the reconnector and the simulator later. */
 export interface DeviceClock extends ClockPort {
+	/** Schedule one callback after a delay in milliseconds and return its cancellation handle. */
 	after(ms: number, run: () => void): () => void;
 }
 export type ScanFilter = Readonly<{ kind?: DeviceKind; namePrefix?: string }>;
@@ -29,31 +30,51 @@ export interface DeviceGateway {
 	readonly protocol: Protocol;
 	/** Yields what the user picked in the browser prompt; never connects silently. */
 	scan(filter?: ScanFilter): AsyncIterable<DeviceInfo>;
+	/** Open a selected or previously permitted device and report its negotiated capabilities. */
 	connect(deviceId: ID): Promise<Result<Connection>>;
+	/** Close intentionally without reporting a link loss to the reconnector. */
 	disconnect(): Promise<void>;
+	/** Listen at notification rate across reconnects until the returned unsubscribe is called. */
 	onSample(listener: (sample: SensorSample) => void): () => void;
 	/** Fires when the link drops without a user disconnect. */
 	onDisconnect(listener: (reason: string) => void): () => void;
+	/** Request constant cycling power in watts; unsupported or rejected commands return errors. */
 	setErgTarget(watts: number): Promise<Result<void>>;
+	/** Request a percentage of resistance, independent of the trainer's native scale. */
 	setResistance(level: number): Promise<Result<void>>;
+	/** Simulate a signed cycling grade in percent, distinct from treadmill incline. */
 	setSlope(grade: number): Promise<Result<void>>;
+	/** Request treadmill speed in km/h only on explicit rider input, never as reconnect policy. */
 	setSpeedTarget(kmh: number): Promise<Result<void>>;
+	/** Request an explicit treadmill incline percentage within the device's advertised range. */
 	setIncline(percent: number): Promise<Result<void>>;
+	/** Project gateway features onto a sport without changing the link or sending commands. */
 	capabilitiesFor(sport: SportId): DeviceCapabilities;
+	/** Return the gateway's current feature report without a new discovery round trip. */
 	getCapabilities(): DeviceCapabilities;
 }
+/** Find the session's shared gateway, or undefined for an unregistered protocol. */
 export type GatewayLookup = (protocol: Protocol) => DeviceGateway | undefined;
 export interface DeviceRegistry {
+	/** Load local history independently of the browser's permission list. */
 	list(): Promise<SavedDevice[]>;
+	/** Insert or replace the last explicit connection details for a device ID. */
 	save(device: SavedDevice): Promise<void>;
+	/** Delete local metadata without affecting a live connection. */
 	forget(id: ID): Promise<void>;
 }
 
+/**
+ * Drive retries and scripted samples without wall-clock delays. Call advance(ms) with a
+ * nonnegative interval and await it before checking the resulting session state.
+ */
 export function manualClock(start = 0): DeviceClock & { advance(ms: number): Promise<void> } {
 	let time = start;
 	let timers: { at: number; run: () => void }[] = [];
 	return {
+		/** Return the simulated time in ms, including the current timer deadline during advance. */
 		now: () => time,
+		/** Enqueue a one-shot timer; cancellation removes only this registration. */
 		after(ms, run) {
 			const timer = { at: time + ms, run };
 			timers.push(timer);
@@ -61,6 +82,7 @@ export function manualClock(start = 0): DeviceClock & { advance(ms: number): Pro
 				timers = timers.filter((item) => item !== timer);
 			};
 		},
+		/** Run due callbacks in deadline order, including timers they schedule within this step. */
 		async advance(ms) {
 			const end = time + ms;
 			for (;;) {
@@ -76,19 +98,24 @@ export function manualClock(start = 0): DeviceClock & { advance(ms: number): Pro
 		}
 	};
 }
+/** Give promise-based connect handlers a bounded number of microtask turns to schedule retries. */
 const flush = async () => {
 	for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
+/** Provide isolated saved-device history for use-case tests without opening IndexedDB. */
 export function memoryRegistry(initial: readonly SavedDevice[] = []): DeviceRegistry {
 	let items = [...initial];
 	return {
+		/** Copy the array so callers can reorder results without reordering the registry. */
 		async list() {
 			return [...items];
 		},
+		/** Replace by ID even if the same hardware was reached through another protocol. */
 		async save(device) {
 			items = [...items.filter((item) => item.id !== device.id), device];
 		},
+		/** Match a store deletion: an already absent ID is a no-op. */
 		async forget(id) {
 			items = items.filter((item) => item.id !== id);
 		}

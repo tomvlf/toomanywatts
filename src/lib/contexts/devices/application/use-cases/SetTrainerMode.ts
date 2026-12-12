@@ -2,6 +2,7 @@ import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { controlTarget, label, type ControlMode, type Protocol } from '../../domain/model';
 import type { DeviceDeps } from '../deps';
 
+// Keep mode dispatch aligned with the gateway port; wire-unit conversion belongs to the gateway.
 const commands = {
 	erg: 'setErgTarget',
 	resistance: 'setResistance',
@@ -16,6 +17,7 @@ export const SetTrainerMode =
 	async (mode: ControlMode, value: number, protocol?: Protocol): Promise<Result<void>> => {
 		const checked = controlTarget(mode, value);
 		if (!checked.ok) return checked;
+		// Without an explicit protocol, select the first capable live row rather than broadcasting.
 		const row = board
 			.list()
 			.find(
@@ -38,6 +40,7 @@ export const SetTrainerMode =
 			});
 			return result;
 		}
+		// Reconnection may reuse this target, so never replace it with a rejected request.
 		board.set(row.protocol, { control: target });
 		return ok(undefined);
 	};

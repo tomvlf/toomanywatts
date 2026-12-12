@@ -4,6 +4,8 @@
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import PerformanceChart from './PerformanceChart.svelte';
 	let { record }: { record: Recording } = $props();
+	// Both detail and progress render saved results. The record's sport, not the last picker
+	// selection, decides which fields are meaningful and which units apply to each effort.
 	let found = $derived(getSport(sportId(record.sport)));
 </script>
 
