@@ -6,7 +6,8 @@ import {
 	memoryRecordingReader,
 	memoryWorkoutCatalog
 } from '../../domain/memory';
-import type { GeneratePlanInput, Plan } from '../../domain/model';
+import type { GeneratePlanInput, Plan, SessionReview } from '../../domain/model';
+import { AdaptAfterMissedSessions } from './AdaptAfterMissedSessions';
 import { GeneratePlan } from './GeneratePlan';
 import { GetTodaysSession } from './GetTodaysSession';
 import { ReviewSession } from './ReviewSession';
@@ -162,8 +163,7 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 	bus.on('SessionReviewed', emitted);
 	const recordings = memoryRecordingReader([{ id: 'recording', durationMinutes: 30, tss: 45 }]);
 	const writes = vi.spyOn(repo, 'recordSessionReview');
-	const afterReview = vi.fn(async () => {});
-	ReviewSession(repo, recordings, clock, bus, errors, afterReview);
+	ReviewSession(repo, recordings, clock, bus, errors);
 	const event = {
 		id: 'recording',
 		planId: generated.value.id,
@@ -174,7 +174,6 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 	bus.emit('SessionSaved', event);
 	await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(2));
 	expect(await writes.mock.results[1].value).toEqual(ok(false));
-	expect(afterReview).toHaveBeenCalledOnce();
 
 	expect(errors).not.toHaveBeenCalled();
 	const audit = await repo.listAudit(generated.value.id);
@@ -190,6 +189,61 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 		tssDelta: 45 - plannedTss,
 		confidence: 'medium'
 	});
+});
+
+it('retries interrupted adaptation on a save replay and never reapplies a committed check', async () => {
+	const repo = new MemoryPlanRepository();
+	const plan = await seedPlan(repo);
+	const planned = plan.weeks.flatMap((week) => week.sessions)[0];
+	if (!planned) throw Error('Expected a planned session.');
+	const bus = new EventBus();
+	const reviewed = vi.fn();
+	const adapted = vi.fn();
+	const failures = vi.fn();
+	bus.on('SessionReviewed', reviewed);
+	bus.on('PlanAdapted', adapted);
+	const get = vi.fn(async () =>
+		ok({ recordings: [], wellness: [], recordingsComplete: false, wellnessComplete: false })
+	).mockResolvedValueOnce(err('Recording storage unavailable.'));
+	const adapt = AdaptAfterMissedSessions(repo, { get }, catalog, clock, bus);
+	const afterReview = vi.fn(async (review: SessionReview) => {
+		const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
+		if (!result.ok) failures(result.error);
+	});
+	ReviewSession(
+		repo,
+		memoryRecordingReader([{ id: 'ride', durationMinutes: 30, tss: null }]),
+		clock,
+		bus,
+		failures,
+		afterReview
+	);
+	const event = { id: 'ride', planId: plan.id, plannedSessionId: planned.id };
+	bus.emit('SessionSaved', event);
+	await vi.waitFor(() => expect(failures).toHaveBeenCalledWith(
+		expect.stringContaining('Recording storage unavailable.')
+	));
+	expect(reviewed).toHaveBeenCalledOnce();
+	expect(adapted).not.toHaveBeenCalled();
+
+	bus.emit('SessionSaved', event);
+	await vi.waitFor(() => expect(adapted).toHaveBeenCalledOnce());
+	const afterRetry = await repo.get(plan.id);
+	bus.emit('SessionSaved', event);
+	await vi.waitFor(() => expect(afterReview).toHaveBeenCalledTimes(3));
+	await afterReview.mock.results[2].value;
+
+	expect(get).toHaveBeenCalledTimes(2);
+	expect(reviewed).toHaveBeenCalledOnce();
+	expect(adapted).toHaveBeenCalledOnce();
+	expect(failures).toHaveBeenCalledOnce();
+	expect(await repo.get(plan.id)).toEqual(afterRetry);
+	const audit = await repo.listAudit(plan.id);
+	expect(audit.ok && audit.value.map(({ kind }) => kind)).toEqual([
+		'plan-generated',
+		'session-reviewed',
+		'plan-adapted'
+	]);
 });
 
 it('recommends a calibrated run without FTP and compares only like-for-like Analysis load', async () => {

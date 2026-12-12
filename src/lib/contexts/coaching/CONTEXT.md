@@ -188,7 +188,8 @@ No workout steps or foreign aggregates are stored in a plan.
 - After a linked ride's review is first saved, Coach automatically runs the
   guardrails with no confirmed misses. Checks for the same plan run in review
   order. The adaptation audit names the triggering review and is keyed to its
-  ID. Replayed ride notifications do not rerun a completed review. Failures
+  ID. Replayed ride notifications can retry an interrupted check without
+  duplicating the session review or reapplying a committed adaptation. Failures
   are reported separately from ride save; **Review training load** remains
   available to rerun the checks manually.
 - These software thresholds are screening heuristics, not validated injury

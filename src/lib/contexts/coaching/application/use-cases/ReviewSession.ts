@@ -153,8 +153,9 @@ async function reviewSavedSession(
 			recordingId: review.recordingId,
 			auditId: audit.id
 		});
-		await afterReview?.(review);
 	}
+	// A replay can recover an adaptation that did not commit after the review did.
+	await afterReview?.(review);
 	return ok(review);
 }
 
