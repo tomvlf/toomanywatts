@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 
 test('Settings shows quota and requests persistence only on user action', async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 740 });
@@ -27,4 +29,28 @@ test('Settings shows quota and requests persistence only on user action', async 
 
 	await request.press('Enter');
 	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
+});
+
+test('downloads a gzip backup of local workouts from Settings', async ({ page }) => {
+	await page.addInitScript(() => {
+		Reflect.deleteProperty(window, 'showOpenFilePicker');
+	});
+	await page.goto('/library');
+	await expect(page.getByText('Cadence ladder')).toBeVisible();
+	await page.getByRole('link', { name: 'Settings' }).click();
+	const backup = page.getByRole('region', { name: 'Backups' });
+	const downloaded = page.waitForEvent('download');
+	await backup.getByRole('button', { name: 'Export backup' }).click();
+	const download = await downloaded;
+	expect(download.suggestedFilename()).toMatch(/^tmw-.*\.json\.gz$/);
+	const { version, stores } = JSON.parse(
+		gunzipSync(await readFile(await download.path())).toString()
+	);
+	expect(version).toBe(3);
+	expect(stores['workouts.items']).toEqual(
+		expect.arrayContaining([
+			{ id: 'cadence', name: 'Cadence ladder', sport: 'Ride', steps: expect.any(Array) }
+		])
+	);
+	await expect(backup.getByRole('status')).toContainText('Backup download started');
 });

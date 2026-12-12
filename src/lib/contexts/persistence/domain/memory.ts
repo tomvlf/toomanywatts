@@ -1,5 +1,11 @@
-import type { DatabasePort, RecordStorePort, StorageQuotaPort } from './ports';
-import type { StorageEstimate } from './model';
+import type {
+	BackupStore,
+	DatabasePort,
+	MigrationLog,
+	RecordStorePort,
+	StorageQuotaPort
+} from './ports';
+import type { BackupExport, MigrationRecord, StorageEstimate } from './model';
 import { memoryReader, ok } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
@@ -45,3 +51,11 @@ export function memoryStorageQuota(
 		}
 	};
 }
+
+export const memoryBackupStore = (receipt: BackupExport): BackupStore => ({
+	exportBackup: async () => ok(receipt)
+});
+
+export const memoryMigrationLog = (records: MigrationRecord[] = []): MigrationLog => ({
+	list: async () => ok([...records])
+});

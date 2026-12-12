@@ -2,13 +2,19 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Snapshot: compressed SHA-256; versioned JSON v3 includes tracks and chat but never keys. Migrations in filename order.
+**Migration**: an append-only `<ctx>-NNN.ts` file. New files declare the target IndexedDB version; pending files run in filename order in the `tmw` version-change transaction. The `persistence.migrations` log stores the filename and UTC application time. The v8 upgrade preserves historical entries with `appliedAt: null` because v8 did not track timestamps.
+
+**Backup**: a local gzip JSON v3 file containing all IndexedDB stores in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
+
+**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
+
+**Snapshot**: a compressed recovery copy with its own SHA-256 checksum.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases (including planned): GetStorageQuota, Backup, Restore, Erase
-- Ports: DatabasePort, RecordStorePort, StorageQuotaPort
+- Use cases (including planned): GetStorageQuota, ExportBackup, Restore, Erase
+- Ports: BackupStore, DatabasePort, MigrationLog, RecordStorePort, StorageQuotaPort
 
 ## Do not
 

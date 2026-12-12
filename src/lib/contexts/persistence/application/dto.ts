@@ -1,1 +1,1 @@
-export type { StorageQuota } from '../domain/model';
+export type { BackupExport, StorageQuota } from '../domain/model';

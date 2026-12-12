@@ -1,0 +1,73 @@
+import { deleteDB, openDB } from 'idb';
+import { afterEach, expect, it, vi } from 'vitest';
+import { fixedClock } from '$lib/shared-kernel/types';
+import { backupStores, migrationsStore } from '../domain/model';
+import { migrationLog, openTrainingDB, withTrainingDB, type Schema } from './db';
+
+const appliedAt = '2026-01-01T00:00:00.000Z';
+const open = () => openTrainingDB(fixedClock(Date.parse(appliedAt)));
+const legacyMigrations = import.meta.glob<{ migrate(db: Awaited<ReturnType<typeof open>>): void }>(
+	'../migrations/*-001.ts',
+	{ eager: true }
+);
+
+afterEach(async () => deleteDB('tmw'));
+
+it('applies append-only migrations in filename order and timestamps each one', async () => {
+	const create = vi.spyOn(IDBDatabase.prototype, 'createObjectStore');
+	try {
+		await withTrainingDB(async (db) => {
+			expect([...db.objectStoreNames].sort()).toEqual([...backupStores].sort());
+		}, open);
+		expect(create.mock.calls.map(([name]) => name)).toEqual([
+			'ai-chat.conversations',
+			'analysis.recordings',
+			'coaching.plan',
+			'coaching.audit',
+			'devices.saved',
+			'outdoor.tracks',
+			'outdoor.routes',
+			'persistence.snapshots',
+			migrationsStore,
+			'riding.sessions',
+			'workouts.items'
+		]);
+		const entries = await migrationLog(open).list();
+		expect(entries).toMatchObject({
+			ok: true,
+			value: expect.arrayContaining([
+				{ name: 'coaching-002.ts', appliedAt },
+				{ name: 'persistence-002.ts', appliedAt }
+			])
+		});
+	} finally {
+		create.mockRestore();
+	}
+});
+
+it('upgrades v8 in place without rerunning or dating historical migrations', async () => {
+	const db = await openDB<Schema>('tmw', 8, {
+		upgrade(db) {
+			const legacy = db.createObjectStore('migrations');
+			for (const [path, migration] of Object.entries(legacyMigrations)) {
+				migration.migrate(db);
+				void legacy.add(path, path);
+			}
+		}
+	});
+	await db.put('devices.saved', { id: 'existing' });
+	db.close();
+
+	await withTrainingDB(async (current) => {
+		expect(current.objectStoreNames.contains('migrations')).toBe(false);
+		expect(await current.get('devices.saved', 'existing')).toEqual({ id: 'existing' });
+		expect(await current.get(migrationsStore, 'devices-001.ts')).toEqual({
+			name: 'devices-001.ts',
+			appliedAt: null
+		});
+		expect(await current.get(migrationsStore, 'persistence-002.ts')).toEqual({
+			name: 'persistence-002.ts',
+			appliedAt
+		});
+	}, open);
+});

@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StorageQuotaPort } from '../domain/ports';
+import { storageError } from './errors';
 
 type BrowserStorage = Pick<StorageManager, 'estimate' | 'persisted' | 'persist'>;
 
@@ -8,8 +9,7 @@ async function read<T>(operation: string, call?: () => Promise<T>): Promise<Resu
 	try {
 		return ok(await call());
 	} catch (error) {
-		const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-		return err(`${operation} failed.${detail}`);
+		return storageError(operation, error);
 	}
 }
 
