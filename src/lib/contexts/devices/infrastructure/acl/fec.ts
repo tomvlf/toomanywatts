@@ -1,0 +1,66 @@
+import { ok, err, type Result } from '$lib/shared-kernel/types';
+import { bytes, u16le } from './bytes';
+
+/** ANT+ FE-C tunnelled over BLE (Tacx/Shimano): one ANT message per write or notification. */
+export const FEC = {
+	service: '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e',
+	notify: '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e',
+	write: '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e'
+} as const;
+const SYNC = 0xa4;
+const BROADCAST = 0x4e;
+const ACKNOWLEDGED = 0x4f;
+const CHANNEL = 0x05;
+function xor(data: ArrayLike<number>) {
+	let sum = 0;
+	for (let i = 0; i < data.length; i++) sum ^= data[i];
+	return sum;
+}
+
+/** `[sync, length 9, broadcast, channel, page…8, XOR checksum]`. */
+export function frame(page: readonly number[]) {
+	const body = [SYNC, 9, BROADCAST, CHANNEL, ...page];
+	return bytes(...body, xor(body));
+}
+
+/** Returns the 8-byte data page, `undefined` for non-data messages, or an error for corruption. */
+export function unframe(message: Uint8Array): Result<Uint8Array> | undefined {
+	if (message[0] !== SYNC || message.length < 4) return err('Not an ANT message.');
+	const length = message[1];
+	if (message.length < length + 4) return err('Truncated ANT message.');
+	if (xor(message.subarray(0, length + 4)) !== 0) return err('ANT checksum mismatch.');
+	if ((message[2] !== BROADCAST && message[2] !== ACKNOWLEDGED) || length !== 9) return undefined;
+	return ok(message.slice(4, 12));
+}
+
+const RESERVED = 0xff;
+/** Page 48: total resistance in 0.5 % steps. */
+export const encodeResistance = (percent: number) =>
+	frame([0x30, ...Array(6).fill(RESERVED), Math.round(percent * 2)]);
+/** Page 49: target power in 0.25 W. */
+export const encodeTargetPower = (watts: number) =>
+	frame([0x31, ...Array(5).fill(RESERVED), ...u16le(Math.round(watts * 4))]);
+/** Page 51: grade in 0.01 % offset by 200 %, rolling resistance left at the trainer default. */
+export const encodeTrackResistance = (grade: number) =>
+	frame([0x33, ...Array(4).fill(RESERVED), ...u16le(Math.round((grade + 200) * 100)), RESERVED]);
+
+export type FecReadings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
+/** Page 16 (general FE data) and page 25 (trainer data); other pages carry nothing we display. */
+export function decodePage(page: Uint8Array): FecReadings | undefined {
+	const view = new DataView(page.buffer, page.byteOffset, page.byteLength);
+	if (page[0] === 0x10) {
+		const speed = view.getUint16(4, true);
+		return {
+			speed: speed === 0xffff ? null : (speed / 1000) * 3.6,
+			hr: page[6] === 0xff || page[6] === 0 ? null : page[6]
+		};
+	}
+	if (page[0] === 0x19) {
+		const power = view.getUint16(5, true) & 0x0fff;
+		return {
+			cadence: page[2] === 0xff ? null : page[2],
+			power: power === 0x0fff ? null : power
+		};
+	}
+	return undefined;
+}
