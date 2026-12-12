@@ -175,6 +175,9 @@ No workout steps or foreign aggregates are stored in a plan.
   selection and a separate confirmation before submitting missed-session IDs.
   The command rejects IDs already present in a saved session review. A
   successful save reloads the plan and audit; failures remain visible.
+- **Review training load** runs the same command with no confirmed misses.
+  Guardrails can revise the plan; a review that leaves it unchanged still
+  records the evidence and reasons without incrementing the revision.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
 

@@ -4,7 +4,10 @@
 	import { resolve } from '$app/paths';
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
-	import type { AdaptAfterMissedSessionsInput } from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
+	import type {
+		AdaptAfterMissedSessionsInput,
+		AdaptAfterMissedSessionsResult
+	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
@@ -77,28 +80,28 @@
 	}
 
 	/**
-	 * Apply only the IDs selected in the confirmation form, then reload the saved
+	 * Apply the checks with or without confirmed misses, then reload the saved
 	 * overview so the revised schedule and its audit become visible together.
 	 */
 	async function adaptMissedSessions(
 		input: AdaptAfterMissedSessionsInput
-	): Promise<Result<void>> {
+	): Promise<Result<AdaptAfterMissedSessionsResult>> {
 		try {
 			const app = await application();
 			const adapted = await app.adaptAfterMissedSessions(input);
 			if (!adapted.ok)
-				return err(`We couldn't adapt the plan. ${adapted.error} Review your selection and try again.`);
+				return err(`Couldn't complete the plan review. ${adapted.error} Refresh and try again.`);
 
 			const refreshed = await app.coachOverview();
 			if (!refreshed.ok)
 				return err(
-					`The plan was adapted, but we couldn't reload the coach view. Refresh the page to see the audit. ${refreshed.error}`
+					`The review was saved, but Coach couldn't reload. Refresh to see the result. ${refreshed.error}`
 				);
 			if (!refreshed.value)
-				return err('The plan was adapted, but it is no longer available. Refresh the page.');
+				return err('The review was saved, but the plan is no longer available. Refresh the page.');
 
 			overview = refreshed.value;
-			return ok(undefined);
+			return adapted;
 		} catch (error) {
 			return err(
 				`We couldn't finish the adaptation. Refresh the page and try again. ${

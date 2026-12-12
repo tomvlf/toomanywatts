@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { AdaptAfterMissedSessionsInput } from '../application/use-cases/AdaptAfterMissedSessions';
+	import type {
+		AdaptAfterMissedSessionsInput,
+		AdaptAfterMissedSessionsResult
+	} from '../application/use-cases/AdaptAfterMissedSessions';
 	import { sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 
@@ -12,7 +15,7 @@
 		plan: PlanDto;
 		audit: readonly AuditEntry[];
 		today: string;
-		adapt: (input: AdaptAfterMissedSessionsInput) => Promise<Result<void>>;
+		adapt: (input: AdaptAfterMissedSessionsInput) => Promise<Result<AdaptAfterMissedSessionsResult>>;
 	} = $props();
 
 	// Selection is explicit user evidence; no absent recording is inferred as a miss.
@@ -20,7 +23,7 @@
 	// A separate confirmation prevents a checkbox selection alone from revising the plan.
 	let confirmed = $state(false);
 	// Keep duplicate submissions out and expose each asynchronous outcome to assistive technology.
-	let saving = $state(false);
+	let saving = $state<'review' | 'missed' | null>(null);
 	let errorMessage = $state('');
 	let successMessage = $state('');
 	// Review audits exclude recorded sessions even when they are older than the guardrail window.
@@ -51,28 +54,46 @@
 	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		if (saving || selectedSessionIds.length === 0 || !confirmed) return;
+		await runAdaptation('missed', [...selectedSessionIds]);
+	}
 
-		saving = true;
+	async function runAdaptation(action: 'review' | 'missed', missedSessionIds: string[]) {
+		if (saving) return;
+		saving = action;
 		errorMessage = '';
 		successMessage = '';
 		const result = await adapt({
 			planId: plan.id,
-			missedSessionIds: [...selectedSessionIds]
+			missedSessionIds
 		});
-		saving = false;
+		saving = null;
 		if (!result.ok) {
 			errorMessage = result.error;
 			return;
 		}
 
-		selectedSessionIds = [];
-		confirmed = false;
-		successMessage = 'Plan adapted. See the decision and plan history for the reasons.';
+		if (action === 'missed') {
+			selectedSessionIds = [];
+			confirmed = false;
+			successMessage = 'Plan adapted. See the decision and plan history for the reasons.';
+		} else {
+			const { fromRevision, toRevision } = result.value.audit;
+			successMessage =
+				fromRevision === toRevision
+					? 'Review saved. No plan changes. See the history for details.'
+					: 'Plan updated. See the decision and plan history for the reasons.';
+		}
 	}
 </script>
 
-<section class="adaptation" aria-labelledby="missed-heading">
-	<h2 id="missed-heading">Confirm missed sessions</h2>
+<section class="adaptation" aria-labelledby="review-heading">
+	<h2 id="review-heading">Review training load</h2>
+	<p>Check your saved training. Coach may reduce or withhold hard sessions but won’t mark anything missed.</p>
+	<button type="button" disabled={saving !== null} onclick={() => runAdaptation('review', [])}>
+		{saving === 'review' ? 'Reviewing training load...' : 'Review training load'}
+	</button>
+
+	<h2>Confirm missed sessions</h2>
 	<p>
 		Choose only sessions you know you missed. Missing recordings are not treated as proof.
 		Sessions with a saved recording review are not listed.
@@ -110,8 +131,8 @@
 				<span>I confirm these sessions were missed.</span>
 			</label>
 
-			<button type="submit" disabled={saving || !confirmed || selectedSessionIds.length === 0}>
-				{saving ? 'Updating plan...' : 'Adapt plan'}
+			<button type="submit" disabled={saving !== null || !confirmed || selectedSessionIds.length === 0}>
+				{saving === 'missed' ? 'Updating plan...' : 'Adapt plan'}
 			</button>
 		</form>
 	{/if}

@@ -15,7 +15,7 @@
 			case 'session-reviewed':
 				return 'Session reviewed';
 			case 'plan-adapted':
-				return 'Plan adapted';
+				return entry.fromRevision === entry.toRevision ? 'Plan reviewed' : 'Plan adapted';
 		}
 	}
 </script>
