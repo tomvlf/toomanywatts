@@ -53,3 +53,21 @@ it('keeps layers, shared code, workers and subdomains isolated', () => {
 	}
 	expect(violations).toEqual([]);
 });
+
+it('runs full-buffer FIT/ZIP codecs only in codec workers, never on the main thread', () => {
+	// parseFit/readZip/unzipEntries need the whole buffer in memory, so the fit/zip
+	// modules (and the barrel that re-exports them) may only be imported by codec
+	// workers. The formats library itself is exempt as the re-exporter.
+	const offenders = files.flatMap(({ file, imports }) =>
+		file.startsWith('src/lib/formats/') || file.endsWith('codec.worker.ts')
+			? []
+			: imports
+					.filter(
+						(path) =>
+							/^src\/lib\/formats(\/index)?$/.test(path) ||
+							/^src\/lib\/formats\/(fit|zip)$/.test(path)
+					)
+					.map((path) => `${file} -> ${path}`)
+	);
+	expect(offenders).toEqual([]);
+});
