@@ -72,14 +72,14 @@ it('does not replace records or create a checkpoint if the snapshot digest is wr
 		const snapshot = await db.get('persistence.snapshots', saved.value.id);
 		if (!snapshot) throw Error('Missing snapshot fixture.');
 		await db.put('persistence.snapshots', { ...snapshot, sha256: '0'.repeat(64) });
-		await db.put('outdoor.tracks', { id: 'keep' });
+		await db.put('outdoor.tracks', { id: 'keep', points: [] });
 	});
 	expect(await store.restore(saved.value.id, at)).toEqual({
 		ok: false,
 		error: expect.stringContaining('snapshot checksum does not match')
 	});
 	await withTrainingDB(async (db) => {
-		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'keep' }]);
+		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'keep', points: [] }]);
 		expect(await db.count('persistence.snapshots')).toBe(1);
 	});
 });

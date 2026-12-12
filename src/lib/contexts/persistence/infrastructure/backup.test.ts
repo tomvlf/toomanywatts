@@ -17,7 +17,9 @@ const capture: typeof captureSnapshot = (db, at, reason) =>
 it('exports all stores, base64-encodes snapshot bytes and excludes nested credentials', async () => {
 	const conversation = {
 		id: 'chat',
-		messages: [{ role: 'user', text: 'Question', 'tmw.ai-chat.api-key': 'never-export-this' }]
+		messages: [
+			{ role: 'user' as const, text: 'Question', 'tmw.ai-chat.api-key': 'never-export-this' }
+		]
 	};
 	await withTrainingDB(async (db) => {
 		await db.put('ai-chat.conversations', conversation);
@@ -55,9 +57,12 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 async function backupFixture(): Promise<Omit<BackupV3, 'checksum'>> {
 	const source = await readBackupSource(exportedAt);
 	const { bytes } = await encodeBackup(source);
-	const { version, exportedAt: at, device, stores }: BackupV3 = JSON.parse(
-		gunzipSync(bytes).toString('utf8')
-	);
+	const {
+		version,
+		exportedAt: at,
+		device,
+		stores
+	}: BackupV3 = JSON.parse(gunzipSync(bytes).toString('utf8'));
 	return { version, exportedAt: at, device, stores };
 }
 
@@ -152,7 +157,7 @@ it.each([
 
 it('rolls back every store and the checkpoint if a write in the restore transaction fails', async () => {
 	await withTrainingDB(async (db) => {
-		await db.put('outdoor.tracks', { id: 'track' });
+		await db.put('outdoor.tracks', { id: 'track', points: [] });
 		await db.put('riding.sessions', { id: 'keep' });
 	});
 	const payload = await backupFixture();
@@ -177,7 +182,7 @@ it('rolls back every store and the checkpoint if a write in the restore transact
 		add.mockRestore();
 	}
 	await withTrainingDB(async (db) => {
-		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'track' }]);
+		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'track', points: [] }]);
 		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'keep' }]);
 		expect(await db.count('persistence.snapshots')).toBe(0);
 	});

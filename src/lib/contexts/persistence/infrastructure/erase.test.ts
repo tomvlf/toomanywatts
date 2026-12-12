@@ -55,8 +55,8 @@ it('clears every store including the erase checkpoint, and reloads only after al
 		captureSnapshot(db, at, reason, encodeSnapshot)
 	);
 	await withTrainingDB(async (db) => {
-		await db.put('ai-chat.conversations', { id: 'chat' });
-		await db.put('outdoor.tracks', { id: 'track' });
+		await db.put('ai-chat.conversations', { id: 'chat', messages: [] });
+		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
 	const result = await browserEraseStore({ storage, capture }).eraseAll(at);
 	expect(result).toEqual({ ok: true, value: { records: 12 } });

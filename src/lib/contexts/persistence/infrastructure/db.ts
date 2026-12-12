@@ -6,6 +6,10 @@ import {
 	type StoreNames
 } from 'idb';
 import type { Workout } from '../../workouts/application/dto';
+import type { PlanDto, AuditEntry } from '../../coaching/application/dto';
+import type { ChatRepository } from '../../ai-chat/domain/ports';
+import type { RecordingRepository } from '../../analysis/domain/ports';
+import type { RouteRepository, TrackRepository } from '../../outdoor/domain/ports';
 import {
 	migrationsStore,
 	snapshotsStore,
@@ -16,18 +20,20 @@ import type { Clock, MigrationLog } from '../domain/ports';
 import { ok } from '$lib/shared-kernel/types';
 import { abortTransaction, storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot } from './snapshot-data';
+import type { Reader } from '$lib/shared-kernel/types';
 
-type Row = { key: string; value: { id: string } };
+type Row<T extends { id: string } = { id: string }> = { key: string; value: T };
+type RepositoryRow<T extends Reader<{ id: string }>> = Row<Awaited<ReturnType<T['list']>>[number]>;
 export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
-	'workouts.items': { key: string; value: Workout };
+	'workouts.items': Row<Workout>;
 	'riding.sessions': Row;
-	'coaching.plan': Row;
-	'coaching.audit': Row;
-	'analysis.recordings': Row;
-	'outdoor.tracks': Row;
-	'outdoor.routes': Row;
-	'ai-chat.conversations': Row;
+	'coaching.plan': Row<PlanDto>;
+	'coaching.audit': Row<AuditEntry>;
+	'analysis.recordings': RepositoryRow<RecordingRepository>;
+	'outdoor.tracks': RepositoryRow<TrackRepository>;
+	'outdoor.routes': RepositoryRow<RouteRepository>;
+	'ai-chat.conversations': RepositoryRow<ChatRepository>;
 	'persistence.snapshots': { key: string; value: Snapshot };
 	'persistence.migrations': { key: string; value: MigrationRecord };
 	'devices.saved': Row;

@@ -22,6 +22,8 @@ Storage quota: the browser's estimated usage and capacity for this origin, not a
 - Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData
 - Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
+Persistence provides typed readers for recordings, tracks, routes, and conversations, and a coaching adapter that inserts the generated plan and its audit entry atomically. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
+
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.

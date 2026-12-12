@@ -61,3 +61,93 @@ export const backupSnapshots = z.array(
 		reason: z.enum(['manual', 'restore', 'erase', 'migration'])
 	})
 );
+
+const text = z.string();
+const number = z.number();
+const maybeNumber = z.nullable(number);
+const point = z.object({ lat: number, lng: number });
+const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
+const confidence = z.enum(['low', 'medium']);
+const rules = z.array(z.object({ id: text, explanation: text }));
+const session = z.object({
+	id: text,
+	date: text,
+	phase,
+	workoutId: text,
+	minutes: number,
+	intensity: z.enum(['easy', 'hard']),
+	estimatedTss: maybeNumber,
+	appliedRules: rules
+});
+const week = z.object({
+	id: text,
+	startDate: text,
+	endDate: text,
+	phase,
+	targetMinutes: number,
+	scheduledMinutes: number,
+	targetTss: maybeNumber,
+	scheduledTss: maybeNumber,
+	rampRate: number,
+	sessions: z.array(session),
+	appliedRules: rules
+});
+const aggregateSchemas = new Map<string, z.ZodMiniType>([
+	[
+		'ai-chat.conversations',
+		z.object({
+			messages: z.array(z.object({ text, role: z.enum(['user', 'assistant']) }))
+		})
+	],
+	['analysis.recordings', z.object({ trackId: z.optional(text) })],
+	[
+		'coaching.audit',
+		z.object({
+			planId: text,
+			at: number,
+			kind: z.literal('plan-generated'),
+			explanation: text,
+			confidence,
+			appliedRules: rules
+		})
+	],
+	[
+		'coaching.plan',
+		z.object({
+			goal: z.object({ id: text, name: text, date: text, priority: z.enum(['A', 'B', 'C']) }),
+			startDate: text,
+			generatedAt: number,
+			revision: number,
+			phase,
+			periodization: z.enum(['linear', 'block', 'reverse-linear', 'pyramidal']),
+			volumeTier: z.enum(['low', 'medium', 'high']),
+			evidence: z.object({
+				asOf: z.nullable(text),
+				sufficiency: z.enum(['supported', 'limited', 'missing']),
+				ftpWatts: maybeNumber,
+				recentWeeklyMinutes: maybeNumber,
+				recentWeeklyTss: maybeNumber,
+				longestSessionMinutes: maybeNumber
+			}),
+			confidence,
+			weeks: z.array(week),
+			workoutIds: z.array(text),
+			appliedRules: rules
+		})
+	],
+	['outdoor.routes', z.object({ path: z.array(point) })],
+	['outdoor.tracks', z.object({ points: z.array(z.nullable(point)) })],
+	[
+		'workouts.items',
+		z.object({
+			name: text,
+			sport: z.enum(['Ride', 'Run']),
+			steps: z.array(z.object({ minutes: number, percent: number }))
+		})
+	]
+]);
+
+export function isBackupAggregateRecord(store: string, value: unknown): boolean {
+	const schema = aggregateSchemas.get(store);
+	return !schema || schema.safeParse(value).success;
+}

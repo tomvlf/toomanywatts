@@ -22,6 +22,9 @@ export async function readBackupSource(
 	open = openTrainingDB
 ): Promise<BackupSource> {
 	return withTrainingDB(async (db) => {
+		const known = new Set<string>(backupStores);
+		const unexpected = [...db.objectStoreNames].find((name) => !known.has(name));
+		if (unexpected) throw new Error(`Backup does not support the local store ${unexpected}.`);
 		const tx = db.transaction(backupStores);
 		const [data, snapshots, migrations] = await Promise.all([
 			readAggregateRows(aggregateStores, (name) => tx.objectStore(name).getAll()),

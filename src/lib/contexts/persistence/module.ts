@@ -13,6 +13,13 @@ import { browserStorageQuota } from './infrastructure/quota';
 import { browserSnapshotStore } from './infrastructure/snapshots';
 
 export { register } from './infrastructure/module';
+export {
+	conversationRepository,
+	planRepository,
+	recordingRepository,
+	routeRepository,
+	trackRepository
+} from './infrastructure/repositories/training';
 
 export const storageQuota = () => GetStorageQuota(browserStorageQuota());
 export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });

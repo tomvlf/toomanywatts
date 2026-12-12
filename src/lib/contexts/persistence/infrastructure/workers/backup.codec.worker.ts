@@ -7,6 +7,7 @@ import {
 	decodeBackupBytes,
 	encodeBackupBytes,
 	gzipBackup,
+	isBackupAggregateRecord,
 	readBackupJson
 } from '$lib/formats/backup';
 import { err, ok } from '$lib/shared-kernel/types';
@@ -24,7 +25,6 @@ import {
 	migrationsStore,
 	snapshotsStore,
 	snapshotLimit,
-	type BackupRow,
 	type RestoreData,
 	type Snapshot
 } from '../../domain/model';
@@ -95,22 +95,6 @@ function checkUnique<T>(rows: T[], key: (row: T) => string, store: string) {
 		throw new Error(`Backup has duplicate record IDs in ${store}.`);
 }
 
-function isWorkout(row: BackupRow) {
-	return (
-		typeof row.name === 'string' &&
-		(row.sport === 'Ride' || row.sport === 'Run') &&
-		Array.isArray(row.steps) &&
-		row.steps.every(
-			(step) =>
-				step !== null &&
-				typeof step === 'object' &&
-				!Array.isArray(step) &&
-				typeof step.minutes === 'number' &&
-				typeof step.percent === 'number'
-		)
-	);
-}
-
 async function decodeDocument(
 	bytes: Uint8Array<ArrayBuffer>,
 	nested: boolean
@@ -143,7 +127,7 @@ async function decodeDocument(
 	const data: RestoreData['data'] = {};
 	for (const name of aggregateStores) {
 		const rows = backupRows.safeParse(stores[name]);
-		if (!rows.success || (name === 'workouts.items' && !rows.data.every(isWorkout)))
+		if (!rows.success || !rows.data.every((row) => isBackupAggregateRecord(name, row)))
 			throw new Error(`Backup contains invalid records in ${name}.`);
 		checkUnique(rows.data, ({ id }) => id, name);
 		data[name] = rows.data;
