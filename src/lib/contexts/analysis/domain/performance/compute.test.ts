@@ -12,6 +12,26 @@ const samples = Array.from({ length: 3600 }, (_, i): Observation => ({
 }));
 const run = { sport: 'run', samples, thresholds: { paceSeconds: 250, hr: 150 } };
 
+it('counts only measured, non-overlapping seconds above 105% of entered cycling FTP', () => {
+	const ride = {
+		sport: 'ride',
+		thresholds: { ftp: 200 },
+		samples: [
+			{ ...samples[0], power: 210 },
+			{ ...samples[1], power: 211 },
+			{ ...samples[2], at: 1500, power: 300 },
+			samples[2],
+			{ ...samples[40], power: 230 }
+		]
+	};
+	expect(computePerformance(ride)).toMatchObject({
+		ok: true,
+		value: { measuredHighZone: { seconds: 2, firstAt: 1000, lastAt: 40_000 } }
+	});
+	expect(computePerformance({ ...ride, thresholds: {} })).not.toHaveProperty('value.measuredHighZone');
+	expect(computePerformance({ ...ride, sport: 'run' })).not.toHaveProperty('value.measuredHighZone');
+});
+
 it('scores an hour at threshold, chooses grade before HR and compares pace in the right direction', () => {
 	const result = computePerformance(run);
 	expect(result).toMatchObject({

@@ -28,6 +28,7 @@ export const readCoachingAdaptationEvidence =
 				if (recordedAt < from || recordedAt > through) continue;
 				if (!validMeasurements(recording))
 					return err(`Recording ${recording.id} contains invalid adaptation measurements.`);
+				const measuredHighZone = recording.performance?.measuredHighZone;
 				recordings.push({
 					id: recording.id,
 					...(recording.sport !== undefined && { sport: recording.sport }),
@@ -40,6 +41,7 @@ export const readCoachingAdaptationEvidence =
 					z1z2Minutes: recording.z1z2Minutes ?? null,
 					z4plusMinutes: recording.z4plusMinutes ?? null,
 					z5plusMinutes: recording.z5plusMinutes ?? null,
+					...(measuredHighZone !== undefined && { measuredHighZone }),
 					sessionRpe: recording.sessionRpe ?? null
 				});
 			}

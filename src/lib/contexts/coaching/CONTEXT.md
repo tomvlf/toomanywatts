@@ -152,6 +152,10 @@ No workout steps or foreign aggregates are stored in a plan.
   yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
   TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
   and unavailable rules are both persisted in the adaptation audit.
+- With incomplete history, the 48-hour check can still keep a planned hard
+  session easy when non-overlapping saved cycling summaries show at least
+  25 minutes above 105% of the ride's entered FTP. Only measured spans wholly
+  inside the window count. Less measured time does not clear the check.
 - Load comparisons and monotony are evaluated per sport without adding or
   subtracting different methods. A breach protects the entire schedule,
   not just the triggering sport. Wellness, zone-time and RPE guardrails
@@ -198,8 +202,9 @@ No workout steps or foreign aggregates are stored in a plan.
 Adaptation is registered in production composition. Missed sessions still
 require explicit user confirmation; no absence of a recording is treated as
 proof of a miss. Analysis currently reports incomplete recording and wellness
-coverage, so dependent guardrails remain unavailable and are explained in the
-audit rather than treating missing measurements as zero.
+coverage, so coverage-dependent checks remain unavailable and are explained in
+the audit rather than treating missing measurements as zero. Measured cycling
+exposure can establish a high-zone breach without proving coverage.
 
 - The production IndexedDB `PlanRepository` persists plans and audit entries in
   the single `tmw` database. `coaching-003` indexes audits by plan and

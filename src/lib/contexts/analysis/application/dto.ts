@@ -1,5 +1,6 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+import type { MeasuredHighZone } from '../domain/model';
 export type { Heatmap } from '../domain/terrain/analyze';
 export type {
 	Observation,
@@ -31,6 +32,7 @@ export type CoachingAdaptationRecordingDto = Readonly<{
 	z1z2Minutes: number | null;
 	z4plusMinutes: number | null;
 	z5plusMinutes: number | null;
+	measuredHighZone?: MeasuredHighZone;
 	sessionRpe: number | null;
 }>;
 

@@ -33,7 +33,11 @@ export type Performance = {
 	tss: number | null;
 	loadMethod: LoadStrategy;
 	loadReason?: string;
+	measuredHighZone?: MeasuredHighZone;
 };
+
+/** Observed cycling seconds above 105% FTP and the inclusive bounds of those observations. */
+export type MeasuredHighZone = Readonly<{ seconds: number; firstAt: number; lastAt: number }>;
 
 /**
  * Persisted activity keyed by the recording ID, not the Riding session ID. A historical

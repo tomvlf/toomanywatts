@@ -6,6 +6,25 @@ import { readCoachingAdaptationEvidence } from './coaching-adaptation';
 const start = Date.UTC(2026, 0, 1);
 const end = start + 7 * 86_400_000;
 
+it('projects the saved worker summary for real rides without claiming complete history', async () => {
+	const performance = {
+		tss: null,
+		loadMethod: 'none' as const,
+		measuredHighZone: { seconds: 1500, firstAt: start + 1000, lastAt: start + 1_500_000 }
+	};
+	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository([
+		{ id: 'measured', sport: 'ride', recordedAt: start, performance },
+		{ id: 'simulated', sport: 'ride', recordedAt: start, performance, simulated: true }
+	]));
+	expect(await query(start, end)).toMatchObject({
+		ok: true,
+		value: {
+			recordingsComplete: false,
+			recordings: [{ id: 'measured', measuredHighZone: performance.measuredHighZone }]
+		}
+	});
+});
+
 it('returns inclusive local recording evidence with null measurements and explicit incomplete coverage', async () => {
 	const repository = new MemoryRecordingRepository([
 		{ id: 'before', recordedAt: start - 1 },

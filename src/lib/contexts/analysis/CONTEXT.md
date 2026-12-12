@@ -22,6 +22,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   mark recording coverage incomplete until import completeness is tracked, and
   wellness coverage remains incomplete because no local wellness source exists;
   neither absence is interpreted as zero.
+- For newly recorded cycling activities with entered FTP, the performance
+  worker stores a compact lower bound of observed seconds above 105% FTP and
+  their timestamp bounds. Missing power and gaps do not add time. Coaching
+  receives the summary, not raw samples; simulations are excluded.
 - Events: FitnessUpdated
 - Use cases (including planned): ComputePerformance AnalyzeTerrain
 - Ports: RecordingRepository

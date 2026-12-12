@@ -1,6 +1,6 @@
-import { getSport } from '$lib/shared-kernel/sports';
+import { defaultSport, getSport } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { Observation, Performance, PerformanceInput } from '../model';
+import type { MeasuredHighZone, Observation, Performance, PerformanceInput } from '../model';
 import { load } from './load';
 
 /**
@@ -78,6 +78,23 @@ function drift(samples: readonly Observation[], values: (number | null)[]) {
 	return ratios[0] ? 100 * (1 - ratios[1] / ratios[0]) : null;
 }
 
+function measuredHighZone(
+	samples: readonly Observation[],
+	ftp: number
+): MeasuredHighZone | undefined {
+	let seconds = 0;
+	let firstAt = 0;
+	let lastAt = 0;
+	for (const { at, power } of samples) {
+		if (power === null || power * 100 <= ftp * 105) continue;
+		if (seconds && at - lastAt < 1000) continue;
+		if (!seconds) firstAt = at;
+		lastAt = at;
+		seconds++;
+	}
+	return seconds ? { seconds, firstAt, lastAt } : undefined;
+}
+
 /**
  * Worker entry into performance analysis. Validate once, then project only the metrics
  * enabled by the descriptor. Missing measurements are valid input, unlike corrupt values
@@ -107,6 +124,10 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	const performance: Performance = has('load')
 		? load(sport, input)
 		: { tss: null, loadMethod: 'none' };
+	if (sport.id === defaultSport && thresholds.ftp !== undefined) {
+		const highZone = measuredHighZone(samples, thresholds.ftp);
+		if (highZone) performance.measuredHighZone = highZone;
+	}
 	const pace = sport.unit === 'pace';
 	// Average speed before converting to seconds/km. Averaging reciprocal paces would
 	// over-weight slow seconds and make a measured standstill impossible to represent.

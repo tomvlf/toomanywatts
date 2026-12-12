@@ -149,6 +149,50 @@ describe('adaptive reconciliation and guardrails', () => {
 		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-soreness');
 	});
 
+	it.each([
+		[1500, 0, 'ride', false, true],
+		[1499, 0, 'ride', false, false],
+		[900, 0, 'ride', true, false],
+		[1500, -1000, 'ride', false, false],
+		[1500, 0, 'run', false, false]
+	] as const)('checks measured exposure (%s s, %s offset, %s, duplicate %s)', (
+		seconds, offset, sport, duplicate, breach
+	) => {
+		const firstAt = at - 48 * 60 * 60 * 1000 + offset;
+		const recording: AdaptationEvidence['recordings'][number] = {
+			id: 'measured',
+			sport,
+			recordedAt: firstAt,
+			plannedSessionId: null,
+			durationMinutes: null,
+			tss: null,
+			zoneMinutesTotal: null,
+			z1z2Minutes: null,
+			z4plusMinutes: null,
+			z5plusMinutes: null,
+			sessionRpe: null,
+			measuredHighZone: { seconds, firstAt, lastAt: firstAt + (seconds - 1) * 1000 }
+		};
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				...noEvidence,
+				recordings: duplicate ? [recording, { ...recording, id: 'copy' }] : [recording]
+			},
+			workouts
+		});
+		if (!result.ok) throw Error(result.error);
+		expect(result.value.appliedRules.some((item) => item.id === 'guardrail-high-zone-time')).toBe(breach);
+		expect(
+			result.value.unavailableRules.some((item) => item.id === 'guardrail-high-zone-time-unavailable')
+		).toBe(!breach);
+		const today = result.value.plan.weeks.flatMap((week) => week.sessions)
+			.find((session) => session.date === '2026-01-08');
+		expect(today?.intensity).toBe(breach ? 'easy' : 'hard');
+	});
+
 	it('marks linked recorded sessions completed and never infers a miss from absence', () => {
 		const plan = seedPlan();
 		const session = plan.weeks.flatMap((week) => week.sessions)[0]!;

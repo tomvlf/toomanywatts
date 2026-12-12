@@ -1,5 +1,5 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import { sportId } from '$lib/shared-kernel/sports';
+import { defaultSport, sportId } from '$lib/shared-kernel/sports';
 import type {
 	AdaptationEvidence,
 	AdaptationRecording,
@@ -42,6 +42,20 @@ const within = (value: number | null): boolean =>
 const onDate = (timestamp: number, date: string): boolean =>
 	new Date(timestamp).toISOString().slice(0, 10) === date;
 
+function validHighZone(recording: AdaptationRecording): boolean {
+	const zone = recording.measuredHighZone;
+	if (zone === undefined) return true;
+	return (
+		!!zone &&
+		Number.isSafeInteger(zone.seconds) &&
+		zone.seconds > 0 &&
+		Number.isFinite(zone.firstAt) &&
+		Number.isFinite(zone.lastAt) &&
+		zone.firstAt >= recording.recordedAt &&
+		zone.lastAt - zone.firstAt >= (zone.seconds - 1) * 1000
+	);
+}
+
 /**
  * Reject invalid snapshots and candidate metadata before changing any session.
  * Incomplete coverage or a null measurement is not malformed evidence: the
@@ -68,6 +82,7 @@ function validate(input: AdaptivePlanInput): string | null {
 			!Number.isFinite(recording.recordedAt) ||
 			!Number.isFinite(new Date(recording.recordedAt).getTime()) ||
 			recording.recordedAt > input.at ||
+			!validHighZone(recording) ||
 			[
 				recording.durationMinutes,
 				recording.tss,
@@ -385,13 +400,40 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 
 	// High-zone exposure uses a rolling period ending now, not the last two calendar days.
 	const last48Start = at - 48 * 60 * 60 * 1000;
+	const measuredSpans = evidence.recordings
+		.flatMap((recording) => {
+			const zone = recording.measuredHighZone;
+			return sportId(recording.sport) === defaultSport &&
+				zone &&
+				zone.firstAt >= last48Start &&
+				zone.lastAt <= at
+				? [zone]
+				: [];
+		})
+		.sort((a, b) => a.lastAt - b.lastAt || b.seconds - a.seconds);
+	// Count only spans fully inside the 48 hours; overlapping recordings could duplicate observations.
+	let measuredSeconds = 0;
+	let longestSpanSeconds = 0;
+	let lastMeasuredAt = -Infinity;
+	for (const span of measuredSpans) {
+		longestSpanSeconds = Math.max(longestSpanSeconds, span.seconds);
+		if (span.firstAt - lastMeasuredAt < 1000) continue;
+		measuredSeconds += span.seconds;
+		lastMeasuredAt = span.lastAt;
+	}
+	measuredSeconds = Math.max(measuredSeconds, longestSpanSeconds);
 	const z5Plus = evidence.recordingsComplete
 		? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
 		: null;
-	if (!evidence.recordingsComplete || z5Plus === null) {
+	if (measuredSeconds >= 25 * 60) {
+		keepTodayEasy(
+			'guardrail-high-zone-time',
+			`Saved rides show at least ${Math.floor(measuredSeconds / 60)} minutes above 105% FTP in the last 48 hours. That meets the 25-minute limit; keep today's planned session easy.`
+		);
+	} else if (z5Plus === null) {
 		unavailable(
 			'guardrail-high-zone-time-unavailable',
-			'Complete 48-hour recording coverage and Z5-Z7 minutes are required; missing zone time is not treated as zero.'
+			'Known high-zone time did not establish a breach. Complete 48-hour coverage and zone measurements are needed to clear the check.'
 		);
 	} else if (z5Plus >= 25) {
 		keepTodayEasy(

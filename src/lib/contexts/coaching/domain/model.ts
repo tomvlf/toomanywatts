@@ -176,6 +176,7 @@ export type AdaptationRecording = LoadSource &
 		z1z2Minutes: number | null;
 		z4plusMinutes: number | null;
 		z5plusMinutes: number | null;
+		measuredHighZone?: Readonly<{ seconds: number; firstAt: number; lastAt: number }>;
 		sessionRpe: number | null;
 	}>;
 
