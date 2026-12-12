@@ -4,6 +4,9 @@
 	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
 	// The history arrives oldest first. Reverse only the visible tail, never the source.
 	let recentAudit = $derived([...audit].slice(-20).reverse());
+	const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+	const measure = (value: number | null, unit = '') =>
+		value === null ? '--' : `${format.format(value)}${unit}`;
 
 	/** Label each audit kind for the history list without rewriting its saved explanation. */
 	function auditLabel(entry: AuditEntry): string {
@@ -94,6 +97,30 @@
 							{new Date(entry.at).toISOString().slice(0, 10)}
 						</time>
 					</div>
+					{#if entry.kind === 'session-reviewed'}
+						<table class="comparison">
+							<caption>Planned vs. recorded</caption>
+							<thead>
+								<tr>
+									<th scope="col">Measure</th>
+									<th scope="col">Planned</th>
+									<th scope="col">Recorded</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">Duration</th>
+									<td>{measure(entry.plannedMinutes, ' min')}</td>
+									<td>{measure(entry.actualMinutes, ' min')}</td>
+								</tr>
+								<tr>
+									<th scope="row">Training stress</th>
+									<td>{measure(entry.plannedTss, ` ${loadLabel(entry.plannedLoadMethod)}`)}</td>
+									<td>{measure(entry.actualTss, ` ${loadLabel(entry.loadMethod)}`)}</td>
+								</tr>
+							</tbody>
+						</table>
+					{/if}
 					<p>{entry.explanation}</p>
 				</li>
 			{/each}
@@ -214,6 +241,25 @@
 		margin: 0.35rem 0 0;
 		white-space: pre-line;
 		overflow-wrap: anywhere;
+	}
+	.comparison {
+		margin-top: 0.75rem;
+		width: 100%;
+		max-width: 32rem;
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+	}
+	.comparison caption,
+	.comparison th {
+		text-align: start;
+	}
+	.comparison caption {
+		font-weight: 650;
+	}
+	.comparison th,
+	.comparison td {
+		padding: 0.25rem 0.5rem 0.25rem 0;
+		border-bottom: 1px solid #d6e0eb;
 	}
 	@media (max-width: 520px) {
 		.plan-heading,

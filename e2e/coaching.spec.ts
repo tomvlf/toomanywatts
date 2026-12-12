@@ -282,8 +282,18 @@ test('records the recommended session and shows completion with its review after
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
 	await expect(page.getByText(/linked-session-completed: The linked recording/)).toBeVisible();
+	const comparison = page.getByRole('table', { name: 'Planned vs. recorded' });
+	await expect(comparison.getByRole('row', { name: /Duration/ }).getByRole('cell')).toHaveText([
+		'30 min',
+		/^\d+(?:[.,]\d+)? min$/
+	]);
+	await expect(comparison.getByRole('row', { name: /Training stress/ }).getByRole('cell')).toHaveText([
+		'--',
+		'--'
+	]);
 	await expect(page.getByRole('button', { name: 'Record planned session' })).toHaveCount(0);
 	await page.reload();
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
+	await expect(comparison).toBeVisible();
 });

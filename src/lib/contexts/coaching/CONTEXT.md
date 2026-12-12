@@ -122,6 +122,9 @@ No workout steps or foreign aggregates are stored in a plan.
   training targets do not change. Cross-sport associations are rejected.
   A method mismatch preserves actual and estimated values separately, with a
   null delta and low confidence.
+- Decision and plan history displays the saved planned and recorded duration
+  and training stress side by side, with each load method labeled separately.
+  Unknown values display `--`; the original rule explanation stays visible.
 - Each matched recording is audited once. Completion advances the plan revision
   and is stored atomically with the audit. Replays never advance the revision again.
   `SessionReviewed` is emitted only after persistence succeeds. Production composition subscribes to
