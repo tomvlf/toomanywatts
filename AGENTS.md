@@ -10,6 +10,14 @@
 6. Visible focus, keyboard controls, >=16 px mobile targets, reduced motion and AA contrast.
 7. HTTPS (localhost in dev), Chrome/Edge/Opera/Brave/Samsung. Reject iOS web; Firefox/Safari have no trainer path. Show a clear unsupported message.
 8. Coach is deterministic, auditable, grounded in training science, not medical advice. AI is an extra read-only advisor; never create, change or override plans, targets or workouts.
+9. Every code change must meet the documentation requirements below before it is ready for review.
+
+## Mandatory code documentation
+
+- Document every new or modified function, method and helper at its definition. Use JSDoc in TypeScript and JavaScript, including Svelte scripts. Explain its goal, which application flow uses it, and how its result or side effects affect the next step.
+- Explain what callers and maintainers need to know: relevant inputs and outputs, units, assumptions, invariants, failure cases, and resource ownership or cleanup. For inline callbacks, place the explanation next to the enclosing operation.
+- Comment important variables, constants, state transitions and logic blocks where they are defined or used. Explain what they represent, why the approach or limit was chosen, and what would break if it changed. Explain intent rather than paraphrasing syntax.
+- Update affected comments in the same change, including when fixing bugs or refactoring. Before requesting review, check the diff for missing, stale or misleading explanations. Passing tests alone does not satisfy this requirement.
 
 ## Context map
 
