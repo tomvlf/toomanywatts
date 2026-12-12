@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { RouteDraft } from '../../domain/model';
+import type { RouteImporter } from '../../domain/ports';
 import type { GpxRequest } from '../workers/gpx.codec.worker';
 import type { RouteDraft as ParsedDraft } from '$lib/formats/gpx';
 
@@ -48,4 +49,9 @@ export function importGpx(
 		worker.onerror = worker.onmessageerror = () => finish(err('The GPX worker failed.'));
 		worker.postMessage(request);
 	});
+}
+
+/** Bind the one-shot import to the RouteImporter port for the composition root. */
+export function routeImporter(): RouteImporter {
+	return { import: (request) => importGpx(request) };
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ID, Result } from '$lib/shared-kernel/types';
+import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { GeoFix, Track, TrackPoint, TrackSegment, TrackStatus } from '../domain/model';
@@ -75,6 +75,8 @@ export interface SessionCore {
 export interface TrackingSession {
 	/** Stop the GPS watch, close the segment and persist the paused track. */
 	pause(): Promise<Result<void>>;
+	/** Stop the GPS watch and close the segment without persisting a paused track. */
+	hold(): Promise<Result<void>>;
 	/** Restart the watch and open a fresh segment. */
 	resume(): Promise<Result<void>>;
 	/** Close the open segment, persist the saved track and stop the watch. */
@@ -95,4 +97,6 @@ export type OutdoorDeps = {
 	routes: RouteRepository;
 	importer: RouteImporter;
 	bus: EventBus;
+	/** Session start stamps; injected so tests stay deterministic. */
+	clock: ClockPort;
 };

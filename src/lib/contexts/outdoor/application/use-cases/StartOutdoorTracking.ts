@@ -4,7 +4,7 @@ import type { ClockPort } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { LocationGateway, TrackProcessor, TrackRepository } from '../../domain/ports';
-import type { Track } from '../../domain/model';
+import type { GeoFix, Track, TrackPoint } from '../../domain/model';
 import type { LiveTrack, SessionCore, TrackingSession } from '../dto';
 import { RecordTrackPoint } from './RecordTrackPoint';
 import { PauseTracking } from './PauseTracking';
@@ -21,6 +21,10 @@ export type StartInput = {
 	highAccuracy?: boolean;
 	/** Live UI notification after every processed batch. */
 	onChange?: (live: LiveTrack) => void;
+	/** Last chance to enrich each raw fix before it is recorded, e.g. sensor speed. */
+	transform?: (fix: GeoFix) => GeoFix;
+	/** Delivery of each processed batch's points, e.g. a cockpit's sample buffer. */
+	onBatch?: (points: readonly TrackPoint[]) => void;
 	/** Delivery of fix failures to the UI; the session itself keeps recording. */
 	onError?: (message: string) => void;
 };
@@ -42,11 +46,21 @@ export const StartOutdoorTracking =
 		const sport = getSport(sportId(input.sport), input.registry);
 		if (!sport.ok) return sport;
 		if (!sport.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
-		const recorder = RecordTrackPoint({
+		const baseRecorder = RecordTrackPoint({
 			processor: deps.processor,
 			sport: sport.value.id,
 			...(input.registry && { registry: input.registry })
 		});
+		// A flush from pause or save must deliver its points too, or the last buffered
+		// fixes of the session would never reach a cockpit's sample buffer.
+		const recorder: typeof baseRecorder = {
+			...baseRecorder,
+			async flush() {
+				const batch = await baseRecorder.flush();
+				if (batch.ok && batch.value) input.onBatch?.(batch.value.points);
+				return batch;
+			}
+		};
 		const publish = () => input.onChange?.(recorder.live());
 		const core: SessionCore = {
 			head: {
@@ -61,8 +75,9 @@ export const StartOutdoorTracking =
 					input.onError?.(fix.error);
 					return;
 				}
-				void recorder.record(fix.value).then((batch) => {
+				void recorder.record(input.transform?.(fix.value) ?? fix.value).then((batch) => {
 					if (!batch.ok) input.onError?.(batch.error);
+					else if (batch.value) input.onBatch?.(batch.value.points);
 					publish();
 				});
 			},
@@ -81,6 +96,8 @@ export const StartOutdoorTracking =
 		};
 		return ok({
 			pause: () => PauseTracking(commands)(core),
+			/** A hold stops the watch without storing a paused track first. */
+			hold: () => PauseTracking(commands)(core, false),
 			resume: () => ResumeTracking(commands)(core),
 			save: () => SaveTrack(commands)(core),
 			discard: () => deps.gateway.stop(),
