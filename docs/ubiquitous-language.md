@@ -16,4 +16,5 @@
 | Deterministic schedule                                   | coaching    | Plan                      |
 | Selected advisory exchange                               | ai-chat     | Conversation, Message     |
 | Recovery copy                                            | persistence | Snapshot                  |
+| Browser-estimated space used and allowed for this origin | persistence | Storage quota             |
 | Offline registration                                     | app-shell   | ServiceWorkerRegistration |

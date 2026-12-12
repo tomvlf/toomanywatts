@@ -2,11 +2,13 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Snapshot: compressed SHA-256; versioned JSON v3 includes tracks and chat but never keys. Browser persistence and quota in Settings. Migrations in filename order.
+Snapshot: compressed SHA-256; versioned JSON v3 includes tracks and chat but never keys. Migrations in filename order.
+
+Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases (including planned): Backup Restore Erase
-- Ports: DatabasePort
+- Use cases (including planned): GetStorageQuota, Backup, Restore, Erase
+- Ports: DatabasePort, RecordStorePort, StorageQuotaPort
 
 ## Do not
 

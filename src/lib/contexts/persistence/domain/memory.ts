@@ -1,5 +1,6 @@
-import type { DatabasePort, RecordStorePort } from './ports';
-import { memoryReader } from '$lib/shared-kernel/types';
+import type { DatabasePort, RecordStorePort, StorageQuotaPort } from './ports';
+import type { StorageEstimate } from './model';
+import { memoryReader, ok } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
 	return {
@@ -23,6 +24,24 @@ export function memoryRecords<T extends { id: string }>(): RecordStorePort<T> {
 		async remove(id) {
 			const index = items.findIndex((item) => item.id === id);
 			if (index >= 0) items.splice(index, 1);
+		}
+	};
+}
+
+export function memoryStorageQuota(
+	estimate: StorageEstimate,
+	{ persistent = false, grant = true } = {}
+): StorageQuotaPort {
+	return {
+		async estimate() {
+			return ok(estimate);
+		},
+		async persisted() {
+			return ok(persistent);
+		},
+		async persist() {
+			persistent ||= grant;
+			return ok(persistent);
 		}
 	};
 }

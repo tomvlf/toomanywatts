@@ -1,8 +1,15 @@
-import type { Reader } from '$lib/shared-kernel/types';
+import type { Reader, Result } from '$lib/shared-kernel/types';
+import type { StorageEstimate } from './model';
 export interface DatabasePort<T> extends Reader<T> {
 	appendMissing(rows: readonly T[]): Promise<void>;
 }
 export interface RecordStorePort<T extends { id: string }> extends Reader<T> {
 	putAll(rows: readonly T[]): Promise<void>;
 	remove(id: string): Promise<void>;
+}
+
+export interface StorageQuotaPort {
+	estimate(): Promise<Result<StorageEstimate>>;
+	persisted(): Promise<Result<boolean>>;
+	persist(): Promise<Result<boolean>>;
 }
