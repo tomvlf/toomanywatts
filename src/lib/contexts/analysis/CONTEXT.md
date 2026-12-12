@@ -4,6 +4,18 @@
 
 Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap, climbs, segments only with track). One repository; independent workers; no sibling internals.
 
+Sport descriptors select metrics. Contiguous seconds drive duration and distance efforts.
+Eddington counts whole minutes at or above the same number of W or km/h. Decoupling
+compares paired intensity/HR ratios between halves (speed for Pa:HR). Terrain segments
+are uninterrupted GPS spans and climbs are rising spans, not matches against a catalog.
+
+Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
+the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
+speed intensity with Minetti running cost relative to level (grade -45% to +45%); hrTSS
+uses squared HR relative to explicitly supplied threshold HR. Require 80% usable windows
+or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
+PMC is per sport and method, starting a new 42/7-day estimate after unknown days.
+
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Adaptation queries

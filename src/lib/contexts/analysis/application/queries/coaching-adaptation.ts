@@ -25,6 +25,8 @@ export const readCoachingAdaptationEvidence =
 					return err(`Recording ${recording.id} contains invalid adaptation measurements.`);
 				recordings.push({
 					id: recording.id,
+					...(recording.sport !== undefined && { sport: recording.sport }),
+					...(recording.loadMethod && { loadMethod: recording.loadMethod }),
 					recordedAt,
 					plannedSessionId: recording.plannedSessionId ?? null,
 					durationMinutes: recording.durationMinutes ?? null,

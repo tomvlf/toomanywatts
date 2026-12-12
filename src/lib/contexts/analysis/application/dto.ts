@@ -1,12 +1,24 @@
 import type { ID } from '$lib/shared-kernel/types';
+import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+export type {
+	Observation,
+	PerformanceInput,
+	Performance,
+	Recording,
+	Thresholds
+} from '../domain/model';
 
 export type RecordingReviewDto = Readonly<{
+	sport?: SportId;
+	loadMethod?: LoadStrategy;
 	id: ID;
 	durationMinutes: number | null;
 	tss: number | null;
 }>;
 
 export type CoachingAdaptationRecordingDto = Readonly<{
+	sport?: SportId;
+	loadMethod?: LoadStrategy;
 	id: ID;
 	recordedAt: number;
 	plannedSessionId: ID | null;

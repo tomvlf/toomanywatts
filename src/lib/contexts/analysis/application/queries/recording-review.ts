@@ -14,6 +14,8 @@ export const readRecordingForCoaching =
 				return err(`Analysis returned recording ${recording.id} when ${id} was requested.`);
 			return ok({
 				id,
+				...(recording.sport !== undefined && { sport: recording.sport }),
+				...(recording.loadMethod && { loadMethod: recording.loadMethod }),
 				durationMinutes: recording.durationMinutes ?? null,
 				tss: recording.tss ?? null
 			});

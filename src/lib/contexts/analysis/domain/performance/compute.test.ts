@@ -1,0 +1,54 @@
+import { expect, it } from 'vitest';
+import type { Observation } from '../model';
+import { computePerformance } from './compute';
+
+const samples = Array.from({ length: 3600 }, (_, i): Observation => ({
+	at: i * 1000,
+	power: null,
+	speedMps: 4,
+	grade: 0,
+	hr: 150,
+	cadence: 165
+}));
+const run = { sport: 'run', samples, thresholds: { paceSeconds: 250, hr: 150 } };
+
+it('scores an hour at threshold, chooses grade before HR and compares pace in the right direction', () => {
+	const result = computePerformance(run);
+	expect(result).toMatchObject({
+		value: { tss: 100, loadMethod: 'rTSS', eddington: 14, decoupling: 0 }
+	});
+	if (!result.ok) throw Error(result.error);
+	expect(result.value).not.toHaveProperty('powerCurve');
+	expect(result.value.paceCurve?.at(-1)).toEqual({ seconds: 3600, value: 250 });
+	expect(result.value.distanceEfforts).toContainEqual({ metres: 1000, seconds: 250 });
+	const uphill = computePerformance({
+		...run,
+		samples: samples.map((s) => ({ ...s, grade: 0.05 }))
+	});
+	expect(uphill.ok && uphill.value.tss).toBeGreaterThan(100);
+});
+
+it('does not fabricate grade, HR or values across gaps', () => {
+	const noGrade = samples.map((s) => ({ ...s, grade: null }));
+	expect(computePerformance({ ...run, samples: noGrade })).toMatchObject({
+		value: { loadMethod: 'hrTSS', tss: 100 }
+	});
+	const result = computePerformance({
+		...run,
+		samples: [samples[0], { ...samples[100], hr: null }]
+	});
+	expect(result).toMatchObject({ value: { distanceEfforts: [], decoupling: null } });
+	expect(computePerformance({ ...run, thresholds: {} })).toMatchObject({
+		value: { loadMethod: 'none', tss: null }
+	});
+	expect(computePerformance({ ...run, sport: 'unknown' }).ok).toBe(false);
+	expect(computePerformance({ ...run, thresholds: { hr: 0 } }).ok).toBe(false);
+});
+
+it('uses measured power only and never uses bike speed for running load', () => {
+	const ride = { ...run, sport: 'ride', thresholds: { ftp: 200, paceSeconds: 250 } };
+	expect(computePerformance(ride)).toMatchObject({ value: { powerCurve: [], tss: null } });
+	expect(
+		computePerformance({ ...ride, samples: samples.map((s) => ({ ...s, power: 200 })) })
+	).toMatchObject({ value: { tss: 100, loadMethod: 'powerTSS' } });
+});
