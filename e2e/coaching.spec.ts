@@ -166,6 +166,7 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.addInitScript(() => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
+
 	await page.goto('/coach');
 	await page.getByLabel('Goal name').fill('Winter fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
@@ -189,4 +190,30 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
 	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
+});
+
+test('records the recommended session and shows completion with its review after reload', async ({
+	page
+}) => {
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedPlans(page);
+	await page.reload();
+
+	await page.getByRole('button', { name: 'Record planned session' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await expect(page.getByText('Planned session: 30 minutes (easy-30).')).toBeVisible();
+	await expect(page.getByLabel('Sensor source')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
+
+	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
+	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
+	await expect(page.getByText(/linked-session-completed: The linked recording/)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Record planned session' })).toHaveCount(0);
+	await page.reload();
+	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
+	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
 });

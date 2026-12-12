@@ -109,8 +109,10 @@ export async function beginActivity(
 	simulate: boolean,
 	thresholds: Thresholds,
 	update: (value: LiveReading) => void,
-	report: (message: string) => void
+	report: (message: string) => void,
+	plannedSession?: Required<Pick<RideSession, 'planId' | 'plannedSessionId'>>
 ): Promise<Result<Cockpit>> {
+	if (plannedSession && simulate) return err('A simulated session cannot complete a planned session.');
 	const cleanup: (() => void)[] = [];
 	/** Drain subscriptions once, including resources acquired before a partial startup failure. */
 	const stop = () => {
@@ -130,6 +132,7 @@ export async function beginActivity(
 				recordingId: crypto.randomUUID(),
 				sport,
 				mode,
+				...plannedSession,
 				...(outdoor && { trackId: crypto.randomUUID() })
 			},
 			browserClock

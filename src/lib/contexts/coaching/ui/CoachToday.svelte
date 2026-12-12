@@ -3,7 +3,11 @@
 
 	// Use the audited UTC date and selection together. A withheld session must not
 	// reappear through a separate calendar lookup in the browser's time zone.
-	let { decision }: { decision: CoachDecision } = $props();
+	let {
+		decision,
+		openSession
+	}: { decision: CoachDecision; openSession: (planId: string, sessionId: string) => void } =
+		$props();
 </script>
 
 <section class="today" aria-labelledby="today-heading">
@@ -20,6 +24,9 @@
 			<span>{loadLabel(decision.session.loadMethod)}: {decision.session.estimatedTss ?? '--'}</span>
 		</p>
 		<p class="workout-reference">Workout reference: {decision.session.workoutId}</p>
+		<button onclick={() => decision.session && openSession(decision.planId, decision.session.id)}>
+			Record planned session
+		</button>
 	{:else}
 		<h3>No workout scheduled</h3>
 	{/if}

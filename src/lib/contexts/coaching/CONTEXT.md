@@ -116,15 +116,22 @@ No workout steps or foreign aggregates are stored in a plan.
   handler.
 - Reads recording sport, method, duration and TSS only through the `RecordingReader` port,
   backed by an Analysis application DTO/query contract. Missing duration/TSS
-  remains null and lowers confidence; actual-minus-planned differences are
-  recorded without changing the plan. Cross-sport associations are rejected.
+  remains null and lowers confidence. An explicitly linked recording closes a
+  still-planned session, even when the ride was shorter than prescribed. The audit
+  records the actual-minus-planned differences; the plan's future sessions and
+  training targets do not change. Cross-sport associations are rejected.
   A method mismatch preserves actual and estimated values separately, with a
   null delta and low confidence.
-- Each matched recording is audited once. `SessionReviewed` is emitted only
-  after audit persistence succeeds. Production composition subscribes to
+- Each matched recording is audited once. Completion advances the plan revision
+  and is stored atomically with the audit. Replays never advance the revision again.
+  `SessionReviewed` is emitted only after persistence succeeds. Production composition subscribes to
   `SessionSaved`; the Riding producer persists the ride first, and Analysis
   supplies recording metrics through its public query. Subscription failures
   are surfaced through the app-shell error event.
+- Today can open the recorder for the recommended session. The association stays
+  in local navigation state, not in the URL, and is checked again before recording.
+  The recorder uses the prescribed sport and never links simulated activities. It
+  tracks the ride without running workout steps or setting targets.
 
 ### Implemented use case: AdaptAfterMissedSessions
 
@@ -197,7 +204,8 @@ audit rather than treating missing measurements as zero.
 - The production IndexedDB `PlanRepository` persists plans and audit entries in
   the single `tmw` database. `coaching-003` indexes audits by plan and
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
-  atomic and decision/review writes are idempotent. The production catalog is
+  atomic, as are session completions and their reviews. Decision and review
+  writes are idempotent. The production catalog is
   connected through its public query; complete adaptation-evidence coverage
   remains pending. ACLs consume only public application query contracts; never
   call a foreign use case or use a

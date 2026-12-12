@@ -55,10 +55,28 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
-	/** Append a linked review once; a replay returns false so the subscriber will not emit twice. */
-	async recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>> {
-		if (!this.plans.has(audit.planId)) return err(`Plan ${audit.planId} does not exist.`);
+	async recordSessionReview(
+		audit: SessionReviewAuditEntry,
+		plan: Plan,
+		expectedRevision: number
+	): Promise<Result<boolean>> {
+		if (audit.planId !== plan.id || !validRevision(plan, expectedRevision))
+			return err('Session review does not match the plan revision.');
+		return this.saveRevision(plan, audit, expectedRevision, 'the session review');
+	}
+
+	private saveRevision(
+		plan: Plan,
+		audit: PlanAdaptedAuditEntry | SessionReviewAuditEntry,
+		expectedRevision: number,
+		action: string
+	): Result<boolean> {
+		const current = this.plans.get(plan.id);
+		if (!current) return err(`Plan ${plan.id} does not exist.`);
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		if (current.revision !== expectedRevision)
+			return err(`Plan ${plan.id} changed before ${action} could be saved.`);
+		this.plans.set(plan.id, structuredClone(plan));
 		this.audit.push(structuredClone(audit));
 		return ok(true);
 	}
@@ -72,27 +90,24 @@ export class MemoryPlanRepository implements PlanRepository {
 		audit: PlanAdaptedAuditEntry,
 		expectedRevision: number
 	): Promise<Result<boolean>> {
-		const current = this.plans.get(plan.id);
-		if (!current) return err(`Plan ${plan.id} does not exist.`);
 		if (
 			audit.planId !== plan.id ||
 			audit.fromRevision !== expectedRevision ||
 			audit.toRevision !== plan.revision ||
-			(plan.revision !== expectedRevision && plan.revision !== expectedRevision + 1)
+			!validRevision(plan, expectedRevision)
 		)
 			return err('Adaptation audit does not match the plan revision.');
-		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
-		if (current.revision !== expectedRevision)
-			return err(`Plan ${plan.id} changed before adaptation could be saved.`);
-		this.plans.set(plan.id, structuredClone(plan));
-		this.audit.push(structuredClone(audit));
-		return ok(true);
+		return this.saveRevision(plan, audit, expectedRevision, 'adaptation');
 	}
 
 	/** Copy only this plan's entries, retaining insertion order for history display. */
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));
 	}
+}
+
+function validRevision(plan: Plan, expectedRevision: number): boolean {
+	return plan.revision === expectedRevision || plan.revision === expectedRevision + 1;
 }
 
 /** Break generation-time ties without relying on the host's locale. */

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
 	import type { AdaptAfterMissedSessionsInput } from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
@@ -14,6 +16,16 @@
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
 	let overview: CoachOverviewDto | null = null;
 	let errorMessage = '';
+	let launchError = '';
+
+	async function openSession(planId: string, plannedSessionId: string) {
+		launchError = '';
+		try {
+			await goto(resolve('/player'), { state: { plannedSession: { planId, plannedSessionId } } });
+		} catch (error) {
+			launchError = `Couldn't open the recorder. Try again. ${String(error)}`;
+		}
+	}
 
 	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */
 	onMount(() => {
@@ -117,7 +129,8 @@
 		<CreatePlan create={createPlan} />
 	</section>
 {:else if overview}
-	<CoachToday decision={overview.decision} />
+	<CoachToday decision={overview.decision} {openSession} />
+	{#if launchError}<p role="alert">{launchError}</p>{/if}
 	<ConfirmMissedSessions
 		plan={overview.plan}
 		audit={overview.audit}

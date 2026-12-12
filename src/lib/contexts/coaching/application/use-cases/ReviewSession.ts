@@ -20,7 +20,7 @@ const signed = (value: number | null): string =>
 /**
  * Match a saved recording by its explicit plan and session IDs, never by date.
  * Ignore unplanned activity, reject broken associations, and audit a valid
- * comparison without marking completion or changing future prescriptions.
+ * comparison and mark an outstanding session completed without changing future prescriptions.
  */
 async function reviewSavedSession(
 	event: SessionSavedEvent,
@@ -39,7 +39,8 @@ async function reviewSavedSession(
 	const planResult = await repo.get(event.planId);
 	if (!planResult.ok) return err(`Cannot load plan for saved session: ${planResult.error}`);
 	if (!planResult.value) return err(`Plan ${event.planId} was not found for the saved session.`);
-	const plannedSession = planResult.value.weeks
+	const plan = planResult.value;
+	const plannedSession = plan.weeks
 		.flatMap((week) => week.sessions)
 		.find((session) => session.id === event.plannedSessionId);
 	if (!plannedSession)
@@ -91,7 +92,15 @@ async function reviewSavedSession(
 		}
 	];
 	const confidence =
-		recording.durationMinutes !== null && tssDelta !== null ? planResult.value.confidence : 'low';
+		recording.durationMinutes !== null && tssDelta !== null ? plan.confidence : 'low';
+	const completesSession = plannedSession.status === 'planned';
+	if (completesSession) {
+		appliedRules.push({
+			id: 'linked-session-completed',
+			explanation:
+				'The linked recording closes this planned session. Completion does not mean the prescribed duration or load was reached. Future sessions are unchanged.'
+		});
+	}
 	// Deduplicate event delivery across plan revisions, not distinct recordings of one session.
 	const id = `${event.planId}:review:${plannedSession.id}:${recording.id}`;
 	const review: SessionReview = {
@@ -114,7 +123,23 @@ async function reviewSavedSession(
 		appliedRules
 	};
 	const audit: SessionReviewAuditEntry = { ...review, kind: 'session-reviewed' };
-	const saved = await repo.recordSessionReview(audit);
+	const updated = completesSession
+		? {
+				...plan,
+				revision: plan.revision + 1,
+				weeks: plan.weeks.map((week) =>
+					week.sessions.includes(plannedSession)
+						? {
+								...week,
+								sessions: week.sessions.map((session) =>
+									session === plannedSession ? { ...session, status: 'completed' as const } : session
+								)
+							}
+						: week
+				)
+			}
+		: plan;
+	const saved = await repo.recordSessionReview(audit, updated, plan.revision);
 	if (!saved.ok) return err(`Cannot record session review: ${saved.error}`);
 	if (saved.value) {
 		bus.emit('SessionReviewed', {
@@ -139,9 +164,21 @@ export const ReviewSession = (
 	clock: Clock,
 	bus: EventBus,
 	onError: (message: string) => void
-) =>
-	bus.on('SessionSaved', (event) => {
-		void reviewSavedSession(event, repo, recordings, clock, bus).then((result) => {
-			if (!result.ok) onError(result.error);
+) => {
+	const pending = new Map<string, Promise<void>>();
+	return bus.on('SessionSaved', (event) => {
+		if (event.planId === undefined && event.plannedSessionId === undefined) return;
+		const key = event.planId ?? '';
+		// Two recordings may arrive together; each review must read the preceding revision.
+		const next = (pending.get(key) ?? Promise.resolve())
+			.then(async () => {
+				const result = await reviewSavedSession(event, repo, recordings, clock, bus);
+				if (!result.ok) onError(result.error);
+			})
+			.catch((cause: unknown) => onError(`Cannot review saved session: ${String(cause)}`));
+		pending.set(key, next);
+		void next.finally(() => {
+			if (pending.get(key) === next) pending.delete(key);
 		});
 	});
+};

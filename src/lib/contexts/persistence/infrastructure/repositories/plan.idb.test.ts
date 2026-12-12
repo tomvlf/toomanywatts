@@ -99,7 +99,7 @@ it('atomically creates a plan and audit, and makes audit writes idempotent and p
 	expect(await repo.listAudit('other')).toEqual(ok([generatedAudit('other-generated', 'other')]));
 });
 
-it('appends session reviews once and sorts audit entries by time then ID', async () => {
+it('commits the reviewed revision once and rejects stale writes without appending an audit', async () => {
 	const repo = planRepository();
 	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
 	const review = {
@@ -119,8 +119,13 @@ it('appends session reviews once and sorts audit entries by time then ID', async
 		confidence: 'low' as const,
 		appliedRules: []
 	};
-	expect(await repo.recordSessionReview(review)).toEqual(ok(true));
-	expect(await repo.recordSessionReview(review)).toEqual(ok(false));
+	const reviewed = { ...plan, revision: 2 };
+	expect(await repo.recordSessionReview(review, reviewed, 1)).toEqual(ok(true));
+	expect(await repo.recordSessionReview(review, reviewed, 1)).toEqual(ok(false));
+	expect(await repo.recordSessionReview({ ...review, id: 'stale' }, reviewed, 1)).toEqual(
+		err('Plan plan changed before the session review could be saved.')
+	);
+	expect(await repo.get(plan.id)).toEqual(ok(reviewed));
 	expect(await repo.listAudit(plan.id)).toEqual(
 		ok([generatedAudit('generated', plan.id), review])
 	);

@@ -153,7 +153,7 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(adapted).toMatchObject({
 		ok: true,
 		value: {
-			planRevision: 2,
+			planRevision: 3,
 			audit: {
 				kind: 'plan-adapted',
 				missedSessionIds: ['session-composition-test-missed'],
@@ -164,11 +164,11 @@ it('persists built-ins and records their schema migration', async () => {
 		}
 	});
 	expect(await db.get('coaching.plan', plan.id)).toMatchObject({
-		revision: 2,
+		revision: 3,
 		weeks: [
 			{
 				sessions: [
-					{},
+					{ id: session.plannedSessionId, status: 'completed' },
 					{ id: 'session-composition-test-missed', status: 'missed' }
 				]
 			}
@@ -177,8 +177,8 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'plan-adapted',
-			fromRevision: 1,
-			toRevision: 2,
+			fromRevision: 2,
+			toRevision: 3,
 			explanation: expect.stringContaining('missed-session-no-make-up')
 		})
 	);

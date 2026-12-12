@@ -1,12 +1,20 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { formatPace, reading } from '$lib/shared-kernel/units';
-	import { defaultSport, getSport, type IndoorControl } from '$lib/shared-kernel/sports';
+	import { defaultSport, getSport, sportId, type IndoorControl } from '$lib/shared-kernel/sports';
+	import { err, ok } from '$lib/shared-kernel/types';
+	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	import type { Cockpit, LiveReading } from '$lib/activity';
-	import { selectedSport } from '$lib/composition';
+	import { application, selectedSport } from '$lib/composition';
+
+	let link = $derived(page.state.plannedSession);
+	let prescription = $state.raw<CoachDecision['session']>(null);
+	let checkingPlan = $state(false);
+	let planError = $state('');
 
 	let sport = $state(defaultSport);
 	let selected = $derived(getSport(sport));
@@ -45,13 +53,42 @@
 		active?.stop();
 	});
 
+	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
+		const result = await (await application()).coachOverview();
+		if (!result.ok) return result;
+		const decision = result.value?.decision;
+		if (decision?.planId !== link.planId || decision.session?.id !== link.plannedSessionId)
+			return err("This session is no longer today's recommendation.");
+		return ok(decision.session);
+	}
+
+	onMount(() => {
+		if (!link) return;
+		checkingPlan = true;
+		void checkPlannedSession(link)
+			.then((result) => {
+				if (disposed) return;
+				if (!result.ok) planError = result.error;
+				else {
+					prescription = result.value;
+					sport = sportId(result.value.sport);
+				}
+			})
+			.catch((cause: unknown) => {
+				if (!disposed) planError = String(cause);
+			})
+			.finally(() => {
+				if (!disposed) checkingPlan = false;
+			});
+	});
+
 	/**
 	 * Validate optional calibration before starting any device or GPS work. Load the
 	 * capture module only on submit, keeping permission requests behind a deliberate action.
 	 */
 	async function start(event: SubmitEvent) {
 		event.preventDefault();
-		if (!selected.ok || busy) return;
+		if (!selected.ok || busy || (link && (!prescription || planError))) return;
 		error = status = '';
 		const pace = selected.value.unit === 'pace';
 		const parts = /^(\d+):([0-5]\d)$/.exec(threshold);
@@ -66,6 +103,20 @@
 		}
 		busy = true;
 		try {
+			const plannedSession = link;
+			if (plannedSession) {
+				const result = await checkPlannedSession(plannedSession);
+				if (disposed) return;
+				if (
+					!result.ok ||
+					result.value.workoutId !== prescription?.workoutId ||
+					result.value.minutes !== prescription.minutes ||
+					sportId(result.value.sport) !== sport
+				) {
+					planError = result.ok ? 'The planned workout has changed.' : result.error;
+					return;
+				}
+			}
 			const { beginActivity } = await import('$lib/activity');
 			if (disposed) return;
 			const result = await beginActivity(
@@ -78,7 +129,8 @@
 					...(hr !== undefined && { hr })
 				},
 				(next) => (live = next),
-				(message) => (error = message)
+				(message) => (error = message),
+				plannedSession
 			);
 			if (!result.ok) error = result.error;
 			else if (disposed) result.value.stop();
@@ -128,11 +180,20 @@
 	{@const descriptor = selected.value}
 	{@const pace = descriptor.unit === 'pace'}
 	<h1>{descriptor.label} cockpit</h1>
-	{#if !active}
+	{#if checkingPlan}
+		<p role="status">Checking your planned session...</p>
+	{:else if planError}
+		<p role="alert">Couldn't start the planned session. {planError}</p>
+		<a href={resolve('/coach')}>Return to Coach</a>
+	{:else if !active}
+		{#if prescription}
+			<p>Planned session: {prescription.minutes} minutes ({prescription.workoutId}).</p>
+			<p>The recorder tracks your activity but does not run the workout steps.</p>
+		{/if}
 		<form onsubmit={start}>
 			<fieldset disabled={busy}>
 				<div class="training-fields">
-					<SportPicker bind:value={sport} />
+					{#if !link}<SportPicker bind:value={sport} />{/if}
 					<label>
 						Location
 						<select bind:value={mode}>
@@ -142,13 +203,13 @@
 								</option>{/if}
 						</select>
 					</label>
-					<label>
+					{#if !link}<label>
 						Sensor source
 						<select bind:value={simulate}>
 							<option value={false}>Connected devices</option>
 							<option value={true}>Simulator</option>
 						</select>
-					</label>
+					</label>{/if}
 				</div>
 				{#if simulate}
 					<p>Simulated readings will be saved as a simulated activity.</p>

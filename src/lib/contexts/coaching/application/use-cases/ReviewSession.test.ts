@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { err, fixedClock } from '$lib/shared-kernel/types';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	MemoryPlanRepository,
 	memoryRecordingReader,
@@ -56,8 +56,8 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 	const errors = vi.fn();
 	let auditSaved = false;
 	const recordReview = repo.recordSessionReview.bind(repo);
-	vi.spyOn(repo, 'recordSessionReview').mockImplementation(async (audit) => {
-		const result = await recordReview(audit);
+	vi.spyOn(repo, 'recordSessionReview').mockImplementation(async (...args) => {
+		const result = await recordReview(...args);
 		auditSaved = result.ok;
 		return result;
 	});
@@ -84,6 +84,18 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 	expect(event.recordingId).toBe('recording');
 	expect(event.auditId).toContain(plannedSession.id);
 	expect(errors).not.toHaveBeenCalled();
+	expect(await repo.get(plan.id)).toEqual(
+		ok({
+			...plan,
+			revision: plan.revision + 1,
+			weeks: plan.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session) =>
+					session.id === plannedSession.id ? { ...session, status: 'completed' } : session
+				)
+			}))
+		})
+	);
 
 	const audit = await repo.listAudit(plan.id);
 	const review = audit.ok
@@ -101,6 +113,7 @@ it('reviews only the explicitly matched planned session, preserves null TSS and 
 		confidence: 'low'
 	});
 	expect(review?.explanation).toContain('missing load is not treated as zero');
+	expect(review?.explanation).toContain('linked-session-completed');
 });
 
 it('records a matched TSS comparison and emits only once for duplicate saved events', async () => {
@@ -153,6 +166,10 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 	const audit = await repo.listAudit(generated.value.id);
 	const reviews = audit.ok ? audit.value.filter((entry) => entry.kind === 'session-reviewed') : [];
 	expect(reviews).toHaveLength(1);
+	expect(await repo.get(generated.value.id)).toMatchObject({
+		ok: true,
+		value: { revision: generated.value.revision + 1 }
+	});
 	expect(reviews[0]).toMatchObject({
 		plannedTss: plannedSession.estimatedTss,
 		actualTss: 45,

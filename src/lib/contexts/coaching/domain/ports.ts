@@ -23,8 +23,12 @@ export interface PlanRepository {
 	saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>>;
 	/** Add a deterministic decision audit once; return false when it already exists. */
 	recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>>;
-	/** Add a matched session review once; return false when it already exists. */
-	recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>>;
+	/** Atomically save a matched review and any completion at the expected revision. */
+	recordSessionReview(
+		audit: SessionReviewAuditEntry,
+		plan: Plan,
+		expectedRevision: number
+	): Promise<Result<boolean>>;
 	/** Atomically replace the expected plan revision and append its adaptation audit; false means duplicate audit. */
 	saveAdapted(
 		plan: Plan,

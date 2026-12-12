@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { AuditEntry } from '../../../coaching/application/dto';
+import type { AuditEntry, PlanDto } from '../../../coaching/application/dto';
 import type { PlanRepository } from '../../../coaching/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
@@ -69,50 +69,24 @@ export function planRepository(): PlanRepository {
 		},
 		/** Add a decision to an existing plan without advancing its revision. */
 		recordDecision: (audit) => appendAudit(audit, 'Recording a coach decision'),
-		/** Record a completed review once, returning false on replay of its audit ID. */
-		recordSessionReview: (audit) => appendAudit(audit, 'Recording a session review'),
+		recordSessionReview(audit, plan, expectedRevision) {
+			if (audit.planId !== plan.id || !validRevision(plan, expectedRevision))
+				return Promise.resolve(err('Session review does not match the plan revision.'));
+			return saveRevision(plan, audit, expectedRevision, 'the session review');
+		},
 		/**
 		 * Save an adaptation against the revision used to compute it. The audit may
 		 * document an unchanged revision or a single step forward, never a skipped revision.
 		 */
-		async saveAdapted(plan, audit, expectedRevision) {
+		saveAdapted(plan, audit, expectedRevision) {
 			if (
 				audit.planId !== plan.id ||
 				audit.fromRevision !== expectedRevision ||
 				audit.toRevision !== plan.revision ||
-				(plan.revision !== expectedRevision && plan.revision !== expectedRevision + 1)
+				!validRevision(plan, expectedRevision)
 			)
-				return err('Adaptation audit does not match the plan revision.');
-			try {
-				return await withStorageWrite(() =>
-					withTrainingDB(async (db) => {
-						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
-						const plans = tx.objectStore('coaching.plan');
-						const audits = tx.objectStore('coaching.audit');
-						/** Check the stored revision inside the write transaction to catch stale adaptations. */
-						const write = async (): Promise<Result<boolean>> => {
-							const current = await plans.get(plan.id);
-							if (!current) return err(`Plan ${plan.id} does not exist.`);
-							// Recognize a replay before treating its already-advanced revision as stale.
-							if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
-							if (current.revision !== expectedRevision)
-								return err(`Plan ${plan.id} changed before adaptation could be saved.`);
-							await Promise.all([plans.put(plan), audits.add(audit)]);
-							return ok(true);
-						};
-						const [result] = await Promise.all([
-							write().catch((error: unknown) => {
-								abortTransaction(tx);
-								throw error;
-							}),
-							tx.done
-						]);
-						return result;
-					})
-				);
-			} catch (error) {
-				return storageError('Saving an adapted plan and its audit entry', error);
-			}
+				return Promise.resolve(err('Adaptation audit does not match the plan revision.'));
+			return saveRevision(plan, audit, expectedRevision, 'adaptation');
 		},
 		/** Read one plan's history in chronological order with a stable tie-breaker. */
 		async listAudit(planId) {
@@ -130,8 +104,49 @@ export function planRepository(): PlanRepository {
 	};
 }
 
+function validRevision(plan: PlanDto, expectedRevision: number): boolean {
+	return plan.revision === expectedRevision || plan.revision === expectedRevision + 1;
+}
+
+async function saveRevision(
+	plan: PlanDto,
+	audit: AuditEntry,
+	expectedRevision: number,
+	action: string
+): Promise<Result<boolean>> {
+	try {
+		return await withStorageWrite(() =>
+			withTrainingDB(async (db) => {
+				const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
+				const plans = tx.objectStore('coaching.plan');
+				const audits = tx.objectStore('coaching.audit');
+				const write = async (): Promise<Result<boolean>> => {
+					const current = await plans.get(plan.id);
+					if (!current) return err(`Plan ${plan.id} does not exist.`);
+					// A replay is not a conflict even when the original write advanced the revision.
+					if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
+					if (current.revision !== expectedRevision)
+						return err(`Plan ${plan.id} changed before ${action} could be saved.`);
+					await Promise.all([plans.put(plan), audits.add(audit)]);
+					return ok(true);
+				};
+				const [result] = await Promise.all([
+					write().catch((error: unknown) => {
+						abortTransaction(tx);
+						throw error;
+					}),
+					tx.done
+				]);
+				return result;
+			})
+		);
+	} catch (error) {
+		return storageError(`Saving the plan and audit for ${action}`, error);
+	}
+}
+
 /**
- * Append a standalone decision or review only if its plan exists. Return false
+ * Append a standalone decision only if its plan exists. Return false
  * for an already-recorded ID, distinct from a missing plan or failed transaction.
  */
 async function appendAudit(audit: AuditEntry, action: string): Promise<Result<boolean>> {
