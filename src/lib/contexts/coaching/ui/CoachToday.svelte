@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CoachDecision } from '../application/dto';
+	import { loadLabel, sportLabel, type CoachDecision } from '../application/dto';
 
 	let { decision }: { decision: CoachDecision } = $props();
 </script>
@@ -8,10 +8,14 @@
 	<p class="today-date"><time datetime={decision.date}>{decision.date}</time></p>
 	<h2 id="today-heading">Today's recommendation</h2>
 	{#if decision.session}
-		<h3>{decision.session.intensity === 'hard' ? 'Planned hard session' : 'Planned easy session'}</h3>
+		<h3>
+			{sportLabel(decision.session.sport)} · {decision.session.intensity === 'hard'
+				? 'Planned hard session'
+				: 'Planned easy session'}
+		</h3>
 		<p class="prescription">
 			{decision.session.minutes} minutes
-			<span>Training stress: {decision.session.estimatedTss ?? '--'}</span>
+			<span>{loadLabel(decision.session.loadMethod)}: {decision.session.estimatedTss ?? '--'}</span>
 		</p>
 		<p class="workout-reference">Workout reference: {decision.session.workoutId}</p>
 	{:else}

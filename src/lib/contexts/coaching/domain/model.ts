@@ -1,32 +1,38 @@
 import type { ID } from '$lib/shared-kernel/types';
+import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
 export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
 export type Periodization = 'linear' | 'block' | 'reverse-linear' | 'polarized' | 'pyramidal';
 export type VolumeTier = 'low' | 'medium' | 'high';
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
 export type GoalEvent = Readonly<{ id: ID; name: string; date: string; priority: 'A' | 'B' | 'C' }>;
-export type Availability = Readonly<{ weekday: number; minutes: number }>;
+export type Availability = Readonly<{ weekday: number; minutes: number; sport?: SportId }>;
+export type LoadSource = Readonly<{ sport?: SportId; loadMethod?: LoadStrategy }>;
 export type PolarizationTargets = Readonly<{
 	z1z2Percent: number;
 	z4plusPercent: number;
 }>;
 
-export type PlanningEvidence = Readonly<{
-	asOf: string | null;
-	sufficiency: 'supported' | 'limited' | 'missing';
-	ftpWatts: number | null;
-	recentWeeklyMinutes: number | null;
-	recentWeeklyTss: number | null;
-	longestSessionMinutes: number | null;
-}>;
+export type PlanningEvidence = LoadSource &
+	Readonly<{
+		/** Explicit confirmation of a sport-specific threshold for a non-power estimate. */
+		calibrated?: boolean;
+		asOf: string | null;
+		sufficiency: 'supported' | 'limited' | 'missing';
+		ftpWatts: number | null;
+		recentWeeklyMinutes: number | null;
+		recentWeeklyTss: number | null;
+		longestSessionMinutes: number | null;
+	}>;
 
 /** Prescription metadata supplied through a port, not a copy of a foreign workout. */
-export type WorkoutReference = Readonly<{
-	id: ID;
-	minutes: number;
-	intensity: 'easy' | 'hard';
-	estimatedTss: number | null;
-}>;
+export type WorkoutReference = LoadSource &
+	Readonly<{
+		id: ID;
+		minutes: number;
+		intensity: 'easy' | 'hard';
+		estimatedTss: number | null;
+	}>;
 
 export type GeneratePlanInput = Readonly<{
 	id: ID;
@@ -37,19 +43,28 @@ export type GeneratePlanInput = Readonly<{
 	volumeTier: VolumeTier;
 	periodization: Periodization;
 	evidence: PlanningEvidence;
+	sportEvidence?: readonly PlanningEvidence[];
 	polarizationTargets?: PolarizationTargets | null;
 }>;
 
-export type PlannedSession = Readonly<{
-	id: ID;
-	date: string;
-	status: 'planned' | 'completed' | 'missed' | 'withheld';
-	phase: Phase;
-	workoutId: ID;
-	minutes: number;
-	intensity: 'easy' | 'hard';
-	estimatedTss: number | null;
-	appliedRules: readonly AppliedRule[];
+export type PlannedSession = LoadSource &
+	Readonly<{
+		id: ID;
+		date: string;
+		status: 'planned' | 'completed' | 'missed' | 'withheld';
+		phase: Phase;
+		workoutId: ID;
+		minutes: number;
+		intensity: 'easy' | 'hard';
+		estimatedTss: number | null;
+		appliedRules: readonly AppliedRule[];
+	}>;
+
+export type SportLoad = Readonly<{
+	sport: SportId;
+	loadMethod: LoadStrategy;
+	targetTss: number | null;
+	scheduledTss: number | null;
 }>;
 
 export type PlanWeek = Readonly<{
@@ -61,6 +76,7 @@ export type PlanWeek = Readonly<{
 	scheduledMinutes: number;
 	targetTss: number | null;
 	scheduledTss: number | null;
+	sportLoads?: readonly SportLoad[];
 	rampRate: number;
 	sessions: readonly PlannedSession[];
 	appliedRules: readonly AppliedRule[];
@@ -78,6 +94,7 @@ export type Plan = Readonly<{
 	availability: readonly Availability[];
 	polarizationTargets: PolarizationTargets | null;
 	evidence: PlanningEvidence;
+	sportEvidence?: readonly PlanningEvidence[];
 	confidence: 'low' | 'medium';
 	weeks: readonly PlanWeek[];
 	workoutIds: readonly ID[];
@@ -95,41 +112,45 @@ export type CoachDecision = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
-export type RecordingSummary = Readonly<{
-	id: ID;
-	durationMinutes: number | null;
-	tss: number | null;
-}>;
+export type RecordingSummary = LoadSource &
+	Readonly<{
+		id: ID;
+		durationMinutes: number | null;
+		tss: number | null;
+	}>;
 
-export type SessionReview = Readonly<{
-	id: ID;
-	planId: ID;
-	plannedSessionId: ID;
-	recordingId: ID;
-	at: number;
-	plannedMinutes: number;
-	actualMinutes: number | null;
-	minutesDelta: number | null;
-	plannedTss: number | null;
-	actualTss: number | null;
-	tssDelta: number | null;
-	explanation: string;
-	confidence: Plan['confidence'];
-	appliedRules: readonly AppliedRule[];
-}>;
+export type SessionReview = LoadSource &
+	Readonly<{
+		plannedLoadMethod?: LoadStrategy;
+		id: ID;
+		planId: ID;
+		plannedSessionId: ID;
+		recordingId: ID;
+		at: number;
+		plannedMinutes: number;
+		actualMinutes: number | null;
+		minutesDelta: number | null;
+		plannedTss: number | null;
+		actualTss: number | null;
+		tssDelta: number | null;
+		explanation: string;
+		confidence: Plan['confidence'];
+		appliedRules: readonly AppliedRule[];
+	}>;
 
-export type AdaptationRecording = Readonly<{
-	id: ID;
-	recordedAt: number;
-	plannedSessionId: ID | null;
-	durationMinutes: number | null;
-	tss: number | null;
-	zoneMinutesTotal: number | null;
-	z1z2Minutes: number | null;
-	z4plusMinutes: number | null;
-	z5plusMinutes: number | null;
-	sessionRpe: number | null;
-}>;
+export type AdaptationRecording = LoadSource &
+	Readonly<{
+		id: ID;
+		recordedAt: number;
+		plannedSessionId: ID | null;
+		durationMinutes: number | null;
+		tss: number | null;
+		zoneMinutesTotal: number | null;
+		z1z2Minutes: number | null;
+		z4plusMinutes: number | null;
+		z5plusMinutes: number | null;
+		sessionRpe: number | null;
+	}>;
 
 export type WellnessCheckIn = Readonly<{
 	at: number;

@@ -1,8 +1,10 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
+import { sportId } from '$lib/shared-kernel/sports';
 import type { SessionSavedEvent } from '$lib/contexts/riding/application/dto';
 import type { SessionReview, SessionReviewAuditEntry } from '../../domain/model';
 import type { Clock, PlanRepository, RecordingReader } from '../../domain/ports';
+import { comparable, method } from '../../domain/services/sport-load';
 import '../../domain/events';
 
 const validMeasure = (value: number | null): boolean =>
@@ -22,13 +24,13 @@ async function reviewSavedSession(
 	if (event.planId === undefined && event.plannedSessionId === undefined) return ok(null);
 	if (!event.planId || !event.plannedSessionId)
 		return err(
-			'Saved ride must include both planId and plannedSessionId to review against a plan.'
+			'Saved session must include both planId and plannedSessionId to review against a plan.'
 		);
-	if (!event.id.trim()) return err('Saved ride recording ID is required.');
+	if (!event.id.trim()) return err('Saved session recording ID is required.');
 
 	const planResult = await repo.get(event.planId);
-	if (!planResult.ok) return err(`Cannot load plan for saved ride: ${planResult.error}`);
-	if (!planResult.value) return err(`Plan ${event.planId} was not found for the saved ride.`);
+	if (!planResult.ok) return err(`Cannot load plan for saved session: ${planResult.error}`);
+	if (!planResult.value) return err(`Plan ${event.planId} was not found for the saved session.`);
 	const plannedSession = planResult.value.weeks
 		.flatMap((week) => week.sessions)
 		.find((session) => session.id === event.plannedSessionId);
@@ -42,6 +44,8 @@ async function reviewSavedSession(
 	const recording = recordingResult.value;
 	if (recording.id !== event.id)
 		return err('Analysis returned a different recording ID than requested.');
+	if (sportId(recording.sport) !== sportId(plannedSession.sport))
+		return err('The saved session and planned workout have different sports.');
 	if (!validMeasure(recording.durationMinutes) || !validMeasure(recording.tss))
 		return err('Recording duration and TSS must be null or finite, non-negative measurements.');
 
@@ -52,7 +56,9 @@ async function reviewSavedSession(
 	const minutesDelta =
 		recording.durationMinutes === null ? null : recording.durationMinutes - plannedSession.minutes;
 	const tssDelta =
-		recording.tss === null || plannedSession.estimatedTss === null
+		!comparable(recording, plannedSession) ||
+		recording.tss === null ||
+		plannedSession.estimatedTss === null
 			? null
 			: recording.tss - plannedSession.estimatedTss;
 	const appliedRules = [
@@ -71,22 +77,21 @@ async function reviewSavedSession(
 			id: 'load-review',
 			explanation:
 				tssDelta === null
-					? 'TSS comparison is unavailable because actual or planned TSS is missing; missing load is not treated as zero.'
-					: `Actual TSS ${format(recording.tss)}; planned TSS ${format(plannedSession.estimatedTss)}; difference ${signed(tssDelta)}.`
+					? `TSS comparison is unavailable: load is missing or methods differ (actual: ${method(recording)}, planned: ${method(plannedSession)}); missing load is not treated as zero.`
+					: `Actual ${method(recording)} ${format(recording.tss)}; planned ${method(plannedSession)} ${format(plannedSession.estimatedTss)}; difference ${signed(tssDelta)}.`
 		}
 	];
 	const confidence =
-		recording.durationMinutes !== null &&
-		recording.tss !== null &&
-		plannedSession.estimatedTss !== null
-			? planResult.value.confidence
-			: 'low';
+		recording.durationMinutes !== null && tssDelta !== null ? planResult.value.confidence : 'low';
 	const id = `${event.planId}:review:${plannedSession.id}:${recording.id}`;
 	const review: SessionReview = {
 		id,
 		planId: event.planId,
 		plannedSessionId: plannedSession.id,
 		recordingId: recording.id,
+		sport: sportId(recording.sport),
+		loadMethod: method(recording),
+		plannedLoadMethod: method(plannedSession),
 		at,
 		plannedMinutes: plannedSession.minutes,
 		actualMinutes: recording.durationMinutes,

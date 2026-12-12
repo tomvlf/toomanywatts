@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AuditEntry, PlanDto } from '../application/dto';
+	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 
 	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
 	let recentAudit = $derived([...audit].slice(-20).reverse());
@@ -35,7 +35,18 @@
 				<h3>{week.startDate} - {week.endDate}</h3>
 				<p>{week.phase}</p>
 				<p>{week.scheduledMinutes} of {week.targetMinutes} minutes</p>
-				<p>Training stress {week.scheduledTss ?? '--'} of {week.targetTss ?? '--'}</p>
+				{#if week.sportLoads?.length}
+					<div>
+						{#each week.sportLoads as load (load.sport)}
+							<p>
+								{sportLabel(load.sport)} · {loadLabel(load.loadMethod)}
+								{load.scheduledTss ?? '--'} of {load.targetTss ?? '--'}
+							</p>
+						{/each}
+					</div>
+				{:else}
+					<p>Training stress {week.scheduledTss ?? '--'} of {week.targetTss ?? '--'}</p>
+				{/if}
 			</header>
 			{#if week.sessions.length}
 				<ul class="sessions">
@@ -43,11 +54,16 @@
 						<li data-intensity={session.intensity} data-status={session.status}>
 							<time datetime={session.date}>{session.date}</time>
 							<span class="session-label">
-								<strong>{session.intensity} session, {session.status}</strong>
+								<strong>
+									{sportLabel(session.sport)} · {session.intensity} session, {session.status}
+								</strong>
 								<small>Workout reference: {session.workoutId}</small>
 							</span>
 							<span class="minutes">{session.minutes} min</span>
-							<span class="load">TSS {session.estimatedTss ?? '--'}</span>
+							<span class="load">
+								{loadLabel(session.loadMethod)}
+								{session.estimatedTss ?? '--'}
+							</span>
 						</li>
 					{/each}
 				</ul>
@@ -127,6 +143,8 @@
 	.week-heading h3,
 	.week-heading p {
 		margin: 0;
+	}
+	.week-heading > p:first-of-type {
 		text-transform: capitalize;
 	}
 	.week-heading p {
@@ -155,6 +173,9 @@
 	.sessions li[data-status='missed'],
 	.sessions li[data-status='withheld'] {
 		background: #f4f7fa;
+	}
+	.session-label {
+		overflow-wrap: anywhere;
 	}
 	.session-label small {
 		display: block;

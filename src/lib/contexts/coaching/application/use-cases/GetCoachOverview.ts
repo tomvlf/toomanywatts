@@ -1,17 +1,18 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
+import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type { CoachOverviewDto } from '../dto';
 import type { Clock, PlanRepository } from '../../domain/ports';
 import { GetTodaysSession } from './GetTodaysSession';
 
 export const GetCoachOverview =
-	(repo: PlanRepository, clock: Clock, bus: EventBus) =>
+	(repo: PlanRepository, clock: Clock, bus: EventBus, registry?: SportRegistry) =>
 	async (): Promise<Result<CoachOverviewDto | null>> => {
 		const latest = await repo.getLatest();
 		if (!latest.ok) return err(`Cannot load the latest coaching plan: ${latest.error}`);
 		if (!latest.value) return ok(null);
 
-		const decision = await GetTodaysSession(repo, clock, bus)(latest.value.id);
+		const decision = await GetTodaysSession(repo, clock, bus, registry)(latest.value.id);
 		if (!decision.ok) return decision;
 
 		const currentPlan = await repo.get(latest.value.id);

@@ -1,0 +1,132 @@
+import {
+	defaultSport,
+	getSport,
+	sportId,
+	type LoadStrategy,
+	type SportId,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
+import type {
+	AdaptationRecording,
+	LoadSource,
+	PlannedSession,
+	PlanningEvidence,
+	PlanWeek,
+	SportLoad
+} from '../model';
+import { dateTimestamp, daysBetween } from './dates';
+
+/** Only legacy cycling data had a known load method without a method tag. */
+export function method(source: LoadSource): LoadStrategy {
+	return source.loadMethod ?? (sportId(source.sport) === defaultSport ? 'powerTSS' : 'none');
+}
+
+export function comparable(a: LoadSource, b: LoadSource): boolean {
+	return sportId(a.sport) === sportId(b.sport) && method(a) !== 'none' && method(a) === method(b);
+}
+
+export function evidenceFor(
+	plan: { evidence: PlanningEvidence; sportEvidence?: readonly PlanningEvidence[] },
+	sport: SportId
+): PlanningEvidence | undefined {
+	return [plan.evidence, ...(plan.sportEvidence ?? [])].find(
+		(item) => sportId(item.sport) === sport
+	);
+}
+
+export function supportedOn(
+	evidence: PlanningEvidence | undefined,
+	date: string,
+	registry?: SportRegistry
+): boolean {
+	if (
+		!evidence ||
+		evidence.sufficiency !== 'supported' ||
+		!evidence.asOf ||
+		dateTimestamp(evidence.asOf) === null
+	)
+		return false;
+	const age = daysBetween(evidence.asOf, date);
+	if (
+		age < 0 ||
+		age > 7 ||
+		evidence.recentWeeklyMinutes === null ||
+		evidence.recentWeeklyMinutes <= 0
+	)
+		return false;
+	const descriptor = getSport(sportId(evidence.sport), registry);
+	const load = method(evidence);
+	if (!descriptor.ok || descriptor.value.load === 'none' || load === 'none') return false;
+	if (load !== descriptor.value.load && load !== 'hrTSS') return false;
+	return load === 'powerTSS'
+		? evidence.ftpWatts !== null && evidence.ftpWatts > 0
+		: evidence.calibrated === true;
+}
+
+/** A scalar target on a legacy week applies only to its single original sport. */
+export function weekLoads(week: PlanWeek): readonly SportLoad[] {
+	if (week.sportLoads) return week.sportLoads;
+	const sources = new Map(
+		week.sessions.map((session) => [sportId(session.sport), method(session)])
+	);
+	if (!sources.size) sources.set(defaultSport, method({}));
+	return [...sources].map(([sport, loadMethod]) => ({
+		sport,
+		loadMethod,
+		targetTss: sources.size === 1 ? week.targetTss : null,
+		scheduledTss: sources.size === 1 ? week.scheduledTss : null
+	}));
+}
+
+export function plannedLoad(
+	source: LoadSource,
+	sessions: readonly PlannedSession[]
+): number | null {
+	if (method(source) === 'none') return null;
+	let total = 0;
+	for (const session of sessions) {
+		if (sportId(session.sport) !== sportId(source.sport)) continue;
+		if (!comparable(session, source) || session.estimatedTss === null) return null;
+		total += session.estimatedTss;
+	}
+	return total;
+}
+
+/** Compare within each sport; one breach protects the whole athlete. */
+export function loadSpikes(
+	week: PlanWeek | undefined,
+	recordings: readonly AdaptationRecording[],
+	day?: string
+) {
+	const sources = week ? weekLoads(week) : [];
+	const planned =
+		week?.sessions.filter(
+			(session) =>
+				session.status !== 'withheld' &&
+				(!day || (session.date === day && session.status !== 'missed'))
+		) ?? [];
+	let incomplete =
+		!week || recordings.some((item) => !sources.some((source) => comparable(source, item)));
+	const breaches: string[] = [];
+	for (const source of sources) {
+		const actual = recordings.filter((item) => sportId(item.sport) === source.sport);
+		const estimate = plannedLoad(source, planned);
+		const reference =
+			day && estimate !== null
+				? source.targetTss === null
+					? null
+					: Math.max(estimate, source.targetTss / 7)
+				: estimate;
+		if (
+			reference === null ||
+			reference <= 0 ||
+			actual.some((item) => !comparable(source, item) || item.tss === null)
+		) {
+			incomplete = true;
+			continue;
+		}
+		if (actual.reduce((sum, item) => sum + item.tss!, 0) / reference > 1.5)
+			breaches.push(`${source.sport} ${source.loadMethod}`);
+	}
+	return { incomplete, breaches };
+}

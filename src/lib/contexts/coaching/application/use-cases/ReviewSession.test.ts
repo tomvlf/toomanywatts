@@ -8,6 +8,7 @@ import {
 } from '../../domain/memory';
 import type { GeneratePlanInput, Plan } from '../../domain/model';
 import { GeneratePlan } from './GeneratePlan';
+import { GetTodaysSession } from './GetTodaysSession';
 import { ReviewSession } from './ReviewSession';
 
 const input: GeneratePlanInput = {
@@ -157,6 +158,74 @@ it('records a matched TSS comparison and emits only once for duplicate saved eve
 		actualTss: 45,
 		tssDelta: 45 - plannedTss,
 		confidence: 'medium'
+	});
+});
+
+it('recommends a calibrated run without FTP and compares only like-for-like Analysis load', async () => {
+	const repo = new MemoryPlanRepository();
+	const bus = new EventBus();
+	const run = { sport: 'run', loadMethod: 'rTSS' } as const;
+	const catalog = memoryWorkoutCatalog([
+		{ ...run, id: 'easy', minutes: 20, intensity: 'easy', estimatedTss: 15 },
+		{ ...run, id: 'tempo', minutes: 30, intensity: 'hard', estimatedTss: 30 }
+	]);
+	const generated = await GeneratePlan(
+		repo,
+		catalog,
+		clock,
+		bus
+	)({
+		...input,
+		periodization: 'reverse-linear',
+		availability: [{ weekday: 4, minutes: 30, sport: 'run' }],
+		evidence: {
+			...run,
+			calibrated: true,
+			asOf: input.startDate,
+			sufficiency: 'supported',
+			ftpWatts: null,
+			recentWeeklyMinutes: 30,
+			recentWeeklyTss: 30,
+			longestSessionMinutes: 30
+		}
+	});
+	if (!generated.ok) throw Error(generated.error);
+	const decision = await GetTodaysSession(repo, clock, bus)(input.id);
+	expect(decision.ok && decision.value.session).toMatchObject({ ...run, workoutId: 'tempo' });
+	const recordings = memoryRecordingReader([
+		{ ...run, id: 'paced', durationMinutes: 35, tss: 34 },
+		{ ...run, id: 'fallback', loadMethod: 'hrTSS', durationMinutes: 35, tss: 29 },
+		{ id: 'ride', durationMinutes: 35, tss: 39 }
+	]);
+	const errors = vi.fn();
+	const reviewed = vi.fn();
+	bus.on('SessionReviewed', reviewed);
+	ReviewSession(repo, recordings, clock, bus, errors);
+	for (const id of ['paced', 'fallback', 'ride'])
+		bus.emit('SessionSaved', {
+			id,
+			planId: input.id,
+			plannedSessionId: generated.value.weeks[0].sessions[0].id
+		});
+	await vi.waitFor(() => expect(reviewed).toHaveBeenCalledTimes(2));
+	expect(errors).toHaveBeenCalledWith(expect.stringContaining('different sports'));
+	const audit = await repo.listAudit(input.id);
+	if (!audit.ok) throw Error(audit.error);
+	const reviews = audit.value.filter((entry) => entry.kind === 'session-reviewed');
+	expect(reviews.find((entry) => entry.recordingId === 'paced')).toMatchObject({
+		...run,
+		actualTss: 34,
+		plannedTss: 30,
+		tssDelta: 4,
+		confidence: 'medium'
+	});
+	expect(reviews.find((entry) => entry.recordingId === 'fallback')).toMatchObject({
+		sport: 'run',
+		loadMethod: 'hrTSS',
+		plannedLoadMethod: 'rTSS',
+		actualTss: 29,
+		tssDelta: null,
+		confidence: 'low'
 	});
 });
 

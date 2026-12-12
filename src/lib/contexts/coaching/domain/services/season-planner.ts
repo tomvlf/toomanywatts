@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	AppliedRule,
 	GeneratePlanInput,
@@ -9,6 +10,7 @@ import type {
 } from '../model';
 import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
 import { PERIODIZATION_TEMPLATES, phaseOnDate, taperDays } from './phase-policy';
+import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './sport-load';
 
 const VOLUME_TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] } as const;
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
@@ -17,15 +19,6 @@ const measured = (value: number | null): boolean =>
 	value === null || (Number.isFinite(value) && value >= 0);
 const compareId = (a: WorkoutReference, b: WorkoutReference): number =>
 	a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-
-function totalTss(sessions: readonly PlannedSession[]): number | null {
-	let total = 0;
-	for (const session of sessions) {
-		if (session.estimatedTss === null) return null;
-		total += session.estimatedTss;
-	}
-	return total;
-}
 
 function validate(
 	input: GeneratePlanInput,
@@ -61,18 +54,22 @@ function validate(
 		new Set(input.availability.map((day) => day.weekday)).size !== input.availability.length
 	)
 		return 'Availability must contain unique weekdays (0-6) with positive, finite minutes.';
-	const evidence = input.evidence;
-	if (!['supported', 'limited', 'missing'].includes(evidence.sufficiency))
-		return 'Evidence must declare its training-history sufficiency.';
-	if (
-		!measured(evidence.recentWeeklyMinutes) ||
-		!measured(evidence.recentWeeklyTss) ||
-		!measured(evidence.longestSessionMinutes) ||
-		(evidence.ftpWatts !== null && !positive(evidence.ftpWatts))
-	)
-		return 'Evidence must use null for missing values and finite, non-negative measurements.';
-	if (evidence.asOf !== null && (dateTimestamp(evidence.asOf) === null || evidence.asOf > today))
-		return 'Evidence date must be valid and cannot be in the future.';
+	const histories = [input.evidence, ...(input.sportEvidence ?? [])];
+	if (new Set(histories.map((item) => sportId(item.sport))).size !== histories.length)
+		return 'Provide one training history per sport.';
+	for (const evidence of histories) {
+		if (!['supported', 'limited', 'missing'].includes(evidence.sufficiency))
+			return 'Evidence must declare its training-history sufficiency.';
+		if (
+			!measured(evidence.recentWeeklyMinutes) ||
+			!measured(evidence.recentWeeklyTss) ||
+			!measured(evidence.longestSessionMinutes) ||
+			(evidence.ftpWatts !== null && !positive(evidence.ftpWatts))
+		)
+			return 'Evidence must use null for missing values and finite, non-negative measurements.';
+		if (evidence.asOf !== null && (dateTimestamp(evidence.asOf) === null || evidence.asOf > today))
+			return 'Evidence date must be valid and cannot be in the future.';
+	}
 	if (
 		catalog.some(
 			(workout) =>
@@ -102,20 +99,31 @@ function validate(
 export function buildSeasonPlan(
 	input: GeneratePlanInput,
 	catalog: readonly WorkoutReference[],
-	generatedAt: number
+	generatedAt: number,
+	registry?: SportRegistry
 ): Result<Plan> {
 	const invalid = validate(input, catalog, generatedAt);
 	if (invalid) return err(invalid);
-	const { evidence } = input;
 	const today = new Date(generatedAt).toISOString().slice(0, 10);
-	const fresh = evidence.asOf !== null && daysBetween(evidence.asOf, today) <= 7;
-	const recentMinutes = evidence.recentWeeklyMinutes;
-	const supported =
-		fresh &&
-		evidence.sufficiency === 'supported' &&
-		evidence.ftpWatts !== null &&
-		recentMinutes !== null &&
-		recentMinutes > 0;
+	const sports = [...new Set(input.availability.map((day) => sportId(day.sport)))].sort();
+	const profiles = [];
+	for (const sport of sports) {
+		const descriptor = getSport(sport, registry);
+		if (!descriptor.ok) return descriptor;
+		const evidence = evidenceFor(input, sport);
+		const calibrated = supportedOn(evidence, today, registry);
+		profiles.push({
+			sport,
+			evidence,
+			calibrated,
+			loadMethod: calibrated && evidence ? method(evidence) : ('none' as const),
+			label: descriptor.value.label
+		});
+	}
+	const supported = profiles.every((item) => item.calibrated);
+	const startingMinutes = supported
+		? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
+		: 90;
 	const rampRate = supported ? 0.05 : 0.025;
 	const total = daysBetween(input.startDate, input.goal.date);
 	const tier = VOLUME_TIERS[input.volumeTier];
@@ -154,7 +162,7 @@ export function buildSeasonPlan(
 		rules.push(
 			rule(
 				'missing-evidence',
-				'FTP or recent dated training evidence is missing or stale. Use easy sessions, low confidence and a conservative starting ceiling of 90 minutes; missing data does not prove rest.'
+				'Sport-specific calibration or recent dated training evidence is missing or stale. Use easy sessions, low confidence and a conservative starting ceiling of 90 minutes; missing data does not prove rest.'
 			)
 		);
 	if (total < 21)
@@ -164,18 +172,18 @@ export function buildSeasonPlan(
 				'Less than 21 days remain: do not compress hard build work into the available days.'
 			)
 		);
-	if (catalog.every((workout) => workout.intensity === 'hard'))
+	const workouts = catalog
+		.filter((workout) => sports.includes(sportId(workout.sport)))
+		.sort(compareId);
+	if (workouts.every((workout) => workout.intensity === 'hard'))
 		return err(
 			'No easy workout is available. Supply an easy stable workout ID; sessions will not be fabricated.'
 		);
 
-	const workouts = [...catalog].sort(compareId);
 	const weeks: PlanWeek[] = [];
 	let lastHard: string | null = null;
-	let normalMinutes = Math.min(capacity, supported && recentMinutes !== null ? recentMinutes : 90);
-	let normalTss = supported ? evidence.recentWeeklyTss : null;
-	let normalScheduled: number | null = null;
-	let normalScheduledTss: number | null = null;
+	let normalMinutes = Math.min(capacity, startingMinutes);
+	let normalWeek: PlanWeek | undefined;
 	const taperStart = addDays(input.goal.date, -taperDays(input));
 	const taperWeekCount = Math.ceil(
 		(total - Math.floor(daysBetween(input.startDate, taperStart) / 7) * 7) / 7
@@ -192,10 +200,6 @@ export function buildSeasonPlan(
 		const phase = taperCount ? 'taper' : phaseOnDate(input, startDate);
 		const weekRules: AppliedRule[] = [];
 		const envelope = Math.max(normalMinutes, ...weeks.slice(-4).map((week) => week.targetMinutes));
-		const knownLoads = weeks
-			.slice(-4)
-			.flatMap((week) => (week.targetTss === null ? [] : [week.targetTss]));
-		const loadEnvelope = normalTss === null ? null : Math.max(normalTss, ...knownLoads);
 		let factor = weeks.length ? 1 + rampRate : 1;
 		if (phase === 'recovery') {
 			factor = 0.7;
@@ -218,36 +222,54 @@ export function buildSeasonPlan(
 		}
 		const slots = dates.flatMap((date) => {
 			const available = input.availability.find((day) => day.weekday === weekday(date));
-			return available ? [{ date, minutes: available.minutes }] : [];
+			return available
+				? [{ date, minutes: available.minutes, sport: sportId(available.sport) }]
+				: [];
 		});
 		const targetMinutes = Math.floor(
 			Math.min(
 				capacity,
 				slots.reduce((sum, slot) => sum + slot.minutes, 0),
-				(taperCount ? (normalScheduled ?? normalMinutes) : envelope) * factor
+				(taperCount ? (normalWeek?.scheduledMinutes ?? normalMinutes) : envelope) * factor
 			)
 		);
-		const loadReference = taperCount
-			? normalScheduled === null
-				? normalTss
-				: normalScheduledTss
-			: loadEnvelope;
-		const targetTss = loadReference === null ? null : Math.floor(loadReference * factor);
 		const priorWeeks = weeks.slice(-4);
 		const priorMinutes = priorWeeks.map((week) => week.scheduledMinutes);
-		const priorTss = priorWeeks.flatMap((week) =>
-			week.scheduledTss === null ? [] : [week.scheduledTss]
-		);
 		let remaining = priorWeeks.length
 			? Math.min(targetMinutes, Math.floor(Math.max(...priorMinutes) * (1 + rampRate)))
 			: targetMinutes;
-		let remainingTss =
-			targetTss !== null && priorTss.length === priorWeeks.length && priorWeeks.length
-				? Math.min(targetTss, Math.floor(Math.max(...priorTss) * (1 + rampRate)))
-				: targetTss;
+		const budgets = profiles.map((profile) => {
+			const { sport, calibrated, evidence } = profile;
+			const normal = normalWeek?.sportLoads?.find((load) => load.sport === sport);
+			const prior = priorWeeks.flatMap(
+				(week) => week.sportLoads?.filter((load) => load.sport === sport) ?? []
+			);
+			const reference =
+				normal && taperCount
+					? normal.scheduledTss
+					: (normal?.targetTss ?? evidence?.recentWeeklyTss ?? null);
+			const envelope =
+				reference === null || !calibrated
+					? null
+					: taperCount
+						? reference
+						: Math.max(
+								reference,
+								...prior.flatMap((load) => (load.targetTss === null ? [] : [load.targetTss]))
+							);
+			const targetTss = envelope === null ? null : Math.floor(envelope * factor);
+			const priorTss = prior.flatMap((load) =>
+				load.scheduledTss === null ? [] : [load.scheduledTss]
+			);
+			const remainingTss =
+				targetTss !== null && priorTss.length === priorWeeks.length && priorWeeks.length
+					? Math.min(targetTss, Math.floor(Math.max(...priorTss) * (1 + rampRate)))
+					: targetTss;
+			return { ...profile, targetTss, remainingTss };
+		});
 		if (
 			remaining < targetMinutes ||
-			(remainingTss !== null && targetTss !== null && remainingTss < targetTss)
+			budgets.some((budget) => budget.remainingTss !== budget.targetTss)
 		)
 			weekRules.push(
 				rule(
@@ -260,15 +282,19 @@ export function buildSeasonPlan(
 		const recentPlannedSessions = weeks
 			.flatMap((week) => week.sessions)
 			.filter((session) => daysBetween(session.date, startDate) <= 30);
-		const measuredLongest =
-			supported && evidence.asOf !== null && daysBetween(evidence.asOf, startDate) <= 30
-				? evidence.longestSessionMinutes
-				: null;
-		const longestReference = Math.max(
-			measuredLongest === null ? 60 : Math.max(10, measuredLongest),
-			...recentPlannedSessions.map((session) => session.minutes)
-		);
 		for (const [index, slot] of slots.entries()) {
+			const budget = budgets.find((item) => item.sport === slot.sport)!;
+			const { evidence, remainingTss } = budget;
+			const measuredLongest =
+				budget.calibrated && evidence?.asOf && daysBetween(evidence.asOf, startDate) <= 30
+					? evidence.longestSessionMinutes
+					: null;
+			const longestReference = Math.max(
+				measuredLongest === null ? 60 : Math.max(10, measuredLongest),
+				...recentPlannedSessions
+					.filter((session) => session.sport === slot.sport)
+					.map((session) => session.minutes)
+			);
 			const sessionPhase = phaseOnDate(input, slot.date);
 			const hardAllowed =
 				supported &&
@@ -286,10 +312,13 @@ export function buildSeasonPlan(
 			);
 			const candidates = workouts.filter(
 				(workout) =>
+					sportId(workout.sport) === slot.sport &&
 					workout.minutes <= minutesCap &&
-					(workout.intensity === 'easy' || hardAllowed) &&
+					(workout.intensity === 'easy' || (hardAllowed && comparable(budget, workout))) &&
 					(remainingTss === null ||
-						(workout.estimatedTss !== null && workout.estimatedTss <= remainingTss))
+						(comparable(budget, workout) &&
+							workout.estimatedTss !== null &&
+							workout.estimatedTss <= remainingTss))
 			);
 			candidates.sort(
 				(a, b) =>
@@ -302,7 +331,7 @@ export function buildSeasonPlan(
 				weekRules.push(
 					rule(
 						'no-fitting-workout',
-						`No complete eligible workout fits ${slot.date}'s ${minutesCap}-minute/load ceiling. Leave the slot empty; do not overbook or invent a workout.`
+						`No complete ${budget.label} workout fits ${slot.date}'s ${minutesCap}-minute/load ceiling. Leave the slot empty; do not overbook or invent a workout.`
 					)
 				);
 				continue;
@@ -310,7 +339,7 @@ export function buildSeasonPlan(
 			const sessionRules = [
 				rule(
 					'whole-workout-fit',
-					`Select ${selected.id} unchanged: ${selected.minutes} minutes within availability and the remaining budget.`
+					`Select ${budget.label} workout ${selected.id} unchanged: ${selected.minutes} minutes within availability and the remaining budget.`
 				),
 				rule(
 					'session-spike-cap',
@@ -331,23 +360,31 @@ export function buildSeasonPlan(
 					)
 				);
 			}
+			const calibrated = comparable(budget, selected);
 			sessions.push({
 				id: `${input.id}:${slot.date}`,
 				date: slot.date,
 				status: 'planned',
 				phase: sessionPhase,
 				workoutId: selected.id,
+				sport: slot.sport,
+				loadMethod: calibrated ? budget.loadMethod : 'none',
 				minutes: selected.minutes,
 				intensity: selected.intensity,
-				estimatedTss: supported ? selected.estimatedTss : null,
+				estimatedTss: calibrated ? selected.estimatedTss : null,
 				appliedRules: sessionRules
 			});
 			remaining -= selected.minutes;
 			if (remainingTss !== null && selected.estimatedTss !== null)
-				remainingTss -= selected.estimatedTss;
+				budget.remainingTss = remainingTss - selected.estimatedTss;
 		}
 		const scheduledMinutes = sessions.reduce((sum, session) => sum + session.minutes, 0);
-		const scheduledTss = supported ? totalTss(sessions) : null;
+		const sportLoads = budgets.map(({ sport, loadMethod, targetTss }) => ({
+			sport,
+			loadMethod,
+			targetTss,
+			scheduledTss: plannedLoad({ sport, loadMethod }, sessions)
+		}));
 		weeks.push({
 			id: `${input.id}:week-${weeks.length + 1}`,
 			startDate,
@@ -355,17 +392,16 @@ export function buildSeasonPlan(
 			phase,
 			targetMinutes,
 			scheduledMinutes,
-			targetTss,
-			scheduledTss,
+			sportLoads,
+			targetTss: sportLoads.length === 1 ? sportLoads[0].targetTss : null,
+			scheduledTss: sportLoads.length === 1 ? sportLoads[0].scheduledTss : null,
 			rampRate,
 			sessions,
 			appliedRules: weekRules
 		});
 		if (!taperCount && phase !== 'recovery') {
 			normalMinutes = targetMinutes;
-			normalScheduled = scheduledMinutes;
-			normalScheduledTss = scheduledTss;
-			normalTss = targetTss;
+			normalWeek = weeks.at(-1);
 		}
 	}
 	if (weeks.every((week) => !week.sessions.length))
@@ -383,7 +419,8 @@ export function buildSeasonPlan(
 		volumeTier: input.volumeTier,
 		availability: input.availability.map((day) => ({ ...day })),
 		polarizationTargets: input.polarizationTargets ? { ...input.polarizationTargets } : null,
-		evidence: { ...evidence },
+		evidence: { ...input.evidence },
+		...(input.sportEvidence && { sportEvidence: input.sportEvidence.map((item) => ({ ...item })) }),
 		confidence: supported ? 'medium' : 'low',
 		weeks,
 		workoutIds: [

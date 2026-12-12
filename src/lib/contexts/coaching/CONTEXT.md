@@ -12,13 +12,13 @@ No workout steps or foreign aggregates are stored in a plan.
 | Plan              | Versioned schedule for a named goal event and date.                                                                                                       |
 | Phase             | Base, build, peak, taper or recovery training purpose.                                                                                                    |
 | Microcycle        | Up to seven calendar days of planned sessions and a volume/load budget.                                                                                   |
-| TSS               | Training Stress Score: a power/FTP-based load estimate, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
+| TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
 | Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules.                                                                           |
-| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and FTP. Never certainty.                                              |
-| Availability      | Explicit maximum minutes by weekday, with Sunday = 0.                                                                                                     |
+| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                        |
+| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                |
 | Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                    |
 
 ### Implemented use case: GeneratePlan
@@ -36,14 +36,32 @@ No workout steps or foreign aggregates are stored in a plan.
 - Five periodization templates: linear, block, reverse-linear, polarized and
   pyramidal. These select phase purposes only; they do not claim to reproduce a
   physiological intensity distribution.
+- Each `availability` entry selects a sport. `WorkoutReference` and
+  `PlannedSession` carry `sport` and `loadMethod`. Use `evidence` for one
+  sport and optional `sportEvidence` for additional, distinct sport histories.
+  The shared registry resolves sport IDs (including `Ride`/`Run`); unknown
+  requested sports return an error. Legacy unspecified sport/method means
+  ride/powerTSS. New non-cycling estimates require explicit methods.
+- Examples: a run history with `sport: 'run'`, `loadMethod: 'rTSS'`,
+  `calibrated: true`, `ftpWatts: null` supports a matching workout's supplied
+  `estimatedTss`. A calibrated `hrTSS` fallback must also match its workout.
+  Calibration confirms a sport-specific threshold upstream; cycling FTP
+  never enables pace-based work. Coaching does not derive load from workout
+  steps or sensor series. Actual load and method come from Analysis.
+- `PlanWeek.sportLoads` holds separate scheduled and target loads. Scalar
+  `scheduledTss` and `targetTss` remain available for single-sport plans
+  and null for mixed plans. The minute budget, hard-session count and
+  spacing are shared across sports. Duration exposure and TSS ceilings
+  use only the corresponding sport's history.
 - Volume tiers: low 240-360, medium 420-600, high 660-900 minutes per week.
   Requested volume, availability and the tier maximum are ceilings, not quotas.
   Below-tier volume is explained honestly; achieving the event is not promised.
 - History sufficiency is explicit input from the future read-only analysis
   adapter, not inferred from a single summary value. Supported history must have
-  positive recent volume, FTP and a snapshot no more than seven days old.
+  positive recent volume, calibration (FTP for powerTSS) and a snapshot no
+  more than seven days old for each scheduled sport.
   Otherwise all sessions are easy, confidence is low, first-week volume is
-  capped at 90 minutes, and projected TSS stays null. A tiny ride with limited
+  capped at 90 minutes, and projected TSS stays null for unsupported sports. A tiny ride with limited
   evidence does not shrink the starting ceiling below the no-history ceiling.
 - Volume/known-load ramp ceilings: 5% with supported evidence, 2.5% otherwise.
   Every fourth week is reduced to 70%, except immediately before taper.
@@ -64,7 +82,7 @@ No workout steps or foreign aggregates are stored in a plan.
 ### Implemented use case: GetTodaysSession
 
 - Uses the injected clock's UTC calendar date to select only a session already
-  in the plan. Missing, unsupported or over-seven-day-old evidence/FTP lowers
+  in the plan. Missing, unsupported or over-seven-day-old sport evidence lowers
   confidence and prevents hard recommendations; no replacement workout is
   invented.
 - Every decision records its applied rules and explanation. The decision ID is
@@ -84,14 +102,16 @@ No workout steps or foreign aggregates are stored in a plan.
 
 ### Implemented use case: ReviewSession
 
-- Subscribes to `SessionSaved` and reviews only rides carrying an explicit
-  `planId` and `plannedSessionId`. Unplanned rides are ignored; incomplete
+- Subscribes to `SessionSaved` and reviews only sessions carrying an explicit
+  `planId` and `plannedSessionId`. Unplanned sessions are ignored; incomplete
   associations and missing data are reported through the injected error
   handler.
-- Reads recording duration and TSS only through the `RecordingReader` port,
+- Reads recording sport, method, duration and TSS only through the `RecordingReader` port,
   backed by an Analysis application DTO/query contract. Missing duration/TSS
   remains null and lowers confidence; actual-minus-planned differences are
-  recorded without changing the plan.
+  recorded without changing the plan. Cross-sport associations are rejected.
+  A method mismatch preserves actual and estimated values separately, with a
+  null delta and low confidence.
 - Each matched recording is audited once. `SessionReviewed` is emitted only
   after audit persistence succeeds. Production composition subscribes to
   `SessionSaved`; the Riding producer persists the ride first, and Analysis
@@ -110,19 +130,24 @@ No workout steps or foreign aggregates are stored in a plan.
 - Reads adaptation measurements through the Analysis application query
   contract: recording timestamp, plan-session association, duration, TSS, zone
   minutes, session-RPE, Hooper wellness values (1-7 scale) and independent
-  recording/wellness coverage flags. Its production query is not implemented yet; incomplete
+  recording/wellness coverage flags. Incomplete
   coverage or null measurements make the relevant guardrail unavailable rather
   than zero.
 - Evaluates the seven Domestique thresholds when the required inputs exist:
   yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
   TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
   and unavailable rules are both persisted in the adaptation audit.
-- Guardrail reductions use an existing easy workout ID that fits the original
+- Load comparisons and monotony are evaluated per sport without adding or
+  subtracting different methods. A breach protects the entire schedule,
+  not just the triggering sport. Wellness, zone-time and RPE guardrails
+  remain global. Incompatible or incomplete evidence is audited as unavailable.
+- Guardrail reductions use an existing easy workout ID in the same sport that fits the original
   session and known load, or withhold the hard session. No new sessions are
   added or moved. Missed/short/over sessions never create make-up load;
   remaining hard sessions keep two-day spacing and the existing taper is only
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
   next-microcycle reduction with the weekly-load-spike rule when both fire.
+  Each known sport budget is reduced once, even when several sports trigger.
 - Saves the new plan revision and audit atomically using an expected revision;
   emits `PlanAdapted` only after a successful save. Repeated identical requests
   are idempotent. The command is not yet registered in production composition.
@@ -158,7 +183,7 @@ as proof of a miss.
   the single `tmw` database. `coaching-003` indexes audits by plan and
   `coaching-004` indexes plans by generation time. Generated/adapted writes are
   atomic and decision/review writes are idempotent. Production catalog and
-  adaptation-evidence query remain pending. The ACLs consume only public
+  complete adaptation-evidence coverage remain pending. The ACLs consume only public
   application query contracts; never call a foreign use case or use a
   sibling's internals to bypass them.
 - Coaching, Riding, Analysis and persistence modules register the review

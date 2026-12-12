@@ -1,4 +1,5 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	AdaptationEvidence,
 	AdaptationRecording,
@@ -9,6 +10,7 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp } from './dates';
+import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
 export type AdaptivePlanInput = Readonly<{
 	plan: Plan;
@@ -123,14 +125,16 @@ function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): P
 	const scheduled = sessions.filter(
 		(session) => session.status === 'planned' || session.status === 'completed'
 	);
-	const scheduledTss = scheduled.some((session) => session.estimatedTss === null)
-		? null
-		: total(scheduled.map((session) => session.estimatedTss!));
+	const sportLoads = weekLoads(week).map((source) => ({
+		...source,
+		scheduledTss: plannedLoad(source, scheduled)
+	}));
 	return {
 		...week,
 		sessions,
 		scheduledMinutes: total(scheduled.map((session) => session.minutes)),
-		scheduledTss
+		...(week.sportLoads && { sportLoads }),
+		scheduledTss: sportLoads.length === 1 ? sportLoads[0].scheduledTss : null
 	};
 }
 
@@ -143,13 +147,19 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const unavailableRules: AppliedRule[] = [];
 	const appliedRules: AppliedRule[] = [];
 	const missedSessionIds = [...input.confirmedMissedSessionIds].sort();
-	const knownSessionIds = new Set(
-		plan.weeks.flatMap((week) => week.sessions.map((session) => session.id))
+	const knownSessions = new Map(
+		plan.weeks.flatMap((week) => week.sessions.map((session) => [session.id, session] as const))
 	);
+	for (const recording of evidence.recordings) {
+		const linked = recording.plannedSessionId && knownSessions.get(recording.plannedSessionId);
+		if (linked && sportId(recording.sport) !== sportId(linked.sport))
+			return err(
+				`Recording ${recording.id} and planned session ${linked.id} have different sports.`
+			);
+	}
 	for (const id of missedSessionIds) {
-		if (!knownSessionIds.has(id))
-			return err(`Confirmed missed session ${id} is not in plan ${plan.id}.`);
-		const session = plan.weeks.flatMap((week) => week.sessions).find((item) => item.id === id)!;
+		const session = knownSessions.get(id);
+		if (!session) return err(`Confirmed missed session ${id} is not in plan ${plan.id}.`);
 		if (session.date > today) return err(`Future session ${id} cannot be marked missed.`);
 		if (session.status === 'completed' || session.status === 'withheld')
 			return err(`Session ${id} is not an outstanding planned session.`);
@@ -235,9 +245,12 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 						.filter(
 							(workout) =>
 								workout.intensity === 'easy' &&
+								sportId(workout.sport) === sportId(session.sport) &&
 								workout.minutes <= session.minutes &&
 								(session.estimatedTss === null ||
-									(workout.estimatedTss !== null && workout.estimatedTss <= session.estimatedTss))
+									(comparable(workout, session) &&
+										workout.estimatedTss !== null &&
+										workout.estimatedTss <= session.estimatedTss))
 						)
 						.sort((a, b) => b.minutes - a.minutes || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 					const replacement = easyWorkouts[0];
@@ -251,6 +264,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 					return {
 						...session,
 						workoutId: replacement.id,
+						loadMethod: comparable(session, replacement) ? session.loadMethod : 'none',
 						minutes: replacement.minutes,
 						intensity: 'easy',
 						estimatedTss: session.estimatedTss === null ? null : replacement.estimatedTss,
@@ -298,41 +312,24 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 	const yesterday = addDays(today, -1);
 	const yesterdayStart = dateTimestamp(yesterday)!;
-	const yesterdayTss = evidence.recordingsComplete
-		? sumRecordings(evidence.recordings, yesterdayStart, todayStart - 1, (item) => item.tss)
-		: null;
-	const yesterdayPlan = plan.weeks
-		.flatMap((week) => week.sessions)
-		.filter(
-			(session) =>
-				session.date === yesterday && session.status !== 'missed' && session.status !== 'withheld'
-		);
-	const yesterdayPlannedTss = yesterdayPlan.length
-		? yesterdayPlan.every((session) => session.estimatedTss !== null)
-			? total(yesterdayPlan.map((session) => session.estimatedTss!))
-			: null
-		: 0;
 	const yesterdayWeek = plan.weeks.find(
 		(week) => week.startDate <= yesterday && yesterday <= week.endDate
 	);
-	const yesterdayReference =
-		yesterdayPlannedTss === null || yesterdayWeek?.targetTss === null || !yesterdayWeek
-			? null
-			: Math.max(yesterdayPlannedTss, yesterdayWeek.targetTss / 7);
-	if (
-		!evidence.recordingsComplete ||
-		yesterdayTss === null ||
-		yesterdayReference === null ||
-		yesterdayReference <= 0
-	) {
+	const daily = loadSpikes(
+		yesterdayWeek,
+		recordingWindow(yesterdayStart, todayStart - 1),
+		yesterday
+	);
+	if (!evidence.recordingsComplete || daily.incomplete) {
 		unavailable(
 			'guardrail-yesterday-hard-unavailable',
-			'Yesterday load could not be compared with the planned/phase reference because recording coverage or measured TSS is incomplete.'
+			'Yesterday’s comparison needs complete recording coverage and compatible measured and planned load for each sport.'
 		);
-	} else if (yesterdayReference > 0 && yesterdayTss / yesterdayReference > 1.5) {
+	}
+	if (evidence.recordingsComplete && daily.breaches.length) {
 		keepTodayEasy(
 			'guardrail-yesterday-hard',
-			'Yesterday actual TSS exceeded 1.5 times the greater of planned daily TSS and the phase daily average; keep today easy.'
+			`Yesterday’s ${daily.breaches.join(', ')} exceeded 1.5 times the greater of planned daily load and the phase daily average; keep today easy.`
 		);
 	}
 
@@ -390,71 +387,70 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		.sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
 	const lastWeekStart = lastPlanWeek ? dateTimestamp(lastPlanWeek.startDate) : null;
 	const lastWeekEnd = lastPlanWeek ? dateTimestamp(addDays(lastPlanWeek.endDate, 1))! - 1 : null;
-	const lastWeekActualTss =
-		evidence.recordingsComplete && lastWeekStart !== null && lastWeekEnd !== null
-			? sumRecordings(evidence.recordings, lastWeekStart, lastWeekEnd, (item) => item.tss)
-			: null;
-	const lastWeekPlanned =
-		lastPlanWeek?.sessions.filter((session) => session.status !== 'withheld') ?? [];
-	const lastWeekPlannedTss =
-		lastWeekPlanned.length && lastWeekPlanned.every((session) => session.estimatedTss !== null)
-			? total(lastWeekPlanned.map((session) => session.estimatedTss!))
+	const weekly =
+		lastWeekStart !== null && lastWeekEnd !== null
+			? loadSpikes(lastPlanWeek, recordingWindow(lastWeekStart, lastWeekEnd))
 			: null;
 	const weeklyScaleReasons: AppliedRule[] = [];
-	if (
-		!evidence.recordingsComplete ||
-		lastWeekActualTss === null ||
-		lastWeekPlannedTss === null ||
-		lastWeekPlannedTss <= 0
-	) {
+	if (!evidence.recordingsComplete || !weekly || weekly.incomplete) {
 		unavailable(
 			'guardrail-weekly-load-spike-unavailable',
-			'Previous-plan-week actual/planned TSS comparison requires complete recording coverage and known positive planned TSS.'
+			'Previous-plan-week comparison requires complete coverage and compatible measured and positive planned load for each sport.'
 		);
-	} else if (lastWeekActualTss / lastWeekPlannedTss > 1.5) {
+	}
+	if (evidence.recordingsComplete && weekly?.breaches.length) {
 		weeklyScaleReasons.push(
 			rule(
 				'guardrail-weekly-load-spike',
-				'Previous-plan-week actual TSS exceeded 1.5 times planned TSS.'
+				`Previous-plan-week ${weekly.breaches.join(', ')} exceeded 1.5 times planned load.`
 			)
 		);
 	}
 
 	const fourteenDayStart = todayStart - 14 * DAY;
-	const dailyLoads = Array.from({ length: 14 }, (_, day) =>
-		evidence.recordingsComplete
-			? sumRecordings(
-					evidence.recordings,
-					fourteenDayStart + day * DAY,
-					fourteenDayStart + (day + 1) * DAY - 1,
-					(recording) => recording.tss
-				)
-			: null
-	);
-	const measuredDailyLoads = dailyLoads.filter((load): load is number => load !== null);
-	if (!evidence.recordingsComplete || measuredDailyLoads.length !== 14) {
+	const history = recordingWindow(fourteenDayStart, todayStart - 1);
+	const sports = [...new Set(history.map((recording) => sportId(recording.sport)))].sort();
+	if (!evidence.recordingsComplete || !sports.length)
 		unavailable(
 			'guardrail-training-monotony-unavailable',
-			'Fourteen complete calendar days of measured TSS are required to evaluate training monotony.'
+			'Training monotony requires fourteen complete days and positive measured load.'
 		);
-	} else {
-		const meanDailyTss = total(measuredDailyLoads) / measuredDailyLoads.length;
-		const standardDeviation = Math.sqrt(
-			total(measuredDailyLoads.map((load) => (load - meanDailyTss) ** 2)) /
-				measuredDailyLoads.length
+	for (const sport of sports) {
+		if (!evidence.recordingsComplete) break;
+		const records = history.filter((item) => sportId(item.sport) === sport);
+		const dailyLoads = Array.from({ length: 14 }, (_, day) =>
+			sumRecordings(
+				records,
+				fourteenDayStart + day * DAY,
+				fourteenDayStart + (day + 1) * DAY - 1,
+				(recording) => (comparable(records[0], recording) ? recording.tss : null)
+			)
 		);
-		if (meanDailyTss === 0) {
+		const measuredDailyLoads = dailyLoads.filter((load): load is number => load !== null);
+		if (measuredDailyLoads.length !== 14) {
 			unavailable(
 				'guardrail-training-monotony-unavailable',
-				'Training monotony is undefined when measured load is zero for the full period.'
+				`Fourteen complete calendar days of compatible ${sport} load are required to evaluate training monotony.`
 			);
-		} else if (standardDeviation === 0 || meanDailyTss / standardDeviation > 2) {
-			weeklyScaleReasons.push(
-				rule(
-					'guardrail-training-monotony',
-					'Foster daily-load monotony over the prior fourteen days exceeded 2.0.'
-				)
+		} else {
+			const meanDailyTss = total(measuredDailyLoads) / measuredDailyLoads.length;
+			const standardDeviation = Math.sqrt(
+				total(measuredDailyLoads.map((load) => (load - meanDailyTss) ** 2)) /
+					measuredDailyLoads.length
 			);
+			if (meanDailyTss === 0) {
+				unavailable(
+					'guardrail-training-monotony-unavailable',
+					'Training monotony is undefined when measured load is zero for the full period.'
+				);
+			} else if (standardDeviation === 0 || meanDailyTss / standardDeviation > 2) {
+				weeklyScaleReasons.push(
+					rule(
+						'guardrail-training-monotony',
+						`Foster daily-load monotony for ${sport} over the prior fourteen days exceeded 2.0.`
+					)
+				);
+			}
 		}
 	}
 
@@ -465,9 +461,15 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 		const reasonText = weeklyScaleReasons.map((item) => item.explanation).join(' ');
 		appliedRules.push(...weeklyScaleReasons);
-		if (nextWeek?.targetTss !== null && nextWeek) {
-			const targetTss = Math.floor(nextWeek.targetTss * 0.85);
-			weeks = weeks.map((week) => (week.id === nextWeek.id ? { ...week, targetTss } : week));
+		if (nextWeek && weekLoads(nextWeek).some((item) => item.targetTss !== null)) {
+			const sportLoads = weekLoads(nextWeek).map((item) => ({
+				...item,
+				targetTss: item.targetTss === null ? null : Math.floor(item.targetTss * 0.85)
+			}));
+			const targetTss = sportLoads.length === 1 ? sportLoads[0].targetTss : null;
+			weeks = weeks.map((week) =>
+				week.id === nextWeek.id ? { ...week, targetTss, sportLoads } : week
+			);
 			const upcomingHard = flatSessions().filter(
 				(session) =>
 					session.date >= nextWeek.startDate &&
@@ -481,51 +483,64 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				'guardrail-weekly-load-reduction',
 				`${reasonText} Reduce next-microcycle TSS budget by 15% and remove one hard session.`
 			);
-			let updatedWeek = weeks.find((week) => week.id === nextWeek.id)!;
-			while (updatedWeek.scheduledTss !== null && updatedWeek.scheduledTss > targetTss) {
-				const nextHard = updatedWeek.sessions.find(
-					(session) => session.status === 'planned' && session.intensity === 'hard'
-				);
-				if (nextHard) {
-					replaceHardSession(
-						nextHard.id,
-						'guardrail-weekly-load-reduction',
-						'Reduce scheduled load to the lower next-microcycle TSS budget; do not move removed load to another day.'
+			for (const budget of sportLoads) {
+				let updatedWeek = weeks.find((week) => week.id === nextWeek.id)!;
+				while (
+					weekLoads(updatedWeek).some(
+						(load) =>
+							load.sport === budget.sport &&
+							load.targetTss !== null &&
+							load.scheduledTss !== null &&
+							load.scheduledTss > load.targetTss
+					)
+				) {
+					const nextHard = updatedWeek.sessions.find(
+						(session) =>
+							session.status === 'planned' &&
+							session.intensity === 'hard' &&
+							comparable(session, budget)
 					);
-				} else {
-					const highestLoad = [...updatedWeek.sessions]
-						.filter((session) => session.status === 'planned')
-						.sort(
-							(a, b) =>
-								(b.estimatedTss ?? 0) - (a.estimatedTss ?? 0) ||
-								(a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-						)[0];
-					if (!highestLoad) break;
-					changed.add(highestLoad.id);
-					weeks = weeks.map((week) =>
-						week.id === updatedWeek.id
-							? recalculateWeek(
-									week,
-									week.sessions.map((session) =>
-										session.id === highestLoad.id
-											? {
-													...session,
-													status: 'withheld',
-													appliedRules: [
-														...session.appliedRules,
-														rule(
-															'guardrail-weekly-load-reduction',
-															'Withhold the next highest-load session to meet the reduced weekly TSS budget; do not move it to another day.'
-														)
-													]
-												}
-											: session
+					if (nextHard) {
+						replaceHardSession(
+							nextHard.id,
+							'guardrail-weekly-load-reduction',
+							'Reduce scheduled load to the lower next-microcycle TSS budget; do not move removed load to another day.'
+						);
+					} else {
+						const highestLoad = [...updatedWeek.sessions]
+							.filter((session) => session.status === 'planned' && comparable(session, budget))
+							.sort(
+								(a, b) =>
+									(b.estimatedTss ?? 0) - (a.estimatedTss ?? 0) ||
+									(a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+							)[0];
+						if (!highestLoad) break;
+						changed.add(highestLoad.id);
+						weeks = weeks.map((week) =>
+							week.id === updatedWeek.id
+								? recalculateWeek(
+										week,
+										week.sessions.map((session) =>
+											session.id === highestLoad.id
+												? {
+														...session,
+														status: 'withheld',
+														appliedRules: [
+															...session.appliedRules,
+															rule(
+																'guardrail-weekly-load-reduction',
+																'Withhold the next highest-load session to meet the reduced weekly TSS budget; do not move it to another day.'
+															)
+														]
+													}
+												: session
+										)
 									)
-								)
-							: week
-					);
+								: week
+						);
+					}
+					updatedWeek = weeks.find((week) => week.id === nextWeek.id)!;
 				}
-				updatedWeek = weeks.find((week) => week.id === nextWeek.id)!;
 			}
 		} else {
 			appliedRules.push(
@@ -646,6 +661,11 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		normalizedWeeks.some((week, index) => {
 			const original = plan.weeks[index];
 			return (
+				week.sportLoads?.some(
+					(load, i) =>
+						load.targetTss !== original?.sportLoads?.[i]?.targetTss ||
+						load.scheduledTss !== original?.sportLoads?.[i]?.scheduledTss
+				) ||
 				week.targetTss !== original?.targetTss ||
 				week.scheduledMinutes !== original?.scheduledMinutes ||
 				week.scheduledTss !== original?.scheduledTss

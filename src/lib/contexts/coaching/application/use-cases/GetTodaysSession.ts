@@ -1,18 +1,15 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
+import { sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { AppliedRule, CoachDecision, CoachDecisionAuditEntry, Plan } from '../../domain/model';
 import type { Clock, PlanRepository } from '../../domain/ports';
-import { dateTimestamp, daysBetween } from '../../domain/services/dates';
+import { comparable, evidenceFor, supportedOn } from '../../domain/services/sport-load';
 import '../../domain/events';
 
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 
-function decide(plan: Plan, at: number): CoachDecision {
+function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision {
 	const date = new Date(at).toISOString().slice(0, 10);
-	const evidenceAge =
-		plan.evidence.asOf !== null && dateTimestamp(plan.evidence.asOf) !== null
-			? daysBetween(plan.evidence.asOf, date)
-			: null;
 	const scheduled = plan.weeks
 		.flatMap((week) => week.sessions)
 		.filter((session) => session.date === date && session.status === 'planned')
@@ -20,14 +17,12 @@ function decide(plan: Plan, at: number): CoachDecision {
 	const reconciled = plan.weeks
 		.flatMap((week) => week.sessions)
 		.filter((session) => session.date === date && session.status !== 'planned');
-	const supportedEvidence =
-		plan.evidence.sufficiency === 'supported' &&
-		plan.evidence.ftpWatts !== null &&
-		plan.evidence.recentWeeklyMinutes !== null &&
-		plan.evidence.recentWeeklyMinutes > 0 &&
-		evidenceAge !== null &&
-		evidenceAge >= 0 &&
-		evidenceAge <= 7;
+	const supportedEvidence = scheduled.length
+		? scheduled.every((session) => {
+				const evidence = evidenceFor(plan, sportId(session.sport));
+				return evidence && comparable(session, evidence) && supportedOn(evidence, date, registry);
+			})
+		: supportedOn(plan.evidence, date, registry);
 	const unsafeHardSession = scheduled.some(
 		(session) => session.intensity === 'hard' && !supportedEvidence
 	);
@@ -40,7 +35,7 @@ function decide(plan: Plan, at: number): CoachDecision {
 		appliedRules.push(
 			rule(
 				'missing-or-limited-evidence',
-				'Recent training evidence is missing, stale or insufficient, or FTP is unavailable; confidence is low and hard work is not recommended.'
+				'Recent training evidence is missing, stale or insufficient, or sport-specific calibration is unavailable; confidence is low and hard work is not recommended.'
 			)
 		);
 	}
@@ -49,8 +44,8 @@ function decide(plan: Plan, at: number): CoachDecision {
 			rule(
 				'conservative-session',
 				session
-					? 'A planned hard session was withheld because recent evidence or FTP is unavailable; an already-planned easy session is shown instead.'
-					: 'A planned hard session was withheld because recent evidence or FTP is unavailable; no replacement workout was invented.'
+					? 'A planned hard session was withheld because recent sport-specific evidence is unavailable; an already-planned easy session is shown instead.'
+					: 'A planned hard session was withheld because recent sport-specific evidence is unavailable; no replacement workout was invented.'
 			)
 		);
 	}
@@ -100,7 +95,7 @@ function decide(plan: Plan, at: number): CoachDecision {
 }
 
 export const GetTodaysSession =
-	(repo: PlanRepository, clock: Clock, bus: EventBus) =>
+	(repo: PlanRepository, clock: Clock, bus: EventBus, registry?: SportRegistry) =>
 	async (planId: ID): Promise<Result<CoachDecision>> => {
 		const planResult = await repo.get(planId);
 		if (!planResult.ok) return err(`Cannot load plan: ${planResult.error}`);
@@ -110,7 +105,7 @@ export const GetTodaysSession =
 		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
 			return err('Cannot make today decision: clock must supply a valid timestamp.');
 
-		const decision = decide(planResult.value, at);
+		const decision = decide(planResult.value, at, registry);
 		const audit: CoachDecisionAuditEntry = {
 			id: decision.id,
 			planId: decision.planId,
