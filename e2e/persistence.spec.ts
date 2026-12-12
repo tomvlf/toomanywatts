@@ -31,7 +31,7 @@ test('Settings shows quota and requests persistence only on user action', async 
 	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
 });
 
-test('downloads a gzip backup of local workouts from Settings', async ({ page }) => {
+test('downloads and restores a gzip backup of local workouts from Settings', async ({ page }) => {
 	await page.addInitScript(() => {
 		Reflect.deleteProperty(window, 'showOpenFilePicker');
 	});
@@ -53,6 +53,18 @@ test('downloads a gzip backup of local workouts from Settings', async ({ page })
 		])
 	);
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
+	const restore = backup.getByRole('button', { name: 'Choose backup and restore' });
+	await restore.click();
+	await expect(backup.getByRole('alert')).toContainText('Type RESTORE');
+
+	await backup.getByLabel('Type RESTORE to restore a backup').fill('RESTORE');
+	const selected = page.waitForEvent('filechooser');
+	await restore.click();
+	await (await selected).setFiles(await download.path());
+	await expect(backup.getByRole('status')).toContainText('Backup restored: 3 data records');
+	await expect(
+		page.getByRole('region', { name: 'Recovery snapshots' }).getByRole('listitem')
+	).toContainText('restore');
 });
 
 test('Settings saves, lists, and deletes a local recovery snapshot', async ({ page }) => {

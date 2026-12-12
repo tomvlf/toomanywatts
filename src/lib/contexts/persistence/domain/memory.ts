@@ -6,7 +6,13 @@ import type {
 	SnapshotStore,
 	StorageQuotaPort
 } from './ports';
-import type { BackupExport, MigrationRecord, SnapshotInfo, StorageEstimate } from './model';
+import type {
+	BackupExport,
+	MigrationRecord,
+	RestoreReceipt,
+	SnapshotInfo,
+	StorageEstimate
+} from './model';
 import { err, memoryReader, ok } from '$lib/shared-kernel/types';
 export function memoryStore<T extends { id: string }>(): DatabasePort<T> {
 	const items: T[] = [];
@@ -53,8 +59,12 @@ export function memoryStorageQuota(
 	};
 }
 
-export const memoryBackupStore = (receipt: BackupExport): BackupStore => ({
-	exportBackup: async () => ok(receipt)
+export const memoryBackupStore = (
+	receipt: BackupExport,
+	restored?: RestoreReceipt
+): BackupStore => ({
+	exportBackup: async () => ok(receipt),
+	importBackup: async () => (restored ? ok(restored) : err('No backup was selected.'))
 });
 
 export const memoryMigrationLog = (records: MigrationRecord[] = []): MigrationLog => ({

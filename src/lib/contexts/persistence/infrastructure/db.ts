@@ -14,7 +14,7 @@ import {
 } from '../domain/model';
 import type { Clock, MigrationLog } from '../domain/ports';
 import { ok } from '$lib/shared-kernel/types';
-import { storageError } from './errors';
+import { abortTransaction, storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot } from './snapshot-data';
 
 type Row = { key: string; value: { id: string } };
@@ -104,13 +104,7 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 			upgrade(db, from, _to, tx) {
 				void upgrade(db, from, tx, clock, checkpoint).catch((error: unknown) => {
 					upgradeError = error;
-					try {
-						tx.abort();
-					} catch (failure) {
-						if (!(failure instanceof DOMException && failure.name === 'InvalidStateError')) {
-							console.error('Could not abort the storage migration.', failure);
-						}
-					}
+					abortTransaction(tx);
 				});
 			},
 			blocked() {

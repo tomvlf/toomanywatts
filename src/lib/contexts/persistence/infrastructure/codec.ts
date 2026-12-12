@@ -3,12 +3,13 @@ import type { CodecOperation, CodecOutputs, CodecRequest } from '../domain/backu
 
 export function runCodec<K extends CodecOperation>(
 	request: CodecRequest<K>
-): Promise<CodecOutputs[K]> {
+): Promise<CodecOutputs[K]>;
+export function runCodec(request: CodecRequest): Promise<CodecOutputs[CodecOperation]> {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL('./workers/backup.codec.worker.ts', import.meta.url), {
 			type: 'module'
 		});
-		worker.onmessage = ({ data }: MessageEvent<Result<CodecOutputs[K]>>) => {
+		worker.onmessage = ({ data }: MessageEvent<Result<CodecOutputs[CodecOperation]>>) => {
 			worker.terminate();
 			if (data.ok) resolve(data.value);
 			else reject(new Error(data.error));
@@ -23,7 +24,8 @@ export function runCodec<K extends CodecOperation>(
 			reject(new Error('The backup worker returned an unreadable result.'));
 		};
 		try {
-			worker.postMessage(request);
+			const transfer = request.operation === 'decode' ? [request.input.buffer] : [];
+			worker.postMessage(request, transfer);
 		} catch (error) {
 			worker.terminate();
 			reject(error);

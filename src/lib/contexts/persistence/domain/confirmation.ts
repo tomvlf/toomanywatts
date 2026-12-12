@@ -1,0 +1,1 @@
+export const restoreToken = 'RESTORE';

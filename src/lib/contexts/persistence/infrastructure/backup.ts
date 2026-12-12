@@ -1,12 +1,21 @@
-import { fileSave } from 'browser-fs-access';
+import { fileOpen, fileSave } from 'browser-fs-access';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BackupSource, EncodedBackup } from '../domain/backup-codec';
-import { aggregateStores, backupStores, migrationsStore, snapshotsStore } from '../domain/model';
+import {
+	aggregateStores,
+	backupSizeLimit,
+	backupStores,
+	migrationsStore,
+	snapshotsStore,
+	type RestoreData
+} from '../domain/model';
 import type { BackupStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
 import { runCodec } from './codec';
-import { readAggregateRows } from './snapshot-data';
+import { captureSnapshot, readAggregateRows } from './snapshot-data';
+import { replaceTrainingData } from './restore';
+import { withStorageWrite } from './write-lock';
 
 export async function readBackupSource(
 	exportedAt: string,
@@ -34,7 +43,10 @@ export async function readBackupSource(
 export function browserBackupStore({
 	open = openTrainingDB,
 	encode = (input) => runCodec({ operation: 'backup', input }),
-	save = fileSave
+	save = fileSave,
+	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
+	decode = (input) => runCodec({ operation: 'decode', input }),
+	capture = captureSnapshot
 }: {
 	open?: typeof openTrainingDB;
 	encode?: (source: BackupSource) => Promise<EncodedBackup>;
@@ -42,6 +54,9 @@ export function browserBackupStore({
 		content: Response,
 		options: Parameters<typeof fileSave>[1]
 	) => ReturnType<typeof fileSave>;
+	choose?: () => Promise<File>;
+	decode?: (bytes: Uint8Array<ArrayBuffer>) => Promise<RestoreData>;
+	capture?: typeof captureSnapshot;
 } = {}): BackupStore {
 	return {
 		async exportBackup(exportedAt) {
@@ -73,6 +88,29 @@ export function browserBackupStore({
 				if (error instanceof DOMException && error.name === 'AbortError')
 					return err('Backup export was cancelled.');
 				return storageError('Backup export', error);
+			}
+		},
+		async importBackup(at) {
+			let file: File;
+			try {
+				file = await choose();
+			} catch (error) {
+				if (error instanceof DOMException && error.name === 'AbortError')
+					return err('Backup import was cancelled.');
+				return storageError('Selecting a backup file', error);
+			}
+			try {
+				if (file.size > backupSizeLimit) return err('Backup file exceeds the 64 MiB size limit.');
+				const data = await decode(new Uint8Array(await file.arrayBuffer()));
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const checkpoint = await capture(db, at, 'restore');
+						const receipt = await replaceTrainingData(db, data.data, checkpoint, data.snapshots);
+						return ok(receipt);
+					}, open)
+				);
+			} catch (error) {
+				return storageError('Backup import', error);
 			}
 		}
 	};

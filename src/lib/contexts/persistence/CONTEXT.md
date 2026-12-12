@@ -8,12 +8,14 @@
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
 
+**Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. Both the file and decoded JSON are capped at 64 MiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
+
 **Snapshot**: an on-device recovery copy of the aggregate stores. It reuses the backup worker's fflate gzip format, leaves snapshot history and migration metadata empty to avoid nesting, and stores a second SHA-256 checksum over the compressed bytes. Only the newest 10 copies are kept. Upgrades of an existing database capture a pre-migration checkpoint and record it in the schema transaction; fresh databases have no prior data to capture.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases (including planned): GetStorageQuota, ExportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, Restore, Erase
+- Use cases (including planned): GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData
 - Ports: BackupStore, DatabasePort, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
 ## Do not

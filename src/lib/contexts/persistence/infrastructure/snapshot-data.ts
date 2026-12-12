@@ -1,6 +1,7 @@
 import type { IDBPDatabase, IDBPObjectStore, StoreNames } from 'idb';
 import {
 	aggregateStores,
+	snapshotLimit,
 	snapshotsStore,
 	type AggregateStore,
 	type Snapshot
@@ -9,7 +10,6 @@ import type { SnapshotSource } from '../domain/backup-codec';
 import { runCodec } from './codec';
 import type { Schema } from './db';
 
-export const snapshotLimit = 10;
 type SnapshotObjectStore = Pick<
 	IDBPObjectStore<Schema, readonly StoreNames<Schema>[], typeof snapshotsStore, 'readwrite'>,
 	'add' | 'delete' | 'getAll'

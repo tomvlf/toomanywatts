@@ -4,6 +4,7 @@ import type { SnapshotStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot, newestFirst } from './snapshot-data';
+import { withStorageWrite } from './write-lock';
 
 const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
 	...snapshot,
@@ -17,12 +18,14 @@ export function browserSnapshotStore(
 	return {
 		async create(at, reason) {
 			try {
-				return await withTrainingDB(async (db) => {
-					const snapshot = await capture(db, at, reason);
-					const tx = db.transaction(snapshotsStore, 'readwrite');
-					await Promise.all([addBoundedSnapshot(tx.store, snapshot), tx.done]);
-					return ok(info(snapshot));
-				}, open);
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const snapshot = await capture(db, at, reason);
+						const tx = db.transaction(snapshotsStore, 'readwrite');
+						await Promise.all([addBoundedSnapshot(tx.store, snapshot), tx.done]);
+						return ok(info(snapshot));
+					}, open)
+				);
 			} catch (error) {
 				return storageError('Creating a recovery snapshot', error);
 			}
@@ -37,18 +40,20 @@ export function browserSnapshotStore(
 		},
 		async delete(id) {
 			try {
-				return await withTrainingDB(async (db) => {
-					const tx = db.transaction(snapshotsStore, 'readwrite');
-					const [found] = await Promise.all([
-						tx.store.getKey(id).then(async (key) => {
-							if (key === undefined) return false;
-							await tx.store.delete(key);
-							return true;
-						}),
-						tx.done
-					]);
-					return found ? ok(undefined) : err('Recovery snapshot not found.');
-				}, open);
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction(snapshotsStore, 'readwrite');
+						const [found] = await Promise.all([
+							tx.store.getKey(id).then(async (key) => {
+								if (key === undefined) return false;
+								await tx.store.delete(key);
+								return true;
+							}),
+							tx.done
+						]);
+						return found ? ok(undefined) : err('Recovery snapshot not found.');
+					}, open)
+				);
 			} catch (error) {
 				return storageError('Deleting a recovery snapshot', error);
 			}

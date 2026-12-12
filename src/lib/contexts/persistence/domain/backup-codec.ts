@@ -1,4 +1,4 @@
-import type { AggregateStore, BackupStores, BackupV3, Snapshot } from './model';
+import type { AggregateStore, BackupStores, BackupV3, RestoreData, Snapshot } from './model';
 import { migrationsStore, snapshotsStore } from './model';
 
 export type BackupSource = {
@@ -20,10 +20,12 @@ export type SnapshotSource = {
 type Inputs = {
 	backup: BackupSource;
 	snapshot: SnapshotSource;
+	decode: Uint8Array<ArrayBuffer>;
 };
 export type CodecOutputs = {
 	backup: EncodedBackup;
 	snapshot: Snapshot;
+	decode: RestoreData;
 };
 export type CodecOperation = keyof Inputs;
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {

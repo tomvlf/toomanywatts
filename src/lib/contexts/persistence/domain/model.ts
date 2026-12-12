@@ -13,6 +13,8 @@ export type AggregateStore = (typeof aggregateStores)[number];
 export const snapshotsStore = 'persistence.snapshots';
 export const migrationsStore = 'persistence.migrations';
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
+export const backupSizeLimit = 64 * 1024 * 1024;
+export const snapshotLimit = 10;
 
 export interface MigrationRecord {
 	name: string;
@@ -49,6 +51,17 @@ export interface BackupExport {
 	records: number;
 	bytes: number;
 	savedToFile: boolean;
+}
+
+export type RestoreData = {
+	data: Partial<Record<AggregateStore, BackupRow[]>>;
+	snapshots: Snapshot[];
+};
+
+export interface RestoreReceipt {
+	records: number;
+	snapshots: number;
+	checkpointId: string;
 }
 
 export interface StorageEstimate {

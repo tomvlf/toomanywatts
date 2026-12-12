@@ -2,6 +2,7 @@ import type { Reader, Result } from '$lib/shared-kernel/types';
 import type {
 	BackupExport,
 	MigrationRecord,
+	RestoreReceipt,
 	Snapshot,
 	SnapshotInfo,
 	StorageEstimate
@@ -23,6 +24,7 @@ export interface StorageQuotaPort {
 
 export interface BackupStore {
 	exportBackup(exportedAt: string): Promise<Result<BackupExport>>;
+	importBackup(at: string): Promise<Result<RestoreReceipt>>;
 }
 
 export interface MigrationLog {
