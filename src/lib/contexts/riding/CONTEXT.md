@@ -4,6 +4,11 @@
 
 RideSession: indoor ERG or outdoor GPS via LocationGateway with live map. Timer worker and recovery checkpoints. SessionSaved may reference a track ID.
 
+`StartSession` uses sport capabilities rather than IDs. Sensor speed (km/h) takes priority
+over GPS (m/s) for 1.5 seconds, never adding both distances. One timer tick records at most
+one second; delayed ticks leave gaps. Paused fixes suppress recording. `SaveSession` normalizes
+legacy sport omissions to ride and keeps event payloads unchanged.
+
 - `SaveSession` stores an immutable ride session before publishing
   `SessionSaved`. The event references the recording ID and may include both
   `planId` and `plannedSessionId` when explicitly started from a planned

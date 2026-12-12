@@ -100,7 +100,7 @@ it('persists built-ins and records their schema migration', async () => {
 		planId: session.planId,
 		plannedSessionId: session.plannedSessionId
 	});
-	expect(await db.get('riding.sessions', session.id)).toEqual(session);
+	expect(await db.get('riding.sessions', session.id)).toEqual({ ...session, sport: 'ride' });
 	expect(await app.readRecordingForCoaching(session.recordingId)).toEqual({
 		ok: true,
 		value: { id: session.recordingId, durationMinutes: 30, tss: 40 }

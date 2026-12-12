@@ -3,12 +3,15 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import type { RideSession } from '../../domain/model';
 import type { RideSessionRepository } from '../../domain/ports';
 import '../../domain/events';
+import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 
 export type SaveSessionInput = RideSession;
 
 export const SaveSession =
-	(repository: RideSessionRepository, bus: EventBus) =>
+	(repository: RideSessionRepository, bus: EventBus, registry?: SportRegistry) =>
 	async (session: SaveSessionInput): Promise<Result<void>> => {
+		const sport = getSport(sportId(session.sport), registry);
+		if (!sport.ok) return sport;
 		if (!session.id.trim()) return err('Ride session ID is required.');
 		if (!session.recordingId.trim()) return err('Saved recording ID is required.');
 		if (session.mode !== 'indoor' && session.mode !== 'outdoor')
@@ -24,7 +27,7 @@ export const SaveSession =
 
 		let saved: Result<void>;
 		try {
-			saved = await repository.save(session);
+			saved = await repository.save({ ...session, sport: sport.value.id });
 		} catch (error) {
 			return err(`Cannot save ride session: ${String(error)}`);
 		}

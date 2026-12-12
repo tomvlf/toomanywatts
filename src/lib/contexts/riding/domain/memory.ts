@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
 import type { RideSessionRepository } from './ports';
+import { sportId } from '$lib/shared-kernel/sports';
 
 export class MemoryRideSessionRepository implements RideSessionRepository {
 	private sessions = new Map<string, RideSession>();
@@ -22,6 +23,7 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 		left.id === right.id &&
 		left.recordingId === right.recordingId &&
 		left.mode === right.mode &&
+		sportId(left.sport) === sportId(right.sport) &&
 		left.trackId === right.trackId &&
 		left.planId === right.planId &&
 		left.plannedSessionId === right.plannedSessionId
