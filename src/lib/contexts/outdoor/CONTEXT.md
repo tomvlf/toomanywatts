@@ -4,6 +4,11 @@
 
 Track: batch smoothed elevation samples at ~1 Hz; show auto-pause after sustained near-zero speed. Route: GPX via ACL; track worker.
 
+Track and Route carry a sport ID (legacy omission means ride). Start one tracking worker per
+session. The stream supplies timestamped fixes; five seconds below the descriptor's m/s limit
+pauses tracking. GPS gaps over three seconds reset the dwell and elevation baseline. Grade is
+rise/run over measured 10-30 m spans; missing altitude is never assumed flat.
+
 - Events: TrackStarted TrackSegmentBuffered TrackSaved RouteImported
 - Use cases (including planned): StartOutdoorTracking RecordTrackPoint SaveTrack ImportGpxRoute PlanRoute
 - Ports: TrackRepository RouteRepository LocationGateway
