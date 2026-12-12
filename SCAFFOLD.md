@@ -35,10 +35,10 @@
 
 ## Deliberately not implemented
 
-Trainer protocols, recording, timer and analytics workers, live Leaflet/uPlot rendering, planning and adaptation, FIT/GPX/ZIP application import flows, editing, quota, snapshots and destructive controls remain contracts or shells. The GPS check reads a single permission-gated position and stores nothing. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
+Trainer protocols, live uPlot rendering, planning and adaptation, FIT import flows, editing, quota, snapshots and destructive controls remain contracts or shells. Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
 
 ## Next three tasks
 
 1. Precache `/workouts/*.json.gz` in the service worker (platform PR) so the library works offline.
 2. Implement the riding timer worker, session checkpoints and ride lifecycle update lock; profile under sustained load on a low-powered phone.
-3. Add permission-gated outdoor tracking with batched writes, auto-pause and lazy map rendering.
+3. Add route navigation to the cockpit: follow a planned route with high-accuracy GPS and off-course hints.

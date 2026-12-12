@@ -28,6 +28,15 @@
 | Dominant training purpose: recovery, endurance, tempo, sweetspot, threshold, vo2, anaerobic or test                             | workouts      | Emphasis                  |
 | Read model of local and library workouts the planner may prescribe, filterable by sport, difficulty, emphasis, duration and TSS | workouts      | Catalog                   |
 | Observed path                                                                                                                   | outdoor       | Track                     |
+| One timestamped GPS position; missing altitude or speed stays null                                                             | outdoor       | GeoFix                    |
+| Point run between pauses, holds or teleport splits                                                                             | outdoor       | TrackSegment              |
+| Persisted polyline-encoded track row with measured sidecars                                                                   | outdoor       | TrackRow                  |
+| Stop after five sustained seconds below the sport's m/s limit; a 3 s GPS gap resets the dwell                                  | outdoor       | AutoPause                 |
+| 1-D Kalman altitude smoothing; never fabricates a missing elevation                                                            | outdoor       | ElevationFilter           |
+| Distance, elevation gain and moving time of one segment                                                                        | outdoor       | SegmentRollup             |
+| Worker port that cleans, downsamples and rollups fix batches off the main thread                                               | outdoor       | TrackProcessor            |
+| Running outdoor recording from start to pause, resume, save or discard                                                         | outdoor       | TrackingSession           |
+| Cockpit GPS pause that stops the watch without storing a paused track first                                                    | outdoor       | Hold                      |
 | Completed activity for analysis                                                                                                 | analysis      | Recording                 |
 | Minutes with measured power in a band of FTP (Z1-Z2 <=75%, Z4+ >90%, Z5+ >105%)                                                 | analysis      | Zone minutes              |
 | Athlete's 0-10 (CR-10) rating of a whole saved session                                                                          | analysis      | Session RPE               |
