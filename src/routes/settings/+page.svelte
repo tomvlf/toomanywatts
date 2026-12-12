@@ -7,6 +7,7 @@
 		exportBackup,
 		importBackup,
 		listSnapshots,
+		restoreSnapshot,
 		storageQuota
 	} from '$lib/contexts/persistence/module';
 	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
@@ -27,6 +28,7 @@
 		createSnapshot={createSnapshot(bus)}
 		deleteSnapshot={deleteSnapshot()}
 		listSnapshots={listSnapshots()}
+		restoreSnapshot={restoreSnapshot()}
 	/>
 {/key}
 <label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>

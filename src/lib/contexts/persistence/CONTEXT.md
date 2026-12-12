@@ -12,6 +12,8 @@
 
 **Snapshot**: an on-device recovery copy of the aggregate stores. It reuses the backup worker's fflate gzip format, leaves snapshot history and migration metadata empty to avoid nesting, and stores a second SHA-256 checksum over the compressed bytes. Only the newest 10 copies are kept. Upgrades of an existing database capture a pre-migration checkpoint and record it in the schema transaction; fresh databases have no prior data to capture.
 
+**Snapshot restore**: requires `RESTORE`. The worker verifies both the compressed digest and inner v3 checksum. The write preserves snapshot history subject to retention, and adds a checkpoint of the previous local data in the same transaction as the replacement.
+
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated

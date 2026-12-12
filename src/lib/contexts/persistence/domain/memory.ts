@@ -88,6 +88,13 @@ export function memorySnapshots(sizeBytes: number): SnapshotStore {
 			if (index < 0) return err('Recovery snapshot not found.');
 			snapshots.splice(index, 1);
 			return ok(undefined);
+		},
+		async restore(id, at) {
+			if (!snapshots.some((snapshot) => snapshot.id === id))
+				return err('Recovery snapshot not found.');
+			const checkpointId = String(++lastId);
+			snapshots.unshift({ id: checkpointId, at, reason: 'restore', sizeBytes, sha256: 'test' });
+			return ok({ records: 0, snapshots: 0, checkpointId });
 		}
 	};
 }

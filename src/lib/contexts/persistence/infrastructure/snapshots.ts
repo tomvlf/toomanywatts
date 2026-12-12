@@ -1,10 +1,17 @@
 import { err, ok } from '$lib/shared-kernel/types';
-import { snapshotsStore, type Snapshot, type SnapshotInfo } from '../domain/model';
+import {
+	snapshotsStore,
+	type RestoreData,
+	type Snapshot,
+	type SnapshotInfo
+} from '../domain/model';
 import type { SnapshotStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot, newestFirst } from './snapshot-data';
 import { withStorageWrite } from './write-lock';
+import { replaceTrainingData } from './restore';
+import { runCodec } from './codec';
 
 const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
 	...snapshot,
@@ -13,7 +20,9 @@ const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
 
 export function browserSnapshotStore(
 	open = openTrainingDB,
-	capture = captureSnapshot
+	capture = captureSnapshot,
+	decode: (snapshot: Snapshot) => Promise<RestoreData> = (input) =>
+		runCodec({ operation: 'verifySnapshot', input })
 ): SnapshotStore {
 	return {
 		async create(at, reason) {
@@ -56,6 +65,21 @@ export function browserSnapshotStore(
 				);
 			} catch (error) {
 				return storageError('Deleting a recovery snapshot', error);
+			}
+		},
+		async restore(id, at) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const selected = await db.get(snapshotsStore, id);
+						if (!selected) return err('Recovery snapshot not found.');
+						const restored = await decode(selected);
+						const checkpoint = await capture(db, at, 'restore');
+						return ok(await replaceTrainingData(db, restored.data, checkpoint));
+					}, open)
+				);
+			} catch (error) {
+				return storageError('Restoring a recovery snapshot', error);
 			}
 		}
 	};

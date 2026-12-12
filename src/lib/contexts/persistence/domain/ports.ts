@@ -35,4 +35,5 @@ export interface SnapshotStore {
 	create(at: string, reason: Snapshot['reason']): Promise<Result<SnapshotInfo>>;
 	list(): Promise<Result<SnapshotInfo[]>>;
 	delete(id: string): Promise<Result<void>>;
+	restore(id: string, at: string): Promise<Result<RestoreReceipt>>;
 }

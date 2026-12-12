@@ -161,7 +161,7 @@ async function decodeDocument(
 	const decodedSnapshots: Snapshot[] = [];
 	for (const { bytes: encoded, ...snapshot } of snapshots.data) {
 		const content = decodeBackupBytes(encoded);
-		await validateSnapshot({ ...snapshot, bytes: content });
+		await decodeSnapshot({ ...snapshot, bytes: content });
 		decodedSnapshots.push({ ...snapshot, bytes: content });
 	}
 	return { data, snapshots: decodedSnapshots };
@@ -169,7 +169,7 @@ async function decodeDocument(
 
 export const decodeBackup = (bytes: Uint8Array<ArrayBuffer>) => decodeDocument(bytes, false);
 
-async function validateSnapshot(snapshot: Snapshot) {
+export async function decodeSnapshot(snapshot: Snapshot) {
 	if ((await sha256(snapshot.bytes)) !== snapshot.sha256)
 		throw new Error('A recovery snapshot checksum does not match its contents.');
 	return decodeDocument(snapshot.bytes, true);
@@ -196,6 +196,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 					);
 					break;
 				}
+				case 'verifySnapshot':
+					self.postMessage(ok(await decodeSnapshot(data.input)));
+					break;
 			}
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'Unknown backup processing error.';

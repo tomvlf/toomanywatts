@@ -21,11 +21,13 @@ type Inputs = {
 	backup: BackupSource;
 	snapshot: SnapshotSource;
 	decode: Uint8Array<ArrayBuffer>;
+	verifySnapshot: Snapshot;
 };
 export type CodecOutputs = {
 	backup: EncodedBackup;
 	snapshot: Snapshot;
 	decode: RestoreData;
+	verifySnapshot: RestoreData;
 };
 export type CodecOperation = keyof Inputs;
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {

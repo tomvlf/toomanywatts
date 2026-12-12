@@ -24,7 +24,12 @@ export function runCodec(request: CodecRequest): Promise<CodecOutputs[CodecOpera
 			reject(new Error('The backup worker returned an unreadable result.'));
 		};
 		try {
-			const transfer = request.operation === 'decode' ? [request.input.buffer] : [];
+			const transfer =
+				request.operation === 'decode'
+					? [request.input.buffer]
+					: request.operation === 'verifySnapshot'
+						? [request.input.bytes.buffer]
+						: [];
 			worker.postMessage(request, transfer);
 		} catch (error) {
 			worker.terminate();

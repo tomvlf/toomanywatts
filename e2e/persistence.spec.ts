@@ -81,3 +81,19 @@ test('Settings saves, lists, and deletes a local recovery snapshot', async ({ pa
 	await page.reload();
 	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
 });
+
+test('Settings requires confirmation to restore a selected snapshot', async ({ page }) => {
+	await page.goto('/settings');
+	const section = page.getByRole('region', { name: 'Recovery snapshots' });
+	await section.getByRole('button', { name: 'Create snapshot' }).click();
+	await section.getByRole('button', { name: 'Restore snapshot', exact: true }).click();
+	const input = section.getByLabel('Type RESTORE to restore a snapshot');
+	await expect(input).toBeFocused();
+	const restore = section.getByRole('button', { name: 'Restore selected snapshot' });
+	await restore.click();
+	await expect(section.getByRole('alert')).toContainText('Type RESTORE');
+	await input.fill('RESTORE');
+	await restore.click();
+	await expect(section.getByRole('status')).toContainText('Snapshot restored');
+	await expect(section.getByRole('listitem')).toHaveCount(2);
+});

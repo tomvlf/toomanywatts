@@ -5,15 +5,15 @@ import { afterEach, expect, it } from 'vitest';
 import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
-import { encodeSnapshot } from './workers/backup.codec.worker';
+import { decodeSnapshot, encodeSnapshot } from './workers/backup.codec.worker';
 
 afterEach(async () => deleteDB('tmw'));
+const at = '2026-01-01T00:00:00.000Z';
+const capture: typeof captureSnapshot = (db, at, reason) =>
+	captureSnapshot(db, at, reason, encodeSnapshot);
 
 it('retains the new snapshot even with identical timestamps, without nesting prior snapshots', async () => {
-	const capture: typeof captureSnapshot = (db, at, reason) =>
-		captureSnapshot(db, at, reason, encodeSnapshot);
 	const store = browserSnapshotStore(undefined, capture);
-	const at = '2026-01-01T00:00:00.000Z';
 	await withTrainingDB((db) => db.put('riding.sessions', { id: 'ride' }));
 	for (let i = 0; i < 10; ++i) expect((await store.create(at, 'manual')).ok).toBe(true);
 	const created = await store.create(at, 'restore');
@@ -35,11 +35,51 @@ it('retains the new snapshot even with identical timestamps, without nesting pri
 });
 
 it('lists the newest snapshot first without returning compressed bytes', async () => {
-	const capture: typeof captureSnapshot = (db, at, reason) =>
-		captureSnapshot(db, at, reason, encodeSnapshot);
 	const store = browserSnapshotStore(undefined, capture);
 	const later = await store.create('2026-02-01T00:00:00.000Z', 'migration');
 	const earlier = await store.create('2026-01-01T00:00:00.000Z', 'manual');
 	if (!later.ok || !earlier.ok) throw Error('Could not prepare snapshot fixtures.');
 	expect(await store.list()).toEqual({ ok: true, value: [later.value, earlier.value] });
+});
+
+it('restores the selected snapshot, retaining history and the previous current data', async () => {
+	const store = browserSnapshotStore(undefined, capture, decodeSnapshot);
+	await withTrainingDB((db) => db.put('riding.sessions', { id: 'captured' }));
+	const saved = await store.create(at, 'manual');
+	if (!saved.ok) throw Error(saved.error);
+	await withTrainingDB((db) => db.put('riding.sessions', { id: 'new' }));
+
+	const result = await store.restore(saved.value.id, '2026-02-01T00:00:00.000Z');
+	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
+	if (!result.ok) throw Error(result.error);
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'captured' }]);
+		expect(await db.get('persistence.snapshots', saved.value.id)).toBeDefined();
+		const checkpoint = await db.get('persistence.snapshots', result.value.checkpointId);
+		if (!checkpoint) throw Error('Missing pre-restore checkpoint.');
+		expect((await decodeSnapshot(checkpoint)).data['riding.sessions']).toEqual([
+			{ id: 'captured' },
+			{ id: 'new' }
+		]);
+	});
+});
+
+it('does not replace records or create a checkpoint if the snapshot digest is wrong', async () => {
+	const store = browserSnapshotStore(undefined, capture, decodeSnapshot);
+	const saved = await store.create(at, 'manual');
+	if (!saved.ok) throw Error(saved.error);
+	await withTrainingDB(async (db) => {
+		const snapshot = await db.get('persistence.snapshots', saved.value.id);
+		if (!snapshot) throw Error('Missing snapshot fixture.');
+		await db.put('persistence.snapshots', { ...snapshot, sha256: '0'.repeat(64) });
+		await db.put('outdoor.tracks', { id: 'keep' });
+	});
+	expect(await store.restore(saved.value.id, at)).toEqual({
+		ok: false,
+		error: expect.stringContaining('snapshot checksum does not match')
+	});
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'keep' }]);
+		expect(await db.count('persistence.snapshots')).toBe(1);
+	});
 });
