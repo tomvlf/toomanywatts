@@ -66,11 +66,20 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 		}
 	});
 	await db.put('devices.saved', { id: 'existing' });
+	await db.put('riding.sessions', { id: 'legacy' });
+	await db.put('analysis.recordings', { id: 'future', sport: 'hike' });
+	await db.put('outdoor.tracks', { id: 'track', points: [] });
+	await db.put('workouts.items', { id: 'tempo', name: 'Tempo', sport: 'Run', steps: [] });
 	db.close();
 
 	await withTrainingDB(async (current) => {
 		expect(current.objectStoreNames.contains('migrations')).toBe(false);
 		expect(await current.get('devices.saved', 'existing')).toEqual({ id: 'existing' });
+		expect(await current.get('riding.sessions', 'legacy')).toEqual({ id: 'legacy', sport: 'ride' });
+		expect(await current.get('analysis.recordings', 'future')).toMatchObject({ sport: 'hike' });
+		expect(await current.get('outdoor.tracks', 'track')).toMatchObject({ sport: 'ride' });
+		expect(await current.get('workouts.items', 'tempo')).toMatchObject({ sport: 'Run' });
+		expect(await current.get(migrationsStore, 'persistence-003.ts')).toMatchObject({ appliedAt });
 		expect(await current.get(migrationsStore, 'devices-001.ts')).toEqual({
 			name: 'devices-001.ts',
 			appliedAt: null

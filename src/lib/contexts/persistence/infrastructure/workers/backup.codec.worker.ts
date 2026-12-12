@@ -11,6 +11,7 @@ import {
 	readBackupJson
 } from '$lib/formats/backup';
 import { err, ok } from '$lib/shared-kernel/types';
+import { defaultSport } from '$lib/shared-kernel/sports';
 import {
 	type BackupSource,
 	type CodecRequest,
@@ -125,11 +126,21 @@ async function decodeDocument(
 	if (digest !== checksum) throw new Error('Backup checksum does not match its contents.');
 
 	const data: RestoreData['data'] = {};
+	const sportRows = [
+		'riding.sessions',
+		'analysis.recordings',
+		'outdoor.tracks',
+		'outdoor.routes',
+		'workouts.items'
+	];
 	for (const name of aggregateStores) {
 		const rows = backupRows.safeParse(stores[name]);
 		if (!rows.success || !rows.data.every((row) => isBackupAggregateRecord(name, row)))
 			throw new Error(`Backup contains invalid records in ${name}.`);
 		checkUnique(rows.data, ({ id }) => id, name);
+		if (sportRows.includes(name)) {
+			for (const row of rows.data) row.sport ??= defaultSport;
+		}
 		data[name] = rows.data;
 	}
 	const migrations = backupMigrations.safeParse(stores[migrationsStore]);

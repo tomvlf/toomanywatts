@@ -59,7 +59,7 @@ it('clears every store including the erase checkpoint, and reloads only after al
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
 	const result = await browserEraseStore({ storage, capture }).eraseAll(at);
-	expect(result).toEqual({ ok: true, value: { records: 14 } });
+	expect(result).toEqual({ ok: true, value: { records: 15 } });
 	expect(capture).toHaveBeenCalledExactlyOnceWith(expect.anything(), at, 'erase');
 	expect(local.clear).toHaveBeenCalledOnce();
 	expect(unregister).toHaveBeenCalledOnce();

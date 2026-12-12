@@ -1,4 +1,7 @@
 import { err, ok } from '$lib/shared-kernel/types';
+import { sportId } from '$lib/shared-kernel/sports';
+import type { Recording } from '../../../analysis/application/dto';
+import type { Track } from '../../../outdoor/application/dto';
 import type { RideSessionRepository } from '../../../riding/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
@@ -6,22 +9,39 @@ import { withStorageWrite } from '../write-lock';
 
 type RideSession = Parameters<RideSessionRepository['save']>[0];
 
-export function rideSessionRepository(): RideSessionRepository {
+export function rideSessionRepository(activity?: {
+	recording: Recording;
+	track?: Track;
+}): RideSessionRepository {
 	return {
 		async save(session) {
+			if (
+				activity &&
+				(activity.recording.id !== session.recordingId ||
+					activity.recording.trackId !== session.trackId ||
+					activity.track?.id !== session.trackId ||
+					sportId(activity.recording.sport) !== sportId(session.sport) ||
+					(activity.track && sportId(activity.track.sport) !== sportId(session.sport)))
+			)
+				return err('Recording, track and session must agree on IDs and sport.');
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction('riding.sessions', 'readwrite');
+						const tx = db.transaction(
+							['riding.sessions', 'analysis.recordings', 'outdoor.tracks'],
+							'readwrite'
+						);
 						const store = tx.objectStore('riding.sessions');
 						const write = async () => {
 							const existing = await store.get(session.id);
 							if (existing) {
 								return isRideSession(existing) && sameSession(existing, session)
 									? ok(undefined)
-									: err(
-											`Ride session ${session.id} already exists with different details.`
-										);
+									: err(`Ride session ${session.id} already exists with different details.`);
+							}
+							if (activity) {
+								await tx.objectStore('analysis.recordings').add(activity.recording);
+								if (activity.track) await tx.objectStore('outdoor.tracks').add(activity.track);
 							}
 							await store.add(session);
 							return ok(undefined);
@@ -49,6 +69,7 @@ function isRideSession(value: unknown): value is RideSession {
 	return (
 		typeof candidate.id === 'string' &&
 		typeof candidate.recordingId === 'string' &&
+		(candidate.sport === undefined || typeof candidate.sport === 'string') &&
 		(candidate.mode === 'indoor' || candidate.mode === 'outdoor') &&
 		(candidate.trackId === undefined || typeof candidate.trackId === 'string') &&
 		(candidate.planId === undefined || typeof candidate.planId === 'string') &&
@@ -61,6 +82,7 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 		left.id === right.id &&
 		left.recordingId === right.recordingId &&
 		left.mode === right.mode &&
+		sportId(left.sport) === sportId(right.sport) &&
 		left.trackId === right.trackId &&
 		left.planId === right.planId &&
 		left.plannedSessionId === right.plannedSessionId

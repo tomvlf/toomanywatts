@@ -28,9 +28,9 @@ it('reads each aggregate from its own store across connections', async () => {
 		await db.put('outdoor.tracks', track);
 	});
 	expect(await conversationRepository().get(id)).toEqual(conversation);
-	expect(await recordingRepository().list()).toEqual([recording]);
-	expect(await routeRepository().get(id)).toEqual(route);
-	expect(await trackRepository().list()).toEqual([track]);
+	expect(await recordingRepository().list()).toEqual([{ ...recording, sport: 'ride' }]);
+	expect(await routeRepository().get(id)).toEqual({ ...route, sport: 'ride' });
+	expect(await trackRepository().list()).toEqual([{ ...track, sport: 'ride' }]);
 });
 
 const plan: PlanDto = {

@@ -1,5 +1,6 @@
 import { gzipSync, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
+import { SPORTS } from '$lib/shared-kernel/sports';
 
 export const gzipBackup = (bytes: Uint8Array) => gzipSync(bytes, { mtime: 0 });
 export const encodeBackupBytes = (bytes: Uint8Array) => btoa(strFromU8(bytes, true));
@@ -65,11 +66,20 @@ export const backupSnapshots = z.array(
 const text = z.string();
 const number = z.number();
 const maybeNumber = z.nullable(number);
+const sport = z.optional(z.union([z.enum(Object.keys(SPORTS)), z.string().check(z.regex(/\S/))]));
+const positive = z.number().check(z.positive());
+const target = z.union([
+	z.object({ kind: z.literal('power'), watts: positive }),
+	z
+		.object({ kind: z.enum(['pace', 'hr']), min: positive, max: positive })
+		.check(z.refine((range) => range.min <= range.max))
+]);
 const point = z.object({ lat: number, lng: number });
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
 const confidence = z.enum(['low', 'medium']);
 const rules = z.array(z.object({ id: text, explanation: text }));
 const session = z.object({
+	sport,
 	id: text,
 	date: text,
 	phase,
@@ -99,13 +109,15 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			messages: z.array(z.object({ text, role: z.enum(['user', 'assistant']) }))
 		})
 	],
-	['analysis.recordings', z.object({ trackId: z.optional(text) })],
+	['riding.sessions', z.object({ sport })],
+	['analysis.recordings', z.object({ sport, trackId: z.optional(text) })],
 	[
 		'coaching.audit',
 		z.object({
 			planId: text,
 			at: number,
-			kind: z.literal('plan-generated'),
+			kind: z.enum(['plan-generated', 'coach-decision-made', 'session-reviewed', 'plan-adapted']),
+			sport,
 			explanation: text,
 			confidence,
 			appliedRules: rules
@@ -119,9 +131,10 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			generatedAt: number,
 			revision: number,
 			phase,
-			periodization: z.enum(['linear', 'block', 'reverse-linear', 'pyramidal']),
+			periodization: z.enum(['linear', 'block', 'reverse-linear', 'polarized', 'pyramidal']),
 			volumeTier: z.enum(['low', 'medium', 'high']),
 			evidence: z.object({
+				sport,
 				asOf: z.nullable(text),
 				sufficiency: z.enum(['supported', 'limited', 'missing']),
 				ftpWatts: maybeNumber,
@@ -135,14 +148,19 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			appliedRules: rules
 		})
 	],
-	['outdoor.routes', z.object({ path: z.array(point) })],
-	['outdoor.tracks', z.object({ points: z.array(z.nullable(point)) })],
+	['outdoor.routes', z.object({ sport, path: z.array(point) })],
+	['outdoor.tracks', z.object({ sport, points: z.array(z.nullable(point)) })],
 	[
 		'workouts.items',
 		z.object({
 			name: text,
-			sport: z.enum(['Ride', 'Run']),
-			steps: z.array(z.object({ minutes: number, percent: number }))
+			sport,
+			steps: z.array(
+				z.union([
+					z.object({ minutes: number, percent: number, target: z.optional(z.never()) }),
+					z.object({ minutes: positive, target, percent: z.optional(z.never()) })
+				])
+			)
 		})
 	]
 ]);

@@ -53,13 +53,13 @@ it('restores the selected snapshot, retaining history and the previous current d
 	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
 	if (!result.ok) throw Error(result.error);
 	await withTrainingDB(async (db) => {
-		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'captured' }]);
+		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'captured', sport: 'ride' }]);
 		expect(await db.get('persistence.snapshots', saved.value.id)).toBeDefined();
 		const checkpoint = await db.get('persistence.snapshots', result.value.checkpointId);
 		if (!checkpoint) throw Error('Missing pre-restore checkpoint.');
 		expect((await decodeSnapshot(checkpoint)).data['riding.sessions']).toEqual([
-			{ id: 'captured' },
-			{ id: 'new' }
+			{ id: 'captured', sport: 'ride' },
+			{ id: 'new', sport: 'ride' }
 		]);
 	});
 });

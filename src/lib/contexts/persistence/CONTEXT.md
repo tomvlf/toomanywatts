@@ -6,6 +6,11 @@
 
 **Backup**: a local gzip JSON v3 file containing all IndexedDB stores in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
 
+`persistence-003` (v12) backfills only absent IDs in sessions, recordings, tracks and workouts.
+Route readers and verified v3 backup/snapshot imports also default missing sports to ride.
+Legacy labels and unknown nonempty IDs survive export. A new activity saves its recording,
+optional track and immutable session in one transaction before coaching is notified.
+
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
 
 **Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. Both the file and decoded JSON are capped at 64 MiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.

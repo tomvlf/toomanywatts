@@ -38,7 +38,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 14, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 15, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -89,13 +89,33 @@ it('replaces aggregates in one import, restoring snapshot history and keeping a 
 	expect(result).toMatchObject({ ok: true, value: { records: 1, snapshots: 1 } });
 	if (!result.ok) throw Error(result.error);
 	await withTrainingDB(async (db) => {
-		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'old' }]);
+		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'old', sport: 'ride' }]);
 		expect(await db.get('persistence.snapshots', saved.id)).toBeDefined();
 		const snapshot = await db.get('persistence.snapshots', result.value.checkpointId);
 		expect(snapshot?.reason).toBe('restore');
 		if (!snapshot) throw Error('Missing pre-restore checkpoint.');
-		expect((await decodeBackup(snapshot.bytes)).data['riding.sessions']).toEqual([{ id: 'new' }]);
+		expect((await decodeBackup(snapshot.bytes)).data['riding.sessions']).toEqual([
+			{ id: 'new', sport: 'ride' }
+		]);
 	});
+});
+
+it('verifies original bytes before defaulting legacy workouts and preserves future IDs', async () => {
+	const payload = await backupFixture();
+	const steps = [{ minutes: 3, target: { kind: 'pace', min: 250, max: 310 } }];
+	const future = { id: 'f', name: 'Future', sport: 'snowshoe', steps };
+	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	payload.stores['workouts.items'] = [
+		{ id: 'old', name: 'Legacy', steps: [{ minutes: 3, percent: 80 }] },
+		future
+	];
+	expect((await decode()).data['workouts.items']).toMatchObject([{ sport: 'ride' }, future]);
+	payload.stores['workouts.items'] = [{ ...future, sport: '' }];
+	await expect(decode()).rejects.toThrow(/invalid records/);
+	payload.stores['workouts.items'] = [
+		{ ...future, steps: [{ minutes: 1, target: { kind: 'pace', min: 320, max: 200 } }] }
+	];
+	await expect(decode()).rejects.toThrow(/invalid records/);
 });
 
 it.each([

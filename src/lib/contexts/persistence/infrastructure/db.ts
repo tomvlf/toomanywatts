@@ -27,7 +27,7 @@ type RepositoryRow<T extends Reader<{ id: string }>> = Row<Awaited<ReturnType<T[
 export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
 	'workouts.items': Row<Workout>;
-	'riding.sessions': Row;
+	'riding.sessions': Row<{ id: string; sport?: string }>;
 	'coaching.plan': {
 		key: string;
 		value: PlanDto;
@@ -50,7 +50,7 @@ export interface Schema extends DBSchema {
 const legacyVersion = 8;
 type Migration = {
 	version?: number;
-	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void;
+	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void | Promise<void>;
 };
 const modules = import.meta.glob<Migration>('../migrations/*.ts', { eager: true });
 const migrations = Object.keys(modules)
@@ -84,7 +84,7 @@ async function upgrade(
 	const pending = migrations.filter(
 		(migration) => migration.version > from && !applied.has(migration.name)
 	);
-	for (const { migrate } of pending) migrate(db, tx);
+	for (const { migrate } of pending) await migrate(db, tx);
 
 	const log = tx.objectStore(migrationsStore);
 	const appliedAt = new Date(clock.now()).toISOString();
