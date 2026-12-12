@@ -2,16 +2,68 @@
 import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { detectClimbs } from './climbs';
-import { segmentSpans } from './segments';
+import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
+import { matchSegments, type KnownSegment, type SegmentMatch } from './matchSegments';
+import { segmentSpans, type SegmentSpan } from './segments';
 
 export type TerrainInput = {
 	sport: SportId;
 	registry?: SportRegistry;
-	points: readonly ((LatLng & { elevation?: number | null }) | null)[];
+	points: readonly (TerrainPoint | null)[];
 };
 type Span = { start: number; end: number };
 export type Terrain = { heatmap?: LatLng[]; segments?: Span[]; climbs?: Span[] };
+
+/** One terrain worker serves one request per message; the reply is the structured result. */
+export type HeatmapRequest = Readonly<{
+	kind: 'heatmap';
+	sport: SportId;
+	points: readonly (TerrainPoint | null)[];
+}>;
+export type AnalyzeRequest = Readonly<{
+	kind: 'analyze';
+	points: readonly (TerrainPoint | null)[];
+	/** Previously seen segments offered for matching, already downsampled. */
+	known: readonly KnownSegment[];
+}>;
+export type TerrainRequest = HeatmapRequest | AnalyzeRequest;
+
+/** Everything one track's terrain analysis produces, before it is stored. */
+export type TrackAnalysis = Readonly<{
+	climbs: readonly Climb[];
+	spans: readonly SegmentSpan[];
+	/** Matches carry the index of the span that covered the known segment. */
+	matches: readonly (SegmentMatch & { span: number })[];
+}>;
+
+/** Mirrors the format parsers' point ceiling: a longer stream is refused, not truncated. */
+export const MAX_TRACK_POINTS = 200_000;
+
+/**
+ * Detect the climbs and uninterrupted spans of one point stream, and recognize which
+ * previously seen segments the stream's spans covered. Matching is geometric only:
+ * elapsed times stay with the caller's own clock, not with this pure function.
+ */
+export function analyzeTrackTerrain(
+	points: readonly (TerrainPoint | null)[],
+	known: readonly KnownSegment[] = []
+): Result<TrackAnalysis> {
+	if (points.length > MAX_TRACK_POINTS) return err('This track is too long to analyze.');
+	const spans = segmentSpans(points);
+	const climbs = detectClimbs(points);
+	if (!climbs.ok) return climbs;
+	const matches: (SegmentMatch & { span: number })[] = [];
+	spans.forEach((span, index) => {
+		const polyline: LatLng[] = [];
+		for (let i = span.start; i <= span.end; i++) {
+			const point = points[i];
+			if (point) polyline.push({ lat: point.lat, lng: point.lng });
+		}
+		for (const match of matchSegments(polyline, known)) matches.push({ ...match, span: index });
+	});
+	return ok({ climbs: climbs.value, spans, matches });
+}
+
 
 /** Row-major 120 x 72 sample counts for the heatmap canvas. Terrain counts depend on the sport. */
 export type Heatmap = { counts: number[]; total: number; segments?: number; climbs?: number };

@@ -59,7 +59,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
 - Use cases (including planned): ComputePerformance AnalyzeTerrain RecordWellnessCheckIn
   DeclareRecordingCoverage RateSessionEffort
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository
 
 ## Do not
 
