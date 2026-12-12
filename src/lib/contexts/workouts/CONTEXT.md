@@ -6,6 +6,12 @@ Workout: immutable, stable ID; append missing records only. The editor generates
 `SaveWorkout(repository, bus, registry?)` validates the entire workout before writing and
 publishes `WorkoutAdded` only after verifying the stored row.
 
+- `trainingIntensity` is optional explicit metadata (`easy`/`hard`). Missing custom values stay
+  unclassified; legacy built-in rows may recover canonical metadata by stable ID. Neither names
+  nor target steps are used to guess it. The steady-endurance built-in is explicitly tagged `easy`.
+- `ReadWorkoutCatalog` exposes only stable ID, sport, summed step minutes and explicit
+  training intensity to Coaching. It never exports workout steps or fabricates TSS;
+  load estimates are null because the Workouts context does not store them.
 - Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
   `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
   in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.
@@ -14,7 +20,7 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - The ZWO ACL accepts explicit `bike` files only. `SteadyState` and `IntervalsT` keep their
   relative FTP targets. Reject unsupported blocks instead of approximating them.
 - Events: WorkoutAdded
-- Use cases: ListWorkouts GetWorkout SaveWorkout
+- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ReadWorkoutCatalog
 - Ports: WorkoutReader WorkoutRepository
 
 ## Do not
