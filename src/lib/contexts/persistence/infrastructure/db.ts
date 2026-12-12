@@ -28,7 +28,11 @@ export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
 	'workouts.items': Row<Workout>;
 	'riding.sessions': Row;
-	'coaching.plan': Row<PlanDto>;
+	'coaching.plan': {
+		key: string;
+		value: PlanDto;
+		indexes: { generatedAt: number };
+	};
 	'coaching.audit': {
 		key: string;
 		value: AuditEntry;

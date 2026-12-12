@@ -1,0 +1,218 @@
+<script lang="ts">
+	import type { AuditEntry, PlanDto } from '../application/dto';
+
+	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
+	let recentAudit = $derived([...audit].slice(-20).reverse());
+
+	function auditLabel(entry: AuditEntry): string {
+		switch (entry.kind) {
+			case 'plan-generated':
+				return 'Plan created';
+			case 'coach-decision-made':
+				return "Today's decision";
+			case 'session-reviewed':
+				return 'Session reviewed';
+			case 'plan-adapted':
+				return 'Plan adapted';
+		}
+	}
+</script>
+
+<section class="plan" aria-labelledby="plan-heading">
+	<div class="plan-heading">
+		<div>
+			<p class="eyebrow">Training plan</p>
+			<h2 id="plan-heading">{plan.goal.name}</h2>
+		</div>
+		<p class="goal-date">
+			Goal date <time datetime={plan.goal.date}>{plan.goal.date}</time>
+		</p>
+	</div>
+
+	{#each plan.weeks as week (week.id)}
+		<section class="week" aria-label="Week {week.startDate} to {week.endDate}">
+			<header class="week-heading">
+				<h3>{week.startDate} - {week.endDate}</h3>
+				<p>{week.phase}</p>
+				<p>{week.scheduledMinutes} of {week.targetMinutes} minutes</p>
+				<p>Training stress {week.scheduledTss ?? '--'} of {week.targetTss ?? '--'}</p>
+			</header>
+			{#if week.sessions.length}
+				<ul class="sessions">
+					{#each week.sessions as session (session.id)}
+						<li data-intensity={session.intensity} data-status={session.status}>
+							<time datetime={session.date}>{session.date}</time>
+							<span class="session-label">
+								<strong>{session.intensity} session, {session.status}</strong>
+								<small>Workout reference: {session.workoutId}</small>
+							</span>
+							<span class="minutes">{session.minutes} min</span>
+							<span class="load">TSS {session.estimatedTss ?? '--'}</span>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="no-sessions">No sessions are scheduled for this week.</p>
+			{/if}
+		</section>
+	{:else}
+		<p class="no-sessions">This plan has no scheduled weeks.</p>
+	{/each}
+</section>
+
+<section class="audit" aria-labelledby="audit-heading">
+	<h2 id="audit-heading">Decision and plan history</h2>
+	<p>Each entry records the rules and evidence behind a coaching decision.</p>
+	{#if audit.length}
+		{#if audit.length > recentAudit.length}
+			<p>Showing the {recentAudit.length} most recent entries.</p>
+		{/if}
+		<ol>
+			{#each recentAudit as entry (entry.id)}
+				<li>
+					<div class="audit-heading">
+						<strong>{auditLabel(entry)}</strong>
+						<time datetime={new Date(entry.at).toISOString()}>
+							{new Date(entry.at).toISOString().slice(0, 10)}
+						</time>
+					</div>
+					<p>{entry.explanation}</p>
+				</li>
+			{/each}
+		</ol>
+	{:else}
+		<p>No decision history is available for this plan yet.</p>
+	{/if}
+</section>
+
+<style>
+	.plan,
+	.audit {
+		margin-top: 2.5rem;
+	}
+	.plan-heading,
+	.week-heading,
+	.audit-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.eyebrow {
+		margin: 0 0 0.25rem;
+		color: #455777;
+	}
+	.plan-heading h2,
+	.audit h2 {
+		font-size: clamp(1.45rem, 4vw, 2rem);
+	}
+	.goal-date,
+	.week-heading p,
+	.audit time,
+	.minutes,
+	.load {
+		font-variant-numeric: tabular-nums;
+	}
+	.goal-date {
+		margin: 0;
+		text-align: end;
+	}
+	.week {
+		margin-top: 1.25rem;
+		border-top: 1px solid #b7c8dc;
+	}
+	.week-heading {
+		padding: 0.75rem 0;
+	}
+	.week-heading h3,
+	.week-heading p {
+		margin: 0;
+		text-transform: capitalize;
+	}
+	.week-heading p {
+		color: #455777;
+		text-align: end;
+	}
+	.sessions,
+	.audit ol {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.sessions li {
+		display: grid;
+		grid-template-columns: minmax(5.5rem, 0.7fr) minmax(0, 2fr) auto auto;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.75rem 0.5rem;
+		border-top: 1px solid #d6e0eb;
+		border-inline-start: 4px solid #168976;
+		font-variant-numeric: tabular-nums;
+	}
+	.sessions li[data-intensity='hard'] {
+		border-inline-start-color: var(--action);
+	}
+	.sessions li[data-status='missed'],
+	.sessions li[data-status='withheld'] {
+		background: #f4f7fa;
+	}
+	.session-label small {
+		display: block;
+		color: #455777;
+		overflow-wrap: anywhere;
+	}
+	.minutes,
+	.load {
+		white-space: nowrap;
+	}
+	.no-sessions {
+		padding: 0.75rem 0;
+		border-top: 1px solid #d6e0eb;
+	}
+	.audit {
+		padding-top: 1.25rem;
+		border-top: 1px solid #b7c8dc;
+	}
+	.audit ol {
+		margin-top: 1rem;
+	}
+	.audit li {
+		padding: 0.8rem 0;
+		border-top: 1px solid #d6e0eb;
+	}
+	.audit-heading {
+		color: #154fbf;
+	}
+	.audit time {
+		color: #455777;
+		white-space: nowrap;
+	}
+	.audit li p {
+		margin: 0.35rem 0 0;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+	@media (max-width: 520px) {
+		.plan-heading,
+		.week-heading {
+			align-items: flex-start;
+			flex-direction: column;
+			gap: 0.25rem;
+		}
+		.goal-date,
+		.week-heading p {
+			text-align: start;
+		}
+		.sessions li {
+			grid-template-columns: 1fr auto;
+		}
+		.session-label {
+			grid-column: 1;
+		}
+		.minutes,
+		.load {
+			grid-column: 2;
+			text-align: end;
+		}
+	}
+</style>

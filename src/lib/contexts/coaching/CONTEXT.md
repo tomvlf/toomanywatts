@@ -74,6 +74,14 @@ No workout steps or foreign aggregates are stored in a plan.
 - Invalid clock values, missing plans and repository failures return explicit
   errors. A rest day is explained and never filled with make-up work.
 
+### Implemented use case: GetCoachOverview
+
+- Selects the newest saved plan by generation time, with descending plan ID as
+  the stable tie-break. No saved plan returns an explicit empty result.
+- Uses `GetTodaysSession` for the deterministic recommendation and includes the
+  saved audit trail. The `/coach` route displays the newest plan, today's
+  applied rules, and recent audit entries; it does not create or alter plans.
+
 ### Implemented use case: ReviewSession
 
 - Subscribes to `SessionSaved` and reviews only rides carrying an explicit
@@ -151,18 +159,17 @@ contracts and Riding event fields needed for explicit plan association,
 recording metrics and wellness evidence. Concrete producers and query
 implementations remain pending. Therefore:
 
-- The production IndexedDB `PlanRepository` adapter now persists plans and
-  their audit entries in the single `tmw` database. `coaching-003` adds an
-  indexed audit lookup; generated/adapted writes are atomic and decision/review
-  writes are idempotent. Production catalog and concrete read-only Analysis
-  queries remain pending. The ACLs consume only public application query
-  contracts; never call a foreign use case or use a sibling's internals to
-  bypass them.
-- Keep registration local in `module.ts` once the composition container exposes
-  the approved binding. Production composition wiring is still pending.
-- Browser wiring must run planner compute in a lazy worker, outside ride
-  main-thread work, and expose audit reasoning in the Today/plan UI. No UI,
-  browser flow or e2e test is shipped here while the route remains unwired.
+- The production IndexedDB `PlanRepository` persists plans and audit entries in
+  the single `tmw` database. `coaching-003` indexes audits by plan and
+  `coaching-004` indexes plans by generation time. Generated/adapted writes are
+  atomic and decision/review writes are idempotent. Production catalog and
+  concrete read-only Analysis queries remain pending. The ACLs consume only
+  public application query contracts; never call a foreign use case or use a
+  sibling's internals to bypass them.
+- Coaching and persistence modules bind the overview use case and repository
+  through the shared composition root. The read-only `/coach` route and its
+  seeded browser flow are implemented. Any future planner UI must run compute
+  in a lazy worker, outside ride main-thread work.
 - The glossary above must be coordinated into `docs/ubiquitous-language.md` in
   the integration PR. Source versions, adaptations and licenses are recorded
   in [THIRD-PARTY.md](./THIRD-PARTY.md).

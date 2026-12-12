@@ -25,6 +25,14 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(structuredClone(this.plans.get(id) ?? null));
 	}
 
+	async getLatest(): Promise<Result<Plan | null>> {
+		const latest = [...this.plans.values()].sort(
+			(left, right) =>
+				right.generatedAt - left.generatedAt || compareIds(right.id, left.id)
+		)[0];
+		return ok(structuredClone(latest ?? null));
+	}
+
 	async saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>> {
 		if (this.plans.has(plan.id)) return err(`Plan ${plan.id} already exists.`);
 		if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
@@ -74,6 +82,10 @@ export class MemoryPlanRepository implements PlanRepository {
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));
 	}
+}
+
+function compareIds(left: string, right: string): number {
+	return left < right ? -1 : left > right ? 1 : 0;
 }
 
 export const memoryAdaptationEvidenceReader = (

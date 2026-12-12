@@ -16,6 +16,8 @@ export type Clock = ClockPort;
 
 export interface PlanRepository {
 	get(id: ID): Promise<Result<Plan | null>>;
+	/** Return the newest generated plan; break timestamp ties by descending ID. */
+	getLatest(): Promise<Result<Plan | null>>;
 	/** Create the plan and its audit entry atomically; reject an existing plan ID. */
 	saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>>;
 	/** Add a deterministic decision audit once; return false when it already exists. */

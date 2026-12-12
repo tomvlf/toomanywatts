@@ -1,4 +1,6 @@
 import type { Container } from '$lib/composition';
-export function register(_container: Container): void {
-	/* No bindings yet. */
+import { planRepository } from './repositories/plan.idb';
+
+export function register(container: Container): void {
+	container.bindPlanRepository(planRepository());
 }

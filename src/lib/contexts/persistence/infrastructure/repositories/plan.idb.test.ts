@@ -162,3 +162,15 @@ it('does not create a plan when its generated audit ID is already in use', async
 	);
 	expect(await repo.get('other')).toEqual(ok(null));
 });
+
+it('returns the newest plan and resolves generation-time ties by descending ID', async () => {
+	const repo = planRepository();
+	const older = { ...plan, id: 'older', generatedAt: 1 };
+	const firstTie = { ...plan, id: 'tie-a', generatedAt: 2 };
+	const secondTie = { ...plan, id: 'tie-b', generatedAt: 2 };
+	await repo.saveGenerated(older, generatedAudit('older-generated', older.id));
+	await repo.saveGenerated(firstTie, generatedAudit('tie-a-generated', firstTie.id));
+	await repo.saveGenerated(secondTie, generatedAudit('tie-b-generated', secondTie.id));
+
+	expect(await repo.getLatest()).toEqual(ok(secondTie));
+});

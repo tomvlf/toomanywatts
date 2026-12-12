@@ -14,6 +14,20 @@ export function planRepository(): PlanRepository {
 				return storageError('Reading a plan', error);
 			}
 		},
+		async getLatest() {
+			try {
+				const plan = await withTrainingDB(async (db) => {
+					const cursor = await db
+						.transaction('coaching.plan')
+						.store.index('generatedAt')
+						.openCursor(null, 'prev');
+					return cursor?.value ?? null;
+				});
+				return ok(plan);
+			} catch (error) {
+				return storageError('Reading the latest plan', error);
+			}
+		},
 		async saveGenerated(plan, audit) {
 			if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
 			try {

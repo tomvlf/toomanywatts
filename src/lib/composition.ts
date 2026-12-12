@@ -1,5 +1,7 @@
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
 import type { DevicesApp } from './contexts/devices/module';
+import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
+import type { PlanRepository } from './contexts/coaching/domain/ports';
 import { ListWorkouts } from './contexts/workouts/application/use-cases/ListWorkouts';
 import { GetWorkout } from './contexts/workouts/application/use-cases/GetWorkout';
 import type { WorkoutRepository } from './contexts/workouts/domain/ports';
@@ -14,25 +16,43 @@ import type { ClockPort } from './shared-kernel/types';
 export interface Container {
 	store: ReturnType<typeof workoutStore>;
 	bindWorkouts(repo: WorkoutRepository): void;
+	bindPlanRepository(repo: PlanRepository): void;
+	bindCoachOverview(factory: typeof GetCoachOverview): void;
 	bus: EventBus;
 	clock: ClockPort;
 }
 export const bus = new EventBus();
 async function compose() {
 	const modules = import.meta.glob<{ register(c: Container): void }>('./contexts/*/module.ts');
-	const bindings: { repo?: WorkoutRepository } = {};
+	const bindings: {
+		repo?: WorkoutRepository;
+		planRepository?: PlanRepository;
+		coachOverview?: typeof GetCoachOverview;
+	} = {};
 	const container: Container = {
 		bus,
 		clock: { now: Date.now },
 		store: workoutStore(),
 		bindWorkouts(repo) {
 			bindings.repo = repo;
+		},
+		bindPlanRepository(repo) {
+			bindings.planRepository = repo;
+		},
+		bindCoachOverview(factory) {
+			bindings.coachOverview = factory;
 		}
 	};
 	for (const mod of await Promise.all(Object.values(modules).map((load) => load())))
 		mod.register(container);
 	if (!bindings.repo) throw Error('Missing workout repository');
-	return { list: ListWorkouts(bindings.repo), get: GetWorkout(bindings.repo) };
+	if (!bindings.planRepository) throw Error('Missing coaching plan repository');
+	if (!bindings.coachOverview) throw Error('Missing coaching overview use case');
+	return {
+		list: ListWorkouts(bindings.repo),
+		get: GetWorkout(bindings.repo),
+		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus)
+	};
 }
 let ready: ReturnType<typeof compose> | undefined;
 export const application = () => (ready ??= compose());

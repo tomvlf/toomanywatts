@@ -4,6 +4,7 @@ import { openTrainingDB } from './contexts/persistence/infrastructure/database';
 it('persists built-ins and records their schema migration', async () => {
 	const app = await application();
 	expect((await app.list()).ok).toBe(true);
+	expect(await app.coachOverview()).toMatchObject({ ok: true, value: null });
 	const db = await openTrainingDB();
 	expect(await db.get('persistence.migrations', 'workouts-001.ts')).toMatchObject({
 		name: 'workouts-001.ts',
