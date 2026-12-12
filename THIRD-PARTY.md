@@ -54,6 +54,13 @@ copied.
 | [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js` | ANT message framing, page 48 resistance scaling, page 16 byte trace | `__fixtures__/fec.json` |
 | [pingec/downsample-lttb](https://github.com/pingec/downsample-lttb) | MIT | `e6473596fbd969f3afb0f457cc4790b0a9b42790` | npm package `downsample-lttb@0.0.1` | Largest-Triangle-Three-Buckets display downsampling (Steinarsson's algorithm) | `src/lib/contexts/outdoor/application/queries/display-path.ts` |
 | [YusufEminoglu/trackclean_sdk](https://github.com/YusufEminoglu/trackclean_sdk) | MIT | `7219e6fb5302e5bcada5f04c664be2f5500fb386` | `tests/test_track_clean.py` (`test_remove_outliers_spike_and_burst`, `test_remove_outliers_teleport_and_bad_first_point`), `src/trackclean/modes.py` | Kinematic gate on implied speed with a sigma-noise allowance; spike bursts dropped; persistent displacement treated as a teleport that re-anchors instead of bridging; ported as streaming scenarios | `src/lib/contexts/outdoor/domain/tracking.ts`, `tracking.test.ts` |
+| [aihtn2708/gpx-climb-analyzer](https://github.com/aihtn2708/gpx-climb-analyzer) | MIT | `3cf17b07dc951a965f43fc44049f7e04c638fa8e` | `src/core/profile.js`, `src/core/segments.js`, `src/core/stats.js` | Climb detection pipeline: even 10 m resampling, centered moving-average smoothing, hysteresis turning points, small-dip merging, lead-in/run-out trimming; per-climb length, rise and average grade, steepest 100 m/500 m/1 km windows with positions, FIETS index and Strava-style categories. Its missing-elevation backfill, OSM/OpenTopoMap tiles and Open-Meteo elevation API were deliberately not ported: this app only uses the track's own smoothed altitude and a blank offline basemap | `src/lib/contexts/analysis/domain/terrain/climbs.ts`, `stats.ts` |
+
+Reference only for terrain, nothing copied: evanjt/tracematch (recurring-trace matching
+ideas; the point-to-polyline and Hausdorff matching in `matchSegments.ts` is original code),
+MatthieuJoulot/open_cycling and leematos/ride-gpx (climb UX patterns), PascalFewi/komqom
+(segment history presentation); stevehollx/climb-analyzer (no license) and GoldenCheetah
+(GPL) were not consulted.
 
 The coaching context records its own provenance in
 [src/lib/contexts/coaching/THIRD-PARTY.md](src/lib/contexts/coaching/THIRD-PARTY.md).

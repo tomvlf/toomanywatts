@@ -38,7 +38,12 @@
 | Running outdoor recording from start to pause, resume, save or discard                                                         | outdoor       | TrackingSession           |
 | Cockpit GPS pause that stops the watch without storing a paused track first                                                    | outdoor       | Hold                      |
 | Completed activity for analysis                                                                                                 | analysis      | Recording                 |
-| Minutes with measured power in a band of FTP (Z1-Z2 <=75%, Z4+ >90%, Z5+ >105%)                                                 | analysis      | Zone minutes              |
+| Zone minutes                                                                                                                   | analysis      | Zone minutes              |
+| Rising span detected on the resampled, smoothed profile: at least 30 m of rise over 300 m at 3% or more                          | analysis      | Climb                     |
+| Uninterrupted GPS span; a previously seen one is recognized again geometrically                                                 | analysis      | Segment                   |
+| Strava-style badge from length times average grade: Cat 4 to HC, or none below it                                              | analysis      | Climb category            |
+| Climb difficulty index: net rise squared over ten times the length in metres                                                     | analysis      | FIETS                     |
+| Direction-free geometric identification of a segment, by point-to-path distance and covered overlap                             | analysis      | Segment match             |
 | Athlete's 0-10 (CR-10) rating of a whole saved session                                                                          | analysis      | Session RPE               |
 | Daily 1-7 sleep, fatigue, stress and soreness self-report                                                                       | analysis      | Hooper wellness check-in  |
 | Athlete's statement that every session since a date is recorded here                                                            | analysis      | Recording coverage        |

@@ -7,7 +7,9 @@ Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) 
 Sport descriptors select metrics. Contiguous seconds drive duration and distance efforts.
 Eddington counts whole minutes at or above the same number of W or km/h. Decoupling
 compares paired intensity/HR ratios between halves (speed for Pa:HR). Terrain segments
-are uninterrupted GPS spans and climbs are rising spans, not matches against a catalog.
+are uninterrupted GPS spans and climbs are rising spans detected on a resampled, smoothed
+profile, not matches against a named catalog; a previously seen segment is recognized
+geometrically, direction-free, by point-to-path distance and covered overlap.
 
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
 the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
@@ -16,6 +18,14 @@ uses squared HR relative to explicitly supplied threshold HR. Require 80% usable
 or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
 PMC is per sport and method, starting a new 42/7-day estimate after unknown days.
 
+- Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
+  smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
+  hysteresis turning points, small-dip merging and lead-in/run-out trimming before the
+  verdict. Every climb carries its length, rise, average grade, steepest 100 m/500 m/1 km
+  windows with positions, FIETS index and Strava-style category. Spans without altitude
+  yield no climbs and that is not an error; nothing is interpolated across a missing
+  reading, and a candidate matches a previously seen segment only when it covers at least
+  90% of it within 30 m, so crossings and partial overlaps never match.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
