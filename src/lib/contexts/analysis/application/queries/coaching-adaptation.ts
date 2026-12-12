@@ -18,6 +18,7 @@ export const readCoachingAdaptationEvidence =
 			const records = await repository.list();
 			const recordings: CoachingAdaptationEvidenceDto['recordings'][number][] = [];
 			for (const recording of records) {
+				if (recording.simulated) continue;
 				const recordedAt = recording.recordedAt;
 				if (typeof recordedAt !== 'number' || !Number.isFinite(recordedAt)) continue;
 				if (recordedAt < from || recordedAt > through) continue;

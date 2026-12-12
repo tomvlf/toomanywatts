@@ -1,5 +1,6 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+export type { Heatmap } from '../domain/terrain/analyze';
 export type {
 	Observation,
 	PerformanceInput,

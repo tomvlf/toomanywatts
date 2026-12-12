@@ -1,5 +1,5 @@
 import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
-import { ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
 export type TerrainInput = {
@@ -9,6 +9,38 @@ export type TerrainInput = {
 };
 type Span = { start: number; end: number };
 export type Terrain = { heatmap?: LatLng[]; segments?: Span[]; climbs?: Span[] };
+
+export type Heatmap = { counts: number[]; total: number; segments?: number; climbs?: number };
+export function projectHeatmap(input: TerrainInput): Result<Heatmap> {
+	const terrain = analyzeTerrain(input);
+	if (!terrain.ok) return terrain;
+	const { heatmap, segments, climbs } = terrain.value;
+	if (!heatmap) return err('This sport does not support GPS.');
+	let north = -Infinity,
+		south = Infinity,
+		east = -Infinity,
+		west = Infinity;
+	for (const { lat, lng } of heatmap) {
+		north = Math.max(north, lat);
+		south = Math.min(south, lat);
+		east = Math.max(east, lng);
+		west = Math.min(west, lng);
+	}
+	const counts = Array<number>(120 * 72).fill(0);
+	const scale = Math.cos(((north + south) * Math.PI) / 360);
+	const span = Math.max(((east - west) * scale) / 116, (north - south) / 68, Number.EPSILON);
+	for (const { lat, lng } of heatmap) {
+		const x = Math.round(60 + ((lng - (east + west) / 2) * scale) / span);
+		const y = Math.round(36 + ((north + south) / 2 - lat) / span);
+		counts[120 * y + x]++;
+	}
+	return ok({
+		counts,
+		total: heatmap.length,
+		...(segments && { segments: segments.length }),
+		...(climbs && { climbs: climbs.length })
+	});
+}
 
 export function analyzeTerrain(input: TerrainInput): Result<Terrain> {
 	const found = getSport(input.sport, input.registry);
@@ -26,8 +58,11 @@ export function analyzeTerrain(input: TerrainInput): Result<Terrain> {
 			return;
 		}
 		heatmap.push({ lat: point.lat, lng: point.lng });
-		if (i === start + 1) segments.push({ start, end: i });
-		else if (i > start) segments[segments.length - 1].end = i;
+		if (metrics.includes('segments')) {
+			if (i === start + 1) segments.push({ start, end: i });
+			else if (i > start) segments[segments.length - 1].end = i;
+		}
+		if (!metrics.includes('climbs')) return;
 		const last = input.points[i - 1]?.elevation;
 		if (point.elevation == null || last == null || point.elevation <= last) uphill = i;
 		else if (i === uphill + 1) climbs.push({ start: uphill, end: i });

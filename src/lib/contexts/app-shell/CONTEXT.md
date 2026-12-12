@@ -4,6 +4,11 @@
 
 Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firefox trainer paths. Mobile tabs below 700px; prompt for updates outside rides only. Lazy Leaflet and uPlot.
 
+The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
+and simulated readings are separate sources. Simulations are marked in history. Use the registry
+for units, control choices and metric visibility. Progress keeps load methods separate. The last
+selection lives in memory, not in a query string or service worker cache.
+
 - Events: PlatformChecked
 - Use cases (including planned): CheckPlatform RegisterPwa
 - Ports: ClockPort

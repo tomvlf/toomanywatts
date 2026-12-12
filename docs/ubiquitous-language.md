@@ -2,11 +2,18 @@
 
 | Term                                                     | Context     | Type                      |
 | -------------------------------------------------------- | ----------- | ------------------------- |
+| Sport: stable, open ID; missing legacy field means ride  | shared-kernel | SportId                 |
+| Descriptor: sport label, units, capabilities and load strategy | shared-kernel | SportDescriptor     |
+| Pace: positive seconds per kilometre displayed as min/km | shared-kernel | Pace                     |
+| Split: elapsed time for a measured distance              | analysis    | Distance effort           |
+| Footpod: running speed and step cadence sensor            | devices     | RSC sensor                |
+| rTSS: estimated running stress relative to threshold pace using measured grade | analysis | LoadStrategy |
+| Decoupling: change in speed/HR (Pa:HR) or power/HR (Pw:HR) between halves | analysis | Performance |
 | Structured exercise prescription                         | workouts    | Workout                   |
 | Indoor or outdoor execution                              | riding      | RideSession               |
 | Measured input (null when not measured)                  | devices     | SensorSample              |
 | Protocol adapter for one sensor or trainer               | devices     | DeviceGateway             |
-| Requested trainer load: ERG watts, resistance %, slope % | devices     | ControlTarget             |
+| Requested ERG watts, resistance %, slope %, speed km/h or incline % | devices | ControlTarget |
 | Hardware-free scripted trainer                           | devices     | SimulatedTrainerGateway   |
 | Link recovery with escalating delays                     | devices     | Reconnector               |
 | Remembered paired device                                 | devices     | SavedDevice               |
@@ -16,7 +23,7 @@
 | Versioned schedule for one goal event                    | coaching    | Plan                      |
 | Training purpose such as base, build, peak, taper or recovery | coaching | Phase                  |
 | Up-to-seven-day block of planned sessions and load       | coaching    | Microcycle                |
-| Power/FTP-based training-load estimate; unknown stays null | coaching  | TSS                       |
+| Sport- and method-specific training-load estimate; unknown stays null | coaching | TSS             |
 | Projected increase in volume or known load; not a safety guarantee | coaching | Ramp rate            |
 | Explained software limit, not an injury prediction       | coaching    | Guardrail                 |
 | Auditable recommendation for a plan and date            | coaching    | CoachDecision             |

@@ -17,6 +17,35 @@ import { locationGateway } from './contexts/devices/infrastructure/gateways/loca
 import { gateway } from './contexts/ai-chat/infrastructure/gateways/llm-gateway';
 import { SendMessage } from './contexts/ai-chat/application/use-cases/SendMessage';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
+import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
+import { defaultSport } from './shared-kernel/sports';
+import { trackRepository } from './contexts/persistence/infrastructure/repositories/training';
+import { sportId } from './shared-kernel/sports';
+import { err, type Result } from './shared-kernel/types';
+import type { Heatmap } from './contexts/analysis/application/dto';
+export const selectedSport = { id: defaultSport };
+export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
+	try {
+		const tracks = (await trackRepository().list()).filter(
+			(track) => sportId(track.sport) === sport
+		);
+		const worker = new Worker(
+			new URL('./contexts/analysis/infrastructure/workers/terrain.worker.ts', import.meta.url),
+			{ type: 'module' }
+		);
+		try {
+			return await new Promise<Result<Heatmap>>((resolve) => {
+				worker.onmessage = ({ data }: MessageEvent<Result<Heatmap>>) => resolve(data);
+				worker.onerror = worker.onmessageerror = () => resolve(err('The terrain worker failed.'));
+				worker.postMessage({ sport, points: tracks.flatMap((track) => [...track.points, null]) });
+			});
+		} finally {
+			worker.terminate();
+		}
+	} catch (reason) {
+		return err(`Cannot load tracks: ${String(reason)}`);
+	}
+}
 export const locate = CheckLocation(locationGateway);
 export const send = SendMessage(gateway);
 import type { ClockPort } from './shared-kernel/types';
@@ -98,6 +127,8 @@ async function compose() {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
+		progress: readProgress(bindings.recordingRepository),
+		activity: readActivity(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository

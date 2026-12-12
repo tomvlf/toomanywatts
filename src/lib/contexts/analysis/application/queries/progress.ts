@@ -37,13 +37,16 @@ export const readProgress =
 			const records = (await repo.list())
 				.filter((r) => sportId(r.sport) === sport.value.id)
 				.sort((a, b) => (b.recordedAt ?? 0) - (a.recordedAt ?? 0));
-			const methods = new Set(records.map((r) => r.loadMethod ?? 'powerTSS'));
+			const history = records.filter((record) => !record.simulated);
+			const source = (r: Recording) =>
+				r.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
+			const methods = new Set(history.map(source));
 			const pmc = sport.value.metrics.includes('load')
 				? Array.from(methods)
 						.filter((m) => m !== 'none')
 						.map((method) => ({
 							method,
-							days: managementChart(records.filter((r) => (r.loadMethod ?? 'powerTSS') === method))
+							days: managementChart(history.filter((r) => source(r) === method))
 						}))
 				: [];
 			return ok({ records, pmc });

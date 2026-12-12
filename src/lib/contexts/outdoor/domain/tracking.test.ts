@@ -39,6 +39,11 @@ it('does not bridge a GPS gap or invent grade, and rejects invalid input', () =>
 	expect(record({ sport: 'missing', fixes: [] }).ok).toBe(false);
 });
 
+it('maintains a moving grade baseline across long steady tracks', () => {
+	const batch = tracker()({ sport: 'run', fixes: Array.from({ length: 80 }, (_, i) => fix(i)) });
+	expect(batch.ok && batch.value.slice(1).every((p) => p.grade === 0)).toBe(true);
+});
+
 it('stops delivering location samples on cleanup', () => {
 	const stream = scriptedLocations();
 	const received: unknown[] = [];

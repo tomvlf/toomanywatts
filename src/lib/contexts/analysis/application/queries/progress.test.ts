@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository } from '../../domain/memory';
-import { readProgress } from './progress';
+import { readActivity, readProgress } from './progress';
 it('separates sport history and load methods without assuming missing days are rest', async () => {
 	const repo = new MemoryRecordingRepository([
 		{ id: 'a', tss: 100, recordedAt: 0 },
@@ -13,4 +13,32 @@ it('separates sport history and load methods without assuming missing days are r
 		{ method: 'hrTSS', days: [{ atl: 1 }] }
 	]);
 	expect(await readProgress(repo)('ride')).toMatchObject({ value: { records: [{ id: 'a' }] } });
+});
+
+it('breaks PMC at unknown loads, skips simulated training and reports storage errors', async () => {
+	const repo = new MemoryRecordingRepository([
+		{ id: 'a', recordedAt: 0, tss: 42 },
+		{ id: 'b', recordedAt: 86400000, tss: null },
+		{ id: 'c', recordedAt: 3 * 86400000, tss: 42 },
+		{ id: 'd', recordedAt: 3 * 86400000, tss: 42, simulated: true }
+	]);
+	const read = readActivity(repo);
+	expect(await read('a')).toMatchObject({ value: { tss: 42 } });
+	expect((await read('missing')).ok).toBe(false);
+	expect(await readProgress(repo)('ride')).toMatchObject({
+		value: {
+			pmc: [
+				{
+					days: [{ ctl: 1 }, { ctl: null, tsb: null }, { ctl: 1 }]
+				}
+			]
+		}
+	});
+	vi.spyOn(repo, 'list').mockRejectedValue(Error('closed'));
+	vi.spyOn(repo, 'get').mockRejectedValue(Error('closed'));
+	expect(await read('a')).toMatchObject({ ok: false, error: expect.stringContaining('closed') });
+	expect(await readProgress(repo)('ride')).toMatchObject({
+		ok: false,
+		error: expect.stringContaining('closed')
+	});
 });

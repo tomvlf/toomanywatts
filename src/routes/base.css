@@ -84,6 +84,7 @@ p {
 	max-width: 65ch;
 }
 button,
+select,
 input {
 	font: inherit;
 	border: 1px solid #637392;
@@ -91,6 +92,42 @@ input {
 	border-radius: 0.45rem;
 	max-width: 100%;
 	box-sizing: border-box;
+}
+select {
+	background: white;
+	color: inherit;
+	min-height: 44px;
+}
+.training-fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 1rem;
+	margin: 1rem 0;
+}
+.training-fields label {
+	display: grid;
+	gap: 0.25rem;
+	font-weight: 600;
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+.training-fields input {
+	width: 100%;
+}
+.training-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem 2rem;
+	font-variant-numeric: tabular-nums;
+	border-block: 1px solid #b2c4da;
+	padding: 1rem 0;
+}
+.training-stats dd {
+	margin: 0;
+	font-size: clamp(1.35rem, 4vw, 2rem);
+	letter-spacing: -0.035em;
+	font-weight: 750;
 }
 button {
 	background: var(--action);
@@ -105,6 +142,9 @@ footer {
 	font-size: 0.9rem;
 }
 @media (max-width: 699px) {
+	html {
+		scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+	}
 	nav {
 		position: fixed;
 		bottom: 0;

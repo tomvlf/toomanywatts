@@ -9,7 +9,7 @@
 	const links = [
 		['/', 'Home'],
 		['/library', 'Library'],
-		['/player', 'Ride'],
+		['/player', 'Train'],
 		['/coach', 'Coach'],
 		['/settings', 'Settings']
 	] as const;

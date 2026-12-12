@@ -9,7 +9,7 @@ export function tracker() {
 	let previous: Fix | undefined;
 	let belowSince: number | undefined;
 	let paused = false;
-	let baseline: Fix | undefined;
+	const elevations: { height: number; distance: number }[] = [];
 	let distance = 0;
 	return ({ sport, registry, fixes }: TrackRequest): Result<TrackPoint[]> => {
 		const found = getSport(sport, registry);
@@ -27,7 +27,7 @@ export function tracker() {
 			if (previous && fix.at - previous.at > 3000) {
 				previous = undefined;
 				belowSince = undefined;
-				baseline = undefined;
+				elevations.length = 0;
 			}
 			const metres = previous ? separation(previous, fix) : null;
 			const speed =
@@ -42,16 +42,14 @@ export function tracker() {
 				belowSince = undefined;
 			}
 			let grade: number | null = null;
-			if (paused || fix.elevation === null) baseline = undefined;
-			else if (!baseline) {
-				baseline = fix;
-				distance = 0;
-			} else if (metres !== null && baseline.elevation !== null) {
-				distance += metres;
-				if (distance >= 10) {
-					grade = (fix.elevation - baseline.elevation) / distance;
-					if (distance >= 30) baseline = undefined;
-				}
+			if (paused || fix.elevation === null) elevations.length = 0;
+			else {
+				distance += metres ?? 0;
+				elevations.push({ height: fix.elevation, distance });
+				while (elevations.length > 60 || distance - elevations[0].distance > 30)
+					elevations.shift();
+				const span = distance - elevations[0].distance;
+				if (span >= 10) grade = (fix.elevation - elevations[0].height) / span;
 			}
 			points.push({ ...fix, speedMps: speed, paused, grade });
 			previous = fix;

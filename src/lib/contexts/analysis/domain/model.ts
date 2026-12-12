@@ -32,6 +32,7 @@ export type Performance = {
 
 export type Recording = Readonly<{
 	id: ID;
+	simulated?: boolean;
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
 	performance?: Performance;
