@@ -1,6 +1,6 @@
 services:
   app:
-    image: ${TMW_IMAGE:-ghcr.io/tomvlf/too-many-watts:latest}
+    image: ${TMW_IMAGE:-ghcr.io/tomvlf/toomanywatts:latest}
     user: "101:101"
     ports: ["8080:8080"]
     read_only: true

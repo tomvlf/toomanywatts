@@ -18,9 +18,9 @@ For a different static host, deploy the contents of `build/`, serve `/privacy` f
 ## Pin and verify
 
 ```sh
-docker buildx imagetools inspect ghcr.io/tomvlf/too-many-watts:v2.0.0
+docker buildx imagetools inspect ghcr.io/tomvlf/toomanywatts:v2.0.0
 # Replace the example tag and digest with the actual signed release.
-export TMW_IMAGE=ghcr.io/tomvlf/too-many-watts@sha256:REPLACE_ME
+export TMW_IMAGE=ghcr.io/tomvlf/toomanywatts@sha256:REPLACE_ME
 docker buildx imagetools inspect "$TMW_IMAGE"
 cosign verify \
   --certificate-identity https://github.com/tomvlf/toomanywatts/.github/workflows/publish-image.yml@refs/tags/v2.0.0 \

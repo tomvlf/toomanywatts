@@ -21,6 +21,6 @@ npm run check:container
 
 After the first image release, `docker compose up -d` serves the published image on http://localhost:8080. Before publication, use `docker compose -f compose.server.yaml up -d --build`. Non-local devices need HTTPS.
 
-Inspect the published digest with `docker buildx imagetools inspect ghcr.io/tomvlf/too-many-watts:latest`. Pin the full `image@sha256:...` in `TMW_IMAGE`, inspect with `docker buildx imagetools inspect "$TMW_IMAGE"` and run `cosign verify` with the expected workflow identity **before** deployment. See [deployment](docs/deployment.md) for commands.
+Inspect the published digest with `docker buildx imagetools inspect ghcr.io/tomvlf/toomanywatts:latest`. Pin the full `image@sha256:...` in `TMW_IMAGE`, inspect with `docker buildx imagetools inspect "$TMW_IMAGE"` and run `cosign verify` with the expected workflow identity **before** deployment. See [deployment](docs/deployment.md) for commands.
 
 [Scaffold status](SCAFFOLD.md) · [Architecture](docs/architecture.md) · [Agent guide](AGENTS.md) · [Apache-2.0](LICENSE) · [Third-party sources](THIRD-PARTY.md)
