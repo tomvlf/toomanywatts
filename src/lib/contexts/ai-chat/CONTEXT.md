@@ -4,6 +4,9 @@
 
 Conversation and Message: read-only advice via selected conversation and one explicitly attached workoutId, planId or activityId. No mutation of targets, workouts or plans.
 
+The prompt includes only explicitly selected sports, with descriptor labels and units.
+No sport is inferred from local history. The UTF-8 limit includes the context prefix.
+
 - Events: ConversationStarted MessageReceived
 - Use cases (including planned): StartConversation StartConversationAbout SendMessage
 - Ports: ChatRepository LlmGateway Clock

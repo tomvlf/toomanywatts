@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { SendMessage } from '../application/use-cases/SendMessage';
+	import { SPORTS } from '$lib/shared-kernel/sports';
+	let sport = $state('');
 	let { send }: { send: ReturnType<typeof SendMessage> } = $props();
 	let question = $state(''),
 		response = $state(''),
@@ -9,7 +11,8 @@
 		busy = true;
 		response = '';
 		try {
-			for await (const part of send(question)) response += part.ok ? part.value : part.error;
+			for await (const part of send(question, sport ? [sport] : []))
+				response += part.ok ? part.value : part.error;
 		} catch (error) {
 			response = `Chat unavailable: ${error}`;
 		} finally {
@@ -20,10 +23,19 @@
 
 <h2>Ask about training</h2>
 <p>
-	Read-only advice. Only the selected conversation and one item you attach may be sent. No provider
-	is connected yet.
+	Read-only advice. Only your question and the sport you select will be included. No provider is
+	connected yet.
 </p>
 <form onsubmit={ask}>
+	<label>
+		Sport
+		<select bind:value={sport}>
+			<option value="">No sport selected</option>
+			{#each Object.values(SPORTS) as item (item.id)}
+				<option value={item.id}>{item.label}</option>
+			{/each}
+		</select>
+	</label>
 	<label>Question <input required maxlength="2000" bind:value={question} /></label>
 	<button disabled={busy}>Ask</button>
 </form>
