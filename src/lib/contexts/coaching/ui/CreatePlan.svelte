@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { GeneratePlanInput, PlanningEvidence } from '../application/dto';
+	import { VOLUME_TIERS, type GeneratePlanInput, type PlanningEvidence } from '../application/dto';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 
 	let {
@@ -23,10 +23,39 @@
 		{ label: 'Saturday', weekday: 6 },
 		{ label: 'Sunday', weekday: 0 }
 	];
+	const tierOptions = [
+		{ value: 'low', label: 'Low (up to 360 min/week)' },
+		{ value: 'medium', label: 'Medium (up to 600 min/week)' },
+		{ value: 'high', label: 'High (up to 900 min/week)' }
+	] as const satisfies readonly { value: GeneratePlanInput['volumeTier']; label: string }[];
+	const periodizationOptions = [
+		{ value: 'linear', label: 'Linear' },
+		{ value: 'block', label: 'Block' },
+		{ value: 'reverse-linear', label: 'Reverse-linear' },
+		{ value: 'polarized', label: 'Polarized' },
+		{ value: 'pyramidal', label: 'Pyramidal' }
+	] as const satisfies readonly {
+		value: GeneratePlanInput['periodization'];
+		label: string;
+	}[];
+	const priorityOptions = [
+		{ value: 'A', label: 'A — biggest goal (14-day taper)' },
+		{ value: 'B', label: 'B — important goal (7-day taper)' },
+		{ value: 'C', label: 'C — training ride (3-day taper)' }
+	] as const satisfies readonly {
+		value: GeneratePlanInput['goal']['priority'];
+		label: string;
+	}[];
 	let saving = $state(false);
 	let error = $state('');
 	let weeklyMinutes = $state<number | null | undefined>(90);
+	let volumeTier = $state<GeneratePlanInput['volumeTier']>('low');
+	let periodization = $state<GeneratePlanInput['periodization']>('linear');
+	let priority = $state<GeneratePlanInput['goal']['priority']>('B');
 	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
+	// The requested weekly limit never exceeds the selected tier's ceiling.
+	const weeklyCeiling = $derived(VOLUME_TIERS[volumeTier][1]);
+	const tierFloor = $derived(VOLUME_TIERS[volumeTier][0]);
 	const availability = $derived(
 		days.flatMap(({ weekday }) => {
 			const minutes = dailyMinutes[weekday];
@@ -40,7 +69,7 @@
 		typeof weeklyMinutes === 'number' &&
 			Number.isInteger(weeklyMinutes) &&
 			weeklyMinutes >= 1 &&
-			weeklyMinutes <= 360 &&
+			weeklyMinutes <= weeklyCeiling &&
 			availability.every(
 				({ minutes }) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
 			)
@@ -82,12 +111,12 @@
 			const id = `cycling:${startDate}:${goalDate}:${encodeURIComponent(goalName)}`;
 			const result = await create({
 				id,
-				goal: { id: `${id}-goal`, name: goalName, date: goalDate, priority: 'B' },
+				goal: { id: `${id}-goal`, name: goalName, date: goalDate, priority },
 				startDate,
 				availability,
 				weeklyMinutes: Number(data.get('weeklyMinutes')),
-				volumeTier: 'low',
-				periodization: 'linear',
+				volumeTier,
+				periodization,
 				evidence: {
 					asOf: null,
 					sufficiency: 'missing',
@@ -118,16 +147,44 @@
 		<label>Start date (UTC) <input name="startDate" type="date" required /></label>
 		<label>Goal date (UTC) <input name="goalDate" type="date" required /></label>
 		<label>
+			Goal priority
+			<select name="goalPriority" bind:value={priority}>
+				{#each priorityOptions as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
+			Volume tier
+			<select name="volumeTier" bind:value={volumeTier}>
+				{#each tierOptions as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
+			Periodization
+			<select name="periodization" bind:value={periodization}>
+				{#each periodizationOptions as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
 			Weekly riding limit (minutes)
 			<input
 				name="weeklyMinutes"
 				type="number"
 				min="1"
-				max="360"
+				max={weeklyCeiling}
 				bind:value={weeklyMinutes}
 				required
 			/>
 		</label>
+		<p>
+			The tier and your weekly limit are ceilings, not quotas; days without a fitting whole workout
+			stay empty.
+		</p>
 	</fieldset>
 	<fieldset disabled={saving} aria-describedby="available-hint">
 		<legend>Available minutes by day</legend>
@@ -166,6 +223,12 @@
 				<p>
 					Your saved rides average {recentMinutes} minutes per week over the last four weeks, at or above
 					your riding limit. This does not establish readiness or goal feasibility.
+				</p>
+			{/if}
+			{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
+				<p>
+					Your weekly limit is below the {volumeTier} tier's {tierFloor}-minute minimum; the plan
+					will not promise the goal is achievable.
 				</p>
 			{/if}
 		{:else if capacity}

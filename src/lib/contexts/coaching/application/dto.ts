@@ -10,6 +10,11 @@ export type {
 	Plan as PlanDto,
 	PlanningEvidence
 } from '../domain/model';
+/**
+ * Weekly minute ranges per volume tier. Re-exported for the create form's limits;
+ * both ends are ceilings and honesty floors in the planner, not quotas.
+ */
+export { VOLUME_TIERS } from '../domain/services/season-planner';
 
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{

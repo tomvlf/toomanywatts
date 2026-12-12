@@ -17,7 +17,8 @@ import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './spo
 
 // Weekly minutes: falling below the first value calls for an explanation;
 // the second is a ceiling even if the calendar could hold more.
-const VOLUME_TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] } as const;
+/** Weekly minute ranges per tier; both ends are ceilings and floors for honesty notes, not quotas. */
+export const VOLUME_TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] } as const;
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 /** Require usable durations and FTP values wherever the caller supplies them. */

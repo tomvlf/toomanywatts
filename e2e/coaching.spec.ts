@@ -390,6 +390,49 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
+/** The tier, periodization and priority selects must reach the planner, not just the markup. */
+test('creates a plan with the selected volume tier, periodization and goal priority', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+
+	await page.getByLabel('Goal name').fill('Priority fondo');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
+	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
+	await page.getByLabel('Goal priority').selectOption('A');
+	await page.getByLabel('Volume tier').selectOption('medium');
+	await page.getByLabel('Periodization').selectOption('block');
+	await page.getByLabel('Weekly riding limit (minutes)').fill('500');
+	await page.getByLabel('Monday').fill('250');
+	await page.getByLabel('Thursday').fill('250');
+	await expect(page.getByText(/500 minutes available per week/)).toBeVisible();
+	await expect(page.getByText(/below the medium tier/)).toHaveCount(0);
+
+	const worker = page.waitForEvent('worker', (item) =>
+		item.url().includes('season-planner.worker')
+	);
+	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await worker;
+	await expect(page.getByRole('heading', { name: 'Priority fondo' })).toBeVisible();
+	// The medium tier lets the cap follow the requested 500 minutes instead of the low-tier 360.
+	await expect(
+		page.getByText('Weekly volume is capped at 500 minutes by requested volume, tier and availability.')
+	).toBeVisible();
+	await expect(page.getByText('block phase template')).toBeVisible();
+	// Priority A starts the taper fourteen days before the goal, a week earlier than B.
+	await expect(
+		page
+			.getByRole('region', { name: 'Week 2027-02-15 to 2027-02-21' })
+			.getByText('taper', { exact: true })
+	).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
 test('previews bounded ramp steps without requiring a plan or saving settings', async ({
 	page
 }) => {

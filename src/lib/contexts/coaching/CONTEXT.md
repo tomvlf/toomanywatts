@@ -38,8 +38,11 @@ No workout steps or foreign aggregates are stored in a plan.
   an in-memory fake. Browser composition binds the local repository and
   Workouts catalog and creates a one-shot worker only when generation is requested.
 - When no plan is saved, `/coach` accepts a cycling goal, UTC start and goal
-  dates, a weekly limit in minutes and daily availability. This first flow
-  uses linear periodization, the low volume tier and goal priority B.
+  dates, a weekly limit in minutes and daily availability, plus explicit
+  goal priority (A/B/C), volume tier (low/medium/high) and periodization
+  (linear, block, reverse-linear, polarized, pyramidal) choices with
+  conservative defaults. The weekly limit is capped by the selected tier's
+  ceiling, and the form states when it falls below the tier's minimum.
   The form's evidence is a no-history placeholder: composition reads the
   athlete's current saved history through the public Analysis query when the
   request is submitted and replaces it, so a stale page cannot plant outdated
