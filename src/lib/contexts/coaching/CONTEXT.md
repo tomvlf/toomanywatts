@@ -217,8 +217,12 @@ No workout steps or foreign aggregates are stored in a plan.
   unknown. This preview is advisory: it does not promise whole workouts will
   fit or change the planner's limits.
 - This is a read-only calculation: no writes, events, clock or network.
-  Any future browser integration must run power-series computation off the
-  main thread.
+- Saved cycling activities offer a read-only FTP preview for an explicitly
+  selected 8- or 20-minute test. Coaching uses Analysis's stored continuous
+  power average, not sensor samples. Older rides may lack the 8-minute
+  summary; no shorter interval is substituted. Simulations and non-cycling
+  activities are excluded. The preview cannot verify that the effort was
+  maximal and does not update FTP, targets or plans.
 
 ### Deferred integration
 

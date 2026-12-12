@@ -262,6 +262,50 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 	await expect(steps).toHaveCount(0);
 });
 
+test('previews FTP only for an explicitly selected test effort on a saved ride', async ({ page }) => {
+	await page.goto('/activity/test-effort');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		const ride = {
+			id: 'test-effort',
+			sport: 'ride',
+			performance: {
+				tss: null,
+				loadMethod: 'none',
+				powerCurve: [{ seconds: 600, value: 280 }, { seconds: 1200, value: 240 }]
+			}
+		};
+		recordings.put(ride);
+		recordings.put({ ...ride, id: 'simulated-effort', simulated: true });
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await page.getByText('Estimate FTP from this ride', { exact: true }).click();
+	const effort = page.getByRole('combobox', { name: 'Test effort', exact: true });
+	await expect(effort).toHaveValue('');
+	await expect(page.getByText('Estimated FTP:', { exact: false })).toHaveCount(0);
+	await effort.selectOption('twenty-minute');
+	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Estimated FTP:' })).toContainText('228 W');
+	await effort.selectOption('eight-minute');
+	await page.getByRole('button', { name: 'Preview FTP estimate' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'FTP estimate:' })).toContainText('--');
+	await page.goto('/activity/simulated-effort');
+	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
+	await expect(page.getByText('Estimate FTP from this ride', { exact: true })).toHaveCount(0);
+});
+
 test('records the recommended session and shows completion with its review after reload', async ({
 	page
 }) => {

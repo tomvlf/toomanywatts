@@ -15,6 +15,8 @@ export type PowerEffort = Readonly<{
 	powerWatts: ReadonlyArray<number | null>;
 }>;
 
+export type SteadyFtpMethod = 'eight-minute' | 'twenty-minute';
+
 /** A preview requires an explicit watt ceiling independent of the known reference FTP. */
 export type RampProtocolInput = Readonly<{
 	variant: 'ramp' | 'ramp-lite';
@@ -39,7 +41,7 @@ const positive = (value: number): boolean => Number.isFinite(value) && value > 0
 export function estimateFtp(effort: PowerEffort | null) {
 	if (effort === null) return ok(null);
 	if (!Object.hasOwn(FTP_METHODS, effort.method)) return err('Unknown FTP estimation method.');
-	const { seconds, factor } = FTP_METHODS[effort.method];
+	const { seconds } = FTP_METHODS[effort.method];
 	let sum = 0;
 	let consecutive = 0;
 	let best = 0;
@@ -61,9 +63,18 @@ export function estimateFtp(effort: PowerEffort | null) {
 		if (!Number.isFinite(sum)) return err('Power samples exceed the supported numerical range.');
 		if (consecutive >= seconds) best = Math.max(best, sum);
 	}
-	const bestMeanWatts = best / seconds;
+	return estimateFtpFromMean(effort.method, best / seconds);
+}
+
+/** Scale a continuous mean already measured by a trusted power analysis. */
+export function estimateFtpFromMean(method: PowerEffort['method'], bestMeanWatts: number | null) {
+	if (!Object.hasOwn(FTP_METHODS, method)) return err('Unknown FTP estimation method.');
+	if (bestMeanWatts === null) return ok(null);
+	if (!Number.isFinite(bestMeanWatts) || bestMeanWatts < 0)
+		return err('Saved mean power must be finite non-negative watts.');
+	const { seconds, factor } = FTP_METHODS[method];
 	const watts = Math.round(bestMeanWatts * factor);
-	return ok(watts > 0 ? { watts, bestMeanWatts, seconds, factor, method: effort.method } : null);
+	return ok(watts > 0 ? { watts, bestMeanWatts, seconds, factor, method } : null);
 }
 
 type RampStep = Readonly<{

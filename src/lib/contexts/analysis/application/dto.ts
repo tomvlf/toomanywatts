@@ -19,6 +19,12 @@ export type RecordingReviewDto = Readonly<{
 	tss: number | null;
 }>;
 
+/** Best uninterrupted mean power for each supported steady-effort duration. */
+export type SavedPowerEffortsDto = Readonly<{
+	eightMinuteWatts: number | null;
+	twentyMinuteWatts: number | null;
+}>;
+
 /** Adaptation also needs timing, zone exposure and perceived effort, but not the GPS trace. */
 export type CoachingAdaptationRecordingDto = Readonly<{
 	sport?: SportId;

@@ -132,7 +132,10 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	// Average speed before converting to seconds/km. Averaging reciprocal paces would
 	// over-weight slow seconds and make a measured standstill impossible to represent.
 	const values = samples.map((s) => (pace ? s.speedMps : s.power));
-	const curve = [1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600].flatMap((seconds) => {
+	const durations = [
+		1, 5, 15, 30, 60, 120, 300, ...(sport.id === defaultSport ? [480] : []), 600, 1200, 1800, 3600
+	];
+	const curve = durations.flatMap((seconds) => {
 		if (seconds > samples.length) return [];
 		const best = windows(samples, values, seconds).reduce((a, b) => Math.max(a, b), -Infinity);
 		return best < 0 || (pace && !best) ? [] : [{ seconds, value: pace ? 1000 / best : best }];

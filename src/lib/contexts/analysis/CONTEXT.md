@@ -26,6 +26,9 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   worker stores a compact lower bound of observed seconds above 105% FTP and
   their timestamp bounds. Missing power and gaps do not add time. Coaching
   receives the summary, not raw samples; simulations are excluded.
+- The activity FTP preview reads only the saved 8- and 20-minute best mean
+  power summaries from the worker. A missing duration stays null; no samples
+  are rescanned. Non-cycling activities and simulations are excluded.
 - Events: FitnessUpdated
 - Use cases (including planned): ComputePerformance AnalyzeTerrain
 - Ports: RecordingRepository
