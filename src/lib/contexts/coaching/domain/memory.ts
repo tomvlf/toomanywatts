@@ -4,9 +4,11 @@ import type {
 	CoachDecisionAuditEntry,
 	Plan,
 	PlanGeneratedAuditEntry,
+	RecordingSummary,
+	SessionReviewAuditEntry,
 	WorkoutReference
 } from './model';
-import type { PlanRepository, WorkoutCatalog } from './ports';
+import type { PlanRepository, RecordingReader, WorkoutCatalog } from './ports';
 
 export class MemoryPlanRepository implements PlanRepository {
 	private plans = new Map<ID, Plan>();
@@ -33,10 +35,23 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	async recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>> {
+		if (!this.plans.has(audit.planId)) return err(`Plan ${audit.planId} does not exist.`);
+		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		this.audit.push(structuredClone(audit));
+		return ok(true);
+	}
+
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));
 	}
 }
+
+export const memoryRecordingReader = (items: readonly RecordingSummary[]): RecordingReader => ({
+	async get(id) {
+		return ok(structuredClone(items.find((recording) => recording.id === id) ?? null));
+	}
+});
 
 export const memoryWorkoutCatalog = (items: readonly WorkoutReference[]): WorkoutCatalog => ({
 	async list() {

@@ -1,0 +1,221 @@
+import { expect, it, vi } from 'vitest';
+import { EventBus } from '$lib/shared-kernel/events';
+import { err, fixedClock } from '$lib/shared-kernel/types';
+import {
+	MemoryPlanRepository,
+	memoryRecordingReader,
+	memoryWorkoutCatalog
+} from '../../domain/memory';
+import type { GeneratePlanInput, Plan } from '../../domain/model';
+import { GeneratePlan } from './GeneratePlan';
+import { ReviewSession } from './ReviewSession';
+
+const input: GeneratePlanInput = {
+	id: 'plan',
+	startDate: '2026-01-01',
+	goal: { id: 'goal', name: 'Fondo', date: '2026-03-01', priority: 'A' },
+	availability: [
+		{ weekday: 2, minutes: 60 },
+		{ weekday: 4, minutes: 60 },
+		{ weekday: 6, minutes: 60 }
+	],
+	weeklyMinutes: 240,
+	volumeTier: 'low',
+	periodization: 'linear',
+	evidence: {
+		asOf: null,
+		sufficiency: 'missing',
+		ftpWatts: null,
+		recentWeeklyMinutes: null,
+		recentWeeklyTss: null,
+		longestSessionMinutes: null
+	}
+};
+const catalog = memoryWorkoutCatalog([
+	{ id: 'endurance', minutes: 30, intensity: 'easy', estimatedTss: null }
+]);
+const clock = fixedClock(Date.parse('2026-01-01T10:00:00Z'));
+
+async function seedPlan(repo: MemoryPlanRepository): Promise<Plan> {
+	const result = await GeneratePlan(repo, catalog, clock, new EventBus())(input);
+	if (!result.ok) throw Error(result.error);
+	return result.value;
+}
+
+it('reviews only the explicitly matched planned session, preserves null TSS and audits before emitting', async () => {
+	const repo = new MemoryPlanRepository();
+	const plan = await seedPlan(repo);
+	const plannedSession = plan.weeks
+		.flatMap((week) => week.sessions)
+		.find((item) => item.date === '2026-01-01');
+	expect(plannedSession).toBeDefined();
+	if (!plannedSession) return;
+
+	const bus = new EventBus();
+	const errors = vi.fn();
+	let auditSaved = false;
+	const recordReview = repo.recordSessionReview.bind(repo);
+	vi.spyOn(repo, 'recordSessionReview').mockImplementation(async (audit) => {
+		const result = await recordReview(audit);
+		auditSaved = result.ok;
+		return result;
+	});
+	const reviewed = new Promise<{ auditId: string; recordingId: string }>((resolve) => {
+		bus.on('SessionReviewed', (event) => {
+			expect(auditSaved).toBe(true);
+			resolve(event);
+		});
+	});
+	ReviewSession(
+		repo,
+		memoryRecordingReader([{ id: 'recording', durationMinutes: 35, tss: null }]),
+		clock,
+		bus,
+		errors
+	);
+
+	bus.emit('SessionSaved', {
+		id: 'recording',
+		planId: plan.id,
+		plannedSessionId: plannedSession.id
+	});
+	const event = await reviewed;
+	expect(event.recordingId).toBe('recording');
+	expect(event.auditId).toContain(plannedSession.id);
+	expect(errors).not.toHaveBeenCalled();
+
+	const audit = await repo.listAudit(plan.id);
+	const review = audit.ok
+		? audit.value.find((entry) => entry.kind === 'session-reviewed')
+		: undefined;
+	expect(review).toMatchObject({
+		recordingId: 'recording',
+		plannedSessionId: plannedSession.id,
+		plannedMinutes: plannedSession.minutes,
+		actualMinutes: 35,
+		minutesDelta: 35 - plannedSession.minutes,
+		plannedTss: null,
+		actualTss: null,
+		tssDelta: null,
+		confidence: 'low'
+	});
+	expect(review?.explanation).toContain('missing load is not treated as zero');
+});
+
+it('records a matched TSS comparison and emits only once for duplicate saved events', async () => {
+	const supportedInput: GeneratePlanInput = {
+		...input,
+		evidence: {
+			asOf: '2026-01-01',
+			sufficiency: 'supported',
+			ftpWatts: 200,
+			recentWeeklyMinutes: 300,
+			recentWeeklyTss: 200,
+			longestSessionMinutes: 90
+		}
+	};
+	const supportedCatalog = memoryWorkoutCatalog([
+		{ id: 'endurance', minutes: 30, intensity: 'easy', estimatedTss: 40 }
+	]);
+	const repo = new MemoryPlanRepository();
+	const generated = await GeneratePlan(
+		repo,
+		supportedCatalog,
+		clock,
+		new EventBus()
+	)(supportedInput);
+	if (!generated.ok) throw Error(generated.error);
+	const plannedSession = generated.value.weeks.flatMap((week) => week.sessions)[0];
+	if (!plannedSession) return;
+	const plannedTss = plannedSession.estimatedTss;
+	expect(plannedTss).not.toBeNull();
+	if (plannedTss === null) return;
+
+	const bus = new EventBus();
+	const errors = vi.fn();
+	const emitted = vi.fn();
+	bus.on('SessionReviewed', emitted);
+	const recordings = memoryRecordingReader([{ id: 'recording', durationMinutes: 30, tss: 45 }]);
+	vi.spyOn(recordings, 'get');
+	ReviewSession(repo, recordings, clock, bus, errors);
+	const event = {
+		id: 'recording',
+		planId: generated.value.id,
+		plannedSessionId: plannedSession.id
+	};
+	bus.emit('SessionSaved', event);
+	await vi.waitFor(() => expect(emitted).toHaveBeenCalledOnce());
+	bus.emit('SessionSaved', event);
+	await vi.waitFor(() => expect(recordings.get).toHaveBeenCalledTimes(2));
+
+	expect(errors).not.toHaveBeenCalled();
+	const audit = await repo.listAudit(generated.value.id);
+	const reviews = audit.ok ? audit.value.filter((entry) => entry.kind === 'session-reviewed') : [];
+	expect(reviews).toHaveLength(1);
+	expect(reviews[0]).toMatchObject({
+		plannedTss: plannedSession.estimatedTss,
+		actualTss: 45,
+		tssDelta: 45 - plannedTss,
+		confidence: 'medium'
+	});
+});
+
+it('ignores unplanned rides but reports incomplete association and read failures', async () => {
+	const repo = new MemoryPlanRepository();
+	const plan = await seedPlan(repo);
+	const bus = new EventBus();
+	const errors: string[] = [];
+	const read = vi.fn(async () => err('offline'));
+	ReviewSession(repo, { get: read }, clock, bus, (message) => errors.push(message));
+	bus.emit('SessionSaved', { id: 'unplanned-recording' });
+	await vi.waitFor(() => expect(read).not.toHaveBeenCalled());
+	expect(errors).toHaveLength(0);
+
+	bus.emit('SessionSaved', { id: 'recording', planId: plan.id });
+	await vi.waitFor(() => expect(errors).toHaveLength(1));
+	expect(errors[0]).toContain('both planId and plannedSessionId');
+
+	const plannedSession = plan.weeks.flatMap((week) => week.sessions)[0];
+	if (!plannedSession) throw Error('Expected seeded planned session');
+	bus.emit('SessionSaved', {
+		id: 'recording',
+		planId: plan.id,
+		plannedSessionId: plannedSession.id
+	});
+	await vi.waitFor(() => expect(errors).toHaveLength(2));
+	expect(errors[1]).toContain('Cannot read saved recording recording: offline');
+});
+
+it('surfaces missing plans and invalid recording measurements without emitting a review', async () => {
+	const repo = new MemoryPlanRepository();
+	const plan = await seedPlan(repo);
+	const plannedSession = plan.weeks.flatMap((week) => week.sessions)[0];
+	if (!plannedSession) throw Error('Expected seeded planned session');
+	const bus = new EventBus();
+	const errors: string[] = [];
+	const emitted = vi.fn();
+	bus.on('SessionReviewed', emitted);
+	ReviewSession(
+		repo,
+		memoryRecordingReader([{ id: 'recording', durationMinutes: -1, tss: null }]),
+		clock,
+		bus,
+		(message) => errors.push(message)
+	);
+
+	bus.emit('SessionSaved', {
+		id: 'recording',
+		planId: 'missing-plan',
+		plannedSessionId: plannedSession.id
+	});
+	await vi.waitFor(() => expect(errors).toHaveLength(1));
+	expect(errors[0]).toContain('Plan missing-plan was not found');
+	bus.emit('SessionSaved', {
+		id: 'recording',
+		planId: plan.id,
+		plannedSessionId: plannedSession.id
+	});
+	await vi.waitFor(() => expect(errors).toHaveLength(2));
+	expect(errors[1]).toContain('finite, non-negative measurements');
+	expect(emitted).not.toHaveBeenCalled();
+});

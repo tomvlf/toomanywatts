@@ -4,6 +4,9 @@
 
 RideSession: indoor ERG or outdoor GPS via LocationGateway with live map. Timer worker and recovery checkpoints. SessionSaved may reference a track ID.
 
+- `SessionSaved` may include both `planId` and `plannedSessionId` when the ride
+  was explicitly started from a planned session. Unplanned rides omit both;
+  the save-event producer is not implemented in this scaffold.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession
 - Ports: ClockPort

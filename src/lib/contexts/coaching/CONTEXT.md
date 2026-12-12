@@ -74,21 +74,39 @@ No workout steps or foreign aggregates are stored in a plan.
 - Invalid clock values, missing plans and repository failures return explicit
   errors. A rest day is explained and never filled with make-up work.
 
+### Implemented use case: ReviewSession
+
+- Subscribes to `SessionSaved` and reviews only rides carrying an explicit
+  `planId` and `plannedSessionId`. Unplanned rides are ignored; incomplete
+  associations and missing data are reported through the injected error
+  handler.
+- Reads recording duration and TSS only through the `RecordingReader` port,
+  backed by an Analysis application DTO/query contract. Missing duration/TSS
+  remains null and lowers confidence; actual-minus-planned differences are
+  recorded without changing the plan.
+- Each matched recording is audited once. `SessionReviewed` is emitted only
+  after audit persistence succeeds. The concrete Analysis query and Riding
+  `SessionSaved` producer still need their own implementations.
+
 ### Deferred integration and later use cases
 
-This branch implements **GeneratePlan and GetTodaysSession only**.
-`ReviewSession`, `AdaptAfterMissedSessions` and `EstimateCapacity`, the
-planned/actual loop and the seven domestique guardrails belong to subsequent
+This branch implements **GeneratePlan, GetTodaysSession and ReviewSession**.
+`AdaptAfterMissedSessions` and `EstimateCapacity`, the planned/actual loop and
+the seven domestique guardrails belong to subsequent
 use-case branches. No SessionSaved/FitnessUpdated subscription is registered in
-this branch.
+the production composition; ReviewSession exposes the subscription for a
+future local registration.
 
 Strict editing scope prevents changing `/coach`, the shared composition root,
-analysis DTOs/queries, persistence ports/schema/migrations, the shared glossary
-or coverage floors. Therefore:
+persistence ports/schema/migrations, the shared glossary or coverage floors.
+The ReviewSession branch adds only the public Analysis DTO/query and Riding
+event fields needed to carry explicit plan association and read actual duration
+and TSS; concrete producers and query implementation remain pending. Therefore:
 
-- Production repository/catalog bindings and a read-only analysis adapter are
-  pending; the analysis DTO/query is currently only a scaffold. Never call a
-  foreign use case or use a sibling's internals to bypass it.
+- Production repository/catalog bindings and the concrete read-only analysis
+  query are pending. The ReviewSession ACL consumes only the public application
+  query contract; never call a foreign use case or use a sibling's internals to
+  bypass it.
 - Persist plans in `coaching.plan` and audits in `coaching.audit` in the single
   `tmw` database once a coordinated persistence PR supplies an atomic storage
   port and an appended `coaching-NNN` migration. No second database or

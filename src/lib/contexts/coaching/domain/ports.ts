@@ -4,6 +4,8 @@ import type {
 	CoachDecisionAuditEntry,
 	Plan,
 	PlanGeneratedAuditEntry,
+	RecordingSummary,
+	SessionReviewAuditEntry,
 	WorkoutReference
 } from './model';
 
@@ -16,7 +18,13 @@ export interface PlanRepository {
 	saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>>;
 	/** Add a deterministic decision audit once; return false when it already exists. */
 	recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>>;
+	/** Add a matched session review once; return false when it already exists. */
+	recordSessionReview(audit: SessionReviewAuditEntry): Promise<Result<boolean>>;
 	listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>>;
+}
+
+export interface RecordingReader {
+	get(id: ID): Promise<Result<RecordingSummary | null>>;
 }
 
 export interface WorkoutCatalog {

@@ -4,6 +4,9 @@
 
 Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap, climbs, segments only with track). One repository; independent workers; no sibling internals.
 
+- Public coaching read DTO contract: recording ID, duration minutes and TSS;
+  duration and TSS remain null when unavailable. The concrete query and stored
+  metrics are not implemented in this scaffold.
 - Events: FitnessUpdated
 - Use cases (including planned): ComputePerformance AnalyzeTerrain
 - Ports: RecordingRepository

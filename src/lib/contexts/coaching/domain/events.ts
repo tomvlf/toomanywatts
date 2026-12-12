@@ -4,5 +4,12 @@ declare module '$lib/shared-kernel/events' {
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
 		PlanAdapted: { id: ID };
 		CoachDecisionMade: { id: ID; planId: ID; revision: number; date: string; auditId: ID };
+		SessionReviewed: {
+			id: ID;
+			planId: ID;
+			plannedSessionId: ID;
+			recordingId: ID;
+			auditId: ID;
+		};
 	}
 }

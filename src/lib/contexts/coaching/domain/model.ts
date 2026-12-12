@@ -87,6 +87,29 @@ export type CoachDecision = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+export type RecordingSummary = Readonly<{
+	id: ID;
+	durationMinutes: number | null;
+	tss: number | null;
+}>;
+
+export type SessionReview = Readonly<{
+	id: ID;
+	planId: ID;
+	plannedSessionId: ID;
+	recordingId: ID;
+	at: number;
+	plannedMinutes: number;
+	actualMinutes: number | null;
+	minutesDelta: number | null;
+	plannedTss: number | null;
+	actualTss: number | null;
+	tssDelta: number | null;
+	explanation: string;
+	confidence: Plan['confidence'];
+	appliedRules: readonly AppliedRule[];
+}>;
+
 type AuditEntryBase = Readonly<{
 	id: ID;
 	planId: ID;
@@ -98,4 +121,6 @@ type AuditEntryBase = Readonly<{
 
 export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
 export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
-export type AuditEntry = PlanGeneratedAuditEntry | CoachDecisionAuditEntry;
+export type SessionReviewAuditEntry = SessionReview & Readonly<{ kind: 'session-reviewed' }>;
+export type AuditEntry =
+	PlanGeneratedAuditEntry | CoachDecisionAuditEntry | SessionReviewAuditEntry;
