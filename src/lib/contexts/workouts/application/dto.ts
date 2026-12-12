@@ -10,6 +10,15 @@ export type WorkoutDto = Workout & {
 	readonly targets: readonly string[];
 };
 
+/** Safe catalog facts for Coaching; steps stay private and unsupported load estimates stay null. */
+export type WorkoutCatalogItemDto = Readonly<{
+	id: Workout['id'];
+	sport: Workout['sport'];
+	minutes: number;
+	trainingIntensity: 'easy' | 'hard' | null;
+	estimatedTss: null;
+}>;
+
 /**
  * Give the library, detail page and save response the same duration and target labels.
  * Keep original sport IDs and intervals intact so displaying legacy records is not a migration.

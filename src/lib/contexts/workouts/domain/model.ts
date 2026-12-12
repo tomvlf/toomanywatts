@@ -16,9 +16,15 @@ export type Workout = Readonly<{
 	name: string;
 	sport: SportId;
 	steps: readonly WorkoutStep[];
+	/**
+	 * Optional author classification. The catalog may supply canonical built-in metadata by ID;
+	 * classification is never inferred from workout steps.
+	 */
+	trainingIntensity?: 'easy' | 'hard' | null;
 }>;
 // The repository seeds by ID, never by translated name. Keep these historical identifiers
 // and sport spellings stable so a new installation and an upgraded library share links.
+// Only explicitly classified workouts enter Coaching's intensity-filtered catalog.
 export const builtins: readonly Workout[] = [
 	{
 		id: 'cadence',
@@ -37,6 +43,8 @@ export const builtins: readonly Workout[] = [
 		id: 'endurance',
 		name: 'Steady endurance',
 		sport: 'Ride',
+		// This authored endurance prescription is explicitly easy; the catalog never infers it from steps.
+		trainingIntensity: 'easy',
 		steps: [
 			{ minutes: 10, percent: 50 },
 			{ minutes: 40, percent: 70 },
