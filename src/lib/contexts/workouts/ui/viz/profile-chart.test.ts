@@ -42,6 +42,8 @@ const ride: WorkoutProfileDto = {
 			phase: 'main',
 			from: sample(0, 50).target,
 			to: sample(0, 50).target,
+			fromValue: 50,
+			toValue: 50,
 			zone: 1
 		},
 		{
@@ -50,6 +52,8 @@ const ride: WorkoutProfileDto = {
 			phase: 'main',
 			from: sample(0, 100).target,
 			to: sample(0, 100).target,
+			fromValue: 100,
+			toValue: 100,
 			zone: 4
 		}
 	],
