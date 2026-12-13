@@ -330,3 +330,24 @@ test('dated thresholds entered in Settings prefill the cockpit and can be remove
 	await page.goto('/player');
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
+
+test('an imported activity is analyzed in the background and its page reads the stored result', async ({
+	page
+}) => {
+	await page.goto('/settings');
+	const fit = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	await page.getByLabel('Strava export or activity file').setInputFiles({
+		name: 'morning_ride.fit',
+		mimeType: 'application/octet-stream',
+		buffer: fit
+	});
+	await expect(page.getByText('1 imported')).toBeVisible();
+	const status = page.getByRole('region', { name: 'Activity analysis' });
+	await expect(status.getByText('All stored activities are analyzed.')).toBeVisible();
+	await page.getByRole('link', { name: 'View imported activities' }).click();
+	await page.getByRole('link', { name: /2026/ }).click();
+	await expect(page.getByRole('heading', { name: 'Power curve' })).toBeVisible();
+	// The 1 s best effort exists only after the worker analyzed the stored samples.
+	await expect(page.locator('main')).toContainText('180 W');
+	await expect(page.getByText('Analysis pending')).toHaveCount(0);
+});

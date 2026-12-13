@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
-import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
+import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 import type { ThresholdEntry } from './thresholds';
+import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+export type { AnalysisJob } from './jobs';
 export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 /** Cache id builder shared with the storage adapter, so keys can never drift. */
 export { heatmapCacheId } from './terrain/heatmap';
@@ -134,4 +136,22 @@ export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 	save(entry: ThresholdEntry): Promise<Result<void>>;
 	/** Delete one entry; false means no such entry exists. */
 	remove(id: ID): Promise<Result<boolean>>;
+}
+
+/** Background analysis bookkeeping: one job per stored recording and track. */
+export interface AnalysisJobRepository {
+	list(): Promise<Result<AnalysisJob[]>>;
+	/** Keys only, never samples or points, of what analysis covers. */
+	sources(): Promise<Result<AnalysisSources>>;
+	/** Write and delete jobs in one transaction. */
+	apply(changes: JobChanges): Promise<Result<void>>;
+}
+
+export interface RecordingAnalysisWriter {
+	/**
+	 * Store one recording's analysis and its finished job in one transaction, so a
+	 * crash never leaves a result without its job or the reverse. False means the
+	 * recording is gone; its job is then deleted.
+	 */
+	save(recordingId: ID, analysis: RecordingAnalysis, job: AnalysisJob): Promise<Result<boolean>>;
 }

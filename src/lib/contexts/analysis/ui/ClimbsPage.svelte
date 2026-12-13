@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { application, outdoor } from '$lib/composition';
+	import { application, bus, outdoor } from '$lib/composition';
 	import { readTrackProfile } from '../application/queries/track-profile';
 	import type { SegmentSummary, StoredClimb } from '../application/dto';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
@@ -16,9 +16,9 @@
 	/**
 	 * The climbs page: one saved track's grade-coloured profile, its detected climbs in a
 	 * sortable table and on the offline map, recurring segments with local history, and a
-	 * CSV export. Saved tracks that were never analyzed get their analysis on this visit;
-	 * the pipeline is idempotent, so re-analysis never double-counts a ride. The route
-	 * passes opt-in map tiles; without them the map stays the offline grid.
+	 * CSV export. Terrain comes from the background analysis; this page only reads stored
+	 * results and says when analysis is still running, then reloads once it finishes. The
+	 * route passes opt-in map tiles; without them the map stays the offline grid.
 	 */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 	let tracks = $state<Track[]>([]);
@@ -28,6 +28,8 @@
 	let error = $state('');
 	let status = $state('Loading climbs...');
 	let exporting = $state(false);
+	/** Background jobs still waiting, so a short list is not mistaken for complete. */
+	let pendingAnalysis = $state(0);
 
 	let selected = $derived(tracks.find((track) => track.id === selectedId) ?? null);
 	let selectedClimbs = $derived(climbs.filter((climb) => climb.trackId === selectedId));
@@ -45,17 +47,8 @@
 			const saved = (await (await outdoor()).listTracks())
 				.filter((track) => track.status === 'saved')
 				.sort((a, b) => b.startedAt - a.startedAt);
-			for (const track of saved) {
-				const found = await app.readClimbs({ trackId: track.id });
-				if (!found.ok) {
-					error = found.error;
-					continue;
-				}
-				if (found.value.length === 0) {
-					const analyzed = await app.analyzeTerrain(track.id);
-					if (!analyzed.ok) error = analyzed.error;
-				}
-			}
+			const queued = await app.analysisStatus();
+			pendingAnalysis = queued.ok ? queued.value.pending : 0;
 			const allClimbs = await app.readClimbs();
 			const allSegments = await app.readSegments();
 			if (!allClimbs.ok) error = allClimbs.error;
@@ -106,11 +99,24 @@
 		}
 	}
 
-	onMount(load);
+	onMount(() => {
+		void load();
+		// Reload once a background run finishes, so new climbs appear without a revisit.
+		return bus.on('AnalysisQueueDrained', ({ analyzed }) => {
+			if (analyzed) void load();
+		});
+	});
 </script>
 
 <h1>Climbs</h1>
 {#if status}<p role="status">{status}</p>{/if}
+{#if pendingAnalysis && !status}
+	<p role="status">
+		Analyzing {pendingAnalysis}
+		{pendingAnalysis === 1 ? 'activity' : 'activities'} in the background. Climbs and segments appear
+		here when it finishes.
+	</p>
+{/if}
 {#if error}<p role="alert">{error}</p>{/if}
 {#if tracks.length === 0 && !status}
 	<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import { sportId, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
+import type {
+	AnalysisMarker,
+	Performance,
+	PerformanceInput,
+	Recording,
+	RecordingAnalysis,
+	Thresholds
+} from '../../../domain/model';
+import type {
+	RecordingAnalysisWriter,
+	RecordingRepository,
+	ThresholdHistoryRepository
+} from '../../../domain/ports';
+import { ANALYSIS_VERSION, finishedPerformanceJob } from '../../../domain/jobs';
+import { resolveThresholds } from '../../../domain/thresholds';
+
+/** Runs the pure performance analysis off the main thread. */
+export type PerformanceCompute = (input: PerformanceInput) => Promise<Result<Performance>>;
+
+/**
+ * Analysis stored a new result, only marked a recording without samples as analyzed
+ * (its stored summary is unchanged), or found the recording gone.
+ */
+export type AnalyzeOutcome = 'analyzed' | 'unchanged' | 'missing';
+
+/** Thresholds typed for the session win; only a session without any uses the history. */
+function hasSessionThresholds(recording: Recording) {
+	return Object.values(recording.thresholds ?? {}).some((value) => value !== undefined);
+}
+
+/** The recording fields that mirror one performance result; unknown zones stay null. */
+export function recordingFields(performance: Performance): Omit<RecordingAnalysis, 'analysis'> {
+	const zones = performance.zoneMinutes;
+	return {
+		performance,
+		tss: performance.tss,
+		loadMethod: performance.loadMethod,
+		zoneMinutesTotal: zones?.total ?? null,
+		z1z2Minutes: zones?.z1z2 ?? null,
+		z4plusMinutes: zones?.z4plus ?? null,
+		z5plusMinutes: zones?.z5plus ?? null
+	};
+}
+
+/**
+ * Analyze one stored recording and store the result with its finished job. Session
+ * thresholds typed in the cockpit are kept; otherwise each threshold comes from the
+ * Settings history in effect on the recording's date, and none when there is none.
+ * A recording without samples keeps its stored summary: nothing is recomputed to null.
+ */
+export function AnalyzeRecording(deps: {
+	recordings: RecordingRepository;
+	thresholds: ThresholdHistoryRepository;
+	writer: RecordingAnalysisWriter;
+	compute: PerformanceCompute;
+	clock: ClockPort;
+	registry?: SportRegistry;
+}) {
+	return async (id: ID): Promise<Result<AnalyzeOutcome>> => {
+		let recording: Recording | undefined;
+		try {
+			recording = await deps.recordings.get(id);
+		} catch (error) {
+			return err(`Cannot read the recording: ${String(error)}`);
+		}
+		if (!recording) return ok('missing');
+		const sport = sportId(recording.sport);
+		const recordedAt = recording.recordedAt ?? null;
+		let thresholds: Thresholds = {};
+		let source: AnalysisMarker['thresholdSource'] = 'none';
+		let entryIds: readonly ID[] = [];
+		if (hasSessionThresholds(recording)) {
+			thresholds = recording.thresholds!;
+			source = 'session';
+		} else if (recordedAt !== null) {
+			let history;
+			try {
+				history = await deps.thresholds.list();
+			} catch (error) {
+				return err(`Cannot read your threshold history: ${String(error)}`);
+			}
+			const resolved = resolveThresholds(history, sport, recordedAt);
+			if (resolved.sources.length) {
+				thresholds = resolved.thresholds;
+				source = 'history';
+				entryIds = resolved.sources;
+			}
+		}
+		let fields: Omit<RecordingAnalysis, 'analysis'> = {};
+		if (recording.samples?.length) {
+			let result: Result<Performance>;
+			try {
+				result = await deps.compute({
+					sport,
+					registry: deps.registry ?? SPORTS,
+					samples: recording.samples,
+					thresholds
+				});
+			} catch (error) {
+				return err(`The performance worker failed: ${String(error)}`);
+			}
+			if (!result.ok) return result;
+			fields = recordingFields(result.value);
+		}
+		const now = deps.clock.now();
+		const job = finishedPerformanceJob(id, { sport, recordedAt, thresholdSource: source }, now);
+		const analysis: AnalysisMarker = {
+			version: ANALYSIS_VERSION,
+			analyzedAt: now,
+			thresholdSource: source,
+			thresholdEntryIds: entryIds
+		};
+		const saved = await deps.writer.save(id, { ...fields, analysis }, job);
+		if (!saved.ok) return saved;
+		if (!saved.value) return ok('missing');
+		return ok(recording.samples?.length ? 'analyzed' : 'unchanged');
+	};
+}

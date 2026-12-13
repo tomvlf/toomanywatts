@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
+import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
+import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import type {
+	AnalysisJobRepository,
+	RecordingAnalysisWriter,
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
@@ -26,6 +29,14 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 	/** Give progress and adaptation queries independent snapshots of the same history. */
 	async list(): Promise<Recording[]> {
 		return structuredClone([...this.recordings.values()]);
+	}
+
+	/** Replace only the analysis fields, as the IndexedDB writer does. */
+	analyze(id: ID, analysis: RecordingAnalysis): boolean {
+		const recording = this.recordings.get(id);
+		if (!recording) return false;
+		this.recordings.set(id, structuredClone({ ...recording, ...analysis }));
+		return true;
 	}
 
 	/** Mirror the IndexedDB writer: update only session RPE and report a missing recording. */
@@ -99,4 +110,52 @@ export class MemoryThresholdHistoryRepository implements ThresholdHistoryReposit
 	async remove(id: ID): Promise<Result<boolean>> {
 		return ok(this.entries.delete(id));
 	}
+}
+
+/** In-memory jobs; sources come from the caller so tests control what is stored. */
+export class MemoryAnalysisJobRepository implements AnalysisJobRepository {
+	private jobs = new Map<ID, AnalysisJob>();
+
+	constructor(
+		private readSources: () => AnalysisSources = () => ({ performance: [], terrain: [] }),
+		jobs: readonly AnalysisJob[] = []
+	) {
+		for (const job of jobs) this.jobs.set(job.id, structuredClone(job));
+	}
+
+	async list(): Promise<Result<AnalysisJob[]>> {
+		return ok(structuredClone([...this.jobs.values()]));
+	}
+
+	async sources(): Promise<Result<AnalysisSources>> {
+		return ok(structuredClone(this.readSources()));
+	}
+
+	async apply(changes: JobChanges): Promise<Result<void>> {
+		for (const id of changes.remove) this.jobs.delete(id);
+		for (const job of changes.upsert) this.jobs.set(job.id, structuredClone(job));
+		return ok(undefined);
+	}
+
+	/** Copied rows for assertions. */
+	rows(): AnalysisJob[] {
+		return structuredClone([...this.jobs.values()]);
+	}
+}
+
+/** The writer over the in-memory recordings and jobs, with the same all-or-nothing outcome. */
+export function memoryRecordingAnalysisWriter(
+	recordings: MemoryRecordingRepository,
+	jobs: MemoryAnalysisJobRepository
+): RecordingAnalysisWriter {
+	return {
+		async save(recordingId, analysis, job) {
+			if (!recordings.analyze(recordingId, analysis)) {
+				await jobs.apply({ upsert: [], remove: [job.id] });
+				return ok(false);
+			}
+			await jobs.apply({ upsert: [job], remove: [] });
+			return ok(true);
+		}
+	};
 }

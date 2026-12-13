@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+import { ok } from '$lib/shared-kernel/types';
+import type {
+	AnalysisJobRepository,
+	RecordingAnalysisWriter
+} from '../../../analysis/domain/ports';
+import { withTrainingDB } from '../db';
+import { abortTransaction, storageError } from '../errors';
+import { withStorageWrite } from '../write-lock';
+
+/** Background analysis jobs, plus key-only reads of the recordings and tracks they cover. */
+export function analysisJobRepository(): AnalysisJobRepository {
+	return {
+		async list() {
+			try {
+				return ok(await withTrainingDB((db) => db.getAll('analysis.jobs')));
+			} catch (error) {
+				return storageError('Reading the analysis queue', error);
+			}
+		},
+		async sources() {
+			try {
+				// Keys only: listing samples or points here would defeat the queue's purpose.
+				return await withTrainingDB(async (db) => {
+					const [performance, terrain] = await Promise.all([
+						db.getAllKeys('analysis.recordings'),
+						db.getAllKeys('outdoor.tracks')
+					]);
+					return ok({ performance, terrain });
+				});
+			} catch (error) {
+				return storageError('Reading the stored activities', error);
+			}
+		},
+		async apply({ upsert, remove }) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.jobs', 'readwrite');
+						await Promise.all([
+							tx.done,
+							...remove.map((id) => tx.store.delete(id)),
+							...upsert.map((job) => tx.store.put({ ...job }))
+						]);
+					})
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Updating the analysis queue', error);
+			}
+		}
+	};
+}
+
+/** Store one recording's analysis and its finished job together, or neither. */
+export function recordingAnalysisWriter(): RecordingAnalysisWriter {
+	return {
+		async save(recordingId, analysis, job) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction(['analysis.recordings', 'analysis.jobs'], 'readwrite');
+						const update = async () => {
+							const recording = await tx.objectStore('analysis.recordings').get(recordingId);
+							if (!recording) {
+								await tx.objectStore('analysis.jobs').delete(job.id);
+								return ok(false);
+							}
+							await tx.objectStore('analysis.recordings').put({ ...recording, ...analysis });
+							await tx.objectStore('analysis.jobs').put({ ...job });
+							return ok(true);
+						};
+						const [result] = await Promise.all([
+							update().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Saving the activity analysis', error);
+			}
+		}
+	};
+}

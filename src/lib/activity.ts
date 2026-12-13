@@ -3,6 +3,7 @@ import { application, bus, devices, outdoor as outdoorApp } from './composition'
 import { err, ok, type Result } from './shared-kernel/types';
 import { SPORTS, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
 import type { LatLng } from './shared-kernel/value-objects';
+import { ANALYSIS_VERSION } from './contexts/analysis/application/dto';
 import type {
 	Observation,
 	Performance,
@@ -19,26 +20,13 @@ import { SaveSession } from './contexts/riding/application/use-cases/SaveSession
 import { rideSessionRepository } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
+import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 
 // Keep mutable capture state internal. The UI only gets snapshots and the Cockpit commands.
 type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
-const analyze: Compute = (input) =>
-	new Promise((resolve) => {
-		const worker = new Worker(
-			new URL('./contexts/analysis/infrastructure/workers/performance.worker.ts', import.meta.url),
-			{ type: 'module' }
-		);
-		/** Both a response and a worker transport failure end this worker's lifetime. */
-		const finish = (result: Result<Performance>) => {
-			worker.terminate();
-			resolve(result);
-		};
-		worker.onmessage = ({ data }: MessageEvent<Result<Performance>>) => finish(data);
-		worker.onerror = worker.onmessageerror = () => finish(err('The performance worker failed.'));
-		worker.postMessage(input);
-	});
+const analyze: Compute = performanceInWorker;
 
 /**
  * Turn stopped capture buffers into an activity the detail page can open by recording ID.
@@ -78,7 +66,16 @@ export async function saveRecorded(
 			z1z2Minutes: zoneMinutes?.z1z2 ?? null,
 			z4plusMinutes: zoneMinutes?.z4plus ?? null,
 			z5plusMinutes: zoneMinutes?.z5plus ?? null,
-			performance: result.value
+			performance: result.value,
+			// Analyzed here with the session's own thresholds; the queue adopts it as done.
+			analysis: {
+				version: ANALYSIS_VERSION,
+				analyzedAt: browserClock.now(),
+				thresholdSource: Object.values(thresholds).some((value) => value !== undefined)
+					? 'session'
+					: 'none',
+				thresholdEntryIds: []
+			}
 		};
 		const track = session.trackId
 			? {
@@ -177,6 +174,9 @@ export async function beginActivity(
 		);
 		if (!session.ok) return session;
 		const active = session.value;
+		// Background analysis holds while a ride runs; every exit path releases it.
+		bus.emit('RideStarted', { id: active.session.id });
+		cleanup.push(() => bus.emit('RideEnded', { id: active.session.id }));
 		if (simulator) {
 			const connected = await simulator.connect('simulator');
 			if (!connected.ok) return connected;

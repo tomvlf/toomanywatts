@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import {
+	ANALYSIS_VERSION,
+	MAX_ATTEMPTS,
+	failedAttempt,
+	pendingJob,
+	reconcileJobs,
+	requeueForThresholds,
+	summarizeJobs,
+	type AnalysisJob
+} from './jobs';
+
+const now = 1_000;
+const done = (targetId: string, extra: Partial<AnalysisJob> = {}): AnalysisJob => ({
+	...pendingJob('performance', targetId, 0),
+	state: 'done',
+	version: ANALYSIS_VERSION,
+	sport: 'ride',
+	recordedAt: Date.parse('2026-05-01T08:00:00Z'),
+	thresholdSource: 'history',
+	...extra
+});
+
+describe('reconcileJobs', () => {
+	it('adds a pending job for every stored recording and track without one', () => {
+		expect(reconcileJobs({ performance: ['r1'], terrain: ['t1'] }, [], now)).toEqual({
+			upsert: [pendingJob('performance', 'r1', now), pendingJob('terrain', 't1', now)],
+			remove: []
+		});
+	});
+
+	it('leaves current, pending and failed jobs alone and reruns jobs from an older version', () => {
+		const jobs = [
+			done('current'),
+			done('stale', { version: ANALYSIS_VERSION - 1 }),
+			pendingJob('performance', 'waiting', 0),
+			{ ...pendingJob('performance', 'broken', 0), state: 'failed' as const, attempts: 3 }
+		];
+		const { upsert, remove } = reconcileJobs(
+			{ performance: ['current', 'stale', 'waiting', 'broken'], terrain: [] },
+			jobs,
+			now
+		);
+		expect(upsert).toEqual([{ ...jobs[1], state: 'pending', updatedAt: now }]);
+		expect(remove).toEqual([]);
+	});
+
+	it('drops jobs whose recording or track no longer exists', () => {
+		const orphan = pendingJob('terrain', 'gone', 0);
+		expect(reconcileJobs({ performance: [], terrain: [] }, [orphan], now)).toEqual({
+			upsert: [],
+			remove: [orphan.id]
+		});
+	});
+});
+
+describe('requeueForThresholds', () => {
+	const from = Date.parse('2026-04-01T00:00:00Z');
+
+	it('reruns finished or failed recordings of that sport from the changed date on', () => {
+		const jobs = [
+			done('after'),
+			done('failed', { state: 'failed', attempts: MAX_ATTEMPTS, lastError: 'x' }),
+			done('before', { recordedAt: from - 1 }),
+			done('session', { thresholdSource: 'session' }),
+			done('run', { sport: 'run' }),
+			done('undated', { recordedAt: null }),
+			pendingJob('performance', 'waiting', 0),
+			{ ...pendingJob('terrain', 'track', 0), state: 'done' as const }
+		];
+		const { upsert } = requeueForThresholds(jobs, 'Ride', from, now);
+		expect(upsert.map((job) => job.targetId)).toEqual(['after', 'failed']);
+		expect(upsert[1]).toMatchObject({ state: 'pending', attempts: 0, lastError: null });
+	});
+});
+
+describe('failedAttempt', () => {
+	it('retries until the last allowed attempt, keeping the reason', () => {
+		let job = pendingJob('terrain', 't', 0);
+		for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
+			job = failedAttempt(job, 'Worker crashed.', now);
+			expect(job).toMatchObject({ state: 'pending', attempts: attempt });
+		}
+		expect(failedAttempt(job, 'Worker crashed.', now)).toMatchObject({
+			state: 'failed',
+			attempts: MAX_ATTEMPTS,
+			lastError: 'Worker crashed.'
+		});
+	});
+});
+
+it('summarizes pending work and failures with their reasons', () => {
+	const failed = { ...pendingJob('terrain', 't', 0), state: 'failed' as const, lastError: 'x' };
+	expect(summarizeJobs([pendingJob('performance', 'r', 0), done('d'), failed])).toEqual({
+		pending: 1,
+		failed: [{ kind: 'terrain', targetId: 't', lastError: 'x' }]
+	});
+});

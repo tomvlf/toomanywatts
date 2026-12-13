@@ -143,6 +143,18 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		z.object({ id: z.literal('recording-coverage'), since: number, declaredAt: number })
 	],
 	[
+		'analysis.jobs',
+		z.object({
+			kind: z.enum(['performance', 'terrain']),
+			targetId: nonempty,
+			state: z.enum(['pending', 'done', 'failed']),
+			version: z.int().check(z.minimum(0)),
+			attempts: z.int().check(z.minimum(0)),
+			lastError: z.nullable(text),
+			updatedAt: number
+		})
+	],
+	[
 		'analysis.thresholds',
 		z.object({
 			id: z.string().check(z.regex(/^\S+:\d{4}-\d{2}-\d{2}$/)),
