@@ -15,6 +15,8 @@
 	 * Dependency-free stepped target profile. It redraws from at most 1,800 capped
 	 * points, overlays actual readings on the same timeline and exposes one keyboard
 	 * slider readout; no chart library intercepts or extends outside its host.
+	 * Without an actual overlay it draws reference-style interval bars with 2–4 px
+	 * white gaps and rounded 6 px upper corners.
 	 */
 	let {
 		profile,
@@ -64,23 +66,11 @@
 
 		context.fillStyle = '#ffffff';
 		context.fillRect(left, top, plotWidth, plotHeight);
-		context.strokeStyle = '#d6e0eb';
 		context.fillStyle = '#53687a';
 		context.font = '12px system-ui, sans-serif';
 		context.lineWidth = 1;
-		for (let row = 0; row <= 4; row++) {
-			const yy = top + (row / 4) * plotHeight;
-			context.beginPath();
-			context.moveTo(left, yy);
-			context.lineTo(left + plotWidth, yy);
-			context.stroke();
-		}
 		for (let column = 0; column <= 6; column++) {
 			const xx = left + (column / 6) * plotWidth;
-			context.beginPath();
-			context.moveTo(xx, top);
-			context.lineTo(xx, top + plotHeight);
-			context.stroke();
 			const seconds = (column / 6) * end;
 			context.fillText(
 				`${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`,
@@ -93,6 +83,9 @@
 			for (const segment of profile.segments) {
 				const x0 = left + (segment.start / profile.seconds) * plotWidth;
 				const x1 = left + (segment.end / profile.seconds) * plotWidth;
+				const gap = Math.min(4, Math.max(2, (x1 - x0) * 0.08));
+				const barLeft = x0 + gap / 2;
+				const barRight = x1 - gap / 2;
 				const fromValue = segment.fromValue;
 				const toValue = segment.toValue;
 				const fromY =
@@ -103,17 +96,23 @@
 					toValue == null
 						? top + plotHeight
 						: y(toValue);
-				context.beginPath();
-				context.moveTo(x0, top + plotHeight);
-				context.lineTo(x0, fromY);
-				context.lineTo(x1, toY);
-				context.lineTo(x1, top + plotHeight);
-				context.closePath();
+				const highY = Math.min(fromY, toY);
+				const barTop = highY;
+				const barBottom = top + plotHeight;
+				const radius = Math.min(6, (barRight - barLeft) / 4);
 				context.fillStyle =
 					segment.zone == null
 						? '#526276'
 						: zoneColor(segment.zone);
 				context.globalAlpha = segment.phase === 'warmup' || segment.phase === 'cooldown' ? 0.72 : 1;
+				context.beginPath();
+				context.moveTo(barLeft, barBottom);
+				context.lineTo(barLeft, barTop + radius);
+				context.quadraticCurveTo(barLeft, barTop, barLeft + radius, barTop);
+				context.lineTo(barRight - radius, barTop);
+				context.quadraticCurveTo(barRight, barTop, barRight, barTop + radius);
+				context.lineTo(barRight, barBottom);
+				context.closePath();
 				context.fill();
 				context.globalAlpha = 1;
 			}

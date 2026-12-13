@@ -62,23 +62,17 @@ function render(props: {
 	};
 }
 
-it('renders a canvas and named zone legend without a chart library', () => {
+it('renders a canvas without a chart legend', () => {
 	const chart = render({ profile: ride });
 	const canvas = chart.host.querySelector('canvas')!;
 	expect(canvas.getAttribute('aria-label')).toBe('Prescribed target profile');
-	expect([...chart.host.querySelectorAll('.zones > span')]).toHaveLength(7);
-	expect(chart.host.querySelector<HTMLButtonElement>('.legend button')!.getAttribute('aria-pressed')).toBe(
-		'true'
-	);
+	expect(chart.host.querySelector('.legend')).toBeNull();
+	expect(chart.host.querySelector('.zones')).toBeNull();
 	chart.done();
 });
 
-it('keeps legend and keyboard controls operable', () => {
+it('keeps keyboard controls operable', () => {
 	const chart = render({ profile: ride });
-	const button = chart.host.querySelector<HTMLButtonElement>('.legend button')!;
-	button.click();
-	flushSync();
-	expect(button.getAttribute('aria-pressed')).toBe('false');
 	const slider = chart.host.querySelector<HTMLElement>('.chart')!;
 	slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
 	flushSync();
@@ -86,14 +80,11 @@ it('keeps legend and keyboard controls operable', () => {
 	chart.done();
 });
 
-it('renders actual overlay controls with its own series', () => {
+it('renders actual overlay state with its own series', () => {
 	const chart = render({
 		profile: ride,
 		actual: { t: [0, 30, 60], value: [52, 48, 104] }
 	});
-	const labels = [...chart.host.querySelectorAll<HTMLButtonElement>('.legend button')].map(
-		(button) => button.textContent?.trim()
-	);
-	expect(labels).toEqual(['Target', 'Actual']);
+	expect(chart.host.querySelector('canvas')).not.toBeNull();
 	chart.done();
 });

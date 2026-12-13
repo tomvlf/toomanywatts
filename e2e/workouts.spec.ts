@@ -129,15 +129,6 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	await expect(page.getByRole('region', { name: 'Power profile' })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
 
-	const target = page
-		.getByRole('region', { name: 'Power profile' })
-		.getByRole('button', { name: 'Target' });
-	await expect(target).toHaveAttribute('aria-pressed', 'true');
-	await target.click();
-	await expect(target).toHaveAttribute('aria-pressed', 'false');
-	await target.click();
-	await expect(target).toHaveAttribute('aria-pressed', 'true');
-
 	const load = page.getByRole('region', { name: 'Training load' });
 	await expect(load.getByText('TSS at threshold')).toBeVisible();
 	await expect(load.getByText('Intensity factor')).toBeVisible();
