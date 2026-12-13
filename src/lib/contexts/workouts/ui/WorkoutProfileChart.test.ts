@@ -200,3 +200,29 @@ it('destroys the canvas when the page unmounts', async () => {
 	const chart = await render({ profile: ride });
 	expect(chart.done()).toBe(true);
 });
+
+it('steps the readout from the keyboard as a slider, leaving other keys alone', async () => {
+	const chart = await render({ profile: ride });
+	const slider = chart.host.querySelector<HTMLElement>('[role="slider"]')!;
+	expect(slider.tabIndex).toBe(0);
+	expect(slider.getAttribute('aria-valuetext')).toBe('Before the first step');
+	// Without segments the arrows move by a twentieth of the 240 s workout.
+	slider.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true, bubbles: true })
+	);
+	flushSync();
+	expect(slider.getAttribute('aria-valuenow')).toBe('11');
+	expect(slider.getAttribute('aria-valuetext')).toBe('0:11 · 50% · Z1');
+	expect(chart.host.querySelector('.hover')!.textContent).toBe('0:11 · 50% · Z1');
+	const end = new KeyboardEvent('keydown', { key: 'End', cancelable: true, bubbles: true });
+	slider.dispatchEvent(end);
+	flushSync();
+	expect(end.defaultPrevented).toBe(true);
+	expect(slider.getAttribute('aria-valuetext')).toBe('3:59 · 100% · Z4');
+	const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+	slider.dispatchEvent(tab);
+	expect(tab.defaultPrevented).toBe(false);
+	// The readout is not a live region; the slider value text speaks for keyboard moves.
+	expect(chart.host.querySelector('[role="status"]')).toBeNull();
+	expect(chart.done()).toBe(true);
+});

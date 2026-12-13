@@ -8,6 +8,8 @@
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
 	import type { WorkoutCatalogItemDto, WorkoutDto } from '$lib/contexts/workouts/application/dto';
 	import WorkoutProfileChart from '$lib/contexts/workouts/ui/WorkoutProfileChart.svelte';
+	import WorkoutProfileTable from '$lib/contexts/workouts/ui/WorkoutProfileTable.svelte';
+	import { stepDuration } from '$lib/contexts/workouts/ui/duration';
 
 	/**
 	 * One workout: the prescribed target profile on a uPlot canvas, the steps as a table and
@@ -102,11 +104,18 @@
 
 	<section aria-labelledby="steps-heading">
 		<h2 id="steps-heading">Steps</h2>
-		<ol>
-			{#each workout.value.steps as step, index (index)}
-				<li>{step.minutes} min at {workout.value.targets[index]}</li>
-			{/each}
-		</ol>
+		{#if profile === null}
+			<p role="status">Sampling the steps...</p>
+		{:else if profile.ok}
+			<WorkoutProfileTable profile={profile.value} />
+		{:else}
+			<!-- Without a sampled profile, still list what the workout prescribes. -->
+			<ol>
+				{#each workout.value.steps as step, index (index)}
+					<li>{stepDuration(step.minutes)} at {workout.value.targets[index]}</li>
+				{/each}
+			</ol>
+		{/if}
 	</section>
 {/if}
 

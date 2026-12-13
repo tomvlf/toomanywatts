@@ -166,5 +166,8 @@ test('the calibrated library works offline without having been opened online', a
 	// A category chunk also loads offline: the detail page shows the workout and its steps.
 	await first.click();
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await expect(page.getByRole('main').getByRole('listitem').first()).toContainText(/min at/);
+	// Durations read as people say them, never as raw floats like 0.3333333333333333 min.
+	const firstStep = page.getByRole('main').getByRole('listitem').first();
+	await expect(firstStep).toContainText(/^\s*\d+ (min|s)( \d+ s)? at /);
+	await expect(page.getByRole('main')).not.toContainText(/\d\.\d{4,}/);
 });

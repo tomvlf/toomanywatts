@@ -71,6 +71,15 @@ it('keeps percentages relative and preserves original sport values alongside nat
 	expect(await GetWorkout(repo)('tempo')).toMatchObject({ ok: true, value: builtins[2] });
 });
 
+it('labels expanded ramp percentages to 0.1% without changing the stored step', async () => {
+	const repo = memoryWorkouts([]);
+	const steps = [{ minutes: 1, percent: 51.5625 }];
+	expect(
+		await SaveWorkout(repo, new EventBus())({ id: 'ramp', name: 'Ramp', sport: 'ride', steps })
+	).toMatchObject({ ok: true, value: { targets: ['51.6% of threshold power'] } });
+	expect(await repo.get('ramp')).toMatchObject({ steps: [{ percent: 51.5625 }] });
+});
+
 it('derives supported targets from descriptors and does not guess unknown sport units', async () => {
 	const hike = { ...SPORTS.run, id: 'hike', label: 'Hike', outdoorSensors: [] };
 	const registry = { hike };
