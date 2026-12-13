@@ -3,9 +3,50 @@ import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
+import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+
+/** Cached heatmap cells, one live entry per sport and resolution. */
+export interface HeatmapRepository {
+	/** The stored aggregate for this exact input, or null when it was never built or went stale. */
+	get(selection: HeatmapSelection, inputHash: string): Promise<Result<StoredHeatmap | null>>;
+	/** Replace the entry for one selection; a changed input hash supersedes the old cells. */
+	save(entry: StoredHeatmap): Promise<Result<void>>;
+	/** Drop every cached selection; derived data, so no typed confirmation is required. */
+	clear(): Promise<Result<void>>;
+}
+
+/** In-memory HeatmapRepository for tests: one entry per selection, stale hashes dropped. */
+export function memoryHeatmapRepository(): HeatmapRepository & {
+	/** Copied rows for assertions. */
+	rows(): StoredHeatmap[];
+} {
+	const stored: StoredHeatmap[] = [];
+	const slot = (entry: { sport: string; resolution: number }) =>
+		`${entry.resolution}:${entry.sport}`;
+	return {
+		async get(selection, inputHash) {
+			return ok(
+				stored.find(
+					(row) => slot(row) === slot(selection) && row.inputHash === inputHash
+				) ?? null
+			);
+		},
+		async save(entry) {
+			const kept = stored.filter((row) => slot(row) !== slot(entry));
+			stored.length = 0;
+			stored.push(...kept, { ...entry });
+			return ok(undefined);
+		},
+		async clear() {
+			stored.length = 0;
+			return ok(undefined);
+		},
+		rows: () => [...stored]
+	};
+}
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {

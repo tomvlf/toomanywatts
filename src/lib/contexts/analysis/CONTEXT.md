@@ -66,10 +66,18 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - The activity FTP preview reads only the saved 8- and 20-minute best mean
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.
+- Heat cells aggregate the fixes of all saved tracks of one GPS sport at a chosen
+  latitude-degree grid resolution (0.04, 0.02 or 0.01 degrees). Each cell counts its
+  fixes and averages only measured speeds; unmeasured stays null. An empty track
+  set is an honest empty heatmap, not an error, and a sport without GPS has none.
+  Aggregation is pure and incremental so the terrain worker can stream fix batches;
+  at most 200,000 fixes are counted and a capped pass reports itself, never poses
+  as complete. Cached per sport and resolution, an entry is superseded when the
+  track ids or point counts it was built from change.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
-  DeclareRecordingCoverage RateSessionEffort
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository
+  DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository
 
 ## Do not
 
