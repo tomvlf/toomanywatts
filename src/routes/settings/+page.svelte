@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
 	import { application, bus, outdoor } from '$lib/composition';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
@@ -25,6 +26,18 @@
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import type { ThresholdEntryInput } from '$lib/contexts/analysis/application/dto';
 	import type { ID } from '$lib/shared-kernel/types';
+	import PermissionStatus from '$lib/ui/settings/PermissionStatus.svelte';
+	import SettingRow from '$lib/ui/settings/SettingRow.svelte';
+	import SettingSection from '$lib/ui/settings/SettingSection.svelte';
+	import SettingsNav from '$lib/ui/settings/SettingsNav.svelte';
+
+	/** Jump-list order is page order: what the athlete sets most often comes first. */
+	const sections = [
+		{ id: 'athlete', title: 'Athlete' },
+		{ id: 'devices', title: 'Devices' },
+		{ id: 'ai', title: 'AI assistant' }
+	] as const;
+
 	// A backup restore can replace snapshot metadata and thresholds. Remount both so old
 	// selections and confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
@@ -48,27 +61,99 @@
 </script>
 
 <h1>Settings</h1>
-<StorageQuota getQuota={storageQuota()} />
-<BackupSettings
-	exportBackup={exportBackup()}
-	importBackup={importBackup()}
-	onRestored={() => restoreRevision++}
-/>
-{#key restoreRevision}
-	<SnapshotsSettings
-		createSnapshot={createSnapshot(bus)}
-		deleteSnapshot={deleteSnapshot()}
-		listSnapshots={listSnapshots()}
-		restoreSnapshot={restoreSnapshot()}
-	/>
-	<ThresholdHistory {...thresholds} />
-{/key}
-<StravaImport {importActivities} />
-<AnalysisQueueStatus
-	status={async () => (await application()).analysisStatus()}
-	retry={async () => (await application()).retryFailedAnalysis()}
-/>
-<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
-<EraseSettings eraseAllData={eraseAllData()} />
-<label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>
-<DevicePicker />
+<div class="layout">
+	<SettingsNav {sections} />
+	<div class="sections">
+		<SettingSection
+			id="athlete"
+			title="Athlete"
+			description="Your dated FTP, threshold heart rate and threshold pace. Progress and the coach work from the load they produce."
+		>
+			{#key restoreRevision}
+				<ThresholdHistory {...thresholds} />
+			{/key}
+			<p class="links">
+				<a href={resolve('/progress')}>See your load on Progress</a>
+				<a href={resolve('/coach')}>Open Coach</a>
+			</p>
+		</SettingSection>
+
+		<SettingSection
+			id="devices"
+			title="Devices and permissions"
+			description="Pair trainers and sensors. Readings stay on this device."
+		>
+			<DevicePicker />
+			<PermissionStatus />
+		</SettingSection>
+
+		<SettingSection
+			id="ai"
+			title="AI assistant"
+			description="A read-only advisor. It never creates or changes plans, targets or workouts."
+		>
+			<div>
+				<SettingRow
+					label="Provider"
+					value="None in this version"
+					detail="The assistant cannot reach an AI service yet, so it sends nothing anywhere."
+				/>
+			</div>
+			<p>
+				An API key, once supported, stays in this browser only: it is left out of backups, deleted
+				by Erase and sent only to its provider. Before each request the assistant shows exactly what
+				will be sent: your question, the conversation you select and at most one workout, plan or
+				activity you attach. Chat needs a connection.
+			</p>
+			<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
+		</SettingSection>
+
+		<StorageQuota getQuota={storageQuota()} />
+		<BackupSettings
+			exportBackup={exportBackup()}
+			importBackup={importBackup()}
+			onRestored={() => restoreRevision++}
+		/>
+		{#key restoreRevision}
+			<SnapshotsSettings
+				createSnapshot={createSnapshot(bus)}
+				deleteSnapshot={deleteSnapshot()}
+				listSnapshots={listSnapshots()}
+				restoreSnapshot={restoreSnapshot()}
+			/>
+		{/key}
+		<StravaImport {importActivities} />
+		<AnalysisQueueStatus
+			status={async () => (await application()).analysisStatus()}
+			retry={async () => (await application()).retryFailedAnalysis()}
+		/>
+		<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
+		<EraseSettings eraseAllData={eraseAllData()} />
+	</div>
+</div>
+
+<style>
+	.layout {
+		display: grid;
+		min-width: 0;
+	}
+	.sections {
+		min-width: 0;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.5rem;
+		margin: 0;
+	}
+	.links a {
+		min-height: 48px;
+	}
+	@media (min-width: 900px) {
+		.layout {
+			grid-template-columns: 12rem minmax(0, 1fr);
+			gap: 2rem;
+			align-items: start;
+		}
+	}
+</style>
