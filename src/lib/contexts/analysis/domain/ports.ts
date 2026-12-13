@@ -7,6 +7,9 @@ import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
+/** Cache id builder shared with the storage adapter, so keys can never drift. */
+export { heatmapCacheId } from './terrain/heatmap';
 
 /** Cached heatmap cells, one live entry per sport and resolution. */
 export interface HeatmapRepository {

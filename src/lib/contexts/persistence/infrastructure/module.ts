@@ -9,6 +9,7 @@ import {
 	wellnessRepository
 } from './repositories/athlete-inputs.idb';
 import { climbRepository, segmentRepository } from './repositories/terrain.idb';
+import { heatmapRepository } from './repositories/heatmap.idb';
 
 /** Supply composition with the IndexedDB adapters used by coaching, analysis and riding. */
 export function register(container: Container): void {
@@ -20,5 +21,9 @@ export function register(container: Container): void {
 		coverage: recordingCoverageRepository(),
 		effort: sessionEffortWriter()
 	});
-	container.bindTerrainRepositories({ climbs: climbRepository(), segments: segmentRepository() });
+	container.bindTerrainRepositories({
+		climbs: climbRepository(),
+		segments: segmentRepository(),
+		heatmap: heatmapRepository()
+	});
 }

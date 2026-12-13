@@ -170,3 +170,13 @@ export function aggregateHeatmap(
 	aggregate.value.add(points);
 	return aggregate.value.finish();
 }
+
+/**
+ * Messages the main thread sends the terrain worker while building one heat-cell map.
+ * Data-only and structured-clonable: the worker receives clones, never functions.
+ * `cells-end` is the single reply point and carries the whole Result.
+ */
+export type HeatmapBuildRequest =
+	| Readonly<{ kind: 'cells-begin'; sport: SportId; resolution: HeatmapResolution }>
+	| Readonly<{ kind: 'cells-add'; points: readonly HeatPoint[] }>
+	| Readonly<{ kind: 'cells-end' }>;
