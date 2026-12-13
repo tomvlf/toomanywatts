@@ -125,13 +125,16 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	await page.goto('/player');
 	await page.getByLabel('Location').selectOption('outdoor');
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
-	// The refusal arrives once the ride has started: the advice names Discard first.
-	const ride = page.getByRole('region', { name: 'Live ride' });
-	await expect(ride.getByRole('alert')).toHaveText('User denied Geolocation', { timeout: 15000 });
-	await expect(ride).toContainText(/Discard this session, then allow location.*Indoor/);
-	await expect(ride.getByRole('button', { name: 'Finish and save' })).toBeDisabled();
-	await ride.getByRole('button', { name: 'Discard session' }).click();
-	await ride.getByRole('button', { name: 'Yes, discard' }).click();
+	// The refusal arrives after the ride started. It ends the ride before anything is kept
+	// and returns to the start form with the browser's words and the way forward.
+	await expect(page.getByRole('alert').filter({ hasText: 'User denied Geolocation' })).toBeVisible(
+		{ timeout: 15000 }
+	);
+	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
+	await expect(
+		page.getByText(/no track can be recorded.*site settings and start again.*Indoor/)
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeEnabled();
 	// Indoor still works without location.
 	await page.getByLabel('Location').selectOption('indoor');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });

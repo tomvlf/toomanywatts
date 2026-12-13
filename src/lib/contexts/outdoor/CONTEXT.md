@@ -13,7 +13,9 @@ accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
 teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing
 altitude. Grade is rise/run over measured 10-30 m spans. LocationGateway starts and stops one
-~1 Hz watch; high accuracy only while navigating. GPX and Strava ZIP imports run in a codec
+~1 Hz watch; high accuracy only while navigating. A permission refusal before the first fix
+ends the tracking session (watch released, nothing stored, reported via onRefused); timeouts
+and unavailable positions keep it waiting, and a refusal after fixes keeps the track savable. GPX and Strava ZIP imports run in a codec
 worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
 A Strava bulk export (or one FIT/GPX file) is a user-chosen upload decoded fully local: the
