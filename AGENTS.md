@@ -36,3 +36,7 @@ flowchart LR
 4. Extend EventMap in domain/events.ts. Register locally via module.ts, discovered by composition. Change only your `.github/agents/routes/<ctx>.json`. Append `<ctx>-NNN.ts` migrations under persistence/migrations in a coordinated PR; never edit applied migrations. Single `tmw` database. Do not edit shared registries. CODEOWNERS paths need a platform PR and human approval.
 5. `CTX=workouts npm run test:unit:ctx` or `npx vitest run contexts/analysis/domain/terrain`, `npm run test:agentic`, `npm run lint`. Add a mocked browser flow under e2e only for UI. Raise the per-context line floors in tests/coverage.json when coverage improves; never lower them.
 6. `npm run check` runs lint, unit, architectural and static build/budget checks. `npm run test:e2e` uses HTTPS dev. `npm run test:e2e:pwa` requires a fresh build. `npm run check:container` requires Docker. Run `npm run check:prepush` immediately before staging or committing; stop on failure.
+
+## Required reading
+
+- UI changes: [docs/DESIGN.md](docs/DESIGN.md) (seven design rules and the PR self-check).

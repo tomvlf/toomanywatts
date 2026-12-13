@@ -1,0 +1,307 @@
+# Too Many Watts design rules
+
+These seven rules govern how every Too Many Watts screen is laid out, discloses detail, behaves
+offline, works mid-ride, asks for permissions, draws charts and speaks. They apply to new UI and to
+any existing screen a PR touches.
+
+Scope and precedence:
+
+- [AGENTS.md](../AGENTS.md) wins. Its platform constraints (no ride task over 50 ms, the first-load
+  gzip and precache budgets, no servers or telemetry, local-only training data, null readings shown
+  as `--`, typed confirmation, AA contrast, HTTPS Chromium only) are not restated as design options
+  here; these rules describe how to meet them in the interface.
+- Visual identity (logo, palette, type scale, illustration) belongs to the brand guidelines
+  (`docs/brand-guidelines.md`, planned, not yet in the repository). This document does not define
+  brand tokens. Until the brand guidelines land, reuse the existing tokens in
+  [src/routes/base.css](../src/routes/base.css) (`--action`, the focus outline) instead of adding new
+  colors.
+- Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
+  screens must look and feel like.
+
+## 1. Page anatomy
+
+**Rule.** Every page answers one question. Its stats strip comes first, then one primary chart,
+then a sortable data table holding the same data as that chart. Arrange those three blocks along a
+Z-pattern: page title and stats strip across the top, the chart below, and the table or detail last.
+
+**Why.** People scan dashboards rather than read them, so the three to five numbers that need
+attention belong where the eye starts. A screen that tries to answer several questions answers none
+of them well. "One or two chart types done well beat a dashboard full of metrics nobody asked for."
+The table is not an extra: it is the accessible alternative to the chart (rule 6) and the fastest
+way to find one exact value.
+
+**Do**
+
+- Pair the chart with its table the way `/climbs` pairs the elevation profile with the sortable
+  climb table, and add the stats strip above it (totals such as climbs, total rise, steepest), which
+  `/climbs` does not have yet.
+- Keep the stats strip to three to seven values, each with its unit and, where it exists, a
+  comparison (previous period, target or direction).
+- Title charts with the question or the takeaway ("Where the climbs are"), not the data type
+  ("Elevation chart").
+- Let the table sort on every numeric column, with the sort state exposed via `aria-sort`.
+
+**Don't**
+
+- Put two equal-weight charts side by side and leave the reader to work out which matters.
+- Offer a chart with no table, or a table that holds different data from its chart.
+- Push the key numbers below the fold behind a hero image or explanatory copy.
+- Draw more than four or five lines on one chart. Split the chart or let the user pick series in the
+  drawer (rule 2) instead.
+
+## 2. Progressive disclosure
+
+**Rule.** Each page shows what most visits need. Settings, secondary metrics and optional series
+live in one per-page customize drawer. Advanced features live on secondary screens. Nothing a user
+needs to finish the page's main task sits more than one level deep.
+
+**Why.** Phones give a fraction of the space, and hover does not exist on touch. Intervals.icu moved
+"all the settings in one place" into a per-page customise drawer, with the page's actions on a
+button a thumb can reach on phones. TMW already ships that pattern for the workout catalog.
+
+**Do**
+
+- Reuse the catalog's customize drawer (`WorkoutCatalog`): a modal `<dialog>` that is a bottom sheet
+  on phones and a side panel on wide screens; Escape closes it and focus returns to the opening
+  button.
+- Disclose detail on click or tap, never on hover alone.
+- Show active filters as removable chips next to the drawer button, so a filtered view never looks
+  like missing data.
+- Move rarely used tools (CSV export, re-analysis, import of a single file) to a secondary screen or
+  the end of the page.
+
+**Don't**
+
+- Scatter settings across modals, kebab menus and inline toggles on the same page.
+- Hide anything critical (start, stop, save, a failure reason, a privacy disclosure) inside the drawer.
+- Nest a drawer inside a drawer or a menu inside a menu.
+- Remember a filter so silently that a later visit shows an apparently empty page. The explicit empty
+  state must name the active filter.
+
+## 3. Offline honesty
+
+**Rule.** Every data surface states whether its data is current, stale, syncing or unavailable
+offline, in text as well as an icon. Missing values show `--`. Nothing is faked, zero-filled or
+shown as successful before it is.
+
+**Why.** "Users of installed apps expect them to always work." TMW is installed, used in basements
+with no signal and on low-power GSM phones, and its training data never leaves the device. Most
+pages work fully offline; the few that do not must say so instead of hanging. A zero is a reading;
+`--` is the absence of one, and confusing the two corrupts training decisions (AGENTS.md
+constraint 4).
+
+**Do**
+
+- Label anything fetched or computed earlier with its time: "Catalog from 12 Dec, offline".
+- Keep a network-only action visible but disabled, with the reason next to it: "Upload needs a
+  connection".
+- Show a connectivity indicator as icon plus text label, never color alone.
+- Show the app shell's own offline page when a lazy route cannot load, never the browser's default
+  offline page.
+- Report partial results honestly: "212 imported, 3 skipped" with each reason.
+
+**Don't**
+
+- Render `0 W`, `0 bpm` or a flat line for a sensor that dropped out.
+- Show an empty list during a failed load. Error, empty and loading are three different states.
+- Show a success toast before the IndexedDB transaction or upload has committed.
+- Install or activate a service-worker update mid-ride, or surprise users with a reload; prompt
+  outside rides only.
+
+## 4. Workout-time screens
+
+**Rule.** The ride cockpit, the workout player and outdoor tracking work from one screen with
+minimal taps. They have touch targets of at least 48 px, text of at least 16 px in `rem` so system
+font scaling applies, and a dark-first theme that stays legible in bright sun. Each state has one
+bold primary action. There is no gamification.
+
+**Why.** The rider is sweating, gloved, breathing hard, on a trainer in a dark pain cave or mounted
+on handlebars outdoors. Touch precision is poor and attention is elsewhere. The guidance is "One
+action per screen – one button, one decision, one goal" and "Big timer, current + next move only".
+A Strava redesign case study enlarged its primary buttons by 42% for "cyclists' gloves, phone
+mounts, and reduced touch precision". Saving taps must not cost control: "Do not automatically
+advance exercises or change training targets to save taps."
+
+**Do**
+
+- Show elapsed or remaining time, current target, current power and the next step. Put everything
+  else in the post-ride view.
+- Make the single primary action (Start, Pause, Resume, Finish) the largest control, in a fixed
+  thumb-reachable position, and make destructive ones (Discard) need a second step.
+- Offer keyboard shortcuts for every in-ride action (Space to pause, arrows for target offset).
+- Use the dark-first workout theme with AA contrast in both themes, and test it outdoors in daylight.
+- Condense the post-ride summary so it is fully visible without scrolling, then link to analysis.
+
+**Don't**
+
+- Require scrolling, a menu or a modal during an interval.
+- Animate numbers, pulse backgrounds or add confetti. Respect `prefers-reduced-motion` everywhere and
+  keep motion out of ride screens entirely.
+- Auto-advance, auto-skip or rewrite targets on the rider's behalf.
+- Add avatars, badges, streak flames, XP or stickers. Some riders enjoy gamified platforms, and TMW
+  deliberately is not one.
+- Take the wake lock or high-accuracy GPS without explicit opt-in.
+
+## 5. Permissions in context
+
+**Rule.** Bluetooth, Serial, Geolocation and notifications are requested only from a user gesture
+on the screen that needs them. A plain sentence first explains why and what stays local, before the
+browser picker appears. Unsupported platforms get an explicit message. Refusal leads to reduced
+functionality, never a dead end.
+
+**Why.** Browsers ask once and remember a no. Trigger prompts "only after providing an in-context
+rationale to the user", and only when the feature is needed. TMW runs only on HTTPS Chromium-family
+browsers. iOS, Firefox and Safari have no trainer path, so a missing API must read as "not
+available here", not as a broken app.
+
+**Do**
+
+- Show "Connect trainer" on the cockpit with one line, e.g. "Chrome will list nearby Bluetooth
+  devices. Readings stay on this phone." Clicking it opens the picker.
+- Ask for GPS on explicit outdoor start, not at app launch, and say it is about once per second and
+  stored only on the device.
+- After a refusal or cancelled picker, explain how to retry and what still works: indoor ERG without
+  GPS, manual workout without a trainer.
+- Name the platform and the alternative in the unsupported message ("This browser cannot reach
+  trainers. Use Chrome, Edge, Opera, Brave or Samsung Internet on Android or desktop.").
+
+**Don't**
+
+- Request any permission on page load, in onboarding, or from a timer.
+- Hide the reason in a tooltip or a help page.
+- Grey out a whole screen because one permission was refused.
+- Fall back to simulated readings without marking them as simulated.
+
+## 6. Accessible data visualization
+
+**Rule.** Every chart meets AA: graphical elements at least 3:1 against their neighbors, text at
+least 4.5:1. Meaning is never carried by color alone; patterns, direct labels and zone names carry
+it too. Every chart has its data table. Legends and tooltips work from the keyboard, focus is
+visible, and reduced motion is respected.
+
+**Why.** WCAG requires "something beyond color is used to communicate meaning", and chart elements
+"should all achieve a minimum 3:1 contrast ratio with their neighboring elements". Interaction
+states, "like mouse hover, selection, and keyboard focus", are part of the chart's design. Power
+zones are the core of TMW's charts and are color-coded by convention, so they are exactly where
+color-only encoding creeps in.
+
+**Do**
+
+- Label zones by name and number (Z4 Threshold) in legends, tooltips and tables, as well as by color.
+- Use texture, dash or direct labels to separate series. Following the workout tile's convention,
+  intensity is also height.
+- Make legend entries buttons that toggle series, with `aria-pressed`, as the workout profile chart
+  does. Make the hover readout reachable by arrow keys on the focused chart; no chart does that yet.
+- Give every canvas chart a text summary (`aria-label` or caption) stating its takeaway, plus the
+  adjacent table.
+- Start bar and area magnitude axes at zero. Keep live charts on capped-window uPlot canvas, and
+  expose the current value as a text readout, updated no faster than once a second, not per sample.
+
+**Don't**
+
+- Pick zone colors without checking each against the chart background and its neighbors.
+- Put information only in a tooltip.
+- Animate chart transitions when `prefers-reduced-motion` is set, or animate live charts at all.
+- Announce every sample through `aria-live`.
+
+## 7. Non-gamified, data-first tone
+
+**Rule.** Every screen speaks in metrics and plain sentences. Completion is acknowledged plainly with
+the numbers. Advice says where it comes from. Privacy state is visible wherever data is stored or
+could leave the device.
+
+**Why.** TMW's users chose it for training data, not a game. Platforms such as Rouvy deliberately
+forgo "the more gamified elements" for riders who want the work itself. Trust also depends on
+knowing what stays local: TMW's promise is that training, GPS and chat stay on the device unless
+the user chooses an upload or an explicit AI request.
+
+**Do**
+
+- Write "Workout complete · 1:02:14 · 48 TSS · IF 0.81" rather than "Crushed it! +50 XP".
+- Label coach output as deterministic and rule-based ("Based on your last 6 weeks of load"), with a
+  link to the rule, and state it is not medical advice. Label AI output as an advisor's read-only
+  opinion.
+- Mark local-only data where it is created or shown ("Stored on this device only"), and show the
+  disclosure before an upload or LLM request with exactly what will be sent.
+- Write errors as cause plus next step: "Could not read the file: no timestamps. Export it again
+  with timestamps."
+
+**Don't**
+
+- Use exclamation marks, emoji, streak pressure or guilt copy ("Don't lose your streak").
+- Rank users against others or invent social comparison.
+- Phrase advice as diagnosis or certainty.
+- Describe local storage as "saved" in a way that implies a cloud account.
+
+## Rules by context
+
+| Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home            | 1 (profile chart + calibrated stats row), 2 (catalog customize drawer is the reference), 6 (zone colors with names)                    |
+| riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
+| analysis               | `/climbs`, `/heatmap`, `/activity/[id]`, `/progress`                  | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
+| ai-chat                | `/chat`, advisor panels                                               | 7 (read-only advisor label), 3 (unavailable offline, stated), 5-style disclosure before any request                                    |
+| app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
+
+New screens follow these rules from the start. When a PR touches an existing screen that breaks
+one, it fixes the violation in the touched area or records it in the PR as follow-up.
+
+## PR self-check
+
+Paste this into the description of every PR that changes UI, and tick each box or explain why it
+does not apply.
+
+```markdown
+### DESIGN.md self-check
+
+- [ ] 1 Anatomy: stats strip first, one primary chart answering one question, adjacent sortable table
+- [ ] 2 Disclosure: settings/secondary metrics in the page's customize drawer; nothing critical more than one level deep
+- [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
+- [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, dark-first, one primary action, no motion
+- [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful
+- [ ] 6 Charts: ≥3:1 graphics / ≥4.5:1 text, not color alone, data table, keyboard legend and readout, reduced motion
+- [ ] 7 Tone: metrics over stickers, plain completion copy, local-only and disclosure states visible
+- [ ] AGENTS.md constraints still met: no ride task over 50 ms, first-load gzip and precache budgets, no server or telemetry
+```
+
+Accessibility and budget claims in the checklist are backed by the existing checks (`npm run check`,
+the mocked browser flow under `e2e/` for UI changes) and by manual keyboard and reduced-motion passes.
+
+## Sources
+
+Progressive disclosure and dashboards:
+
+- https://pixxen.com/blog/progressive-disclosure-saas/
+- https://www.aufaitux.com/blog/dashboard-design-principles/
+- https://www.designstudiouiux.com/blog/data-visualization-ux-best-practices
+
+PWA and offline:
+
+- https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices
+- https://web.dev/articles/pwa-checklist
+- https://blog.michaelsam94.com/pwa-offline-first-ui-patterns
+
+Workout-time UX:
+
+- https://sticklight.com/learn/how-to-build-workout-tracker-app
+- https://www.zfort.com/blog/How-to-Design-a-Fitness-App-UX-UI-Best-Practices-for-Engagement-and-Retention
+- https://github.com/justinahn711/weight-training-app/issues/134
+- https://github.com/Chris4496/workoutTracker
+
+Accessible charts:
+
+- https://www.smashingmagazine.com/2022/07/accessibility-first-approach-chart-visual-design/
+- https://www.smashingmagazine.com/2024/02/accessibility-standards-empower-better-chart-visual-design/
+- https://m3.material.io/blog/data-visualization-accessibility
+
+Activity and ride screens:
+
+- https://stevenmerickson.com/strava.html
+- https://dribbble.com/shots/23496803
+- https://dribbble.com/shots/13830647
+- https://www.behance.net/gallery/170731587
+- https://forum.intervals.icu/t/intervals-icu-news-2026-09-23/132557
+- https://www.cyclingnews.com/features/zwift-vs-mywhoosh-vs-rouvy-which-is-the-indoor-training-app-for-you
