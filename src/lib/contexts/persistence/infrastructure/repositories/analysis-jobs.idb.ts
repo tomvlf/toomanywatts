@@ -9,7 +9,10 @@ import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
-/** Background analysis jobs, plus key-only reads of the recordings and tracks they cover. */
+/**
+ * Background analysis jobs, plus key-only reads of the recordings and tracks they cover;
+ * tracks are listed in start order, read from the identity index without their points.
+ */
 export function analysisJobRepository(): AnalysisJobRepository {
 	return {
 		async list() {
@@ -23,11 +26,20 @@ export function analysisJobRepository(): AnalysisJobRepository {
 			try {
 				// Keys only: listing samples or points here would defeat the queue's purpose.
 				return await withTrainingDB(async (db) => {
-					const [performance, terrain] = await Promise.all([
-						db.getAllKeys('analysis.recordings'),
-						db.getAllKeys('outdoor.tracks')
+					const tx = db.transaction(['analysis.recordings', 'outdoor.tracks']);
+					const tracks = tx.objectStore('outdoor.tracks');
+					const [performance, started, all] = await Promise.all([
+						tx.objectStore('analysis.recordings').getAllKeys(),
+						// Primary keys in (startedAt, sport) order: track start order for the ledger.
+						tracks.index('identity').getAllKeys(),
+						tracks.getAllKeys()
 					]);
-					return ok({ performance, terrain });
+					// Rows without a start time are not indexed; they follow in key order.
+					const dated = new Set(started);
+					return ok({
+						performance,
+						terrain: [...started, ...all.filter((id) => !dated.has(id))]
+					});
 				});
 			} catch (error) {
 				return storageError('Reading the stored activities', error);

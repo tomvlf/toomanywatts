@@ -10,6 +10,7 @@ import {
 	jobId,
 	reconcileJobs,
 	requeueForThresholds,
+	runOrder,
 	summarizeJobs,
 	type AnalysisJob,
 	type AnalysisKind,
@@ -51,7 +52,8 @@ export type AnalysisQueue = Readonly<{
  * Run background analysis one job at a time, never in parallel, so a large import
  * cannot start hundreds of workers or race on the segment ledger. Jobs live in
  * storage: a closed tab resumes on the next kick. Pending performance runs before
- * terrain so load history fills first. Every failure keeps its reason.
+ * terrain so load history fills first, and terrain runs in track start order so the
+ * segment ledger does not depend on job IDs. Every failure keeps its reason.
  */
 export function RunAnalysisQueue(deps: {
 	jobs: AnalysisJobRepository;
@@ -71,6 +73,7 @@ export function RunAnalysisQueue(deps: {
 		return deps.jobs.apply(changes);
 	}
 
+	/** Reconcile with storage and return the pending jobs in the order they run. */
 	async function reconcile(): Promise<Result<AnalysisJob[]>> {
 		const [sources, jobs] = await Promise.all([deps.jobs.sources(), deps.jobs.list()]);
 		if (!sources.ok) return sources;
@@ -81,7 +84,8 @@ export function RunAnalysisQueue(deps: {
 		const removed = new Set(changes.remove);
 		const byId = new Map(jobs.value.filter((job) => !removed.has(job.id)).map((j) => [j.id, j]));
 		for (const job of changes.upsert) byId.set(job.id, job);
-		return ok([...byId.values()]);
+		const pending = [...byId.values()].filter((job) => job.state === 'pending');
+		return ok(runOrder(pending, sources.value));
 	}
 
 	/** Run one job and store its new state; returns whether it counted as analyzed. */
@@ -134,14 +138,12 @@ export function RunAnalysisQueue(deps: {
 		let remaining = 0;
 		do {
 			dirty = false;
-			const jobs = await reconcile();
-			if (!jobs.ok) {
-				error = jobs.error;
+			const reconciled = await reconcile();
+			if (!reconciled.ok) {
+				error = reconciled.error;
 				break;
 			}
-			const pending = jobs.value
-				.filter((job) => job.state === 'pending')
-				.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'performance' ? -1 : 1));
+			const pending = reconciled.value;
 			remaining = pending.length;
 			for (const job of pending) {
 				if (pauses.size) {

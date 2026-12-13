@@ -7,6 +7,7 @@ import {
 	pendingJob,
 	reconcileJobs,
 	requeueForThresholds,
+	runOrder,
 	summarizeJobs,
 	type AnalysisJob
 } from './jobs';
@@ -95,5 +96,25 @@ it('summarizes pending work and failures with their reasons', () => {
 	expect(summarizeJobs([pendingJob('performance', 'r', 0), done('d'), failed])).toEqual({
 		pending: 1,
 		failed: [{ kind: 'terrain', targetId: 't', lastError: 'x' }]
+	});
+});
+
+describe('runOrder', () => {
+	it('runs performance first, then terrain in the sources track start order', () => {
+		const pending = [
+			pendingJob('terrain', 'late', now),
+			pendingJob('performance', 'r1', now),
+			pendingJob('terrain', 'unlisted', now),
+			pendingJob('terrain', 'early', now),
+			pendingJob('performance', 'r2', now)
+		];
+		const sources = { performance: ['r2', 'r1'], terrain: ['early', 'late'] };
+		expect(runOrder(pending, sources).map((job) => job.id)).toEqual([
+			'performance:r1',
+			'performance:r2',
+			'terrain:early',
+			'terrain:late',
+			'terrain:unlisted'
+		]);
 	});
 });

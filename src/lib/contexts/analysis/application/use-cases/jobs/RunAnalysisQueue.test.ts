@@ -20,9 +20,7 @@ function setup(
 	// Like AnalyzeRecording, an analyzed performance job is stored as done by the runner itself.
 	const finish = (id: ID) =>
 		repo.apply({
-			upsert: [
-				{ ...pendingJob('performance', id, now), state: 'done', version: ANALYSIS_VERSION }
-			],
+			upsert: [{ ...pendingJob('performance', id, now), state: 'done', version: ANALYSIS_VERSION }],
 			remove: []
 		});
 	const runner = (kind: string) =>
@@ -118,9 +116,7 @@ it('retries a failing job on later runs and stops after the last attempt, keepin
 		ok: true,
 		value: {
 			pending: 0,
-			failed: [
-				{ kind: 'performance', targetId: 'bad', lastError: 'Invalid sample or time order.' }
-			]
+			failed: [{ kind: 'performance', targetId: 'bad', lastError: 'Invalid sample or time order.' }]
 		}
 	});
 	expect(await queue.retryFailed()).toEqual({ ok: true, value: 1 });
@@ -181,7 +177,10 @@ it('requeues finished recordings after a threshold change and runs them on the n
 	expect(await queue.requeueAfterThresholds('ride', 1_000)).toEqual({ ok: true, value: 1 });
 	await queue.kick();
 	expect(order).toEqual(['performance:r1']);
-	expect(await queue.job('performance', 'r1')).toMatchObject({ ok: true, value: { id: 'performance:r1' } });
+	expect(await queue.job('performance', 'r1')).toMatchObject({
+		ok: true,
+		value: { id: 'performance:r1' }
+	});
 });
 
 it('adopts a recording the cockpit analyzed while saving, so only its track is analyzed', async () => {
@@ -209,4 +208,12 @@ it('adopts a recording the cockpit analyzed while saving, so only its track is a
 	]);
 	await queue.kick();
 	expect(order).toEqual(['performance:legacy', 'terrain:track']);
+});
+
+it('analyzes tracks in start order, not in the order their jobs were stored', async () => {
+	// Job IDs carry random track IDs; the segment ledger depends on which track came first.
+	const stored = ['t-c', 't-a', 't-b'].map((id) => pendingJob('terrain', id, 0));
+	const { order, queue } = setup({ performance: [], terrain: ['t-a', 't-b', 't-c'] }, stored);
+	await queue.kick();
+	expect(order).toEqual(['terrain:t-a', 'terrain:t-b', 'terrain:t-c']);
 });
