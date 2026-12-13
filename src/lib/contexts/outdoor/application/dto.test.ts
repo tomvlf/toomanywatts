@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { memoryImportedActivityStore, type ImportedBundle } from './dto';
+
+const start = Date.parse('2026-01-01T10:00:00Z');
+
+const bundle = (
+	id: string,
+	recording: Partial<ImportedBundle['recording']> = {},
+	trackId?: string
+): ImportedBundle => ({
+	recording: { id, recordedAt: start, sport: 'ride', ...recording },
+	...(trackId
+		? { track: { id: trackId, sport: 'ride', startedAt: start, status: 'saved', segments: [] } }
+		: {})
+});
+
+describe('memoryImportedActivityStore', () => {
+	it('reports fixed identities plus every dated saved recording', async () => {
+		const store = memoryImportedActivityStore([{ startedAt: 1, sport: 'run' }]);
+		await store.saveAll([
+			bundle('r1', { sport: 'run' }),
+			bundle('r2', { sport: undefined }),
+			bundle('r3', { recordedAt: null })
+		]);
+		expect(await store.identities()).toEqual({
+			ok: true,
+			value: [
+				{ startedAt: 1, sport: 'run' },
+				{ startedAt: start, sport: 'run' },
+				{ startedAt: start, sport: 'ride' }
+			]
+		});
+	});
+
+	it('rejects a batch whose recording or track ID is already stored, saving none of it', async () => {
+		const store = memoryImportedActivityStore();
+		expect((await store.saveAll([bundle('r1', {}, 't1')])).ok).toBe(true);
+		const clash = await store.saveAll([bundle('r2'), bundle('r3', {}, 't1')]);
+		expect(clash).toEqual({
+			ok: false,
+			error: 'Importing activities failed. An ID is already stored.'
+		});
+		expect(store.saved.map(({ recording }) => recording.id)).toEqual(['r1']);
+	});
+
+	it('rejects a batch that repeats an ID within itself', async () => {
+		const store = memoryImportedActivityStore();
+		const repeated = await store.saveAll([bundle('r1'), bundle('r1')]);
+		expect(repeated.ok).toBe(false);
+		expect(store.saved).toEqual([]);
+	});
+});
