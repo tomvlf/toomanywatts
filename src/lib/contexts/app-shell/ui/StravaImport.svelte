@@ -27,8 +27,8 @@
 		summary = null;
 		progress = '';
 		// The codec limit, checked before reading the file into memory.
-		if (file.size > 16_777_216) {
-			error = 'That file is larger than 16 MiB. Import a smaller one.';
+		if (file.size > 268_435_456) {
+			error = 'That file is larger than 256 MiB. Import a smaller one.';
 			return;
 		}
 		busy = true;

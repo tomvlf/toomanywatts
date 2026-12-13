@@ -154,7 +154,7 @@ function directory(bytes: Uint8Array): Entry[] {
 }
 
 export function unzipEntries(bytes: Uint8Array): Result<Map<string, Uint8Array>> {
-	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 16 MiB input limit.');
+	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 256 MiB input limit.');
 	try {
 		const entries = directory(bytes);
 		const result = new Map<string, Uint8Array>();
@@ -218,7 +218,7 @@ export function zipEntries(entries: ReadonlyMap<string, Uint8Array>): Uint8Array
 	}
 	const bytes = zipSync(files);
 	if (bytes.length > FORMAT_LIMITS.inputBytes)
-		throw new RangeError('ZIP exceeds the 16 MiB limit.');
+		throw new RangeError('ZIP exceeds the 256 MiB limit.');
 	return bytes;
 }
 

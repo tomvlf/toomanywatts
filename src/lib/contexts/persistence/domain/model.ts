@@ -33,9 +33,9 @@ export const laterBackupStores: readonly AggregateStore[] = [
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
 /** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
-export const backupSizeLimit = 64 * 1024 * 1024;
+export const backupSizeLimit = 1024 * 1024 * 1024;
 /** A pre-restore checkpoint takes one of these slots, even with a full imported history. */
-export const snapshotLimit = 10;
+export const snapshotLimit = 50;
 
 export interface MigrationRecord {
 	/** Stable migration filename, independent of the bundler's module path. */

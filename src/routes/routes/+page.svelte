@@ -39,8 +39,8 @@
 		if (!file) return;
 		importError = '';
 		// The codec limit, checked before reading the file into memory.
-		if (file.size > 16_777_216) {
-			importError = 'That file is larger than 16 MiB. Import a smaller one.';
+		if (file.size > 268_435_456) {
+			importError = 'That file is larger than 256 MiB. Import a smaller one.';
 			return;
 		}
 		importing = true;

@@ -21,7 +21,7 @@ export type TrackAnalysis = Readonly<{
 }>;
 
 /** Mirrors the format parsers' point ceiling: a longer stream is refused, not truncated. */
-export const MAX_TRACK_POINTS = 200_000;
+export const MAX_TRACK_POINTS = 5_000_000;
 
 /**
  * Detect the climbs and uninterrupted spans of one point stream, and recognize which

@@ -2,11 +2,11 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 export const FORMAT_LIMITS = Object.freeze({
-	inputBytes: 16 * 1024 * 1024,
-	points: 200_000,
-	zipEntries: 1024,
-	entryBytes: 16 * 1024 * 1024,
-	expandedBytes: 64 * 1024 * 1024,
+	inputBytes: 256 * 1024 * 1024,
+	points: 5_000_000,
+	zipEntries: 8192,
+	entryBytes: 256 * 1024 * 1024,
+	expandedBytes: 2 * 1024 * 1024 * 1024,
 	expansionRatio: 200
 });
 
@@ -25,7 +25,7 @@ export async function collectBytes(
 			length += value.byteLength;
 			if (length > FORMAT_LIMITS.inputBytes) {
 				await reader.cancel();
-				return err('File exceeds the 16 MiB input limit.');
+				return err('File exceeds the 256 MiB input limit.');
 			}
 			chunks.push(value);
 		}
