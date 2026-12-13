@@ -67,22 +67,39 @@ export interface RouteImporter {
 export type GpxImport = { xml: string } | { zip: Uint8Array };
 
 /** One queued Strava bulk export or single activity file, decoded off the main thread. */
+/** Decode progress of one archive: manifest rows decoded or refused so far, of all rows. */
+export type DecodeProgress = Readonly<{ done: number; total: number }>;
+
 export interface StravaImporter {
-	/** Decode every mapped activity of one archive; per-entry outcomes stay honest. */
-	archive(bytes: Uint8Array): Promise<Result<readonly ImportEntry[]>>;
+	/**
+	 * Decode every mapped activity of one archive; per-entry outcomes stay honest.
+	 * `onProgress` hears the row total once known, then throttled updates and completion.
+	 */
+	archive(
+		bytes: Uint8Array,
+		onProgress?: (progress: DecodeProgress) => void
+	): Promise<Result<readonly ImportEntry[]>>;
 	/** Decode one FIT/GPX activity file through the same path as archive entries. */
 	file(name: string, bytes: Uint8Array): Promise<Result<ImportEntry>>;
 }
 
 /**
  * Scripted importer for tests and offline flows: fixed archive and file outcomes.
+ * A scripted archive reports progress for each of its entries, like the codec worker.
  * Unscripted calls report missing input instead of inventing an activity.
  */
 export function fakeStravaImporter(
 	script: { archive?: Result<readonly ImportEntry[]>; file?: Result<ImportEntry> } = {}
 ): StravaImporter {
 	return {
-		archive: async () => script.archive ?? err('No scripted archive.'),
+		archive: async (_bytes, onProgress) => {
+			if (!script.archive) return err('No scripted archive.');
+			if (script.archive.ok) {
+				const total = script.archive.value.length;
+				for (let done = 0; done <= total; done++) onProgress?.({ done, total });
+			}
+			return script.archive;
+		},
 		file: async () => script.file ?? err('No scripted file.')
 	};
 }

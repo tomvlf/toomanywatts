@@ -4,6 +4,7 @@
 	import { bus } from '$lib/composition';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { progressView, type PhaseProgress } from './import-progress';
 
 	let {
 		importActivities
@@ -13,7 +14,10 @@
 	} = $props();
 
 	let busy = $state(false);
-	let progress = $state('');
+	/** Latest shown progress of the running phase; null while unpacking or reading the file. */
+	let progress = $state<PhaseProgress | null>(null);
+	let shownAt = $state(0);
+	let steps = $state<1 | 2>(1);
 	let summary = $state<ImportSummary | null>(null);
 	let error = $state('');
 
@@ -25,19 +29,19 @@
 		input.value = '';
 		error = '';
 		summary = null;
-		progress = '';
+		progress = null;
 		// The codec limit, checked before reading the file into memory.
 		if (file.size > 268_435_456) {
 			error = 'That file is larger than 256 MiB. Import a smaller one.';
 			return;
 		}
 		busy = true;
-		const stop = bus.on('ImportProgress', ({ done, total }) => {
-			progress = `Processing ${done} of ${total} activities...`;
-		});
+		const zip = file.name.toLowerCase().endsWith('.zip');
+		steps = zip ? 2 : 1;
+		const stop = listen();
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
-			const source: ImportSource = file.name.toLowerCase().endsWith('.zip')
+			const source: ImportSource = zip
 				? { zip: bytes }
 				: { file: { name: file.name, bytes } };
 			const result = await importActivities(source);
@@ -47,10 +51,60 @@
 			error = `Cannot read that file: ${String(cause)}`;
 		} finally {
 			stop();
-			progress = '';
+			progress = null;
 			busy = false;
 		}
 	}
+
+	/** Redraw at most this often (ms); phase changes and completed phases show at once. */
+	const REDRAW_MS = 250;
+
+	/**
+	 * Follow both import phases on the bus. Each phase keeps its own start time so the rate
+	 * and estimate measure that phase only. Updates are coalesced so a fast import does not
+	 * re-render per activity on a low-power phone. Returns the unsubscribe.
+	 */
+	function listen(): () => void {
+		let pending: PhaseProgress | null = null;
+		let pendingAt = 0;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let decodeStart: number | null = null;
+		let saveStart = 0;
+		const flush = () => {
+			clearTimeout(timer);
+			timer = undefined;
+			if (!pending) return;
+			progress = pending;
+			// Measure at the report, not the redraw, so coalescing never skews the rate.
+			shownAt = pendingAt;
+			pending = null;
+		};
+		const report = (next: PhaseProgress) => {
+			pending = next;
+			pendingAt = performance.now();
+			if (progress?.phase !== next.phase || next.done >= next.total) flush();
+			else timer ??= setTimeout(flush, REDRAW_MS);
+		};
+		const stops = [
+			bus.on('ImportDecoding', ({ done, total }) => {
+				decodeStart ??= performance.now();
+				report({ phase: 'decoding', done, total, startedAt: decodeStart });
+			}),
+			bus.on('ImportStarted', ({ total }) => {
+				saveStart = performance.now();
+				report({ phase: 'saving', done: 0, total, startedAt: saveStart });
+			}),
+			bus.on('ImportProgress', ({ done, total }) =>
+				report({ phase: 'saving', done, total, startedAt: saveStart })
+			)
+		];
+		return () => {
+			clearTimeout(timer);
+			for (const stop of stops) stop();
+		};
+	}
+
+	const view = $derived(progress ? progressView(progress, shownAt, steps) : null);
 
 	/** One line of honest counts; absent categories are not reported as zero. */
 	const summaryLine = $derived(
@@ -75,7 +129,31 @@
 		Strava export or activity file
 		<input type="file" accept=".zip,.fit,.fit.gz,.gpx" disabled={busy} onchange={pick} />
 	</label>
-	{#if busy}<p aria-live="polite">{progress || 'Importing...'}</p>{/if}
+	{#if busy}
+		<div class="import-progress">
+			<!-- Announces each step once; the counts below change too often to read aloud. -->
+			<p id="import-step" aria-live="polite">
+				{view?.label ?? (steps === 2 ? 'Unpacking the archive...' : 'Reading the file...')}
+			</p>
+			{#if progress && view}
+				<progress
+					max={Math.max(1, progress.total)}
+					value={progress.done}
+					aria-labelledby="import-step"
+					aria-valuetext={view.count}
+				></progress>
+				<p class="import-stats">
+					<span>{view.count}</span>
+					{#if view.rate}
+						<span>{view.rate}</span>
+					{:else if progress.done < progress.total}
+						<span>Measuring speed...</span>
+					{/if}
+					{#if view.remaining}<span>{view.remaining}</span>{/if}
+				</p>
+			{/if}
+		</div>
+	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if summary}
 		<h3>Import summary</h3>
@@ -94,3 +172,24 @@
 		{/if}
 	{/if}
 </section>
+
+<style>
+	.import-progress {
+		max-width: 32rem;
+	}
+	.import-progress p {
+		margin: 0.5rem 0;
+	}
+	progress {
+		display: block;
+		width: 100%;
+		height: 1rem;
+		accent-color: var(--action);
+	}
+	.import-stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

@@ -39,7 +39,8 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
  * Import one Strava bulk export archive or a single activity file. Every entry is decoded
  * off the main thread, normalized to a Recording with its optional Track, checked against
  * the stored (startedAt, sport) identities and committed atomically. Refused entries are
- * counted and reported, never hidden; progress events let the UI update without polling.
+ * counted and reported, never hidden; progress events for both phases (decoding the
+ * archive, then storing each entry) let the UI update without polling.
  */
 export const ImportStravaArchive =
 	(deps: {
@@ -51,7 +52,9 @@ export const ImportStravaArchive =
 	async (input: { source: ImportSource }): Promise<Result<ImportSummary>> => {
 		const decoded =
 			'zip' in input.source
-				? await deps.importer.archive(input.source.zip)
+				? await deps.importer.archive(input.source.zip, (progress) =>
+						deps.bus.emit('ImportDecoding', { ...progress })
+					)
 				: await deps.importer.file(input.source.file.name, input.source.file.bytes);
 		if (!decoded.ok) return decoded;
 		// The single-file path decodes one entry; the archive path already holds the list.

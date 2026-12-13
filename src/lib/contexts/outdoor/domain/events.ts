@@ -8,6 +8,11 @@ declare module '$lib/shared-kernel/events' {
 		TrackResumed: { id: ID };
 		TrackSaved: { id: ID };
 		RouteImported: { id: ID };
+		/**
+		 * An archive's activity files are being decoded in the codec worker: rows decoded or
+		 * refused so far, of all manifest rows. Throttled; first and last always arrive.
+		 */
+		ImportDecoding: { done: number; total: number };
 		/** One import run begins; every decoded entry is counted, also the refused ones. */
 		ImportStarted: { total: number };
 		/** One decoded entry was stored, skipped or failed; emitted after each entry. */

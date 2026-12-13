@@ -251,6 +251,30 @@ describe('Strava bulk export archive', () => {
 		});
 	});
 
+	it('reports progress once per manifest row, skipped and failed rows included', () => {
+		const calls: [number, number][] = [];
+		const result = readStravaZip(fixture('strava-export.zip'), undefined, (done, total) =>
+			calls.push([done, total])
+		);
+		expect(result.ok).toBe(true);
+		expect(calls).toEqual([
+			[0, 4],
+			[1, 4],
+			[2, 4],
+			[3, 4],
+			[4, 4]
+		]);
+	});
+
+	it('reports no progress when the archive or manifest is rejected', () => {
+		const calls: unknown[] = [];
+		readStravaZip(new Uint8Array([1, 2, 3]), undefined, (...call) => calls.push(call));
+		readStravaZip(archive(new Map([['notes.txt', csv('hi')]])), undefined, (...call) =>
+			calls.push(call)
+		);
+		expect(calls).toEqual([]);
+	});
+
 	it('lets the machine activity file win over the localized manifest', () => {
 		const result = readStravaZip(
 			archive(

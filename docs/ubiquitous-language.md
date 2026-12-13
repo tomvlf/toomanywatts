@@ -43,6 +43,7 @@
 | Running outdoor recording from start to pause, resume, save or discard                                                         | outdoor       | TrackingSession           |
 | Cockpit GPS pause that stops the watch without storing a paused track first                                                    | outdoor       | Hold                      |
 | User-chosen Strava bulk export or activity file, decoded fully local                                                           | outdoor       | Strava import             |
+| One step of an import: decoding the archive's activity files, then saving the decoded entries                                  | outdoor       | Import phase              |
 | One decoded import activity with its (startedAt, sport) duplicate identity, normalized off the main thread                      | outdoor       | ImportedActivity          |
 | Atomic commit of one imported recording and its optional track, or neither                                                     | outdoor       | ImportedActivityStore     |
 | Completed activity for analysis                                                                                                 | analysis      | Recording                 |

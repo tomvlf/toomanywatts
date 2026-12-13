@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ImportEntry } from '../../domain/model';
-import type { StravaImporter } from '../../domain/ports';
-import type { StravaRequest } from '../workers/strava.codec.worker';
+import type { DecodeProgress, StravaImporter } from '../../domain/ports';
+import type { StravaReply, StravaRequest } from '../workers/strava.codec.worker';
 
-/** The codec worker is a one-shot process per import; it terminates after its single reply. */
+/**
+ * The codec worker is a one-shot process per import: any number of progress messages, then
+ * one final Result after which it terminates.
+ */
 type CodecWorker = {
-	onmessage: ((event: MessageEvent<Result<readonly ImportEntry[]>>) => void) | null;
+	onmessage: ((event: MessageEvent<StravaReply>) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
 	onmessageerror: ((event: MessageEvent) => void) | null;
 	postMessage(request: StravaRequest): void;
@@ -22,7 +25,8 @@ const spawnCodecWorker = (): CodecWorker =>
  */
 function importStrava(
 	request: StravaRequest,
-	spawn: () => CodecWorker = spawnCodecWorker
+	spawn: () => CodecWorker = spawnCodecWorker,
+	onProgress?: (progress: DecodeProgress) => void
 ): Promise<Result<readonly ImportEntry[]>> {
 	return new Promise((resolve) => {
 		let worker: CodecWorker;
@@ -37,7 +41,10 @@ function importStrava(
 			worker.terminate();
 			resolve(result);
 		};
-		worker.onmessage = ({ data }: MessageEvent<Result<readonly ImportEntry[]>>) => finish(data);
+		worker.onmessage = ({ data }: MessageEvent<StravaReply>) => {
+			if ('progress' in data) onProgress?.(data.progress);
+			else finish(data);
+		};
 		worker.onerror = worker.onmessageerror = () => finish(err('The Strava worker failed.'));
 		worker.postMessage(request);
 	});
@@ -46,7 +53,7 @@ function importStrava(
 /** Bind the one-shot decoder to the StravaImporter port for the composition root. */
 export function stravaImporter(spawn: () => CodecWorker = spawnCodecWorker): StravaImporter {
 	return {
-		archive: (bytes) => importStrava({ zip: bytes }, spawn),
+		archive: (bytes, onProgress) => importStrava({ zip: bytes }, spawn, onProgress),
 		file: async (name, bytes) => {
 			const result = await importStrava({ file: { name, bytes } }, spawn);
 			if (!result.ok) return result;

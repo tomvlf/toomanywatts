@@ -26,9 +26,12 @@ localized type labels map through an alias table, and the machine activity file'
 wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
 commits each recording with its track through the atomic ImportedActivityStore (persistence
 implements it) and reports counts and per-entry reasons; TrackSaved per stored track feeds
-the terrain pipeline like a recorded ride.
+the terrain pipeline like a recorded ride. Progress covers both phases: the worker posts
+decode progress (rows decoded or refused, of all manifest rows; first and last always, else at
+most every 200 ms) before its single final Result, surfaced as ImportDecoding, then
+ImportStarted/ImportProgress count the stored entries.
 
-- Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportStarted ImportProgress ImportFinished
+- Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: route list/import and detail pages, track detail with totals and plan-as-route, and the
