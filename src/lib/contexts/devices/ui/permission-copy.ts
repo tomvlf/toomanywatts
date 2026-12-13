@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { Protocol } from '../application/dto';
+
+/**
+ * Plain words before and after the browser's device picker (DESIGN.md rule 5): why the picker
+ * opens and what stays local, and after a refusal how to retry and what still works.
+ */
+const bluetooth: Partial<Record<Protocol, string>> = {
+	ftms: 'smart trainers and treadmills',
+	wcps: 'Wahoo trainers',
+	'fec-ble': 'Tacx and FE-C trainers',
+	hrs: 'heart rate straps',
+	cscs: 'speed and cadence sensors',
+	cps: 'power meters',
+	rscs: 'running footpods'
+};
+
+/** One sentence shown next to Connect for the chosen device type. */
+export function pickerReason(protocol: Protocol): string {
+	if (protocol === 'simulator')
+		return 'No hardware and no browser prompt: the simulator makes test readings, saved as simulated.';
+	const kind = bluetooth[protocol];
+	if (kind)
+		return `Connect opens your browser's Bluetooth list of nearby ${kind}. Nothing connects unless you pick it, and readings stay on this device.`;
+	return 'Connect opens your browser’s device list. Nothing connects unless you pick it, and readings stay on this device.';
+}
+
+/**
+ * The next step after a failed scan, or null when the error already says it. A cancelled
+ * picker and a blocked permission both leave the app usable without sensors.
+ */
+export function afterRefusal(error: string): string | null {
+	if (/cancel|No device was selected|NotFoundError/i.test(error))
+		return 'No device was chosen. Choose Connect to try again, or ride with the simulator or without sensors: missing readings show as --.';
+	if (/NotAllowedError|SecurityError|permission|denied|blocked/i.test(error))
+		return 'The browser blocked device access. Allow Bluetooth for this site in the browser’s site settings, then try again. Riding without sensors still works.';
+	if (/unavailable|not available/i.test(error))
+		return 'This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet on Android or desktop. The simulator and riding without sensors still work here.';
+	return null;
+}
