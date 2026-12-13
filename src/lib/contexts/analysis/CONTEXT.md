@@ -41,7 +41,14 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   changed date on unless they carry session thresholds). A cockpit save is analyzed
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
-  recordings changed. Pages read stored results only.
+  recordings changed. Pages read stored results only. A backlog stays cheap per job:
+  the performance and terrain workers are each kept across consecutive jobs and closed
+  after 15 s idle (a crash closes them; the next job starts a new one). The terrain
+  worker holds the known segments (geometry only): before each job only segment IDs are
+  read and only unseen segments cross, in chunks of 50, so a job never re-reads or
+  re-copies the whole history; a new worker gets the full set once. Matching indexes the
+  track on a grid so each segment point checks only nearby legs, and drops a segment as
+  soon as it can no longer reach 90% coverage, with results identical to a full scan.
 - Recording rows are summaries: per-second samples live in `analysis.samples`, written
   with the recording in one transaction, so listing recordings (Progress, Coaching,
   import duplicate checks) never loads samples. Only analysis reads them, through

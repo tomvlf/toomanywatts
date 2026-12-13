@@ -44,6 +44,7 @@ it('upserts segment rows by ID and reads them back', async () => {
 		value: undefined
 	});
 	expect(repo.rows()).toHaveLength(1);
+	expect(await repo.ids()).toEqual(['seg-1']);
 	expect(await repo.get('seg-1')).toMatchObject({ rides: [] });
 	expect(await repo.list()).toHaveLength(1);
 });

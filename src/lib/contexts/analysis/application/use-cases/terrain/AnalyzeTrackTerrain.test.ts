@@ -2,14 +2,26 @@
 import { describe, expect, it } from 'vitest';
 import { AnalyzeTrackTerrain, type TerrainCompute } from './AnalyzeTrackTerrain';
 import { analyzeTrackTerrain } from '../../../domain/terrain/analyze';
-import { memoryClimbRepository, memorySegmentRepository } from '../../../domain/ports';
+import {
+	memoryClimbRepository,
+	memorySegmentRepository,
+	type SegmentRepository
+} from '../../../domain/ports';
 import { trackAlongLatitude, rampElevation } from '../../../domain/terrain/__fixtures__/tracks';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import type { StoredSegment } from '../../../domain/terrain/rows';
 
-/** The production compute path is the pure domain function; tests run it inline. */
-const compute: TerrainCompute = async (request) =>
-	analyzeTrackTerrain(request.points, request.known);
+/**
+ * The production compute path is the pure domain function in a worker that holds the
+ * stored segments; tests run it inline against the repository's current segments.
+ */
+const computeWith =
+	(segments: SegmentRepository): TerrainCompute =>
+	async (request) =>
+		analyzeTrackTerrain(
+			request.points,
+			(await segments.list()).map(({ id, points }) => ({ id, points }))
+		);
 
 /** Turn synthetic terrain points into a saved outdoor track with one fix per second. */
 const trackOf = (
@@ -53,7 +65,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => track,
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		expect(await analyze('track-1')).toEqual({ ok: true, value: undefined });
 		const rows = climbs.rows();
@@ -84,7 +96,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		await analyze('track-1');
 		await analyze('track-2');
@@ -108,7 +120,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		await analyze('short');
 		const known = segments.rows();
@@ -137,7 +149,7 @@ describe('AnalyzeTrackTerrain', () => {
 				trackOf(trackAlongLatitude({ spacingM: 10, count: 21, elevation: () => 0 }), 'tiny'),
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		expect(await analyze('tiny')).toEqual({ ok: true, value: undefined });
 		expect(segments.rows()).toEqual([]);
@@ -150,7 +162,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => undefined,
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		expect(await missing('nope')).toEqual({ ok: false, error: 'No saved track with this ID.' });
 		const failing = AnalyzeTrackTerrain({
@@ -204,7 +216,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => twoSegments,
 			climbs,
 			segments,
-			compute
+			compute: computeWith(segments)
 		});
 		expect(await analyze('split')).toEqual({ ok: true, value: undefined });
 		// Two spans, the short one below the floor: one segment row, one climb row.

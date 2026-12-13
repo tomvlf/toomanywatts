@@ -41,6 +41,8 @@ export function segmentRepository(): SegmentRepository {
 		list: () => withTrainingDB((db) => db.getAll('analysis.segments')),
 		/** Look up one segment row; a missing ID stays undefined. */
 		get: (id) => withTrainingDB((db) => db.get('analysis.segments', id)),
+		/** Keys only: cheap enough to check before every terrain job. */
+		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.segments')),
 		/** Insert or replace one segment row in one write. */
 		async save(segment) {
 			try {

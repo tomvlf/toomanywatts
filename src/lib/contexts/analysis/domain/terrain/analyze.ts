@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
 import { matchSegments, type KnownSegment, type SegmentMatch } from './matchSegments';
@@ -8,8 +8,21 @@ import { segmentSpans, type SegmentSpan } from './segments';
 export type AnalyzeRequest = Readonly<{
 	kind: 'analyze';
 	points: readonly (TerrainPoint | null)[];
-	/** Previously seen segments offered for matching, already downsampled. */
-	known: readonly KnownSegment[];
+	/**
+	 * Previously seen segments offered for matching, already downsampled. Absent: the
+	 * segments a long-lived worker holds from earlier KnownSegmentSync messages.
+	 */
+	known?: readonly KnownSegment[];
+}>;
+
+/**
+ * Update the known segments a long-lived terrain worker holds between requests, so a
+ * history of segments crosses to it once instead of with every track.
+ */
+export type KnownSegmentSync = Readonly<{
+	kind: 'known-sync';
+	add: readonly KnownSegment[];
+	remove: readonly ID[];
 }>;
 
 /** Everything one track's terrain analysis produces, before it is stored. */

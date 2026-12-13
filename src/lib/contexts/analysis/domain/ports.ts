@@ -68,6 +68,8 @@ export interface ClimbRepository extends Reader<StoredClimb> {
 
 /** Persisted recurring segments, with their ridden counts and best efforts. */
 export interface SegmentRepository extends Reader<StoredSegment> {
+	/** Every stored segment's ID, read without the segments' points. */
+	ids(): Promise<ID[]>;
 	/** Insert or replace one segment row in one write. */
 	save(segment: StoredSegment): Promise<Result<void>>;
 }
@@ -107,6 +109,9 @@ export function memorySegmentRepository(rows: readonly StoredSegment[] = []): Se
 		},
 		async get(id) {
 			return stored.find((row) => row.id === id);
+		},
+		async ids() {
+			return stored.map((row) => row.id);
 		},
 		async save(segment) {
 			const next = [...stored.filter((row) => row.id !== segment.id), { ...segment }];
