@@ -5,6 +5,7 @@
 	import { readTrackProfile } from '../application/queries/track-profile';
 	import type { SegmentSummary, StoredClimb } from '../application/dto';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import ClimbProfile from './climbs/ClimbProfile.svelte';
 	import ClimbsTable from './climbs/ClimbsTable.svelte';
 	import ClimbsMap from './climbs/ClimbsMap.svelte';
@@ -14,8 +15,10 @@
 	 * The climbs page: one saved track's grade-coloured profile, its detected climbs in a
 	 * sortable table and on the offline map, recurring segments with local history, and a
 	 * CSV export. Saved tracks that were never analyzed get their analysis on this visit;
-	 * the pipeline is idempotent, so re-analysis never double-counts a ride.
+	 * the pipeline is idempotent, so re-analysis never double-counts a ride. The route
+	 * passes opt-in map tiles; without them the map stays the offline grid.
 	 */
+	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 	let tracks = $state<Track[]>([]);
 	let climbs = $state<StoredClimb[]>([]);
 	let segments = $state<SegmentSummary[]>([]);
@@ -131,7 +134,7 @@
 		{/if}
 		{#if selectedClimbs.length}
 			<ClimbsTable climbs={selectedClimbs} {profile} />
-			<ClimbsMap climbs={selectedClimbs} />
+			<ClimbsMap climbs={selectedClimbs} {tiles} />
 		{:else}
 			<p>No climbs detected on this track: none rose 30 m over 300 m at 3% or more.</p>
 		{/if}

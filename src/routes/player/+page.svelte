@@ -10,9 +10,13 @@
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import type { Cockpit, LiveReading } from '$lib/activity';
 	import { application, selectedSport } from '$lib/composition';
+
+	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
+	const tiles = basemapTiles();
 
 	let link = $derived(page.state.plannedSession);
 	let prescription = $state.raw<CoachDecision['session']>(null);
@@ -293,7 +297,12 @@
 				<button disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
 				<button disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
 			</div>
-			{#if active}<MapPane path={mapPath} {position} label="Live map of the recording" />{/if}
+			{#if active}<MapPane
+					path={mapPath}
+					{position}
+					{tiles}
+					label="Live map of the recording"
+				/>{/if}
 		{/if}
 		{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped}
 			<div class="training-fields">

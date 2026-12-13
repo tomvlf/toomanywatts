@@ -1,15 +1,20 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import 'leaflet/dist/leaflet.css';
 	import { onMount } from 'svelte';
 	import type { HeatCell } from '../../application/dto';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
-	 * Canvas-drawn heat cells of the saved tracks: no tile layer is ever added, so the
-	 * map works fully offline and nothing leaves the device. Leaflet and the heat
-	 * layer load as one lazy chunk with this page.
+	 * Canvas-drawn heat cells of the saved tracks over the offline grid, which sends
+	 * nothing. Tiles are added only when the athlete opted in under Settings. Leaflet and
+	 * the heat layer load as one lazy chunk with this page.
 	 */
-	let { cells, label = 'GPS sample density heatmap' }: { cells: readonly HeatCell[]; label?: string } =
-		$props();
+	let {
+		cells,
+		tiles = null,
+		label = 'GPS sample density heatmap'
+	}: { cells: readonly HeatCell[]; tiles?: TileLayerDto | null; label?: string } = $props();
 
 	/** Cells are already aggregated; this caps only what the canvas draws. */
 	const DRAWN_CELLS = 4_000;
@@ -19,6 +24,24 @@
 	let map = $state<import('leaflet').Map | undefined>();
 	let leaflet = $state<typeof import('leaflet') | undefined>();
 	let layer: import('leaflet').Layer | undefined;
+	let tileLayer: import('leaflet').TileLayer | undefined;
+	/** Offline or blocked tiles: say so instead of silently showing the grid. */
+	let tilesFailed = $state(false);
+
+	/** Swap the basemap under the overlays; offline, failed tiles leave the grid visible. */
+	$effect(() => {
+		if (!map || !leaflet) return;
+		tileLayer?.remove();
+		tilesFailed = false;
+		tileLayer = tiles
+			? leaflet
+					.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, referrerPolicy: tiles.referrerPolicy })
+					// Each pan or zoom starts a new round; any failed tile in it is reported.
+					.on('loading', () => (tilesFailed = false))
+					.on('tileerror', () => (tilesFailed = true))
+					.addTo(map)
+			: undefined;
+	});
 
 	/**
 	 * Inferno-style ramp over the relative cell density: cool, calm and quiet through
@@ -85,9 +108,39 @@
 	});
 </script>
 
-<div class="map" bind:this={container} role="img" aria-label={label}></div>
+<div class="frame">
+	<div class="map" bind:this={container} role="img" aria-label={label}></div>
+	<!-- Always rendered and hidden without tiles: cheaper than an if-block in three maps. -->
+	<p class="attribution" hidden={!tiles}>
+		<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
+			{tiles?.attribution}
+		</a><span role="status">
+			{tilesFailed ? ' · Tiles unavailable, showing the offline grid' : ''}
+		</span>
+	</p>
+</div>
 
 <style>
+	.frame {
+		position: relative;
+	}
+	/* Leaflet's own control is off; the licence credit sits over the map corner instead. */
+	.attribution {
+		position: absolute;
+		right: 1px;
+		bottom: 1px;
+		z-index: 1000;
+		margin: 0;
+		padding: 0.125rem 0.375rem;
+		border-radius: 0 0 0.5rem 0;
+		background: rgb(255 255 255 / 0.9);
+		color: #1f2937;
+		font-size: 0.75rem;
+		line-height: 1.5;
+	}
+	.attribution a {
+		color: inherit;
+	}
 	.map {
 		height: min(70vh, 26rem);
 		border-radius: 0.5rem;

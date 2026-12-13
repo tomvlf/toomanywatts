@@ -3,10 +3,14 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import { outdoor } from '$lib/composition';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import type { Route } from '$lib/contexts/outdoor/application/dto';
+
+	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
+	const tiles = basemapTiles();
 
 	let route = $state.raw<Route | null>(null);
 	let missing = $state('');
@@ -43,7 +47,7 @@
 		{label(route.sport)} · {route.segments.reduce((count, segment) => count + segment.length, 0)}
 		points
 	</p>
-	<MapPane {path} label={'Map of ' + (route.name ?? 'the route')} />
+	<MapPane {path} {tiles} label={'Map of ' + (route.name ?? 'the route')} />
 {:else}
 	<p role="status">Loading route...</p>
 {/if}

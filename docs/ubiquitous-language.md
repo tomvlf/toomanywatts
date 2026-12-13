@@ -73,3 +73,4 @@
 | Confirmed removal of all origin-local app data                                                                                  | persistence   | Erase                     |
 | Browser-estimated space used and allowed for this origin                                                                        | persistence   | Storage quota             |
 | Offline registration                                                                                                            | app-shell     | ServiceWorkerRegistration |
+| Basemap: what maps draw under the overlays; offline grid by default, OpenStreetMap tiles after opt-in                           | app-shell     | BasemapChoice             |
