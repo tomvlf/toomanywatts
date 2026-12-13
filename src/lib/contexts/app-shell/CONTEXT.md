@@ -9,7 +9,9 @@ and simulated readings are separate sources. Simulations are marked in history. 
 for units, control choices and metric visibility. Progress keeps load methods separate. The last
 selection lives in memory, not in a query string or service worker cache. Settings hosts the
 Strava import flow: a chosen archive or activity file runs through Outdoor's import use case in
-the codec worker, with live progress, honest per-entry reasons and a link to the imported
+the codec worker, with a two-step progress bar (reading files, then saving activities: count,
+measured activities per second and a rounded time left, redrawn at most every 250 ms),
+honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
 - Events: PlatformChecked

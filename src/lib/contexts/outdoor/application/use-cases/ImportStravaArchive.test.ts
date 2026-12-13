@@ -265,3 +265,19 @@ it('imports one single FIT or GPX file through the same path', async () => {
 		{ filename: 'activities/9.fit.gz', reason: 'Invalid FIT: no data' }
 	]);
 });
+
+it('reports archive decode progress before storing, and none for a single file', async () => {
+	const { run, bus } = harness({ entries: [ready(activity()), refused('Corrupt.')] });
+	const phases: string[] = [];
+	bus.on('ImportDecoding', ({ done, total }) => phases.push(`decoding:${done}/${total}`));
+	bus.on('ImportStarted', ({ total }) => phases.push(`started:${total}`));
+	expect((await run({ source: { zip: new Uint8Array() } })).ok).toBe(true);
+	expect(phases).toEqual(['decoding:0/2', 'decoding:1/2', 'decoding:2/2', 'started:2']);
+
+	const single = harness({ file: ready(activity()) });
+	const decoded: unknown[] = [];
+	single.bus.on('ImportDecoding', (progress) => decoded.push(progress));
+	const bytes = new Uint8Array();
+	expect((await single.run({ source: { file: { name: 'a.fit', bytes } } })).ok).toBe(true);
+	expect(decoded).toEqual([]);
+});

@@ -8,6 +8,15 @@ import type { Result } from '$lib/shared-kernel/types';
 /** One import request: a bulk export archive or a single activity file. */
 export type StravaRequest = { zip: Uint8Array } | { file: { name: string; bytes: Uint8Array } };
 
+/** Decode progress of an archive: manifest rows decoded or refused so far, of all rows. */
+export type StravaProgress = { progress: { done: number; total: number } };
+
+/** Everything the worker posts: progress while it decodes, then exactly one final Result. */
+export type StravaReply = StravaProgress | Result<readonly ImportEntry[]>;
+
+/** At most this often (ms) a progress message crosses to the main thread, plus first and last. */
+export const PROGRESS_INTERVAL_MS = 200;
+
 /**
  * A single file carries no manifest row, so its own metadata decides the sport and a
  * file without one defaults to ride, like every legacy record.
@@ -29,7 +38,10 @@ function normalize(filename: string, sport: SportId, file: StravaActivityFile): 
  * parses activity files. Manifest facts become skipped entries; missing or corrupt files
  * become failed entries; nothing is dropped silently.
  */
-function importRequest(request: StravaRequest): Result<readonly ImportEntry[]> {
+function importRequest(
+	request: StravaRequest,
+	onProgress: (done: number, total: number) => void
+): Result<readonly ImportEntry[]> {
 	if ('file' in request) {
 		const decoded = decodeStravaFile(request.file.name, request.file.bytes);
 		return {
@@ -41,7 +53,7 @@ function importRequest(request: StravaRequest): Result<readonly ImportEntry[]> {
 			]
 		};
 	}
-	const archive = readStravaZip(request.zip);
+	const archive = readStravaZip(request.zip, undefined, onProgress);
 	if (!archive.ok) return archive;
 	const entries: ImportEntry[] = [];
 	for (const row of archive.value) {
@@ -54,4 +66,21 @@ function importRequest(request: StravaRequest): Result<readonly ImportEntry[]> {
 	return { ok: true, value: entries };
 }
 
-self.onmessage = ({ data }: MessageEvent<StravaRequest>) => self.postMessage(importRequest(data));
+/**
+ * Forward decode progress without flooding the main thread: the first report (the total is
+ * known), the last one (all rows done) and otherwise at most one per interval.
+ */
+function throttledProgress(post: (reply: StravaReply) => void) {
+	let last = -Infinity;
+	return (done: number, total: number) => {
+		const now = performance.now();
+		if (done !== 0 && done !== total && now - last < PROGRESS_INTERVAL_MS) return;
+		last = now;
+		post({ progress: { done, total } });
+	};
+}
+
+self.onmessage = ({ data }: MessageEvent<StravaRequest>) => {
+	const post = (reply: StravaReply) => self.postMessage(reply);
+	post(importRequest(data, throttledProgress(post)));
+};

@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { zipEntries } from '$lib/formats/zip';
 import type { Result } from '$lib/shared-kernel/types';
 import type { ImportEntry } from '../../domain/model';
-import type { StravaRequest } from './strava.codec.worker';
+import type { StravaReply, StravaRequest } from './strava.codec.worker';
 
 /** Narrow the worker reply to its entries; an error reply is a failed test. */
 const entries = (reply: Result<readonly ImportEntry[]>): readonly ImportEntry[] => {
@@ -46,7 +46,7 @@ it('decodes a bulk export archive into stored-ready activities and honest skips'
 	const worker = await scope();
 	try {
 		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
-		const [reply] = worker.postMessage.mock.calls[0] as [Result<readonly ImportEntry[]>];
+		const [reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		const [ride, run, swim, hike] = entries(reply);
 		expect(ride).toMatchObject({
 			ok: true,
@@ -104,7 +104,7 @@ it('decodes one single activity file with its own sport, defaulting like legacy 
 				data: { file: { name: 'morning_run.fit', bytes: fixture('run.fit') } }
 			})
 		);
-		let [reply] = worker.postMessage.mock.calls[0] as [Result<readonly ImportEntry[]>];
+		let [reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		expect(entries(reply)).toHaveLength(1);
 		expect(entries(reply)[0]).toMatchObject({ ok: true, activity: { sport: 'run' } });
 
@@ -119,7 +119,7 @@ it('decodes one single activity file with its own sport, defaulting like legacy 
 				data: { file: { name: 'route.gpx', bytes: strToU8(gpx) } }
 			})
 		);
-		[reply] = worker.postMessage.mock.calls[0] as [Result<readonly ImportEntry[]>];
+		[reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		// No sport in the file metadata: ride, like every legacy record.
 		expect(entries(reply)[0]).toMatchObject({ ok: true, activity: { sport: 'ride' } });
 	} finally {
@@ -133,7 +133,7 @@ it('reports corrupt archives and files as failures instead of inventing activiti
 		worker.onmessage(
 			new MessageEvent('message', { data: { zip: fixture('strava-export.zip').slice(0, 100) } })
 		);
-		expect(worker.postMessage.mock.calls[0][0].ok).toBe(false);
+		expect(worker.postMessage.mock.lastCall![0].ok).toBe(false);
 
 		worker.postMessage.mockClear();
 		worker.onmessage(
@@ -143,7 +143,7 @@ it('reports corrupt archives and files as failures instead of inventing activiti
 				}
 			})
 		);
-		expect(worker.postMessage.mock.calls[0][0]).toMatchObject({
+		expect(worker.postMessage.mock.lastCall![0]).toMatchObject({
 			ok: true,
 			value: [{ ok: false, kind: 'failed', filename: 'broken.fit.gz' }]
 		});
@@ -159,7 +159,7 @@ it('reports corrupt archives and files as failures instead of inventing activiti
 				data: { file: { name: 'route.gpx', bytes: strToU8(timeLess) } }
 			})
 		);
-		expect(worker.postMessage.mock.calls[0][0]).toMatchObject({
+		expect(worker.postMessage.mock.lastCall![0]).toMatchObject({
 			ok: true,
 			value: [
 				{
@@ -192,13 +192,64 @@ it('keeps a manifest row without its archive file a failed entry among decoded o
 			])
 		);
 		worker.onmessage(new MessageEvent('message', { data: { zip } }));
-		const [reply] = worker.postMessage.mock.calls[0] as [Result<readonly ImportEntry[]>];
+		const [reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		expect(entries(reply)[0]).toMatchObject({
 			ok: false,
 			kind: 'failed',
 			reason: 'No activities/gone.fit.gz in the archive.'
 		});
 		expect(entries(reply)[1]).toMatchObject({ ok: true });
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('posts decode progress before the single final result, first and last always', async () => {
+	const worker = await scope();
+	try {
+		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
+		const replies = worker.postMessage.mock.calls.map(([reply]) => reply as StravaReply);
+		const progress = replies.filter((reply) => 'progress' in reply);
+		// The fixture decodes within one interval: the total, then completion, nothing between.
+		expect(progress).toEqual([
+			{ progress: { done: 0, total: 4 } },
+			{ progress: { done: 4, total: 4 } }
+		]);
+		expect(replies.at(-1)).toMatchObject({ ok: true });
+		expect(replies.filter((reply) => 'ok' in reply)).toHaveLength(1);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('forwards intermediate progress once the interval has passed', async () => {
+	const worker = await scope();
+	const { PROGRESS_INTERVAL_MS } = await import('./strava.codec.worker');
+	let now = 0;
+	const clock = vi
+		.spyOn(performance, 'now')
+		.mockImplementation(() => (now += PROGRESS_INTERVAL_MS));
+	try {
+		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
+		const done = worker.postMessage.mock.calls
+			.map(([reply]) => reply as StravaReply)
+			.flatMap((reply) => ('progress' in reply ? [reply.progress.done] : []));
+		expect(done).toEqual([0, 1, 2, 3, 4]);
+	} finally {
+		clock.mockRestore();
+		vi.unstubAllGlobals();
+	}
+});
+
+it('posts no progress for a single activity file', async () => {
+	const worker = await scope();
+	try {
+		worker.onmessage(
+			new MessageEvent('message', {
+				data: { file: { name: 'ride.fit', bytes: fixture('ride.fit') } }
+			})
+		);
+		expect(worker.postMessage).toHaveBeenCalledTimes(1);
 	} finally {
 		vi.unstubAllGlobals();
 	}

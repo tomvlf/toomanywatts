@@ -124,3 +124,49 @@ it('spawns the real codec worker when the composition root binds the port', asyn
 		vi.unstubAllGlobals();
 	}
 });
+
+it('passes decode progress through and resolves only on the final result', async () => {
+	const terminated = { count: 0 };
+	const worker: FakeCodecWorker = {
+		onmessage: null,
+		onerror: null,
+		onmessageerror: null,
+		terminate: () => {
+			terminated.count++;
+		},
+		postMessage() {
+			queueMicrotask(() => {
+				for (const data of [
+					{ progress: { done: 0, total: 2 } },
+					{ progress: { done: 2, total: 2 } },
+					ok([activity, activity])
+				]) {
+					expect(terminated.count).toBe(0);
+					worker.onmessage?.(new MessageEvent('message', { data }));
+				}
+			});
+		}
+	};
+	const seen: unknown[] = [];
+	const result = await stravaImporter(() => worker).archive(new Uint8Array(8), (progress) =>
+		seen.push(progress)
+	);
+	expect(seen).toEqual([
+		{ done: 0, total: 2 },
+		{ done: 2, total: 2 }
+	]);
+	expect(result).toEqual(ok([activity, activity]));
+	expect(terminated.count).toBe(1);
+});
+
+it('decodes an archive without a progress listener', async () => {
+	const { worker } = fakeWorker(() => ok([activity]));
+	worker.postMessage = () =>
+		queueMicrotask(() => {
+			worker.onmessage?.(
+				new MessageEvent('message', { data: { progress: { done: 1, total: 1 } } })
+			);
+			worker.onmessage?.(new MessageEvent('message', { data: ok([activity]) }));
+		});
+	expect(await stravaImporter(() => worker).archive(new Uint8Array(8))).toEqual(ok([activity]));
+});

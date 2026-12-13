@@ -308,10 +308,13 @@ export function decodeStravaFile(name: string, bytes: Uint8Array): Result<Strava
  * Read one Strava bulk export ZIP: validate the archive, parse activities.csv and decode
  * each mapped activity file. A corrupt archive or manifest is a single honest error;
  * corrupt individual activities are reported entries, never a failed import.
+ * `onProgress` hears `(0, total)` once the manifest is parsed, then once per manifest row
+ * after that row is decoded or refused, so callers can show how much work is left.
  */
 export function readStravaZip(
 	bytes: Uint8Array,
-	registry: SportRegistry = SPORTS
+	registry: SportRegistry = SPORTS,
+	onProgress?: (done: number, total: number) => void
 ): Result<readonly StravaArchiveEntry[]> {
 	const archive = unzipEntries(bytes);
 	if (!archive.ok) return archive;
@@ -325,8 +328,12 @@ export function readStravaZip(
 	}
 	const parsed = parseActivitiesCsv(text, registry);
 	if (!parsed.ok) return parsed;
+	const total = parsed.value.length;
+	onProgress?.(0, total);
 	const entries: StravaArchiveEntry[] = [];
 	for (const row of parsed.value) {
+		// Every row ends in exactly one entry; report it however the row ends below.
+		if (entries.length) onProgress?.(entries.length, total);
 		if (!row.ok) {
 			entries.push({ ok: false, kind: 'skipped', filename: row.filename, reason: row.reason });
 			continue;
@@ -370,5 +377,6 @@ export function readStravaZip(
 			file: decoded.value
 		});
 	}
+	if (total) onProgress?.(total, total);
 	return ok(entries);
 }
