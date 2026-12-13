@@ -24,6 +24,18 @@ as Referer and are fetched with CORS. The service worker keeps viewed tiles in `
 work offline; it never prefetches areas. ChooseBasemap deletes that cache through the TileCache
 port when tiles are turned off, and the local erase deletes every cache.
 
+Settings page: one route, grouped by what the athlete is trying to do, in this order: Athlete
+(dated thresholds, which load, zones and the coach read), Devices and permissions (pairing plus
+an honest granted, denied, ask-each-time or unsupported state for Bluetooth and location, read
+without prompting), AI assistant (provider state and what a key would send), Activities (import
+and the analysis queue), Data & privacy (local-only note, storage, backups, snapshots, map
+tiles), App (installed, offline-ready and update state) and, last and apart, a Danger zone that
+holds erase. Every section is a card on one page with a jump list, so nothing sits more than one
+level deep and no section is hidden behind a tab. Each embedded control keeps its own save and
+its own typed confirmation; there is no global Save. Section shells live in `src/lib/ui/settings`
+and own no state; context components are embedded as they are. A setting with no real choice or
+no user is cut rather than shown disabled.
+
 - Events: PlatformChecked
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap
 - Queries: readBasemap
