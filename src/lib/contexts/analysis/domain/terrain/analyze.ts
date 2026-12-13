@@ -2,6 +2,8 @@
 import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
+import { detectClimbs } from './climbs';
+import { segmentSpans } from './segments';
 
 export type TerrainInput = {
 	sport: SportId;
@@ -52,7 +54,8 @@ export function projectHeatmap(input: TerrainInput): Result<Heatmap> {
 
 /**
  * Separate coordinate density from optional terrain features. A segment is a continuous
- * GPS span; a climb is a strictly rising span, not a match against a named climb catalogue.
+ * GPS span; a climb is a rising span detected through the resampled, smoothed profile,
+ * not a match against a named climb catalogue.
  */
 export function analyzeTerrain(input: TerrainInput): Result<Terrain> {
 	const found = getSport(input.sport, input.registry);
@@ -60,31 +63,21 @@ export function analyzeTerrain(input: TerrainInput): Result<Terrain> {
 	const { outdoorSensors, metrics } = found.value;
 	if (!outdoorSensors.includes('gps')) return ok({});
 	const heatmap: LatLng[] = [];
-	const segments: Span[] = [],
-		climbs: Span[] = [];
-	// These offsets refer to the original point stream, including gaps between tracks.
-	let start = 0,
-		uphill = 0;
-	input.points.forEach((point, i) => {
-		if (!point) {
-			start = uphill = i + 1;
-			return;
-		}
-		heatmap.push({ lat: point.lat, lng: point.lng });
-		if (metrics.includes('segments')) {
-			if (i === start + 1) segments.push({ start, end: i });
-			else if (i > start) segments[segments.length - 1].end = i;
-		}
-		if (!metrics.includes('climbs')) return;
-		// Missing altitude breaks an ascent even when the GPS path itself is continuous.
-		const last = input.points[i - 1]?.elevation;
-		if (point.elevation == null || last == null || point.elevation <= last) uphill = i;
-		else if (i === uphill + 1) climbs.push({ start: uphill, end: i });
-		else climbs[climbs.length - 1].end = i;
+	// Gaps never bridge: separate outings stay separate spans in both directions below.
+	input.points.forEach((point) => {
+		if (point) heatmap.push({ lat: point.lat, lng: point.lng });
 	});
+	let segments: Span[] | undefined;
+	if (metrics.includes('segments')) segments = segmentSpans(input.points);
+	let climbs: Span[] | undefined;
+	if (metrics.includes('climbs')) {
+		const detected = detectClimbs(input.points);
+		if (!detected.ok) return detected;
+		climbs = detected.value.map((climb) => ({ start: climb.start, end: climb.end }));
+	}
 	return ok({
 		heatmap,
-		...(metrics.includes('segments') && { segments }),
-		...(metrics.includes('climbs') && { climbs })
+		...(segments && { segments }),
+		...(climbs && { climbs })
 	});
 }

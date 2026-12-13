@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { analyzeTerrain, projectHeatmap } from './analyze';
+import { trackAlongLatitude, rampElevation } from './__fixtures__/tracks';
+
 it('limits climbs and uninterrupted segments to eligible sports but keeps both GPS heatmaps', () => {
 	const points = [
 		{ lat: 0, lng: 0, elevation: 1 },
@@ -10,16 +12,30 @@ it('limits climbs and uninterrupted segments to eligible sports but keeps both G
 	];
 	const heatmap = points.filter((p) => p).map((p) => ({ lat: p?.lat, lng: p?.lng }));
 	expect(analyzeTerrain({ sport: 'run', points })).toEqual({ ok: true, value: { heatmap } });
-	const spans = [{ start: 0, end: 1 }];
 	const grid = projectHeatmap({ sport: 'run', points: [...points, points[0]] });
 	expect(grid.ok && Math.max(...grid.value.counts)).toBe(2);
 	expect(grid.ok && grid.value.total).toBe(4);
+	// A 111 km "climb" of two metres does not clear the climb floor, so it is not one.
 	expect(projectHeatmap({ sport: 'ride', points })).toMatchObject({
-		value: { climbs: 1, segments: 1 }
+		value: { climbs: 0, segments: 1 }
 	});
 	expect(projectHeatmap({ sport: 'unknown', points }).ok).toBe(false);
 	expect(analyzeTerrain({ sport: 'ride', points })).toEqual({
 		ok: true,
-		value: { heatmap, climbs: spans, segments: spans }
+		value: { heatmap, climbs: [], segments: [{ start: 0, end: 1 }] }
 	});
+});
+
+it('counts the synthetic six percent climb once for the heatmap and trims its flat ends', () => {
+	const points = trackAlongLatitude({
+		spacingM: 10,
+		count: 561,
+		elevation: rampElevation({ leadInM: 300, climbM: 5000, gradePercent: 6, startElevation: 100 })
+	});
+	const terrain = analyzeTerrain({ sport: 'ride', points });
+	expect(terrain.ok && terrain.value.segments).toEqual([{ start: 0, end: 560 }]);
+	expect(terrain.ok && terrain.value.climbs).toHaveLength(1);
+	const counts = projectHeatmap({ sport: 'ride', points });
+	expect(counts.ok && counts.value.climbs).toBe(1);
+	expect(counts.ok && counts.value.segments).toBe(1);
 });
