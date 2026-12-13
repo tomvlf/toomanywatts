@@ -54,6 +54,17 @@
 - `/progress` offers each PMC chart's data as a sortable table one disclosure down (DESIGN.md rules 1 and 6): date, CTL, ATL and TSB per day, newest first, `--` for gaps; rows render only while it is open.
 - Device connect follows DESIGN.md rule 5: next to Connect, one sentence per device type says what the browser's picker will list and that readings stay local (the simulator says it needs no prompt). After a cancelled picker, a blocked permission or missing Web Bluetooth, the browser's words stay visible with a plain next step and what still works (simulator, riding without sensors).
 - The shell follows DESIGN.md rules 3, 5 and 6: going offline shows an icon-and-text notice in a polite live region saying what still works (training, history, analysis) and what waits (uploads, AI chat, new map tiles); reduced motion stops every animation, transition and smooth scroll, maps included; and a refused GPS on an outdoor start keeps the browser's words with a plain next step, naming Discard when the refusal arrives mid-ride and Indoor as the way to record without location.
+- `/settings` groups everything into cards on one page with a jump list (chips on phones, a sticky
+  side list from 900 px), so no section hides behind a tab: Athlete (dated thresholds, with links
+  to Progress and Coach), Devices and permissions (pairing plus read-only Bluetooth and location
+  state with a next step for every refusal; Settings never requests a permission), AI assistant
+  (provider state and what a key would send, replacing the disabled key field), Activities (import
+  and the analysis queue), Data & privacy (local-only note, storage, backups, snapshots, map tiles),
+  App (installed, offline-ready, update waiting; the actions stay on the shell's own buttons) and a
+  red-bordered Danger zone holding erase. The section shells live in `src/lib/ui/settings` and hold
+  no state; each embedded control saves on its own and keeps its typed confirmation. Theme and
+  language were cut (one value each). Restore from backup stays in Data & privacy behind `RESTORE`
+  until persistence splits it out of `BackupSettings`.
 - A saved activity says plainly that it is saved on this device only and leaves it only through a chosen upload (DESIGN.md rule 7); the coach and AI advisor already state they are deterministic and not medical advice, and read-only, respectively.
 - UI/UX design rules live in [docs/DESIGN.md](docs/DESIGN.md): page anatomy, progressive disclosure, offline honesty, workout-time screens, permissions in context, accessible charts and data-first tone, with a PR self-check.
 - Typed test fakes, architecture scans, per-context Vitest line floors, Playwright, static nginx image, Compose variants and CI/release definitions. Empty contexts start at zero coverage. Local verification does not publish a release or enforce remote branch policy.

@@ -26,6 +26,8 @@
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import type { ThresholdEntryInput } from '$lib/contexts/analysis/application/dto';
 	import type { ID } from '$lib/shared-kernel/types';
+	import AppStatus from '$lib/ui/settings/AppStatus.svelte';
+	import DangerZone from '$lib/ui/settings/DangerZone.svelte';
 	import PermissionStatus from '$lib/ui/settings/PermissionStatus.svelte';
 	import SettingRow from '$lib/ui/settings/SettingRow.svelte';
 	import SettingSection from '$lib/ui/settings/SettingSection.svelte';
@@ -35,7 +37,11 @@
 	const sections = [
 		{ id: 'athlete', title: 'Athlete' },
 		{ id: 'devices', title: 'Devices' },
-		{ id: 'ai', title: 'AI assistant' }
+		{ id: 'ai', title: 'AI assistant' },
+		{ id: 'activities', title: 'Activities' },
+		{ id: 'data', title: 'Data & privacy' },
+		{ id: 'app', title: 'App' },
+		{ id: 'danger', title: 'Danger zone' }
 	] as const;
 
 	// A backup restore can replace snapshot metadata and thresholds. Remount both so old
@@ -108,27 +114,47 @@
 			<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
 		</SettingSection>
 
-		<StorageQuota getQuota={storageQuota()} />
-		<BackupSettings
-			exportBackup={exportBackup()}
-			importBackup={importBackup()}
-			onRestored={() => restoreRevision++}
-		/>
-		{#key restoreRevision}
-			<SnapshotsSettings
-				createSnapshot={createSnapshot(bus)}
-				deleteSnapshot={deleteSnapshot()}
-				listSnapshots={listSnapshots()}
-				restoreSnapshot={restoreSnapshot()}
+		<SettingSection
+			id="activities"
+			title="Activities"
+			description="Bring in past activities and follow their analysis. Both run on this device."
+		>
+			<StravaImport {importActivities} />
+			<AnalysisQueueStatus
+				status={async () => (await application()).analysisStatus()}
+				retry={async () => (await application()).retryFailedAnalysis()}
 			/>
-		{/key}
-		<StravaImport {importActivities} />
-		<AnalysisQueueStatus
-			status={async () => (await application()).analysisStatus()}
-			retry={async () => (await application()).retryFailedAnalysis()}
-		/>
-		<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
-		<EraseSettings eraseAllData={eraseAllData()} />
+		</SettingSection>
+
+		<SettingSection
+			id="data"
+			title="Data & privacy"
+			description="Training, tracks and settings are stored on this device only, with no account and no cloud copy. A backup is a file you keep. Map tiles are the one option here that contacts another server, and only after you turn them on."
+		>
+			<StorageQuota getQuota={storageQuota()} />
+			<BackupSettings
+				exportBackup={exportBackup()}
+				importBackup={importBackup()}
+				onRestored={() => restoreRevision++}
+			/>
+			{#key restoreRevision}
+				<SnapshotsSettings
+					createSnapshot={createSnapshot(bus)}
+					deleteSnapshot={deleteSnapshot()}
+					listSnapshots={listSnapshots()}
+					restoreSnapshot={restoreSnapshot()}
+				/>
+			{/key}
+			<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
+		</SettingSection>
+
+		<SettingSection id="app" title="App">
+			<AppStatus />
+		</SettingSection>
+
+		<DangerZone>
+			<EraseSettings eraseAllData={eraseAllData()} />
+		</DangerZone>
 	</div>
 </div>
 

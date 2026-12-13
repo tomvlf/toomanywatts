@@ -54,6 +54,8 @@
 	}
 	.card-body {
 		display: grid;
+		/* Without minmax, an embed's min-content (a file input) widens the card past 360 px. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.5rem;
 		min-width: 0;
 	}
