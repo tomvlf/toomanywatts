@@ -15,6 +15,7 @@ import type {
 	WellnessRepository
 } from '../../analysis/domain/ports';
 import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
+import type { StoredHeatmap } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import {
 	migrationsStore,
@@ -51,6 +52,7 @@ export interface Schema extends DBSchema {
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string } };
 	'analysis.segments': Row<StoredSegment>;
+	'analysis.heatmap': Row<StoredHeatmap>;
 	'outdoor.tracks': Row<StoredTrack>;
 	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;

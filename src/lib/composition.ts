@@ -6,7 +6,8 @@ import type {
 	SessionEffortWriter,
 	WellnessRepository,
 	ClimbRepository,
-	SegmentRepository
+	SegmentRepository,
+	HeatmapRepository
 } from './contexts/analysis/domain/ports';
 import {
 	RecordWellnessCheckIn,
@@ -138,6 +139,7 @@ export type AthleteInputRepositories = Readonly<{
 export type TerrainRepositories = Readonly<{
 	climbs: ClimbRepository;
 	segments: SegmentRepository;
+	heatmap: HeatmapRepository;
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
