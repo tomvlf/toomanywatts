@@ -61,3 +61,106 @@ test('library lists calibrated workouts with difficulty and training stress', as
 	await expect(catalog.getByRole('listitem').first()).toContainText('Easy');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+test('workout catalog renders block tiles and filters them on mobile', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/workouts');
+	await expect(page.getByRole('heading', { name: 'Workouts' })).toBeVisible();
+	await expect(page.locator('.count')).toContainText(/workouts? match/);
+	const matches = async () =>
+		Number((/\d+/.exec((await page.locator('.count').textContent()) ?? '') ?? ['0'])[0]);
+	const rows = page.locator('ul li');
+	await expect(rows.first()).toBeVisible();
+	const shown = await rows.count();
+	await expect(page.locator('svg[role="img"]')).toHaveCount(shown);
+
+	const total = await matches();
+	expect(total).toBeGreaterThanOrEqual(shown);
+	await page.getByLabel('Difficulty').selectOption('hard');
+	const hardCount = await matches();
+	expect(hardCount).toBeGreaterThan(0);
+	expect(hardCount).toBeLessThan(total);
+	await expect(page.locator('svg[role="img"]')).toHaveCount(
+		Math.min(hardCount, shown)
+	);
+
+	await page.getByLabel('Sport').selectOption('run');
+	await page.getByLabel('Difficulty').selectOption('easy');
+	await expect(page.locator('.count')).toContainText(/workouts? match/);
+	expect(await matches()).toBeGreaterThan(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test('workout detail shows the target profile chart and calibrated load', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/workouts');
+	await page.getByLabel('Difficulty').selectOption('hard');
+	await page.getByLabel('Longest').selectOption('60');
+	await page.locator('ul li a').first().click();
+	await expect(page.getByRole('region', { name: 'Target profile' })).toBeVisible();
+	await expect(page.locator('canvas').first()).toBeVisible();
+
+	const target = page.getByRole('button', { name: 'Target' });
+	await expect(target).toHaveAttribute('aria-pressed', 'true');
+	await target.click();
+	await expect(target).toHaveAttribute('aria-pressed', 'false');
+	await target.click();
+	await expect(target).toHaveAttribute('aria-pressed', 'true');
+
+	const load = page.getByRole('region', { name: 'Training load' });
+	await expect(load.getByText('TSS at threshold')).toBeVisible();
+	await expect(load.getByText('Intensity factor')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Steps' })).toContainText(/min at/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test('cached workouts still render when the library chunks are unreachable', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/workouts');
+	const first = page.locator('ul li a').first();
+	const name = (await first.locator('.name').textContent()) ?? '';
+	await first.click();
+	await expect(page.getByRole('heading', { name: name.trim() })).toBeVisible();
+	await expect(page.locator('canvas').first()).toBeVisible();
+
+	await page.route('**/workouts/*.json.gz', (route) => route.abort());
+	await page.reload();
+	await expect(page.getByRole('heading', { name: name.trim() })).toBeVisible();
+	await expect(page.locator('canvas').first()).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Steps' })).toContainText(/min at/);
+
+	await page.goto('/workouts');
+	await expect(
+		page.getByText("Calibrated workouts aren't on this device yet")
+	).toBeVisible();
+	await expect(page.locator('.count')).toContainText(/workouts? match/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test('workouts pages stay within their 200 KB gzip payload budget', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const bodies: Buffer[] = [];
+	page.on('response', async (response) => {
+		const url = response.url();
+		if (
+			(url.endsWith('.js') || url.includes('/deps/')) &&
+			(url.includes('workouts') || url.includes('uplot'))
+		) {
+			try {
+				bodies.push((await response.body()) as Buffer);
+			} catch {
+				// body no longer available; nothing to measure
+			}
+		}
+	});
+	await page.goto('/workouts');
+	await page.locator('ul li a').first().click();
+	await expect(page.locator('canvas').first()).toBeVisible();
+
+	const gzip = await import('node:zlib').then((z) => z.gzipSync);
+	const total = bodies.reduce(
+		(sum, body) => sum + gzip(body).length,
+		0
+	);
+	expect(total).toBeLessThan(200_000);
+});
