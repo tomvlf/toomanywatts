@@ -13,6 +13,8 @@ optional track and immutable session in one transaction before coaching is notif
 `analysis-007` (v18) moves per-second samples out of recording rows into `analysis.samples`;
 every writer of a new recording splits it the same way in its transaction, and a verified
 restore of a file from before the split stores its inline samples apart as well.
+`analysis-008` (v20) clears `analysis.segments` and deletes the `terrain:` job keys without
+reading rows, so the analysis queue rebuilds the segment ledger after the matching fix.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
 

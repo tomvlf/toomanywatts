@@ -45,6 +45,36 @@ it('lists the keys of stored recordings and tracks and applies job changes toget
 	expect(await jobs.list()).toEqual(ok([other]));
 });
 
+it('lists tracks in start order from index keys, undated rows last', async () => {
+	await withTrainingDB(async (db) => {
+		await db.put('outdoor.tracks', {
+			id: 'a-late',
+			sport: 'ride',
+			startedAt: 3,
+			status: 'saved',
+			segments: []
+		});
+		await db.put('outdoor.tracks', { id: 'b-undated', points: [] });
+		await db.put('outdoor.tracks', {
+			id: 'c-early',
+			sport: 'ride',
+			startedAt: 1,
+			status: 'saved',
+			segments: []
+		});
+		await db.put('outdoor.tracks', {
+			id: 'd-mid',
+			sport: 'run',
+			startedAt: 2,
+			status: 'saved',
+			segments: []
+		});
+	});
+	expect(await analysisJobRepository().sources()).toEqual(
+		ok({ performance: [], terrain: ['c-early', 'd-mid', 'a-late', 'b-undated'] })
+	);
+});
+
 it('stores the analysis on the recording with its finished job, keeping other fields', async () => {
 	await withTrainingDB((db) =>
 		db.put('analysis.recordings', { id: 'ride', sport: 'ride', sessionRpe: 6, tss: null })

@@ -35,13 +35,19 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   30 m. ANALYSIS_VERSION was deliberately not raised for that fix: the version is
   global (it would rerun every performance job too), and a terrain rerun only adds
   rides, so it would keep the too-loose ride entries and register the same spans as
-  new segments beside them. Ledger entries stored before the fix stand; correcting
-  them needs a segment-ledger rebuild (a coordinated migration), not a version bump.
+  new segments beside them. Instead `analysis-008` (v20) rebuilds the ledger: it clears
+  the segments and drops the terrain jobs, so the next reconciliation queues every track
+  again and the queue reruns them in start order, so the rebuilt ledger equals the one
+  a fresh analysis builds. Until those jobs finish the ledger is partial. A backup or snapshot taken
+  before v20 restores its loose ledger with done jobs: neither carries a schema marker
+  the restore could use to rebuild.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
   from an older ANALYSIS_VERSION run again), then runs pending jobs strictly one at a
-  time, performance before terrain, yielding between jobs. It holds during a ride
+  time, performance before terrain, yielding between jobs. Terrain runs in track start
+  order (primary keys read from the track identity index, undated tracks last), because
+  the first track to ride a span registers it as a segment. It holds during a ride
   (RideStarted to RideEnded) and an import (ImportStarted to ImportFinished). A failed
   job keeps its reason and retries on later runs up to 3 attempts, then stays failed
   until the athlete retries. Triggers: app idle after start, TrackSaved, SessionSaved,

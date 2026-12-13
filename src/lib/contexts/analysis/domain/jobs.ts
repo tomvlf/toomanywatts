@@ -38,7 +38,11 @@ export type AnalysisJob = Readonly<{
 	thresholdSource?: ThresholdSource;
 }>;
 
-/** Keys of the stored recordings and saved-or-in-progress tracks analysis covers. */
+/**
+ * Keys of the stored recordings and saved-or-in-progress tracks analysis covers. Tracks
+ * come in start order (undated rows last), because the segment ledger depends on it:
+ * the first track to ride a span registers it, and later rides match against it.
+ */
 export type AnalysisSources = Readonly<{ performance: readonly ID[]; terrain: readonly ID[] }>;
 /** Rows to write and job IDs to delete, applied in one transaction. */
 export type JobChanges = Readonly<{ upsert: readonly AnalysisJob[]; remove: readonly ID[] }>;
@@ -109,6 +113,19 @@ export function reconcileJobs(
 	}
 	const remove = jobs.filter((job) => !wanted.has(job.id)).map((job) => job.id);
 	return { upsert, remove };
+}
+
+/**
+ * The order pending jobs run in: performance first, so load history fills before terrain,
+ * then terrain in the sources' track start order, so a rerun of every track builds the
+ * same segment ledger as a fresh analysis would. Jobs the sources do not list (not yet
+ * reconciled) run last; the sort is stable within each group.
+ */
+export function runOrder(pending: readonly AnalysisJob[], sources: AnalysisSources): AnalysisJob[] {
+	const rank = new Map(sources.terrain.map((id, index) => [id, index]));
+	const position = (job: AnalysisJob) =>
+		job.kind === 'performance' ? -1 : (rank.get(job.targetId) ?? rank.size);
+	return [...pending].sort((a, b) => position(a) - position(b));
 }
 
 /**
