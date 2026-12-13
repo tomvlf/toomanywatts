@@ -19,10 +19,14 @@ worker and reject corrupt or ambiguous archives instead of returning an empty pa
 A Strava bulk export (or one FIT/GPX file) is a user-chosen upload decoded fully local: the
 strava codec worker turns each activities.csv row into a stored-ready activity or an honest
 skip/failure, GPS segments split at position gaps, GPX points without timestamps fail rather
-than invent times, and single files default to ride like legacy records. The import use case
-detects duplicates by (startedAt, sport), commits each recording with its track through the
-atomic ImportedActivityStore (persistence implements it) and reports counts and per-entry
-reasons; TrackSaved per stored track feeds the terrain pipeline like a recorded ride.
+than invent times, and single files default to ride like legacy records. Strava localizes the
+archive by athlete locale, so the manifest resolves structurally: known header aliases first,
+then language-independent value shapes and the wide GDPR generation's fixed column order;
+localized type labels map through an alias table, and the machine activity file's own sport
+wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
+commits each recording with its track through the atomic ImportedActivityStore (persistence
+implements it) and reports counts and per-entry reasons; TrackSaved per stored track feeds
+the terrain pipeline like a recorded ride.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
