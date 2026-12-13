@@ -3,15 +3,20 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application } from '$lib/composition';
+	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import type { ClimbDetailDto } from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
-	import { categoryColor, km, metres, percent } from '$lib/contexts/analysis/ui/climbs/palette';
+	import ClimbProfile from '$lib/contexts/analysis/ui/climbs/ClimbProfile.svelte';
+	import ClimbStatsStrip from '$lib/contexts/analysis/ui/climbs/ClimbStatsStrip.svelte';
+	import ClimbSteepestWindows from '$lib/contexts/analysis/ui/climbs/ClimbSteepestWindows.svelte';
+	import ClimbDetailMap from '$lib/contexts/analysis/ui/climbs/ClimbDetailMap.svelte';
 
 	/**
-	 * Climb detail entry point: resolves the local climb now so overview markers have a
-	 * stable destination; the profile, steepest windows and attempts are completed in
-	 * the following detail steps.
+	 * One climb detail page: exact stats lead, the grade-coloured elevation profile with
+	 * the selected span bracket answers where it rises, fixed steepest windows provide the
+	 * exact adjacent table, and a lazy map places it in surrounding local tracks.
 	 */
+	const tiles = basemapTiles();
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
 	let id = $derived(page.params.id ?? '');
 
@@ -39,46 +44,21 @@
 	<p role="alert">This climb is not on this device.</p>
 {:else}
 	<h1>{detail.value.name}</h1>
-	<dl class="training-stats" aria-label="Climb summary">
-		<div>
-			<dt>Distance</dt>
-			<dd>{km(detail.value.climb.lengthM)}</dd>
-		</div>
-		<div>
-			<dt>Gain</dt>
-			<dd>{metres(detail.value.climb.gain)}</dd>
-		</div>
-		<div>
-			<dt>Average grade</dt>
-			<dd>{percent(detail.value.climb.avgGrade)}</dd>
-		</div>
-		<div>
-			<dt>Category</dt>
-			<dd>
-				{#if detail.value.climb.category}
-					<span
-						class="badge"
-						style="background: {categoryColor(detail.value.climb.category)}"
-					>
-						{detail.value.climb.category}
-					</span>
-				{:else}
-					<span class="badge none">Uncategorized</span>
-				{/if}
-			</dd>
-		</div>
-	</dl>
-	<p role="status">Detailed profile and attempt history follow next.</p>
-{/if}
+	<ClimbStatsStrip detail={detail.value} />
 
-<style>
-	.badge {
-		display: inline-block;
-		color: white;
-		padding: 0.2rem 0.45rem;
-		border-radius: 0.4rem;
-	}
-	.badge.none {
-		background: #6b7280;
-	}
-</style>
+	<section aria-labelledby="climb-profile-heading">
+		<h2 id="climb-profile-heading">Elevation profile</h2>
+		{#if detail.value.profile && detail.value.profile.runs.length}
+			<ClimbProfile
+				profile={detail.value.profile}
+				selectedId={detail.value.climb.id}
+				label="{detail.value.name} elevation profile"
+			/>
+		{:else}
+			<p role="note">No measured altitude to draw a profile from. The climb has no elevation context.</p>
+		{/if}
+	</section>
+
+	<ClimbSteepestWindows climb={detail.value.climb} />
+	<ClimbDetailMap detail={detail.value} {tiles} />
+{/if}

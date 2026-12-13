@@ -64,6 +64,8 @@ export type ClimbTrackContextDto = Readonly<{
 export type ClimbDetailDto = Readonly<{
 	climb: StoredClimb;
 	name: string;
+	timesClimbed: number;
+	bestTimeMs: number | null;
 	profile: TrackProfile | null;
 	surroundingTracks: readonly ClimbTrackContextDto[];
 }>;
@@ -296,9 +298,14 @@ export const getClimb =
 					startedAt: item.startedAt,
 					polyline: displayPolyline(item)
 				}));
+			const timed = (segment?.rides ?? [])
+				.map((ride) => ride.elapsedMs)
+				.filter((value): value is number => value != null);
 			return ok({
 				climb,
 				name: climbName(climb.trackId, climb, climbRows),
+				timesClimbed: segment?.rides.length ?? 1,
+				bestTimeMs: timed.length ? Math.min(...timed) : null,
 				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null,
 				surroundingTracks
 			});

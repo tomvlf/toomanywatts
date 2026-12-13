@@ -13,6 +13,7 @@ export type {
 /** Cell sizes and fix cap for the heatmap page; UI reads them here, not from the domain. */
 export { HEATMAP_RESOLUTIONS, MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
+export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';
 export type { ResolvedThresholds, ThresholdEntry } from '../domain/thresholds';
 export type { AnalysisJob, AnalysisStatus } from '../domain/jobs';

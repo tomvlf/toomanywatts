@@ -13,7 +13,11 @@
 	 * bracket per detected climb. uPlot loads as a lazy chunk and the profile is capped,
 	 * so low-power phones never pay for it up front.
 	 */
-	let { profile, label = 'Elevation profile' }: { profile: TrackProfile; label?: string } =
+	let {
+		profile,
+		selectedId = null,
+		label = 'Elevation profile'
+	}: { profile: TrackProfile; selectedId?: string | null; label?: string } =
 		$props();
 
 	let container: HTMLDivElement;
@@ -42,6 +46,7 @@
 	let brackets = $derived(
 		profile.climbs.map((climb) => ({
 			...climb,
+			selected: selectedId == null || climb.id === selectedId,
 			from: profile.totalM > 0 ? (climb.startM / profile.totalM) * 100 : 0,
 			width: profile.totalM > 0 ? ((climb.endM - climb.startM) / profile.totalM) * 100 : 0
 		}))
@@ -136,6 +141,7 @@
 	{#each brackets as bracket (bracket.id)}
 		<span
 			class="bracket"
+			class:selected={bracket.selected}
 			data-climb={bracket.id}
 			style="left: {bracket.from}%; width: {bracket.width}%; border-color: {categoryColor(
 				bracket.category
@@ -170,6 +176,11 @@
 		border-left: 2px solid;
 		border-right: 2px solid;
 		border-radius: 3px;
+		opacity: 0.35;
+	}
+	.bracket.selected {
+		opacity: 1;
+		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.8);
 	}
 	.hover {
 		min-height: 1.4em;
