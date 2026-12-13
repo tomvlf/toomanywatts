@@ -2,7 +2,14 @@
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
-import type { GeoFix, Track, TrackPoint, TrackSegment, TrackStatus } from '../domain/model';
+import type {
+	FixResult,
+	GeoFix,
+	Track,
+	TrackPoint,
+	TrackSegment,
+	TrackStatus
+} from '../domain/model';
 import type { TrackBatch } from '../domain/tracking';
 import type { SegmentRollup } from '../domain/services/rollup';
 import type {
@@ -71,7 +78,7 @@ export interface SessionCore {
 	head: TrackHead;
 	recorder: TrackRecorder;
 	/** The session's fix intake, reinstalled by every restart of the watch. */
-	receive: (fix: Result<GeoFix>) => void;
+	receive: (fix: FixResult) => void;
 	/** Notify the UI after every processed batch. */
 	publish: () => void;
 	highAccuracy: boolean;

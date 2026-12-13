@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { locationGateway } from './location';
+import { locationFailure, locationGateway } from './location';
 
 type Fix = { at: number; lat: number; lng: number };
 
@@ -47,7 +47,8 @@ function fakeGeolocation() {
 	};
 }
 
-const error = (message: string) => ({ message }) as GeolocationPositionError;
+/** A browser error by W3C code: 1 permission denied, 2 position unavailable, 3 timeout. */
+const error = (code: number, message: string) => ({ code, message }) as GeolocationPositionError;
 
 it('locates once with low power and reports permission denials', async () => {
 	const geo = fakeGeolocation();
@@ -57,7 +58,7 @@ it('locates once with low power and reports permission denials', async () => {
 	expect(await located).toEqual(ok({ lat: 51.1, lng: 3.7 }));
 	expect(geo.watches[0].options).toMatchObject({ enableHighAccuracy: false });
 	const denied = locationGateway.locate();
-	geo.watches[1].failure(error('User denied Geolocation'));
+	geo.watches[1].failure(error(1, 'User denied Geolocation'));
 	expect(await denied).toEqual(err('User denied Geolocation'));
 });
 
@@ -88,8 +89,13 @@ it('passes errors through and requests high accuracy only when navigating', () =
 		ok(undefined)
 	);
 	expect(geo.watches[0].options).toMatchObject({ enableHighAccuracy: true });
-	geo.watches[0].failure(error('Timeout expired'));
-	expect(received).toEqual([err('Timeout expired')]);
+	geo.watches[0].failure(error(3, 'Timeout expired'));
+	geo.watches[0].failure(error(1, 'User denied Geolocation'));
+	// The browser's words reach the rider; the reason comes from the code alone.
+	expect(received).toEqual([
+		{ ok: false, error: 'Timeout expired', reason: 'timeout' },
+		{ ok: false, error: 'User denied Geolocation', reason: 'refused' }
+	]);
 	// A second watch while one is active is refused instead of leaking the first.
 	expect(locationGateway.start(() => {}).ok).toBe(false);
 	locationGateway.stop();
@@ -128,4 +134,29 @@ it('admits a first fix delivered synchronously by the watch registration', () =>
 		locationGateway.stop();
 		vi.unstubAllGlobals();
 	}
+});
+
+it('classifies failures by error code, whatever the browser wording or locale', () => {
+	expect(locationFailure(error(1, 'Standortzugriff verweigert'))).toEqual({
+		ok: false,
+		error: 'Standortzugriff verweigert',
+		reason: 'refused'
+	});
+	// Refusal-sounding words on a transient code do not make it a refusal.
+	expect(locationFailure(error(2, 'Location blocked by the network provider')).reason).toBe(
+		'unavailable'
+	);
+	expect(locationFailure(error(3, 'User denied Geolocation')).reason).toBe('timeout');
+	// Only a known refusal may end a waiting session: an unknown code stays transient.
+	expect(locationFailure(error(9, 'Permission weirdness')).reason).toBe('unavailable');
+});
+
+it('falls back to stable words when the browser gives no message', () => {
+	expect(locationFailure(error(1, ''))).toEqual({
+		ok: false,
+		error: 'Location permission refused.',
+		reason: 'refused'
+	});
+	expect(locationFailure(error(2, '')).error).toBe('Location unavailable.');
+	expect(locationFailure(error(3, '')).error).toBe('Location timed out.');
 });

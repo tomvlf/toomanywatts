@@ -86,8 +86,8 @@ it('stops delivering location samples on cleanup', () => {
 	const gateway = fakeLocationGateway();
 	const received: unknown[] = [];
 	expect(gateway.start((sample) => received.push(sample))).toMatchObject({ ok: true });
-	gateway.send(ok(fix(0)));
+	gateway.send({ ok: true, value: fix(0) });
 	gateway.stop();
-	gateway.send(ok(fix(1)));
+	gateway.send({ ok: true, value: fix(1) });
 	expect(received).toEqual([ok(fix(0))]);
 });

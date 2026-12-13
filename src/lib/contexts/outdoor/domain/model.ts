@@ -10,6 +10,15 @@ export type GeoFix = LatLng & {
 	accuracy: number | null;
 	speedMps: number | null;
 };
+/**
+ * Why the browser gave no position, decided from its error code and never from its
+ * localized message. A refusal will not resolve by waiting; the other two may.
+ */
+export type LocationFailureReason = 'refused' | 'unavailable' | 'timeout';
+/** A failed fix: the browser's own words for the rider plus a reason the session can trust. */
+export type LocationFailure = { ok: false; error: string; reason: LocationFailureReason };
+/** One watch delivery: a Result<GeoFix> whose failures also carry their reason. */
+export type FixResult = { ok: true; value: GeoFix } | LocationFailure;
 /** Preserve the worker's pause decision and fractional rise/run alongside the smoothed altitude. */
 export type TrackPoint = GeoFix & {
 	paused: boolean;

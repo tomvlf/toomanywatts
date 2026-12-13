@@ -22,11 +22,13 @@ it('delivers fixes only to the active watch', () => {
 	const received: unknown[] = [];
 	expect(gateway.start((sample) => received.push(sample))).toEqual(ok(undefined));
 	expect(gateway.running()).toBe(true);
-	gateway.send(ok(fix));
-	gateway.send(err('GPS timed out.'));
+	const timeout = { ok: false, error: 'GPS timed out.', reason: 'timeout' } as const;
+	gateway.send({ ok: true, value: fix });
+	gateway.send(timeout);
 	gateway.stop();
-	gateway.send(ok(fix));
-	expect(received).toEqual([ok(fix), err('GPS timed out.')]);
+	gateway.send({ ok: true, value: fix });
+	// The typed reason reaches the watch unchanged, next to the message.
+	expect(received).toEqual([ok(fix), timeout]);
 });
 
 it('rejects a second watch while one is running', () => {

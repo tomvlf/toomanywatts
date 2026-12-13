@@ -10,7 +10,6 @@ import { RecordTrackPoint } from './RecordTrackPoint';
 import { PauseTracking } from './PauseTracking';
 import { ResumeTracking } from './ResumeTracking';
 import { SaveTrack } from './SaveTrack';
-import { isLocationRefusal } from '../../domain/services/location-error';
 import '../../domain/events';
 
 /** Start options: one track per explicit user action; GPS permission is requested here. */
@@ -31,8 +30,9 @@ export type StartInput = {
 	/** Delivery of fix failures to the UI; the session itself keeps recording. */
 	onError?: (message: string) => void;
 	/**
-	 * A permission refusal before the first fix ends the session: the watch is released and
-	 * the browser's message arrives here instead of onError (onError when this is omitted).
+	 * A permission refusal (the gateway's `refused` reason, from the browser's error code)
+	 * before the first fix ends the session: the watch is released and the browser's
+	 * message arrives here instead of onError (onError when this is omitted).
 	 * A refusal after fixes were recorded goes to onError so the track so far can be saved.
 	 */
 	onRefused?: (message: string) => void;
@@ -87,7 +87,7 @@ export const StartOutdoorTracking =
 			recorder,
 			receive: (fix) => {
 				if (!fix.ok) {
-					if (located || !isLocationRefusal(fix.error)) input.onError?.(fix.error);
+					if (located || fix.reason !== 'refused') input.onError?.(fix.error);
 					else if (starting) refusal = fix.error;
 					else {
 						// Waiting cannot resolve a refusal: release the watch, nothing was stored.
