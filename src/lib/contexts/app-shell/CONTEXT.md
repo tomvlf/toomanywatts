@@ -7,7 +7,10 @@ Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firef
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
 for units, control choices and metric visibility. Progress keeps load methods separate. The last
-selection lives in memory, not in a query string or service worker cache.
+selection lives in memory, not in a query string or service worker cache. Settings hosts the
+Strava import flow: a chosen archive or activity file runs through Outdoor's import use case in
+the codec worker, with live progress, honest per-entry reasons and a link to the imported
+activity history; nothing leaves the device.
 
 - Events: PlatformChecked
 - Use cases (including planned): CheckPlatform RegisterPwa
