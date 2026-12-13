@@ -10,7 +10,8 @@ publishes `WorkoutAdded` only after verifying the stored row.
   unclassified; legacy built-in rows may recover canonical metadata by stable ID. Neither names
   nor target steps are used to guess it. The steady-endurance built-in is explicitly tagged `easy`.
 - `ReadWorkoutCatalog` exposes stable ID, title, sport, minutes, explicit training intensity
-  and, for library rows only, calibrated TSS at threshold, difficulty and emphasis. It never
+  and, for library rows only, calibrated TSS at threshold, intensity factor, difficulty and
+  emphasis. It never
   exports workout steps or fabricates TSS; local workouts keep null load estimates.
 - Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
   `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
@@ -35,8 +36,8 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - `ListCatalog(filter)` takes `sport` and optional `difficulty`, `emphasis`, `minDuration`,
   `maxDuration` and `targetTss`; invalid filters return `err`. Rows sort by distance to the
   target TSS, then ID; unknown TSS sorts last. `ReadWorkoutCatalog` merges local rows with library
-  rows (a library row wins for the same ID) and exposes `estimatedTss`, `loadMethod`,
-  `difficulty` and `emphasis`; local rows keep null load and difficulty.
+  rows (a library row wins for the same ID) and exposes `estimatedTss`, `loadMethod`, `if`
+  (intensity factor), `difficulty` and `emphasis`; local rows keep null load and difficulty.
 - Limit: `/workouts/*.json.gz` is not yet precached by the service worker. Offline, the catalog
   lists local workouts only and says the library is unavailable; precaching needs a platform PR.
 - Events: WorkoutAdded
@@ -46,7 +47,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
   per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold
   speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
   targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
-  steps fail the profile instead of being smoothed.
+  steps fail the profile instead of being smoothed. The `/workouts` pages render profiles as a
+  lazy uPlot stepped target area with zone bands (LTTB-capped points, honest axis) and as
+  compact block tiles (`WorkoutTile`) in the catalog list.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not

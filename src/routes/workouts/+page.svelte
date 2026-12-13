@@ -22,7 +22,6 @@
 	let shown = $state(PAGE);
 	let result = $state<Result<WorkoutCatalogDto> | null>(null);
 	let tiles = $state<Record<string, Promise<Result<WorkoutProfileDto>>>>({});
-
 	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
 	const emphasisLabels: Record<string, string> = {
 		recovery: 'Recovery',
@@ -60,8 +59,9 @@
 	/**
 	 * Load one profile per visible row, cached whether it succeeds or fails. Local workouts
 	 * answer offline; library rows fetch their chunk on demand and say so when they cannot.
+	 * This runs before the rows render, so every visible row has its entry when drawn.
 	 */
-	$effect(() => {
+	$effect.pre(() => {
 		void shown;
 		if (!result?.ok) return;
 		for (const item of result.value.items.slice(0, shown))
@@ -139,17 +139,15 @@
 						</span>
 					</span>
 					<span class="tile">
-						{#if tiles[item.id]}
-							{#await tiles[item.id] then profile}
-								{#if profile.ok}
-									<WorkoutTile profile={profile.value} label="{item.title} blocks" />
-								{:else}
-									<span class="unavailable" role="img" aria-label="Profile unavailable">
-										<span>Profile not on this device yet</span>
-									</span>
-								{/if}
-							{/await}
-						{/if}
+						{#await tiles[item.id] then profile}
+							{#if profile.ok}
+								<WorkoutTile profile={profile.value} label="{item.title} blocks" />
+							{:else}
+								<span class="unavailable" role="img" aria-label="Profile unavailable">
+									<span>Profile not on this device yet</span>
+								</span>
+							{/if}
+						{/await}
 					</span>
 				</a>
 			</li>
