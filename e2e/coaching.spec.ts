@@ -369,9 +369,7 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await expect(
 		page.getByText('Your saved rides average 150 minutes per week over the last four weeks.')
 	).toBeVisible();
-	await expect(
-		page.getByText('Your riding limit is 90 minutes above that average')
-	).toBeVisible();
+	await expect(page.getByText('Your riding limit is 90 minutes above that average')).toBeVisible();
 
 	const worker = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
@@ -421,7 +419,9 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	await expect(page.getByRole('heading', { name: 'Priority fondo' })).toBeVisible();
 	// The medium tier lets the cap follow the requested 500 minutes instead of the low-tier 360.
 	await expect(
-		page.getByText('Weekly volume is capped at 500 minutes by requested volume, tier and availability.')
+		page.getByText(
+			'Weekly volume is capped at 500 minutes by requested volume, tier and availability.'
+		)
 	).toBeVisible();
 	await expect(page.getByText('block phase template')).toBeVisible();
 	// Priority A starts the taper fourteen days before the goal, a week earlier than B.
@@ -593,12 +593,12 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await today.getByRole('button', { name: 'Record planned session' }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start session' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Recording / 0 s' })).toBeVisible();
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	await expect(ride).toContainText(/Elapsed\s*0:00/);
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
 	// A timer wake-up must record a second before saving; no sensor readings are invented.
-	await expect(
-		page.getByRole('status').filter({ hasText: /^Recording \/ [1-9]\d* s/ })
-	).toBeVisible();
+	await expect(ride).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 	const recordingId = new URL(page.url()).pathname.split('/').at(-1)!;

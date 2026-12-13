@@ -67,7 +67,8 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(main).toContainText('176 spm');
 	await expect(main).toContainText('4:10 min/km');
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
-	await expect(main).toContainText(/Recording \/ (1[7-9]|2\d) s/, { timeout: 24000 });
+	await expect(main.getByRole('status').filter({ hasText: 'Recording' })).toBeVisible();
+	await expect(main).toContainText(/Elapsed\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(main).toContainText('rTSS');
 	await page.reload();
@@ -152,7 +153,10 @@ type ScriptedPoint = {
 	paused: boolean;
 	grade: number | null;
 };
-async function seedTracks(page: import('@playwright/test').Page, rows: { id: string; sport: string; points: ScriptedPoint[] }[]) {
+async function seedTracks(
+	page: import('@playwright/test').Page,
+	rows: { id: string; sport: string; points: ScriptedPoint[] }[]
+) {
 	await page.evaluate(async (seed: typeof rows) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -177,7 +181,9 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 	await page.goto('/climbs');
 	// The app creates its database during its first data load; wait for that to finish.
 	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
-	await seedTracks(page, [{ id: 'climb-ride', sport: 'ride', points: climbingRide(1_700_000_000_000) }]);
+	await seedTracks(page, [
+		{ id: 'climb-ride', sport: 'ride', points: climbingRide(1_700_000_000_000) }
+	]);
 	await page.reload();
 
 	const row = page.locator('tbody tr');
