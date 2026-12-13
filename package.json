@@ -71,6 +71,7 @@
 		"fit-file-parser": "6.2.12",
 		"idb": "^8.0.4",
 		"leaflet": "^1.9.4",
+		"leaflet.heat": "^1.0.1",
 		"uplot": "^1.6.32",
 		"zod": "^4.6.7"
 	}

@@ -70,10 +70,14 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   latitude-degree grid resolution (0.04, 0.02 or 0.01 degrees). Each cell counts its
   fixes and averages only measured speeds; unmeasured stays null. An empty track
   set is an honest empty heatmap, not an error, and a sport without GPS has none.
-  Aggregation is pure and incremental so the terrain worker can stream fix batches;
-  at most 200,000 fixes are counted and a capped pass reports itself, never poses
-  as complete. Cached per sport and resolution, an entry is superseded when the
-  track ids or point counts it was built from change.
+  The terrain worker aggregates streamed fix batches and never holds the point
+  stream; at most 200,000 fixes are counted and a capped pass reports itself, never
+  poses as complete. Cached per sport and resolution behind GetHeatmap and
+  RebuildHeatmap, an entry is superseded when the track ids or point counts it was
+  built from change. The heatmap page renders the cells with a lazy Leaflet.heat
+  canvas on the blank offline basemap, capping the busiest drawn cells; no tiles,
+  no Geolocation permission, nothing leaves the device and the cells never enter
+  the service-worker precache.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
   DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap

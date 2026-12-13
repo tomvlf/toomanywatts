@@ -55,44 +55,9 @@ import { routeRepository } from './contexts/outdoor/infrastructure/repositories/
 import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
-import { sportId } from './shared-kernel/sports';
-import { err, ok, type ID, type Result } from './shared-kernel/types';
-import type { Heatmap } from './contexts/analysis/application/dto';
+import { err, ok, type ID } from './shared-kernel/types';
 /** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
-/**
- * Project local tracks for one sport on demand. The page receives a bounded density grid,
- * not the individual routes; the worker belongs to this request even when decoding fails.
- */
-export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
-	try {
-		const tracks = (await trackRepository(recordStore('outdoor.tracks')).list()).filter(
-			(track) => sportId(track.sport) === sport
-		);
-		// Flatten segments per track; a null keeps the terrain scan from inventing a climb
-		// between separate outings. Reads upgrade legacy rows, so segments always exist.
-		const points = tracks.flatMap((track) => [
-			...track.segments.flatMap((segment) => segment.points),
-			null
-		]);
-		const worker = new Worker(
-			new URL('./contexts/analysis/infrastructure/workers/terrain.worker.ts', import.meta.url),
-			{ type: 'module' }
-		);
-		try {
-			return await new Promise<Result<Heatmap>>((resolve) => {
-				worker.onmessage = ({ data }: MessageEvent<Result<Heatmap>>) => resolve(data);
-				worker.onerror = worker.onmessageerror = () => resolve(err('The terrain worker failed.'));
-				// A gap prevents the terrain scan from inventing a climb between separate outings.
-				worker.postMessage({ kind: 'heatmap', sport, points });
-			});
-		} finally {
-			worker.terminate();
-		}
-	} catch (reason) {
-		return err(`Cannot load tracks: ${String(reason)}`);
-	}
-}
 /** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
 /** Expose advisory text streaming without giving the chat panel any repository writes. */

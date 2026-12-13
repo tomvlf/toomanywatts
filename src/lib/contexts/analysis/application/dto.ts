@@ -3,7 +3,6 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
 import type { HeatCell, HeatmapResolution } from '../domain/terrain/heatmap';
-export type { Heatmap } from '../domain/terrain/analyze';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
 export type {
 	HeatCell,
@@ -11,6 +10,8 @@ export type {
 	HeatmapSelection,
 	StoredHeatmap
 } from '../domain/terrain/heatmap';
+/** Cell sizes and fix cap for the heatmap page; UI reads them here, not from the domain. */
+export { HEATMAP_RESOLUTIONS, MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbFilter } from './queries/climbs';
 export type { SegmentSummary } from './queries/segments';

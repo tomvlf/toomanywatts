@@ -97,3 +97,51 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await page.getByText('Apply update').click();
 	await expect(page).toHaveTitle('Applied');
 });
+
+test('the heatmap keeps serving its cached heat cells offline', async ({ page, context }) => {
+	await page.goto('/heatmap');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	// Honest empty state before any track exists.
+	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	// Seed two scripted rides straight into the shared local database as legacy rows.
+	await page.evaluate(async () => {
+		const ride = (lng: number) =>
+			Array.from({ length: 200 }, (_, i) => ({
+				lat: i * 0.0002,
+				lng,
+				at: 1_700_000_000_000 + i * 1000,
+				elevation: null,
+				accuracy: null,
+				speedMps: null,
+				paused: false,
+				grade: null
+			}));
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		for (const row of [
+			{ id: 'heat-a', sport: 'ride', points: ride(0) },
+			{ id: 'heat-b', sport: 'ride', points: ride(0.01) }
+		]) {
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('outdoor.tracks', 'readwrite');
+				tx.objectStore('outdoor.tracks').put(row);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		}
+		db.close();
+	});
+	await page.reload();
+	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
+	// Fully offline, the page reloads from the precached app and the local cell cache;
+	// the worker never needs to run again for an unchanged track set.
+	await context.setOffline(true);
+	await page.reload();
+	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.getByText('Read from the local cache.')).toBeVisible();
+	await expect(page.locator('.map canvas')).toBeVisible();
+});

@@ -4,6 +4,7 @@ export const aggregateStores = [
 	'ai-chat.conversations',
 	'analysis.climbs',
 	'analysis.coverage',
+	'analysis.heatmap',
 	'analysis.recordings',
 	'analysis.segments',
 	'analysis.wellness',
@@ -26,7 +27,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.coverage',
 	'analysis.wellness',
 	'analysis.climbs',
-	'analysis.segments'
+	'analysis.segments',
+	'analysis.heatmap'
 ];
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
