@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { SvelteMap } from 'svelte/reactivity';
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -22,6 +21,7 @@
 	let maxDuration = $state('');
 	let shown = $state(PAGE);
 	let result = $state<Result<WorkoutCatalogDto> | null>(null);
+	let tiles = $state<Record<string, Promise<Result<WorkoutProfileDto>>>>({});
 
 	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
 	const emphasisLabels: Record<string, string> = {
@@ -57,15 +57,16 @@
 		};
 	});
 
-	/** One profile fetch per row per session, cached whether it succeeds or fails. */
-	const tiles = new SvelteMap<string, Promise<Result<WorkoutProfileDto>>>();
-	const tile = (id: string) => {
-		const cached = tiles.get(id);
-		if (cached) return cached;
-		const load = workoutProfile(id);
-		tiles.set(id, load);
-		return load;
-	};
+	/**
+	 * Load one profile per visible row, cached whether it succeeds or fails. Local workouts
+	 * answer offline; library rows fetch their chunk on demand and say so when they cannot.
+	 */
+	$effect(() => {
+		void shown;
+		if (!result?.ok) return;
+		for (const item of result.value.items.slice(0, shown))
+			tiles[item.id] ??= workoutProfile(item.id);
+	});
 </script>
 
 <h1>Workouts</h1>
@@ -138,15 +139,17 @@
 						</span>
 					</span>
 					<span class="tile">
-						{#await tile(item.id) then profile}
-							{#if profile.ok}
-								<WorkoutTile profile={profile.value} label="{item.title} blocks" />
-							{:else}
-								<span class="unavailable" role="img" aria-label="Profile unavailable">
-									<span>Profile not on this device yet</span>
-								</span>
-							{/if}
-						{/await}
+						{#if tiles[item.id]}
+							{#await tiles[item.id] then profile}
+								{#if profile.ok}
+									<WorkoutTile profile={profile.value} label="{item.title} blocks" />
+								{:else}
+									<span class="unavailable" role="img" aria-label="Profile unavailable">
+										<span>Profile not on this device yet</span>
+									</span>
+								{/if}
+							{/await}
+						{/if}
 					</span>
 				</a>
 			</li>
