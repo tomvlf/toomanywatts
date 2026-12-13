@@ -35,7 +35,11 @@
 		tilesFailed = false;
 		tileLayer = tiles
 			? leaflet
-					.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, referrerPolicy: tiles.referrerPolicy })
+					.tileLayer(tiles.url, {
+						maxZoom: tiles.maxZoom,
+						referrerPolicy: tiles.referrerPolicy,
+						crossOrigin: tiles.crossOrigin
+					})
 					// Each pan or zoom starts a new round; any failed tile in it is reported.
 					.on('loading', () => (tilesFailed = false))
 					.on('tileerror', () => (tilesFailed = true))

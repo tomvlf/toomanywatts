@@ -19,12 +19,15 @@ Settings, after the disclosure of what the tile host learns. The choice is a clo
 list in the domain, each host matched by the CSP img-src in scripts/finalize.mjs, and it lives
 in localStorage, outside backups and cleared by erase. Routes read it with basemapTiles() and pass
 the tiles to MapPane and to Analysis maps as a TileLayerDto prop. Tiles send only the app origin
-as Referer and are never cached by the service worker.
+as Referer and are fetched with CORS. The service worker keeps viewed tiles in `tmw-tiles-v1`
+(cache first, refreshed after 30 days when online, at most 1,000, oldest dropped first) so maps
+work offline; it never prefetches areas. ChooseBasemap deletes that cache through the TileCache
+port when tiles are turned off, and the local erase deletes every cache.
 
 - Events: PlatformChecked
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap
 - Queries: readBasemap
-- Ports: ClockPort BasemapPreferenceStore
+- Ports: ClockPort BasemapPreferenceStore TileCache
 
 ## Do not
 

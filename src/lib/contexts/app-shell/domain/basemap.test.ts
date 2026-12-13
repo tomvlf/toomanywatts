@@ -5,6 +5,7 @@ import {
 	DEFAULT_BASEMAP,
 	OPENSTREETMAP,
 	isBasemapChoice,
+	isCacheableTileUrl,
 	tileProviderFor
 } from './basemap';
 
@@ -31,5 +32,20 @@ describe('basemap', () => {
 		expect(isBasemapChoice('none')).toBe(true);
 		expect(isBasemapChoice('toString')).toBe(false);
 		expect(isBasemapChoice(undefined)).toBe(false);
+	});
+
+	it('caches only plain OpenStreetMap tile addresses', () => {
+		expect(isCacheableTileUrl('https://tile.openstreetmap.org/15/16754/10974.png')).toBe(true);
+		for (const url of [
+			'http://tile.openstreetmap.org/1/0/0.png',
+			'https://a.tile.openstreetmap.org/1/0/0.png',
+			'https://tile.openstreetmap.org.evil.example/1/0/0.png',
+			'https://tile.openstreetmap.org/1/0/0.png?track=abc',
+			'https://tile.openstreetmap.org/1/0/0.jpg',
+			'https://tile.openstreetmap.org/api/0.6/map',
+			'https://www.openstreetmap.org/copyright',
+			'not a url'
+		])
+			expect(isCacheableTileUrl(url)).toBe(false);
 	});
 });
