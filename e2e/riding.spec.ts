@@ -10,7 +10,20 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await page.getByLabel('Target').fill('200');
 	await page.getByRole('button', { name: 'Apply target' }).click();
 	await expect(page.getByText('200 W', { exact: true })).toBeVisible();
+	// One tap (or key) steps and sends the target; no typing mid-interval.
+	await page.getByRole('button', { name: '+5 W' }).click();
+	await expect(page.getByText('Accepted: ERG (W) 205')).toBeVisible();
+	await page.locator('body').press('-');
+	await expect(page.getByText('Accepted: ERG (W) 200')).toBeVisible();
+	await expect(page.getByLabel('Target')).toHaveValue('200');
+	// Discarding unsaved data takes a second, deliberate tap.
 	await page.getByRole('button', { name: 'Discard session' }).click();
+	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
+	await page.getByRole('button', { name: 'Keep recording' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await page.getByRole('button', { name: 'Discard session' }).click();
+	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
 	await page.getByLabel('Sport').selectOption('run');
 	await page.getByRole('button', { name: 'Start session' }).click();
 	await expect(page.getByLabel('Control').locator('option')).toHaveText([

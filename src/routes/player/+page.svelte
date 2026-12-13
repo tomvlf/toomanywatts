@@ -12,6 +12,13 @@
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
+	import {
+		elapsed,
+		stepKey,
+		stepSize,
+		stepTarget,
+		type StepDirection
+	} from '$lib/contexts/riding/ui/cockpit';
 	import type { Cockpit, LiveReading } from '$lib/activity';
 	import { application, selectedSport } from '$lib/composition';
 
@@ -40,6 +47,12 @@
 		gpsHeld = $state(false),
 		error = $state(''),
 		status = $state('');
+	// Discarding drops unsaved data, so it takes a second, deliberate tap.
+	let confirmDiscard = $state(false);
+	let keepButton = $state<HTMLButtonElement>();
+	$effect(() => {
+		if (confirmDiscard) keepButton?.focus();
+	});
 	let disposed = false;
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
 	$effect(() => {
@@ -64,6 +77,7 @@
 		speed: 'Speed (km/h)',
 		incline: 'Incline (%)'
 	};
+	const units = { erg: 'W', resistance: '%', slope: '%', speed: 'km/h', incline: '%' };
 	// A pending start can outlive navigation. Also check disposed after acquiring resources.
 	onDestroy(() => {
 		disposed = true;
@@ -191,6 +205,31 @@
 			busy = false;
 		}
 	}
+	/** One tap or key press changes the target by one step and sends it; no typing mid-interval. */
+	function step(direction: StepDirection) {
+		if (!command || busy) return;
+		const next = stepTarget(command, target, direction);
+		if (next === null) return;
+		target = next;
+		void apply();
+	}
+	function onkeydown(event: KeyboardEvent) {
+		if (!active || stopped || busy || mode !== 'indoor' || !command || target === undefined) return;
+		const direction = stepKey(event);
+		if (!direction) return;
+		event.preventDefault();
+		step(direction);
+	}
+	/** Discard releases resources without passing the buffers to the save pipeline. */
+	function discard() {
+		active?.stop();
+		active = undefined;
+		stopped = false;
+		gpsHeld = false;
+		confirmDiscard = false;
+		error = status = '';
+		live = { seconds: 0, paused: false, fixes: 0 };
+	}
 	/** Pause the GPS watch without storing anything; the ride itself keeps running. */
 	async function hold() {
 		if (!active || busy) return;
@@ -222,6 +261,8 @@
 		}
 	}
 </script>
+
+<svelte:window {onkeydown} />
 
 {#if selected.ok}
 	{@const descriptor = selected.value}
@@ -281,96 +322,130 @@
 			</fieldset>
 		</form>
 	{:else}
-		<p role="status">
-			{simulate ? 'Simulator / ' : ''}{stopped
-				? 'Stopped'
-				: gpsHeld
-					? 'GPS paused'
-					: live.paused
-						? 'Auto-paused'
-						: 'Recording'} / {live.seconds} s{mode === 'outdoor'
-				? ` / ${live.fixes} GPS fixes`
-				: ''}
-		</p>
-		{#if mode === 'outdoor' && !stopped}
-			<div class="training-fields">
-				<button disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
-				<button disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
+		<section class="ride" aria-label="Live ride">
+			<div class="ride-state">
+				<!-- Announce state changes only; the clock below is not a live region. -->
+				<p role="status">
+					{stopped ? 'Stopped' : gpsHeld ? 'GPS paused' : live.paused ? 'Auto-paused' : 'Recording'}
+				</p>
+				{#if simulate}<p class="tag">Simulated readings</p>{/if}
+				<p class="tag">Stored on this device only</p>
 			</div>
-			{#if active}<MapPane
-					path={mapPath}
-					{position}
-					{tiles}
-					label="Live map of the recording"
-				/>{/if}
-		{/if}
-		{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped}
-			<div class="training-fields">
-				<label>
-					Control
-					<select bind:value={command} onchange={() => (target = undefined)}>
-						<option value={undefined}>Select control</option>
-						{#each descriptor.indoorControl as key (key)}<option value={key}>
-								{labels[key]}
-							</option>{/each}
-					</select>
-				</label>
-				<label>Target<input type="number" step="any" bind:value={target} /></label>
-				<button disabled={busy || !command || target === undefined} onclick={apply}>
-					Apply target
-				</button>
+			<dl class="ride-stats">
+				<div class="hero">
+					<dt>Elapsed</dt>
+					<dd>{elapsed(live.seconds)}</dd>
+				</div>
+				<div class="hero accent">
+					{#if pace}
+						<dt>Pace</dt>
+						<dd>{formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null)}</dd>
+					{:else}
+						<dt>Power</dt>
+						<dd>{reading(live.sample?.power ?? null, 'W')}</dd>
+					{/if}
+				</div>
+				<div>
+					<dt>Cadence</dt>
+					<dd>{reading(live.sample?.cadence ?? null, pace ? 'spm' : 'rpm')}</dd>
+				</div>
+				<div>
+					<dt>Heart rate</dt>
+					<dd>{reading(live.sample?.hr ?? null, 'bpm')}</dd>
+				</div>
+				{#if mode === 'outdoor'}
+					<div>
+						<dt>GPS</dt>
+						<dd>{live.fixes} fixes</dd>
+					</div>
+				{/if}
+			</dl>
+			{#if mode === 'outdoor' && !stopped}
+				<div class="training-fields">
+					<button class="secondary" disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
+					<button class="secondary" disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
+				</div>
+				<MapPane path={mapPath} {position} {tiles} label="Live map of the recording" />
+			{/if}
+			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped}
+				<div class="training-fields">
+					<label>
+						Control
+						<select bind:value={command} onchange={() => (target = undefined)}>
+							<option value={undefined}>Select control</option>
+							{#each descriptor.indoorControl as key (key)}<option value={key}>
+									{labels[key]}
+								</option>{/each}
+						</select>
+					</label>
+					<label>Target<input type="number" step="any" bind:value={target} /></label>
+					<button
+						class="secondary"
+						disabled={busy || !command || target === undefined}
+						onclick={apply}
+					>
+						Apply target
+					</button>
+				</div>
+				{#if command}
+					{@const size = `${stepSize(command)} ${units[command]}`}
+					<div class="stepper" role="group" aria-label="Adjust while riding">
+						<button
+							class="secondary"
+							aria-keyshortcuts="-"
+							disabled={busy || target === undefined}
+							onclick={() => step(-1)}
+						>
+							−{size}
+						</button>
+						<button
+							class="secondary"
+							aria-keyshortcuts="+"
+							disabled={busy || target === undefined}
+							onclick={() => step(1)}
+						>
+							+{size}
+						</button>
+					</div>
+					<p class="hint">
+						{target === undefined
+							? 'Apply a first value, then step it here.'
+							: `Each tap, or the − and + keys, sends a ${size} change.`}
+					</p>
+				{/if}
+				{#if status}<p role="status">{status}</p>{/if}
+			{/if}
+			<div class="ride-actions">
+				{#if confirmDiscard}
+					<div class="confirm" role="group" aria-label="Confirm discard">
+						<p>Discard this recording? Nothing has been saved.</p>
+						<button class="danger" onclick={discard}>Yes, discard</button>
+						<button
+							class="secondary"
+							bind:this={keepButton}
+							onclick={() => (confirmDiscard = false)}
+						>
+							Keep recording
+						</button>
+					</div>
+				{:else}
+					<button
+						class="finish"
+						disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
+						onclick={save}
+					>
+						{stopped ? 'Retry save' : 'Finish and save'}
+					</button>
+					<button class="secondary" disabled={busy} onclick={() => (confirmDiscard = true)}>
+						Discard session
+					</button>
+				{/if}
 			</div>
-			{#if status}<p role="status">{status}</p>{/if}
-		{/if}
-	{/if}
-	<dl class="training-stats">
-		{#if pace}
-			<div>
-				<dt>Pace</dt>
-				<dd>{formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null)}</dd>
-			</div>
-		{:else}
-			<div>
-				<dt>Power</dt>
-				<dd>{reading(live.sample?.power ?? null, 'W')}</dd>
-			</div>
-		{/if}
-		<div>
-			<dt>Cadence</dt>
-			<dd>{reading(live.sample?.cadence ?? null, pace ? 'spm' : 'rpm')}</dd>
-		</div>
-		<div>
-			<dt>Heart rate</dt>
-			<dd>{reading(live.sample?.hr ?? null, 'bpm')}</dd>
-		</div>
-	</dl>
-	{#if active}
-		<div class="training-fields">
-			<button
-				disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
-				onclick={save}
-			>
-				{stopped ? 'Retry save' : 'Finish and save'}
-			</button>
-			<button
-				class="cancel"
-				disabled={busy}
-				onclick={() => {
-					// Discard releases resources without passing the buffers to the save pipeline.
-					active?.stop();
-					active = undefined;
-					stopped = false;
-					gpsHeld = false;
-					error = status = '';
-					live = { seconds: 0, paused: false, fixes: 0 };
-				}}
-			>
-				Discard session
-			</button>
-		</div>
+			{#if error}<p role="alert">{error}</p>{/if}
+		</section>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
-{#if error}<p role="alert">{error}</p>{/if}
+{#if error && !active}<p role="alert">{error}</p>{/if}
 
 <style>
 	fieldset {
@@ -382,17 +457,115 @@
 	h2 {
 		margin-top: 1.5rem;
 	}
-	.cancel {
-		background: white;
-		color: var(--action);
-		border-color: currentColor;
+	/* Workout-time theme (DESIGN.md rule 4): dark-first, AA in sun and in a dark room. */
+	.ride {
+		color-scheme: dark;
+		background: #0e1726;
+		color: #eef3fa;
+		border-radius: 0.75rem;
+		padding: clamp(1rem, 4vw, 1.75rem);
+		margin-block: 1rem;
 	}
-	.training-stats div:first-child {
-		color: var(--action);
-		min-width: 30%;
+	.ride :global(:focus-visible) {
+		outline-color: #ffb366;
 	}
-	.training-stats div:first-child dd {
-		font-size: clamp(2rem, 6vw, 3.25rem);
+	.ride button,
+	.ride select,
+	.ride input {
+		min-height: 3rem;
+		min-width: 3rem;
+		font-size: 1.125rem;
+	}
+	.ride button {
+		background: #8cbcff;
+		color: #0e1726;
+	}
+	.ride button:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+	.ride .secondary {
+		background: transparent;
+		color: #cfe0ff;
+		border-color: #8cbcff;
+	}
+	.ride .danger {
+		background: #ffb4a8;
+	}
+	.ride select,
+	.ride input {
+		background: #0e1726;
+		color: #eef3fa;
+		border-color: #5d7190;
+	}
+	.ride-state {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem 1rem;
+	}
+	.ride-state p {
+		margin: 0;
+	}
+	.ride-state [role='status'] {
+		font-size: 1.25rem;
+		font-weight: 750;
+	}
+	.tag,
+	.hint,
+	.ride dt {
+		color: #b6c3d6;
+	}
+	.ride-stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+		gap: 1rem 1.5rem;
+		margin: 1rem 0;
+		padding: 1rem 0;
+		border-block: 1px solid #5d7190;
+		font-variant-numeric: tabular-nums;
+	}
+	.ride-stats dd {
+		margin: 0;
+		font-size: clamp(1.5rem, 5vw, 2rem);
+		font-weight: 750;
 		line-height: 1.2;
+	}
+	.ride-stats .hero {
+		grid-column: span 2;
+	}
+	.ride-stats .hero dd {
+		font-size: clamp(2.75rem, 11vw, 4.5rem);
+		letter-spacing: -0.03em;
+	}
+	.ride-stats .accent dd {
+		color: #8cbcff;
+	}
+	.stepper,
+	.ride-actions,
+	.confirm {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-top: 1rem;
+	}
+	.stepper button {
+		flex: 1 1 8rem;
+		font-size: 1.35rem;
+	}
+	.ride-actions .finish {
+		flex: 1 1 100%;
+		min-height: 3.75rem;
+		font-size: 1.3rem;
+	}
+	.confirm p {
+		flex: 1 1 100%;
+		margin: 0;
+		font-weight: 700;
+	}
+	@media (max-width: 30rem) {
+		.ride-stats .hero {
+			grid-column: 1 / -1;
+		}
 	}
 </style>

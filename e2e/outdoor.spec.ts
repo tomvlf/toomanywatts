@@ -43,7 +43,7 @@ test('records, holds, resumes and saves a GPS track, kept offline', async ({ pag
 		await page.waitForTimeout(1000);
 	}
 	const main = page.locator('main');
-	await expect(main).toContainText(/([5-9]|1\d) GPS fixes/, { timeout: 30000 });
+	await expect(main).toContainText(/GPS\s*([5-9]|1\d) fixes/, { timeout: 30000 });
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	// A hold stops the watch without storing anything; resume reopens it.
 	await page.getByRole('button', { name: 'Pause GPS' }).click();
@@ -78,7 +78,7 @@ test('auto-pauses after five stationary seconds and resumes on movement', async 
 		await page.waitForTimeout(1000);
 	}
 	const main = page.locator('main');
-	await expect(main).toContainText(/([5-9]|1\d) GPS fixes/, { timeout: 30000 });
+	await expect(main).toContainText(/GPS\s*([5-9]|1\d) fixes/, { timeout: 30000 });
 	// The GPS keeps streaming while we poll: processed batches flush every five fixes,
 	// so the paused decision must be observed while fresh fixes still arrive.
 	// Tiny jitter triggers watch updates but stays far below the ride's 1 m/s limit.
@@ -104,5 +104,6 @@ test('auto-pauses after five stationary seconds and resumes on movement', async 
 		throw Error('The track never resumed after moving again.');
 	}).toPass({ timeout: 60000 });
 	await page.getByRole('button', { name: 'Discard session' }).click();
-	await expect(main).not.toContainText('GPS fixes');
+	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
 });
