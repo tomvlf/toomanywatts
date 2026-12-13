@@ -39,7 +39,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 17, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 18, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);

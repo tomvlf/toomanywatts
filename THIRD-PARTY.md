@@ -55,6 +55,8 @@ copied.
 | [pingec/downsample-lttb](https://github.com/pingec/downsample-lttb) | MIT | `e6473596fbd969f3afb0f457cc4790b0a9b42790` | npm package `downsample-lttb@0.0.1` | Largest-Triangle-Three-Buckets display downsampling (Steinarsson's algorithm) | `src/lib/contexts/outdoor/application/queries/display-path.ts`, `src/lib/contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain.ts` |
 | [YusufEminoglu/trackclean_sdk](https://github.com/YusufEminoglu/trackclean_sdk) | MIT | `7219e6fb5302e5bcada5f04c664be2f5500fb386` | `tests/test_track_clean.py` (`test_remove_outliers_spike_and_burst`, `test_remove_outliers_teleport_and_bad_first_point`), `src/trackclean/modes.py` | Kinematic gate on implied speed with a sigma-noise allowance; spike bursts dropped; persistent displacement treated as a teleport that re-anchors instead of bridging; ported as streaming scenarios | `src/lib/contexts/outdoor/domain/tracking.ts`, `tracking.test.ts` |
 | [aihtn2708/gpx-climb-analyzer](https://github.com/aihtn2708/gpx-climb-analyzer) | MIT | `3cf17b07dc951a965f43fc44049f7e04c638fa8e` | `src/core/profile.js`, `src/core/segments.js`, `src/core/stats.js` | Climb detection pipeline: even 10 m resampling, centered moving-average smoothing, hysteresis turning points, small-dip merging, lead-in/run-out trimming; per-climb length, rise and average grade, steepest 100 m/500 m/1 km windows with positions, FIETS index and Strava-style categories. Its missing-elevation backfill, OSM/OpenTopoMap tiles and Open-Meteo elevation API were deliberately not ported: this app only uses the track's own smoothed altitude and a blank offline basemap | `src/lib/contexts/analysis/domain/terrain/climbs.ts`, `stats.ts` |
+| [Leaflet/Leaflet.heat](https://github.com/Leaflet/Leaflet.heat) | BSD-2-Clause | `d4572acbe9fe15120e7d8b802835875839b95646` | npm package `leaflet.heat@1.0.1` | Canvas heat layer for Leaflet: radial-gradient point splats on one canvas, gradient stops, intensity scaling. Loaded as a lazy chunk with the heatmap page only | `src/lib/contexts/analysis/ui/heatmap/HeatmapMap.svelte` |
+| [mourner/simpleheat](https://github.com/mourner/simpleheat) | BSD-2-Clause | `41e5ffc900aebc3870ff9ca9ffbd2dbb7f012155` | npm package `simpleheat@1.0.0`, transitive via `leaflet.heat` | Canvas radial-gradient drawing and colour-ramp shading behind the heat layer | `src/lib/contexts/analysis/ui/heatmap/HeatmapMap.svelte` (indirect) |
 
 Reference only for terrain, nothing copied: evanjt/tracematch (recurring-trace matching
 ideas; the point-to-polyline and Hausdorff matching in `matchSegments.ts` is original code),
@@ -62,12 +64,19 @@ MatthieuJoulot/open_cycling and leematos/ride-gpx (climb UX patterns), PascalFew
 (segment history presentation); stevehollx/climb-analyzer (no license) and GoldenCheetah
 (GPL) were not consulted.
 
+Reference only for the heatmap, nothing copied: d3/d3-scale-chromatic (ISC) supplied the
+published inferno colour anchors for the display ramp in `HeatmapMap.svelte`; no code was
+imported or copied because the all-JS gzip budget could not absorb the dependency.
+erik/hotpot, arenevier/activities-heatmap and mshumko/running_heatmap informed the
+cell-aggregation and capped-canvas approach; uber/h3-js was not added for the same budget
+reason, so the aggregation uses the zero-dependency latitude-degree grid.
+
 The coaching context records its own provenance in
 [src/lib/contexts/coaching/THIRD-PARTY.md](src/lib/contexts/coaching/THIRD-PARTY.md).
 
 ## Dependency licenses
 
-All 39 direct dependencies, checked against the npm registry (2026-12-12). Every one is
+All 40 direct dependencies, checked against the npm registry (2026-12-12). Every one is
 permissive; nothing copyleft is bundled or built into the shipped app.
 
 | Package | Kind | License (SPDX) |
@@ -79,6 +88,8 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | fflate | runtime | MIT |
 | idb | runtime | ISC |
 | leaflet | runtime | BSD-2-Clause |
+| leaflet.heat | runtime | BSD-2-Clause |
+| simpleheat | runtime (transitive, via leaflet.heat) | BSD-2-Clause |
 | uplot | runtime | MIT |
 | downsample-lttb | runtime | MIT |
 | zod | runtime | MIT |

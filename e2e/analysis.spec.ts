@@ -109,8 +109,9 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	await page.getByRole('link', { name: 'View heatmap' }).click();
-	await expect(page.getByText(/GPS points\. Darker/)).toBeVisible();
-	await expect(page.locator('main')).not.toContainText(/segments|uphill spans/i);
+	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
+	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.locator('.map')).toBeVisible();
 });
 
 /** Metres per degree of latitude for the mean earth radius, matching the fixtures. */
@@ -141,10 +142,17 @@ function climbingRide(startAt: number) {
  * Seed saved rides straight into IndexedDB as legacy flat rows. The app must open the
  * database at its current version first, so this runs after one real page load.
  */
-async function seedTracks(
-	page: import('@playwright/test').Page,
-	rows: { id: string; sport: string; points: ReturnType<typeof climbingRide> }[]
-) {
+type ScriptedPoint = {
+	lat: number;
+	lng: number;
+	at: number;
+	elevation: number | null;
+	accuracy: number | null;
+	speedMps: number | null;
+	paused: boolean;
+	grade: number | null;
+};
+async function seedTracks(page: import('@playwright/test').Page, rows: { id: string; sport: string; points: ScriptedPoint[] }[]) {
 	await page.evaluate(async (seed: typeof rows) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -223,4 +231,48 @@ test('riding the same road twice counts segment rides and exports the climbs as 
 	const csv = await readFile(await download.path(), 'utf-8');
 	expect(csv.startsWith('id,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
+});
+
+/**
+ * Points of a synthetic ride along one street, offset east per track: two separate
+ * outings that never overlap, so the heat cells of each track stay distinct.
+ */
+function streetRide(startAt: number, lng: number) {
+	return Array.from({ length: 200 }, (_, i) => ({
+		lat: i * 0.0002,
+		lng,
+		at: startAt + i * 1000,
+		elevation: null,
+		accuracy: null,
+		speedMps: 5,
+		paused: false,
+		grade: null
+	}));
+}
+
+test('the heatmap shows heat cells of two scripted tracks and serves repeats from the local cache', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/heatmap');
+	// Honest empty state: no saved track has ever been fabricated into a map.
+	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	await seedTracks(page, [
+		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
+		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
+	]);
+	await page.reload();
+
+	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
+	await expect(page.locator('.map canvas')).toBeVisible();
+	// Two distinct streets at the fine resolution, one street-width apart.
+	await page.getByLabel('Cell size').selectOption('0.01');
+	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	// A sport without saved tracks stays empty, never a fake map.
+	await page.getByLabel('Sport').selectOption('run');
+	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	// Back on the ride, the unchanged input is served from the local cache.
+	await page.getByLabel('Sport').selectOption('ride');
+	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });

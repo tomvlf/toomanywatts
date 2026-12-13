@@ -35,6 +35,17 @@
   map with category-coloured polylines on the blank offline basemap, segment history
   and a CSV export. Everything stays local; no altitude means no climbs, never
   invented values.
+- The `/heatmap` page replaces the old canvas grid: all saved tracks of one sport
+  aggregate into heat cells in the terrain worker from streamed fix batches
+  (latitude-degree grid at 0.04/0.02/0.01 degrees, at most 200,000 fixes with a
+  reported cap, mean measured speed per cell), cached in `analysis.heatmap` per
+  sport and resolution and invalidated by an FNV-1a hash of track ids and fix
+  counts. The page renders them with a lazy Leaflet.heat canvas on the blank
+  offline basemap (inferno-style ramp, busiest-cells draw cap, resolution and
+  sport selectors, explicit empty state). No tiles, no GPS permission, no H3 or
+  d3 dependency: the all-JS budget could not absorb either, so the grid and ramp
+  are local; the cells never enter the service-worker precache and offline reload
+  serves the local cache.
 - Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 295,000-byte gzip check conservatively counts **all** shipped JS. Chromium checks 1,024,000 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
 - Typed test fakes, architecture scans, per-context Vitest line floors, Playwright, static nginx image, Compose variants and CI/release definitions. Empty contexts start at zero coverage. Local verification does not publish a release or enforce remote branch policy.
 
@@ -46,7 +57,7 @@
 
 ## Deliberately not implemented
 
-Trainer protocols, live per-sample ride charting, planning and adaptation, FIT import flows, editing, quota, snapshots and destructive controls remain contracts or shells. Saved-track analysis is implemented end to end: terrain climbs and segments in the worker with the climbs page (uPlot profile, sortable table, Leaflet map, segment history, CSV export). Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
+Trainer protocols, live per-sample ride charting, planning and adaptation, FIT import flows, editing, quota, snapshots and destructive controls remain contracts or shells. Saved-track analysis is implemented end to end: terrain climbs and segments in the worker with the climbs page (uPlot profile, sortable table, Leaflet map, segment history, CSV export) and the worker-computed, locally cached heat-cell map on `/heatmap`. Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
 
 ## Next three tasks
 
