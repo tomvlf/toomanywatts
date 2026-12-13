@@ -10,6 +10,7 @@ export type TileLayerDto = Readonly<{
 	attribution: string;
 	attributionUrl: string;
 	referrerPolicy: 'origin';
+	crossOrigin: 'anonymous';
 }>;
 
 /** The chosen basemap; `tiles` is null for the offline grid. */

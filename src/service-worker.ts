@@ -3,15 +3,19 @@
 import { precacheAndRoute, matchPrecache, cleanupOutdatedCaches } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
+import {
+	MAX_CACHED_TILES,
+	TILE_CACHE,
+	TILE_REFRESH_MS,
+	isCacheableTileUrl
+} from './lib/contexts/app-shell/domain/basemap';
 declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
 };
 const assets = 'tmw-assets-v1';
 const allowed = (url: URL) =>
 	url.origin === self.location.origin &&
-	/^\/(_app\/immutable\/|icons\/|manifest\.webmanifest$)/.test(
-		url.pathname
-	) &&
+	/^\/(_app\/immutable\/|icons\/|manifest\.webmanifest$)/.test(url.pathname) &&
 	!url.search &&
 	/\.(js|css|png|svg|webmanifest)$/.test(url.pathname);
 registerRoute(
@@ -24,6 +28,46 @@ registerRoute(
 			return await fetch(request);
 		} catch {
 			return (await matchPrecache('/')) ?? Response.error();
+		}
+	}
+);
+/**
+ * Opt-in OpenStreetMap tiles: a viewed tile is served from the device first, so maps work
+ * offline. Tiles older than TILE_REFRESH_MS are refetched when online, and the stale copy
+ * is still served when offline. Only tiles the page asked for are stored, never prefetched
+ * areas (the OSM tile policy forbids bulk downloads). The oldest entries go first above
+ * MAX_CACHED_TILES. The page deletes the whole cache on opt-out, and so does the local erase.
+ * CORS hides the Date header from scripts, so each cached copy records its own fetch time.
+ */
+const CACHED_AT = 'x-tmw-cached-at';
+registerRoute(
+	({ url }) => isCacheableTileUrl(url.href),
+	async ({ request, event }) => {
+		const cache = await caches.open(TILE_CACHE);
+		const cached = await cache.match(request);
+		const cachedAt = Number(cached?.headers.get(CACHED_AT));
+		if (cached && Date.now() - cachedAt < TILE_REFRESH_MS) return cached;
+		try {
+			const response = await fetch(request);
+			// Store only readable CORS responses: opaque ones carry multi-MB quota padding.
+			if (response.ok && response.type === 'cors') {
+				const copy = response.clone();
+				// Store after answering the page; a failed write only means a later refetch.
+				event.waitUntil(
+					(async () => {
+						const headers = new Headers(copy.headers);
+						headers.set(CACHED_AT, String(Date.now()));
+						await cache.put(request, new Response(await copy.blob(), { headers }));
+						const keys = await cache.keys();
+						for (const old of keys.slice(0, Math.max(0, keys.length - MAX_CACHED_TILES)))
+							await cache.delete(old);
+					})().catch(() => undefined)
+				);
+			}
+			return response;
+		} catch (error) {
+			if (cached) return cached;
+			throw error;
 		}
 	}
 );

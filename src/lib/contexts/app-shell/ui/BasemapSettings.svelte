@@ -12,7 +12,7 @@
 		chooseBasemap
 	}: {
 		readBasemap: () => Result<BasemapDto>;
-		chooseBasemap: (choice: BasemapChoice) => Result<BasemapDto>;
+		chooseBasemap: (choice: BasemapChoice) => Promise<Result<BasemapDto>>;
 	} = $props();
 
 	// localStorage is synchronous, so the stored choice is read once while mounting.
@@ -20,14 +20,18 @@
 	const found = readBasemap();
 	let on = $state(found.ok && found.value.tiles !== null);
 	let error = $state(found.ok ? '' : found.error);
+	let saving = $state(false);
 
-	function toggle(event: Event & { currentTarget: HTMLInputElement }) {
+	async function toggle(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
-		const chosen = chooseBasemap(input.checked ? 'openstreetmap' : 'none');
-		// On failure the switch shows the stored state again, never an unsaved setting.
-		if (chosen.ok) on = input.checked;
-		else input.checked = on;
+		saving = true;
+		const chosen = await chooseBasemap(input.checked ? 'openstreetmap' : 'none');
+		// Show what is actually stored: a failure may come after the choice was saved.
+		const stored = readBasemap();
+		on = stored.ok ? stored.value.tiles !== null : on;
+		input.checked = on;
 		error = chosen.ok ? '' : chosen.error;
+		saving = false;
 	}
 </script>
 
@@ -38,13 +42,14 @@
 		on, your browser downloads map images from <strong>tile.openstreetmap.org</strong>, run by the
 		OpenStreetMap Foundation. Those requests show them the map area you are viewing, your IP address
 		and this app's address, and they use mobile data. Your tracks and recordings are never sent.
-		Tiles are not stored for offline use: without a connection, maps show the grid.
+		Tiles you view are kept on this device (up to 1,000) so maps also work offline; areas you have
+		not viewed show the grid. Turning this off or erasing local data deletes them.
 	</p>
 	<label>
 		<input
 			type="checkbox"
 			checked={on}
-			disabled={!found.ok}
+			disabled={!found.ok || saving}
 			aria-describedby="basemap-disclosure"
 			onchange={toggle}
 		/>

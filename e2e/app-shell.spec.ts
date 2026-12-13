@@ -33,7 +33,13 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	await page.context().route('https://tile.openstreetmap.org/**', (route) => {
 		requested.push(route.request().url());
 		if (tilesDown) return route.abort('internetdisconnected');
-		return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+		return route.fulfill({
+			status: 200,
+			contentType: 'image/png',
+			// Tiles are fetched with CORS, as tile.openstreetmap.org allows.
+			headers: { 'access-control-allow-origin': '*' },
+			body: PNG
+		});
 	});
 
 	// Default: the offline grid, no tile layer and no request to the tile host.

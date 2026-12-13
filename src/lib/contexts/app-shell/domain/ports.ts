@@ -12,3 +12,9 @@ export interface BasemapPreferenceStore {
 	read(): Result<BasemapChoice | null>;
 	write(choice: BasemapChoice): Result<void>;
 }
+
+/** The on-device copy of viewed map tiles, kept by the service worker. */
+export interface TileCache {
+	/** Delete every cached tile; succeeds when there was nothing to delete. */
+	clear(): Promise<Result<void>>;
+}
