@@ -76,26 +76,54 @@ test('workout catalog renders block tiles and filters them on mobile', async ({ 
 
 	const total = await matches();
 	expect(total).toBeGreaterThanOrEqual(shown);
-	await page.getByLabel('Difficulty').selectOption('hard');
+
+	// Filters live in one customize drawer, not on the page.
+	await expect(page.getByLabel('Difficulty')).toBeHidden();
+	const customize = page.getByRole('button', { name: 'Customize' });
+	await customize.click();
+	const drawer = page.getByRole('dialog', { name: 'Customize list' });
+	await expect(drawer).toBeVisible();
+	const box = await drawer.boundingBox();
+	expect(box?.width).toBeLessThanOrEqual(360);
+	await drawer.getByLabel('Difficulty').selectOption('hard');
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(drawer).toBeHidden();
+	await expect(customize).toBeFocused();
+	await expect(customize).toHaveText('Customize (1)');
+	await expect(page.locator('.summary')).toHaveText('Rides · Hard');
+	await expect(page.locator('.count')).not.toContainText(String(total));
 	const hardCount = await matches();
 	expect(hardCount).toBeGreaterThan(0);
 	expect(hardCount).toBeLessThan(total);
-	await expect(page.locator('svg[role="img"]')).toHaveCount(
-		Math.min(hardCount, shown)
-	);
+	await expect(page.locator('svg[role="img"]')).toHaveCount(Math.min(hardCount, shown));
 
-	await page.getByLabel('Sport').selectOption('run');
-	await page.getByLabel('Difficulty').selectOption('easy');
+	await customize.click();
+	await drawer.getByLabel('Sport').selectOption('run');
+	await drawer.getByLabel('Difficulty').selectOption('easy');
+	await page.keyboard.press('Escape');
+	await expect(drawer).toBeHidden();
+	await expect(page.locator('.summary')).toHaveText('Runs · Easy');
 	await expect(page.locator('.count')).toContainText(/workouts? match/);
 	expect(await matches()).toBeGreaterThan(0);
+
+	await customize.click();
+	await drawer.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(drawer.getByLabel('Difficulty')).toHaveValue('');
+	await expect(drawer.getByLabel('Sport')).toHaveValue('run');
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(customize).toHaveText('Customize');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test('workout detail shows the target profile chart and calibrated load', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/workouts');
-	await page.getByLabel('Difficulty').selectOption('hard');
-	await page.getByLabel('Longest').selectOption('60');
+	await page.getByRole('button', { name: 'Customize' }).click();
+	const drawer = page.getByRole('dialog', { name: 'Customize list' });
+	await drawer.getByLabel('Difficulty').selectOption('hard');
+	await drawer.getByLabel('Longest').selectOption('60');
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('.summary')).toHaveText('Rides · Hard · up to 60 min');
 	await page.locator('ul li a').first().click();
 	await expect(page.getByRole('region', { name: 'Target profile' })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();

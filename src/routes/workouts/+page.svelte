@@ -7,18 +7,25 @@
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
 	import type { WorkoutCatalogDto } from '$lib/contexts/workouts/application/dto';
 	import WorkoutTile from '$lib/contexts/workouts/ui/WorkoutTile.svelte';
+	import {
+		activeFilterCount,
+		defaultCatalogFilters,
+		describeFilters,
+		toCatalogFilter,
+		type CatalogFilterState
+	} from '$lib/contexts/workouts/ui/catalog-filters';
 
 	/**
 	 * Catalog list of local and library workouts with compact block tiles: one tile per row
 	 * shows the whole prescription at a glance. Tiles render from the stored steps, so local
 	 * workouts answer offline and library workouts load their chunk on demand; a row that
 	 * cannot load says so instead of drawing a guess. Thirty rows at a time keep low-power
-	 * phones responsive.
+	 * phones responsive. Filters live in one customize drawer (a modal dialog: focus moves in,
+	 * Escape closes, focus returns to the opener) so the list keeps the whole phone screen.
 	 */
 	const PAGE = 30;
-	let sport = $state<'ride' | 'run'>('ride');
-	let difficulty = $state<'' | 'easy' | 'moderate' | 'hard'>('');
-	let maxDuration = $state('');
+	let filters = $state<CatalogFilterState>({ ...defaultCatalogFilters });
+	let drawer = $state<HTMLDialogElement>();
 	let shown = $state(PAGE);
 	let result = $state<Result<WorkoutCatalogDto> | null>(null);
 	let tiles = $state<Record<string, Promise<Result<WorkoutProfileDto>>>>({});
@@ -35,11 +42,7 @@
 	};
 
 	$effect(() => {
-		const filter = {
-			sport,
-			...(difficulty && { difficulty }),
-			...(maxDuration && { maxDuration: Number(maxDuration) })
-		};
+		const filter = toCatalogFilter(filters);
 		let active = true;
 		shown = PAGE;
 		result = null;
@@ -67,6 +70,8 @@
 		for (const item of result.value.items.slice(0, shown))
 			tiles[item.id] ??= workoutProfile(item.id);
 	});
+
+	const active = $derived(activeFilterCount(filters));
 </script>
 
 <h1>Workouts</h1>
@@ -74,34 +79,61 @@
 	Training stress is calibrated at your threshold, so the same workout scores the same for everyone.
 	Open a workout to see its full target profile.
 </p>
-<form class="filters" onsubmit={(event) => event.preventDefault()}>
-	<label>
-		Sport
-		<select bind:value={sport}>
-			<option value="ride">Ride</option>
-			<option value="run">Run</option>
-		</select>
-	</label>
-	<label>
-		Difficulty
-		<select bind:value={difficulty}>
-			<option value="">Any</option>
-			<option value="easy">Easy</option>
-			<option value="moderate">Moderate</option>
-			<option value="hard">Hard</option>
-		</select>
-	</label>
-	<label>
-		Longest
-		<select bind:value={maxDuration}>
-			<option value="">Any length</option>
-			<option value="45">45 min</option>
-			<option value="60">60 min</option>
-			<option value="90">90 min</option>
-			<option value="120">2 hours</option>
-		</select>
-	</label>
-</form>
+<div class="toolbar">
+	<p class="summary">{describeFilters(filters)}</p>
+	<button
+		type="button"
+		class="customize"
+		aria-haspopup="dialog"
+		onclick={() => drawer?.showModal()}
+	>
+		Customize{active ? ` (${active})` : ''}
+	</button>
+</div>
+
+<!-- closedby="any": a backdrop tap closes where supported; Escape and Done close everywhere. -->
+<dialog class="drawer" aria-labelledby="catalog-drawer-heading" closedby="any" bind:this={drawer}>
+	<form method="dialog" class="filters">
+		<h2 id="catalog-drawer-heading">Customize list</h2>
+		<label>
+			Sport
+			<select bind:value={filters.sport}>
+				<option value="ride">Ride</option>
+				<option value="run">Run</option>
+			</select>
+		</label>
+		<label>
+			Difficulty
+			<select bind:value={filters.difficulty}>
+				<option value="">Any</option>
+				<option value="easy">Easy</option>
+				<option value="moderate">Moderate</option>
+				<option value="hard">Hard</option>
+			</select>
+		</label>
+		<label>
+			Longest
+			<select bind:value={filters.maxDuration}>
+				<option value="">Any length</option>
+				<option value="45">45 min</option>
+				<option value="60">60 min</option>
+				<option value="90">90 min</option>
+				<option value="120">2 hours</option>
+			</select>
+		</label>
+		<div class="actions">
+			{#if active}
+				<button
+					type="button"
+					onclick={() => (filters = { ...defaultCatalogFilters, sport: filters.sport })}
+				>
+					Clear filters
+				</button>
+			{/if}
+			<button>Done</button>
+		</div>
+	</form>
+</dialog>
 
 {#if result === null}
 	<p role="status">Loading workouts...</p>
@@ -121,7 +153,7 @@
 	<ul>
 		{#each result.value.items.slice(0, shown) as item (item.id)}
 			<li>
-				<a href={resolve('/workouts/[id]', { id: item.id })}>
+				<a class="row" href={resolve('/workouts/[id]', { id: item.id })}>
 					<span class="details">
 						<span class="name">{item.title}</span>
 						<small>
@@ -152,11 +184,21 @@
 				</a>
 			</li>
 		{:else}
-			<li class="empty">No workouts match. Try a longer duration or any difficulty.</li>
+			<li class="empty">
+				{#if active}
+					No workouts match. Try a longer duration or any difficulty.
+				{:else}
+					<strong>No {filters.sport === 'run' ? 'run' : 'ride'} workouts here yet.</strong>
+					Build one in the <a href={resolve('/editor')}>workout editor</a>{result.value.library
+						.available
+						? '.'
+						: ', or connect once to load the calibrated library.'}
+				{/if}
+			</li>
 		{/each}
 	</ul>
 	{#if result.value.items.length > shown}
-		<button type="button" onclick={() => (shown += PAGE)}>Show more workouts</button>
+		<button type="button" class="more" onclick={() => (shown += PAGE)}>Show more workouts</button>
 	{/if}
 {/if}
 
@@ -164,11 +206,53 @@
 	.intro {
 		color: #435977;
 	}
-	.filters {
+	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem 1.25rem;
+		gap: 0.5rem 1rem;
+		align-items: center;
+		justify-content: space-between;
 		margin: 1rem 0;
+	}
+	.summary {
+		margin: 0;
+	}
+	button {
+		min-height: 2.75rem;
+	}
+	/* Bottom sheet on phones, side panel on wide screens; no slide-in, so nothing to reduce. */
+	.drawer {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		margin: auto 0 0;
+		padding: 1.25rem;
+		border: 0;
+		border-radius: 1rem 1rem 0 0;
+	}
+	.drawer::backdrop {
+		background: rgb(27 42 65 / 0.45);
+	}
+	.filters {
+		display: grid;
+		gap: 1rem;
+	}
+	h2 {
+		margin: 0;
+	}
+	.actions {
+		display: flex;
+		gap: 0.75rem;
+		justify-content: end;
+	}
+	@media (min-width: 720px) {
+		.drawer {
+			width: 22rem;
+			max-height: none;
+			height: 100%;
+			margin: 0 0 0 auto;
+			border-radius: 1rem 0 0 1rem;
+		}
 	}
 	label {
 		display: grid;
@@ -190,7 +274,7 @@
 	li {
 		border-bottom: 1px solid #cad6e6;
 	}
-	a {
+	.row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
 		gap: 1rem;
@@ -200,10 +284,10 @@
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
-	a:hover .name {
+	.row:hover .name {
 		text-decoration: underline;
 	}
-	a:focus-visible {
+	.row:focus-visible {
 		outline: 3px solid #154fbf;
 		outline-offset: -3px;
 	}
@@ -273,12 +357,15 @@
 	.empty {
 		padding: 1rem 0;
 	}
-	button {
+	.empty strong {
+		display: block;
+		margin-bottom: 0.25rem;
+	}
+	.more {
 		margin-top: 1rem;
-		min-height: 2.75rem;
 	}
 	@media (max-width: 480px) {
-		a {
+		.row {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
