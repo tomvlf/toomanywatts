@@ -38,8 +38,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
   target TSS, then ID; unknown TSS sorts last. `ReadWorkoutCatalog` merges local rows with library
   rows (a library row wins for the same ID) and exposes `estimatedTss`, `loadMethod`, `if`
   (intensity factor), `difficulty` and `emphasis`; local rows keep null load and difficulty.
-- Limit: `/workouts/*.json.gz` is not yet precached by the service worker. Offline, the catalog
-  lists local workouts only and says the library is unavailable; precaching needs a platform PR.
+- Offline: the service worker precaches `/workouts/*.json.gz`, so the catalog and library
+  workouts load offline once the app is installed. Before the first install, or if a chunk cannot
+  load, the catalog lists local workouts only and says the library is unavailable.
 - Events: WorkoutAdded
 - Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog GetWorkoutProfile
 - `GetWorkoutProfile(workoutId)` samples the stored steps (SWF-shaped in
