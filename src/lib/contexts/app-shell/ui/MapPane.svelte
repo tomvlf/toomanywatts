@@ -3,17 +3,19 @@
 	import 'leaflet/dist/leaflet.css';
 	import { onMount } from 'svelte';
 	import type { LatLng } from '$lib/shared-kernel/value-objects';
-	import type { CircleMarker, Map as LeafletMap, Polyline } from 'leaflet';
+	import type { CircleMarker, Map as LeafletMap, Polyline, TileLayer } from 'leaflet';
+	import type { TileLayerDto } from '../application/dto';
 
 	/**
-	 * Offline map pane: Leaflet renders the recorded path, a planned route and the live
-	 * position on a blank basemap. No tile layer is ever added, so nothing leaves the
-	 * device and the map works with no network at all.
+	 * Map pane: Leaflet renders the recorded path, a planned route and the live position.
+	 * The default basemap is the offline grid, which sends nothing. Tiles are drawn only
+	 * when the athlete opted in under Settings and the page passes them in.
 	 */
 	let {
 		path = [],
 		route = [],
 		position = null,
+		tiles = null,
 		label = 'Map'
 	}: {
 		/** The recorded or imported line, solid. */
@@ -22,6 +24,8 @@
 		route?: LatLng[];
 		/** The live position dot. */
 		position?: LatLng | null;
+		/** Opt-in tile layer; null keeps the offline grid. */
+		tiles?: TileLayerDto | null;
 		label?: string;
 	} = $props();
 
@@ -32,7 +36,25 @@
 	let trackLine: Polyline | undefined;
 	let routeLine: Polyline | undefined;
 	let dot: CircleMarker | undefined;
+	let tileLayer: TileLayer | undefined;
+	/** Offline or blocked tiles: say so instead of silently showing the grid. */
+	let tilesFailed = $state(false);
 	let fitted = false;
+
+	/** Swap the basemap under the overlays; offline, failed tiles leave the grid visible. */
+	$effect(() => {
+		if (!map || !leaflet) return;
+		tileLayer?.remove();
+		tilesFailed = false;
+		tileLayer = tiles
+			? leaflet
+					.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, referrerPolicy: tiles.referrerPolicy })
+					// Each pan or zoom starts a new round; any failed tile in it is reported.
+					.on('loading', () => (tilesFailed = false))
+					.on('tileerror', () => (tilesFailed = true))
+					.addTo(map)
+			: undefined;
+	});
 
 	/** Redraw the overlays whenever the page hands over new arrays. */
 	$effect(() => {
@@ -82,9 +104,40 @@
 	});
 </script>
 
-<div class="map" role="img" aria-label={label} bind:this={container}></div>
+<div class="frame">
+	<div class="map" role="img" aria-label={label} bind:this={container}></div>
+	<!-- Always rendered and hidden without tiles: cheaper than an if-block in three maps. -->
+	<p class="attribution" hidden={!tiles}>
+		<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
+			{tiles?.attribution}
+		</a><span role="status">
+			{tilesFailed ? ' · Tiles unavailable, showing the offline grid' : ''}
+		</span>
+	</p>
+</div>
 
 <style>
+	.frame {
+		position: relative;
+	}
+	/* Leaflet's own control is off; the licence credit sits over the map corner instead. */
+	.attribution {
+		position: absolute;
+		right: 1px;
+		bottom: 1px;
+		z-index: 1000;
+		margin: 0;
+		padding: 0.125rem 0.375rem;
+		border-radius: 0 0 0.5rem 0;
+		background: rgb(255 255 255 / 0.9);
+		color: #1f2937;
+		/* Also on the ride screen, where text stays at least 16 px (DESIGN.md rule 4). */
+		font-size: 1rem;
+		line-height: 1.5;
+	}
+	.attribution a {
+		color: inherit;
+	}
 	.map {
 		height: min(60vh, 22rem);
 		border-radius: 0.5rem;

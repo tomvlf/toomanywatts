@@ -8,6 +8,7 @@
 		type HeatmapCells,
 		type HeatmapResolution
 	} from '../application/dto';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
 	 * The heatmap page: every saved track of one sport as worker-computed heat cells
@@ -15,7 +16,7 @@
 	 * locally per sport and cell size; a changed track set rebuilds on the next visit.
 	 * The sport picker lives in the route; the page receives the selection as a prop.
 	 */
-	let { sport }: { sport: string } = $props();
+	let { sport, tiles = null }: { sport: string; tiles?: TileLayerDto | null } = $props();
 
 	const CELL_SIZES: { value: HeatmapResolution; label: string }[] = [
 		{ value: 0.04, label: 'Coarse (about 4 km cells)' },
@@ -101,6 +102,6 @@
 				earliest fixes.
 			</p>
 		{/if}
-		<HeatmapMap cells={result.cells} label="GPS sample density of your saved tracks" />
+		<HeatmapMap cells={result.cells} {tiles} label="GPS sample density of your saved tracks" />
 	{/if}
 {/if}

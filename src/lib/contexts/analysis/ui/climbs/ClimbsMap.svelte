@@ -4,20 +4,42 @@
 	import type { StoredClimb } from '../../application/dto';
 	import { categoryColor, metres, percent } from './palette';
 	import 'leaflet/dist/leaflet.css';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
-	 * Offline map of the detected climbs: one polyline per climb, coloured by its
-	 * Strava-style category. No tile layer is ever added, so nothing leaves the device
-	 * and the map works with no network at all. Leaflet loads as a lazy chunk.
+	 * Map of the detected climbs: one polyline per climb, coloured by its Strava-style
+	 * category, over the offline grid that sends nothing. Tiles are added only when the
+	 * athlete opted in under Settings. Leaflet loads as a lazy chunk.
 	 */
-	let { climbs, label = 'Map of the detected climbs' }: { climbs: StoredClimb[]; label?: string } =
-		$props();
+	let {
+		climbs,
+		tiles = null,
+		label = 'Map of the detected climbs'
+	}: { climbs: StoredClimb[]; tiles?: TileLayerDto | null; label?: string } = $props();
 
 	let container: HTMLDivElement;
 	// Reactive so the redraw effect runs again once the lazy chunk has loaded the map.
 	let map = $state<import('leaflet').Map | undefined>();
 	let leaflet = $state<typeof import('leaflet') | undefined>();
 	let lines: import('leaflet').Polyline[] = [];
+	let tileLayer: import('leaflet').TileLayer | undefined;
+	/** Offline or blocked tiles: say so instead of silently showing the grid. */
+	let tilesFailed = $state(false);
+
+	/** Swap the basemap under the overlays; offline, failed tiles leave the grid visible. */
+	$effect(() => {
+		if (!map || !leaflet) return;
+		tileLayer?.remove();
+		tilesFailed = false;
+		tileLayer = tiles
+			? leaflet
+					.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, referrerPolicy: tiles.referrerPolicy })
+					// Each pan or zoom starts a new round; any failed tile in it is reported.
+					.on('loading', () => (tilesFailed = false))
+					.on('tileerror', () => (tilesFailed = true))
+					.addTo(map)
+			: undefined;
+	});
 
 	/** Net rise of a climb: cumulative up minus cumulative down telescopes to it. */
 	const rise = (climb: StoredClimb) => climb.gain - climb.loss;
@@ -59,9 +81,39 @@
 	});
 </script>
 
-<div class="map" bind:this={container} role="img" aria-label={label}></div>
+<div class="frame">
+	<div class="map" bind:this={container} role="img" aria-label={label}></div>
+	<!-- Always rendered and hidden without tiles: cheaper than an if-block in three maps. -->
+	<p class="attribution" hidden={!tiles}>
+		<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
+			{tiles?.attribution}
+		</a><span role="status">
+			{tilesFailed ? ' · Tiles unavailable, showing the offline grid' : ''}
+		</span>
+	</p>
+</div>
 
 <style>
+	.frame {
+		position: relative;
+	}
+	/* Leaflet's own control is off; the licence credit sits over the map corner instead. */
+	.attribution {
+		position: absolute;
+		right: 1px;
+		bottom: 1px;
+		z-index: 1000;
+		margin: 0;
+		padding: 0.125rem 0.375rem;
+		border-radius: 0 0 0.5rem 0;
+		background: rgb(255 255 255 / 0.9);
+		color: #1f2937;
+		font-size: 0.75rem;
+		line-height: 1.5;
+	}
+	.attribution a {
+		color: inherit;
+	}
 	.map {
 		height: min(60vh, 22rem);
 		border-radius: 0.5rem;

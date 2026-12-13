@@ -5,11 +5,15 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import { readTrackTotals } from '$lib/contexts/outdoor/application/queries/track-totals';
 	import { outdoor } from '$lib/composition';
 	import { reading } from '$lib/shared-kernel/units';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
+
+	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
+	const tiles = basemapTiles();
 
 	let track = $state.raw<Track | null>(null);
 	let missing = $state('');
@@ -82,7 +86,7 @@
 			</div>
 		</dl>
 	{/if}
-	<MapPane {path} label="Map of the track" />
+	<MapPane {path} {tiles} label="Map of the track" />
 	<div class="training-fields">
 		<button onclick={plan} disabled={planning}>Save as route</button>
 	</div>

@@ -27,7 +27,8 @@ for (const page of ['200', 'privacy']) {
 	if (page === '200') writeFileSync('build/index.html', html);
 }
 writeFileSync(workerPath, worker);
-const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+// img-src admits the one opt-in tile host from the app-shell basemap provider list.
+const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 writeFileSync('build/.csp.conf', `add_header Content-Security-Policy "${csp}" always;\n`);
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))

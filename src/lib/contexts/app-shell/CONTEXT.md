@@ -14,9 +14,17 @@ measured activities per second and a rounded time left, redrawn at most every 25
 honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
+Basemap: maps draw on the offline grid unless the athlete turns on OpenStreetMap tiles in
+Settings, after the disclosure of what the tile host learns. The choice is a closed provider
+list in the domain, each host matched by the CSP img-src in scripts/finalize.mjs, and it lives
+in localStorage, outside backups and cleared by erase. Routes read it with basemapTiles() and pass
+the tiles to MapPane and to Analysis maps as a TileLayerDto prop. Tiles send only the app origin
+as Referer and are never cached by the service worker.
+
 - Events: PlatformChecked
-- Use cases (including planned): CheckPlatform RegisterPwa
-- Ports: ClockPort
+- Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap
+- Queries: readBasemap
+- Ports: ClockPort BasemapPreferenceStore
 
 ## Do not
 

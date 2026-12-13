@@ -19,6 +19,8 @@
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
+	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
+	import { basemap, chooseBasemap } from '$lib/contexts/app-shell/module';
 	// A backup restore can replace snapshot metadata. Remount the list so old snapshot
 	// selections and confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
@@ -49,6 +51,7 @@
 	/>
 {/key}
 <StravaImport {importActivities} />
+<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
 <EraseSettings eraseAllData={eraseAllData()} />
 <label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>
 <DevicePicker />
