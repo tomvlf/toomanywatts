@@ -76,7 +76,7 @@ export async function encodeBackup(source: BackupSource): Promise<EncodedBackup>
 	const checksum = await sha256(utf8.encode(payload));
 	const checked = utf8.encode(`${payload.slice(0, -1)},"checksum":"${checksum}"}`);
 	if (checked.byteLength > backupSizeLimit)
-		throw new Error('Backup exceeds the 64 MiB decoded size limit.');
+		throw new Error('Backup exceeds the 1 GiB decoded size limit.');
 	const bytes = gzipBackup(checked);
 	const records = Object.values(stores).reduce((total, rows) => total + rows.length, 0);
 	return { bytes, records };

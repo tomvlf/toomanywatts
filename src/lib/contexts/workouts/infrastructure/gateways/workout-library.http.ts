@@ -5,7 +5,7 @@ import type { WorkoutLibrary } from '../../domain/ports';
 import { decodeIndex, decodeLibraryWorkout } from '../acl/workout-library';
 
 type Fetch = (url: string) => Promise<Response>;
-const MAX_BYTES = 4_194_304;
+const MAX_BYTES = 67_108_864;
 
 /** Read JSON from a .json.gz file; a server that already decoded the body is also accepted. */
 async function readJson(response: Response): Promise<unknown> {

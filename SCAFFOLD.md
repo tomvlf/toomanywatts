@@ -5,13 +5,13 @@
 - Shared formats now provide strict FIT activity parsing/encoding, segmented GPX parsing/building
   and bounded ZIP decoding/export, with synthetic binary round-trip/corrupt-input fixtures.
   `Formats` and individual functions are exported; contexts may use them only through ACLs
-  (or codec workers). FIT/ZIP stream adapters bound input collection to 16 MiB. The upstream FIT
+  (or codec workers). FIT/ZIP stream adapters bound input collection to 256 MiB. The upstream FIT
   decoder requires a full buffer; GPX's feature generator still requires a full XML DOM, so
   neither is a constant-memory streaming parser. Run them in lazy codec workers, never on a ride's
   main thread. XML works in workers without a browser DOM. ZIP decoding inflates in 1 KiB input
   chunks after directory validation, checks actual sizes and CRCs, and rejects unsafe/duplicate
-  paths, encryption, unsupported methods and ZIP64/multi-disk archives. Limits: 1,024 entries,
-  16 MiB/entry, 64 MiB total expansion, 200:1 per-entry ratio; FIT/GPX accept at most 200,000 points.
+  paths, encryption, unsupported methods and ZIP64/multi-disk archives. Limits: 8,192 entries,
+  256 MiB/entry, 2 GiB total expansion, 200:1 per-entry ratio; FIT/GPX accept at most 5,000,000 points.
   All parsers return `Result`; `buildGpx`/`zipEntries` have the requested direct-return signatures
   and throw on invalid export input (`encodeFit` and async `writeZip` return `Result`).
   FIT preserves only the normalized ride/run subset, not device/developer metadata; unknown

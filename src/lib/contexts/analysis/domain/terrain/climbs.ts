@@ -44,8 +44,8 @@ export const CLIMB_DEFAULTS: Readonly<Required<ClimbOptions>> = Object.freeze({
 	trimM: 2
 });
 
-/** One grid sample per 10 m keeps a 2000 km span inside the parsers' 200,000-point ceiling. */
-export const MAX_PROFILE_SAMPLES = 200_000;
+/** One grid sample per 10 m keeps a 50,000 km span inside the parsers' 5,000,000-point ceiling. */
+export const MAX_PROFILE_SAMPLES = 5_000_000;
 
 /** One detected climb, located both in the point stream and along the resampled profile. */
 export type Climb = Readonly<{
