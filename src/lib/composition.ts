@@ -45,7 +45,10 @@ import { readWorkoutCatalog } from './contexts/workouts/application/queries/work
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
-import { GetHeatmap, RebuildHeatmap } from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
+import {
+	GetHeatmap,
+	RebuildHeatmap
+} from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import { buildHeatmapInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
@@ -53,6 +56,9 @@ import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
 import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
+import { stravaImporter } from './contexts/outdoor/infrastructure/acl/strava';
+import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
+import { importedActivityStore } from './contexts/persistence/infrastructure/repositories/imported-activity.idb';
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
 import { err, ok, type ID } from './shared-kernel/types';
@@ -404,6 +410,9 @@ export const outdoor = () =>
 			tracks: trackRepository(recordStore('outdoor.tracks')),
 			routes: routeRepository(recordStore('outdoor.routes')),
 			importer: routeImporter(),
+			strava: stravaImporter(),
+			store: importedActivityStore(encodeTrack),
+			newId: () => crypto.randomUUID(),
 			bus,
 			clock: { now: Date.now }
 		})

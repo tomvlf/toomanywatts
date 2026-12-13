@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { fakeLocationGateway } from './ports';
+import { fakeLocationGateway, fakeStravaImporter } from './ports';
 import type { GeoFix } from './model';
 
 const fix: GeoFix = { at: 0, lat: 51.1, lng: 3.7, elevation: null, accuracy: 5, speedMps: null };
@@ -35,4 +35,27 @@ it('rejects a second watch while one is running', () => {
 	expect(gateway.start(() => {})).toEqual(err('Location is already running.'));
 	gateway.stop();
 	expect(gateway.start(() => {})).toEqual(ok(undefined));
+});
+
+it('replays the scripted Strava archive and file outcomes', async () => {
+	const entry = {
+		ok: true as const,
+		activity: {
+			filename: 'activities/1.fit.gz',
+			sport: 'ride',
+			startedAt: 0,
+			endedAt: 0,
+			samples: [],
+			segments: []
+		}
+	};
+	const importer = fakeStravaImporter({ archive: ok([entry]), file: err('Invalid FIT.') });
+	expect(await importer.archive(new Uint8Array())).toEqual(ok([entry]));
+	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('Invalid FIT.'));
+});
+
+it('reports missing scripts instead of inventing an activity', async () => {
+	const importer = fakeStravaImporter();
+	expect(await importer.archive(new Uint8Array())).toEqual(err('No scripted archive.'));
+	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('No scripted file.'));
 });

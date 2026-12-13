@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import type { FitImportSample } from './imported';
+import { importedFromFit, importedFromGpx } from './imported';
+
+const start = Date.parse('2026-01-01T10:00:00Z');
+
+const sample = (at: number, overrides: Partial<FitImportSample> = {}): FitImportSample => ({
+	at,
+	power: 200,
+	hr: 130,
+	cadence: 90,
+	speed: 8,
+	lat: 51,
+	lng: 4,
+	alt: 12,
+	...overrides
+});
+
+describe('imported activity normalization', () => {
+	it('normalizes FIT samples and splits GPS segments at position gaps', () => {
+		const entry = importedFromFit('activities/1.fit.gz', 'ride', {
+			startedAt: start,
+			samples: [
+				sample(start),
+				sample(start + 1000, { lat: 51.0001, lng: 4.0002, alt: 13 }),
+				sample(start + 2000, { lat: null, lng: null, alt: null, power: null }),
+				sample(start + 3000, { lat: null, lng: null, alt: null }),
+				sample(start + 4000, { lat: 51.0004, lng: 4.0005, speed: null })
+			]
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity).toEqual({
+			filename: 'activities/1.fit.gz',
+			sport: 'ride',
+			startedAt: start,
+			endedAt: start + 4000,
+			samples: [
+				{ at: start, power: 200, speedMps: 8, grade: null, hr: 130, cadence: 90 },
+				{ at: start + 1000, power: 200, speedMps: 8, grade: null, hr: 130, cadence: 90 },
+				{ at: start + 2000, power: null, speedMps: 8, grade: null, hr: 130, cadence: 90 },
+				{ at: start + 3000, power: 200, speedMps: 8, grade: null, hr: 130, cadence: 90 },
+				{ at: start + 4000, power: 200, speedMps: null, grade: null, hr: 130, cadence: 90 }
+			],
+			segments: [
+				{
+					points: [
+						{
+							lat: 51,
+							lng: 4,
+							at: start,
+							elevation: 12,
+							accuracy: null,
+							speedMps: 8,
+							paused: false,
+							grade: null
+						},
+						{
+							lat: 51.0001,
+							lng: 4.0002,
+							at: start + 1000,
+							elevation: 13,
+							accuracy: null,
+							speedMps: 8,
+							paused: false,
+							grade: null
+						}
+					]
+				},
+				{
+					points: [
+						{
+							lat: 51.0004,
+							lng: 4.0005,
+							at: start + 4000,
+							elevation: 12,
+							accuracy: null,
+							speedMps: null,
+							paused: false,
+							grade: null
+						}
+					]
+				}
+			]
+		});
+	});
+
+	it('falls back to the first sample when the FIT session has no start time', () => {
+		const entry = importedFromFit('a.fit', 'run', {
+			startedAt: null,
+			samples: [sample(start + 5000, { lat: null, lng: null })]
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity.startedAt).toBe(start + 5000);
+		expect(entry.activity.segments).toEqual([]);
+	});
+
+	it('refuses an empty FIT activity instead of storing nothing as something', () => {
+		expect(importedFromFit('a.fit', 'ride', { startedAt: start, samples: [] })).toEqual({
+			ok: false,
+			kind: 'failed',
+			filename: 'a.fit',
+			reason: 'The FIT file has no samples.'
+		});
+	});
+
+	it('normalizes a GPX path to timestamped segments without inventing samples', () => {
+		const entry = importedFromGpx('activities/2.gpx', 'run', {
+			segments: [
+				[
+					{ lat: 51, lng: 4, alt: 12, time: start },
+					{ lat: 51.0001, lng: 4.0002, alt: null, time: start + 1000 }
+				],
+				[{ lat: 51.0003, lng: 4.0004, alt: 14, time: start + 3000 }]
+			]
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity).toEqual({
+			filename: 'activities/2.gpx',
+			sport: 'run',
+			startedAt: start,
+			endedAt: start + 3000,
+			samples: [],
+			segments: [
+				{
+					points: [
+						{
+							lat: 51,
+							lng: 4,
+							at: start,
+							elevation: 12,
+							accuracy: null,
+							speedMps: null,
+							paused: false,
+							grade: null
+						},
+						{
+							lat: 51.0001,
+							lng: 4.0002,
+							at: start + 1000,
+							elevation: null,
+							accuracy: null,
+							speedMps: null,
+							paused: false,
+							grade: null
+						}
+					]
+				},
+				{
+					points: [
+						{
+							lat: 51.0003,
+							lng: 4.0004,
+							at: start + 3000,
+							elevation: 14,
+							accuracy: null,
+							speedMps: null,
+							paused: false,
+							grade: null
+						}
+					]
+				}
+			]
+		});
+	});
+
+	it('refuses GPX points without a timestamp or paths without points', () => {
+		expect(
+			importedFromGpx('a.gpx', 'ride', {
+				segments: [
+					[
+						{ lat: 51, lng: 4, alt: null, time: start },
+						{ lat: 51.0001, lng: 4.0002, alt: null, time: null }
+					]
+				]
+			})
+		).toEqual({
+			ok: false,
+			kind: 'failed',
+			filename: 'a.gpx',
+			reason: 'The GPX file has track points without timestamps in segment 1.'
+		});
+		expect(importedFromGpx('a.gpx', 'ride', { segments: [] })).toEqual({
+			ok: false,
+			kind: 'failed',
+			filename: 'a.gpx',
+			reason: 'The GPX file has no track points.'
+		});
+	});
+});

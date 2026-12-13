@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import { err, ok } from '$lib/shared-kernel/types';
+import { EventBus } from '$lib/shared-kernel/events';
+import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
+import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
+import type { ImportedActivityStore } from '../dto';
+import { ImportStravaArchive } from './ImportStravaArchive';
+import type { Recording } from '../../../analysis/application/dto';
+
+const start = Date.parse('2026-01-01T10:00:00Z');
+
+/** One ready-to-store entry around a decoded activity. */
+const ready = (value: ImportedActivity): ImportEntry => ({ ok: true, activity: value });
+
+const activity = (overrides: Partial<ImportedActivity> = {}): ImportedActivity => ({
+	filename: 'activities/1.fit.gz',
+	sport: 'ride',
+	startedAt: start,
+	endedAt: start + 60_000,
+	samples: [{ at: start, power: 200, speedMps: 8, grade: null, hr: 130, cadence: 90 }],
+	segments: [
+		{
+			points: [
+				{
+					lat: 51,
+					lng: 4,
+					at: start,
+					elevation: 12,
+					accuracy: null,
+					speedMps: 8,
+					paused: false,
+					grade: null
+				}
+			]
+		}
+	],
+	...overrides
+});
+
+/** In-memory ImportedActivityStore: fixed identities plus every saved bundle. */
+function memoryStore(existing: readonly { startedAt: number; sport: string }[] = []) {
+	const saved: { recording: Recording; track?: Track }[] = [];
+	const store: ImportedActivityStore = {
+		async identities() {
+			return ok([...existing]);
+		},
+		async save(recording, track) {
+			saved.push({ recording, track });
+			return ok(undefined);
+		}
+	};
+	return { store, saved };
+}
+
+function harness(options: {
+	entries?: readonly ImportEntry[];
+	file?: ImportEntry;
+	existing?: readonly { startedAt: number; sport: string }[];
+	store?: ImportedActivityStore;
+	importer?: StravaImporter;
+}) {
+	const bus = new EventBus();
+	const importer =
+		options.importer ??
+		fakeStravaImporter({
+			archive: ok(options.entries ?? []),
+			file: options.file !== undefined ? ok(options.file) : err('No scripted file.')
+		});
+	const memory = memoryStore(options.existing);
+	const ids = ['track-a', 'recording-a', 'track-b', 'recording-b', 'track-c', 'recording-c'];
+	const events: string[] = [];
+	bus.on('ImportStarted', ({ total }) => events.push(`started:${total}`));
+	bus.on('ImportProgress', ({ done, total }) => events.push(`progress:${done}/${total}`));
+	bus.on('ImportFinished', (counts) =>
+		events.push(
+			`finished:${counts.imported}/${counts.duplicates}/${counts.skipped}/${counts.failed}`
+		)
+	);
+	bus.on('TrackSaved', ({ id }) => events.push(`saved:${id}`));
+	const run = ImportStravaArchive({
+		importer,
+		store: options.store ?? memory.store,
+		bus,
+		newId: () => ids.shift() ?? 'id-run-out'
+	});
+	return { run, bus, events, saved: memory.saved };
+}
+
+const refused = (reason: string, kind: 'skipped' | 'failed' = 'failed'): ImportEntry => ({
+	ok: false,
+	kind,
+	filename: 'activities/9.fit.gz',
+	reason
+});
+
+it('imports decoded activities with progress and track events', async () => {
+	const { run, events, saved } = harness({
+		entries: [
+			ready(activity()),
+			ready(
+				activity({
+					filename: 'activities/2.gpx',
+					sport: 'run',
+					samples: [],
+					segments: [],
+					startedAt: start + 3600_000,
+					endedAt: start + 3700_000
+				})
+			)
+		]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result).toEqual(ok({ imported: 2, duplicates: 0, skipped: 0, failed: 0, reasons: [] }));
+	expect(saved).toHaveLength(2);
+	const [first, second] = saved;
+	expect(first.recording).toEqual({
+		id: 'recording-a',
+		sport: 'ride',
+		recordedAt: start,
+		trackId: 'track-a',
+		durationMinutes: 1,
+		samples: activity().samples
+	});
+	expect(first.track).toEqual({
+		id: 'track-a',
+		sport: 'ride',
+		startedAt: start,
+		status: 'saved',
+		segments: activity().segments
+	});
+	// A file without GPS positions stores the recording alone.
+	expect(second.track).toBeUndefined();
+	expect(second.recording.trackId).toBeUndefined();
+	expect(events).toEqual([
+		'started:2',
+		'saved:track-a',
+		'progress:1/2',
+		'progress:2/2',
+		'finished:2/0/0/0'
+	]);
+});
+
+it('skips duplicates by started time and sport, and reports every refused entry', async () => {
+	const { run, events, saved } = harness({
+		existing: [{ startedAt: start, sport: 'ride' }],
+		entries: [
+			ready(activity()),
+			// Same start, different sport: a distinct activity, not a duplicate.
+			ready(activity({ sport: 'run' })),
+			refused('Unsupported activity type: Swim', 'skipped'),
+			refused('Invalid FIT: bad header')
+		]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value).toEqual({
+		imported: 1,
+		duplicates: 1,
+		skipped: 1,
+		failed: 1,
+		reasons: [
+			{ filename: 'activities/1.fit.gz', reason: 'Already imported.' },
+			{ filename: 'activities/9.fit.gz', reason: 'Unsupported activity type: Swim' },
+			{ filename: 'activities/9.fit.gz', reason: 'Invalid FIT: bad header' }
+		]
+	});
+	expect(saved).toHaveLength(1);
+	expect(events).toContain('finished:1/1/1/1');
+});
+
+it('counts a failed save as a failed entry and keeps importing the rest', async () => {
+	let refusals = 0;
+	const flaky: ImportedActivityStore = {
+		async identities() {
+			return ok([]);
+		},
+		async save() {
+			// The first save fails (storage error); the second succeeds.
+			return refusals++ === 0
+				? err('Importing an activity failed. Quota exceeded.')
+				: ok(undefined);
+		}
+	};
+	const { run, events } = harness({
+		entries: [
+			ready(activity()),
+			ready(activity({ startedAt: start + 7200_000, endedAt: start + 7260_000 }))
+		],
+		store: flaky
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.failed).toBe(1);
+	expect(result.ok && result.value.imported).toBe(1);
+	expect(result.ok && result.value.reasons[0]).toEqual({
+		filename: 'activities/1.fit.gz',
+		reason: 'Importing an activity failed. Quota exceeded.'
+	});
+	expect(events).toEqual([
+		'started:2',
+		'progress:1/2',
+		'saved:track-b',
+		'progress:2/2',
+		'finished:1/0/0/1'
+	]);
+});
+
+it('reports decode and storage failures honestly without emitting progress', async () => {
+	const bus = new EventBus();
+	const events: string[] = [];
+	bus.on('ImportStarted', () => events.push('started'));
+	const decoded = ImportStravaArchive({
+		importer: fakeStravaImporter({ archive: err('Invalid ZIP: truncated.') }),
+		store: memoryStore().store,
+		bus,
+		newId: () => 'id'
+	});
+	expect(await decoded({ source: { zip: new Uint8Array() } })).toEqual(
+		err('Invalid ZIP: truncated.')
+	);
+	const unreadable: ImportedActivityStore = {
+		async identities() {
+			return err('Reading stored activities failed.');
+		},
+		async save() {
+			return ok(undefined);
+		}
+	};
+	const stored = ImportStravaArchive({
+		importer: fakeStravaImporter({ archive: ok([ready(activity())]) }),
+		store: unreadable,
+		bus,
+		newId: () => 'id'
+	});
+	expect(await stored({ source: { zip: new Uint8Array() } })).toEqual(
+		err('Reading stored activities failed.')
+	);
+	const empty = harness({ entries: [] });
+	const finished = await empty.run({ source: { zip: new Uint8Array() } });
+	expect(finished.ok && finished.value).toEqual({
+		imported: 0,
+		duplicates: 0,
+		skipped: 0,
+		failed: 0,
+		reasons: []
+	});
+	// No decoded entry means no per-entry progress, only the honest empty summary.
+	expect(empty.events).toEqual(['started:0', 'finished:0/0/0/0']);
+	expect(events).toEqual([]);
+});
+
+it('imports one single FIT or GPX file through the same path', async () => {
+	const single = harness({ file: ready(activity({ filename: 'morning.fit' })) });
+	const result = await single.run({
+		source: { file: { name: 'morning.fit', bytes: new Uint8Array() } }
+	});
+	expect(result.ok && result.value.imported).toBe(1);
+	expect(single.saved).toHaveLength(1);
+	const denied = harness({ file: refused('Invalid FIT: no data') });
+	const failure = await denied.run({
+		source: { file: { name: 'broken.fit', bytes: new Uint8Array() } }
+	});
+	// The importer's honest failure becomes one failed entry, not a failed import.
+	expect(failure.ok && failure.value.failed).toBe(1);
+	expect(failure.ok && failure.value.reasons).toEqual([
+		{ filename: 'activities/9.fit.gz', reason: 'Invalid FIT: no data' }
+	]);
+});

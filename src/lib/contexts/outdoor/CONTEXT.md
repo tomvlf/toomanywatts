@@ -16,9 +16,17 @@ altitude. Grade is rise/run over measured 10-30 m spans. LocationGateway starts 
 ~1 Hz watch; high accuracy only while navigating. GPX and Strava ZIP imports run in a codec
 worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
-- Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported
-- Use cases: CheckLocation ImportGpxRoute PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
-- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter
+A Strava bulk export (or one FIT/GPX file) is a user-chosen upload decoded fully local: the
+strava codec worker turns each activities.csv row into a stored-ready activity or an honest
+skip/failure, GPS segments split at position gaps, GPX points without timestamps fail rather
+than invent times, and single files default to ride like legacy records. The import use case
+detects duplicates by (startedAt, sport), commits each recording with its track through the
+atomic ImportedActivityStore (persistence implements it) and reports counts and per-entry
+reasons; TrackSaved per stored track feeds the terrain pipeline like a recorded ride.
+
+- Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportStarted ImportProgress ImportFinished
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
+- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: route list/import and detail pages, track detail with totals and plan-as-route, and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit
   holds/resumes GPS without persisting a paused row and saves the track atomically with its

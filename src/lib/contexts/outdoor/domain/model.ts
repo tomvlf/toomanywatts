@@ -49,6 +49,43 @@ export type RouteDraft = Readonly<{
 	sport: SportId | null;
 	segments: readonly (readonly RoutePoint[])[];
 }>;
+/** One sensor sample of an imported activity; missing measurements stay null. */
+export type ImportedSample = Readonly<{
+	at: number;
+	power: number | null;
+	/** Metres per second; a speed-less file keeps null. */
+	speedMps: number | null;
+	/** The imported files carry no measured grade; null means unknown, not level. */
+	grade: number | null;
+	hr: number | null;
+	cadence: number | null;
+}>;
+/**
+ * One decoded import activity, normalized off the main thread and ready to store.
+ * The (startedAt, sport) pair is the duplicate identity of the stored activity.
+ */
+export type ImportedActivity = Readonly<{
+	/** Archive file name, for honest progress and failure reporting. */
+	filename: string;
+	sport: SportId;
+	startedAt: number;
+	/** Last timestamp of the activity; the caller derives the duration without a scan. */
+	endedAt: number;
+	/** Sensor samples; empty when the file carried positions only. */
+	samples: readonly ImportedSample[];
+	/** GPS segments; empty when the file carried no positions. */
+	segments: readonly TrackSegment[];
+}>;
+/** One decoded archive entry: a ready activity, or why it is skipped or failed. */
+export type ImportEntry =
+	| Readonly<{ ok: true; activity: ImportedActivity }>
+	| Readonly<{
+			ok: false;
+			/** Manifest facts skip an activity; a missing or undecodable file fails it. */
+			kind: 'skipped' | 'failed';
+			filename: string | null;
+			reason: string;
+	  }>;
 /** Track rows written before startedAt, status and segments existed; points may be plain coordinates. */
 export type LegacyTrackRow = Readonly<{
 	id: ID;
