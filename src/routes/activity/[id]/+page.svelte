@@ -22,13 +22,13 @@
 			{#await application().then((app) => app.analysisJob('performance', id)) then job}
 				{#if job.ok && job.value?.state === 'failed'}
 					<p role="alert">
-						Couldn’t analyze this activity: {job.value.lastError ?? 'no reason recorded'}. Retry
-						it in <a href={resolve('/settings')}>Settings</a>.
+						Couldn’t analyze this activity: {job.value.lastError ?? 'no reason recorded'}. Retry it
+						in <a href={resolve('/settings')}>Settings</a>.
 					</p>
 				{:else if job.ok && job.value?.state !== 'done'}
 					<p role="status">
-						Analysis pending. Metrics without a value show -- until the background analysis
-						reaches this activity.
+						Analysis pending. Metrics without a value show -- until the background analysis reaches
+						this activity.
 					</p>
 				{/if}
 			{/await}
