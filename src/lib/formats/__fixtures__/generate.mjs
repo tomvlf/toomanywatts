@@ -2,7 +2,7 @@
 // Synthetic test data only. Run with Node to regenerate the binary fixtures.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FitEncoder, FitBaseType as T } from 'fit-file-parser/encoder';
-import { zipSync, strToU8 } from 'fflate';
+import { zipSync, gzipSync, strToU8 } from 'fflate';
 
 const start = FitEncoder.toFitTimestamp(new Date('2026-01-01T10:00:00Z'));
 /** @type {(number: number, baseType: number, size: number, value: number) => import('fit-file-parser/encoder').FitEncoderField} */
@@ -75,5 +75,33 @@ writeFileSync(
 			options
 		],
 		'activities/42.fit': [activity(2), options]
+	})
+);
+/** A Strava bulk export: the activities.csv manifest plus per-activity files. */
+const RUN_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="StravaSummit" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Long run</name><type>running</type><trkseg>
+    <trkpt lat="51" lon="4"><ele>12.2</ele><time>2026-01-02T08:00:00Z</time></trkpt>
+    <trkpt lat="51.0001" lon="4.0002"><ele>12.4</ele><time>2026-01-02T08:00:01Z</time></trkpt>
+    <trkpt lat="51.0002" lon="4.0004"><ele>12.6</ele><time>2026-01-02T08:00:02Z</time></trkpt>
+  </trkseg></trk>
+</gpx>
+`;
+writeFileSync(
+	new URL('strava-export.zip', import.meta.url),
+	zipSync({
+		'activities.csv': [
+			strToU8(
+				'"Activity ID","Activity Date","Activity Name","Activity Type","Filename"\n' +
+					'"101","Sep 4, 2024, 3:45:12 PM","Morning Ride","Ride","activities/101.fit.gz"\n' +
+					'"102","Oct 1, 2024, 8:00:00 AM","Long run","Run","activities/102.gpx"\n' +
+					'"103","Oct 2, 2024, 6:00:00 AM","Pool swim","Swim","activities/103.fit.gz"\n' +
+					'"104","Oct 3, 2024, 6:00:00 AM","Hike","Hike",""\n'
+			),
+			options
+		],
+		'activities/101.fit.gz': [gzipSync(activity(2)), options],
+		'activities/102.gpx': [strToU8(RUN_GPX), options],
+		'activities/103.fit.gz': [gzipSync(activity(1)), options]
 	})
 );

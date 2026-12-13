@@ -21,6 +21,8 @@
 | Unstored imported path, retaining separate segments and nullable metadata                                                       | formats       | RouteDraft                |
 | Normalized FIT activity; Unix ms, SI units, nullable measurements and sport                                                     | formats       | ParsedActivity            |
 | Pure local file codecs, consumed by context ACLs or codec workers                                                               | formats       | Formats                   |
+| Strava bulk export archive: an `activities.csv` manifest plus one file per activity, fully decoded locally                       | formats       | Strava archive            |
+| Manifest row of a Strava archive: filename, activity type, date and mapped sport, or the honest skip reason                      | formats       | activities.csv row        |
 | Structured workout document (SweatStack spec 0.4.0): sections of steps with duration and %FTP or pace targets                   | formats       | SWF                       |
 | Generated, gzip-chunked metadata for the bundled workout library, simulated at FTP 100                                          | formats       | Calibrated index          |
 | Planned load of a workout ridden exactly at threshold; a prescription, not a measurement                                        | workouts      | TSS at threshold          |
