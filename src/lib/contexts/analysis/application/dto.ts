@@ -2,8 +2,15 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
+import type { HeatCell, HeatmapResolution } from '../domain/terrain/heatmap';
 export type { Heatmap } from '../domain/terrain/analyze';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
+export type {
+	HeatCell,
+	HeatmapResolution,
+	HeatmapSelection,
+	StoredHeatmap
+} from '../domain/terrain/heatmap';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbFilter } from './queries/climbs';
 export type { SegmentSummary } from './queries/segments';
@@ -17,6 +24,18 @@ export type {
 	Thresholds,
 	WellnessCheckIn
 } from '../domain/model';
+
+/** One sport's heat cells at one resolution, ready for the map. */
+export type HeatmapCells = Readonly<{
+	sport: SportId;
+	resolution: HeatmapResolution;
+	cells: readonly HeatCell[];
+	/** Fixes counted into cells; a capped pass covers only the earliest fixes. */
+	totalPoints: number;
+	capped: boolean;
+	/** True when the cells came from the local cache without running the worker. */
+	cached: boolean;
+}>;
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

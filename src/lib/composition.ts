@@ -45,7 +45,9 @@ import { readWorkoutCatalog } from './contexts/workouts/application/queries/work
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
+import { GetHeatmap, RebuildHeatmap } from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
+import { buildHeatmapInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -328,6 +330,15 @@ async function compose() {
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
+	// Heat cells read saved tracks through Outdoor's reader, stream to the worker and
+	// cache locally; a changed track set invalidates through the input hash alone.
+	const getHeatmap = GetHeatmap({
+		readTracks: async () => trackRepository(recordStore('outdoor.tracks')).list(),
+		cache: terrain.heatmap,
+		compute: buildHeatmapInWorker,
+		clock: container.clock
+	});
+	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: getHeatmap });
 	const { wellness, coverage, effort } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
@@ -363,6 +374,9 @@ async function compose() {
 		readSegments,
 		readSegmentHistory,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs),
+		/** All saved tracks of one sport as heat cells, computed off the main thread. */
+		getHeatmap,
+		rebuildHeatmap,
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {
