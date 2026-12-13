@@ -3,7 +3,7 @@ import { ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
 import type { ImportedActivityStore } from '../../../outdoor/application/dto';
-import type { StoredTrack, Track, TrackRow } from '../../../outdoor/domain/ports';
+import type { Track, TrackRow } from '../../../outdoor/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
@@ -12,12 +12,6 @@ import { splitRecording } from '../../domain/samples';
 /** The stored start of a recording: its own stamp, else its first sample. */
 function recordingStart(row: Recording): number | null {
 	const at = row.recordedAt ?? row.samples?.[0]?.at ?? null;
-	return typeof at === 'number' && Number.isFinite(at) ? at : null;
-}
-
-/** The stored start of a track; legacy rows without one have no import identity. */
-function trackStart(row: StoredTrack): number | null {
-	const at = 'startedAt' in row ? row.startedAt : null;
 	return typeof at === 'number' && Number.isFinite(at) ? at : null;
 }
 
@@ -33,10 +27,19 @@ export function importedActivityStore(
 		async identities() {
 			try {
 				return await withTrainingDB(async (db) => {
-					const [recordings, tracks] = await Promise.all([
-						db.getAll('analysis.recordings'),
-						db.getAll('outdoor.tracks')
-					]);
+					// Recording rows are summaries; tracks are read through their identity index
+					// keys only, never their encoded points.
+					const recordings = await db.getAll('analysis.recordings');
+					const trackIdentities: { startedAt: number; sport: string }[] = [];
+					let cursor = await db
+						.transaction('outdoor.tracks')
+						.store.index('identity')
+						.openKeyCursor();
+					while (cursor) {
+						const [startedAt, sport] = cursor.key;
+						if (Number.isFinite(startedAt)) trackIdentities.push({ startedAt, sport });
+						cursor = await cursor.continue();
+					}
 					const identities = new Map<string, { startedAt: number; sport: string }>();
 					for (const row of recordings) {
 						let startedAt = recordingStart(row);
@@ -51,14 +54,11 @@ export function importedActivityStore(
 								sport: sportId(row.sport ?? 'ride')
 							});
 					}
-					for (const row of tracks) {
-						const startedAt = trackStart(row);
-						if (startedAt !== null)
-							identities.set(`${startedAt}:${sportId(row.sport ?? 'ride')}`, {
-								startedAt,
-								sport: sportId(row.sport ?? 'ride')
-							});
-					}
+					for (const { startedAt, sport } of trackIdentities)
+						identities.set(`${startedAt}:${sportId(sport)}`, {
+							startedAt,
+							sport: sportId(sport)
+						});
 					return ok([...identities.values()]);
 				});
 			} catch (error) {

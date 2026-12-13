@@ -57,7 +57,7 @@ export interface Schema extends DBSchema {
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob>;
 	'analysis.samples': Row<RecordingSamples>;
-	'outdoor.tracks': Row<StoredTrack>;
+	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
 	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;
 	'persistence.snapshots': { key: string; value: Snapshot };
