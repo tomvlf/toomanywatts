@@ -11,11 +11,26 @@ import { unzipEntries } from './zip';
  * Strava bulk export layout: one `activities.csv` manifest plus one file per activity,
  * usually `activities/<id>.fit.gz` or `activities/<id>.gpx`. Everything is decoded
  * locally; nothing is uploaded.
+ *
+ * Strava localizes the archive by athlete locale: the header names, dates, numbers and
+ * the activity-type labels are all translated. The manifest therefore resolves
+ * structurally — known header aliases first, then language-independent value shapes,
+ * and the wide GDPR generation's column order, which is fixed in every language. The
+ * machine activity file (FIT) keeps the authority over sport and timestamps; the
+ * manifest is a fallback, never the source of invented data.
  */
 
-/** One activities.csv row: a mapped sport with its activity file, or the honest skip reason. */
+/** One activities.csv row: its activity file, type label and mapped sport, or a skip. */
 export type StravaActivityRow =
-	| Readonly<{ ok: true; filename: string; type: string; date: string; sport: SportId }>
+	| Readonly<{
+			ok: true;
+			filename: string;
+			/** Localized type label, kept for honest reporting; null when unresolvable. */
+			type: string | null;
+			date: string;
+			/** Mapped sport; null defers the decision to the activity file's own metadata. */
+			sport: SportId | null;
+	  }>
 	| Readonly<{ ok: false; filename: string | null; type: string | null; reason: string }>;
 
 /** One decoded activity file: FIT samples with laps, or a GPX path with its segments. */
@@ -28,7 +43,8 @@ export type StravaArchiveEntry =
 	| Readonly<{
 			ok: true;
 			filename: string;
-			type: string;
+			/** Localized manifest label; null when the manifest carried none. */
+			type: string | null;
 			date: string;
 			sport: SportId;
 			file: StravaActivityFile;
@@ -41,21 +57,113 @@ export type StravaArchiveEntry =
 			reason: string;
 	  }>;
 
-/** Strava type labels that are this app's built-in ride/run, trainer sessions included. */
-const SPORT_ALIASES: Readonly<Record<string, SportId>> = {
-	ride: 'ride',
-	virtualride: 'ride',
-	run: 'run',
-	virtualrun: 'run'
+/** Lowercase, diacritics-stripped, letters-and-digits-only form of a header or type name. */
+function normalizeLabel(value: string): string {
+	return value
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Header names (normalized) for the columns the import needs, across the known export
+ * locales. Unlisted locales resolve by value shape and the GDPR layout instead.
+ */
+const COLUMN_ALIASES: Readonly<Record<'type' | 'filename' | 'date', readonly string[]>> = {
+	type: ['activitytype', 'activiteitstype'],
+	filename: ['filename', 'bestandsnaam', 'activityfilename'],
+	date: ['activitydate', 'datumvanactiviteit', 'startdatelocal', 'startdate']
 };
 
-/** Map one CSV activity type onto a registered sport; an unregistered type stays a skip reason. */
-function csvSport(type: string, registry: SportRegistry): Result<SportId> {
-	const key = type.trim().toLowerCase();
-	const alias = SPORT_ALIASES[key];
-	if (alias) return ok(alias);
+/**
+ * Localized activity-type labels (normalized) that are this app's built-in ride/run,
+ * trainer sessions and ride variants included. Unlisted labels defer to the file.
+ */
+const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
+	ride: 'ride',
+	virtualride: 'ride',
+	mountainbikeride: 'ride',
+	gravelride: 'ride',
+	fietsrit: 'ride',
+	virtuelefietsrit: 'ride',
+	mountainbikerit: 'ride',
+	mountainbikeritde: 'ride',
+	gravelrit: 'ride',
+	radfahren: 'ride',
+	virtuellesradfahren: 'ride',
+	velosorteie: 'ride',
+	sortievelo: 'ride',
+	paseoenbicicleta: 'ride',
+	uscita: 'ride',
+	run: 'run',
+	virtualrun: 'run',
+	hardlopen: 'run',
+	virtueelhardlopen: 'run',
+	lauf: 'run',
+	virtuell: 'run',
+	course: 'run',
+	corsa: 'run',
+	correr: 'run'
+};
+
+/** Map one localized activity type onto a registered sport; unknown labels stay null. */
+function csvSport(type: string, registry: SportRegistry): SportId | null {
+	const key = normalizeLabel(type);
+	if (TYPE_SPORTS[key]) return TYPE_SPORTS[key];
 	const sport = getSport(key, registry);
-	return sport.ok ? ok(sport.value.id) : err(`Unsupported activity type: ${type.trim()}`);
+	return sport.ok ? sport.value.id : null;
+}
+
+/** The manifest columns the import needs; the type and date may stay unresolved. */
+interface ManifestColumns {
+	filename: number;
+	type: number | null;
+	date: number | null;
+}
+
+/** Share of data rows whose value in one column passes the test; empty manifests probe 0. */
+function valueShare(rows: string[][], column: number, test: (value: string) => boolean): number {
+	return rows.length
+		? rows.filter((row) => test((row[column] ?? '').trim())).length / rows.length
+		: 0;
+}
+
+/**
+ * Resolve which manifest column carries each field, structurally: known header aliases
+ * first (the last match wins, because the GDPR generation repeats localized display
+ * columns before raw ones), then language-independent value shapes — the file column is
+ * recognizable by its `activities/<id>.` paths, the date column by its date-time text —
+ * and the wide GDPR generation's column order, which is fixed in every language.
+ */
+function resolveManifestColumns(header: string[], rows: string[][]): Result<ManifestColumns> {
+	const normalized = header.map(normalizeLabel);
+	const alias = (field: 'type' | 'filename' | 'date'): number | null => {
+		let found: number | null = null;
+		for (let index = 0; index < normalized.length; index++)
+			if (COLUMN_ALIASES[field].includes(normalized[index]!)) found = index;
+		return found;
+	};
+	const probe = (test: (value: string) => boolean, share: number): number | null => {
+		const found = header.findIndex((_, index) => valueShare(rows, index, test) >= share);
+		return found >= 0 ? found : null;
+	};
+	let filename = alias('filename');
+	let type = alias('type');
+	let date = alias('date');
+	if (filename === null) filename = probe((value) => /^activities\/\d+\./i.test(value), 0.9);
+	if (date === null)
+		date = probe(
+			(value) => /(^|[^0-9])\d{4}[^0-9]/.test(value) && /\d{1,2}:\d{2}/.test(value),
+			0.8
+		);
+	// The GDPR generation keeps one column order in every language; its anchors validate it.
+	if (header.length >= 60 && filename === 12) {
+		date ??= 1;
+		type ??= 3;
+	}
+	if (filename === null) return err('activities.csv has no recognizable Filename column.');
+	return ok({ filename, type, date });
 }
 
 /** RFC-4180-style field splitting: quoted fields may contain commas, quotes and newlines. */
@@ -101,9 +209,10 @@ function parseCsv(text: string): Result<string[][]> {
 }
 
 /**
- * Parse the activities.csv manifest into per-activity rows. Only the sport mapping can
- * reject a row; unknown types are reported rows, never hidden, and a missing Activity
- * Type or Filename column makes the whole manifest an error.
+ * Parse the localized activities.csv manifest into per-activity rows. The file column is
+ * required; the type label and its mapped sport may be absent, because the machine
+ * activity file can supply the sport itself. A row without its file is the only
+ * manifest-level skip; every other decision waits for the decoded file.
  */
 export function parseActivitiesCsv(
 	text: string,
@@ -112,32 +221,29 @@ export function parseActivitiesCsv(
 	const csv = parseCsv(text);
 	if (!csv.ok) return csv;
 	const records = csv.value;
-	const header = records[0] ?? [];
-	const column = (name: string) => header.findIndex((cell) => cell.trim().toLowerCase() === name);
-	const typeColumn = column('activity type');
-	const filenameColumn = column('filename');
-	const dateColumn = column('activity date');
-	if (typeColumn < 0 || filenameColumn < 0)
-		return err('activities.csv is missing the Activity Type or Filename column.');
+	const columns = resolveManifestColumns(records[0] ?? [], records.slice(1));
+	if (!columns.ok) return columns;
 	const rows: StravaActivityRow[] = [];
 	for (const record of records.slice(1)) {
-		const type = (record[typeColumn] ?? '').trim();
-		const filename = (record[filenameColumn] ?? '').trim();
-		const date = (record[dateColumn] ?? '').trim();
-		if (!type) {
-			rows.push({ ok: false, filename: filename || null, type: null, reason: 'No activity type.' });
-			continue;
-		}
+		const filename = (record[columns.value.filename] ?? '').trim();
+		const type = columns.value.type !== null ? (record[columns.value.type] ?? '').trim() : '';
+		const date = columns.value.date !== null ? (record[columns.value.date] ?? '').trim() : '';
 		if (!filename) {
-			rows.push({ ok: false, filename: null, type, reason: 'No activity file in the export.' });
+			rows.push({
+				ok: false,
+				filename: null,
+				type: type || null,
+				reason: 'No activity file in the export.'
+			});
 			continue;
 		}
-		const sport = csvSport(type, registry);
-		rows.push(
-			sport.ok
-				? { ok: true, filename, type, date, sport: sport.value }
-				: { ok: false, filename, type, reason: sport.error }
-		);
+		rows.push({
+			ok: true,
+			filename,
+			type: type || null,
+			date,
+			sport: type ? csvSport(type, registry) : null
+		});
 	}
 	return ok(rows);
 }
@@ -236,18 +342,33 @@ export function readStravaZip(
 			continue;
 		}
 		const decoded = decodeStravaFile(row.filename, file);
-		entries.push(
-			decoded.ok
-				? {
-						ok: true,
-						filename: row.filename,
-						type: row.type,
-						date: row.date,
-						sport: row.sport,
-						file: decoded.value
-					}
-				: { ok: false, kind: 'failed', filename: row.filename, reason: decoded.error }
-		);
+		if (!decoded.ok) {
+			entries.push({ ok: false, kind: 'failed', filename: row.filename, reason: decoded.error });
+			continue;
+		}
+		// The machine activity file keeps the authority; the localized manifest is a fallback.
+		const fileSport =
+			decoded.value.kind === 'fit' ? decoded.value.activity.sport : decoded.value.route.sport;
+		const sport = fileSport ?? row.sport;
+		if (!sport) {
+			entries.push({
+				ok: false,
+				kind: 'skipped',
+				filename: row.filename,
+				reason: row.type
+					? `Unsupported activity type: ${row.type}`
+					: 'No activity type in the manifest or the file.'
+			});
+			continue;
+		}
+		entries.push({
+			ok: true,
+			filename: row.filename,
+			type: row.type,
+			date: row.date,
+			sport,
+			file: decoded.value
+		});
 	}
 	return ok(entries);
 }

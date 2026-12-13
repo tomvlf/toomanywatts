@@ -52,3 +52,16 @@ test('reports a corrupt archive honestly instead of an empty summary', async ({ 
 	).toContainText('Invalid ZIP');
 	await expect(page.getByText('Import summary')).toHaveCount(0);
 });
+
+test('imports a localized (Dutch) Strava export', async ({ page }) => {
+	await page.goto('/settings');
+	const zip = await fixture('strava-export-nl.zip');
+	await page
+		.getByLabel('Strava export or activity file')
+		.setInputFiles({ name: 'export-nl.zip', mimeType: 'application/zip', buffer: zip });
+	// Dutch headers, dates and type labels resolve structurally; Wandelen stays a skip.
+	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
+	await expect(page.getByRole('list')).toContainText('Unsupported activity type: Wandelen');
+	await page.getByRole('link', { name: 'View imported activities' }).click();
+	await expect(page.getByRole('link', { name: /2026/ })).toBeVisible();
+});

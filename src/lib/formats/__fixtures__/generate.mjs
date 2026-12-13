@@ -102,6 +102,31 @@ writeFileSync(
 		],
 		'activities/101.fit.gz': [gzipSync(activity(2)), options],
 		'activities/102.gpx': [strToU8(RUN_GPX), options],
-		'activities/103.fit.gz': [gzipSync(activity(1)), options]
+		// The swim's file carries no session sport, so the manifest decides: an honest skip.
+		'activities/103.fit.gz': [gzipSync(activity(5)), options]
+	})
+);
+/** A Dutch Strava export: localized headers, dates and activity-type labels. The GPX
+ * carries no sport of its own, so the localized Hardlopen label must map to run. */
+const NL_RUN_GPX = RUN_GPX.replace('<name>Long run</name>', '<name>Lange loop</name>').replace(
+	'<type>running</type>',
+	''
+);
+writeFileSync(
+	new URL('strava-export-nl.zip', import.meta.url),
+	zipSync({
+		'activities.csv': [
+			strToU8(
+				'"Activiteits-ID","Datum van activiteit","Naam activiteit","Activiteitstype","Bestandsnaam"\n' +
+					'"101","4 september 2024, 15:45:12","Ochtendrit","Fietsrit","activities/101.fit.gz"\n' +
+					'"102","1 oktober 2024, 08:00:00","Lange loop","Hardlopen","activities/102.gpx"\n' +
+					'"103","2 oktober 2024, 06:00:00","Wandeling","Wandelen","activities/103.fit.gz"\n' +
+					'"104","3 oktober 2024, 06:00:00","Bergwandeling","Bergwandelen",""\n'
+			),
+			options
+		],
+		'activities/101.fit.gz': [gzipSync(activity(2)), options],
+		'activities/102.gpx': [strToU8(NL_RUN_GPX), options],
+		'activities/103.fit.gz': [gzipSync(activity(5)), options]
 	})
 );

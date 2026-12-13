@@ -42,20 +42,75 @@ describe('activities.csv manifest', () => {
 		});
 	});
 
-	it('reports unknown types and missing files as skipped rows, never silently', () => {
+	it('keeps unmapped types as file-deferred rows and skips only missing files', () => {
 		const result = parseActivitiesCsv(
 			'Activity Date,Activity Type,Filename\n' +
 				'"Oct 2, 2024",Swim,activities/3.fit.gz\n' +
 				'"Oct 3, 2024",Hike,\n' +
-				'"Oct 4, 2024",,\n'
+				'"Oct 4, 2024",,activities/5.fit.gz\n'
 		);
 		expect(result).toMatchObject({
 			ok: true,
 			value: [
-				{ ok: false, reason: 'Unsupported activity type: Swim' },
+				{ ok: true, filename: 'activities/3.fit.gz', type: 'Swim', sport: null },
 				{ ok: false, reason: 'No activity file in the export.' },
-				{ ok: false, reason: 'No activity type.' }
+				// Without any type the file's own metadata must decide the sport.
+				{ ok: true, filename: 'activities/5.fit.gz', type: null, sport: null }
 			]
+		});
+	});
+
+	it('maps localized headers and activity types onto the built-in sports', () => {
+		const result = parseActivitiesCsv(
+			'"Activiteits-ID","Datum van activiteit","Activiteitstype","Bestandsnaam"\n' +
+				'"1","4 september 2024, 15:45:12","Fietsrit","activities/1.fit.gz"\n' +
+				'"2","1 oktober 2024, 08:00:00","Hardlopen","activities/2.gpx"\n' +
+				'"3","2 oktober 2024, 06:00:00","Wandelen","activities/3.fit.gz"\n'
+		);
+		expect(result).toMatchObject({
+			ok: true,
+			value: [
+				{
+					ok: true,
+					filename: 'activities/1.fit.gz',
+					type: 'Fietsrit',
+					date: '4 september 2024, 15:45:12',
+					sport: 'ride'
+				},
+				{ ok: true, type: 'Hardlopen', sport: 'run' },
+				// Walk stays unmapped: the file decides, or the activity is skipped.
+				{ ok: true, type: 'Wandelen', sport: null }
+			]
+		});
+	});
+
+	it('resolves unknown-locale columns by value shape and the fixed GDPR layout', () => {
+		// Headers in an unlisted language: the file column is recognized by its paths alone.
+		const probed = parseActivitiesCsv(
+			'Typ,Plik\nRide,activities/9.fit.gz\nRun,activities/10.gpx\n'
+		);
+		expect(probed).toMatchObject({
+			ok: true,
+			value: [
+				{ ok: true, filename: 'activities/9.fit.gz', type: null, sport: null },
+				{ ok: true, filename: 'activities/10.gpx' }
+			]
+		});
+		// The wide GDPR generation keeps one column order in every language: type at 3.
+		const header = Array.from({ length: 61 }, (_, index) => `Kolumna ${index + 1}`);
+		const row = Array.from({ length: 61 }, (_, index) =>
+			index === 1
+				? '"4 września 2024, 15:45:12"'
+				: index === 3
+					? 'Jazda rowerem'
+					: index === 12
+						? 'activities/9.fit.gz'
+						: ''
+		);
+		const wide = parseActivitiesCsv([header.join(','), row.join(',')].join('\n'));
+		expect(wide).toMatchObject({
+			ok: true,
+			value: [{ ok: true, filename: 'activities/9.fit.gz', type: 'Jazda rowerem', sport: null }]
 		});
 	});
 
@@ -78,10 +133,10 @@ describe('activities.csv manifest', () => {
 		expect(result).toMatchObject({ ok: true, value: [{ ok: true, sport: 'swim' }] });
 	});
 
-	it('rejects manifests without the needed columns, malformed quotes and no rows alike', () => {
+	it('rejects manifests without a recognizable file column, malformed quotes and no rows alike', () => {
 		expect(parseActivitiesCsv('a,b\n1,2\n')).toEqual({
 			ok: false,
-			error: expect.stringContaining('missing the Activity Type')
+			error: expect.stringContaining('no recognizable Filename column')
 		});
 		expect(parseActivitiesCsv('"Activity Type","Filename\nRide,activities/1.fit.gz\n')).toEqual({
 			ok: false,
@@ -170,6 +225,48 @@ describe('Strava bulk export archive', () => {
 		});
 	});
 
+	it('reads a localized Dutch export end to end', () => {
+		const result = readStravaZip(fixture('strava-export-nl.zip'));
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error(result.error);
+		expect(result.value).toHaveLength(4);
+		const [rit, loop, wandeling, bergwandeling] = result.value;
+		expect(rit).toMatchObject({
+			ok: true,
+			type: 'Fietsrit',
+			date: '4 september 2024, 15:45:12',
+			sport: 'ride'
+		});
+		// The Dutch GPX carries no sport of its own, so the localized label maps to run.
+		expect(loop).toMatchObject({ ok: true, type: 'Hardlopen', sport: 'run' });
+		expect(wandeling).toMatchObject({
+			ok: false,
+			kind: 'skipped',
+			reason: 'Unsupported activity type: Wandelen'
+		});
+		expect(bergwandeling).toMatchObject({
+			ok: false,
+			kind: 'skipped',
+			reason: 'No activity file in the export.'
+		});
+	});
+
+	it('lets the machine activity file win over the localized manifest', () => {
+		const result = readStravaZip(
+			archive(
+				new Map<string, Uint8Array>([
+					['activities.csv', csv('Activity Type,Filename\nRide,activities/9.fit.gz\n')],
+					['activities/9.fit.gz', gzipSync(fixture('run.fit'))]
+				])
+			)
+		);
+		// The FIT session classifies the activity; the manifest label is only a fallback.
+		expect(result).toMatchObject({
+			ok: true,
+			value: [{ ok: true, type: 'Ride', sport: 'run' }]
+		});
+	});
+
 	it('reports corrupt activities without failing the rest of the import', () => {
 		const gpx =
 			'<gpx><trk><trkseg>' +
@@ -228,6 +325,6 @@ describe('Strava bulk export archive', () => {
 		const noFilenameColumn = readStravaZip(
 			archive(new Map([['activities.csv', csv('Activity Type\nRide\n')]]))
 		);
-		expect(failure(noFilenameColumn)).toContain('missing the Activity Type or Filename');
+		expect(failure(noFilenameColumn)).toContain('no recognizable Filename column');
 	});
 });
