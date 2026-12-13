@@ -31,7 +31,7 @@
   spans of at least 300 m register as segments and later rides are recognized
   geometrically, direction-free, with one idempotent ride entry each. The `/climbs`
   page backfills unanalyzed saved tracks on visit and shows a grade-coloured uPlot
-  elevation profile with climb brackets, a sortable climb table, the lazy Leaflet
+  elevation profile with climb brackets, a sortable climb table under a stats strip (climbs, total rise, longest, steepest 100 m, hardest category; `--` where no climb measured it), the lazy Leaflet
   map with category-coloured polylines on the blank offline basemap, segment history
   and a CSV export. Everything stays local; no altitude means no climbs, never
   invented values.

@@ -13,10 +13,8 @@
 	 * bracket per detected climb. uPlot loads as a lazy chunk and the profile is capped,
 	 * so low-power phones never pay for it up front.
 	 */
-	let {
-		profile,
-		label = 'Elevation profile'
-	}: { profile: TrackProfile; label?: string } = $props();
+	let { profile, label = 'Elevation profile' }: { profile: TrackProfile; label?: string } =
+		$props();
 
 	let container: HTMLDivElement;
 	let chart = $state<UPlot | undefined>();
@@ -31,9 +29,7 @@
 			run.distM.forEach((distance, i) => {
 				const elevation = run.ele[i];
 				const grade =
-					i > 0
-						? ((elevation - run.ele[i - 1]) / (distance - run.distM[i - 1])) * 100
-						: 0;
+					i > 0 ? ((elevation - run.ele[i - 1]) / (distance - run.distM[i - 1])) * 100 : 0;
 				const inClass = GRADE_CLASSES.findIndex((band) => grade < band.max);
 				x.push(distance);
 				GRADE_CLASSES.forEach((_, k) => byClass[k].push(k === inClass ? elevation : null));
@@ -141,17 +137,22 @@
 		<span
 			class="bracket"
 			data-climb={bracket.id}
-			style="left: {bracket.from}%; width: {bracket.width}%; border-color: {categoryColor(bracket.category)}"
-			title="{km(bracket.startM)}-{km(bracket.endM)}, {metres(bracket.gain)}, {percent(bracket.avgGrade)}"
+			style="left: {bracket.from}%; width: {bracket.width}%; border-color: {categoryColor(
+				bracket.category
+			)}"
+			title="{km(bracket.startM)}-{km(bracket.endM)}, {metres(bracket.gain)}, {percent(
+				bracket.avgGrade
+			)}"
 		></span>
 	{/each}
 </div>
 {#if hover}<p class="hover" role="status">{hover}</p>{/if}
 <p class="legend">
-	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true"> · </span>{/if}<span><span
-				class="chip"
-				style="background: {band.color}"
-			></span>{band.label}</span>{/each}
+	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">
+				·
+			</span>{/if}<span>
+			<span class="chip" style="background: {band.color}"></span>{band.label}
+		</span>{/each}
 </p>
 
 <style>

@@ -15,7 +15,12 @@
 
 	// Hooper items: 1 is always the best answer, 7 the worst.
 	const questions = [
-		{ key: 'sleep', label: 'How well did you sleep?', low: 'Very, very good', high: 'Very, very bad' },
+		{
+			key: 'sleep',
+			label: 'How well did you sleep?',
+			low: 'Very, very good',
+			high: 'Very, very bad'
+		},
 		{ key: 'fatigue', label: 'How tired are you?', low: 'Not at all', high: 'Extremely' },
 		{ key: 'stress', label: 'How stressed are you?', low: 'Not at all', high: 'Extremely' },
 		{ key: 'soreness', label: 'How sore are your muscles?', low: 'Not at all', high: 'Extremely' }
@@ -50,8 +55,8 @@
 <section class="wellness" aria-labelledby="wellness-heading">
 	<h2 id="wellness-heading">How do you feel today?</h2>
 	<p>
-		Answer from 1 (best) to 7 (worst). High soreness or a high total can make Coach swap
-		today’s hard session for an easy one. Skip any question you’d rather not answer.
+		Answer from 1 (best) to 7 (worst). High soreness or a high total can make Coach swap today’s
+		hard session for an easy one. Skip any question you’d rather not answer.
 	</p>
 	<form onsubmit={submit}>
 		{#each questions as question (question.key)}
@@ -87,7 +92,10 @@
 	</form>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
-	<p class="limit">This is a training check, not a health assessment. If you feel unwell, rest and get medical advice.</p>
+	<p class="limit">
+		This is a training check, not a health assessment. If you feel unwell, rest and get medical
+		advice.
+	</p>
 </section>
 
 <style>

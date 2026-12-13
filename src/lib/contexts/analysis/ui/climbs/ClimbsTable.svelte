@@ -98,9 +98,14 @@
 		<thead>
 			<tr>
 				{#each columns as column (column.key)}<th
-						aria-sort={sortKey === column.key ? (descending ? 'descending' : 'ascending') : undefined}
-					><button onclick={() => sort(column.key)}>{column.label}</button></th
-				>{/each}
+						aria-sort={sortKey === column.key
+							? descending
+								? 'descending'
+								: 'ascending'
+							: undefined}
+					>
+						<button onclick={() => sort(column.key)}>{column.label}</button>
+					</th>{/each}
 			</tr>
 		</thead>
 		<tbody>
@@ -119,8 +124,9 @@
 						{#if row.climb.category}<span
 								class="badge"
 								style="background: {categoryColor(row.climb.category)}"
-								>{row.climb.category}</span
-							>{:else}<span class="badge none">Uncategorized</span>{/if}
+							>
+								{row.climb.category}
+							</span>{:else}<span class="badge none">Uncategorized</span>{/if}
 					</td>
 				</tr>
 			{/each}

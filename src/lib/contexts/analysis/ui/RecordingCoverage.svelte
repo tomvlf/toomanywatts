@@ -49,8 +49,8 @@
 <section class="coverage" aria-labelledby="coverage-heading">
 	<h2 id="coverage-heading">Complete recording history</h2>
 	<p>
-		Some load checks, like weekly spikes and monotony, only work if Coach sees every session.
-		Tell Coach the date from which you’ve recorded all your training in this app.
+		Some load checks, like weekly spikes and monotony, only work if Coach sees every session. Tell
+		Coach the date from which you’ve recorded all your training in this app.
 	</p>
 	<p class="current" role="status">
 		{#if declared}

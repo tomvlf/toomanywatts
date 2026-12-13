@@ -13,7 +13,9 @@
 	}: {
 		segments: SegmentSummary[];
 		/** Detail loader: the full ride ledger of one segment. */
-		history: (id: string) => Promise<{ ok: true; rides: SegmentSummary['bestEfforts'] } | { ok: false; error: string }>;
+		history: (
+			id: string
+		) => Promise<{ ok: true; rides: SegmentSummary['bestEfforts'] } | { ok: false; error: string }>;
 	} = $props();
 
 	let selected = $state('');
@@ -52,9 +54,13 @@
 					aria-expanded={selected === segment.id}
 					onclick={() => toggle(segment.id)}
 				>
-					<span>{segment.lengthM >= 1000 ? km(segment.lengthM) : `${Math.round(segment.lengthM)} m`}</span>
-					<span>Ridden {segment.timesRidden}
-						{segment.timesRidden === 1 ? 'time' : 'times'}</span>
+					<span>
+						{segment.lengthM >= 1000 ? km(segment.lengthM) : `${Math.round(segment.lengthM)} m`}
+					</span>
+					<span>
+						Ridden {segment.timesRidden}
+						{segment.timesRidden === 1 ? 'time' : 'times'}
+					</span>
 					{#if segment.bestEfforts[0]}
 						<span>Best {clock(segment.bestEfforts[0].elapsedMs ?? 0)}</span>
 					{/if}
@@ -62,8 +68,12 @@
 				{#if selected === segment.id}
 					<dl class="rides">
 						<dt>Best times</dt>
-						{#each rides.filter((ride) => ride.elapsedMs != null).slice(0, 3) as ride (ride.trackId)}
-							<dd>{clock(ride.elapsedMs ?? 0)} on {new Date(ride.startedAt).toLocaleDateString()}</dd>
+						{#each rides
+							.filter((ride) => ride.elapsedMs != null)
+							.slice(0, 3) as ride (ride.trackId)}
+							<dd>
+								{clock(ride.elapsedMs ?? 0)} on {new Date(ride.startedAt).toLocaleDateString()}
+							</dd>
 						{:else}
 							<dd>No timed completions yet.</dd>
 						{/each}
