@@ -20,7 +20,7 @@ export type ClimbFilter = Readonly<{ trackId?: ID }>;
 /** Stable options for the overview's customize drawer and sortable table. */
 export type ClimbListFilter = Readonly<{
 	search?: string;
-	category?: ClimbCategory | 'all';
+	category?: ClimbCategory | 'all' | null;
 	minDistanceM?: number;
 	maxDistanceM?: number;
 }>;
@@ -209,7 +209,11 @@ export const getClimbs =
 			const summaries = climbRows
 				.map((climb) => summarizeClimb(climb, climbRows, segmentRows))
 				.filter((climb) => !search || climb.name.toLocaleLowerCase().includes(search))
-				.filter((climb) => !filter.category || filter.category === 'all' || climb.category === filter.category)
+				.filter((climb) => {
+					if (filter.category === undefined || filter.category === 'all') return true;
+					if (filter.category === null) return climb.category == null;
+					return climb.category === filter.category;
+				})
 				.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
 				.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
 			const direction = sort.direction === 'asc' ? 1 : -1;

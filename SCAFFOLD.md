@@ -30,10 +30,11 @@
   100 m/500 m/1 km stretches, FIETS index and Strava-style category; uninterrupted
   spans of at least 300 m register as segments and later rides are recognized
   geometrically, direction-free, with one idempotent ride entry each. The `/climbs`
-  page backfills unanalyzed saved tracks on visit and shows a grade-coloured uPlot
-  elevation profile with climb brackets, a sortable climb table under a stats strip (climbs, total rise, longest, steepest 100 m, hardest category; `--` where no climb measured it), the lazy Leaflet
-  map with category-coloured polylines on the blank offline basemap, segment history
-  and a CSV export. Read-only `GetClimbs`, `GetClimb`, `GetClimbAttempts` and
+  overview uses a customize drawer for name/category/distance filters, a lazy capped
+  Leaflet marker map with category colours and the existing opt-in OSM basemap, plus
+  a sortable result table with grade bands, recurring ride count and best time.
+  Detail routes resolve stored climb geometry and surrounding track context. Read-only
+  `GetClimbs`, `GetClimb`, `GetClimbAttempts` and
   `GetClimbMapPoints` projections serve sorted/filterable summaries, full track context,
   capped map points and null-safe attempt aggregates to the climbs routes. Everything stays local; no altitude means no climbs, never
   invented values.

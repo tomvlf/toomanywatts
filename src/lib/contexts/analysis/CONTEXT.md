@@ -87,6 +87,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
+- The `/climbs` overview uses only application projections for list and map data. Its
+  search/category/distance controls live in one modal customize drawer; the map uses
+  lazy Leaflet markers capped at 200, while the adjacent table sorts the full filtered
+  result locally. Category markers and grade bands carry named text; OSM is opt-in,
+  and the blank grid remains usable offline.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
