@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
-import { gzipSync, strToU8 } from 'fflate';
+import { gzipSync, strFromU8, strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { registerSports, SPORTS } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
-import { decodeStravaFile, parseActivitiesCsv, readStravaZip } from './strava';
+import { decodeStravaFile, openStravaZip, parseActivitiesCsv, readStravaZip } from './strava';
 import { zipEntries } from './zip';
 
 /** Narrow a Result to its error message; a passing result is a failed test. */
@@ -333,6 +333,41 @@ describe('Strava bulk export archive', () => {
 				}
 			]
 		});
+	});
+
+	it('opens an export lazily: unlisted files are never read, rows decode one at a time', () => {
+		const gpx =
+			'<gpx><trk><trkseg>' +
+			'<trkpt lat="51" lon="4"><time>2026-01-02T08:00:00Z</time></trkpt>' +
+			'<trkpt lat="51.0001" lon="4.0002"><time>2026-01-02T08:00:01Z</time></trkpt>' +
+			'</trkseg></trk></gpx>';
+		const bytes = zipSync({
+			'activities.csv': [
+				csv('Activity Type,Filename\nRide,activities/1.gpx\nRun,activities/2.gpx\n'),
+				{ level: 0 }
+			],
+			'activities/1.gpx': [strToU8(gpx.replace('<gpx>', '<gpx><!--BROKEN-->')), { level: 0 }],
+			'activities/2.gpx': [strToU8(gpx), { level: 0 }],
+			'media/photo.jpg': [strToU8('PHOTO-BYTES'), { level: 0 }]
+		});
+		// Damage the stored bytes of one activity and of the photo the manifest never names.
+		const text = strFromU8(bytes, true);
+		bytes[text.indexOf('BROKEN')] ^= 1;
+		bytes[text.indexOf('PHOTO-BYTES')] ^= 1;
+		const opened = openStravaZip(bytes);
+		if (!opened.ok) throw new Error(opened.error);
+		expect(opened.value.total).toBe(2);
+		const rows = opened.value.entries();
+		expect(rows.next().value).toEqual({
+			ok: false,
+			kind: 'failed',
+			filename: 'activities/1.gpx',
+			reason: expect.stringContaining('checksum mismatch')
+		});
+		expect(rows.next().value).toMatchObject({ ok: true, filename: 'activities/2.gpx' });
+		expect(rows.next().done).toBe(true);
+		// The eager reader keeps the same per-row honesty and ignores the photo too.
+		expect(readStravaZip(bytes)).toMatchObject({ ok: true, value: [{ ok: false }, { ok: true }] });
 	});
 
 	it('rejects corrupt archives and manifests honestly', () => {

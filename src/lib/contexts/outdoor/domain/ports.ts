@@ -70,39 +70,67 @@ export interface RouteImporter {
 }
 export type GpxImport = { xml: string } | { zip: Uint8Array };
 
-/** One queued Strava bulk export or single activity file, decoded off the main thread. */
 /** Decode progress of one archive: manifest rows decoded or refused so far, of all rows. */
 export type DecodeProgress = Readonly<{ done: number; total: number }>;
 
+/**
+ * Takes one batch of decoded entries, in manifest order, with the archive's row total.
+ * The importer decodes further only while a batch is being taken, so the promise is the
+ * backpressure: resolve it once the batch is stored. It must not reject.
+ */
+export type ImportBatchSink = (entries: readonly ImportEntry[], total: number) => Promise<void>;
+
+/** One Strava bulk export or single activity file, decoded off the main thread. */
 export interface StravaImporter {
 	/**
-	 * Decode every mapped activity of one archive; per-entry outcomes stay honest.
-	 * `onProgress` hears the row total once known, then throttled updates and completion.
+	 * Decode every manifest row of one archive and hand the entries over in batches; at most
+	 * a batch or two are in memory at once, however large the archive. Per-entry outcomes
+	 * stay honest. `onProgress` hears the row total once known, then throttled updates and
+	 * completion. Resolves after the last batch was taken; an error after some batches means
+	 * those were already handed over. The importer takes ownership of `bytes`: they may be
+	 * transferred to the decoder and unusable afterwards.
 	 */
 	archive(
 		bytes: Uint8Array,
+		onBatch: ImportBatchSink,
 		onProgress?: (progress: DecodeProgress) => void
-	): Promise<Result<readonly ImportEntry[]>>;
+	): Promise<Result<void>>;
 	/** Decode one FIT/GPX activity file through the same path as archive entries. */
 	file(name: string, bytes: Uint8Array): Promise<Result<ImportEntry>>;
 }
 
 /**
  * Scripted importer for tests and offline flows: fixed archive and file outcomes.
- * A scripted archive reports progress for each of its entries, like the codec worker.
+ * A scripted archive reports progress for each of its entries and hands them over in
+ * batches of `batchSize` (all at once by default), waiting for each like the codec worker.
+ * A scripted `failAfter` fails the archive after that many batches were handed over.
  * Unscripted calls report missing input instead of inventing an activity.
  */
 export function fakeStravaImporter(
-	script: { archive?: Result<readonly ImportEntry[]>; file?: Result<ImportEntry> } = {}
+	script: {
+		archive?: Result<readonly ImportEntry[]>;
+		file?: Result<ImportEntry>;
+		batchSize?: number;
+		failAfter?: { batches: number; error: string };
+	} = {}
 ): StravaImporter {
 	return {
-		archive: async (_bytes, onProgress) => {
+		archive: async (_bytes, onBatch, onProgress) => {
 			if (!script.archive) return err('No scripted archive.');
-			if (script.archive.ok) {
-				const total = script.archive.value.length;
-				for (let done = 0; done <= total; done++) onProgress?.({ done, total });
+			if (!script.archive.ok) return script.archive;
+			const entries = script.archive.value;
+			const total = entries.length;
+			const size = Math.max(1, script.batchSize ?? total);
+			onProgress?.({ done: 0, total });
+			for (let from = 0, batches = 0; from < total; from += size, batches++) {
+				if (script.failAfter && batches >= script.failAfter.batches)
+					return err(script.failAfter.error);
+				const batch = entries.slice(from, from + size);
+				for (let done = from + 1; done <= from + batch.length; done++)
+					onProgress?.({ done, total });
+				await onBatch(batch, total);
 			}
-			return script.archive;
+			return ok(undefined);
 		},
 		file: async () => script.file ?? err('No scripted file.')
 	};

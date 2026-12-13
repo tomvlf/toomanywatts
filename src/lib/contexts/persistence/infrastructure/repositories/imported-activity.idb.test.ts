@@ -84,7 +84,9 @@ it('commits a recording and its track in one transaction or neither', async () =
 		durationMinutes: 10,
 		samples: [{ at: 1000, power: 200, speedMps: null, grade: null, hr: null, cadence: null }]
 	};
-	expect(await store.save(recording, track('track-1', 1000))).toEqual(ok(undefined));
+	expect(await store.saveAll([{ recording, track: track('track-1', 1000) }])).toEqual(
+		ok(undefined)
+	);
 	await withTrainingDB(async (db) => {
 		// The summary and the samples commit together, in separate stores.
 		const { samples, ...summary } = recording;
@@ -93,7 +95,9 @@ it('commits a recording and its track in one transaction or neither', async () =
 		expect(await db.get('outdoor.tracks', 'track-1')).toEqual(encodeTrack(track('track-1', 1000)));
 	});
 	// Insert, not upsert: an occupied recording ID aborts the whole bundle.
-	const conflict = await store.save({ ...recording, trackId: 'track-2' }, track('track-2', 2000));
+	const conflict = await store.saveAll([
+		{ recording: { ...recording, trackId: 'track-2' }, track: track('track-2', 2000) }
+	]);
 	expect(conflict.ok).toBe(false);
 	await withTrainingDB(async (db) => {
 		expect(await db.get('outdoor.tracks', 'track-2')).toBeUndefined();
@@ -103,8 +107,46 @@ it('commits a recording and its track in one transaction or neither', async () =
 it('stores a recording without a track when the file had no GPS', async () => {
 	const store = importedActivityStore(encodeTrack);
 	expect(
-		await store.save({ id: 'recording-2', sport: 'run', recordedAt: 5000, samples: [] })
+		await store.saveAll([
+			{ recording: { id: 'recording-2', sport: 'run', recordedAt: 5000, samples: [] } }
+		])
 	).toEqual(ok(undefined));
 	const identities = await store.identities();
 	expect(identities).toEqual(ok([{ startedAt: 5000, sport: 'run' }]));
+});
+
+it('commits a batch of activities in one transaction, or none when one conflicts', async () => {
+	const store = importedActivityStore(encodeTrack);
+	const recording = (id: string, recordedAt: number, trackId?: string) => ({
+		id,
+		sport: 'ride',
+		recordedAt,
+		...(trackId && { trackId }),
+		samples: [{ at: recordedAt, power: 150, speedMps: null, grade: null, hr: null, cadence: null }]
+	});
+	expect(await store.saveAll([])).toEqual(ok(undefined));
+	expect(
+		await store.saveAll([
+			{ recording: recording('r-1', 1000, 't-1'), track: track('t-1', 1000) },
+			{ recording: recording('r-2', 2000) }
+		])
+	).toEqual(ok(undefined));
+	expect(await store.identities()).toEqual(
+		ok([
+			{ startedAt: 1000, sport: 'ride' },
+			{ startedAt: 2000, sport: 'ride' }
+		])
+	);
+	// The second bundle reuses a stored ID: the first, valid one is rolled back with it.
+	const conflict = await store.saveAll([
+		{ recording: recording('r-3', 3000, 't-3'), track: track('t-3', 3000) },
+		{ recording: recording('r-1', 4000) }
+	]);
+	expect(conflict).toEqual({ ok: false, error: expect.stringContaining('Importing activities') });
+	await withTrainingDB(async (db) => {
+		expect(await db.get('analysis.recordings', 'r-3')).toBeUndefined();
+		expect(await db.get('analysis.samples', 'r-3')).toBeUndefined();
+		expect(await db.get('outdoor.tracks', 't-3')).toBeUndefined();
+		expect(await db.count('analysis.recordings')).toBe(2);
+	});
 });

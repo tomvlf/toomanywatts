@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { fakeLocationGateway, fakeStravaImporter } from './ports';
-import type { GeoFix } from './model';
+import type { GeoFix, ImportEntry } from './model';
 
 const fix: GeoFix = { at: 0, lat: 51.1, lng: 3.7, elevation: null, accuracy: 5, speedMps: null };
 
@@ -52,12 +52,51 @@ it('replays the scripted Strava archive and file outcomes', async () => {
 		}
 	};
 	const importer = fakeStravaImporter({ archive: ok([entry]), file: err('Invalid FIT.') });
-	expect(await importer.archive(new Uint8Array())).toEqual(ok([entry]));
+	const taken: unknown[] = [];
+	const take = async (entries: readonly unknown[], total: number) =>
+		void taken.push([entries, total]);
+	expect(await importer.archive(new Uint8Array(), take)).toEqual(ok(undefined));
+	expect(taken).toEqual([[[entry], 1]]);
 	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('Invalid FIT.'));
+});
+
+it('hands a scripted archive over in batches and fails after the scripted count', async () => {
+	const entry = (filename: string) => ({
+		ok: false as const,
+		kind: 'skipped' as const,
+		filename,
+		reason: 'Unsupported activity type: Swim'
+	});
+	const entries = [entry('1.fit'), entry('2.fit'), entry('3.fit')];
+	const progress: unknown[] = [];
+	const taken: string[][] = [];
+	const take = async (batch: readonly ImportEntry[]) =>
+		void taken.push(
+			batch.map((entry) => (entry.ok ? entry.activity.filename : entry.filename) ?? '?')
+		);
+	const batched = fakeStravaImporter({ archive: ok(entries), batchSize: 2 });
+	expect(await batched.archive(new Uint8Array(), take, (p) => progress.push(p.done))).toEqual(
+		ok(undefined)
+	);
+	expect(taken).toEqual([['1.fit', '2.fit'], ['3.fit']]);
+	expect(progress).toEqual([0, 1, 2, 3]);
+	taken.length = 0;
+	const crashing = fakeStravaImporter({
+		archive: ok(entries),
+		batchSize: 2,
+		failAfter: { batches: 1, error: 'The Strava worker failed.' }
+	});
+	expect(await crashing.archive(new Uint8Array(), take)).toEqual(err('The Strava worker failed.'));
+	expect(taken).toEqual([['1.fit', '2.fit']]);
+	expect(
+		await fakeStravaImporter({ archive: err('Invalid ZIP.') }).archive(new Uint8Array(), take)
+	).toEqual(err('Invalid ZIP.'));
 });
 
 it('reports missing scripts instead of inventing an activity', async () => {
 	const importer = fakeStravaImporter();
-	expect(await importer.archive(new Uint8Array())).toEqual(err('No scripted archive.'));
+	expect(await importer.archive(new Uint8Array(), async () => {})).toEqual(
+		err('No scripted archive.')
+	);
 	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('No scripted file.'));
 });

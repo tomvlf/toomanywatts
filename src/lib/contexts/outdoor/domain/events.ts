@@ -10,12 +10,15 @@ declare module '$lib/shared-kernel/events' {
 		RouteImported: { id: ID };
 		/**
 		 * An archive's activity files are being decoded in the codec worker: rows decoded or
-		 * refused so far, of all manifest rows. Throttled; first and last always arrive.
+		 * refused so far, of all manifest rows. Throttled; emitted until storing starts.
 		 */
 		ImportDecoding: { done: number; total: number };
-		/** One import run begins; every decoded entry is counted, also the refused ones. */
+		/**
+		 * Storing begins with the first decoded batch; the total counts every manifest row
+		 * (one entry each), also the refused ones.
+		 */
 		ImportStarted: { total: number };
-		/** One decoded entry was stored, skipped or failed; emitted after each entry. */
+		/** One decoded entry was stored, skipped or failed; emitted after each entry's batch. */
 		ImportProgress: { done: number; total: number };
 		/** Import ended with the honest counts; reasons travel on the use case result. */
 		ImportFinished: {

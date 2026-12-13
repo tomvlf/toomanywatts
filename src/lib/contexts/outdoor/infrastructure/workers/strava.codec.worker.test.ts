@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { zipEntries } from '$lib/formats/zip';
 import type { Result } from '$lib/shared-kernel/types';
 import type { ImportEntry } from '../../domain/model';
-import type { StravaReply, StravaRequest } from './strava.codec.worker';
+import type { StravaAck, StravaReply, StravaRequest } from './strava.codec.worker';
 
 /** Narrow the worker reply to its entries; an error reply is a failed test. */
 const entries = (reply: Result<readonly ImportEntry[]>): readonly ImportEntry[] => {
@@ -27,7 +27,7 @@ async function load() {
 
 type Scope = {
 	postMessage: ReturnType<typeof vi.fn>;
-	onmessage: (event: MessageEvent<StravaRequest>) => void;
+	onmessage: (event: MessageEvent<StravaRequest | StravaAck>) => void;
 };
 
 async function scope(): Promise<Scope> {
@@ -250,6 +250,71 @@ it('posts no progress for a single activity file', async () => {
 			})
 		);
 		expect(worker.postMessage).toHaveBeenCalledTimes(1);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('streams an archive in batches and decodes further only after each ack', async () => {
+	const worker = await scope();
+	const ack = () => worker.onmessage(new MessageEvent('message', { data: { next: true } }));
+	try {
+		const zip = fixture('strava-export.zip');
+		worker.onmessage(
+			new MessageEvent('message', { data: { zip, limits: { entries: 2, points: 1_000_000 } } })
+		);
+		const posted = () => worker.postMessage.mock.calls.map(([reply]) => reply as StravaReply);
+		// The first batch is full: the worker stops instead of decoding the rest of the archive.
+		expect(posted().filter((reply) => !('progress' in reply))).toEqual([
+			{
+				batch: [expect.objectContaining({ ok: true }), expect.objectContaining({ ok: true })],
+				total: 4
+			}
+		]);
+		worker.postMessage.mockClear();
+		ack();
+		expect(posted().filter((reply) => !('progress' in reply))).toEqual([
+			{
+				batch: [expect.objectContaining({ ok: false }), expect.objectContaining({ ok: false })],
+				total: 4
+			}
+		]);
+		expect(posted()).toContainEqual({ progress: { done: 4, total: 4 } });
+		worker.postMessage.mockClear();
+		ack();
+		// Nothing left: the final result carries no further entries; a late ack posts nothing.
+		expect(posted()).toEqual([{ ok: true, value: [] }]);
+		worker.postMessage.mockClear();
+		ack();
+		expect(worker.postMessage).not.toHaveBeenCalled();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('closes a batch early once its samples and track points reach the limit', async () => {
+	const worker = await scope();
+	try {
+		worker.onmessage(
+			new MessageEvent('message', {
+				data: { zip: fixture('strava-export.zip'), limits: { entries: 100, points: 1 } }
+			})
+		);
+		const batches = worker.postMessage.mock.calls
+			.map(([reply]) => reply as StravaReply)
+			.filter((reply) => 'batch' in reply);
+		// The ride alone carries samples and points, so it fills a batch by itself.
+		expect(batches).toEqual([
+			{
+				batch: [
+					expect.objectContaining({
+						ok: true,
+						activity: expect.objectContaining({ sport: 'ride' })
+					})
+				],
+				total: 4
+			}
+		]);
 	} finally {
 		vi.unstubAllGlobals();
 	}

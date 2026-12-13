@@ -5,7 +5,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
 import { parseGpx, type RouteDraft } from './gpx';
-import { unzipEntries } from './zip';
+import { openZip } from './zip';
 
 /**
  * Strava bulk export layout: one `activities.csv` manifest plus one file per activity,
@@ -304,10 +304,95 @@ export function decodeStravaFile(name: string, bytes: Uint8Array): Result<Strava
 	return err(`Unsupported activity file: ${name}`);
 }
 
+/** An opened bulk export: its manifest row count and a lazy, row-ordered decoder. */
+export type StravaArchive = Readonly<{
+	/** Manifest rows; every row ends in exactly one entry. */
+	total: number;
+	/**
+	 * Decode the rows in manifest order, one activity file at a time. Only files the
+	 * manifest names are inflated, and nothing is kept between rows, so a caller that
+	 * consumes entries as they come holds one activity in memory, not the whole archive.
+	 */
+	entries(): Generator<StravaArchiveEntry, void, undefined>;
+}>;
+
 /**
- * Read one Strava bulk export ZIP: validate the archive, parse activities.csv and decode
- * each mapped activity file. A corrupt archive or manifest is a single honest error;
- * corrupt individual activities are reported entries, never a failed import.
+ * Open one Strava bulk export ZIP: validate the archive directory and parse activities.csv.
+ * A corrupt archive or manifest is a single honest error; a missing or corrupt activity
+ * file is a failed entry when its row is decoded, never a failed import. Files the
+ * manifest does not name (media, routes, profile data) are never inflated.
+ */
+export function openStravaZip(
+	bytes: Uint8Array,
+	registry: SportRegistry = SPORTS
+): Result<StravaArchive> {
+	const archive = openZip(bytes);
+	if (!archive.ok) return archive;
+	const manifest = archive.value.read('activities.csv');
+	if (!manifest) return err('The archive has no activities.csv file.');
+	if (!manifest.ok) return manifest;
+	let text: string;
+	try {
+		text = new TextDecoder('utf-8', { fatal: true }).decode(manifest.value);
+	} catch {
+		return err('The activities.csv file is not UTF-8 text.');
+	}
+	const parsed = parseActivitiesCsv(text, registry);
+	if (!parsed.ok) return parsed;
+	const rows = parsed.value;
+	const zip = archive.value;
+	return ok({
+		total: rows.length,
+		*entries() {
+			for (const row of rows) yield decodeRow(zip.read.bind(zip), row);
+		}
+	});
+}
+
+/** One manifest row to its entry; the file is read only for a row that maps. */
+function decodeRow(
+	read: (name: string) => Result<Uint8Array> | undefined,
+	row: StravaActivityRow
+): StravaArchiveEntry {
+	if (!row.ok) return { ok: false, kind: 'skipped', filename: row.filename, reason: row.reason };
+	const file = read(row.filename);
+	if (!file)
+		return {
+			ok: false,
+			kind: 'failed',
+			filename: row.filename,
+			reason: `No ${row.filename} in the archive.`
+		};
+	if (!file.ok) return { ok: false, kind: 'failed', filename: row.filename, reason: file.error };
+	const decoded = decodeStravaFile(row.filename, file.value);
+	if (!decoded.ok)
+		return { ok: false, kind: 'failed', filename: row.filename, reason: decoded.error };
+	// The machine activity file keeps the authority; the localized manifest is a fallback.
+	const fileSport =
+		decoded.value.kind === 'fit' ? decoded.value.activity.sport : decoded.value.route.sport;
+	const sport = fileSport ?? row.sport;
+	if (!sport)
+		return {
+			ok: false,
+			kind: 'skipped',
+			filename: row.filename,
+			reason: row.type
+				? `Unsupported activity type: ${row.type}`
+				: 'No activity type in the manifest or the file.'
+		};
+	return {
+		ok: true,
+		filename: row.filename,
+		type: row.type,
+		date: row.date,
+		sport,
+		file: decoded.value
+	};
+}
+
+/**
+ * Read one Strava bulk export ZIP into every entry at once; see `openStravaZip`, which
+ * large imports use instead to keep one activity in memory at a time.
  * `onProgress` hears `(0, total)` once the manifest is parsed, then once per manifest row
  * after that row is decoded or refused, so callers can show how much work is left.
  */
@@ -316,67 +401,14 @@ export function readStravaZip(
 	registry: SportRegistry = SPORTS,
 	onProgress?: (done: number, total: number) => void
 ): Result<readonly StravaArchiveEntry[]> {
-	const archive = unzipEntries(bytes);
+	const archive = openStravaZip(bytes, registry);
 	if (!archive.ok) return archive;
-	const manifest = archive.value.get('activities.csv');
-	if (!manifest) return err('The archive has no activities.csv file.');
-	let text: string;
-	try {
-		text = new TextDecoder('utf-8', { fatal: true }).decode(manifest);
-	} catch {
-		return err('The activities.csv file is not UTF-8 text.');
-	}
-	const parsed = parseActivitiesCsv(text, registry);
-	if (!parsed.ok) return parsed;
-	const total = parsed.value.length;
+	const { total } = archive.value;
 	onProgress?.(0, total);
 	const entries: StravaArchiveEntry[] = [];
-	for (const row of parsed.value) {
-		// Every row ends in exactly one entry; report it however the row ends below.
-		if (entries.length) onProgress?.(entries.length, total);
-		if (!row.ok) {
-			entries.push({ ok: false, kind: 'skipped', filename: row.filename, reason: row.reason });
-			continue;
-		}
-		const file = archive.value.get(row.filename);
-		if (!file) {
-			entries.push({
-				ok: false,
-				kind: 'failed',
-				filename: row.filename,
-				reason: `No ${row.filename} in the archive.`
-			});
-			continue;
-		}
-		const decoded = decodeStravaFile(row.filename, file);
-		if (!decoded.ok) {
-			entries.push({ ok: false, kind: 'failed', filename: row.filename, reason: decoded.error });
-			continue;
-		}
-		// The machine activity file keeps the authority; the localized manifest is a fallback.
-		const fileSport =
-			decoded.value.kind === 'fit' ? decoded.value.activity.sport : decoded.value.route.sport;
-		const sport = fileSport ?? row.sport;
-		if (!sport) {
-			entries.push({
-				ok: false,
-				kind: 'skipped',
-				filename: row.filename,
-				reason: row.type
-					? `Unsupported activity type: ${row.type}`
-					: 'No activity type in the manifest or the file.'
-			});
-			continue;
-		}
-		entries.push({
-			ok: true,
-			filename: row.filename,
-			type: row.type,
-			date: row.date,
-			sport,
-			file: decoded.value
-		});
+	for (const entry of archive.value.entries()) {
+		entries.push(entry);
+		onProgress?.(entries.length, total);
 	}
-	if (total) onProgress?.(total, total);
 	return ok(entries);
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { strToU8, strFromU8, zipSync, Zip, ZipDeflate } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { Formats, FORMAT_LIMITS } from './index';
-import { readZip, unzipEntries, writeZip, zipEntries } from './zip';
+import { openZip, readZip, unzipEntries, writeZip, zipEntries } from './zip';
 
 const fixture = (name: string) =>
 	new Uint8Array(readFileSync(new URL(`__fixtures__/${name}`, import.meta.url)));
@@ -25,6 +25,33 @@ describe('bounded ZIP codec', () => {
 		expect([...result.value.keys()]).toEqual(['activities.csv', 'activities/42.fit']);
 		const activity = Formats.parseFit(result.value.get('activities/42.fit')!);
 		expect(activity).toMatchObject({ ok: true, value: { sport: 'ride' } });
+	});
+
+	it('opens a validated directory and inflates only the entries that are read', () => {
+		const bytes = zipSync({
+			'activities.csv': [strToU8('Filename\nactivities/1.gpx\n'), { level: 0 }],
+			'media/photo.jpg': [strToU8('CORRUPT-ME'), { level: 0 }]
+		});
+		// Damage only the photo's stored data: its checksum no longer matches.
+		const at = strFromU8(bytes, true).indexOf('CORRUPT-ME');
+		bytes[at] ^= 1;
+		const archive = openZip(bytes);
+		if (!archive.ok) throw new Error(archive.error);
+		expect(archive.value.names).toEqual(['activities.csv', 'media/photo.jpg']);
+		expect(archive.value.has('media/photo.jpg')).toBe(true);
+		expect(archive.value.read('activities.csv')).toEqual({
+			ok: true,
+			value: strToU8('Filename\nactivities/1.gpx\n')
+		});
+		// A corrupt entry fails on its own read; an absent one is not invented.
+		expect(archive.value.read('media/photo.jpg')).toEqual({
+			ok: false,
+			error: expect.stringContaining('checksum mismatch')
+		});
+		expect(archive.value.read('activities/1.gpx')).toBeUndefined();
+		// Extracting everything still rejects the archive as a whole.
+		expect(unzipEntries(bytes).ok).toBe(false);
+		expect(openZip(bytes.slice(0, 40)).ok).toBe(false);
 	});
 
 	it('accepts data descriptors from a streaming ZIP producer', () => {

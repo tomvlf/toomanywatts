@@ -29,13 +29,20 @@ then language-independent value shapes and the wide GDPR generation's fixed colu
 localized type labels map through an alias table, and the machine activity file's own sport
 wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
 read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
-from track points; a track without a start time or sport has no import identity. It
-commits each recording with its track through the atomic ImportedActivityStore (persistence
-implements it) and reports counts and per-entry reasons; TrackSaved per stored track feeds
-the terrain pipeline like a recorded ride. Progress covers both phases: the worker posts
-decode progress (rows decoded or refused, of all manifest rows; first and last always, else at
-most every 200 ms) before its single final Result, surfaced as ImportDecoding, then
-ImportStarted/ImportProgress count the stored entries.
+from track points; a track without a start time or sport has no import identity. Imports
+stream with backpressure so memory stays flat on low-power phones: the archive is transferred
+(not copied) to the worker, only files the manifest names are inflated, one at a time, and
+entries cross in batches (20 entries or 100k samples plus points, whichever comes first).
+The worker decodes the next batch only after the main thread acknowledges the last one,
+as its storage starts. Each batch commits in one transaction through the atomic
+ImportedActivityStore (persistence implements it); a failed batch is retried one activity
+at a time so every failure keeps its own reason. Counts and per-entry reasons are reported;
+TrackSaved per stored track feeds the terrain pipeline like a recorded ride. Progress: the
+worker posts decode progress (rows decoded or refused, of all manifest rows; first and last
+always, else at most every 200 ms), surfaced as ImportDecoding until the first batch is
+stored; then ImportStarted (manifest rows) and ImportProgress count the stored entries. If
+decoding stops mid-archive, stored batches stay, ImportFinished still follows (the analysis
+queue resumes on it) and the error says how many were stored; a re-import skips them.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath

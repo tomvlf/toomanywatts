@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
+import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
@@ -119,14 +119,48 @@ export type OutdoorDeps = {
 	newId: () => ID;
 };
 
+/** One imported activity as stored: its Analysis recording and optional Outdoor track. */
+export type ImportedBundle = Readonly<{ recording: Recording; track?: Track }>;
+
 /**
  * Storage behind the import flow: Analysis recordings with their optional Outdoor track.
- * The (startedAt, sport) identity detects duplicates; a save commits both records in one
- * storage transaction or neither.
+ * The (startedAt, sport) identity detects duplicates; a save commits every given record in
+ * one storage transaction or none.
  */
 export interface ImportedActivityStore {
 	/** Identity of every stored activity, for duplicate detection before any write. */
 	identities(): Promise<Result<readonly { startedAt: number; sport: SportId }[]>>;
-	/** Insert one imported recording and its optional track in a single transaction. */
-	save(recording: Recording, track?: Track): Promise<Result<void>>;
+	/**
+	 * Insert a batch of imported recordings with their tracks in a single transaction:
+	 * all of them or, on any failure, none. One bundle is a batch of one.
+	 */
+	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<void>>;
+}
+
+/** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
+export function memoryImportedActivityStore(
+	existing: readonly { startedAt: number; sport: SportId }[] = []
+): ImportedActivityStore & { readonly saved: readonly ImportedBundle[] } {
+	const saved: ImportedBundle[] = [];
+	const ids = new Set<string>();
+	return {
+		saved,
+		async identities() {
+			// An undated recording has no import identity; none is invented for it.
+			const stored = saved.flatMap(({ recording: { recordedAt, sport } }) =>
+				typeof recordedAt === 'number' ? [{ startedAt: recordedAt, sport: sport ?? 'ride' }] : []
+			);
+			return ok([...existing, ...stored]);
+		},
+		async saveAll(bundles) {
+			const fresh = bundles.flatMap(({ recording, track }) =>
+				track ? [recording.id, track.id] : [recording.id]
+			);
+			if (new Set(fresh).size !== fresh.length || fresh.some((id) => ids.has(id)))
+				return err('Importing activities failed. An ID is already stored.');
+			for (const id of fresh) ids.add(id);
+			saved.push(...bundles);
+			return ok(undefined);
+		}
+	};
 }

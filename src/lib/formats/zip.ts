@@ -153,45 +153,90 @@ function directory(bytes: Uint8Array): Entry[] {
 	return entries;
 }
 
-export function unzipEntries(bytes: Uint8Array): Result<Map<string, Uint8Array>> {
-	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 256 MiB input limit.');
-	try {
-		const entries = directory(bytes);
-		const result = new Map<string, Uint8Array>();
-		for (const entry of entries) {
-			const chunks: Uint8Array[] = [];
-			let length = 0;
-			const append = (chunk: Uint8Array) => {
-				length += chunk.length;
-				if (length > entry.size || length > FORMAT_LIMITS.entryBytes)
-					throw new Error('ZIP expanded data exceeds the declared entry size.');
-				chunks.push(chunk);
-			};
-			const compressed = bytes.subarray(entry.offset, entry.offset + entry.compressed);
-			if (entry.method === 0) append(compressed);
-			else {
-				const inflate = new Inflate(append);
-				// Bound transient output even when a malicious entry lies about its expanded size.
-				for (let offset = 0; offset < compressed.length; offset += 1024)
-					inflate.push(
-						compressed.subarray(offset, offset + 1024),
-						offset + 1024 >= compressed.length
-					);
-			}
-			if (length !== entry.size) return err(`ZIP entry size mismatch: ${entry.name}`);
-			const data = new Uint8Array(length);
-			let offset = 0;
-			for (const chunk of chunks) {
-				data.set(chunk, offset);
-				offset += chunk.length;
-			}
-			if (checksum(data) !== entry.crc) return err(`ZIP entry checksum mismatch: ${entry.name}`);
-			result.set(entry.name, data);
-		}
-		return ok(result);
-	} catch (error) {
-		return err(`Invalid ZIP: ${error instanceof Error ? error.message : String(error)}`);
+/** Inflate and verify one validated entry; corrupt data throws. */
+function inflateEntry(bytes: Uint8Array, entry: Entry): Uint8Array {
+	const chunks: Uint8Array[] = [];
+	let length = 0;
+	const append = (chunk: Uint8Array) => {
+		length += chunk.length;
+		if (length > entry.size || length > FORMAT_LIMITS.entryBytes)
+			throw new Error('ZIP expanded data exceeds the declared entry size.');
+		chunks.push(chunk);
+	};
+	const compressed = bytes.subarray(entry.offset, entry.offset + entry.compressed);
+	if (entry.method === 0) append(compressed);
+	else {
+		const inflate = new Inflate(append);
+		// Bound transient output even when a malicious entry lies about its expanded size.
+		for (let offset = 0; offset < compressed.length; offset += 1024)
+			inflate.push(compressed.subarray(offset, offset + 1024), offset + 1024 >= compressed.length);
 	}
+	if (length !== entry.size) throw new Error(`ZIP entry size mismatch: ${entry.name}`);
+	const data = new Uint8Array(length);
+	let offset = 0;
+	for (const chunk of chunks) {
+		data.set(chunk, offset);
+		offset += chunk.length;
+	}
+	if (checksum(data) !== entry.crc) throw new Error(`ZIP entry checksum mismatch: ${entry.name}`);
+	return data;
+}
+
+const zipError = (error: unknown) =>
+	err(`Invalid ZIP: ${error instanceof Error ? error.message : String(error)}`);
+
+/** A validated archive whose entries inflate one at a time, only when read. */
+export type ZipReader = Readonly<{
+	/** Entry names in directory order. */
+	names: readonly string[];
+	has(name: string): boolean;
+	/**
+	 * Inflate and verify one entry. Undefined when the archive has no entry of that name;
+	 * a corrupt entry is an error for that entry only.
+	 */
+	read(name: string): Result<Uint8Array> | undefined;
+}>;
+
+/**
+ * Validate the whole directory (names, sizes, overlaps, expansion limits) without inflating
+ * anything. Callers then read only the entries they need, so an archive's peak memory is
+ * its own bytes plus the entry being read, not every expanded file at once.
+ */
+export function openZip(bytes: Uint8Array): Result<ZipReader> {
+	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 256 MiB input limit.');
+	let entries: Entry[];
+	try {
+		entries = directory(bytes);
+	} catch (error) {
+		return zipError(error);
+	}
+	const byName = new Map(entries.map((entry) => [entry.name, entry]));
+	return ok({
+		names: entries.map((entry) => entry.name),
+		has: (name) => byName.has(name),
+		read(name) {
+			const entry = byName.get(name);
+			if (!entry) return undefined;
+			try {
+				return ok(inflateEntry(bytes, entry));
+			} catch (error) {
+				return zipError(error);
+			}
+		}
+	});
+}
+
+/** Inflate every entry; any corrupt entry rejects the whole archive. */
+export function unzipEntries(bytes: Uint8Array): Result<Map<string, Uint8Array>> {
+	const archive = openZip(bytes);
+	if (!archive.ok) return archive;
+	const result = new Map<string, Uint8Array>();
+	for (const name of archive.value.names) {
+		const data = archive.value.read(name);
+		if (!data?.ok) return data ?? err(`Invalid ZIP: missing ${name}`);
+		result.set(name, data.value);
+	}
+	return ok(result);
 }
 
 export async function readZip(

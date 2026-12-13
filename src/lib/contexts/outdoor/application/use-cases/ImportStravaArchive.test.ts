@@ -3,10 +3,9 @@ import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
-import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
-import type { ImportedActivityStore } from '../dto';
+import type { ImportEntry, ImportedActivity } from '../../domain/model';
+import { memoryImportedActivityStore, type ImportedActivityStore } from '../dto';
 import { ImportStravaArchive } from './ImportStravaArchive';
-import type { Recording } from '../../../analysis/application/dto';
 
 const start = Date.parse('2026-01-01T10:00:00Z');
 
@@ -40,17 +39,8 @@ const activity = (overrides: Partial<ImportedActivity> = {}): ImportedActivity =
 
 /** In-memory ImportedActivityStore: fixed identities plus every saved bundle. */
 function memoryStore(existing: readonly { startedAt: number; sport: string }[] = []) {
-	const saved: { recording: Recording; track?: Track }[] = [];
-	const store: ImportedActivityStore = {
-		async identities() {
-			return ok([...existing]);
-		},
-		async save(recording, track) {
-			saved.push({ recording, track });
-			return ok(undefined);
-		}
-	};
-	return { store, saved };
+	const store = memoryImportedActivityStore(existing);
+	return { store, saved: store.saved };
 }
 
 function harness(options: {
@@ -59,16 +49,23 @@ function harness(options: {
 	existing?: readonly { startedAt: number; sport: string }[];
 	store?: ImportedActivityStore;
 	importer?: StravaImporter;
+	batchSize?: number;
+	failAfter?: { batches: number; error: string };
 }) {
 	const bus = new EventBus();
 	const importer =
 		options.importer ??
 		fakeStravaImporter({
 			archive: ok(options.entries ?? []),
-			file: options.file !== undefined ? ok(options.file) : err('No scripted file.')
+			file: options.file !== undefined ? ok(options.file) : err('No scripted file.'),
+			batchSize: options.batchSize,
+			failAfter: options.failAfter
 		});
 	const memory = memoryStore(options.existing);
-	const ids = ['track-a', 'recording-a', 'track-b', 'recording-b', 'track-c', 'recording-c'];
+	const ids = [
+		...['track-a', 'recording-a', 'track-b', 'recording-b', 'track-c', 'recording-c'],
+		...['track-d', 'recording-d']
+	];
 	const events: string[] = [];
 	bus.on('ImportStarted', ({ total }) => events.push(`started:${total}`));
 	bus.on('ImportProgress', ({ done, total }) => events.push(`progress:${done}/${total}`));
@@ -169,14 +166,15 @@ it('skips duplicates by started time and sport, and reports every refused entry'
 });
 
 it('counts a failed save as a failed entry and keeps importing the rest', async () => {
-	let refusals = 0;
+	const calls: number[] = [];
 	const flaky: ImportedActivityStore = {
 		async identities() {
 			return ok([]);
 		},
-		async save() {
-			// The first save fails (storage error); the second succeeds.
-			return refusals++ === 0
+		async saveAll(bundles) {
+			calls.push(bundles.length);
+			// The batch fails as a whole, then alone only its first activity does.
+			return calls.length <= 2
 				? err('Importing an activity failed. Quota exceeded.')
 				: ok(undefined);
 		}
@@ -202,6 +200,8 @@ it('counts a failed save as a failed entry and keeps importing the rest', async 
 		'progress:2/2',
 		'finished:1/0/0/1'
 	]);
+	// One attempt for the batch, then one per activity to find the one that fails.
+	expect(calls).toEqual([2, 1, 1]);
 });
 
 it('reports decode and storage failures honestly without emitting progress', async () => {
@@ -221,7 +221,7 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		async identities() {
 			return err('Reading stored activities failed.');
 		},
-		async save() {
+		async saveAll() {
 			return ok(undefined);
 		}
 	};
@@ -280,4 +280,80 @@ it('reports archive decode progress before storing, and none for a single file',
 	const bytes = new Uint8Array();
 	expect((await single.run({ source: { file: { name: 'a.fit', bytes } } })).ok).toBe(true);
 	expect(decoded).toEqual([]);
+});
+
+it('stores an archive batch by batch with progress counted over all rows', async () => {
+	const second = activity({ filename: 'activities/2.fit.gz', startedAt: start + 3600_000 });
+	const { run, bus, events, saved } = harness({
+		batchSize: 2,
+		entries: [
+			ready(activity()),
+			refused('Unsupported activity type: Swim', 'skipped'),
+			ready(second),
+			// The same activity again, in a later batch: a duplicate, not a second copy.
+			ready({ ...second, filename: 'activities/2-copy.fit.gz' })
+		]
+	});
+	const decoding: string[] = [];
+	bus.on('ImportDecoding', ({ done, total }) => decoding.push(`${done}/${total}`));
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value).toMatchObject({ imported: 2, duplicates: 1, skipped: 1 });
+	expect(saved.map(({ recording }) => recording.id)).toEqual(['recording-a', 'recording-b']);
+	expect(events).toEqual([
+		'started:4',
+		'saved:track-a',
+		'progress:1/4',
+		'progress:2/4',
+		'saved:track-b',
+		'progress:3/4',
+		'progress:4/4',
+		'finished:2/1/1/0'
+	]);
+	// Decoding shows until storing starts; from then on the stored count is the progress.
+	expect(decoding).toEqual(['0/4', '1/4', '2/4']);
+});
+
+it('keeps the stored batches and says so when decoding stops mid-archive', async () => {
+	const { run, events, saved } = harness({
+		batchSize: 1,
+		failAfter: { batches: 1, error: 'The Strava worker failed.' },
+		entries: [ready(activity()), ready(activity({ startedAt: start + 3600_000 }))]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result).toEqual(
+		err(
+			'The Strava worker failed. 1 activity was stored before the import stopped; importing the same file again skips them.'
+		)
+	);
+	expect(saved).toHaveLength(1);
+	// The analysis queue resumes on ImportFinished, so it must follow a failure too.
+	expect(events).toEqual(['started:2', 'saved:track-a', 'progress:1/2', 'finished:1/0/0/0']);
+	const nothingStored = harness({
+		batchSize: 1,
+		failAfter: { batches: 1, error: 'The Strava worker failed.' },
+		entries: [refused('Corrupt.'), ready(activity())]
+	});
+	expect(await nothingStored.run({ source: { zip: new Uint8Array() } })).toEqual(
+		err('The Strava worker failed.')
+	);
+	expect(nothingStored.events.at(-1)).toBe('finished:0/0/0/1');
+});
+
+it('retries a refused activity from a failed batch later in the archive', async () => {
+	let refusals = 0;
+	const store = memoryImportedActivityStore();
+	const once: ImportedActivityStore = {
+		identities: () => store.identities(),
+		saveAll: async (bundles) =>
+			refusals++ === 0 ? err('Importing an activity failed. Busy.') : store.saveAll(bundles)
+	};
+	const { run } = harness({
+		batchSize: 1,
+		store: once,
+		entries: [ready(activity()), ready(activity({ filename: 'activities/1-again.fit.gz' }))]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	// The first copy was not stored, so the second is imported instead of called a duplicate.
+	expect(result.ok && result.value).toMatchObject({ imported: 1, duplicates: 0, failed: 1 });
+	expect(store.saved).toHaveLength(1);
 });

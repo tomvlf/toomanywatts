@@ -17,8 +17,8 @@ function recordingStart(row: Recording): number | null {
 
 /**
  * Storage behind the Strava import flow, implementing Outdoor's application contract.
- * Duplicate identities come from both stores; one save commits the recording and its
- * optional track in a single IndexedDB transaction, or neither.
+ * Duplicate identities come from both stores; one save commits a batch of recordings with
+ * their optional tracks in a single IndexedDB transaction, or none of them.
  */
 export function importedActivityStore(
 	encodeTrack: (track: Track) => TrackRow
@@ -65,7 +65,8 @@ export function importedActivityStore(
 				return storageError('Reading stored activities', error);
 			}
 		},
-		async save(recording, track) {
+		async saveAll(bundles) {
+			if (!bundles.length) return ok(undefined);
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
@@ -73,16 +74,22 @@ export function importedActivityStore(
 							['analysis.recordings', 'analysis.samples', 'outdoor.tracks'],
 							'readwrite'
 						);
-						/** Insert rather than upsert: an occupied recording or track ID aborts the bundle. */
+						/**
+						 * Insert rather than upsert: an occupied recording or track ID aborts the whole
+						 * batch. Bundles are written one after another so each structured clone is its
+						 * own short task instead of one long one for the batch.
+						 */
 						const write = async () => {
-							// The summary row stays small; samples go to their own store.
-							const split = splitRecording(recording);
-							await tx.objectStore('analysis.recordings').add(split.recording);
-							if (split.samples)
-								await tx
-									.objectStore('analysis.samples')
-									.add({ id: recording.id, samples: recording.samples ?? [] });
-							if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
+							for (const { recording, track } of bundles) {
+								// The summary row stays small; samples go to their own store.
+								const split = splitRecording(recording);
+								await tx.objectStore('analysis.recordings').add(split.recording);
+								if (split.samples)
+									await tx
+										.objectStore('analysis.samples')
+										.add({ id: recording.id, samples: recording.samples ?? [] });
+								if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
+							}
 							return ok(undefined);
 						};
 						const [result] = await Promise.all([
@@ -96,7 +103,10 @@ export function importedActivityStore(
 					})
 				);
 			} catch (error) {
-				return storageError('Importing an activity', error);
+				return storageError(
+					bundles.length === 1 ? 'Importing an activity' : 'Importing activities',
+					error
+				);
 			}
 		}
 	};

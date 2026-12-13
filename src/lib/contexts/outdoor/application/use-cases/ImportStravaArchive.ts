@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Result } from '$lib/shared-kernel/types';
-import { ok } from '$lib/shared-kernel/types';
+import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
 import type { StravaImporter } from '../../domain/ports';
-import type { ImportedActivityStore } from '../dto';
+import type { ImportedActivityStore, ImportedBundle } from '../dto';
 import type { Recording } from '../../../analysis/application/dto';
 import '../../domain/events';
 
@@ -35,12 +35,21 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
 	};
 }
 
+/** One entry's outcome in manifest order; a stored-ready one is filled in once saved. */
+type Outcome =
+	| { kind: 'imported'; track?: ID }
+	| { kind: 'duplicate' | 'skipped' | 'failed'; filename: string | null; reason: string };
+
 /**
  * Import one Strava bulk export archive or a single activity file. Every entry is decoded
- * off the main thread, normalized to a Recording with its optional Track, checked against
- * the stored (startedAt, sport) identities and committed atomically. Refused entries are
- * counted and reported, never hidden; progress events for both phases (decoding the
- * archive, then storing each entry) let the UI update without polling.
+ * off the main thread and arrives in batches; each batch is normalized to Recordings with
+ * their optional Tracks, checked against the stored (startedAt, sport) identities and
+ * committed in one transaction, then released before the next batch is decoded further.
+ * Memory therefore stays flat however large the archive is. A batch that cannot be
+ * committed is retried one activity at a time, so a single bad entry fails alone with its
+ * reason. Refused entries are counted and reported, never hidden; progress events for both
+ * phases (decoding the first rows, then storing each entry) let the UI update without
+ * polling. Once storing began, ImportFinished always follows, also after a failure.
  */
 export const ImportStravaArchive =
 	(deps: {
@@ -50,17 +59,7 @@ export const ImportStravaArchive =
 		newId: () => ID;
 	}) =>
 	async (input: { source: ImportSource }): Promise<Result<ImportSummary>> => {
-		const decoded =
-			'zip' in input.source
-				? await deps.importer.archive(input.source.zip, (progress) =>
-						deps.bus.emit('ImportDecoding', { ...progress })
-					)
-				: await deps.importer.file(input.source.file.name, input.source.file.bytes);
-		if (!decoded.ok) return decoded;
-		// The single-file path decodes one entry; the archive path already holds the list.
-		const entries: readonly ImportEntry[] = Array.isArray(decoded.value)
-			? decoded.value
-			: [decoded.value];
+		// Identities first: duplicates must be known before the first batch arrives.
 		const identities = await deps.store.identities();
 		if (!identities.ok) return identities;
 		const seen = new Set(identities.value.map((row) => `${row.startedAt}:${sportId(row.sport)}`));
@@ -68,47 +67,113 @@ export const ImportStravaArchive =
 		let duplicates = 0;
 		let skipped = 0;
 		let failed = 0;
+		let done = 0;
+		let total: number | null = null;
 		const reasons: { filename: string | null; reason: string }[] = [];
-		deps.bus.emit('ImportStarted', { total: entries.length });
-		for (const [index, entry] of entries.entries()) {
-			if (entry.ok) {
-				const identity = `${entry.activity.startedAt}:${sportId(entry.activity.sport)}`;
-				if (seen.has(identity)) {
-					duplicates++;
-					reasons.push({ filename: entry.activity.filename, reason: 'Already imported.' });
-				} else {
-					const trackId = entry.activity.segments.length ? deps.newId() : undefined;
-					const track: Track | undefined =
-						trackId !== undefined
-							? {
-									id: trackId,
-									sport: entry.activity.sport,
-									startedAt: entry.activity.startedAt,
-									status: 'saved',
-									segments: entry.activity.segments
-								}
-							: undefined;
-					const saved = await deps.store.save(
-						toRecording(entry.activity, deps.newId(), trackId),
-						track
-					);
-					if (!saved.ok) {
-						failed++;
-						reasons.push({ filename: entry.activity.filename, reason: saved.error });
-					} else {
-						imported++;
-						seen.add(identity);
-						// Saved tracks join the same pipeline as a recorded ride's track.
-						if (track) deps.bus.emit('TrackSaved', { id: track.id });
-					}
+
+		const begin = (count: number) => {
+			if (total !== null) return;
+			total = count;
+			deps.bus.emit('ImportStarted', { total });
+		};
+
+		/** Commit the batch at once, or each bundle alone to find the ones that fail. */
+		const commit = async (bundles: readonly ImportedBundle[]): Promise<Result<void>[]> => {
+			if (!bundles.length) return [];
+			const together = await deps.store.saveAll(bundles);
+			if (together.ok || bundles.length === 1) return bundles.map(() => together);
+			const alone: Result<void>[] = [];
+			for (const bundle of bundles) alone.push(await deps.store.saveAll([bundle]));
+			return alone;
+		};
+
+		const store = async (entries: readonly ImportEntry[], count: number) => {
+			begin(count);
+			const outcomes: Outcome[] = [];
+			const pending: { at: number; identity: string; filename: string; bundle: ImportedBundle }[] =
+				[];
+			for (const entry of entries) {
+				if (!entry.ok) {
+					outcomes.push({ kind: entry.kind, filename: entry.filename, reason: entry.reason });
+					continue;
 				}
-			} else {
-				if (entry.kind === 'skipped') skipped++;
-				else failed++;
-				reasons.push({ filename: entry.filename, reason: entry.reason });
+				const { activity } = entry;
+				const identity = `${activity.startedAt}:${sportId(activity.sport)}`;
+				if (seen.has(identity)) {
+					outcomes.push({
+						kind: 'duplicate',
+						filename: activity.filename,
+						reason: 'Already imported.'
+					});
+					continue;
+				}
+				// Claimed now so a repeat later in the archive counts as a duplicate.
+				seen.add(identity);
+				const trackId = activity.segments.length ? deps.newId() : undefined;
+				const track: Track | undefined =
+					trackId !== undefined
+						? {
+								id: trackId,
+								sport: activity.sport,
+								startedAt: activity.startedAt,
+								status: 'saved',
+								segments: activity.segments
+							}
+						: undefined;
+				pending.push({
+					at: outcomes.length,
+					identity,
+					filename: activity.filename,
+					bundle: { recording: toRecording(activity, deps.newId(), trackId), track }
+				});
+				outcomes.push({ kind: 'imported', track: trackId });
 			}
-			deps.bus.emit('ImportProgress', { done: index + 1, total: entries.length });
+			const saved = await commit(pending.map(({ bundle }) => bundle));
+			for (const [index, { at, identity, filename }] of pending.entries()) {
+				const result = saved[index];
+				if (result.ok) continue;
+				// Not stored: a later copy of the same activity may still be imported.
+				seen.delete(identity);
+				outcomes[at] = { kind: 'failed', filename, reason: result.error };
+			}
+			for (const outcome of outcomes) {
+				if (outcome.kind === 'imported') {
+					imported++;
+					// Saved tracks join the same pipeline as a recorded ride's track.
+					if (outcome.track !== undefined) deps.bus.emit('TrackSaved', { id: outcome.track });
+				} else {
+					if (outcome.kind === 'duplicate') duplicates++;
+					else if (outcome.kind === 'skipped') skipped++;
+					else failed++;
+					reasons.push({ filename: outcome.filename, reason: outcome.reason });
+				}
+				done++;
+				deps.bus.emit('ImportProgress', { done, total: total ?? count });
+			}
+		};
+
+		let decoded: Result<void>;
+		if ('zip' in input.source) {
+			decoded = await deps.importer.archive(input.source.zip, store, (progress) => {
+				// Decoding and storing interleave; once storing shows, its count is the progress.
+				if (total === null) deps.bus.emit('ImportDecoding', { ...progress });
+			});
+		} else {
+			const file = await deps.importer.file(input.source.file.name, input.source.file.bytes);
+			if (file.ok) await store([file.value], 1);
+			decoded = file.ok ? ok(undefined) : file;
 		}
+		if (!decoded.ok) {
+			if (total === null) return decoded;
+			deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed });
+			return err(
+				imported
+					? `${decoded.error} ${imported} ${imported === 1 ? 'activity was' : 'activities were'} stored before the import stopped; importing the same file again skips them.`
+					: decoded.error
+			);
+		}
+		// An archive without manifest rows still starts and finishes honestly.
+		begin(0);
 		deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed });
 		return ok({ imported, duplicates, skipped, failed, reasons });
 	};
