@@ -3,14 +3,17 @@
 	import { onMount } from 'svelte';
 	import type uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import ChartTable from './ChartTable.svelte';
 
 	// Column zero is elapsed seconds for efforts or Unix seconds for dated training load.
 	// Each subsequent column must align with its label and the same x coordinates.
+	// With a table caption, the same data is also offered as a sortable table (DESIGN.md rule 6).
 	let {
 		data,
 		labels,
-		time = false
-	}: { data: uPlot.AlignedData; labels: string[]; time?: boolean } = $props();
+		time = false,
+		table
+	}: { data: uPlot.AlignedData; labels: string[]; time?: boolean; table?: string } = $props();
 	let host: HTMLDivElement;
 	let failure = $state('');
 	/** Lazy-load one canvas chart per mounted data set and release it when the route changes. */
@@ -50,6 +53,7 @@
 
 <div bind:this={host} aria-hidden="true"></div>
 {#if failure}<p role="alert">{failure}</p>{/if}
+{#if table}<ChartTable {data} {labels} {time} caption={table} />{/if}
 
 <style>
 	div {

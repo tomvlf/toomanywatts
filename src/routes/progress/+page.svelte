@@ -39,6 +39,7 @@
 					<PerformanceChart
 						time
 						labels={['CTL', 'ATL', 'TSB']}
+						table="{series.method} fitness (CTL), fatigue (ATL) and balance (TSB) by day"
 						data={[
 							days.map((d) => d.day * 86400),
 							days.map((d) => d.ctl),
