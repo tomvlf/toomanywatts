@@ -36,6 +36,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.climbs',
 			'analysis.segments',
 			'analysis.heatmap',
+			'analysis.thresholds',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',

@@ -59,6 +59,8 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		'Connected'
 	);
 	await page.getByRole('link', { name: 'Train', exact: true }).click();
+	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
+	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByLabel('Sport').selectOption('run');
 	await page.getByLabel('Location').selectOption('outdoor');
 	await page.getByLabel('Threshold pace').fill('4:10');
@@ -275,4 +277,45 @@ test('the heatmap shows heat cells of two scripted tracks and serves repeats fro
 	// Back on the ride, the unchanged input is served from the local cache.
 	await page.getByLabel('Sport').selectOption('ride');
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
+});
+
+test('dated thresholds entered in Settings prefill the cockpit and can be removed', async ({
+	page
+}) => {
+	await page.goto('/settings');
+	const section = page.getByRole('region', { name: 'Training thresholds' });
+	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+	await section.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await section.getByLabel('FTP (W)').fill('250');
+	await section.getByLabel('Threshold heart rate (bpm)').fill('170');
+	await section.getByRole('button', { name: 'Save thresholds' }).click();
+	await expect(section.getByRole('status')).toContainText(
+		'Saved Ride thresholds from 2026-01-05.'
+	);
+	const table = section.getByRole('table', { name: 'Ride thresholds, newest first' });
+	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('250 W');
+	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('170 bpm');
+
+	// Running uses pace, never FTP, and keeps its own history.
+	await section.getByLabel('Sport').selectOption('run');
+	await expect(section.getByLabel('FTP (W)')).toHaveCount(0);
+	await section.getByLabel('Threshold pace (m:ss/km)').fill('4:30');
+	await section.getByRole('button', { name: 'Save thresholds' }).click();
+	await expect(
+		section.getByRole('table', { name: 'Run thresholds, newest first' })
+	).toContainText('4:30 min/km');
+
+	await page.goto('/player');
+	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
+	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
+	await expect(page.getByText(/Filled in from your thresholds in/)).toBeVisible();
+	await page.getByLabel('Sport').selectOption('run');
+	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
+
+	await page.goto('/settings');
+	await section.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
+	await section.getByRole('button', { name: 'Remove 2026-01-05' }).click();
+	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+	await page.goto('/player');
+	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });

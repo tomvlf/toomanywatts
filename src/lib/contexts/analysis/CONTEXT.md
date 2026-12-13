@@ -78,10 +78,21 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   canvas on the blank offline basemap, capping the busiest drawn cells; no tiles,
   no Geolocation permission, nothing leaves the device and the cells never enter
   the service-worker precache.
+- Threshold history: dated calibrations the athlete enters in Settings, one entry
+  per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
+  sports, threshold HR in bpm where the sport has HR; at least one value; date not in
+  the future; same date replaces). Each value resolves separately to the newest entry
+  dated on or before the activity; a null value falls back to an earlier entry, and an
+  activity older than every entry has none, so a later calibration is never applied
+  backwards. Resolution reports the source entry IDs for audit. Only Settings edits the
+  history: cockpit thresholds are prefilled from it but stay per session. Changes emit
+  ThresholdsChanged with the sport and first affected date.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
+  ThresholdsChanged
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
-  DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository
+  DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry
+  RemoveThresholdEntry
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository
 
 ## Do not
 

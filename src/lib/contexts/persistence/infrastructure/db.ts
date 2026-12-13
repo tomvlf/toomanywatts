@@ -12,6 +12,7 @@ import type { ChatRepository } from '../../ai-chat/domain/ports';
 import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
+	ThresholdHistoryRepository,
 	WellnessRepository
 } from '../../analysis/domain/ports';
 import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
@@ -53,6 +54,7 @@ export interface Schema extends DBSchema {
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string } };
 	'analysis.segments': Row<StoredSegment>;
 	'analysis.heatmap': Row<StoredHeatmap>;
+	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'outdoor.tracks': Row<StoredTrack>;
 	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;

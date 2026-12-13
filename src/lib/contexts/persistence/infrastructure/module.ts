@@ -6,6 +6,7 @@ import { rideSessionRepository } from './repositories/ride-session.idb';
 import {
 	recordingCoverageRepository,
 	sessionEffortWriter,
+	thresholdHistoryRepository,
 	wellnessRepository
 } from './repositories/athlete-inputs.idb';
 import { climbRepository, segmentRepository } from './repositories/terrain.idb';
@@ -19,7 +20,8 @@ export function register(container: Container): void {
 	container.bindAthleteInputRepositories({
 		wellness: wellnessRepository(),
 		coverage: recordingCoverageRepository(),
-		effort: sessionEffortWriter()
+		effort: sessionEffortWriter(),
+		thresholds: thresholdHistoryRepository()
 	});
 	container.bindTerrainRepositories({
 		climbs: climbRepository(),

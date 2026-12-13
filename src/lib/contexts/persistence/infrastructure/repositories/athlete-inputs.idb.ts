@@ -3,6 +3,7 @@ import { ok } from '$lib/shared-kernel/types';
 import type {
 	RecordingCoverageRepository,
 	SessionEffortWriter,
+	ThresholdHistoryRepository,
 	WellnessRepository
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
@@ -24,6 +25,46 @@ export function wellnessRepository(): WellnessRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Saving the wellness check-in', error);
+			}
+		}
+	};
+}
+
+/** Store dated threshold calibrations; a same-sport, same-date save replaces the entry. */
+export function thresholdHistoryRepository(): ThresholdHistoryRepository {
+	return {
+		list: () => withTrainingDB((db) => db.getAll('analysis.thresholds')),
+		get: (id) => withTrainingDB((db) => db.get('analysis.thresholds', id)),
+		async save(entry) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.thresholds', entry)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Saving the threshold entry', error);
+			}
+		},
+		async remove(id) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.thresholds', 'readwrite');
+						const update = async () => {
+							if (!(await tx.store.getKey(id))) return ok(false);
+							await tx.store.delete(id);
+							return ok(true);
+						};
+						const [result] = await Promise.all([
+							update().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Removing the threshold entry', error);
 			}
 		}
 	};

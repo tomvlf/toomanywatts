@@ -38,11 +38,32 @@
 		status = $state('');
 	let disposed = false;
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
+	// Prefill from the Settings thresholds in effect today; edits here apply to this session only.
+	let prefilled = $state(false);
 	$effect(() => {
-		if (selected.ok) {
-			threshold = '';
-			hr = command = target = undefined;
-		}
+		if (!selected.ok) return;
+		const descriptor = selected.value;
+		threshold = '';
+		hr = command = target = undefined;
+		prefilled = false;
+		void application()
+			.then((app) => app.readCurrentThresholds(descriptor.id))
+			.then((current) => {
+				// A later sport change or typed value wins over a slow read.
+				if (!current.ok || sport !== descriptor.id || threshold || hr !== undefined) return;
+				const { ftp, paceSeconds, hr: heart } = current.value.thresholds;
+				const primary = descriptor.unit === 'pace' ? paceSeconds : ftp;
+				if (primary !== undefined) {
+					// Round before splitting so 269.6 s reads 4:30, never 4:60.
+					const whole = Math.round(primary);
+					threshold =
+						descriptor.unit === 'pace'
+							? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+							: String(primary);
+				}
+				if (heart !== undefined && descriptor.outdoorSensors.includes('hr')) hr = heart;
+				prefilled = primary !== undefined || hr !== undefined;
+			});
 	});
 	// The map redraws once per reading tick; displayPath keeps the line under 600 points.
 	let mapPath = $derived.by(() => {
@@ -263,6 +284,10 @@
 				{/if}
 				<h2>Optional load thresholds</h2>
 				<p>Use measured values for this sport. Leave unknown thresholds blank.</p>
+				{#if prefilled}<p>
+						Filled in from your thresholds in <a href={resolve('/settings')}>Settings</a>. Changes
+						here apply to this session only.
+					</p>{/if}
 				<div class="training-fields">
 					<label>
 						{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
