@@ -2,6 +2,8 @@
 import { readCoachingAdaptationEvidence } from './application/queries/coaching-adaptation';
 import { readCoachingPlanningHistory } from './application/queries/coaching-planning-history';
 import { readRecordingForCoaching } from './application/queries/recording-review';
+import { readClimbs } from './application/queries/climbs';
+import { readSegmentHistory, readSegments } from './application/queries/segments';
 
 export type AnalysisRecordingQueries = Readonly<{
 	readRecordingForCoaching: typeof readRecordingForCoaching;
@@ -9,9 +11,17 @@ export type AnalysisRecordingQueries = Readonly<{
 	readCoachingPlanningHistory: typeof readCoachingPlanningHistory;
 }>;
 
+/** Read-only terrain projections for AI and Coaching; they never mutate plans or rides. */
+export type AnalysisTerrainQueries = Readonly<{
+	readClimbs: typeof readClimbs;
+	readSegments: typeof readSegments;
+	readSegmentHistory: typeof readSegmentHistory;
+}>;
+
 type AnalysisRegistrar = Readonly<{
 	/** Analysis needs permission to publish projections, not access to the rest of the container. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
+	bindAnalysisTerrainQueries(queries: AnalysisTerrainQueries): void;
 }>;
 
 /** Publish read-only query factories. Composition supplies storage and the Coaching adapter. */
@@ -21,4 +31,5 @@ export function register(container: AnalysisRegistrar): void {
 		readCoachingAdaptationEvidence,
 		readCoachingPlanningHistory
 	});
+	container.bindAnalysisTerrainQueries({ readClimbs, readSegments, readSegmentHistory });
 }

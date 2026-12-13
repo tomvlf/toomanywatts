@@ -50,8 +50,7 @@ it('upserts segment rows with their history in one write each', async () => {
 			id: 'seg-1',
 			points: [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }],
 			lengthM: 111,
-			timesRidden: 1,
-			bestEfforts: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
+			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
 		})
 	).toEqual({ ok: true, value: undefined });
 	expect(
@@ -59,14 +58,12 @@ it('upserts segment rows with their history in one write each', async () => {
 			id: 'seg-1',
 			points: [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }],
 			lengthM: 111,
-			timesRidden: 2,
-			bestEfforts: [{ trackId: 'track-2', startedAt: 20, elapsedMs: 55_000 }]
+			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
 		})
 	).toEqual({ ok: true, value: undefined });
 	expect(await segments.list()).toHaveLength(1);
 	expect(await segments.get('seg-1')).toMatchObject({
-		timesRidden: 2,
-		bestEfforts: [{ trackId: 'track-2', elapsedMs: 55_000 }]
+		rides: [{ trackId: 'track-1', elapsedMs: 60_000 }]
 	});
 	// A missing ID is undefined, not an error and not a stand-in row.
 	expect(await segments.get('seg-none')).toBeUndefined();

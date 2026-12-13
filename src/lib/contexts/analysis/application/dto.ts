@@ -3,6 +3,10 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
 export type { Heatmap } from '../domain/terrain/analyze';
+export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
+export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
+export type { ClimbFilter } from './queries/climbs';
+export type { SegmentSummary } from './queries/segments';
 export type {
 	Observation,
 	PerformanceInput,

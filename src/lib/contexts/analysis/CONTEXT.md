@@ -22,10 +22,17 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
   hysteresis turning points, small-dip merging and lead-in/run-out trimming before the
   verdict. Every climb carries its length, rise, average grade, steepest 100 m/500 m/1 km
-  windows with positions, FIETS index and Strava-style category. Spans without altitude
+  stretches with positions, FIETS index and Strava-style category. Spans without altitude
   yield no climbs and that is not an error; nothing is interpolated across a missing
-  reading, and a candidate matches a previously seen segment only when it covers at least
-  90% of it within 30 m, so crossings and partial overlaps never match.
+  reading. A candidate matches a previously seen segment only when it covers at least
+  90% of it within 30 m, so crossings and partial overlaps never match. Unmatched spans
+  of at least 300 m register as new segments; each segment keeps one ride entry per
+  saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
+  segment counts as ridden but carries no time, because it was not a completion of it.
+- AnalyzeTrackTerrain runs off the ride path in the terrain worker when a track is
+  saved, replacing that track's climb rows and extending the segment ledger; stored
+  results back the read-only climb, segment, history and CSV projections exposed to
+  the pages, AI and Coaching alike.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -57,7 +64,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-- Use cases (including planned): ComputePerformance AnalyzeTerrain RecordWellnessCheckIn
+- Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
   DeclareRecordingCoverage RateSessionEffort
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository
 

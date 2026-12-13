@@ -5,7 +5,7 @@ import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
 
 export type RecordingRepository = Reader<Recording>;
-export type { StoredClimb, StoredSegment, SegmentEffort } from './terrain/rows';
+export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
