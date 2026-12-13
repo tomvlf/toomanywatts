@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
+	import { stepDuration, workoutLength } from '$lib/contexts/workouts/ui/duration';
 	// Reopen by library ID, not list position. The chat link references this ID, not the intervals.
 	let id = $derived(page.params.id ?? '');
 </script>
@@ -12,10 +13,10 @@
 {:then result}
 	{#if result.ok}
 		<h1>{result.value.name}</h1>
-		<p>{result.value.sportLabel} / {result.value.minutes} min</p>
+		<p>{result.value.sportLabel} / {workoutLength(result.value.minutes)}</p>
 		<ol>
 			{#each result.value.steps as step, i (i)}<li>
-					{step.minutes} min at {result.value.targets[i]}
+					{stepDuration(step.minutes)} at {result.value.targets[i]}
 				</li>{/each}
 		</ol>
 		<a href={resolve(`/chat#workoutId=${encodeURIComponent(id)}`)}>Ask about this workout</a>

@@ -54,7 +54,8 @@ export function describeWorkout(workout: Workout, registry: SportRegistry = SPOR
 	function label(step: WorkoutStep) {
 		if (!sport.ok) return '--';
 		if (step.percent !== undefined && !step.target && Number.isFinite(step.percent))
-			return `${step.percent}% of threshold ${sport.value.unit === 'watts' ? 'power' : 'speed'}`;
+			// Ramps expand to fractions like 51.5625%; the label rounds to 0.1%, the step stays exact.
+			return `${Math.round(step.percent * 10) / 10}% of threshold ${sport.value.unit === 'watts' ? 'power' : 'speed'}`;
 		if (!step.target || !validateStep(step, sport.value).ok) return '--';
 		const { target } = step;
 		switch (target.kind) {

@@ -128,7 +128,9 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	await expect(page.getByRole('region', { name: 'Target profile' })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
 
-	const target = page.getByRole('button', { name: 'Target' });
+	const target = page
+		.getByRole('region', { name: 'Target profile' })
+		.getByRole('button', { name: 'Target' });
 	await expect(target).toHaveAttribute('aria-pressed', 'true');
 	await target.click();
 	await expect(target).toHaveAttribute('aria-pressed', 'false');
@@ -138,7 +140,21 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	const load = page.getByRole('region', { name: 'Training load' });
 	await expect(load.getByText('TSS at threshold')).toBeVisible();
 	await expect(load.getByText('Intensity factor')).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Steps' })).toContainText(/min at/);
+	// The chart's data table: same segments, sortable, zones named rather than coloured.
+	const steps = page.getByRole('table', { name: /Workout steps/ });
+	await expect(steps.getByRole('row').nth(1)).toContainText(/\d+:\d{2}.*Z\d \w/);
+	await steps.getByRole('button', { name: 'Target' }).click();
+	await expect(steps.getByRole('columnheader', { name: 'Target' })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
+	// The readout works from the keyboard as a slider over the workout's time.
+	const chart = page.getByRole('slider', { name: /target profile/ });
+	await chart.focus();
+	await chart.press('ArrowRight');
+	await expect(chart).toHaveAttribute('aria-valuetext', /^0:00 · .+ · Z\d$/);
+	await chart.press('End');
+	await expect(chart).not.toHaveAttribute('aria-valuenow', '0');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -155,12 +171,10 @@ test('cached workouts still render when the library chunks are unreachable', asy
 	await page.reload();
 	await expect(page.getByRole('heading', { name: name.trim() })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Steps' })).toContainText(/min at/);
+	await expect(page.getByRole('table', { name: /Workout steps/ })).toContainText(/Z\d \w/);
 
 	await page.goto('/workouts');
-	await expect(
-		page.getByText("Calibrated workouts aren't on this device yet")
-	).toBeVisible();
+	await expect(page.getByText("Calibrated workouts aren't on this device yet")).toBeVisible();
 	await expect(page.locator('.count')).toContainText(/workouts? match/);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
@@ -186,9 +200,6 @@ test('workouts pages stay within their 200 KB gzip payload budget', async ({ pag
 	await expect(page.locator('canvas').first()).toBeVisible();
 
 	const gzip = await import('node:zlib').then((z) => z.gzipSync);
-	const total = bodies.reduce(
-		(sum, body) => sum + gzip(body).length,
-		0
-	);
+	const total = bodies.reduce((sum, body) => sum + gzip(body).length, 0);
 	expect(total).toBeLessThan(200_000);
 });
