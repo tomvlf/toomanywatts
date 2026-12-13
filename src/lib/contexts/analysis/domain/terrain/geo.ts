@@ -13,11 +13,16 @@ export function haversineMetres(a: LatLng, b: LatLng): number {
 	return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Local flat-earth metre offsets of a point relative to a segment start. */
-function planarOffsets(p: LatLng, a: LatLng, latRad: number) {
+const RADIANS = Math.PI / 180;
+
+/**
+ * Local flat-earth metre offsets of a point relative to a segment start. Only longitude
+ * shrinks with latitude: a degree of latitude spans the same distance everywhere.
+ */
+function planarOffsets(p: LatLng, a: LatLng, lngScale: number) {
 	return {
-		x: (p.lng - a.lng) * latRad * EARTH_RADIUS_M,
-		y: (p.lat - a.lat) * latRad * EARTH_RADIUS_M
+		x: (p.lng - a.lng) * lngScale * RADIANS * EARTH_RADIUS_M,
+		y: (p.lat - a.lat) * RADIANS * EARTH_RADIUS_M
 	};
 }
 
@@ -26,9 +31,9 @@ function planarOffsets(p: LatLng, a: LatLng, latRad: number) {
  * approximation is exact enough for the few metres between ~1 Hz fixes.
  */
 export function pointToSegmentMetres(p: LatLng, a: LatLng, b: LatLng): number {
-	const latRad = Math.cos((a.lat * Math.PI) / 180) * (Math.PI / 180);
-	const seg = planarOffsets(b, a, latRad);
-	const point = planarOffsets(p, a, latRad);
+	const lngScale = Math.cos(a.lat * RADIANS);
+	const seg = planarOffsets(b, a, lngScale);
+	const point = planarOffsets(p, a, lngScale);
 	const lengthSq = seg.x * seg.x + seg.y * seg.y;
 	if (lengthSq === 0) return haversineMetres(p, a);
 	const t = Math.max(0, Math.min(1, (point.x * seg.x + point.y * seg.y) / lengthSq));
@@ -47,7 +52,7 @@ export function pointToPolylineMetres(point: LatLng, polyline: readonly LatLng[]
 }
 
 /** Metres per degree of latitude: the planar scale `pointToSegmentMetres` measures with. */
-const METRES_PER_DEGREE = (Math.PI / 180) * EARTH_RADIUS_M;
+const METRES_PER_DEGREE = RADIANS * EARTH_RADIUS_M;
 /** Margin over the planar bound, covering the haversine path of zero-length legs. */
 const INDEX_SAFETY = 1.01;
 /** A leg spanning more grid cells than this is checked for every point instead. */
@@ -74,22 +79,23 @@ export function indexPath(polyline: readonly LatLng[], reachM: number): PathInde
 	if (polyline.length === 1) legs.push([polyline[0], polyline[0]]);
 	for (let i = 1; i < polyline.length; i++) legs.push([polyline[i - 1], polyline[i]]);
 	const cellLat = Math.max(reachM, 1) / METRES_PER_DEGREE;
-	const reference = polyline.length ? Math.cos((polyline[0].lat * Math.PI) / 180) : 1;
+	const reference = polyline.length ? Math.cos(polyline[0].lat * RADIANS) : 1;
 	const cellLng = cellLat / Math.max(reference, 0.01);
 	const cells = new Map<number, number[]>();
 	/** Legs near a pole or spanning a huge area: checked against every point. */
 	const everywhere: number[] = [];
 	const key = (x: number, y: number) => x * 4_194_304 + y;
 	legs.forEach(([a, b], index) => {
-		// `pointToSegmentMetres` scales both offsets by the cosine of the leg start's latitude,
-		// so a point within reach can be up to reach / cos degrees away on either axis.
-		const cos = Math.cos((a.lat * Math.PI) / 180);
+		// `pointToSegmentMetres` scales only longitude by the cosine of the leg start's
+		// latitude, so a point within reach is at most reach / METRES_PER_DEGREE degrees of
+		// latitude away and reach / cos times that in longitude.
+		const cos = Math.cos(a.lat * RADIANS);
 		if (cos < 1e-3) {
 			everywhere.push(index);
 			return;
 		}
-		const dLat = (reachM * INDEX_SAFETY) / (METRES_PER_DEGREE * cos);
-		const dLng = dLat;
+		const dLat = (reachM * INDEX_SAFETY) / METRES_PER_DEGREE;
+		const dLng = dLat / cos;
 		const x0 = Math.floor((Math.min(a.lng, b.lng) - dLng) / cellLng);
 		const x1 = Math.floor((Math.max(a.lng, b.lng) + dLng) / cellLng);
 		const y0 = Math.floor((Math.min(a.lat, b.lat) - dLat) / cellLat);
