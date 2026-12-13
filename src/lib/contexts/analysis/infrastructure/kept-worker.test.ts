@@ -82,7 +82,7 @@ it('fails every pending request when the worker crashes, then starts a new one',
 	const kept = keptWorker<number>({ ...options, spawn });
 	kept.ensure();
 	const pending = [kept.ask('no answer'), kept.ask('none either')];
-	spawned[0].worker.onerror?.(new ErrorEvent('error'));
+	spawned[0].worker.onerror?.(new Event('error') as ErrorEvent);
 	expect(await Promise.all(pending)).toEqual([
 		err('The test worker failed.'),
 		err('The test worker failed.')

@@ -98,7 +98,7 @@ it('starts over from storage after a crash instead of trusting a partial set', a
 	await compute({ kind: 'analyze', points });
 	// The worker dies while it analyzes the next track.
 	spawned[0].worker.postMessage = () =>
-		queueMicrotask(() => spawned[0].worker.onerror?.(new ErrorEvent('error')));
+		queueMicrotask(() => spawned[0].worker.onerror?.(new Event('error') as ErrorEvent));
 	expect(await compute({ kind: 'analyze', points })).toEqual({
 		ok: false,
 		error: 'The terrain worker failed.'
