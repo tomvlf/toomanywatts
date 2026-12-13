@@ -161,7 +161,10 @@ test('the calibrated library works offline without having been opened online', a
 	await page.goto('/library');
 	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
 	await expect(catalog.getByText(/workouts match/)).toBeVisible();
-	const first = catalog.getByRole('listitem').first().getByRole('link');
+	const first = catalog
+		.getByRole('link')
+		.filter({ hasText: /\d+\s*TSS/ })
+		.first();
 	await expect(first).toContainText(/\d+\s*TSS/);
 	// A category chunk also loads offline: the detail page shows the workout and its steps.
 	await first.click();

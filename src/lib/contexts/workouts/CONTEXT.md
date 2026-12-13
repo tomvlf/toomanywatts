@@ -53,6 +53,10 @@ publishes `WorkoutAdded` only after verifying the stored row.
   compact block tiles (`WorkoutTile`) in the catalog list. The catalog's filters sit in one
   customize drawer (`ui/catalog-filters.ts` summarises them for the opener); an unfiltered sport
   with no workouts gets an explicit empty state pointing to the editor, never a blank list.
+- The `/library` page follows the reference-style library layout: a persistent desktop filter
+  rail, collapsed mobile filter disclosure, local workouts first and card profiles loaded lazily.
+  Its card lookup never calls `GetWorkout` for an unselected library row, because opening and
+  appending library workouts is a detail action rather than a list-side read.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not
