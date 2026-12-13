@@ -8,6 +8,7 @@ declare global {
 		// interface PageData {}
 		interface PageState {
 			plannedSession?: { planId: string; plannedSessionId: string };
+			workoutId?: string;
 		}
 		// interface Platform {}
 	}

@@ -42,8 +42,8 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 	await page.reload();
 	await expect(page.getByText('Run / 13 min')).toBeVisible();
 	await expect(page.getByRole('listitem')).toHaveText([
-		'10 min at 4:30–5:00 min/km',
-		'3 min at 115–130 bpm'
+		/10 min.*4:30–5:00 min\/km/,
+		/3 min.*115–130 bpm/
 	]);
 });
 
@@ -52,7 +52,6 @@ test('library lists calibrated workouts with difficulty and training stress', as
 	await page.goto('/library');
 	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
 	await expect(catalog.getByText(/workouts match/)).toBeVisible();
-	await catalog.locator('summary').click();
 	await catalog.getByLabel('Difficulty').selectOption('hard');
 	await catalog.getByLabel('Longest').selectOption('60');
 	const first = catalog.getByRole('listitem').first().getByRole('link');

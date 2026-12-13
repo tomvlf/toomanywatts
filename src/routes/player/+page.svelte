@@ -27,6 +27,7 @@
 	const tiles = basemapTiles();
 
 	let link = $derived(page.state.plannedSession);
+	let workoutLink = $derived(page.state.workoutId);
 	let prescription = $state.raw<CoachDecision['session']>(null);
 	let checkingPlan = $state(false);
 	let planError = $state('');
@@ -55,6 +56,14 @@
 		if (confirmDiscard) keepButton?.focus();
 	});
 	let disposed = false;
+	$effect(() => {
+		if (!workoutLink) return;
+		void application()
+			.then((app) => app.get(workoutLink))
+			.then((result) => {
+				if (result.ok) sport = sportId(result.value.sport);
+			});
+	});
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
 	// Prefill from the Settings thresholds in effect today; edits here apply to this session only.
 	let prefilled = $state(false);

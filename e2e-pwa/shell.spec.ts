@@ -161,16 +161,14 @@ test('the calibrated library works offline without having been opened online', a
 	await page.goto('/library');
 	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
 	await expect(catalog.getByText(/workouts match/)).toBeVisible();
-	const first = catalog
-		.getByRole('link')
-		.filter({ hasText: /\d+\s*TSS/ })
-		.first();
+	const first = catalog.getByRole('listitem').first().getByRole('link');
 	await expect(first).toContainText(/\d+\s*TSS/);
 	// A category chunk also loads offline: the detail page shows the workout and its steps.
 	await first.click();
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	// Durations read as people say them, never as raw floats like 0.3333333333333333 min.
-	const firstStep = page.getByRole('main').getByRole('listitem').first();
-	await expect(firstStep).toContainText(/^\s*\d+ (min|s)( \d+ s)? at /);
+	// The reference-style structure keeps readable duration/target text; no raw floats leak in.
+	const firstStep = page.getByRole('main').locator('.structure li').first();
+	await expect(firstStep).toContainText(/\d+:\d{2}/);
+	await expect(firstStep).toContainText(/%|W|bpm|min\/km/);
 	await expect(page.getByRole('main')).not.toContainText(/\d\.\d{4,}/);
 });
