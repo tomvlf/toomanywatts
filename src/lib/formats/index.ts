@@ -5,6 +5,7 @@ import { zwoToSwf } from './zwo-swf';
 import { parseFit, encodeFit } from './fit';
 import { parseGpx, buildGpx } from './gpx';
 import { unzipEntries, zipEntries, readZip, writeZip } from './zip';
+import { parseActivitiesCsv, readStravaZip, decodeStravaFile } from './strava';
 
 export { parseZwo } from './zwo';
 export {
@@ -30,6 +31,14 @@ export {
 } from './fit';
 export { parseGpx, buildGpx, type RouteDraft, type RoutePoint } from './gpx';
 export { unzipEntries, zipEntries, readZip, writeZip } from './zip';
+export {
+	parseActivitiesCsv,
+	readStravaZip,
+	decodeStravaFile,
+	type StravaActivityRow,
+	type StravaActivityFile,
+	type StravaArchiveEntry
+} from './strava';
 export { FORMAT_LIMITS } from './limits';
 
 export const Formats = Object.freeze({
@@ -44,5 +53,8 @@ export const Formats = Object.freeze({
 	unzipEntries,
 	zipEntries,
 	readZip,
-	writeZip
+	writeZip,
+	parseActivitiesCsv,
+	readStravaZip,
+	decodeStravaFile
 });
