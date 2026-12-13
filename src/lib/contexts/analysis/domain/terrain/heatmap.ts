@@ -39,7 +39,7 @@ export type HeatmapResult = Readonly<{
 }>;
 
 /** Mirrors the terrain analysis ceiling: one heatmap aggregates at most this many fixes. */
-export const MAX_HEATMAP_POINTS = 200_000;
+export const MAX_HEATMAP_POINTS = 5_000_000;
 
 /** A sport and cell size identify one heatmap selection; the input hash completes the cache key. */
 export type HeatmapSelection = Readonly<{ sport: SportId; resolution: HeatmapResolution }>;

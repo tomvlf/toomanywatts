@@ -57,7 +57,7 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 		new TextEncoder().encode(xml).length > FORMAT_LIMITS.inputBytes ||
 		/<!DOCTYPE|<!ENTITY/i.test(xml)
 	)
-		return err('GPX exceeds 16 MiB or contains unsupported XML declarations.');
+		return err('GPX exceeds 256 MiB or contains unsupported XML declarations.');
 	try {
 		const document = new DOMParser({ onError: onErrorStopParsing }).parseFromString(
 			xml,
@@ -78,7 +78,7 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 			count > FORMAT_LIMITS.points ||
 			sourcePoints.some((segment) => segment.length < 2)
 		)
-			return err('GPX needs at least two points per segment and at most 200000 points.');
+			return err('GPX needs at least two points per segment and at most 5000000 points.');
 		for (const segment of sourcePoints) {
 			for (const point of segment) {
 				const lat = number(point.getAttribute('lat'));
@@ -163,7 +163,7 @@ export function buildGpx(route: RouteDraft): string {
 		route.segments.some((segment) => segment.length < 2) ||
 		route.segments.reduce((count, segment) => count + segment.length, 0) > FORMAT_LIMITS.points
 	)
-		throw new RangeError('GPX needs 2 to 200000 points in nonempty segments.');
+		throw new RangeError('GPX needs 2 to 5000000 points in nonempty segments.');
 	for (const segment of route.segments) {
 		parts.push('<trkseg>');
 		for (const point of segment) {
@@ -186,6 +186,6 @@ export function buildGpx(route: RouteDraft): string {
 	parts.push('</trk></gpx>');
 	const xml = parts.join('');
 	if (new TextEncoder().encode(xml).length > FORMAT_LIMITS.inputBytes)
-		throw new RangeError('GPX exceeds the 16 MiB limit.');
+		throw new RangeError('GPX exceeds the 256 MiB limit.');
 	return xml;
 }

@@ -127,7 +127,7 @@ export function browserBackupStore({
 			}
 			try {
 				// Bound the file allocation here; the worker independently caps decompressed bytes.
-				if (file.size > backupSizeLimit) return err('Backup file exceeds the 64 MiB size limit.');
+				if (file.size > backupSizeLimit) return err('Backup file exceeds the 1 GiB size limit.');
 				const data = await decode(new Uint8Array(await file.arrayBuffer()));
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {

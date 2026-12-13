@@ -71,7 +71,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   fixes and averages only measured speeds; unmeasured stays null. An empty track
   set is an honest empty heatmap, not an error, and a sport without GPS has none.
   The terrain worker aggregates streamed fix batches and never holds the point
-  stream; at most 200,000 fixes are counted and a capped pass reports itself, never
+  stream; at most 5,000,000 fixes are counted and a capped pass reports itself, never
   poses as complete. Cached per sport and resolution behind GetHeatmap and
   RebuildHeatmap, an entry is superseded when the track ids or point counts it was
   built from change. The heatmap page renders the cells with a lazy Leaflet.heat

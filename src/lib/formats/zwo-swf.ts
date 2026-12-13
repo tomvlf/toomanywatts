@@ -16,7 +16,7 @@ export type XmlParse = (xml: string) => XmlElement | null;
 
 export type ZwoConversion = Readonly<{ workout: SwfWorkout; tags: readonly string[] }>;
 
-const MAX_BYTES = 262144;
+const MAX_BYTES = 4_194_304;
 
 /** Parse identically in the browser and the Node build script; malformed XML throws. */
 const xmlParse: XmlParse = (xml) =>

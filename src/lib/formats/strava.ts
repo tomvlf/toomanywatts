@@ -145,14 +145,14 @@ export function parseActivitiesCsv(
 /** Inflate one gzip member in bounded 1 KiB steps, like the ZIP codec's own inflation. */
 function gunzipBounded(input: Uint8Array): Result<Uint8Array> {
 	if (input.byteLength > FORMAT_LIMITS.entryBytes)
-		return err('The file exceeds the 16 MiB entry limit.');
+		return err('The file exceeds the 256 MiB entry limit.');
 	try {
 		const chunks: Uint8Array[] = [];
 		let length = 0;
 		const gunzip = new Gunzip((chunk) => {
 			length += chunk.length;
 			if (length > FORMAT_LIMITS.entryBytes)
-				throw new Error('The expanded file exceeds the 16 MiB entry limit.');
+				throw new Error('The expanded file exceeds the 256 MiB entry limit.');
 			chunks.push(chunk);
 		});
 		for (let offset = 0; offset < input.length; offset += 1024)

@@ -85,7 +85,7 @@ export function parseFit(
 	if (!(input instanceof Uint8Array))
 		return collectBytes(input).then((result) => (result.ok ? parseFit(result.value) : result));
 	if (input.byteLength > FORMAT_LIMITS.inputBytes)
-		return err('FIT exceeds the 16 MiB input limit.');
+		return err('FIT exceeds the 256 MiB input limit.');
 	try {
 		let result: Result<ParsedActivity> = err('FIT decoder did not return an activity.');
 		new FitParser({
@@ -188,7 +188,7 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 		const bytes = encoder.close();
 		return bytes.length <= FORMAT_LIMITS.inputBytes
 			? ok(bytes)
-			: err('Encoded FIT exceeds the 16 MiB limit.');
+			: err('Encoded FIT exceeds the 256 MiB limit.');
 	} catch (error) {
 		return err(`FIT export failed: ${error instanceof Error ? error.message : String(error)}`);
 	}
