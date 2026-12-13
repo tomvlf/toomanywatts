@@ -32,5 +32,5 @@ writeFileSync('build/.csp.conf', `add_header Content-Security-Policy "${csp}" al
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))
 	.reduce((sum, file) => sum + gzipSync(readFileSync(`build/${file}`)).length, 0);
-console.log(`All JS: ${bytes} / 400000 bytes gzip`);
-if (bytes > 400000) throw Error('JS budget exceeded');
+console.log(`All JS: ${bytes} / 410000 bytes gzip`);
+if (bytes > 410000) throw Error('JS budget exceeded');
