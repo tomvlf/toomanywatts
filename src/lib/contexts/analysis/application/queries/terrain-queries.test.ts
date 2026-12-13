@@ -108,6 +108,7 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 	const rows = [
 		{
 			...climb('a', 'track-1'),
+			segmentId: 'seg-a',
 			lengthM: 800,
 			gain: 40,
 			avgGrade: 5,
@@ -148,6 +149,7 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 it('returns climb detail context and capped overview map points', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
+		segmentId: 'seg-a',
 		polyline: [{ lat: 51, lng: 4 }, { lat: 51.002, lng: 4.002 }]
 	};
 	const climbs = memoryClimbRepository([row]);
@@ -169,9 +171,30 @@ it('returns climb detail context and capped overview map points', async () => {
 	expect(map.ok && map.value.capped).toBe(false);
 });
 
+it('reads many stored climbs without geometry matching or scanning segment points', async () => {
+	const rows = Array.from({ length: 500 }, (_, index) =>
+		climb(`climb-${index}`, `track-${index % 10}`)
+	);
+	const repo = memoryClimbRepository(rows);
+	const segments = memorySegmentRepository(
+		Array.from({ length: 500 }, (_, index) => ({
+			id: `segment-${index}`,
+			points: [{ lat: 51, lng: 4 }],
+			lengthM: 500,
+			rides: []
+		}))
+	);
+	const query = getClimbs({ climbs: repo, segments, tracks: memoryTrackRepository() });
+	const result = await query();
+	expect(result.ok).toBe(true);
+	expect(result.ok && result.value).toHaveLength(500);
+	expect(result.ok && result.value[0]?.timesClimbed).toBe(1);
+});
+
 it('aggregates attempt power, speed, HR and VAM while preserving null measurements', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
+		segmentId: 'seg-a',
 		startIdx: 0,
 		endIdx: 2,
 		lengthM: 500,

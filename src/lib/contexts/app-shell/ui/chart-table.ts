@@ -9,7 +9,7 @@ export type ChartRow = Readonly<{ index: number; x: number; values: readonly (nu
 /** Column -1 is the x column; 0..n-1 are the series in label order. */
 export type ChartSort = Readonly<{ column: number; descending: boolean }>;
 
-/** uPlot's aligned data may hold typed arrays, so columns are read as array-likes. */
+/** Canvas chart data may hold typed arrays, so columns are read as array-likes. */
 export type ChartColumns = readonly ArrayLike<number | null | undefined>[];
 
 export function chartRows(data: ChartColumns): ChartRow[] {

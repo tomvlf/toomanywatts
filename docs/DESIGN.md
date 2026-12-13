@@ -194,7 +194,7 @@ color-only encoding creeps in.
   does. Make the hover readout reachable by arrow keys on the focused chart; no chart does that yet.
 - Give every canvas chart a text summary (`aria-label` or caption) stating its takeaway, plus the
   adjacent table.
-- Start bar and area magnitude axes at zero. Keep live charts on capped-window uPlot canvas, and
+- Start bar and area magnitude axes at zero. Keep live charts on capped-window Canvas 2D, and
   expose the current value as a text readout, updated no faster than once a second, not per sample.
 
 **Don't**

@@ -3,11 +3,11 @@
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
 	import { actualLineColor, targetLineColor, zoneFill, zoneLabels } from './viz/palette';
 	import { PROFILE_POINT_CAP, targetSeries } from './viz/profile-chart';
-	import type { ActualSeries, ChartVisibility } from './viz/uplot-config';
+	import type { ActualSeries, ChartVisibility } from './viz/chart-config';
 	import WorkoutProfileCanvas from './WorkoutProfileCanvas.svelte';
 
 	/**
-	 * Stepped target profile on a lazy uPlot canvas: translucent zone bands behind the line,
+	 * Stepped target profile on a dependency-free canvas: translucent zone bands behind the line,
 	 * sloped fills for ramps, a hover readout with time, target and zone, and an optional
 	 * measured overlay for the ride page. Points are LTTB-capped so long workouts stay under
 	 * the ride budget. The canvas is keyed on the profile and the legend toggles, so each

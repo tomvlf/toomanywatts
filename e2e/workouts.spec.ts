@@ -188,7 +188,7 @@ test('workouts pages stay within their 200 KB gzip payload budget', async ({ pag
 		const url = response.url();
 		if (
 			(url.endsWith('.js') || url.includes('/deps/')) &&
-			(url.includes('workouts') || url.includes('uplot'))
+			url.includes('workouts')
 		) {
 			try {
 				bodies.push((await response.body()) as Buffer);

@@ -6,8 +6,7 @@ import { expect, it, vi } from 'vitest';
  * The test pipeline externalizes the `svelte` runtime, so Node's export conditions resolve it
  * to the server entry while components compile for the client. These two mocks point the
  * runtime back at the real client build so components genuinely mount; the canvas itself is
- * covered by the workouts e2e suite, and uPlot (which needs a real 2D canvas context) is
- * replaced by a recorder asserting on the options and data it receives.
+ * covered by the workouts e2e suite, and the Canvas 2D chart is mounted as a real element.
  */
 vi.mock('svelte', async () => {
 	const { createRequire } = await import('node:module');

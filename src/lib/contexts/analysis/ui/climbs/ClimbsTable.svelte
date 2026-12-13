@@ -24,6 +24,14 @@
 
 	let sortKey = $state<SortKey>('distance');
 	let descending = $state(true);
+	const PAGE = 100;
+	let shown = $state(PAGE);
+
+	/** Reset the visible window when filters replace the climb list; never mount thousands of rows. */
+	$effect(() => {
+		void climbs;
+		shown = PAGE;
+	});
 
 	/** Category ranking keeps HC through Cat 4 ahead of uncategorized climbs. */
 	function categoryRank(category: ClimbSummaryDto['category']): number {
@@ -95,7 +103,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each rows as climb (climb.id)}
+				{#each rows.slice(0, shown) as climb (climb.id)}
 					<tr>
 						<td>
 							<a href={resolve('/climbs/[id]', { id: climb.id })}>{climb.name}</a>
@@ -123,6 +131,11 @@
 			</tbody>
 		</table>
 	</div>
+	{#if rows.length > shown}
+		<button type="button" class="more" onclick={() => (shown += PAGE)}>
+			Show {Math.min(PAGE, rows.length - shown)} more climbs
+		</button>
+	{/if}
 {:else}
 	<p>No climb results match. Clear or change the active filters.</p>
 {/if}
@@ -175,5 +188,9 @@
 		height: 1px;
 		overflow: hidden;
 		clip: rect(0 0 0 0);
+	}
+	.more {
+		margin-top: 1rem;
+		min-height: 48px;
 	}
 </style>

@@ -12,7 +12,7 @@
 	import { stepDuration } from '$lib/contexts/workouts/ui/duration';
 
 	/**
-	 * One workout: the prescribed target profile on a uPlot canvas, the steps as a table and
+	 * One workout: the prescribed target profile on a canvas chart, the steps as a table and
 	 * the calibrated metadata. Without a known FTP the ride axis stays % of threshold and
 	 * run paces invert (faster up); nothing is invented. Loading the page saves a library
 	 * workout locally, so it opens offline afterwards.

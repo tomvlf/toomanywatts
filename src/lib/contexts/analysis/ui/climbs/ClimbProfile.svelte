@@ -4,45 +4,42 @@
 	import type { TrackProfile } from '../../application/dto';
 	import { GRADE_CLASSES, categoryColor, km, metres, percent } from './palette';
 
-	type UPlot = import('uplot');
-	type UPlotClass = typeof import('uplot');
-	type UPlotData = import('uplot').AlignedData;
-
 	/**
-	 * Grade-coloured elevation profile on a uPlot canvas, with a hover readout and one
-	 * bracket per detected climb. uPlot loads as a lazy chunk and the profile is capped,
-	 * so low-power phones never pay for it up front.
+	 * Dependency-free canvas elevation profile. The 600-point DTO is already capped,
+	 * so redraw work stays small on low-power phones. Grade bands fill and stroke in
+	 * the climb palette; bracket overlays remain DOM labels while the canvas owns data.
 	 */
 	let {
 		profile,
 		selectedId = null,
-		label = 'Elevation profile'
-	}: { profile: TrackProfile; selectedId?: string | null; label?: string } =
-		$props();
+		label = 'Elevation profile',
+		height = 300,
+		theme = 'light'
+	}: {
+		profile: TrackProfile;
+		selectedId?: string | null;
+		label?: string;
+		height?: number;
+		theme?: 'light' | 'dark';
+	} = $props();
 
-	let container: HTMLDivElement;
-	let chart = $state<UPlot | undefined>();
-	/** Hover readout: distance, altitude and local grade of the fix under the cursor. */
+	let canvas: HTMLCanvasElement;
 	let hover = $state('');
+	let hoverIndex = $state(0);
 
-	/** The altitude of every profile point, filed into exactly one grade class. */
-	function seriesData(): (number | null)[][] {
-		const x: number[] = [];
-		const byClass: (number | null)[][] = GRADE_CLASSES.map(() => []);
-		for (const run of profile.runs) {
-			run.distM.forEach((distance, i) => {
-				const elevation = run.ele[i];
-				const grade =
-					i > 0 ? ((elevation - run.ele[i - 1]) / (distance - run.distM[i - 1])) * 100 : 0;
-				const inClass = GRADE_CLASSES.findIndex((band) => grade < band.max);
-				x.push(distance);
-				GRADE_CLASSES.forEach((_, k) => byClass[k].push(k === inClass ? elevation : null));
-			});
-		}
-		return [x, ...byClass];
-	}
+	type Point = Readonly<{ distanceM: number; elevationM: number; run: number }>;
+	const points = $derived.by(() => {
+		const flat: Point[] = [];
+		for (const [runIndex, run] of profile.runs.entries())
+			for (let i = 0; i < run.distM.length; i++)
+				flat.push({
+					distanceM: run.distM[i],
+					elevationM: run.ele[i],
+					run: runIndex
+				});
+		return flat;
+	});
 
-	/** Bracket overlays sit on the canvas, one per climb, coloured by its category. */
 	let brackets = $derived(
 		profile.climbs.map((climb) => ({
 			...climb,
@@ -52,92 +49,194 @@
 		}))
 	);
 
-	/** Grade of the hovered fix against its measured predecessor inside the same run. */
-	function localGrade(x: number, elevation: number) {
-		for (const run of profile.runs) {
-			const i = run.distM.indexOf(x);
-			if (i > 0) return ((elevation - run.ele[i - 1]) / (x - run.distM[i - 1])) * 100;
+	/** Find the local grade against the measured predecessor inside the same run. */
+	function localGrade(index: number): number {
+		const point = points[index];
+		if (!point) return 0;
+		for (let i = index - 1; i >= 0; i--) {
+			const previous = points[i];
+			if (previous.run !== point.run) break;
+			const distance = point.distanceM - previous.distanceM;
+			return distance > 0
+				? ((point.elevationM - previous.elevationM) / distance) * 100
+				: 0;
 		}
 		return 0;
 	}
 
+	/** Draw only the bounded measured runs, using Canvas 2D instead of a library overlay. */
+	function draw() {
+		if (!canvas) return;
+		const rect = canvas.getBoundingClientRect();
+		const width = Math.max(280, rect.width);
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		canvas.width = Math.round(width * dpr);
+		canvas.height = Math.round(height * dpr);
+		const context = canvas.getContext('2d');
+		if (!context) return;
+		context.setTransform(dpr, 0, 0, dpr, 0, 0);
+		context.clearRect(0, 0, width, height);
+
+		const left = 48;
+		const right = 14;
+		const top = 12;
+		const bottom = 38;
+		const plotWidth = Math.max(1, width - left - right);
+		const plotHeight = Math.max(1, height - top - bottom);
+		const elev = points.map((point) => point.elevationM);
+		const minElevation = elev.length ? Math.floor(Math.min(...elev) / 10) * 10 : 0;
+		const maxElevation = elev.length ? Math.ceil(Math.max(...elev) / 10) * 10 : 100;
+		const elevationSpan = Math.max(1, maxElevation - minElevation);
+		const distanceSpan = Math.max(1, profile.totalM);
+		const x = (distanceM: number) => left + (distanceM / distanceSpan) * plotWidth;
+		const y = (elevationM: number) =>
+			top + ((maxElevation - elevationM) / elevationSpan) * plotHeight;
+
+		const ink = theme === 'dark' ? '#dce6ef' : '#53687a';
+		const grid = theme === 'dark' ? '#304257' : '#d6e0eb';
+		context.font = '12px system-ui, sans-serif';
+		context.fillStyle = ink;
+		context.strokeStyle = grid;
+		context.lineWidth = 1;
+		for (let row = 0; row <= 4; row++) {
+			const yy = top + (row / 4) * plotHeight;
+			context.beginPath();
+			context.moveTo(left, yy);
+			context.lineTo(left + plotWidth, yy);
+			context.stroke();
+			const value = maxElevation - (row / 4) * elevationSpan;
+			context.fillText(`${Math.round(value)} m`, 2, yy + 4);
+		}
+		for (let column = 0; column <= 6; column++) {
+			const xx = left + (column / 6) * plotWidth;
+			context.beginPath();
+			context.moveTo(xx, top);
+			context.lineTo(xx, top + plotHeight);
+			context.stroke();
+			const kmValue = (column / 6) * (distanceSpan / 1000);
+			context.fillText(kmValue.toFixed(1), xx - 8, height - 14);
+		}
+
+		for (const run of profile.runs) {
+			if (run.distM.length < 2) continue;
+			for (let i = 1; i < run.distM.length; i++) {
+				const x0 = x(run.distM[i - 1]);
+				const x1 = x(run.distM[i]);
+				const y0 = y(run.ele[i - 1]);
+				const y1 = y(run.ele[i]);
+				const grade =
+					run.distM[i] > run.distM[i - 1]
+						? ((run.ele[i] - run.ele[i - 1]) /
+								(run.distM[i] - run.distM[i - 1])) *
+							100
+						: 0;
+				const band =
+					GRADE_CLASSES.find((entry) => Math.abs(grade) < entry.max) ?? GRADE_CLASSES.at(-1)!;
+				context.beginPath();
+				context.moveTo(x0, y0);
+				context.lineTo(x1, y1);
+				context.lineTo(x1, top + plotHeight);
+				context.lineTo(x0, top + plotHeight);
+				context.closePath();
+				context.globalAlpha = 0.72;
+				context.fillStyle = band.color;
+				context.fill();
+				context.globalAlpha = 1;
+				context.beginPath();
+				context.moveTo(x0, y0);
+				context.lineTo(x1, y1);
+				context.lineTo(x1, top + plotHeight);
+				context.strokeStyle = band.color;
+				context.lineWidth = 2;
+				context.stroke();
+			}
+		}
+
+		if (points[hoverIndex]) {
+			const point = points[hoverIndex];
+			const xx = x(point.distanceM);
+			context.beginPath();
+			context.moveTo(xx, top);
+			context.lineTo(xx, top + plotHeight);
+			context.strokeStyle = theme === 'dark' ? '#ffffff' : '#102952';
+			context.setLineDash([4, 4]);
+			context.stroke();
+			context.setLineDash([]);
+		}
+	}
+
+	function updateHoverFromIndex(index: number) {
+		const bounded = Math.max(0, Math.min(points.length - 1, index));
+		hoverIndex = bounded;
+		const point = points[bounded];
+		if (!point) {
+			hover = '';
+			return;
+		}
+		hover = `${km(point.distanceM)} · ${metres(point.elevationM)} · ${percent(localGrade(bounded))}`;
+		draw();
+	}
+
+	function pointerMove(event: PointerEvent) {
+		if (!points.length) return;
+		const rect = canvas.getBoundingClientRect();
+		const left = 48;
+		const plotWidth = Math.max(1, rect.width - left - 14);
+		const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - left) / plotWidth));
+		const distance = ratio * profile.totalM;
+		let nearest = 0;
+		let nearestDelta = Infinity;
+		for (let i = 0; i < points.length; i++) {
+			const delta = Math.abs(points[i].distanceM - distance);
+			if (delta < nearestDelta) {
+				nearest = i;
+				nearestDelta = delta;
+			}
+		}
+		updateHoverFromIndex(nearest);
+	}
+
+	function keydown(event: KeyboardEvent) {
+		if (!points.length) return;
+		if (event.key === 'ArrowLeft') updateHoverFromIndex(hoverIndex - 1);
+		else if (event.key === 'ArrowRight') updateHoverFromIndex(hoverIndex + 1);
+		else if (event.key === 'Home') updateHoverFromIndex(0);
+		else if (event.key === 'End') updateHoverFromIndex(points.length - 1);
+		else return;
+		event.preventDefault();
+	}
+
 	onMount(() => {
-		let disposed = false;
-		let plot: UPlot | undefined;
-		const resize = () => plot?.setSize({ width: container.clientWidth || 600, height: 220 });
-		window.addEventListener('resize', resize);
-		void (async () => {
-			// The published types use export=; the ESM build carries the class as its default.
-			const { default: UPlot } = (await import('uplot')) as unknown as {
-				default: UPlotClass;
-			};
-			if (disposed || !container.isConnected) return;
-			plot = new UPlot(
-				{
-					width: container.clientWidth || 600,
-					height: 220,
-					legend: { show: false },
-					cursor: { drag: { x: false, y: false } },
-					axes: [
-						{
-							label: 'km',
-							values: (_u: unknown, values: (number | undefined)[]) =>
-								values.map((v) => (v == null ? '' : (v / 1000).toFixed(1)))
-						},
-						{ label: 'm', size: 44 }
-					],
-					series: [
-						{},
-						...GRADE_CLASSES.map((band) => ({
-							label: band.label,
-							stroke: band.color,
-							width: 2,
-							spanGaps: false,
-							points: { show: false }
-						}))
-					],
-					hooks: {
-						setCursor: [
-							(u: UPlot) => {
-								const idx = u.cursor.idx;
-								if (idx == null) {
-									hover = '';
-									return;
-								}
-								const x = u.data[0][idx] as number;
-								const found =
-									u.data
-										.slice(1)
-										.map((values) => values[idx])
-										.find((value: number | null | undefined) => value != null) ?? null;
-								hover =
-									found == null
-										? km(x)
-										: `${km(x)} · ${metres(found)} · ${percent(localGrade(x, found))}`;
-							}
-						]
-					}
-				},
-				seriesData() as unknown as UPlotData,
-				container
-			);
-			chart = plot;
-		})();
-		return () => {
-			disposed = true;
-			window.removeEventListener('resize', resize);
-			plot?.destroy();
-		};
+		draw();
+		if (typeof ResizeObserver === 'undefined') return;
+		const observer = new ResizeObserver(draw);
+		observer.observe(canvas);
+		return () => observer.disconnect();
 	});
 
-	// A new selected track hands the chart a new profile without rebuilding it.
 	$effect(() => {
-		if (chart) chart.setData(seriesData() as unknown as UPlotData);
+		void profile;
+		void height;
+		void theme;
+		draw();
 	});
 </script>
 
 <div class="profile">
-	<div class="canvas" bind:this={container} role="img" aria-label={label}></div>
+	<canvas
+		bind:this={canvas}
+		class="canvas"
+		role="slider"
+		aria-label={label}
+		aria-valuemin={0}
+		aria-valuemax={profile.totalM}
+		aria-valuenow={points[hoverIndex]?.distanceM ?? 0}
+		aria-valuetext={hover || 'Before the first point'}
+		tabindex="0"
+		onpointermove={pointerMove}
+		onkeydown={keydown}
+		onpointerleave={() => (hover = '')}
+	></canvas>
 	{#each brackets as bracket (bracket.id)}
 		<span
 			class="bracket"
@@ -154,9 +253,7 @@
 </div>
 {#if hover}<p class="hover" role="status">{hover}</p>{/if}
 <p class="legend">
-	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">
-				·
-			</span>{/if}<span>
+	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">·</span>{/if}<span>
 			<span class="chip" style="background: {band.color}"></span>{band.label}
 		</span>{/each}
 </p>
@@ -164,9 +261,20 @@
 <style>
 	.profile {
 		position: relative;
+		overflow: hidden;
+		isolation: isolate;
 	}
 	.canvas {
+		display: block;
+		position: relative;
 		width: 100%;
+		height: var(--profile-height, 300px);
+		overflow: hidden;
+		outline: none;
+	}
+	.canvas:focus-visible {
+		outline: 3px solid #154fbf;
+		outline-offset: 2px;
 	}
 	.bracket {
 		position: absolute;

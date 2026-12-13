@@ -103,6 +103,8 @@ describe('AnalyzeTrackTerrain', () => {
 		const afterTwo = segments.rows();
 		expect(afterTwo).toHaveLength(1);
 		expect(afterTwo[0].rides).toHaveLength(2);
+		const repeatedClimb = climbs.rows().find((row) => row.trackId === 'track-2');
+		expect(repeatedClimb?.segmentId).toBe(afterTwo[0].id);
 		// Re-analyzing an already counted track changes nothing.
 		await analyze('track-1');
 		expect(segments.rows()[0].rides).toHaveLength(2);

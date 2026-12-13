@@ -76,7 +76,7 @@ The coaching context records its own provenance in
 
 ## Dependency licenses
 
-All 40 direct dependencies, checked against the npm registry (2026-12-12). Every one is
+All direct dependencies, checked against the npm registry (2026-12-12). Every one is
 permissive; nothing copyleft is bundled or built into the shipped app.
 
 | Package | Kind | License (SPDX) |
@@ -90,7 +90,6 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | leaflet | runtime | BSD-2-Clause |
 | leaflet.heat | runtime | BSD-2-Clause |
 | simpleheat | runtime (transitive, via leaflet.heat) | BSD-2-Clause |
-| uplot | runtime | MIT |
 | downsample-lttb | runtime | MIT |
 | zod | runtime | MIT |
 | @eslint/js | dev | MIT |

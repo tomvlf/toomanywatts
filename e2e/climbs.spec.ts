@@ -82,7 +82,6 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(row).toContainText('Cat 3');
 	await expect(page.locator('.tmw-climb-marker')).toHaveCount(1);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-
 	await page.getByRole('link', { name: 'Climb 1' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.getByLabel('Climb summary')).toContainText(/Distance\s*4\.9 km/);
@@ -131,7 +130,7 @@ test('climb route lazy chunks stay under the 200 KB gzip slice check', async ({ 
 	const bodies: Buffer[] = [];
 	page.on('response', async (response) => {
 		const url = response.url();
-		if (url.includes('climbs') || url.includes('uplot') || url.includes('leaflet')) {
+		if (url.includes('climbs') || url.includes('leaflet')) {
 			try {
 				bodies.push(await response.body());
 			} catch {

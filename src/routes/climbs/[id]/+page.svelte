@@ -56,6 +56,7 @@
 	);
 </script>
 
+<div class="climbs-detail-page">
 <a href={resolve('/climbs')}>Climbs</a>
 {#if detail === null}
 	<p role="status">Opening climb...</p>
@@ -64,6 +65,7 @@
 {:else if !detail.value}
 	<p role="alert">This climb is not on this device.</p>
 {:else}
+	<div class="detail-hero">
 	<h1>{detail.value.name}</h1>
 	<ClimbStatsStrip detail={detail.value} />
 
@@ -74,11 +76,13 @@
 				profile={detail.value.profile}
 				selectedId={detail.value.climb.id}
 				label="{detail.value.name} elevation profile"
+				theme="dark"
 			/>
 		{:else}
 			<p role="note">No measured altitude to draw a profile from. The climb has no elevation context.</p>
 		{/if}
 	</section>
+	</div>
 
 	<ClimbSteepestWindows climb={detail.value.climb} />
 	<ClimbDetailMap detail={detail.value} {tiles} />
@@ -96,3 +100,50 @@
 		{/if}
 	</section>
 {/if}
+</div>
+
+<style>
+	.detail-hero {
+		margin: 1.25rem 0 1.5rem;
+		padding: clamp(1rem, 3vw, 2rem);
+		border-radius: 1rem;
+		background: #071827;
+		color: #eef4fa;
+	}
+	.detail-hero h1 {
+		margin-bottom: 0.75rem;
+		color: white;
+	}
+	.detail-hero :global(.training-stats) {
+		border-block-color: #53687a;
+		color: #eef4fa;
+	}
+	.detail-hero :global(.training-stats dt) {
+		color: #b9c7d6;
+	}
+	.detail-hero :global(.training-stats dd) {
+		color: white;
+	}
+	.detail-hero section {
+		margin-top: 1.25rem;
+	}
+	.detail-hero :global(.profile) {
+		min-height: 300px;
+	}
+	.detail-hero :global(.canvas) {
+		min-height: 300px;
+	}
+	.detail-hero :global(.hover),
+	.detail-hero :global(.legend) {
+		color: #dce6ef;
+	}
+	@media (max-width: 699px) {
+		.detail-hero {
+			border-radius: 0.75rem;
+		}
+		.detail-hero :global(.profile),
+		.detail-hero :global(.canvas) {
+			min-height: 220px;
+		}
+	}
+</style>

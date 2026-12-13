@@ -16,7 +16,7 @@ export type ProfileChartSeries = Readonly<{
 }>;
 
 /**
- * Align the sampled target series for uPlot, holding the last second's target to the full
+ * Align the sampled target series for canvas, holding the last second's target to the full
  * duration so the final block visibly ends when the workout ends. Longer series are
  * downsampled with Largest-Triangle-Three-Buckets; a mostly unprescribed profile falls back
  * to a uniform stride because there is no shape to preserve.
@@ -102,7 +102,7 @@ export function formatTick(profile: WorkoutProfileDto, value: number | null): st
 }
 
 /**
- * Fixed y range as uPlot expects it (low, high). Pace is inverted so faster (numerically
+ * Fixed y range for canvas (low, high). Pace is inverted so faster (numerically
  * smaller) paces sit at the top; watt and percent axes start at zero with headroom for
  * the highest zone band.
  */

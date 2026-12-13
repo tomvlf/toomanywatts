@@ -28,7 +28,7 @@ describe('chartRows', () => {
 			{ index: 2, x: 3, values: [null] }
 		]);
 	});
-	it('reads typed-array columns as uPlot may pass them', () => {
+	it('reads typed-array columns as canvas charts may pass them', () => {
 		expect(chartRows([Float64Array.of(1, 2), Float64Array.of(5, NaN)])).toEqual([
 			{ index: 0, x: 1, values: [5] },
 			{ index: 1, x: 2, values: [null] }

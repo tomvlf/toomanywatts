@@ -94,7 +94,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   and the blank grid remains usable offline.
 - A climb detail combines the stored elevation profile and selected climb bracket,
   exact FIETS/category/steepest-window stats and lazy surrounding-track Leaflet context.
-  Repeated rides add a sortable attempt table and capped lazy uPlot power/speed overlay;
+  Repeated rides add a sortable attempt table and capped Canvas 2D power/speed overlay;
   before a second sighting it states that the climb was seen once rather than inventing
   history. Missing attempt channels remain null and display `--`.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
@@ -160,7 +160,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped canvas uPlot, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

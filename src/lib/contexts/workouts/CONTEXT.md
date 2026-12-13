@@ -49,7 +49,7 @@ publishes `WorkoutAdded` only after verifying the stored row.
   speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
   targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
   steps fail the profile instead of being smoothed. The `/workouts` pages render profiles as a
-  lazy uPlot stepped target area with zone bands (LTTB-capped points, honest axis) and as
+  dependency-free Canvas 2D stepped target area with zone bands (LTTB-capped points, honest axis) and as
   compact block tiles (`WorkoutTile`) in the catalog list. The catalog's filters sit in one
   customize drawer (`ui/catalog-filters.ts` summarises them for the opener); an unfiltered sport
   with no workouts gets an explicit empty state pointing to the editor, never a blank list.
@@ -63,7 +63,7 @@ publishes `WorkoutAdded` only after verifying the stored row.
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped canvas uPlot, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

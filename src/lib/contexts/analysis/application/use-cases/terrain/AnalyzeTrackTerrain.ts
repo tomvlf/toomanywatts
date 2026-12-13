@@ -43,11 +43,13 @@ function climbPolyline(points: readonly (TrackPoint | null)[], climb: Climb) {
 function storedClimb(
 	trackId: ID,
 	climb: Climb,
-	points: readonly (TrackPoint | null)[]
+	points: readonly (TrackPoint | null)[],
+	segmentId?: ID
 ): StoredClimb {
 	return {
 		id: `${trackId}:${climb.start}-${climb.end}`,
 		trackId,
+		...(segmentId ? { segmentId } : {}),
 		startIdx: climb.start,
 		endIdx: climb.end,
 		startM: climb.startM,
@@ -112,7 +114,15 @@ export function AnalyzeTrackTerrain(deps: {
 		try {
 			const replaced = await deps.climbs.replaceForTrack(
 				trackId,
-				climbs.map((climb) => storedClimb(trackId, climb, points))
+				climbs.map((climb) => {
+					const match = matches.find(
+						(candidate) =>
+							candidate.span !== undefined &&
+							climb.start <= spans[candidate.span]!.end &&
+							climb.end >= spans[candidate.span]!.start
+					);
+					return storedClimb(trackId, climb, points, match?.id);
+				})
 			);
 			if (!replaced.ok) return replaced;
 			const matchedSpans = new Set<number>();
@@ -136,6 +146,24 @@ export function AnalyzeTrackTerrain(deps: {
 					]
 				});
 				if (!saved.ok) return saved;
+				// Backfill the persistent segment link on every already-stored climb from
+				// these rides. Page reads never have to compare polylines or rerun matching.
+				const rideTrackIds = new Set([
+					...segment.rides.map((ride) => ride.trackId),
+					trackId
+				]);
+				const existing = await deps.climbs.list();
+				const byTrack = new Map<ID, StoredClimb[]>();
+				for (const climb of existing) {
+					if (!rideTrackIds.has(climb.trackId)) continue;
+					const updated = { ...climb, segmentId: match.id };
+					const rows = byTrack.get(climb.trackId) ?? [];
+					rows.push(updated);
+					byTrack.set(climb.trackId, rows);
+				}
+				for (const [rideTrackId, rows] of byTrack)
+					if (!(await deps.climbs.replaceForTrack(rideTrackId, rows)).ok)
+						return err(`Cannot link climbs to segment ${match.id}.`);
 			}
 			for (const [index, span] of spans.entries()) {
 				if (matchedSpans.has(index)) continue;

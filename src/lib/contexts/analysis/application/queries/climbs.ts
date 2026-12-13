@@ -121,33 +121,6 @@ export const readClimbs =
 		}
 	};
 
-/** Approximate the recurring segment represented by a stored climb's measured polyline. */
-export function findClimbSegment(
-	climb: StoredClimb,
-	segments: readonly StoredSegment[]
-): StoredSegment | undefined {
-	let best: { segment: StoredSegment; distanceM: number } | undefined;
-	for (const segment of segments) {
-		let nearest = Infinity;
-		const sample = (points: readonly LatLng[], budget = 64) =>
-			points.filter((_, index) =>
-				index === 0 ||
-				index === points.length - 1 ||
-				index % Math.max(1, Math.ceil(points.length / budget)) === 0
-			);
-		const climbPoints = sample(climb.polyline);
-		const segmentPoints = sample(segment.points);
-		for (const climbPoint of climbPoints) {
-			for (const segmentPoint of segmentPoints) {
-				const distanceM = haversineMetres(climbPoint, segmentPoint);
-				if (distanceM < nearest) nearest = distanceM;
-			}
-		}
-		if (nearest <= 30 && (!best || nearest < best.distanceM)) best = { segment, distanceM: nearest };
-	}
-	return best?.segment;
-}
-
 /** Auto-name a climb from its position in one track; renaming is intentionally not stored yet. */
 function climbName(trackId: ID, climb: StoredClimb, rows: readonly StoredClimb[]): string {
 	const local = rows
@@ -161,9 +134,9 @@ function climbName(trackId: ID, climb: StoredClimb, rows: readonly StoredClimb[]
 function summarizeClimb(
 	climb: StoredClimb,
 	rows: readonly StoredClimb[],
-	segments: readonly StoredSegment[]
+	segmentsById: ReadonlyMap<ID, StoredSegment>
 ): ClimbSummaryDto {
-	const segment = findClimbSegment(climb, segments);
+	const segment = climb.segmentId ? segmentsById.get(climb.segmentId) : undefined;
 	const timed = (segment?.rides ?? [])
 		.map((ride) => ride.elapsedMs)
 		.filter((value): value is number => value != null);
@@ -184,27 +157,6 @@ function summarizeClimb(
 	};
 }
 
-/** Match another track's same climb by measured shape and endpoints; it is a projection fallback. */
-function relatedClimbRows(
-	climb: StoredClimb,
-	rows: readonly StoredClimb[]
-): readonly StoredClimb[] {
-	const first = climb.polyline[0];
-	const last = climb.polyline.at(-1);
-	return rows.filter((candidate) => {
-		if (candidate.id === climb.id) return true;
-		if (Math.abs(candidate.lengthM - climb.lengthM) > Math.max(50, climb.lengthM * 0.05)) return false;
-		if (Math.abs(candidate.avgGrade - climb.avgGrade) > 0.75) return false;
-		const candidateFirst = candidate.polyline[0];
-		const candidateLast = candidate.polyline.at(-1);
-		if (!first || !last || !candidateFirst || !candidateLast) return false;
-		return (
-			haversineMetres(first, candidateFirst) <= 30 &&
-			haversineMetres(last, candidateLast) <= 30
-		);
-	});
-}
-
 /** Rank category badges deterministically; uncategorized climbs sort behind named categories. */
 const categoryRank = (category: ClimbCategory): number =>
 	({ HC: 0, 'Cat 1': 1, 'Cat 2': 2, 'Cat 3': 3, 'Cat 4': 4, null: 5 })[
@@ -223,12 +175,21 @@ export const getClimbs =
 		sort: ClimbSort = { key: 'distance', direction: 'desc' }
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
-			const [climbRows, segmentRows] = await Promise.all([deps.climbs.list(), deps.segments.list()]);
+			const climbRows = await deps.climbs.list();
+			const segmentIds = new Set(
+				climbRows.flatMap((climb) => (climb.segmentId ? [climb.segmentId] : []))
+			);
+			const segmentsById = new Map<ID, StoredSegment>();
+			if (segmentIds.size) {
+				const segmentRows = await deps.segments.list();
+				for (const segment of segmentRows)
+					if (segmentIds.has(segment.id)) segmentsById.set(segment.id, segment);
+			}
 			const search = filter.search?.trim().toLocaleLowerCase();
 			const minDistanceM = finiteFilterValue(filter.minDistanceM);
 			const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
 			const summaries = climbRows
-				.map((climb) => summarizeClimb(climb, climbRows, segmentRows))
+				.map((climb) => summarizeClimb(climb, climbRows, segmentsById))
 				.filter((climb) => !search || climb.name.toLocaleLowerCase().includes(search))
 				.filter((climb) => {
 					if (filter.category === undefined || filter.category === 'all') return true;
@@ -297,17 +258,18 @@ export const getClimb =
 	(deps: ClimbDetailDependencies) =>
 	async (id: ID): Promise<Result<ClimbDetailDto | null>> => {
 		try {
-			const [climb, climbRows, segmentRows] = await Promise.all([
-				deps.climbs.get(id),
-				deps.climbs.list(),
-				deps.segments.list()
-			]);
+			const climb = await deps.climbs.get(id);
 			if (!climb) return ok(null);
-			const track = await deps.tracks.get(climb.trackId);
-			const segment = findClimbSegment(climb, segmentRows);
+			const [climbRows, track, segment] = await Promise.all([
+				deps.climbs.list(),
+				deps.tracks.get(climb.trackId),
+				climb.segmentId ? deps.segments.get(climb.segmentId) : Promise.resolve(undefined)
+			]);
 			const contextIds = new Set<ID>([climb.trackId]);
 			for (const ride of segment?.rides ?? []) contextIds.add(ride.trackId);
-			for (const related of relatedClimbRows(climb, climbRows)) contextIds.add(related.trackId);
+			for (const related of climbRows)
+				if (climb.segmentId && related.segmentId === climb.segmentId)
+					contextIds.add(related.trackId);
 			const tracks = await Promise.all(
 				[...contextIds].slice(0, 20).map((trackId) => deps.tracks.get(trackId))
 			);
@@ -321,9 +283,9 @@ export const getClimb =
 			const timed = (segment?.rides ?? [])
 				.map((ride) => ride.elapsedMs)
 				.filter((value): value is number => value != null);
-			const related = relatedClimbRows(climb, climbRows);
-			const timesClimbed =
-				Math.max(segment?.rides.length ?? 0, related.length) || 1;
+			const relatedCount = segment?.rides.length ??
+				climbRows.filter((row) => row.segmentId === climb.segmentId).length;
+			const timesClimbed = Math.max(relatedCount || 0, 1);
 			return ok({
 				climb,
 				name: climbName(climb.trackId, climb, climbRows),
@@ -339,11 +301,12 @@ export const getClimb =
 
 /** Project a capped marker list for the overview map; the UI keeps its Leaflet cluster budget. */
 export const getClimbMapPoints =
-	(deps: { climbs: ClimbRepository; segments: SegmentRepository; maxPoints?: number }) =>
+	(deps: { climbs: ClimbRepository; segments?: SegmentRepository; maxPoints?: number }) =>
 	async (): Promise<Result<ClimbMapPointsDto>> => {
 		try {
-			const [rows, segments] = await Promise.all([deps.climbs.list(), deps.segments.list()]);
-			const summaries = rows.map((climb) => summarizeClimb(climb, rows, segments));
+			const rows = await deps.climbs.list();
+			const segmentsById = new Map<ID, StoredSegment>();
+			const summaries = rows.map((climb) => summarizeClimb(climb, rows, segmentsById));
 			const maxPoints = Math.max(1, Math.min(deps.maxPoints ?? 200, 200));
 			return ok({ points: summaries.slice(0, maxPoints), capped: summaries.length > maxPoints });
 		} catch (error) {
@@ -360,33 +323,6 @@ function mean(values: readonly number[]): number | null {
 /** Maximum for a measured channel; no max is reported when the channel has no readings. */
 function max(values: readonly number[]): number | null {
 	return values.length ? Math.max(...values) : null;
-}
-
-/** Match a recurring climb to the best same-track row using geometry and measured shape. */
-function closestClimb(track: Track, climb: StoredClimb, candidates: readonly StoredClimb[]): StoredClimb {
-	const first = climb.polyline[0];
-	if (!first) return climb;
-	let best = candidates[0] ?? climb;
-	let bestScore = Infinity;
-	for (const candidate of candidates) {
-		const candidateFirst = candidate.polyline[0];
-		if (!candidateFirst) continue;
-		const distanceM =
-			haversineMetres(candidateFirst, first) +
-			haversineMetres(
-				candidate.polyline.at(-1) ?? candidateFirst,
-				climb.polyline.at(-1) ?? first
-			);
-		const score =
-			distanceM +
-			Math.abs(candidate.lengthM - climb.lengthM) * 0.05 +
-			Math.abs(candidate.avgGrade - climb.avgGrade) * 10;
-		if (score < bestScore) {
-			best = candidate;
-			bestScore = score;
-		}
-	}
-	return candidates.some((candidate) => candidate.trackId === track.id) ? best : climb;
 }
 
 /** Resolve a recording only when it explicitly links to the attempt's track. */
@@ -454,24 +390,21 @@ export const getClimbAttempts =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok([]);
-			const [climbRows, segmentRows, recordings] = await Promise.all([
+			const [climbRows, segment, recordings] = await Promise.all([
 				deps.climbs.list(),
-				deps.segments.list(),
+				climb.segmentId ? deps.segments.get(climb.segmentId) : Promise.resolve(undefined),
 				deps.recordings.list()
 			]);
-			const segment = findClimbSegment(climb, segmentRows);
 			const rideMap = new Map(
 				(segment?.rides ?? []).slice(0, 200).map((ride) => [ride.trackId, ride])
 			);
-			for (const related of relatedClimbRows(climb, climbRows)) {
-				if (rideMap.has(related.trackId)) continue;
-				const track = await deps.tracks.get(related.trackId);
-				rideMap.set(related.trackId, {
-					trackId: related.trackId,
-					startedAt: track?.startedAt ?? 0,
-					elapsedMs: null
-				});
-			}
+			for (const related of climbRows)
+				if (climb.segmentId && related.segmentId === climb.segmentId && !rideMap.has(related.trackId))
+					rideMap.set(related.trackId, {
+						trackId: related.trackId,
+						startedAt: 0,
+						elapsedMs: null
+					});
 			if (!rideMap.size)
 				rideMap.set(climb.trackId, { trackId: climb.trackId, startedAt: 0, elapsedMs: null });
 			const rideEntries = [...rideMap.values()].slice(0, 200);
@@ -480,11 +413,11 @@ export const getClimbAttempts =
 				const track = await deps.tracks.get(ride.trackId);
 				const recording = findRecording(recordings, ride.trackId);
 				const candidate = track
-					? closestClimb(
-							track,
-							climb,
-							climbRows.filter((row) => row.trackId === ride.trackId)
-						)
+					? climbRows.find(
+							(row) =>
+								row.trackId === ride.trackId &&
+								(climb.segmentId ? row.segmentId === climb.segmentId : row.id === climb.id)
+						) ?? climb
 					: climb;
 				const samplesResult = recording ? await deps.samples.get(recording.id) : { ok: true as const, value: null };
 				if (!samplesResult.ok) return err(samplesResult.error);

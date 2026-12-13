@@ -7,6 +7,8 @@ import type { ClimbCategory, SteepestWindow } from './stats';
 export type StoredClimb = Readonly<{
 	id: ID;
 	trackId: ID;
+	/** Persisted recurring-segment link from terrain analysis; absent means no segment matched. */
+	segmentId?: ID;
 	/** Inclusive fix indexes in the saved track's flattened point stream. */
 	startIdx: number;
 	endIdx: number;
