@@ -4,7 +4,9 @@ import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
-	WellnessRepository
+	WellnessRepository,
+	ClimbRepository,
+	SegmentRepository
 } from './contexts/analysis/domain/ports';
 import {
 	RecordWellnessCheckIn,
@@ -75,7 +77,7 @@ export async function readHeatmap(sport: string): Promise<Result<Heatmap>> {
 				worker.onmessage = ({ data }: MessageEvent<Result<Heatmap>>) => resolve(data);
 				worker.onerror = worker.onmessageerror = () => resolve(err('The terrain worker failed.'));
 				// A gap prevents the terrain scan from inventing a climb between separate outings.
-				worker.postMessage({ sport, points });
+				worker.postMessage({ kind: 'heatmap', sport, points });
 			});
 		} finally {
 			worker.terminate();
@@ -108,6 +110,8 @@ export interface Container {
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Supply athlete-reported wellness, coverage and session effort storage. */
 	bindAthleteInputRepositories(repos: AthleteInputRepositories): void;
+	/** Supply the terrain rows Analysis detects from saved tracks. */
+	bindTerrainRepositories(repos: TerrainRepositories): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
 	/** Supply storage for session identities, distinct from the recording reader. */
@@ -124,6 +128,8 @@ export type AthleteInputRepositories = Readonly<{
 	coverage: RecordingCoverageRepository;
 	effort: SessionEffortWriter;
 }>;
+/** Terrain storage behind Analysis ports, supplied by Persistence. */
+export type TerrainRepositories = Readonly<{ climbs: ClimbRepository; segments: SegmentRepository }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
 /**
@@ -142,6 +148,7 @@ async function compose() {
 		generatePlan?: typeof GeneratePlan;
 		recordingRepository?: RecordingRepository;
 		athleteInputs?: AthleteInputRepositories;
+		terrain?: TerrainRepositories;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
 		rideSessionRepository?: RideSessionRepository;
 		saveSession?: typeof SaveSession;
@@ -183,6 +190,10 @@ async function compose() {
 		bindAthleteInputRepositories(repos) {
 			bindings.athleteInputs = repos;
 		},
+		/** Keep detected climb and segment rows behind Analysis ports. */
+		bindTerrainRepositories(repos) {
+			bindings.terrain = repos;
+		},
 		/** Let Analysis define what Coaching can read rather than handing it raw recordings. */
 		bindAnalysisRecordingQueries(queries) {
 			bindings.analysisRecordingQueries = queries;
@@ -211,6 +222,7 @@ async function compose() {
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
+	if (!bindings.terrain) throw Error('Missing terrain repositories');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');

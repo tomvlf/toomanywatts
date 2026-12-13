@@ -33,6 +33,8 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.recordings',
 			'analysis.wellness',
 			'analysis.coverage',
+			'analysis.climbs',
+			'analysis.segments',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
