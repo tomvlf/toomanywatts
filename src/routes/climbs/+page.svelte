@@ -1,3 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<h1>Climbs</h1>
-<p>This view is not available yet.</p>
+<script lang="ts">
+	import ClimbsPage from '$lib/contexts/analysis/ui/ClimbsPage.svelte';
+</script>
+
+<ClimbsPage />

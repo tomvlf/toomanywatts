@@ -7,6 +7,7 @@ export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbFilter } from './queries/climbs';
 export type { SegmentSummary } from './queries/segments';
+export type { ProfileRun, TrackProfile } from './queries/track-profile';
 export type {
 	Observation,
 	PerformanceInput,
