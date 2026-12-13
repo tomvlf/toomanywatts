@@ -195,6 +195,11 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 	await expect(row).toContainText('6.0%');
 	await expect(row).toContainText('1.8');
 	await expect(row).toContainText('Cat 3');
+	// The stats strip leads the page with the same climb's totals.
+	await expect(page.getByLabel('Climbs on this track')).toContainText(/Climbs\s*1/);
+	await expect(page.getByLabel('Climbs on this track')).toContainText(/Total rise\s*296 m/);
+	await expect(page.getByLabel('Climbs on this track')).toContainText(/Longest\s*4\.9 km/);
+	await expect(page.getByLabel('Climbs on this track')).toContainText(/Hardest\s*Cat 3/);
 	await expect(page.locator('[data-climb]')).toHaveCount(1);
 	await expect(page.locator('.tmw-climb-cat3')).toHaveCount(1);
 });

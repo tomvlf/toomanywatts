@@ -98,8 +98,8 @@
 		</p>
 		{#if result.capped}
 			<p role="note">
-				Aggregation stopped at the {MAX_HEATMAP_POINTS.toLocaleString()}-fix cap: the map covers only the
-				earliest fixes.
+				Aggregation stopped at the {MAX_HEATMAP_POINTS.toLocaleString()}-fix cap: the map covers
+				only the earliest fixes.
 			</p>
 		{/if}
 		<HeatmapMap cells={result.cells} {tiles} label="GPS sample density of your saved tracks" />

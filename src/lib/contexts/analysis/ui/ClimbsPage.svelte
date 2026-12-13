@@ -10,6 +10,8 @@
 	import ClimbsTable from './climbs/ClimbsTable.svelte';
 	import ClimbsMap from './climbs/ClimbsMap.svelte';
 	import SegmentList from './climbs/SegmentList.svelte';
+	import { km, metres, percent } from './climbs/palette';
+	import { climbStats } from './climbs/stats';
 
 	/**
 	 * The climbs page: one saved track's grade-coloured profile, its detected climbs in a
@@ -30,6 +32,7 @@
 	let selected = $derived(tracks.find((track) => track.id === selectedId) ?? null);
 	let selectedClimbs = $derived(climbs.filter((climb) => climb.trackId === selectedId));
 	let profile = $derived(selected ? readTrackProfile(selected, selectedClimbs) : null);
+	let stats = $derived(climbStats(selectedClimbs));
 	let hasAltitude = $derived(
 		selected ? selected.segments.some((s) => s.points.some((p) => p.elevation != null)) : false
 	);
@@ -127,6 +130,29 @@
 			This track has no altitude. Climbs need the track's own measurements; none are invented.
 		</p>
 	{:else}
+		<!-- Stats strip first (DESIGN.md rule 1); a value no climb measured stays `--`. -->
+		<dl class="training-stats" aria-label="Climbs on this track">
+			<div>
+				<dt>Climbs</dt>
+				<dd>{stats.count}</dd>
+			</div>
+			<div>
+				<dt>Total rise</dt>
+				<dd>{metres(stats.riseM)}</dd>
+			</div>
+			<div>
+				<dt>Longest</dt>
+				<dd>{stats.longestM === null ? '--' : km(stats.longestM)}</dd>
+			</div>
+			<div>
+				<dt>Steepest 100 m</dt>
+				<dd>{stats.steepestGrade === null ? '--' : percent(stats.steepestGrade)}</dd>
+			</div>
+			<div>
+				<dt>Hardest</dt>
+				<dd>{stats.hardest ?? '--'}</dd>
+			</div>
+		</dl>
 		{#if profile && profile.runs.length}
 			<ClimbProfile {profile} label="Elevation profile of the selected track" />
 		{:else}

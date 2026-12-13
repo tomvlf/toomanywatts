@@ -41,7 +41,8 @@
 			return;
 		}
 		saved = rating = value;
-		successMessage = value === null ? 'Rating cleared.' : 'Rating saved. Coach rechecked your plan.';
+		successMessage =
+			value === null ? 'Rating cleared.' : 'Rating saved. Coach rechecked your plan.';
 	}
 
 	function submit(event: SubmitEvent) {
@@ -75,7 +76,9 @@
 				{/each}
 			</div>
 			<p class="anchor" aria-live="polite">
-				{rating === null ? 'Choose a number.' : `${rating}: ${anchors[rating] ?? 'Between the labelled points'}`}
+				{rating === null
+					? 'Choose a number.'
+					: `${rating}: ${anchors[rating] ?? 'Between the labelled points'}`}
 			</p>
 		</fieldset>
 		<div class="actions">
