@@ -39,7 +39,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 20, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 21, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -117,6 +117,19 @@ it('verifies original bytes before defaulting legacy workouts and preserves futu
 		{ ...future, steps: [{ minutes: 1, target: { kind: 'pace', min: 320, max: 200 } }] }
 	];
 	await expect(decode()).rejects.toThrow(/invalid records/);
+});
+
+it('restores a file from before the samples split with the samples in their own store', async () => {
+	const payload = await backupFixture();
+	const stores: Record<string, unknown> = payload.stores;
+	const samples = [{ at: 1, power: 200, speedMps: null, grade: null, hr: null, cadence: null }];
+	stores['analysis.recordings'] = [{ id: 'ride', sport: 'ride', recordedAt: 1, samples }];
+	delete stores['analysis.samples'];
+	const restored = await decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	expect(restored.data['analysis.recordings']).toEqual([
+		{ id: 'ride', sport: 'ride', recordedAt: 1 }
+	]);
+	expect(restored.data['analysis.samples']).toEqual([{ id: 'ride', samples }]);
 });
 
 it('restores an older file without the later athlete-input stores as empty, but validates them when present', async () => {

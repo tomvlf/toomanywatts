@@ -3,7 +3,11 @@ import { deleteDB } from 'idb';
 import { afterEach, expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
 import { withTrainingDB } from '../db';
-import { analysisJobRepository, recordingAnalysisWriter } from './analysis-jobs.idb';
+import {
+	analysisJobRepository,
+	recordingAnalysisWriter,
+	recordingSamplesReader
+} from './analysis-jobs.idb';
 
 afterEach(async () => deleteDB('tmw'));
 
@@ -60,4 +64,17 @@ it('deletes the job of a recording that no longer exists', async () => {
 	await analysisJobRepository().apply({ upsert: [job], remove: [] });
 	expect(await recordingAnalysisWriter().save('ride', analysis, job)).toEqual(ok(false));
 	expect(await analysisJobRepository().list()).toEqual(ok([]));
+});
+
+it('reads samples from their own store, falls back to a legacy inline row, and reports none', async () => {
+	const samples = [{ at: 1, power: 200, speedMps: null, grade: null, hr: null, cadence: null }];
+	await withTrainingDB(async (db) => {
+		await db.put('analysis.samples', { id: 'split', samples });
+		await db.put('analysis.recordings', { id: 'legacy', sport: 'ride', samples });
+		await db.put('analysis.recordings', { id: 'summary', sport: 'ride' });
+	});
+	const reader = recordingSamplesReader();
+	expect(await reader.get('split')).toEqual(ok(samples));
+	expect(await reader.get('legacy')).toEqual(ok(samples));
+	expect(await reader.get('summary')).toEqual(ok(null));
 });

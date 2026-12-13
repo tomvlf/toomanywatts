@@ -2,7 +2,8 @@
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	AnalysisJobRepository,
-	RecordingAnalysisWriter
+	RecordingAnalysisWriter,
+	RecordingSamplesReader
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
@@ -82,6 +83,25 @@ export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 				);
 			} catch (error) {
 				return storageError('Saving the activity analysis', error);
+			}
+		}
+	};
+}
+
+/** Per-second samples of one recording, read only by the analysis that needs them. */
+export function recordingSamplesReader(): RecordingSamplesReader {
+	return {
+		async get(recordingId) {
+			try {
+				return await withTrainingDB(async (db) => {
+					const row = await db.get('analysis.samples', recordingId);
+					if (row) return ok(row.samples);
+					// A row written before the split still holds its samples inline.
+					const legacy = await db.get('analysis.recordings', recordingId);
+					return ok(legacy?.samples ?? null);
+				});
+			} catch (error) {
+				return storageError('Reading the recorded samples', error);
 			}
 		}
 	};

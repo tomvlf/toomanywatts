@@ -6,6 +6,7 @@ import type { ThresholdEntry } from './thresholds';
 import type {
 	AnalysisJobRepository,
 	RecordingAnalysisWriter,
+	RecordingSamplesReader,
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
@@ -29,6 +30,11 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 	/** Give progress and adaptation queries independent snapshots of the same history. */
 	async list(): Promise<Recording[]> {
 		return structuredClone([...this.recordings.values()]);
+	}
+
+	/** The samples a recording was saved with, for the samples reader fake. */
+	samplesOf(id: ID): Recording['samples'] | null {
+		return structuredClone(this.recordings.get(id)?.samples ?? null);
 	}
 
 	/** Replace only the analysis fields, as the IndexedDB writer does. */
@@ -156,6 +162,15 @@ export function memoryRecordingAnalysisWriter(
 			}
 			await jobs.apply({ upsert: [job], remove: [] });
 			return ok(true);
+		}
+	};
+}
+
+/** Samples of the in-memory recordings, as the separate IndexedDB store returns them. */
+export function memoryRecordingSamples(recordings: MemoryRecordingRepository): RecordingSamplesReader {
+	return {
+		async get(recordingId) {
+			return ok(recordings.samplesOf(recordingId) ?? null);
 		}
 	};
 }

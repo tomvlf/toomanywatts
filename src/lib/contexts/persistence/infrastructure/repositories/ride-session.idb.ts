@@ -7,6 +7,7 @@ import type { RideSessionRepository } from '../../../riding/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
+import { splitRecording } from '../../domain/samples';
 
 type RideSession = Parameters<RideSessionRepository['save']>[0];
 
@@ -34,7 +35,7 @@ export function rideSessionRepository(activity?: {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(
-							['riding.sessions', 'analysis.recordings', 'outdoor.tracks'],
+							['riding.sessions', 'analysis.recordings', 'analysis.samples', 'outdoor.tracks'],
 							'readwrite'
 						);
 						const store = tx.objectStore('riding.sessions');
@@ -48,7 +49,13 @@ export function rideSessionRepository(activity?: {
 							}
 							if (activity) {
 								// Insert rather than upsert: an occupied recording or track ID aborts the bundle.
-								await tx.objectStore('analysis.recordings').add(activity.recording);
+								// The summary row stays small; samples go to their own store.
+								const split = splitRecording(activity.recording);
+								await tx.objectStore('analysis.recordings').add(split.recording);
+								if (split.samples)
+									await tx
+										.objectStore('analysis.samples')
+										.add({ id: activity.recording.id, samples: activity.recording.samples ?? [] });
 								if (activity.track) await tx.objectStore('outdoor.tracks').add(activity.track);
 							}
 							await store.add(session);

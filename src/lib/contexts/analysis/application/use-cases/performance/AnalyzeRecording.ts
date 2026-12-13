@@ -12,6 +12,7 @@ import type {
 import type {
 	RecordingAnalysisWriter,
 	RecordingRepository,
+	RecordingSamplesReader,
 	ThresholdHistoryRepository
 } from '../../../domain/ports';
 import { ANALYSIS_VERSION, finishedPerformanceJob } from '../../../domain/jobs';
@@ -53,6 +54,7 @@ export function recordingFields(performance: Performance): Omit<RecordingAnalysi
  */
 export function AnalyzeRecording(deps: {
 	recordings: RecordingRepository;
+	samples: RecordingSamplesReader;
 	thresholds: ThresholdHistoryRepository;
 	writer: RecordingAnalysisWriter;
 	compute: PerformanceCompute;
@@ -89,14 +91,17 @@ export function AnalyzeRecording(deps: {
 				entryIds = resolved.sources;
 			}
 		}
+		const stored = await deps.samples.get(id);
+		if (!stored.ok) return stored;
+		const samples = stored.value ?? [];
 		let fields: Omit<RecordingAnalysis, 'analysis'> = {};
-		if (recording.samples?.length) {
+		if (samples.length) {
 			let result: Result<Performance>;
 			try {
 				result = await deps.compute({
 					sport,
 					registry: deps.registry ?? SPORTS,
-					samples: recording.samples,
+					samples,
 					thresholds
 				});
 			} catch (error) {
@@ -116,6 +121,6 @@ export function AnalyzeRecording(deps: {
 		const saved = await deps.writer.save(id, { ...fields, analysis }, job);
 		if (!saved.ok) return saved;
 		if (!saved.value) return ok('missing');
-		return ok(recording.samples?.length ? 'analyzed' : 'unchanged');
+		return ok(samples.length ? 'analyzed' : 'unchanged');
 	};
 }

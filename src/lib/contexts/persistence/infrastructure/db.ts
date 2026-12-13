@@ -16,7 +16,7 @@ import type {
 	WellnessRepository
 } from '../../analysis/domain/ports';
 import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
-import type { AnalysisJob, StoredHeatmap } from '../../analysis/domain/ports';
+import type { AnalysisJob, RecordingSamples, StoredHeatmap } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import {
 	migrationsStore,
@@ -56,6 +56,7 @@ export interface Schema extends DBSchema {
 	'analysis.heatmap': Row<StoredHeatmap>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob>;
+	'analysis.samples': Row<RecordingSamples>;
 	'outdoor.tracks': Row<StoredTrack>;
 	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<ChatRepository>;

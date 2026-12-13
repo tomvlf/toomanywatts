@@ -38,6 +38,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.heatmap',
 			'analysis.thresholds',
 			'analysis.jobs',
+			'analysis.samples',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
@@ -77,6 +78,8 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 	await db.put('devices.saved', { id: 'existing' });
 	await db.put('riding.sessions', { id: 'legacy' });
 	await db.put('analysis.recordings', { id: 'future', sport: 'hike' });
+	const samples = [{ at: 1, power: 200, speedMps: null, grade: null, hr: null, cadence: null }];
+	await db.put('analysis.recordings', { id: 'ride', sport: 'ride', recordedAt: 1, samples });
 	await db.put('outdoor.tracks', { id: 'track', points: [] });
 	await db.put('workouts.items', { id: 'tempo', name: 'Tempo', sport: 'Run', steps: [] });
 	db.close();
@@ -86,6 +89,14 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 		expect(await current.get('devices.saved', 'existing')).toEqual({ id: 'existing' });
 		expect(await current.get('riding.sessions', 'legacy')).toEqual({ id: 'legacy', sport: 'ride' });
 		expect(await current.get('analysis.recordings', 'future')).toMatchObject({ sport: 'hike' });
+		// analysis-007 moves inline samples to their own store and leaves the summary row.
+		expect(await current.get('analysis.recordings', 'ride')).toEqual({
+			id: 'ride',
+			sport: 'ride',
+			recordedAt: 1
+		});
+		expect(await current.get('analysis.samples', 'ride')).toEqual({ id: 'ride', samples });
+		expect(await current.get('analysis.samples', 'future')).toBeUndefined();
 		expect(await current.get('outdoor.tracks', 'track')).toMatchObject({ sport: 'ride' });
 		expect(await current.get('workouts.items', 'tempo')).toMatchObject({ sport: 'Run' });
 		expect(await current.get(migrationsStore, 'persistence-003.ts')).toMatchObject({ appliedAt });

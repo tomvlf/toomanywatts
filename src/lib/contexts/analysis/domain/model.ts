@@ -67,6 +67,10 @@ export type Recording = Readonly<{
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
 	performance?: Performance;
+	/**
+	 * Written with a new recording; storage keeps them apart, so reads of a recording
+	 * never include them. Analysis reads them through RecordingSamplesReader.
+	 */
 	samples?: readonly Observation[];
 	thresholds?: Thresholds;
 	trackId?: ID;

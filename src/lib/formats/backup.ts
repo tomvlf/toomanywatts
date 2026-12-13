@@ -142,6 +142,7 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		'analysis.coverage',
 		z.object({ id: z.literal('recording-coverage'), since: number, declaredAt: number })
 	],
+	['analysis.samples', z.object({ samples: z.array(z.object({ at: number })) })],
 	[
 		'analysis.jobs',
 		z.object({

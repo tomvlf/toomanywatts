@@ -13,6 +13,7 @@ import {
 } from '$lib/formats/backup';
 import { err, ok } from '$lib/shared-kernel/types';
 import { defaultSport } from '$lib/shared-kernel/sports';
+import { splitInlineSamples } from '../../domain/samples';
 import {
 	type BackupSource,
 	type CodecRequest,
@@ -170,6 +171,8 @@ async function decodeDocument(
 		}
 		data[name] = rows.data;
 	}
+	// Files from before the samples split carry samples inline; store them apart.
+	Object.assign(data, splitInlineSamples(data));
 	// Check migration metadata for consistency but never replay it against the local schema.
 	const migrations = backupMigrations.safeParse(stores[migrationsStore]);
 	const snapshots = backupSnapshots.safeParse(stores[snapshotsStore]);

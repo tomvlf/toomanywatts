@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
-import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
+import type {
+	Observation,
+	Recording,
+	RecordingAnalysis,
+	RecordingCoverage,
+	WellnessCheckIn
+} from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 import type { ThresholdEntry } from './thresholds';
@@ -154,4 +160,13 @@ export interface RecordingAnalysisWriter {
 	 * recording is gone; its job is then deleted.
 	 */
 	save(recordingId: ID, analysis: RecordingAnalysis, job: AnalysisJob): Promise<Result<boolean>>;
+}
+
+/** One recording's per-second samples, stored apart from its summary row. */
+export type RecordingSamples = Readonly<{ id: ID; samples: readonly Observation[] }>;
+
+/** Samples are read only to analyze; lists of recordings never carry them. */
+export interface RecordingSamplesReader {
+	/** Null when the recording has no stored samples. */
+	get(recordingId: ID): Promise<Result<readonly Observation[] | null>>;
 }
