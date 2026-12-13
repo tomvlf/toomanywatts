@@ -6,10 +6,10 @@ any existing screen a PR touches.
 
 Scope and precedence:
 
-- [AGENTS.md](../AGENTS.md) wins. Its platform constraints (no ride task over 50 ms, the first-load
-  gzip and precache budgets, no servers or telemetry, local-only training data, null readings shown
-  as `--`, typed confirmation, AA contrast, HTTPS Chromium only) are not restated as design options
-  here; these rules describe how to meet them in the interface.
+- [AGENTS.md](../AGENTS.md) wins. Its platform constraints (no ride task over 50 ms, no servers or
+  telemetry, local-only training data, null readings shown as `--`, typed confirmation, AA contrast,
+  HTTPS Chromium only) are not restated as design options here; these rules describe how to meet
+  them in the interface.
 - Visual identity (logo, palette, type scale, illustration) belongs to the brand guidelines
   (`docs/brand-guidelines.md`, planned, not yet in the repository). This document does not define
   brand tokens. Until the brand guidelines land, reuse the existing tokens in
@@ -264,7 +264,7 @@ does not apply.
 - [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful
 - [ ] 6 Charts: ≥3:1 graphics / ≥4.5:1 text, not color alone, data table, keyboard legend and readout, reduced motion
 - [ ] 7 Tone: metrics over stickers, plain completion copy, local-only and disclosure states visible
-- [ ] AGENTS.md constraints still met: no ride task over 50 ms, first-load gzip and precache budgets, no server or telemetry
+- [ ] AGENTS.md constraints still met: no ride task over 50 ms, no server or telemetry
 ```
 
 Accessibility and budget claims in the checklist are backed by the existing checks (`npm run check`,
