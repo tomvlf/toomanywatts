@@ -163,3 +163,15 @@ footer {
 		font-size: 0.86rem;
 	}
 }
+
+/* DESIGN.md rule 6: with reduced motion, nothing animates or scrolls smoothly, maps included. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

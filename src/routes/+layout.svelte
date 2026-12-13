@@ -5,6 +5,7 @@
 	import { resolve, asset } from '$app/paths';
 	import { bus } from '$lib/composition';
 	import { register } from '$lib/contexts/app-shell/infrastructure/pwa/register';
+	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
 	import './base.css';
 	let { children } = $props();
 	const links = [
@@ -81,6 +82,7 @@
 			Safari and Firefox trainer connections are not supported.
 		</p>
 	{:else}
+		<ConnectionStatus />
 		{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
 		{#if install}<button onclick={promptInstall}>Install app</button>{/if}
 		{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>

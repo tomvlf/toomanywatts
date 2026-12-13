@@ -91,3 +91,50 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	await expect(page.locator('.leaflet-tile')).toHaveCount(0);
 	expect(requested.length).toBe(before);
 });
+
+test('going offline says so in text, with what still works, and clears when back', async ({
+	page,
+	context
+}) => {
+	await page.goto('/library');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	const status = page.getByRole('main').getByText(/^\s*Offline\. Training, history/);
+	await expect(status).toHaveCount(0);
+	await context.setOffline(true);
+	expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+	await expect(status).toBeVisible();
+	await expect(status).toContainText('keep working on this device');
+	await context.setOffline(false);
+	await expect(status).toHaveCount(0);
+});
+
+test('a refused GPS permission explains how to retry and that indoor still works', async ({
+	page
+}) => {
+	// Refuse location the way Chromium reports a blocked permission (code 1).
+	await page.addInitScript(() => {
+		const denied = { code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1 };
+		const refuse = (_ok: unknown, fail?: (error: typeof denied) => void) => {
+			setTimeout(() => fail?.(denied), 0);
+			return 1;
+		};
+		Object.defineProperty(navigator, 'geolocation', {
+			value: { watchPosition: refuse, getCurrentPosition: refuse, clearWatch() {} }
+		});
+	});
+	await page.goto('/player');
+	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByRole('button', { name: 'Start with GPS' }).click();
+	// The refusal arrives once the ride has started: the advice names Discard first.
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await expect(ride.getByRole('alert')).toHaveText('User denied Geolocation', { timeout: 15000 });
+	await expect(ride).toContainText(/Discard this session, then allow location.*Indoor/);
+	await expect(ride.getByRole('button', { name: 'Finish and save' })).toBeDisabled();
+	await ride.getByRole('button', { name: 'Discard session' }).click();
+	await ride.getByRole('button', { name: 'Yes, discard' }).click();
+	// Indoor still works without location.
+	await page.getByLabel('Location').selectOption('indoor');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+});

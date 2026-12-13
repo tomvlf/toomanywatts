@@ -10,6 +10,7 @@
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import { gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import {
@@ -467,10 +468,14 @@
 				{/if}
 			</div>
 			{#if error}<p role="alert">{error}</p>{/if}
+			{#if error && mode === 'outdoor' && gpsHelp(error, true)}<p class="help">
+					{gpsHelp(error, true)}
+				</p>{/if}
 		</section>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
 {#if error && !active}<p role="alert">{error}</p>{/if}
+{#if error && !active && mode === 'outdoor' && gpsHelp(error)}<p>{gpsHelp(error)}</p>{/if}
 
 <style>
 	fieldset {
