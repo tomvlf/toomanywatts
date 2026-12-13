@@ -43,6 +43,9 @@ export type ProfileSegment = Readonly<{
 	/** Targets at the segment's first and last second; equal for constant blocks, sloped for ramps. */
 	from: ProfileTarget;
 	to: ProfileTarget;
+	/** The same endpoints resolved on the display axis; null seconds stay gaps. */
+	fromValue: number | null;
+	toValue: number | null;
 	/** Zone of the segment's most intense endpoint. */
 	zone: Zone | null;
 }>;
@@ -255,6 +258,9 @@ function zoneBands(axis: ProfileAxis, unit: 'watts' | 'pace', ftp: number | null
 	}));
 }
 
+/** A prescribed source step before its axis values are resolved. */
+type DraftSegment = Omit<ProfileSegment, 'fromValue' | 'toValue'>;
+
 /** Sample the expanded steps to one profile. The caller guarantees at least one timed step. */
 function sampleSteps(
 	flat: readonly FlatStep[],
@@ -263,7 +269,7 @@ function sampleSteps(
 ): WorkoutProfile {
 	const axisTargets: ProfileTarget[] = [];
 	const samples: ProfileSample[] = [];
-	const segments: ProfileSegment[] = [];
+	const segments: DraftSegment[] = [];
 	let t = 0;
 	for (const step of flat) {
 		const resolved = step.intensity ? resolveIntensity(step.intensity, unit) : null;
@@ -299,7 +305,11 @@ function sampleSteps(
 			value: axisValue(sample.target, axis, thresholds.ftp),
 			zone: zone(sample.target)
 		})),
-		segments,
+		segments: segments.map((segment) => ({
+			...segment,
+			fromValue: axisValue(segment.from, axis, thresholds.ftp),
+			toValue: axisValue(segment.to, axis, thresholds.ftp)
+		})),
 		bands: zoneBands(axis, unit, thresholds.ftp)
 	};
 }

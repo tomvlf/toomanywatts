@@ -41,3 +41,7 @@ export const zoneLabels: readonly (readonly [Zone, string])[] = [
 export const targetLineColor = '#12395e';
 /** The measured (live) overlay line, kept distinct from the target and AA on light fills. */
 export const actualLineColor = '#8a4d00';
+/** Tile fill for prescribed time without a zone (paces, heart rates). */
+export const unzonedFill = '#5b7799';
+/** Tile fill for prescribed time without a target: real duration, honestly flat. */
+export const unprescribedFill = '#dde5ef';
