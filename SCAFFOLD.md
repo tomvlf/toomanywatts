@@ -46,7 +46,7 @@
   d3 dependency: the all-JS budget could not absorb either, so the grid and ramp
   are local; the cells never enter the service-worker precache and offline reload
   serves the local cache.
-- Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 295,000-byte gzip check conservatively counts **all** shipped JS. Chromium checks 1,024,000 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
+- Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 400,000-byte gzip check conservatively counts **all** shipped JS; the cap moved from 295,000 bytes when the local Strava import shipped the FIT codec worker (fit-file-parser's profile data) — decode stays off the main thread and nothing is eager. Chromium checks 1,310,720 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
 - Typed test fakes, architecture scans, per-context Vitest line floors, Playwright, static nginx image, Compose variants and CI/release definitions. Empty contexts start at zero coverage. Local verification does not publish a release or enforce remote branch policy.
 
 ## Compatibility choices

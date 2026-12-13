@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { SportId } from '$lib/shared-kernel/sports';
+import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
+
+/** One decoded FIT record; missing measurements stay null. */
+export interface FitImportSample {
+	at: number;
+	power: number | null;
+	hr: number | null;
+	cadence: number | null;
+	speed: number | null;
+	lat: number | null;
+	lng: number | null;
+	alt: number | null;
+}
+/** The FIT subset the import consumes; structurally compatible with the shared FIT codec. */
+export interface FitImportInput {
+	startedAt: number | null;
+	samples: readonly FitImportSample[];
+}
+/** One decoded GPX track point. */
+export interface GpxImportPoint {
+	lat: number;
+	lng: number;
+	alt: number | null;
+	time: number | null;
+}
+/** The GPX subset the import consumes; structurally compatible with the shared GPX codec. */
+export interface GpxImportInput {
+	segments: readonly (readonly GpxImportPoint[])[];
+}
+
+/** A sample without a position ends the open GPS segment; the path keeps its gap. */
+function importedFromSamples(
+	filename: string,
+	sport: SportId,
+	startedAt: number,
+	samples: FitImportInput['samples']
+): ImportEntry {
+	const imported: ImportedSample[] = [];
+	const segments: TrackSegment[] = [];
+	let points: TrackPoint[] = [];
+	let endedAt = startedAt;
+	for (const sample of samples) {
+		endedAt = Math.max(endedAt, sample.at);
+		imported.push({
+			at: sample.at,
+			power: sample.power,
+			speedMps: sample.speed,
+			grade: null,
+			hr: sample.hr,
+			cadence: sample.cadence
+		});
+		if (sample.lat === null || sample.lng === null) {
+			if (points.length) segments.push({ points });
+			points = [];
+			continue;
+		}
+		points.push({
+			lat: sample.lat,
+			lng: sample.lng,
+			at: sample.at,
+			elevation: sample.alt,
+			accuracy: null,
+			speedMps: sample.speed,
+			paused: false,
+			grade: null
+		});
+	}
+	if (points.length) segments.push({ points });
+	return {
+		ok: true,
+		activity: { filename, sport, startedAt, endedAt, samples: imported, segments }
+	};
+}
+
+/**
+ * Normalize one decoded FIT activity. The file's own start wins over the first sample;
+ * a file without samples is refused rather than stored as an empty activity.
+ */
+export function importedFromFit(
+	filename: string,
+	sport: SportId,
+	activity: FitImportInput
+): ImportEntry {
+	if (!activity.samples.length)
+		return { ok: false, kind: 'failed', filename, reason: 'The FIT file has no samples.' };
+	return importedFromSamples(
+		filename,
+		sport,
+		activity.startedAt ?? activity.samples[0].at,
+		activity.samples
+	);
+}
+
+/**
+ * Normalize one decoded GPX activity. GPX carries positions, not sensor samples: the
+ * recording keeps no samples, and a point without a timestamp is a failure because a
+ * track point's time cannot be invented.
+ */
+export function importedFromGpx(
+	filename: string,
+	sport: SportId,
+	route: GpxImportInput
+): ImportEntry {
+	const segments: TrackSegment[] = [];
+	let startedAt: number | null = null;
+	let endedAt = 0;
+	for (const [index, segment] of route.segments.entries()) {
+		const points: TrackPoint[] = [];
+		for (const point of segment) {
+			if (point.time === null)
+				return {
+					ok: false,
+					kind: 'failed',
+					filename,
+					reason: `The GPX file has track points without timestamps in segment ${index + 1}.`
+				};
+			startedAt ??= point.time;
+			endedAt = Math.max(endedAt, point.time);
+			points.push({
+				lat: point.lat,
+				lng: point.lng,
+				at: point.time,
+				elevation: point.alt,
+				accuracy: null,
+				speedMps: null,
+				paused: false,
+				grade: null
+			});
+		}
+		if (points.length) segments.push({ points });
+	}
+	if (!segments.length)
+		return { ok: false, kind: 'failed', filename, reason: 'The GPX file has no track points.' };
+	return {
+		ok: true,
+		activity: {
+			filename,
+			sport,
+			startedAt: startedAt!,
+			endedAt,
+			samples: [],
+			segments
+		}
+	};
+}

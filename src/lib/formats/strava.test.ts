@@ -71,7 +71,10 @@ describe('activities.csv manifest', () => {
 			unit: 'pace'
 		});
 		if (!registry.ok) throw new Error(registry.error);
-		const result = parseActivitiesCsv('Activity Type,Filename\nSwim,activities/3.fit.gz', registry.value);
+		const result = parseActivitiesCsv(
+			'Activity Type,Filename\nSwim,activities/3.fit.gz',
+			registry.value
+		);
 		expect(result).toMatchObject({ ok: true, value: [{ ok: true, sport: 'swim' }] });
 	});
 
@@ -84,7 +87,10 @@ describe('activities.csv manifest', () => {
 			ok: false,
 			error: expect.stringContaining('never closed')
 		});
-		expect(parseActivitiesCsv('"Activity Type","Filename"', SPORTS)).toEqual({ ok: true, value: [] });
+		expect(parseActivitiesCsv('"Activity Type","Filename"', SPORTS)).toEqual({
+			ok: true,
+			value: []
+		});
 	});
 });
 
@@ -152,8 +158,16 @@ describe('Strava bulk export archive', () => {
 			alt: 12.2,
 			time: Date.parse('2026-01-02T08:00:00Z')
 		});
-		expect(swim).toMatchObject({ ok: false, reason: 'Unsupported activity type: Swim' });
-		expect(hike).toMatchObject({ ok: false, reason: 'No activity file in the export.' });
+		expect(swim).toMatchObject({
+			ok: false,
+			kind: 'skipped',
+			reason: 'Unsupported activity type: Swim'
+		});
+		expect(hike).toMatchObject({
+			ok: false,
+			kind: 'skipped',
+			reason: 'No activity file in the export.'
+		});
 	});
 
 	it('reports corrupt activities without failing the rest of the import', () => {
@@ -177,21 +191,26 @@ describe('Strava bulk export archive', () => {
 		if (!result.ok) throw new Error(result.error);
 		expect(result.value[0]).toEqual({
 			ok: false,
+			kind: 'failed',
 			filename: 'activities/9.fit.gz',
 			reason: expect.stringContaining('Invalid FIT')
 		});
 		expect(result.value[1]).toMatchObject({ ok: true, sport: 'run' });
-		// A manifest row without its archive entry is a reported skip, not a lost activity.
+		// A manifest row without its archive entry is a reported failure, not a lost activity.
 		const missing = readStravaZip(
 			archive(
-				new Map([
-					['activities.csv', csv('Activity Type,Filename\nRide,activities/gone.fit.gz\n')]
-				])
+				new Map([['activities.csv', csv('Activity Type,Filename\nRide,activities/gone.fit.gz\n')]])
 			)
 		);
 		expect(missing).toMatchObject({
 			ok: true,
-			value: [{ ok: false, reason: 'No activities/gone.fit.gz in the archive.' }]
+			value: [
+				{
+					ok: false,
+					kind: 'failed',
+					reason: 'No activities/gone.fit.gz in the archive.'
+				}
+			]
 		});
 	});
 
@@ -201,7 +220,9 @@ describe('Strava bulk export archive', () => {
 		const noManifest = readStravaZip(archive(new Map([['notes.txt', strToU8('no manifest')]])));
 		expect(failure(noManifest)).toContain('no activities.csv');
 		const binaryCsv = readStravaZip(
-			archive(new Map<string, Uint8Array>([['activities.csv', new Uint8Array([0xff, 0xfe, 0x00, 0x81])]]))
+			archive(
+				new Map<string, Uint8Array>([['activities.csv', new Uint8Array([0xff, 0xfe, 0x00, 0x81])]])
+			)
 		);
 		expect(failure(binaryCsv)).toContain('not UTF-8');
 		const noFilenameColumn = readStravaZip(

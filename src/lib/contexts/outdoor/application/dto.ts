@@ -9,12 +9,17 @@ import type {
 	LocationGateway,
 	RouteImporter,
 	RouteRepository,
+	StravaImporter,
 	TrackProcessor,
 	TrackRepository
 } from '../domain/ports';
+import type { Recording } from '../../analysis/application/dto';
 
 export type {
 	GeoFix,
+	ImportedActivity,
+	ImportEntry,
+	ImportedSample,
 	Route,
 	RouteDraft,
 	RoutePoint,
@@ -96,7 +101,24 @@ export type OutdoorDeps = {
 	tracks: TrackRepository;
 	routes: RouteRepository;
 	importer: RouteImporter;
+	strava: StravaImporter;
+	/** Commits imported recordings and tracks atomically; persistence implements it. */
+	store: ImportedActivityStore;
 	bus: EventBus;
 	/** Session start stamps; injected so tests stay deterministic. */
 	clock: ClockPort;
+	/** Recording and track identities for one imported activity. */
+	newId: () => ID;
 };
+
+/**
+ * Storage behind the import flow: Analysis recordings with their optional Outdoor track.
+ * The (startedAt, sport) identity detects duplicates; a save commits both records in one
+ * storage transaction or neither.
+ */
+export interface ImportedActivityStore {
+	/** Identity of every stored activity, for duplicate detection before any write. */
+	identities(): Promise<Result<readonly { startedAt: number; sport: SportId }[]>>;
+	/** Insert one imported recording and its optional track in a single transaction. */
+	save(recording: Recording, track?: Track): Promise<Result<void>>;
+}

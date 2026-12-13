@@ -39,6 +39,9 @@
 | Worker port that cleans, downsamples and rollups fix batches off the main thread                                               | outdoor       | TrackProcessor            |
 | Running outdoor recording from start to pause, resume, save or discard                                                         | outdoor       | TrackingSession           |
 | Cockpit GPS pause that stops the watch without storing a paused track first                                                    | outdoor       | Hold                      |
+| User-chosen Strava bulk export or activity file, decoded fully local                                                           | outdoor       | Strava import             |
+| One decoded import activity with its (startedAt, sport) duplicate identity, normalized off the main thread                      | outdoor       | ImportedActivity          |
+| Atomic commit of one imported recording and its optional track, or neither                                                     | outdoor       | ImportedActivityStore     |
 | Completed activity for analysis                                                                                                 | analysis      | Recording                 |
 | Zone minutes                                                                                                                   | analysis      | Zone minutes              |
 | Rising span detected on the resampled, smoothed profile: at least 30 m of rise over 300 m at 3% or more                          | analysis      | Climb                     |

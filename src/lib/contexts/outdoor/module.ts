@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { StartOutdoorTracking } from './application/use-cases/StartOutdoorTracking';
 import { ImportGpxRoute } from './application/use-cases/ImportGpxRoute';
+import { ImportStravaArchive } from './application/use-cases/ImportStravaArchive';
 import { PlanRoute } from './application/use-cases/PlanRoute';
 import { ListTracks } from './application/use-cases/ListTracks';
 import { GetTrack } from './application/use-cases/GetTrack';
@@ -24,6 +25,12 @@ export function outdoor(deps: OutdoorDeps) {
 			bus: deps.bus
 		}),
 		importRoute: ImportGpxRoute({ importer: deps.importer, routes: deps.routes, bus: deps.bus }),
+		importStravaArchive: ImportStravaArchive({
+			importer: deps.strava,
+			store: deps.store,
+			bus: deps.bus,
+			newId: deps.newId
+		}),
 		planRoute: PlanRoute({ tracks: deps.tracks, routes: deps.routes, bus: deps.bus }),
 		listTracks: ListTracks(deps.tracks),
 		getTrack: GetTrack(deps.tracks),

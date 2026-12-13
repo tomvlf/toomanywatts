@@ -33,7 +33,13 @@ export type StravaArchiveEntry =
 			sport: SportId;
 			file: StravaActivityFile;
 	  }>
-	| Readonly<{ ok: false; filename: string | null; reason: string }>;
+	| Readonly<{
+			ok: false;
+			/** Manifest facts skip an activity; a missing or undecodable file fails it. */
+			kind: 'skipped' | 'failed';
+			filename: string | null;
+			reason: string;
+	  }>;
 
 /** Strava type labels that are this app's built-in ride/run, trainer sessions included. */
 const SPORT_ALIASES: Readonly<Record<string, SportId>> = {
@@ -107,8 +113,7 @@ export function parseActivitiesCsv(
 	if (!csv.ok) return csv;
 	const records = csv.value;
 	const header = records[0] ?? [];
-	const column = (name: string) =>
-		header.findIndex((cell) => cell.trim().toLowerCase() === name);
+	const column = (name: string) => header.findIndex((cell) => cell.trim().toLowerCase() === name);
 	const typeColumn = column('activity type');
 	const filenameColumn = column('filename');
 	const dateColumn = column('activity date');
@@ -217,12 +222,17 @@ export function readStravaZip(
 	const entries: StravaArchiveEntry[] = [];
 	for (const row of parsed.value) {
 		if (!row.ok) {
-			entries.push({ ok: false, filename: row.filename, reason: row.reason });
+			entries.push({ ok: false, kind: 'skipped', filename: row.filename, reason: row.reason });
 			continue;
 		}
 		const file = archive.value.get(row.filename);
 		if (!file) {
-			entries.push({ ok: false, filename: row.filename, reason: `No ${row.filename} in the archive.` });
+			entries.push({
+				ok: false,
+				kind: 'failed',
+				filename: row.filename,
+				reason: `No ${row.filename} in the archive.`
+			});
 			continue;
 		}
 		const decoded = decodeStravaFile(row.filename, file);
@@ -236,7 +246,7 @@ export function readStravaZip(
 						sport: row.sport,
 						file: decoded.value
 					}
-				: { ok: false, filename: row.filename, reason: decoded.error }
+				: { ok: false, kind: 'failed', filename: row.filename, reason: decoded.error }
 		);
 	}
 	return ok(entries);

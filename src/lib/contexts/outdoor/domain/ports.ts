@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import type { GeoFix, Route, RouteDraft, Track } from './model';
+import type { GeoFix, ImportEntry, Route, RouteDraft, Track } from './model';
 import { tracker } from './tracking';
 import { haversineMetres } from './services/distance';
 import type { SegmentRollup } from './services/rollup';
@@ -9,6 +9,9 @@ import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
 	GeoFix,
+	ImportedActivity,
+	ImportEntry,
+	ImportedSample,
 	LegacyRouteRow,
 	LegacyTrackRow,
 	Route,
@@ -62,6 +65,27 @@ export interface RouteImporter {
 	import(request: GpxImport): Promise<Result<RouteDraft>>;
 }
 export type GpxImport = { xml: string } | { zip: Uint8Array };
+
+/** One queued Strava bulk export or single activity file, decoded off the main thread. */
+export interface StravaImporter {
+	/** Decode every mapped activity of one archive; per-entry outcomes stay honest. */
+	archive(bytes: Uint8Array): Promise<Result<readonly ImportEntry[]>>;
+	/** Decode one FIT/GPX activity file through the same path as archive entries. */
+	file(name: string, bytes: Uint8Array): Promise<Result<ImportEntry>>;
+}
+
+/**
+ * Scripted importer for tests and offline flows: fixed archive and file outcomes.
+ * Unscripted calls report missing input instead of inventing an activity.
+ */
+export function fakeStravaImporter(
+	script: { archive?: Result<readonly ImportEntry[]>; file?: Result<ImportEntry> } = {}
+): StravaImporter {
+	return {
+		archive: async () => script.archive ?? err('No scripted archive.'),
+		file: async () => script.file ?? err('No scripted file.')
+	};
+}
 
 /** In-memory track storage for tests and offline flows. */
 export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepository {
