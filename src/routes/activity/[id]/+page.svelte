@@ -18,6 +18,8 @@
 {:then result}
 	{#if result.ok}
 		{@const efforts = readSavedPowerEfforts(result.value)}
+		<!-- DESIGN.md rule 7: say where the activity lives, plainly, where it is shown. -->
+		<p class="local">Saved on this device only. Nothing leaves it unless you choose an upload.</p>
 		{#if !result.value.analysis}
 			{#await application().then((app) => app.analysisJob('performance', id)) then job}
 				{#if job.ok && job.value?.state === 'failed'}
@@ -55,3 +57,10 @@
 		</a>
 	{:else}<p role="alert">{result.error}</p>{/if}
 {:catch error}<p role="alert">{String(error)}</p>{/await}
+
+<style>
+	.local {
+		color: #455777;
+		margin-top: 0;
+	}
+</style>
