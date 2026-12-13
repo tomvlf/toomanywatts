@@ -59,6 +59,35 @@ test('pair a running footpod and show speed and cadence without invented power',
 	await expect(page.getByLabel('Trainer mode')).toHaveCount(0);
 });
 
+test('explains the picker first and keeps a cancelled picker from being a dead end', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: {
+				requestDevice: async () => {
+					throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError');
+				}
+			}
+		});
+	});
+	await page.goto('/settings');
+	await page.getByLabel('Device type').selectOption({ label: 'Heart rate strap' });
+	const connect = page.getByRole('button', { name: 'Connect' });
+	await expect(connect).toHaveAccessibleDescription(
+		/Bluetooth list of nearby heart rate straps.*readings stay on this device/
+	);
+	await connect.click();
+	// The browser's own words stay visible, followed by what to do and what still works.
+	await expect(page.getByText('User cancelled the requestDevice() chooser.')).toBeVisible();
+	await expect(page.getByText(/No device was chosen\. Choose Connect to try again/)).toBeVisible();
+	await expect(connect).toBeEnabled();
+	await page.getByLabel('Device type').selectOption({ label: 'Simulator (no hardware)' });
+	await expect(connect).toHaveAccessibleDescription(/no browser prompt/);
+	await connect.click();
+	await expect(page.getByText(/No device was chosen/)).toHaveCount(0);
+});
+
 const hardware = !!process.env.TMW_HARDWARE;
 if (hardware)
 	test.use({ headless: false, launchOptions: { args: ['--enable-features=WebBluetooth'] } });

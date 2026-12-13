@@ -5,6 +5,7 @@
 	import { reading } from '$lib/shared-kernel/units';
 	import type { ConnectionDto, ControlMode, Protocol, SavedDevice } from '../application/dto';
 	import ConnectionBadge from './ConnectionBadge.svelte';
+	import { afterRefusal, pickerReason } from './permission-copy';
 
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
@@ -47,6 +48,8 @@
 	// Other modes start blank so switching units cannot carry a watt target into a speed command.
 	let value = $derived<number | undefined>(mode === 'erg' ? 200 : undefined);
 	let message = $state('');
+	// Plain next steps after a cancelled or blocked picker; the browser's own words stay visible.
+	let help = $state<string | null>(null);
 	let busy = $state(false);
 
 	onMount(() => {
@@ -63,8 +66,10 @@
 	async function run(task: () => Promise<{ ok: boolean; error?: string }>, done = '') {
 		busy = true;
 		message = '';
+		help = null;
 		const result = await task();
 		message = result.ok ? done : (result.error ?? 'Failed.');
+		if (!result.ok) help = afterRefusal(message);
 		busy = false;
 	}
 	/** Open the picker from the rider's click, then connect the first selection and refresh history. */
@@ -100,7 +105,6 @@
 
 <section aria-labelledby="devices-title">
 	<h2 id="devices-title">Devices</h2>
-	<p>Bluetooth opens your browser's device picker. Nothing connects without your choice.</p>
 	<div class="row">
 		<label>
 			Device type
@@ -110,8 +114,10 @@
 					</option>{/each}
 			</select>
 		</label>
-		<button onclick={connect} disabled={busy}>Connect</button>
+		<button onclick={connect} disabled={busy} aria-describedby="picker-reason">Connect</button>
 	</div>
+	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
+	<p id="picker-reason" class="reason">{pickerReason(chosen)}</p>
 
 	{#each rows.filter((row) => row.state !== 'disconnected' || row.error) as row (row.protocol)}
 		<article aria-label={row.device?.name ?? names[row.protocol]}>
@@ -164,6 +170,7 @@
 		<p>Telemetry only. No supported control range is available.</p>
 	{/if}
 	<p role="status">{message}</p>
+	{#if help}<p class="help">{help}</p>{/if}
 
 	{#if saved.length}
 		<h3>Known devices</h3>
@@ -213,8 +220,17 @@
 		grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
 		gap: 0.25rem 1rem;
 	}
-	dt {
+	dt,
+	.reason {
 		color: #435977;
+	}
+	.reason {
+		margin: 0 0 0.75rem;
+		max-width: 60ch;
+	}
+	.help {
+		max-width: 60ch;
+		font-weight: 600;
 	}
 	dd {
 		margin: 0 0 0.5rem;
