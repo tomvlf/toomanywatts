@@ -1,6 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { LocationGateway } from '../../../outdoor/domain/ports';
+import type {
+	LocationFailure,
+	LocationFailureReason,
+	LocationGateway
+} from '../../../outdoor/domain/ports';
 import { ok, err } from '$lib/shared-kernel/types';
+
+/**
+ * GeolocationPositionError codes from the W3C spec, read as numbers so a plain error object
+ * maps the same way. The message differs between browsers and locales; the code does not.
+ */
+const reasons: Readonly<Record<number, LocationFailureReason>> = {
+	1: 'refused',
+	2: 'unavailable',
+	3: 'timeout'
+};
+/** Words for a browser that reports a code without a message. */
+const fallback: Readonly<Record<LocationFailureReason, string>> = {
+	refused: 'Location permission refused.',
+	unavailable: 'Location unavailable.',
+	timeout: 'Location timed out.'
+};
+
+/**
+ * Keep the browser's own words for the rider and classify by code. An unknown code is
+ * treated as unavailable: only a known refusal may end a session that is still waiting.
+ */
+export function locationFailure(
+	error: Pick<GeolocationPositionError, 'code' | 'message'>
+): LocationFailure {
+	const reason = reasons[error.code] ?? 'unavailable';
+	return { ok: false, error: error.message || fallback[reason], reason };
+}
 
 /**
  * Real Web Geolocation adapter. One watch at a time: the outdoor session that started it
@@ -44,19 +75,20 @@ export const locationGateway: LocationGateway = (() => {
 						if (timestamp - last < 900) return;
 						last = timestamp;
 						// Keep browser metres and m/s, including null altitude or speed when unavailable.
-						onFix(
-							ok({
+						onFix({
+							ok: true,
+							value: {
 								at: timestamp,
 								lat: coords.latitude,
 								lng: coords.longitude,
 								accuracy: coords.accuracy,
 								elevation: coords.altitude,
 								speedMps: coords.speed
-							})
-						);
+							}
+						});
 					},
 					(error) => {
-						if (watch === id) onFix(err(error.message));
+						if (watch === id) onFix(locationFailure(error));
 					},
 					{
 						enableHighAccuracy: options?.highAccuracy === true,

@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import type { GeoFix, ImportEntry, Route, RouteDraft, Track } from './model';
+import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
 import { tracker } from './tracking';
 import { haversineMetres } from './services/distance';
 import type { SegmentRollup } from './services/rollup';
 import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
+	FixResult,
 	GeoFix,
 	ImportedActivity,
 	ImportEntry,
 	ImportedSample,
 	LegacyRouteRow,
 	LegacyTrackRow,
+	LocationFailure,
+	LocationFailureReason,
 	Route,
 	RoutePoint,
 	RouteRow,
@@ -34,9 +37,10 @@ export interface LocationGateway {
 	/**
 	 * Begin roughly 1 Hz fix delivery to the callback. High accuracy costs battery and is
 	 * legitimate only while navigating; startup failures return directly, later fix
-	 * errors arrive through the callback.
+	 * errors arrive through the callback with a reason mapped from the browser's error
+	 * code, so classification never depends on the browser's wording or locale.
 	 */
-	start(onFix: (fix: Result<GeoFix>) => void, options?: { highAccuracy?: boolean }): Result<void>;
+	start(onFix: (fix: FixResult) => void, options?: { highAccuracy?: boolean }): Result<void>;
 	/** End this session's watch; no callback may run after stop returns. */
 	stop(): void;
 }
@@ -143,12 +147,12 @@ export function memoryRouteRepository(initial: readonly Route[] = []): RouteRepo
  * by the test. Unscripted locate reports missing data instead of inventing a position.
  */
 export function fakeLocationGateway(script: { locate?: Result<LatLng> } = {}): LocationGateway & {
-	/** Deliver a fix or failure to the active watch, if any. */
-	send(fix: Result<GeoFix>): void;
+	/** Deliver a fix or typed failure to the active watch, if any. */
+	send(fix: FixResult): void;
 	/** Report whether a watch is active, mirroring the browser watch lifecycle. */
 	running(): boolean;
 } {
-	let listener: ((fix: Result<GeoFix>) => void) | undefined;
+	let listener: ((fix: FixResult) => void) | undefined;
 	return {
 		async locate() {
 			return script.locate ?? err('No scripted position.');

@@ -2,8 +2,17 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock } from '$lib/shared-kernel/types';
-import { fakeLocationGateway, fakeTrackProcessor, memoryTrackRepository } from '../../domain/ports';
+import {
+	fakeLocationGateway,
+	fakeTrackProcessor,
+	memoryTrackRepository,
+	type LocationFailureReason
+} from '../../domain/ports';
 import { StartOutdoorTracking } from './StartOutdoorTracking';
+
+/** A typed watch failure, as the gateway reports it from the browser's error code. */
+const failure = (reason: LocationFailureReason, error: string) =>
+	({ ok: false, error, reason }) as const;
 
 const fix = (second: number, speedMps: number | null = 5) => ({
 	at: second * 1000,
@@ -56,7 +65,7 @@ it('starts on explicit request, records buffered fixes and saves a decoded track
 	expect(events).toEqual(['TrackStarted:track']);
 	for (let i = 0; i < 7; i++) gateway.send({ ok: true, value: fix(i) });
 	// A fix error reaches the UI without stopping the session.
-	gateway.send({ ok: false, error: 'GPS timed out.' });
+	gateway.send(failure('timeout', 'GPS timed out.'));
 	expect(events).toContain('GPS timed out.');
 	expect(session.value.live().fixes).toBe(7);
 	const saved = await session.value.save();
@@ -182,14 +191,40 @@ it('ends the session when location is refused before the first fix', async () =>
 	});
 	if (!session.ok) throw Error(session.error);
 	// A transient failure keeps the watch waiting for a first fix.
-	gateway.send({ ok: false, error: 'Timeout expired' });
+	gateway.send(failure('timeout', 'Timeout expired'));
 	expect(gateway.running()).toBe(true);
 	// The refusal releases the watch and reports through onRefused, not onError.
-	gateway.send({ ok: false, error: 'User denied Geolocation' });
+	gateway.send(failure('refused', 'User denied Geolocation'));
 	expect(gateway.running()).toBe(false);
 	expect(refused).toEqual(['User denied Geolocation']);
 	expect(events).toEqual(['TrackStarted:track', 'error:Timeout expired']);
 	expect(await tracks.list()).toEqual([]);
+});
+
+it('classifies failures by their reason, never by the browser wording or locale', async () => {
+	const { gateway, start } = harness();
+	const errors: string[] = [];
+	const refused: string[] = [];
+	const session = await start({
+		id: 'track',
+		sport: 'ride',
+		onError: (message) => errors.push(message),
+		onRefused: (message) => refused.push(message)
+	});
+	if (!session.ok) throw Error(session.error);
+	// Words that read like a refusal on a transient failure keep the session waiting.
+	gateway.send(failure('unavailable', 'Location blocked: permission prompt still open'));
+	gateway.send(failure('timeout', 'User denied Geolocation'));
+	expect(gateway.running()).toBe(true);
+	expect(refused).toEqual([]);
+	// A localized refusal without any English keyword still ends it.
+	gateway.send(failure('refused', 'Standortzugriff verweigert'));
+	expect(gateway.running()).toBe(false);
+	expect(refused).toEqual(['Standortzugriff verweigert']);
+	expect(errors).toEqual([
+		'Location blocked: permission prompt still open',
+		'User denied Geolocation'
+	]);
 });
 
 it('reports a refusal through onError when no onRefused is given', async () => {
@@ -197,7 +232,7 @@ it('reports a refusal through onError when no onRefused is given', async () => {
 	const errors: string[] = [];
 	const session = await start({ id: 'track', sport: 'ride', onError: (m) => errors.push(m) });
 	if (!session.ok) throw Error(session.error);
-	gateway.send({ ok: false, error: 'User denied Geolocation' });
+	gateway.send(failure('refused', 'User denied Geolocation'));
 	expect(gateway.running()).toBe(false);
 	expect(errors).toEqual(['User denied Geolocation']);
 });
@@ -214,7 +249,7 @@ it('keeps recording when location is refused after fixes arrived', async () => {
 	});
 	if (!session.ok) throw Error(session.error);
 	for (let i = 0; i < 3; i++) gateway.send({ ok: true, value: fix(i) });
-	gateway.send({ ok: false, error: 'User denied Geolocation' });
+	gateway.send(failure('refused', 'User denied Geolocation'));
 	// The track so far stays savable; the refusal is a plain error, not an ended session.
 	expect(gateway.running()).toBe(true);
 	expect(refused).toEqual([]);
@@ -235,7 +270,7 @@ it('fails the start when the refusal arrives while the watch is starting', async
 			// Some adapters can deliver the error synchronously, before start returns.
 			start(onFix, options) {
 				const result = base.start(onFix, options);
-				onFix({ ok: false, error: 'User denied Geolocation' });
+				onFix(failure('refused', 'User denied Geolocation'));
 				return result;
 			}
 		},
