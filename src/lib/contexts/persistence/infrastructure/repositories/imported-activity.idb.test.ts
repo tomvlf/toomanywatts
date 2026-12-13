@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { deleteDB } from 'idb';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
 import type { Track } from '../../../outdoor/domain/ports';
 import { encodeTrack } from '../../../outdoor/infrastructure/acl/polyline';
@@ -49,7 +49,22 @@ it('collects duplicate identities from both recordings and tracks', async () => 
 		// Legacy rows without a start carry no import identity.
 		await db.add('outdoor.tracks', { id: 'track-legacy', points: [] });
 	});
+	// Track rows hold encoded points; the check reads the identity index keys only.
+	const reads = [
+		vi.spyOn(IDBObjectStore.prototype, 'getAll'),
+		vi.spyOn(IDBObjectStore.prototype, 'get'),
+		vi.spyOn(IDBObjectStore.prototype, 'openCursor'),
+		vi.spyOn(IDBIndex.prototype, 'getAll'),
+		vi.spyOn(IDBIndex.prototype, 'openCursor')
+	];
 	const identities = await store.identities();
+	for (const read of reads) {
+		const stores = read.mock.contexts.map((source) =>
+			source instanceof IDBIndex ? source.objectStore.name : (source as IDBObjectStore).name
+		);
+		expect(stores).not.toContain('outdoor.tracks');
+		read.mockRestore();
+	}
 	expect(identities.ok).toBe(true);
 	if (!identities.ok) throw new Error(identities.error);
 	expect(identities.value).toEqual([

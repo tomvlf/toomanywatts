@@ -24,6 +24,8 @@ archive by athlete locale, so the manifest resolves structurally: known header a
 then language-independent value shapes and the wide GDPR generation's fixed column order;
 localized type labels map through an alias table, and the machine activity file's own sport
 wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
+read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
+from track points; a track without a start time or sport has no import identity. It
 commits each recording with its track through the atomic ImportedActivityStore (persistence
 implements it) and reports counts and per-entry reasons; TrackSaved per stored track feeds
 the terrain pipeline like a recorded ride. Progress covers both phases: the worker posts

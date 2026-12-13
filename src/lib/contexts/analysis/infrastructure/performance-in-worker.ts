@@ -6,7 +6,12 @@ import type { Performance, PerformanceInput } from '../domain/model';
  * Run one performance analysis off the UI thread. Each call owns its worker until it
  * answers or fails; both the cockpit save and the background queue use this adapter.
  */
-export function performanceInWorker(input: PerformanceInput): Promise<Result<Performance>> {
+export async function performanceInWorker(input: PerformanceInput): Promise<Result<Performance>> {
+	// Copying the samples into the worker is main-thread work proportional to the ride.
+	// Start it in a fresh task, so it never adds to the task that just read the samples
+	// from IndexedDB: profiled at 6x CPU throttling, a 6-hour ride took 33 ms to read and
+	// 22 ms to post, 51 ms when both shared one task.
+	await new Promise((resolve) => setTimeout(resolve, 0));
 	return new Promise((resolve) => {
 		let worker: Worker;
 		try {

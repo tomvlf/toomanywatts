@@ -46,6 +46,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   with the recording in one transaction, so listing recordings (Progress, Coaching,
   import duplicate checks) never loads samples. Only analysis reads them, through
   RecordingSamplesReader; a legacy row still holding inline samples is read too.
+  Reading the samples and posting them to the worker run as separate main-thread
+  tasks. Profiled on the production build at 6x CPU throttling, a 6-hour ride (21,600
+  samples) costs about 33 ms to read and 23 ms to post, with no long task; the read
+  grows linearly, so a ride over roughly 9 hours would exceed 50 ms on such a device.
 - AnalyzeRecording stores the performance result with its finished job in one
   transaction. Session thresholds typed in the cockpit win; otherwise the Settings
   history in effect on the recording's date applies, else none. The recording keeps an

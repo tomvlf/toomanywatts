@@ -27,6 +27,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			expect([...db.objectStoreNames].sort()).toEqual([...backupStores].sort());
 			expect([...db.transaction('coaching.audit').store.indexNames]).toContain('planId');
 			expect([...db.transaction('coaching.plan').store.indexNames]).toContain('generatedAt');
+			expect([...db.transaction('outdoor.tracks').store.indexNames]).toContain('identity');
 		}, open);
 		expect(create.mock.calls.map(([name]) => name)).toEqual([
 			'ai-chat.conversations',
