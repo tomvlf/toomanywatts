@@ -14,7 +14,7 @@
 	{id}
 	title="Danger zone"
 	tone="danger"
-	description="These actions cannot be undone. Each one asks you to type a word before it runs."
+	description="Nothing here can be undone. Each action runs only after you type the word it asks for."
 >
 	{@render children()}
 </SettingSection>

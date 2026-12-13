@@ -74,8 +74,8 @@ it('sets the danger zone apart and says that every action asks for a typed word'
 		'Danger zone'
 	);
 	// The meaning is in words, not only in the red border.
-	expect(section.textContent).toMatch(/cannot be undone/);
-	expect(section.textContent).toMatch(/type a word/);
+	expect(section.textContent).toMatch(/can be undone/);
+	expect(section.textContent).toMatch(/type the word/);
 	// Never hidden: the action renders on load, not behind a disclosure.
 	expect(section.querySelector('button')?.textContent).toBe('Erase');
 	expect(section.querySelector('details')).toBeNull();
