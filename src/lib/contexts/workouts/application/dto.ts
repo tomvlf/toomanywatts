@@ -30,6 +30,8 @@ export type WorkoutCatalogItemDto = Readonly<{
 	minutes: number;
 	trainingIntensity: 'easy' | 'hard' | null;
 	estimatedTss: number | null;
+	/** Intensity factor at threshold; null for uncalibrated local workouts. */
+	if?: number | null;
 	loadMethod: 'powerTSS' | 'rTSS' | null;
 	difficulty: Difficulty | null;
 	emphasis: Emphasis | null;

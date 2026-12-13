@@ -26,7 +26,6 @@
 	const blocks = $derived(tileGeometry(profile, width, height));
 
 	function describe(index: number) {
-		const block = blocks[index]!;
 		const segment = profile.segments[index]!;
 		const target =
 			segment.fromValue === null
