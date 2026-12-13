@@ -25,7 +25,10 @@ export default defineConfig(({ command, isPreview }) =>
 							globPatterns: [
 								'client/_app/immutable/**/*.{js,css}',
 								'client/icons/*.png',
-								'client/manifest.webmanifest'
+								'client/manifest.webmanifest',
+								// The calibrated library index and category chunks (static, about 47 KiB gzip),
+								// so the catalog and workout details work offline from first install.
+								'client/workouts/*.json.gz'
 							]
 						},
 						manifest: {

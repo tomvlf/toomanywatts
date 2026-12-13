@@ -21,8 +21,8 @@
 - Calibrated workout catalog: SWF schema and ZWO→SWF converter, 303 curated domestique rides and
   10 native runs, and a build-time index (about 46 KiB gzip, lazy, chunked by category) with
   TSS at threshold, IF, zone split, difficulty and emphasis. The Library page lists and filters
-  it; the planner prescribes from it with audited `catalog-selection` rules. The index is not
-  precached yet, so the library needs a connection until a workout has been opened once.
+  it; the planner prescribes from it with audited `catalog-selection` rules. The service worker
+  precaches the index and category chunks, so the library works offline from first install.
 - Nine bounded contexts with registration, event-map extensions, agent routes and contracts. `workouts` is the vertical slice: append missing defaults in one IndexedDB transaction, list and look up stable IDs, view duration and threshold blocks, report missing data or storage errors. `tmw` has seven ordered migrations, eight aggregate stores and a migration ledger. Only workouts have a complete storage adapter.
 - Terrain analysis of saved outdoor tracks runs in the terrain worker: 10 m resampling,
   60 m smoothing, hysteresis turning points, dip merging and lead-in trimming detect
@@ -63,8 +63,7 @@
 
 Trainer protocols, live per-sample ride charting, planning and adaptation, editing, quota, snapshots and destructive controls remain contracts or shells. Saved-track analysis is implemented end to end: terrain climbs and segments in the worker with the climbs page (uPlot profile, sortable table, Leaflet map, segment history, CSV export) and the worker-computed, locally cached heat-cell map on `/heatmap`. Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
 
-## Next three tasks
+## Next tasks
 
-1. Precache `/workouts/*.json.gz` in the service worker (platform PR) so the library works offline.
-2. Implement the riding timer worker, session checkpoints and ride lifecycle update lock; profile under sustained load on a low-powered phone.
-3. Add route navigation to the cockpit: follow a planned route with high-accuracy GPS and off-course hints.
+1. Implement the riding timer worker, session checkpoints and ride lifecycle update lock; profile under sustained load on a low-powered phone.
+2. Add route navigation to the cockpit: follow a planned route with high-accuracy GPS and off-course hints.

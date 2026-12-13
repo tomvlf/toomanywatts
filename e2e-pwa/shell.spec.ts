@@ -37,7 +37,7 @@ test('installable shell stays private and usable offline', async ({ page, contex
 				const url = new URL(request.url);
 				if (
 					url.origin !== location.origin ||
-					!/^\/($|privacy$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest)/.test(
+					!/^\/($|privacy$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest|workouts\/[a-z0-9]+\.json\.gz$)/.test(
 						url.pathname
 					)
 				)
@@ -139,4 +139,32 @@ test('the heatmap keeps serving its cached heat cells offline', async ({ page, c
 	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 	await expect(page.locator('.map canvas')).toBeVisible();
+});
+
+test('the calibrated library works offline without having been opened online', async ({
+	page,
+	context
+}) => {
+	await page.goto('/');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	// The library index and chunks arrive with the install precache, not from a page visit.
+	const precached = await page.evaluate(async () => {
+		const urls: string[] = [];
+		for (const key of await caches.keys())
+			for (const request of await (await caches.open(key)).keys())
+				if (new URL(request.url).pathname.startsWith('/workouts/')) urls.push(request.url);
+		return urls;
+	});
+	expect(precached.some((url) => url.includes('/workouts/index.json.gz'))).toBe(true);
+
+	await context.setOffline(true);
+	await page.goto('/library');
+	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
+	await expect(catalog.getByText(/workouts match/)).toBeVisible();
+	const first = catalog.getByRole('listitem').first().getByRole('link');
+	await expect(first).toContainText(/\d+\s*TSS/);
+	// A category chunk also loads offline: the detail page shows the workout and its steps.
+	await first.click();
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(page.getByRole('main').getByRole('listitem').first()).toContainText(/min at/);
 });
