@@ -81,6 +81,12 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   stored results back the read-only climb, segment, history and CSV projections
   exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
   double-counting a ride.
+- Climb pages consume read-only projections only: `GetClimbs` applies local search,
+  category and distance filters plus sorting; `GetClimb` resolves profile and surrounding
+  track context; `GetClimbAttempts` aggregates measured power, speed and HR for each
+  recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
+  unmeasured fields stay null and never become zero. The overview/detail projections do
+  not query a climb catalog, elevation service or remote provider.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -134,9 +140,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   ThresholdsChanged with the sport and first affected date.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged AnalysisProgress AnalysisQueueDrained
-- Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
-  DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry
-  RemoveThresholdEntry AnalyzeRecording RunAnalysisQueue
+- Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
+  GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
+  RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry
+  AnalyzeRecording RunAnalysisQueue
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

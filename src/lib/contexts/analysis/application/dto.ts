@@ -21,6 +21,16 @@ export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThreshold
 export type { SegmentSummary } from './queries/segments';
 export type { ProfileRun, TrackProfile } from './queries/track-profile';
 export type {
+	ClimbAttemptDto,
+	ClimbDetailDto,
+	ClimbListFilter,
+	ClimbMapPointsDto,
+	ClimbSort,
+	ClimbSortKey,
+	ClimbSummaryDto,
+	ClimbTrackContextDto
+} from './queries/climbs';
+export type {
 	Observation,
 	PerformanceInput,
 	Performance,

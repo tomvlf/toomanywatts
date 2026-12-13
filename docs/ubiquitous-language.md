@@ -53,6 +53,8 @@
 | Strava-style badge from length times average grade: Cat 4 to HC, or none below it                                              | analysis      | Climb category            |
 | Climb difficulty index: net rise squared over ten times the length in metres                                                     | analysis      | FIETS                     |
 | Direction-free geometric identification of a segment, by point-to-path distance and covered overlap                             | analysis      | Segment match             |
+| One ride's measured duration and sensor aggregates for a recurring climb                                                          | analysis      | Climb attempt             |
+| Vertical metres climbed per hour of an attempt                                                                                     | analysis      | VAM                       |
 | Aggregation cell of GPS fixes at a chosen latitude-degree grid resolution, with fix count and mean measured speed                | analysis      | Heat cell                 |
 | Athlete's 0-10 (CR-10) rating of a whole saved session                                                                          | analysis      | Session RPE               |
 | Daily 1-7 sleep, fatigue, stress and soreness self-report                                                                       | analysis      | Hooper wellness check-in  |

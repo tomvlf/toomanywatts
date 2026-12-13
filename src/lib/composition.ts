@@ -320,6 +320,7 @@ async function compose() {
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(trackRepository(recordStore('outdoor.tracks')));
+	const climbTrackRepository = trackRepository(recordStore('outdoor.tracks'));
 	const analyzeTerrain = AnalyzeTrackTerrain({
 		readTrack,
 		climbs: terrain.climbs,
@@ -327,6 +328,27 @@ async function compose() {
 		compute: terrainInWorker({ segments: terrain.segments })
 	});
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
+	const getClimbs = bindings.analysisTerrainQueries.getClimbs({
+		climbs: terrain.climbs,
+		segments: terrain.segments,
+		tracks: climbTrackRepository
+	});
+	const getClimb = bindings.analysisTerrainQueries.getClimb({
+		climbs: terrain.climbs,
+		segments: terrain.segments,
+		tracks: climbTrackRepository
+	});
+	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
+		climbs: terrain.climbs,
+		segments: terrain.segments,
+		tracks: climbTrackRepository,
+		recordings: bindings.recordingRepository,
+		samples: bindings.analysisJobs.samples
+	});
+	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
+		climbs: terrain.climbs,
+		segments: terrain.segments
+	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Heat cells read saved tracks through Outdoor's reader, stream to the worker and
@@ -451,6 +473,10 @@ async function compose() {
 		},
 		/** Climbs, recurring segments and their local history, read from stored results. */
 		readClimbs,
+		getClimbs,
+		getClimb,
+		getClimbAttempts,
+		getClimbMapPoints,
 		readSegments,
 		readSegmentHistory,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs),

@@ -33,7 +33,9 @@
   page backfills unanalyzed saved tracks on visit and shows a grade-coloured uPlot
   elevation profile with climb brackets, a sortable climb table under a stats strip (climbs, total rise, longest, steepest 100 m, hardest category; `--` where no climb measured it), the lazy Leaflet
   map with category-coloured polylines on the blank offline basemap, segment history
-  and a CSV export. Everything stays local; no altitude means no climbs, never
+  and a CSV export. Read-only `GetClimbs`, `GetClimb`, `GetClimbAttempts` and
+  `GetClimbMapPoints` projections serve sorted/filterable summaries, full track context,
+  capped map points and null-safe attempt aggregates to the climbs routes. Everything stays local; no altitude means no climbs, never
   invented values.
 - The `/heatmap` page replaces the old canvas grid: all saved tracks of one sport
   aggregate into heat cells in the terrain worker from streamed fix batches
