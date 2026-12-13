@@ -1,0 +1,147 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { application, outdoor } from '$lib/composition';
+	import { readTrackProfile } from '../application/queries/track-profile';
+	import type { SegmentSummary, StoredClimb } from '../application/dto';
+	import type { Track } from '$lib/contexts/outdoor/application/dto';
+	import ClimbProfile from './climbs/ClimbProfile.svelte';
+	import ClimbsTable from './climbs/ClimbsTable.svelte';
+	import ClimbsMap from './climbs/ClimbsMap.svelte';
+	import SegmentList from './climbs/SegmentList.svelte';
+
+	/**
+	 * The climbs page: one saved track's grade-coloured profile, its detected climbs in a
+	 * sortable table and on the offline map, recurring segments with local history, and a
+	 * CSV export. Saved tracks that were never analyzed get their analysis on this visit;
+	 * the pipeline is idempotent, so re-analysis never double-counts a ride.
+	 */
+	let tracks = $state<Track[]>([]);
+	let climbs = $state<StoredClimb[]>([]);
+	let segments = $state<SegmentSummary[]>([]);
+	let selectedId = $state('');
+	let error = $state('');
+	let status = $state('Loading climbs...');
+	let exporting = $state(false);
+
+	let selected = $derived(tracks.find((track) => track.id === selectedId) ?? null);
+	let selectedClimbs = $derived(climbs.filter((climb) => climb.trackId === selectedId));
+	let profile = $derived(selected ? readTrackProfile(selected, selectedClimbs) : null);
+	let hasAltitude = $derived(
+		selected ? selected.segments.some((s) => s.points.some((p) => p.elevation != null)) : false
+	);
+
+	async function load() {
+		status = 'Loading climbs...';
+		error = '';
+		try {
+			const app = await application();
+			const saved = (await (await outdoor()).listTracks())
+				.filter((track) => track.status === 'saved')
+				.sort((a, b) => b.startedAt - a.startedAt);
+			for (const track of saved) {
+				const found = await app.readClimbs({ trackId: track.id });
+				if (!found.ok) {
+					error = found.error;
+					continue;
+				}
+				if (found.value.length === 0) {
+					const analyzed = await app.analyzeTerrain(track.id);
+					if (!analyzed.ok) error = analyzed.error;
+				}
+			}
+			const allClimbs = await app.readClimbs();
+			const allSegments = await app.readSegments();
+			if (!allClimbs.ok) error = allClimbs.error;
+			if (!allSegments.ok) error = allSegments.error;
+			tracks = saved;
+			climbs = allClimbs.ok ? allClimbs.value : [];
+			segments = allSegments.ok ? allSegments.value : [];
+			const withClimbs = saved.filter((track) => climbs.some((c) => c.trackId === track.id));
+			selectedId = (withClimbs[0] ?? saved[0])?.id ?? '';
+		} catch (cause) {
+			error = `Cannot load climbs: ${String(cause)}`;
+		} finally {
+			status = '';
+		}
+	}
+
+	/** The full local ride ledger of one segment, for the detail list. */
+	async function segmentHistory(id: string) {
+		const app = await application();
+		const result = await app.readSegmentHistory(id);
+		return result.ok
+			? { ok: true as const, rides: result.value.rides }
+			: { ok: false as const, error: result.error };
+	}
+
+	/** Save every stored climb as a local CSV file; a cancelled picker is not a failure. */
+	async function exportCsv() {
+		if (exporting) return;
+		exporting = true;
+		error = '';
+		try {
+			const app = await application();
+			const csv = await app.exportClimbsCsv();
+			if (!csv.ok) {
+				error = csv.error;
+				return;
+			}
+			const { fileSave } = await import('browser-fs-access');
+			await fileSave(new Blob([csv.value], { type: 'text/csv' }), {
+				fileName: 'climbs.csv',
+				extensions: ['.csv']
+			});
+		} catch (cause) {
+			if (!(cause instanceof DOMException && cause.name === 'AbortError'))
+				error = `Cannot export climbs: ${String(cause)}`;
+		} finally {
+			exporting = false;
+		}
+	}
+
+	onMount(load);
+</script>
+
+<h1>Climbs</h1>
+{#if status}<p role="status">{status}</p>{/if}
+{#if error}<p role="alert">{error}</p>{/if}
+{#if tracks.length === 0 && !status}
+	<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>
+{:else if selected}
+	<label>
+		Track
+		<select bind:value={selectedId}>
+			{#each tracks as track (track.id)}
+				<option value={track.id}>
+					{new Date(track.startedAt).toLocaleString()}
+				</option>
+			{/each}
+		</select>
+	</label>
+	{#if !hasAltitude}
+		<p role="note">
+			This track has no altitude. Climbs need the track's own measurements; none are invented.
+		</p>
+	{:else}
+		{#if profile && profile.runs.length}
+			<ClimbProfile {profile} label="Elevation profile of the selected track" />
+		{:else}
+			<p role="note">No measured altitude to draw a profile from.</p>
+		{/if}
+		{#if selectedClimbs.length}
+			<ClimbsTable climbs={selectedClimbs} {profile} />
+			<ClimbsMap climbs={selectedClimbs} />
+		{:else}
+			<p>No climbs detected on this track: none rose 30 m over 300 m at 3% or more.</p>
+		{/if}
+	{/if}
+	<SegmentList {segments} history={segmentHistory} />
+	<div class="training-fields">
+		<button onclick={exportCsv} disabled={exporting || climbs.length === 0}>
+			Export all climbs as CSV
+		</button>
+	</div>
+{:else if !status}
+	<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>
+{/if}

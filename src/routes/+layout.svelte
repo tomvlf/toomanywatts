@@ -90,6 +90,7 @@
 	{/if}
 </main>
 <footer class="wrap">
-	<a href={resolve('/routes')}>Routes</a> <a href={resolve('/progress')}>Progress</a>
+	<a href={resolve('/routes')}>Routes</a> <a href={resolve('/climbs')}>Climbs</a>
+	<a href={resolve('/progress')}>Progress</a>
 	<a href={resolve('/calendar')}>Calendar</a> <a href={resolve('/privacy')}>Privacy</a>
 </footer>

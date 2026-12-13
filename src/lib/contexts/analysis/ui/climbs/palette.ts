@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { StoredClimb } from '../../application/dto';
+
+/** Grade colour classes, ported from gpx-climb-analyzer's palette. */
+export const GRADE_CLASSES = [
+	{ max: 3, color: '#3a3a3a', label: 'Under 3%' },
+	{ max: 6, color: '#2fbf3a', label: '3-6%' },
+	{ max: 9, color: '#ffd21a', label: '6-9%' },
+	{ max: 12, color: '#ff8a12', label: '9-12%' },
+	{ max: 16, color: '#ff2a2a', label: '12-16%' },
+	{ max: Infinity, color: '#b5002a', label: '16% or more' }
+] as const;
+
+/** Colour of a grade in percent: the first class whose maximum the grade stays below. */
+export const gradeColor = (grade: number) =>
+	GRADE_CLASSES.find((band) => Math.abs(grade) < band.max)!.color;
+
+/** Badge colours per Strava-style category; unclassified climbs stay neutral. */
+export const categoryColor = (category: StoredClimb['category']) =>
+	({
+		HC: '#b5002a',
+		'Cat 1': '#ff2a2a',
+		'Cat 2': '#ff8a12',
+		'Cat 3': '#2fbf3a',
+		'Cat 4': '#2f7fd1',
+		null: '#6b7280'
+	})[category ?? 'null'];
+
+/** One decimal of kilometres: 5270 m reads as "5.3 km". */
+export const km = (metres: number) => `${(metres / 1000).toFixed(1)} km`;
+
+/** Whole metres with unit; gains and lengths are shown rounded, never invented. */
+export const metres = (value: number) => `${Math.round(value)} m`;
+
+/** One decimal of percent for grades and FIETS-style indices. */
+export const percent = (value: number) => `${value.toFixed(1)}%`;
+
+/** Elapsed time as minutes and seconds; the best efforts read like clock times. */
+export const clock = (ms: number) => {
+	const seconds = Math.round(ms / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
+};

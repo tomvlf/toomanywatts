@@ -24,7 +24,18 @@
   it; the planner prescribes from it with audited `catalog-selection` rules. The index is not
   precached yet, so the library needs a connection until a workout has been opened once.
 - Nine bounded contexts with registration, event-map extensions, agent routes and contracts. `workouts` is the vertical slice: append missing defaults in one IndexedDB transaction, list and look up stable IDs, view duration and threshold blocks, report missing data or storage errors. `tmw` has seven ordered migrations, eight aggregate stores and a migration ledger. Only workouts have a complete storage adapter.
-- Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 280,000-byte gzip check conservatively counts **all** shipped JS. Chromium checks 1,024,000 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
+- Terrain analysis of saved outdoor tracks runs in the terrain worker: 10 m resampling,
+  60 m smoothing, hysteresis turning points, dip merging and lead-in trimming detect
+  climbs (30 m over 300 m at 3% floor) with length, rise, average grade, steepest
+  100 m/500 m/1 km stretches, FIETS index and Strava-style category; uninterrupted
+  spans of at least 300 m register as segments and later rides are recognized
+  geometrically, direction-free, with one idempotent ride entry each. The `/climbs`
+  page backfills unanalyzed saved tracks on visit and shows a grade-coloured uPlot
+  elevation profile with climb brackets, a sortable climb table, the lazy Leaflet
+  map with category-coloured polylines on the blank offline basemap, segment history
+  and a CSV export. Everything stays local; no altitude means no climbs, never
+  invented values.
+- Responsive SPA with a prerendered privacy page, platform warning, install/update UI and offline shell. The build externalizes Kit's inline bootstraps, adds integrity hashes and generates nginx CSP. The 295,000-byte gzip check conservatively counts **all** shipped JS. Chromium checks 1,024,000 bytes of uncompressed offline app cache, same-origin traffic, installation eligibility, a simulated prompt, offline reload and update deferral. The 50 ms test measures the idle cockpit, not a sensor-loaded ride.
 - Typed test fakes, architecture scans, per-context Vitest line floors, Playwright, static nginx image, Compose variants and CI/release definitions. Empty contexts start at zero coverage. Local verification does not publish a release or enforce remote branch policy.
 
 ## Compatibility choices
@@ -35,7 +46,7 @@
 
 ## Deliberately not implemented
 
-Trainer protocols, live uPlot rendering, planning and adaptation, FIT import flows, editing, quota, snapshots and destructive controls remain contracts or shells. Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
+Trainer protocols, live per-sample ride charting, planning and adaptation, FIT import flows, editing, quota, snapshots and destructive controls remain contracts or shells. Saved-track analysis is implemented end to end: terrain climbs and segments in the worker with the climbs page (uPlot profile, sortable table, Leaflet map, segment history, CSV export). Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on a blank offline basemap. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
 
 ## Next three tasks
 

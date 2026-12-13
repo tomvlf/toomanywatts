@@ -32,7 +32,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - AnalyzeTrackTerrain runs off the ride path in the terrain worker when a track is
   saved, replacing that track's climb rows and extending the segment ledger; stored
   results back the read-only climb, segment, history and CSV projections exposed to
-  the pages, AI and Coaching alike.
+  the pages, AI and Coaching alike. The climbs page analyzes saved tracks that have
+  no stored climb rows on every visit, so tracks saved before the feature or missed
+  by a failed run still get their terrain; the pipeline's idempotence keeps that
+  backfill from ever double-counting a ride.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

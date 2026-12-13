@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('GPS and a paired footpod produce a saved graded pace load and progress without power', async ({
 	page
@@ -110,4 +111,116 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await page.getByRole('link', { name: 'View heatmap' }).click();
 	await expect(page.getByText(/GPS points\. Darker/)).toBeVisible();
 	await expect(page.locator('main')).not.toContainText(/segments|uphill spans/i);
+});
+
+/** Metres per degree of latitude for the mean earth radius, matching the fixtures. */
+const mPerDegree = (Math.PI * 6_371_000) / 180;
+
+/**
+ * Points of a synthetic ride due north: flat 300 m, one steady 6% climb over 5000 m,
+ * flat 300 m again, one fix every 10 m. The known answer is one Cat 3 climb of
+ * 4940 m, 296 m gain at 6.0%, FIETS 1.8, from 0.3 km to 5.3 km.
+ */
+function climbingRide(startAt: number) {
+	return Array.from({ length: 561 }, (_, i) => {
+		const distanceM = i * 10;
+		return {
+			lat: distanceM / mPerDegree,
+			lng: 0,
+			at: startAt + i * 1000,
+			elevation: distanceM <= 300 ? 0 : Math.min(distanceM - 300, 5000) * 0.06,
+			accuracy: null,
+			speedMps: null,
+			paused: false,
+			grade: null
+		};
+	});
+}
+
+/**
+ * Seed saved rides straight into IndexedDB as legacy flat rows. The app must open the
+ * database at its current version first, so this runs after one real page load.
+ */
+async function seedTracks(
+	page: import('@playwright/test').Page,
+	rows: { id: string; sport: string; points: ReturnType<typeof climbingRide> }[]
+) {
+	await page.evaluate(async (seed: typeof rows) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		for (const row of seed) {
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('outdoor.tracks', 'readwrite');
+				tx.objectStore('outdoor.tracks').put(row);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		}
+		db.close();
+	}, rows);
+}
+
+test('a saved climbing ride is analyzed into one categorized climb on the climbs page', async ({
+	page
+}) => {
+	await page.goto('/climbs');
+	// The app creates its database during its first data load; wait for that to finish.
+	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await seedTracks(page, [{ id: 'climb-ride', sport: 'ride', points: climbingRide(1_700_000_000_000) }]);
+	await page.reload();
+
+	const row = page.locator('tbody tr');
+	await expect(row).toHaveCount(1);
+	await expect(row).toContainText('0.3 km');
+	await expect(row).toContainText('5.3 km');
+	await expect(row).toContainText('4940 m');
+	await expect(row).toContainText('296 m');
+	await expect(row).toContainText('6.0%');
+	await expect(row).toContainText('1.8');
+	await expect(row).toContainText('Cat 3');
+	await expect(page.locator('[data-climb]')).toHaveCount(1);
+	await expect(page.locator('.tmw-climb-cat3')).toHaveCount(1);
+});
+
+test('riding the same road twice counts segment rides and exports the climbs as CSV', async ({
+	page
+}) => {
+	// Headless Chromium exposes the File System Access API but has no real picker, so the
+	// export would hang there. Removing it makes the export take the classic download path.
+	await page.addInitScript(() => {
+		const pickers = window as unknown as {
+			showOpenFilePicker?: unknown;
+			showSaveFilePicker?: unknown;
+		};
+		delete pickers.showOpenFilePicker;
+		delete pickers.showSaveFilePicker;
+	});
+	await page.goto('/climbs');
+	// The app creates its database during its first data load; wait for that to finish.
+	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await seedTracks(page, [
+		{ id: 'ride-a', sport: 'ride', points: climbingRide(1_700_000_000_000) },
+		{ id: 'ride-b', sport: 'ride', points: climbingRide(1_700_100_000_000) }
+	]);
+	await page.reload();
+
+	const segment = page.locator('.segment');
+	await expect(segment).toContainText('5.6 km');
+	await expect(segment).toContainText('Ridden 2 times');
+	await expect(segment).toContainText('Best 9:20 min');
+	await segment.click();
+	await expect(page.getByText('Best times')).toBeVisible();
+	// Both rides completed the segment at the same speed, so both appear in the ledger.
+	await expect(page.getByText(/9:20 min on/)).toHaveCount(2);
+
+	const downloaded = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export all climbs as CSV' }).click();
+	const download = await downloaded;
+	expect(download.suggestedFilename()).toBe('climbs.csv');
+	const csv = await readFile(await download.path(), 'utf-8');
+	expect(csv.startsWith('id,trackId,')).toBe(true);
+	expect(csv).toContain('Cat 3');
 });
