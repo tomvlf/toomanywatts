@@ -36,15 +36,14 @@ it('upserts segment rows by ID and reads them back', async () => {
 		id: 'seg-1',
 		points: [{ lat: 0, lng: 0 }],
 		lengthM: 1000,
-		timesRidden: 1,
-		bestEfforts: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 120_000 }]
+		rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 120_000 }]
 	};
 	const repo = memorySegmentRepository([segment]);
-	expect(await repo.save({ ...segment, timesRidden: 2, bestEfforts: [] })).toEqual({
+	expect(await repo.save({ ...segment, rides: [] })).toEqual({
 		ok: true,
 		value: undefined
 	});
 	expect(repo.rows()).toHaveLength(1);
-	expect(await repo.get('seg-1')).toMatchObject({ timesRidden: 2 });
+	expect(await repo.get('seg-1')).toMatchObject({ rides: [] });
 	expect(await repo.list()).toHaveLength(1);
 });

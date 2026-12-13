@@ -14,7 +14,7 @@ import {
 } from './contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 import { DeclareRecordingCoverage } from './contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
 import { RateSessionEffort } from './contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
-import type { AnalysisRecordingQueries } from './contexts/analysis/module';
+import type { AnalysisRecordingQueries, AnalysisTerrainQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
@@ -42,6 +42,10 @@ import { withPlanningEvidence } from './contexts/coaching/application/queries/pl
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
+import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
+import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
+import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
+import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
@@ -114,6 +118,8 @@ export interface Container {
 	bindTerrainRepositories(repos: TerrainRepositories): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
+	/** Publish the read-only terrain projections for AI and Coaching. */
+	bindAnalysisTerrainQueries(queries: AnalysisTerrainQueries): void;
 	/** Supply storage for session identities, distinct from the recording reader. */
 	bindRideSessionRepository(repo: RideSessionRepository): void;
 	/** Register the producer of SessionSaved without subscribing to it. */
@@ -129,7 +135,10 @@ export type AthleteInputRepositories = Readonly<{
 	effort: SessionEffortWriter;
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
-export type TerrainRepositories = Readonly<{ climbs: ClimbRepository; segments: SegmentRepository }>;
+export type TerrainRepositories = Readonly<{
+	climbs: ClimbRepository;
+	segments: SegmentRepository;
+}>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
 /**
@@ -150,6 +159,7 @@ async function compose() {
 		athleteInputs?: AthleteInputRepositories;
 		terrain?: TerrainRepositories;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
+		analysisTerrainQueries?: AnalysisTerrainQueries;
 		rideSessionRepository?: RideSessionRepository;
 		saveSession?: typeof SaveSession;
 		reviewSession?: typeof ReviewSession;
@@ -198,6 +208,10 @@ async function compose() {
 		bindAnalysisRecordingQueries(queries) {
 			bindings.analysisRecordingQueries = queries;
 		},
+		/** Publish read-only terrain projections without exposing the repositories behind them. */
+		bindAnalysisTerrainQueries(queries) {
+			bindings.analysisTerrainQueries = queries;
+		},
 		/** Provide the immutable session store for the standalone save use case. */
 		bindRideSessionRepository(repo) {
 			bindings.rideSessionRepository = repo;
@@ -224,6 +238,7 @@ async function compose() {
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.terrain) throw Error('Missing terrain repositories');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
+	if (!bindings.analysisTerrainQueries) throw Error('Missing Analysis terrain queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
@@ -294,6 +309,23 @@ async function compose() {
 			);
 		}
 	};
+	// Terrain analysis runs off the ride path: TrackSaved schedules it, pages can request it.
+	const terrain = bindings.terrain;
+	const analyzeTerrain = AnalyzeTrackTerrain({
+		readTrack: GetTrack(trackRepository(recordStore('outdoor.tracks'))),
+		climbs: terrain.climbs,
+		segments: terrain.segments,
+		compute: terrainInWorker
+	});
+	// A failed analysis is reported, never presented as stored climbs.
+	bus.on('TrackSaved', ({ id }) => {
+		void analyzeTerrain(id).then((result) => {
+			if (!result.ok) bus.emit('pwa:error', `Terrain analysis failed: ${result.error}`);
+		});
+	});
+	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
+	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
+	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	const { wellness, coverage, effort } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
@@ -323,6 +355,12 @@ async function compose() {
 		),
 		readCoachingAdaptationEvidence: adaptationEvidenceQuery,
 		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus),
+		/** One track's terrain: climbs, recurring segments and their local history. */
+		analyzeTerrain,
+		readClimbs,
+		readSegments,
+		readSegmentHistory,
+		exportClimbsCsv: exportClimbsCsv(terrain.climbs),
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {

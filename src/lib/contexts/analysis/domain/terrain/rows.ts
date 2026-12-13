@@ -27,12 +27,13 @@ export type StoredClimb = Readonly<{
 	polyline: readonly LatLng[];
 }>;
 
-/** One fastest completion of a segment, kept best first. */
-export type SegmentEffort = Readonly<{
+/** One ride's contribution to a segment, kept once per track. */
+export type SegmentRide = Readonly<{
 	trackId: ID;
-	/** When the ride that set the effort started, in Unix ms. */
+	/** When the ride started, in Unix ms. */
 	startedAt: number;
-	elapsedMs: number;
+	/** Time over the ridden span, or null when the span was not a completion of the segment. */
+	elapsedMs: number | null;
 }>;
 
 /** A recurring uninterrupted GPS span, recognized across rides by geometry. */
@@ -41,13 +42,16 @@ export type StoredSegment = Readonly<{
 	/** Capped representative path. */
 	points: readonly LatLng[];
 	lengthM: number;
-	timesRidden: number;
-	/** Best efforts for this segment's own length, fastest first. */
-	bestEfforts: readonly SegmentEffort[];
+	/** One entry per ride that covered this segment, including the registering ride. */
+	rides: readonly SegmentRide[];
 }>;
 
 /** Display and storage caps: bigger polylines are downsampled before storage. */
 export const MAX_CLIMB_POLYLINE = 256;
 export const MAX_SEGMENT_POINTS = 256;
-/** History cap per segment: the fastest completions kept, best first. */
+/** Fastest completions a segment summary reports, best first. */
 export const MAX_SEGMENT_EFFORTS = 3;
+/** Shorter spans are not segments: they cannot be told apart at GPS accuracy. */
+export const MIN_SEGMENT_LENGTH = 300;
+/** A ridden span longer than this share of the segment is not a timed completion. */
+export const SEGMENT_COMPLETION_TOLERANCE = 1.25;
