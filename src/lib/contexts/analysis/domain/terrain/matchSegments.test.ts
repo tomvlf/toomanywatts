@@ -28,6 +28,21 @@ describe('matchSegments', () => {
 		expect(matchSegments(offset100, known)).toEqual([]);
 	});
 
+	it('measures north-south offsets in full at high latitude', () => {
+		// An east-west kilometre at 51°N, and a parallel road 40 m north of it: 40 m apart,
+		// beyond the 30 m threshold, however much longitude degrees shrink up there.
+		const lat = 51;
+		const metre = 1 / ((Math.PI * 6_371_000) / 180);
+		const scale = 1 / Math.cos((lat * Math.PI) / 180);
+		const road = Array.from({ length: 101 }, (_, i) => ({ lat, lng: 4 + i * 10 * metre * scale }));
+		const shifted = (metres: number) => road.map((p) => ({ ...p, lat: p.lat + metres * metre }));
+		const known = [{ id: 'seg-1', points: road }];
+		expect(matchSegments(shifted(40), known)).toEqual([]);
+		const near = matchSegments(shifted(20), known);
+		expect(near).toHaveLength(1);
+		expect(near[0].hausdorffM).toBeCloseTo(20, 1);
+	});
+
 	it('rejects partial overlaps even when every covered point is close', () => {
 		// Only the first 450 m of the kilometre segment was ridden on this pass.
 		const partial = kilometre.slice(0, 45);

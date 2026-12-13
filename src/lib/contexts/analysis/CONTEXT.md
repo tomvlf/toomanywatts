@@ -29,6 +29,14 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   of at least 300 m register as new segments; each segment keeps one ride entry per
   saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
   segment counts as ridden but carries no time, because it was not a completion of it.
+  Point-to-path distance is a local tangent plane at the leg start: only longitude is
+  scaled by cos(latitude). Before December 2026 latitude was scaled too, so north-south
+  offsets were under-measured (30 m read as ~19 m at 51°N) and matching was looser than
+  30 m. ANALYSIS_VERSION was deliberately not raised for that fix: the version is
+  global (it would rerun every performance job too), and a terrain rerun only adds
+  rides, so it would keep the too-loose ride entries and register the same spans as
+  new segments beside them. Ledger entries stored before the fix stand; correcting
+  them needs a segment-ledger rebuild (a coordinated migration), not a version bump.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
