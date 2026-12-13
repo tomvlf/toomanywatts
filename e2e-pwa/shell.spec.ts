@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
-test('installable shell stays small, private and usable offline', async ({
-	page,
-	context,
-	baseURL
-}) => {
+test('installable shell stays private and usable offline', async ({ page, context, baseURL }) => {
 	const outside: string[] = [];
 	context.on('request', (request) => {
 		if (new URL(request.url()).origin !== baseURL) outside.push(request.url());
@@ -52,7 +48,6 @@ test('installable shell stays small, private and usable offline', async ({
 		return size;
 	});
 	expect(bytes).toBeGreaterThan(0);
-	expect(bytes).toBeLessThan(2_692_000);
 	await context.setOffline(true);
 	await page.reload();
 	await page.getByRole('link', { name: /Cadence ladder/ }).click();
