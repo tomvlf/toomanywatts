@@ -8,8 +8,13 @@ import type {
 	WellnessRepository,
 	ClimbRepository,
 	SegmentRepository,
-	HeatmapRepository
+	HeatmapRepository,
+	AnalysisJobRepository,
+	RecordingAnalysisWriter
 } from './contexts/analysis/domain/ports';
+import { AnalyzeRecording } from './contexts/analysis/application/use-cases/performance/AnalyzeRecording';
+import { RunAnalysisQueue } from './contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
+import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 import {
 	RecordWellnessCheckIn,
 	type WellnessAnswers
@@ -100,6 +105,8 @@ export interface Container {
 	bindAthleteInputRepositories(repos: AthleteInputRepositories): void;
 	/** Supply the terrain rows Analysis detects from saved tracks. */
 	bindTerrainRepositories(repos: TerrainRepositories): void;
+	/** Supply the background analysis queue and its atomic result writer. */
+	bindAnalysisJobRepositories(repos: AnalysisJobRepositories): void;
 	/** Define the review and adaptation projections that may cross into Coaching. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
 	/** Publish the read-only terrain projections for AI and Coaching. */
@@ -119,6 +126,11 @@ export type AthleteInputRepositories = Readonly<{
 	effort: SessionEffortWriter;
 	/** Dated threshold calibrations entered in Settings. */
 	thresholds: ThresholdHistoryRepository;
+}>;
+/** Background analysis storage behind Analysis ports, supplied by Persistence. */
+export type AnalysisJobRepositories = Readonly<{
+	jobs: AnalysisJobRepository;
+	writer: RecordingAnalysisWriter;
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
@@ -145,6 +157,7 @@ async function compose() {
 		recordingRepository?: RecordingRepository;
 		athleteInputs?: AthleteInputRepositories;
 		terrain?: TerrainRepositories;
+		analysisJobs?: AnalysisJobRepositories;
 		analysisRecordingQueries?: AnalysisRecordingQueries;
 		analysisTerrainQueries?: AnalysisTerrainQueries;
 		rideSessionRepository?: RideSessionRepository;
@@ -191,6 +204,10 @@ async function compose() {
 		bindTerrainRepositories(repos) {
 			bindings.terrain = repos;
 		},
+		/** Keep background analysis jobs and results behind Analysis ports. */
+		bindAnalysisJobRepositories(repos) {
+			bindings.analysisJobs = repos;
+		},
 		/** Let Analysis define what Coaching can read rather than handing it raw recordings. */
 		bindAnalysisRecordingQueries(queries) {
 			bindings.analysisRecordingQueries = queries;
@@ -224,6 +241,7 @@ async function compose() {
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.terrain) throw Error('Missing terrain repositories');
+	if (!bindings.analysisJobs) throw Error('Missing analysis job repositories');
 	if (!bindings.analysisRecordingQueries) throw Error('Missing Analysis recording queries');
 	if (!bindings.analysisTerrainQueries) throw Error('Missing Analysis terrain queries');
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
@@ -296,19 +314,14 @@ async function compose() {
 			);
 		}
 	};
-	// Terrain analysis runs off the ride path: TrackSaved schedules it, pages can request it.
+	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
+	const readTrack = GetTrack(trackRepository(recordStore('outdoor.tracks')));
 	const analyzeTerrain = AnalyzeTrackTerrain({
-		readTrack: GetTrack(trackRepository(recordStore('outdoor.tracks'))),
+		readTrack,
 		climbs: terrain.climbs,
 		segments: terrain.segments,
 		compute: terrainInWorker
-	});
-	// A failed analysis is reported, never presented as stored climbs.
-	bus.on('TrackSaved', ({ id }) => {
-		void analyzeTerrain(id).then((result) => {
-			if (!result.ok) bus.emit('pwa:error', `Terrain analysis failed: ${result.error}`);
-		});
 	});
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
@@ -327,6 +340,76 @@ async function compose() {
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
+	// Every stored recording and track is analyzed once in the background, one job at a
+	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
+	const analysisQueue = RunAnalysisQueue({
+		jobs: bindings.analysisJobs.jobs,
+		recordings: bindings.recordingRepository,
+		run: {
+			performance: AnalyzeRecording({
+				recordings: bindings.recordingRepository,
+				thresholds,
+				writer: bindings.analysisJobs.writer,
+				compute: performanceInWorker,
+				clock: container.clock
+			}),
+			terrain: async (id) => {
+				let track;
+				try {
+					track = await readTrack(id);
+				} catch (error) {
+					return err(`Cannot read the saved track: ${String(error)}`);
+				}
+				if (!track) return ok('missing');
+				// A track still being recorded is analyzed once it is saved.
+				if (track.status !== 'saved') return ok('deferred');
+				const analyzed = await analyzeTerrain(id);
+				return analyzed.ok ? ok('analyzed') : analyzed;
+			}
+		},
+		clock: container.clock,
+		bus,
+		pauseBetween: () =>
+			new Promise((resolve) =>
+				'requestIdleCallback' in globalThis
+					? requestIdleCallback(() => resolve(), { timeout: 1000 })
+					: setTimeout(resolve, 0)
+			)
+	});
+	const kickAnalysis = () => void analysisQueue.kick();
+	bus.on('TrackSaved', kickAnalysis);
+	// The cockpit analyzed the recording while saving; only its track still needs terrain.
+	bus.on('SessionSaved', ({ id }) => {
+		void analysisQueue.adoptSavedRecording(id).then((adopted) => {
+			if (!adopted.ok) bus.emit('pwa:error', `Background analysis: ${adopted.error}`);
+			kickAnalysis();
+		});
+	});
+	// Never compete with a ride or an import for the main thread or storage.
+	bus.on('RideStarted', () => analysisQueue.pause('ride'));
+	bus.on('RideEnded', () => analysisQueue.resume('ride'));
+	bus.on('ImportStarted', () => analysisQueue.pause('import'));
+	bus.on('ImportFinished', () => {
+		analysisQueue.resume('import');
+		kickAnalysis();
+	});
+	bus.on('ThresholdsChanged', ({ sport, from }) => {
+		void analysisQueue.requeueAfterThresholds(sport, from).then((requeued) => {
+			if (!requeued.ok) bus.emit('pwa:error', `Cannot reanalyze activities: ${requeued.error}`);
+			else kickAnalysis();
+		});
+	});
+	// One coaching recheck per finished run, not one per analyzed activity.
+	bus.on('AnalysisQueueDrained', ({ recordings, error }) => {
+		if (error) bus.emit('pwa:error', `Background analysis stopped: ${error}`);
+		if (recordings)
+			void recheck(
+				`analysis:${container.clock.now()}`,
+				`Coach checked the plan after ${recordings} newly analyzed ${recordings === 1 ? 'activity' : 'activities'}.`
+			);
+	});
+	// Existing history and anything left from a closed tab start once the app is idle.
+	if ('requestIdleCallback' in globalThis) requestIdleCallback(kickAnalysis, { timeout: 5000 });
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
@@ -352,8 +435,17 @@ async function compose() {
 		),
 		readCoachingAdaptationEvidence: adaptationEvidenceQuery,
 		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus),
-		/** One track's terrain: climbs, recurring segments and their local history. */
-		analyzeTerrain,
+		/** Pending work and failures of the background analysis, with their reasons. */
+		analysisStatus: () => analysisQueue.status(),
+		/** One recording's or track's analysis job, or null before the queue has seen it. */
+		analysisJob: analysisQueue.job,
+		/** Give failed analyses fresh attempts and start them. */
+		retryFailedAnalysis: async () => {
+			const retried = await analysisQueue.retryFailed();
+			if (retried.ok) kickAnalysis();
+			return retried;
+		},
+		/** Climbs, recurring segments and their local history, read from stored results. */
 		readClimbs,
 		readSegments,
 		readSegmentHistory,

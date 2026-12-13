@@ -5,6 +5,7 @@ export const aggregateStores = [
 	'analysis.climbs',
 	'analysis.coverage',
 	'analysis.heatmap',
+	'analysis.jobs',
 	'analysis.recordings',
 	'analysis.segments',
 	'analysis.thresholds',
@@ -30,7 +31,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.climbs',
 	'analysis.segments',
 	'analysis.heatmap',
-	'analysis.thresholds'
+	'analysis.thresholds',
+	'analysis.jobs'
 ];
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;

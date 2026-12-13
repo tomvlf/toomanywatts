@@ -29,13 +29,29 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   of at least 300 m register as new segments; each segment keeps one ride entry per
   saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
   segment counts as ridden but carries no time, because it was not a completion of it.
-- AnalyzeTrackTerrain runs off the ride path in the terrain worker when a track is
-  saved, replacing that track's climb rows and extending the segment ledger; stored
-  results back the read-only climb, segment, history and CSV projections exposed to
-  the pages, AI and Coaching alike. The climbs page analyzes saved tracks that have
-  no stored climb rows on every visit, so tracks saved before the feature or missed
-  by a failed run still get their terrain; the pipeline's idempotence keeps that
-  backfill from ever double-counting a ride.
+- Background analysis: one job per stored recording (performance) and track (terrain)
+  in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
+  (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
+  from an older ANALYSIS_VERSION run again), then runs pending jobs strictly one at a
+  time, performance before terrain, yielding between jobs. It holds during a ride
+  (RideStarted to RideEnded) and an import (ImportStarted to ImportFinished). A failed
+  job keeps its reason and retries on later runs up to 3 attempts, then stays failed
+  until the athlete retries. Triggers: app idle after start, TrackSaved, SessionSaved,
+  ImportFinished and ThresholdsChanged (which reruns that sport's recordings from the
+  changed date on unless they carry session thresholds). A cockpit save is analyzed
+  while saving and carries a current analysis marker; on SessionSaved the queue adopts
+  it as done, so only its track runs. Coaching is rechecked once per run, and only when
+  recordings changed. Pages read stored results only.
+- AnalyzeRecording stores the performance result with its finished job in one
+  transaction. Session thresholds typed in the cockpit win; otherwise the Settings
+  history in effect on the recording's date applies, else none. The recording keeps an
+  analysis marker (version, time, threshold source and entry IDs). A recording without
+  samples keeps its stored summary and is only marked analyzed.
+- AnalyzeTrackTerrain runs as the terrain job of a saved track (a track still being
+  recorded waits), replacing that track's climb rows and extending the segment ledger;
+  stored results back the read-only climb, segment, history and CSV projections
+  exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
+  double-counting a ride.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -88,11 +104,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   history: cockpit thresholds are prefilled from it but stay per session. Changes emit
   ThresholdsChanged with the sport and first affected date.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged
+  ThresholdsChanged AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
   DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry
-  RemoveThresholdEntry
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository
+  RemoveThresholdEntry AnalyzeRecording RunAnalysisQueue
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter
 
 ## Do not
 

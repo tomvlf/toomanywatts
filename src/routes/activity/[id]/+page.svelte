@@ -18,6 +18,21 @@
 {:then result}
 	{#if result.ok}
 		{@const efforts = readSavedPowerEfforts(result.value)}
+		{#if !result.value.analysis}
+			{#await application().then((app) => app.analysisJob('performance', id)) then job}
+				{#if job.ok && job.value?.state === 'failed'}
+					<p role="alert">
+						Couldn’t analyze this activity: {job.value.lastError ?? 'no reason recorded'}. Retry
+						it in <a href={resolve('/settings')}>Settings</a>.
+					</p>
+				{:else if job.ok && job.value?.state !== 'done'}
+					<p role="status">
+						Analysis pending. Metrics without a value show -- until the background analysis
+						reaches this activity.
+					</p>
+				{/if}
+			{/await}
+		{/if}
 		<ActivityMetrics record={result.value} />
 		{#if !result.value.simulated}
 			{#key result.value.id}

@@ -11,6 +11,7 @@ import {
 } from './repositories/athlete-inputs.idb';
 import { climbRepository, segmentRepository } from './repositories/terrain.idb';
 import { heatmapRepository } from './repositories/heatmap.idb';
+import { analysisJobRepository, recordingAnalysisWriter } from './repositories/analysis-jobs.idb';
 
 /** Supply composition with the IndexedDB adapters used by coaching, analysis and riding. */
 export function register(container: Container): void {
@@ -27,5 +28,9 @@ export function register(container: Container): void {
 		climbs: climbRepository(),
 		segments: segmentRepository(),
 		heatmap: heatmapRepository()
+	});
+	container.bindAnalysisJobRepositories({
+		jobs: analysisJobRepository(),
+		writer: recordingAnalysisWriter()
 	});
 }

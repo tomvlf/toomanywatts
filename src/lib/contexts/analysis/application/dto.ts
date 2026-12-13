@@ -15,6 +15,8 @@ export { HEATMAP_RESOLUTIONS, MAX_HEATMAP_POINTS } from '../domain/terrain/heatm
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbFilter } from './queries/climbs';
 export type { ResolvedThresholds, ThresholdEntry } from '../domain/thresholds';
+export type { AnalysisJob, AnalysisStatus } from '../domain/jobs';
+export { ANALYSIS_VERSION } from '../domain/jobs';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
 export type { SegmentSummary } from './queries/segments';
 export type { ProfileRun, TrackProfile } from './queries/track-profile';
@@ -22,6 +24,7 @@ export type {
 	Observation,
 	PerformanceInput,
 	Performance,
+	AnalysisMarker,
 	Recording,
 	RecordingCoverage,
 	Thresholds,

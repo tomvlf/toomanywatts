@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it, vi } from 'vitest';
+import { fixedClock } from '$lib/shared-kernel/types';
+import {
+	MemoryAnalysisJobRepository,
+	MemoryRecordingRepository,
+	MemoryThresholdHistoryRepository,
+	memoryRecordingAnalysisWriter
+} from '../../../domain/memory';
+import { computePerformance } from '../../../domain/performance/compute';
+import type { Observation, Recording } from '../../../domain/model';
+import type { ThresholdEntry } from '../../../domain/thresholds';
+import { ANALYSIS_VERSION } from '../../../domain/jobs';
+import { AnalyzeRecording, type PerformanceCompute } from './AnalyzeRecording';
+
+const now = Date.parse('2026-12-13T10:00:00Z');
+const day = (date: string) => Date.parse(`${date}T00:00:00Z`);
+const samples: Observation[] = Array.from({ length: 1800 }, (_, i) => ({
+	at: i * 1000,
+	power: 200,
+	speedMps: null,
+	grade: null,
+	hr: 140,
+	cadence: 90
+}));
+const imported: Recording = {
+	id: 'imported',
+	sport: 'ride',
+	recordedAt: day('2026-06-10') + 8 * 3_600_000,
+	durationMinutes: 30,
+	samples
+};
+const entry: ThresholdEntry = {
+	id: 'ride:2026-06-01',
+	sport: 'ride',
+	effectiveFrom: day('2026-06-01'),
+	ftp: 250,
+	paceSeconds: null,
+	hr: null,
+	enteredAt: 0
+};
+
+function setup(recordings: Recording[], entries: ThresholdEntry[] = [entry]) {
+	const repo = new MemoryRecordingRepository(recordings);
+	const jobs = new MemoryAnalysisJobRepository();
+	const compute = vi.fn<PerformanceCompute>(async (input) => computePerformance(input));
+	const analyze = AnalyzeRecording({
+		recordings: repo,
+		thresholds: new MemoryThresholdHistoryRepository(entries),
+		writer: memoryRecordingAnalysisWriter(repo, jobs),
+		compute,
+		clock: fixedClock(now)
+	});
+	return { repo, jobs, compute, analyze };
+}
+
+it('analyzes an imported ride with the FTP in effect on its date and records where it came from', async () => {
+	const { repo, jobs, analyze } = setup([imported]);
+	expect(await analyze('imported')).toEqual({ ok: true, value: 'analyzed' });
+	const stored = await repo.get('imported');
+	// 30 minutes at 80% FTP: 0.5 h x 0.8^2 x 100.
+	expect(stored?.tss).toBeCloseTo(32, 5);
+	expect(stored).toMatchObject({
+		loadMethod: 'powerTSS',
+		zoneMinutesTotal: 30,
+		z4plusMinutes: 0,
+		performance: { eddington: 30 },
+		analysis: {
+			version: ANALYSIS_VERSION,
+			analyzedAt: now,
+			thresholdSource: 'history',
+			thresholdEntryIds: ['ride:2026-06-01']
+		}
+	});
+	expect(jobs.rows()).toEqual([
+		expect.objectContaining({
+			id: 'performance:imported',
+			state: 'done',
+			sport: 'ride',
+			recordedAt: imported.recordedAt,
+			thresholdSource: 'history'
+		})
+	]);
+});
+
+it('keeps curves but no load for a ride older than every threshold entry', async () => {
+	const { repo, analyze } = setup([{ ...imported, recordedAt: day('2026-05-31') }]);
+	await analyze('imported');
+	const stored = await repo.get('imported');
+	expect(stored).toMatchObject({
+		tss: null,
+		zoneMinutesTotal: null,
+		analysis: { thresholdSource: 'none', thresholdEntryIds: [] }
+	});
+	expect(stored?.performance?.powerCurve?.length).toBeGreaterThan(0);
+});
+
+it('keeps thresholds typed for the session instead of the history', async () => {
+	const { compute, repo, analyze } = setup([{ ...imported, thresholds: { ftp: 200 } }]);
+	await analyze('imported');
+	expect(compute).toHaveBeenCalledWith(expect.objectContaining({ thresholds: { ftp: 200 } }));
+	expect((await repo.get('imported'))?.analysis?.thresholdSource).toBe('session');
+});
+
+it('marks a recording without samples analyzed without replacing its stored summary', async () => {
+	const summary: Recording = { id: 'old', sport: 'ride', recordedAt: day('2026-06-10'), tss: 55 };
+	const { compute, repo, analyze } = setup([summary]);
+	expect(await analyze('old')).toEqual({ ok: true, value: 'unchanged' });
+	expect(compute).not.toHaveBeenCalled();
+	expect(await repo.get('old')).toMatchObject({ tss: 55, analysis: { version: ANALYSIS_VERSION } });
+});
+
+it('reports a recording that no longer exists without failing', async () => {
+	const { analyze } = setup([]);
+	expect(await analyze('gone')).toEqual({ ok: true, value: 'missing' });
+});
+
+it('stores nothing when the worker fails', async () => {
+	const { compute, repo, jobs, analyze } = setup([imported]);
+	compute.mockResolvedValue({ ok: false, error: 'Invalid sample or time order.' });
+	expect(await analyze('imported')).toEqual({
+		ok: false,
+		error: 'Invalid sample or time order.'
+	});
+	expect((await repo.get('imported'))?.analysis).toBeUndefined();
+	expect(jobs.rows()).toEqual([]);
+});

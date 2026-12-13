@@ -47,6 +47,16 @@ export type ZoneMinutes = Readonly<{ total: number; z1z2: number; z4plus: number
 /** Observed cycling seconds above 105% FTP and the inclusive bounds of those observations. */
 export type MeasuredHighZone = Readonly<{ seconds: number; firstAt: number; lastAt: number }>;
 
+/** How a stored recording's analysis was produced, for audit and reruns. */
+export type AnalysisMarker = Readonly<{
+	version: number;
+	analyzedAt: number;
+	/** Session thresholds typed in the cockpit, dated Settings history, or none at all. */
+	thresholdSource: 'session' | 'history' | 'none';
+	/** Settings history entries that supplied a value; empty unless the source is history. */
+	thresholdEntryIds: readonly ID[];
+}>;
+
 /**
  * Persisted activity keyed by the recording ID, not the Riding session ID. A historical
  * summary can support coaching review even when no raw samples or curve data survive.
@@ -69,7 +79,23 @@ export type Recording = Readonly<{
 	z4plusMinutes?: number | null;
 	z5plusMinutes?: number | null;
 	sessionRpe?: number | null;
+	/** Absent until the background analysis has run on this recording. */
+	analysis?: AnalysisMarker;
 }>;
+
+/** The fields one analysis run replaces on a stored recording; other fields stay. */
+export type RecordingAnalysis = Readonly<
+	Pick<
+		Recording,
+		| 'performance'
+		| 'tss'
+		| 'loadMethod'
+		| 'zoneMinutesTotal'
+		| 'z1z2Minutes'
+		| 'z4plusMinutes'
+		| 'z5plusMinutes'
+	> & { analysis: AnalysisMarker }
+>;
 
 /**
  * Athlete-reported Hooper items for one UTC date, each 1 (very, very good) to

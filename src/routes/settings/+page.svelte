@@ -20,6 +20,7 @@
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
+	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import type { ThresholdEntryInput } from '$lib/contexts/analysis/application/dto';
 	import type { ID } from '$lib/shared-kernel/types';
 	// A backup restore can replace snapshot metadata and thresholds. Remount both so old
@@ -28,7 +29,7 @@
 
 	/**
 	 * Import one Strava archive or activity file. Composition is awaited first so the
-	 * terrain pipeline already listens for the TrackSaved events an import can publish.
+	 * background analysis already listens for the import events and holds during it.
 	 */
 	async function importActivities(source: ImportSource): Promise<Result<ImportSummary>> {
 		await application();
@@ -61,6 +62,10 @@
 	<ThresholdHistory {...thresholds} />
 {/key}
 <StravaImport {importActivities} />
+<AnalysisQueueStatus
+	status={async () => (await application()).analysisStatus()}
+	retry={async () => (await application()).retryFailedAnalysis()}
+/>
 <EraseSettings eraseAllData={eraseAllData()} />
 <label>AI API key <input disabled type="password" placeholder="No provider enabled" /></label>
 <DevicePicker />

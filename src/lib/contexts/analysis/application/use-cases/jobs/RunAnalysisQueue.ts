@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import type { SportId } from '$lib/shared-kernel/sports';
+import type { AnalysisJobRepository, RecordingRepository } from '../../../domain/ports';
+import {
+	ANALYSIS_VERSION,
+	failedAttempt,
+	finishedPerformanceJob,
+	jobId,
+	reconcileJobs,
+	requeueForThresholds,
+	summarizeJobs,
+	type AnalysisJob,
+	type AnalysisKind,
+	type AnalysisStatus
+} from '../../../domain/jobs';
+import '../../../domain/events';
+
+/**
+ * Analyzed and stored, finished without changing stored results, target gone, or not
+ * ready yet (a track still being recorded).
+ */
+export type JobOutcome = 'analyzed' | 'unchanged' | 'missing' | 'deferred';
+export type JobRunner = (targetId: ID) => Promise<Result<JobOutcome>>;
+
+/** Why the queue is held; it continues once every reason is released. */
+export type PauseReason = 'ride' | 'import';
+
+export type AnalysisQueue = Readonly<{
+	/** Reconcile with storage and run pending jobs; concurrent kicks share one run. */
+	kick(): Promise<void>;
+	/** Hold after the current job; kicks while held run on release. */
+	pause(reason: PauseReason): void;
+	resume(reason: PauseReason): void;
+	/** Rerun recordings of a sport from a date on after its thresholds changed. */
+	requeueAfterThresholds(sport: SportId, from: number): Promise<Result<number>>;
+	/**
+	 * Adopt a recording the cockpit analyzed while saving, so the queue does not analyze
+	 * it again. A recording without a current analysis marker is left to the queue.
+	 */
+	adoptSavedRecording(id: ID): Promise<Result<boolean>>;
+	/** Give failed jobs a fresh set of attempts. */
+	retryFailed(): Promise<Result<number>>;
+	status(): Promise<Result<AnalysisStatus>>;
+	/** One target's job, or null before reconciliation has seen it. */
+	job(kind: AnalysisKind, targetId: ID): Promise<Result<AnalysisJob | null>>;
+}>;
+
+/**
+ * Run background analysis one job at a time, never in parallel, so a large import
+ * cannot start hundreds of workers or race on the segment ledger. Jobs live in
+ * storage: a closed tab resumes on the next kick. Pending performance runs before
+ * terrain so load history fills first. Every failure keeps its reason.
+ */
+export function RunAnalysisQueue(deps: {
+	jobs: AnalysisJobRepository;
+	recordings: RecordingRepository;
+	run: Readonly<Record<AnalysisKind, JobRunner>>;
+	clock: ClockPort;
+	bus: EventBus;
+	/** Let the browser paint and handle input between jobs. */
+	pauseBetween: () => Promise<void>;
+}): AnalysisQueue {
+	const pauses = new Set<PauseReason>();
+	let running: Promise<void> | null = null;
+	let dirty = false;
+
+	async function apply(changes: Parameters<AnalysisJobRepository['apply']>[0]) {
+		if (!changes.upsert.length && !changes.remove.length) return ok(undefined);
+		return deps.jobs.apply(changes);
+	}
+
+	async function reconcile(): Promise<Result<AnalysisJob[]>> {
+		const [sources, jobs] = await Promise.all([deps.jobs.sources(), deps.jobs.list()]);
+		if (!sources.ok) return sources;
+		if (!jobs.ok) return jobs;
+		const changes = reconcileJobs(sources.value, jobs.value, deps.clock.now());
+		const applied = await apply(changes);
+		if (!applied.ok) return applied;
+		const removed = new Set(changes.remove);
+		const byId = new Map(jobs.value.filter((job) => !removed.has(job.id)).map((j) => [j.id, j]));
+		for (const job of changes.upsert) byId.set(job.id, job);
+		return ok([...byId.values()]);
+	}
+
+	/** Run one job and store its new state; returns whether it counted as analyzed. */
+	async function runOne(job: AnalysisJob): Promise<Result<'analyzed' | 'failed' | 'other'>> {
+		let outcome: Result<JobOutcome>;
+		try {
+			outcome = await deps.run[job.kind](job.targetId);
+		} catch (error) {
+			outcome = err(String(error));
+		}
+		const now = deps.clock.now();
+		if (!outcome.ok) {
+			const next = failedAttempt(job, outcome.error, now);
+			const saved = await apply({ upsert: [next], remove: [] });
+			if (!saved.ok) return saved;
+			return ok(next.state === 'failed' ? 'failed' : 'other');
+		}
+		if (outcome.value === 'missing') {
+			const saved = await apply({ upsert: [], remove: [job.id] });
+			return saved.ok ? ok('other') : saved;
+		}
+		// Deferred jobs wait; unchanged ones were already stored as done by their runner.
+		if (outcome.value === 'deferred' || outcome.value === 'unchanged') return ok('other');
+		// Performance stores its finished job with the result; terrain is marked here.
+		if (job.kind === 'terrain') {
+			const saved = await apply({
+				upsert: [
+					{
+						...job,
+						state: 'done',
+						version: ANALYSIS_VERSION,
+						attempts: 0,
+						lastError: null,
+						updatedAt: now
+					}
+				],
+				remove: []
+			});
+			if (!saved.ok) return saved;
+		}
+		return ok('analyzed');
+	}
+
+	async function drain() {
+		let analyzed = 0;
+		let recordings = 0;
+		let failed = 0;
+		let processed = 0;
+		let error: string | null = null;
+		let remaining = 0;
+		do {
+			dirty = false;
+			const jobs = await reconcile();
+			if (!jobs.ok) {
+				error = jobs.error;
+				break;
+			}
+			const pending = jobs.value
+				.filter((job) => job.state === 'pending')
+				.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'performance' ? -1 : 1));
+			remaining = pending.length;
+			for (const job of pending) {
+				if (pauses.size) {
+					dirty = true;
+					break;
+				}
+				const result = await runOne(job);
+				if (!result.ok) {
+					error = result.error;
+					break;
+				}
+				if (result.value === 'analyzed') {
+					analyzed++;
+					if (job.kind === 'performance') recordings++;
+				}
+				if (result.value === 'failed') failed++;
+				processed++;
+				remaining--;
+				deps.bus.emit('AnalysisProgress', { done: processed, remaining });
+				await deps.pauseBetween();
+			}
+			if (error) break;
+		} while (dirty && !pauses.size);
+		if (processed || error)
+			deps.bus.emit('AnalysisQueueDrained', { analyzed, recordings, failed, remaining, error });
+	}
+
+	const queue: AnalysisQueue = {
+		kick() {
+			if (pauses.size) {
+				dirty = true;
+				return Promise.resolve();
+			}
+			if (running) {
+				dirty = true;
+				return running;
+			}
+			running = drain().finally(() => (running = null));
+			return running;
+		},
+		pause(reason) {
+			pauses.add(reason);
+		},
+		resume(reason) {
+			pauses.delete(reason);
+			if (!pauses.size && dirty) void queue.kick();
+		},
+		async requeueAfterThresholds(sport, from) {
+			const jobs = await deps.jobs.list();
+			if (!jobs.ok) return jobs;
+			const changes = requeueForThresholds(jobs.value, sport, from, deps.clock.now());
+			const applied = await apply(changes);
+			return applied.ok ? ok(changes.upsert.length) : applied;
+		},
+		async adoptSavedRecording(id) {
+			let recording;
+			try {
+				recording = await deps.recordings.get(id);
+			} catch (error) {
+				return err(`Cannot read the saved recording: ${String(error)}`);
+			}
+			const marker = recording?.analysis;
+			if (!recording || marker?.version !== ANALYSIS_VERSION) return ok(false);
+			const job = finishedPerformanceJob(
+				id,
+				{
+					sport: recording.sport ?? 'ride',
+					recordedAt: recording.recordedAt ?? null,
+					thresholdSource: marker.thresholdSource
+				},
+				deps.clock.now()
+			);
+			const applied = await apply({ upsert: [job], remove: [] });
+			return applied.ok ? ok(true) : applied;
+		},
+		async retryFailed() {
+			const jobs = await deps.jobs.list();
+			if (!jobs.ok) return jobs;
+			const now = deps.clock.now();
+			const upsert = jobs.value
+				.filter((job) => job.state === 'failed')
+				.map((job) => ({
+					...job,
+					state: 'pending' as const,
+					attempts: 0,
+					lastError: null,
+					updatedAt: now
+				}));
+			const applied = await apply({ upsert, remove: [] });
+			return applied.ok ? ok(upsert.length) : applied;
+		},
+		async status() {
+			const jobs = await deps.jobs.list();
+			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
+		},
+		async job(kind, targetId) {
+			const jobs = await deps.jobs.list();
+			if (!jobs.ok) return jobs;
+			return ok(jobs.value.find((job) => job.id === jobId(kind, targetId)) ?? null);
+		}
+	};
+	return queue;
+}
