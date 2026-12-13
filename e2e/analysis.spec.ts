@@ -89,22 +89,26 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 				request.onerror = () => reject(request.error);
 			});
 		const rows = await Promise.all(
-			['riding.sessions', 'outdoor.tracks', 'analysis.recordings'].map(read)
+			['riding.sessions', 'outdoor.tracks', 'analysis.recordings', 'analysis.samples'].map(read)
 		);
 		db.close();
 		return rows;
 	});
-	expect(saved).toMatchObject([
+	expect(saved.slice(0, 3)).toMatchObject([
 		{ sport: 'run' },
 		{ sport: 'run' },
 		{ sport: 'run', loadMethod: 'rTSS' }
 	]);
-	const recording = saved[2] as {
-		tss: number;
+	// The recording row is a summary; its samples are stored apart under the same ID.
+	const recording = saved[2] as { id: string; tss: number };
+	const { id, samples } = saved[3] as {
+		id: string;
 		samples: { power: number | null; grade: number | null }[];
 	};
-	expect(recording.samples.every((s) => s.power === null)).toBe(true);
-	expect(recording.tss).toBeCloseTo(recording.samples.filter((s) => s.grade === 0).length / 36, 5);
+	expect(recording).not.toHaveProperty('samples');
+	expect(id).toBe(recording.id);
+	expect(samples.every((s) => s.power === null)).toBe(true);
+	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
 	await page.getByRole('link', { name: 'View progress' }).click();
 	await expect(page.getByRole('heading', { name: /PMC/ })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();

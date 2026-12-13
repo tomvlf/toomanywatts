@@ -42,6 +42,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
   recordings changed. Pages read stored results only.
+- Recording rows are summaries: per-second samples live in `analysis.samples`, written
+  with the recording in one transaction, so listing recordings (Progress, Coaching,
+  import duplicate checks) never loads samples. Only analysis reads them, through
+  RecordingSamplesReader; a legacy row still holding inline samples is read too.
 - AnalyzeRecording stores the performance result with its finished job in one
   transaction. Session thresholds typed in the cockpit win; otherwise the Settings
   history in effect on the recording's date applies, else none. The recording keeps an
@@ -108,7 +112,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain RecordWellnessCheckIn
   DeclareRecordingCoverage RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry
   RemoveThresholdEntry AnalyzeRecording RunAnalysisQueue
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not
 

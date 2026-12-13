@@ -67,11 +67,14 @@ it('commits a recording and its track in one transaction or neither', async () =
 		recordedAt: 1000,
 		trackId: 'track-1',
 		durationMinutes: 10,
-		samples: []
+		samples: [{ at: 1000, power: 200, speedMps: null, grade: null, hr: null, cadence: null }]
 	};
 	expect(await store.save(recording, track('track-1', 1000))).toEqual(ok(undefined));
 	await withTrainingDB(async (db) => {
-		expect(await db.get('analysis.recordings', 'recording-1')).toEqual(recording);
+		// The summary and the samples commit together, in separate stores.
+		const { samples, ...summary } = recording;
+		expect(await db.get('analysis.recordings', 'recording-1')).toEqual(summary);
+		expect(await db.get('analysis.samples', 'recording-1')).toEqual({ id: 'recording-1', samples });
 		expect(await db.get('outdoor.tracks', 'track-1')).toEqual(encodeTrack(track('track-1', 1000)));
 	});
 	// Insert, not upsert: an occupied recording ID aborts the whole bundle.

@@ -8,6 +8,7 @@ import { computePerformance } from './contexts/analysis/domain/performance/compu
 import { readRecordingForCoaching } from './contexts/analysis/application/queries/recording-review';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { recordingRepository } from './contexts/persistence/infrastructure/repositories/training';
+import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
 import { saveRecorded } from './activity';
 
 afterEach(async () => deleteDB('tmw'));
@@ -55,7 +56,11 @@ it('takes an isolated third descriptor through simulation, analysis, commit and 
 	const stored = await recordingRepository().get('test-recording');
 	expect(stored?.performance?.bestEfforts?.[0]).toEqual({ seconds: 1, value: 400 });
 	expect(stored?.performance).not.toHaveProperty('paceCurve');
-	expect(stored?.samples?.every((s) => s.power === null)).toBe(true);
+	// The summary row stays small; the samples are stored apart and read only for analysis.
+	expect(stored).not.toHaveProperty('samples');
+	const samples = await recordingSamplesReader().get('test-recording');
+	expect(samples.ok && samples.value?.length).toBeGreaterThan(0);
+	expect(samples.ok && samples.value?.every((s) => s.power === null)).toBe(true);
 	expect(stored).toMatchObject({ zoneMinutesTotal: null, z1z2Minutes: null, z5plusMinutes: null });
 	const reader = analysisRecordingReader(readRecordingForCoaching(recordingRepository()));
 	expect(await reader.get('test-recording')).toMatchObject({

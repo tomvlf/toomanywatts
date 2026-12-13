@@ -5,7 +5,8 @@ import {
 	MemoryAnalysisJobRepository,
 	MemoryRecordingRepository,
 	MemoryThresholdHistoryRepository,
-	memoryRecordingAnalysisWriter
+	memoryRecordingAnalysisWriter,
+	memoryRecordingSamples
 } from '../../../domain/memory';
 import { computePerformance } from '../../../domain/performance/compute';
 import type { Observation, Recording } from '../../../domain/model';
@@ -46,6 +47,7 @@ function setup(recordings: Recording[], entries: ThresholdEntry[] = [entry]) {
 	const compute = vi.fn<PerformanceCompute>(async (input) => computePerformance(input));
 	const analyze = AnalyzeRecording({
 		recordings: repo,
+		samples: memoryRecordingSamples(repo),
 		thresholds: new MemoryThresholdHistoryRepository(entries),
 		writer: memoryRecordingAnalysisWriter(repo, jobs),
 		compute,

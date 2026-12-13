@@ -7,6 +7,7 @@ import type { StoredTrack, Track, TrackRow } from '../../../outdoor/domain/ports
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
+import { splitRecording } from '../../domain/samples';
 
 /** The stored start of a recording: its own stamp, else its first sample. */
 function recordingStart(row: Recording): number | null {
@@ -38,7 +39,12 @@ export function importedActivityStore(
 					]);
 					const identities = new Map<string, { startedAt: number; sport: string }>();
 					for (const row of recordings) {
-						const startedAt = recordingStart(row);
+						let startedAt = recordingStart(row);
+						// Undated legacy rows keep their first sample apart since the samples split.
+						if (startedAt === null) {
+							const stored = await db.get('analysis.samples', row.id);
+							startedAt = stored ? recordingStart({ ...row, samples: stored.samples }) : null;
+						}
 						if (startedAt !== null)
 							identities.set(`${startedAt}:${sportId(row.sport ?? 'ride')}`, {
 								startedAt,
@@ -63,10 +69,19 @@ export function importedActivityStore(
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction(['analysis.recordings', 'outdoor.tracks'], 'readwrite');
+						const tx = db.transaction(
+							['analysis.recordings', 'analysis.samples', 'outdoor.tracks'],
+							'readwrite'
+						);
 						/** Insert rather than upsert: an occupied recording or track ID aborts the bundle. */
 						const write = async () => {
-							await tx.objectStore('analysis.recordings').add(recording);
+							// The summary row stays small; samples go to their own store.
+							const split = splitRecording(recording);
+							await tx.objectStore('analysis.recordings').add(split.recording);
+							if (split.samples)
+								await tx
+									.objectStore('analysis.samples')
+									.add({ id: recording.id, samples: recording.samples ?? [] });
 							if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
 							return ok(undefined);
 						};

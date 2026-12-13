@@ -10,7 +10,8 @@ import type {
 	SegmentRepository,
 	HeatmapRepository,
 	AnalysisJobRepository,
-	RecordingAnalysisWriter
+	RecordingAnalysisWriter,
+	RecordingSamplesReader
 } from './contexts/analysis/domain/ports';
 import { AnalyzeRecording } from './contexts/analysis/application/use-cases/performance/AnalyzeRecording';
 import { RunAnalysisQueue } from './contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
@@ -131,6 +132,8 @@ export type AthleteInputRepositories = Readonly<{
 export type AnalysisJobRepositories = Readonly<{
 	jobs: AnalysisJobRepository;
 	writer: RecordingAnalysisWriter;
+	/** Samples live apart from recording rows; only analysis reads them. */
+	samples: RecordingSamplesReader;
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
@@ -348,6 +351,7 @@ async function compose() {
 		run: {
 			performance: AnalyzeRecording({
 				recordings: bindings.recordingRepository,
+				samples: bindings.analysisJobs.samples,
 				thresholds,
 				writer: bindings.analysisJobs.writer,
 				compute: performanceInWorker,
