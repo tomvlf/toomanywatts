@@ -82,6 +82,18 @@ it('reports an offline failure and retries later instead of caching it', async (
 	expect((await library.index()).ok).toBe(true);
 });
 
+it('rejects a category file that is not a document object', async () => {
+	const files: Record<string, Uint8Array> = {
+		'/workouts/index.json.gz': await gzip([entry]),
+		'/workouts/endurance.json.gz': await gzip([])
+	};
+	const library = httpWorkoutLibrary(async (url: string) => new Response(files[url] as BodyInit));
+	expect(await library.get(entry.id)).toEqual({
+		ok: false,
+		error: 'Workout library endurance file is invalid.'
+	});
+});
+
 it('rejects HTTP errors and corrupt index rows honestly', async () => {
 	expect(await httpWorkoutLibrary(async () => new Response('', { status: 404 })).index()).toEqual({
 		ok: false,

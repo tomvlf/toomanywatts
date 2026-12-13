@@ -28,6 +28,8 @@ it('buffers fixes until the batch cap and then appends processed points', async 
 	expect(recorder.live().fixes).toBe(4);
 	expect(recorder.segments()).toHaveLength(1);
 	expect(recorder.segments()[0].points).toHaveLength(3);
+	// The open segment's points are exposed without the closed ones.
+	expect(recorder.points()).toHaveLength(3);
 });
 
 it('flushes the buffered tail on demand before a segment closes', async () => {

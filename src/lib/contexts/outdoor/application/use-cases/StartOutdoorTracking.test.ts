@@ -119,6 +119,19 @@ it('refuses to save without a single fix and reports a denied watch start', asyn
 	if (!saved.ok) expect(saved.error).toContain('No GPS fixes recorded');
 });
 
+it('discards the session without persisting anything', async () => {
+	const { gateway, tracks, events, start } = harness();
+	const session = await start({ id: 'track', sport: 'ride' });
+	if (!session.ok) throw Error(session.error);
+	for (let i = 0; i < 3; i++) gateway.send({ ok: true, value: fix(i) });
+	await settle();
+	// A discard stops the watch and forgets the fixes; no track row is stored.
+	expect(session.value.discard()).toBeUndefined();
+	expect(gateway.running()).toBe(false);
+	expect(await tracks.get('track')).toBeUndefined();
+	expect(events).toEqual(['TrackStarted:track']);
+});
+
 it('rejects unsupported sports before requesting any permission', async () => {
 	const { gateway, start } = harness();
 	expect((await start({ id: 'x', sport: 'missing' })).ok).toBe(false);

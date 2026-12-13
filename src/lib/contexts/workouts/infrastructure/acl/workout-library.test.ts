@@ -29,6 +29,8 @@ it('keeps unknown calibration as null rather than zero', () => {
 
 it.each([
 	['a non-library ID', { id: 'z2-45' }],
+	['an unsupported sport', { sport: 'swim' }],
+	['a blank title', { title: '   ' }],
 	['an unknown category', { category: 'gravel' }],
 	['a load method that does not match the sport', { loadMethod: 'rTSS' }],
 	['a missing duration', { durationMin: 0 }]

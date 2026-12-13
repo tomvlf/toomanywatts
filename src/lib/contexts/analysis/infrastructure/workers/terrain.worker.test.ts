@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Result } from '$lib/shared-kernel/types';
+import type { AnalyzeRequest } from '../../domain/terrain/analyze';
 import type { HeatmapBuildRequest, HeatmapResult } from '../../domain/terrain/heatmap';
 
 /** Fresh module state per test: the worker keeps the active aggregate between messages. */
@@ -103,4 +104,15 @@ it('refuses to finish a build that never began instead of faking an empty map', 
 	expect(replies(scope)).toEqual([
 		{ ok: false, error: 'No heat-cell build to finish.' }
 	]);
+});
+
+it('answers analyze requests with the terrain result, never storage', async () => {
+	await loadWorker();
+	const scope = self as unknown as Replies;
+	(
+		self as unknown as {
+			onmessage: (event: MessageEvent<AnalyzeRequest>) => void;
+		}
+	).onmessage(new MessageEvent('message', { data: { kind: 'analyze', points: [], known: [] } }));
+	expect(replies(scope)).toEqual([{ ok: true, value: { climbs: [], spans: [], matches: [] } }]);
 });

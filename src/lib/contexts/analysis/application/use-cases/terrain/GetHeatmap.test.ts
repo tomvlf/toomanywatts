@@ -175,6 +175,24 @@ describe('GetHeatmap', () => {
 		expect(cache.rows()).toHaveLength(0);
 	});
 
+	it('reports an unreadable cache instead of pretending to rebuild', async () => {
+		const heatmap = GetHeatmap({
+			readTracks: async () => [ride('a', 2)],
+			cache: {
+				...memoryHeatmapRepository(),
+				get: async () => {
+					throw Error('cache down');
+				}
+			},
+			compute: spyCompute(),
+			clock: fixedClock(1)
+		});
+		expect(await heatmap(selection)).toEqual({
+			ok: false,
+			error: 'Cannot read the cached heatmap: Error: cache down'
+		});
+	});
+
 	it('reports a capped aggregation instead of presenting it as complete', async () => {
 		const compute = spyCompute(() => ok(result(200_000, true)));
 		const heatmap = useCase([ride('a', 200_010)], compute);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { importGpx } from './gpx';
+import { importGpx, routeImporter } from './gpx';
 
 /** Worker double shape: the ACL only needs the callback slots and the post/terminate pair. */
 type FakeCodecWorker = {
@@ -96,6 +96,43 @@ it('spawns the real codec worker when no double is injected', async () => {
 		const result = await importGpx({ xml: '<gpx/>' });
 		expect(posted).toEqual([{ xml: '<gpx/>' }]);
 		expect(result.ok).toBe(false);
+		expect(terminate).toHaveBeenCalled();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('binds the one-shot import to the RouteImporter port for the composition root', async () => {
+	const posted: unknown[] = [];
+	const terminate = vi.fn();
+	vi.stubGlobal(
+		'Worker',
+		class {
+			onmessage: ((event: MessageEvent) => void) | null = null;
+			onerror: ((event: ErrorEvent) => void) | null = null;
+			onmessageerror: ((event: MessageEvent) => void) | null = null;
+			terminate() {
+				terminate();
+			}
+			postMessage(request: unknown) {
+				posted.push(request);
+				queueMicrotask(() =>
+					this.onmessage?.(
+						new MessageEvent('message', {
+							data: ok({ name: 'Loop', sport: 'ride', segments: [[{ lat: 1, lng: 2, alt: null, time: null }]] })
+						})
+					)
+				);
+			}
+		}
+	);
+	try {
+		const result = await routeImporter().import({ xml: '<gpx/>' });
+		expect(posted).toEqual([{ xml: '<gpx/>' }]);
+		expect(result).toEqual({
+			ok: true,
+			value: { name: 'Loop', sport: 'ride', segments: [[{ lat: 1, lng: 2, alt: null, time: null }]] }
+		});
 		expect(terminate).toHaveBeenCalled();
 	} finally {
 		vi.unstubAllGlobals();
