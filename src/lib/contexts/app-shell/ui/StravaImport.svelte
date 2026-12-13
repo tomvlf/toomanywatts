@@ -41,9 +41,7 @@
 		const stop = listen();
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
-			const source: ImportSource = zip
-				? { zip: bytes }
-				: { file: { name: file.name, bytes } };
+			const source: ImportSource = zip ? { zip: bytes } : { file: { name: file.name, bytes } };
 			const result = await importActivities(source);
 			if (result.ok) summary = result.value;
 			else error = result.error;

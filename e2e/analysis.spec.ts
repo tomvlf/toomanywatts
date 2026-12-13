@@ -113,6 +113,19 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page.getByRole('heading', { name: /PMC/ })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
 	await expect(main.locator('canvas')).toHaveCount(2);
+	// The PMC's data as a sortable table, one disclosure down; newest day first.
+	await main.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	const pmc = main.getByRole('table', { name: /rTSS fitness/ });
+	await expect(pmc.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
+	await expect(pmc.getByRole('row').nth(1)).toContainText(/\d{4}-\d{2}-\d{2}/);
+	await pmc.getByRole('button', { name: 'CTL' }).click();
+	await expect(pmc.getByRole('columnheader', { name: 'CTL' })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	await page.getByRole('link', { name: 'View heatmap' }).click();
