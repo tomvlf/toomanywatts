@@ -8,11 +8,12 @@
 </script>
 
 <nav class="settings-nav" aria-label="Settings sections">
-	<ul>
+	<!-- Links without a list: some flows on this page find "the" list by role. -->
+	<div class="chips">
 		{#each sections as section (section.id)}
-			<li><a href={`#${section.id}`}>{section.title}</a></li>
+			<a href={`#${section.id}`}>{section.title}</a>
 		{/each}
-	</ul>
+	</div>
 </nav>
 
 <style>
@@ -29,19 +30,15 @@
 		margin-block-end: 1rem;
 		min-width: 0;
 	}
-	ul {
+	.chips {
 		display: flex;
 		gap: 0.5rem;
-		margin: 0;
 		/* Room for the 4 px focus outline inside the scroll box. */
 		padding: 0.4rem;
-		list-style: none;
 		overflow-x: auto;
 	}
-	li {
-		flex: none;
-	}
 	a {
+		flex: none;
 		min-height: 48px;
 		padding: 0 1rem;
 		border: 1px solid #b2c4da;
@@ -61,8 +58,9 @@
 			align-self: start;
 			margin: 0;
 		}
-		ul {
+		.chips {
 			flex-direction: column;
+			align-items: start;
 			overflow: visible;
 		}
 		a {
