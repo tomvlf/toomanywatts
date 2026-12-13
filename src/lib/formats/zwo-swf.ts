@@ -49,6 +49,19 @@ const power = (fraction: number): SwfIntensity => ({
 	value: percent(fraction)
 });
 
+/** Preserve an explicit ZWO Cadence/CadenceResting value; 0 and absent mean null. */
+function cadence(element: XmlElement, resting = false): number | undefined {
+	const raw = element.getAttribute(resting ? 'CadenceResting' : 'Cadence')?.trim() ?? '';
+	if (!/^\d+$/.test(raw)) return undefined;
+	const value = Number(raw);
+	return Number.isSafeInteger(value) && value > 0 && value <= 255 ? value : undefined;
+}
+
+/** Attach optional cadence metadata to a flat step without changing its target. */
+function withCadence<T extends SwfItem>(item: T, value: number | undefined): T {
+	return value && item.type === 'step' ? ({ ...item, cadence: value } as T) : item;
+}
+
 /** Convert one ZWO block to SWF content, or an error message naming the block. */
 function convert(element: XmlElement): SwfItem | string {
 	const tag = element.tagName;
@@ -66,11 +79,11 @@ function convert(element: XmlElement): SwfItem | string {
 			const high = positive(element, 'PowerHigh');
 			if (seconds === null || low === null || high === null) return `Invalid ZWO ${tag}.`;
 			// Zwift's PowerLow is the starting target and PowerHigh the end, also for cooldowns.
-			return {
+			return withCadence({
 				type: 'step',
 				volume: duration(seconds),
 				intensity: { type: 'ramp', quantity: 'power', start: percent(low), end: percent(high) }
-			};
+			}, cadence(element));
 		}
 		case 'SteadyState': {
 			const target = positive(element, 'Power');
@@ -78,13 +91,13 @@ function convert(element: XmlElement): SwfItem | string {
 			const high = positive(element, 'PowerHigh');
 			if (seconds === null) return 'Invalid ZWO SteadyState duration.';
 			if (target !== null)
-				return { type: 'step', volume: duration(seconds), intensity: power(target) };
+				return withCadence({ type: 'step', volume: duration(seconds), intensity: power(target) }, cadence(element));
 			if (low !== null && high !== null && low <= high)
-				return {
+				return withCadence({
 					type: 'step',
 					volume: duration(seconds),
 					intensity: { type: 'range', quantity: 'power', min: percent(low), max: percent(high) }
-				};
+				}, cadence(element));
 			return 'Invalid ZWO SteadyState power.';
 		}
 		case 'IntervalsT': {
@@ -101,8 +114,8 @@ function convert(element: XmlElement): SwfItem | string {
 				type: 'repeat',
 				count: repeat,
 				content: [
-					{ type: 'step', volume: duration(on), intensity: power(onPower) },
-					{ type: 'step', effort: 'rest', volume: duration(off), intensity: power(offPower) }
+					withCadence({ type: 'step', volume: duration(on), intensity: power(onPower) }, cadence(element)),
+					withCadence({ type: 'step', effort: 'rest', volume: duration(off), intensity: power(offPower) }, cadence(element, true))
 				]
 			};
 		}

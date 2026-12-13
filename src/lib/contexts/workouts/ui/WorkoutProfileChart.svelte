@@ -16,11 +16,13 @@
 	let {
 		profile,
 		actual = null,
-		label = 'Prescribed target profile'
+		label = 'Prescribed target profile',
+		height = 260
 	}: {
 		profile: WorkoutProfileDto;
 		actual?: ActualSeries | null;
 		label?: string;
+		height?: number;
 	} = $props();
 
 	let showTarget = $state(true);
@@ -30,7 +32,7 @@
 </script>
 
 {#key [profile, showTarget, showActual]}
-	<WorkoutProfileCanvas {profile} {actual} {visibility} {label} />
+	<WorkoutProfileCanvas {profile} {actual} {visibility} {label} {height} />
 {/key}
 <div class="legend">
 	<button type="button" aria-pressed={showTarget} onclick={() => (showTarget = !showTarget)}>

@@ -70,6 +70,19 @@ describe('zwoToSwf', () => {
 		});
 	});
 
+	it('preserves explicit cadence on work and rest interval steps', () => {
+		const result = zwoToSwf(
+			zwo('<IntervalsT Repeat="2" OnDuration="60" OffDuration="30" OnPower="1.0" OffPower="0.55" Cadence="105" CadenceResting="80"/>')
+		);
+		const flat = result.ok ? flattenSwf(result.value.workout) : result;
+		expect(flat.ok && flat.value).toMatchObject([
+			{ effort: 'work', seconds: 60, cadence: 105 },
+			{ effort: 'rest', seconds: 30, cadence: 80 },
+			{ effort: 'work', seconds: 60, cadence: 105 },
+			{ effort: 'rest', seconds: 30, cadence: 80 }
+		]);
+	});
+
 	it.each([
 		['malformed XML', '<workout_file><name>x</name'],
 		['a run workout', zwo('<SteadyState Duration="60" Power="0.8"/>', 'run')],

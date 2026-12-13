@@ -9,7 +9,7 @@
 		WorkoutCatalogItemDto,
 		WorkoutDto
 	} from '../application/dto';
-	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
+	import type { WorkoutProfileDto, Zone } from '../application/queries/workout-profile';
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
 	import WorkoutProfileTable from './WorkoutProfileTable.svelte';
 	import { formatClock, formatValue } from './viz/profile-chart';
@@ -103,8 +103,112 @@
 	}
 
 	function cadenceLabel(sampled: WorkoutProfileDto): string {
-		return sampled.sport === 'ride' ? 'Self-selected' : 'Effort';
+		if (sampled.sport !== 'ride') return 'Effort';
+		const values = sampled.segments
+			.map((segment) => segment.cadence)
+			.filter((value): value is number => value != null && value > 0);
+		if (!values.length) return 'Self-selected';
+		const min = Math.min(...values);
+		const max = Math.max(...values);
+		const range = min === max ? `${min} rpm` : `${min}–${max} rpm`;
+		return values.length < sampled.segments.length ? `${range} / self-selected` : range;
 	}
+
+	type StructureRow = Readonly<{
+		start: number;
+		end: number;
+		duration: number;
+		repeat: number;
+		from: string;
+		to: string;
+		cadence: number | null;
+		zone: Zone | null;
+	}>;
+
+	/** Collapse repeated two-step pairs and identical segments into reference-style stages. */
+	function structureRows(sampled: WorkoutProfileDto): readonly StructureRow[] {
+		const segments = sampled.segments;
+		const rows: StructureRow[] = [];
+		const key = (segment: (typeof segments)[number]) =>
+			[
+				segment.fromValue,
+				segment.toValue,
+				segment.cadence ?? null,
+				segment.zone ?? null,
+				segment.phase
+			].join('|');
+		let index = 0;
+		while (index < segments.length) {
+			const first = segments[index];
+			const second = segments[index + 1];
+			if (second && key(first) !== key(second)) {
+				const secondKey = key(second);
+				let pairCount = 0;
+				let cursor = index;
+				while (
+					cursor + 1 < segments.length &&
+					key(segments[cursor]) === key(first) &&
+					key(segments[cursor + 1]) === secondKey
+				) {
+					pairCount++;
+					cursor += 2;
+				}
+				if (pairCount >= 2) {
+					const from = formatValue(sampled, first.fromValue);
+					const to = formatValue(sampled, first.toValue);
+					const from2 = formatValue(sampled, second.fromValue);
+					const to2 = formatValue(sampled, second.toValue);
+					rows.push({
+						start: first.start,
+						end: segments[cursor - 1].end,
+						duration: segments[cursor - 1].end - first.start,
+						repeat: pairCount,
+						from: `${from === to ? from : `${from} → ${to}`} / ${from2 === to2 ? from2 : `${from2} → ${to2}`}`,
+						to: '',
+						cadence: first.cadence ?? second.cadence ?? null,
+						zone: first.zone
+					});
+					index = cursor;
+					continue;
+				}
+			}
+			const firstKey = key(first);
+			let cursor = index + 1;
+			while (cursor < segments.length && key(segments[cursor]) === firstKey) cursor++;
+			const count = cursor - index;
+			if (count > 1) {
+				const from = formatValue(sampled, first.fromValue);
+				const to = formatValue(sampled, first.toValue);
+				rows.push({
+					start: first.start,
+					end: segments[cursor - 1].end,
+					duration: segments[cursor - 1].end - first.start,
+					repeat: count,
+					from: from === to ? from : `${from} → ${to}`,
+					to: '',
+					cadence: first.cadence ?? null,
+					zone: first.zone
+				});
+			} else {
+				const from = formatValue(sampled, first.fromValue);
+				const to = formatValue(sampled, first.toValue);
+				rows.push({
+					start: first.start,
+					end: first.end,
+					duration: first.end - first.start,
+					repeat: 1,
+					from: from === to ? from : `${from} → ${to}`,
+					to: '',
+					cadence: first.cadence ?? null,
+					zone: first.zone
+				});
+			}
+			index = cursor;
+		}
+		return rows;
+	}
+
+	let structure = $derived(profile?.ok ? structureRows(profile.value) : []);
 
 	function notes(opened: WorkoutDto, catalog: WorkoutCatalogItemDto | null): string {
 		if (catalog?.emphasis)
@@ -182,7 +286,7 @@
 			<div class="section-head">
 				<div>
 					<p class="eyebrow">Session shape</p>
-					<h2 id="profile-heading">Target profile</h2>
+					<h2 id="profile-heading">{opened.sport === 'ride' ? 'Power profile' : 'Pace profile'}</h2>
 				</div>
 				<span>{opened.sport === 'ride' ? 'FTP-relative targets' : 'Pace / effort prescription'}</span>
 			</div>
@@ -192,6 +296,7 @@
 				<WorkoutProfileChart
 					profile={profile.value}
 					label="{opened.name} target profile"
+					height={190}
 				/>
 			{:else}
 				<p role="alert">The target profile is unavailable. {profile.error}</p>
@@ -231,7 +336,7 @@
 				<div class="section-head">
 					<div>
 						<p class="eyebrow">
-							{profile?.ok ? `${profile.value.segments.length} stages` : 'Workout stages'}
+							{profile?.ok ? `${structure.length} stages` : 'Workout stages'}
 						</p>
 						<h2 id="steps-heading">Workout structure</h2>
 					</div>
@@ -254,21 +359,21 @@
 					</ol>
 				{:else if profile.ok}
 					<ol>
-						{#each profile.value.segments as segment, index (index)}
-							{@const duration = segment.end - segment.start}
-							{@const from = formatValue(profile.value, segment.fromValue)}
-							{@const to = formatValue(profile.value, segment.toValue)}
+						{#each structure as row, index (index)}
 							<li>
 								<span class="block-number">{String(index + 1).padStart(2, '0')}</span>
 								<span
 									class="block-dot"
-									style="background: {segment.zone == null ? '#8b9aaa' : zoneColor(segment.zone)}"
+									style="background: {row.zone == null ? '#8b9aaa' : zoneColor(row.zone)}"
 								></span>
 								<div>
-									<strong>{formatClock(duration)}</strong>
-									<span>{from === to ? from : `${from} → ${to}`}</span>
+									<strong>
+										{row.repeat > 1 ? `${row.repeat} × ` : ''}
+										{formatClock(row.duration)}
+									</strong>
+									<span>{row.from}{row.cadence != null ? ` · ${row.cadence} rpm` : ''}</span>
 								</div>
-								<span class="block-time">{formatClock(segment.start)}–{formatClock(segment.end)}</span>
+								<span class="block-time">{formatClock(row.start)}–{formatClock(row.end)}</span>
 							</li>
 						{/each}
 					</ol>

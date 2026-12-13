@@ -53,6 +53,11 @@ publishes `WorkoutAdded` only after verifying the stored row.
   compact block tiles (`WorkoutTile`) in the catalog list. The catalog's filters sit in one
   customize drawer (`ui/catalog-filters.ts` summarises them for the opener); an unfiltered sport
   with no workouts gets an explicit empty state pointing to the editor, never a blank list.
+- Workout detail pages use the reference workout-layout: a hero metrics row, one large
+  session-shape profile, and coach/structure cards. Ride profiles render zone-colored interval
+  bars whose width follows duration and height follows target intensity; prescribed cadence
+  appears as a separate stacked metric chart and in structure stages. Cadence is optional
+  metadata from ZWO/SWF sources; missing cadence stays null and `Self-selected`, never zero.
 - The `/library` page retains the original local-plus-calibrated library list: local workouts
   are shown by `WorkoutList`, calibrated workouts are filtered by `WorkoutCatalog`, and neither
   list invents load or target measurements. Library and local IDs open one shared reference-style

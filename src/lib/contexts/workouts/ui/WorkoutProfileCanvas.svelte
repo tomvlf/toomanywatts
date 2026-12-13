@@ -9,7 +9,7 @@
 		targetSeries
 	} from './viz/profile-chart';
 	import { keyboardTime } from './viz/profile-table';
-	import { zoneFill } from './viz/palette';
+	import { zoneColor } from './viz/palette';
 
 	/**
 	 * Dependency-free stepped target profile. It redraws from at most 1,800 capped
@@ -20,18 +20,20 @@
 		profile,
 		actual = null,
 		visibility,
-		label
+		label,
+		height = 260
 	}: {
 		profile: WorkoutProfileDto;
 		actual?: ActualSeries | null;
 		visibility: ChartVisibility;
 		label: string;
+		height?: number;
 	} = $props();
 
 	let canvas: HTMLCanvasElement;
+	let cadenceCanvas = $state<HTMLCanvasElement>();
 	let hover = $state('');
 	let cursorT = $state<number | null>(null);
-	const height = 260;
 
 	function hoverText(t: number | null): string {
 		return cursorHover(profile, t);
@@ -87,32 +89,55 @@
 			);
 		}
 
-		for (const band of profile.bands) {
-			const bottomBand = band.to == null ? top : y(band.to);
-			const topBand = y(band.from);
-			context.fillStyle = zoneFill(band.zone);
-			context.fillRect(left, Math.min(bottomBand, topBand), plotWidth, Math.abs(bottomBand - topBand));
-		}
-
-		const target = targetSeries(profile);
-		if (visibility.target) {
-			context.beginPath();
-			let started = false;
-			for (let i = 0; i < target.t.length; i++) {
-				const value = target.value[i];
-				if (value == null) {
-					started = false;
-					continue;
-				}
-				const xx = x(target.t[i]);
-				const yy = y(value);
-				if (!started) context.moveTo(xx, yy);
-				else context.lineTo(xx, yy);
-				started = true;
+		if (!actual) {
+			for (const segment of profile.segments) {
+				const x0 = left + (segment.start / profile.seconds) * plotWidth;
+				const x1 = left + (segment.end / profile.seconds) * plotWidth;
+				const fromValue = segment.fromValue;
+				const toValue = segment.toValue;
+				const fromY =
+					fromValue == null
+						? top + plotHeight
+						: y(fromValue);
+				const toY =
+					toValue == null
+						? top + plotHeight
+						: y(toValue);
+				context.beginPath();
+				context.moveTo(x0, top + plotHeight);
+				context.lineTo(x0, fromY);
+				context.lineTo(x1, toY);
+				context.lineTo(x1, top + plotHeight);
+				context.closePath();
+				context.fillStyle =
+					segment.zone == null
+						? '#526276'
+						: zoneColor(segment.zone);
+				context.globalAlpha = segment.phase === 'warmup' || segment.phase === 'cooldown' ? 0.72 : 1;
+				context.fill();
+				context.globalAlpha = 1;
 			}
-			context.strokeStyle = '#12395e';
-			context.lineWidth = 2.5;
-			context.stroke();
+		} else {
+			const target = targetSeries(profile);
+			if (visibility.target) {
+				context.beginPath();
+				let started = false;
+				for (let i = 0; i < target.t.length; i++) {
+					const value = target.value[i];
+					if (value == null) {
+						started = false;
+						continue;
+					}
+					const xx = x(target.t[i]);
+					const yy = y(value);
+					if (!started) context.moveTo(xx, yy);
+					else context.lineTo(xx, yy);
+					started = true;
+				}
+				context.strokeStyle = '#12395e';
+				context.lineWidth = 2.5;
+				context.stroke();
+			}
 		}
 
 		if (visibility.actual && actual) {
@@ -147,6 +172,78 @@
 		}
 	}
 
+	/** Draw only measured/prescribed cadence segments in a separate stacked metric chart. */
+	function drawCadence() {
+		if (!cadenceCanvas) return;
+		const segments = profile.segments.filter((segment) => segment.cadence != null);
+		if (!segments.length) return;
+		const rect = cadenceCanvas.getBoundingClientRect();
+		const width = Math.max(280, rect.width);
+		const chartHeight = 120;
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		cadenceCanvas.width = Math.round(width * dpr);
+		cadenceCanvas.height = Math.round(chartHeight * dpr);
+		const context = cadenceCanvas.getContext('2d');
+		if (!context) return;
+		context.setTransform(dpr, 0, 0, dpr, 0, 0);
+		context.clearRect(0, 0, width, chartHeight);
+		const left = 8;
+		const right = 8;
+		const top = 12;
+		const bottom = 24;
+		const plotWidth = Math.max(1, width - left - right);
+		const plotHeight = Math.max(1, chartHeight - top - bottom);
+		const values = segments.map((segment) => segment.cadence!);
+		const min = Math.min(...values);
+		const max = Math.max(...values);
+		const span = Math.max(1, max - min);
+		const x = (seconds: number) => left + (seconds / profile.seconds) * plotWidth;
+		const y = (value: number) => top + ((max - value) / span) * plotHeight;
+
+		context.beginPath();
+		let cursor = 0;
+		for (const segment of segments) {
+			const x0 = x(segment.start);
+			const x1 = x(segment.end);
+			const yy = y(segment.cadence!);
+			if (cursor === 0) context.moveTo(x0, yy);
+			else context.lineTo(x0, yy);
+			context.lineTo(x1, yy);
+			cursor++;
+		}
+		context.lineTo(x(profile.seconds), top + plotHeight);
+		context.lineTo(left, top + plotHeight);
+		context.closePath();
+		context.fillStyle = 'rgba(50, 138, 255, 0.35)';
+		context.fill();
+		context.beginPath();
+		cursor = 0;
+		for (const segment of segments) {
+			const x0 = x(segment.start);
+			const x1 = x(segment.end);
+			const yy = y(segment.cadence!);
+			if (cursor === 0) context.moveTo(x0, yy);
+			else context.lineTo(x0, yy);
+			context.lineTo(x1, yy);
+			cursor++;
+		}
+		context.strokeStyle = '#328AFF';
+		context.lineWidth = 2;
+		context.stroke();
+
+		context.fillStyle = '#53687a';
+		context.font = '11px system-ui, sans-serif';
+		for (let index = 0; index <= 4; index++) {
+			const seconds = (index / 4) * profile.seconds;
+			const xx = left + (index / 4) * plotWidth;
+			context.fillText(
+				`${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`,
+				xx - (index === 4 ? 24 : 4),
+				chartHeight - 6
+			);
+		}
+	}
+
 	function update(t: number) {
 		cursorT = t;
 		hover = hoverText(t);
@@ -170,9 +267,11 @@
 
 	onMount(() => {
 		draw();
+		drawCadence();
 		if (typeof ResizeObserver === 'undefined') return;
 		const observer = new ResizeObserver(draw);
 		observer.observe(canvas);
+		if (cadenceCanvas) observer.observe(cadenceCanvas);
 		return () => observer.disconnect();
 	});
 	$effect(() => {
@@ -180,6 +279,7 @@
 		void actual;
 		void visibility;
 		draw();
+		drawCadence();
 	});
 </script>
 
@@ -198,14 +298,44 @@
 		bind:this={canvas}
 		class="canvas"
 		aria-label={label}
+		style:height="{height}px"
 		onpointermove={pointerMove}
 	></canvas>
 </div>
 {#if hover}<p class="hover">{hover}</p>{/if}
+{#if profile.segments.some((segment) => segment.cadence != null)}
+	<div class="cadence-chart">
+		<div class="cadence-head">
+			<span class="cadence-dot"></span>
+			<strong>Cadence</strong>
+			<span>
+				Avg:
+				<strong>
+					{Math.round(
+						profile.segments
+							.filter((segment) => segment.cadence != null)
+							.reduce((total, segment) => total + (segment.cadence ?? 0) * (segment.end - segment.start), 0) /
+						Math.max(
+							1,
+							profile.segments
+								.filter((segment) => segment.cadence != null)
+								.reduce((total, segment) => total + segment.end - segment.start, 0)
+						)
+					)} rpm
+				</strong>
+			</span>
+		</div>
+		<canvas
+			bind:this={cadenceCanvas}
+			class="cadence-canvas"
+			aria-label="Cadence over time"
+		></canvas>
+	</div>
+{/if}
 <p class="keys">Arrow keys move between steps; Home and End go to the ends.</p>
 
 <style>
-	.canvas { display: block; width: 100%; height: 260px; }
+	.canvas { display: block; width: 100%; }
 	.chart { border-radius: 4px; }
 	.keys {
 		position: absolute;
@@ -223,4 +353,32 @@
 		clip: auto;
 	}
 	.hover { min-height: 1.4em; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
+	.cadence-chart {
+		margin-top: 0.75rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid #d6e0eb;
+	}
+	.cadence-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.25rem;
+		font-size: 0.85rem;
+	}
+	.cadence-head > span:last-child {
+		margin-left: auto;
+		color: #435977;
+		font-variant-numeric: tabular-nums;
+	}
+	.cadence-dot {
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+		background: #328aff;
+	}
+	.cadence-canvas {
+		display: block;
+		width: 100%;
+		height: 120px;
+	}
 </style>

@@ -28,6 +28,7 @@ export type SwfStep = Readonly<{
 	type: 'step';
 	effort?: 'work' | 'rest';
 	note?: string;
+	cadence?: number;
 	volume?: SwfVolume;
 	intensity?: SwfIntensity;
 }>;
@@ -73,6 +74,7 @@ const step = z.strictObject({
 	type: z.literal('step'),
 	effort: z.optional(z.enum(['work', 'rest'])),
 	note: z.optional(text),
+	cadence: z.optional(z.number().check(z.minimum(0), z.maximum(255))),
 	volume: z.optional(volume),
 	intensity: z.optional(intensity)
 });
@@ -111,6 +113,7 @@ export type FlatSwfStep = Readonly<{
 	seconds: number | null;
 	metres: number | null;
 	intensity: SwfIntensity | null;
+	cadence: number | null;
 }>;
 
 /** Reject a step that has nothing to prescribe, matching SWF's step constraint. */
@@ -147,7 +150,8 @@ export function flattenSwf(workout: SwfWorkout): Result<FlatSwfStep[]> {
 					effort: entry.effort ?? 'work',
 					seconds: entry.volume?.quantity === 'duration' ? entry.volume.value : null,
 					metres: entry.volume?.quantity === 'distance' ? entry.volume.value : null,
-					intensity: entry.intensity ?? null
+					intensity: entry.intensity ?? null,
+					cadence: entry.cadence != null && entry.cadence > 0 ? entry.cadence : null
 				});
 			} else if (entry.type === 'section') {
 				const failed = visit(entry.content, entry.phase, depth + 1);

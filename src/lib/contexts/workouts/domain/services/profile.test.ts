@@ -134,6 +134,23 @@ it('resolves absolute watts with a known FTP and keeps zones honest without one'
 	}
 });
 
+it('preserves optional cadence as segment metadata', () => {
+	const cadence: Workout = {
+		id: 'cadence',
+		name: 'Cadence intervals',
+		sport: 'ride',
+		steps: [
+			{ minutes: 1, percent: 100, cadence: 105 },
+			{ minutes: 1, percent: 55 }
+		]
+	};
+	const profile = sampleWorkoutProfile(cadence, SPORTS.ride);
+	expect(profile).toMatchObject({ ok: true });
+	if (!profile.ok) return;
+	expect(profile.value.segments[0]).toMatchObject({ cadence: 105 });
+	expect(profile.value.segments[1]).toMatchObject({ cadence: null });
+});
+
 it('keeps relative ride targets as % of threshold when no FTP is known', () => {
 	const cadence: Workout = {
 		id: 'cadence',

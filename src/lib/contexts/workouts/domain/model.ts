@@ -9,8 +9,8 @@ export type StepTarget =
 
 /** Native absolute targets and legacy threshold percentages are mutually exclusive. */
 export type WorkoutStep =
-	| Readonly<{ minutes: number; target: StepTarget; percent?: never }>
-	| Readonly<{ minutes: number; percent: number; target?: never }>;
+	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
+	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>;
 
 export type Workout = Readonly<{
 	id: ID;
@@ -39,6 +39,7 @@ export type SwfItem =
 			type: 'step';
 			effort?: 'work' | 'rest';
 			note?: string;
+			cadence?: number;
 			volume?: Readonly<{ type: 'constant'; quantity: 'duration' | 'distance'; value: number }>;
 			intensity?: SwfIntensity;
 	  }>

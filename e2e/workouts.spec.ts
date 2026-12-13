@@ -126,11 +126,11 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	await drawer.getByRole('button', { name: 'Done' }).click();
 	await expect(page.locator('.summary')).toHaveText('Rides · Hard · up to 60 min');
 	await page.locator('ul li a').first().click();
-	await expect(page.getByRole('region', { name: 'Target profile' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Power profile' })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
 
 	const target = page
-		.getByRole('region', { name: 'Target profile' })
+		.getByRole('region', { name: 'Power profile' })
 		.getByRole('button', { name: 'Target' });
 	await expect(target).toHaveAttribute('aria-pressed', 'true');
 	await target.click();

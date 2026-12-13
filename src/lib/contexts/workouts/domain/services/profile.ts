@@ -25,6 +25,8 @@ export type ProfileTarget = Readonly<{
 	/** Seconds per kilometre; faster is numerically smaller, so the chart axis is inverted. */
 	pace: number | null;
 	hr: number | null;
+	/** Prescribed cycling rpm, or null when the step is self-selected or has no value. */
+	cadence?: number | null;
 }>;
 
 /** One sampled second of the target series. `value` is resolved on the profile's axis. */
@@ -40,6 +42,7 @@ export type ProfileSegment = Readonly<{
 	start: number;
 	end: number;
 	phase: ProfilePhase;
+	cadence?: number | null;
 	/** Targets at the segment's first and last second; equal for constant blocks, sloped for ramps. */
 	from: ProfileTarget;
 	to: ProfileTarget;
@@ -74,7 +77,7 @@ const RUN_ZONE_FLOORS = [78, 88, 95, 101, 107, 116] as const;
 const MAX_DEPTH = 4;
 const MAX_REPEAT = 100;
 
-const emptyTarget: ProfileTarget = { watts: null, percent: null, pace: null, hr: null };
+const emptyTarget: ProfileTarget = { watts: null, percent: null, pace: null, hr: null, cadence: null };
 const positive = (value: number | null | undefined) =>
 	value !== null && value !== undefined && Number.isFinite(value) && value > 0;
 const percentOf = (value: SwfValue) =>
@@ -159,11 +162,12 @@ function sampleValue(resolved: ResolvedIntensity, second: number, seconds: numbe
 const targetAt = (
 	resolved: ResolvedIntensity | null,
 	second: number,
-	seconds: number
+	seconds: number,
+	cadence: number | null
 ): ProfileTarget =>
 	resolved === null
-		? emptyTarget
-		: { ...emptyTarget, [resolved.kind]: sampleValue(resolved, second, seconds) };
+		? { ...emptyTarget, cadence }
+		: { ...emptyTarget, cadence, [resolved.kind]: sampleValue(resolved, second, seconds) };
 
 function maxZone(a: Zone | null, b: Zone | null): Zone | null {
 	if (a === null) return b;
@@ -171,7 +175,12 @@ function maxZone(a: Zone | null, b: Zone | null): Zone | null {
 	return Math.max(a, b) as Zone;
 }
 
-type FlatStep = Readonly<{ phase: ProfilePhase; seconds: number; intensity: SwfIntensity | null }>;
+type FlatStep = Readonly<{
+	phase: ProfilePhase;
+	seconds: number;
+	intensity: SwfIntensity | null;
+	cadence: number | null;
+}>;
 
 /** Expand sections and repeats into timed steps. Distance volumes and bad structure fail honestly. */
 function flattenItems(
@@ -200,7 +209,8 @@ function flattenItems(
 			out.push({
 				phase,
 				seconds: Math.max(1, Math.round(item.volume.value)),
-				intensity: item.intensity ?? null
+				intensity: item.intensity ?? null,
+				cadence: item.cadence != null && item.cadence > 0 ? item.cadence : null
 			});
 		}
 	}
@@ -276,7 +286,7 @@ function sampleSteps(
 		let first: ProfileTarget = emptyTarget;
 		let last: ProfileTarget = emptyTarget;
 		for (let second = 0; second < step.seconds; second++) {
-			const target = targetAt(resolved, second, step.seconds);
+			const target = targetAt(resolved, second, step.seconds, step.cadence);
 			if (second === 0) first = target;
 			if (second === step.seconds - 1) last = target;
 			axisTargets.push(target);
@@ -286,6 +296,7 @@ function sampleSteps(
 			start: t,
 			end: t + step.seconds,
 			phase: step.phase,
+			cadence: step.cadence,
 			from: first,
 			to: last,
 			zone: maxZone(
@@ -398,7 +409,8 @@ export function sampleWorkoutProfile(
 				quantity: 'duration',
 				value: Math.max(1, Math.round(step.minutes * 60))
 			},
-			intensity: intensity.value
+			intensity: intensity.value,
+			...(step.cadence != null && step.cadence > 0 ? { cadence: step.cadence } : {})
 		});
 	}
 	return sampleSwfProfile(
