@@ -324,7 +324,7 @@ async function compose() {
 		readTrack,
 		climbs: terrain.climbs,
 		segments: terrain.segments,
-		compute: terrainInWorker
+		compute: terrainInWorker({ segments: terrain.segments })
 	});
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);

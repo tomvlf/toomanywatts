@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+
+/** The slice of a Worker this helper drives; tests pass a double. */
+export type WorkerLike = {
+	onmessage: ((event: MessageEvent) => void) | null;
+	onerror: ((event: ErrorEvent) => void) | null;
+	onmessageerror: ((event: MessageEvent) => void) | null;
+	postMessage(message: unknown, transfer?: Transferable[]): void;
+	terminate(): void;
+};
+
+export type KeptWorker<Reply> = Readonly<{
+	/**
+	 * Start the worker if none runs and hold off its idle close until the next answered
+	 * request. True when a new worker started: it holds none of the earlier state.
+	 */
+	ensure(): Result<boolean>;
+	/** Post to the running worker without expecting a reply; never starts one. */
+	send(message: unknown, transfer?: Transferable[]): Result<void>;
+	/** Post to the running worker and wait for its reply; replies arrive in request order. */
+	ask(message: unknown, transfer?: Transferable[]): Promise<Result<Reply>>;
+	/** Stop the worker now; pending requests fail. */
+	close(): void;
+}>;
+
+/**
+ * One worker kept across consecutive requests instead of one per request, so a backlog of
+ * background jobs does not start and load a worker hundreds of times. It answers strictly
+ * in order, closes after `idleMs` without requests, and a failure ends it: every pending
+ * request gets the failure and the next `ensure` starts afresh. `send` and `ask` never
+ * start a worker themselves, so state synced into one is never silently lost midway.
+ */
+export function keptWorker<Reply>(options: {
+	spawn: () => WorkerLike;
+	idleMs: number;
+	/** The honest error for a worker that crashed or sent an unreadable reply. */
+	failure: string;
+	/** What to call it when it cannot start. */
+	name: string;
+}): KeptWorker<Reply> {
+	let worker: WorkerLike | null = null;
+	let waiting: ((reply: Result<Reply>) => void)[] = [];
+	let idle: ReturnType<typeof setTimeout> | undefined;
+
+	const stop = (reason: string) => {
+		clearTimeout(idle);
+		idle = undefined;
+		worker?.terminate();
+		worker = null;
+		const failed = waiting;
+		waiting = [];
+		for (const resolve of failed) resolve(err(reason));
+	};
+	const armIdle = () => {
+		clearTimeout(idle);
+		idle = setTimeout(() => {
+			if (!waiting.length) stop('The worker was closed.');
+		}, options.idleMs);
+	};
+
+	return {
+		ensure() {
+			clearTimeout(idle);
+			idle = undefined;
+			if (worker) return ok(false);
+			let started: WorkerLike;
+			try {
+				started = options.spawn();
+			} catch (error) {
+				return err(`Cannot start the ${options.name}: ${String(error)}`);
+			}
+			started.onmessage = ({ data }: MessageEvent<Result<Reply>>) => {
+				waiting.shift()?.(data);
+				if (!waiting.length) armIdle();
+			};
+			started.onerror = (event) => {
+				event.preventDefault?.();
+				stop(options.failure);
+			};
+			started.onmessageerror = () => stop(options.failure);
+			worker = started;
+			return ok(true);
+		},
+		send(message, transfer = []) {
+			if (!worker) return err(options.failure);
+			worker.postMessage(message, transfer);
+			return ok(undefined);
+		},
+		ask(message, transfer = []) {
+			if (!worker) return Promise.resolve(err(options.failure));
+			const running = worker;
+			return new Promise((resolve) => {
+				waiting.push(resolve);
+				running.postMessage(message, transfer);
+			});
+		},
+		close() {
+			stop('The worker was closed.');
+		}
+	};
+}

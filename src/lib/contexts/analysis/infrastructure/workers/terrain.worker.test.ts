@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Result } from '$lib/shared-kernel/types';
-import type { AnalyzeRequest } from '../../domain/terrain/analyze';
+import type { AnalyzeRequest, KnownSegmentSync } from '../../domain/terrain/analyze';
 import type { HeatmapBuildRequest, HeatmapResult } from '../../domain/terrain/heatmap';
 
 /** Fresh module state per test: the worker keeps the active aggregate between messages. */
@@ -24,7 +24,10 @@ function send(payload: HeatmapBuildRequest) {
 	).onmessage(new MessageEvent('message', { data: payload }));
 }
 
-const fix = (lat: number, lng = lat * 2): { lat: number; lng: number; speedMps: number | null } => ({
+const fix = (
+	lat: number,
+	lng = lat * 2
+): { lat: number; lng: number; speedMps: number | null } => ({
 	lat,
 	lng,
 	speedMps: lat === 0.015 ? 3 : null
@@ -76,7 +79,10 @@ it('keeps separate builds independent across successive requests', async () => {
 	send({ kind: 'cells-end' });
 	send({ kind: 'cells-begin', sport: 'run', resolution: 0.04 });
 	send({ kind: 'cells-end' });
-	const [first, second] = replies(scope) as [{ ok: true; value: HeatmapResult }, Result<HeatmapResult>];
+	const [first, second] = replies(scope) as [
+		{ ok: true; value: HeatmapResult },
+		Result<HeatmapResult>
+	];
 	expect(first.value.total).toBe(1);
 	expect(second).toEqual({ ok: true, value: { cells: [], total: 0, capped: false } });
 });
@@ -101,9 +107,7 @@ it('refuses to finish a build that never began instead of faking an empty map', 
 	const scope = self as unknown as Replies;
 	send({ kind: 'cells-add', points: [fix(0)] });
 	send({ kind: 'cells-end' });
-	expect(replies(scope)).toEqual([
-		{ ok: false, error: 'No heat-cell build to finish.' }
-	]);
+	expect(replies(scope)).toEqual([{ ok: false, error: 'No heat-cell build to finish.' }]);
 });
 
 it('answers analyze requests with the terrain result, never storage', async () => {
@@ -115,4 +119,31 @@ it('answers analyze requests with the terrain result, never storage', async () =
 		}
 	).onmessage(new MessageEvent('message', { data: { kind: 'analyze', points: [], known: [] } }));
 	expect(replies(scope)).toEqual([{ ok: true, value: { climbs: [], spans: [], matches: [] } }]);
+});
+
+it('matches against the segments synced earlier when a request brings none', async () => {
+	await loadWorker();
+	const scope = self as unknown as Replies;
+	const post = (data: AnalyzeRequest | KnownSegmentSync) =>
+		(
+			self as unknown as {
+				onmessage: (event: MessageEvent<AnalyzeRequest | KnownSegmentSync>) => void;
+			}
+		).onmessage(new MessageEvent('message', { data }));
+	const path = Array.from({ length: 60 }, (_, i) => ({ lat: 51, lng: 4 + i * 0.0001 }));
+	const points = path.map((p, i) => ({ ...p, at: i * 1000, elevation: null }));
+	post({ kind: 'known-sync', add: [{ id: 'seg-1', points: path }], remove: [] });
+	// A sync is silent; only the analysis answers.
+	expect(scope.postMessage).not.toHaveBeenCalled();
+	post({ kind: 'analyze', points });
+	post({ kind: 'known-sync', add: [], remove: ['seg-1'] });
+	post({ kind: 'analyze', points });
+	// A request's own list still wins over the synced set.
+	post({ kind: 'analyze', points, known: [{ id: 'own', points: path }] });
+	const matched = scope.postMessage.mock.calls.map(
+		([reply]) =>
+			(reply as Result<{ matches: { id: string }[] }>).ok &&
+			(reply as { value: { matches: { id: string }[] } }).value.matches.map((m) => m.id)
+	);
+	expect(matched).toEqual([['seg-1'], [], ['own']]);
 });

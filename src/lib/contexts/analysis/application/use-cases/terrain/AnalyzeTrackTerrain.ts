@@ -15,8 +15,14 @@ import {
 import type { ClimbRepository, SegmentRepository } from '../../../domain/ports';
 import type { Climb } from '../../../domain/terrain/climbs';
 
-/** Off-thread terrain analysis; injected so tests run the pure domain function directly. */
-export type TerrainCompute = (request: AnalyzeRequest) => Promise<Result<TrackAnalysis>>;
+/**
+ * Off-thread terrain analysis of one track against every stored segment. The adapter
+ * supplies the known segments itself, so it can keep them between tracks instead of
+ * re-reading and re-sending the whole history per job; tests run the domain function.
+ */
+export type TerrainCompute = (
+	request: Omit<AnalyzeRequest, 'known'>
+) => Promise<Result<TrackAnalysis>>;
 
 /** Track points flattened exactly as the worker sees them: one null between segments. */
 export function flattenTrack(track: Track): (TrackPoint | null)[] {
@@ -88,22 +94,16 @@ export function AnalyzeTrackTerrain(deps: {
 }) {
 	return async (trackId: ID): Promise<Result<void>> => {
 		let track: Track | undefined;
-		let known: StoredSegment[];
 		try {
 			track = await deps.readTrack(trackId);
 			if (!track) return err('No saved track with this ID.');
-			known = await deps.segments.list();
 		} catch (error) {
 			return err(`Cannot read the saved track: ${String(error)}`);
 		}
 		const points = flattenTrack(track);
 		let analysis: Result<TrackAnalysis>;
 		try {
-			analysis = await deps.compute({
-				kind: 'analyze',
-				points,
-				known: known.map((segment) => ({ id: segment.id, points: segment.points }))
-			});
+			analysis = await deps.compute({ kind: 'analyze', points });
 		} catch (error) {
 			return err(`The terrain worker failed: ${String(error)}`);
 		}
@@ -115,10 +115,10 @@ export function AnalyzeTrackTerrain(deps: {
 				climbs.map((climb) => storedClimb(trackId, climb, points))
 			);
 			if (!replaced.ok) return replaced;
-			const byId = new Map(known.map((segment) => [segment.id, segment]));
 			const matchedSpans = new Set<number>();
 			for (const match of matches) {
-				const segment = byId.get(match.id);
+				// Read per match, after the earlier matches of this track were stored.
+				const segment: StoredSegment | undefined = await deps.segments.get(match.id);
 				const span = spans[match.span];
 				if (!segment || !span) continue;
 				matchedSpans.add(match.span);

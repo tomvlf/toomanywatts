@@ -62,6 +62,7 @@ it('upserts segment rows with their history in one write each', async () => {
 		})
 	).toEqual({ ok: true, value: undefined });
 	expect(await segments.list()).toHaveLength(1);
+	expect(await segments.ids()).toEqual(['seg-1']);
 	expect(await segments.get('seg-1')).toMatchObject({
 		rides: [{ trackId: 'track-1', elapsedMs: 60_000 }]
 	});
