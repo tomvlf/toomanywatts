@@ -40,7 +40,13 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - Limit: `/workouts/*.json.gz` is not yet precached by the service worker. Offline, the catalog
   lists local workouts only and says the library is unavailable; precaching needs a platform PR.
 - Events: WorkoutAdded
-- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog
+- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog GetWorkoutProfile
+- `GetWorkoutProfile(workoutId)` samples the stored steps (SWF-shaped in
+  `domain/services/profile.ts`) to a 1 s target series per sport with a zone per sample and
+  per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold
+  speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
+  targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
+  steps fail the profile instead of being smoothed.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not

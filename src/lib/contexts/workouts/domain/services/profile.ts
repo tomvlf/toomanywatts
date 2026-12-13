@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { SportDescriptor } from '$lib/shared-kernel/sports';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type {
+	StepTarget,
+	SwfIntensity,
+	SwfItem,
+	SwfValue,
+	SwfWorkout,
+	Workout,
+	WorkoutStep
+} from '../model';
+
+/** Training zone Z1..Z7, counted from the sport's zone floors; unzoned seconds stay null. */
+export type Zone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type ProfilePhase = 'warmup' | 'main' | 'cooldown';
+/** Display axis of the sampled series, resolved from the prescribed targets and known thresholds. */
+export type ProfileAxis = 'watts' | 'percent' | 'pace' | 'hr';
+
+/** The prescribed target of one second: at most one field is set, never zero-filled. */
+export type ProfileTarget = Readonly<{
+	watts: number | null;
+	/** % of threshold power (ride) or threshold speed (run). */
+	percent: number | null;
+	/** Seconds per kilometre; faster is numerically smaller, so the chart axis is inverted. */
+	pace: number | null;
+	hr: number | null;
+}>;
+
+/** One sampled second of the target series. `value` is resolved on the profile's axis. */
+export type ProfileSample = Readonly<{
+	t: number;
+	target: ProfileTarget;
+	value: number | null;
+	zone: Zone | null;
+}>;
+
+/** One prescribed source step on the time line, for tiles and step blocks. */
+export type ProfileSegment = Readonly<{
+	start: number;
+	end: number;
+	phase: ProfilePhase;
+	/** Targets at the segment's first and last second; equal for constant blocks, sloped for ramps. */
+	from: ProfileTarget;
+	to: ProfileTarget;
+	/** Zone of the segment's most intense endpoint. */
+	zone: Zone | null;
+}>;
+
+/** Zone band edges in axis units; the top band's `to` is open-ended (null). */
+export type ProfileBand = Readonly<{ zone: Zone; from: number; to: number | null }>;
+
+export type WorkoutProfile = Readonly<{
+	axis: ProfileAxis;
+	seconds: number;
+	samples: readonly ProfileSample[];
+	segments: readonly ProfileSegment[];
+	bands: readonly ProfileBand[];
+}>;
+
+/** Athlete thresholds used to resolve the display axis; missing values stay honest, never guessed. */
+export type ProfileThresholds = Readonly<{ ftp: number | null }>;
+
+/**
+ * Zone floors as % of threshold, lower bounds of Z2..Z7. They match the calibrated index:
+ * Coggan %FTP bands for rides, narrower speed bands for runs.
+ */
+const RIDE_ZONE_FLOORS = [55, 76, 91, 106, 121, 151] as const;
+const RUN_ZONE_FLOORS = [78, 88, 95, 101, 107, 116] as const;
+/** Structural limits mirrored from the SWF interchange schema so unvalidated input cannot explode. */
+const MAX_DEPTH = 4;
+const MAX_REPEAT = 100;
+
+const emptyTarget: ProfileTarget = { watts: null, percent: null, pace: null, hr: null };
+const positive = (value: number | null | undefined) =>
+	value !== null && value !== undefined && Number.isFinite(value) && value > 0;
+const percentOf = (value: SwfValue) =>
+	typeof value === 'number' || !positive(value.percent) ? null : value.percent;
+const absoluteOf = (value: SwfValue) =>
+	typeof value === 'number' && positive(value) ? value : null;
+const zoneFloors = (unit: 'watts' | 'pace') =>
+	unit === 'watts' ? RIDE_ZONE_FLOORS : RUN_ZONE_FLOORS;
+
+function zoneOfPercent(percent: number | null, floors: readonly number[]): Zone | null {
+	if (percent === null) return null;
+	return Math.min(7, 1 + floors.filter((floor) => percent >= floor).length) as Zone;
+}
+
+/** Zone of a prescribed target; absolute watts need the athlete FTP, pace and HR stay unzoned. */
+function zoneOfTarget(
+	target: ProfileTarget,
+	unit: 'watts' | 'pace',
+	ftp: number | null
+): Zone | null {
+	if (target.percent !== null) return zoneOfPercent(target.percent, zoneFloors(unit));
+	if (target.watts !== null && positive(ftp))
+		return zoneOfPercent((target.watts / (ftp as number)) * 100, zoneFloors(unit));
+	return null;
+}
+
+/** Both endpoints of an intensity in one target kind, or null when it is uninterpretable. */
+type ResolvedIntensity = Readonly<{
+	kind: keyof ProfileTarget;
+	pair: readonly [number, number];
+	ramp: boolean;
+}>;
+
+/**
+ * Resolve one SWF intensity to a target kind and its endpoints. Ranges prescribe their midpoint
+ * and only ramps change over time; ramps mixing a relative with an absolute endpoint, relative
+ * heart rates and RPE targets stay unprescribed rather than approximated. Absolute speed is
+ * metres per second (SWF) and is carried as seconds per kilometre.
+ */
+function resolveIntensity(
+	intensity: SwfIntensity,
+	unit: 'watts' | 'pace'
+): ResolvedIntensity | null {
+	// Power targets belong to rides, speed targets to runs; a foreign quantity stays unprescribed.
+	if (intensity.quantity === 'power' && unit !== 'watts') return null;
+	if (intensity.quantity === 'speed' && unit !== 'pace') return null;
+	const ramp = intensity.type === 'ramp';
+	const [from, to] =
+		intensity.type === 'constant'
+			? ([intensity.value, intensity.value] as const)
+			: intensity.type === 'range'
+				? ([intensity.min, intensity.max] as const)
+				: ([intensity.start, intensity.end] as const);
+	const pair = (read: (value: SwfValue) => number | null, kind: keyof ProfileTarget) => {
+		const a = read(from);
+		const b = read(to);
+		return a !== null && b !== null ? { kind, pair: [a, b] as const, ramp } : null;
+	};
+	switch (intensity.quantity) {
+		case 'power':
+			return pair(absoluteOf, 'watts') ?? pair(percentOf, 'percent');
+		case 'speed':
+			return (
+				pair((value) => {
+					const metresPerSecond = absoluteOf(value);
+					return metresPerSecond === null ? null : 1000 / metresPerSecond;
+				}, 'pace') ?? pair(percentOf, 'percent')
+			);
+		case 'heart_rate':
+			return pair(absoluteOf, 'hr');
+		default:
+			return null;
+	}
+}
+
+/** Interpolate one resolved pair at a second of the step; ranges prescribe their midpoint. */
+function sampleValue(resolved: ResolvedIntensity, second: number, seconds: number) {
+	const [from, to] = resolved.pair;
+	return resolved.ramp ? from + ((to - from) * (second + 0.5)) / seconds : (from + to) / 2;
+}
+
+const targetAt = (
+	resolved: ResolvedIntensity | null,
+	second: number,
+	seconds: number
+): ProfileTarget =>
+	resolved === null
+		? emptyTarget
+		: { ...emptyTarget, [resolved.kind]: sampleValue(resolved, second, seconds) };
+
+function maxZone(a: Zone | null, b: Zone | null): Zone | null {
+	if (a === null) return b;
+	if (b === null) return a;
+	return Math.max(a, b) as Zone;
+}
+
+type FlatStep = Readonly<{ phase: ProfilePhase; seconds: number; intensity: SwfIntensity | null }>;
+
+/** Expand sections and repeats into timed steps. Distance volumes and bad structure fail honestly. */
+function flattenItems(
+	items: readonly SwfItem[],
+	phase: ProfilePhase,
+	depth: number,
+	out: FlatStep[]
+): string | null {
+	if (depth > MAX_DEPTH) return 'Workout structure is nested too deeply.';
+	for (const item of items) {
+		if (item.type === 'section') {
+			const error = flattenItems(item.content, item.phase, depth + 1, out);
+			if (error) return error;
+		} else if (item.type === 'repeat') {
+			if (!Number.isInteger(item.count) || item.count < 1 || item.count > MAX_REPEAT)
+				return 'Repeat counts must be whole numbers between 1 and 100.';
+			for (let round = 0; round < item.count; round++) {
+				const error = flattenItems(item.content, phase, depth + 1, out);
+				if (error) return error;
+			}
+		} else if (item.type === 'step') {
+			if (item.volume?.quantity === 'distance')
+				return 'Distance steps cannot be sampled without a pace.';
+			if (!item.volume) continue; // A step without duration occupies no time on the profile.
+			if (!positive(item.volume.value)) return 'Step durations must be greater than zero.';
+			out.push({
+				phase,
+				seconds: Math.max(1, Math.round(item.volume.value)),
+				intensity: item.intensity ?? null
+			});
+		}
+	}
+	return null;
+}
+
+/** Resolve the display axis from the prescribed targets and the athlete's known thresholds. */
+function resolveAxis(
+	unit: 'watts' | 'pace',
+	targets: readonly ProfileTarget[],
+	ftp: number | null
+): ProfileAxis {
+	const has = (kind: keyof ProfileTarget) => targets.some((target) => target[kind] !== null);
+	if (unit === 'pace') return has('pace') ? 'pace' : has('percent') ? 'percent' : 'hr';
+	if (has('percent') || has('watts'))
+		// Without an FTP a relative prescription stays % of threshold; absolute watts ride alone.
+		return positive(ftp) || (has('watts') && !has('percent')) ? 'watts' : 'percent';
+	return has('hr') ? 'hr' : 'percent';
+}
+
+/** Project one prescribed target onto the display axis; unprescribable targets stay gaps. */
+function axisValue(target: ProfileTarget, axis: ProfileAxis, ftp: number | null): number | null {
+	switch (axis) {
+		case 'watts':
+			return (
+				target.watts ??
+				(target.percent !== null && positive(ftp) ? (target.percent * (ftp as number)) / 100 : null)
+			);
+		case 'percent':
+			return target.percent;
+		case 'pace':
+			return target.pace;
+		case 'hr':
+			return target.hr;
+	}
+}
+
+/** Zone bands in axis units; bands without the threshold they need stay empty, never guessed. */
+function zoneBands(axis: ProfileAxis, unit: 'watts' | 'pace', ftp: number | null): ProfileBand[] {
+	if (axis === 'percent') {
+		const edges = [0, ...zoneFloors(unit)];
+		return edges.map((from, index) => ({
+			zone: (index + 1) as Zone,
+			from,
+			to: index + 1 < edges.length ? edges[index + 1]! : null
+		}));
+	}
+	if (axis !== 'watts' || !positive(ftp)) return [];
+	const scale = (ftp as number) / 100;
+	const edges = [0, ...zoneFloors(unit)];
+	return edges.map((from, index) => ({
+		zone: (index + 1) as Zone,
+		from: from * scale,
+		to: index + 1 < edges.length ? edges[index + 1]! * scale : null
+	}));
+}
+
+/** Sample the expanded steps to one profile. The caller guarantees at least one timed step. */
+function sampleSteps(
+	flat: readonly FlatStep[],
+	unit: 'watts' | 'pace',
+	thresholds: ProfileThresholds
+): WorkoutProfile {
+	const axisTargets: ProfileTarget[] = [];
+	const samples: ProfileSample[] = [];
+	const segments: ProfileSegment[] = [];
+	let t = 0;
+	for (const step of flat) {
+		const resolved = step.intensity ? resolveIntensity(step.intensity, unit) : null;
+		let first: ProfileTarget = emptyTarget;
+		let last: ProfileTarget = emptyTarget;
+		for (let second = 0; second < step.seconds; second++) {
+			const target = targetAt(resolved, second, step.seconds);
+			if (second === 0) first = target;
+			if (second === step.seconds - 1) last = target;
+			axisTargets.push(target);
+			samples.push({ t: t + second, target, value: null, zone: null });
+		}
+		segments.push({
+			start: t,
+			end: t + step.seconds,
+			phase: step.phase,
+			from: first,
+			to: last,
+			zone: maxZone(
+				zoneOfTarget(first, unit, thresholds.ftp),
+				zoneOfTarget(last, unit, thresholds.ftp)
+			)
+		});
+		t += step.seconds;
+	}
+	const axis = resolveAxis(unit, axisTargets, thresholds.ftp);
+	const zone = (target: ProfileTarget) => zoneOfTarget(target, unit, thresholds.ftp);
+	return {
+		axis,
+		seconds: t,
+		samples: samples.map((sample) => ({
+			...sample,
+			value: axisValue(sample.target, axis, thresholds.ftp),
+			zone: zone(sample.target)
+		})),
+		segments,
+		bands: zoneBands(axis, unit, thresholds.ftp)
+	};
+}
+
+/**
+ * Sample a canonical SWF workout to a 1 s target series per sport. Repeats expand, sections
+ * keep their phase, ramps interpolate per second and every sample carries its zone. A workout
+ * without timed steps, distance volumes or a broken structure fails instead of approximating.
+ */
+export function sampleSwfProfile(
+	workout: SwfWorkout,
+	thresholds: ProfileThresholds = { ftp: null }
+): Result<WorkoutProfile> {
+	if (workout.sport !== 'cycling' && workout.sport !== 'running')
+		return err(`Unsupported sport: ${workout.sport}`);
+	const flat: FlatStep[] = [];
+	const error = flattenItems(workout.content, 'main', 1, flat);
+	if (error) return err(error);
+	if (!flat.length) return err('Workout has no timed steps.');
+	return ok(sampleSteps(flat, workout.sport === 'cycling' ? 'watts' : 'pace', thresholds));
+}
+
+/** One stored step re-expressed as an SWF intensity; targets keep their own measurement unit. */
+function nativeIntensity(step: WorkoutStep, unit: 'watts' | 'pace'): Result<SwfIntensity> {
+	const of = unit === 'watts' ? 'ftp' : 'threshold';
+	if (step.target === undefined && step.percent !== undefined) {
+		if (!positive(step.percent)) return err('Relative targets must be a positive % of threshold.');
+		return ok({
+			type: 'constant',
+			quantity: unit === 'watts' ? 'power' : 'speed',
+			value: { percent: step.percent, of }
+		});
+	}
+	const target = step.target as StepTarget | undefined;
+	if (target === undefined || step.percent !== undefined)
+		return err('Choose one target for this step.');
+	if (target.kind === 'power') {
+		if (!Number.isSafeInteger(target.watts) || target.watts <= 0)
+			return err('Enter positive whole watts.');
+		return ok({ type: 'constant', quantity: 'power', value: target.watts });
+	}
+	if (target.kind === 'pace') {
+		// Stored paces are seconds per km, fastest first; SWF speed is m/s. The midpoint is
+		// taken in the stored pace unit, matching how percent and heart-rate ranges prescribe.
+		if (!positive(target.min) || !positive(target.max) || target.min > target.max)
+			return err('Enter positive paces as m:ss, fastest first.');
+		return ok({
+			type: 'constant',
+			quantity: 'speed',
+			value: 1000 / ((target.min + target.max) / 2)
+		});
+	}
+	if (target.kind === 'hr') {
+		if (
+			!Number.isSafeInteger(target.min) ||
+			!Number.isSafeInteger(target.max) ||
+			target.min <= 0 ||
+			target.min > target.max
+		)
+			return err('Enter positive whole heart rates, lowest first.');
+		return ok({ type: 'range', quantity: 'heart_rate', min: target.min, max: target.max });
+	}
+	return err(`Unsupported target: ${(target as { kind: string }).kind}.`);
+}
+
+/**
+ * Sample a stored native workout. The steps convert losslessly to the SWF shape first, so both
+ * sources share one sampler; invalid steps fail the whole profile instead of being smoothed.
+ */
+export function sampleWorkoutProfile(
+	workout: Workout,
+	sport: SportDescriptor,
+	thresholds: ProfileThresholds = { ftp: null }
+): Result<WorkoutProfile> {
+	const unit = sport.unit;
+	const items: SwfItem[] = [];
+	for (const [index, step] of workout.steps.entries()) {
+		if (!Number.isFinite(step.minutes) || step.minutes <= 0)
+			return err(`Workout ${workout.id} step ${index + 1} has an invalid duration in minutes.`);
+		const intensity = nativeIntensity(step, unit);
+		if (!intensity.ok) return err(`Workout ${workout.id} step ${index + 1}: ${intensity.error}`);
+		items.push({
+			type: 'step',
+			volume: {
+				type: 'constant',
+				quantity: 'duration',
+				value: Math.max(1, Math.round(step.minutes * 60))
+			},
+			intensity: intensity.value
+		});
+	}
+	return sampleSwfProfile(
+		{ title: workout.name, sport: unit === 'watts' ? 'cycling' : 'running', content: items },
+		thresholds
+	);
+}
