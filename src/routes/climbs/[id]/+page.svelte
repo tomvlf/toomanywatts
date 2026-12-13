@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application } from '$lib/composition';
+	import { onMount } from 'svelte';
+	import { application, bus } from '$lib/composition';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import type { ClimbAttemptDto, ClimbDetailDto } from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -23,22 +24,36 @@
 	let attempts = $state<Result<readonly ClimbAttemptDto[]> | null>(null);
 	let id = $derived(page.params.id ?? '');
 
-	$effect(() => {
-		void id;
-		let active = true;
+	/** Reload both detail projections after a route change or a terrain job completes. */
+	async function loadDetail(activeId: string) {
 		detail = null;
 		attempts = null;
-		void (async () => {
+		try {
 			const app = await application();
-			const found = await app.getClimb(id);
-			const history = await app.getClimbAttempts(id);
-			if (active) detail = found;
-			if (active) attempts = history;
-		})();
+			const [found, history] = await Promise.all([
+				app.getClimb(activeId),
+				app.getClimbAttempts(activeId)
+			]);
+			detail = found;
+			attempts = history;
+		} catch (cause) {
+			detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
+		}
+	}
+
+	$effect(() => {
+		void id;
+		void loadDetail(id);
 		return () => {
-			active = false;
+			// The async application calls are detached; bus completion will reload a live route.
 		};
 	});
+
+	onMount(() =>
+		bus.on('AnalysisQueueDrained', ({ analyzed }) => {
+			if (analyzed) void loadDetail(id);
+		})
+	);
 </script>
 
 <a href={resolve('/climbs')}>Climbs</a>

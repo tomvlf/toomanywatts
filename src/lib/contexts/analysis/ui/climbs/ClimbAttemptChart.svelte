@@ -71,7 +71,7 @@
 							values: (_u: unknown, values: (number | undefined)[]) =>
 								values.map((value) => (value == null ? '' : (value / 1000).toFixed(1)))
 						},
-						{ label: metric === 'power' ? 'W' : 'km/h', size: 44 }
+						{ label: 'W / km/h', size: 44 }
 					],
 					series: [
 						{},

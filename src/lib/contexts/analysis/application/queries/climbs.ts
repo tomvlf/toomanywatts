@@ -129,16 +129,14 @@ export function findClimbSegment(
 	let best: { segment: StoredSegment; distanceM: number } | undefined;
 	for (const segment of segments) {
 		let nearest = Infinity;
-		const climbPoints = [
-			climb.polyline[0],
-			climb.polyline[Math.floor(climb.polyline.length / 2)],
-			climb.polyline.at(-1)
-		].filter((point): point is LatLng => point != null);
-		const segmentPoints = [
-			segment.points[0],
-			segment.points[Math.floor(segment.points.length / 2)],
-			segment.points.at(-1)
-		].filter((point): point is LatLng => point != null);
+		const sample = (points: readonly LatLng[], budget = 64) =>
+			points.filter((_, index) =>
+				index === 0 ||
+				index === points.length - 1 ||
+				index % Math.max(1, Math.ceil(points.length / budget)) === 0
+			);
+		const climbPoints = sample(climb.polyline);
+		const segmentPoints = sample(segment.points);
 		for (const climbPoint of climbPoints) {
 			for (const segmentPoint of segmentPoints) {
 				const distanceM = haversineMetres(climbPoint, segmentPoint);
@@ -184,6 +182,27 @@ function summarizeClimb(
 		lng: first?.lng ?? null,
 		polyline: climb.polyline
 	};
+}
+
+/** Match another track's same climb by measured shape and endpoints; it is a projection fallback. */
+function relatedClimbRows(
+	climb: StoredClimb,
+	rows: readonly StoredClimb[]
+): readonly StoredClimb[] {
+	const first = climb.polyline[0];
+	const last = climb.polyline.at(-1);
+	return rows.filter((candidate) => {
+		if (candidate.id === climb.id) return true;
+		if (Math.abs(candidate.lengthM - climb.lengthM) > Math.max(50, climb.lengthM * 0.05)) return false;
+		if (Math.abs(candidate.avgGrade - climb.avgGrade) > 0.75) return false;
+		const candidateFirst = candidate.polyline[0];
+		const candidateLast = candidate.polyline.at(-1);
+		if (!first || !last || !candidateFirst || !candidateLast) return false;
+		return (
+			haversineMetres(first, candidateFirst) <= 30 &&
+			haversineMetres(last, candidateLast) <= 30
+		);
+	});
 }
 
 /** Rank category badges deterministically; uncategorized climbs sort behind named categories. */
@@ -288,6 +307,7 @@ export const getClimb =
 			const segment = findClimbSegment(climb, segmentRows);
 			const contextIds = new Set<ID>([climb.trackId]);
 			for (const ride of segment?.rides ?? []) contextIds.add(ride.trackId);
+			for (const related of relatedClimbRows(climb, climbRows)) contextIds.add(related.trackId);
 			const tracks = await Promise.all(
 				[...contextIds].slice(0, 20).map((trackId) => deps.tracks.get(trackId))
 			);
@@ -301,10 +321,13 @@ export const getClimb =
 			const timed = (segment?.rides ?? [])
 				.map((ride) => ride.elapsedMs)
 				.filter((value): value is number => value != null);
+			const related = relatedClimbRows(climb, climbRows);
+			const timesClimbed =
+				Math.max(segment?.rides.length ?? 0, related.length) || 1;
 			return ok({
 				climb,
 				name: climbName(climb.trackId, climb, climbRows),
-				timesClimbed: segment?.rides.length ?? 1,
+				timesClimbed,
 				bestTimeMs: timed.length ? Math.min(...timed) : null,
 				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null,
 				surroundingTracks
@@ -437,10 +460,21 @@ export const getClimbAttempts =
 				deps.recordings.list()
 			]);
 			const segment = findClimbSegment(climb, segmentRows);
-			const rideEntries =
-				segment?.rides.length
-					? segment.rides.slice(0, 200)
-					: [{ trackId: climb.trackId, startedAt: 0, elapsedMs: null }];
+			const rideMap = new Map(
+				(segment?.rides ?? []).slice(0, 200).map((ride) => [ride.trackId, ride])
+			);
+			for (const related of relatedClimbRows(climb, climbRows)) {
+				if (rideMap.has(related.trackId)) continue;
+				const track = await deps.tracks.get(related.trackId);
+				rideMap.set(related.trackId, {
+					trackId: related.trackId,
+					startedAt: track?.startedAt ?? 0,
+					elapsedMs: null
+				});
+			}
+			if (!rideMap.size)
+				rideMap.set(climb.trackId, { trackId: climb.trackId, startedAt: 0, elapsedMs: null });
+			const rideEntries = [...rideMap.values()].slice(0, 200);
 			const attempts: ClimbAttemptDto[] = [];
 			for (const ride of rideEntries) {
 				const track = await deps.tracks.get(ride.trackId);
