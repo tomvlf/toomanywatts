@@ -37,7 +37,9 @@
   `GetClimbs`, `GetClimb`, `GetClimbAttempts` and
   `GetClimbMapPoints` projections serve sorted/filterable summaries, full track context,
   capped map points and null-safe attempt aggregates to the climbs routes. Everything stays local; no altitude means no climbs, never
-  invented values.
+  invented values. Detail pages show exact steepest windows, FIETS and surrounding tracks;
+  repeated sightings add a sortable attempt table and capped lazy uPlot power/speed overlay,
+  while the first sighting remains an honest "ride it again" empty state.
 - The `/heatmap` page replaces the old canvas grid: all saved tracks of one sport
   aggregate into heat cells in the terrain worker from streamed fix batches
   (latitude-degree grid at 0.04/0.02/0.01 degrees, at most 200,000 fixes with a

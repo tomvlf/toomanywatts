@@ -1,0 +1,141 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { ClimbAttemptDto } from '../../application/dto';
+
+	/**
+	 * Sortable attempt ledger: date, duration and every measured output stay local.
+	 * Null power, speed or HR remains `--`; null sorting always puts the missing row last.
+	 */
+	let { attempts }: { attempts: readonly ClimbAttemptDto[] } = $props();
+
+	const columns = [
+		{ key: 'date', label: 'Date' },
+		{ key: 'duration', label: 'Duration' },
+		{ key: 'power', label: 'Avg / max power' },
+		{ key: 'speed', label: 'Avg speed' },
+		{ key: 'vam', label: 'VAM' },
+		{ key: 'hr', label: 'HR' }
+	] as const;
+	type SortKey = (typeof columns)[number]['key'];
+	let sortKey = $state<SortKey>('date');
+	let descending = $state(true);
+
+	/** Date and duration strings are calculated once per render, never during sensor polling. */
+	function date(ms: number) {
+		return ms > 0 ? new Date(ms).toLocaleDateString() : '--';
+	}
+	function duration(ms: number | null) {
+		if (ms == null) return '--';
+		const seconds = Math.round(ms / 1000);
+		return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+	}
+	function power(attempt: ClimbAttemptDto) {
+		if (attempt.avgPowerW == null && attempt.maxPowerW == null) return '--';
+		const avg = attempt.avgPowerW == null ? '--' : `${Math.round(attempt.avgPowerW)} W`;
+		const max = attempt.maxPowerW == null ? '--' : `${Math.round(attempt.maxPowerW)} W`;
+		return `${avg} / ${max}`;
+	}
+	function speed(value: number | null) {
+		return value == null ? '--' : `${(value * 3.6).toFixed(1)} km/h`;
+	}
+	function vam(value: number | null) {
+		return value == null ? '--' : `${Math.round(value)} m/h`;
+	}
+	function hr(value: number | null) {
+		return value == null ? '--' : `${Math.round(value)} bpm`;
+	}
+
+	/** Return a typed numeric sort field while keeping null values at the end. */
+	function value(attempt: ClimbAttemptDto, key: SortKey): number | null {
+		switch (key) {
+			case 'date':
+				return attempt.dateMs;
+			case 'duration':
+				return attempt.durationMs;
+			case 'power':
+				return attempt.avgPowerW;
+			case 'speed':
+				return attempt.avgSpeedMps;
+			case 'vam':
+				return attempt.vamMPerHour;
+			case 'hr':
+				return attempt.avgHrBpm;
+		}
+	}
+	let rows = $derived.by(() =>
+		[...attempts].sort((a, b) => {
+			const left = value(a, sortKey);
+			const right = value(b, sortKey);
+			if (left === right) return 0;
+			if (left == null) return 1;
+			if (right == null) return -1;
+			return ((left > right ? 1 : -1) * (descending ? -1 : 1));
+		})
+	);
+
+	/** Flip the active column; a new key begins ascending. */
+	function sort(key: SortKey) {
+		if (key === sortKey) descending = !descending;
+		else {
+			sortKey = key;
+			descending = false;
+		}
+	}
+</script>
+
+<div class="table-wrap">
+	<table aria-label="Climb attempts, newest first">
+		<thead>
+			<tr>
+				{#each columns as column (column.key)}
+					<th
+						aria-sort={sortKey === column.key
+							? descending
+								? 'descending'
+								: 'ascending'
+							: undefined}
+					>
+						<button type="button" onclick={() => sort(column.key)}>{column.label}</button>
+					</th>
+				{/each}
+			</tr>
+		</thead>
+		<tbody>
+			{#each rows as attempt (attempt.id)}
+				<tr>
+					<td>{date(attempt.dateMs)}</td>
+					<td>{duration(attempt.durationMs)}</td>
+					<td>{power(attempt)}</td>
+					<td>{speed(attempt.avgSpeedMps)}</td>
+					<td>{vam(attempt.vamMPerHour)}</td>
+					<td>{hr(attempt.avgHrBpm)}</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+</div>
+
+<style>
+	.table-wrap {
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+	}
+	th,
+	td {
+		padding: 0.6rem;
+		text-align: left;
+		white-space: nowrap;
+		border-bottom: 1px solid #d6e0eb;
+	}
+	th button {
+		min-height: 48px;
+		border: none;
+		background: none;
+		color: inherit;
+		padding: 0;
+	}
+</style>

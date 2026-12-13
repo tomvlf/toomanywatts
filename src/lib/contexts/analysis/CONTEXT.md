@@ -92,6 +92,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   lazy Leaflet markers capped at 200, while the adjacent table sorts the full filtered
   result locally. Category markers and grade bands carry named text; OSM is opt-in,
   and the blank grid remains usable offline.
+- A climb detail combines the stored elevation profile and selected climb bracket,
+  exact FIETS/category/steepest-window stats and lazy surrounding-track Leaflet context.
+  Repeated rides add a sortable attempt table and capped lazy uPlot power/speed overlay;
+  before a second sighting it states that the climb was seen once rather than inventing
+  history. Missing attempt channels remain null and display `--`.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

@@ -4,12 +4,14 @@
 	import { page } from '$app/state';
 	import { application } from '$lib/composition';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
-	import type { ClimbDetailDto } from '$lib/contexts/analysis/application/dto';
+	import type { ClimbAttemptDto, ClimbDetailDto } from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import ClimbProfile from '$lib/contexts/analysis/ui/climbs/ClimbProfile.svelte';
 	import ClimbStatsStrip from '$lib/contexts/analysis/ui/climbs/ClimbStatsStrip.svelte';
 	import ClimbSteepestWindows from '$lib/contexts/analysis/ui/climbs/ClimbSteepestWindows.svelte';
 	import ClimbDetailMap from '$lib/contexts/analysis/ui/climbs/ClimbDetailMap.svelte';
+	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
+	import ClimbAttemptChart from '$lib/contexts/analysis/ui/climbs/ClimbAttemptChart.svelte';
 
 	/**
 	 * One climb detail page: exact stats lead, the grade-coloured elevation profile with
@@ -18,16 +20,20 @@
 	 */
 	const tiles = basemapTiles();
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
+	let attempts = $state<Result<readonly ClimbAttemptDto[]> | null>(null);
 	let id = $derived(page.params.id ?? '');
 
 	$effect(() => {
 		void id;
 		let active = true;
 		detail = null;
+		attempts = null;
 		void (async () => {
 			const app = await application();
 			const found = await app.getClimb(id);
+			const history = await app.getClimbAttempts(id);
 			if (active) detail = found;
+			if (active) attempts = history;
 		})();
 		return () => {
 			active = false;
@@ -61,4 +67,17 @@
 
 	<ClimbSteepestWindows climb={detail.value.climb} />
 	<ClimbDetailMap detail={detail.value} {tiles} />
+	<section aria-labelledby="attempts-heading">
+		<h2 id="attempts-heading">Attempts</h2>
+		{#if attempts === null}
+			<p role="status">Loading attempt history...</p>
+		{:else if !attempts.ok}
+			<p role="alert">Couldn't load attempt history. {attempts.error}</p>
+		{:else if attempts.value.length <= 1}
+			<p role="status">Seen once — ride it again to build history.</p>
+		{:else}
+			<ClimbAttemptChart attempts={attempts.value} />
+			<ClimbAttemptsTable attempts={attempts.value} />
+		{/if}
+	</section>
 {/if}
