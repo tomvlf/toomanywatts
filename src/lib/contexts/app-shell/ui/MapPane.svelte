@@ -29,7 +29,8 @@
 		label?: string;
 	} = $props();
 
-	let container: HTMLDivElement;
+	// Svelte resets the binding to null when the pane unmounts before Leaflet has loaded.
+	let container: HTMLDivElement | null = null;
 	// Reactive so the redraw effect runs again once the lazy chunk has loaded the map.
 	let map = $state<LeafletMap | undefined>();
 	let leaflet = $state<typeof import('leaflet') | undefined>();
@@ -103,7 +104,7 @@
 	onMount(async () => {
 		// Leaflet is a lazy chunk: the first-load budget stays untouched until a map is shown.
 		leaflet = await import('leaflet');
-		if (!container.isConnected) return;
+		if (!container?.isConnected) return;
 		map = leaflet.map(container, { attributionControl: false, zoomControl: true });
 	});
 </script>

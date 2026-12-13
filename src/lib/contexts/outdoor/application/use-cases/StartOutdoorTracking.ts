@@ -10,6 +10,7 @@ import { RecordTrackPoint } from './RecordTrackPoint';
 import { PauseTracking } from './PauseTracking';
 import { ResumeTracking } from './ResumeTracking';
 import { SaveTrack } from './SaveTrack';
+import { isLocationRefusal } from '../../domain/services/location-error';
 import '../../domain/events';
 
 /** Start options: one track per explicit user action; GPS permission is requested here. */
@@ -29,6 +30,12 @@ export type StartInput = {
 	onBatch?: (points: readonly TrackPoint[]) => void;
 	/** Delivery of fix failures to the UI; the session itself keeps recording. */
 	onError?: (message: string) => void;
+	/**
+	 * A permission refusal before the first fix ends the session: the watch is released and
+	 * the browser's message arrives here instead of onError (onError when this is omitted).
+	 * A refusal after fixes were recorded goes to onError so the track so far can be saved.
+	 */
+	onRefused?: (message: string) => void;
 };
 
 /**
@@ -65,6 +72,11 @@ export const StartOutdoorTracking =
 			}
 		};
 		const publish = () => input.onChange?.(recorder.live());
+		/** Whether any fix arrived; after one, a refusal no longer ends the session. */
+		let located = false;
+		/** A refusal delivered while the watch is still starting fails the start itself. */
+		let starting = true;
+		let refusal: string | undefined;
 		const core: SessionCore = {
 			head: {
 				id: input.id,
@@ -75,9 +87,16 @@ export const StartOutdoorTracking =
 			recorder,
 			receive: (fix) => {
 				if (!fix.ok) {
-					input.onError?.(fix.error);
+					if (located || !isLocationRefusal(fix.error)) input.onError?.(fix.error);
+					else if (starting) refusal = fix.error;
+					else {
+						// Waiting cannot resolve a refusal: release the watch, nothing was stored.
+						deps.gateway.stop();
+						(input.onRefused ?? input.onError)?.(fix.error);
+					}
 					return;
 				}
+				located = true;
 				void recorder.record(input.transform?.(fix.value) ?? fix.value).then((batch) => {
 					if (!batch.ok) input.onError?.(batch.error);
 					else if (batch.value) input.onBatch?.(batch.value.points);
@@ -89,7 +108,12 @@ export const StartOutdoorTracking =
 		};
 		// Permission is requested by this explicit start; a denial keeps the session unstarted.
 		const started = deps.gateway.start(core.receive, { highAccuracy: core.highAccuracy });
+		starting = false;
 		if (!started.ok) return started;
+		if (refusal !== undefined) {
+			deps.gateway.stop();
+			return err(refusal);
+		}
 		deps.bus.emit('TrackStarted', { id: core.head.id });
 		publish();
 		const commands = {

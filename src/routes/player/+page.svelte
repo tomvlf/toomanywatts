@@ -183,6 +183,12 @@
 				},
 				(next) => (live = next),
 				(message) => (error = message),
+				// A refused location ends the ride unsaved; the start form shows why and what works.
+				(message) => {
+					if (disposed) return;
+					discard();
+					error = message;
+				},
 				plannedSession
 			);
 			if (!result.ok) error = result.error;

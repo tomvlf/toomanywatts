@@ -7,9 +7,9 @@ describe('gpsHelp', () => {
 		for (const error of ['User denied Geolocation', 'NotAllowedError', 'Permission blocked'])
 			expect(gpsHelp(error)).toMatch(/no track can be recorded.*site settings.*Indoor/);
 	});
-	it('names Discard first when the refusal arrives during a ride', () => {
+	it('keeps the recorded track when access is revoked during a ride', () => {
 		expect(gpsHelp('User denied Geolocation', true)).toMatch(
-			/Discard this session, then allow location.*Indoor/
+			/track stops here\. Finish and save keeps what was recorded.*site settings/
 		);
 	});
 	it('suggests open sky when no position arrives, before and during a ride', () => {

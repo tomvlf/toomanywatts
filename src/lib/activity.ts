@@ -136,6 +136,8 @@ export type Cockpit = {
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
  * record; this adapter connects its clock, devices and optional GPS to browser resources.
  * Startup failures return immediately; later stream failures go to the page via report.
+ * A GPS refusal before the first fix ends the run: every resource is released, nothing is
+ * kept, and end hands the browser's message back so the page can return to its start form.
  */
 export async function beginActivity(
 	sport: string,
@@ -144,6 +146,7 @@ export async function beginActivity(
 	thresholds: Thresholds,
 	update: (value: LiveReading) => void,
 	report: (message: string) => void,
+	end: (message: string) => void,
 	plannedSession?: Required<Pick<RideSession, 'planId' | 'plannedSessionId'>>
 ): Promise<Result<Cockpit>> {
 	if (plannedSession && simulate)
@@ -208,7 +211,12 @@ export async function beginActivity(
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
 				onBatch: (points) => active.points.push(...points),
-				onError: report
+				onError: report,
+				// Waiting cannot fix a refusal; transient errors keep going to report.
+				onRefused: (message) => {
+					stop();
+					end(message);
+				}
 			});
 			if (!startedTracking.ok) {
 				stop();
