@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
 declare module '$lib/shared-kernel/events' {
 	interface EventMap {
 		FitnessUpdated: { id: ID };
 		WellnessCheckedIn: { id: ID; at: number };
 		RecordingCoverageDeclared: { since: number | null; at: number };
 		SessionEffortRated: { id: ID; sessionRpe: number | null };
+		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
+		ThresholdsChanged: { sport: SportId; from: number };
 	}
 }

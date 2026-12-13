@@ -4,6 +4,7 @@ import { ok } from '$lib/shared-kernel/types';
 import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
+import type { ThresholdEntry } from './thresholds';
 
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
@@ -125,4 +126,12 @@ export interface RecordingCoverageRepository {
 export interface SessionEffortWriter {
 	/** Set or clear session RPE on a saved recording; false means no such recording exists. */
 	rate(recordingId: ID, sessionRpe: number | null): Promise<Result<boolean>>;
+}
+
+/** Dated threshold calibrations entered in Settings, one per sport and UTC date. */
+export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
+	/** Insert or replace the entry for its sport and date. */
+	save(entry: ThresholdEntry): Promise<Result<void>>;
+	/** Delete one entry; false means no such entry exists. */
+	remove(id: ID): Promise<Result<boolean>>;
 }

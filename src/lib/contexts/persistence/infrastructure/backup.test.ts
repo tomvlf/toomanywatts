@@ -39,7 +39,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 18, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 19, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -133,6 +133,22 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	];
 	await expect(decode()).rejects.toThrow(/invalid records in analysis.wellness/);
 	delete stores['analysis.wellness'];
+	delete stores['analysis.thresholds'];
+	expect((await decode()).data['analysis.thresholds']).toEqual([]);
+	const entry = {
+		id: 'ride:2026-03-01',
+		sport: 'ride',
+		effectiveFrom: Date.parse('2026-03-01T00:00:00Z'),
+		ftp: 250,
+		paceSeconds: null,
+		hr: null,
+		enteredAt: 1
+	};
+	stores['analysis.thresholds'] = [entry];
+	expect((await decode()).data['analysis.thresholds']).toEqual([entry]);
+	stores['analysis.thresholds'] = [{ ...entry, ftp: -1 }];
+	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
+	delete stores['analysis.thresholds'];
 	delete stores['analysis.recordings'];
 	await expect(decode()).rejects.toThrow(/missing store: analysis.recordings/);
 });

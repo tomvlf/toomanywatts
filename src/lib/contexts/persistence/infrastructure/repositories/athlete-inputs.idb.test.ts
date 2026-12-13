@@ -6,6 +6,7 @@ import { withTrainingDB } from '../db';
 import {
 	recordingCoverageRepository,
 	sessionEffortWriter,
+	thresholdHistoryRepository,
 	wellnessRepository
 } from './athlete-inputs.idb';
 
@@ -39,4 +40,23 @@ it('rates only an existing recording and preserves its other fields', async () =
 		sessionRpe: 7
 	});
 	expect(await withTrainingDB((db) => db.getKey('analysis.recordings', 'missing'))).toBeUndefined();
+});
+
+it('replaces a same-date threshold entry and removes only an existing one', async () => {
+	const thresholds = thresholdHistoryRepository();
+	const entry = {
+		id: 'ride:2026-03-01',
+		sport: 'ride',
+		effectiveFrom: Date.parse('2026-03-01T00:00:00Z'),
+		ftp: 250,
+		paceSeconds: null,
+		hr: 170,
+		enteredAt: 1
+	};
+	expect(await thresholds.save(entry)).toEqual(ok(undefined));
+	expect(await thresholds.save({ ...entry, ftp: 255, enteredAt: 2 })).toEqual(ok(undefined));
+	expect(await thresholds.list()).toEqual([{ ...entry, ftp: 255, enteredAt: 2 }]);
+	expect(await thresholds.remove(entry.id)).toEqual(ok(true));
+	expect(await thresholds.remove(entry.id)).toEqual(ok(false));
+	expect(await thresholds.get(entry.id)).toBeUndefined();
 });

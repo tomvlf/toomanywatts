@@ -21,7 +21,10 @@
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
 	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
 	import { basemap, chooseBasemap } from '$lib/contexts/app-shell/module';
-	// A backup restore can replace snapshot metadata. Remount the list so old snapshot
+	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
+	import type { ThresholdEntryInput } from '$lib/contexts/analysis/application/dto';
+	import type { ID } from '$lib/shared-kernel/types';
+	// A backup restore can replace snapshot metadata and thresholds. Remount both so old
 	// selections and confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
 
@@ -33,6 +36,14 @@
 		await application();
 		return (await outdoor()).importStravaArchive({ source });
 	}
+
+	/** Thresholds are dated from Settings only; the cockpit's per-session values never edit them. */
+	const thresholds = {
+		today: new Date().toISOString().slice(0, 10),
+		history: async (sport: string) => (await application()).readThresholdHistory(sport),
+		record: async (input: ThresholdEntryInput) => (await application()).recordThresholdEntry(input),
+		remove: async (id: ID) => (await application()).removeThresholdEntry(id)
+	};
 </script>
 
 <h1>Settings</h1>
@@ -49,6 +60,7 @@
 		listSnapshots={listSnapshots()}
 		restoreSnapshot={restoreSnapshot()}
 	/>
+	<ThresholdHistory {...thresholds} />
 {/key}
 <StravaImport {importActivities} />
 <BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />

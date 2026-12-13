@@ -4,6 +4,7 @@ import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
+	ThresholdHistoryRepository,
 	WellnessRepository,
 	ClimbRepository,
 	SegmentRepository,
@@ -14,6 +15,15 @@ import {
 	type WellnessAnswers
 } from './contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 import { DeclareRecordingCoverage } from './contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
+import {
+	RecordThresholdEntry,
+	type ThresholdEntryInput
+} from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
+import { RemoveThresholdEntry } from './contexts/analysis/application/use-cases/thresholds/RemoveThresholdEntry';
+import {
+	readThresholdHistory,
+	readThresholdsInEffect
+} from './contexts/analysis/application/queries/thresholds';
 import { RateSessionEffort } from './contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import type { AnalysisRecordingQueries, AnalysisTerrainQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
@@ -107,6 +117,8 @@ export type AthleteInputRepositories = Readonly<{
 	wellness: WellnessRepository;
 	coverage: RecordingCoverageRepository;
 	effort: SessionEffortWriter;
+	/** Dated threshold calibrations entered in Settings. */
+	thresholds: ThresholdHistoryRepository;
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
@@ -310,10 +322,11 @@ async function compose() {
 		clock: container.clock
 	});
 	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: getHeatmap });
-	const { wellness, coverage, effort } = bindings.athleteInputs;
+	const { wellness, coverage, effort, thresholds } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
+	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
@@ -348,6 +361,13 @@ async function compose() {
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmap,
 		rebuildHeatmap,
+		/** One sport's dated thresholds from Settings, newest first. */
+		readThresholdHistory: readThresholdHistory(thresholds),
+		/** The Settings thresholds in effect for a sport now, for prefilling the cockpit. */
+		readCurrentThresholds: (sport: string) =>
+			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
+		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
+		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {

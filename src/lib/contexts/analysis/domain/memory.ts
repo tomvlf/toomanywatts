@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Recording, RecordingCoverage, WellnessCheckIn } from './model';
+import type { ThresholdEntry } from './thresholds';
 import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
+	ThresholdHistoryRepository,
 	WellnessRepository
 } from './ports';
 
@@ -71,5 +73,30 @@ export class MemoryRecordingCoverageRepository implements RecordingCoverageRepos
 	async clear(): Promise<Result<void>> {
 		this.coverage = null;
 		return ok(undefined);
+	}
+}
+
+export class MemoryThresholdHistoryRepository implements ThresholdHistoryRepository {
+	private entries = new Map<ID, ThresholdEntry>();
+
+	constructor(entries: readonly ThresholdEntry[] = []) {
+		for (const entry of entries) this.entries.set(entry.id, structuredClone(entry));
+	}
+
+	async get(id: ID) {
+		return structuredClone(this.entries.get(id));
+	}
+
+	async list() {
+		return structuredClone([...this.entries.values()]);
+	}
+
+	async save(entry: ThresholdEntry): Promise<Result<void>> {
+		this.entries.set(entry.id, structuredClone(entry));
+		return ok(undefined);
+	}
+
+	async remove(id: ID): Promise<Result<boolean>> {
+		return ok(this.entries.delete(id));
 	}
 }
