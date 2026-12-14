@@ -49,10 +49,7 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
 	await expect(page.getByText('1 without load.')).toBeVisible();
 	await expect(page.getByText('1 simulated, not counted.')).toBeVisible();
-	const stats = page.getByRole('definition');
-	await expect(stats.nth(0)).toHaveText('3');
-	await expect(stats.nth(1)).toHaveText('3:00');
-	await expect(stats.nth(2)).toHaveText('160');
+	await expect(page.getByRole('definition')).toHaveCount(0);
 
 	// Week: Wednesday holds two activities, one without load; the day sum is partial and says so.
 	await page.goto('/activities?view=week&day=2026-03-04&metric=load');
@@ -79,7 +76,7 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await expect(page.locator('[data-day="2026-03-02"]')).toHaveAttribute('data-level', '3');
 	await page.getByRole('button', { name: 'Next month' }).click();
 	await expect(page.getByRole('heading', { name: /April 2026/ })).toBeVisible();
-	await expect(page.getByRole('definition').nth(0)).toHaveText('0');
+	await expect(page.getByText('No activities in this period.')).toBeVisible();
 
 	// Year: 365 day cells, unmeasured load shows as its own level, month table links back.
 	await view('Year').click();

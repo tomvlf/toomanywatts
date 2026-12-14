@@ -91,9 +91,6 @@
 	const totals = $derived(
 		range ? rangeTotals(days, range[0], range[1]) : rangeTotals(days, '0000-01-01', '9999-12-31')
 	);
-	const activeDays = $derived(
-		[...days.keys()].filter((day) => !range || (day >= range[0] && day <= range[1])).length
-	);
 	const simulatedCount = $derived(periodItems.filter((item) => item.simulated).length);
 	const undatedCount = $derived(
 		range ? 0 : filtered.filter((item) => item.recordedAt == null).length
@@ -237,24 +234,6 @@
 			</div>
 		{/if}
 
-		<dl class="training-stats" aria-label="{heading} totals">
-			<div>
-				<dt>Activities</dt>
-				<dd>{totals.activities}</dd>
-			</div>
-			<div>
-				<dt>Time</dt>
-				<dd>{formatMinutes(totals.minutes)}</dd>
-			</div>
-			<div>
-				<dt>Load</dt>
-				<dd>{formatLoad(totals.tss)}</dd>
-			</div>
-			<div>
-				<dt>Active days</dt>
-				<dd>{activeDays}</dd>
-			</div>
-		</dl>
 		{#if totals.tssMissing || totals.minutesMissing || simulatedCount || undatedCount || pending}
 			<p class="note">
 				{#if totals.tssMissing}{totals.tssMissing} without load.{/if}
