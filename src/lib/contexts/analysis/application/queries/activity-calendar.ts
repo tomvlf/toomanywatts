@@ -2,7 +2,12 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository } from '../../domain/ports';
-import type { CalendarActivity, CalendarDay } from '../../domain/activity-calendar';
+import {
+	loadGap,
+	type CalendarActivity,
+	type CalendarDay,
+	type LoadGap
+} from '../../domain/activity-calendar';
 
 export {
 	addDays,
@@ -20,11 +25,17 @@ export {
 	weekdayIndex,
 	yearWeeks
 } from '../../domain/activity-calendar';
-export type { CalendarDay, DayTotals, HeatLevel, HeatMetric } from '../../domain/activity-calendar';
+export type {
+	CalendarDay,
+	DayTotals,
+	HeatLevel,
+	HeatMetric,
+	LoadGap
+} from '../../domain/activity-calendar';
 
 /** One saved activity as the Activities page lists it: summary fields only, never samples. */
 export type ActivityListItemDto = CalendarActivity &
-	Readonly<{ sportLabel: string; loadMethod: string | null }>;
+	Readonly<{ sportLabel: string; loadMethod: string | null; loadGap: LoadGap | null }>;
 
 /** The viewer's local calendar day of a timestamp: the calendar follows the athlete's clock. */
 export function localDay(time: number): CalendarDay {
@@ -53,6 +64,7 @@ export const readActivityCalendar =
 					durationMinutes: record.durationMinutes ?? null,
 					tss: record.tss ?? null,
 					loadMethod: record.loadMethod ?? null,
+					loadGap: loadGap(record, known.ok && known.value.metrics.includes('load')),
 					simulated: record.simulated === true
 				};
 			});

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { Recording } from './model';
 
 /**
  * Calendar arithmetic and per-day totals behind the activity list, week, month and year
@@ -21,6 +22,24 @@ export type CalendarActivity = Readonly<{
 	tss: number | null;
 	simulated: boolean;
 }>;
+
+/**
+ * Why an analyzed activity has no load score, from what analysis stored: no samples to
+ * score (a GPS-only file), no threshold in effect on its date, or thresholds without the
+ * measurement they need (an FTP but no power). Null when it has a load, is a simulation,
+ * its sport scores no load or analysis has not run yet: an unanalyzed activity is still
+ * pending, not missing.
+ */
+export type LoadGap = 'no-samples' | 'no-threshold' | 'no-match';
+
+export function loadGap(
+	record: Pick<Recording, 'tss' | 'simulated' | 'performance' | 'analysis'>,
+	scoresLoad: boolean
+): LoadGap | null {
+	if (record.tss != null || record.simulated || !scoresLoad || !record.analysis) return null;
+	if (!record.performance) return 'no-samples';
+	return record.analysis.thresholdSource === 'none' ? 'no-threshold' : 'no-match';
+}
 
 /**
  * Totals of one day. A sum only covers measured values; `*Missing` counts the activities

@@ -25,6 +25,7 @@ it('lists summaries newest first, undated last, keeping missing values null', as
 		durationMinutes: null,
 		tss: null,
 		loadMethod: 'rTSS',
+		loadGap: null,
 		simulated: true
 	});
 	expect(result.ok && result.value[1].sportLabel).toBe('rowing');
@@ -48,4 +49,33 @@ it('reports unreadable storage instead of an empty history', async () => {
 it('dates by the local calendar', () => {
 	const time = new Date(2026, 11, 14, 23, 30).getTime();
 	expect(localDay(time)).toBe('2026-12-14');
+});
+
+it('says why an analyzed activity has no load, and leaves unanalyzed ones pending', async () => {
+	const analysis = (thresholdSource: 'session' | 'history' | 'none') => ({
+		version: 1,
+		analyzedAt: 0,
+		thresholdSource,
+		thresholdEntryIds: []
+	});
+	const performance = { tss: null, loadMethod: 'none' as const };
+	const repo = new MemoryRecordingRepository([
+		{ id: 'scored', recordedAt: 6, tss: 40, performance, analysis: analysis('none') },
+		{ id: 'old', recordedAt: 5, tss: null, performance, analysis: analysis('none') },
+		{ id: 'gps', recordedAt: 4, tss: null, analysis: analysis('history') },
+		{ id: 'no-power', recordedAt: 3, tss: null, performance, analysis: analysis('history') },
+		{ id: 'pending', recordedAt: 2, tss: null },
+		{ id: 'sim', recordedAt: 1, simulated: true, performance, analysis: analysis('none') },
+		{ id: 'rowing', sport: 'rowing', recordedAt: 0, performance, analysis: analysis('none') }
+	]);
+	const result = await readActivityCalendar(repo)();
+	expect(result.ok && result.value.map(({ id, loadGap }) => [id, loadGap])).toEqual([
+		['scored', null],
+		['old', 'no-threshold'],
+		['gps', 'no-samples'],
+		['no-power', 'no-match'],
+		['pending', null],
+		['sim', null],
+		['rowing', null]
+	]);
 });

@@ -95,6 +95,13 @@
 	const undatedCount = $derived(
 		range ? 0 : filtered.filter((item) => item.recordedAt == null).length
 	);
+	/** Why counted activities lack load; unanalyzed ones are reported as pending instead. */
+	const gaps = $derived.by(() => {
+		const count = { 'no-threshold': 0, 'no-samples': 0, 'no-match': 0 };
+		for (const item of periodItems)
+			if (item.loadGap && !item.simulated && item.recordedAt != null) count[item.loadGap]++;
+		return count;
+	});
 	const dayItems = $derived(filtered.filter((item) => inRange(item, selected, selected)));
 	const monthRows = $derived(
 		Array.from({ length: 12 }, (_, index) => {
@@ -237,6 +244,16 @@
 		{#if totals.tssMissing || totals.minutesMissing || simulatedCount || undatedCount || pending}
 			<p class="note">
 				{#if totals.tssMissing}{totals.tssMissing} without load.{/if}
+				{#if gaps['no-threshold']}
+					{gaps['no-threshold']} with no FTP or threshold on their date:
+					<a href={resolve('/settings#athlete')}>add an earlier threshold in Settings</a>.
+				{/if}
+				{#if gaps['no-samples']}
+					{gaps['no-samples']} with no recorded samples, such as a GPS-only file.
+				{/if}
+				{#if gaps['no-match']}
+					{gaps['no-match']} without the measurement their threshold needs, such as power for FTP.
+				{/if}
 				{#if totals.minutesMissing}{totals.minutesMissing} without time.{/if}
 				{#if simulatedCount}{simulatedCount} simulated, not counted.{/if}
 				{#if undatedCount}{undatedCount} undated, listed but not on a day.{/if}

@@ -105,3 +105,38 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	expect(overflow).toBeLessThanOrEqual(0);
 	await page.screenshot({ path: 'test-results/activities-month-360.png', fullPage: true });
 });
+
+test('activities without load say why and link to the Settings thresholds', async ({ page }) => {
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const marker = { version: 1, analyzedAt: 0, thresholdSource: 'none', thresholdEntryIds: [] };
+	const performance = { tss: null, loadMethod: 'none' };
+	await seedRecordings(page, [
+		{
+			id: 'old',
+			sport: 'ride',
+			recordedAt: Date.parse('2024-05-01T09:00:00Z'),
+			durationMinutes: 60,
+			tss: null,
+			performance,
+			analysis: marker
+		},
+		{
+			id: 'gps',
+			sport: 'ride',
+			recordedAt: Date.parse('2024-05-02T09:00:00Z'),
+			durationMinutes: 45,
+			tss: null,
+			analysis: marker
+		}
+	]);
+	await page.reload();
+	await expect(page.getByText('2 without load.')).toBeVisible();
+	await expect(page.getByText(/1 with no FTP or threshold on their date/)).toBeVisible();
+	await expect(
+		page.getByText('1 with no recorded samples, such as a GPS-only file.')
+	).toBeVisible();
+	await page.getByRole('link', { name: 'add an earlier threshold in Settings' }).click();
+	await expect(page).toHaveURL(/\/settings#athlete$/);
+	await expect(page.getByRole('heading', { name: 'Training thresholds' })).toBeVisible();
+});

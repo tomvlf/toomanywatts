@@ -103,8 +103,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   shaded by load, time or count at fixed bounds (load 50/100/150 TSS, time 30/60/90
   min, count 2/3/4). A day whose activities measured none of the chosen metric is
   shaded as "not measured", never as a rest day, and partial sums name how many
-  activities lacked the value. Simulated and undated recordings are listed but never
-  counted on a day. View, day and metric are kept in the URL; arrow keys move the
+  activities lacked the value. An analyzed activity without load says why, from its
+  stored analysis marker only: no samples, no threshold in effect on its date (linking
+  to the Settings thresholds), or thresholds without the measurement they need; an
+  unanalyzed one counts as pending, never as missing. Simulated and undated recordings
+  are listed but never counted on a day. View, day and metric are kept in the URL; arrow keys move the
   selected day.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
