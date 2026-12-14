@@ -173,6 +173,8 @@ it('persists built-ins and records their schema migration', async () => {
 				asOf: '2026-01-03',
 				sufficiency: 'limited',
 				ftpWatts: null,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				recentWeeklyMinutes: 8,
 				recentWeeklyTss: 10,
 				longestSessionMinutes: 30

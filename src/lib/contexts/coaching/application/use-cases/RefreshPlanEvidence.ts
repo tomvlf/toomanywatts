@@ -29,6 +29,8 @@ const FIELDS = [
 	'asOf',
 	'sufficiency',
 	'ftpWatts',
+	'thresholdPaceSeconds',
+	'thresholdPaceSource',
 	'recentWeeklyMinutes',
 	'recentWeeklyTss',
 	'longestSessionMinutes'

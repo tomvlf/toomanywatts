@@ -64,6 +64,9 @@ No workout steps or foreign aggregates are stored in a plan.
   The shared registry resolves sport IDs (including `Ride`/`Run`); unknown
   requested sports return an error. Legacy unspecified sport/method means
   ride/powerTSS. New non-cycling estimates require explicit methods.
+- A reviewed threshold-pace estimate (critical speed or a 30-minute test from
+  Analysis) calibrates running like a typed pace; the plan audits
+  `estimated-threshold` and confidence stays medium at most.
 - Examples: a run history with `sport: 'run'`, `loadMethod: 'rTSS'`,
   `calibrated: true`, `ftpWatts: null` supports a matching workout's supplied
   `estimatedTss`. A calibrated `hrTSS` fallback must also match its workout.
@@ -88,7 +91,8 @@ No workout steps or foreign aggregates are stored in a plan.
   checks that the snapshot is no more than seven days old, with its own
   clock, at generation and for daily advice. `RefreshPlanEvidence` keeps the
   saved snapshot current after the plan is generated. Supported history must have
-  positive recent volume, calibration (FTP for powerTSS) and a fresh
+  positive recent volume, calibration (FTP for powerTSS; a threshold pace,
+  reported by Analysis as `calibrated`, for rTSS) and a fresh
   snapshot for each scheduled sport.
   Otherwise all sessions are easy, confidence is low, first-week volume is
   capped at 90 minutes, and projected TSS stays null for unsupported sports. A tiny ride with limited

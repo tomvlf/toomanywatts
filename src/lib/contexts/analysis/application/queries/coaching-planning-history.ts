@@ -7,7 +7,8 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { RecordingRepository } from '../../domain/ports';
+import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
+import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
 import type { CoachingPlanningHistoryDto, Recording } from '../dto';
 
 export type ReadCoachingPlanningHistory = () => Promise<
@@ -24,14 +25,23 @@ const DAY_MS = 86_400_000;
  * Project each recorded sport's recent training history for plan generation.
  * Simulations and undated recordings never contribute; unknown measurements stay
  * null instead of zero. Sufficiency is this adapter's explicit assessment: positive
- * recent volume plus a usable calibration for the group's load method. How fresh
- * the snapshot must be stays the consumer's decision, made with its own clock.
+ * recent volume plus a usable calibration for the group's load method: an FTP for
+ * powerTSS, or for rTSS a threshold pace in effect on the snapshot date (from the
+ * Settings history, else the newest session-typed pace). How fresh the snapshot must
+ * be stays the consumer's decision, made with its own clock.
  */
 export const readCoachingPlanningHistory =
-	(repository: RecordingRepository, registry?: SportRegistry): ReadCoachingPlanningHistory =>
+	(
+		repository: RecordingRepository,
+		registry?: SportRegistry,
+		thresholdHistory?: ThresholdHistoryRepository
+	): ReadCoachingPlanningHistory =>
 	async () => {
 		try {
 			const records = (await repository.list()).filter(dated);
+			const entries: readonly ThresholdEntry[] = thresholdHistory
+				? await thresholdHistory.list()
+				: [];
 			for (const recording of records) {
 				if (!validMeasurements(recording))
 					return err(`Recording ${recording.id} contains invalid planning measurements.`);
@@ -75,6 +85,7 @@ export const readCoachingPlanningHistory =
 						ftpSource = recording;
 				}
 				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
+				const pace = paceInEffect(entries, group.recordings, sport, group.asOf);
 				// Only the legacy power-based history has a known default method.
 				const method = (recording: Recording): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
@@ -86,12 +97,17 @@ export const readCoachingPlanningHistory =
 					tssByMethod.set(method(recording), values);
 				}
 				for (const loadMethod of [...new Set(recent.map(method))].sort()) {
+					const sufficiency = sufficiencyOf(loadMethod, minutes, ftpWatts, pace.seconds);
 					history.push({
 						sport,
 						loadMethod,
 						asOf: asOfDate,
-						sufficiency: sufficiencyOf(loadMethod, minutes, ftpWatts),
+						sufficiency,
+						// Non-power methods need an explicit calibration confirmation downstream.
+						...(loadMethod === 'rTSS' && sufficiency === 'supported' && { calibrated: true }),
 						ftpWatts,
+						thresholdPaceSeconds: pace.seconds,
+						thresholdPaceSource: pace.source,
 						recentWeeklyMinutes: minutes,
 						recentWeeklyTss: sumPerWeek(tssByMethod.get(loadMethod) ?? []),
 						longestSessionMinutes: longest
@@ -116,18 +132,52 @@ function dated(recording: Recording): boolean {
 
 /**
  * Supported needs positive recent volume and a method this stored data can calibrate:
- * power-based history with a known FTP. Other methods need a calibration confirmation
- * this app cannot make yet, and history without any measured volume cannot be assessed.
+ * power-based history with a known FTP, or pace-based history with a threshold pace.
+ * Other methods need a calibration confirmation this app cannot make yet, and history
+ * without any measured volume cannot be assessed.
  */
 function sufficiencyOf(
 	loadMethod: LoadStrategy,
 	recentWeeklyMinutes: number | null,
-	ftpWatts: number | null
+	ftpWatts: number | null,
+	paceSeconds: number | null
 ): CoachingPlanningHistoryDto['sufficiency'] {
 	if (recentWeeklyMinutes === null) return 'missing';
-	if (loadMethod === 'powerTSS' && recentWeeklyMinutes > 0 && ftpWatts !== null && ftpWatts > 0)
-		return 'supported';
+	if (recentWeeklyMinutes <= 0) return 'limited';
+	if (loadMethod === 'powerTSS' && ftpWatts !== null && ftpWatts > 0) return 'supported';
+	if (loadMethod === 'rTSS' && paceSeconds !== null && paceSeconds > 0) return 'supported';
 	return 'limited';
+}
+
+/**
+ * The threshold pace in effect at the snapshot: the Settings history entry for this
+ * sport dated on or before it, or else the newest pace typed for a session. Null when
+ * neither exists; a cycling FTP never stands in for it.
+ */
+function paceInEffect(
+	entries: readonly ThresholdEntry[],
+	recordings: readonly Recording[],
+	sport: string,
+	asOf: number
+): { seconds: number | null; source: CoachingPlanningHistoryDto['thresholdPaceSource'] } {
+	const resolved = resolveThresholds(entries, sport, asOf);
+	if (resolved.thresholds.paceSeconds) {
+		const entry = entries.find(
+			(item) => resolved.sources.includes(item.id) && item.paceSeconds !== null
+		);
+		const source = entry?.paceOrigin === 'estimate' ? 'estimated' : 'entered';
+		return { seconds: resolved.thresholds.paceSeconds, source };
+	}
+	let newest: Recording | null = null;
+	for (const recording of recordings)
+		if (
+			(recording.thresholds?.paceSeconds ?? 0) > 0 &&
+			recording.recordedAt! <= asOf &&
+			(!newest || recording.recordedAt! > newest.recordedAt!)
+		)
+			newest = recording;
+	const seconds = newest?.thresholds?.paceSeconds ?? null;
+	return { seconds, source: seconds === null ? null : 'session' };
 }
 
 /** Weekly average over the four-week window; no measurements means unknown, not zero. */

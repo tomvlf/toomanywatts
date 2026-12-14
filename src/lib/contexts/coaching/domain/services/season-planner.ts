@@ -293,6 +293,14 @@ export function buildSeasonPlan(
 				'Sport-specific calibration or recent dated training evidence is missing or stale. Use easy sessions, low confidence and a conservative starting ceiling of 90 minutes; missing data does not prove rest.'
 			)
 		);
+	for (const profile of profiles)
+		if (profile.calibrated && profile.evidence?.thresholdPaceSource === 'estimated')
+			rules.push(
+				rule(
+					'estimated-threshold',
+					`${profile.label} threshold pace is an estimate the athlete reviewed (critical speed or a 30-minute test), not a lab test; confidence stays medium at most.`
+				)
+			);
 	if (total < 21)
 		rules.push(
 			rule(

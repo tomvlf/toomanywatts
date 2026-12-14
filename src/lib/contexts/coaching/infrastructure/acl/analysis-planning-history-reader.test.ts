@@ -14,6 +14,8 @@ it('passes Analysis snapshots through as coaching evidence', async () => {
 				ftpWatts: 250,
 				recentWeeklyMinutes: 150,
 				recentWeeklyTss: 95,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 180
 			}
 		])
@@ -28,6 +30,8 @@ it('passes Analysis snapshots through as coaching evidence', async () => {
 				ftpWatts: 250,
 				recentWeeklyMinutes: 150,
 				recentWeeklyTss: 95,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 180
 			}
 		])

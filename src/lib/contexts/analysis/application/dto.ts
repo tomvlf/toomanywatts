@@ -134,7 +134,13 @@ export type CoachingPlanningHistoryDto = Readonly<{
 	asOf: string | null;
 	/** Analysis's own assessment, not a promise that the history is safe to train on. */
 	sufficiency: 'supported' | 'limited' | 'missing';
+	/** Set on supported rTSS history: the pace threshold confirms run calibration. */
+	calibrated?: boolean;
 	ftpWatts: number | null;
+	/** Threshold pace in effect at `asOf` in seconds/km; null when none, never from FTP. */
+	thresholdPaceSeconds: number | null;
+	/** Typed in Settings, a reviewed Settings estimate, or typed for a session. */
+	thresholdPaceSource: 'entered' | 'estimated' | 'session' | null;
 	recentWeeklyMinutes: number | null;
 	recentWeeklyTss: number | null;
 	/** Longest dated session in the 30 days ending at `asOf`; null when none has a duration. */

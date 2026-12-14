@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { MemoryRecordingRepository } from '../../domain/memory';
+import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import type { Recording } from '../dto';
 import { readCoachingPlanningHistory } from './coaching-planning-history';
 
@@ -66,6 +66,8 @@ it('sums a supported cycling history over the four weeks ending at the newest ri
 				ftpWatts: 250,
 				recentWeeklyMinutes: 150,
 				recentWeeklyTss: 95,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 180
 			}
 		])
@@ -88,6 +90,8 @@ it('keeps history missing when no dated ride carries a duration', async () => {
 				ftpWatts: 250,
 				recentWeeklyMinutes: null,
 				recentWeeklyTss: 13,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: null
 			}
 		])
@@ -110,6 +114,8 @@ it('limits history without a usable FTP calibration for the power method', async
 				ftpWatts: null,
 				recentWeeklyMinutes: 15,
 				recentWeeklyTss: 10,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 60
 			}
 		])
@@ -155,6 +161,8 @@ it('separates load methods and reports other sports with their own snapshot', as
 				ftpWatts: 250,
 				recentWeeklyMinutes: 45,
 				recentWeeklyTss: 13,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 120
 			},
 			{
@@ -165,6 +173,8 @@ it('separates load methods and reports other sports with their own snapshot', as
 				ftpWatts: 250,
 				recentWeeklyMinutes: 45,
 				recentWeeklyTss: 20,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 120
 			},
 			{
@@ -176,6 +186,8 @@ it('separates load methods and reports other sports with their own snapshot', as
 				ftpWatts: null,
 				recentWeeklyMinutes: 11,
 				recentWeeklyTss: 15,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
 				longestSessionMinutes: 45
 			}
 		])
@@ -202,5 +214,109 @@ it('takes the longest session from the 30 days ending at the newest recording', 
 	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(runs))();
 	expect(result).toMatchObject(
 		ok([{ sport: 'run', recentWeeklyMinutes: 10, longestSessionMinutes: 100 }])
+	);
+});
+
+it('supports rTSS history once a threshold pace is in effect and reports where it came from', async () => {
+	const runs: readonly Recording[] = [
+		{
+			id: 'r1',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: december(1),
+			durationMinutes: 50,
+			tss: 55
+		},
+		{
+			id: 'r2',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: december(5),
+			durationMinutes: 60,
+			tss: 70
+		},
+		// A cycling FTP never calibrates running.
+		{
+			id: 'ride',
+			sport: 'ride',
+			recordedAt: december(4),
+			durationMinutes: 90,
+			thresholds: { ftp: 250 }
+		}
+	];
+	const entry = (date: string, paceSeconds: number, estimate: boolean) => ({
+		id: `run:${date}`,
+		sport: 'run',
+		effectiveFrom: Date.parse(`${date}T00:00:00Z`),
+		ftp: null,
+		paceSeconds,
+		hr: null,
+		enteredAt: 0,
+		...(estimate && { paceOrigin: 'estimate' as const })
+	});
+	const read = (entries: ReturnType<typeof entry>[]) =>
+		readCoachingPlanningHistory(
+			new MemoryRecordingRepository(runs),
+			undefined,
+			new MemoryThresholdHistoryRepository(entries)
+		)();
+	const run = async (entries: ReturnType<typeof entry>[]) => {
+		const result = await read(entries);
+		return result.ok ? result.value.find((item) => item.sport === 'run') : undefined;
+	};
+
+	expect(await run([])).toMatchObject({
+		sufficiency: 'limited',
+		thresholdPaceSeconds: null,
+		thresholdPaceSource: null
+	});
+	expect(await run([])).not.toHaveProperty('calibrated');
+	expect(await run([entry('2026-11-20', 250, true)])).toMatchObject({
+		sufficiency: 'supported',
+		calibrated: true,
+		thresholdPaceSeconds: 250,
+		thresholdPaceSource: 'estimated'
+	});
+	// The newest entry on or before the snapshot applies; a later one does not.
+	expect(
+		await run([
+			entry('2026-11-20', 250, true),
+			entry('2026-12-02', 245, false),
+			entry('2026-12-09', 230, false)
+		])
+	).toMatchObject({ thresholdPaceSeconds: 245, thresholdPaceSource: 'entered' });
+});
+
+it('falls back to the newest session-typed pace when Settings has none', async () => {
+	const result = await readCoachingPlanningHistory(
+		new MemoryRecordingRepository([
+			{
+				id: 'a',
+				sport: 'run',
+				loadMethod: 'rTSS',
+				recordedAt: december(1),
+				durationMinutes: 40,
+				thresholds: { paceSeconds: 260 }
+			},
+			{
+				id: 'b',
+				sport: 'run',
+				loadMethod: 'rTSS',
+				recordedAt: december(3),
+				durationMinutes: 40,
+				thresholds: { paceSeconds: 255 }
+			}
+		])
+	)();
+	expect(result).toMatchObject(
+		ok([
+			{
+				sport: 'run',
+				sufficiency: 'supported',
+				calibrated: true,
+				thresholdPaceSeconds: 255,
+				thresholdPaceSource: 'session'
+			}
+		])
 	);
 });

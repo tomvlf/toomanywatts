@@ -290,7 +290,12 @@ async function compose() {
 	);
 	const adaptationEvidenceReader = analysisAdaptationEvidenceReader(adaptationEvidenceQuery);
 	const planningHistory = analysisPlanningHistoryReader(
-		bindings.analysisRecordingQueries.readCoachingPlanningHistory(bindings.recordingRepository)
+		bindings.analysisRecordingQueries.readCoachingPlanningHistory(
+			bindings.recordingRepository,
+			undefined,
+			// Settings thresholds calibrate pace sports; a cycling FTP never does.
+			bindings.athleteInputs.thresholds
+		)
 	);
 	const workoutCatalog = workoutsCatalogReader(
 		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)

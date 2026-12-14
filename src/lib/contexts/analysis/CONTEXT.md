@@ -124,9 +124,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   complete. No absence is interpreted as zero.
 - Plan generation reads a per-sport, per-load-method training-history snapshot:
   dated at the newest recording, weekly-averaged minutes and TSS over the four
-  weeks ending there, the longest session, the newest entered FTP and an
-  explicit sufficiency assessment (positive recent volume plus a usable
-  calibration for that method). Simulations and undated recordings never
+  weeks ending there, the longest session of the 30 days ending there, the
+  newest entered FTP, the threshold pace in effect on that date (Settings
+  history first, else the newest session-typed pace; `thresholdPaceSource`
+  says entered, estimated or session) and an explicit sufficiency assessment
+  (positive recent volume plus a usable calibration for that method: an FTP for
+  powerTSS, a threshold pace for rTSS, which also sets `calibrated`). A cycling
+  FTP never calibrates a pace sport. Simulations and undated recordings never
   contribute; missing measurements stay null and snapshot freshness stays the
   consumer's decision.
 - Athlete inputs: one Hooper check-in per UTC date (sleep, fatigue, stress,

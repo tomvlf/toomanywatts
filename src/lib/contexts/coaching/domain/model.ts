@@ -28,6 +28,9 @@ export type PlanningEvidence = LoadSource &
 		asOf: string | null;
 		sufficiency: 'supported' | 'limited' | 'missing';
 		ftpWatts: number | null;
+		/** Pace sports: threshold pace (s/km) in effect at `asOf`, and where it came from. */
+		thresholdPaceSeconds?: number | null;
+		thresholdPaceSource?: 'entered' | 'estimated' | 'session' | null;
 		recentWeeklyMinutes: number | null;
 		recentWeeklyTss: number | null;
 		longestSessionMinutes: number | null;
