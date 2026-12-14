@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { ThresholdHistoryRepository } from '../../domain/ports';
+import { resolveThresholds } from '../../domain/thresholds';
+import { heartRateZones, paceZones, powerZones, type TrainingZone } from '../../domain/zones';
+
+/** Zones from one threshold, with the threshold they were derived from. */
+export type ZoneSet = Readonly<{ threshold: number; zones: readonly TrainingZone[] }>;
+
+/**
+ * One sport's zones from the thresholds in effect now. A sport without a threshold heart
+ * rate has no heart rate zones; power zones exist only for watts sports with an FTP and
+ * pace zones only for pace sports with a threshold pace.
+ */
+export type SportZones = Readonly<{
+	sport: SportId;
+	heartRate: ZoneSet | null;
+	power: ZoneSet | null;
+	pace: ZoneSet | null;
+}>;
+
+/** Training zones for one sport, derived from the threshold history at the clock's now. */
+export const readCurrentZones =
+	(repo: ThresholdHistoryRepository, clock: ClockPort) =>
+	async (sport: SportId): Promise<Result<SportZones>> => {
+		const descriptor = getSport(sportId(sport));
+		if (!descriptor.ok) return descriptor;
+		const now = clock.now();
+		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
+		try {
+			const { thresholds } = resolveThresholds(await repo.list(), descriptor.value.id, now);
+			const unit = descriptor.value.unit;
+			const hr = thresholds.hr ?? null;
+			const ftp = unit === 'watts' ? (thresholds.ftp ?? null) : null;
+			const pace = unit === 'pace' ? (thresholds.paceSeconds ?? null) : null;
+			const set = (threshold: number | null, zones: (value: number) => TrainingZone[] | null) => {
+				const derived = threshold === null ? null : zones(threshold);
+				return threshold !== null && derived ? { threshold, zones: derived } : null;
+			};
+			return ok({
+				sport: descriptor.value.id,
+				heartRate: set(hr, (value) => heartRateZones(descriptor.value.id, value)),
+				power: set(ftp, powerZones),
+				pace: set(pace, paceZones)
+			});
+		} catch (error) {
+			return err(`Cannot read your threshold history: ${String(error)}`);
+		}
+	};

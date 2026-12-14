@@ -491,3 +491,42 @@ test('an imported activity is analyzed in the background and its page reads the 
 	await expect(page.locator('main')).toContainText('180 W');
 	await expect(page.getByText('Analysis pending')).toHaveCount(0);
 });
+
+test('Athlete shows heart rate, power and pace zones from the thresholds in effect today', async ({
+	page
+}) => {
+	await page.goto('/athlete');
+	const zones = page.getByRole('region', { name: 'Training zones' });
+	await expect(zones.getByText('No Ride threshold heart rate yet.')).toBeVisible();
+	await expect(zones.getByText('No Ride FTP yet.')).toBeVisible();
+	await expect(zones.getByText('No Run threshold pace yet.')).toBeVisible();
+
+	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
+	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await thresholds.getByLabel('FTP (W)').fill('250');
+	await thresholds.getByLabel('Threshold heart rate (bpm)').fill('170');
+	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	const power = zones.getByRole('table', { name: 'Ride power zones, FTP 250 W' });
+	await expect(power.getByRole('row', { name: /Z4 Lactate threshold/ })).toContainText('228–264 W');
+	await expect(power.getByRole('row', { name: /Z7 Neuromuscular power/ })).toContainText(
+		'378 W and up'
+	);
+	const ride = zones.getByRole('table', {
+		name: 'Ride heart rate zones, threshold heart rate 170 bpm'
+	});
+	await expect(ride.getByRole('row', { name: /Z1 Recovery/ })).toContainText('up to 137 bpm');
+	await expect(ride.getByRole('row', { name: /Z5a Super-threshold/ })).toContainText('170–174 bpm');
+
+	await thresholds.getByLabel('Sport').selectOption('run');
+	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await thresholds.getByLabel('Threshold pace (m:ss/km)').fill('4:30');
+	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	const run = zones.getByRole('table', { name: 'Run pace zones, threshold pace 4:30 min/km' });
+	await expect(run.getByRole('row', { name: /Z1 Recovery/ })).toContainText(
+		'slower than 5:48 min/km'
+	);
+	await expect(run.getByRole('row', { name: /Z4 Sub-threshold/ })).toContainText(
+		'4:46–4:30 min/km'
+	);
+	await expect(zones.getByText('No Run threshold heart rate yet.')).toBeVisible();
+});

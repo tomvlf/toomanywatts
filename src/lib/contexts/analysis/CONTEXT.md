@@ -170,9 +170,17 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   the future; same date replaces). Each value resolves separately to the newest entry
   dated on or before the activity; a null value falls back to an earlier entry, and an
   activity older than every entry has none, so a later calibration is never applied
-  backwards. Resolution reports the source entry IDs for audit. Only Settings edits the
-  history: cockpit thresholds are prefilled from it but stay per session. Changes emit
+  backwards. Resolution reports the source entry IDs for audit. Only the Athlete page edits
+  the history: cockpit thresholds are prefilled from it but stay per session. Changes emit
   ThresholdsChanged with the sport and first affected date.
+- Training zones (readCurrentZones, display only): seven zones (1-4, 5a-5c) after Joe
+  Friel's tables from the thresholds in effect now. Heart rate zones in whole bpm from the
+  threshold HR (the ride table starts zone 2 at 81%, the run table, used by every other
+  sport, at 85%); pace zones for pace sports from threshold pace, with the 4|5a boundary
+  at threshold pace where Friel's table overlaps; power zones for watts sports from FTP
+  as Coggan's seven levels, on the same floors as the workout profile bands (55, 76, 91,
+  106, 121 and 151% of FTP), in whole watts. A missing threshold gives no zones,
+  never defaults. Zones never set targets, plans or zone minutes.
 - Estimated FTP (watts sports), always 95% of a 20-minute best (Allen & Coggan) and
   saved as entries marked `ftpOrigin: 'estimate'`; a typed FTP is never replaced and a
   same-date entry keeps its other thresholds. EstimateFtpHistory rebuilds the whole

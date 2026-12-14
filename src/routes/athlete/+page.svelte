@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
+	import TrainingZones from '$lib/contexts/analysis/ui/TrainingZones.svelte';
 	import type {
 		EstimatedPaceInput,
 		ThresholdEntryInput
@@ -23,9 +24,10 @@
 
 <h1>Athlete</h1>
 <p>
-	Your dated FTP, threshold heart rate and threshold pace. Progress and the coach work from the load
-	they produce.
+	Your dated FTP, threshold heart rate and threshold pace, and the training zones they give.
+	Progress and the coach work from the load they produce.
 </p>
+<TrainingZones zones={async (sport) => (await application()).readCurrentZones(sport)} />
 <ThresholdHistory {...thresholds} />
 <p class="links">
 	<a href={resolve('/progress')}>See your load on Progress</a>

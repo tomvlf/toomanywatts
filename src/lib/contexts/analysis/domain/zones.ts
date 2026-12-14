@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { SportId } from '$lib/shared-kernel/sports';
+
+/**
+ * Training zones derived from a threshold. Heart rate and pace follow Joe Friel's tables
+ * ("Quick Guide to Setting Zones", TrainingPeaks): zones 1 to 4, then 5a, 5b and 5c above
+ * threshold. Power follows Andrew Coggan's seven levels of FTP. Zones are a description of
+ * the athlete's thresholds, never a target or a prescription.
+ */
+export type TrainingZone = Readonly<{
+	/** `1` to `4`, `5a`, `5b` or `5c` for heart rate and pace; `1` to `7` for power. */
+	id: string;
+	name: string;
+	/**
+	 * Inclusive lower and upper bound in the threshold's unit (bpm, watts, or seconds per km
+	 * for pace). Null means open-ended: zone 1 has no lower heart rate or power, the top zone
+	 * no upper one; for pace, zone 1 has no slowest pace and zone 5c no fastest.
+	 */
+	low: number | null;
+	high: number | null;
+}>;
+
+const NAMES = [
+	['1', 'Recovery'],
+	['2', 'Aerobic'],
+	['3', 'Tempo'],
+	['4', 'Sub-threshold'],
+	['5a', 'Super-threshold'],
+	['5b', 'Aerobic capacity'],
+	['5c', 'Anaerobic capacity']
+] as const;
+
+/**
+ * Lower bounds of zones 2 to 5c as a share of threshold heart rate. Friel's cycling table
+ * starts zone 2 lower than his running table; from zone 4 up they are the same.
+ */
+const HR_BOUNDS: Readonly<Record<'ride' | 'run', readonly number[]>> = {
+	ride: [0.81, 0.9, 0.94, 1.0, 1.03, 1.06],
+	run: [0.85, 0.9, 0.95, 1.0, 1.03, 1.06]
+};
+
+/**
+ * Boundaries between zones 1|2 to 5b|5c as a share of threshold pace time per km, slowest
+ * first. Friel's run pace table overlaps zones 4 and 5a at 99-100%; the boundary is put at
+ * threshold pace itself so that, like heart rate, zone 5a starts at threshold.
+ */
+const PACE_BOUNDS = [1.29, 1.14, 1.06, 1.0, 0.97, 0.9];
+
+const POWER_NAMES = [
+	['1', 'Active recovery'],
+	['2', 'Endurance'],
+	['3', 'Tempo'],
+	['4', 'Lactate threshold'],
+	['5', 'VO2max'],
+	['6', 'Anaerobic capacity'],
+	['7', 'Neuromuscular power']
+] as const;
+
+/**
+ * Lower bounds of power levels 2 to 7 in % of FTP (Allen and Coggan, "Training and Racing
+ * with a Power Meter"). The same floors colour the workout profiles, so a workout's zone and
+ * the athlete's watts agree.
+ */
+const POWER_FLOORS = [55, 76, 91, 106, 121, 151];
+
+const valid = (value: number) => Number.isFinite(value) && value > 0;
+
+/**
+ * Heart rate zones in whole bpm from a threshold heart rate. Each bound is rounded once and
+ * the next zone starts one beat above, so zones neither overlap nor leave gaps. Sports
+ * without their own table use the running one; an unusable threshold has no zones.
+ */
+export function heartRateZones(sport: SportId, thresholdHr: number): TrainingZone[] | null {
+	if (!valid(thresholdHr)) return null;
+	const bounds = HR_BOUNDS[sport === 'ride' ? 'ride' : 'run'].map((share) =>
+		Math.round(share * thresholdHr)
+	);
+	return NAMES.map(([id, name], index) => ({
+		id,
+		name,
+		low: index === 0 ? null : bounds[index - 1],
+		high: index === NAMES.length - 1 ? null : bounds[index] - 1
+	}));
+}
+
+/**
+ * Pace zones in whole seconds per km from a threshold pace. Slower is a larger number, so
+ * `low` is the slowest pace of a zone and `high` its fastest; neighbouring zones share the
+ * rounded boundary pace, which belongs to the faster zone.
+ */
+export function paceZones(thresholdSeconds: number): TrainingZone[] | null {
+	if (!valid(thresholdSeconds)) return null;
+	const bounds = PACE_BOUNDS.map((share) => Math.round(share * thresholdSeconds));
+	return NAMES.map(([id, name], index) => ({
+		id,
+		name,
+		low: index === 0 ? null : bounds[index - 1],
+		high: index === NAMES.length - 1 ? null : bounds[index]
+	}));
+}
+
+/**
+ * Power zones in whole watts from FTP. Each floor is rounded once (integer percent, so no
+ * float drift) and the zone below ends one watt under it, with no overlap or gap.
+ */
+export function powerZones(ftp: number): TrainingZone[] | null {
+	if (!valid(ftp)) return null;
+	const floors = POWER_FLOORS.map((percent) => Math.round((percent * ftp) / 100));
+	return POWER_NAMES.map(([id, name], index) => ({
+		id,
+		name,
+		low: index === 0 ? null : floors[index - 1],
+		high: index === POWER_NAMES.length - 1 ? null : floors[index] - 1
+	}));
+}

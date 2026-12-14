@@ -43,6 +43,7 @@ import {
 	readThresholdHistory,
 	readThresholdsInEffect
 } from './contexts/analysis/application/queries/thresholds';
+import { readCurrentZones } from './contexts/analysis/application/queries/zones';
 import { RateSessionEffort } from './contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import type { AnalysisRecordingQueries, AnalysisTerrainQueries } from './contexts/analysis/module';
 import type { DevicesApp } from './contexts/devices/module';
@@ -664,6 +665,8 @@ async function compose() {
 		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */
 		readCurrentThresholds: (sport: string) =>
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
+		/** Heart rate and pace zones from the thresholds in effect now; display only. */
+		readCurrentZones: readCurrentZones(thresholds, container.clock),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
 		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
 		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
