@@ -100,7 +100,7 @@
 	.effort {
 		margin-block: 1.5rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.effort h2 {
 		font-size: clamp(1.2rem, 3.5vw, 1.5rem);
@@ -128,7 +128,7 @@
 		display: grid;
 		place-items: center;
 		min-height: 48px;
-		border: 1px solid #8ea4bf;
+		border: 1px solid var(--color-control-border-soft);
 		border-radius: 6px;
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
@@ -142,17 +142,17 @@
 		cursor: pointer;
 	}
 	.point:has(input:checked) {
-		background: #168976;
-		border-color: #0f6658;
-		color: #fff;
+		background: var(--color-ok);
+		border-color: var(--color-ok-strong);
+		color: var(--color-on-action);
 	}
 	.point:has(input:focus-visible) {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 2px;
 	}
 	.anchor {
 		margin: 0.4rem 0 0;
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.actions {
 		display: flex;
@@ -164,7 +164,7 @@
 		padding: 0.65rem 1rem;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 	.feedback {

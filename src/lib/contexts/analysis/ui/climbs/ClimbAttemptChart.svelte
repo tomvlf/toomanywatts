@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { ClimbAttemptDto } from '../../application/dto';
 
 	/**
@@ -12,7 +13,16 @@
 	let canvas: HTMLCanvasElement;
 	let hover = $state('');
 	let hoverIndex = $state(100);
-	const colors = ['#154fbf', '#168976', '#b35c00', '#7a2ea5', '#b5002a'];
+	const seriesTokens = ['--color-series-1', '--color-series-2', '--color-series-3', '--color-series-4', '--color-series-5'] as const;
+	const tokens = { grid: '--color-border', ink: '--color-chart-ink', cursor: '--color-text' } as const;
+	/** Resolved once on mount and on scheme change, so hover redraws never restyle. */
+	let colors: string[] = [];
+	let palette: Record<keyof typeof tokens, string> | undefined;
+	function readPalette() {
+		const root = document.documentElement;
+		palette = cssColors(root, tokens);
+		colors = seriesTokens.map((name) => cssColors(root, { color: name }).color);
+	}
 	const height = 220;
 
 	const visible = $derived(
@@ -56,7 +66,7 @@
 
 	/** Draw the five capped series and a one-column readout, never a live per-sample overlay. */
 	function draw() {
-		if (!canvas) return;
+		if (!canvas || !palette) return;
 		const rect = canvas.getBoundingClientRect();
 		const width = Math.max(280, rect.width);
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -81,8 +91,8 @@
 		const x = (index: number) => left + (index / 199) * plotWidth;
 		const y = (value: number) => top + ((maxValue - value) / valueSpan) * plotHeight;
 
-		context.strokeStyle = '#d6e0eb';
-		context.fillStyle = '#53687a';
+		context.strokeStyle = palette.grid;
+		context.fillStyle = palette.ink;
 		context.lineWidth = 1;
 		context.font = '12px system-ui, sans-serif';
 		for (let row = 0; row <= 4; row++) {
@@ -127,7 +137,7 @@
 		context.beginPath();
 		context.moveTo(xx, top);
 		context.lineTo(xx, top + plotHeight);
-		context.strokeStyle = '#102952';
+		context.strokeStyle = palette.cursor;
 		context.setLineDash([4, 4]);
 		context.stroke();
 		context.setLineDash([]);
@@ -163,11 +173,19 @@
 	}
 
 	onMount(() => {
+		readPalette();
 		draw();
-		if (typeof ResizeObserver === 'undefined') return;
+		const stopScheme = onColorSchemeChange(() => {
+			readPalette();
+			draw();
+		});
+		if (typeof ResizeObserver === 'undefined') return stopScheme;
 		const observer = new ResizeObserver(draw);
 		observer.observe(canvas);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			stopScheme();
+		};
 	});
 	$effect(() => {
 		void metric;
@@ -200,7 +218,7 @@
 	<p class="legend" aria-label="Attempt colors">
 		{#each visible as attempt, index (attempt.id)}
 			<span>
-				<span class="chip" style="background: {colors[index % colors.length]}"></span>
+				<span class="chip" style="background: var({seriesTokens[index % seriesTokens.length]})"></span>
 				{attempt.dateMs > 0 ? new Date(attempt.dateMs).toLocaleDateString() : 'Ride'}
 			</span>
 		{/each}
@@ -212,9 +230,9 @@
 	.controls { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 	.controls button { min-height: 48px; }
 	.controls button[aria-pressed='false'] {
-		background: #eef3fa;
-		color: #1b2a41;
-		border: 1px solid #aab9cd;
+		background: var(--color-surface-sunken);
+		color: var(--color-text-strong);
+		border: 1px solid var(--color-border-strong);
 	}
 	.canvas {
 		display: block;
@@ -222,7 +240,7 @@
 		height: 220px;
 		outline: none;
 	}
-	.canvas:focus-visible { outline: 3px solid #154fbf; outline-offset: 2px; }
+	.canvas:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 	.hover { min-height: 1.4em; margin: 0.25rem 0; }
 	.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.85rem; }
 	.chip { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 2px; margin-right: 0.2em; }

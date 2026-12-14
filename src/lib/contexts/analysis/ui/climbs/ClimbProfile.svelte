@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { TrackProfile } from '../../application/dto';
 	import { GRADE_CLASSES, categoryColor, km, metres, percent } from './palette';
 
@@ -24,6 +25,15 @@
 	} = $props();
 
 	let canvas: HTMLCanvasElement;
+	/** The dark variant sits on a fixed dark panel; the light one follows the color scheme. */
+	const DARK = { ink: '#dce6ef', grid: '#304257', cursor: '#ffffff' };
+	let light: typeof DARK | undefined;
+	const readPalette = () =>
+		(light = cssColors(document.documentElement, {
+			ink: '--color-chart-ink',
+			grid: '--color-border',
+			cursor: '--color-text'
+		}));
 	let hover = $state('');
 	let hoverIndex = $state(0);
 
@@ -57,9 +67,7 @@
 			const previous = points[i];
 			if (previous.run !== point.run) break;
 			const distance = point.distanceM - previous.distanceM;
-			return distance > 0
-				? ((point.elevationM - previous.elevationM) / distance) * 100
-				: 0;
+			return distance > 0 ? ((point.elevationM - previous.elevationM) / distance) * 100 : 0;
 		}
 		return 0;
 	}
@@ -92,8 +100,9 @@
 		const y = (elevationM: number) =>
 			top + ((maxElevation - elevationM) / elevationSpan) * plotHeight;
 
-		const ink = theme === 'dark' ? '#dce6ef' : '#53687a';
-		const grid = theme === 'dark' ? '#304257' : '#d6e0eb';
+		const colors = theme === 'dark' ? DARK : light;
+		if (!colors) return;
+		const { ink, grid } = colors;
 		context.font = '12px system-ui, sans-serif';
 		context.fillStyle = ink;
 		context.strokeStyle = grid;
@@ -126,9 +135,7 @@
 				const y1 = y(run.ele[i]);
 				const grade =
 					run.distM[i] > run.distM[i - 1]
-						? ((run.ele[i] - run.ele[i - 1]) /
-								(run.distM[i] - run.distM[i - 1])) *
-							100
+						? ((run.ele[i] - run.ele[i - 1]) / (run.distM[i] - run.distM[i - 1])) * 100
 						: 0;
 				const band =
 					GRADE_CLASSES.find((entry) => Math.abs(grade) < entry.max) ?? GRADE_CLASSES.at(-1)!;
@@ -158,7 +165,7 @@
 			context.beginPath();
 			context.moveTo(xx, top);
 			context.lineTo(xx, top + plotHeight);
-			context.strokeStyle = theme === 'dark' ? '#ffffff' : '#102952';
+			context.strokeStyle = colors.cursor;
 			context.setLineDash([4, 4]);
 			context.stroke();
 			context.setLineDash([]);
@@ -207,11 +214,19 @@
 	}
 
 	onMount(() => {
+		readPalette();
 		draw();
-		if (typeof ResizeObserver === 'undefined') return;
+		const stopScheme = onColorSchemeChange(() => {
+			readPalette();
+			draw();
+		});
+		if (typeof ResizeObserver === 'undefined') return stopScheme;
 		const observer = new ResizeObserver(draw);
 		observer.observe(canvas);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			stopScheme();
+		};
 	});
 
 	$effect(() => {
@@ -253,7 +268,9 @@
 </div>
 {#if hover}<p class="hover" role="status">{hover}</p>{/if}
 <p class="legend">
-	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">·</span>{/if}<span>
+	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">
+				·
+			</span>{/if}<span>
 			<span class="chip" style="background: {band.color}"></span>{band.label}
 		</span>{/each}
 </p>
@@ -273,7 +290,7 @@
 		outline: none;
 	}
 	.canvas:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 2px;
 	}
 	.bracket {
@@ -288,7 +305,7 @@
 	}
 	.bracket.selected {
 		opacity: 1;
-		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.8);
+		box-shadow: 0 0 0 2px var(--color-overlay);
 	}
 	.hover {
 		min-height: 1.4em;

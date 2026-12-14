@@ -59,11 +59,11 @@
 <style>
 	.badge {
 		display: inline-block;
-		color: white;
+		color: var(--color-on-action);
 		padding: 0.2rem 0.45rem;
 		border-radius: 0.4rem;
 	}
 	.badge.none {
-		background: #6b7280;
+		background: var(--color-neutral-fill);
 	}
 </style>

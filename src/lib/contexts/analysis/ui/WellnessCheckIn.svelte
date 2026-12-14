@@ -102,7 +102,7 @@
 	.wellness {
 		margin-top: 2rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.wellness h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
@@ -130,7 +130,7 @@
 		display: grid;
 		place-items: center;
 		min-height: 48px;
-		border: 1px solid #8ea4bf;
+		border: 1px solid var(--color-control-border-soft);
 		border-radius: 6px;
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
@@ -144,12 +144,12 @@
 		cursor: pointer;
 	}
 	.point:has(input:checked) {
-		background: #168976;
-		border-color: #0f6658;
-		color: #fff;
+		background: var(--color-ok);
+		border-color: var(--color-ok-strong);
+		color: var(--color-on-action);
 	}
 	.point:has(input:focus-visible) {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 2px;
 	}
 	.ends {
@@ -157,7 +157,7 @@
 		justify-content: space-between;
 		gap: 1rem;
 		margin-top: 0.25rem;
-		color: #455777;
+		color: var(--color-muted);
 		font-size: 0.9rem;
 	}
 	button {
@@ -169,12 +169,12 @@
 		padding: 0.25rem 0;
 		border: 0;
 		background: none;
-		color: #154fbf;
+		color: var(--action);
 		text-decoration: underline;
 		cursor: pointer;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 	.feedback {
@@ -182,7 +182,7 @@
 		font-weight: 600;
 	}
 	.limit {
-		color: #455777;
+		color: var(--color-muted);
 		font-size: 0.95rem;
 	}
 	@media (prefers-reduced-motion: no-preference) {

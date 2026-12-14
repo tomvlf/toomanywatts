@@ -123,7 +123,7 @@
 		grid-template-columns: repeat(var(--columns), var(--cell));
 		column-gap: var(--gap);
 		font-size: 0.8rem;
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.months span {
 		white-space: nowrap;
@@ -137,7 +137,7 @@
 	.weekdays {
 		font-size: 0.75rem;
 		line-height: var(--cell);
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.grid {
 		grid-auto-flow: column;
@@ -148,24 +148,28 @@
 		height: var(--cell);
 		min-height: 0;
 		padding: 0;
-		border: 1px solid #8094b3;
+		border: 1px solid var(--color-control-border-soft);
 		border-radius: 3px;
 	}
 	.cell.blank {
 		border-color: transparent;
 	}
 	.cell.unknown {
-		background: repeating-linear-gradient(135deg, #ffffff 0 2px, #637392 2px 4px);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-surface) 0 2px,
+			var(--color-control-border) 2px 4px
+		);
 	}
 	.cell.today {
-		box-shadow: inset 0 0 0 2px #aa4200;
+		box-shadow: inset 0 0 0 2px var(--color-focus);
 	}
 	.cell[aria-pressed='true'] {
-		outline: 3px solid #102952;
+		outline: 3px solid var(--color-text);
 		outline-offset: 1px;
 	}
 	.cell:focus-visible {
-		outline: 4px solid #aa4200;
+		outline: 4px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 </style>

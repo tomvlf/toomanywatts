@@ -329,9 +329,9 @@
 	}
 	.chips button {
 		min-height: 48px;
-		background: #eef3fa;
-		color: #1b2a41;
-		border: 1px solid #aab9cd;
+		background: var(--color-surface-sunken);
+		color: var(--color-text-strong);
+		border: 1px solid var(--color-border-strong);
 	}
 	.drawer {
 		box-sizing: border-box;
@@ -343,7 +343,7 @@
 		border-radius: 1rem 1rem 0 0;
 	}
 	.drawer::backdrop {
-		background: rgb(27 42 65 / 0.45);
+		background: var(--color-shadow);
 	}
 	.filters {
 		display: grid;

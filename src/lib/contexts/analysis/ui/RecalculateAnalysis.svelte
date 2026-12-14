@@ -126,7 +126,7 @@
 		font-size: 0.95rem;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 </style>

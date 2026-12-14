@@ -99,7 +99,7 @@
 	.analysis {
 		margin-top: 2rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.analysis h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
@@ -116,7 +116,7 @@
 		padding: 0.65rem 1rem;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 </style>

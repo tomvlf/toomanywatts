@@ -69,7 +69,7 @@
 			if (left === right) return 0;
 			if (left == null) return 1;
 			if (right == null) return -1;
-			return ((left > right ? 1 : -1) * (descending ? -1 : 1));
+			return (left > right ? 1 : -1) * (descending ? -1 : 1);
 		})
 	);
 
@@ -129,7 +129,7 @@
 		padding: 0.6rem;
 		text-align: left;
 		white-space: nowrap;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	th button {
 		min-height: 48px;

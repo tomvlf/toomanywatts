@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
+	import { cssColors } from '$lib/ui/css-color';
 	import { categoryColor } from './palette';
 	import type { ClimbDetailDto } from '../../application/dto';
 	import 'leaflet/dist/leaflet.css';
@@ -49,13 +50,14 @@
 		contextLines = [];
 		climbLine?.remove();
 		const bounds: [number, number][] = [];
+		const { context } = cssColors(document.documentElement, { context: '--color-control-border-soft' });
 		for (const track of detail.surroundingTracks) {
 			const path = track.polyline.map((point) => [point.lat, point.lng] as [number, number]);
 			if (!path.length) continue;
 			contextLines.push(
 				leaflet.polyline(path, {
 					className: 'tmw-climb-context',
-					color: '#7b8ba3',
+					color: context,
 					weight: 3,
 					opacity: 0.75
 				}).addTo(map)
@@ -110,12 +112,12 @@
 	}
 	.map {
 		height: min(60vh, 22rem);
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		border-radius: 0.5rem;
 		background:
-			linear-gradient(#d6e0eb 1px, transparent 1px) 0 0 / 2rem 2rem,
-			linear-gradient(90deg, #d6e0eb 1px, transparent 1px) 0 0 / 2rem 2rem,
-			#f4f7fa;
+			linear-gradient(var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
+			linear-gradient(90deg, var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
+			var(--color-bg);
 	}
 	.attribution {
 		position: absolute;
@@ -125,8 +127,8 @@
 		margin: 0;
 		padding: 0.125rem 0.375rem;
 		border-radius: 0 0 0.5rem 0;
-		background: rgb(255 255 255 / 0.9);
-		color: #1f2937;
+		background: var(--color-overlay);
+		color: var(--color-text-strong);
 		font-size: 1rem;
 	}
 	.attribution a {

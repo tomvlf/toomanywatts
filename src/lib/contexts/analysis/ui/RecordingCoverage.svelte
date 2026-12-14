@@ -87,7 +87,7 @@
 	.coverage {
 		margin-top: 2rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.coverage h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
@@ -119,7 +119,7 @@
 		width: 1.25rem;
 		height: 1.25rem;
 		flex: none;
-		accent-color: #168976;
+		accent-color: var(--color-ok);
 	}
 	.actions {
 		display: flex;
@@ -131,7 +131,7 @@
 		padding: 0.65rem 1rem;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 	.feedback {

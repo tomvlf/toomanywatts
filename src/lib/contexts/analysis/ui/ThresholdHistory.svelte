@@ -191,9 +191,9 @@
 <section class="thresholds" aria-labelledby="thresholds-heading">
 	<h2 id="thresholds-heading">Training thresholds</h2>
 	<p>
-		Training load and zone minutes use the thresholds in effect on each activity’s date. An
-		activity older than your first entry gets no load score. A blank value keeps the one from the
-		previous entry. Stored on this device only.
+		Training load and zone minutes use the thresholds in effect on each activity’s date. An activity
+		older than your first entry gets no load score. A blank value keeps the one from the previous
+		entry. Stored on this device only.
 	</p>
 	<label class="field">
 		<span>Sport</span>
@@ -365,7 +365,7 @@
 	.thresholds {
 		margin-top: 2rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.thresholds h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
@@ -400,7 +400,7 @@
 	td {
 		text-align: start;
 		padding: 0.5rem 1rem 0.5rem 0;
-		border-bottom: 1px solid #d5dfeb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	.row-actions {
 		display: flex;
@@ -412,7 +412,7 @@
 		padding: 0.65rem 1rem;
 	}
 	.secondary {
-		background: white;
+		background: var(--color-surface);
 		color: var(--action);
 		border-color: var(--action);
 	}
@@ -437,7 +437,7 @@
 		white-space: nowrap;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 </style>

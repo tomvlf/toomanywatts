@@ -96,7 +96,7 @@
 		align-content: start;
 		min-height: 7rem;
 		padding: 0.5rem;
-		border: 1px solid #8094b3;
+		border: 1px solid var(--color-control-border-soft);
 		border-radius: 0.5rem;
 		text-align: left;
 		font-weight: 600;
@@ -114,17 +114,21 @@
 		overflow-wrap: anywhere;
 	}
 	.day.unknown {
-		background: repeating-linear-gradient(135deg, #ffffff 0 4px, #d6e0eb 4px 8px);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-surface) 0 4px,
+			var(--color-border) 4px 8px
+		);
 	}
 	.day.today {
-		box-shadow: inset 0 0 0 3px #aa4200;
+		box-shadow: inset 0 0 0 3px var(--color-focus);
 	}
 	.day[aria-pressed='true'] {
-		outline: 3px solid #102952;
+		outline: 3px solid var(--color-text);
 		outline-offset: 1px;
 	}
 	.day:focus-visible {
-		outline: 4px solid #aa4200;
+		outline: 4px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	@media (max-width: 640px) {

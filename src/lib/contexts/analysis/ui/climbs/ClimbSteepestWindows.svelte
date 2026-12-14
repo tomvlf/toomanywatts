@@ -10,9 +10,7 @@
 	 */
 	let { climb }: { climb: StoredClimb } = $props();
 
-	let windows = $derived<
-		readonly (Readonly<{ label: string; value: SteepestWindow | null }>)[]
-	>([
+	let windows = $derived<readonly Readonly<{ label: string; value: SteepestWindow | null }>[]>([
 		{ label: 'Steepest 100 m', value: climb.steepest100 },
 		{ label: 'Steepest 500 m', value: climb.steepest500 },
 		{ label: 'Steepest 1 km', value: climb.steepest1000 }
@@ -36,9 +34,7 @@
 						<th scope="row">{window.label}</th>
 						<td>{window.value ? percent(window.value.grade) : '--'}</td>
 						<td>
-							{window.value
-								? `${km(window.value.startM)}-${km(window.value.endM)}`
-								: '--'}
+							{window.value ? `${km(window.value.startM)}-${km(window.value.endM)}` : '--'}
 						</td>
 					</tr>
 				{/each}
@@ -59,7 +55,7 @@
 	td {
 		padding: 0.6rem;
 		text-align: left;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 		font-variant-numeric: tabular-nums;
 	}
 	section {

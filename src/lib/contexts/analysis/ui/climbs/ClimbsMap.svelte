@@ -67,9 +67,7 @@
 				.bindTooltip(
 					`${climb.name} · ${climb.category ?? 'Uncategorized'} · ${metres(climb.distanceM)} · ${percent(climb.avgGrade)}`
 				)
-				.on('click', () =>
-					void goto(resolve('/climbs/[id]', { id: climb.id }))
-				)
+				.on('click', () => void goto(resolve('/climbs/[id]', { id: climb.id })))
 				.addTo(map);
 			markers.push(marker);
 			bounds.push([climb.lat, climb.lng]);
@@ -110,8 +108,8 @@
 		margin: 0;
 		padding: 0.125rem 0.375rem;
 		border-radius: 0 0 0.5rem 0;
-		background: rgb(255 255 255 / 0.9);
-		color: #1f2937;
+		background: var(--color-overlay);
+		color: var(--color-text-strong);
 		font-size: 0.75rem;
 		line-height: 1.5;
 	}
@@ -121,11 +119,11 @@
 	.map {
 		height: min(60vh, 22rem);
 		border-radius: 0.5rem;
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		background:
-			linear-gradient(#d6e0eb 1px, transparent 1px) 0 0 / 2rem 2rem,
-			linear-gradient(90deg, #d6e0eb 1px, transparent 1px) 0 0 / 2rem 2rem,
-			#f4f7fa;
+			linear-gradient(var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
+			linear-gradient(90deg, var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
+			var(--color-bg);
 	}
 	:global(.tmw-climb-marker) {
 		border: 0;
@@ -136,8 +134,8 @@
 		width: 24px;
 		height: 24px;
 		margin: 12px;
-		border: 3px solid white;
+		border: 3px solid var(--color-surface);
 		border-radius: 50%;
-		box-shadow: 0 1px 4px rgb(27 42 65 / 0.45);
+		box-shadow: 0 1px 4px var(--color-shadow);
 	}
 </style>

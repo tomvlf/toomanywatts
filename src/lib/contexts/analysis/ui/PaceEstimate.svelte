@@ -153,7 +153,7 @@
 		padding: 0.65rem 1rem;
 	}
 	.secondary {
-		background: white;
+		background: var(--color-surface);
 		color: var(--action);
 		border-color: var(--action);
 	}
@@ -164,7 +164,7 @@
 		font-weight: 600;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 </style>

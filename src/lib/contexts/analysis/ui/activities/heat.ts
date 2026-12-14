@@ -3,19 +3,23 @@ import type { DayTotals, HeatLevel, HeatMetric } from '../../application/queries
 import { HEAT_LIMITS } from '../../application/queries/activity-calendar';
 
 /**
- * One blue ramp for every heat cell. Each filled level is at least 3:1 against the white
- * panel and its ink at least 4.5:1 against the fill. The value is also written as text,
- * so neighbouring levels never rely on colour alone.
+ * One ramp for every heat cell, from the --color-heat-* tokens in base.css. Each filled
+ * level is at least 3:1 against the panel and its ink at least 4.5:1 against the fill. The
+ * value is also written as text, so neighbouring levels never rely on colour alone.
  */
 export const HEAT_COLORS: Readonly<Record<Exclude<HeatLevel, 'unknown'>, string>> = {
-	0: '#ffffff',
-	1: '#6890d6',
-	2: '#3f72cc',
-	3: '#2356b5',
-	4: '#0d2c6e'
+	0: 'var(--color-heat-0)',
+	1: 'var(--color-heat-1)',
+	2: 'var(--color-heat-2)',
+	3: 'var(--color-heat-3)',
+	4: 'var(--color-heat-4)'
 };
 export const heatInk = (level: HeatLevel) =>
-	level === 0 || level === 'unknown' ? '#102952' : level === 1 ? '#0a1a33' : '#ffffff';
+	level === 0 || level === 'unknown'
+		? 'var(--color-heat-ink-low)'
+		: level === 1
+			? 'var(--color-heat-ink-mid)'
+			: 'var(--color-heat-ink-high)';
 
 export const METRICS: Readonly<Record<HeatMetric, { label: string; unit: string }>> = {
 	load: { label: 'Load', unit: 'TSS' },

@@ -149,7 +149,7 @@
 	td {
 		text-align: left;
 		padding: 0.35rem 0.5rem;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	th button {
 		background: none;
@@ -162,12 +162,12 @@
 		text-align: right;
 	}
 	small {
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.tag {
 		margin-left: 0.4rem;
 		padding: 0 0.4rem;
-		border: 1px solid #637392;
+		border: 1px solid var(--color-control-border);
 		border-radius: 0.3rem;
 		font-size: 0.85rem;
 	}

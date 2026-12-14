@@ -35,9 +35,7 @@
 
 	/** Category ranking keeps HC through Cat 4 ahead of uncategorized climbs. */
 	function categoryRank(category: ClimbSummaryDto['category']): number {
-		return ({ HC: 0, 'Cat 1': 1, 'Cat 2': 2, 'Cat 3': 3, 'Cat 4': 4, null: 5 })[
-			category ?? 'null'
-		];
+		return { HC: 0, 'Cat 1': 1, 'Cat 2': 2, 'Cat 3': 3, 'Cat 4': 4, null: 5 }[category ?? 'null'];
 	}
 
 	/** Return the typed sort value; null measurements sort last in either direction. */
@@ -154,7 +152,7 @@
 		padding: 0.35rem 0.6rem;
 		text-align: left;
 		white-space: nowrap;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	th button {
 		min-height: 48px;
@@ -168,12 +166,12 @@
 	}
 	.badge {
 		display: inline-block;
-		color: white;
+		color: var(--color-on-action);
 		padding: 0.2rem 0.45rem;
 		border-radius: 0.4rem;
 	}
 	.badge.none {
-		background: #6b7280;
+		background: var(--color-neutral-fill);
 	}
 	.grade {
 		display: inline-block;

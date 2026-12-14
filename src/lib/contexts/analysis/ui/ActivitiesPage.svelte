@@ -369,7 +369,7 @@
 <style>
 	.local,
 	.note {
-		color: #455777;
+		color: var(--color-muted);
 		margin-top: 0;
 	}
 	.toolbar,
@@ -407,14 +407,14 @@
 	.views button,
 	.metrics button,
 	.chips button {
-		background: #eef3fa;
-		color: #1b2a41;
-		border: 1px solid #aab9cd;
+		background: var(--color-surface-sunken);
+		color: var(--color-text-strong);
+		border: 1px solid var(--color-border-strong);
 	}
 	.views button[aria-pressed='true'],
 	.metrics button[aria-pressed='true'] {
 		background: var(--action);
-		color: white;
+		color: var(--color-on-action);
 		border-color: var(--action);
 	}
 	.chart-head h2 {
@@ -444,11 +444,15 @@
 	.legend i {
 		width: 1rem;
 		height: 1rem;
-		border: 1px solid #8094b3;
+		border: 1px solid var(--color-control-border-soft);
 		border-radius: 3px;
 	}
 	.legend i.unknown {
-		background: repeating-linear-gradient(135deg, #ffffff 0 2px, #637392 2px 4px);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-surface) 0 2px,
+			var(--color-control-border) 2px 4px
+		);
 	}
 	section {
 		margin-top: 1.5rem;
@@ -465,7 +469,7 @@
 	td {
 		text-align: left;
 		padding: 0.35rem 0.5rem;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	.num {
 		text-align: right;
@@ -488,7 +492,7 @@
 		border-radius: 1rem 1rem 0 0;
 	}
 	.drawer::backdrop {
-		background: rgb(27 42 65 / 0.45);
+		background: var(--color-shadow);
 	}
 	.filters {
 		display: grid;
