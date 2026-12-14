@@ -82,6 +82,17 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   history in effect on the recording's date applies, else none. The recording keeps an
   analysis marker (version, time, threshold source and entry IDs). A recording without
   samples keeps its stored summary and is only marked analyzed.
+- Climbs are counted by their own path, never by a segment: a segment is a whole
+  uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
+  Each new climb joins the group of the stored (or earlier same-ride) climb it best
+  matches, where both paths, resampled every 20 m, cover at least 80% of each other
+  within 30 m; otherwise it starts its own group. The mutual test keeps a short climb
+  apart from a longer one that contains it; 80% allows for each ride's climb being
+  trimmed a little differently. "Times climbed" is the number of ascents in the group
+  (hill repeats in one ride each count) and the best time is the fastest ascent's own
+  first-to-last-fix time. Before December 2026 climbs carried their ride's segment
+  link, so every climb on an often-ridden route showed that route's ride count;
+  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun.
 - AnalyzeTrackTerrain runs as the terrain job of a saved track (a track still being
   recorded waits), replacing that track's climb rows and extending the segment ledger;
   stored results back the read-only climb, segment, history and CSV projections

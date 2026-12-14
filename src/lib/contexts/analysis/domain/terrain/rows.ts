@@ -7,8 +7,13 @@ import type { ClimbCategory, SteepestWindow } from './stats';
 export type StoredClimb = Readonly<{
 	id: ID;
 	trackId: ID;
-	/** Persisted recurring-segment link from terrain analysis; absent means no segment matched. */
-	segmentId?: ID;
+	/**
+	 * The same climb across rides: climbs whose paths match share it (see climbGroups).
+	 * Absent on rows from before schema v21, which are rebuilt by re-analysis.
+	 */
+	groupId?: ID;
+	/** Time from the climb's first to last fix, or null when the fixes carry no time. */
+	elapsedMs?: number | null;
 	/** Inclusive fix indexes in the saved track's flattened point stream. */
 	startIdx: number;
 	endIdx: number;

@@ -166,7 +166,7 @@ it('rebuilds a pre-fix segment ledger into the ledger a fresh analysis builds', 
 
 	// Upgrading clears the ledger and the terrain jobs, and keeps everything else.
 	await withTrainingDB(async (current) => {
-		expect(current.version).toBe(20);
+		expect(current.version).toBeGreaterThanOrEqual(20);
 		expect(await current.getAll('analysis.segments')).toEqual([]);
 		expect(await current.getAll('analysis.jobs')).toEqual([performanceDone]);
 		expect(await current.count('outdoor.tracks')).toBe(3);

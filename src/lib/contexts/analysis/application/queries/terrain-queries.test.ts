@@ -108,7 +108,8 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 	const rows = [
 		{
 			...climb('a', 'track-1'),
-			segmentId: 'seg-a',
+			groupId: 'a',
+			elapsedMs: 300_000,
 			lengthM: 800,
 			gain: 40,
 			avgGrade: 5,
@@ -122,51 +123,63 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 			avgGrade: 10,
 			category: 'Cat 2' as const,
 			polyline: [{ lat: 52, lng: 5 }]
-		}
+		},
+		// The same hill as 'a' on another ride, without a measured time.
+		{ ...climb('a2', 'track-2'), groupId: 'a', elapsedMs: null, avgGrade: 5, polyline: [{ lat: 51, lng: 4 }] }
 	];
 	const climbs = memoryClimbRepository(rows);
-	const segments = memorySegmentRepository([
-		{ id: 'seg-a', points: [{ lat: 51, lng: 4 }], lengthM: 800, rides: [
-			{ trackId: 'track-1', startedAt: 100, elapsedMs: 300_000 },
-			{ trackId: 'track-2', startedAt: 200, elapsedMs: null }
-		] }
-	]);
 	const tracks = memoryTrackRepository([trackFixture('track-1'), trackFixture('track-2')]);
-	const query = getClimbs({ climbs, segments, tracks });
+	const query = getClimbs({ climbs, tracks });
 	const filtered = await query({ search: 'climb', category: 'Cat 2', minDistanceM: 1000 });
 	expect(filtered.ok && filtered.value.map((row) => row.id)).toEqual(['b']);
 	const sorted = await query({}, { key: 'avgGrade', direction: 'desc' });
 	expect(sorted.ok && sorted.value.map((row) => [row.id, row.avgGrade])).toEqual([
 		['b', 10],
-		['a', 5]
+		['a', 5],
+		['a2', 5]
 	]);
 	const summary = await query();
 	expect(summary.ok && summary.value.find((row) => row.id === 'a')?.timesClimbed).toBe(2);
 	expect(summary.ok && summary.value.find((row) => row.id === 'a')?.bestTimeMs).toBe(300_000);
+	expect(summary.ok && summary.value.find((row) => row.id === 'a2')?.timesClimbed).toBe(2);
+	expect(summary.ok && summary.value.find((row) => row.id === 'b')?.timesClimbed).toBe(1);
 	expect(summary.ok && summary.value.find((row) => row.id === 'b')?.bestTimeMs).toBeNull();
+});
+
+it('counts each climb by its own ascents, not by how often its route was ridden', async () => {
+	// Regression: every climb on a often-ridden route showed that route's ride count.
+	// Here 70 rides pass the same road, but only three of them went up hill 'h1'.
+	const rows: StoredClimb[] = [
+		...[1, 2, 3].map((n) => ({ ...climb(`h1-${n}`, `ride-${n}`), groupId: 'h1-1' })),
+		...Array.from({ length: 70 }, (_, n) => ({
+			...climb(`h2-${n}`, `ride-${n}`),
+			startIdx: 100,
+			groupId: 'h2-0'
+		}))
+	];
+	const result = await getClimbs({ climbs: memoryClimbRepository(rows) })();
+	const counts = new Map(result.ok ? result.value.map((row) => [row.id, row.timesClimbed]) : []);
+	expect(counts.get('h1-1')).toBe(3);
+	expect(counts.get('h2-5')).toBe(70);
 });
 
 it('returns climb detail context and capped overview map points', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
-		segmentId: 'seg-a',
+		groupId: 'climb-a',
+		elapsedMs: 250_000,
 		polyline: [{ lat: 51, lng: 4 }, { lat: 51.002, lng: 4.002 }]
 	};
 	const climbs = memoryClimbRepository([row]);
-	const segments = memorySegmentRepository([
-		{ id: 'seg-a', points: [{ lat: 51, lng: 4 }], lengthM: 500, rides: [
-			{ trackId: 'track-1', startedAt: 1_000, elapsedMs: 250_000 }
-		] }
-	]);
 	const tracks = memoryTrackRepository([trackFixture('track-1')]);
-	const detail = await getClimb({ climbs, segments, tracks })('climb-a');
+	const detail = await getClimb({ climbs, tracks })('climb-a');
 	expect(detail.ok).toBe(true);
 	expect(detail.ok && detail.value?.name).toBe('Climb 1');
 	expect(detail.ok && detail.value?.timesClimbed).toBe(1);
 	expect(detail.ok && detail.value?.bestTimeMs).toBe(250_000);
 	expect(detail.ok && detail.value?.profile?.runs).toHaveLength(1);
 	expect(detail.ok && detail.value?.surroundingTracks.map((track) => track.id)).toEqual(['track-1']);
-	const map = await getClimbMapPoints({ climbs, segments, maxPoints: 1 })();
+	const map = await getClimbMapPoints({ climbs, maxPoints: 1 })();
 	expect(map.ok && map.value.points).toHaveLength(1);
 	expect(map.ok && map.value.capped).toBe(false);
 });
@@ -176,15 +189,7 @@ it('reads many stored climbs without geometry matching or scanning segment point
 		climb(`climb-${index}`, `track-${index % 10}`)
 	);
 	const repo = memoryClimbRepository(rows);
-	const segments = memorySegmentRepository(
-		Array.from({ length: 500 }, (_, index) => ({
-			id: `segment-${index}`,
-			points: [{ lat: 51, lng: 4 }],
-			lengthM: 500,
-			rides: []
-		}))
-	);
-	const query = getClimbs({ climbs: repo, segments, tracks: memoryTrackRepository() });
+	const query = getClimbs({ climbs: repo, tracks: memoryTrackRepository() });
 	const result = await query();
 	expect(result.ok).toBe(true);
 	expect(result.ok && result.value).toHaveLength(500);
@@ -194,7 +199,7 @@ it('reads many stored climbs without geometry matching or scanning segment point
 it('aggregates attempt power, speed, HR and VAM while preserving null measurements', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
-		segmentId: 'seg-a',
+		elapsedMs: 60_000,
 		startIdx: 0,
 		endIdx: 2,
 		lengthM: 500,
@@ -202,11 +207,6 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 		polyline: [{ lat: 51, lng: 4 }, { lat: 51.002, lng: 4.002 }]
 	};
 	const climbs = memoryClimbRepository([row]);
-	const segments = memorySegmentRepository([
-		{ id: 'seg-a', points: [{ lat: 51, lng: 4 }], lengthM: 500, rides: [
-			{ trackId: 'track-1', startedAt: 1_000, elapsedMs: 60_000 }
-		] }
-	]);
 	const tracks = memoryTrackRepository([trackFixture('track-1')]);
 	const recordings = new MemoryRecordingRepository([
 		{
@@ -223,7 +223,6 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	]);
 	const attempts = await getClimbAttempts({
 		climbs,
-		segments,
 		tracks,
 		recordings,
 		samples: memoryRecordingSamples(recordings)

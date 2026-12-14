@@ -5,11 +5,10 @@ import type { Track, TrackRepository } from '$lib/contexts/outdoor/domain/ports'
 import type {
 	ClimbRepository,
 	RecordingRepository,
-	RecordingSamplesReader,
-	SegmentRepository
+	RecordingSamplesReader
 } from '../../domain/ports';
 import type { Observation, Recording } from '../../domain/model';
-import type { StoredClimb, StoredSegment } from '../../domain/terrain/rows';
+import type { StoredClimb } from '../../domain/terrain/rows';
 import type { ClimbCategory } from '../../domain/terrain/stats';
 import { haversineMetres } from '../../domain/terrain/geo';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
@@ -91,19 +90,16 @@ export type ClimbMapPointsDto = Readonly<{
 
 export type ClimbListDependencies = Readonly<{
 	climbs: ClimbRepository;
-	segments: SegmentRepository;
 	tracks?: TrackRepository;
 }>;
 
 export type ClimbDetailDependencies = Readonly<{
 	climbs: ClimbRepository;
-	segments: SegmentRepository;
 	tracks: TrackRepository;
 }>;
 
 export type ClimbAttemptDependencies = Readonly<{
 	climbs: ClimbRepository;
-	segments: SegmentRepository;
 	tracks: TrackRepository;
 	recordings: RecordingRepository;
 	samples: RecordingSamplesReader;
@@ -130,16 +126,35 @@ function climbName(trackId: ID, climb: StoredClimb, rows: readonly StoredClimb[]
 	return `Climb ${position >= 0 ? position + 1 : 1}`;
 }
 
+/** The same climb across rides; rows from before grouping stand alone. */
+const groupOf = (climb: StoredClimb): ID => climb.groupId ?? climb.id;
+
+/** Every ascent of one climb, whichever ride or repeat it came from. */
+function groupClimbs(rows: readonly StoredClimb[]): Map<ID, StoredClimb[]> {
+	const groups = new Map<ID, StoredClimb[]>();
+	for (const row of rows) {
+		const members = groups.get(groupOf(row));
+		if (members) members.push(row);
+		else groups.set(groupOf(row), [row]);
+	}
+	return groups;
+}
+
+/** Fastest measured ascent of a group; ascents without a time never count as fastest. */
+function bestTime(members: readonly StoredClimb[]): number | null {
+	const timed = members
+		.map((member) => member.elapsedMs)
+		.filter((value): value is number => value != null);
+	return timed.length ? Math.min(...timed) : null;
+}
+
 /** Build a marker/table summary without exposing repositories or raw point streams to UI code. */
 function summarizeClimb(
 	climb: StoredClimb,
 	rows: readonly StoredClimb[],
-	segmentsById: ReadonlyMap<ID, StoredSegment>
+	groups: ReadonlyMap<ID, readonly StoredClimb[]>
 ): ClimbSummaryDto {
-	const segment = climb.segmentId ? segmentsById.get(climb.segmentId) : undefined;
-	const timed = (segment?.rides ?? [])
-		.map((ride) => ride.elapsedMs)
-		.filter((value): value is number => value != null);
+	const members = groups.get(groupOf(climb)) ?? [climb];
 	const first = climb.polyline[0];
 	return {
 		id: climb.id,
@@ -149,8 +164,8 @@ function summarizeClimb(
 		distanceM: climb.lengthM,
 		gainM: climb.gain,
 		avgGrade: climb.avgGrade,
-		timesClimbed: segment?.rides.length ?? 1,
-		bestTimeMs: timed.length ? Math.min(...timed) : null,
+		timesClimbed: members.length,
+		bestTimeMs: bestTime(members),
 		lat: first?.lat ?? null,
 		lng: first?.lng ?? null,
 		polyline: climb.polyline
@@ -176,20 +191,12 @@ export const getClimbs =
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
 			const climbRows = await deps.climbs.list();
-			const segmentIds = new Set(
-				climbRows.flatMap((climb) => (climb.segmentId ? [climb.segmentId] : []))
-			);
-			const segmentsById = new Map<ID, StoredSegment>();
-			if (segmentIds.size) {
-				const segmentRows = await deps.segments.list();
-				for (const segment of segmentRows)
-					if (segmentIds.has(segment.id)) segmentsById.set(segment.id, segment);
-			}
+			const groups = groupClimbs(climbRows);
 			const search = filter.search?.trim().toLocaleLowerCase();
 			const minDistanceM = finiteFilterValue(filter.minDistanceM);
 			const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
 			const summaries = climbRows
-				.map((climb) => summarizeClimb(climb, climbRows, segmentsById))
+				.map((climb) => summarizeClimb(climb, climbRows, groups))
 				.filter((climb) => !search || climb.name.toLocaleLowerCase().includes(search))
 				.filter((climb) => {
 					if (filter.category === undefined || filter.category === 'all') return true;
@@ -260,16 +267,13 @@ export const getClimb =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok(null);
-			const [climbRows, track, segment] = await Promise.all([
+			const [climbRows, track] = await Promise.all([
 				deps.climbs.list(),
-				deps.tracks.get(climb.trackId),
-				climb.segmentId ? deps.segments.get(climb.segmentId) : Promise.resolve(undefined)
+				deps.tracks.get(climb.trackId)
 			]);
-			const contextIds = new Set<ID>([climb.trackId]);
-			for (const ride of segment?.rides ?? []) contextIds.add(ride.trackId);
-			for (const related of climbRows)
-				if (climb.segmentId && related.segmentId === climb.segmentId)
-					contextIds.add(related.trackId);
+			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
+			if (!members.some((row) => row.id === climb.id)) members.push(climb);
+			const contextIds = new Set<ID>([climb.trackId, ...members.map((row) => row.trackId)]);
 			const tracks = await Promise.all(
 				[...contextIds].slice(0, 20).map((trackId) => deps.tracks.get(trackId))
 			);
@@ -280,17 +284,11 @@ export const getClimb =
 					startedAt: item.startedAt,
 					polyline: displayPolyline(item)
 				}));
-			const timed = (segment?.rides ?? [])
-				.map((ride) => ride.elapsedMs)
-				.filter((value): value is number => value != null);
-			const relatedCount = segment?.rides.length ??
-				climbRows.filter((row) => row.segmentId === climb.segmentId).length;
-			const timesClimbed = Math.max(relatedCount || 0, 1);
 			return ok({
 				climb,
 				name: climbName(climb.trackId, climb, climbRows),
-				timesClimbed,
-				bestTimeMs: timed.length ? Math.min(...timed) : null,
+				timesClimbed: members.length,
+				bestTimeMs: bestTime(members),
 				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null,
 				surroundingTracks
 			});
@@ -301,12 +299,12 @@ export const getClimb =
 
 /** Project a capped marker list for the overview map; the UI keeps its Leaflet cluster budget. */
 export const getClimbMapPoints =
-	(deps: { climbs: ClimbRepository; segments?: SegmentRepository; maxPoints?: number }) =>
+	(deps: { climbs: ClimbRepository; maxPoints?: number }) =>
 	async (): Promise<Result<ClimbMapPointsDto>> => {
 		try {
 			const rows = await deps.climbs.list();
-			const segmentsById = new Map<ID, StoredSegment>();
-			const summaries = rows.map((climb) => summarizeClimb(climb, rows, segmentsById));
+			const groups = groupClimbs(rows);
+			const summaries = rows.map((climb) => summarizeClimb(climb, rows, groups));
 			const maxPoints = Math.max(1, Math.min(deps.maxPoints ?? 200, 200));
 			return ok({ points: summaries.slice(0, maxPoints), capped: summaries.length > maxPoints });
 		} catch (error) {
@@ -390,35 +388,19 @@ export const getClimbAttempts =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok([]);
-			const [climbRows, segment, recordings] = await Promise.all([
+			const [climbRows, recordings] = await Promise.all([
 				deps.climbs.list(),
-				climb.segmentId ? deps.segments.get(climb.segmentId) : Promise.resolve(undefined),
 				deps.recordings.list()
 			]);
-			const rideMap = new Map(
-				(segment?.rides ?? []).slice(0, 200).map((ride) => [ride.trackId, ride])
-			);
-			for (const related of climbRows)
-				if (climb.segmentId && related.segmentId === climb.segmentId && !rideMap.has(related.trackId))
-					rideMap.set(related.trackId, {
-						trackId: related.trackId,
-						startedAt: 0,
-						elapsedMs: null
-					});
-			if (!rideMap.size)
-				rideMap.set(climb.trackId, { trackId: climb.trackId, startedAt: 0, elapsedMs: null });
-			const rideEntries = [...rideMap.values()].slice(0, 200);
+			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
+			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
-			for (const ride of rideEntries) {
-				const track = await deps.tracks.get(ride.trackId);
-				const recording = findRecording(recordings, ride.trackId);
-				const candidate = track
-					? climbRows.find(
-							(row) =>
-								row.trackId === ride.trackId &&
-								(climb.segmentId ? row.segmentId === climb.segmentId : row.id === climb.id)
-						) ?? climb
-					: climb;
+			const tracks = new Map<ID, Track | undefined>();
+			for (const candidate of members.slice(0, 200)) {
+				if (!tracks.has(candidate.trackId))
+					tracks.set(candidate.trackId, await deps.tracks.get(candidate.trackId));
+				const track = tracks.get(candidate.trackId);
+				const recording = findRecording(recordings, candidate.trackId);
 				const samplesResult = recording ? await deps.samples.get(recording.id) : { ok: true as const, value: null };
 				if (!samplesResult.ok) return err(samplesResult.error);
 				const samples = samplesResult.value ?? [];
@@ -446,27 +428,15 @@ export const getClimbAttempts =
 				const hrs = windowSamples
 					.map((sample) => sample.hr)
 					.filter((value): value is number => value != null);
-				const durationMs =
-					ride.elapsedMs ??
-					(recording?.durationMinutes != null ? recording.durationMinutes * 60_000 : null) ??
-					(track && track.segments.flatMap((segment) => segment.points).length >= 2
-						? (() => {
-								const points = track.segments.flatMap((segment) => segment.points);
-								const duration = points.at(-1)!.at - points[0].at;
-								return duration > 0 ? duration : null;
-							})()
-						: null);
-				const dateMs =
-					ride.startedAt ||
-					recording?.recordedAt ||
-					track?.startedAt ||
-					0;
+				// The ascent's own time only: a whole ride's duration is not a climb time.
+				const durationMs = candidate.elapsedMs ?? null;
+				const dateMs = track?.startedAt || recording?.recordedAt || 0;
 				const vam =
 					durationMs != null && durationMs > 0
 						? (candidate.gain / (durationMs / 3_600_000))
 						: null;
 				attempts.push({
-					id: ride.trackId,
+					id: candidate.id,
 					dateMs,
 					durationMs,
 					avgPowerW: mean(powers),

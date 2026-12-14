@@ -445,24 +445,20 @@ async function compose() {
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const getClimbs = bindings.analysisTerrainQueries.getClimbs({
 		climbs: terrain.climbs,
-		segments: terrain.segments,
 		tracks: climbTrackRepository
 	});
 	const getClimb = bindings.analysisTerrainQueries.getClimb({
 		climbs: terrain.climbs,
-		segments: terrain.segments,
 		tracks: climbTrackRepository
 	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
 		climbs: terrain.climbs,
-		segments: terrain.segments,
 		tracks: climbTrackRepository,
 		recordings: bindings.recordingRepository,
 		samples: bindings.analysisJobs.samples
 	});
 	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
-		climbs: terrain.climbs,
-		segments: terrain.segments
+		climbs: terrain.climbs
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);

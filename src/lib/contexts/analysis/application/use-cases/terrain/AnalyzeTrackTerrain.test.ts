@@ -103,11 +103,49 @@ describe('AnalyzeTrackTerrain', () => {
 		const afterTwo = segments.rows();
 		expect(afterTwo).toHaveLength(1);
 		expect(afterTwo[0].rides).toHaveLength(2);
+		const first = climbs.rows().find((row) => row.trackId === 'track-1');
 		const repeatedClimb = climbs.rows().find((row) => row.trackId === 'track-2');
-		expect(repeatedClimb?.segmentId).toBe(afterTwo[0].id);
+		expect(first?.groupId).toBe(first?.id);
+		expect(repeatedClimb?.groupId).toBe(first?.id);
+		expect(repeatedClimb?.elapsedMs).toBeGreaterThan(0);
 		// Re-analyzing an already counted track changes nothing.
 		await analyze('track-1');
 		expect(segments.rows()[0].rides).toHaveLength(2);
+		expect(climbs.rows().map((row) => row.groupId)).toEqual([first?.id, first?.id]);
+	});
+
+	it('groups climbs by their own path, not by the ridden route they lie on', async () => {
+		// Regression: a later ride over a known route linked every one of its climbs to that
+		// route, so a hill only climbed once showed the route's ride count.
+		const hill = (fromM: number) => (d: number) =>
+			d < fromM ? 0 : d < fromM + 1_000 ? (d - fromM) * 0.06 : 60;
+		// Down again between the hills, so detection keeps them apart.
+		const descent = (d: number) => (d < 2_000 ? 0 : d < 3_000 ? (d - 2_000) * 0.06 : 60);
+		const twoHills = (d: number) => hill(500)(d) - descent(d) + hill(4_000)(d);
+		const climbs = memoryClimbRepository();
+		const segments = memorySegmentRepository();
+		const tracks = new Map([
+			['one-hill', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }), 'one-hill', 1_000)],
+			['two-hills', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }), 'two-hills', 86_400_000)]
+		]);
+		const analyze = AnalyzeTrackTerrain({
+			readTrack: async (id) => tracks.get(id),
+			climbs,
+			segments,
+			compute: computeWith(segments)
+		});
+		await analyze('one-hill');
+		await analyze('two-hills');
+		// The second ride covered the first one's whole route.
+		expect(segments.rows()[0].rides).toHaveLength(2);
+		const [shared] = climbs.rows().filter((row) => row.trackId === 'one-hill');
+		const later = climbs
+			.rows()
+			.filter((row) => row.trackId === 'two-hills')
+			.sort((a, b) => a.startIdx - b.startIdx);
+		expect(later).toHaveLength(2);
+		expect(later[0].groupId).toBe(shared.id);
+		expect(later[1].groupId).toBe(later[1].id);
 	});
 
 	it('records no effort when the ridden span is much longer than the matched segment', async () => {
