@@ -97,6 +97,15 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   Repeated rides add a sortable attempt table and capped Canvas 2D power/speed overlay;
   before a second sighting it states that the climb was seen once rather than inventing
   history. Missing attempt channels remain null and display `--`.
+- The `/activities` page lists every saved recording and shows it as a week, month or
+  year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
+  groups days by the device's local calendar, unlike the UTC days of the PMC. Days are
+  shaded by load, time or count at fixed bounds (load 50/100/150 TSS, time 30/60/90
+  min, count 2/3/4). A day whose activities measured none of the chosen metric is
+  shaded as "not measured", never as a rest day, and partial sums name how many
+  activities lacked the value. Simulated and undated recordings are listed but never
+  counted on a day. View, day and metric are kept in the URL; arrow keys move the
+  selected day.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -153,7 +162,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry
-  AnalyzeRecording RunAnalysisQueue
+  AnalyzeRecording RunAnalysisQueue ReadActivityCalendar
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

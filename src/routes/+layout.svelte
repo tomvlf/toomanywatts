@@ -11,6 +11,7 @@
 	const links = [
 		['/', 'Home'],
 		['/library', 'Library'],
+		['/activities', 'Activities'],
 		['/player', 'Train'],
 		['/coach', 'Coach'],
 		['/settings', 'Settings']

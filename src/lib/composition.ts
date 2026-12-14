@@ -59,6 +59,7 @@ import { withPlanningEvidence } from './contexts/coaching/application/queries/pl
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
+import { readActivityCalendar } from './contexts/analysis/application/queries/activity-calendar';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
@@ -443,6 +444,8 @@ async function compose() {
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
+		/** Summaries of every saved activity for the list, week, month and year views. */
+		activities: readActivityCalendar(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/**
 		 * Read the athlete's saved history at submit time, so a stale page can never
