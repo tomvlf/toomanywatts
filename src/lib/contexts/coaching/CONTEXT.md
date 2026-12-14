@@ -268,8 +268,9 @@ No workout steps or foreign aggregates are stored in a plan.
   TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
   and unavailable rules are both persisted in the adaptation audit.
 - With incomplete history, the 48-hour check can still keep a planned hard
-  session easy when non-overlapping saved cycling summaries show at least
-  25 minutes above 105% of the ride's entered FTP. Only measured spans wholly
+  session easy when non-overlapping saved summaries show at least 25 minutes
+  above 105% of threshold: entered FTP on rides, hill-adjusted threshold speed
+  on runs. Spans of both sports add up. Only measured spans wholly
   inside the window count. Less measured time does not clear the check.
 - Load comparisons and monotony are evaluated per sport without adding or
   subtracting different methods. A breach protects the entire schedule,

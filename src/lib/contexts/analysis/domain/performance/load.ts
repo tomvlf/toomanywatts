@@ -9,7 +9,7 @@ type Load = Pick<Performance, 'tss' | 'loadMethod' | 'loadReason'>;
 
 /** Estimate level-equivalent running speed. Grade is a ratio, not a percentage. */
 // Minetti et al. (2002), doi:10.1152/japplphysiol.01177.2001: running cost relative to level.
-function adjustedSpeed({ speedMps, grade: g }: Observation) {
+export function adjustedSpeed({ speedMps, grade: g }: Observation) {
 	if (speedMps === null || g === null || Math.abs(g) > 0.45) return null;
 	const cost = 155.4 * g ** 5 - 30.4 * g ** 4 - 43.3 * g ** 3 + 46.3 * g ** 2 + 19.5 * g + 3.6;
 	// Here 3.6 is the polynomial's level-ground cost, not a km/h conversion.

@@ -146,6 +146,9 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   worker stores a compact lower bound of observed seconds above 105% FTP and
   their timestamp bounds. Missing power and gaps do not add time. Coaching
   receives the summary, not raw samples; simulations are excluded.
+- Runs with a threshold pace get the same summary, measured as seconds whose
+  hill-adjusted speed (the rTSS grade cost) exceeds 105% of threshold speed.
+  Missing speed does not add time; without a pace the field is absent.
 - The activity FTP preview reads only the saved 8- and 20-minute best mean
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.

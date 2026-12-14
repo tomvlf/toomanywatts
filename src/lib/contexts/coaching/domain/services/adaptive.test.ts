@@ -155,7 +155,8 @@ describe('adaptive reconciliation and guardrails', () => {
 		[1499, 0, 'ride', false, false],
 		[900, 0, 'ride', true, false],
 		[1500, -1000, 'ride', false, false],
-		[1500, 0, 'run', false, false]
+		[1500, 0, 'run', false, true],
+		[1499, 0, 'run', false, false]
 	] as const)(
 		'checks measured exposure (%s s, %s offset, %s, duplicate %s)',
 		(seconds, offset, sport, duplicate, breach) => {

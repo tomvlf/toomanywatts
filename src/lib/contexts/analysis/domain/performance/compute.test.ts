@@ -29,8 +29,34 @@ it('counts only measured, non-overlapping seconds above 105% of entered cycling 
 		ok: true,
 		value: { measuredHighZone: { seconds: 2, firstAt: 1000, lastAt: 40_000 } }
 	});
-	expect(computePerformance({ ...ride, thresholds: {} })).not.toHaveProperty('value.measuredHighZone');
-	expect(computePerformance({ ...ride, sport: 'run' })).not.toHaveProperty('value.measuredHighZone');
+	expect(computePerformance({ ...ride, thresholds: {} })).not.toHaveProperty(
+		'value.measuredHighZone'
+	);
+	expect(computePerformance({ ...ride, sport: 'run' })).not.toHaveProperty(
+		'value.measuredHighZone'
+	);
+});
+
+it('counts run seconds faster than 105% of hill-adjusted threshold speed, never unmeasured grade', () => {
+	// Threshold 250 s/km is 4 m/s; 105% is 4.2 m/s.
+	const runSamples: Observation[] = [
+		{ ...samples[0], speedMps: 4.3 },
+		{ ...samples[1], speedMps: 4.1 },
+		// 4.0 m/s up a 5% grade is well above 4.2 m/s on the level.
+		{ ...samples[2], speedMps: 4.0, grade: 0.05 },
+		// Without grade the second is unmeasured, not assumed level.
+		{ ...samples[3], speedMps: 5, grade: null },
+		{ ...samples[4], speedMps: 4.5 }
+	];
+	expect(
+		computePerformance({ sport: 'run', samples: runSamples, thresholds: { paceSeconds: 250 } })
+	).toMatchObject({
+		ok: true,
+		value: { measuredHighZone: { seconds: 3, firstAt: 0, lastAt: 4000 } }
+	});
+	expect(
+		computePerformance({ sport: 'run', samples: runSamples, thresholds: { hr: 170 } })
+	).not.toHaveProperty('value.measuredHighZone');
 });
 
 it('buckets measured cycling power seconds by FTP band without counting gaps or duplicates', () => {

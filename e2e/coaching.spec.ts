@@ -203,7 +203,7 @@ test('reviews measured training load without confirming a missed session', async
 	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
 	await expect(page.getByText('Ride · hard session, planned')).toHaveCount(0);
 	await expect(
-		page.getByText(/guardrail-high-zone-time: Saved rides show at least 25 minutes/).first()
+		page.getByText(/guardrail-high-zone-time: Saved sessions show at least 25 minutes/).first()
 	).toBeVisible();
 
 	await page.clock.setFixedTime(new Date('2026-12-12T12:01:00Z'));

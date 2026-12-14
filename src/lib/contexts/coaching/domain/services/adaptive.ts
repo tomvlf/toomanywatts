@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import { defaultSport, sportId } from '$lib/shared-kernel/sports';
+import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	AdaptationEvidence,
 	AdaptationRecording,
@@ -409,12 +409,8 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const measuredSpans = evidence.recordings
 		.flatMap((recording) => {
 			const zone = recording.measuredHighZone;
-			return sportId(recording.sport) === defaultSport &&
-				zone &&
-				zone.firstAt >= last48Start &&
-				zone.lastAt <= at
-				? [zone]
-				: [];
+			// Analysis measures rides against FTP and runs against hill-adjusted threshold speed.
+			return zone && zone.firstAt >= last48Start && zone.lastAt <= at ? [zone] : [];
 		})
 		.sort((a, b) => a.lastAt - b.lastAt || b.seconds - a.seconds);
 	// Count only spans fully inside the 48 hours; overlapping recordings could duplicate observations.
@@ -434,7 +430,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	if (measuredSeconds >= 25 * 60) {
 		keepTodayEasy(
 			'guardrail-high-zone-time',
-			`Saved rides show at least ${Math.floor(measuredSeconds / 60)} minutes above 105% FTP in the last 48 hours. That meets the 25-minute limit; keep today's planned session easy.`
+			`Saved sessions show at least ${Math.floor(measuredSeconds / 60)} minutes above 105% of threshold (FTP on rides, hill-adjusted threshold speed on runs) in the last 48 hours. That meets the 25-minute limit; keep today's planned session easy.`
 		);
 	} else if (z5Plus === null) {
 		unavailable(

@@ -8,7 +8,7 @@ import type {
 	PerformanceInput,
 	ZoneMinutes
 } from '../model';
-import { load } from './load';
+import { adjustedSpeed, load } from './load';
 
 /**
  * Produce rolling intensity means for a duration in seconds. Both arrays share indices:
@@ -87,13 +87,16 @@ function drift(samples: readonly Observation[], values: (number | null)[]) {
 
 function measuredHighZone(
 	samples: readonly Observation[],
-	ftp: number
+	read: (sample: Observation) => number | null,
+	threshold: number
 ): MeasuredHighZone | undefined {
 	let seconds = 0;
 	let firstAt = 0;
 	let lastAt = 0;
-	for (const { at, power } of samples) {
-		if (power === null || power * 100 <= ftp * 105) continue;
+	for (const sample of samples) {
+		const { at } = sample;
+		const value = read(sample);
+		if (value === null || value * 100 <= threshold * 105) continue;
 		if (seconds && at - lastAt < 1000) continue;
 		if (!seconds) firstAt = at;
 		lastAt = at;
@@ -152,17 +155,34 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		? load(sport, input)
 		: { tss: null, loadMethod: 'none' };
 	if (sport.id === defaultSport && thresholds.ftp !== undefined) {
-		const highZone = measuredHighZone(samples, thresholds.ftp);
+		const highZone = measuredHighZone(samples, (s) => s.power, thresholds.ftp);
 		if (highZone) performance.measuredHighZone = highZone;
 		const zones = zoneMinutes(samples, thresholds.ftp);
 		if (zones) performance.zoneMinutes = zones;
 	}
 	const pace = sport.unit === 'pace';
+	// Runs: seconds faster than 105% of threshold speed, hill-adjusted like rTSS. Without
+	// grade a second is unmeasured, never assumed level.
+	if (pace && thresholds.paceSeconds !== undefined) {
+		const highZone = measuredHighZone(samples, adjustedSpeed, 1000 / thresholds.paceSeconds);
+		if (highZone) performance.measuredHighZone = highZone;
+	}
 	// Average speed before converting to seconds/km. Averaging reciprocal paces would
 	// over-weight slow seconds and make a measured standstill impossible to represent.
 	const values = samples.map((s) => (pace ? s.speedMps : s.power));
 	const durations = [
-		1, 5, 15, 30, 60, 120, 300, ...(sport.id === defaultSport ? [480] : []), 600, 1200, 1800, 3600
+		1,
+		5,
+		15,
+		30,
+		60,
+		120,
+		300,
+		...(sport.id === defaultSport ? [480] : []),
+		600,
+		1200,
+		1800,
+		3600
 	];
 	const curve = durations.flatMap((seconds) => {
 		if (seconds > samples.length) return [];
