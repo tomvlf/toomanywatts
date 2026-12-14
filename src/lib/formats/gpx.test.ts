@@ -27,6 +27,35 @@ describe('GPX route codec (including workers without browser DOM)', () => {
 		expect(parseGpx(buildGpx(result.value))).toEqual(result);
 	});
 
+	it('reads heart rate, cadence and power from point extensions, namespace-agnostic', () => {
+		const result = parseGpx(`<?xml version="1.0"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"
+	xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
+	xmlns:gpxpx="http://www.garmin.com/xmlschemas/PowerExtension/v1">
+	<trk><type>cycling</type><trkseg>
+		<trkpt lat="51" lon="4"><time>2026-01-01T10:00:00Z</time><extensions>
+			<power>0</power>
+			<gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr><gpxtpx:cad>88</gpxtpx:cad></gpxtpx:TrackPointExtension>
+		</extensions></trkpt>
+		<trkpt lat="51.0001" lon="4.0001"><time>2026-01-01T10:00:01Z</time><extensions>
+			<gpxpx:PowerInTrackpointExtension><gpxpx:PowerInWatts>251</gpxpx:PowerInWatts></gpxpx:PowerInTrackpointExtension>
+			<gpxtpx:TrackPointExtension><gpxtpx:hr>-1</gpxtpx:hr><gpxtpx:cad>n/a</gpxtpx:cad></gpxtpx:TrackPointExtension>
+		</extensions></trkpt>
+		<trkpt lat="51.0002" lon="4.0002"><time>2026-01-01T10:00:02Z</time></trkpt>
+	</trkseg></trk>
+</gpx>`);
+		expect(result.ok).toBe(true);
+		if (!result.ok) throw new Error(result.error);
+		const at = Date.parse('2026-01-01T10:00:00Z');
+		expect(result.value.segments).toEqual([
+			[
+				{ lat: 51, lng: 4, alt: null, time: at, power: 0, hr: 141, cadence: 88 },
+				{ lat: 51.0001, lng: 4.0001, alt: null, time: at + 1000, power: 251 },
+				{ lat: 51.0002, lng: 4.0002, alt: null, time: at + 2000 }
+			]
+		]);
+	});
+
 	it('parses route points and their timestamps, without inferring sport from a name', () => {
 		const result = parseGpx(
 			'<gpx><rte><name>Bike ride</name><rtept lat="0" lon="0"><time>2026-01-01T10:00:00+01:00</time></rtept><rtept lat="1" lon="1"/></rte></gpx>'

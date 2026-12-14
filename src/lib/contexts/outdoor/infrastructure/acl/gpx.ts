@@ -17,9 +17,18 @@ type CodecWorker = {
 const spawnCodecWorker = (): CodecWorker =>
 	new Worker(new URL('../workers/gpx.codec.worker.ts', import.meta.url), { type: 'module' });
 
-/** Present the parser's honest output through the domain's own draft shape. */
+/**
+ * Present the parser's honest output through the domain's own draft shape. A route is a
+ * path to follow: sensor readings from the file's extensions stay out of it.
+ */
 function toDraft(parsed: ParsedDraft): RouteDraft {
-	return { name: parsed.name, sport: parsed.sport, segments: parsed.segments };
+	return {
+		name: parsed.name,
+		sport: parsed.sport,
+		segments: parsed.segments.map((segment) =>
+			segment.map(({ lat, lng, alt, time }) => ({ lat, lng, alt, time }))
+		)
+	};
 }
 
 /**

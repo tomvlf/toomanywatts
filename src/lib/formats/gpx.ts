@@ -10,6 +10,10 @@ export interface RoutePoint {
 	lng: number;
 	alt: number | null;
 	time: number | null;
+	/** Sensor readings from the point's extensions; present only when the file measured them. */
+	hr?: number;
+	cadence?: number;
+	power?: number;
 }
 
 /** Separate segments must not be joined across an unrecorded gap. */
@@ -37,6 +41,38 @@ function number(value: string | null): number | null {
 	)
 		return null;
 	return Number(value);
+}
+
+/**
+ * Sensor extension elements by local name, namespace-agnostic: Garmin TrackPointExtension
+ * (`hr`, `cad`), the bare `power` Strava and many head units write, and Garmin's
+ * `PowerInWatts`. A reading that is not a finite non-negative number is not a measurement.
+ */
+const SENSOR_NAMES: Readonly<Record<string, 'hr' | 'cadence' | 'power'>> = {
+	hr: 'hr',
+	heartrate: 'hr',
+	cad: 'cadence',
+	cadence: 'cadence',
+	power: 'power',
+	powerinwatts: 'power',
+	watts: 'power'
+};
+
+function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
+	const found: { hr?: number; cadence?: number; power?: number } = {};
+	const visit = (element: Element) => {
+		for (const child of Array.from(element.childNodes)) {
+			if (child.nodeType !== 1) continue;
+			const node = child as Element;
+			const field = SENSOR_NAMES[(node.localName ?? '').toLowerCase()];
+			if (field) {
+				const value = number(node.textContent?.trim() ?? null);
+				if (value !== null && value >= 0 && found[field] === undefined) found[field] = value;
+			} else visit(node);
+		}
+	};
+	for (const extensions of children(point, 'extensions')) visit(extensions);
+	return found;
 }
 
 function time(value: string | null): number | null {
@@ -113,7 +149,8 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 					lat: position[1],
 					lng: position[0],
 					alt: position[2] ?? null,
-					time: time(text(sourcePoints[i][j], 'time'))
+					time: time(text(sourcePoints[i][j], 'time')),
+					...sensors(sourcePoints[i][j])
 				}))
 			);
 		}

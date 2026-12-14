@@ -47,6 +47,18 @@ it('resolves the parsed draft through the codec worker and terminates it', async
 	expect(terminated.count).toBe(1);
 });
 
+it('keeps sensor readings out of an imported route', async () => {
+	const { worker } = fakeWorker(() =>
+		ok({
+			name: null,
+			sport: 'ride',
+			segments: [[{ lat: 1, lng: 2, alt: 3, time: 4, hr: 140, cadence: 90, power: 250 }]]
+		})
+	);
+	const result = await importGpx({ xml: '<gpx/>' }, () => worker);
+	expect(result.ok && result.value.segments).toStrictEqual([[{ lat: 1, lng: 2, alt: 3, time: 4 }]]);
+});
+
 it('propagates the worker failure without inventing a path', async () => {
 	const { worker } = fakeWorker(() => err('GPX must contain exactly one track or route.'));
 	const result = await importGpx({ xml: 'corrupt' }, () => worker);

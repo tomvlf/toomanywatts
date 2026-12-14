@@ -24,6 +24,10 @@ export interface GpxImportPoint {
 	lng: number;
 	alt: number | null;
 	time: number | null;
+	/** Extension readings; absent when the file did not measure them. */
+	hr?: number;
+	cadence?: number;
+	power?: number;
 }
 /** The GPX subset the import consumes; structurally compatible with the shared GPX codec. */
 export interface GpxImportInput {
@@ -94,9 +98,12 @@ export function importedFromFit(
 }
 
 /**
- * Normalize one decoded GPX activity. GPX carries positions, not sensor samples: the
- * recording keeps no samples, and a point without a timestamp is a failure because a
- * track point's time cannot be invented.
+ * Normalize one decoded GPX activity. A point without a timestamp is a failure because a
+ * track point's time cannot be invented. Sensor readings from the points' extensions
+ * (heart rate, cadence, power) become samples when the file measured any of them; a
+ * point missing one keeps it null. Analysis needs strictly increasing sample times, so a
+ * point repeating or preceding the last sampled time adds no sample. Speed is never
+ * derived from positions: a GPX sample keeps null speed and grade, like the file.
  */
 export function importedFromGpx(
 	filename: string,
@@ -104,6 +111,9 @@ export function importedFromGpx(
 	route: GpxImportInput
 ): ImportEntry {
 	const segments: TrackSegment[] = [];
+	const samples: ImportedSample[] = [];
+	let measured = false;
+	let lastSampleAt = -Infinity;
 	let startedAt: number | null = null;
 	let endedAt = 0;
 	for (const [index, segment] of route.segments.entries()) {
@@ -128,6 +138,20 @@ export function importedFromGpx(
 				paused: false,
 				grade: null
 			});
+			if (point.time > lastSampleAt) {
+				lastSampleAt = point.time;
+				const reading = (value: number | undefined) => value ?? null;
+				const sample: ImportedSample = {
+					at: point.time,
+					power: reading(point.power),
+					speedMps: null,
+					grade: null,
+					hr: reading(point.hr),
+					cadence: reading(point.cadence)
+				};
+				measured ||= sample.power !== null || sample.hr !== null || sample.cadence !== null;
+				samples.push(sample);
+			}
 		}
 		if (points.length) segments.push({ points });
 	}
@@ -140,7 +164,7 @@ export function importedFromGpx(
 			sport,
 			startedAt: startedAt!,
 			endedAt,
-			samples: [],
+			samples: measured ? samples : [],
 			segments
 		}
 	};

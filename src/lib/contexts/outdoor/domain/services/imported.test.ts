@@ -167,6 +167,28 @@ describe('imported activity normalization', () => {
 		});
 	});
 
+	it('turns GPX extension readings into samples, never inventing speed or a repeated second', () => {
+		const entry = importedFromGpx('activities/3.gpx', 'ride', {
+			segments: [
+				[
+					{ lat: 51, lng: 4, alt: null, time: start, power: 200, hr: 140, cadence: 90 },
+					{ lat: 51.0001, lng: 4.0001, alt: null, time: start + 1000, hr: 141 },
+					{ lat: 51.0002, lng: 4.0002, alt: null, time: start + 1000, power: 999 }
+				],
+				[{ lat: 51.0003, lng: 4.0003, alt: null, time: start + 2000, power: 0 }]
+			]
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity.samples).toEqual([
+			{ at: start, power: 200, speedMps: null, grade: null, hr: 140, cadence: 90 },
+			{ at: start + 1000, power: null, speedMps: null, grade: null, hr: 141, cadence: null },
+			{ at: start + 2000, power: 0, speedMps: null, grade: null, hr: null, cadence: null }
+		]);
+		// Every position is still kept on the path, the repeated second included.
+		expect(entry.activity.segments.map((segment) => segment.points.length)).toEqual([3, 1]);
+	});
+
 	it('refuses GPX points without a timestamp or paths without points', () => {
 		expect(
 			importedFromGpx('a.gpx', 'ride', {
