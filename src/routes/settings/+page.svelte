@@ -24,7 +24,10 @@
 	import { basemap, chooseBasemap } from '$lib/contexts/app-shell/module';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
-	import type { ThresholdEntryInput } from '$lib/contexts/analysis/application/dto';
+	import type {
+		EstimatedFtpInput,
+		ThresholdEntryInput
+	} from '$lib/contexts/analysis/application/dto';
 	import type { ID } from '$lib/shared-kernel/types';
 	import AppStatus from '$lib/ui/settings/AppStatus.svelte';
 	import DangerZone from '$lib/ui/settings/DangerZone.svelte';
@@ -62,7 +65,10 @@
 		today: new Date().toISOString().slice(0, 10),
 		history: async (sport: string) => (await application()).readThresholdHistory(sport),
 		record: async (input: ThresholdEntryInput) => (await application()).recordThresholdEntry(input),
-		remove: async (id: ID) => (await application()).removeThresholdEntry(id)
+		remove: async (id: ID) => (await application()).removeThresholdEntry(id),
+		suggest: async (sport: string) => (await application()).readFtpSuggestions(sport),
+		recordEstimates: async (input: { sport: string; estimates: readonly EstimatedFtpInput[] }) =>
+			(await application()).recordEstimatedFtpHistory(input)
 	};
 </script>
 

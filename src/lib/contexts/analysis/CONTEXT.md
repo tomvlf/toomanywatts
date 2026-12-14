@@ -160,12 +160,21 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   backwards. Resolution reports the source entry IDs for audit. Only Settings edits the
   history: cockpit thresholds are prefilled from it but stay per session. Changes emit
   ThresholdsChanged with the sport and first affected date.
+- FTP estimates for the time before the first typed FTP (`readFtpSuggestions`, a proposal
+  only): each UTC month gets 95% of the best stored 20-minute power (Allen & Coggan) in
+  the 90 days ending with that month, dated the 1st; a month within 2% of the previous
+  estimate adds nothing, and a window without a 20-minute effort proposes nothing. Only
+  summaries are read; simulations and undated recordings never count. The athlete reviews
+  them in Settings and RecordEstimatedFtpHistory saves them as entries marked
+  `ftpOrigin: 'estimate'`: a date with a typed FTP is never replaced, a same-date entry
+  with only other thresholds keeps them, and one ThresholdsChanged from the earliest
+  saved date rescores the activities. Typing an FTP on that date drops the marker.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry
-  AnalyzeRecording RunAnalysisQueue ReadActivityCalendar
+  RecordEstimatedFtpHistory AnalyzeRecording RunAnalysisQueue ReadActivityCalendar
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

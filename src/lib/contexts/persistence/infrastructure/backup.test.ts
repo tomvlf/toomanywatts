@@ -159,6 +159,13 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	};
 	stores['analysis.thresholds'] = [entry];
 	expect((await decode()).data['analysis.thresholds']).toEqual([entry]);
+	// An estimated FTP keeps its marker through a backup and restore.
+	stores['analysis.thresholds'] = [{ ...entry, ftpOrigin: 'estimate' }];
+	expect((await decode()).data['analysis.thresholds']).toEqual([
+		{ ...entry, ftpOrigin: 'estimate' }
+	]);
+	stores['analysis.thresholds'] = [{ ...entry, ftpOrigin: 'guess' }];
+	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
 	stores['analysis.thresholds'] = [{ ...entry, ftp: -1 }];
 	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
 	delete stores['analysis.thresholds'];

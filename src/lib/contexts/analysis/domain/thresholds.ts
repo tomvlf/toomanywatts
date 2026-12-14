@@ -25,6 +25,11 @@ export type ThresholdEntry = Readonly<{
 	hr: number | null;
 	/** When the athlete saved this entry. */
 	enteredAt: number;
+	/**
+	 * Set when the athlete saved an FTP estimated from their rides rather than typed;
+	 * absent for typed values. Typing an FTP on the same date replaces the estimate.
+	 */
+	ftpOrigin?: 'estimate';
 }>;
 
 /** Thresholds in effect at one moment, with the entries they came from for audit. */

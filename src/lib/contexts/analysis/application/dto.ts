@@ -19,6 +19,11 @@ export type { ResolvedThresholds, ThresholdEntry } from '../domain/thresholds';
 export type { AnalysisJob, AnalysisStatus } from '../domain/jobs';
 export { ANALYSIS_VERSION } from '../domain/jobs';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
+export type {
+	EstimatedFtpInput,
+	EstimatedFtpOutcome
+} from './use-cases/thresholds/RecordEstimatedFtpHistory';
+export type { FtpSuggestion } from '../domain/ftp-estimate';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';
 export type { ProfileRun, TrackProfile } from './queries/track-profile';

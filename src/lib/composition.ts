@@ -27,6 +27,11 @@ import {
 } from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
 import { RemoveThresholdEntry } from './contexts/analysis/application/use-cases/thresholds/RemoveThresholdEntry';
 import {
+	RecordEstimatedFtpHistory,
+	type EstimatedFtpInput
+} from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedFtpHistory';
+import {
+	readFtpSuggestions,
 	readThresholdHistory,
 	readThresholdsInEffect
 } from './contexts/analysis/application/queries/thresholds';
@@ -366,6 +371,7 @@ async function compose() {
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
+	const recordEstimatedFtp = RecordEstimatedFtpHistory(thresholds, container.clock, bus);
 	// Every stored recording and track is analyzed once in the background, one job at a
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
 	const analysisQueue = RunAnalysisQueue({
@@ -493,6 +499,13 @@ async function compose() {
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
 		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
+		/** Proposed FTP entries before the first typed FTP, from stored 20-minute bests. */
+		readFtpSuggestions: readFtpSuggestions(bindings.recordingRepository, thresholds),
+		/** Save the estimates the athlete reviewed; typed FTPs are never replaced. */
+		recordEstimatedFtpHistory: (input: {
+			sport: string;
+			estimates: readonly EstimatedFtpInput[];
+		}) => recordEstimatedFtp(input),
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {

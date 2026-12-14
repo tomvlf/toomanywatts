@@ -348,6 +348,77 @@ test('dated thresholds entered in Settings prefill the cockpit and can be remove
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
 
+test('Settings proposes earlier FTP from stored 20-minute bests and saves them only when added', async ({
+	page
+}) => {
+	await page.goto('/settings');
+	const section = page.getByRole('region', { name: 'Training thresholds' });
+	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const curve = (value: number) => ({
+			tss: null,
+			loadMethod: 'none',
+			powerCurve: [{ seconds: 1200, value }]
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('analysis.recordings', 'readwrite');
+			const store = tx.objectStore('analysis.recordings');
+			store.put({
+				id: 'early',
+				sport: 'ride',
+				recordedAt: Date.parse('2025-03-10T09:00:00Z'),
+				durationMinutes: 60,
+				performance: curve(240)
+			});
+			store.put({
+				id: 'later',
+				sport: 'ride',
+				recordedAt: Date.parse('2025-04-12T09:00:00Z'),
+				durationMinutes: 75,
+				performance: curve(280)
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+
+	await section.getByRole('button', { name: 'Find estimates' }).click();
+	const proposed = section.getByRole('table', { name: 'Estimated Ride FTP, oldest first' });
+	await expect(proposed.getByRole('row', { name: /2025-03-01/ })).toContainText('228 W');
+	await expect(proposed.getByRole('row', { name: /2025-03-01/ })).toContainText(
+		'240 W on 2025-03-10'
+	);
+	await expect(proposed.getByRole('row', { name: /2025-04-01/ })).toContainText('266 W');
+	// Proposals are not history until the athlete adds them.
+	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+
+	await section.getByRole('button', { name: 'Add 2 estimates' }).click();
+	await expect(section.getByRole('status').last()).toContainText(
+		'Added 2 estimated FTP entries from 2025-03-01.'
+	);
+	const history = section.getByRole('table', { name: 'Ride thresholds, newest first' });
+	await expect(history.getByRole('row', { name: /2025-04-01/ })).toContainText('266 W (estimated)');
+	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('228 W (estimated)');
+
+	// With a typed FTP before every ride, nothing earlier is left to estimate.
+	await section.getByLabel('From', { exact: true }).fill('2025-01-01');
+	await section.getByLabel('FTP (W)').fill('250');
+	await section.getByRole('button', { name: 'Save thresholds' }).click();
+	await expect(history.getByRole('row', { name: /2025-01-01/ })).toContainText('250 W');
+	await expect(history.getByRole('row', { name: /2025-01-01/ })).not.toContainText('estimated');
+	await section.getByRole('button', { name: 'Find estimates' }).click();
+	await expect(
+		section.getByText(/No estimates: no Ride activity before your first FTP/)
+	).toBeVisible();
+});
+
 test('an imported activity is analyzed in the background and its page reads the stored result', async ({
 	page
 }) => {
