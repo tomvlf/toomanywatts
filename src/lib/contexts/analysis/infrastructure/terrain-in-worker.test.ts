@@ -10,6 +10,7 @@ import { memorySegmentRepository } from '../domain/ports';
 import type { StoredSegment } from '../domain/terrain/rows';
 import { SYNC_CHUNK, terrainInWorker } from './terrain-in-worker';
 import type { WorkerLike } from './kept-worker';
+import { assignClimbGroups, type GroupClimbsRequest } from '../domain/terrain/climbGroups';
 
 /** A worker double that behaves like terrain.worker: it holds synced segments. */
 function terrainWorkers() {
@@ -29,7 +30,13 @@ function terrainWorkers() {
 					for (const segment of data.add) known.set(segment.id, segment);
 					return;
 				}
-				const reply = analyzeTrackTerrain(data.points, data.known ?? [...known.values()]);
+				const reply =
+					(data as unknown as GroupClimbsRequest).kind === 'group-climbs'
+						? (() => {
+								const request = data as unknown as GroupClimbsRequest;
+								return { ok: true, value: [...assignClimbGroups(request.fresh, request.stored)] };
+							})()
+						: analyzeTrackTerrain(data.points, data.known ?? [...known.values()]);
 				queueMicrotask(() => worker.onmessage?.(new MessageEvent('message', { data: reply })));
 			},
 			terminate: vi.fn()
@@ -135,4 +142,21 @@ it('reports unreadable storage, closes the worker, and runs one job at a time', 
 	expect(both.map(matchIds)).toEqual([['near'], ['near']]);
 	// The second job synced nothing new: the first had already sent the segment.
 	expect(syncs(spawned[1].messages)).toEqual([{ add: ['near'], remove: [] }]);
+});
+
+it('groups climbs in the same kept worker without resending segments', async () => {
+	const segments = memorySegmentRepository([segment('near')]);
+	const { spawn, spawned } = terrainWorkers();
+	const compute = terrainInWorker({ segments, spawn });
+	const [analyzed, grouped] = await Promise.all([
+		compute({ kind: 'analyze', points }),
+		compute.group({
+			fresh: [{ id: 'new', polyline: path }],
+			stored: [{ id: 'old', polyline: path, groupId: 'hill' }]
+		})
+	]);
+	expect(matchIds(analyzed)).toEqual(['near']);
+	expect(grouped).toEqual({ ok: true, value: [['new', 'hill']] });
+	expect(spawned).toHaveLength(1);
+	expect(spawned[0].messages.map((m) => m.kind)).toEqual(['known-sync', 'analyze', 'group-climbs']);
 });

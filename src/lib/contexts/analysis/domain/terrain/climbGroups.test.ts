@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { assignClimbGroups, resampleByDistance } from './climbGroups';
+import { assignClimbGroups, climbCandidates, resampleByDistance } from './climbGroups';
 import { haversineMetres } from './geo';
 
 /** Metres of latitude per degree, close enough for building test paths. */
@@ -21,7 +21,11 @@ const ELSEWHERE = { lat: 51.05, lng: 4.05 };
 
 describe('resampleByDistance', () => {
 	it('spaces points evenly along an unevenly sampled path', () => {
-		const path = [HOME, { lat: HOME.lat + 5 * DEG, lng: HOME.lng }, { lat: HOME.lat + 100 * DEG, lng: HOME.lng }];
+		const path = [
+			HOME,
+			{ lat: HOME.lat + 5 * DEG, lng: HOME.lng },
+			{ lat: HOME.lat + 100 * DEG, lng: HOME.lng }
+		];
 		const resampled = resampleByDistance(path, 20);
 		expect(resampled).toHaveLength(6);
 		for (let i = 1; i < resampled.length; i++)
@@ -112,5 +116,36 @@ describe('assignClimbGroups', () => {
 			[{ id: 'a', polyline: north(HOME, 500) }]
 		);
 		expect(groups.get('b')).toBe('b');
+	});
+});
+
+describe('climbCandidates', () => {
+	const fresh = [{ id: 'new', polyline: north(HOME, 500) }];
+
+	it('keeps stored climbs that start within their own length of the new paths', () => {
+		// Starts 400 m south of the new climb and runs 600 m north into it.
+		const south = { lat: HOME.lat - 400 * DEG, lng: HOME.lng };
+		const stored = [
+			{ id: 'same', polyline: north(HOME, 480), lengthM: 480, groupId: 'g' },
+			{ id: 'reaching', polyline: north(south, 600), lengthM: 600 },
+			{ id: 'far', polyline: north(ELSEWHERE, 500), lengthM: 500, groupId: 'g2' },
+			{ id: 'short-far', polyline: north(south, 100), lengthM: 100 }
+		];
+		expect(climbCandidates(fresh, stored)).toEqual([
+			{ id: 'same', polyline: stored[0].polyline, groupId: 'g' },
+			{ id: 'reaching', polyline: stored[1].polyline }
+		]);
+	});
+
+	it('never drops a stored climb that assignClimbGroups would match', () => {
+		const stored = [{ id: 'same', polyline: north(HOME, 500, 10), lengthM: 500 }];
+		const candidates = climbCandidates(fresh, stored);
+		expect(assignClimbGroups(fresh, candidates)).toEqual(assignClimbGroups(fresh, stored));
+		expect(assignClimbGroups(fresh, candidates).get('new')).toBe('same');
+	});
+
+	it('offers nothing without a new path or a stored path', () => {
+		expect(climbCandidates([{ id: 'dot', polyline: [HOME] }], [])).toEqual([]);
+		expect(climbCandidates(fresh, [{ id: 'dot', polyline: [HOME], lengthM: 0 }])).toEqual([]);
 	});
 });

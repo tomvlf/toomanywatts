@@ -125,8 +125,22 @@ describe('AnalyzeTrackTerrain', () => {
 		const climbs = memoryClimbRepository();
 		const segments = memorySegmentRepository();
 		const tracks = new Map([
-			['one-hill', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }), 'one-hill', 1_000)],
-			['two-hills', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }), 'two-hills', 86_400_000)]
+			[
+				'one-hill',
+				trackOf(
+					trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }),
+					'one-hill',
+					1_000
+				)
+			],
+			[
+				'two-hills',
+				trackOf(
+					trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }),
+					'two-hills',
+					86_400_000
+				)
+			]
 		]);
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async (id) => tracks.get(id),
@@ -146,6 +160,49 @@ describe('AnalyzeTrackTerrain', () => {
 		expect(later).toHaveLength(2);
 		expect(later[0].groupId).toBe(shared.id);
 		expect(later[1].groupId).toBe(later[1].id);
+	});
+
+	it('sends only nearby stored climbs to grouping and stores nothing when it fails', async () => {
+		const climbs = memoryClimbRepository();
+		const segments = memorySegmentRepository();
+		const tracks = new Map([
+			['track-1', trackOf(steadyClimbPoints(), 'track-1', 1_000)],
+			['track-2', trackOf(steadyClimbPoints(), 'track-2', 86_400_000)]
+		]);
+		await AnalyzeTrackTerrain({
+			readTrack: async (id) => tracks.get(id),
+			climbs,
+			segments,
+			compute: computeWith(segments)
+		})('track-1');
+		const stored = climbs.rows()[0];
+		// A climb far away on another ride is never offered for matching.
+		const far = {
+			...stored,
+			id: 'far:0-1',
+			trackId: 'far',
+			polyline: stored.polyline.map((p) => ({ lat: p.lat + 1, lng: p.lng }))
+		};
+		await climbs.replaceForTrack('far', [far]);
+		const offered: string[][] = [];
+		const result = await AnalyzeTrackTerrain({
+			readTrack: async (id) => tracks.get(id),
+			climbs,
+			segments,
+			compute: computeWith(segments),
+			group: async ({ stored: candidates }) => {
+				offered.push(candidates.map(({ id }) => id));
+				return { ok: false, error: 'The terrain worker failed.' };
+			}
+		})('track-2');
+		expect(offered).toEqual([[stored.id]]);
+		expect(result).toEqual({ ok: false, error: 'The terrain worker failed.' });
+		expect(
+			climbs
+				.rows()
+				.map((row) => row.trackId)
+				.sort()
+		).toEqual(['far', 'track-1']);
 	});
 
 	it('records no effort when the ridden span is much longer than the matched segment', async () => {

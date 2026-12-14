@@ -10,10 +10,11 @@ import {
 	type HeatmapAggregate,
 	type HeatmapBuildRequest
 } from '../../domain/terrain/heatmap';
+import { assignClimbGroups, type GroupClimbsRequest } from '../../domain/terrain/climbGroups';
 import type { Result } from '$lib/shared-kernel/types';
 
 /**
- * Terrain requests in order: each analyze or cells-end request gets one structured-
+ * Terrain requests in order: each analyze, group-climbs or cells-end request gets one structured-
  * clonable reply. Analyze requests get climbs, spans and segment matches, never touching
  * storage from this thread; without their own `known` list they match against the
  * segments synced earlier, which a long-lived worker keeps between tracks. Heat-cell
@@ -27,7 +28,13 @@ let cellsError: Result<HeatmapAggregate> | null = null;
 
 self.onmessage = ({
 	data
-}: MessageEvent<AnalyzeRequest | KnownSegmentSync | HeatmapBuildRequest>): void => {
+}: MessageEvent<
+	AnalyzeRequest | KnownSegmentSync | HeatmapBuildRequest | GroupClimbsRequest
+>): void => {
+	if (data.kind === 'group-climbs') {
+		self.postMessage({ ok: true, value: [...assignClimbGroups(data.fresh, data.stored)] });
+		return;
+	}
 	if (data.kind === 'known-sync') {
 		for (const id of data.remove) known.delete(id);
 		for (const segment of data.add) known.set(segment.id, segment);

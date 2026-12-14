@@ -3,6 +3,7 @@ import { err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SegmentRepository } from '../domain/ports';
 import type { KnownSegment } from '../domain/terrain/matchSegments';
 import type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
+import type { ClimbGrouping } from '../domain/terrain/climbGroups';
 import { keptWorker, type WorkerLike } from './kept-worker';
 
 /** Segments per sync message: each post stays a short main-thread task. */
@@ -11,7 +12,13 @@ export const SYNC_CHUNK = 50;
 export const TERRAIN_IDLE_MS = 15_000;
 
 /** One track's analysis against the stored segments this adapter supplies itself. */
-export type TerrainJob = (request: Omit<AnalyzeRequest, 'known'>) => Promise<Result<TrackAnalysis>>;
+export type TerrainJob = ((
+	request: Omit<AnalyzeRequest, 'known'>
+) => Promise<Result<TrackAnalysis>>) &
+	Readonly<{
+		/** Group a track's new climbs in the same worker, queued behind its analysis. */
+		group: ClimbGrouping;
+	}>;
 
 const spawnTerrainWorker = (): WorkerLike =>
 	new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), { type: 'module' });
@@ -29,7 +36,7 @@ export function terrainInWorker(deps: {
 	spawn?: () => WorkerLike;
 	idleMs?: number;
 }): TerrainJob {
-	const worker = keptWorker<TrackAnalysis>({
+	const worker = keptWorker<unknown>({
 		spawn: deps.spawn ?? spawnTerrainWorker,
 		idleMs: deps.idleMs ?? TERRAIN_IDLE_MS,
 		failure: 'The terrain worker failed.',
@@ -78,12 +85,29 @@ export function terrainInWorker(deps: {
 			return synced;
 		}
 		// The worker's own Result, or the helper's honest transport failure.
-		return worker.ask({ kind: 'analyze', points });
+		return (await worker.ask({ kind: 'analyze', points })) as Result<TrackAnalysis>;
 	}
 
-	return (request) => {
-		const next = queue.then(() => run(request.points));
+	/** One request at a time, so a grouping never interleaves with a segment sync. */
+	function enqueue<T>(task: () => Promise<T>): Promise<T> {
+		const next = queue.then(task);
 		queue = next.catch(() => undefined);
 		return next;
-	};
+	}
+
+	const group: ClimbGrouping = (request) =>
+		enqueue(async () => {
+			const started = worker.ensure();
+			if (!started.ok) return started;
+			if (started.value) held = new Set();
+			const reply = await worker.ask({ kind: 'group-climbs', ...request });
+			return reply as Awaited<ReturnType<ClimbGrouping>>;
+		});
+
+	return Object.assign(
+		(request: Omit<AnalyzeRequest, 'known'>) => enqueue(() => run(request.points)),
+		{
+			group
+		}
+	);
 }

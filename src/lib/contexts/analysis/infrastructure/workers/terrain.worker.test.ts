@@ -147,3 +147,21 @@ it('matches against the segments synced earlier when a request brings none', asy
 	);
 	expect(matched).toEqual([['seg-1'], [], ['own']]);
 });
+
+it('groups climbs off the UI thread and replies with climb and group IDs', async () => {
+	await loadWorker();
+	const scope = self as unknown as Replies;
+	const path = Array.from({ length: 30 }, (_, i) => ({ lat: 51 + i * 0.0001, lng: 4 }));
+	(self as unknown as { onmessage: (event: MessageEvent) => void }).onmessage(
+		new MessageEvent('message', {
+			data: {
+				kind: 'group-climbs',
+				fresh: [{ id: 'new', polyline: path }],
+				stored: [{ id: 'old', polyline: path, groupId: 'hill' }]
+			}
+		})
+	);
+	expect(scope.postMessage.mock.calls.map(([value]) => value)).toEqual([
+		{ ok: true, value: [['new', 'hill']] }
+	]);
+});

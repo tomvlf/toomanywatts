@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ID } from '$lib/shared-kernel/types';
+import type { ID, Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from './geo';
 import { matchSegments } from './matchSegments';
@@ -57,6 +57,57 @@ export function resampleByDistance(path: readonly LatLng[], stepM: number): LatL
 	const last = path[path.length - 1];
 	if (output[output.length - 1] !== last) output.push(last);
 	return output;
+}
+
+/** Asks the terrain worker to group a track's new climbs; the reply is `[climbId, groupId]` pairs. */
+export type GroupClimbsRequest = Readonly<{
+	kind: 'group-climbs';
+	fresh: readonly GroupableClimb[];
+	stored: readonly GroupableClimb[];
+}>;
+
+/**
+ * Group a track's new climbs with the stored candidates, off the UI thread: path matching
+ * costs far more than a 50 ms task once a history holds thousands of climbs. Returns
+ * `[climbId, groupId]` for every new climb.
+ */
+export type ClimbGrouping = (
+	request: Omit<GroupClimbsRequest, 'kind'>
+) => Promise<Result<readonly (readonly [ID, ID])[]>>;
+
+/** A stored climb offered to `climbCandidates`: its length bounds how far its path reaches. */
+export type StoredGroupableClimb = GroupableClimb & Readonly<{ lengthM: number }>;
+
+/**
+ * The stored climbs that could match any of the new ones, found in constant time per row
+ * so a long history stays a short main-thread task. A match needs at least one stored
+ * point within `thresholdM` of a new path, and every stored point lies within the climb's
+ * own length of its first point, so a first point farther than `lengthM + thresholdM`
+ * from all new paths' box can never match. Only the polylines and groups cross to the
+ * worker that does the path matching.
+ */
+export function climbCandidates(
+	fresh: readonly GroupableClimb[],
+	stored: readonly StoredGroupableClimb[],
+	options: ClimbMatchOptions = CLIMB_MATCH
+): GroupableClimb[] {
+	const paths = fresh.filter((climb) => climb.polyline.length >= 2);
+	if (!paths.length) return [];
+	const box = boxOf(paths.flatMap((climb) => climb.polyline));
+	return stored.flatMap((climb) => {
+		const first = climb.polyline[0];
+		if (climb.polyline.length < 2 || !first) return [];
+		// 10% spare covers the flat-earth box test far from the box's middle latitude.
+		const reachM = (Math.max(climb.lengthM, 0) + options.thresholdM) * 1.1;
+		if (!boxesNear(box, boxOf([first]), reachM)) return [];
+		return [
+			{
+				id: climb.id,
+				polyline: climb.polyline,
+				...(climb.groupId ? { groupId: climb.groupId } : {})
+			}
+		];
+	});
 }
 
 type Box = Readonly<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>;

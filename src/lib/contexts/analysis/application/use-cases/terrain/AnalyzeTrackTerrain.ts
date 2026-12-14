@@ -14,7 +14,13 @@ import {
 } from '../../../domain/terrain/rows';
 import type { ClimbRepository, SegmentRepository } from '../../../domain/ports';
 import type { Climb } from '../../../domain/terrain/climbs';
-import { assignClimbGroups } from '../../../domain/terrain/climbGroups';
+import {
+	assignClimbGroups,
+	climbCandidates,
+	type ClimbGrouping
+} from '../../../domain/terrain/climbGroups';
+
+export type { ClimbGrouping };
 
 /**
  * Off-thread terrain analysis of one track against every stored segment. The adapter
@@ -24,6 +30,12 @@ import { assignClimbGroups } from '../../../domain/terrain/climbGroups';
 export type TerrainCompute = (
 	request: Omit<AnalyzeRequest, 'known'>
 ) => Promise<Result<TrackAnalysis>>;
+
+/** In-process grouping for tests and the in-memory composition; production uses the worker. */
+export const groupClimbsInProcess: ClimbGrouping = async ({ fresh, stored }) => ({
+	ok: true,
+	value: [...assignClimbGroups(fresh, stored)]
+});
 
 /** Track points flattened exactly as the worker sees them: one null between segments. */
 export function flattenTrack(track: Track): (TrackPoint | null)[] {
@@ -97,7 +109,10 @@ export function AnalyzeTrackTerrain(deps: {
 	climbs: ClimbRepository;
 	segments: SegmentRepository;
 	compute: TerrainCompute;
+	/** Defaults to in-process grouping; the app passes the terrain worker's. */
+	group?: ClimbGrouping;
 }) {
+	const group = deps.group ?? groupClimbsInProcess;
 	return async (trackId: ID): Promise<Result<void>> => {
 		let track: Track | undefined;
 		try {
@@ -118,7 +133,15 @@ export function AnalyzeTrackTerrain(deps: {
 		try {
 			const rows = climbs.map((climb) => storedClimb(trackId, climb, points));
 			const others = (await deps.climbs.list()).filter((row) => row.trackId !== trackId);
-			const groups = assignClimbGroups(rows, others);
+			const grouped = rows.length
+				? await group({
+						// Only geometry crosses to the worker.
+						fresh: rows.map(({ id, polyline }) => ({ id, polyline })),
+						stored: climbCandidates(rows, others)
+					})
+				: { ok: true as const, value: [] };
+			if (!grouped.ok) return grouped;
+			const groups = new Map(grouped.value);
 			const replaced = await deps.climbs.replaceForTrack(
 				trackId,
 				rows.map((row) => ({ ...row, groupId: groups.get(row.id) ?? row.id }))
