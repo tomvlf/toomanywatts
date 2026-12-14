@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { MORE_ITEMS, NAV_FOOTER, NAV_GROUPS, isCurrent, isMoreCurrent, type NavItem } from './nav';
+
+describe('main navigation', () => {
+	const all: readonly NavItem[] = [
+		...NAV_GROUPS.flatMap((group): readonly NavItem[] => group.items),
+		...NAV_FOOTER
+	];
+
+	it('lists every page once and keeps the phone tab bar to five tabs plus More', () => {
+		expect(new Set(all.map((item) => item.href)).size).toBe(all.length);
+		expect(all.filter((item) => item.tab).map((item) => item.label)).toEqual([
+			'Home',
+			'Train',
+			'Library',
+			'Coach',
+			'Activities'
+		]);
+		expect(MORE_ITEMS.map((item) => item.label)).toEqual([
+			'Calendar',
+			'Progress',
+			'Routes',
+			'Climbs',
+			'Settings',
+			'Privacy'
+		]);
+	});
+
+	it('marks home only on the root and other links on their sub-pages too', () => {
+		expect(isCurrent('/', '/')).toBe(true);
+		expect(isCurrent('/library', '/')).toBe(false);
+		expect(isCurrent('/climbs/abc', '/climbs')).toBe(true);
+		expect(isCurrent('/climbsx', '/climbs')).toBe(false);
+	});
+
+	it('marks More current only for pages that live in the More sheet', () => {
+		expect(isMoreCurrent('/routes/r1')).toBe(true);
+		expect(isMoreCurrent('/settings')).toBe(true);
+		expect(isMoreCurrent('/coach')).toBe(false);
+		expect(isMoreCurrent('/')).toBe(false);
+	});
+});

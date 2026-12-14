@@ -2,7 +2,7 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firefox trainer paths. Mobile tabs below 700px; prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
+Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firefox trainer paths. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry

@@ -2,20 +2,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { resolve, asset } from '$app/paths';
 	import { bus } from '$lib/composition';
 	import { register } from '$lib/contexts/app-shell/infrastructure/pwa/register';
+	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
 	import './base.css';
 	let { children } = $props();
-	const links = [
-		['/', 'Home'],
-		['/library', 'Library'],
-		['/activities', 'Activities'],
-		['/player', 'Train'],
-		['/coach', 'Coach'],
-		['/settings', 'Settings']
-	] as const;
 	let supported = $state(true),
 		error = $state(''),
 		update = $state<ServiceWorker>(),
@@ -62,22 +54,9 @@
 
 <svelte:window onbeforeinstallprompt={offer} />
 <svelte:head><title>Too Many Watts</title></svelte:head>
-<header>
-	<div class="wrap">
-		<a class="brand" href={resolve('/')}>
-			<img src={asset('icons/192.png')} alt="" width="38" height="38" />Too Many Watts
-		</a>
-		<nav>
-			{#each links as link (link[0])}<a
-					aria-current={page.url.pathname === link[0] ? 'page' : undefined}
-					href={resolve(link[0])}
-				>
-					{link[1]}
-				</a>{/each}
-		</nav>
-	</div>
-</header>
-<main class="wrap">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<AppNav pathname={page.url.pathname} />
+<main id="main-content" class="wrap" tabindex="-1">
 	{#if !supported}<p role="alert">
 			Unsupported platform. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. iOS,
 			Safari and Firefox trainer connections are not supported.
@@ -92,8 +71,3 @@
 		{@render children()}
 	{/if}
 </main>
-<footer class="wrap">
-	<a href={resolve('/routes')}>Routes</a> <a href={resolve('/climbs')}>Climbs</a>
-	<a href={resolve('/progress')}>Progress</a>
-	<a href={resolve('/calendar')}>Calendar</a> <a href={resolve('/privacy')}>Privacy</a>
-</footer>

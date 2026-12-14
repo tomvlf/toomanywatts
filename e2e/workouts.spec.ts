@@ -8,7 +8,7 @@ test('browse and reopen a saved workout on mobile', async ({ page }) => {
 	await expect(page.getByText('Run / 35 min')).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Tempo repeats' })).toBeVisible();
-	await expect(page.getByRole('listitem')).toHaveCount(5);
+	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -41,7 +41,7 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 	await expect(page.getByRole('heading', { name: 'Lakeside loops' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByText('Run / 13 min')).toBeVisible();
-	await expect(page.getByRole('listitem')).toHaveText([
+	await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
 		/10 min.*4:30–5:00 min\/km/,
 		/3 min.*115–130 bpm/
 	]);
@@ -70,7 +70,7 @@ test('workout catalog renders block tiles and filters them on mobile', async ({ 
 	await expect(page.locator('.count')).toContainText(/workouts? match/);
 	const matches = async () =>
 		Number((/\d+/.exec((await page.locator('.count').textContent()) ?? '') ?? ['0'])[0]);
-	const rows = page.locator('ul li');
+	const rows = page.locator('main ul li');
 	await expect(rows.first()).toBeVisible();
 	const shown = await rows.count();
 	await expect(page.locator('svg[role="img"]')).toHaveCount(shown);
@@ -125,7 +125,7 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	await drawer.getByLabel('Longest').selectOption('60');
 	await drawer.getByRole('button', { name: 'Done' }).click();
 	await expect(page.locator('.summary')).toHaveText('Rides · Hard · up to 60 min');
-	await page.locator('ul li a').first().click();
+	await page.locator('main ul li a').first().click();
 	await expect(page.getByRole('region', { name: 'Power profile' })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
 
@@ -149,7 +149,7 @@ test('workout detail shows the target profile chart and calibrated load', async 
 test('cached workouts still render when the library chunks are unreachable', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/workouts');
-	const first = page.locator('ul li a').first();
+	const first = page.locator('main ul li a').first();
 	const name = (await first.locator('.name').textContent()) ?? '';
 	await first.click();
 	await expect(page.getByRole('heading', { name: name.trim() })).toBeVisible();
@@ -172,10 +172,7 @@ test('workouts pages stay within their 200 KB gzip payload budget', async ({ pag
 	const bodies: Buffer[] = [];
 	page.on('response', async (response) => {
 		const url = response.url();
-		if (
-			(url.endsWith('.js') || url.includes('/deps/')) &&
-			url.includes('workouts')
-		) {
+		if ((url.endsWith('.js') || url.includes('/deps/')) && url.includes('workouts')) {
 			try {
 				bodies.push((await response.body()) as Buffer);
 			} catch {
@@ -184,7 +181,7 @@ test('workouts pages stay within their 200 KB gzip payload budget', async ({ pag
 		}
 	});
 	await page.goto('/workouts');
-	await page.locator('ul li a').first().click();
+	await page.locator('main ul li a').first().click();
 	await expect(page.locator('canvas').first()).toBeVisible();
 
 	const gzip = await import('node:zlib').then((z) => z.gzipSync);

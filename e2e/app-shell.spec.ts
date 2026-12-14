@@ -127,9 +127,9 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	// The refusal arrives after the ride started. It ends the ride before anything is kept
 	// and returns to the start form with the browser's words and the way forward.
-	await expect(page.getByRole('alert').filter({ hasText: 'User denied Geolocation' })).toBeVisible(
-		{ timeout: 15000 }
-	);
+	await expect(page.getByRole('alert').filter({ hasText: 'User denied Geolocation' })).toBeVisible({
+		timeout: 15000
+	});
 	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
 	await expect(
 		page.getByText(/no track can be recorded.*site settings and start again.*Indoor/)
@@ -140,4 +140,69 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
 	await page.getByRole('button', { name: 'Start session' }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+});
+
+test('the sidebar lists every page and marks the current one', async ({ page }) => {
+	await page.goto('/coach');
+	const nav = page.getByRole('navigation', { name: 'Main' });
+	await expect(nav.getByRole('link')).toHaveText([
+		'Home',
+		'Train',
+		'Library',
+		'Calendar',
+		'Coach',
+		'Activities',
+		'Progress',
+		'Routes',
+		'Climbs',
+		'Settings',
+		'Privacy'
+	]);
+	await expect(nav.getByRole('link', { name: 'Coach' })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('button', { name: 'More' })).toBeHidden();
+});
+
+test('phones get five tabs and a More sheet that closes on Escape', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/');
+	const nav = page.getByRole('navigation', { name: 'Main' });
+	await expect(nav.getByRole('link')).toHaveText([
+		'Home',
+		'Train',
+		'Library',
+		'Coach',
+		'Activities'
+	]);
+	const more = nav.getByRole('button', { name: 'More' });
+	await more.click();
+	const sheet = page.getByRole('dialog', { name: 'More' });
+	await expect(sheet.getByRole('link')).toHaveText([
+		'Calendar',
+		'Progress',
+		'Routes',
+		'Climbs',
+		'Settings',
+		'Privacy'
+	]);
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(more).toBeFocused();
+	await more.click();
+	await sheet.getByRole('link', { name: 'Settings' }).click();
+	await expect(page).toHaveURL(/\/settings$/);
+	await expect(sheet).toBeHidden();
+	await expect(more).toHaveClass(/current/);
+});
+
+test('the skip link is the first Tab stop and moves focus to the page content', async ({
+	page
+}) => {
+	await page.goto('/');
+	const skip = page.getByRole('link', { name: 'Skip to content' });
+	await expect(skip).toBeAttached();
+	await page.keyboard.press('Tab');
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeVisible();
+	await skip.press('Enter');
+	await expect(page.locator('#main-content')).toBeFocused();
 });
