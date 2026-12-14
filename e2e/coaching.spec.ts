@@ -272,14 +272,14 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByLabel('Goal name').fill('Winter fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await page.getByLabel('Monday').fill('45');
+	await page.getByLabel('Monday', { exact: true }).fill('45');
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	await expect(page.getByText(/Recent training volume is unknown/)).toBeVisible();
-	await page.getByLabel('Wednesday').fill('45');
+	await page.getByLabel('Wednesday', { exact: true }).fill('45');
 	await expect(
 		page.getByText(/90 minutes available per week.*fits the time you entered/)
 	).toBeVisible();
-	await page.getByLabel('Wednesday').clear();
+	await page.getByLabel('Wednesday', { exact: true }).clear();
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	// Before the calibrated library ever loaded, only built-ins exist and none fits 45 minutes.
 	await page.route('**/workouts/index.json.gz', (route) => route.abort());
@@ -287,7 +287,7 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	const worker = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
 	);
-	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
 	await expect(
 		page.getByRole('region', { name: 'No saved plan yet' }).getByRole('alert')
@@ -295,7 +295,7 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 
 	// Online again: the library supplies a calibrated easy ride that fits the same 45 minutes.
 	await page.unroute('**/workouts/index.json.gz');
-	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await page.getByRole('button', { name: 'Create plan' }).click();
 	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
 	const prescribed = page.getByRole('link', { name: /^Workout / }).first();
 	await expect(prescribed).toBeVisible();
@@ -360,21 +360,25 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await page.getByLabel('Goal name').fill('History fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await page.getByLabel('Weekly riding limit (minutes)').fill('240');
-	await page.getByLabel('Monday').fill('120');
-	await page.getByLabel('Thursday').fill('120');
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	await page.getByLabel('Monday', { exact: true }).fill('120');
+	await page.getByLabel('Thursday', { exact: true }).fill('120');
 	await expect(
 		page.getByText(/240 minutes available per week.*fits the time you entered/)
 	).toBeVisible();
 	await expect(
-		page.getByText('Your saved rides average 150 minutes per week over the last four weeks.')
+		page.getByText(
+			'Your saved rides average 150 minutes per week over the last four weeks; longest in 30 days: 150 minutes.'
+		)
 	).toBeVisible();
-	await expect(page.getByText('Your riding limit is 90 minutes above that average')).toBeVisible();
+	await expect(
+		page.getByText('Your training limit is 90 minutes above your recent weekly average')
+	).toBeVisible();
 
 	const worker = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
 	);
-	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
 	await expect(page.getByRole('heading', { name: 'History fondo' })).toBeVisible();
 	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
@@ -405,16 +409,16 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	await page.getByLabel('Goal priority').selectOption('A');
 	await page.getByLabel('Volume tier').selectOption('medium');
 	await page.getByLabel('Periodization').selectOption('block');
-	await page.getByLabel('Weekly riding limit (minutes)').fill('500');
-	await page.getByLabel('Monday').fill('250');
-	await page.getByLabel('Thursday').fill('250');
+	await page.getByLabel('Weekly training limit (minutes)').fill('500');
+	await page.getByLabel('Monday', { exact: true }).fill('250');
+	await page.getByLabel('Thursday', { exact: true }).fill('250');
 	await expect(page.getByText(/500 minutes available per week/)).toBeVisible();
 	await expect(page.getByText(/below the medium tier/)).toHaveCount(0);
 
 	const worker = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
 	);
-	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
 	await expect(page.getByRole('heading', { name: 'Priority fondo' })).toBeVisible();
 	// The medium tier lets the cap follow the requested 500 minutes instead of the low-tier 360.
@@ -692,11 +696,11 @@ test('a saved session recalculates the weeks after today from measured training'
 	await page.getByLabel('Goal name').fill('Adaptive fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await page.getByLabel('Weekly riding limit (minutes)').fill('360');
-	await page.getByLabel('Saturday').fill('120');
-	await page.getByLabel('Monday').fill('120');
-	await page.getByLabel('Wednesday').fill('120');
-	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await page.getByLabel('Weekly training limit (minutes)').fill('360');
+	await page.getByLabel('Saturday', { exact: true }).fill('120');
+	await page.getByLabel('Monday', { exact: true }).fill('120');
+	await page.getByLabel('Wednesday', { exact: true }).fill('120');
+	await page.getByRole('button', { name: 'Create plan' }).click();
 	await expect(page.getByRole('heading', { name: 'Adaptive fondo' })).toBeVisible();
 	const firstFullWeek = page.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
 	const before = await firstFullWeek.getByText(/\d+ of \d+ minutes/).textContent();
@@ -734,4 +738,76 @@ test('a saved session recalculates the weeks after today from measured training'
 	await expect(recalculated).toHaveCount(1);
 	// Today's completed session is kept exactly; nothing is made up.
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
+});
+
+test('creates a running plan from saved runs within the 30-day longest run', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		for (const [day, minutes] of [
+			[24, 45],
+			[28, 60],
+			[1, 45],
+			[5, 50],
+			[10, 45]
+		])
+			recordings.put({
+				id: `history-run-${day}`,
+				sport: 'run',
+				loadMethod: 'rTSS',
+				recordedAt: Date.UTC(2026, day > 20 ? 10 : 11, day, 7),
+				durationMinutes: minutes,
+				tss: null
+			});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+
+	await page.getByLabel('Goal name').fill('Spring half');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
+	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	for (const day of ['Tuesday', 'Saturday']) {
+		await page.getByLabel(day, { exact: true }).fill(day === 'Saturday' ? '120' : '60');
+		await page.getByLabel(`${day} sport`).selectOption('run');
+	}
+	await expect(
+		page.getByText(
+			'Your saved runs average 61 minutes per week over the last four weeks; longest in 30 days: 60 minutes.'
+		)
+	).toBeVisible();
+	await expect(page.getByText(/Your saved rides/)).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Create plan' }).click();
+	await expect(page.getByRole('heading', { name: 'Spring half' })).toBeVisible();
+	await expect(page.getByText('Run · easy session, planned').first()).toBeVisible();
+	await expect(page.getByText(/Ride · /)).toHaveCount(0);
+	// Uncalibrated running history allows easy runs only.
+	await expect(page.getByText('Run · hard session, planned')).toHaveCount(0);
+	// No run is longer than 110% of the 60-minute longest run.
+	const minutes = await page
+		.getByRole('region', { name: 'Week 2026-12-14 to 2026-12-20' })
+		.locator('.minutes')
+		.allTextContents();
+	expect(minutes.length).toBeGreaterThan(0);
+	for (const value of minutes) expect(Number.parseInt(value)).toBeLessThanOrEqual(66);
+	await expect(
+		page.getByText(/110% of the longest run of the prior 30 days/).first()
+	).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

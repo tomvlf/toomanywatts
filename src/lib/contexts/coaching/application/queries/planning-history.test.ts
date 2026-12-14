@@ -79,3 +79,48 @@ it('leaves the request untouched when the sport has no saved history', () => {
 	expect(withPlanningEvidence(input, [runHistory])).toBe(input);
 	expect(withPlanningEvidence(input, [])).toBe(input);
 });
+
+it('gives every scheduled sport its own history and keeps a sport without history missing', () => {
+	const ride: PlanningEvidence = {
+		sport: 'ride',
+		loadMethod: 'powerTSS',
+		asOf: '2026-12-05',
+		sufficiency: 'supported',
+		ftpWatts: 250,
+		recentWeeklyMinutes: 150,
+		recentWeeklyTss: 95,
+		longestSessionMinutes: 180
+	};
+	const run: PlanningEvidence = {
+		sport: 'run',
+		loadMethod: 'rTSS',
+		asOf: '2026-12-06',
+		sufficiency: 'limited',
+		ftpWatts: null,
+		recentWeeklyMinutes: 90,
+		recentWeeklyTss: null,
+		longestSessionMinutes: 50
+	};
+	const mixed: GeneratePlanInput = {
+		...input,
+		availability: [
+			{ weekday: 1, minutes: 120, sport: 'ride' },
+			{ weekday: 3, minutes: 60, sport: 'run' }
+		]
+	};
+	expect(withPlanningEvidence(mixed, [ride, run])).toEqual({
+		...mixed,
+		evidence: ride,
+		sportEvidence: [run]
+	});
+	// A run-only plan makes the run history primary; no ride history is borrowed.
+	const runOnly: GeneratePlanInput = {
+		...input,
+		availability: [{ weekday: 3, minutes: 60, sport: 'run' }]
+	};
+	expect(withPlanningEvidence(runOnly, [ride, run])).toEqual({ ...runOnly, evidence: run });
+	expect(withPlanningEvidence(runOnly, [ride])).toEqual({
+		...runOnly,
+		evidence: { ...missing, sport: 'run', loadMethod: 'rTSS' }
+	});
+});

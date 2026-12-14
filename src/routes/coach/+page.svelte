@@ -9,7 +9,6 @@
 		AdaptAfterMissedSessionsInput,
 		AdaptAfterMissedSessionsResult
 	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
-	import { planningEvidenceFor } from '$lib/contexts/coaching/application/queries/planning-history';
 	import type { PlanningEvidence } from '$lib/contexts/coaching/application/dto';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
@@ -207,14 +206,11 @@
 		<h2 id="empty-heading">No saved plan yet</h2>
 		{#if historyError}
 			<p role="alert">
-				Couldn't read your saved riding history: {historyError} The form assumes none until it can be
+				Couldn't read your saved training history: {historyError} The form assumes none until it can be
 				read.
 			</p>
 		{/if}
-		<CreatePlan
-			create={createPlan}
-			history={history ? planningEvidenceFor(history, 'ride', 'powerTSS') : null}
-		/>
+		<CreatePlan create={createPlan} {history} />
 	</section>
 {:else if overview}
 	<CoachToday decision={overview.decision} {openSession} {workout} />

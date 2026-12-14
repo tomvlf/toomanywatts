@@ -38,15 +38,18 @@ No workout steps or foreign aggregates are stored in a plan.
   creates. Its in-memory fake isolates stored data; `WorkoutCatalog` also has
   an in-memory fake. Browser composition binds the local repository and
   Workouts catalog and creates a one-shot worker only when generation is requested.
-- When no plan is saved, `/coach` accepts a cycling goal, UTC start and goal
-  dates, a weekly limit in minutes and daily availability, plus explicit
+- When no plan is saved, `/coach` accepts a goal, UTC start and goal
+  dates, a weekly limit in minutes and daily availability with a ride or run
+  choice per day (ride by default), plus explicit
   goal priority (A/B/C), volume tier (low/medium/high) and periodization
   (linear, block, reverse-linear, polarized, pyramidal) choices with
   conservative defaults. The weekly limit is capped by the selected tier's
   ceiling, and the form states when it falls below the tier's minimum.
-  The form's evidence is a no-history placeholder: composition reads the
-  athlete's current saved history through the public Analysis query when the
-  request is submitted and replaces it, so a stale page cannot plant outdated
+  The form's evidence is a no-history placeholder for the first chosen sport:
+  composition reads the athlete's current saved history through the public
+  Analysis query when the request is submitted and replaces it, adding one
+  `sportEvidence` entry per other scheduled sport (a sport without history
+  stays missing; no other sport's history is borrowed), so a stale page cannot plant outdated
   evidence into a plan. An unreadable history blocks generation instead of
   planning as if none existed; with no saved history the plan only uses easy
   workouts. The form previews the measured weekly average and states when it

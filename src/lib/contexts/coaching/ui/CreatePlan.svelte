@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import { VOLUME_TIERS, type GeneratePlanInput, type PlanningEvidence } from '../application/dto';
+	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 
 	let {
@@ -9,9 +10,20 @@
 		history = null
 	}: {
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
-		/** The ride history read for this page; composition re-reads history when generating. */
-		history: PlanningEvidence | null;
+		/** Every sport's saved history for this page; composition re-reads it when generating. */
+		history: readonly PlanningEvidence[] | null;
 	} = $props();
+
+	type PlanSport = 'ride' | 'run';
+	const sportOptions = [
+		{ value: 'ride', label: 'Ride', noun: 'rides', method: 'powerTSS' },
+		{ value: 'run', label: 'Run', noun: 'runs', method: 'rTSS' }
+	] as const satisfies readonly {
+		value: PlanSport;
+		label: string;
+		noun: string;
+		method: 'powerTSS' | 'rTSS';
+	}[];
 
 	// Sunday is index zero in the planner's UTC calendar, even when displayed last.
 	const days = [
@@ -53,18 +65,36 @@
 	let periodization = $state<GeneratePlanInput['periodization']>('linear');
 	let priority = $state<GeneratePlanInput['goal']['priority']>('B');
 	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
+	let dailySport = $state<Record<number, PlanSport>>(
+		Object.fromEntries(days.map(({ weekday }) => [weekday, 'ride']))
+	);
 	// The requested weekly limit never exceeds the selected tier's ceiling.
 	const weeklyCeiling = $derived(VOLUME_TIERS[volumeTier][1]);
 	const tierFloor = $derived(VOLUME_TIERS[volumeTier][0]);
 	const availability = $derived(
 		days.flatMap(({ weekday }) => {
 			const minutes = dailyMinutes[weekday];
-			return typeof minutes === 'number' ? [{ weekday, minutes, sport: 'ride' }] : [];
+			return typeof minutes === 'number' ? [{ weekday, minutes, sport: dailySport[weekday] }] : [];
 		})
 	);
+	// Each chosen sport is planned from its own history, never another sport's.
+	const chosenSports = $derived(
+		sportOptions.filter((option) => availability.some((day) => day.sport === option.value))
+	);
+	const sportHistory = $derived(
+		chosenSports.map((option) => ({
+			...option,
+			evidence: history ? planningEvidenceFor(history, option.value, option.method) : null
+		}))
+	);
 	const availableMinutes = $derived(availability.reduce((total, day) => total + day.minutes, 0));
-	// Missing history stays null so the preview states what is unknown instead of guessing.
-	const recentMinutes = $derived(history?.recentWeeklyMinutes ?? null);
+	// Missing history stays null so the preview states what is unknown instead of guessing:
+	// one unknown sport makes the combined average unknown rather than understated.
+	const recentMinutes = $derived(
+		sportHistory.length && sportHistory.every((item) => item.evidence?.recentWeeklyMinutes != null)
+			? sportHistory.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
+			: null
+	);
 	const capacity = $derived(
 		typeof weeklyMinutes === 'number' &&
 			Number.isInteger(weeklyMinutes) &&
@@ -87,11 +117,12 @@
 	const recentGap = $derived(capacity?.ok ? capacity.value.volume.recentVolumeGapMinutes : null);
 
 	/**
-	 * Translate the rider's dates and minute ceilings into the first-release cycling
+	 * Translate the athlete's dates, minute ceilings and per-day sports into a plan
 	 * request. Blank days are unavailable, and the evidence below is the no-history
-	 * placeholder: composition replaces it with the athlete's current saved history
-	 * when the request is submitted, and with no saved history it stays missing.
-	 * The goal and dates identify the plan without randomness.
+	 * placeholder for the first chosen sport: composition replaces it, and adds one
+	 * entry per other sport, with current saved history when the request is
+	 * submitted; a sport with no saved history stays missing. The goal and dates
+	 * identify the plan without randomness.
 	 */
 	async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }): Promise<void> {
 		event.preventDefault();
@@ -108,7 +139,8 @@
 		try {
 			const startDate = String(data.get('startDate'));
 			const goalDate = String(data.get('goalDate'));
-			const id = `cycling:${startDate}:${goalDate}:${encodeURIComponent(goalName)}`;
+			const id = `${chosenSports.map((item) => item.value).join('+')}:${startDate}:${goalDate}:${encodeURIComponent(goalName)}`;
+			const primary = chosenSports[0]!;
 			const result = await create({
 				id,
 				goal: { id: `${id}-goal`, name: goalName, date: goalDate, priority },
@@ -118,6 +150,8 @@
 				volumeTier,
 				periodization,
 				evidence: {
+					sport: primary.value,
+					loadMethod: primary.method,
 					asOf: null,
 					sufficiency: 'missing',
 					ftpWatts: null,
@@ -137,9 +171,10 @@
 
 <form onsubmit={submit}>
 	<p>
-		Without verified training history, the coach schedules only easy rides and leaves days empty
-		when no whole workout fits. Allow at least 60 minutes on a day to fit the built-in endurance
-		ride.
+		Choose a ride or a run for each available day. Without verified training history in a sport, the
+		coach schedules only easy sessions in it and leaves days empty when no whole workout fits. No
+		session is planned more than 10% longer than your longest one in that sport over the last 30
+		days.
 	</p>
 	<fieldset disabled={saving}>
 		<legend>Goal and schedule</legend>
@@ -171,7 +206,7 @@
 			</select>
 		</label>
 		<label>
-			Weekly riding limit (minutes)
+			Weekly training limit (minutes)
 			<input
 				name="weeklyMinutes"
 				type="number"
@@ -190,16 +225,27 @@
 		<legend>Available minutes by day</legend>
 		<p id="available-hint">Leave unavailable days blank.</p>
 		{#each days as day (day.weekday)}
-			<label>
-				{day.label}
-				<input
-					name={`day-${day.weekday}`}
-					type="number"
-					min="1"
-					max="1440"
-					bind:value={dailyMinutes[day.weekday]}
-				/>
-			</label>
+			<div class="day">
+				<label>
+					{day.label}
+					<input
+						name={`day-${day.weekday}`}
+						type="number"
+						min="1"
+						max="1440"
+						bind:value={dailyMinutes[day.weekday]}
+					/>
+				</label>
+				<select
+					name={`sport-${day.weekday}`}
+					aria-label={`${day.label} sport`}
+					bind:value={dailySport[day.weekday]}
+				>
+					{#each sportOptions as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</select>
+			</div>
 		{/each}
 	</fieldset>
 	<div aria-live="polite">
@@ -207,22 +253,32 @@
 			<p>
 				{availableMinutes} minutes available per week.
 				{#if capacity.value.volume.calendarGapMinutes > 0}
-					Your riding limit is {capacity.value.volume.calendarGapMinutes} minutes higher.
+					Your training limit is {capacity.value.volume.calendarGapMinutes} minutes higher.
 				{:else}
-					Your riding limit fits the time you entered.
+					Your training limit fits the time you entered.
 				{/if}
 			</p>
+			{#each sportHistory as item (item.value)}
+				{#if item.evidence?.recentWeeklyMinutes == null}
+					<p>Recent {item.noun} are unknown, so the coach plans them conservatively.</p>
+				{:else}
+					<p>
+						Your saved {item.noun} average {item.evidence.recentWeeklyMinutes} minutes per week over the
+						last four weeks; longest in 30 days: {item.evidence.longestSessionMinutes ?? '--'} minutes.
+					</p>
+				{/if}
+			{/each}
 			{#if recentMinutes === null}
 				<p>Recent training volume is unknown. Calendar fit does not show what you can sustain.</p>
 			{:else if recentGap !== null && recentGap > 0}
 				<p>
-					Your saved rides average {recentMinutes} minutes per week over the last four weeks. Your riding
-					limit is {recentGap} minutes above that average; calendar fit does not show what you can sustain.
+					Your training limit is {recentGap} minutes above your recent weekly average; calendar fit does
+					not show what you can sustain.
 				</p>
 			{:else}
 				<p>
-					Your saved rides average {recentMinutes} minutes per week over the last four weeks, at or above
-					your riding limit. This does not establish readiness or goal feasibility.
+					Your recent weekly average is at or above your training limit. This does not establish
+					readiness or goal feasibility.
 				</p>
 			{/if}
 			{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
@@ -238,7 +294,7 @@
 		{/if}
 	</div>
 	<button type="submit" disabled={saving}>
-		{saving ? 'Creating plan...' : 'Create cycling plan'}
+		{saving ? 'Creating plan...' : 'Create plan'}
 	</button>
 	{#if error}<p role="alert">{error}</p>{/if}
 </form>
@@ -262,10 +318,17 @@
 		display: grid;
 		gap: 0.25rem;
 	}
-	input {
+	input,
+	select {
 		min-width: 0;
 		min-height: 2rem;
 		font: inherit;
+	}
+	.day {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 0.5rem;
 	}
 	button {
 		min-height: 3rem;
