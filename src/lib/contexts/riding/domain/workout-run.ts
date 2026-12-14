@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+
+/**
+ * A prescribed target at one end of a step. At most the fields the workout prescribes are set;
+ * anything else is null and shows `--`. Percent is of threshold power (ride) or speed (run).
+ */
+export type RunTarget = Readonly<{
+	watts: number | null;
+	percent: number | null;
+	pace: number | null;
+	hr: number | null;
+}>;
+
+/** One step of the workout being ridden. Ramps start and end at different targets; constant steps do not. */
+export type RunStep = Readonly<{
+	seconds: number;
+	phase: 'warmup' | 'main' | 'cooldown';
+	from: RunTarget;
+	to: RunTarget;
+	cadence: number | null;
+}>;
+
+export type WorkoutPlan = Readonly<{
+	workoutId: ID;
+	ftp: number | null;
+	steps: readonly RunStep[];
+}>;
+
+/** What happened to one step, in workout seconds. Kept for the ride summary and later laps. */
+export type StepLog = Readonly<{
+	index: number;
+	startedAt: number;
+	seconds: number;
+	extendedBy: number;
+	skipped: boolean;
+}>;
+
+/**
+ * Execution state of a structured workout. The workout clock is separate from the recording:
+ * pausing the workout holds the steps while the recorder keeps measuring what really happens.
+ */
+export type WorkoutRun = Readonly<{
+	plan: WorkoutPlan;
+	index: number;
+	/** Seconds spent in the current step, fractional. */
+	inStep: number;
+	/** Seconds of workout time already completed before the current step. */
+	before: number;
+	/** Extra seconds added to each step by the rider. */
+	extensions: readonly number[];
+	/** Intensity as a whole percent of the prescription, 75–125 (Zwift-style FTP bias). */
+	bias: number;
+	erg: boolean;
+	paused: boolean;
+	done: boolean;
+	log: readonly StepLog[];
+}>;
+
+/** Resolved target at the current second, after ramp interpolation and the intensity bias. */
+export type ResolvedTarget = Readonly<{
+	watts: number | null;
+	percent: number | null;
+	pace: number | null;
+	hr: number | null;
+}>;
+
+export type RunView = Readonly<{
+	index: number;
+	count: number;
+	phase: RunStep['phase'];
+	/** Whole seconds left in the current step, rounded up so 0 shows only at the boundary. */
+	remaining: number;
+	/** Seconds spent in the current step, fractional; drives the profile marker. */
+	inStep: number;
+	stepSeconds: number;
+	elapsed: number;
+	total: number;
+	target: ResolvedTarget;
+	cadence: number | null;
+	next: Readonly<{ seconds: number; target: ResolvedTarget; cadence: number | null }> | null;
+	bias: number;
+	erg: boolean;
+	paused: boolean;
+	done: boolean;
+}>;
+
+export const MIN_BIAS = 75;
+export const MAX_BIAS = 125;
+/** Skipping in the last seconds of a step is refused: it is almost over and a tap is likely late. */
+export const SKIP_LOCK_SECONDS = 3;
+/** A back press early in a step goes to the previous step; later it restarts the current one. */
+export const BACK_WINDOW_SECONDS = 3;
+export const EXTEND_SECONDS = 60;
+
+const positive = (value: number | null) => value !== null && Number.isFinite(value) && value > 0;
+
+/** Validate the plan before any device is touched; never start an empty or malformed workout. */
+export function startRun(plan: WorkoutPlan): Result<WorkoutRun> {
+	if (!plan.steps.length) return err('This workout has no steps to run.');
+	if (plan.steps.some((step) => !(Number.isFinite(step.seconds) && step.seconds > 0)))
+		return err('Every workout step needs a positive duration.');
+	if (plan.ftp !== null && !positive(plan.ftp))
+		return err('FTP must be a positive number of watts.');
+	return ok({
+		plan,
+		index: 0,
+		inStep: 0,
+		before: 0,
+		extensions: plan.steps.map(() => 0),
+		bias: 100,
+		erg: canErg(plan),
+		paused: false,
+		done: false,
+		log: []
+	});
+}
+
+/** ERG needs watts for every step: absolute targets or percentages with a known FTP. */
+export function canErg(plan: WorkoutPlan): boolean {
+	return plan.steps.every(
+		(step) => watts(step.from, plan.ftp) !== null && watts(step.to, plan.ftp) !== null
+	);
+}
+
+function watts(target: RunTarget, ftp: number | null): number | null {
+	if (positive(target.watts)) return target.watts;
+	if (positive(target.percent) && positive(ftp))
+		return ((target.percent as number) * (ftp as number)) / 100;
+	return null;
+}
+
+const duration = (run: WorkoutRun, index: number) =>
+	(run.plan.steps[index]?.seconds ?? 0) + (run.extensions[index] ?? 0);
+
+const lerp = (a: number | null, b: number | null, t: number) =>
+	a === null || b === null ? null : a + (b - a) * t;
+
+/**
+ * Ramps follow the prescribed seconds and reach the end target at the step's last second, matching the
+ * workout profile; an extension holds the ramp's end value.
+ */
+function resolve(run: WorkoutRun, index: number, inStep: number): ResolvedTarget {
+	const step = run.plan.steps[index]!;
+	const t = Math.min(1, Math.max(0, inStep / Math.max(1, step.seconds - 1)));
+	const scale = run.bias / 100;
+	const w = lerp(watts(step.from, run.plan.ftp), watts(step.to, run.plan.ftp), t);
+	const p = lerp(step.from.percent, step.to.percent, t);
+	return {
+		watts: w === null ? null : Math.round(w * scale),
+		percent: p === null ? null : Math.round(p * scale),
+		pace: lerp(step.from.pace, step.to.pace, t),
+		hr: lerp(step.from.hr, step.to.hr, t)
+	};
+}
+
+/** Complete the current step and move on; the last step ends the workout. */
+function finishStep(run: WorkoutRun, skipped: boolean): WorkoutRun {
+	const seconds = skipped ? run.inStep : duration(run, run.index);
+	const log: StepLog = {
+		index: run.index,
+		startedAt: run.before,
+		seconds,
+		extendedBy: run.extensions[run.index] ?? 0,
+		skipped
+	};
+	const last = run.index >= run.plan.steps.length - 1;
+	return {
+		...run,
+		index: last ? run.index : run.index + 1,
+		inStep: last ? seconds : 0,
+		before: last ? run.before : run.before + seconds,
+		done: last,
+		log: [...run.log, log]
+	};
+}
+
+/** Move the workout clock forward by real elapsed seconds, crossing as many steps as needed. */
+export function advance(run: WorkoutRun, seconds: number): WorkoutRun {
+	if (run.paused || run.done || !(seconds > 0)) return run;
+	let next: WorkoutRun = { ...run, inStep: run.inStep + seconds };
+	while (!next.done && next.inStep >= duration(next, next.index)) {
+		const overflow = next.inStep - duration(next, next.index);
+		next = finishStep({ ...next, inStep: duration(next, next.index) }, false);
+		if (!next.done) next = { ...next, inStep: overflow };
+	}
+	return next;
+}
+
+export function skip(run: WorkoutRun): Result<WorkoutRun> {
+	if (run.done) return err('The workout is already complete.');
+	if (duration(run, run.index) - run.inStep <= SKIP_LOCK_SECONDS)
+		return err('This step is about to end.');
+	return ok(finishStep(run, true));
+}
+
+/** Restart the current step, or go to the previous one when pressed right after a change. */
+export function back(run: WorkoutRun): Result<WorkoutRun> {
+	if (run.done) return err('The workout is already complete.');
+	if (run.inStep < BACK_WINDOW_SECONDS && run.index > 0) {
+		const previous = run.log.at(-1);
+		const startedAt = previous?.startedAt ?? 0;
+		return ok({
+			...run,
+			index: run.index - 1,
+			inStep: 0,
+			before: startedAt,
+			log: run.log.slice(0, -1)
+		});
+	}
+	return ok({ ...run, inStep: 0 });
+}
+
+export function extend(run: WorkoutRun, seconds = EXTEND_SECONDS): Result<WorkoutRun> {
+	if (run.done) return err('The workout is already complete.');
+	const extensions = [...run.extensions];
+	extensions[run.index] = (extensions[run.index] ?? 0) + seconds;
+	return ok({ ...run, extensions });
+}
+
+/** Change the intensity by whole percent steps; the range is fixed, never silently exceeded. */
+export function changeBias(run: WorkoutRun, delta: number): Result<WorkoutRun> {
+	const bias = run.bias + delta;
+	if (!Number.isInteger(bias) || bias < MIN_BIAS || bias > MAX_BIAS)
+		return err(`Intensity stays between ${MIN_BIAS}% and ${MAX_BIAS}%.`);
+	return ok({ ...run, bias });
+}
+
+export function setErg(run: WorkoutRun, on: boolean): Result<WorkoutRun> {
+	if (on && !canErg(run.plan)) return err('ERG needs your FTP for this workout.');
+	return ok({ ...run, erg: on });
+}
+
+export const setPaused = (run: WorkoutRun, paused: boolean): WorkoutRun =>
+	run.done ? run : { ...run, paused };
+
+/** Read-only snapshot for the cockpit and the trainer command. */
+export function view(run: WorkoutRun): RunView {
+	const steps = run.plan.steps;
+	const stepSeconds = duration(run, run.index);
+	// Skipped time is gone: the total is what was ridden plus what is still prescribed.
+	const total = run.done
+		? run.before + run.inStep
+		: steps.reduce(
+				(sum, _, index) => (index > run.index ? sum + duration(run, index) : sum),
+				run.before + stepSeconds
+			);
+	const upcoming = run.done ? undefined : steps[run.index + 1];
+	return {
+		index: run.index,
+		count: steps.length,
+		phase: steps[run.index]!.phase,
+		remaining: run.done ? 0 : Math.ceil(stepSeconds - run.inStep - 1e-9),
+		inStep: run.inStep,
+		stepSeconds,
+		elapsed: run.before + run.inStep,
+		total,
+		target: resolve(run, run.index, run.inStep),
+		cadence: steps[run.index]!.cadence,
+		next: upcoming
+			? {
+					seconds: duration(run, run.index + 1),
+					target: resolve(run, run.index + 1, 0),
+					cadence: upcoming.cadence
+				}
+			: null,
+		bias: run.bias,
+		erg: run.erg,
+		paused: run.paused,
+		done: run.done
+	};
+}

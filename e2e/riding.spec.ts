@@ -38,3 +38,60 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(page.getByText('Saved on this device only.')).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 });
+
+test('runs a workout step by step on the simulated trainer', async ({ page }) => {
+	await page.goto('/workouts/cadence');
+	await page.getByRole('button', { name: 'Open ride' }).click();
+	await expect(page.getByText(/Cadence ladder: the cockpit runs each step/)).toBeVisible();
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByLabel('FTP (W)').fill('200');
+	await page.getByRole('button', { name: 'Start session' }).click();
+
+	const workout = page.getByRole('region', { name: 'Workout' });
+	await expect(workout.getByText('Step 1 of 6 · Main set')).toBeVisible();
+	// 50% of a 200 W FTP, sent to the trainer in ERG without a manual control.
+	await expect(workout.getByText('100 W', { exact: true })).toBeVisible();
+	await expect(workout.getByText('Next: 5 min at 130 W')).toBeVisible();
+	await expect(workout.getByText('Trainer: ERG 100 W')).toBeVisible();
+	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveCount(0);
+
+	// Keys after TrainerDay: arrows change intensity and move between steps.
+	await page.locator('body').press('ArrowUp');
+	await expect(workout.getByText('Intensity 101%')).toBeVisible();
+	await expect(workout.getByText('Trainer: ERG 101 W')).toBeVisible();
+	await workout.getByRole('button', { name: 'Skip step' }).click();
+	await expect(workout.getByText('Step 2 of 6 · Main set')).toBeVisible();
+	await expect(workout.getByText('Trainer: ERG 131 W')).toBeVisible();
+	await workout.getByRole('button', { name: '+1 min' }).click();
+	await expect(workout.getByText(/^5:5\d$|^6:00$/)).toBeVisible();
+	await workout.getByRole('button', { name: 'Pause', exact: true }).click();
+	await expect(workout.getByRole('status')).toHaveText('Workout paused. The recording continues.');
+	await workout.getByRole('button', { name: 'Resume', exact: true }).click();
+
+	// ERG off hands the trainer back to the rider at a stated resistance.
+	await workout.getByRole('button', { name: 'ERG on' }).click();
+	await expect(workout.getByRole('button', { name: 'ERG off' })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
+	await expect(workout.getByText('Trainer: resistance 20%')).toBeVisible();
+	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveValue('resistance');
+	await expect(page.getByLabel('Target')).toHaveValue('20');
+
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
+});
+
+test('keeps percent targets and leaves ERG off without an FTP', async ({ page }) => {
+	await page.goto('/workouts/cadence');
+	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByLabel('FTP (W)').fill('');
+	await page.getByRole('button', { name: 'Start session' }).click();
+	const workout = page.getByRole('region', { name: 'Workout' });
+	await expect(workout.getByText('50% FTP', { exact: true })).toBeVisible();
+	await expect(workout.getByRole('button', { name: 'ERG off' })).toBeVisible();
+	await workout.getByRole('button', { name: 'ERG off' }).click();
+	await expect(workout.getByRole('alert')).toHaveText('ERG needs your FTP for this workout.');
+	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveValue('resistance');
+});

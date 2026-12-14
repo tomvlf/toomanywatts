@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import type { WorkoutProfileDto } from '../../../workouts/application/queries/workout-profile';
+import {
+	advance,
+	back,
+	changeBias,
+	extend,
+	setErg,
+	setPaused,
+	skip,
+	startRun,
+	view,
+	type RunStep,
+	type RunTarget,
+	type RunView,
+	type StepLog,
+	type WorkoutPlan,
+	type WorkoutRun
+} from '../../domain/workout-run';
+import {
+	MANUAL_RESISTANCE,
+	NO_BAILOUT,
+	desiredCommand,
+	shouldSend,
+	trackCadence,
+	type Bailout,
+	type Sent,
+	type TrainerCommand
+} from '../../domain/trainer-control';
+
+export type { RunStep, RunView, StepLog, TrainerCommand, WorkoutPlan };
+export { MANUAL_RESISTANCE };
+
+/** Send one trainer target; success means the device accepted it, not that the rider holds it. */
+export type SendCommand = (command: TrainerCommand) => Promise<Result<void>>;
+
+/** The trainer's side of the snapshot: what it last accepted and whether the last try failed. */
+export type TrainerState = Readonly<{
+	sent: TrainerCommand | null;
+	error: string | null;
+}>;
+
+export type WorkoutSnapshot = Readonly<{
+	view: RunView;
+	bailout: Bailout;
+	trainer: TrainerState;
+	log: readonly StepLog[];
+}>;
+
+const target = (from: WorkoutProfileDto['segments'][number]['from']): RunTarget => ({
+	watts: from.watts,
+	percent: from.percent,
+	pace: from.pace,
+	hr: from.hr
+});
+
+/** Turn the workouts profile query into a plan. Only the prescribed segments are used. */
+export function planFromProfile(profile: WorkoutProfileDto, ftp: number | null): WorkoutPlan {
+	const steps: RunStep[] = profile.segments.map((segment) => ({
+		seconds: segment.end - segment.start,
+		phase: segment.phase,
+		from: target(segment.from),
+		to: target(segment.to),
+		cadence: segment.cadence ?? null
+	}));
+	return { workoutId: profile.id, ftp, steps };
+}
+
+/**
+ * Run a structured workout alongside the recorder. Each timer tick advances the workout by the
+ * real time since the last tick, updates the cadence bailout and sends the trainer a new target
+ * when it changed enough. One command is in flight at a time; a refused one is reported and
+ * retried later, never shown as accepted.
+ */
+export function RunWorkout(
+	plan: WorkoutPlan,
+	clock: ClockPort,
+	send: SendCommand,
+	notify: (snapshot: WorkoutSnapshot) => void
+): Result<WorkoutController> {
+	const started = startRun(plan);
+	if (!started.ok) return started;
+	let run: WorkoutRun = started.value;
+	let bailout: Bailout = NO_BAILOUT;
+	let last: Sent | null = null;
+	let failedAt: number | null = null;
+	let error: string | null = null;
+	let inFlight = false;
+	let lastTick = clock.now();
+	let stopped = false;
+
+	const snapshot = (): WorkoutSnapshot => ({
+		view: view(run),
+		bailout,
+		trainer: { sent: last?.command ?? null, error },
+		log: run.log
+	});
+	const publish = () => {
+		if (!stopped) notify(snapshot());
+	};
+
+	async function dispatch(command: TrainerCommand) {
+		inFlight = true;
+		const at = clock.now();
+		let result: Result<void>;
+		try {
+			result = await send(command);
+		} catch (cause) {
+			result = err(String(cause));
+		}
+		inFlight = false;
+		if (result.ok) {
+			last = { command, at };
+			failedAt = null;
+			error = null;
+		} else {
+			failedAt = clock.now();
+			error = result.error;
+		}
+		publish();
+	}
+
+	/**
+	 * Send what the workout wants now, if it differs enough from the last accepted target.
+	 * A rider action sends any change at once: the ramp throttle is for the clock, not for taps.
+	 */
+	function control(rider = false) {
+		if (inFlight || stopped) return;
+		const next = desiredCommand(view(run), bailout);
+		const changed =
+			next !== null &&
+			(last === null || last.command.mode !== next.mode || last.command.value !== next.value);
+		if ((rider && changed) || shouldSend(next, last, failedAt, clock.now())) void dispatch(next!);
+		// A tap during an in-flight command is picked up by the next tick.
+	}
+
+	function apply(result: Result<WorkoutRun>): Result<void> {
+		if (!result.ok) return result;
+		run = result.value;
+		// A rider action changes the target at once; it must not wait out a resend interval.
+		failedAt = null;
+		control(true);
+		publish();
+		return ok(undefined);
+	}
+
+	const controller: WorkoutController = {
+		tick(cadence) {
+			if (stopped) return;
+			const now = clock.now();
+			const seconds = Math.max(0, (now - lastTick) / 1000);
+			lastTick = now;
+			run = advance(run, seconds);
+			if (run.erg && !run.paused && !run.done) bailout = trackCadence(bailout, cadence, seconds);
+			control();
+			publish();
+		},
+		skip: () => apply(skip(run)),
+		back: () => apply(back(run)),
+		extend: () => apply(extend(run)),
+		bias: (delta) => apply(changeBias(run, delta)),
+		pause: (paused) => apply(ok(setPaused(run, paused))),
+		erg(on) {
+			const result = setErg(run, on);
+			if (!result.ok) return result;
+			run = result.value;
+			bailout = NO_BAILOUT;
+			failedAt = null;
+			// Leaving ERG hands the trainer to the rider at a light, stated resistance.
+			if (!on && !inFlight) void dispatch({ mode: 'resistance', value: MANUAL_RESISTANCE });
+			else control(true);
+			publish();
+			return ok(undefined);
+		},
+		snapshot,
+		stop() {
+			stopped = true;
+		}
+	};
+	publish();
+	control();
+	return ok(controller);
+}
+
+export type WorkoutController = {
+	/** Call once per recorder tick with the newest cadence, or null when none was measured. */
+	tick(cadence: number | null): void;
+	skip(): Result<void>;
+	back(): Result<void>;
+	extend(): Result<void>;
+	bias(delta: number): Result<void>;
+	pause(paused: boolean): Result<void>;
+	erg(on: boolean): Result<void>;
+	snapshot(): WorkoutSnapshot;
+	/** Stop sending commands and notifications; the trainer keeps its last target. */
+	stop(): void;
+};

@@ -17,6 +17,14 @@ import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import type { RideSession } from './contexts/riding/application/dto';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
+import {
+	RunWorkout,
+	planFromProfile,
+	type WorkoutController,
+	type WorkoutPlan,
+	type WorkoutSnapshot
+} from './contexts/riding/application/use-cases/RunWorkout';
+import { workoutProfile } from './contexts/workouts/module';
 import { rideSessionRepository } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
@@ -298,4 +306,39 @@ export async function beginActivity(
 		stop();
 		return err(`Cannot start: ${String(error)}`);
 	}
+}
+
+/**
+ * Resolve a workout into the steps the cockpit runs. Percent targets become watts only with the
+ * FTP the rider confirmed on the start form; without it the plan keeps percentages and no ERG.
+ */
+export async function loadWorkoutPlan(
+	workoutId: string,
+	ftp: number | null
+): Promise<Result<WorkoutPlan>> {
+	try {
+		await application();
+		const profile = await workoutProfile(workoutId, ftp);
+		return profile.ok ? ok(planFromProfile(profile.value, ftp)) : profile;
+	} catch (error) {
+		return err(`Cannot load the workout: ${String(error)}`);
+	}
+}
+
+/**
+ * Run a workout's steps on a started cockpit. Trainer targets go through the cockpit's own
+ * control path, so the same device checks and simulator routing apply as for manual targets.
+ * The caller forwards each recorder tick and stops the controller before save or discard.
+ */
+export function runWorkout(
+	cockpit: Cockpit,
+	plan: WorkoutPlan,
+	notify: (snapshot: WorkoutSnapshot) => void
+): Result<WorkoutController> {
+	return RunWorkout(
+		plan,
+		browserClock,
+		(command) => cockpit.control(command.mode, command.value),
+		notify
+	);
 }

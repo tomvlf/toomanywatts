@@ -21,6 +21,13 @@
 		type StepDirection
 	} from '$lib/contexts/riding/ui/cockpit';
 	import type { Cockpit, LiveReading } from '$lib/activity';
+	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
+	import {
+		MANUAL_RESISTANCE,
+		type RunStep,
+		type WorkoutController,
+		type WorkoutSnapshot
+	} from '$lib/contexts/riding/application/use-cases/RunWorkout';
 	import { application, selectedSport } from '$lib/composition';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
@@ -31,6 +38,23 @@
 	let prescription = $state.raw<CoachDecision['session']>(null);
 	let checkingPlan = $state(false);
 	let planError = $state('');
+	/** The workout whose steps the cockpit runs: an opened workout or the planned session's. */
+	let workoutId = $derived(workoutLink ?? prescription?.workoutId);
+	let workoutName = $state('');
+	let workout = $state.raw<WorkoutController>();
+	let snapshot = $state.raw<WorkoutSnapshot>();
+	let steps = $state.raw<readonly RunStep[]>([]);
+	/** With ERG on the workout drives the trainer; the manual controls return when it is off. */
+	let manual = $derived(!workout || !snapshot?.view.erg);
+	/** Countdown beeps are opt-in; the context is created from the Start tap so it may play. */
+	let beep = $state(false);
+	/** Why a linked workout is not running; the ride still records. */
+	let workoutNotice = $state('');
+	let audio = $state.raw<AudioContext>();
+	function closeAudio() {
+		void audio?.close().catch(() => {});
+		audio = undefined;
+	}
 
 	let sport = $state(defaultSport);
 	let selected = $derived(getSport(sport));
@@ -57,11 +81,14 @@
 	});
 	let disposed = false;
 	$effect(() => {
-		if (!workoutLink) return;
+		const id = workoutId;
+		if (!id) return;
 		void application()
-			.then((app) => app.get(workoutLink))
+			.then((app) => app.get(id))
 			.then((result) => {
-				if (result.ok) sport = sportId(result.value.sport);
+				if (!result.ok || id !== workoutId) return;
+				workoutName = result.value.name;
+				if (workoutLink) sport = sportId(result.value.sport);
 			});
 	});
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
@@ -112,7 +139,9 @@
 	// A pending start can outlive navigation. Also check disposed after acquiring resources.
 	onDestroy(() => {
 		disposed = true;
+		workout?.stop();
 		active?.stop();
+		closeAudio();
 	});
 
 	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
@@ -152,6 +181,15 @@
 		event.preventDefault();
 		if (!selected.ok || busy || (link && (!prescription || planError))) return;
 		error = status = '';
+		// Create audio inside the gesture, before any await, or the browser keeps it suspended.
+		if (beep && workoutId && mode === 'indoor' && !audio) {
+			try {
+				audio = new AudioContext();
+			} catch (cause) {
+				error = `Sound is unavailable here: ${String(cause)}`;
+				return;
+			}
+		}
 		const pace = selected.value.unit === 'pace';
 		const parts = /^(\d+):([0-5]\d)$/.exec(threshold);
 		const value = pace
@@ -179,8 +217,17 @@
 					return;
 				}
 			}
-			const { beginActivity } = await import('$lib/activity');
+			const { beginActivity, loadWorkoutPlan, runWorkout } = await import('$lib/activity');
 			if (disposed) return;
+			// Resolve the workout before any device or GPS work. If it cannot be read, the ride
+			// still records, as it did before steps ran, and the cockpit says the steps are off.
+			// Outdoors there is no trainer to set, so the steps run only indoors.
+			const plan =
+				workoutId && mode === 'indoor'
+					? await loadWorkoutPlan(workoutId, threshold && !pace ? value : null)
+					: undefined;
+			if (disposed) return;
+			workoutNotice = plan && !plan.ok ? `Recording without workout steps: ${plan.error}` : '';
 			const result = await beginActivity(
 				sport,
 				mode,
@@ -190,7 +237,10 @@
 					...(threshold && (pace ? { paceSeconds: value } : { ftp: value })),
 					...(hr !== undefined && { hr })
 				},
-				(next) => (live = next),
+				(next) => {
+					live = next;
+					workout?.tick(next.sample?.cadence ?? null);
+				},
 				(message) => (error = message),
 				// A refused location ends the ride unsaved; the start form shows why and what works.
 				(message) => {
@@ -202,7 +252,19 @@
 			);
 			if (!result.ok) error = result.error;
 			else if (disposed) result.value.stop();
-			else active = result.value;
+			else {
+				active = result.value;
+				if (plan?.ok) {
+					const run = runWorkout(result.value, plan.value, (next) => (snapshot = next));
+					if (!run.ok) workoutNotice = `Recording without workout steps: ${run.error}`;
+					else {
+						steps = plan.value.steps;
+						workout = run.value;
+						// Without watts the workout cannot drive the trainer; the rider sets resistance.
+						if (!run.value.snapshot().view.erg) manualResistance();
+					}
+				}
+			}
 		} catch (reason) {
 			error = `Cannot start: ${String(reason)}`;
 		} finally {
@@ -214,6 +276,7 @@
 		if (!active || busy) return;
 		busy = stopped = true;
 		error = status = '';
+		workout?.stop();
 		try {
 			const saved = await active.save();
 			if (!saved.ok) error = saved.error;
@@ -250,7 +313,15 @@
 		target = next;
 		void apply();
 	}
+	/** Hand the trainer to the rider at the resistance the workout left it on. */
+	function manualResistance() {
+		if (!selected.ok || !selected.value.indoorControl.includes('resistance')) return;
+		command = 'resistance';
+		target = MANUAL_RESISTANCE;
+	}
 	function onkeydown(event: KeyboardEvent) {
+		// A running workout owns the keyboard; its panel maps the keys.
+		if (workout && !stopped) return;
 		if (!active || stopped || busy || mode !== 'indoor' || !command || target === undefined) return;
 		const direction = stepKey(event);
 		if (!direction) return;
@@ -259,6 +330,11 @@
 	}
 	/** Discard releases resources without passing the buffers to the save pipeline. */
 	function discard() {
+		workout?.stop();
+		workout = snapshot = undefined;
+		steps = [];
+		workoutNotice = '';
+		closeAudio();
 		active?.stop();
 		active = undefined;
 		stopped = false;
@@ -312,8 +388,20 @@
 		<a href={resolve('/coach')}>Return to Coach</a>
 	{:else if !active}
 		{#if prescription}
-			<p>Planned session: {prescription.minutes} minutes ({prescription.workoutId}).</p>
-			<p>The recorder tracks your activity but does not run the workout steps.</p>
+			<p>
+				Planned session: {prescription.minutes} minutes ({workoutName || prescription.workoutId}).
+			</p>
+		{/if}
+		{#if workoutId}
+			<p>
+				{workoutName ? `${workoutName}: the` : 'The'} cockpit runs each step and sets the trainer in ERG
+				mode. {pace
+					? ''
+					: 'Enter your FTP below for watt targets; without it, targets stay in % FTP and you set the resistance.'}
+			</p>
+			{#if mode === 'outdoor'}<p>
+					Outdoors the cockpit records the ride without running the steps.
+				</p>{/if}
 		{/if}
 		<form onsubmit={start}>
 			<fieldset disabled={busy}>
@@ -356,6 +444,12 @@
 					</label>
 					<label>Threshold heart rate (bpm)<input type="number" min="1" bind:value={hr} /></label>
 				</div>
+				{#if workoutId && mode === 'indoor'}
+					<label class="check">
+						<input type="checkbox" bind:checked={beep} />
+						Beep 3 seconds before each step change
+					</label>
+				{/if}
 				{#if mode === 'outdoor'}<p>
 						Starting requests location access and stores the track on this device.
 					</p>{/if}
@@ -408,7 +502,22 @@
 				</div>
 				<MapPane path={mapPath} {position} {tiles} label="Live map of the recording" />
 			{/if}
-			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped}
+			{#if workoutNotice}<p class="hint">{workoutNotice}</p>{/if}
+			{#if workout && snapshot && !stopped}
+				<WorkoutPanel
+					controller={workout}
+					{snapshot}
+					{steps}
+					power={live.sample?.power ?? null}
+					unit={descriptor.unit === 'pace' ? 'pace' : 'watts'}
+					{audio}
+					onerg={(on) => {
+						if (on) status = '';
+						else manualResistance();
+					}}
+				/>
+			{/if}
+			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped && manual}
 				<div class="training-fields">
 					<label>
 						Control
@@ -501,6 +610,16 @@
 	}
 	h2 {
 		margin-top: 1.5rem;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 3rem;
+	}
+	.check input {
+		min-height: 1.5rem;
+		min-width: 1.5rem;
 	}
 	/* Workout-time theme (DESIGN.md rule 4): dark-first, AA in sun and in a dark room. */
 	.ride {

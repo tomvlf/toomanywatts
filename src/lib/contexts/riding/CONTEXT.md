@@ -14,8 +14,20 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   `planId` and `plannedSessionId` when explicitly started from a planned
   session; unplanned rides omit both. Identical retries are safe and republish
   the event so local subscribers can recover from an interrupted notification.
+- `RunWorkout` runs a structured workout beside the recorder (indoor only). `planFromProfile`
+  turns the workouts `GetWorkoutProfile` segments into steps; percentages become watts only with
+  the FTP confirmed on the start form, otherwise targets stay in % and ERG is unavailable. The pure
+  `domain/workout-run` engine advances by real clock time, interpolates ramps (an extension holds
+  the end value) and logs each step. Rider controls: pause (the workout clock only; recording
+  continues), skip (refused in a step's last 3 s), back (restart, or previous step within 3 s),
+  +1 min, intensity 75–125% in 1% steps, ERG on/off (off sends resistance 20%). Keys: Space, ←, →,
+  +, ↑/↓, E. `domain/trainer-control` sends ERG on step changes and ramps (≥5 W or every 5 s; any
+  rider change at once), one command in flight, a refusal shown and retried after 3 s. Cadence
+  bailout: under 40 rpm for 3 s → resistance 10% until 60 rpm for 2 s; with no cadence reading it
+  stays off and says so. Countdown beeps are opt-in on the start form. If a linked workout cannot
+  be loaded, the ride still records and says the steps are not running. Step logs are not saved yet.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
-- Use cases (including planned): StartRide SaveSession
+- Use cases (including planned): StartRide SaveSession RunWorkout
 - Ports: ClockPort
 
 ## Do not
