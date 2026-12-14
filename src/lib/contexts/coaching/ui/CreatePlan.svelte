@@ -63,6 +63,9 @@
 	let weeklyMinutes = $state<number | null | undefined>(90);
 	let volumeTier = $state<GeneratePlanInput['volumeTier']>('low');
 	let periodization = $state<GeneratePlanInput['periodization']>('linear');
+	// Until the athlete picks one, run-only plans default to pyramidal: mostly easy running
+	// with a moderate share of threshold work, the most common distribution in distance runners.
+	let periodizationChosen = $state(false);
 	let priority = $state<GeneratePlanInput['goal']['priority']>('B');
 	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
 	let dailySport = $state<Record<number, PlanSport>>(
@@ -81,6 +84,12 @@
 	const chosenSports = $derived(
 		sportOptions.filter((option) => availability.some((day) => day.sport === option.value))
 	);
+	const runOnly = $derived(
+		chosenSports.length > 0 && chosenSports.every((option) => option.value === 'run')
+	);
+	$effect(() => {
+		if (!periodizationChosen) periodization = runOnly ? 'pyramidal' : 'linear';
+	});
 	const sportHistory = $derived(
 		chosenSports.map((option) => ({
 			...option,
@@ -199,7 +208,11 @@
 		</label>
 		<label>
 			Periodization
-			<select name="periodization" bind:value={periodization}>
+			<select
+				name="periodization"
+				bind:value={periodization}
+				onchange={() => (periodizationChosen = true)}
+			>
 				{#each periodizationOptions as option (option.value)}
 					<option value={option.value}>{option.label}</option>
 				{/each}
@@ -249,6 +262,12 @@
 		{/each}
 	</fieldset>
 	<div aria-live="polite">
+		{#if runOnly && !periodizationChosen}
+			<p>
+				Periodization is set to pyramidal for running: mostly easy runs with some threshold work.
+				Choose another to change it.
+			</p>
+		{/if}
 		{#if capacity?.ok}
 			<p>
 				{availableMinutes} minutes available per week.

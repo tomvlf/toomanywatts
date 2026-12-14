@@ -43,7 +43,9 @@ No workout steps or foreign aggregates are stored in a plan.
   choice per day (ride by default), plus explicit
   goal priority (A/B/C), volume tier (low/medium/high) and periodization
   (linear, block, reverse-linear, polarized, pyramidal) choices with
-  conservative defaults. The weekly limit is capped by the selected tier's
+  conservative defaults. Periodization defaults to linear, or to pyramidal
+  when every chosen day is a run (most common in distance runners), and the
+  form says so; an explicit choice is kept. The weekly limit is capped by the selected tier's
   ceiling, and the form states when it falls below the tier's minimum.
   The form's evidence is a no-history placeholder for the first chosen sport:
   composition reads the athlete's current saved history through the public
@@ -330,7 +332,7 @@ No workout steps or foreign aggregates are stored in a plan.
 - Compares requested volume separately with calendar capacity and observed
   recent volume. Missing history stays null. Neither comparison predicts
   performance or determines whether the goal is attainable.
-- Before creating a cycling plan, the form compares the weekly riding limit
+- Before creating a plan, the form compares the weekly training limit
   with the sum of available daily minutes. It states that recent volume is
   unknown. This preview is advisory: it does not promise whole workouts will
   fit or change the planner's limits.

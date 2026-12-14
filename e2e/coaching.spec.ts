@@ -792,6 +792,15 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 		)
 	).toBeVisible();
 	await expect(page.getByText(/Your saved rides/)).toHaveCount(0);
+	await expect(page.getByLabel('Periodization')).toHaveValue('pyramidal');
+	await expect(page.getByText(/Periodization is set to pyramidal for running/)).toBeVisible();
+	await page.getByLabel('Periodization').selectOption('polarized');
+	await page.getByLabel('Tuesday sport').selectOption('ride');
+	await page.getByLabel('Tuesday sport').selectOption('run');
+	// An explicit choice is kept when the day sports change.
+	await expect(page.getByLabel('Periodization')).toHaveValue('polarized');
+	await expect(page.getByText(/Periodization is set to pyramidal/)).toHaveCount(0);
+	await page.getByLabel('Periodization').selectOption('pyramidal');
 
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await expect(page.getByRole('heading', { name: 'Spring half' })).toBeVisible();
