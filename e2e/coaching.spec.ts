@@ -811,3 +811,86 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+async function seedRuns(page: Page, runs: readonly (readonly [string, number, number])[]) {
+	await page.evaluate(async (runs) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		for (const [id, recordedAt, durationMinutes] of runs)
+			recordings.put({
+				id,
+				sport: 'run',
+				loadMethod: 'rTSS',
+				recordedAt,
+				durationMinutes,
+				tss: null
+			});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	}, runs);
+}
+
+test('a recorded planned run is reviewed and recalculates the running plan', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedRuns(
+		page,
+		[
+			[20, 45],
+			[24, 60],
+			[28, 45],
+			[2, 50],
+			[6, 45],
+			[10, 45]
+		].map(([day, minutes]) => [
+			`loop-run-${day}`,
+			Date.UTC(2026, day > 15 ? 10 : 11, day, 7),
+			minutes
+		])
+	);
+	await page.reload();
+
+	await page.getByLabel('Goal name').fill('Run loop');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
+	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	for (const day of ['Saturday', 'Tuesday', 'Thursday']) {
+		await page.getByLabel(day, { exact: true }).fill('60');
+		await page.getByLabel(`${day} sport`).selectOption('run');
+	}
+	await page.getByRole('button', { name: 'Create plan' }).click();
+	await expect(page.getByRole('heading', { name: 'Run loop' })).toBeVisible();
+
+	// Fresh, longer runs change the measured volume the later weeks are built on.
+	await seedRuns(page, [
+		['loop-extra-8', Date.UTC(2026, 11, 8, 7), 60],
+		['loop-extra-11', Date.UTC(2026, 11, 11, 7), 60]
+	]);
+	await page.reload();
+	const today = page.getByRole('region', { name: "Today's recommendation" });
+	await today.getByRole('button', { name: 'Record planned session' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await page.getByRole('button', { name: 'Start session' }).click();
+	const live = page.getByRole('region', { name: /^Live / });
+	await expect(live.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
+	await expect(live).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
+
+	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	// The saved run is matched to today's planned run by sport, then the plan is recalculated.
+	await expect(page.getByText('Run · easy session, completed')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Plan recalculated on' })).toBeVisible();
+	await expect(page.getByText(/Ride · /)).toHaveCount(0);
+});
