@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
+	import { cssColors } from '$lib/ui/css-color';
 	import type { WorkoutDto } from '../application/dto';
 
 	/**
@@ -11,11 +12,12 @@
 	function profile(canvas: HTMLCanvasElement, item: WorkoutDto) {
 		const context = canvas.getContext('2d');
 		if (!context) return;
+		const c = cssColors(canvas, { hard: '--color-series-1', easy: '--color-series-2' });
 		let x = 0;
 		for (const step of item.steps) {
 			if (step.percent === undefined) return;
 			const width = (step.minutes / item.minutes) * 300;
-			context.fillStyle = step.percent >= 80 ? '#154fbf' : '#168976';
+			context.fillStyle = step.percent >= 80 ? c.hard : c.easy;
 			context.fillRect(x, 100 - step.percent, width - 3, step.percent);
 			x += width;
 		}
@@ -55,7 +57,7 @@
 		overflow-wrap: anywhere;
 		gap: 4%;
 		padding: 1.25rem 1%;
-		border-bottom: 1px solid #cad6e6;
+		border-bottom: 1px solid var(--color-border-soft);
 		color: inherit;
 		text-decoration: none;
 		font-size: clamp(1rem, 2.5vw, 1.25rem);
@@ -63,7 +65,7 @@
 	small {
 		display: block;
 		font-weight: 450;
-		color: #435977;
+		color: var(--color-muted);
 	}
 	canvas {
 		width: 100%;

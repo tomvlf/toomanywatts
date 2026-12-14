@@ -71,13 +71,13 @@
 	svg {
 		display: block;
 		width: 100%;
-		border: 1px solid #cad6e6;
+		border: 1px solid var(--color-border-soft);
 		border-radius: 4px;
 	}
 	figcaption {
 		margin-top: 0.15rem;
 		font-size: 0.85rem;
-		color: #435977;
+		color: var(--color-muted);
 		font-variant-numeric: tabular-nums;
 	}
 </style>

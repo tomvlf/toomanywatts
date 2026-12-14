@@ -204,7 +204,7 @@
 
 <style>
 	.intro {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.toolbar {
 		display: flex;
@@ -231,7 +231,7 @@
 		border-radius: 1rem 1rem 0 0;
 	}
 	.drawer::backdrop {
-		background: rgb(27 42 65 / 0.45);
+		background: var(--color-shadow);
 	}
 	.filters {
 		display: grid;
@@ -264,7 +264,7 @@
 		font: inherit;
 	}
 	.count {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	ul {
 		list-style: none;
@@ -272,7 +272,7 @@
 		padding: 0;
 	}
 	li {
-		border-bottom: 1px solid #cad6e6;
+		border-bottom: 1px solid var(--color-border-soft);
 	}
 	.row {
 		display: grid;
@@ -288,7 +288,7 @@
 		text-decoration: underline;
 	}
 	.row:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: -3px;
 	}
 	.details {
@@ -296,7 +296,7 @@
 		gap: 0.2rem;
 	}
 	small {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.badges {
 		display: flex;
@@ -307,32 +307,32 @@
 	.difficulty {
 		min-width: 5.5rem;
 		padding: 0.1rem 0.5rem;
-		border: 2px solid #168976;
+		border: 2px solid var(--color-ok);
 		border-radius: 999px;
 		text-align: center;
 		font-size: 0.9rem;
 		font-weight: 650;
-		color: #0d5c4f;
+		color: var(--color-ok-strong);
 	}
 	.difficulty[data-difficulty='moderate'] {
-		border-color: #154fbf;
-		background: linear-gradient(90deg, #dbe6fb 50%, white 50%);
-		color: #0f3b8f;
+		border-color: var(--action);
+		background: linear-gradient(90deg, var(--color-action-soft) 50%, var(--color-surface) 50%);
+		color: var(--color-action-strong);
 	}
 	.difficulty[data-difficulty='hard'] {
-		border-color: #154fbf;
-		background: #154fbf;
-		color: white;
+		border-color: var(--action);
+		background: var(--action);
+		color: var(--color-on-action);
 	}
 	.difficulty[data-difficulty='unknown'] {
-		border-color: #8a9bb3;
-		color: #435977;
+		border-color: var(--color-control-border-soft);
+		color: var(--color-muted);
 	}
 	.tss {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.tss strong {
-		color: #1b2a41;
+		color: var(--color-text-strong);
 		font-size: 1.15rem;
 	}
 	.tile {
@@ -343,16 +343,16 @@
 		place-items: center;
 		min-height: 3rem;
 		padding: 0 0.5rem;
-		border: 1px solid #cad6e6;
+		border: 1px solid var(--color-border-soft);
 		border-radius: 4px;
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.8rem;
 		text-align: center;
 	}
 	.offline {
 		padding: 0.75rem 1rem;
-		border-inline-start: 4px solid #b35c00;
-		background: #fff6ea;
+		border-inline-start: 4px solid var(--color-warn);
+		background: var(--color-warn-soft);
 	}
 	.empty {
 		padding: 1rem 0;

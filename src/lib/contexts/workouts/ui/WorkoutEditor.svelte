@@ -139,7 +139,7 @@
 	}
 	fieldset fieldset {
 		margin-top: 1.5rem;
-		border-top: 1px solid #cad6e6;
+		border-top: 1px solid var(--color-border-soft);
 		padding-top: 0.5rem;
 	}
 	legend {
@@ -160,8 +160,8 @@
 		font: inherit;
 		padding: 0.6rem 0.9rem;
 		border-radius: 0.45rem;
-		border: 1px solid #637392;
-		background: white;
+		border: 1px solid var(--color-control-border);
+		background: var(--color-surface);
 		color: inherit;
 	}
 	input,

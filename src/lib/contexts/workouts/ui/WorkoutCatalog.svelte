@@ -141,7 +141,7 @@
 	.intro,
 	.count,
 	small {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.filters {
 		display: flex;
@@ -169,7 +169,7 @@
 		gap: 1rem;
 		align-items: center;
 		padding: 0.9rem 0.25rem;
-		border-bottom: 1px solid #cad6e6;
+		border-bottom: 1px solid var(--color-border-soft);
 		color: inherit;
 		text-decoration: none;
 		overflow-wrap: anywhere;
@@ -191,40 +191,40 @@
 	.difficulty {
 		min-width: 5.5rem;
 		padding: 0.2rem 0.5rem;
-		border: 2px solid #168976;
+		border: 2px solid var(--color-ok);
 		border-radius: 999px;
 		text-align: center;
 		font-size: 0.9rem;
 		font-weight: 650;
-		color: #0d5c4f;
+		color: var(--color-ok-strong);
 	}
 	.difficulty[data-difficulty='moderate'] {
-		border-color: #154fbf;
-		background: linear-gradient(90deg, #dbe6fb 50%, white 50%);
-		color: #0f3b8f;
+		border-color: var(--action);
+		background: linear-gradient(90deg, var(--color-action-soft) 50%, var(--color-surface) 50%);
+		color: var(--color-action-strong);
 	}
 	.difficulty[data-difficulty='hard'] {
-		border-color: #154fbf;
-		background: #154fbf;
-		color: white;
+		border-color: var(--action);
+		background: var(--action);
+		color: var(--color-on-action);
 	}
 	.difficulty[data-difficulty='unknown'] {
-		border-color: #8a9bb3;
-		color: #435977;
+		border-color: var(--color-control-border-soft);
+		color: var(--color-muted);
 	}
 	.tss {
 		min-width: 4.5rem;
 		text-align: end;
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.tss strong {
-		color: #1b2a41;
+		color: var(--color-text-strong);
 		font-size: 1.15rem;
 	}
 	.offline {
 		padding: 0.75rem 1rem;
-		border-inline-start: 4px solid #b35c00;
-		background: #fff6ea;
+		border-inline-start: 4px solid var(--color-warn);
+		background: var(--color-warn-soft);
 	}
 	.empty {
 		padding: 1rem 0;

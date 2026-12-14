@@ -37,10 +37,6 @@ export const zoneLabels: readonly (readonly [Zone, string])[] = [
 	[7, 'Z7 max']
 ];
 
-/** The prescribed target line, kept dark for AA contrast over the zone bands. */
-export const targetLineColor = '#12395e';
-/** The measured (live) overlay line, kept distinct from the target and AA on light fills. */
-export const actualLineColor = '#8a4d00';
 /** Fill for prescribed time without a zone (paces, heart rates). */
 export const unzonedFill = '#526276';
 /** Fill for prescribed time without a target: real duration, honestly flat. */

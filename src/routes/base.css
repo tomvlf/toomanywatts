@@ -43,6 +43,17 @@
 	--color-heat-ink-low: #102952;
 	--color-heat-ink-mid: #0a1a33;
 	--color-heat-ink-high: #ffffff;
+	--color-surface-raised: #f8fafc;
+	--color-shadow-soft: rgb(16 41 82 / 0.055);
+	--color-action-soft: #dbe6fb;
+	--color-action-strong: #0f3b8f;
+	--color-warn: #b35c00;
+	--color-warn-soft: #fff6ea;
+	/* Workout profile chart lines, AA over the zone bands. */
+	--color-target-line: #12395e;
+	--color-actual-line: #8a4d00;
+	--color-highlight: #328aff;
+	--color-highlight-soft: rgb(50 138 255 / 0.35);
 	/* Ride cockpit (DESIGN.md rule 4): dark in every scheme, AA in sun and in a dark room. */
 	--color-ride-bg: #0e1726;
 	--color-ride-text: #eef3fa;

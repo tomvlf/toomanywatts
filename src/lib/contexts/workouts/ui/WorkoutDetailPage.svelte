@@ -419,7 +419,7 @@
 	}
 	.eyebrow {
 		margin: 0 0 0.35rem;
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.78rem;
 		font-weight: 800;
 		letter-spacing: 0.08em;
@@ -438,14 +438,14 @@
 		gap: 1.25rem;
 		align-items: center;
 		padding: clamp(1.25rem, 3vw, 2rem);
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		border-radius: 1.1rem;
-		background: white;
-		box-shadow: 0 12px 34px rgb(16 41 82 / 0.055);
+		background: var(--color-surface);
+		box-shadow: 0 12px 34px var(--color-shadow-soft);
 	}
 	.category {
 		margin: 0 0 0.25rem;
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.78rem;
 		font-weight: 800;
 		letter-spacing: 0.08em;
@@ -459,26 +459,26 @@
 	}
 	.status {
 		margin: 0.75rem 0 0;
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.metrics {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		margin: 0;
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		border-radius: 0.75rem;
-		background: #f8fafc;
+		background: var(--color-surface-raised);
 	}
 	.metrics div {
 		min-width: 0;
 		padding: 0.75rem;
-		border-right: 1px solid #d6e0eb;
+		border-right: 1px solid var(--color-border);
 	}
 	.metrics div:last-child {
 		border-right: 0;
 	}
 	dt {
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.68rem;
 		font-weight: 800;
 		letter-spacing: 0.06em;
@@ -502,29 +502,29 @@
 		justify-content: center;
 		min-height: 48px;
 		padding: 0.65rem 1rem;
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		border-radius: 0.65rem;
 		font: inherit;
 		font-weight: 760;
 		text-decoration: none;
 	}
 	.actions .primary {
-		border-color: #154fbf;
-		background: #154fbf;
-		color: white;
+		border-color: var(--action);
+		background: var(--action);
+		color: var(--color-on-action);
 	}
 	.actions .secondary {
-		background: white;
-		color: #102952;
+		background: var(--color-surface);
+		color: var(--color-text);
 	}
 	.profile-panel,
 	.notes,
 	.structure {
 		margin-top: 1rem;
 		padding: clamp(1rem, 2.5vw, 1.5rem);
-		border: 1px solid #d6e0eb;
+		border: 1px solid var(--color-border);
 		border-radius: 1.1rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.section-head {
 		display: flex;
@@ -537,7 +537,7 @@
 		font-size: 1.25rem;
 	}
 	.section-head > span {
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.82rem;
 	}
 	.detail-grid {
@@ -553,7 +553,7 @@
 	}
 	.workout-notes {
 		margin: 1rem 0 0;
-		color: #435977;
+		color: var(--color-muted);
 		line-height: 1.65;
 	}
 	.structure ol {
@@ -570,12 +570,12 @@
 		align-items: center;
 		min-height: 52px;
 		padding: 0.45rem 0.6rem;
-		border: 1px solid #e1e8ee;
+		border: 1px solid var(--color-border);
 		border-radius: 0.65rem;
-		background: #f9fbfc;
+		background: var(--color-surface-raised);
 	}
 	.block-number {
-		color: #73849a;
+		color: var(--color-muted);
 		font-size: 0.68rem;
 		font-variant-numeric: tabular-nums;
 	}
@@ -594,7 +594,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.structure li div span {
-		color: #435977;
+		color: var(--color-muted);
 		font-size: 0.75rem;
 	}
 	@media (max-width: 1100px) {
@@ -620,7 +620,7 @@
 			border-right: 0;
 		}
 		.metrics div:nth-child(-n + 2) {
-			border-bottom: 1px solid #d6e0eb;
+			border-bottom: 1px solid var(--color-border);
 		}
 		.actions {
 			grid-column: auto;

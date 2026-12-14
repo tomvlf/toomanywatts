@@ -13,17 +13,24 @@ const migrated = [
 	'src/lib/contexts/coaching/ui',
 	'src/lib/contexts/riding/ui',
 	'src/lib/contexts/ai-chat/ui',
+	'src/lib/contexts/workouts/ui',
 	'src/routes/coach',
 	'src/routes/player',
-	'src/routes/chat'
+	'src/routes/chat',
+	'src/routes/workouts',
+	'src/routes/workout',
+	'src/routes/library',
+	'src/routes/editor'
 ];
 
 /**
  * Data scales keep fixed colors because the color is the data: climb grade and category
- * colors, the perceptual heatmap ramp, and the climb profile drawn on a fixed dark panel.
+ * colors, the perceptual heatmap ramp, training-zone hues, and the climb profile drawn on a
+ * fixed dark panel.
  */
 const dataScales: Record<string, RegExp> = {
 	'src/lib/contexts/analysis/ui/climbs/palette.ts': /./,
+	'src/lib/contexts/workouts/ui/viz/palette.ts': /./,
 	'src/lib/contexts/analysis/ui/heatmap/HeatmapMap.svelte': /^\s*[\d.]+: '#[0-9a-f]{6}',?$/i,
 	'src/lib/contexts/analysis/ui/climbs/ClimbProfile.svelte': /const DARK = /
 };

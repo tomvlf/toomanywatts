@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
 	import type { ActualSeries, ChartVisibility } from './viz/chart-config';
 	import { cursorHover } from './viz/chart-config';
@@ -41,8 +42,22 @@
 		return cursorHover(profile, t);
 	}
 
+	const tokens = {
+		surface: '--color-surface',
+		ink: '--color-chart-ink',
+		target: '--color-target-line',
+		actual: '--color-actual-line',
+		cursor: '--color-text',
+		highlight: '--color-highlight',
+		highlightSoft: '--color-highlight-soft'
+	} as const;
+	/** Resolved on first draw and on scheme change, never per hover or live sample. */
+	let palette: Record<keyof typeof tokens, string> | undefined;
+	const colors = () => (palette ??= cssColors(document.documentElement, tokens));
+
 	function draw() {
 		if (!canvas) return;
+		const c = colors();
 		const rect = canvas.getBoundingClientRect();
 		const width = Math.max(280, rect.width);
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -64,9 +79,9 @@
 		const x = (seconds: number) => left + (seconds / end) * plotWidth;
 		const y = (value: number) => top + ((topValue - value) / span) * plotHeight;
 
-		context.fillStyle = '#ffffff';
+		context.fillStyle = c.surface;
 		context.fillRect(left, top, plotWidth, plotHeight);
-		context.fillStyle = '#53687a';
+		context.fillStyle = c.ink;
 		context.font = '12px system-ui, sans-serif';
 		context.lineWidth = 1;
 		for (let column = 0; column <= 6; column++) {
@@ -131,7 +146,7 @@
 					else context.lineTo(xx, yy);
 					started = true;
 				}
-				context.strokeStyle = '#12395e';
+				context.strokeStyle = c.target;
 				context.lineWidth = 2.5;
 				context.stroke();
 			}
@@ -152,7 +167,7 @@
 				else context.lineTo(xx, yy);
 				started = true;
 			}
-			context.strokeStyle = '#8a4d00';
+			context.strokeStyle = c.actual;
 			context.lineWidth = 2;
 			context.stroke();
 		}
@@ -162,7 +177,7 @@
 			context.beginPath();
 			context.moveTo(xx, top);
 			context.lineTo(xx, top + plotHeight);
-			context.strokeStyle = '#102952';
+			context.strokeStyle = c.cursor;
 			context.setLineDash([4, 4]);
 			context.stroke();
 			context.setLineDash([]);
@@ -174,6 +189,7 @@
 		if (!cadenceCanvas) return;
 		const segments = profile.segments.filter((segment) => segment.cadence != null);
 		if (!segments.length) return;
+		const c = colors();
 		const rect = cadenceCanvas.getBoundingClientRect();
 		const width = Math.max(280, rect.width);
 		const chartHeight = 120;
@@ -211,7 +227,7 @@
 		context.lineTo(x(profile.seconds), top + plotHeight);
 		context.lineTo(left, top + plotHeight);
 		context.closePath();
-		context.fillStyle = 'rgba(50, 138, 255, 0.35)';
+		context.fillStyle = c.highlightSoft;
 		context.fill();
 		context.beginPath();
 		cursor = 0;
@@ -224,11 +240,11 @@
 			context.lineTo(x1, yy);
 			cursor++;
 		}
-		context.strokeStyle = '#328AFF';
+		context.strokeStyle = c.highlight;
 		context.lineWidth = 2;
 		context.stroke();
 
-		context.fillStyle = '#53687a';
+		context.fillStyle = c.ink;
 		context.font = '11px system-ui, sans-serif';
 		for (let index = 0; index <= 4; index++) {
 			const seconds = (index / 4) * profile.seconds;
@@ -265,11 +281,19 @@
 	onMount(() => {
 		draw();
 		drawCadence();
-		if (typeof ResizeObserver === 'undefined') return;
+		const stopScheme = onColorSchemeChange(() => {
+			palette = undefined;
+			draw();
+			drawCadence();
+		});
+		if (typeof ResizeObserver === 'undefined') return stopScheme;
 		const observer = new ResizeObserver(draw);
 		observer.observe(canvas);
 		if (cadenceCanvas) observer.observe(cadenceCanvas);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			stopScheme();
+		};
 	});
 	$effect(() => {
 		void profile;
@@ -353,7 +377,7 @@
 	.cadence-chart {
 		margin-top: 0.75rem;
 		padding-top: 0.75rem;
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 	}
 	.cadence-head {
 		display: flex;
@@ -364,14 +388,14 @@
 	}
 	.cadence-head > span:last-child {
 		margin-left: auto;
-		color: #435977;
+		color: var(--color-muted);
 		font-variant-numeric: tabular-nums;
 	}
 	.cadence-dot {
 		width: 0.55rem;
 		height: 0.55rem;
 		border-radius: 50%;
-		background: #328aff;
+		background: var(--color-highlight);
 	}
 	.cadence-canvas {
 		display: block;
