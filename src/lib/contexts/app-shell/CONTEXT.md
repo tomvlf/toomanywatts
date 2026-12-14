@@ -35,7 +35,7 @@ Settings page: one route, grouped by what the athlete is trying to do, in this o
 (dated thresholds, which load, zones and the coach read), Devices and permissions (pairing plus
 an honest granted, denied, ask-each-time or unsupported state for Bluetooth and location, read
 without prompting), AI assistant (provider state and what a key would send), Activities (import
-and the analysis queue), Data & privacy (local-only note, storage, backups, snapshots, map
+and the analysis queue), Data & privacy (local-only note, storage, backups, the climbs CSV export, snapshots, map
 tiles), App (color scheme, installed, offline-ready and update state) and, last and apart, a Danger zone that
 holds erase. Every section is a card on one page with a jump list, so nothing sits more than one
 level deep and no section is hidden behind a tab. Each embedded control keeps its own save and

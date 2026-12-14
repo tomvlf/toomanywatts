@@ -31,6 +31,7 @@
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
+	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
 	import type {
 		EstimatedPaceInput,
 		ThresholdEntryInput
@@ -161,6 +162,7 @@
 				importBackup={importBackup()}
 				onRestored={() => restoreRevision++}
 			/>
+			<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
 			{#key restoreRevision}
 				<SnapshotsSettings
 					createSnapshot={createSnapshot(bus)}

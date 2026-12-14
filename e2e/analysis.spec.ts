@@ -206,25 +206,30 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 	]);
 	await page.reload();
 
-	const row = page.locator('tbody tr');
-	await expect(row).toHaveCount(1);
-	await expect(row).toContainText('0.3 km');
-	await expect(row).toContainText('5.3 km');
-	await expect(row).toContainText('4940 m');
-	await expect(row).toContainText('296 m');
-	await expect(row).toContainText('6.0%');
-	await expect(row).toContainText('1.8');
-	await expect(row).toContainText('Cat 3');
+	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	await expect(rows).toHaveCount(1);
+	await expect(rows.getByRole('cell')).toHaveText([
+		'Climb 1',
+		'Cat 3',
+		'4940 m',
+		'296 m',
+		'6.0%',
+		'1',
+		'--'
+	]);
 	// The stats strip leads the page with the same climb's totals.
-	await expect(page.getByLabel('Climbs on this track')).toContainText(/Climbs\s*1/);
-	await expect(page.getByLabel('Climbs on this track')).toContainText(/Total rise\s*296 m/);
-	await expect(page.getByLabel('Climbs on this track')).toContainText(/Longest\s*4\.9 km/);
-	await expect(page.getByLabel('Climbs on this track')).toContainText(/Hardest\s*Cat 3/);
-	await expect(page.locator('[data-climb]')).toHaveCount(1);
-	await expect(page.locator('.tmw-climb-cat3')).toHaveCount(1);
+	const overview = page.getByLabel('Detected climbs overview');
+	await expect(overview).toContainText(/Climbs\s*1/);
+	await expect(overview).toContainText(/Total gain\s*296 m/);
+	await expect(overview).toContainText(/Longest\s*4\.9 km/);
+	await expect(overview).toContainText(/Hardest category\s*Cat 3/);
+	await expect(page.locator('.tmw-climb-marker')).toHaveCount(1);
+	// The detail page carries the rest of the known answer.
+	await rows.getByRole('link', { name: 'Climb 1' }).click();
+	await expect(page.getByLabel('Climb summary')).toContainText(/FIETS\s*1\.8/);
 });
 
-test('riding the same road twice counts segment rides and exports the climbs as CSV', async ({
+test('riding the same climb twice counts both rides and Settings exports the climbs as CSV', async ({
 	page
 }) => {
 	// Headless Chromium exposes the File System Access API but has no real picker, so the
@@ -246,15 +251,21 @@ test('riding the same road twice counts segment rides and exports the climbs as 
 	]);
 	await page.reload();
 
-	const segment = page.locator('.segment');
-	await expect(segment).toContainText('5.6 km');
-	await expect(segment).toContainText('Ridden 2 times');
-	await expect(segment).toContainText('Best 9:20 min');
-	await segment.click();
-	await expect(page.getByText('Best times')).toBeVisible();
-	// Both rides completed the segment at the same speed, so both appear in the ledger.
-	await expect(page.getByText(/9:20 min on/)).toHaveCount(2);
+	// Each ride's climb row counts both rides and shows the shared best time.
+	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	await expect(rows).toHaveCount(2);
+	for (const row of await rows.all())
+		await expect(row.getByRole('cell')).toHaveText([
+			'Climb 1',
+			'Cat 3',
+			'4940 m',
+			'296 m',
+			'6.0%',
+			'2',
+			'9:20 min'
+		]);
 
+	await page.goto('/settings');
 	const downloaded = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export all climbs as CSV' }).click();
 	const download = await downloaded;
@@ -262,6 +273,7 @@ test('riding the same road twice counts segment rides and exports the climbs as 
 	const csv = await readFile(await download.path(), 'utf-8');
 	expect(csv.startsWith('id,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
+	await expect(page.getByText('Climbs exported as climbs.csv.')).toBeVisible();
 });
 
 /**
