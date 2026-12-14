@@ -5,7 +5,6 @@ import type { ThresholdEntry } from '../../domain/thresholds';
 import { memoryReader } from '$lib/shared-kernel/types';
 import type { Recording } from '../../domain/model';
 import {
-	readFtpSuggestions,
 	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
@@ -50,40 +49,6 @@ it('reports unreadable storage instead of returning an empty history', async () 
 	vi.spyOn(broken, 'list').mockRejectedValue(new Error('blocked'));
 	expect(await readThresholdHistory(broken)('ride')).toMatchObject({ ok: false });
 	expect(await readThresholdsInEffect(broken)('ride', 0)).toMatchObject({ ok: false });
-});
-
-it('suggests FTP entries before the first typed FTP from stored 20-minute bests only', async () => {
-	const twenty = (value: number) => ({
-		tss: null,
-		loadMethod: 'none' as const,
-		powerCurve: [{ seconds: 1200, value }]
-	});
-	const recordings = memoryReader<Recording>([
-		{ id: 'a', sport: 'ride', recordedAt: day('2025-11-10'), performance: twenty(250) },
-		{
-			id: 'sim',
-			sport: 'ride',
-			simulated: true,
-			recordedAt: day('2025-11-11'),
-			performance: twenty(400)
-		},
-		{ id: 'run', sport: 'run', recordedAt: day('2025-11-12'), performance: twenty(400) },
-		{ id: 'undated', sport: 'ride', performance: twenty(400) },
-		{ id: 'later', sport: 'ride', recordedAt: day('2026-02-10'), performance: twenty(400) }
-	]);
-	expect(await readFtpSuggestions(recordings, repo)('ride')).toEqual({
-		ok: true,
-		value: [
-			{
-				effectiveFrom: day('2025-11-01'),
-				ftp: 238,
-				basis: { recordingId: 'a', at: day('2025-11-10'), watts: 250 }
-			}
-		]
-	});
-	const failing = { list: vi.fn().mockRejectedValue(new Error('blocked')), get: vi.fn() };
-	const result = await readFtpSuggestions(failing, repo)('ride');
-	expect(result.ok).toBe(false);
 });
 
 it('estimates threshold pace from runs only and lists recent 30-minute test candidates', async () => {

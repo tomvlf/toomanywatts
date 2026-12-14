@@ -48,7 +48,8 @@ it('replays the scripted Strava archive and file outcomes', async () => {
 			startedAt: 0,
 			endedAt: 0,
 			samples: [],
-			segments: []
+			segments: [],
+			twentyMinuteWatts: null
 		}
 	};
 	const importer = fakeStravaImporter({ archive: ok([entry]), file: err('Invalid FIT.') });

@@ -43,6 +43,7 @@ describe('imported activity normalization', () => {
 				{ at: start + 3000, power: 200, speedMps: 8, grade: null, hr: 130, cadence: 90 },
 				{ at: start + 4000, power: 200, speedMps: null, grade: null, hr: 130, cadence: 90 }
 			],
+			twentyMinuteWatts: null,
 			segments: [
 				{
 					points: [
@@ -124,6 +125,7 @@ describe('imported activity normalization', () => {
 			startedAt: start,
 			endedAt: start + 3000,
 			samples: [],
+			twentyMinuteWatts: null,
 			segments: [
 				{
 					points: [
@@ -212,4 +214,24 @@ describe('imported activity normalization', () => {
 			reason: 'The GPX file has no track points.'
 		});
 	});
+});
+
+it('carries the 20-minute best power, and none when no whole 1 Hz span is long enough', () => {
+	const sample = (i: number, power: number | null) => ({
+		at: start + i * 1000,
+		power,
+		hr: null,
+		cadence: null,
+		speed: null,
+		lat: null,
+		lng: null,
+		alt: null
+	});
+	const steady = Array.from({ length: 1260 }, (_, i) => sample(i, i < 60 ? 100 : 250));
+	const entry = importedFromFit('a.fit', 'ride', { startedAt: start, samples: steady });
+	expect(entry.ok && entry.activity.twentyMinuteWatts).toBe(250);
+	// Smart recording: two-second steps never form a 1 Hz span.
+	const sparse = Array.from({ length: 1300 }, (_, i) => ({ ...sample(i * 2, 250) }));
+	const none = importedFromFit('b.fit', 'ride', { startedAt: start, samples: sparse });
+	expect(none.ok && none.activity.twentyMinuteWatts).toBeNull();
 });

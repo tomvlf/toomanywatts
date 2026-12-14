@@ -34,6 +34,7 @@ const activity = (overrides: Partial<ImportedActivity> = {}): ImportedActivity =
 			]
 		}
 	],
+	twentyMinuteWatts: null,
 	...overrides
 });
 
@@ -356,4 +357,31 @@ it('retries a refused activity from a failed batch later in the archive', async 
 	// The first copy was not stored, so the second is imported instead of called a duplicate.
 	expect(result.ok && result.value).toMatchObject({ imported: 1, duplicates: 0, failed: 1 });
 	expect(store.saved).toHaveLength(1);
+});
+
+it('reports every stored activity with its 20-minute best on ImportFinished', async () => {
+	const bus = new EventBus();
+	const finished: unknown[] = [];
+	bus.on('ImportFinished', ({ efforts }) => finished.push(efforts));
+	const ids = ['track-a', 'recording-a', 'track-b', 'recording-b', 'recording-c'];
+	const run = ImportStravaArchive({
+		importer: fakeStravaImporter({
+			archive: ok([
+				ready(activity({ twentyMinuteWatts: 251.5 })),
+				ready(activity({ startedAt: start + 1, twentyMinuteWatts: null })),
+				// A duplicate is not stored, so its effort is not reported again.
+				ready(activity({ twentyMinuteWatts: 300 }))
+			])
+		}),
+		store: memoryImportedActivityStore([]),
+		bus,
+		newId: () => ids.shift()!
+	});
+	expect((await run({ source: { zip: new Uint8Array() } })).ok).toBe(true);
+	expect(finished).toEqual([
+		[
+			{ recordingId: 'recording-a', sport: 'ride', startedAt: start, twentyMinuteWatts: 251.5 },
+			{ recordingId: 'recording-b', sport: 'ride', startedAt: start + 1, twentyMinuteWatts: null }
+		]
+	]);
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
 declare module '$lib/shared-kernel/events' {
 	interface EventMap {
 		TrackStarted: { id: ID };
@@ -27,6 +28,16 @@ declare module '$lib/shared-kernel/events' {
 			duplicates: number;
 			skipped: number;
 			failed: number;
+			/**
+			 * Every stored activity with its 20-minute best (null without one), so
+			 * thresholds can be estimated before the analysis queue resumes.
+			 */
+			efforts: readonly {
+				recordingId: ID;
+				sport: SportId;
+				startedAt: number;
+				twentyMinuteWatts: number | null;
+			}[];
 		};
 	}
 }

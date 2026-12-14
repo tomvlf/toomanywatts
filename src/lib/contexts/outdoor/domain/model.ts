@@ -84,6 +84,11 @@ export type ImportedActivity = Readonly<{
 	samples: readonly ImportedSample[];
 	/** GPS segments; empty when the file carried no positions. */
 	segments: readonly TrackSegment[];
+	/**
+	 * Best 20-minute mean power over whole 1 Hz spans, like the stored power curve; null
+	 * without such a span. Lets thresholds be estimated before the analysis runs.
+	 */
+	twentyMinuteWatts: number | null;
 }>;
 /** One decoded archive entry: a ready activity, or why it is skipped or failed. */
 export type ImportEntry =

@@ -245,7 +245,8 @@
 			<p class="note">
 				{#if totals.tssMissing}{totals.tssMissing} without load.{/if}
 				{#if gaps['no-threshold']}
-					{gaps['no-threshold']} with no FTP or threshold on their date:
+					{gaps['no-threshold']} with no FTP or threshold on their date. FTP is estimated from your rides'
+					best 20-minute power once analysis finishes; for anything earlier,
 					<a href={resolve('/settings#athlete')}>add an earlier threshold in Settings</a>.
 				{/if}
 				{#if gaps['no-samples']}

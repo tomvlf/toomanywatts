@@ -23,11 +23,7 @@ export type {
 } from './use-cases/jobs/RecalculateAnalysis';
 export { ANALYSIS_VERSION } from '../domain/jobs';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
-export type {
-	EstimatedFtpInput,
-	EstimatedFtpOutcome
-} from './use-cases/thresholds/RecordEstimatedFtpHistory';
-export type { FtpSuggestion } from '../domain/ftp-estimate';
+export type { FtpEstimateOutcome, KnownEffort } from './use-cases/thresholds/EstimateFtp';
 export type {
 	EstimatedPaceInput,
 	EstimatedPaceOutcome

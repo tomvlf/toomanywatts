@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { SportId } from '$lib/shared-kernel/sports';
+import { bestMeanPower } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
 
 /** One decoded FIT record; missing measurements stay null. */
@@ -33,6 +34,13 @@ export interface GpxImportPoint {
 export interface GpxImportInput {
 	segments: readonly (readonly GpxImportPoint[])[];
 }
+
+/** The 20-minute best of the samples, by the same rules as the analysis power curve. */
+const twentyMinutes = (samples: readonly ImportedSample[]) =>
+	bestMeanPower(
+		samples.map(({ at, power }) => ({ at, value: power })),
+		1200
+	);
 
 /** A sample without a position ends the open GPS segment; the path keeps its gap. */
 function importedFromSamples(
@@ -74,7 +82,15 @@ function importedFromSamples(
 	if (points.length) segments.push({ points });
 	return {
 		ok: true,
-		activity: { filename, sport, startedAt, endedAt, samples: imported, segments }
+		activity: {
+			filename,
+			sport,
+			startedAt,
+			endedAt,
+			samples: imported,
+			segments,
+			twentyMinuteWatts: twentyMinutes(imported)
+		}
 	};
 }
 
@@ -165,7 +181,8 @@ export function importedFromGpx(
 			startedAt: startedAt!,
 			endedAt,
 			samples: measured ? samples : [],
-			segments
+			segments,
+			twentyMinuteWatts: measured ? twentyMinutes(samples) : null
 		}
 	};
 }

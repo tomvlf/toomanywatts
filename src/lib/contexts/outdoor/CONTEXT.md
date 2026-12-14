@@ -26,7 +26,10 @@ skip/failure, GPS segments split at position gaps, GPX points without timestamps
 than invent times, and single files default to ride like legacy records. GPX extension
 readings (heart rate, cadence, power; namespace-agnostic, e.g. Garmin TrackPointExtension and
 bare `power`) become samples when a file measured any of them, with null speed and grade and
-one sample per strictly increasing second; a GPX route import keeps positions only. Strava localizes the
+one sample per strictly increasing second; a GPX route import keeps positions only. Each
+imported activity carries its 20-minute best power (whole 1 Hz spans only, like the power
+curve; null without one), and ImportFinished lists every stored activity with it, so
+analysis can estimate thresholds before its queue resumes. Strava localizes the
 archive by athlete locale, so the manifest resolves structurally: known header aliases first,
 then language-independent value shapes and the wide GDPR generation's fixed column order;
 localized type labels map through an alias table, and the machine activity file's own sport

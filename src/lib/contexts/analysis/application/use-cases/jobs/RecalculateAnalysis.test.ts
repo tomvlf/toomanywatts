@@ -31,15 +31,16 @@ function setup() {
 	const segments = memorySegmentRepository([{ id: 's1', points: [], lengthM: 300, rides: [] }]);
 	const heatmap = memoryHeatmapRepository();
 	const clearHeatmap = vi.spyOn(heatmap, 'clear');
-	const recalculate = RecalculateAnalysis({ queue, segments, heatmap });
-	return { jobs, segments, clearHeatmap, recalculate };
+	const estimateFtp = vi.fn(async () => ok(3));
+	const recalculate = RecalculateAnalysis({ queue, segments, heatmap, estimateFtp });
+	return { jobs, segments, clearHeatmap, recalculate, estimateFtp };
 }
 
 it('requeues load only, keeping the segment ledger and the heatmap', async () => {
 	const { jobs, segments, clearHeatmap, recalculate } = setup();
-	expect(await recalculate({ performance: true, terrain: false, heatmap: false })).toEqual(
-		ok({ performance: 2, terrain: 0, heatmap: false })
-	);
+	expect(
+		await recalculate({ ftp: false, performance: true, terrain: false, heatmap: false })
+	).toEqual(ok({ ftpChanged: 0, performance: 2, terrain: 0, heatmap: false }));
 	expect(
 		jobs
 			.rows()
@@ -52,8 +53,8 @@ it('requeues load only, keeping the segment ledger and the heatmap', async () =>
 
 it('rebuilds terrain from an empty ledger and drops the heatmap cache', async () => {
 	const { jobs, segments, clearHeatmap, recalculate } = setup();
-	expect(await recalculate({ performance: true, terrain: true, heatmap: true })).toEqual(
-		ok({ performance: 2, terrain: 1, heatmap: true })
+	expect(await recalculate({ ftp: true, performance: true, terrain: true, heatmap: true })).toEqual(
+		ok({ ftpChanged: 3, performance: 2, terrain: 1, heatmap: true })
 	);
 	expect(jobs.rows().every((job) => job.state === 'pending')).toBe(true);
 	expect(segments.rows()).toEqual([]);
@@ -62,14 +63,27 @@ it('rebuilds terrain from an empty ledger and drops the heatmap cache', async ()
 
 it('asks for a choice and reports a ledger that cannot be cleared without requeueing', async () => {
 	const { jobs, segments, recalculate } = setup();
-	expect(await recalculate({ performance: false, terrain: false, heatmap: false })).toEqual({
+	expect(
+		await recalculate({ ftp: false, performance: false, terrain: false, heatmap: false })
+	).toEqual({
 		ok: false,
 		error: 'Choose at least one thing to recalculate.'
 	});
 	vi.spyOn(segments, 'clear').mockResolvedValue({ ok: false, error: 'Storage is full.' });
-	expect(await recalculate({ performance: false, terrain: true, heatmap: false })).toEqual({
+	expect(
+		await recalculate({ ftp: false, performance: false, terrain: true, heatmap: false })
+	).toEqual({
 		ok: false,
 		error: 'Storage is full.'
 	});
+	expect(jobs.rows().some((job) => job.state === 'pending')).toBe(false);
+});
+
+it('stops before requeueing when the FTP cannot be estimated', async () => {
+	const { jobs, estimateFtp, recalculate } = setup();
+	estimateFtp.mockResolvedValueOnce({ ok: false, error: '2 rides are not analyzed yet.' });
+	expect(
+		await recalculate({ ftp: true, performance: true, terrain: false, heatmap: false })
+	).toEqual({ ok: false, error: '2 rides are not analyzed yet.' });
 	expect(jobs.rows().some((job) => job.state === 'pending')).toBe(false);
 });

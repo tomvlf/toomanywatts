@@ -173,15 +173,24 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   backwards. Resolution reports the source entry IDs for audit. Only Settings edits the
   history: cockpit thresholds are prefilled from it but stay per session. Changes emit
   ThresholdsChanged with the sport and first affected date.
-- FTP estimates for the time before the first typed FTP (`readFtpSuggestions`, a proposal
-  only): each UTC month gets 95% of the best stored 20-minute power (Allen & Coggan) in
-  the 90 days ending with that month, dated the 1st; a month within 2% of the previous
-  estimate adds nothing, and a window without a 20-minute effort proposes nothing. Only
-  summaries are read; simulations and undated recordings never count. The athlete reviews
-  them in Settings and RecordEstimatedFtpHistory saves them as entries marked
-  `ftpOrigin: 'estimate'`: a date with a typed FTP is never replaced, a same-date entry
-  with only other thresholds keeps them, and one ThresholdsChanged from the earliest
-  saved date rescores the activities. Typing an FTP on that date drops the marker.
+- Estimated FTP (watts sports), always 95% of a 20-minute best (Allen & Coggan) and
+  saved as entries marked `ftpOrigin: 'estimate'`; a typed FTP is never replaced and a
+  same-date entry keeps its other thresholds. EstimateFtpHistory rebuilds the whole
+  estimated history (earlier estimates are replaced, so it is idempotent): before the
+  first typed FTP each UTC month gets the best of the 90 days ending with it, dated the
+  1st, skipping months within 2% of the previous one, so with nothing typed the newest
+  month is the current FTP; from the first typed FTP on, estimates only raise the FTP in
+  effect, dated the ride's day. It runs on ImportFinished before the analysis queue
+  resumes, from stored 20-minute bests plus the ones the codec decoded for the new rides
+  (by the same 1 Hz rules as the power curve), so every new ride is scored once against
+  its own date's FTP. A ride that is neither analyzed nor among those efforts is
+  unknown, and nothing is estimated then; a ride whose analysis job failed counts as one
+  without an effort. It also runs when the queue drains with nothing left, so history
+  analyzed before any FTP applied gets estimates (idempotent, so it settles after one
+  rescoring). Settings > Recalculate runs it on request.
+  After SessionSaved, RaiseFtpFromRecording raises the FTP when the ride's 20-minute best
+  beats the FTP in effect that day; lower or equal never lowers it. Each change emits one
+  ThresholdsChanged from its earliest date and FtpEstimated for the notice.
 - Threshold pace estimates for pace sports (`readPaceEstimates`, a proposal only), from
   stored pace curves (GPS speed, not grade-adjusted): critical speed is the least-squares
   slope of distance on time over the best 5-, 10- and 20-minute paces of the 90 days up to
@@ -194,12 +203,12 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   `paceOrigin: 'estimate'`; a typed pace on that date is never replaced, other values on
   the date stay, and ThresholdsChanged rescores from that date.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged AnalysisProgress AnalysisQueueDrained
+  ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
-  RecordEstimatedFtpHistory AnalyzeRecording RunAnalysisQueue RecalculateAnalysis
-  ReadActivityCalendar
+  EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
+  RecalculateAnalysis ReadActivityCalendar
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

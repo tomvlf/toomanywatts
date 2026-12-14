@@ -31,15 +31,14 @@ import {
 } from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
 import { RemoveThresholdEntry } from './contexts/analysis/application/use-cases/thresholds/RemoveThresholdEntry';
 import {
-	RecordEstimatedFtpHistory,
-	type EstimatedFtpInput
-} from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedFtpHistory';
+	EstimateFtpHistory,
+	RaiseFtpFromRecording
+} from './contexts/analysis/application/use-cases/thresholds/EstimateFtp';
 import {
 	RecordEstimatedPace,
 	type EstimatedPaceInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedPace';
 import {
-	readFtpSuggestions,
 	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
@@ -480,8 +479,16 @@ async function compose() {
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
-	const recordEstimatedFtp = RecordEstimatedFtpHistory(thresholds, container.clock, bus);
 	const recordEstimatedPace = RecordEstimatedPace(thresholds, container.clock, bus);
+	const ftpEstimation = {
+		recordings: bindings.recordingRepository,
+		thresholds,
+		clock: container.clock,
+		bus,
+		jobs: bindings.analysisJobs.jobs
+	};
+	const estimateFtp = EstimateFtpHistory(ftpEstimation);
+	const raiseFtp = RaiseFtpFromRecording(ftpEstimation);
 	// Every stored recording and track is analyzed once in the background, one job at a
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
 	const analysisQueue = RunAnalysisQueue({
@@ -523,13 +530,22 @@ async function compose() {
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
-		heatmap: terrain.heatmap
+		heatmap: terrain.heatmap,
+		estimateFtp: async () => {
+			const estimated = await estimateFtp();
+			return estimated.ok
+				? { ok: true, value: estimated.value.reduce((sum, sport) => sum + sport.changed, 0) }
+				: estimated;
+		}
 	});
 	bus.on('TrackSaved', kickAnalysis);
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
-		void analysisQueue.adoptSavedRecording(id).then((adopted) => {
+		void analysisQueue.adoptSavedRecording(id).then(async (adopted) => {
 			if (!adopted.ok) bus.emit('pwa:error', `Background analysis: ${adopted.error}`);
+			// A ride beating the FTP in effect raises it before anything else is analyzed.
+			const raised = await raiseFtp(id);
+			if (!raised.ok) bus.emit('pwa:error', `Cannot update the estimated FTP: ${raised.error}`);
 			kickAnalysis();
 		});
 	});
@@ -537,9 +553,21 @@ async function compose() {
 	bus.on('RideStarted', () => analysisQueue.pause('ride'));
 	bus.on('RideEnded', () => analysisQueue.resume('ride'));
 	bus.on('ImportStarted', () => analysisQueue.pause('import'));
-	bus.on('ImportFinished', () => {
-		analysisQueue.resume('import');
-		kickAnalysis();
+	// The FTP history is estimated from the import before its rides are analyzed, so each
+	// ride is scored once, against the FTP of its own date.
+	bus.on('ImportFinished', ({ efforts }) => {
+		void estimateFtp({
+			efforts: efforts.map((effort) => ({
+				recordingId: effort.recordingId,
+				sport: effort.sport,
+				at: effort.startedAt,
+				watts: effort.twentyMinuteWatts
+			}))
+		}).then((estimated) => {
+			if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+			analysisQueue.resume('import');
+			kickAnalysis();
+		});
 	});
 	bus.on('ThresholdsChanged', ({ sport, from }) => {
 		void refreshLatestEvidence(
@@ -552,8 +580,15 @@ async function compose() {
 		});
 	});
 	// One coaching recheck per finished run, not one per analyzed activity.
-	bus.on('AnalysisQueueDrained', ({ recordings, error }) => {
+	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
 		if (error) bus.emit('pwa:error', `Background analysis stopped: ${error}`);
+		// Rides analyzed before any FTP applied (an older import, a history without a typed
+		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
+		// unchanged history announces nothing, so this settles after one rescoring pass.
+		if (recordings && !remaining && !error)
+			void estimateFtp().then((estimated) => {
+				if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+			});
 		if (recordings) {
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
 			const at = container.clock.now();
@@ -631,13 +666,6 @@ async function compose() {
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
 		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
-		/** Proposed FTP entries before the first typed FTP, from stored 20-minute bests. */
-		readFtpSuggestions: readFtpSuggestions(bindings.recordingRepository, thresholds),
-		/** Save the estimates the athlete reviewed; typed FTPs are never replaced. */
-		recordEstimatedFtpHistory: (input: {
-			sport: string;
-			estimates: readonly EstimatedFtpInput[];
-		}) => recordEstimatedFtp(input),
 		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
 		readPaceEstimates: readPaceEstimates(bindings.recordingRepository, container.clock),
 		/** Save the pace estimate the athlete reviewed; a typed pace on that date is kept. */

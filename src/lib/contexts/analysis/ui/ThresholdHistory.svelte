@@ -3,12 +3,11 @@
 	import type { ID, Result } from '$lib/shared-kernel/types';
 	import { getSport, SPORTS, defaultSport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
+	import { onMount } from 'svelte';
+	import { bus } from '$lib/composition';
 	import type {
-		EstimatedFtpInput,
-		EstimatedFtpOutcome,
 		EstimatedPaceInput,
 		EstimatedPaceOutcome,
-		FtpSuggestion,
 		PaceEstimates,
 		ThresholdEntry,
 		ThresholdEntryInput
@@ -20,8 +19,6 @@
 		history,
 		record,
 		remove,
-		suggest,
-		recordEstimates,
 		estimatePace,
 		recordPace
 	}: {
@@ -30,12 +27,6 @@
 		history: (sport: SportId) => Promise<Result<ThresholdEntry[]>>;
 		record: (input: ThresholdEntryInput) => Promise<Result<ThresholdEntry>>;
 		remove: (id: ID) => Promise<Result<void>>;
-		/** Proposed FTP entries before the first typed FTP; absent hides the estimate tool. */
-		suggest?: (sport: SportId) => Promise<Result<FtpSuggestion[]>>;
-		recordEstimates?: (input: {
-			sport: SportId;
-			estimates: readonly EstimatedFtpInput[];
-		}) => Promise<Result<EstimatedFtpOutcome>>;
 		/** Threshold pace estimates from runs; absent hides the pace estimate tool. */
 		estimatePace?: (sport: SportId) => Promise<Result<PaceEstimates>>;
 		recordPace?: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
@@ -56,9 +47,6 @@
 	let confirming = $state<ID | null>(null);
 	let errorMessage = $state('');
 	let successMessage = $state('');
-	/** Null before the athlete asks; the proposals are only shown, never saved unasked. */
-	let suggestions = $state.raw<FtpSuggestion[] | null>(null);
-	let suggesting = $state(false);
 
 	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -80,7 +68,6 @@
 		confirming = null;
 		errorMessage = successMessage = '';
 		entries = null;
-		suggestions = null;
 		void load(id);
 	});
 
@@ -149,41 +136,12 @@
 		await load(sport);
 	}
 
-	async function findEstimates() {
-		if (!suggest || busy) return;
-		const id = sport;
-		errorMessage = successMessage = '';
-		suggesting = true;
-		const result = await suggest(id);
-		suggesting = false;
-		if (id !== sport) return;
-		if (result.ok) suggestions = result.value;
-		else errorMessage = `Couldn’t estimate FTP from your rides. ${result.error}`;
-	}
-
-	async function addEstimates() {
-		if (!recordEstimates || !suggestions?.length || busy) return;
-		busy = true;
-		errorMessage = successMessage = '';
-		const list = suggestions;
-		const result = await recordEstimates({
-			sport,
-			estimates: list.map(({ effectiveFrom, ftp }) => ({ effectiveFrom, ftp }))
-		});
-		busy = false;
-		if (!result.ok) {
-			errorMessage = `Couldn’t save the estimates. ${result.error}`;
-			await load(sport);
-			return;
-		}
-		suggestions = null;
-		const { saved, kept } = result.value;
-		successMessage =
-			`Added ${saved} estimated FTP ${saved === 1 ? 'entry' : 'entries'} from ${isoDate(list[0].effectiveFrom)}.` +
-			(kept ? ` Kept ${kept} typed FTP ${kept === 1 ? 'value' : 'values'}.` : '') +
-			' Load for those activities is recalculated in the background.';
-		await load(sport);
-	}
+	// Estimates written by an import or a ride, or a change elsewhere, show at once.
+	onMount(() =>
+		bus.on('ThresholdsChanged', (event) => {
+			if (event.sport === sport && !busy) void load(sport);
+		})
+	);
 
 	const show = (value: number | null, unit: string) => (value === null ? '--' : `${value} ${unit}`);
 </script>
@@ -195,6 +153,14 @@
 		older than your first entry gets no load score. A blank value keeps the one from the previous
 		entry. Stored on this device only.
 	</p>
+	{#if !pace}
+		<p class="hint">
+			FTP is also estimated from your rides as 95% of the best 20-minute power (Allen and Coggan).
+			Before your first typed FTP, each month gets the estimate from the 90 days up to its end.
+			After that, and after every ride, an estimate only replaces the FTP in effect when it is
+			higher. Estimated values are marked; a value you type on the same date replaces it.
+		</p>
+	{/if}
 	<label class="field">
 		<span>Sport</span>
 		<select bind:value={sport} disabled={busy}>
@@ -257,67 +223,6 @@
 				{/each}
 			</tbody>
 		</table>
-	{/if}
-
-	{#if suggest && recordEstimates && !pace && entries !== null}
-		<div class="estimates">
-			<h3>Estimate earlier FTP from your rides</h3>
-			<p>
-				For the time before your first FTP entry, each month gets 95% of your best 20-minute power
-				in the 90 days up to the end of that month (Allen and Coggan). It is an estimate from
-				riding, not a test, and a month within 2% of the previous one adds no entry. Nothing is
-				saved until you add the estimates.
-			</p>
-			{#if suggestions === null}
-				<button
-					type="button"
-					class="secondary"
-					disabled={busy || suggesting}
-					onclick={findEstimates}
-				>
-					{suggesting ? 'Reading rides...' : 'Find estimates'}
-				</button>
-			{:else if !suggestions.length}
-				<p role="status">
-					No estimates: no {label} activity before your first FTP entry has 20 minutes of power.
-				</p>
-			{:else}
-				<table>
-					<caption>Estimated {label} FTP, oldest first</caption>
-					<thead>
-						<tr>
-							<th scope="col">From</th>
-							<th scope="col">Estimated FTP</th>
-							<th scope="col">Best 20 min</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each suggestions as suggestion (suggestion.effectiveFrom)}
-							<tr>
-								<th scope="row">{isoDate(suggestion.effectiveFrom)}</th>
-								<td>{suggestion.ftp} W</td>
-								<td>{Math.round(suggestion.basis.watts)} W on {isoDate(suggestion.basis.at)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				<div class="row-actions">
-					<button type="button" disabled={busy} onclick={addEstimates}>
-						{busy
-							? 'Saving...'
-							: `Add ${suggestions.length} ${suggestions.length === 1 ? 'estimate' : 'estimates'}`}
-					</button>
-					<button
-						type="button"
-						class="secondary"
-						disabled={busy}
-						onclick={() => (suggestions = null)}
-					>
-						Discard
-					</button>
-				</div>
-			{/if}
-		</div>
 	{/if}
 
 	{#if estimatePace && recordPace && pace && entries !== null}
@@ -421,9 +326,6 @@
 	}
 	.origin {
 		font-size: 0.95rem;
-	}
-	.estimates .row-actions {
-		margin-top: 1rem;
 	}
 	.feedback {
 		font-weight: 600;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import type { Observation } from '../model';
+import { bestMeanPower } from '$lib/shared-kernel/load-math';
 import { computePerformance } from './compute';
 
 const samples = Array.from({ length: 3600 }, (_, i): Observation => ({
@@ -134,4 +135,31 @@ it('stores an eight-minute cycling effort only when all 480 seconds are continuo
 	});
 	if (!gapped.ok) throw Error(gapped.error);
 	expect(gapped.value.powerCurve?.map(({ seconds }) => seconds)).not.toContain(480);
+});
+
+it('stores the same 20-minute best that an import computes with the shared helper', () => {
+	// Two efforts split by a dropout and a pause, so only whole 1 Hz spans may count.
+	const samples: Observation[] = [];
+	let at = 0;
+	const add = (seconds: number, power: (i: number) => number | null, step = 1000) => {
+		for (let i = 0; i < seconds; i++) {
+			samples.push({ at, power: power(i), speedMps: null, grade: null, hr: null, cadence: null });
+			at += step;
+		}
+	};
+	add(1300, (i) => 200 + (i % 17));
+	add(1, () => null);
+	add(1250, (i) => 230 + (i % 11));
+	at += 4000;
+	add(1210, () => 260);
+	const result = computePerformance({ sport: 'ride', samples, thresholds: {} });
+	if (!result.ok) throw new Error(result.error);
+	const stored = result.value.powerCurve?.find(({ seconds }) => seconds === 1200)?.value;
+	expect(stored).toBe(260);
+	expect(
+		bestMeanPower(
+			samples.map(({ at, power }) => ({ at, value: power })),
+			1200
+		)
+	).toBe(stored);
 });

@@ -9,13 +9,14 @@
 		recalculate: (choice: RecalculationChoice) => Promise<Result<RecalculationOutcome>>;
 	} = $props();
 
+	let ftp = $state(false);
 	let performance = $state(true);
 	let terrain = $state(false);
 	let heatmap = $state(false);
 	let busy = $state(false);
 	let errorMessage = $state('');
 	let successMessage = $state('');
-	const chosen = $derived(performance || terrain || heatmap);
+	const chosen = $derived(ftp || performance || terrain || heatmap);
 
 	const plural = (count: number, one: string, many: string) =>
 		`${count} ${count === 1 ? one : many}`;
@@ -25,12 +26,17 @@
 		if (busy || !chosen) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await recalculate({ performance, terrain, heatmap });
+		const result = await recalculate({ ftp, performance, terrain, heatmap });
 		busy = false;
 		if (!result.ok) {
 			errorMessage = `Couldn’t start the recalculation. ${result.error}`;
 			return;
 		}
+		const ftpNote = ftp
+			? result.value.ftpChanged
+				? `Updated ${plural(result.value.ftpChanged, 'estimated FTP entry', 'estimated FTP entries')}; their rides are rescored.`
+				: 'The estimated FTP history was already up to date.'
+			: '';
 		const parts: string[] = [];
 		if (performance)
 			parts.push(
@@ -40,13 +46,11 @@
 			parts.push(
 				`climbs and segments for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`
 			);
-		successMessage =
-			(parts.length
-				? `Recalculating ${parts.join(' and ')} in the background; progress shows under Activity analysis.`
-				: '') +
-			(heatmap
-				? `${parts.length ? ' ' : ''}The heatmap is rebuilt the next time you open it.`
-				: '');
+		const queued = parts.length
+			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Activity analysis.`
+			: '';
+		const heat = heatmap ? 'The heatmap is rebuilt the next time you open it.' : '';
+		successMessage = [ftpNote, queued, heat].filter(Boolean).join(' ');
 	}
 </script>
 
@@ -58,6 +62,14 @@
 	<form onsubmit={submit}>
 		<fieldset disabled={busy}>
 			<legend>What to recalculate</legend>
+			<label>
+				<input type="checkbox" bind:checked={ftp} />
+				<span>
+					<strong>FTP estimates</strong>
+					Estimate FTP again from every analyzed ride. FTP values you typed stay. Runs first, so the load
+					below uses it.
+				</span>
+			</label>
 			<label>
 				<input type="checkbox" bind:checked={performance} />
 				<span>

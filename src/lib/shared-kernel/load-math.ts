@@ -51,3 +51,26 @@ export function intensityStress(values: readonly (number | null)[], threshold: n
 	}
 	return count && count >= values.length * 0.8 ? squared / 36 : null;
 }
+
+/**
+ * Best mean over `seconds` consecutive 1 Hz values, with the power curve's rules: a
+ * missing value or a time step other than one second starts a new span, so a mean
+ * never bridges a dropout or a pause. Null when no span is long enough.
+ */
+export function bestMeanPower(samples: readonly TimedValue[], seconds: number): number | null {
+	let sum = 0,
+		span = 0,
+		best: number | null = null;
+	for (let i = 0; i < samples.length; i++) {
+		const { at, value } = samples[i];
+		if (value === null || (i && at - samples[i - 1].at !== 1000)) {
+			span = 0;
+			sum = 0;
+		}
+		if (value === null) continue;
+		sum += value;
+		if (++span > seconds) sum -= Number(samples[i - seconds].value);
+		if (span >= seconds) best = Math.max(best ?? -Infinity, sum / seconds);
+	}
+	return best;
+}

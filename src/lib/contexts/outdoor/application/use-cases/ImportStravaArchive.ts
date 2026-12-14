@@ -35,9 +35,17 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
 	};
 }
 
+/** A stored activity's 20-minute best (null without one), reported with ImportFinished. */
+type ImportedEffort = {
+	recordingId: ID;
+	sport: ImportedActivity['sport'];
+	startedAt: number;
+	twentyMinuteWatts: number | null;
+};
+
 /** One entry's outcome in manifest order; a stored-ready one is filled in once saved. */
 type Outcome =
-	| { kind: 'imported'; track?: ID }
+	| { kind: 'imported'; track?: ID; effort?: ImportedEffort }
 	| { kind: 'duplicate' | 'skipped' | 'failed'; filename: string | null; reason: string };
 
 /**
@@ -70,6 +78,9 @@ export const ImportStravaArchive =
 		let done = 0;
 		let total: number | null = null;
 		const reasons: { filename: string | null; reason: string }[] = [];
+		const efforts: ImportedEffort[] = [];
+		const finished = () =>
+			deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed, efforts });
 
 		const begin = (count: number) => {
 			if (total !== null) return;
@@ -120,13 +131,23 @@ export const ImportStravaArchive =
 								segments: activity.segments
 							}
 						: undefined;
+				const recording = toRecording(activity, deps.newId(), trackId);
 				pending.push({
 					at: outcomes.length,
 					identity,
 					filename: activity.filename,
-					bundle: { recording: toRecording(activity, deps.newId(), trackId), track }
+					bundle: { recording, track }
 				});
-				outcomes.push({ kind: 'imported', track: trackId });
+				outcomes.push({
+					kind: 'imported',
+					track: trackId,
+					effort: {
+						recordingId: recording.id,
+						sport: activity.sport,
+						startedAt: activity.startedAt,
+						twentyMinuteWatts: activity.twentyMinuteWatts
+					}
+				});
 			}
 			const saved = await commit(pending.map(({ bundle }) => bundle));
 			for (const [index, { at, identity, filename }] of pending.entries()) {
@@ -139,6 +160,7 @@ export const ImportStravaArchive =
 			for (const outcome of outcomes) {
 				if (outcome.kind === 'imported') {
 					imported++;
+					if (outcome.effort) efforts.push(outcome.effort);
 					// Saved tracks join the same pipeline as a recorded ride's track.
 					if (outcome.track !== undefined) deps.bus.emit('TrackSaved', { id: outcome.track });
 				} else {
@@ -165,7 +187,7 @@ export const ImportStravaArchive =
 		}
 		if (!decoded.ok) {
 			if (total === null) return decoded;
-			deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed });
+			finished();
 			return err(
 				imported
 					? `${decoded.error} ${imported} ${imported === 1 ? 'activity was' : 'activities were'} stored before the import stopped; importing the same file again skips them.`
@@ -174,6 +196,6 @@ export const ImportStravaArchive =
 		}
 		// An archive without manifest rows still starts and finishes honestly.
 		begin(0);
-		deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed });
+		finished();
 		return ok({ imported, duplicates, skipped, failed, reasons });
 	};

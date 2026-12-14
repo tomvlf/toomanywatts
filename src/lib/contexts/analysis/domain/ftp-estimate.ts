@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
-import type { ThresholdEntry } from './thresholds';
+import type { SportId } from '$lib/shared-kernel/sports';
+import { thresholdEntryId, utcMidnight, type ThresholdEntry } from './thresholds';
 
 /**
  * FTP as 95% of the best 20-minute mean power: the field estimate from Allen & Coggan,
@@ -91,4 +92,138 @@ export function suggestFtpHistory(
 		start = nextMonth(start);
 	}
 	return suggestions;
+}
+
+/** An FTP the athlete typed, as opposed to one estimated from riding. */
+const typedFtp = (entry: ThresholdEntry) => entry.ftp !== null && entry.ftpOrigin !== 'estimate';
+
+/** The FTP in effect at `at`: the newest entry with an FTP dated on or before it. */
+function ftpInEffect(
+	entries: readonly Pick<ThresholdEntry, 'effectiveFrom' | 'ftp'>[],
+	at: number
+): number | null {
+	let found: Pick<ThresholdEntry, 'effectiveFrom' | 'ftp'> | null = null;
+	for (const entry of entries)
+		if (entry.ftp !== null && entry.effectiveFrom <= at)
+			if (!found || entry.effectiveFrom > found.effectiveFrom) found = entry;
+	return found?.ftp ?? null;
+}
+
+/**
+ * The estimate one ride supports when it beats the FTP in effect on its day, dated that
+ * UTC day; null when it does not, or has no plausible 20-minute power. FTP only ever
+ * rises from a single ride: one easy day says nothing about lost fitness.
+ */
+export function raiseFtp(
+	effort: TwentyMinuteEffort,
+	entries: readonly Pick<ThresholdEntry, 'effectiveFrom' | 'ftp'>[]
+): FtpSuggestion | null {
+	if (effort.watts === null || !Number.isFinite(effort.watts) || !Number.isFinite(effort.at))
+		return null;
+	const ftp = Math.round(effort.watts * TWENTY_MINUTE_FACTOR);
+	if (ftp < FTP_RANGE.min || ftp > FTP_RANGE.max) return null;
+	const current = ftpInEffect(entries, effort.at);
+	if (current !== null && ftp <= current) return null;
+	return {
+		effectiveFrom: utcMidnight(effort.at),
+		ftp,
+		basis: { recordingId: effort.recordingId, at: effort.at, watts: effort.watts }
+	};
+}
+
+/**
+ * The whole estimated FTP history of one sport from its rides. Before the first typed
+ * FTP, each month gets 95% of the best 20 minutes in the 90 days ending with it (see
+ * suggestFtpHistory), so the newest month is the current FTP when nothing was typed.
+ * From the first typed FTP on, estimates only raise it: a ride whose estimate beats the
+ * FTP in effect that day (typed, or raised by an earlier ride) adds an entry on its day.
+ * A date holding a typed FTP is never proposed. Deterministic for the same rides.
+ */
+export function estimateFtpHistory(
+	efforts: readonly TwentyMinuteEffort[],
+	entries: readonly ThresholdEntry[]
+): FtpSuggestion[] {
+	const typed = entries.filter(typedFtp);
+	const typedDays = new Set(typed.map((entry) => entry.effectiveFrom));
+	const cutoff = typed.reduce(
+		(earliest, entry) => Math.min(earliest, entry.effectiveFrom),
+		Infinity
+	);
+	const raises: FtpSuggestion[] = [];
+	const later = efforts
+		.filter((effort) => Number.isFinite(effort.at) && effort.at >= cutoff)
+		.sort((a, b) => a.at - b.at);
+	for (const effort of later) {
+		const raise = raiseFtp(effort, [...typed, ...raises]);
+		if (!raise || typedDays.has(raise.effectiveFrom)) continue;
+		// A better ride later the same day replaces that day's raise.
+		if (raises.at(-1)?.effectiveFrom === raise.effectiveFrom) raises.pop();
+		raises.push(raise);
+	}
+	return [...suggestFtpHistory(efforts, typed), ...raises];
+}
+
+/** Entries to write and remove for one sport, and the earliest date whose FTP changed. */
+export type FtpEstimateChanges = Readonly<{
+	save: readonly ThresholdEntry[];
+	remove: readonly ID[];
+	/** UTC midnight of the earliest changed date; null when nothing changed. */
+	from: number | null;
+}>;
+
+/**
+ * Turn estimates into history changes. `replace` makes the estimates the whole estimated
+ * history: older estimates not proposed again are dropped (an entry that also holds a
+ * typed pace or heart rate keeps them and only loses its FTP); `add` only writes the given
+ * ones. A typed FTP is never touched, a same-date entry keeps its other thresholds, and
+ * an estimate already stored with the same FTP is no change.
+ */
+export function ftpEstimateChanges(
+	sport: SportId,
+	estimates: readonly FtpSuggestion[],
+	entries: readonly ThresholdEntry[],
+	now: number,
+	mode: 'replace' | 'add'
+): FtpEstimateChanges {
+	const byId = new Map(entries.map((entry) => [entry.id, entry]));
+	const wanted = new Map(
+		estimates.map((estimate) => [thresholdEntryId(sport, estimate.effectiveFrom), estimate])
+	);
+	const save: ThresholdEntry[] = [];
+	const remove: ID[] = [];
+	let from = Infinity;
+	if (mode === 'replace')
+		for (const entry of entries) {
+			if (entry.ftpOrigin !== 'estimate' || wanted.has(entry.id)) continue;
+			from = Math.min(from, entry.effectiveFrom);
+			if (entry.hr === null && entry.paceSeconds === null) remove.push(entry.id);
+			else {
+				save.push({
+					id: entry.id,
+					sport: entry.sport,
+					effectiveFrom: entry.effectiveFrom,
+					ftp: null,
+					paceSeconds: entry.paceSeconds,
+					hr: entry.hr,
+					enteredAt: now
+				});
+			}
+		}
+	for (const [id, estimate] of wanted) {
+		const existing = byId.get(id);
+		if (existing && typedFtp(existing)) continue;
+		if (existing?.ftpOrigin === 'estimate' && existing.ftp === estimate.ftp) continue;
+		from = Math.min(from, estimate.effectiveFrom);
+		save.push({
+			id,
+			sport,
+			effectiveFrom: estimate.effectiveFrom,
+			ftp: estimate.ftp,
+			paceSeconds: existing?.paceSeconds ?? null,
+			hr: existing?.hr ?? null,
+			enteredAt: now,
+			ftpOrigin: 'estimate'
+		});
+	}
+	return { save, remove, from: Number.isFinite(from) ? from : null };
 }

@@ -9,6 +9,12 @@ declare module '$lib/shared-kernel/events' {
 		SessionEffortRated: { id: ID; sessionRpe: number | null };
 		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
 		ThresholdsChanged: { sport: SportId; from: number };
+		/**
+		 * The estimated FTP history of a sport changed: how many entries were written or
+		 * removed, and the FTP in effect now (null when none). Raised marks a single ride
+		 * beating the FTP in effect on its day.
+		 */
+		FtpEstimated: { sport: SportId; changed: number; ftp: number | null; raised: boolean };
 		/** One background analysis job finished, succeeded or not. */
 		AnalysisProgress: { done: number; remaining: number };
 		/** The queue ran out of pending work, was paused, or stopped on a storage error. */

@@ -41,7 +41,15 @@ function scriptedWorker(...groups: StravaReply[][]) {
 
 const entry = (filename: string): ImportEntry => ({
 	ok: true,
-	activity: { filename, sport: 'ride', startedAt: 0, endedAt: 0, samples: [], segments: [] }
+	activity: {
+		filename,
+		sport: 'ride',
+		startedAt: 0,
+		endedAt: 0,
+		samples: [],
+		segments: [],
+		twentyMinuteWatts: null
+	}
 });
 const [a, b, c] = [entry('activities/1.fit.gz'), entry('activities/2.fit.gz'), entry('3.gpx')];
 
