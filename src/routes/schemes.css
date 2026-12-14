@@ -50,6 +50,8 @@
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */
 [data-color-scheme='sage'] {
+	--color-motif: #5f7d5c;
+	--motif-opacity: 0.09;
 	color-scheme: light;
 	--color-bg: #eef1ec;
 	--color-surface: #f9fbf8;
@@ -83,6 +85,8 @@
 
 /* Warm paper: cream surfaces, brown ink, terracotta accent and a light menu. */
 [data-color-scheme='paper'] {
+	--color-motif: #c4704f;
+	--motif-opacity: 0.08;
 	color-scheme: light;
 	--color-bg: #f6f1e7;
 	--color-surface: #fdfaf4;
@@ -116,6 +120,8 @@
 
 /* Slate night: blue-slate darks with a mint accent. */
 [data-color-scheme='slate'] {
+	--color-motif: #65e4be;
+	--motif-opacity: 0.07;
 	--color-bg: #0e151d;
 	--color-surface: #17212d;
 	--color-surface-sunken: #121b26;
@@ -148,6 +154,8 @@
 
 /* Soft charcoal: warm near-black, low contrast chrome, sage accent. */
 [data-color-scheme='charcoal'] {
+	--color-motif: #a8c0a0;
+	--motif-opacity: 0.06;
 	--color-bg: #1a1917;
 	--color-surface: #211f1d;
 	--color-surface-sunken: #1d1b19;
@@ -180,6 +188,8 @@
 
 /* Dusk blue: muted twilight blues with a soft blue accent. */
 [data-color-scheme='dusk'] {
+	--color-motif: #8fb3d9;
+	--motif-opacity: 0.07;
 	--color-bg: #1c2531;
 	--color-surface: #232e3d;
 	--color-surface-sunken: #1e2836;
@@ -212,6 +222,8 @@
 
 /* Volt: near-black with a signal-orange accent. */
 [data-color-scheme='volt'] {
+	--color-motif: #fc4c02;
+	--motif-opacity: 0.09;
 	--color-bg: #0b0b0d;
 	--color-surface: #121214;
 	--color-surface-sunken: #17171a;
@@ -244,6 +256,8 @@
 
 /* Graphite mono: neutral greys; the accent is light grey, so links read by weight. */
 [data-color-scheme='graphite'] {
+	--color-motif: #d6d9df;
+	--motif-opacity: 0.05;
 	--color-bg: #141518;
 	--color-surface: #1b1d21;
 	--color-surface-sunken: #17191d;
@@ -276,6 +290,8 @@
 
 /* Deep plum: violet darks with a lilac accent. */
 [data-color-scheme='plum'] {
+	--color-motif: #c0a6d9;
+	--motif-opacity: 0.07;
 	--color-bg: #17131f;
 	--color-surface: #1e1929;
 	--color-surface-sunken: #191524;

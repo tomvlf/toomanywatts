@@ -28,7 +28,8 @@ Color scheme: ten closed choices, "system" (the default: Sage light on a light d
 night on a dark one) and nine palettes, stored in localStorage like the basemap: outside backups and
 cleared by erase. The layout applies it as data-color-scheme on the root before the first render
 and follows device switches while "system" is chosen; schemes.css does the rest. Hero, home banner
-and the ride cockpit stay dark in every scheme.
+and the ride cockpit stay dark in every scheme. Each scheme also draws one faint inline-SVG sport motif behind the
+page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 
 Settings page: one route, grouped by what the athlete is trying to do, in this order: Athlete
 (dated thresholds, which load, zones and the coach read), Devices and permissions (pairing plus

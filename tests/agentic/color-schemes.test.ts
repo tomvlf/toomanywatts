@@ -38,6 +38,17 @@ function luminance(hex: string) {
 	};
 	return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
+/** `top` painted over `bottom` at `alpha`, as the motif sits over the page background. */
+const blend = (bottom: string, top: string, alpha: number) =>
+	'#' +
+	[1, 3, 5]
+		.map((i) => {
+			const [b, t] = [bottom, top].map((hex) => parseInt(hex.slice(i, i + 2), 16));
+			return Math.round(b! * (1 - alpha) + t! * alpha)
+				.toString(16)
+				.padStart(2, '0');
+		})
+		.join('');
 const contrast = (a: string, b: string) => {
 	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
 	return (hi! + 0.05) / (lo! + 0.05);
@@ -116,6 +127,19 @@ describe('color schemes', () => {
 			Object.keys(rule.tokens).filter((token) => !(token in base.tokens))
 		);
 		expect(unknown).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps page text AA over the background motif at full strength', (scheme) => {
+		const tokens = palette(scheme);
+		const alpha = Number(tokens['--motif-opacity']);
+		expect(alpha).toBeGreaterThan(0);
+		expect(alpha).toBeLessThanOrEqual(0.12);
+		const ground = blend(tokens['--color-bg']!, tokens['--color-motif']!, alpha);
+		const failures = ['--color-text', '--color-muted', '--action']
+			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, ground) }))
+			.filter(({ ratio }) => ratio < TEXT)
+			.map(({ fg, ratio }) => `${fg} over the motif: ${ratio.toFixed(2)} < ${TEXT}`);
+		expect(failures).toEqual([]);
 	});
 
 	it.each(schemes)('%s meets WCAG AA for text, controls and chart marks', (scheme) => {

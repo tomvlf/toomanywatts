@@ -24,6 +24,9 @@
 	--color-on-action: #ffffff;
 	--color-ok: #127a68;
 	--color-focus: #aa4200;
+	/* Background motif (Backdrop.svelte): faint enough that page text keeps AA over it. */
+	--color-motif: #1f6fd6;
+	--motif-opacity: 0.07;
 	/* Navigation chrome: a dark sidebar (desktop) and tab bar (phones) in every scheme. */
 	--color-sidebar: #071827;
 	--color-sidebar-line: #203447;

@@ -230,3 +230,13 @@ test('the color scheme follows the device until one is chosen, and the choice pe
 	await expect(root).toHaveAttribute('data-color-scheme', 'paper');
 	await expect(schemes.getByRole('radio', { name: 'Warm paper' })).toBeChecked();
 });
+
+test('each scheme draws one background motif, and the ride screen draws none', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('tmw.color-scheme', 'charcoal'));
+	await page.goto('/activities');
+	const motifs = page.locator('.backdrop svg');
+	await expect(motifs.filter({ visible: true })).toHaveCount(1);
+	await expect(page.locator('.backdrop svg.streaks')).toBeVisible();
+	await page.goto('/player');
+	await expect(page.locator('.backdrop')).toHaveCount(0);
+});
