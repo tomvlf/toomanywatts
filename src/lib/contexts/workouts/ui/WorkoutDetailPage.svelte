@@ -11,9 +11,8 @@
 	} from '../application/dto';
 	import type { WorkoutProfileDto, Zone } from '../application/queries/workout-profile';
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
-	import WorkoutProfileTable from './WorkoutProfileTable.svelte';
 	import { formatClock, formatValue } from './viz/profile-chart';
-	import { zoneColor } from './viz/palette';
+	import { segmentFill, unprescribedFill, zoneName } from './viz/palette';
 
 	/**
 	 * Reference-style workout detail: a compact hero with exact metrics, a full-width
@@ -123,6 +122,8 @@
 		to: string;
 		cadence: number | null;
 		zone: Zone | null;
+		/** The first step's colour in the profile chart, so the bullet matches its bar. */
+		fill: string;
 	}>;
 
 	/** Collapse repeated two-step pairs and identical segments into reference-style stages. */
@@ -166,7 +167,8 @@
 						from: `${from === to ? from : `${from} → ${to}`} / ${from2 === to2 ? from2 : `${from2} → ${to2}`}`,
 						to: '',
 						cadence: first.cadence ?? second.cadence ?? null,
-						zone: first.zone
+						zone: first.zone,
+						fill: segmentFill(first)
 					});
 					index = cursor;
 					continue;
@@ -187,7 +189,8 @@
 					from: from === to ? from : `${from} → ${to}`,
 					to: '',
 					cadence: first.cadence ?? null,
-					zone: first.zone
+					zone: first.zone,
+					fill: segmentFill(first)
 				});
 			} else {
 				const from = formatValue(sampled, first.fromValue);
@@ -200,7 +203,8 @@
 					from: from === to ? from : `${from} → ${to}`,
 					to: '',
 					cadence: first.cadence ?? null,
-					zone: first.zone
+					zone: first.zone,
+					fill: segmentFill(first)
 				});
 			}
 			index = cursor;
@@ -344,14 +348,24 @@
 				{#if profile === null}
 					<p role="status">Sampling the steps...</p>
 				{:else if !entry}
+					<!-- Local workouts list their stored targets verbatim; the profile only colours them. -->
+					{@const segments = profile.ok ? profile.value.segments : []}
 					<ol>
 						{#each opened.steps as step, index (index)}
+							{@const segment = segments[index]}
 							<li>
 								<span class="block-number">{String(index + 1).padStart(2, '0')}</span>
-								<span class="block-dot" style="background: #8b9aaa"></span>
+								<span
+									class="block-dot"
+									style="background: {segment ? segmentFill(segment) : unprescribedFill}"
+								></span>
 								<div>
 									<strong>{step.minutes} min</strong>
-									<span>{opened.targets[index]}</span>
+									<span>
+										{opened.targets[index]}{zoneName(segment?.zone ?? null)
+											? ` · ${zoneName(segment?.zone ?? null)}`
+											: ''}
+									</span>
 								</div>
 								<span class="block-time">{step.minutes} min</span>
 							</li>
@@ -362,16 +376,17 @@
 						{#each structure as row, index (index)}
 							<li>
 								<span class="block-number">{String(index + 1).padStart(2, '0')}</span>
-								<span
-									class="block-dot"
-									style="background: {row.zone == null ? '#8b9aaa' : zoneColor(row.zone)}"
-								></span>
+								<span class="block-dot" style="background: {row.fill}"></span>
 								<div>
 									<strong>
 										{row.repeat > 1 ? `${row.repeat} × ` : ''}
 										{formatClock(row.duration)}
 									</strong>
-									<span>{row.from}{row.cadence != null ? ` · ${row.cadence} rpm` : ''}</span>
+									<span>
+										{row.from}{row.cadence != null ? ` · ${row.cadence} rpm` : ''}{zoneName(row.zone)
+											? ` · ${zoneName(row.zone)}`
+											: ''}
+									</span>
 								</div>
 								<span class="block-time">{formatClock(row.start)}–{formatClock(row.end)}</span>
 							</li>
@@ -389,9 +404,6 @@
 							</li>
 						{/each}
 					</ol>
-				{/if}
-				{#if profile?.ok}
-					<WorkoutProfileTable profile={profile.value} />
 				{/if}
 			</section>
 		</div>

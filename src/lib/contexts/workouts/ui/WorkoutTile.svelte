@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
-	import { unzonedFill, unprescribedFill, zoneColor } from './viz/palette';
+	import { segmentFill, softPhaseOpacity } from './viz/palette';
 	import { formatClock, formatValue } from './viz/profile-chart';
 	import { formatDuration, tileGeometry } from './viz/tile';
 
@@ -48,16 +48,13 @@
 	>
 		{#each blocks as block, index (index)}
 			{@const segment = profile.segments[index]!}
-			{@const fill =
-				segment.fromValue === null
-					? unprescribedFill
-					: block.zone !== null
-						? zoneColor(block.zone)
-						: unzonedFill}
 			<polygon
 				points={block.points.map(([x, y]) => `${x},${y}`).join(' ')}
-				{fill}
-				class={segment.fromValue === null ? 'free' : block.phase}
+				fill={segmentFill(segment)}
+				opacity={segment.fromValue !== null &&
+				(block.phase === 'warmup' || block.phase === 'cooldown')
+					? softPhaseOpacity
+					: 1}
 			>
 				<title>{describe(index)}</title>
 			</polygon>
@@ -76,11 +73,6 @@
 		width: 100%;
 		border: 1px solid #cad6e6;
 		border-radius: 4px;
-	}
-	/* Warmup and cooldown blocks read slightly softer than the main set. */
-	polygon.warmup,
-	polygon.cooldown {
-		opacity: 0.75;
 	}
 	figcaption {
 		margin-top: 0.15rem;

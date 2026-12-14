@@ -9,7 +9,7 @@
 		targetSeries
 	} from './viz/profile-chart';
 	import { keyboardTime } from './viz/profile-table';
-	import { zoneColor } from './viz/palette';
+	import { segmentFill, softPhaseOpacity } from './viz/palette';
 
 	/**
 	 * Dependency-free stepped target profile. It redraws from at most 1,800 capped
@@ -100,11 +100,9 @@
 				const barTop = highY;
 				const barBottom = top + plotHeight;
 				const radius = Math.min(6, (barRight - barLeft) / 4);
-				context.fillStyle =
-					segment.zone == null
-						? '#526276'
-						: zoneColor(segment.zone);
-				context.globalAlpha = segment.phase === 'warmup' || segment.phase === 'cooldown' ? 0.72 : 1;
+				context.fillStyle = segmentFill(segment);
+				context.globalAlpha =
+					segment.phase === 'warmup' || segment.phase === 'cooldown' ? softPhaseOpacity : 1;
 				context.beginPath();
 				context.moveTo(barLeft, barBottom);
 				context.lineTo(barLeft, barTop + radius);

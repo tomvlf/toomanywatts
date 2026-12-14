@@ -41,7 +41,23 @@ export const zoneLabels: readonly (readonly [Zone, string])[] = [
 export const targetLineColor = '#12395e';
 /** The measured (live) overlay line, kept distinct from the target and AA on light fills. */
 export const actualLineColor = '#8a4d00';
-/** Tile fill for prescribed time without a zone (paces, heart rates). */
-export const unzonedFill = '#5b7799';
-/** Tile fill for prescribed time without a target: real duration, honestly flat. */
+/** Fill for prescribed time without a zone (paces, heart rates). */
+export const unzonedFill = '#526276';
+/** Fill for prescribed time without a target: real duration, honestly flat. */
 export const unprescribedFill = '#dde5ef';
+/** Warm-up and cool-down read slightly softer than the main set. */
+export const softPhaseOpacity = 0.72;
+
+/**
+ * One segment's colour, shared by the detail chart, the library tiles and the structure
+ * bullets so a step looks the same everywhere it appears.
+ */
+export const segmentFill = (segment: Readonly<{ zone: Zone | null; fromValue: number | null }>) =>
+	segment.fromValue === null
+		? unprescribedFill
+		: segment.zone === null
+			? unzonedFill
+			: zoneColor(segment.zone);
+
+/** A zone's name, so colour is never the only cue; null when the step has no zone. */
+export const zoneName = (zone: Zone | null) => (zone === null ? null : zoneLabels[zone - 1]![1]);

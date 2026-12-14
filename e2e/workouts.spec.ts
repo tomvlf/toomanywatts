@@ -132,14 +132,10 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	const load = page.getByRole('region', { name: 'Training load' });
 	await expect(load.getByText('TSS at threshold')).toBeVisible();
 	await expect(load.getByText('Intensity factor')).toBeVisible();
-	// The chart's data table: same segments, sortable, zones named rather than coloured.
-	const steps = page.getByRole('table', { name: /Workout steps/ });
-	await expect(steps.getByRole('row').nth(1)).toContainText(/\d+:\d{2}.*Z\d \w/);
-	await steps.getByRole('button', { name: 'Target' }).click();
-	await expect(steps.getByRole('columnheader', { name: 'Target' })).toHaveAttribute(
-		'aria-sort',
-		'descending'
-	);
+	// The structure stages carry the chart's text alternative: zones named, not only coloured.
+	const steps = page.getByRole('region', { name: 'Workout structure' });
+	await expect(steps.getByRole('listitem').first()).toContainText(/\d+:\d{2}.*Z\d \w/);
+	await expect(page.getByRole('table')).toHaveCount(0);
 	// The readout works from the keyboard as a slider over the workout's time.
 	const chart = page.getByRole('slider', { name: /target profile/ });
 	await chart.focus();
@@ -163,7 +159,7 @@ test('cached workouts still render when the library chunks are unreachable', asy
 	await page.reload();
 	await expect(page.getByRole('heading', { name: name.trim() })).toBeVisible();
 	await expect(page.locator('canvas').first()).toBeVisible();
-	await expect(page.getByRole('table', { name: /Workout steps/ })).toContainText(/Z\d \w/);
+	await expect(page.getByRole('region', { name: 'Workout structure' })).toContainText(/Z\d \w/);
 
 	await page.goto('/workouts');
 	await expect(page.getByText("Calibrated workouts aren't on this device yet")).toBeVisible();
