@@ -165,7 +165,8 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			paceSeconds: z.nullable(positive),
 			hr: z.nullable(positive),
 			enteredAt: number,
-			ftpOrigin: z.optional(z.literal('estimate'))
+			ftpOrigin: z.optional(z.literal('estimate')),
+			paceOrigin: z.optional(z.literal('estimate'))
 		})
 	],
 	[

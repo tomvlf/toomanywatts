@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { suggestFtpHistory, type FtpSuggestion } from '../../domain/ftp-estimate';
+import {
+	estimateCriticalSpeed,
+	estimateFromTest,
+	PACE_ESTIMATE_SPAN_DAYS,
+	type PaceEstimate,
+	type RunPaceCurve
+} from '../../domain/pace-estimate';
 import {
 	resolveThresholds,
 	type ResolvedThresholds,
@@ -66,6 +73,47 @@ export const readFtpSuggestions =
 					entries.filter((entry) => sportId(entry.sport) === key)
 				)
 			);
+		} catch (error) {
+			return err(`Cannot read your activities: ${String(error)}`);
+		}
+	};
+
+/** What Settings can offer for one pace sport: a critical-speed estimate or why not, and test runs. */
+export type PaceEstimates = Readonly<{
+	criticalSpeed: Result<PaceEstimate>;
+	/** Runs of the last 90 days with 30 continuous minutes of pace, newest first. */
+	tests: readonly PaceEstimate[];
+}>;
+
+/**
+ * Threshold pace estimates from the pace curves the background analysis stored. Reads
+ * recording summaries only, never samples; simulations and undated recordings never
+ * count. Nothing is saved here; the athlete reviews an estimate before keeping it.
+ */
+export const readPaceEstimates =
+	(recordings: RecordingRepository, clock: ClockPort) =>
+	async (sport: SportId): Promise<Result<PaceEstimates>> => {
+		const key = sportId(sport);
+		const now = clock.now();
+		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
+		try {
+			const runs: RunPaceCurve[] = (await recordings.list()).flatMap((row) =>
+				!row.simulated &&
+				sportId(row.sport ?? 'ride') === key &&
+				typeof row.recordedAt === 'number' &&
+				row.performance?.paceCurve?.length
+					? [{ recordingId: row.id, at: row.recordedAt, paceCurve: row.performance.paceCurve }]
+					: []
+			);
+			const since = now - PACE_ESTIMATE_SPAN_DAYS * 86_400_000;
+			const tests = runs
+				.filter((run) => run.at >= since && run.at <= now)
+				.sort((a, b) => b.at - a.at)
+				.flatMap((run) => {
+					const estimate = estimateFromTest(run);
+					return estimate.ok ? [estimate.value] : [];
+				});
+			return ok({ criticalSpeed: estimateCriticalSpeed(runs, now), tests });
 		} catch (error) {
 			return err(`Cannot read your activities: ${String(error)}`);
 		}

@@ -317,9 +317,7 @@ test('dated thresholds entered in Settings prefill the cockpit and can be remove
 	await section.getByLabel('FTP (W)').fill('250');
 	await section.getByLabel('Threshold heart rate (bpm)').fill('170');
 	await section.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(section.getByRole('status')).toContainText(
-		'Saved Ride thresholds from 2026-01-05.'
-	);
+	await expect(section.getByRole('status')).toContainText('Saved Ride thresholds from 2026-01-05.');
 	const table = section.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('250 W');
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('170 bpm');
@@ -329,9 +327,9 @@ test('dated thresholds entered in Settings prefill the cockpit and can be remove
 	await expect(section.getByLabel('FTP (W)')).toHaveCount(0);
 	await section.getByLabel('Threshold pace (m:ss/km)').fill('4:30');
 	await section.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(
-		section.getByRole('table', { name: 'Run thresholds, newest first' })
-	).toContainText('4:30 min/km');
+	await expect(section.getByRole('table', { name: 'Run thresholds, newest first' })).toContainText(
+		'4:30 min/km'
+	);
 
 	await page.goto('/player');
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
@@ -417,6 +415,72 @@ test('Settings proposes earlier FTP from stored 20-minute bests and saves them o
 	await expect(
 		section.getByText(/No estimates: no Ride activity before your first FTP/)
 	).toBeVisible();
+});
+
+test('Settings estimates threshold pace from runs and saves it only when chosen', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+	await page.goto('/settings');
+	const section = page.getByRole('region', { name: 'Training thresholds' });
+	await section.getByLabel('Sport').selectOption('run');
+	await expect(section.getByText('No Run thresholds yet.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const curve = (points: Record<number, number>) => ({
+			tss: null,
+			loadMethod: 'none',
+			paceCurve: Object.entries(points).map(([seconds, value]) => ({
+				seconds: Number(seconds),
+				value
+			}))
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('analysis.recordings', 'readwrite');
+			const store = tx.objectStore('analysis.recordings');
+			// Critical speed 4 m/s (4:10/km) with D′ 200 m: 5 and 20 minutes at model paces.
+			store.put({
+				id: 'intervals',
+				sport: 'run',
+				recordedAt: Date.parse('2026-12-01T07:00:00Z'),
+				durationMinutes: 45,
+				performance: curve({ 300: 300000 / 1400 })
+			});
+			store.put({
+				id: 'test-run',
+				sport: 'run',
+				recordedAt: Date.parse('2026-12-08T07:00:00Z'),
+				durationMinutes: 50,
+				performance: curve({ 1200: 1200000 / 5000, 1800: 245.2 })
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await section.getByLabel('Sport').selectOption('run');
+
+	await section.getByRole('button', { name: 'Find pace estimates' }).click();
+	await expect(section.getByText(/4:10 min\/km \(D′ 200 m\)/)).toBeVisible();
+	await expect(section.getByLabel('Run you did as a 30-minute test')).toContainText(
+		'2026-12-08: best 30 min 4:06 min/km'
+	);
+	// Estimates are not history until the athlete saves one.
+	await expect(section.getByText('No Run thresholds yet.')).toBeVisible();
+
+	await section.getByRole('button', { name: 'Save 4:10 min/km from 2026-12-01' }).click();
+	await expect(section.getByRole('status').last()).toContainText(
+		'Saved an estimated Run threshold pace of 4:10 min/km from 2026-12-01.'
+	);
+	const history = section.getByRole('table', { name: 'Run thresholds, newest first' });
+	await expect(history.getByRole('row', { name: /2026-12-01/ })).toContainText(
+		'4:10 min/km (estimated)'
+	);
 });
 
 test('an imported activity is analyzed in the background and its page reads the stored result', async ({

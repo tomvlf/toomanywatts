@@ -35,7 +35,12 @@ import {
 	type EstimatedFtpInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedFtpHistory';
 import {
+	RecordEstimatedPace,
+	type EstimatedPaceInput
+} from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedPace';
+import {
 	readFtpSuggestions,
+	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
 } from './contexts/analysis/application/queries/thresholds';
@@ -471,6 +476,7 @@ async function compose() {
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
 	const recordEstimatedFtp = RecordEstimatedFtpHistory(thresholds, container.clock, bus);
+	const recordEstimatedPace = RecordEstimatedPace(thresholds, container.clock, bus);
 	// Every stored recording and track is analyzed once in the background, one job at a
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
 	const analysisQueue = RunAnalysisQueue({
@@ -627,6 +633,10 @@ async function compose() {
 			sport: string;
 			estimates: readonly EstimatedFtpInput[];
 		}) => recordEstimatedFtp(input),
+		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
+		readPaceEstimates: readPaceEstimates(bindings.recordingRepository, container.clock),
+		/** Save the pace estimate the athlete reviewed; a typed pace on that date is kept. */
+		recordEstimatedPace: (input: EstimatedPaceInput) => recordEstimatedPace(input),
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {

@@ -6,10 +6,14 @@
 	import type {
 		EstimatedFtpInput,
 		EstimatedFtpOutcome,
+		EstimatedPaceInput,
+		EstimatedPaceOutcome,
 		FtpSuggestion,
+		PaceEstimates,
 		ThresholdEntry,
 		ThresholdEntryInput
 	} from '../application/dto';
+	import PaceEstimate from './PaceEstimate.svelte';
 
 	let {
 		today,
@@ -17,7 +21,9 @@
 		record,
 		remove,
 		suggest,
-		recordEstimates
+		recordEstimates,
+		estimatePace,
+		recordPace
 	}: {
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
 		today: string;
@@ -30,6 +36,9 @@
 			sport: SportId;
 			estimates: readonly EstimatedFtpInput[];
 		}) => Promise<Result<EstimatedFtpOutcome>>;
+		/** Threshold pace estimates from runs; absent hides the pace estimate tool. */
+		estimatePace?: (sport: SportId) => Promise<Result<PaceEstimates>>;
+		recordPace?: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
 	} = $props();
 
 	let sport = $state<SportId>(defaultSport);
@@ -219,7 +228,7 @@
 						<th scope="row">{date}</th>
 						<td>
 							{pace ? formatPace(entry.paceSeconds) : show(entry.ftp, 'W')}
-							{#if !pace && entry.ftpOrigin === 'estimate' && entry.ftp !== null}
+							{#if pace ? entry.paceOrigin === 'estimate' && entry.paceSeconds !== null : entry.ftpOrigin === 'estimate' && entry.ftp !== null}
 								<span class="origin">(estimated)</span>
 							{/if}
 						</td>
@@ -309,6 +318,18 @@
 				</div>
 			{/if}
 		</div>
+	{/if}
+
+	{#if estimatePace && recordPace && pace && entries !== null}
+		{#key sport}
+			<PaceEstimate
+				{sport}
+				{label}
+				estimate={estimatePace}
+				record={recordPace}
+				saved={() => load(sport)}
+			/>
+		{/key}
 	{/if}
 
 	<form onsubmit={submit}>

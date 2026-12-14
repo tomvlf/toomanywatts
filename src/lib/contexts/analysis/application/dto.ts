@@ -28,6 +28,12 @@ export type {
 	EstimatedFtpOutcome
 } from './use-cases/thresholds/RecordEstimatedFtpHistory';
 export type { FtpSuggestion } from '../domain/ftp-estimate';
+export type {
+	EstimatedPaceInput,
+	EstimatedPaceOutcome
+} from './use-cases/thresholds/RecordEstimatedPace';
+export type { PaceEstimate } from '../domain/pace-estimate';
+export type { PaceEstimates } from './queries/thresholds';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';
 export type { ProfileRun, TrackProfile } from './queries/track-profile';

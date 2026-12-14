@@ -27,6 +27,7 @@
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
 	import type {
 		EstimatedFtpInput,
+		EstimatedPaceInput,
 		ThresholdEntryInput
 	} from '$lib/contexts/analysis/application/dto';
 	import type { ID } from '$lib/shared-kernel/types';
@@ -70,7 +71,10 @@
 		remove: async (id: ID) => (await application()).removeThresholdEntry(id),
 		suggest: async (sport: string) => (await application()).readFtpSuggestions(sport),
 		recordEstimates: async (input: { sport: string; estimates: readonly EstimatedFtpInput[] }) =>
-			(await application()).recordEstimatedFtpHistory(input)
+			(await application()).recordEstimatedFtpHistory(input),
+		estimatePace: async (sport: string) => (await application()).readPaceEstimates(sport),
+		recordPace: async (input: EstimatedPaceInput) =>
+			(await application()).recordEstimatedPace(input)
 	};
 </script>
 

@@ -175,11 +175,22 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   `ftpOrigin: 'estimate'`: a date with a typed FTP is never replaced, a same-date entry
   with only other thresholds keeps them, and one ThresholdsChanged from the earliest
   saved date rescores the activities. Typing an FTP on that date drops the marker.
+- Threshold pace estimates for pace sports (`readPaceEstimates`, a proposal only), from
+  stored pace curves (GPS speed, not grade-adjusted): critical speed is the least-squares
+  slope of distance on time over the best 5-, 10- and 20-minute paces of the 90 days up to
+  the clock (Jones & Vanhatalo 2017), dated from its oldest basis run. It needs two of
+  those durations and a plausible fit (D′ 50-600 m, pace 2:30-12:00/km); easy-only
+  history whose bests barely differ yields the reason instead of a value. The other
+  source is a run the athlete picks as a 30-minute test: its best 30-minute pace, dated
+  on that run. Paces are rounded up to the slower second, because a too-fast threshold
+  would understate rTSS. RecordEstimatedPace saves the chosen one marked
+  `paceOrigin: 'estimate'`; a typed pace on that date is never replaced, other values on
+  the date stay, and ThresholdsChanged rescores from that date.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry
+  RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   RecordEstimatedFtpHistory AnalyzeRecording RunAnalysisQueue RecalculateAnalysis
   ReadActivityCalendar
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader

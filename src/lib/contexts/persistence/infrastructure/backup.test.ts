@@ -164,6 +164,13 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	expect((await decode()).data['analysis.thresholds']).toEqual([
 		{ ...entry, ftpOrigin: 'estimate' }
 	]);
+	// So does an estimated threshold pace.
+	stores['analysis.thresholds'] = [{ ...entry, paceSeconds: 250, paceOrigin: 'estimate' }];
+	expect((await decode()).data['analysis.thresholds']).toEqual([
+		{ ...entry, paceSeconds: 250, paceOrigin: 'estimate' }
+	]);
+	stores['analysis.thresholds'] = [{ ...entry, paceOrigin: 'guess' }];
+	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
 	stores['analysis.thresholds'] = [{ ...entry, ftpOrigin: 'guess' }];
 	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
 	stores['analysis.thresholds'] = [{ ...entry, ftp: -1 }];

@@ -30,6 +30,11 @@ export type ThresholdEntry = Readonly<{
 	 * absent for typed values. Typing an FTP on the same date replaces the estimate.
 	 */
 	ftpOrigin?: 'estimate';
+	/**
+	 * Set when the athlete saved a threshold pace estimated from their runs (critical
+	 * speed or a chosen 30-minute test); absent for typed values.
+	 */
+	paceOrigin?: 'estimate';
 }>;
 
 /** Thresholds in effect at one moment, with the entries they came from for audit. */
