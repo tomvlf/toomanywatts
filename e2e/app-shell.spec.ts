@@ -206,3 +206,27 @@ test('the skip link is the first Tab stop and moves focus to the page content', 
 	await skip.press('Enter');
 	await expect(page.locator('#main-content')).toBeFocused();
 });
+
+test('the color scheme follows the device until one is chosen, and the choice persists', async ({
+	page
+}) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/settings');
+	const root = page.locator('html');
+	await expect(root).toHaveAttribute('data-color-scheme', 'slate');
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect(root).toHaveAttribute('data-color-scheme', 'sage');
+
+	const schemes = page.getByRole('group', { name: 'Color scheme' });
+	await expect(schemes.getByRole('radio', { name: 'Match device' })).toBeChecked();
+	await schemes.getByRole('radio', { name: 'Warm paper' }).check();
+	await expect(root).toHaveAttribute('data-color-scheme', 'paper');
+	await expect(page.getByRole('status').filter({ hasText: 'Color scheme:' })).toHaveText(
+		'Color scheme: Warm paper.'
+	);
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.reload();
+	await expect(root).toHaveAttribute('data-color-scheme', 'paper');
+	await expect(schemes.getByRole('radio', { name: 'Warm paper' })).toBeChecked();
+});

@@ -3,11 +3,23 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { bus } from '$lib/composition';
+	import { colorScheme } from '$lib/contexts/app-shell/module';
 	import { register } from '$lib/contexts/app-shell/infrastructure/pwa/register';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
+	import {
+		applyColorScheme,
+		onDeviceSchemeChange
+	} from '$lib/contexts/app-shell/ui/color-scheme-dom';
 	import './base.css';
+	import './schemes.css';
 	let { children } = $props();
+	/** Apply the saved scheme before the first render; unreadable storage follows the device. */
+	function applySavedScheme() {
+		const saved = colorScheme()();
+		applyColorScheme(saved.ok ? saved.value.choice : 'system');
+	}
+	if (typeof document !== 'undefined') applySavedScheme();
 	let supported = $state(true),
 		error = $state(''),
 		update = $state<ServiceWorker>(),
@@ -26,8 +38,12 @@
 			/Chrom(e|ium)/.test(navigator.userAgent) &&
 			!/iPhone|iPad|iPod/.test(navigator.userAgent);
 		const stop = bus.on('pwa:error', (message) => (error = message));
+		const stopScheme = onDeviceSchemeChange(applySavedScheme);
 		if (supported) void register(bus, (worker) => (update = worker));
-		return stop;
+		return () => {
+			stop();
+			stopScheme();
+		};
 	});
 	/**
 	 * Recheck the cockpit guard at click time. Wait for the new controller before reloading

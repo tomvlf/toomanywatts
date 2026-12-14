@@ -21,7 +21,13 @@
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
 	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
-	import { basemap, chooseBasemap } from '$lib/contexts/app-shell/module';
+	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
+	import {
+		basemap,
+		chooseBasemap,
+		chooseColorScheme,
+		colorScheme
+	} from '$lib/contexts/app-shell/module';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
@@ -167,6 +173,10 @@
 		</SettingSection>
 
 		<SettingSection id="app" title="App">
+			<ColorSchemeSettings
+				readColorScheme={colorScheme()}
+				chooseColorScheme={chooseColorScheme()}
+			/>
 			<AppStatus />
 		</SettingSection>
 

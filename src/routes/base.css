@@ -2,9 +2,11 @@
 /*
  * Color tokens. Every color in the app shell comes from this block, so a color scheme only has
  * to override these properties. Literal colors belong here and nowhere else in this file
- * (tests/agentic/color-tokens.test.ts). Values match the original light palette.
+ * (tests/agentic/color-tokens.test.ts). These are the "brand" palette; schemes.css overrides
+ * them per scheme.
  */
-:root {
+:root,
+[data-color-scheme='brand'] {
 	color-scheme: light;
 	--color-bg: #f4f7fa;
 	--color-surface: #ffffff;
@@ -20,7 +22,7 @@
 	--color-control-border-soft: #8094b3;
 	--action: #154fbf;
 	--color-on-action: #ffffff;
-	--color-ok: #168976;
+	--color-ok: #127a68;
 	--color-focus: #aa4200;
 	/* Navigation chrome: a dark sidebar (desktop) and tab bar (phones) in every scheme. */
 	--color-sidebar: #071827;
@@ -64,10 +66,11 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* Home banner. */
+	/* Home banner: a fixed dark panel in every scheme. */
 	--color-brand-bg: #16366a;
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
+	--color-brand-on-accent: #102952;
 	/* Fixed dark panel behind the climb detail profile. */
 	--color-hero-bg: #071827;
 	--color-hero-text: #eef4fa;
@@ -90,6 +93,11 @@
 	--color-ride-accent-text: #cfe0ff;
 	--color-ride-danger: #ffb4a8;
 	--color-ride-focus: #ffb366;
+}
+/* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
+:root:not([data-color-scheme]) {
+	color-scheme: light dark;
+	background: Canvas;
 }
 :root {
 	font:

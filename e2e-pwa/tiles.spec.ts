@@ -79,6 +79,8 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	await page.goto('/settings');
 	await page.getByLabel('Show OpenStreetMap tiles under maps').uncheck();
 	await expect(page.getByText('Maps use the offline grid.')).toBeVisible();
-	await expect(page.getByRole('alert')).toHaveText('');
+	await expect(page.getByRole('region', { name: 'Map background' }).getByRole('alert')).toHaveText(
+		''
+	);
 	expect(await page.evaluate(() => caches.has('tmw-tiles-v1'))).toBe(false);
 });

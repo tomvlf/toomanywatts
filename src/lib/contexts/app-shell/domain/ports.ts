@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Result } from '$lib/shared-kernel/types';
 import type { BasemapChoice } from './basemap';
+import type { ColorSchemeChoice } from './color-scheme';
 export type { ClockPort } from '$lib/shared-kernel/types';
 
 /**
@@ -17,4 +18,14 @@ export interface BasemapPreferenceStore {
 export interface TileCache {
 	/** Delete every cached tile; succeeds when there was nothing to delete. */
 	clear(): Promise<Result<void>>;
+}
+
+/**
+ * Device-local color scheme. A display setting, like the basemap: kept out of backups and
+ * removed by a full local erase.
+ */
+export interface ColorSchemePreferenceStore {
+	/** Null when nothing valid was ever chosen; callers then use the default. */
+	read(): Result<ColorSchemeChoice | null>;
+	write(choice: ColorSchemeChoice): Result<void>;
 }

@@ -35,7 +35,7 @@
 	}
 	a {
 		background: var(--color-brand-accent);
-		color: var(--color-text);
+		color: var(--color-brand-on-accent);
 		padding: 0 1rem;
 		border-radius: 0.45rem;
 		text-decoration: none;

@@ -1,0 +1,307 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Color schemes. Each block overrides base.css tokens for one palette, selected by
+ * data-color-scheme on the root (the whole app) or on any element (Settings previews).
+ * "brand" is the base.css palette itself. Every pair that carries text or a control is
+ * checked for WCAG AA in tests/agentic/color-schemes.test.ts. Hero, ride and home-banner
+ * panels are fixed dark surfaces in every scheme and are not overridden here.
+ */
+
+/* Dark schemes share status, chart and heat colors tuned for dark surfaces. */
+[data-color-scheme='slate'],
+[data-color-scheme='charcoal'],
+[data-color-scheme='dusk'],
+[data-color-scheme='volt'],
+[data-color-scheme='graphite'],
+[data-color-scheme='plum'] {
+	color-scheme: dark;
+	--color-ok: #5fd3b0;
+	--color-ok-strong: #8fe6cb;
+	--color-ok-soft: #163a32;
+	--color-warn: #e8a45c;
+	--color-warn-soft: #34261a;
+	--color-warn-tint: #3a2c14;
+	--color-warn-text: #f2c98a;
+	--color-warn-border: #c58a3c;
+	--color-danger: #ff8a80;
+	--color-neutral-fill: #8a93a3;
+	--color-neutral-soft: #2a3340;
+	--color-neutral-text: #d5dde8;
+	--color-focus: #ffb366;
+	--color-shadow: rgb(0 0 0 / 0.6);
+	--color-shadow-soft: rgb(0 0 0 / 0.3);
+	--color-series-1: #7fb0ff;
+	--color-series-2: #5fd3b0;
+	--color-series-3: #f0a35e;
+	--color-series-4: #c79bf0;
+	--color-series-5: #ff8a9a;
+	--color-heat-1: #5f86c8;
+	--color-heat-2: #86a6dc;
+	--color-heat-3: #adc4ec;
+	--color-heat-4: #d6e3f8;
+	--color-heat-ink-mid: #050c17;
+	--color-heat-ink-high: #050c17;
+	--color-target-line: #e6eef7;
+	--color-actual-line: #ffb366;
+	--color-highlight: #6fb0ff;
+	--color-highlight-soft: rgb(111 176 255 / 0.35);
+	--color-sidebar-focus: #ffb366;
+}
+
+/* Sage light: soft green-grey with a moss accent and a light menu. */
+[data-color-scheme='sage'] {
+	color-scheme: light;
+	--color-bg: #eef1ec;
+	--color-surface: #f9fbf8;
+	--color-surface-sunken: #e7ece5;
+	--color-surface-raised: #f3f6f2;
+	--color-text: #25301f;
+	--color-text-strong: #1b2416;
+	--color-muted: #4f5d4c;
+	--color-chart-ink: #4f5d4c;
+	--color-border: #d5ddd2;
+	--color-border-soft: #dde4da;
+	--color-border-strong: #b8c4b4;
+	--color-rule: #c6d1c2;
+	--color-control-border: #6f7d6b;
+	--color-control-border-soft: #93a08f;
+	--action: #476645;
+	--color-action-soft: #e1eadc;
+	--color-action-strong: #2f4a2d;
+	--color-on-action: #ffffff;
+	--color-heat-0: #f9fbf8;
+	--color-overlay: rgb(249 251 248 / 0.9);
+	--color-sidebar: #f9fbf8;
+	--color-sidebar-line: #d5ddd2;
+	--color-sidebar-link: #4f5d4c;
+	--color-sidebar-muted: #4f5d4c;
+	--color-sidebar-strong: #25301f;
+	--color-sidebar-active-bg: #e1eadc;
+	--color-sidebar-active-text: #25301f;
+	--color-sidebar-focus: #aa4200;
+}
+
+/* Warm paper: cream surfaces, brown ink, terracotta accent and a light menu. */
+[data-color-scheme='paper'] {
+	color-scheme: light;
+	--color-bg: #f6f1e7;
+	--color-surface: #fdfaf4;
+	--color-surface-sunken: #f1eadc;
+	--color-surface-raised: #faf6ee;
+	--color-text: #33291f;
+	--color-text-strong: #2e241a;
+	--color-muted: #66544a;
+	--color-chart-ink: #66544a;
+	--color-border: #e2d8c6;
+	--color-border-soft: #e8dfcf;
+	--color-border-strong: #cbbda5;
+	--color-rule: #d5c8b2;
+	--color-control-border: #85725f;
+	--color-control-border-soft: #a8977f;
+	--action: #9c4a2a;
+	--color-action-soft: #f5e5da;
+	--color-action-strong: #6e3a25;
+	--color-on-action: #ffffff;
+	--color-heat-0: #fdfaf4;
+	--color-overlay: rgb(253 250 244 / 0.9);
+	--color-sidebar: #fdfaf4;
+	--color-sidebar-line: #e2d8c6;
+	--color-sidebar-link: #66544a;
+	--color-sidebar-muted: #66544a;
+	--color-sidebar-strong: #33291f;
+	--color-sidebar-active-bg: #f5e5da;
+	--color-sidebar-active-text: #2e241a;
+	--color-sidebar-focus: #aa4200;
+}
+
+/* Slate night: blue-slate darks with a mint accent. */
+[data-color-scheme='slate'] {
+	--color-bg: #0e151d;
+	--color-surface: #17212d;
+	--color-surface-sunken: #121b26;
+	--color-surface-raised: #131d28;
+	--color-text: #eef4fa;
+	--color-text-strong: #ffffff;
+	--color-muted: #a4b4c5;
+	--color-chart-ink: #a4b4c5;
+	--color-border: #2b3948;
+	--color-border-soft: #253241;
+	--color-border-strong: #35465a;
+	--color-rule: #35465a;
+	--color-control-border: #6b7f95;
+	--color-control-border-soft: #4a5b6e;
+	--action: #65e4be;
+	--color-action-soft: #1b3238;
+	--color-action-strong: #9df0d8;
+	--color-on-action: #0e151d;
+	--color-heat-0: #17212d;
+	--color-heat-ink-low: #eef4fa;
+	--color-overlay: rgb(23 33 45 / 0.9);
+	--color-sidebar: #101923;
+	--color-sidebar-line: #1e2c3b;
+	--color-sidebar-link: #a4b4c5;
+	--color-sidebar-muted: #a4b4c5;
+	--color-sidebar-strong: #eef4fa;
+	--color-sidebar-active-bg: #1b3038;
+	--color-sidebar-active-text: #ffffff;
+}
+
+/* Soft charcoal: warm near-black, low contrast chrome, sage accent. */
+[data-color-scheme='charcoal'] {
+	--color-bg: #1a1917;
+	--color-surface: #211f1d;
+	--color-surface-sunken: #1d1b19;
+	--color-surface-raised: #181715;
+	--color-text: #e9e6e1;
+	--color-text-strong: #f6f3ee;
+	--color-muted: #aaa49b;
+	--color-chart-ink: #aaa49b;
+	--color-border: #37342f;
+	--color-border-soft: #2e2b27;
+	--color-border-strong: #45403a;
+	--color-rule: #45403a;
+	--color-control-border: #80796f;
+	--color-control-border-soft: #5a544c;
+	--action: #a8c0a0;
+	--color-action-soft: #262e23;
+	--color-action-strong: #c6d8bf;
+	--color-on-action: #1a1917;
+	--color-heat-0: #211f1d;
+	--color-heat-ink-low: #e9e6e1;
+	--color-overlay: rgb(33 31 29 / 0.9);
+	--color-sidebar: #1f1d1b;
+	--color-sidebar-line: #2c2a27;
+	--color-sidebar-link: #aaa49b;
+	--color-sidebar-muted: #aaa49b;
+	--color-sidebar-strong: #e9e6e1;
+	--color-sidebar-active-bg: #2c2c26;
+	--color-sidebar-active-text: #ffffff;
+}
+
+/* Dusk blue: muted twilight blues with a soft blue accent. */
+[data-color-scheme='dusk'] {
+	--color-bg: #1c2531;
+	--color-surface: #232e3d;
+	--color-surface-sunken: #1e2836;
+	--color-surface-raised: #19212d;
+	--color-text: #e4ebf3;
+	--color-text-strong: #f4f7fb;
+	--color-muted: #a7b4c6;
+	--color-chart-ink: #a7b4c6;
+	--color-border: #3b4a5e;
+	--color-border-soft: #324053;
+	--color-border-strong: #46586e;
+	--color-rule: #46586e;
+	--color-control-border: #7a8aa0;
+	--color-control-border-soft: #56687f;
+	--action: #9dbde0;
+	--color-action-soft: #26364a;
+	--color-action-strong: #c3d7ee;
+	--color-on-action: #1c2531;
+	--color-heat-0: #232e3d;
+	--color-heat-ink-low: #e4ebf3;
+	--color-overlay: rgb(35 46 61 / 0.9);
+	--color-sidebar: #17202b;
+	--color-sidebar-line: #2a3745;
+	--color-sidebar-link: #a7b4c6;
+	--color-sidebar-muted: #a7b4c6;
+	--color-sidebar-strong: #e4ebf3;
+	--color-sidebar-active-bg: #2b3c50;
+	--color-sidebar-active-text: #ffffff;
+}
+
+/* Volt: near-black with a signal-orange accent. */
+[data-color-scheme='volt'] {
+	--color-bg: #0b0b0d;
+	--color-surface: #121214;
+	--color-surface-sunken: #17171a;
+	--color-surface-raised: #0f0f11;
+	--color-text: #f2f2f0;
+	--color-text-strong: #ffffff;
+	--color-muted: #a3a39f;
+	--color-chart-ink: #a3a39f;
+	--color-border: #2a2a2e;
+	--color-border-soft: #222226;
+	--color-border-strong: #3a3a3e;
+	--color-rule: #3a3a3e;
+	--color-control-border: #77777c;
+	--color-control-border-soft: #55555a;
+	--action: #ff6a2b;
+	--color-action-soft: #2a1a12;
+	--color-action-strong: #ff9b70;
+	--color-on-action: #0b0b0d;
+	--color-heat-0: #121214;
+	--color-heat-ink-low: #f2f2f0;
+	--color-overlay: rgb(18 18 20 / 0.9);
+	--color-sidebar: #101012;
+	--color-sidebar-line: #202023;
+	--color-sidebar-link: #a3a39f;
+	--color-sidebar-muted: #a3a39f;
+	--color-sidebar-strong: #f2f2f0;
+	--color-sidebar-active-bg: #2a1c14;
+	--color-sidebar-active-text: #ffffff;
+}
+
+/* Graphite mono: neutral greys; the accent is light grey, so links read by weight. */
+[data-color-scheme='graphite'] {
+	--color-bg: #141518;
+	--color-surface: #1b1d21;
+	--color-surface-sunken: #17191d;
+	--color-surface-raised: #15171a;
+	--color-text: #e8e9ec;
+	--color-text-strong: #ffffff;
+	--color-muted: #a0a4ac;
+	--color-chart-ink: #a0a4ac;
+	--color-border: #30333a;
+	--color-border-soft: #282a30;
+	--color-border-strong: #3c4048;
+	--color-rule: #3c4048;
+	--color-control-border: #7a7f89;
+	--color-control-border-soft: #555a63;
+	--action: #d6d9df;
+	--color-action-soft: #23262b;
+	--color-action-strong: #f0f1f4;
+	--color-on-action: #141518;
+	--color-heat-0: #1b1d21;
+	--color-heat-ink-low: #e8e9ec;
+	--color-overlay: rgb(27 29 33 / 0.9);
+	--color-sidebar: #131417;
+	--color-sidebar-line: #25272c;
+	--color-sidebar-link: #a0a4ac;
+	--color-sidebar-muted: #a0a4ac;
+	--color-sidebar-strong: #e8e9ec;
+	--color-sidebar-active-bg: #26282e;
+	--color-sidebar-active-text: #ffffff;
+}
+
+/* Deep plum: violet darks with a lilac accent. */
+[data-color-scheme='plum'] {
+	--color-bg: #17131f;
+	--color-surface: #1e1929;
+	--color-surface-sunken: #191524;
+	--color-surface-raised: #161220;
+	--color-text: #efeaf6;
+	--color-text-strong: #ffffff;
+	--color-muted: #b0a5c0;
+	--color-chart-ink: #b0a5c0;
+	--color-border: #3a3350;
+	--color-border-soft: #302a43;
+	--color-border-strong: #463d5c;
+	--color-rule: #463d5c;
+	--color-control-border: #847a9a;
+	--color-control-border-soft: #5e5574;
+	--action: #c9b2e0;
+	--color-action-soft: #2b233d;
+	--color-action-strong: #e2d4f0;
+	--color-on-action: #17131f;
+	--color-heat-0: #1e1929;
+	--color-heat-ink-low: #efeaf6;
+	--color-overlay: rgb(30 25 41 / 0.9);
+	--color-sidebar: #14101c;
+	--color-sidebar-line: #251d33;
+	--color-sidebar-link: #b0a5c0;
+	--color-sidebar-muted: #b0a5c0;
+	--color-sidebar-strong: #efeaf6;
+	--color-sidebar-active-bg: #2d2440;
+	--color-sidebar-active-text: #ffffff;
+}

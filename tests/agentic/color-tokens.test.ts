@@ -31,7 +31,7 @@ const withoutComments = (line: string) => line.replace(/\/\*.*?\*\/|\/\/.*$/g, '
 
 it('keeps every app-shell color in the base.css token block', () => {
 	const css = readFileSync('src/routes/base.css', 'utf8');
-	const tokens = css.match(/:root\s*\{[^}]*--color-[^}]*\}/)?.[0] ?? '';
+	const tokens = css.match(/:root[^{]*\{[^}]*--color-bg[^}]*\}/)?.[0] ?? '';
 	expect(tokens, 'token block').not.toBe('');
 	const outside = css
 		.replace(tokens, '')

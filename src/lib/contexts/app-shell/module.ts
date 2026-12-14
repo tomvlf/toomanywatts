@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ChooseBasemap } from './application/use-cases/ChooseBasemap';
 import { readBasemap } from './application/queries/basemap';
+import { readColorScheme } from './application/queries/color-scheme';
+import { ChooseColorScheme } from './application/use-cases/ChooseColorScheme';
 import type { TileLayerDto } from './application/dto';
 import { localBasemapStore } from './infrastructure/repositories/basemap.local';
+import { localColorSchemeStore } from './infrastructure/repositories/color-scheme.local';
 import { browserTileCache } from './infrastructure/gateways/tile-cache.browser';
 
 export { register } from './infrastructure/module';
@@ -19,3 +22,8 @@ export function basemapTiles(): TileLayerDto | null {
 	const found = basemap()();
 	return found.ok ? found.value.tiles : null;
 }
+
+/** Give the shell and Settings the saved color scheme, including a storage failure. */
+export const colorScheme = () => readColorScheme(localColorSchemeStore());
+/** Bind the Settings chooser to the device-local preference. */
+export const chooseColorScheme = () => ChooseColorScheme(localColorSchemeStore());

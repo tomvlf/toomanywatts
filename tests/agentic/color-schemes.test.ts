@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { COLOR_SCHEME_CHOICES } from '../../src/lib/contexts/app-shell/domain/color-scheme';
+
+type Tokens = Record<string, string>;
+
+/** Every `selector { --token: value; }` rule, with the schemes its selector names. */
+function rules(css: string) {
+	return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(
+		([, selector, body]) => ({
+			schemes: [...selector!.matchAll(/\[data-color-scheme='([a-z]+)'\]/g)].map((m) => m[1]!),
+			tokens: Object.fromEntries(
+				[...body!.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()])
+			) as Tokens
+		})
+	);
+}
+
+const base = rules(readFileSync('src/routes/base.css', 'utf8')).find((rule) =>
+	rule.schemes.includes('brand')
+)!;
+const schemeRules = rules(readFileSync('src/routes/schemes.css', 'utf8'));
+const schemes = COLOR_SCHEME_CHOICES.filter((choice) => choice !== 'system');
+const palette = (scheme: string): Tokens =>
+	Object.assign(
+		{},
+		base.tokens,
+		...schemeRules.filter((rule) => rule.schemes.includes(scheme)).map((rule) => rule.tokens)
+	);
+
+function luminance(hex: string) {
+	const match = /^#([0-9a-f]{6})$/i.exec(hex);
+	if (!match) throw new Error(`not a #rrggbb color: ${hex}`);
+	const channel = (i: number) => {
+		const c = parseInt(match[1]!.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+const contrast = (a: string, b: string) => {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi! + 0.05) / (lo! + 0.05);
+};
+
+/** [foreground, background, minimum]: 4.5 for text, 3 for focus, controls and chart marks. */
+const TEXT = 4.5;
+const MARK = 3;
+const pairs: [string, string, number][] = [
+	...['--color-bg', '--color-surface', '--color-surface-sunken', '--color-surface-raised'].flatMap(
+		(bg): [string, string, number][] => [
+			['--color-text', bg, TEXT],
+			['--color-muted', bg, TEXT],
+			['--action', bg, TEXT],
+			['--color-focus', bg, MARK]
+		]
+	),
+	['--color-text-strong', '--color-surface', TEXT],
+	['--color-chart-ink', '--color-surface', TEXT],
+	['--color-danger', '--color-surface', TEXT],
+	['--color-control-border', '--color-surface', MARK],
+	['--color-on-action', '--action', TEXT],
+	['--color-on-action', '--color-ok', TEXT],
+	['--color-on-action', '--color-neutral-fill', TEXT],
+	['--color-action-strong', '--color-action-soft', TEXT],
+	['--color-ok-strong', '--color-ok-soft', TEXT],
+	['--color-warn-text', '--color-warn-soft', TEXT],
+	['--color-warn-text', '--color-warn-tint', TEXT],
+	['--color-neutral-text', '--color-neutral-soft', TEXT],
+	['--color-warn', '--color-surface', MARK],
+	['--color-warn-border', '--color-surface', MARK],
+	['--color-ok', '--color-surface', MARK],
+	['--color-target-line', '--color-surface', MARK],
+	['--color-actual-line', '--color-surface', MARK],
+	['--color-highlight', '--color-surface', MARK],
+	...[1, 2, 3, 4, 5].map((n): [string, string, number] => [
+		`--color-series-${n}`,
+		'--color-surface',
+		MARK
+	]),
+	...[1, 2, 3, 4].map((n): [string, string, number] => [
+		`--color-heat-${n}`,
+		'--color-surface',
+		MARK
+	]),
+	['--color-heat-ink-low', '--color-heat-0', TEXT],
+	['--color-heat-ink-mid', '--color-heat-1', TEXT],
+	...[2, 3, 4].map((n): [string, string, number] => [
+		'--color-heat-ink-high',
+		`--color-heat-${n}`,
+		TEXT
+	]),
+	['--color-sidebar-link', '--color-sidebar', TEXT],
+	['--color-sidebar-muted', '--color-sidebar', TEXT],
+	['--color-sidebar-strong', '--color-sidebar', TEXT],
+	['--color-sidebar-active-text', '--color-sidebar-active-bg', TEXT],
+	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
+	['--color-sidebar-focus', '--color-sidebar', MARK],
+	['--color-brand-text', '--color-brand-bg', TEXT],
+	['--color-brand-on-accent', '--color-brand-accent', TEXT],
+	['--color-hero-text', '--color-hero-bg', TEXT],
+	['--color-hero-muted', '--color-hero-bg', TEXT],
+	['--color-ride-text', '--color-ride-bg', TEXT],
+	['--color-ride-muted', '--color-ride-bg', TEXT],
+	['--color-ride-bg', '--color-ride-accent', TEXT]
+];
+
+describe('color schemes', () => {
+	it('defines a stylesheet block for every scheme the domain offers, and no others', () => {
+		const styled = new Set(schemeRules.flatMap((rule) => rule.schemes));
+		expect([...styled].sort()).toEqual(schemes.filter((s) => s !== 'brand').sort());
+	});
+
+	it('overrides only tokens that base.css defines', () => {
+		const unknown = schemeRules.flatMap((rule) =>
+			Object.keys(rule.tokens).filter((token) => !(token in base.tokens))
+		);
+		expect(unknown).toEqual([]);
+	});
+
+	it.each(schemes)('%s meets WCAG AA for text, controls and chart marks', (scheme) => {
+		const tokens = palette(scheme);
+		const failures = pairs
+			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(tokens[fg]!, tokens[bg]!) }))
+			.filter(({ ratio, min }) => ratio < min)
+			.map(({ fg, bg, min, ratio }) => `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+		expect(failures).toEqual([]);
+	});
+});

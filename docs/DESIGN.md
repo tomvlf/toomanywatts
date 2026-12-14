@@ -12,9 +12,14 @@ Scope and precedence:
   them in the interface.
 - Visual identity (logo, palette, type scale, illustration) belongs to the brand guidelines
   (`docs/brand-guidelines.md`, planned, not yet in the repository). This document does not define
-  brand tokens. Until the brand guidelines land, reuse the color tokens in
-  [src/routes/base.css](../src/routes/base.css) (`--color-*`, `--action`) instead of writing literal
-  colors, and add a token there rather than a new color in a component.
+  brand tokens. Colors come only from the tokens in [src/routes/base.css](../src/routes/base.css)
+  (`--color-*`, `--action`), which [src/routes/schemes.css](../src/routes/schemes.css) overrides for
+  each selectable color scheme. Never write a literal color in a component: add a token to
+  base.css and give it a value in every scheme block that needs one. Canvas and Leaflet read tokens
+  through `cssColors` and redraw on `onColorSchemeChange` ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)).
+  `tests/agentic/color-tokens.test.ts` rejects literals and `tests/agentic/color-schemes.test.ts`
+  checks AA contrast in every scheme. The hero, home banner and ride cockpit are fixed dark panels in
+  every scheme.
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 
