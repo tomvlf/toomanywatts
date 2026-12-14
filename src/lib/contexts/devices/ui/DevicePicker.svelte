@@ -204,7 +204,7 @@
 		font-size: 1rem;
 	}
 	article {
-		border: 1px solid #cad6e6;
+		border: 1px solid var(--color-border-soft);
 		border-radius: 0.5rem;
 		padding: 0.75rem;
 		margin: 0.75rem 0;
@@ -222,7 +222,7 @@
 	}
 	dt,
 	.reason {
-		color: #435977;
+		color: var(--color-muted);
 	}
 	.reason {
 		margin: 0 0 0.75rem;

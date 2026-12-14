@@ -22,16 +22,16 @@
 		border-radius: 1rem;
 		font-size: 1rem;
 		font-weight: 600;
-		background: #e3e9f1;
-		color: #26364d;
+		background: var(--color-neutral-soft);
+		color: var(--color-neutral-text);
 	}
 	.connected {
-		background: #d9f2ea;
-		color: #0d5c4d;
+		background: var(--color-ok-soft);
+		color: var(--color-ok-strong);
 	}
 	.connecting,
 	.reconnecting {
-		background: #fdf0d2;
-		color: #6b4a00;
+		background: var(--color-warn-tint);
+		color: var(--color-warn-text);
 	}
 </style>
