@@ -255,13 +255,13 @@
 		margin: 0.4rem 0;
 	}
 	.limit {
-		color: #455777;
+		color: var(--color-muted);
 		font-size: 0.95rem;
 	}
 	.empty {
 		margin-top: 2rem;
 		padding: 1.25rem 0;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.empty h2,
 	.advisor h2 {
@@ -273,6 +273,6 @@
 	.advisor {
 		margin-top: 3rem;
 		padding-top: 1.25rem;
-		border-top: 1px solid #b7c8dc;
+		border-top: 1px solid var(--color-rule);
 	}
 </style>

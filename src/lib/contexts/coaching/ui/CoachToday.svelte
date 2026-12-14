@@ -64,14 +64,14 @@
 	.today {
 		margin: 2rem 0;
 		padding: 1.25rem clamp(1rem, 3vw, 2rem);
-		border-block: 1px solid #d6e0eb;
+		border-block: 1px solid var(--color-border);
 		border-inline-start: 5px solid var(--action);
-		background: white;
+		background: var(--color-surface);
 	}
 	.today-date,
 	.confidence,
 	.workout-reference {
-		color: #455777;
+		color: var(--color-muted);
 		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
 	}
@@ -116,11 +116,11 @@
 	}
 	.rules li {
 		padding: 0.8rem 0;
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 	}
 	.rules strong {
 		font-size: 0.9rem;
-		color: #154fbf;
+		color: var(--action);
 	}
 	.rules p {
 		margin: 0.25rem 0 0;

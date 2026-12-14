@@ -159,7 +159,7 @@
 	.adaptation {
 		margin-top: 2rem;
 		padding-block: 1.25rem;
-		border-block: 1px solid #b7c8dc;
+		border-block: 1px solid var(--color-rule);
 	}
 	.adaptation h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
@@ -181,7 +181,7 @@
 		padding: 0;
 	}
 	li {
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 	}
 	.session-option,
 	.confirmation {
@@ -197,11 +197,11 @@
 		width: 1.25rem;
 		height: 1.25rem;
 		flex: none;
-		accent-color: #168976;
+		accent-color: var(--color-ok);
 	}
 	.session-option small {
 		display: block;
-		color: #455777;
+		color: var(--color-muted);
 		overflow-wrap: anywhere;
 	}
 	.confirmation {
@@ -212,7 +212,7 @@
 		padding: 0.65rem 1rem;
 	}
 	:focus-visible {
-		outline: 3px solid #154fbf;
+		outline: 3px solid var(--action);
 		outline-offset: 3px;
 	}
 	.feedback {

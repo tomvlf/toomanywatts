@@ -190,7 +190,7 @@
 		margin: 1rem 0 0;
 		padding: 0.75rem 1rem;
 		border-inline-start: 4px solid var(--action);
-		background: #eef4fb;
+		background: var(--color-surface-sunken);
 	}
 	.replanned a {
 		display: inline-block;
@@ -206,7 +206,7 @@
 	}
 	.eyebrow {
 		margin: 0 0 0.25rem;
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.plan-heading h2,
 	.audit h2 {
@@ -225,7 +225,7 @@
 	}
 	.week {
 		margin-top: 1.25rem;
-		border-top: 1px solid #b7c8dc;
+		border-top: 1px solid var(--color-rule);
 	}
 	.week-heading {
 		padding: 0.75rem 0;
@@ -238,7 +238,7 @@
 		text-transform: capitalize;
 	}
 	.week-heading p {
-		color: #455777;
+		color: var(--color-muted);
 		text-align: end;
 	}
 	.sessions,
@@ -253,8 +253,8 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.75rem 0.5rem;
-		border-top: 1px solid #d6e0eb;
-		border-inline-start: 4px solid #168976;
+		border-top: 1px solid var(--color-border);
+		border-inline-start: 4px solid var(--color-ok);
 		font-variant-numeric: tabular-nums;
 	}
 	.sessions li[data-intensity='hard'] {
@@ -262,14 +262,14 @@
 	}
 	.sessions li[data-status='missed'],
 	.sessions li[data-status='withheld'] {
-		background: #f4f7fa;
+		background: var(--color-bg);
 	}
 	.session-label {
 		overflow-wrap: anywhere;
 	}
 	.session-label small {
 		display: block;
-		color: #455777;
+		color: var(--color-muted);
 		overflow-wrap: anywhere;
 	}
 	.minutes,
@@ -278,24 +278,24 @@
 	}
 	.no-sessions {
 		padding: 0.75rem 0;
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 	}
 	.audit {
 		padding-top: 1.25rem;
-		border-top: 1px solid #b7c8dc;
+		border-top: 1px solid var(--color-rule);
 	}
 	.audit ol {
 		margin-top: 1rem;
 	}
 	.audit li {
 		padding: 0.8rem 0;
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 	}
 	.audit-heading {
-		color: #154fbf;
+		color: var(--action);
 	}
 	.audit time {
-		color: #455777;
+		color: var(--color-muted);
 		white-space: nowrap;
 	}
 	.audit li p {
@@ -320,7 +320,7 @@
 	.comparison th,
 	.comparison td {
 		padding: 0.25rem 0.5rem 0.25rem 0;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	@media (max-width: 520px) {
 		.plan-heading,

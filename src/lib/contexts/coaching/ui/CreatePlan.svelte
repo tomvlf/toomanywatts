@@ -327,7 +327,7 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.75rem;
 		margin: 1rem 0;
-		border: 1px solid #b7c8dc;
+		border: 1px solid var(--color-rule);
 	}
 	fieldset p {
 		grid-column: 1 / -1;
