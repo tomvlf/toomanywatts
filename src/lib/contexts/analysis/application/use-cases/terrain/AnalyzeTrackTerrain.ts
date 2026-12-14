@@ -14,13 +14,7 @@ import {
 } from '../../../domain/terrain/rows';
 import type { ClimbRepository, SegmentRepository } from '../../../domain/ports';
 import type { Climb } from '../../../domain/terrain/climbs';
-import {
-	assignClimbGroups,
-	climbCandidates,
-	type ClimbGrouping
-} from '../../../domain/terrain/climbGroups';
-
-export type { ClimbGrouping };
+import type { ClimbGroupRef } from '../../../domain/terrain/climbGroups';
 
 /**
  * Off-thread terrain analysis of one track against every stored segment. The adapter
@@ -30,12 +24,6 @@ export type { ClimbGrouping };
 export type TerrainCompute = (
 	request: Omit<AnalyzeRequest, 'known'>
 ) => Promise<Result<TrackAnalysis>>;
-
-/** In-process grouping for tests and the in-memory composition; production uses the worker. */
-export const groupClimbsInProcess: ClimbGrouping = async ({ fresh, stored }) => ({
-	ok: true,
-	value: [...assignClimbGroups(fresh, stored)]
-});
 
 /** Track points flattened exactly as the worker sees them: one null between segments. */
 export function flattenTrack(track: Track): (TrackPoint | null)[] {
@@ -82,6 +70,25 @@ function storedClimb(
 	};
 }
 
+/**
+ * Resolve the worker's groups (grouping runs there, against the climbs it holds): a
+ * matched stored group, a repeat of an earlier climb of this ride, or the climb's own ID.
+ */
+function withGroups(rows: readonly StoredClimb[], groups: readonly ClimbGroupRef[]): StoredClimb[] {
+	const resolved: StoredClimb[] = [];
+	rows.forEach((row, index) => {
+		const ref = groups[index];
+		const groupId =
+			ref && 'group' in ref
+				? ref.group
+				: ref && 'sameAs' in ref
+					? (resolved[ref.sameAs]?.groupId ?? row.id)
+					: row.id;
+		resolved.push({ ...row, groupId });
+	});
+	return resolved;
+}
+
 /** Time over a span, or null when the span is not a completion of the segment it matched. */
 function spanEffortMs(
 	points: readonly (TrackPoint | null)[],
@@ -109,10 +116,7 @@ export function AnalyzeTrackTerrain(deps: {
 	climbs: ClimbRepository;
 	segments: SegmentRepository;
 	compute: TerrainCompute;
-	/** Defaults to in-process grouping; the app passes the terrain worker's. */
-	group?: ClimbGrouping;
 }) {
-	const group = deps.group ?? groupClimbsInProcess;
 	return async (trackId: ID): Promise<Result<void>> => {
 		let track: Track | undefined;
 		try {
@@ -124,28 +128,15 @@ export function AnalyzeTrackTerrain(deps: {
 		const points = flattenTrack(track);
 		let analysis: Result<TrackAnalysis>;
 		try {
-			analysis = await deps.compute({ kind: 'analyze', points });
+			analysis = await deps.compute({ kind: 'analyze', points, trackId });
 		} catch (error) {
 			return err(`The terrain worker failed: ${String(error)}`);
 		}
 		if (!analysis.ok) return analysis;
-		const { climbs, spans, matches } = analysis.value;
+		const { climbs, spans, matches, climbGroups } = analysis.value;
 		try {
 			const rows = climbs.map((climb) => storedClimb(trackId, climb, points));
-			const others = (await deps.climbs.list()).filter((row) => row.trackId !== trackId);
-			const grouped = rows.length
-				? await group({
-						// Only geometry crosses to the worker.
-						fresh: rows.map(({ id, polyline }) => ({ id, polyline })),
-						stored: climbCandidates(rows, others)
-					})
-				: { ok: true as const, value: [] };
-			if (!grouped.ok) return grouped;
-			const groups = new Map(grouped.value);
-			const replaced = await deps.climbs.replaceForTrack(
-				trackId,
-				rows.map((row) => ({ ...row, groupId: groups.get(row.id) ?? row.id }))
-			);
+			const replaced = await deps.climbs.replaceForTrack(trackId, withGroups(rows, climbGroups));
 			if (!replaced.ok) return replaced;
 			const matchedSpans = new Set<number>();
 			for (const match of matches) {

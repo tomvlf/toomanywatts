@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, type ID, type Result } from '$lib/shared-kernel/types';
-import type { SegmentRepository } from '../domain/ports';
+import type { ClimbRepository, SegmentRepository } from '../domain/ports';
+import type { KnownClimb } from '../domain/terrain/climbGroups';
 import type { KnownSegment } from '../domain/terrain/matchSegments';
 import type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
-import type { ClimbGrouping } from '../domain/terrain/climbGroups';
 import { keptWorker, type WorkerLike } from './kept-worker';
 
-/** Segments per sync message: each post stays a short main-thread task. */
+/** Segments or climbs per sync message: each post stays a short main-thread task. */
 export const SYNC_CHUNK = 50;
 /** A worker idle this long (ms) is closed; the next job syncs a new one from storage. */
 export const TERRAIN_IDLE_MS = 15_000;
 
 /** One track's analysis against the stored segments this adapter supplies itself. */
-export type TerrainJob = ((
-	request: Omit<AnalyzeRequest, 'known'>
-) => Promise<Result<TrackAnalysis>>) &
-	Readonly<{
-		/** Group a track's new climbs in the same worker, queued behind its analysis. */
-		group: ClimbGrouping;
-	}>;
+export type TerrainJob = (request: Omit<AnalyzeRequest, 'known'>) => Promise<Result<TrackAnalysis>>;
 
 const spawnTerrainWorker = (): WorkerLike =>
 	new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), { type: 'module' });
@@ -33,10 +27,12 @@ const spawnTerrainWorker = (): WorkerLike =>
  */
 export function terrainInWorker(deps: {
 	segments: Pick<SegmentRepository, 'ids' | 'get'>;
+	/** Stored climbs the worker groups new climbs against; without it climbs stay ungrouped. */
+	climbs?: Pick<ClimbRepository, 'ids' | 'get'>;
 	spawn?: () => WorkerLike;
 	idleMs?: number;
 }): TerrainJob {
-	const worker = keptWorker<unknown>({
+	const worker = keptWorker<TrackAnalysis>({
 		spawn: deps.spawn ?? spawnTerrainWorker,
 		idleMs: deps.idleMs ?? TERRAIN_IDLE_MS,
 		failure: 'The terrain worker failed.',
@@ -44,12 +40,17 @@ export function terrainInWorker(deps: {
 	});
 	/** Segment IDs the running worker holds. */
 	let held = new Set<ID>();
+	/** Climb IDs the running worker holds. */
+	let heldClimbs = new Set<ID>();
 	let queue: Promise<unknown> = Promise.resolve();
 
 	async function sync(): Promise<Result<void>> {
 		const started = worker.ensure();
 		if (!started.ok) return started;
-		if (started.value) held = new Set();
+		if (started.value) {
+			held = new Set();
+			heldClimbs = new Set();
+		}
 		const stored = await deps.segments.ids();
 		const current = new Set(stored);
 		const remove = [...held].filter((id) => !current.has(id));
@@ -70,10 +71,54 @@ export function terrainInWorker(deps: {
 			if (!sent.ok) return sent;
 			for (const { id } of add) held.add(id);
 		}
+		return deps.climbs ? syncClimbs(deps.climbs) : { ok: true, value: undefined };
+	}
+
+	/** The same key-only diff for climbs: only unseen climbs are read and cross. */
+	async function syncClimbs(climbs: Pick<ClimbRepository, 'ids' | 'get'>): Promise<Result<void>> {
+		const stored = await climbs.ids();
+		const current = new Set(stored);
+		const remove = [...heldClimbs].filter((id) => !current.has(id));
+		const missing = stored.filter((id) => !heldClimbs.has(id));
+		if (remove.length) {
+			const sent = worker.send({ kind: 'climb-sync', add: [], remove });
+			if (!sent.ok) return sent;
+			for (const id of remove) heldClimbs.delete(id);
+		}
+		for (let from = 0; from < missing.length; from += SYNC_CHUNK) {
+			const add: KnownClimb[] = [];
+			for (const id of missing.slice(from, from + SYNC_CHUNK)) {
+				const climb = await climbs.get(id);
+				if (climb)
+					add.push({
+						id: climb.id,
+						trackId: climb.trackId,
+						...(climb.groupId ? { groupId: climb.groupId } : {}),
+						polyline: climb.polyline
+					});
+			}
+			const sent = worker.send({ kind: 'climb-sync', add, remove: [] });
+			if (!sent.ok) return sent;
+			for (const { id } of add) heldClimbs.add(id);
+		}
 		return { ok: true, value: undefined };
 	}
 
-	async function run(points: AnalyzeRequest['points']) {
+	/**
+	 * Climb IDs embed their fix indexes, so a re-analysis can store a row under an ID the
+	 * worker already holds with an older group. Forget the analyzed track's climbs after
+	 * its job, so the next sync sends their stored rows again.
+	 */
+	function forgetTrackClimbs(trackId: ID | undefined) {
+		if (!trackId) return;
+		const prefix = `${trackId}:`;
+		const stale = [...heldClimbs].filter((id) => id.startsWith(prefix));
+		if (!stale.length) return;
+		if (worker.send({ kind: 'climb-sync', add: [], remove: stale }).ok)
+			for (const id of stale) heldClimbs.delete(id);
+	}
+
+	async function run(points: AnalyzeRequest['points'], trackId?: ID) {
 		let synced: Result<void>;
 		try {
 			synced = await sync();
@@ -85,29 +130,14 @@ export function terrainInWorker(deps: {
 			return synced;
 		}
 		// The worker's own Result, or the helper's honest transport failure.
-		return (await worker.ask({ kind: 'analyze', points })) as Result<TrackAnalysis>;
+		const result = await worker.ask({ kind: 'analyze', points, trackId });
+		forgetTrackClimbs(trackId);
+		return result;
 	}
 
-	/** One request at a time, so a grouping never interleaves with a segment sync. */
-	function enqueue<T>(task: () => Promise<T>): Promise<T> {
-		const next = queue.then(task);
+	return (request) => {
+		const next = queue.then(() => run(request.points, request.trackId));
 		queue = next.catch(() => undefined);
 		return next;
-	}
-
-	const group: ClimbGrouping = (request) =>
-		enqueue(async () => {
-			const started = worker.ensure();
-			if (!started.ok) return started;
-			if (started.value) held = new Set();
-			const reply = await worker.ask({ kind: 'group-climbs', ...request });
-			return reply as Awaited<ReturnType<ClimbGrouping>>;
-		});
-
-	return Object.assign(
-		(request: Omit<AnalyzeRequest, 'known'>) => enqueue(() => run(request.points)),
-		{
-			group
-		}
-	);
+	};
 }

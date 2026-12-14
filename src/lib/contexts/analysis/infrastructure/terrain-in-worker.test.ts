@@ -6,11 +6,11 @@ import {
 	type KnownSegmentSync
 } from '../domain/terrain/analyze';
 import type { KnownSegment } from '../domain/terrain/matchSegments';
-import { memorySegmentRepository } from '../domain/ports';
-import type { StoredSegment } from '../domain/terrain/rows';
+import { memoryClimbRepository, memorySegmentRepository } from '../domain/ports';
+import type { KnownClimbSync } from '../domain/terrain/climbGroups';
+import type { StoredClimb, StoredSegment } from '../domain/terrain/rows';
 import { SYNC_CHUNK, terrainInWorker } from './terrain-in-worker';
 import type { WorkerLike } from './kept-worker';
-import { assignClimbGroups, type GroupClimbsRequest } from '../domain/terrain/climbGroups';
 
 /** A worker double that behaves like terrain.worker: it holds synced segments. */
 function terrainWorkers() {
@@ -25,18 +25,13 @@ function terrainWorkers() {
 			postMessage(message) {
 				const data = message as AnalyzeRequest | KnownSegmentSync;
 				messages.push(data);
+				if ((data as { kind: string }).kind === 'climb-sync') return;
 				if (data.kind === 'known-sync') {
 					for (const id of data.remove) known.delete(id);
 					for (const segment of data.add) known.set(segment.id, segment);
 					return;
 				}
-				const reply =
-					(data as unknown as GroupClimbsRequest).kind === 'group-climbs'
-						? (() => {
-								const request = data as unknown as GroupClimbsRequest;
-								return { ok: true, value: [...assignClimbGroups(request.fresh, request.stored)] };
-							})()
-						: analyzeTrackTerrain(data.points, data.known ?? [...known.values()]);
+				const reply = analyzeTrackTerrain(data.points, data.known ?? [...known.values()]);
 				queueMicrotask(() => worker.onmessage?.(new MessageEvent('message', { data: reply })));
 			},
 			terminate: vi.fn()
@@ -144,19 +139,51 @@ it('reports unreadable storage, closes the worker, and runs one job at a time', 
 	expect(syncs(spawned[1].messages)).toEqual([{ add: ['near'], remove: [] }]);
 });
 
-it('groups climbs in the same kept worker without resending segments', async () => {
-	const segments = memorySegmentRepository([segment('near')]);
+const storedClimb = (id: string, trackId: string, groupId?: string): StoredClimb => ({
+	id,
+	trackId,
+	...(groupId ? { groupId } : {}),
+	elapsedMs: 60_000,
+	startIdx: 0,
+	endIdx: 59,
+	startM: 0,
+	endM: 420,
+	lengthM: 420,
+	gain: 20,
+	loss: 0,
+	avgGrade: 5,
+	steepest100: null,
+	steepest500: null,
+	steepest1000: null,
+	fiets: 0.1,
+	category: null,
+	polyline: path
+});
+
+it('sends stored climbs once, then only new ones, and resends a re-analyzed track’s', async () => {
+	const segments = memorySegmentRepository();
+	const climbs = memoryClimbRepository([storedClimb('a:0-59', 'a', 'g'), storedClimb('b:0-59', 'b')]);
 	const { spawn, spawned } = terrainWorkers();
-	const compute = terrainInWorker({ segments, spawn });
-	const [analyzed, grouped] = await Promise.all([
-		compute({ kind: 'analyze', points }),
-		compute.group({
-			fresh: [{ id: 'new', polyline: path }],
-			stored: [{ id: 'old', polyline: path, groupId: 'hill' }]
-		})
+	const compute = terrainInWorker({ segments, climbs, spawn });
+	await compute({ kind: 'analyze', points, trackId: 'a' });
+	await climbs.replaceForTrack('c', [storedClimb('c:0-59', 'c')]);
+	await compute({ kind: 'analyze', points, trackId: 'c' });
+	await compute({ kind: 'analyze', points, trackId: 'd' });
+	const climbSyncs = spawned[0].messages
+		.map((m) => m as unknown as KnownClimbSync)
+		.filter((m) => m.kind === 'climb-sync')
+		.map((m) => ({ add: m.add.map(({ id }) => id), remove: m.remove }));
+	expect(climbSyncs).toEqual([
+		{ add: ['a:0-59', 'b:0-59'], remove: [] },
+		// Track a was analyzed: its rows may have changed, so they are sent again.
+		{ add: [], remove: ['a:0-59'] },
+		{ add: ['a:0-59', 'c:0-59'], remove: [] },
+		{ add: [], remove: ['c:0-59'] },
+		{ add: ['c:0-59'], remove: [] }
 	]);
-	expect(matchIds(analyzed)).toEqual(['near']);
-	expect(grouped).toEqual({ ok: true, value: [['new', 'hill']] });
-	expect(spawned).toHaveLength(1);
-	expect(spawned[0].messages.map((m) => m.kind)).toEqual(['known-sync', 'analyze', 'group-climbs']);
+	// Only geometry and group cross, never times or stats.
+	const first = spawned[0].messages.find(
+		(m) => (m as { kind: string }).kind === 'climb-sync'
+	) as unknown as KnownClimbSync;
+	expect(first.add[0]).toEqual({ id: 'a:0-59', trackId: 'a', groupId: 'g', polyline: path });
 });

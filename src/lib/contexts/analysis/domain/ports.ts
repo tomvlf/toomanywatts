@@ -62,6 +62,8 @@ export function memoryHeatmapRepository(): HeatmapRepository & {
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
+	/** Every stored climb's ID, read without the climbs' paths. */
+	ids(): Promise<ID[]>;
 	/** Replace every climb row of one track in one batched write; an empty list clears them. */
 	replaceForTrack(trackId: ID, climbs: readonly StoredClimb[]): Promise<Result<void>>;
 }
@@ -88,6 +90,9 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 		},
 		async get(id) {
 			return stored.find((row) => row.id === id);
+		},
+		async ids() {
+			return stored.map((row) => row.id);
 		},
 		async replaceForTrack(trackId, climbs) {
 			const kept = stored.filter((row) => row.trackId !== trackId);

@@ -5,8 +5,10 @@ import { analyzeTrackTerrain } from '../../../domain/terrain/analyze';
 import {
 	memoryClimbRepository,
 	memorySegmentRepository,
+	type ClimbRepository,
 	type SegmentRepository
 } from '../../../domain/ports';
+import { createClimbIndex } from '../../../domain/terrain/climbGroups';
 import { trackAlongLatitude, rampElevation } from '../../../domain/terrain/__fixtures__/tracks';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import type { StoredSegment } from '../../../domain/terrain/rows';
@@ -16,12 +18,17 @@ import type { StoredSegment } from '../../../domain/terrain/rows';
  * stored segments; tests run it inline against the repository's current segments.
  */
 const computeWith =
-	(segments: SegmentRepository): TerrainCompute =>
-	async (request) =>
-		analyzeTrackTerrain(
+	(segments: SegmentRepository, climbs?: ClimbRepository): TerrainCompute =>
+	async (request) => {
+		const index = createClimbIndex();
+		for (const climb of climbs ? await climbs.list() : []) index.add(climb);
+		return analyzeTrackTerrain(
 			request.points,
-			(await segments.list()).map(({ id, points }) => ({ id, points }))
+			(await segments.list()).map(({ id, points }) => ({ id, points })),
+			index,
+			request.trackId
 		);
+	};
 
 /** Turn synthetic terrain points into a saved outdoor track with one fix per second. */
 const trackOf = (
@@ -65,7 +72,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => track,
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		expect(await analyze('track-1')).toEqual({ ok: true, value: undefined });
 		const rows = climbs.rows();
@@ -96,7 +103,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		await analyze('track-1');
 		await analyze('track-2');
@@ -125,28 +132,14 @@ describe('AnalyzeTrackTerrain', () => {
 		const climbs = memoryClimbRepository();
 		const segments = memorySegmentRepository();
 		const tracks = new Map([
-			[
-				'one-hill',
-				trackOf(
-					trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }),
-					'one-hill',
-					1_000
-				)
-			],
-			[
-				'two-hills',
-				trackOf(
-					trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }),
-					'two-hills',
-					86_400_000
-				)
-			]
+			['one-hill', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }), 'one-hill', 1_000)],
+			['two-hills', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }), 'two-hills', 86_400_000)]
 		]);
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		await analyze('one-hill');
 		await analyze('two-hills');
@@ -162,49 +155,6 @@ describe('AnalyzeTrackTerrain', () => {
 		expect(later[1].groupId).toBe(later[1].id);
 	});
 
-	it('sends only nearby stored climbs to grouping and stores nothing when it fails', async () => {
-		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
-		const tracks = new Map([
-			['track-1', trackOf(steadyClimbPoints(), 'track-1', 1_000)],
-			['track-2', trackOf(steadyClimbPoints(), 'track-2', 86_400_000)]
-		]);
-		await AnalyzeTrackTerrain({
-			readTrack: async (id) => tracks.get(id),
-			climbs,
-			segments,
-			compute: computeWith(segments)
-		})('track-1');
-		const stored = climbs.rows()[0];
-		// A climb far away on another ride is never offered for matching.
-		const far = {
-			...stored,
-			id: 'far:0-1',
-			trackId: 'far',
-			polyline: stored.polyline.map((p) => ({ lat: p.lat + 1, lng: p.lng }))
-		};
-		await climbs.replaceForTrack('far', [far]);
-		const offered: string[][] = [];
-		const result = await AnalyzeTrackTerrain({
-			readTrack: async (id) => tracks.get(id),
-			climbs,
-			segments,
-			compute: computeWith(segments),
-			group: async ({ stored: candidates }) => {
-				offered.push(candidates.map(({ id }) => id));
-				return { ok: false, error: 'The terrain worker failed.' };
-			}
-		})('track-2');
-		expect(offered).toEqual([[stored.id]]);
-		expect(result).toEqual({ ok: false, error: 'The terrain worker failed.' });
-		expect(
-			climbs
-				.rows()
-				.map((row) => row.trackId)
-				.sort()
-		).toEqual(['far', 'track-1']);
-	});
-
 	it('records no effort when the ridden span is much longer than the matched segment', async () => {
 		const short = trackOf(
 			trackAlongLatitude({ spacingM: 10, count: 101, elevation: () => 0 }),
@@ -217,7 +167,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		await analyze('short');
 		const known = segments.rows();
@@ -246,7 +196,7 @@ describe('AnalyzeTrackTerrain', () => {
 				trackOf(trackAlongLatitude({ spacingM: 10, count: 21, elevation: () => 0 }), 'tiny'),
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		expect(await analyze('tiny')).toEqual({ ok: true, value: undefined });
 		expect(segments.rows()).toEqual([]);
@@ -259,7 +209,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => undefined,
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		expect(await missing('nope')).toEqual({ ok: false, error: 'No saved track with this ID.' });
 		const failing = AnalyzeTrackTerrain({
@@ -313,7 +263,7 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => twoSegments,
 			climbs,
 			segments,
-			compute: computeWith(segments)
+			compute: computeWith(segments, climbs)
 		});
 		expect(await analyze('split')).toEqual({ ok: true, value: undefined });
 		// Two spans, the short one below the floor: one segment row, one climb row.

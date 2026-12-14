@@ -4,6 +4,7 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
 import { matchSegments, type KnownSegment, type SegmentMatch } from './matchSegments';
 import { segmentSpans, type SegmentSpan } from './segments';
+import type { ClimbGroupRef, ClimbIndex } from './climbGroups';
 
 export type AnalyzeRequest = Readonly<{
 	kind: 'analyze';
@@ -13,6 +14,8 @@ export type AnalyzeRequest = Readonly<{
 	 * segments a long-lived worker holds from earlier KnownSegmentSync messages.
 	 */
 	known?: readonly KnownSegment[];
+	/** The analyzed track, so its own previously stored climbs never match it again. */
+	trackId?: ID;
 }>;
 
 /**
@@ -31,6 +34,8 @@ export type TrackAnalysis = Readonly<{
 	spans: readonly SegmentSpan[];
 	/** Matches carry the index of the span that covered the known segment. */
 	matches: readonly (SegmentMatch & { span: number })[];
+	/** Group of each climb, in climb order; empty when no climb index was offered. */
+	climbGroups: readonly ClimbGroupRef[];
 }>;
 
 /** Mirrors the format parsers' point ceiling: a longer stream is refused, not truncated. */
@@ -43,7 +48,9 @@ export const MAX_TRACK_POINTS = 5_000_000;
  */
 export function analyzeTrackTerrain(
 	points: readonly (TerrainPoint | null)[],
-	known: readonly KnownSegment[] = []
+	known: readonly KnownSegment[] = [],
+	climbIndex?: ClimbIndex,
+	trackId?: ID
 ): Result<TrackAnalysis> {
 	if (points.length > MAX_TRACK_POINTS) return err('This track is too long to analyze.');
 	const spans = segmentSpans(points);
@@ -58,5 +65,18 @@ export function analyzeTrackTerrain(
 		}
 		for (const match of matchSegments(polyline, known)) matches.push({ ...match, span: index });
 	});
-	return ok({ climbs: climbs.value, spans, matches });
+	const climbGroups = climbIndex
+		? climbIndex.group(
+				climbs.value.map((climb) => {
+					const path: LatLng[] = [];
+					for (let i = climb.start; i <= climb.end; i++) {
+						const point = points[i];
+						if (point) path.push({ lat: point.lat, lng: point.lng });
+					}
+					return path;
+				}),
+				trackId
+			)
+		: [];
+	return ok({ climbs: climbs.value, spans, matches, climbGroups });
 }

@@ -436,13 +436,11 @@ async function compose() {
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(trackRepository(recordStore('outdoor.tracks')));
 	const climbTrackRepository = trackRepository(recordStore('outdoor.tracks'));
-	const terrainWorker = terrainInWorker({ segments: terrain.segments });
 	const analyzeTerrain = AnalyzeTrackTerrain({
 		readTrack,
 		climbs: terrain.climbs,
 		segments: terrain.segments,
-		compute: terrainWorker,
-		group: terrainWorker.group
+		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs })
 	});
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const getClimbs = bindings.analysisTerrainQueries.getClimbs({

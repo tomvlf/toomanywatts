@@ -93,10 +93,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   first-to-last-fix time. Before December 2026 climbs carried their ride's segment
   link, so every climb on an often-ridden route showed that route's ride count;
   `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun.
-  Path matching runs in the terrain worker: the main thread only reads the stored
-  climbs and keeps those whose first point lies within their own length (+30 m) of the
-  new climbs, a constant-time test per row, so a history of thousands of climbs never
-  blocks the UI or piles up memory while every track is analyzed again.
+  Grouping runs in the terrain worker, which holds the stored climbs (ID, track, group,
+  path) prepared once, synced by key like the segments; the analyzed track's own climbs
+  are forgotten after its job so its new rows are sent again. The main thread never
+  reads every climb per job: a first version did, and cost 18-80 ms per ride on a
+  desktop CPU with 300-3,000 stored climbs, freezing phones during the rebuild.
 - AnalyzeTrackTerrain runs as the terrain job of a saved track (a track still being
   recorded waits), replacing that track's climb rows and extending the segment ledger;
   stored results back the read-only climb, segment, history and CSV projections

@@ -12,6 +12,8 @@ export function climbRepository(): ClimbRepository {
 		list: () => withTrainingDB((db) => db.getAll('analysis.climbs') as Promise<StoredClimb[]>),
 		/** Look up one climb row; a missing ID stays undefined. */
 		get: (id) => withTrainingDB((db) => db.get('analysis.climbs', id)),
+		/** Keys only: cheap enough to check before every terrain job. */
+		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.climbs')),
 		/** Replace only the named track's rows in one batched write; other tracks stay. */
 		async replaceForTrack(trackId, climbs) {
 			try {

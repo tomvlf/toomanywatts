@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ID, Result } from '$lib/shared-kernel/types';
+import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from './geo';
 import { matchSegments } from './matchSegments';
@@ -25,13 +25,27 @@ export const CLIMB_MATCH: ClimbMatchOptions = Object.freeze({
 	stepM: 20
 });
 
-/** One climb offered for grouping: its stored path and, once known, its group. */
-export type GroupableClimb = Readonly<{
+/** A stored climb the terrain worker holds for grouping: geometry and group only. */
+export type KnownClimb = Readonly<{
 	id: ID;
-	polyline: readonly LatLng[];
-	/** Group of an already stored climb; absent means the climb is its own group. */
+	trackId: ID;
+	/** Group of the stored climb; absent means the climb is its own group. */
 	groupId?: ID;
+	polyline: readonly LatLng[];
 }>;
+
+/** Update the known climbs a long-lived terrain worker holds, like KnownSegmentSync. */
+export type KnownClimbSync = Readonly<{
+	kind: 'climb-sync';
+	add: readonly KnownClimb[];
+	remove: readonly ID[];
+}>;
+
+/**
+ * Group of one new climb: the group of the stored climb it best matches, the index of an
+ * earlier new climb of the same ride it repeats, or null when it is a climb of its own.
+ */
+export type ClimbGroupRef = Readonly<{ group: ID }> | Readonly<{ sameAs: number }> | null;
 
 /**
  * Resample a path to points every `stepM` metres along it, so coverage is a share of
@@ -57,57 +71,6 @@ export function resampleByDistance(path: readonly LatLng[], stepM: number): LatL
 	const last = path[path.length - 1];
 	if (output[output.length - 1] !== last) output.push(last);
 	return output;
-}
-
-/** Asks the terrain worker to group a track's new climbs; the reply is `[climbId, groupId]` pairs. */
-export type GroupClimbsRequest = Readonly<{
-	kind: 'group-climbs';
-	fresh: readonly GroupableClimb[];
-	stored: readonly GroupableClimb[];
-}>;
-
-/**
- * Group a track's new climbs with the stored candidates, off the UI thread: path matching
- * costs far more than a 50 ms task once a history holds thousands of climbs. Returns
- * `[climbId, groupId]` for every new climb.
- */
-export type ClimbGrouping = (
-	request: Omit<GroupClimbsRequest, 'kind'>
-) => Promise<Result<readonly (readonly [ID, ID])[]>>;
-
-/** A stored climb offered to `climbCandidates`: its length bounds how far its path reaches. */
-export type StoredGroupableClimb = GroupableClimb & Readonly<{ lengthM: number }>;
-
-/**
- * The stored climbs that could match any of the new ones, found in constant time per row
- * so a long history stays a short main-thread task. A match needs at least one stored
- * point within `thresholdM` of a new path, and every stored point lies within the climb's
- * own length of its first point, so a first point farther than `lengthM + thresholdM`
- * from all new paths' box can never match. Only the polylines and groups cross to the
- * worker that does the path matching.
- */
-export function climbCandidates(
-	fresh: readonly GroupableClimb[],
-	stored: readonly StoredGroupableClimb[],
-	options: ClimbMatchOptions = CLIMB_MATCH
-): GroupableClimb[] {
-	const paths = fresh.filter((climb) => climb.polyline.length >= 2);
-	if (!paths.length) return [];
-	const box = boxOf(paths.flatMap((climb) => climb.polyline));
-	return stored.flatMap((climb) => {
-		const first = climb.polyline[0];
-		if (climb.polyline.length < 2 || !first) return [];
-		// 10% spare covers the flat-earth box test far from the box's middle latitude.
-		const reachM = (Math.max(climb.lengthM, 0) + options.thresholdM) * 1.1;
-		if (!boxesNear(box, boxOf([first]), reachM)) return [];
-		return [
-			{
-				id: climb.id,
-				polyline: climb.polyline,
-				...(climb.groupId ? { groupId: climb.groupId } : {})
-			}
-		];
-	});
 }
 
 type Box = Readonly<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>;
@@ -153,42 +116,62 @@ function mutualCoverage(
 	return Math.min(forward.coverage, backward.coverage);
 }
 
+type Prepared = Readonly<{ trackId: ID | null; group: ID | number; path: LatLng[]; box: Box }>;
+
+/** Stored climbs prepared once for matching, kept across rides by the terrain worker. */
+export type ClimbIndex = Readonly<{
+	add(climb: KnownClimb): void;
+	remove(id: ID): void;
+	readonly size: number;
+	/**
+	 * Group each new climb path of one ride, in order, against the held climbs of other
+	 * tracks (a re-analyzed track never matches its own old rows) and the ride's earlier
+	 * new climbs, so a hill repeated in one ride joins one group.
+	 */
+	group(paths: readonly (readonly LatLng[])[], trackId?: ID): ClimbGroupRef[];
+}>;
+
 /**
- * Give each new climb the group of the stored or earlier new climb it best matches, or
- * its own ID when none matches. New climbs are handled in order, so a ride that climbs
- * the same hill twice puts both ascents in one group. Matching is geometric only and
- * deterministic for the same inputs. Returns the group per new climb ID.
+ * Build a climb index. Resampling and bounding each stored climb happens once, when it is
+ * added, so grouping a ride costs only a box test per held climb plus full matching
+ * against the few climbs nearby.
  */
-export function assignClimbGroups(
-	fresh: readonly GroupableClimb[],
-	stored: readonly GroupableClimb[],
-	options: ClimbMatchOptions = CLIMB_MATCH
-): Map<ID, ID> {
-	type Prepared = { id: ID; group: ID; path: LatLng[]; box: Box };
-	const prepare = (climb: GroupableClimb, group: ID): Prepared => {
-		const path = resampleByDistance(climb.polyline, options.stepM);
-		return { id: climb.id, group, path, box: boxOf(path) };
+export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): ClimbIndex {
+	const held = new Map<ID, Prepared>();
+	const prepare = (polyline: readonly LatLng[], trackId: ID | null, group: ID | number): Prepared => {
+		const path = resampleByDistance(polyline, options.stepM);
+		return { trackId, group, path, box: boxOf(path) };
 	};
-	const known: Prepared[] = stored
-		.filter((climb) => climb.polyline.length >= 2)
-		.map((climb) => prepare(climb, climb.groupId ?? climb.id));
-	const groups = new Map<ID, ID>();
-	for (const climb of fresh) {
-		if (climb.polyline.length < 2) {
-			groups.set(climb.id, climb.id);
-			continue;
+	return {
+		add(climb) {
+			if (climb.polyline.length < 2) return;
+			held.set(climb.id, prepare(climb.polyline, climb.trackId, climb.groupId ?? climb.id));
+		},
+		remove(id) {
+			held.delete(id);
+		},
+		get size() {
+			return held.size;
+		},
+		group(paths, trackId) {
+			const fresh: Prepared[] = [];
+			return paths.map((polyline, index) => {
+				if (polyline.length < 2) return null;
+				const self = prepare(polyline, null, index);
+				let best: { group: ID | number; coverage: number } | null = null;
+				const consider = (other: Prepared) => {
+					if (!boxesNear(self.box, other.box, options.thresholdM)) return;
+					const coverage = mutualCoverage(self.path, other.path, options);
+					if (coverage != null && (!best || coverage > best.coverage))
+						best = { group: other.group, coverage };
+				};
+				for (const other of held.values()) if (other.trackId !== trackId) consider(other);
+				for (const other of fresh) consider(other);
+				const found = best as { group: ID | number } | null;
+				fresh.push({ ...self, group: found ? found.group : index });
+				if (!found) return null;
+				return typeof found.group === 'number' ? { sameAs: found.group } : { group: found.group };
+			});
 		}
-		const self = prepare(climb, climb.id);
-		let best: { group: ID; coverage: number } | null = null;
-		for (const other of known) {
-			if (!boxesNear(self.box, other.box, options.thresholdM)) continue;
-			const coverage = mutualCoverage(self.path, other.path, options);
-			if (coverage != null && (!best || coverage > best.coverage))
-				best = { group: other.group, coverage };
-		}
-		const group = best?.group ?? climb.id;
-		groups.set(climb.id, group);
-		known.push({ ...self, group });
-	}
-	return groups;
+	};
 }
