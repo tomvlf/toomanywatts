@@ -598,8 +598,22 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				targetTss: item.targetTss === null ? null : Math.floor(item.targetTss * 0.85)
 			}));
 			const targetTss = sportLoads.length === 1 ? sportLoads[0].targetTss : null;
+			// The week records the reduction so a later replan keeps it as saved.
 			weeks = weeks.map((week) =>
-				week.id === nextWeek.id ? { ...week, targetTss, sportLoads } : week
+				week.id === nextWeek.id
+					? {
+							...week,
+							targetTss,
+							sportLoads,
+							appliedRules: [
+								...week.appliedRules,
+								rule(
+									'guardrail-weekly-load-reduction',
+									`${reasonText} Reduce this microcycle's TSS budget by 15%.`
+								)
+							]
+						}
+					: week
 			);
 			const upcomingHard = flatSessions().filter(
 				(session) =>

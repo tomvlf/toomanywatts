@@ -117,6 +117,8 @@ export type Plan = Readonly<{
 	phase: Phase;
 	periodization: Periodization;
 	volumeTier: VolumeTier;
+	/** Requested weekly ceiling; absent on plans generated before replanning existed. */
+	weeklyMinutes?: number;
 	availability: readonly Availability[];
 	polarizationTargets: PolarizationTargets | null;
 	evidence: PlanningEvidence;
@@ -230,6 +232,8 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		missedSessionIds: readonly ID[];
 		changedSessionIds: readonly ID[];
 		unavailableRules: readonly AppliedRule[];
+		/** One line per changed session or weekly target, for replans. */
+		changes?: readonly string[];
 	}>;
 export type AuditEntry =
 	| PlanGeneratedAuditEntry

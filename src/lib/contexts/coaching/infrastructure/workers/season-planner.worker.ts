@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { buildSeasonPlan } from '../../domain/services/season-planner';
+import type { Continuation } from '../../domain/services/season-planner';
 import type { GeneratePlanInput, WorkoutReference } from '../../domain/model';
+import type { SportRegistry } from '$lib/shared-kernel/sports';
 
-/** Clone-safe planner inputs: the worker uses the built-in sport registry. */
+/** Clone-safe planner inputs: a registry and continuation are plain data. */
 export type SeasonPlanRequest = [
 	input: GeneratePlanInput,
 	workouts: readonly WorkoutReference[],
-	at: number
+	at: number,
+	registry?: SportRegistry,
+	continuation?: Continuation
 ];
 
 /** Compute one schedule with the caller's UTC clock snapshot and return its Result to the command. */

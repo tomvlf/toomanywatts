@@ -38,7 +38,8 @@ const compareId = (a: WorkoutReference, b: WorkoutReference): number =>
 function validate(
 	input: GeneratePlanInput,
 	catalog: readonly WorkoutReference[],
-	at: number
+	at: number,
+	continuing = false
 ): string | null {
 	if (!input.id.trim() || !input.goal.id.trim() || !input.goal.name.trim())
 		return 'Plan and goal IDs and goal name are required.';
@@ -49,7 +50,8 @@ function validate(
 	if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
 		return 'The clock must supply a valid timestamp.';
 	const today = new Date(at).toISOString().slice(0, 10);
-	if (input.startDate < today) return 'A new plan cannot start before the clock date (UTC).';
+	if (input.startDate < today && !continuing)
+		return 'A new plan cannot start before the clock date (UTC).';
 	if (
 		!Object.hasOwn(VOLUME_TIERS, input.volumeTier) ||
 		!Object.hasOwn(PERIODIZATION_TEMPLATES, input.periodization) ||
@@ -158,20 +160,57 @@ function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
 }
 
 /**
+ * Recalculate a saved plan starting on a UTC date after the clock date. Weeks
+ * and sessions before it stay exactly as saved; the input must repeat the plan's
+ * own goal, start, availability and choices, with current evidence.
+ */
+export type Continuation = Readonly<{ plan: Plan; from: string }>;
+
+/** A guardrail changed this week's budget or one of its sessions. */
+const guardrailed = (week: PlanWeek) =>
+	[...week.appliedRules, ...week.sessions.flatMap((session) => session.appliedRules)].some((item) =>
+		item.id.startsWith('guardrail-')
+	);
+
+/** Sessions that happened or may still happen; missed and withheld work never counts. */
+const counts = (session: PlannedSession) =>
+	session.status !== 'missed' && session.status !== 'withheld';
+
+/**
  * Construct the first revision for GeneratePlan from fixed inputs, without
  * saving it. Fit whole catalog workouts in date order up to, but not on,
  * the event date. Individual slots may stay empty; reject an unsupported
  * sport, a catalog without an eligible sport's easy option, or an empty season.
+ *
+ * With a continuation, build the next revision instead: keep everything before
+ * the continuation date, then plan the remaining days on the athlete's measured
+ * recent volume rather than from the saved targets, so missed work lowers and
+ * extra training raises what follows, both within the same ramp and session
+ * limits. Saved taper weeks can only shrink.
  */
 export function buildSeasonPlan(
 	input: GeneratePlanInput,
 	catalog: readonly WorkoutReference[],
 	generatedAt: number,
-	registry?: SportRegistry
+	registry?: SportRegistry,
+	continuation?: Continuation
 ): Result<Plan> {
-	const invalid = validate(input, catalog, generatedAt);
+	const invalid = validate(input, catalog, generatedAt, !!continuation);
 	if (invalid) return err(invalid);
 	const today = new Date(generatedAt).toISOString().slice(0, 10);
+	const from = continuation?.from;
+	if (from !== undefined) {
+		const saved = continuation!.plan;
+		if (dateTimestamp(from) === null || from <= today)
+			return err('Replanning must start after the clock date (UTC).');
+		if (
+			saved.id !== input.id ||
+			saved.startDate !== input.startDate ||
+			saved.goal.date !== input.goal.date
+		)
+			return err('Replanning must keep the saved plan ID, start date and goal date.');
+		if (from >= input.goal.date) return err('No days remain to replan before the goal.');
+	}
 	const sports = [...new Set(input.availability.map((day) => sportId(day.sport)))].sort();
 	// Availability determines which sports need evidence. Evaluate the snapshot
 	// at generation time; the daily recommendation checks freshness again.
@@ -192,9 +231,27 @@ export function buildSeasonPlan(
 	// Minutes and hard-work limits protect the whole schedule. An unsupported
 	// sport triggers the conservative start, without discarding other sports' load data.
 	const supported = profiles.every((item) => item.calibrated);
-	const startingMinutes = supported
+	// Replanning starts from measured recent volume whenever every sport has a fresh
+	// measurement, calibrated or not: time trained is observed, not estimated.
+	const measuredMinutes = profiles.every(
+		(item) =>
+			item.evidence?.asOf &&
+			item.evidence.recentWeeklyMinutes !== null &&
+			daysBetween(item.evidence.asOf, today) <= 7
+	)
 		? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
-		: 90;
+		: null;
+	// Missing data is not evidence of rest: without a fresh measurement for every
+	// scheduled sport, keep the saved plan rather than replan from a guess.
+	if (continuation && measuredMinutes === null)
+		return err(
+			'Replanning needs fresh measured weekly minutes (at most seven days old) for every scheduled sport.'
+		);
+	const startingMinutes = continuation
+		? measuredMinutes!
+		: supported
+			? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
+			: 90;
 	const rampRate = supported ? 0.05 : 0.025;
 	const total = daysBetween(input.startDate, input.goal.date);
 	const tier = VOLUME_TIERS[input.volumeTier];
@@ -263,6 +320,10 @@ export function buildSeasonPlan(
 		);
 
 	const weeks: PlanWeek[] = [];
+	// Ramp and envelope references: generated weeks only. Kept weeks are prescriptions,
+	// not measurements, so a continuation ramps from measured volume instead.
+	const rampWeeks: PlanWeek[] = [];
+	const emphasisOf = new Map(workouts.map((workout) => [workout.id, workout.emphasis ?? null]));
 	// The weekly hard count resets, but a boundary must not reset spacing.
 	let lastHard: string | null = null;
 	// Recovery and taper do not become the baseline for subsequent reductions.
@@ -278,6 +339,29 @@ export function buildSeasonPlan(
 	for (let offset = 0; offset < total; offset += 7) {
 		const startDate = addDays(input.startDate, offset);
 		const endDate = addDays(input.startDate, Math.min(offset + 6, total - 1));
+		const savedWeek = continuation?.plan.weeks.find((week) => week.startDate === startDate);
+		if (from !== undefined && !savedWeek)
+			return err(`The saved plan has no week starting ${startDate}; it cannot be replanned.`);
+		// Sessions before the replanning date stay exactly as saved, and so does a
+		// whole future week a guardrail reduced: replanning never undoes a reduction.
+		const guarded = from !== undefined && savedWeek!.endDate >= from && guardrailed(savedWeek!);
+		const kept =
+			from === undefined
+				? []
+				: guarded
+					? savedWeek!.sessions
+					: savedWeek!.sessions.filter((item) => item.date < from);
+		for (const session of kept) {
+			uses.set(session.workoutId, (uses.get(session.workoutId) ?? 0) + 1);
+			if (session.intensity === 'hard' && counts(session)) {
+				lastHard = session.date;
+				lastHardEmphasis = emphasisOf.get(session.workoutId) ?? null;
+			}
+		}
+		if (from !== undefined && (endDate < from || guarded)) {
+			weeks.push(savedWeek!);
+			continue;
+		}
 		const dates = Array.from({ length: daysBetween(startDate, endDate) + 1 }, (_, i) =>
 			addDays(startDate, i)
 		);
@@ -285,9 +369,13 @@ export function buildSeasonPlan(
 		// A mixed week uses taper limits, but each session still has its own date's phase.
 		const phase = taperCount ? 'taper' : phaseOnDate(input, startDate);
 		const weekRules: AppliedRule[] = [];
-		const envelope = Math.max(normalMinutes, ...weeks.slice(-4).map((week) => week.targetMinutes));
-		// Week one starts at the baseline. Only subsequent normal weeks get a growth allowance.
-		let factor = weeks.length ? 1 + rampRate : 1;
+		const envelope = Math.max(
+			normalMinutes,
+			...rampWeeks.slice(-4).map((week) => week.targetMinutes)
+		);
+		// Week one starts at the baseline. Only subsequent normal weeks get a growth allowance;
+		// a continuation's measured baseline is already past training, so it may grow at once.
+		let factor = rampWeeks.length || continuation ? 1 + rampRate : 1;
 		if (phase === 'recovery') {
 			factor = 0.7;
 			weekRules.push(
@@ -310,21 +398,33 @@ export function buildSeasonPlan(
 			);
 		}
 		const slots = dates.flatMap((date) => {
+			if (from !== undefined && date < from) return [];
 			const available = input.availability.find((day) => day.weekday === weekday(date));
 			return available
 				? [{ date, minutes: available.minutes, sport: sportId(available.sport) }]
 				: [];
 		});
-		const targetMinutes = Math.floor(
+		const keptMinutes = kept.filter(counts).reduce((sum, item) => sum + item.minutes, 0);
+		let targetMinutes = Math.floor(
 			Math.min(
 				capacity,
-				slots.reduce((sum, slot) => sum + slot.minutes, 0),
+				keptMinutes + slots.reduce((sum, slot) => sum + slot.minutes, 0),
 				(taperCount ? (normalWeek?.scheduledMinutes ?? normalMinutes) : envelope) * factor
 			)
 		);
+		// Replanning maintains or reduces a saved taper; it never adds to it.
+		if (savedWeek && taperCount && savedWeek.targetMinutes < targetMinutes) {
+			targetMinutes = savedWeek.targetMinutes;
+			weekRules.push(
+				rule(
+					'taper-maintained',
+					`Replanning keeps this taper week at or below its saved ${savedWeek.targetMinutes} minutes.`
+				)
+			);
+		}
 		// Catalog fit can leave target minutes unused. Cap scheduling against the
 		// highest recent fitted week as well, so unused capacity cannot accumulate.
-		const priorWeeks = weeks.slice(-4);
+		const priorWeeks = rampWeeks.slice(-4);
 		const priorMinutes = priorWeeks.map((week) => week.scheduledMinutes);
 		let remaining = priorWeeks.length
 			? Math.min(targetMinutes, Math.floor(Math.max(...priorMinutes) * (1 + rampRate)))
@@ -350,7 +450,12 @@ export function buildSeasonPlan(
 								reference,
 								...prior.flatMap((load) => (load.targetTss === null ? [] : [load.targetTss]))
 							);
-			const targetTss = envelope === null ? null : Math.floor(envelope * factor);
+			let targetTss = envelope === null ? null : Math.floor(envelope * factor);
+			// A replanned taper week keeps at most its saved load target for this sport.
+			const savedTss = taperCount
+				? savedWeek?.sportLoads?.find((load) => load.sport === sport)?.targetTss
+				: null;
+			if (targetTss !== null && savedTss != null) targetTss = Math.min(targetTss, savedTss);
 			const priorTss = prior.flatMap((load) =>
 				load.scheduledTss === null ? [] : [load.scheduledTss]
 			);
@@ -371,13 +476,23 @@ export function buildSeasonPlan(
 					'Whole-workout scheduled volume and known TSS also obey the prior four-week scheduled envelope, not just the target budget.'
 				)
 			);
-		let hardCount = 0;
-		const sessions: PlannedSession[] = [];
+		// Kept sessions earlier in a replanned week already spend its time and load.
+		remaining = Math.max(0, remaining - keptMinutes);
+		for (const budget of budgets) {
+			const keptTss = plannedLoad(budget, kept.filter(counts));
+			if (budget.remainingTss !== null)
+				budget.remainingTss = Math.max(0, budget.remainingTss - (keptTss ?? 0));
+		}
+		let hardCount = kept.filter((item) => item.intensity === 'hard' && counts(item)).length;
+		const sessions: PlannedSession[] = [...kept];
 		// Freeze exposure at week start so a long selection cannot justify a
-		// second increase later in the same week.
-		const recentPlannedSessions = weeks
-			.flatMap((week) => week.sessions)
-			.filter((session) => daysBetween(session.date, startDate) <= 30);
+		// second increase later in the same week. When replanning, only completed
+		// past sessions are exposure; an unconfirmed past prescription proves nothing.
+		const recentPlannedSessions = [...weeks.flatMap((week) => week.sessions), ...kept].filter(
+			(session) =>
+				daysBetween(session.date, startDate) <= 30 &&
+				(from === undefined || session.status === 'completed' || session.date >= from)
+		);
 		for (const [index, slot] of slots.entries()) {
 			const budget = budgets.find((item) => item.sport === slot.sport)!;
 			const { evidence, remainingTss } = budget;
@@ -526,7 +641,7 @@ export function buildSeasonPlan(
 			targetTss,
 			scheduledTss: plannedLoad({ sport, loadMethod }, sessions)
 		}));
-		weeks.push({
+		const scheduledWeek: PlanWeek = {
 			id: `${input.id}:week-${weeks.length + 1}`,
 			startDate,
 			endDate,
@@ -539,7 +654,9 @@ export function buildSeasonPlan(
 			rampRate,
 			sessions,
 			appliedRules: weekRules
-		});
+		};
+		weeks.push(scheduledWeek);
+		rampWeeks.push(scheduledWeek);
 		if (!taperCount && phase !== 'recovery') {
 			normalMinutes = targetMinutes;
 			normalWeek = weeks.at(-1);
@@ -549,13 +666,21 @@ export function buildSeasonPlan(
 		return err(
 			'No complete easy workout fits the plan. Increase availability or provide a shorter stable workout ID.'
 		);
+	if (from !== undefined)
+		rules.push(
+			rule(
+				'replan-start',
+				`Sessions before ${from} are kept as saved. Later weeks are recalculated from measured recent volume (${measuredMinutes} min/week), within the same ramp, session, spacing and taper limits. Missed work is not made up.`
+			)
+		);
 	return ok({
 		id: input.id,
 		goal: { ...input.goal },
 		startDate: input.startDate,
-		generatedAt,
-		revision: 1,
+		generatedAt: continuation?.plan.generatedAt ?? generatedAt,
+		revision: continuation ? continuation.plan.revision + 1 : 1,
 		phase: phaseOnDate(input, input.startDate),
+		weeklyMinutes: input.weeklyMinutes,
 		periodization: input.periodization,
 		volumeTier: input.volumeTier,
 		availability: input.availability.map((day) => ({ ...day })),

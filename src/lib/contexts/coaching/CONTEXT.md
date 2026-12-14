@@ -163,6 +163,43 @@ No workout steps or foreign aggregates are stored in a plan.
   app-shell error event and never block the review or analysis that triggered
   the refresh.
 
+### Implemented use case: ReplanFutureWeeks
+
+- Recalculates a saved plan from tomorrow (UTC). Today and earlier, completed,
+  missed and withheld sessions, and any future week a guardrail changed
+  (a `guardrail-*` rule on the week or one of its sessions) stay exactly as
+  saved, so replanning never undoes a reduction. Week IDs, session IDs and
+  microcycle alignment are unchanged.
+- The pure season planner runs in continuation mode with the plan's own goal,
+  start date, availability, tier, periodization, polarization targets and
+  stored weekly limit, plus current evidence reread from Analysis. Plans saved
+  before the limit was stored use their highest weekly target and say so
+  (`legacy-weekly-limit`). The browser runs it in the planning worker.
+- The first recalculated week grows from the athlete's measured recent weekly
+  minutes, not from saved targets: less training lowers what follows, more
+  training raises it, both within the 5% (or 2.5%) ramp, the tier, availability,
+  weekly limit, session spike cap and hard-session spacing. A kept hard session
+  counts for spacing and the weekly hard count; a missed one does not, and
+  missed work is never made up. Only completed past sessions count as exposure
+  for the spike cap. Saved taper weeks only keep or lower their minutes and
+  TSS targets (`taper-maintained`). Increases are applied automatically, as the
+  athlete chose, and listed.
+- Without fresh (at most seven days old) measured weekly minutes for every
+  scheduled sport, or with no days left, the plan is kept and the result says
+  why; missing data is never read as rest. Unchanged results write nothing.
+- A change saves the next revision and a `plan-adapted` audit with
+  `plan-replanned` (trigger and one line per changed session or weekly target,
+  also stored as `changes`), `replan-start` and the new weeks' rules,
+  atomically at the expected revision. The audit ID is keyed to the trigger, so
+  a replay returns the saved result. `PlanReplanned` is emitted only after a new save.
+- Production composition runs it after every saved session review (refresh,
+  then guardrails, then replan) and after background analysis finishes newly
+  analyzed activities, which also follows a threshold change. It shares the
+  automatic coaching queue; failures are reported through the app-shell error
+  event. `/coach` shows "Plan recalculated" with the change count above the
+  weeks when the shown revision came from a replan, and lists the changes in
+  the plan history.
+
 ### Implemented use case: GetCoachOverview
 
 - Selects the newest saved plan by generation time, with descending plan ID as

@@ -650,3 +650,88 @@ test("today's card prescribes a calibrated library workout and opens it", async 
 	await expect(page.getByRole('heading', { name: 'Endurance (45min)' })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+/** Add recent rides after the plan exists, so measured volume rises above what it was built on. */
+async function seedExtraRides(page: Page) {
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		for (const day of [8, 10])
+			recordings.put({
+				id: `extra-ride-${day}`,
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				recordedAt: Date.UTC(2026, 11, day, 10),
+				durationMinutes: 150,
+				tss: 100,
+				thresholds: { ftp: 250 }
+			});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+}
+
+test('a saved session recalculates the weeks after today from measured training', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await seedRidingHistory(page);
+	await page.reload();
+
+	await page.getByLabel('Goal name').fill('Adaptive fondo');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
+	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
+	await page.getByLabel('Weekly riding limit (minutes)').fill('360');
+	await page.getByLabel('Saturday').fill('120');
+	await page.getByLabel('Monday').fill('120');
+	await page.getByLabel('Wednesday').fill('120');
+	await page.getByRole('button', { name: 'Create cycling plan' }).click();
+	await expect(page.getByRole('heading', { name: 'Adaptive fondo' })).toBeVisible();
+	const firstFullWeek = page.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
+	const before = await firstFullWeek.getByText(/\d+ of \d+ minutes/).textContent();
+
+	await seedExtraRides(page);
+	await page.reload();
+	const today = page.getByRole('region', { name: "Today's recommendation" });
+	await today.getByRole('button', { name: 'Record planned session' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await page.getByRole('button', { name: 'Start session' }).click();
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
+	await expect(ride).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
+
+	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	const notice = page.getByRole('status').filter({ hasText: 'Plan recalculated on' });
+	await expect(notice).toContainText('2026-12-12');
+	await expect(notice).toContainText(/\d+ changes? after today/);
+	const history = page.getByRole('region', { name: 'Decision and plan history' });
+	const recalculated = history
+		.getByRole('listitem')
+		.filter({ has: page.getByText('Plan recalculated', { exact: true }) });
+	await expect(recalculated).toHaveCount(1);
+	await expect(
+		recalculated.getByRole('list', { name: 'Changes' }).getByText(/^Week of 2026-12-19: target/)
+	).toBeVisible();
+	await expect(recalculated).toContainText('replan-start:');
+	await expect(firstFullWeek.getByText(/\d+ of \d+ minutes/)).not.toHaveText(before!);
+
+	await page.reload();
+	await expect(notice).toBeVisible();
+	await expect(recalculated).toHaveCount(1);
+	// Today's completed session is kept exactly; nothing is made up.
+	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
+});

@@ -47,6 +47,7 @@ import type { ReviewSession } from './contexts/coaching/application/use-cases/Re
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
+import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
 import type { GeneratePlanInput } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
@@ -113,6 +114,8 @@ export interface Container {
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
 	/** Supply the command that rereads planning history into the saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
+	/** Supply the command that recalculates the saved plan's weeks after today. */
+	bindReplanFutureWeeks(factory: typeof ReplanFutureWeeks): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Supply athlete-reported wellness, coverage and session effort storage. */
@@ -171,6 +174,7 @@ async function compose() {
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
 		refreshPlanEvidence?: typeof RefreshPlanEvidence;
+		replanFutureWeeks?: typeof ReplanFutureWeeks;
 		recordingRepository?: RecordingRepository;
 		athleteInputs?: AthleteInputRepositories;
 		terrain?: TerrainRepositories;
@@ -212,6 +216,10 @@ async function compose() {
 		/** Bind the evidence refresh after the planning-history query has registered. */
 		bindRefreshPlanEvidence(factory) {
 			bindings.refreshPlanEvidence = factory;
+		},
+		/** Bind replanning after the planning history and workout catalog have registered. */
+		bindReplanFutureWeeks(factory) {
+			bindings.replanFutureWeeks = factory;
 		},
 		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
@@ -260,6 +268,7 @@ async function compose() {
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
 	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
+	if (!bindings.replanFutureWeeks) throw Error('Missing coaching replanning use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.terrain) throw Error('Missing terrain repositories');
@@ -287,8 +296,18 @@ async function compose() {
 		container.clock,
 		bus
 	);
-	// Automatic coaching writes share one queue, so an evidence refresh and a
-	// guardrail check never compete for the same plan revision.
+	// Recalculation runs in the planning worker, never on the UI thread.
+	const replan = bindings.replanFutureWeeks(
+		bindings.planRepository,
+		planningHistory,
+		workoutCatalog,
+		container.clock,
+		bus,
+		undefined,
+		planInWorker
+	);
+	// Automatic coaching writes share one queue, so an evidence refresh, a
+	// guardrail check and a replan never compete for the same plan revision.
 	let coachingChecks: Promise<unknown> = Promise.resolve();
 	const serialize = <T>(task: () => Promise<T>): Promise<T> => {
 		const run = coachingChecks.then(task, task);
@@ -323,6 +342,12 @@ async function compose() {
 						bus.emit('pwa:error', `Coaching evidence refresh failed: ${refreshed.error}`);
 					const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
 					if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
+					// Guardrails first: a replan keeps any week they reduced exactly as saved.
+					const replanned = await replan(review.planId, {
+						id: `review:${review.id}`,
+						explanation: `Coach recalculated the weeks after today after saved session review ${review.id}.`
+					});
+					if (!replanned.ok) bus.emit('pwa:error', `Coaching replan failed: ${replanned.error}`);
 				} catch (error) {
 					bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
 				}
@@ -375,6 +400,25 @@ async function compose() {
 				bus.emit(
 					'pwa:error',
 					`Coaching evidence refresh failed: ${error instanceof Error ? error.message : String(error)}`
+				);
+			}
+		});
+	/**
+	 * Recalculate the newest plan's weeks after today from current history. A skipped
+	 * replan (no fresh measured volume) is not an error; failures never block the trigger.
+	 */
+	const replanLatest = (triggerId: ID, explanation: string) =>
+		serialize(async () => {
+			try {
+				const latest = await planRepository.getLatest();
+				if (!latest.ok) throw Error(latest.error);
+				if (!latest.value) return;
+				const result = await replan(latest.value.id, { id: triggerId, explanation });
+				if (!result.ok) throw Error(result.error);
+			} catch (error) {
+				bus.emit(
+					'pwa:error',
+					`Coaching replan failed: ${error instanceof Error ? error.message : String(error)}`
 				);
 			}
 		});
@@ -509,6 +553,10 @@ async function compose() {
 			void recheck(
 				`analysis:${at}`,
 				`Coach checked the plan after ${recordings} newly analyzed ${recordings === 1 ? 'activity' : 'activities'}.`
+			);
+			void replanLatest(
+				`analysis:${at}`,
+				`Coach recalculated the weeks after today after ${recordings} newly analyzed ${recordings === 1 ? 'activity' : 'activities'}.`
 			);
 		}
 	});

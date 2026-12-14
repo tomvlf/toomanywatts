@@ -6,6 +6,22 @@
 	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
 	// The history arrives oldest first. Reverse only the visible tail, never the source.
 	let recentAudit = $derived([...audit].slice(-20).reverse());
+	// The change that produced the revision on screen, when it was a recalculation.
+	let replanned = $derived(
+		[...audit]
+			.reverse()
+			.find(
+				(entry): entry is Extract<AuditEntry, { kind: 'plan-adapted' }> =>
+					entry.kind === 'plan-adapted' &&
+					entry.toRevision === plan.revision &&
+					entry.fromRevision !== entry.toRevision
+			)
+	);
+	const changeSummary = (count: number) =>
+		`${count} ${count === 1 ? 'change' : 'changes'} after today`;
+	const isReplan = (entry: AuditEntry) =>
+		entry.kind === 'plan-adapted' &&
+		entry.appliedRules.some((rule) => rule.id === 'plan-replanned');
 	const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 	const measure = (value: number | null, unit = '') =>
 		value === null ? '--' : `${format.format(value)}${unit}`;
@@ -23,6 +39,7 @@
 				// A history reread changes the saved evidence, never a session or target.
 				if (entry.appliedRules.some((rule) => rule.id === 'evidence-refreshed'))
 					return 'Training history updated';
+				if (isReplan(entry)) return 'Plan recalculated';
 				return entry.fromRevision === entry.toRevision ? 'Plan reviewed' : 'Plan adapted';
 		}
 	}
@@ -38,6 +55,16 @@
 			Goal date <time datetime={plan.goal.date}>{plan.goal.date}</time>
 		</p>
 	</div>
+
+	{#if replanned && isReplan(replanned)}
+		<p class="replanned" role="status">
+			Plan recalculated on <time datetime={new Date(replanned.at).toISOString()}>
+				{new Date(replanned.at).toISOString().slice(0, 10)}
+			</time>
+			from your recent training: {changeSummary(replanned.changes?.length ?? 0)}.
+			<a href="#audit-heading">See what changed and why</a>
+		</p>
+	{/if}
 
 	{#each plan.weeks as week (week.id)}
 		<section class="week" aria-label="Week {week.startDate} to {week.endDate}">
@@ -130,6 +157,13 @@
 							</tbody>
 						</table>
 					{/if}
+					{#if entry.kind === 'plan-adapted' && entry.changes?.length}
+						<ul class="changes" aria-label="Changes">
+							{#each entry.changes as change, index (index)}
+								<li>{change}</li>
+							{/each}
+						</ul>
+					{/if}
 					<p>{entry.explanation}</p>
 				</li>
 			{/each}
@@ -151,6 +185,24 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 1rem;
+	}
+	.replanned {
+		margin: 1rem 0 0;
+		padding: 0.75rem 1rem;
+		border-inline-start: 4px solid var(--action);
+		background: #eef4fb;
+	}
+	.replanned a {
+		display: inline-block;
+		min-height: 1.5rem;
+	}
+	.changes {
+		margin: 0.5rem 0;
+		padding-inline-start: 1.25rem;
+	}
+	.audit .changes li {
+		padding: 0.15rem 0;
+		border-top: 0;
 	}
 	.eyebrow {
 		margin: 0 0 0.25rem;
