@@ -20,6 +20,9 @@
 			case 'session-reviewed':
 				return 'Session reviewed';
 			case 'plan-adapted':
+				// A history reread changes the saved evidence, never a session or target.
+				if (entry.appliedRules.some((rule) => rule.id === 'evidence-refreshed'))
+					return 'Training history updated';
 				return entry.fromRevision === entry.toRevision ? 'Plan reviewed' : 'Plan adapted';
 		}
 	}

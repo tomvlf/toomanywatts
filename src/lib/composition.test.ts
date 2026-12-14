@@ -190,15 +190,25 @@ it('persists built-ins and records their schema migration', async () => {
 		}
 	});
 	await autoAdapted;
-	const afterReview = await db.get('coaching.plan', plan.id);
-	expect(afterReview?.revision).toBe(3);
-	expect(afterReview?.weeks[0].sessions[1].status).toBe('planned');
-	expect(afterReview?.weeks[0].sessions[2].status).toBe('withheld');
+	// The reviewed ride is newer history: Coach rereads it before the guardrail check.
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'plan-adapted',
 			fromRevision: 2,
 			toRevision: 3,
+			changedSessionIds: [],
+			explanation: expect.stringContaining('ride powerTSS evidence dated 2026-01-03')
+		})
+	);
+	const afterReview = await db.get('coaching.plan', plan.id);
+	expect(afterReview?.revision).toBe(4);
+	expect(afterReview?.weeks[0].sessions[1].status).toBe('planned');
+	expect(afterReview?.weeks[0].sessions[2].status).toBe('withheld');
+	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
+		expect.objectContaining({
+			kind: 'plan-adapted',
+			fromRevision: 3,
+			toRevision: 4,
 			missedSessionIds: [],
 			changedSessionIds: ['session-composition-test-today'],
 			explanation: expect.stringContaining(
@@ -222,7 +232,7 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(adapted).toMatchObject({
 		ok: true,
 		value: {
-			planRevision: 4,
+			planRevision: 5,
 			audit: {
 				kind: 'plan-adapted',
 				missedSessionIds: ['session-composition-test-missed'],
@@ -233,7 +243,7 @@ it('persists built-ins and records their schema migration', async () => {
 		}
 	});
 	expect(await db.get('coaching.plan', plan.id)).toMatchObject({
-		revision: 4,
+		revision: 5,
 		weeks: [
 			{
 				sessions: [
@@ -247,8 +257,8 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'plan-adapted',
-			fromRevision: 3,
-			toRevision: 4,
+			fromRevision: 4,
+			toRevision: 5,
 			explanation: expect.stringContaining('missed-session-no-make-up')
 		})
 	);
@@ -261,7 +271,7 @@ it('persists built-ins and records their schema migration', async () => {
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(
 		expect.objectContaining({
 			kind: 'plan-adapted',
-			fromRevision: 4,
+			fromRevision: 5,
 			explanation: expect.stringContaining('automatic-evidence-check: Coach checked the plan after the wellness check-in')
 		})
 	);

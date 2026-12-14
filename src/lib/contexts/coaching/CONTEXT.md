@@ -20,6 +20,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules.                                                                           |
+| Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                 |
 | Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                       |
 | Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                 |
 | Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                    |
@@ -82,7 +83,8 @@ No workout steps or foreign aggregates are stored in a plan.
   saved ride, and Analysis's own sufficiency assessment. Missing values stay
   null; simulations and undated recordings never contribute. The coach still
   checks that the snapshot is no more than seven days old, with its own
-  clock, at generation and for daily advice. Supported history must have
+  clock, at generation and for daily advice. `RefreshPlanEvidence` keeps the
+  saved snapshot current after the plan is generated. Supported history must have
   positive recent volume, calibration (FTP for powerTSS) and a fresh
   snapshot for each scheduled sport.
   Otherwise all sessions are easy, confidence is low, first-week volume is
@@ -124,6 +126,35 @@ No workout steps or foreign aggregates are stored in a plan.
   stored successfully.
 - Invalid clock values, missing plans and repository failures return explicit
   errors. A rest day is explained and never filled with make-up work.
+
+### Implemented use case: RefreshPlanEvidence
+
+- Without it, the saved plan kept its generation-time evidence. About a week
+  after the last recording before generation, every hard session was withheld
+  for the rest of the plan with `missing-or-limited-evidence`, even while the
+  athlete kept recording.
+- Rereads the Analysis planning-history query through the existing
+  `PlanningHistoryReader` ACL and replaces `evidence` and each `sportEvidence`
+  entry with that sport's current snapshot, preferring the stored load method.
+  It does not change sessions, targets, phases, confidence or future weeks.
+  A sport missing from the history keeps its old snapshot, which then ages out
+  through the seven-day freshness check. It is never zeroed. A refresh never
+  makes old recordings look recent: the daily check still uses the snapshot's
+  own date.
+- Unchanged evidence writes nothing. A change saves the next revision and a
+  `plan-adapted` audit with the `evidence-refreshed` rule atomically through
+  `saveAdapted` at the expected revision. The audit has no missed or changed
+  sessions and names its trigger and the old and new snapshot dates. The audit
+  ID is keyed to the trigger, so a replay returns the saved result without
+  writing again. `PlanEvidenceRefreshed` is emitted only after a new save.
+  Plan history labels the entry "Training history updated".
+- Production composition runs it after each saved session review, before the
+  automatic guardrail check. It also runs on `ThresholdsChanged` and after
+  background analysis finishes newly analyzed activities, before that
+  recheck. Automatic refreshes and guardrail checks share one queue, so they
+  never compete for a plan revision. Failures are reported through the
+  app-shell error event and never block the review or analysis that triggered
+  the refresh.
 
 ### Implemented use case: GetCoachOverview
 

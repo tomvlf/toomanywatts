@@ -7,12 +7,14 @@ import type {
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
+	PlanningEvidence,
 	RecordingSummary,
 	SessionReviewAuditEntry,
 	WorkoutReference
 } from './model';
 import type {
 	AdaptationEvidenceReader,
+	PlanningHistoryReader,
 	PlanRepository,
 	RecordingReader,
 	WorkoutCatalog
@@ -130,6 +132,16 @@ export const memoryRecordingReader = (items: readonly RecordingSummary[]): Recor
 	/** Return a detached first match, preserving the port's null result for unknown IDs. */
 	async get(id) {
 		return ok(structuredClone(items.find((recording) => recording.id === id) ?? null));
+	}
+});
+
+/** Stand in for Analysis's planning-history query with fixed snapshots or a read failure. */
+export const memoryPlanningHistoryReader = (
+	history: readonly PlanningEvidence[] | Readonly<{ error: string }>
+): PlanningHistoryReader => ({
+	/** Detach each read so callers cannot edit the fixture through a returned snapshot. */
+	async get() {
+		return 'error' in history ? err(history.error) : ok(structuredClone(history));
 	}
 });
 

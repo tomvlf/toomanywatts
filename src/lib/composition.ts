@@ -46,6 +46,7 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { GeneratePlanInput } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
@@ -110,6 +111,8 @@ export interface Container {
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command without starting a worker at startup. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	/** Supply the command that rereads planning history into the saved plan. */
+	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Supply athlete-reported wellness, coverage and session effort storage. */
@@ -167,6 +170,7 @@ async function compose() {
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
+		refreshPlanEvidence?: typeof RefreshPlanEvidence;
 		recordingRepository?: RecordingRepository;
 		athleteInputs?: AthleteInputRepositories;
 		terrain?: TerrainRepositories;
@@ -204,6 +208,10 @@ async function compose() {
 		/** Bind generation after the catalog and atomic plan repository have registered. */
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
+		},
+		/** Bind the evidence refresh after the planning-history query has registered. */
+		bindRefreshPlanEvidence(factory) {
+			bindings.refreshPlanEvidence = factory;
 		},
 		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
@@ -251,6 +259,7 @@ async function compose() {
 	if (!bindings.adaptAfterMissedSessions)
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
+	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.terrain) throw Error('Missing terrain repositories');
@@ -272,6 +281,20 @@ async function compose() {
 	const workoutCatalog = workoutsCatalogReader(
 		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
 	);
+	const refreshEvidence = bindings.refreshPlanEvidence(
+		bindings.planRepository,
+		planningHistory,
+		container.clock,
+		bus
+	);
+	// Automatic coaching writes share one queue, so an evidence refresh and a
+	// guardrail check never compete for the same plan revision.
+	let coachingChecks: Promise<unknown> = Promise.resolve();
+	const serialize = <T>(task: () => Promise<T>): Promise<T> => {
+		const run = coachingChecks.then(task, task);
+		coachingChecks = run.catch(() => undefined);
+		return run;
+	};
 	const adapt = bindings.adaptAfterMissedSessions(
 		bindings.planRepository,
 		adaptationEvidenceReader,
@@ -288,14 +311,22 @@ async function compose() {
 		container.clock,
 		bus,
 		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`),
-		async (review) => {
-			try {
-				const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
-				if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
-			} catch (error) {
-				bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
-			}
-		}
+		(review) =>
+			serialize(async () => {
+				try {
+					// Reread history first so today's advice does not age out on generation-time evidence.
+					const refreshed = await refreshEvidence(review.planId, {
+						id: `review:${review.id}`,
+						explanation: `Coach reread training history after saved session review ${review.id}.`
+					});
+					if (!refreshed.ok)
+						bus.emit('pwa:error', `Coaching evidence refresh failed: ${refreshed.error}`);
+					const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
+					if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
+				} catch (error) {
+					bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
+				}
+			})
 	);
 	const planRepository = bindings.planRepository;
 	const generate = bindings.generatePlan(
@@ -310,23 +341,43 @@ async function compose() {
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
 	 */
-	const recheck = async (evidenceId: ID, explanation: string) => {
-		try {
-			const latest = await planRepository.getLatest();
-			if (!latest.ok) throw Error(latest.error);
-			if (!latest.value) return;
-			const result = await adapt(
-				{ planId: latest.value.id, missedSessionIds: [] },
-				{ evidenceId, explanation }
-			);
-			if (!result.ok) throw Error(result.error);
-		} catch (error) {
-			bus.emit(
-				'pwa:error',
-				`Automatic coaching check failed: ${error instanceof Error ? error.message : String(error)}`
-			);
-		}
-	};
+	const recheck = (evidenceId: ID, explanation: string) =>
+		serialize(async () => {
+			try {
+				const latest = await planRepository.getLatest();
+				if (!latest.ok) throw Error(latest.error);
+				if (!latest.value) return;
+				const result = await adapt(
+					{ planId: latest.value.id, missedSessionIds: [] },
+					{ evidenceId, explanation }
+				);
+				if (!result.ok) throw Error(result.error);
+			} catch (error) {
+				bus.emit(
+					'pwa:error',
+					`Automatic coaching check failed: ${error instanceof Error ? error.message : String(error)}`
+				);
+			}
+		});
+	/**
+	 * Reread the newest plan's planning evidence from Analysis. Unchanged history
+	 * writes nothing; a failure is reported without blocking the trigger.
+	 */
+	const refreshLatestEvidence = (triggerId: ID, explanation: string) =>
+		serialize(async () => {
+			try {
+				const latest = await planRepository.getLatest();
+				if (!latest.ok) throw Error(latest.error);
+				if (!latest.value) return;
+				const result = await refreshEvidence(latest.value.id, { id: triggerId, explanation });
+				if (!result.ok) throw Error(result.error);
+			} catch (error) {
+				bus.emit(
+					'pwa:error',
+					`Coaching evidence refresh failed: ${error instanceof Error ? error.message : String(error)}`
+				);
+			}
+		});
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(trackRepository(recordStore('outdoor.tracks')));
@@ -436,6 +487,10 @@ async function compose() {
 		kickAnalysis();
 	});
 	bus.on('ThresholdsChanged', ({ sport, from }) => {
+		void refreshLatestEvidence(
+			`thresholds:${sport}:${from}:${container.clock.now()}`,
+			`Coach reread training history after ${sport} thresholds changed.`
+		);
 		void analysisQueue.requeueAfterThresholds(sport, from).then((requeued) => {
 			if (!requeued.ok) bus.emit('pwa:error', `Cannot reanalyze activities: ${requeued.error}`);
 			else kickAnalysis();
@@ -444,11 +499,18 @@ async function compose() {
 	// One coaching recheck per finished run, not one per analyzed activity.
 	bus.on('AnalysisQueueDrained', ({ recordings, error }) => {
 		if (error) bus.emit('pwa:error', `Background analysis stopped: ${error}`);
-		if (recordings)
+		if (recordings) {
+			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
+			const at = container.clock.now();
+			void refreshLatestEvidence(
+				`analysis:${at}`,
+				`Coach reread training history after ${recordings} newly analyzed ${recordings === 1 ? 'activity' : 'activities'}.`
+			);
 			void recheck(
-				`analysis:${container.clock.now()}`,
+				`analysis:${at}`,
 				`Coach checked the plan after ${recordings} newly analyzed ${recordings === 1 ? 'activity' : 'activities'}.`
 			);
+		}
 	});
 	// Existing history and anything left from a closed tab start once the app is idle.
 	if ('requestIdleCallback' in globalThis) requestIdleCallback(kickAnalysis, { timeout: 5000 });

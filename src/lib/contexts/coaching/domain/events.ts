@@ -5,6 +5,8 @@ declare module '$lib/shared-kernel/events' {
 	interface EventMap {
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
 		PlanAdapted: { id: ID; planId: ID; revision: number; auditId: ID };
+		/** Saved evidence snapshots were reread from Analysis; sessions and targets are unchanged. */
+		PlanEvidenceRefreshed: { id: ID; planId: ID; revision: number; auditId: ID };
 		CoachDecisionMade: { id: ID; planId: ID; revision: number; date: string; auditId: ID };
 		SessionReviewed: {
 			id: ID;
