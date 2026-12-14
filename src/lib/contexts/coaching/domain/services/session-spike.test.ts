@@ -96,3 +96,10 @@ it('applies the same cap to rides and says the evidence comes from running', () 
 		session.appliedRules.find((item) => item.id === 'session-spike-cap')?.explanation
 	).toContain('applies the running finding as a conservative heuristic');
 });
+
+it('explains the ramp limit as a progression limit, not an injury threshold', () => {
+	const result = buildSeasonPlan(input(evidence()), runs, generatedAt);
+	if (!result.ok) throw Error(result.error);
+	const ramp = result.value.appliedRules.find((item) => item.id === 'ramp-rate');
+	expect(ramp?.explanation).toMatch(/not an injury threshold/);
+});

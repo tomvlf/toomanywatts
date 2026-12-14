@@ -268,7 +268,7 @@ export function buildSeasonPlan(
 		),
 		rule(
 			'ramp-rate',
-			`Projected volume and known TSS may grow at most ${rampRate * 100}% above the prior four-week envelope.`
+			`Projected volume and known TSS may grow at most ${rampRate * 100}% above the prior four-week envelope. A progression limit, not an injury threshold: weekly increase rules such as the 10% rule are weakly supported.`
 		),
 		rule(
 			'hard-spacing',

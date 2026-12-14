@@ -367,9 +367,10 @@ describe('adaptive reconciliation and guardrails', () => {
 		});
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
-		expect(result.value.appliedRules.map((item) => item.id)).toContain(
-			'guardrail-weekly-load-spike'
+		const spike = result.value.appliedRules.find(
+			(item) => item.id === 'guardrail-weekly-load-spike'
 		);
+		expect(spike?.explanation).toMatch(/not an injury predictor.*Frandsen.*Impellizzeri/);
 		expect(result.value.plan.weeks.find((week) => week.id === nextWeek.id)?.targetTss).toBe(
 			Math.floor(nextWeek.targetTss * 0.85)
 		);

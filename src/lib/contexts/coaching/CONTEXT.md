@@ -308,6 +308,10 @@ No workout steps or foreign aggregates are stored in a plan.
   available to rerun the checks manually.
 - These software thresholds are screening heuristics, not validated injury
   predictions, medical advice or an assessment of an individual's readiness.
+  The weekly-load-spike and ramp-rate explanations say so: week-to-week change
+  was not associated with running injuries (Frandsen et al. 2025) and
+  acute:chronic workload ratios lack supporting evidence (Impellizzeri et al.
+  2020). Saved audits keep the text they were written with.
 
 ### Implemented use case: EstimateCapacity
 

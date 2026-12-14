@@ -505,7 +505,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		weeklyScaleReasons.push(
 			rule(
 				'guardrail-weekly-load-spike',
-				`Previous-plan-week ${weekly.breaches.join(', ')} exceeded 1.5 times planned load.`
+				`Previous-plan-week ${weekly.breaches.join(', ')} exceeded 1.5 times planned load. This keeps training near the plan; it is not an injury predictor, since week-to-week change was not associated with running injuries (Frandsen et al. 2025) and acute:chronic ratios lack supporting evidence (Impellizzeri et al. 2020).`
 			)
 		);
 	}
