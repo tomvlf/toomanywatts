@@ -93,6 +93,23 @@ const hooper = z.nullable(z.int().check(z.minimum(1), z.maximum(7)));
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
 const confidence = z.enum(['low', 'medium']);
 const rules = z.array(z.object({ id: text, explanation: text }));
+const nonNegative = z.number().check(z.gte(0));
+/** The workout a ride followed: laps, intensity history and one target per recorded sample. */
+const workoutRecord = z.object({
+	workoutId: z.string().check(z.regex(/\S/)),
+	ftp: z.nullable(positive),
+	laps: z.array(
+		z.object({
+			index: z.int().check(z.gte(0)),
+			startedAt: nonNegative,
+			seconds: nonNegative,
+			extendedBy: nonNegative,
+			status: z.enum(['completed', 'skipped', 'unfinished'])
+		})
+	),
+	intensity: z.array(z.object({ at: nonNegative, bias: positive })),
+	targetWatts: z.array(z.nullable(nonNegative))
+});
 const session = z.object({
 	sport,
 	id: text,
@@ -125,7 +142,7 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			messages: z.array(z.object({ text, role: z.enum(['user', 'assistant']) }))
 		})
 	],
-	['riding.sessions', z.object({ sport })],
+	['riding.sessions', z.object({ sport, workout: z.optional(workoutRecord) })],
 	['analysis.recordings', z.object({ sport, trackId: z.optional(text) })],
 	[
 		'analysis.wellness',

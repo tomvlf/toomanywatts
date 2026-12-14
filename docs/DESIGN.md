@@ -143,6 +143,12 @@ advance exercises or change training targets to save taps."
 - Animate numbers, pulse backgrounds or add confetti. Respect `prefers-reduced-motion` everywhere and
   keep motion out of ride screens entirely.
 - Auto-advance, auto-skip or rewrite targets on the rider's behalf.
+  Steps that end when their prescribed time runs out are the workout itself, not an auto-advance.
+  One deliberate exception is the **cadence bailout** in the workout player: under ERG, below 40 rpm
+  for 3 s, the trainer drops to a light resistance so it cannot lock up, and ERG returns after 2 s at
+  60 rpm or more. It is a safety release, not a training decision: the cockpit always says when it
+  is active, it never changes the saved prescription, and without a cadence reading it stays off
+  and says so.
 - Add avatars, badges, streak flames, XP or stickers. Some riders enjoy gamified platforms, and TMW
   deliberately is not one.
 - Take the wake lock or high-accuracy GPS without explicit opt-in.

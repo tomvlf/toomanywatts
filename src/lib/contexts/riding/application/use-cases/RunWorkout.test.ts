@@ -215,3 +215,17 @@ describe('RunWorkout', () => {
 		expect(sent).toHaveLength(1);
 	});
 });
+
+describe('ride record', () => {
+	it('gives the current target and records laps with the targets collected', async () => {
+		const { controller, ride } = rig(twoSteps);
+		expect(controller.targetWatts()).toBe(100);
+		await ride(12);
+		expect(controller.targetWatts()).toBe(200);
+		const record = controller.record([100, 200]);
+		expect(record).toMatchObject({ workoutId: 'w', ftp: 200, targetWatts: [100, 200] });
+		expect(record.laps.map((lap) => lap.status)).toEqual(['completed', 'unfinished']);
+		await ride(20);
+		expect(controller.targetWatts()).toBeNull();
+	});
+});

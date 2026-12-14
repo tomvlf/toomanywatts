@@ -30,6 +30,19 @@ export const SaveSession =
 			return err('Planned session ID must not be empty.');
 		if (session.trackId !== undefined && !session.trackId.trim())
 			return err('Track ID must not be empty.');
+		const workout = session.workout;
+		if (workout !== undefined) {
+			if (!workout.workoutId.trim()) return err('Workout ID must not be empty.');
+			if (session.mode !== 'indoor') return err('Only indoor sessions run workout steps.');
+			if (!workout.laps.every((lap) => Number.isFinite(lap.seconds) && lap.seconds >= 0))
+				return err('Workout laps need non-negative durations.');
+			if (
+				!workout.targetWatts.every(
+					(watts) => watts === null || (Number.isFinite(watts) && watts >= 0)
+				)
+			)
+				return err('Workout targets must be watts or empty.');
+		}
 
 		let saved: Result<void>;
 		try {

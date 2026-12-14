@@ -55,6 +55,27 @@ export type WorkoutRun = Readonly<{
 	paused: boolean;
 	done: boolean;
 	log: readonly StepLog[];
+	/** Every intensity in effect, from workout second 0, in workout seconds. */
+	intensity: readonly IntensityChange[];
+}>;
+
+export type IntensityChange = Readonly<{ at: number; bias: number }>;
+
+/** One step as ridden, for the saved ride: completed, skipped, or cut off by finishing early. */
+export type WorkoutLap = Readonly<
+	Omit<StepLog, 'skipped'> & { status: 'completed' | 'skipped' | 'unfinished' }
+>;
+
+/**
+ * What a ride keeps of the workout it followed. `targetWatts` lines up one to one with the
+ * recording's samples; a second without a watt prescription is null, never zero.
+ */
+export type WorkoutRecord = Readonly<{
+	workoutId: ID;
+	ftp: number | null;
+	laps: readonly WorkoutLap[];
+	intensity: readonly IntensityChange[];
+	targetWatts: readonly (number | null)[];
 }>;
 
 /** Resolved target at the current second, after ramp interpolation and the intensity bias. */
@@ -112,7 +133,8 @@ export function startRun(plan: WorkoutPlan): Result<WorkoutRun> {
 		erg: canErg(plan),
 		paused: false,
 		done: false,
-		log: []
+		log: [],
+		intensity: [{ at: 0, bias: 100 }]
 	});
 }
 
@@ -223,7 +245,11 @@ export function changeBias(run: WorkoutRun, delta: number): Result<WorkoutRun> {
 	const bias = run.bias + delta;
 	if (!Number.isInteger(bias) || bias < MIN_BIAS || bias > MAX_BIAS)
 		return err(`Intensity stays between ${MIN_BIAS}% and ${MAX_BIAS}%.`);
-	return ok({ ...run, bias });
+	const at = run.before + run.inStep;
+	// Taps within the same workout second keep only the last value. Back can move the workout
+	// clock earlier, so the history stays in the order the rider changed it, not sorted.
+	const kept = run.intensity.at(-1)?.at === at ? run.intensity.slice(0, -1) : run.intensity;
+	return ok({ ...run, bias, intensity: [...kept, { at, bias }] });
 }
 
 export function setErg(run: WorkoutRun, on: boolean): Result<WorkoutRun> {
@@ -268,5 +294,31 @@ export function view(run: WorkoutRun): RunView {
 		erg: run.erg,
 		paused: run.paused,
 		done: run.done
+	};
+}
+
+/**
+ * The workout part of a saved ride: logged steps plus the step in progress, if any time was
+ * spent in it, marked unfinished. The caller supplies the per-sample targets it collected.
+ */
+export function recordOf(run: WorkoutRun, targetWatts: readonly (number | null)[]): WorkoutRecord {
+	const laps: WorkoutLap[] = run.log.map(({ skipped, ...lap }) => ({
+		...lap,
+		status: skipped ? 'skipped' : 'completed'
+	}));
+	if (!run.done && run.inStep > 0)
+		laps.push({
+			index: run.index,
+			startedAt: run.before,
+			seconds: run.inStep,
+			extendedBy: run.extensions[run.index] ?? 0,
+			status: 'unfinished'
+		});
+	return {
+		workoutId: run.plan.workoutId,
+		ftp: run.plan.ftp,
+		laps,
+		intensity: run.intensity,
+		targetWatts
 	};
 }

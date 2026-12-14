@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { WorkoutRecord } from './workout-run';
 
 /** Execution identity across sports. Analysis owns measurements and Outdoor owns any GPS path. */
 export type RideSession = Readonly<{
@@ -11,4 +12,6 @@ export type RideSession = Readonly<{
 	trackId?: ID;
 	planId?: ID;
 	plannedSessionId?: ID;
+	/** The structured workout the cockpit ran during this session, if any. */
+	workout?: WorkoutRecord;
 }>;

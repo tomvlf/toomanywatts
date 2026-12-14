@@ -89,7 +89,9 @@ function isRideSession(value: unknown): value is RideSession {
 		(candidate.mode === 'indoor' || candidate.mode === 'outdoor') &&
 		(candidate.trackId === undefined || typeof candidate.trackId === 'string') &&
 		(candidate.planId === undefined || typeof candidate.planId === 'string') &&
-		(candidate.plannedSessionId === undefined || typeof candidate.plannedSessionId === 'string')
+		(candidate.plannedSessionId === undefined || typeof candidate.plannedSessionId === 'string') &&
+		(candidate.workout === undefined ||
+			(typeof candidate.workout === 'object' && candidate.workout !== null))
 	);
 }
 
@@ -102,6 +104,8 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 		sportId(left.sport) === sportId(right.sport) &&
 		left.trackId === right.trackId &&
 		left.planId === right.planId &&
-		left.plannedSessionId === right.plannedSessionId
+		left.plannedSessionId === right.plannedSessionId &&
+		// The workout record is written once with the session, so a retry carries the same JSON.
+		JSON.stringify(left.workout) === JSON.stringify(right.workout)
 	);
 }

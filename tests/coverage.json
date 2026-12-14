@@ -1,6 +1,6 @@
 {
 	"src/lib/contexts/app-shell/**/*.ts": { "lines": 79 },
-	"src/lib/contexts/riding/**/*.ts": { "lines": 98 },
+	"src/lib/contexts/riding/**/*.ts": { "lines": 99 },
 	"src/lib/contexts/workouts/**/*.ts": { "lines": 100 },
 	"src/lib/contexts/coaching/**/*.ts": { "lines": 94 },
 	"src/lib/contexts/devices/**/*.ts": { "lines": 98 },

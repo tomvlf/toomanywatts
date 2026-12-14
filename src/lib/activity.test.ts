@@ -9,6 +9,7 @@ import { readRecordingForCoaching } from './contexts/analysis/application/querie
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { recordingRepository } from './contexts/persistence/infrastructure/repositories/training';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
+import { withTrainingDB } from './contexts/persistence/infrastructure/db';
 import { saveRecorded } from './activity';
 
 afterEach(async () => deleteDB('tmw'));
@@ -66,5 +67,38 @@ it('takes an isolated third descriptor through simulation, analysis, commit and 
 	expect(await reader.get('test-recording')).toMatchObject({
 		ok: true,
 		value: { sport, loadMethod: 'hrTSS', tss: 1 }
+	});
+});
+
+it('saves the workout a ride followed with its session', async () => {
+	const clock = manualClock();
+	const active = StartSession(
+		{ id: 'workout-session', mode: 'indoor', sport: 'ride', recordingId: 'workout-recording' },
+		clock
+	);
+	if (!active.ok) throw Error(active.error);
+	for (let i = 0; i < 3; i++) {
+		await clock.advance(1000);
+		active.value.receive({ at: clock.now(), power: 150, cadence: 90, speed: null, hr: null });
+		active.value.tick();
+	}
+	const workout = {
+		workoutId: 'library:x',
+		ftp: 200,
+		laps: [{ index: 0, startedAt: 0, seconds: 3, extendedBy: 0, status: 'unfinished' as const }],
+		intensity: [{ at: 0, bias: 100 }],
+		targetWatts: [150, 150, 150]
+	};
+	const result = await saveRecorded(
+		active.value,
+		{ ftp: 200 },
+		SPORTS,
+		async (input) => computePerformance(structuredClone(input)),
+		false,
+		workout
+	);
+	expect(result).toEqual({ ok: true, value: 'workout-recording' });
+	await withTrainingDB(async (db) => {
+		expect(await db.get('riding.sessions', 'workout-session')).toMatchObject({ workout });
 	});
 });

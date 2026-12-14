@@ -22,6 +22,7 @@
 	} from '$lib/contexts/riding/ui/cockpit';
 	import type { Cockpit, LiveReading } from '$lib/activity';
 	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
+	import { chooseCountdownBeep, countdownBeep } from '$lib/contexts/riding/module';
 	import {
 		MANUAL_RESISTANCE,
 		type RunStep,
@@ -47,7 +48,9 @@
 	/** With ERG on the workout drives the trainer; the manual controls return when it is off. */
 	let manual = $derived(!workout || !snapshot?.view.erg);
 	/** Countdown beeps are opt-in; the context is created from the Start tap so it may play. */
-	let beep = $state(false);
+	// Remembered on this device; a storage failure keeps beeps off and the checkbox still works.
+	const remembered = countdownBeep()();
+	let beep = $state(remembered.ok && remembered.value);
 	/** Why a linked workout is not running; the ride still records. */
 	let workoutNotice = $state('');
 	let audio = $state.raw<AudioContext>();
@@ -239,7 +242,6 @@
 				},
 				(next) => {
 					live = next;
-					workout?.tick(next.sample?.cadence ?? null);
 				},
 				(message) => (error = message),
 				// A refused location ends the ride unsaved; the start form shows why and what works.
@@ -446,7 +448,14 @@
 				</div>
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
-						<input type="checkbox" bind:checked={beep} />
+						<input
+							type="checkbox"
+							bind:checked={beep}
+							onchange={() => {
+								const saved = chooseCountdownBeep()(beep);
+								if (!saved.ok) error = saved.error;
+							}}
+						/>
 						Beep 3 seconds before each step change
 					</label>
 				{/if}
@@ -466,7 +475,7 @@
 				{#if simulate}<p class="tag">Simulated readings</p>{/if}
 				<p class="tag">Stored on this device only</p>
 			</div>
-			<dl class="ride-stats">
+			<dl class="ride-stats" class:compact={!!workout}>
 				<div class="hero">
 					<dt>Elapsed</dt>
 					<dd>{elapsed(live.seconds)}</dd>
@@ -727,8 +736,27 @@
 		margin: 0;
 		font-weight: 700;
 	}
+	/* With a workout running its panel carries the big numbers; keep these to one row. */
+	.ride-stats.compact {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.5rem;
+		margin: 0.5rem 0;
+		padding: 0.5rem 0;
+	}
+	.ride-stats.compact .hero {
+		grid-column: auto;
+	}
+	.ride-stats.compact dd,
+	.ride-stats.compact .hero dd {
+		font-size: 1.25rem;
+		letter-spacing: 0;
+		white-space: nowrap;
+	}
+	.ride-stats.compact dt {
+		font-size: 1rem;
+	}
 	@media (max-width: 30rem) {
-		.ride-stats .hero {
+		.ride-stats:not(.compact) .hero {
 			grid-column: 1 / -1;
 		}
 	}

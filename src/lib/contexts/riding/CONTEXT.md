@@ -24,8 +24,13 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   +, ↑/↓, E. `domain/trainer-control` sends ERG on step changes and ramps (≥5 W or every 5 s; any
   rider change at once), one command in flight, a refusal shown and retried after 3 s. Cadence
   bailout: under 40 rpm for 3 s → resistance 10% until 60 rpm for 2 s; with no cadence reading it
-  stays off and says so. Countdown beeps are opt-in on the start form. If a linked workout cannot
-  be loaded, the ride still records and says the steps are not running. Step logs are not saved yet.
+  stays off and says so. Countdown beeps are opt-in on the start form and remembered on the
+  device (`tmw.cockpit.beep` in localStorage, outside backups, cleared by erase). If a linked
+  workout cannot be loaded, the ride still records and says the steps are not running.
+- A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
+  or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
+  per recorded sample (null without one). No schema migration: the field is optional and the
+  backup format validates it. Retries compare it as part of the immutable session.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout
 - Ports: ClockPort

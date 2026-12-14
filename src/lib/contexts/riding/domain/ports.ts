@@ -8,3 +8,13 @@ export interface RideSessionRepository {
 	/** Save once; an identical retry succeeds, but conflicting data for an ID fails. */
 	save(session: RideSession): Promise<Result<void>>;
 }
+
+/**
+ * Device-local cockpit preference: countdown beeps before each step change. A display
+ * setting, not training data, so it stays out of backups and the local erase clears it.
+ * Never chosen reads as null.
+ */
+export interface CuePreferenceStore {
+	read(): Result<boolean | null>;
+	write(beep: boolean): Result<void>;
+}

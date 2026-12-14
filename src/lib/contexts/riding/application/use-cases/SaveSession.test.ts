@@ -93,3 +93,57 @@ it('can retry an identical save and rejects conflicting session data', async () 
 		err('Ride session ride-1 already exists with different details.')
 	);
 });
+
+const workout = {
+	workoutId: 'library:x',
+	ftp: 200,
+	laps: [{ index: 0, startedAt: 0, seconds: 30, extendedBy: 0, status: 'completed' as const }],
+	intensity: [{ at: 0, bias: 100 }],
+	targetWatts: [150, null]
+};
+const indoor: SaveSessionInput = { id: 'ride-w', recordingId: 'recording-w', mode: 'indoor' };
+
+it('stores the workout a session followed and treats an identical retry as success', async () => {
+	const repository = new MemoryRideSessionRepository();
+	const save = SaveSession(repository, new EventBus());
+	expect(await save({ ...indoor, workout })).toEqual(ok(undefined));
+	expect(await save({ ...indoor, workout })).toEqual(ok(undefined));
+	expect((await save({ ...indoor, workout: { ...workout, ftp: 250 } })).ok).toBe(false);
+});
+
+it('rejects malformed workout records', async () => {
+	const save = SaveSession(new MemoryRideSessionRepository(), new EventBus());
+	expect(await save({ ...indoor, workout: { ...workout, workoutId: ' ' } })).toEqual(
+		err('Workout ID must not be empty.')
+	);
+	expect(await save({ ...indoor, mode: 'outdoor', workout })).toEqual(
+		err('Only indoor sessions run workout steps.')
+	);
+	expect(
+		await save({
+			...indoor,
+			workout: { ...workout, laps: [{ ...workout.laps[0]!, seconds: -1 }] }
+		})
+	).toEqual(err('Workout laps need non-negative durations.'));
+	expect(await save({ ...indoor, workout: { ...workout, targetWatts: [Number.NaN] } })).toEqual(
+		err('Workout targets must be watts or empty.')
+	);
+});
+
+it('rejects an unknown mode and reports a repository that throws', async () => {
+	const bus = new EventBus();
+	expect(
+		await SaveSession(new MemoryRideSessionRepository(), bus)({
+			...indoor,
+			mode: 'water' as 'indoor'
+		})
+	).toEqual(err('Ride session mode must be indoor or outdoor.'));
+	const throwing = {
+		save: async () => {
+			throw new Error('disk');
+		}
+	};
+	const result = await SaveSession(throwing, bus)(indoor);
+	expect(result.ok).toBe(false);
+	if (!result.ok) expect(result.error).toContain('disk');
+});

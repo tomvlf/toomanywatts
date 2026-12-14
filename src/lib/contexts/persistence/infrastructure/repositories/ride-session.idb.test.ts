@@ -62,3 +62,30 @@ it('does not treat an older incomplete session row as a successful retry', async
 		err('Ride session ride-legacy already exists with different details.')
 	);
 });
+
+it('stores the workout record with the session and compares it on retry', async () => {
+	const session = {
+		id: 'ride-workout',
+		recordingId: 'recording-workout',
+		mode: 'indoor' as const,
+		workout: {
+			workoutId: 'library:x',
+			ftp: 200,
+			laps: [{ index: 0, startedAt: 0, seconds: 30, extendedBy: 60, status: 'completed' as const }],
+			intensity: [
+				{ at: 0, bias: 100 },
+				{ at: 12, bias: 95 }
+			],
+			targetWatts: [150, 150, null]
+		}
+	};
+	const repository = rideSessionRepository();
+	expect(await repository.save(session)).toEqual(ok(undefined));
+	expect(await repository.save(session)).toEqual(ok(undefined));
+	expect(
+		(await repository.save({ ...session, workout: { ...session.workout, targetWatts: [150] } })).ok
+	).toBe(false);
+	await withTrainingDB(async (db) => {
+		expect(await db.get('riding.sessions', session.id)).toEqual(session);
+	});
+});

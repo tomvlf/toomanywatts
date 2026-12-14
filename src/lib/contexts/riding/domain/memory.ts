@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
-import type { RideSessionRepository } from './ports';
+import type { CuePreferenceStore, RideSessionRepository } from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
 
 export class MemoryRideSessionRepository implements RideSessionRepository {
@@ -29,6 +29,23 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 		sportId(left.sport) === sportId(right.sport) &&
 		left.trackId === right.trackId &&
 		left.planId === right.planId &&
-		left.plannedSessionId === right.plannedSessionId
+		left.plannedSessionId === right.plannedSessionId &&
+		// The workout record is written once with the session, so a retry carries the same JSON.
+		JSON.stringify(left.workout) === JSON.stringify(right.workout)
 	);
+}
+
+/** In-memory beep preference for use-case tests; `saved` shows what was written. */
+export function memoryCueStore(initial: boolean | null = null): CuePreferenceStore & {
+	saved: boolean | null;
+} {
+	const store = {
+		saved: initial,
+		read: () => ok(store.saved),
+		write(beep: boolean) {
+			store.saved = beep;
+			return ok(undefined);
+		}
+	};
+	return store;
 }

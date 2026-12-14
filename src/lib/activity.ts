@@ -22,6 +22,7 @@ import {
 	planFromProfile,
 	type WorkoutController,
 	type WorkoutPlan,
+	type WorkoutRecord,
 	type WorkoutSnapshot
 } from './contexts/riding/application/use-cases/RunWorkout';
 import { workoutProfile } from './contexts/workouts/module';
@@ -45,9 +46,11 @@ export async function saveRecorded(
 	thresholds: Thresholds,
 	registry: SportRegistry = SPORTS,
 	compute: Compute = analyze,
-	simulated = false
+	simulated = false,
+	workout?: WorkoutRecord
 ) {
-	const { session, started, samples, points } = active;
+	const { started, samples, points } = active;
+	const session = workout ? { ...active.session, workout } : active.session;
 	if (!samples.length) return err('Wait for a recorded second before saving.');
 	if (session.trackId && !points.length)
 		return err('No GPS fixes recorded. Check location permission.');
@@ -139,6 +142,11 @@ export type Cockpit = {
 	track(): LatLng[];
 	/** The newest recorded position, for the live map marker. */
 	where(): LatLng | null;
+	/**
+	 * Run a workout on this cockpit's ticks. Each recorded second keeps the workout's target, and
+	 * the saved session carries the workout record. Seconds before this call have no target.
+	 */
+	follow(workout: WorkoutController): void;
 };
 /**
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
@@ -205,6 +213,9 @@ export async function beginActivity(
 		}
 		/** A held GPS watch reports paused without waiting for the next processed point. */
 		let held = false;
+		let workout: WorkoutController | undefined;
+		/** One prescribed target per recorded sample, aligned with active.samples. */
+		const targets: (number | null)[] = [];
 		let tracking: TrackingSession | undefined;
 		if (outdoor) {
 			const startedTracking = await (
@@ -241,7 +252,11 @@ export async function beginActivity(
 		timer.onerror = () => report('Timer unavailable. Stop and retry.');
 		// A worker tick is a wake-up, not proof a second was measured. Riding consults the clock.
 		timer.onmessage = () => {
+			// Read the target that applied to the second being recorded, then advance the workout.
+			const target = workout?.targetWatts() ?? null;
 			const sample = active.tick();
+			if (sample && workout) targets.push(target);
+			workout?.tick(sample?.cadence ?? null);
 			update({
 				sample,
 				seconds: active.samples.length,
@@ -269,7 +284,17 @@ export async function beginActivity(
 					held = true;
 				}
 				stop();
-				return saveRecorded(active, thresholds, SPORTS, analyze, simulate);
+				workout?.stop();
+				// Pad or trim so the targets line up with the samples analysis keeps.
+				const aligned = active.samples.map((_, index) => targets[index] ?? null);
+				return saveRecorded(
+					active,
+					thresholds,
+					SPORTS,
+					analyze,
+					simulate,
+					workout?.record(aligned)
+				);
 			},
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
 			control: (mode, value) =>
@@ -300,6 +325,12 @@ export async function beginActivity(
 			where: () => {
 				const last = active.points.at(-1);
 				return last ? { lat: last.lat, lng: last.lng } : null;
+			},
+			follow: (next) => {
+				if (outdoor) return;
+				workout = next;
+				// Seconds recorded before the workout started had no prescription.
+				targets.splice(0, targets.length, ...active.samples.map(() => null));
 			}
 		});
 	} catch (error) {
@@ -335,10 +366,12 @@ export function runWorkout(
 	plan: WorkoutPlan,
 	notify: (snapshot: WorkoutSnapshot) => void
 ): Result<WorkoutController> {
-	return RunWorkout(
+	const run = RunWorkout(
 		plan,
 		browserClock,
 		(command) => cockpit.control(command.mode, command.value),
 		notify
 	);
+	if (run.ok) cockpit.follow(run.value);
+	return run;
 }

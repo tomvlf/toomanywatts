@@ -291,10 +291,11 @@
 </section>
 
 <style>
+	/* The ride stats above already draw the top divider. */
 	.workout {
-		margin-block: 1rem;
-		padding-block: 1rem;
-		border-block: 1px solid var(--color-ride-border);
+		margin-block: 0 1rem;
+		padding-block: 0.5rem 1rem;
+		border-bottom: 1px solid var(--color-ride-border);
 	}
 	.head {
 		display: flex;

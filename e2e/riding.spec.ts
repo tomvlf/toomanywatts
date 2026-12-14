@@ -45,6 +45,17 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await expect(page.getByText(/Cadence ladder: the cockpit runs each step/)).toBeVisible();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
 	await page.getByLabel('FTP (W)').fill('200');
+	// The beep choice is remembered on this device for the next ride.
+	const beep = page.getByLabel('Beep 3 seconds before each step change');
+	await expect(beep).not.toBeChecked();
+	await beep.check();
+	await page.reload();
+	await page.goto('/workouts/cadence');
+	await page.getByRole('button', { name: 'Open ride' }).click();
+	await expect(beep).toBeChecked();
+	await beep.uncheck();
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByLabel('FTP (W)').fill('200');
 	await page.getByRole('button', { name: 'Start session' }).click();
 
 	const workout = page.getByRole('region', { name: 'Workout' });
@@ -80,6 +91,35 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
+
+	// The saved session keeps the workout: laps, intensity history and a target per second.
+	const saved = await page.evaluate(
+		() =>
+			new Promise<unknown[]>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onerror = () => reject(open.error);
+				open.onsuccess = () => {
+					const rows = open.result
+						.transaction('riding.sessions')
+						.objectStore('riding.sessions')
+						.getAll();
+					rows.onsuccess = () => resolve(rows.result);
+					rows.onerror = () => reject(rows.error);
+				};
+			})
+	);
+	const record = (saved as { workout?: Record<string, unknown> }[]).find((row) => row.workout)
+		?.workout as {
+		workoutId: string;
+		ftp: number;
+		laps: { index: number; status: string }[];
+		intensity: { bias: number }[];
+		targetWatts: (number | null)[];
+	};
+	expect(record).toMatchObject({ workoutId: 'cadence', ftp: 200 });
+	expect(record.laps.slice(0, 2).map((lap) => lap.status)).toEqual(['skipped', 'unfinished']);
+	expect(record.intensity.at(-1)?.bias).toBe(101);
+	expect(record.targetWatts.some((watts) => watts === 131)).toBe(true);
 });
 
 test('keeps percent targets and leaves ERG off without an FTP', async ({ page }) => {

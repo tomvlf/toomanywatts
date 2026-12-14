@@ -176,6 +176,24 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	stores['analysis.thresholds'] = [{ ...entry, ftp: -1 }];
 	await expect(decode()).rejects.toThrow(/invalid records in analysis.thresholds/);
 	delete stores['analysis.thresholds'];
+	// A session keeps the workout it followed; a malformed record is rejected, never repaired.
+	const workout = {
+		workoutId: 'library:x',
+		ftp: 200,
+		laps: [{ index: 0, startedAt: 0, seconds: 30, extendedBy: 0, status: 'skipped' }],
+		intensity: [{ at: 0, bias: 100 }],
+		targetWatts: [150, null]
+	};
+	const ride = { id: 'ride-w', recordingId: 'r', mode: 'indoor', sport: 'ride' };
+	stores['riding.sessions'] = [{ ...ride, workout }];
+	expect((await decode()).data['riding.sessions']).toEqual([{ ...ride, workout }]);
+	stores['riding.sessions'] = [{ ...ride, workout: { ...workout, targetWatts: [-5] } }];
+	await expect(decode()).rejects.toThrow(/invalid records in riding.sessions/);
+	stores['riding.sessions'] = [
+		{ ...ride, workout: { ...workout, laps: [{ ...workout.laps[0], status: 'maybe' }] } }
+	];
+	await expect(decode()).rejects.toThrow(/invalid records in riding.sessions/);
+	stores['riding.sessions'] = [];
 	delete stores['analysis.recordings'];
 	await expect(decode()).rejects.toThrow(/missing store: analysis.recordings/);
 });

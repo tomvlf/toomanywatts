@@ -9,6 +9,7 @@ import {
 	setErg,
 	setPaused,
 	skip,
+	recordOf,
 	startRun,
 	view,
 	type RunStep,
@@ -187,5 +188,45 @@ describe('rider controls', () => {
 	it('does not pause a finished workout', () => {
 		const run = advance(begin(plan([step(5, pct(50))])), 5);
 		expect(setPaused(run, true).paused).toBe(false);
+	});
+});
+
+describe('ride record', () => {
+	it('keeps the intensity history, one entry per second', () => {
+		let run = begin(plan([step(60, pct(50))]));
+		run = value(changeBias(run, 1));
+		run = value(changeBias(run, 1));
+		run = advance(run, 10);
+		run = value(changeBias(run, -5));
+		expect(run.intensity).toEqual([
+			{ at: 0, bias: 102 },
+			{ at: 10, bias: 97 }
+		]);
+	});
+
+	it('records completed, skipped and unfinished laps with the targets given', () => {
+		let run = begin(plan([step(10, pct(50)), step(60, pct(80)), step(60, pct(60))]));
+		run = advance(run, 10);
+		run = value(skip(advance(run, 20)));
+		run = advance(run, 5);
+		const record = recordOf(run, [100, null]);
+		expect(record).toEqual({
+			workoutId: 'w',
+			ftp: 200,
+			laps: [
+				{ index: 0, startedAt: 0, seconds: 10, extendedBy: 0, status: 'completed' },
+				{ index: 1, startedAt: 10, seconds: 20, extendedBy: 0, status: 'skipped' },
+				{ index: 2, startedAt: 30, seconds: 5, extendedBy: 0, status: 'unfinished' }
+			],
+			intensity: [{ at: 0, bias: 100 }],
+			targetWatts: [100, null]
+		});
+	});
+
+	it('adds no unfinished lap at a step boundary or after the end', () => {
+		const fresh = begin(plan([step(10, pct(50))]));
+		expect(recordOf(fresh, []).laps).toEqual([]);
+		const done = advance(fresh, 10);
+		expect(recordOf(done, []).laps.map((lap) => lap.status)).toEqual(['completed']);
 	});
 });
