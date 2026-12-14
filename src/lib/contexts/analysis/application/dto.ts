@@ -131,5 +131,6 @@ export type CoachingPlanningHistoryDto = Readonly<{
 	ftpWatts: number | null;
 	recentWeeklyMinutes: number | null;
 	recentWeeklyTss: number | null;
+	/** Longest dated session in the 30 days ending at `asOf`; null when none has a duration. */
 	longestSessionMinutes: number | null;
 }>;

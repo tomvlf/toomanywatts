@@ -190,3 +190,17 @@ it('rejects invalid magnitudes before they can affect a plan', async () => {
 	)();
 	expect(result).toEqual(err('Recording negative contains invalid planning measurements.'));
 });
+
+it('takes the longest session from the 30 days ending at the newest recording', async () => {
+	const runs: readonly Recording[] = [
+		{ id: 'newest', sport: 'run', recordedAt: december(5), durationMinutes: 40 },
+		// Inside 30 days, outside the four-week volume window: longest only.
+		{ id: 'long', sport: 'run', recordedAt: november(6), durationMinutes: 100 },
+		// Day 31 back: neither volume nor longest.
+		{ id: 'older', sport: 'run', recordedAt: november(5), durationMinutes: 150 }
+	];
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(runs))();
+	expect(result).toMatchObject(
+		ok([{ sport: 'run', recentWeeklyMinutes: 10, longestSessionMinutes: 100 }])
+	);
+});

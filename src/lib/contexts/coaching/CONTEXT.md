@@ -79,7 +79,7 @@ No workout steps or foreign aggregates are stored in a plan.
   planning-history query, not inferred from a single summary value. Each
   recorded sport and load method gets a snapshot dated at its newest
   recording: weekly-averaged minutes and TSS over the four weeks ending
-  there, the longest session, the newest calibration FTP actually used on a
+  there, the longest session of the 30 days ending there, the newest calibration FTP actually used on a
   saved ride, and Analysis's own sufficiency assessment. Missing values stay
   null; simulations and undated recordings never contribute. The coach still
   checks that the snapshot is no more than seven days old, with its own
@@ -92,8 +92,15 @@ No workout steps or foreign aggregates are stored in a plan.
   evidence does not shrink the starting ceiling below the no-history ceiling.
 - Volume/known-load ramp ceilings: 5% with supported evidence, 2.5% otherwise.
   Every fourth week is reduced to 70%, except immediately before taper.
-  Sessions are capped at 125% of the recent exposure/planned reference and
-  selected unchanged from the catalog. A slot without a fitting whole workout
+  Sessions are capped at 110% of the longest session in the same sport over the
+  prior 30 days (`session-spike-cap`), measured or already planned, and selected
+  unchanged from the catalog. The measured longest is a duration, so it bounds
+  every sport whatever its sufficiency; without a fresh one a 60-minute planning
+  reference applies. The limit follows Frandsen et al. (BJSM 2025): in 5,200
+  runners, single runs more than 10% longer than the 30-day longest were
+  associated with more overuse injuries, while week-to-week change was not.
+  Minutes stand in for distance, rides apply the running finding as a
+  conservative heuristic, and the audit says both. A slot without a fitting whole workout
   stays empty with an explanation; no session is invented.
 - Catalog selection: minutes are split across the week's remaining slots. Candidates are
   ranked hard first (when allowed), then by fit (calibrated rows within 85% of the longest

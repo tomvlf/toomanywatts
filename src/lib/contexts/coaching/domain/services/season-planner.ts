@@ -113,6 +113,23 @@ function validate(
 	return null;
 }
 
+/** At most 10% longer than the reference session (Frandsen et al., BJSM 2025). */
+export const SESSION_SPIKE_LIMIT = 1.1;
+
+/** Explain the per-session cap honestly: minutes proxy distance, and the evidence is from running. */
+export function sessionSpikeReason(sport: string, reference: number, measured: boolean): string {
+	const source = measured
+		? `the longest ${sport === 'run' ? 'run' : 'session in this sport'} of the prior 30 days or a planned session (${reference} min)`
+		: `a ${reference}-minute planning reference, because no recent session duration is measured`;
+	return (
+		`Session duration is at most 110% of ${source}. In runners, single sessions more than 10% longer than the 30-day longest run were associated with more overuse injuries (Frandsen et al. 2025); minutes stand in for distance` +
+		(sport === 'run'
+			? ''
+			: ', and this sport applies the running finding as a conservative heuristic') +
+		'. A guardrail, not an injury prediction.'
+	);
+}
+
 const EMPHASES: readonly TrainingEmphasis[] = [
 	'recovery',
 	'endurance',
@@ -364,8 +381,10 @@ export function buildSeasonPlan(
 		for (const [index, slot] of slots.entries()) {
 			const budget = budgets.find((item) => item.sport === slot.sport)!;
 			const { evidence, remainingTss } = budget;
+			// Duration is measured, not calibrated: a fresh longest session bounds every sport,
+			// whatever the load method's sufficiency.
 			const measuredLongest =
-				budget.calibrated && evidence?.asOf && daysBetween(evidence.asOf, startDate) <= 30
+				evidence?.asOf && daysBetween(evidence.asOf, startDate) <= 30
 					? evidence.longestSessionMinutes
 					: null;
 			// Missing recent exposure uses a 60-minute planning reference, not a
@@ -387,11 +406,12 @@ export function buildSeasonPlan(
 				hardCount < (phase === 'taper' ? 1 : 2) &&
 				(lastHard === null || daysBetween(lastHard, slot.date) >= 2);
 			// Share remaining time across unvisited slots; a later slot can use
-			// slack only within its own availability and 125% exposure cap.
+			// slack only within its own availability and the session spike cap.
+			const spikeCap = Math.floor(longestReference * SESSION_SPIKE_LIMIT);
 			const minutesCap = Math.min(
 				slot.minutes,
 				Math.floor(remaining / (slots.length - index)),
-				Math.floor(longestReference * 1.25)
+				spikeCap
 			);
 			// A known load budget requires a comparable estimate even for easy
 			// work. With no budget, hard work still needs a compatible method.
@@ -453,7 +473,7 @@ export function buildSeasonPlan(
 				),
 				rule(
 					'session-spike-cap',
-					'Session duration is at most 125% of the prior exposure/projection reference; a software heuristic, not a validated injury threshold.'
+					sessionSpikeReason(slot.sport, longestReference, measuredLongest !== null)
 				),
 				rule(
 					'phase-session',

@@ -16,6 +16,8 @@ export type ReadCoachingPlanningHistory = () => Promise<
 
 /** Four weeks of dated recordings end the snapshot at the newest ride, without a clock. */
 const WINDOW_DAYS = 28;
+/** Single-session spikes are judged against the longest session of the prior 30 days. */
+const LONGEST_WINDOW_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /**
@@ -55,7 +57,14 @@ export const readCoachingPlanningHistory =
 					recording.durationMinutes == null ? [] : [recording.durationMinutes]
 				);
 				const minutes = sumPerWeek(durations);
-				const longest = durations.length ? Math.max(...durations) : null;
+				const longestStart =
+					Date.parse(`${asOfDate}T00:00:00Z`) - (LONGEST_WINDOW_DAYS - 1) * DAY_MS;
+				const longestDurations = group.recordings.flatMap((recording) =>
+					recording.recordedAt! >= longestStart && recording.durationMinutes != null
+						? [recording.durationMinutes]
+						: []
+				);
+				const longest = longestDurations.length ? Math.max(...longestDurations) : null;
 				// The newest calibration actually used on a saved ride; null when no ride carried one.
 				let ftpSource: Recording | null = null;
 				for (const recording of group.recordings) {
