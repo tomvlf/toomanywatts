@@ -34,7 +34,7 @@
 		gap: 0.15rem;
 		margin: 0;
 		padding-block: 0.75rem;
-		border-block-end: 1px solid #e3eaf2;
+		border-block-end: 1px solid var(--color-border);
 		min-height: 48px;
 	}
 	dt {
@@ -48,7 +48,7 @@
 		font-weight: 600;
 	}
 	.detail {
-		color: #455777;
+		color: var(--color-muted);
 	}
 	.action {
 		margin-block-start: 0.4rem;

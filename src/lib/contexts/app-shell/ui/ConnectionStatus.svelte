@@ -44,10 +44,10 @@
 		gap: 0.4rem;
 		margin: 0 0 1rem;
 		padding: 0.6rem 0.8rem;
-		border: 1px solid #8a5a00;
+		border: 1px solid var(--color-warn-border);
 		border-radius: 0.5rem;
-		background: #fff6e0;
-		color: #3d2800;
+		background: var(--color-warn-soft);
+		color: var(--color-warn-text);
 	}
 	svg {
 		fill: none;

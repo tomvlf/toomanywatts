@@ -49,6 +49,25 @@
 	--color-action-strong: #0f3b8f;
 	--color-warn: #b35c00;
 	--color-warn-soft: #fff6ea;
+	--color-neutral-soft: #e3e9f1;
+	--color-neutral-text: #26364d;
+	--color-ok-soft: #d9f2ea;
+	--color-warn-tint: #fdf0d2;
+	--color-warn-text: #6b4a00;
+	--color-warn-border: #8a5a00;
+	--color-danger: #b3261e;
+	/* Home banner. */
+	--color-brand-bg: #16366a;
+	--color-brand-text: #ffffff;
+	--color-brand-accent: #60edd1;
+	/* Fixed dark panel behind the climb detail profile. */
+	--color-hero-bg: #071827;
+	--color-hero-text: #eef4fa;
+	--color-hero-strong: #ffffff;
+	--color-hero-muted: #b9c7d6;
+	--color-hero-ink: #dce6ef;
+	--color-hero-border: #53687a;
+	--color-hero-grid: #304257;
 	/* Workout profile chart lines, AA over the zone bands. */
 	--color-target-line: #12395e;
 	--color-actual-line: #8a4d00;

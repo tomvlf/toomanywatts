@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import ChartTable from './ChartTable.svelte';
 	import type { ChartColumns } from './chart-table';
 
@@ -13,10 +14,20 @@
 	}: { data: ChartColumns; labels: readonly string[]; time?: boolean; table?: string } = $props();
 	let canvas: HTMLCanvasElement;
 	const height = 220;
-	const colors = ['#154fbf', '#087362', '#a2380b'];
+	const tokens = {
+		grid: '--color-border',
+		ink: '--color-chart-ink',
+		s1: '--color-series-1',
+		s2: '--color-series-2',
+		s3: '--color-series-3'
+	} as const;
+	/** Resolved on first draw and on scheme change, not on every redraw. */
+	let palette: Record<keyof typeof tokens, string> | undefined;
 
 	function draw() {
 		if (!canvas) return;
+		const c = (palette ??= cssColors(document.documentElement, tokens));
+		const colors = [c.s1, c.s2, c.s3];
 		const rect = canvas.getBoundingClientRect();
 		const width = Math.max(280, rect.width);
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -47,8 +58,8 @@
 		const x = (value: number) => left + ((value - minX) / xSpan) * plotWidth;
 		const y = (value: number) => top + ((maxY - value) / ySpan) * plotHeight;
 
-		context.strokeStyle = '#d6e0eb';
-		context.fillStyle = '#53687a';
+		context.strokeStyle = c.grid;
+		context.fillStyle = c.ink;
 		context.font = '12px system-ui, sans-serif';
 		context.lineWidth = 1;
 		for (let row = 0; row <= 4; row++) {
@@ -90,10 +101,17 @@
 
 	onMount(() => {
 		draw();
-		if (typeof ResizeObserver === 'undefined') return;
+		const stopScheme = onColorSchemeChange(() => {
+			palette = undefined;
+			draw();
+		});
+		if (typeof ResizeObserver === 'undefined') return stopScheme;
 		const observer = new ResizeObserver(draw);
 		observer.observe(canvas);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			stopScheme();
+		};
 	});
 	$effect(() => {
 		void data;

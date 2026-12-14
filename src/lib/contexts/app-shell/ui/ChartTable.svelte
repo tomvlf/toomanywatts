@@ -103,7 +103,7 @@
 		padding: 0.35rem 0.6rem;
 		text-align: right;
 		white-space: nowrap;
-		border-bottom: 1px solid #d6e0eb;
+		border-bottom: 1px solid var(--color-border);
 	}
 	th:first-child,
 	td:first-child {
@@ -112,7 +112,7 @@
 	thead th {
 		position: sticky;
 		top: 0;
-		background: #f4f7fa;
+		background: var(--color-bg);
 	}
 	th button {
 		font: inherit;

@@ -24,7 +24,7 @@
 		bottom: auto;
 		z-index: 1;
 		display: block;
-		background: #f4f7fa;
+		background: var(--color-bg);
 		border: 0;
 		padding: 0.25rem 0;
 		margin-block-end: 1rem;
@@ -41,9 +41,9 @@
 		flex: none;
 		min-height: 48px;
 		padding: 0 1rem;
-		border: 1px solid #b2c4da;
+		border: 1px solid var(--color-rule);
 		border-radius: 999px;
-		background: white;
+		background: var(--color-surface);
 		color: var(--action);
 		font-size: 1rem;
 		text-decoration: none;

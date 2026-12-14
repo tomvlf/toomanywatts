@@ -14,7 +14,7 @@
 				transform={`translate(${i * 2} ${i * 6})`}
 				d="M-10 140 C40 140 55 60 110 74 S175 150 244 57 S330 88 450 -10"
 				fill="none"
-				stroke="#60edd1"
+				class="wave"
 				stroke-width="2"
 			/>
 		{/each}
@@ -25,8 +25,8 @@
 
 <style>
 	section {
-		background: #16366a;
-		color: white;
+		background: var(--color-brand-bg);
+		color: var(--color-brand-text);
 		padding: clamp(1.5rem, 4vw, 3rem);
 		border-radius: 1.2rem;
 		position: relative;
@@ -34,11 +34,14 @@
 		margin-bottom: 2rem;
 	}
 	a {
-		background: #60edd1;
-		color: #102952;
+		background: var(--color-brand-accent);
+		color: var(--color-text);
 		padding: 0 1rem;
 		border-radius: 0.45rem;
 		text-decoration: none;
+	}
+	.wave {
+		stroke: var(--color-brand-accent);
 	}
 	svg {
 		position: absolute;
