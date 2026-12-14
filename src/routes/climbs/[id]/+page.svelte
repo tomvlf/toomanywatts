@@ -107,22 +107,22 @@
 		margin: 1.25rem 0 1.5rem;
 		padding: clamp(1rem, 3vw, 2rem);
 		border-radius: 1rem;
-		background: #071827;
-		color: #eef4fa;
+		background: var(--color-hero-bg);
+		color: var(--color-hero-text);
 	}
 	.detail-hero h1 {
 		margin-bottom: 0.75rem;
-		color: white;
+		color: var(--color-hero-strong);
 	}
 	.detail-hero :global(.training-stats) {
-		border-block-color: #53687a;
-		color: #eef4fa;
+		border-block-color: var(--color-hero-border);
+		color: var(--color-hero-text);
 	}
 	.detail-hero :global(.training-stats dt) {
-		color: #b9c7d6;
+		color: var(--color-hero-muted);
 	}
 	.detail-hero :global(.training-stats dd) {
-		color: white;
+		color: var(--color-hero-strong);
 	}
 	.detail-hero section {
 		margin-top: 1.25rem;
@@ -135,7 +135,7 @@
 	}
 	.detail-hero :global(.hover),
 	.detail-hero :global(.legend) {
-		color: #dce6ef;
+		color: var(--color-hero-ink);
 	}
 	@media (max-width: 699px) {
 		.detail-hero {

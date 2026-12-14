@@ -25,15 +25,22 @@
 	} = $props();
 
 	let canvas: HTMLCanvasElement;
-	/** The dark variant sits on a fixed dark panel; the light one follows the color scheme. */
-	const DARK = { ink: '#dce6ef', grid: '#304257', cursor: '#ffffff' };
-	let light: typeof DARK | undefined;
-	const readPalette = () =>
-		(light = cssColors(document.documentElement, {
+	/** The dark variant sits on the fixed dark hero panel; the light one on the page surface. */
+	let dark: Record<'ink' | 'grid' | 'cursor', string> | undefined;
+	let light: typeof dark;
+	const readPalette = () => {
+		const root = document.documentElement;
+		light = cssColors(root, {
 			ink: '--color-chart-ink',
 			grid: '--color-border',
 			cursor: '--color-text'
-		}));
+		});
+		dark = cssColors(root, {
+			ink: '--color-hero-ink',
+			grid: '--color-hero-grid',
+			cursor: '--color-hero-strong'
+		});
+	};
 	let hover = $state('');
 	let hoverIndex = $state(0);
 
@@ -100,7 +107,7 @@
 		const y = (elevationM: number) =>
 			top + ((maxElevation - elevationM) / elevationSpan) * plotHeight;
 
-		const colors = theme === 'dark' ? DARK : light;
+		const colors = theme === 'dark' ? dark : light;
 		if (!colors) return;
 		const { ink, grid } = colors;
 		context.font = '12px system-ui, sans-serif';

@@ -60,7 +60,7 @@
 
 <style>
 	.local {
-		color: #455777;
+		color: var(--color-muted);
 		margin-top: 0;
 	}
 </style>
