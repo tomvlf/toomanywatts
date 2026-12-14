@@ -23,6 +23,26 @@
 	--color-on-action: #ffffff;
 	--color-ok: #168976;
 	--color-focus: #aa4200;
+	--color-border-strong: #aab9cd;
+	--color-ok-strong: #0f6658;
+	--color-neutral-fill: #6b7280;
+	--color-shadow: rgb(27 42 65 / 0.45);
+	--color-overlay: rgb(255 255 255 / 0.9);
+	/* Chart series, in draw order. */
+	--color-series-1: #154fbf;
+	--color-series-2: #168976;
+	--color-series-3: #b35c00;
+	--color-series-4: #7a2ea5;
+	--color-series-5: #b5002a;
+	/* Calendar heat ramp: each fill >= 3:1 on the surface, its ink >= 4.5:1 on the fill. */
+	--color-heat-0: #ffffff;
+	--color-heat-1: #6890d6;
+	--color-heat-2: #3f72cc;
+	--color-heat-3: #2356b5;
+	--color-heat-4: #0d2c6e;
+	--color-heat-ink-low: #102952;
+	--color-heat-ink-mid: #0a1a33;
+	--color-heat-ink-high: #ffffff;
 }
 :root {
 	font:
