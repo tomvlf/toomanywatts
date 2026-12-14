@@ -12,9 +12,9 @@ Scope and precedence:
   them in the interface.
 - Visual identity (logo, palette, type scale, illustration) belongs to the brand guidelines
   (`docs/brand-guidelines.md`, planned, not yet in the repository). This document does not define
-  brand tokens. Until the brand guidelines land, reuse the existing tokens in
-  [src/routes/base.css](../src/routes/base.css) (`--action`, the focus outline) instead of adding new
-  colors.
+  brand tokens. Until the brand guidelines land, reuse the color tokens in
+  [src/routes/base.css](../src/routes/base.css) (`--color-*`, `--action`) instead of writing literal
+  colors, and add a token there rather than a new color in a component.
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 

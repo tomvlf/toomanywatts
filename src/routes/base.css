@@ -1,11 +1,35 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Color tokens. Every color in the app shell comes from this block, so a color scheme only has
+ * to override these properties. Literal colors belong here and nowhere else in this file
+ * (tests/agentic/color-tokens.test.ts). Values match the original light palette.
+ */
+:root {
+	color-scheme: light;
+	--color-bg: #f4f7fa;
+	--color-surface: #ffffff;
+	--color-surface-sunken: #eef3fa;
+	--color-text: #102952;
+	--color-text-strong: #1b2a41;
+	--color-muted: #435977;
+	--color-nav-link: #455777;
+	--color-chart-ink: #53687a;
+	--color-border: #d6e0eb;
+	--color-border-soft: #cad6e6;
+	--color-rule: #b2c4da;
+	--color-control-border: #637392;
+	--color-control-border-soft: #8094b3;
+	--action: #154fbf;
+	--color-on-action: #ffffff;
+	--color-ok: #168976;
+	--color-focus: #aa4200;
+}
 :root {
 	font:
 		100%/1.55 system-ui,
 		sans-serif;
-	color: #102952;
-	background: #f4f7fa;
-	--action: #154fbf;
+	color: var(--color-text);
+	background: var(--color-bg);
 }
 body,
 h1,
@@ -17,8 +41,8 @@ h2 {
 	margin: auto;
 }
 header {
-	background: white;
-	border-bottom: 1px solid #d6e0eb;
+	background: var(--color-surface);
+	border-bottom: 1px solid var(--color-border);
 }
 header .wrap,
 nav,
@@ -47,7 +71,7 @@ nav a,
 	text-decoration: none;
 }
 nav a {
-	color: #455777;
+	color: var(--color-nav-link);
 	padding: 0.2rem 0.5rem;
 	border-bottom: 3px solid transparent;
 }
@@ -66,7 +90,7 @@ a:hover {
 	text-decoration: underline;
 }
 :focus-visible {
-	outline: 4px solid #aa4200;
+	outline: 4px solid var(--color-focus);
 	outline-offset: 3px;
 }
 main.wrap {
@@ -96,14 +120,14 @@ button,
 select,
 input {
 	font: inherit;
-	border: 1px solid #637392;
+	border: 1px solid var(--color-control-border);
 	padding: 0.6rem 0.9rem;
 	border-radius: 0.45rem;
 	max-width: 100%;
 	box-sizing: border-box;
 }
 select {
-	background: white;
+	background: var(--color-surface);
 	color: inherit;
 	min-height: 44px;
 }
@@ -129,7 +153,7 @@ select {
 	flex-wrap: wrap;
 	gap: 1rem 2rem;
 	font-variant-numeric: tabular-nums;
-	border-block: 1px solid #b2c4da;
+	border-block: 1px solid var(--color-rule);
 	padding: 1rem 0;
 }
 .training-stats dd {
@@ -140,7 +164,7 @@ select {
 }
 button {
 	background: var(--action);
-	color: white;
+	color: var(--color-on-action);
 	cursor: pointer;
 	font-weight: bold;
 	border-color: transparent;
@@ -160,10 +184,10 @@ footer {
 		left: 0;
 		right: 0;
 		justify-content: space-evenly;
-		background: white;
+		background: var(--color-surface);
 		z-index: 2;
 		gap: 0;
-		border-top: 1px solid #d6e0eb;
+		border-top: 1px solid var(--color-border);
 		padding-bottom: env(safe-area-inset-bottom);
 	}
 	nav a {
