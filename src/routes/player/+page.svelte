@@ -505,14 +505,14 @@
 	/* Workout-time theme (DESIGN.md rule 4): dark-first, AA in sun and in a dark room. */
 	.ride {
 		color-scheme: dark;
-		background: #0e1726;
-		color: #eef3fa;
+		background: var(--color-ride-bg);
+		color: var(--color-ride-text);
 		border-radius: 0.75rem;
 		padding: clamp(1rem, 4vw, 1.75rem);
 		margin-block: 1rem;
 	}
 	.ride :global(:focus-visible) {
-		outline-color: #ffb366;
+		outline-color: var(--color-ride-focus);
 	}
 	.ride button,
 	.ride select,
@@ -522,8 +522,8 @@
 		font-size: 1.125rem;
 	}
 	.ride button {
-		background: #8cbcff;
-		color: #0e1726;
+		background: var(--color-ride-accent);
+		color: var(--color-ride-bg);
 	}
 	.ride button:disabled {
 		opacity: 0.55;
@@ -531,17 +531,17 @@
 	}
 	.ride .secondary {
 		background: transparent;
-		color: #cfe0ff;
-		border-color: #8cbcff;
+		color: var(--color-ride-accent-text);
+		border-color: var(--color-ride-accent);
 	}
 	.ride .danger {
-		background: #ffb4a8;
+		background: var(--color-ride-danger);
 	}
 	.ride select,
 	.ride input {
-		background: #0e1726;
-		color: #eef3fa;
-		border-color: #5d7190;
+		background: var(--color-ride-bg);
+		color: var(--color-ride-text);
+		border-color: var(--color-ride-border);
 	}
 	.ride-state {
 		display: flex;
@@ -559,7 +559,7 @@
 	.tag,
 	.hint,
 	.ride dt {
-		color: #b6c3d6;
+		color: var(--color-ride-muted);
 	}
 	.ride-stats {
 		display: grid;
@@ -567,7 +567,7 @@
 		gap: 1rem 1.5rem;
 		margin: 1rem 0;
 		padding: 1rem 0;
-		border-block: 1px solid #5d7190;
+		border-block: 1px solid var(--color-ride-border);
 		font-variant-numeric: tabular-nums;
 	}
 	.ride-stats dd {
@@ -584,7 +584,7 @@
 		letter-spacing: -0.03em;
 	}
 	.ride-stats .accent dd {
-		color: #8cbcff;
+		color: var(--color-ride-accent);
 	}
 	.stepper,
 	.ride-actions,

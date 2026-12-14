@@ -43,6 +43,15 @@
 	--color-heat-ink-low: #102952;
 	--color-heat-ink-mid: #0a1a33;
 	--color-heat-ink-high: #ffffff;
+	/* Ride cockpit (DESIGN.md rule 4): dark in every scheme, AA in sun and in a dark room. */
+	--color-ride-bg: #0e1726;
+	--color-ride-text: #eef3fa;
+	--color-ride-muted: #b6c3d6;
+	--color-ride-border: #5d7190;
+	--color-ride-accent: #8cbcff;
+	--color-ride-accent-text: #cfe0ff;
+	--color-ride-danger: #ffb4a8;
+	--color-ride-focus: #ffb366;
 }
 :root {
 	font:
