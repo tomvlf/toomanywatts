@@ -2,7 +2,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const SECTIONS = [
-	['athlete', 'Athlete', 'Athlete'],
 	['devices', 'Devices', 'Devices and permissions'],
 	['ai', 'AI assistant', 'AI assistant'],
 	['activities', 'Activities', 'Activities'],

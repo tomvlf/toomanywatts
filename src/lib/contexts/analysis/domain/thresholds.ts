@@ -6,7 +6,7 @@ import type { Thresholds } from './model';
 const dayMs = 86_400_000;
 
 /**
- * One dated calibration the athlete entered in Settings: starting at `effectiveFrom` (UTC
+ * One dated calibration the athlete entered on Athlete: starting at `effectiveFrom` (UTC
  * midnight) on, these values describe the athlete for this sport. Null means this entry
  * says nothing about that value, so an earlier entry still applies. One entry per sport
  * and UTC date; saving the same date again replaces it.

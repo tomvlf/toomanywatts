@@ -7,22 +7,27 @@ const PNG = Buffer.from(
 	'base64'
 );
 
-async function importRoute(page: Page) {
-	await page.goto('/routes');
+/** Import one GPX ride from Settings and open its saved track, the page with a map. */
+async function importTrack(page: Page) {
+	await page.goto('/settings');
 	const gpx = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="e2e">
-	<trk><name>Tile loop</name><trkseg>
-		<trkpt lat="51.1" lon="3.7"><ele>10</ele></trkpt>
-		<trkpt lat="51.101" lon="3.701"><ele>12</ele></trkpt>
-		<trkpt lat="51.102" lon="3.702"><ele>11</ele></trkpt>
+	<trk><name>Tile loop</name><type>cycling</type><trkseg>
+		<trkpt lat="51.1" lon="3.7"><ele>10</ele><time>2026-01-01T10:00:00Z</time></trkpt>
+		<trkpt lat="51.101" lon="3.701"><ele>12</ele><time>2026-01-01T10:01:00Z</time></trkpt>
+		<trkpt lat="51.102" lon="3.702"><ele>11</ele><time>2026-01-01T10:02:00Z</time></trkpt>
 	</trkseg></trk>
 </gpx>`;
-	await page.locator('input[type=file]').setInputFiles({
+	await page.getByLabel('Strava export or activity file').setInputFiles({
 		name: 'tiles.gpx',
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx, 'utf8')
 	});
-	await expect(page.getByRole('heading', { name: 'Tile loop' })).toBeVisible();
+	await expect(page.getByText('1 imported')).toBeVisible();
+	await page.getByRole('link', { name: 'View imported activities' }).click();
+	await page.getByRole('link', { name: /2026/ }).click();
+	await page.getByRole('link', { name: 'View GPS track' }).click();
+	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	return page.url();
 }
@@ -43,7 +48,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	});
 
 	// Default: the offline grid, no tile layer and no request to the tile host.
-	const routeUrl = await importRoute(page);
+	const trackUrl = await importTrack(page);
 	await expect(page.locator('.leaflet-tile')).toHaveCount(0);
 	await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveCount(0);
 	expect(requested).toEqual([]);
@@ -57,7 +62,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	await expect(page.getByText('OpenStreetMap tiles are on.')).toBeVisible();
 
 	// Opted in: tiles load with an origin-only referrer and the licence credit shows.
-	await page.goto(routeUrl);
+	await page.goto(trackUrl);
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	await expect(page.locator('img.leaflet-tile').first()).toHaveAttribute(
 		'referrerpolicy',
@@ -76,7 +81,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 
 	// Unreachable tiles are reported in text; the track still draws on the grid.
 	tilesDown = true;
-	await page.goto(routeUrl);
+	await page.goto(trackUrl);
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	await expect(page.getByText('Tiles unavailable, showing the offline grid')).toBeVisible();
 	tilesDown = false;
@@ -86,7 +91,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	await page.getByLabel('Show OpenStreetMap tiles under maps').uncheck();
 	await expect(page.getByText('Maps use the offline grid.')).toBeVisible();
 	const before = requested.length;
-	await page.goto(routeUrl);
+	await page.goto(trackUrl);
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	await expect(page.locator('.leaflet-tile')).toHaveCount(0);
 	expect(requested.length).toBe(before);
@@ -153,7 +158,7 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Coach',
 		'Activities',
 		'Progress',
-		'Routes',
+		'Athlete',
 		'Climbs',
 		'Settings',
 		'Privacy'
@@ -179,7 +184,7 @@ test('phones get five tabs and a More sheet that closes on Escape', async ({ pag
 	await expect(sheet.getByRole('link')).toHaveText([
 		'Calendar',
 		'Progress',
-		'Routes',
+		'Athlete',
 		'Climbs',
 		'Settings',
 		'Privacy'

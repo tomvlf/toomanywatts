@@ -1,8 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
@@ -17,8 +15,6 @@
 
 	let track = $state.raw<Track | null>(null);
 	let missing = $state('');
-	let error = $state('');
-	let planning = $state(false);
 	let disposed = false;
 
 	onMount(() => {
@@ -38,27 +34,6 @@
 		return displayPath(track.segments.flatMap((segment) => segment.points));
 	});
 	let totals = $derived(track ? readTrackTotals(track) : null);
-
-	/** Turn the measured path into a reusable route and open it. */
-	async function plan() {
-		if (!track || planning) return;
-		planning = true;
-		error = '';
-		try {
-			const result = await (
-				await outdoor()
-			).planRoute({
-				id: crypto.randomUUID(),
-				trackId: track.id
-			});
-			if (!result.ok) error = result.error;
-			else await goto(resolve('/routes/[id]', { id: result.value.id }));
-		} catch (cause) {
-			error = `Cannot plan this route: ${String(cause)}`;
-		} finally {
-			if (!disposed) planning = false;
-		}
-	}
 </script>
 
 <h1>Track</h1>
@@ -87,11 +62,6 @@
 		</dl>
 	{/if}
 	<MapPane {path} {tiles} label="Map of the track" />
-	<div class="training-fields">
-		<button onclick={plan} disabled={planning}>Save as route</button>
-	</div>
-	<p>Save as route plans a reusable route from this recorded path.</p>
 {:else}
 	<p role="status">Loading track...</p>
 {/if}
-{#if error}<p role="alert">{error}</p>{/if}

@@ -20,7 +20,7 @@ describe('main navigation', () => {
 		expect(MORE_ITEMS.map((item) => item.label)).toEqual([
 			'Calendar',
 			'Progress',
-			'Routes',
+			'Athlete',
 			'Climbs',
 			'Settings',
 			'Privacy'
@@ -35,7 +35,7 @@ describe('main navigation', () => {
 	});
 
 	it('marks More current only for pages that live in the More sheet', () => {
-		expect(isMoreCurrent('/routes/r1')).toBe(true);
+		expect(isMoreCurrent('/athlete')).toBe(true);
 		expect(isMoreCurrent('/settings')).toBe(true);
 		expect(isMoreCurrent('/coach')).toBe(false);
 		expect(isMoreCurrent('/')).toBe(false);

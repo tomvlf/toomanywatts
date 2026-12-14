@@ -8,10 +8,10 @@ const PNG = Buffer.from(
 );
 const GPX = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="e2e">
-	<trk><name>Cached tiles loop</name><trkseg>
-		<trkpt lat="51.1" lon="3.7"><ele>10</ele></trkpt>
-		<trkpt lat="51.101" lon="3.701"><ele>12</ele></trkpt>
-		<trkpt lat="51.102" lon="3.702"><ele>11</ele></trkpt>
+	<trk><name>Cached tiles loop</name><type>cycling</type><trkseg>
+		<trkpt lat="51.1" lon="3.7"><ele>10</ele><time>2026-01-01T10:00:00Z</time></trkpt>
+		<trkpt lat="51.101" lon="3.701"><ele>12</ele><time>2026-01-01T10:01:00Z</time></trkpt>
+		<trkpt lat="51.102" lon="3.702"><ele>11</ele><time>2026-01-01T10:02:00Z</time></trkpt>
 	</trkseg></trk>
 </gpx>`;
 
@@ -44,14 +44,18 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	await page.getByLabel('Show OpenStreetMap tiles under maps').check();
 	await expect(page.getByText('OpenStreetMap tiles are on.')).toBeVisible();
 
-	await page.goto('/routes');
-	await page.locator('input[type=file]').setInputFiles({
+	// Import one GPX ride and open its saved track, the page with a map.
+	await page.getByLabel('Strava export or activity file').setInputFiles({
 		name: 'cached.gpx',
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(GPX, 'utf8')
 	});
-	await expect(page.getByRole('heading', { name: 'Cached tiles loop' })).toBeVisible();
-	const routeUrl = page.url();
+	await expect(page.getByText('1 imported')).toBeVisible();
+	await page.getByRole('link', { name: 'View imported activities' }).click();
+	await page.getByRole('link', { name: /2026/ }).click();
+	await page.getByRole('link', { name: 'View GPS track' }).click();
+	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
+	const trackUrl = page.url();
 	await expect(page.locator('img.leaflet-tile-loaded').first()).toBeVisible();
 	// Tiles are requested with CORS, so the cache holds readable copies, not opaque ones.
 	await expect(page.locator('img.leaflet-tile').first()).toHaveAttribute(
@@ -69,7 +73,7 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	tileHostUp = false;
 	await context.setOffline(true);
 	const before = fetched;
-	await page.goto(routeUrl);
+	await page.goto(trackUrl);
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	await expect(page.locator('img.leaflet-tile-loaded')).toHaveCount(shown);
 	await expect(page.getByText('Tiles unavailable')).toHaveCount(0);

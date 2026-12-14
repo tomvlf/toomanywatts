@@ -20,7 +20,7 @@ export const NAV_GROUPS = [
 		items: [
 			{ href: '/activities', label: 'Activities', icon: 'activities', tab: true },
 			{ href: '/progress', label: 'Progress', icon: 'progress', tab: false },
-			{ href: '/routes', label: 'Routes', icon: 'routes', tab: false },
+			{ href: '/athlete', label: 'Athlete', icon: 'athlete', tab: false },
 			{ href: '/climbs', label: 'Climbs', icon: 'climbs', tab: false }
 		]
 	}

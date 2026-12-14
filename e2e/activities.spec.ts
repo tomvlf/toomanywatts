@@ -136,7 +136,7 @@ test('activities without load say why and link to the Settings thresholds', asyn
 	await expect(
 		page.getByText('1 with no recorded samples, such as a GPS-only file.')
 	).toBeVisible();
-	await page.getByRole('link', { name: 'add an earlier threshold in Settings' }).click();
-	await expect(page).toHaveURL(/\/settings#athlete$/);
+	await page.getByRole('link', { name: 'add an earlier threshold on Athlete' }).click();
+	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(page.getByRole('heading', { name: 'Training thresholds' })).toBeVisible();
 });

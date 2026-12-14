@@ -247,7 +247,7 @@
 				{#if gaps['no-threshold']}
 					{gaps['no-threshold']} with no FTP or threshold on their date. FTP is estimated from your rides'
 					best 20-minute power once analysis finishes; for anything earlier,
-					<a href={resolve('/settings#athlete')}>add an earlier threshold in Settings</a>.
+					<a href={resolve('/athlete')}>add an earlier threshold on Athlete</a>.
 				{/if}
 				{#if gaps['no-samples']}
 					{gaps['no-samples']} with no recorded samples, such as a GPS-only file.

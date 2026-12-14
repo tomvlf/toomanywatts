@@ -145,7 +145,7 @@ export type AthleteInputRepositories = Readonly<{
 	wellness: WellnessRepository;
 	coverage: RecordingCoverageRepository;
 	effort: SessionEffortWriter;
-	/** Dated threshold calibrations entered in Settings. */
+	/** Dated threshold calibrations entered on Athlete. */
 	thresholds: ThresholdHistoryRepository;
 }>;
 /** Background analysis storage behind Analysis ports, supplied by Persistence. */
@@ -661,7 +661,7 @@ async function compose() {
 		rebuildHeatmap,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),
-		/** The Settings thresholds in effect for a sport now, for prefilling the cockpit. */
+		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */
 		readCurrentThresholds: (sport: string) =>
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),

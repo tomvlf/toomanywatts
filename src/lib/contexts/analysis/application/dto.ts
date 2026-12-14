@@ -135,7 +135,7 @@ export type CoachingPlanningHistoryDto = Readonly<{
 	ftpWatts: number | null;
 	/** Threshold pace in effect at `asOf` in seconds/km; null when none, never from FTP. */
 	thresholdPaceSeconds: number | null;
-	/** Typed in Settings, a reviewed Settings estimate, or typed for a session. */
+	/** Typed on Athlete, a reviewed Athlete estimate, or typed for a session. */
 	thresholdPaceSource: 'entered' | 'estimated' | 'session' | null;
 	recentWeeklyMinutes: number | null;
 	recentWeeklyTss: number | null;

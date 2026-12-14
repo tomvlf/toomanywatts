@@ -78,7 +78,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   samples) costs about 33 ms to read and 23 ms to post, with no long task; the read
   grows linearly, so a ride over roughly 9 hours would exceed 50 ms on such a device.
 - AnalyzeRecording stores the performance result with its finished job in one
-  transaction. Session thresholds typed in the cockpit win; otherwise the Settings
+  transaction. Session thresholds typed in the cockpit win; otherwise the Athlete
   history in effect on the recording's date applies, else none. The recording keeps an
   analysis marker (version, time, threshold source and entry IDs). A recording without
   samples keeps its stored summary and is only marked analyzed.
@@ -111,7 +111,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   shaded as "not measured", never as a rest day, and partial sums name how many
   activities lacked the value. An analyzed activity without load says why, from its
   stored analysis marker only: no samples, no threshold in effect on its date (linking
-  to the Settings thresholds), or thresholds without the measurement they need; an
+  to the Athlete thresholds), or thresholds without the measurement they need; an
   unanalyzed one counts as pending, never as missing. Simulated and undated recordings
   are listed but never counted on a day. View, day and metric are kept in the URL; arrow keys move the
   selected day.
@@ -125,7 +125,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - Plan generation reads a per-sport, per-load-method training-history snapshot:
   dated at the newest recording, weekly-averaged minutes and TSS over the four
   weeks ending there, the longest session of the 30 days ending there, the
-  newest entered FTP, the threshold pace in effect on that date (Settings
+  newest entered FTP, the threshold pace in effect on that date (Athlete
   history first, else the newest session-typed pace; `thresholdPaceSource`
   says entered, estimated or session) and an explicit sufficiency assessment
   (positive recent volume plus a usable calibration for that method: an FTP for
@@ -164,7 +164,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   canvas on the blank offline basemap, capping the busiest drawn cells; no tiles,
   no Geolocation permission, nothing leaves the device and the cells never enter
   the service-worker precache.
-- Threshold history: dated calibrations the athlete enters in Settings, one entry
+- Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in
   the future; same date replaces). Each value resolves separately to the newest entry

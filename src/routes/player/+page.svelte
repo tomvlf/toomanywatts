@@ -65,7 +65,7 @@
 			});
 	});
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
-	// Prefill from the Settings thresholds in effect today; edits here apply to this session only.
+	// Prefill from the Athlete thresholds in effect today; edits here apply to this session only.
 	let prefilled = $state(false);
 	$effect(() => {
 		if (!selected.ok) return;
@@ -346,7 +346,7 @@
 				<h2>Optional load thresholds</h2>
 				<p>Use measured values for this sport. Leave unknown thresholds blank.</p>
 				{#if prefilled}<p>
-						Filled in from your thresholds in <a href={resolve('/settings')}>Settings</a>. Changes
+						Filled in from your thresholds on <a href={resolve('/athlete')}>Athlete</a>. Changes
 						here apply to this session only.
 					</p>{/if}
 				<div class="training-fields">

@@ -2,33 +2,6 @@
 import { test, expect } from '@playwright/test';
 test.use({ permissions: ['geolocation'], geolocation: { latitude: 51.1, longitude: 3.7 } });
 
-test('GPS is read only on request', async ({ page }) => {
-	await page.goto('/routes');
-	await expect(page.getByText('--', { exact: true })).toBeVisible();
-	await page.getByText('Check GPS').click();
-	await expect(page.getByText('51.1, 3.7')).toBeVisible();
-});
-
-test('imports a GPX route and renders its map', async ({ page }) => {
-	await page.goto('/routes');
-	const gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="e2e">
-	<trk><name>E2E loop</name><trkseg>
-		<trkpt lat="51.1" lon="3.7"><ele>10</ele></trkpt>
-		<trkpt lat="51.1001" lon="3.7001"><ele>12</ele></trkpt>
-		<trkpt lat="51.1002" lon="3.7002"><ele>11</ele></trkpt>
-	</trkseg></trk>
-</gpx>`;
-	await page.locator('input[type=file]').setInputFiles({
-		name: 'loop.gpx',
-		mimeType: 'application/gpx+xml',
-		buffer: Buffer.from(gpx, 'utf8')
-	});
-	await expect(page.getByRole('heading', { name: 'E2E loop' })).toBeVisible();
-	await expect(page.getByText('3 points')).toBeVisible();
-	await expect(page.locator('.tmw-track-line')).toBeVisible();
-});
-
 test('records, holds, resumes and saves a GPS track, kept offline', async ({ page }) => {
 	test.setTimeout(90000);
 	await page.goto('/player');

@@ -28,15 +28,9 @@
 		chooseColorScheme,
 		colorScheme
 	} from '$lib/contexts/app-shell/module';
-	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
 	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
-	import type {
-		EstimatedPaceInput,
-		ThresholdEntryInput
-	} from '$lib/contexts/analysis/application/dto';
-	import type { ID } from '$lib/shared-kernel/types';
 	import AppStatus from '$lib/ui/settings/AppStatus.svelte';
 	import DangerZone from '$lib/ui/settings/DangerZone.svelte';
 	import PermissionStatus from '$lib/ui/settings/PermissionStatus.svelte';
@@ -46,7 +40,6 @@
 
 	/** Jump-list order is page order: what the athlete sets most often comes first. */
 	const sections = [
-		{ id: 'athlete', title: 'Athlete' },
 		{ id: 'devices', title: 'Devices' },
 		{ id: 'ai', title: 'AI assistant' },
 		{ id: 'activities', title: 'Activities' },
@@ -56,8 +49,8 @@
 		{ id: 'danger', title: 'Danger zone' }
 	] as const;
 
-	// A backup restore can replace snapshot metadata and thresholds. Remount both so old
-	// selections and confirmations cannot carry over to the newly restored data.
+	// A backup restore can replace snapshot metadata. Remount the list so old selections and
+	// confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
 
 	/**
@@ -68,37 +61,12 @@
 		await application();
 		return (await outdoor()).importStravaArchive({ source });
 	}
-
-	/** Thresholds are dated from Settings only; the cockpit's per-session values never edit them. */
-	const thresholds = {
-		today: new Date().toISOString().slice(0, 10),
-		history: async (sport: string) => (await application()).readThresholdHistory(sport),
-		record: async (input: ThresholdEntryInput) => (await application()).recordThresholdEntry(input),
-		remove: async (id: ID) => (await application()).removeThresholdEntry(id),
-		estimatePace: async (sport: string) => (await application()).readPaceEstimates(sport),
-		recordPace: async (input: EstimatedPaceInput) =>
-			(await application()).recordEstimatedPace(input)
-	};
 </script>
 
 <h1>Settings</h1>
 <div class="layout">
 	<SettingsNav {sections} />
 	<div class="sections">
-		<SettingSection
-			id="athlete"
-			title="Athlete"
-			description="Your dated FTP, threshold heart rate and threshold pace. Progress and the coach work from the load they produce."
-		>
-			{#key restoreRevision}
-				<ThresholdHistory {...thresholds} />
-			{/key}
-			<p class="links">
-				<a href={resolve('/progress')}>See your load on Progress</a>
-				<a href={resolve('/coach')}>Open Coach</a>
-			</p>
-		</SettingSection>
-
 		<SettingSection
 			id="devices"
 			title="Devices and permissions"

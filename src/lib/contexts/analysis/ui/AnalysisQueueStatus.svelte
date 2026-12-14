@@ -54,8 +54,8 @@
 		const estimated = bus.on('FtpEstimated', ({ changed, ftp, raised }) => {
 			const current = ftp === null ? 'no current FTP' : `current FTP ${ftp} W`;
 			ftpNotice = raised
-				? `A ride beat your FTP: ${current} (estimated). See Training thresholds.`
-				: `FTP estimated from your rides: ${changed} ${changed === 1 ? 'entry' : 'entries'} updated, ${current}. See Training thresholds.`;
+				? `A ride beat your FTP: ${current} (estimated). See Athlete.`
+				: `FTP estimated from your rides: ${changed} ${changed === 1 ? 'entry' : 'entries'} updated, ${current}. See Athlete.`;
 		});
 		return () => {
 			progress();

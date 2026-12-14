@@ -147,7 +147,7 @@ export interface SessionEffortWriter {
 	rate(recordingId: ID, sessionRpe: number | null): Promise<Result<boolean>>;
 }
 
-/** Dated threshold calibrations entered in Settings, one per sport and UTC date. */
+/** Dated threshold calibrations entered on Athlete, one per sport and UTC date. */
 export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 	/** Insert or replace the entry for its sport and date. */
 	save(entry: ThresholdEntry): Promise<Result<void>>;

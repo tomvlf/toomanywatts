@@ -320,10 +320,10 @@ test('the heatmap shows heat cells of two scripted tracks and serves repeats fro
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });
 
-test('dated thresholds entered in Settings prefill the cockpit and can be removed', async ({
+test('dated thresholds entered on Athlete prefill the cockpit and can be removed', async ({
 	page
 }) => {
-	await page.goto('/settings');
+	await page.goto('/athlete');
 	const section = page.getByRole('region', { name: 'Training thresholds' });
 	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
 	await section.getByLabel('From', { exact: true }).fill('2026-01-05');
@@ -347,11 +347,11 @@ test('dated thresholds entered in Settings prefill the cockpit and can be remove
 	await page.goto('/player');
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
-	await expect(page.getByText(/Filled in from your thresholds in/)).toBeVisible();
+	await expect(page.getByText(/Filled in from your thresholds on/)).toBeVisible();
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
-	await page.goto('/settings');
+	await page.goto('/athlete');
 	await section.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
 	await section.getByRole('button', { name: 'Remove 2026-01-05' }).click();
 	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
@@ -381,33 +381,35 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 		}))
 	});
 	if (!fit.ok) throw new Error(fit.error);
-	await page.goto('/settings');
+	await page.goto('/athlete');
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await expect(thresholds.getByText('No Ride thresholds yet.')).toBeVisible();
+	await page.goto('/settings');
 	await page.getByLabel('Strava export or activity file').setInputFiles({
 		name: 'steady.fit',
 		mimeType: 'application/octet-stream',
 		buffer: Buffer.from(fit.value)
 	});
-	// 95% of the 250 W 20-minute best, dated the first of the ride's month.
-	const history = thresholds.getByRole('table', { name: 'Ride thresholds, newest first' });
-	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('238 W (estimated)');
 	await expect(
 		page.getByText(/FTP estimated from your rides: 1 entry updated, current FTP 238 W/)
 	).toBeVisible();
 	await expect(page.getByText('All stored activities are analyzed.')).toBeVisible({
 		timeout: 20000
 	});
+	// 95% of the 250 W 20-minute best, dated the first of the ride's month.
+	await page.goto('/athlete');
+	const history = thresholds.getByRole('table', { name: 'Ride thresholds, newest first' });
+	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('238 W (estimated)');
 	await page.goto('/activities');
 	await expect(page.locator('tbody tr')).toHaveCount(1);
 	await expect(page.getByText(/without load/)).toHaveCount(0);
 });
 
-test('Settings estimates threshold pace from runs and saves it only when chosen', async ({
+test('Athlete estimates threshold pace from runs and saves it only when chosen', async ({
 	page
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
-	await page.goto('/settings');
+	await page.goto('/athlete');
 	const section = page.getByRole('region', { name: 'Training thresholds' });
 	await section.getByLabel('Sport').selectOption('run');
 	await expect(section.getByText('No Run thresholds yet.')).toBeVisible();

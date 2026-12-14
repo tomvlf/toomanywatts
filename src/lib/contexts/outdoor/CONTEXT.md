@@ -53,7 +53,8 @@ queue resumes on it) and the error says how many were stored; a re-import skips 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
-- UI: route list/import and detail pages, track detail with totals and plan-as-route, and the
+- UI: track detail with totals (routes have no pages yet; their use cases stay for a later
+  navigation feature), and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit
   holds/resumes GPS without persisting a paused row and saves the track atomically with its
   recording through the persistence rules.
