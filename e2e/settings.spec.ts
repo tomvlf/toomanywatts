@@ -6,6 +6,7 @@ const SECTIONS = [
 	['devices', 'Devices', 'Devices and permissions'],
 	['ai', 'AI assistant', 'AI assistant'],
 	['activities', 'Activities', 'Activities'],
+	['recalculate', 'Recalculate', 'Recalculate'],
 	['data', 'Data & privacy', 'Data & privacy'],
 	['app', 'App', 'App'],
 	['danger', 'Danger zone', 'Danger zone']
@@ -149,4 +150,48 @@ test('shows allowed location and per-connect Bluetooth, and re-reads on return t
 	});
 	await expect(permissions).toContainText(/Location\s*Allowed/);
 	await expect(permissions).toContainText('stored on this device only');
+});
+
+test('Recalculate queues stored activities again and reports what it started', async ({ page }) => {
+	await page.goto('/settings');
+	const analysis = page.getByRole('region', { name: 'Activity analysis' });
+	// The status reads storage, so the database exists before it is seeded.
+	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('analysis.recordings', 'readwrite');
+			tx.objectStore('analysis.recordings').put({
+				id: 'ride-1',
+				sport: 'ride',
+				recordedAt: Date.parse('2025-05-01T09:00:00Z'),
+				durationMinutes: 60
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+
+	const section = page.getByRole('region', { name: 'Recalculate' });
+	await expect(page.getByRole('link', { name: 'Recalculate' })).toHaveAttribute(
+		'href',
+		/#recalculate$/
+	);
+	await expect(section.getByRole('checkbox', { name: /Load and power/ })).toBeChecked();
+	await section.getByRole('checkbox', { name: /Load and power/ }).uncheck();
+	await expect(section.getByRole('button', { name: 'Recalculate' })).toBeDisabled();
+	await section.getByRole('checkbox', { name: /Load and power/ }).check();
+	await section.getByRole('checkbox', { name: /Heatmap/ }).check();
+	await section.getByRole('button', { name: 'Recalculate' }).click();
+	await expect(section.getByRole('status')).toHaveText(
+		'Recalculating load and power for 1 activity in the background; progress shows under Activity analysis. The heatmap is rebuilt the next time you open it.'
+	);
+	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
 });

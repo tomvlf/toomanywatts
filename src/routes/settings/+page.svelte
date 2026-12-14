@@ -24,6 +24,7 @@
 	import { basemap, chooseBasemap } from '$lib/contexts/app-shell/module';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
+	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
 	import type {
 		EstimatedFtpInput,
 		ThresholdEntryInput
@@ -42,6 +43,7 @@
 		{ id: 'devices', title: 'Devices' },
 		{ id: 'ai', title: 'AI assistant' },
 		{ id: 'activities', title: 'Activities' },
+		{ id: 'recalculate', title: 'Recalculate' },
 		{ id: 'data', title: 'Data & privacy' },
 		{ id: 'app', title: 'App' },
 		{ id: 'danger', title: 'Danger zone' }
@@ -129,6 +131,16 @@
 			<AnalysisQueueStatus
 				status={async () => (await application()).analysisStatus()}
 				retry={async () => (await application()).retryFailedAnalysis()}
+			/>
+		</SettingSection>
+
+		<SettingSection
+			id="recalculate"
+			title="Recalculate"
+			description="Run the analysis again on every stored activity, on this device."
+		>
+			<RecalculateAnalysis
+				recalculate={async (choice) => (await application()).recalculateAnalysis(choice)}
 			/>
 		</SettingSection>
 

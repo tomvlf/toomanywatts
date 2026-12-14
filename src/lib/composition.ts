@@ -15,6 +15,10 @@ import type {
 } from './contexts/analysis/domain/ports';
 import { AnalyzeRecording } from './contexts/analysis/application/use-cases/performance/AnalyzeRecording';
 import { RunAnalysisQueue } from './contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
+import {
+	RecalculateAnalysis,
+	type RecalculationChoice
+} from './contexts/analysis/application/use-cases/jobs/RecalculateAnalysis';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 import {
 	RecordWellnessCheckIn,
@@ -410,6 +414,11 @@ async function compose() {
 			)
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
+	const recalculateAnalysis = RecalculateAnalysis({
+		queue: analysisQueue,
+		segments: terrain.segments,
+		heatmap: terrain.heatmap
+	});
 	bus.on('TrackSaved', kickAnalysis);
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
@@ -480,6 +489,8 @@ async function compose() {
 			if (retried.ok) kickAnalysis();
 			return retried;
 		},
+		/** Recalculate load, climbs and segments, or the heatmap from stored activities. */
+		recalculateAnalysis: (choice: RecalculationChoice) => recalculateAnalysis(choice),
 		/** Climbs, recurring segments and their local history, read from stored results. */
 		readClimbs,
 		getClimbs,

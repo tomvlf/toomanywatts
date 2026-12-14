@@ -72,6 +72,8 @@ export interface SegmentRepository extends Reader<StoredSegment> {
 	ids(): Promise<ID[]>;
 	/** Insert or replace one segment row in one write. */
 	save(segment: StoredSegment): Promise<Result<void>>;
+	/** Drop the whole ledger before every track is analyzed again in start order. */
+	clear(): Promise<Result<void>>;
 }
 
 /** In-memory ClimbRepository for tests: replace clears only the named track's rows. */
@@ -117,6 +119,10 @@ export function memorySegmentRepository(rows: readonly StoredSegment[] = []): Se
 			const next = [...stored.filter((row) => row.id !== segment.id), { ...segment }];
 			stored.length = 0;
 			stored.push(...next);
+			return ok(undefined);
+		},
+		async clear() {
+			stored.length = 0;
 			return ok(undefined);
 		},
 		rows: () => [...stored]

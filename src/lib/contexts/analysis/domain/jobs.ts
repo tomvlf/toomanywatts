@@ -161,6 +161,27 @@ export function requeueForThresholds(
 	return { upsert, remove: [] };
 }
 
+/**
+ * Every job of the chosen kinds runs again from a fresh set of attempts: done, failed and
+ * already pending ones alike, so a recalculation also retries what had given up.
+ */
+export function requeueAll(
+	jobs: readonly AnalysisJob[],
+	kinds: readonly AnalysisKind[],
+	now: number
+): JobChanges {
+	const upsert = jobs
+		.filter((job) => kinds.includes(job.kind))
+		.map((job) => ({
+			...job,
+			state: 'pending' as const,
+			attempts: 0,
+			lastError: null,
+			updatedAt: now
+		}));
+	return { upsert, remove: [] };
+}
+
 /** Record one failed attempt; the last allowed attempt leaves the job failed. */
 export function failedAttempt(job: AnalysisJob, error: string, now: number): AnalysisJob {
 	const attempts = job.attempts + 1;

@@ -51,6 +51,15 @@ export function segmentRepository(): SegmentRepository {
 			} catch (error) {
 				return storageError('Saving the segment', error);
 			}
+		},
+		/** Empty the ledger in one write; its ride entries go with it. */
+		async clear() {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.clear('analysis.segments')));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Clearing the segments', error);
+			}
 		}
 	};
 }

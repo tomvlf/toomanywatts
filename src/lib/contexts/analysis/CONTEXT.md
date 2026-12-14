@@ -52,7 +52,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   job keeps its reason and retries on later runs up to 3 attempts, then stays failed
   until the athlete retries. Triggers: app idle after start, TrackSaved, SessionSaved,
   ImportFinished and ThresholdsChanged (which reruns that sport's recordings from the
-  changed date on unless they carry session thresholds). A cockpit save is analyzed
+  changed date on unless they carry session thresholds). Settings can recalculate on request
+  (RecalculateAnalysis): every performance job, every terrain job, or both run again
+  from fresh attempts, and the heatmap cache can be dropped (rebuilt on the next visit).
+  For terrain the queue holds, waits for the running job and only then clears the
+  segment ledger, so every track registers and matches segments again in start order
+  and no job finishing late writes into the emptied ledger; until the rerun ends the
+  ledger is partial. Recordings and tracks themselves are never changed. A cockpit save is analyzed
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
   recordings changed. Pages read stored results only. A backlog stays cheap per job:
@@ -174,7 +180,8 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry
-  RecordEstimatedFtpHistory AnalyzeRecording RunAnalysisQueue ReadActivityCalendar
+  RecordEstimatedFtpHistory AnalyzeRecording RunAnalysisQueue RecalculateAnalysis
+  ReadActivityCalendar
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

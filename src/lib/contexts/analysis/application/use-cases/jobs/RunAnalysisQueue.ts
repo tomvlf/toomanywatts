@@ -9,6 +9,7 @@ import {
 	finishedPerformanceJob,
 	jobId,
 	reconcileJobs,
+	requeueAll,
 	requeueForThresholds,
 	runOrder,
 	summarizeJobs,
@@ -26,7 +27,7 @@ export type JobOutcome = 'analyzed' | 'unchanged' | 'missing' | 'deferred';
 export type JobRunner = (targetId: ID) => Promise<Result<JobOutcome>>;
 
 /** Why the queue is held; it continues once every reason is released. */
-export type PauseReason = 'ride' | 'import';
+export type PauseReason = 'ride' | 'import' | 'recalculate';
 
 export type AnalysisQueue = Readonly<{
 	/** Reconcile with storage and run pending jobs; concurrent kicks share one run. */
@@ -41,6 +42,15 @@ export type AnalysisQueue = Readonly<{
 	 * it again. A recording without a current analysis marker is left to the queue.
 	 */
 	adoptSavedRecording(id: ID): Promise<Result<boolean>>;
+	/**
+	 * Run every job of the chosen kinds again. The queue holds and waits for the job in
+	 * progress first, so `prepare` (clearing what those jobs rebuild) never races a
+	 * running job; nothing is requeued when it fails. Returns the queued jobs per kind.
+	 */
+	requeueAll(
+		kinds: readonly AnalysisKind[],
+		prepare?: () => Promise<Result<void>>
+	): Promise<Result<Record<AnalysisKind, number>>>;
 	/** Give failed jobs a fresh set of attempts. */
 	retryFailed(): Promise<Result<number>>;
 	status(): Promise<Result<AnalysisStatus>>;
@@ -218,6 +228,30 @@ export function RunAnalysisQueue(deps: {
 			);
 			const applied = await apply({ upsert: [job], remove: [] });
 			return applied.ok ? ok(true) : applied;
+		},
+		async requeueAll(kinds, prepare) {
+			pauses.add('recalculate');
+			try {
+				// Paused, the drain stops after its current job; wait for that one to finish.
+				if (running) await running;
+				if (prepare) {
+					const prepared = await prepare();
+					if (!prepared.ok) return prepared;
+				}
+				const jobs = await deps.jobs.list();
+				if (!jobs.ok) return jobs;
+				const changes = requeueAll(jobs.value, kinds, deps.clock.now());
+				const applied = await apply(changes);
+				if (!applied.ok) return applied;
+				const counts = { performance: 0, terrain: 0 };
+				for (const job of changes.upsert) counts[job.kind]++;
+				return ok(counts);
+			} finally {
+				pauses.delete('recalculate');
+				// Targets without a job yet are found by the reconciliation this kick starts.
+				dirty = true;
+				void queue.kick();
+			}
 		},
 		async retryFailed() {
 			const jobs = await deps.jobs.list();

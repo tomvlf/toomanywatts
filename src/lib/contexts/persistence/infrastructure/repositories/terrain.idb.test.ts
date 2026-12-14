@@ -68,4 +68,7 @@ it('upserts segment rows with their history in one write each', async () => {
 	});
 	// A missing ID is undefined, not an error and not a stand-in row.
 	expect(await segments.get('seg-none')).toBeUndefined();
+	// A recalculation empties the whole ledger, ride entries included.
+	expect(await segments.clear()).toEqual({ ok: true, value: undefined });
+	expect(await segments.ids()).toEqual([]);
 });
