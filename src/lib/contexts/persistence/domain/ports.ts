@@ -55,5 +55,5 @@ export interface SnapshotStore {
 
 export interface EraseStore {
 	/** Clear local app data after confirmation; a failure can indicate partial cleanup. */
-	eraseAll(at: string): Promise<Result<EraseReceipt>>;
+	eraseAll(): Promise<Result<EraseReceipt>>;
 }

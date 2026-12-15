@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok } from '$lib/shared-kernel/types';
-import { snapshotsStore } from '../domain/model';
 import type { EraseStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { abortTransaction, storageError } from './errors';
-import { captureSnapshot } from './snapshot-data';
 import { withStorageWrite } from './write-lock';
 
 type Registration = Pick<ServiceWorkerRegistration, 'unregister'>;
@@ -98,28 +96,23 @@ async function eraseBrowserStorage(storage: BrowserStorage) {
 }
 
 /** Bind the confirmed erase action to the shared database and the rest of this origin. */
-export function browserEraseStore({
-	open = openTrainingDB,
-	capture = captureSnapshot,
-	storage = browser
-} = {}): EraseStore {
+export function browserEraseStore({ open = openTrainingDB, storage = browser } = {}): EraseStore {
 	return {
 		/**
 		 * Verify and commit the database wipe before attempting browser cleanup.
-		 * Later failures cannot roll back that commit; keep Settings open to report them.
+		 * Later failures cannot roll back that commit; keep Settings open to report them. No
+		 * recovery copy is made: it could not outlive the erase, and failing to build one must
+		 * never stop the rider from erasing their data.
 		 */
-		async eraseAll(at) {
+		async eraseAll() {
 			try {
 				return await withStorageWrite(async () => {
 					const records = await withTrainingDB(async (db) => {
-						const snapshot = await capture(db, at, 'erase');
 						const tx = db.transaction([...db.objectStoreNames], 'readwrite');
 						/** Count original rows across all stores and reject any incomplete wipe. */
 						const clear = async () => {
 							const stores = [...tx.objectStoreNames].map((name) => tx.objectStore(name));
 							const initial = await Promise.all(stores.map((store) => store.count()));
-							// The checkpoint must not outlive the transaction that clears every store.
-							await tx.objectStore(snapshotsStore).add(snapshot);
 							await Promise.all(stores.map((store) => store.clear()));
 							const after = await Promise.all(stores.map((store) => store.count()));
 							if (after.some((count) => count !== 0))

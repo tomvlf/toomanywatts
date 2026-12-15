@@ -36,4 +36,4 @@ export const deleteSnapshot = () => DeleteSnapshot(browserSnapshotStore());
 /** Wire confirmed, on-device recovery without invoking the file picker. */
 export const restoreSnapshot = () => RestoreSnapshot(browserSnapshotStore(), { now: Date.now });
 /** Connect the confirmation gate to origin-wide cleanup and the final browser reload. */
-export const eraseAllData = () => EraseAllData(browserEraseStore(), { now: Date.now });
+export const eraseAllData = () => EraseAllData(browserEraseStore());

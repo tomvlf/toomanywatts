@@ -30,7 +30,7 @@ paths instead of by the whole-ride segment they lay on.
 
 **Snapshot restore**: requires `RESTORE`. The worker verifies both the compressed digest and inner v3 checksum. The write preserves snapshot history subject to retention, and adds a checkpoint of the previous local data in the same transaction as the replacement.
 
-**Erase**: requires `ERASE` and deletes all origin-local app data. The erase checkpoint is compressed before deletion and is itself cleared in the same IndexedDB transaction; it does not survive the erase. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
+**Erase**: requires `ERASE` and deletes all origin-local app data. It makes no recovery copy: one could not survive the erase, and failing to build one must never block it. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
 

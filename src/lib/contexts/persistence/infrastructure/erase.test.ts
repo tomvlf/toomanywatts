@@ -3,10 +3,7 @@ import { deleteDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import { withTrainingDB } from './db';
 import { browserEraseStore } from './erase';
-import { captureSnapshot } from './snapshot-data';
-import { encodeSnapshot } from './workers/backup.codec.worker';
 
-const at = '2026-01-01T00:00:00.000Z';
 afterEach(async () => deleteDB('tmw'));
 
 function storageFixture() {
@@ -50,18 +47,15 @@ function storageFixture() {
 	return { storage, local, cache, unregister, directory, reload };
 }
 
-it('clears every store including the erase checkpoint, and reloads only after all origin storage is gone', async () => {
+it('clears every store without building a recovery copy, and reloads only after all origin storage is gone', async () => {
+	// Node has no Worker, so building a compressed snapshot here would fail the erase.
 	const { storage, local, cache, unregister, directory, reload } = storageFixture();
-	const capture = vi.fn<typeof captureSnapshot>((db, at, reason) =>
-		captureSnapshot(db, at, reason, encodeSnapshot)
-	);
 	await withTrainingDB(async (db) => {
 		await db.put('ai-chat.conversations', { id: 'chat', messages: [] });
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
-	const result = await browserEraseStore({ storage, capture }).eraseAll(at);
+	const result = await browserEraseStore({ storage }).eraseAll();
 	expect(result).toEqual({ ok: true, value: { records: 27 } });
-	expect(capture).toHaveBeenCalledExactlyOnceWith(expect.anything(), at, 'erase');
 	expect(local.clear).toHaveBeenCalledOnce();
 	expect(unregister).toHaveBeenCalledOnce();
 	expect(cache.delete.mock.calls).toEqual([['tmw-shell'], ['other']]);
@@ -78,12 +72,10 @@ it('clears every store including the erase checkpoint, and reloads only after al
 
 it('reports partial erase, finishes other cleanup steps, and does not reload', async () => {
 	const { storage, cache, directory, reload } = storageFixture();
-	const capture: typeof captureSnapshot = (db, at, reason) =>
-		captureSnapshot(db, at, reason, encodeSnapshot);
 	cache.delete.mockResolvedValue(false);
 	await withTrainingDB((db) => db.put('riding.sessions', { id: 'ride' }));
 
-	const result = await browserEraseStore({ storage, capture }).eraseAll(at);
+	const result = await browserEraseStore({ storage }).eraseAll();
 	expect(result).toEqual({
 		ok: false,
 		error: 'IndexedDB was cleared, but erase is incomplete. Caches: Some caches remain.'
