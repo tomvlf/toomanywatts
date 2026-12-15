@@ -26,3 +26,32 @@ export function displayPath(
 	keep.add(points.length - 1);
 	return [...keep].sort((a, b) => a - b).map((index) => points[index]);
 }
+
+/** New points appended to the last downsampled path before it is downsampled again. */
+export const LIVE_PATH_REFRESH = 60;
+
+/**
+ * A downsampled path for a track that grows while it is drawn. The full pass reads every
+ * point, so it runs again only after `refresh` new points (about a minute at 1 Hz); between
+ * passes the new points are appended to the last result. Each call is then small, however
+ * long the ride, and the line stays within budget plus refresh points. A shorter input than
+ * last time (a new ride) starts over.
+ */
+export function liveDisplayPath(
+	budget: number = DISPLAY_POINT_BUDGET,
+	refresh: number = LIVE_PATH_REFRESH
+): (points: readonly LatLng[]) => LatLng[] {
+	let base: LatLng[] = [];
+	let covered = 0;
+	const position = ({ lat, lng }: LatLng): LatLng => ({ lat, lng });
+	return (points) => {
+		if (points.length < covered || points.length - covered >= refresh || points.length <= budget) {
+			base = displayPath(points, budget).map(position);
+			covered = points.length;
+			return base;
+		}
+		const path = base.slice();
+		for (let index = covered; index < points.length; index++) path.push(position(points[index]));
+		return path;
+	};
+}

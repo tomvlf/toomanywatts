@@ -4,7 +4,12 @@ import { memoryRouteRepository } from '../../domain/ports';
 import type { Route } from '../../domain/model';
 import { ListRoutes, GetRoute } from './routes';
 import { readTrackTotals } from './track-totals';
-import { displayPath, DISPLAY_POINT_BUDGET } from './display-path';
+import {
+	displayPath,
+	liveDisplayPath,
+	DISPLAY_POINT_BUDGET,
+	LIVE_PATH_REFRESH
+} from './display-path';
 
 const route: Route = {
 	id: 'route',
@@ -56,4 +61,32 @@ it('keeps short rendered paths unchanged and downsamples long ones for display',
 	expect(rendered.at(-1)).toEqual(long.at(-1));
 	// A degenerate budget returns the honest full path rather than a broken one.
 	expect(displayPath(short, 0)).toEqual(short);
+});
+
+it('keeps a growing live path within budget without reading the whole track every second', () => {
+	const at = (index: number) => ({ lat: 50 + Math.sin(index / 50), lng: 4 + index / 1000 });
+	const track = Array.from({ length: 5000 }, (_, index) => at(index));
+	const live = liveDisplayPath();
+	const first = live(track);
+	expect(first.length).toBeLessThanOrEqual(DISPLAY_POINT_BUDGET);
+	// Between full passes the newest points are appended; the line ends at the newest fix.
+	const reads: number[] = [];
+	const watched = new Proxy(track, {
+		get(target, key, receiver) {
+			if (typeof key === 'string' && /^\d+$/.test(key)) reads.push(Number(key));
+			return Reflect.get(target, key, receiver);
+		}
+	});
+	for (let second = 0; second < LIVE_PATH_REFRESH - 1; second++) {
+		track.push(at(track.length));
+		const path = live(watched);
+		expect(path.at(-1)).toEqual(track.at(-1));
+		expect(path.length).toBeLessThan(DISPLAY_POINT_BUDGET + LIVE_PATH_REFRESH);
+	}
+	expect(reads.every((index) => index >= 5000)).toBe(true);
+	// The next point triggers a full pass again, back within budget.
+	track.push(at(track.length));
+	expect(live(track).length).toBeLessThanOrEqual(DISPLAY_POINT_BUDGET);
+	// A new, shorter ride starts over.
+	expect(live(track.slice(0, 3))).toEqual(track.slice(0, 3));
 });

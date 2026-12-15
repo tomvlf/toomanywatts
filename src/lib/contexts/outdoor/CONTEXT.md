@@ -51,7 +51,7 @@ decoding stops mid-archive, stored batches stay, ImportFinished still follows (t
 queue resumes on it) and the error says how many were stored; a re-import skips them.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
-- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: track detail with totals (routes have no pages yet; their use cases stay for a later
   navigation feature), and the

@@ -15,6 +15,7 @@ import type {
 import type { TrackPoint } from './contexts/outdoor/application/dto';
 import type { TrackingSession } from './contexts/outdoor/application/dto';
 import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
+import { liveDisplayPath } from './contexts/outdoor/application/queries/display-path';
 import type { RideSession } from './contexts/riding/application/dto';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
@@ -201,8 +202,8 @@ export type Cockpit = {
 	hold(): Promise<Result<void>>;
 	/** Restart a held GPS watch into a fresh segment. */
 	resume(): Promise<Result<void>>;
-	/** The recorded GPS path so far, for the live map. */
-	track(): LatLng[];
+	/** The recorded GPS path so far, downsampled for the live map. */
+	path(): LatLng[];
 	/** The newest recorded position, for the live map marker. */
 	where(): LatLng | null;
 	/**
@@ -316,6 +317,8 @@ export async function beginActivity(
 				})
 			);
 		}
+		/** Downsampled incrementally: the map redraws every tick, however long the ride. */
+		const livePath = liveDisplayPath();
 		/** A held GPS watch reports paused without waiting for the next processed point. */
 		let held = false;
 		let workout: WorkoutController | undefined;
@@ -435,7 +438,7 @@ export async function beginActivity(
 				if (result.ok) held = false;
 				return result;
 			},
-			track: () => active.points.map((point) => ({ lat: point.lat, lng: point.lng })),
+			path: () => livePath(active.points),
 			where: () => {
 				const last = active.points.at(-1);
 				return last ? { lat: last.lat, lng: last.lng } : null;

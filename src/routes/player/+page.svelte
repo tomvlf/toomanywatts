@@ -12,7 +12,6 @@
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import { gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
-	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import {
 		elapsed,
 		stepKey,
@@ -170,10 +169,11 @@
 				if (!disposed) error = `Cannot read your saved thresholds: ${String(cause)}`;
 			});
 	});
-	// The map redraws once per reading tick; displayPath keeps the line under 600 points.
+	// The map redraws once per reading tick; the cockpit keeps the line near 600 points
+	// without reading the whole track each time.
 	let mapPath = $derived.by(() => {
 		void live.fixes;
-		return active && mode === 'outdoor' ? displayPath(active.track()) : [];
+		return active && mode === 'outdoor' ? active.path() : [];
 	});
 	let position = $derived.by(() => {
 		void live.fixes;
