@@ -8,6 +8,7 @@ const SECTIONS = [
 	['recalculate', 'Recalculate', 'Recalculate'],
 	['data', 'Data & privacy', 'Data & privacy'],
 	['app', 'App', 'App'],
+	['licenses', 'Licenses', 'Licenses & credits'],
 	['danger', 'Danger zone', 'Danger zone']
 ] as const;
 
@@ -193,4 +194,33 @@ test('Recalculate queues stored activities again and reports what it started', a
 		'Recalculating load and power for 1 activity in the background; progress shows under Activity analysis. The heatmap is rebuilt the next time you open it.'
 	);
 	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+});
+
+test('credits the app license, map data and libraries, with the full texts one link away', async ({
+	page,
+	request
+}) => {
+	await page.goto('/settings');
+	const credits = card(page, 'Licenses & credits');
+	await expect(credits).toContainText('Apache License 2.0');
+	await expect(credits.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
+		'href',
+		'https://www.openstreetmap.org/copyright'
+	);
+	await expect(credits).toContainText('© OpenStreetMap contributors');
+	await expect(credits).toContainText('Domestique');
+
+	// The library list is folded; it opens from the keyboard.
+	const libraries = credits.getByText(/open-source packages ship inside the app/);
+	await libraries.focus();
+	await libraries.press('Enter');
+	await expect(credits.getByRole('link', { name: 'leaflet', exact: true })).toBeVisible();
+
+	const href = await credits.getByRole('link', { name: 'full license texts' }).getAttribute('href');
+	const texts = await request.get(new URL(href ?? '', page.url()).href);
+	expect(texts.ok()).toBe(true);
+	const body = await texts.text();
+	expect(body).toContain('Apache License');
+	expect(body).toContain('leaflet (BSD-2-Clause)');
+	expect(body).toContain('Copyright 2026 Domestique Contributors');
 });

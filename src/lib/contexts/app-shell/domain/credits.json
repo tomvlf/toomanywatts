@@ -1,0 +1,133 @@
+{
+	"app": {
+		"name": "Too Many Watts",
+		"license": "Apache-2.0",
+		"url": "https://github.com/tomvlf/toomanywatts"
+	},
+	"data": [
+		{
+			"name": "OpenStreetMap",
+			"holder": "OpenStreetMap contributors",
+			"license": "ODbL-1.0",
+			"url": "https://www.openstreetmap.org/copyright",
+			"use": "Map tiles, only after you turn them on under Data & privacy. Every map credits them in its corner."
+		},
+		{
+			"name": "Domestique",
+			"holder": "Domestique Contributors",
+			"license": "Apache-2.0",
+			"url": "https://github.com/conmi-8/domestique/tree/554dd52734e5ba1b66634d9c4e65b9a3b42cc033",
+			"use": "303 library workouts, copied unchanged, and the coach's workout guardrails.",
+			"notice": "src/lib/contexts/workouts/data/library/NOTICE"
+		}
+	],
+	"ported": [
+		{
+			"name": "enduragent",
+			"holder": "Yerzhan",
+			"license": "MIT",
+			"url": "https://github.com/yerzhansa/enduragent/tree/4170a4773000500ec5e077d2240e6205932c00de",
+			"use": "Training-phase templates and weekly volume ranges for season plans.",
+			"text": "licenses/enduragent.txt"
+		},
+		{
+			"name": "trackclean_sdk",
+			"holder": "Yusuf Eminoğlu",
+			"license": "MIT",
+			"url": "https://github.com/YusufEminoglu/trackclean_sdk/tree/7219e6fb5302e5bcada5f04c664be2f5500fb386",
+			"use": "Filtering GPS spikes and jumps while tracking a ride.",
+			"text": "licenses/trackclean_sdk.txt"
+		},
+		{
+			"name": "gpx-climb-analyzer",
+			"holder": "aihtn2708",
+			"license": "MIT",
+			"url": "https://github.com/aihtn2708/gpx-climb-analyzer/tree/3cf17b07dc951a965f43fc44049f7e04c638fa8e",
+			"use": "Finding climbs in a track and their grade, FIETS index and category.",
+			"text": "licenses/gpx-climb-analyzer.txt"
+		},
+		{
+			"name": "SweatStack structured workout format",
+			"holder": "SweatStack",
+			"license": "MIT",
+			"url": "https://github.com/SweatStack/structured-workout-format/tree/8aa40ae9e0def4ea00484efadec6cf5a6ecf097b",
+			"use": "The shape of structured workout files.",
+			"text": "licenses/structured-workout-format.txt"
+		},
+		{
+			"name": "qdomyos-zwift",
+			"holder": "qdomyos-zwift contributors",
+			"license": "GPL-3.0-only",
+			"url": "https://github.com/cagnulein/qdomyos-zwift/tree/d4a43ffccdb2069373fa2875ed6dd6339615ee8f",
+			"use": "Trainer start-up sequences, Wahoo and FE-C control frames, and the simulated bike.",
+			"licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.txt"
+		},
+		{
+			"name": "Too Many Watts v1",
+			"holder": "tomvlf",
+			"license": "AGPL-3.0-only",
+			"url": "https://github.com/tomvlf/too-many-watts/tree/9bf6f11137225389d60159fcc7fff9e82bbe52e3",
+			"use": "Sensor and trainer message layouts, the reconnect policy and parts of the coach.",
+			"licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.txt"
+		}
+	],
+	"libraries": [
+		{ "name": "@sveltejs/kit", "license": "MIT", "url": "https://github.com/sveltejs/kit" },
+		{
+			"name": "@tmcw/togeojson",
+			"license": "BSD-2-Clause",
+			"url": "https://github.com/placemark/togeojson"
+		},
+		{ "name": "@xmldom/xmldom", "license": "MIT", "url": "https://github.com/xmldom/xmldom" },
+		{ "name": "base64-js", "license": "MIT", "url": "https://github.com/beatgammit/base64-js" },
+		{
+			"name": "browser-fs-access",
+			"license": "Apache-2.0",
+			"url": "https://github.com/GoogleChromeLabs/browser-fs-access"
+		},
+		{ "name": "buffer", "license": "MIT", "url": "https://github.com/feross/buffer" },
+		{ "name": "devalue", "license": "MIT", "url": "https://github.com/sveltejs/devalue" },
+		{
+			"name": "downsample-lttb",
+			"license": "MIT",
+			"url": "https://github.com/pingec/downsample-lttb"
+		},
+		{ "name": "fflate", "license": "MIT", "url": "https://github.com/101arrowz/fflate" },
+		{
+			"name": "fit-file-parser",
+			"license": "MIT",
+			"url": "https://github.com/jimmykane/fit-parser"
+		},
+		{ "name": "idb", "license": "ISC", "url": "https://github.com/jakearchibald/idb" },
+		{ "name": "ieee754", "license": "BSD-3-Clause", "url": "https://github.com/feross/ieee754" },
+		{ "name": "leaflet", "license": "BSD-2-Clause", "url": "https://leafletjs.com" },
+		{
+			"name": "leaflet.heat",
+			"license": "BSD-2-Clause",
+			"url": "https://github.com/Leaflet/Leaflet.heat"
+		},
+		{
+			"name": "simpleheat",
+			"license": "BSD-2-Clause",
+			"url": "https://github.com/mourner/simpleheat"
+		},
+		{ "name": "svelte", "license": "MIT", "url": "https://github.com/sveltejs/svelte" },
+		{ "name": "workbox-core", "license": "MIT", "url": "https://github.com/GoogleChrome/workbox" },
+		{
+			"name": "workbox-precaching",
+			"license": "MIT",
+			"url": "https://github.com/GoogleChrome/workbox"
+		},
+		{
+			"name": "workbox-routing",
+			"license": "MIT",
+			"url": "https://github.com/GoogleChrome/workbox"
+		},
+		{
+			"name": "workbox-strategies",
+			"license": "MIT",
+			"url": "https://github.com/GoogleChrome/workbox"
+		},
+		{ "name": "zod", "license": "MIT", "url": "https://github.com/colinhacks/zod" }
+	]
+}

@@ -36,16 +36,23 @@ Settings page: one route, grouped by what the athlete is trying to do, in this o
 an honest granted, denied, ask-each-time or unsupported state for Bluetooth and location, read
 without prompting), AI assistant (provider state and what a key would send), Activities (import
 and the analysis queue), Data & privacy (local-only note, storage, backups, the climbs CSV export, snapshots, map
-tiles), App (color scheme, installed, offline-ready and update state) and, last and apart, a Danger zone that
+tiles), App (color scheme, installed, offline-ready and update state), Licenses & credits and, last and apart, a Danger zone that
 holds erase. Every section is a card on one page with a jump list, so nothing sits more than one
 level deep and no section is hidden behind a tab. Each embedded control keeps its own save and
 its own typed confirmation; there is no global Save. Section shells live in `src/lib/ui/settings`
 and own no state; context components are embedded as they are. A setting with no real choice or
 no user is cut rather than shown disabled.
 
+Licenses & credits: credits.json in the domain is the one list of the app's license, the data it
+ships or fetches (OpenStreetMap, Domestique workouts), ported sources and every npm package in a
+shipped bundle (client, codec workers, service worker). Settings shows it; `npm run licenses`
+writes static/licenses.txt from it with each full license text, and the service worker precaches
+that file so it opens offline. The build fails when a bundled package is not listed or a listed one
+no longer ships, and a test fails when licenses.txt is stale.
+
 - Events: PlatformChecked
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap ChooseColorScheme
-- Queries: readBasemap readColorScheme
+- Queries: readBasemap readColorScheme readCredits
 - Ports: ClockPort BasemapPreferenceStore ColorSchemePreferenceStore TileCache
 
 ## Do not

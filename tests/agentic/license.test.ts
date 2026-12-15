@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { LICENSES_FILE, licensesText } from '../../scripts/build-licenses.mjs';
 
 /** File types that can hold comments; JSON is covered by the package.json field instead. */
 const HEADERED = /\.(ts|js|mjs|svelte|css|html|sh)$/;
@@ -58,7 +59,7 @@ it('every source file carries an Apache-2.0 SPDX header', () => {
 it('THIRD-PARTY.md exists and records only permissive or known-debt SPDX ids', () => {
 	const thirdParty = readFileSync('THIRD-PARTY.md', 'utf8');
 	expect(thirdParty).toContain('Apache-2.0');
-	const ids = Array.from(new Set((thirdParty.match(SPDX_IDS) ?? [])));
+	const ids = Array.from(new Set(thirdParty.match(SPDX_IDS) ?? []));
 	const unknown = ids.filter((id) => !PERMISSIVE.has(id) && !KNOWN_NON_PERMISSIVE.has(id));
 	expect(unknown, 'new external sources must use a permissive SPDX id').toEqual([]);
 	expect(ids.length).toBeGreaterThan(0);
@@ -73,4 +74,11 @@ it('allows only explicitly approved permissive licenses for runtime dependencies
 		.filter(([path, entry]) => path && !entry.dev && !allowed.has(entry.license ?? ''))
 		.map(([path, entry]) => `${path}: ${entry.license ?? 'missing license'}`);
 	expect(violations).toEqual([]);
+});
+
+it('ships an up-to-date licenses.txt for Licenses & credits in Settings', () => {
+	const shipped = readFileSync(LICENSES_FILE, 'utf8').replace(/\r\n/g, '\n');
+	expect(shipped === licensesText(), 'run npm run licenses and commit static/licenses.txt').toBe(
+		true
+	);
 });

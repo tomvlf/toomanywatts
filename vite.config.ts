@@ -4,6 +4,7 @@ import { withPwa as SvelteKitPWA } from '@vite-pwa/sveltekit';
 import ssl from '@vitejs/plugin-basic-ssl';
 import kit from './kit.config.js';
 import { resolve } from 'node:path';
+import { bundledPackages } from './scripts/bundled-packages.mjs';
 import thresholds from './tests/coverage.json' with { type: 'json' };
 
 export default defineConfig(({ command, isPreview }) =>
@@ -11,7 +12,10 @@ export default defineConfig(({ command, isPreview }) =>
 		? { build: { outDir: 'build' }, preview: { host: '0.0.0.0', port: 4173, allowedHosts: ['coding.vanliefde.eu'] } }
 		: {
 				resolve: { alias: { $lib: resolve('src/lib') } },
+				// Workers bundle their own packages; record them for licenses.txt like the client's.
+				worker: { plugins: () => [bundledPackages()] },
 				plugins: [
+					bundledPackages(),
 					command === 'serve' && !isPreview && !process.env.VITEST && ssl(),
 					SvelteKitPWA(kit, {
 						strategies: 'buildSW',
@@ -22,10 +26,14 @@ export default defineConfig(({ command, isPreview }) =>
 						kit: { adapterFallback: '200.html', spa: true },
 						buildSW: {
 							swSrc: 'src/service-worker.ts',
+							// The service worker ships Workbox; record it for licenses.txt too.
+							plugins: () => [bundledPackages()],
 							globPatterns: [
 								'client/_app/immutable/**/*.{js,css}',
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
+								// Licenses & credits in Settings links here; it must open offline too.
+								'client/licenses.txt',
 								// The calibrated library index and category chunks (static, about 47 KiB gzip),
 								// so the catalog and workout details work offline from first install.
 								'client/workouts/*.json.gz'
