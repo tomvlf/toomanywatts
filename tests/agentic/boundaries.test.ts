@@ -1,9 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { files, root } from './files';
+
+/** Bind infrastructure to use cases: the only files outside a context that may import it. */
+const compositionRoot = ['src/lib/composition.ts', 'src/lib/activity.ts'];
+
+it('keeps routes and shared UI off context infrastructure and domain', () => {
+	// Routes are UI: they reach a context's bindings through its module or the composition
+	// root, never its infrastructure or domain.
+	const violations = files.flatMap(({ file, imports }) =>
+		/^src\/(routes|lib\/ui)\//.test(file)
+			? imports
+					.filter((path) => /^src\/lib\/contexts\/[^/]+\/(infrastructure|domain)(\/|$)/.test(path))
+					.map((path) => `${file} -> ${path}`)
+			: []
+	);
+	expect(violations).toEqual([]);
+});
+
+it('names the composition root: no other file outside a context binds infrastructure', () => {
+	const violations = files.flatMap(({ file, imports }) =>
+		file.startsWith(root + '/') || compositionRoot.includes(file)
+			? []
+			: imports
+					.filter((path) => /^src\/lib\/contexts\/[^/]+\/infrastructure(\/|$)/.test(path))
+					.map((path) => `${file} -> ${path}`)
+	);
+	expect(violations).toEqual([]);
+});
+
 it('keeps layers, shared code, workers and subdomains isolated', () => {
 	const violations: string[] = [];
-	for (const { file, source, imports } of files) {
+	for (const { file, code, imports } of files) {
 		if (/\+server\.|\.server\.|\/server\//.test(file)) violations.push(file);
 		if (!file.startsWith(root + '/')) {
 			if (
@@ -17,9 +45,10 @@ it('keeps layers, shared code, workers and subdomains isolated', () => {
 		const sub = file.match(/\/(terrain|performance)\//)?.[1];
 		const base = `${root}/${name}/`;
 		const worker = file.endsWith('.worker.ts');
+		// Using a browser API, not naming one: a local `window` of samples is fine.
 		if (
 			(layer === 'domain' || worker) &&
-			/\b(navigator|document|window|indexedDB|fetch)\b/.test(source)
+			/\b(navigator|document|window|indexedDB)\s*\??\.|\bfetch\s*\(/.test(code)
 		)
 			violations.push(file);
 		for (const path of imports) {

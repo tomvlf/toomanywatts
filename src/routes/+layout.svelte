@@ -3,8 +3,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { bus } from '$lib/composition';
-	import { colorScheme } from '$lib/contexts/app-shell/module';
-	import { register } from '$lib/contexts/app-shell/infrastructure/pwa/register';
+	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
@@ -46,7 +45,7 @@
 			failures = addBackgroundFailure(failures, message);
 		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
-		if (supported) void register(bus, (worker) => (update = worker));
+		if (supported) void registerServiceWorker(bus, (worker) => (update = worker));
 		return () => {
 			stop();
 			stopFailures();
