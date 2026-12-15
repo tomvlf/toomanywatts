@@ -57,9 +57,6 @@
 			{:else}<p>--</p>{/each}
 		{/if}
 		<h2>Activity history</h2>
-		{#if selected.ok && selected.value.outdoorSensors.includes('gps')}
-			<a href={resolve('/heatmap')} onclick={() => (selectedSport.id = sport)}>View heatmap</a>
-		{/if}
 		<ul>
 			{#each result.value.records as record (record.id)}
 				<li>

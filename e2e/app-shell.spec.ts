@@ -160,6 +160,7 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Progress',
 		'Athlete',
 		'Climbs',
+		'Heatmap',
 		'Settings',
 		'Privacy'
 	]);
@@ -186,6 +187,7 @@ test('phones get five tabs and a More sheet that closes on Escape', async ({ pag
 		'Progress',
 		'Athlete',
 		'Climbs',
+		'Heatmap',
 		'Settings',
 		'Privacy'
 	]);

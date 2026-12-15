@@ -22,6 +22,7 @@ describe('main navigation', () => {
 			'Progress',
 			'Athlete',
 			'Climbs',
+			'Heatmap',
 			'Settings',
 			'Privacy'
 		]);

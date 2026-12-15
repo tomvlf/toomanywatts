@@ -129,7 +129,8 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	);
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-	await page.getByRole('link', { name: 'View heatmap' }).click();
+	await expect(main.getByRole('link', { name: 'View heatmap' })).toHaveCount(0);
+	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
 	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();

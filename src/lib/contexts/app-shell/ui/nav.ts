@@ -21,7 +21,8 @@ export const NAV_GROUPS = [
 			{ href: '/activities', label: 'Activities', icon: 'activities', tab: true },
 			{ href: '/progress', label: 'Progress', icon: 'progress', tab: false },
 			{ href: '/athlete', label: 'Athlete', icon: 'athlete', tab: false },
-			{ href: '/climbs', label: 'Climbs', icon: 'climbs', tab: false }
+			{ href: '/climbs', label: 'Climbs', icon: 'climbs', tab: false },
+			{ href: '/heatmap', label: 'Heatmap', icon: 'heatmap', tab: false }
 		]
 	}
 ] as const;
