@@ -421,3 +421,81 @@ test('the power curve sits beside the best of the 42 days before', async ({ page
 	await rows.nth(0).getByRole('link', { name: '1 Dec 2026' }).click();
 	await expect(page).toHaveURL(/\/activity\/curve-before$/);
 });
+
+test('the customize drawer hides chart lines and adds the power views', async ({ page }) => {
+	await page.goto('/activity/steady-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	// A minute at 300 W, then twenty at 200 W with heart rate 10 bpm higher in the second ten.
+	const samples = Array.from({ length: 1260 }, (_, i) => ({
+		at: i * 1000,
+		power: i < 60 ? 300 : 200,
+		hr: i < 60 ? 160 : i < 660 ? 140 : 150,
+		cadence: null,
+		speedMps: null,
+		grade: null
+	}));
+	await seed(page, {
+		'analysis.recordings': [
+			{ id: 'steady-ride', sport: 'ride', recordedAt: at('2026-12-12'), durationMinutes: 21 }
+		],
+		'analysis.samples': [{ id: 'steady-ride', samples }]
+	});
+	await page.reload();
+
+	const customize = page.getByRole('button', { name: 'Customize' });
+	await customize.click();
+	const drawer = page.getByRole('dialog', { name: 'Customize activity' });
+	await expect(drawer).toBeVisible();
+	await drawer.getByRole('checkbox', { name: 'Heart rate', exact: true }).uncheck();
+	// The chart keeps at least one line.
+	await expect(
+		drawer.getByRole('checkbox', { name: 'Power (the chart keeps one line)' })
+	).toBeDisabled();
+	await drawer.getByRole('checkbox', { name: 'Power distribution' }).check();
+	await drawer.getByRole('checkbox', { name: 'Heart rate against power' }).check();
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(drawer).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Customize (3)' })).toBeFocused();
+
+	const chips = page.getByRole('list', { name: 'Active activity choices' });
+	await expect(chips.getByRole('button')).toHaveText([
+		'Hidden: Heart rate ×',
+		'Showing: Power distribution ×',
+		'Showing: Heart rate against power ×'
+	]);
+	const chart = page.getByRole('slider', { name: /Activity timeline/ });
+	await chart.focus();
+	await chart.press('Home');
+	const readout = page.getByRole('region', { name: 'Through the activity' });
+	await expect(readout).toContainText('Power 300 W');
+	await expect(readout).not.toContainText('Heart rate');
+
+	const histogram = page.getByRole('region', { name: 'Power distribution' });
+	await expect(histogram).toContainText('Most time at 200-225 W: 20:00 of 21:00 with power.');
+	await expect(histogram.locator('tbody tr')).toHaveCount(5);
+	await expect(histogram.locator('tbody tr').nth(1)).toContainText('0:00');
+	await histogram.getByRole('button', { name: 'Time' }).click();
+	await expect(histogram.locator('tbody tr').first()).toContainText('95%');
+
+	const heart = page.getByRole('region', { name: 'Heart rate against power' });
+	await expect(heart).toContainText(
+		'At the same power, heart rate averaged 10 bpm higher in the second half than in the first.'
+	);
+	const row = heart.locator('tbody tr').filter({ hasText: '200-225 W' });
+	await expect(row.getByRole('cell')).toHaveText(['140 bpm', '150 bpm', '+10 bpm']);
+	const sprint = heart.locator('tbody tr').filter({ hasText: '300-325 W' });
+	await expect(sprint.getByRole('cell')).toHaveText(['160 bpm', '--', '--']);
+
+	// Removing a chip undoes that choice; nothing is remembered for the next visit.
+	await chips.getByRole('button', { name: 'Showing: Power distribution ×' }).click();
+	await expect(histogram).toHaveCount(0);
+	await chips.getByRole('button', { name: 'Hidden: Heart rate ×' }).click();
+	await chart.press('Home');
+	await expect(readout).toContainText('Heart rate 160 bpm');
+	await page.getByRole('button', { name: 'Customize (1)' }).click();
+	await page.keyboard.press('Escape');
+	await expect(drawer).toBeHidden();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Customize', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Heart rate against power' })).toHaveCount(0);
+});

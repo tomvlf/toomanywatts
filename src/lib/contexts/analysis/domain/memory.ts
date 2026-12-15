@@ -5,6 +5,7 @@ import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import { lapStats } from './activity-streams/laps';
 import { rangeSummary, splits, timeline } from './activity-streams/timeline';
+import { distribution } from './activity-streams/distribution';
 import { measuredSummary } from './activity-streams/measured';
 import type {
 	ActivityStreamsInput,
@@ -24,7 +25,9 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 
 	/** Snapshot fixtures on entry so later test edits cannot mutate the simulated database. */
 	constructor(recordings: readonly Recording[] = []) {
-		this.recordings = new Map(recordings.map((recording) => [recording.id, structuredClone(recording)]));
+		this.recordings = new Map(
+			recordings.map((recording) => [recording.id, structuredClone(recording)])
+		);
 	}
 
 	/** Match IndexedDB's detached reads and missing-key behavior for review queries. */
@@ -172,7 +175,9 @@ export function memoryRecordingAnalysisWriter(
 }
 
 /** Samples of the in-memory recordings, as the separate IndexedDB store returns them. */
-export function memoryRecordingSamples(recordings: MemoryRecordingRepository): RecordingSamplesReader {
+export function memoryRecordingSamples(
+	recordings: MemoryRecordingRepository
+): RecordingSamplesReader {
 	return {
 		async get(recordingId) {
 			return ok(recordings.samplesOf(recordingId) ?? null);
@@ -207,6 +212,10 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 		async range(input, from, to) {
 			inputs.push(input);
 			return ok(rangeSummary(input.samples, input.targets, from, to));
+		},
+		async distribution(input, budget) {
+			inputs.push(input);
+			return ok(distribution(input.samples, budget));
 		}
 	};
 }

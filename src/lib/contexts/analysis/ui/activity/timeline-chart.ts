@@ -92,3 +92,8 @@ export function withChannel(
 		channels: [...line.channels.filter((c) => c !== channel), channel]
 	};
 }
+
+/** The timeline without the channels the athlete hid in the customize drawer. */
+export function withoutChannels(line: Timeline, hidden: ReadonlySet<TimelineChannel>): Timeline {
+	return hidden.size ? { ...line, channels: line.channels.filter((c) => !hidden.has(c)) } : line;
+}

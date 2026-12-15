@@ -4,6 +4,7 @@ import { ok } from '$lib/shared-kernel/types';
 import type { LapStats } from './activity-streams/laps';
 import type { RangeSummary, Split, Timeline } from './activity-streams/timeline';
 import type { MeasuredSummary } from './activity-streams/measured';
+import type { Distribution } from './activity-streams/distribution';
 import type {
 	Observation,
 	Recording,
@@ -44,9 +45,7 @@ export function memoryHeatmapRepository(): HeatmapRepository & {
 	return {
 		async get(selection, inputHash) {
 			return ok(
-				stored.find(
-					(row) => slot(row) === slot(selection) && row.inputHash === inputHash
-				) ?? null
+				stored.find((row) => slot(row) === slot(selection) && row.inputHash === inputHash) ?? null
 			);
 		},
 		async save(entry) {
@@ -217,4 +216,6 @@ export interface ActivityStreamsPort {
 	measured(input: ActivityStreamsInput, ftp: number | null): Promise<Result<MeasuredSummary>>;
 	/** Averages and NP between two session-clock seconds the athlete selected. */
 	range(input: ActivityStreamsInput, from: number, to: number): Promise<Result<RangeSummary>>;
+	/** Time in power bins and heart rate against power; null without power readings. */
+	distribution(input: ActivityStreamsInput, budget: number): Promise<Result<Distribution | null>>;
 }

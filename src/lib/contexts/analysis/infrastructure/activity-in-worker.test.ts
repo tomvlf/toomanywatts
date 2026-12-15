@@ -81,7 +81,13 @@ it('loads the samples once per activity and again after the worker restarted', a
 it('answers timeline and splits requests over the same loaded samples', async () => {
 	const posted: ActivityMessage[] = [];
 	const port = activityStreamsInWorker(() => fakeWorker(posted));
-	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	const ride = {
+		...input,
+		samples: [
+			{ ...sample(100), at: 0 },
+			{ ...sample(300), at: 1000 }
+		]
+	};
 	expect(await port.timeline(ride, 600)).toMatchObject({
 		ok: true,
 		value: { series: { power: [100, 300], target: [100, 300] }, laps: [{ step: 0 }, { step: 1 }] }
@@ -95,7 +101,13 @@ it('answers timeline and splits requests over the same loaded samples', async ()
 
 it('answers a measured summary in the worker', async () => {
 	const port = activityStreamsInWorker(() => fakeWorker([]));
-	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	const ride = {
+		...input,
+		samples: [
+			{ ...sample(100), at: 0 },
+			{ ...sample(300), at: 1000 }
+		]
+	};
 	expect(await port.measured(ride, null)).toMatchObject({
 		ok: true,
 		value: { avgPower: 200, maxPower: 300, zones: null }
@@ -104,9 +116,29 @@ it('answers a measured summary in the worker', async () => {
 
 it('summarizes a selected range in the worker', async () => {
 	const port = activityStreamsInWorker(() => fakeWorker([]));
-	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	const ride = {
+		...input,
+		samples: [
+			{ ...sample(100), at: 0 },
+			{ ...sample(300), at: 1000 }
+		]
+	};
 	expect(await port.range(ride, 1, 2)).toMatchObject({
 		ok: true,
 		value: { from: 1, to: 2, stats: { avgPower: 300, avgTarget: 300 } }
 	});
+});
+
+it('bins power and pairs it with heart rate in the worker', async () => {
+	const port = activityStreamsInWorker(() => fakeWorker([]));
+	const ride = {
+		...input,
+		samples: [
+			{ ...sample(100), at: 0 },
+			{ ...sample(300), at: 1000 }
+		]
+	};
+	const result = await port.distribution(ride, 600);
+	expect(result).toMatchObject({ ok: true, value: { width: 25 } });
+	expect(result.ok && result.value?.bins.filter((bin) => bin.seconds)).toHaveLength(2);
 });
