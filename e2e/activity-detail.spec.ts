@@ -149,11 +149,21 @@ test('a ride that followed a workout lists each step with its measured averages'
 		],
 		'analysis.recordings': [
 			{ id: 'workout-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 3 },
-			{ id: 'older-ride', sport: 'ride', recordedAt: at('2026-12-01'), durationMinutes: 3 }
+			{ id: 'older-ride', sport: 'ride', recordedAt: at('2026-12-01'), durationMinutes: 3 },
+			{
+				id: 'middle-ride',
+				sport: 'ride',
+				recordedAt: at('2026-12-05'),
+				durationMinutes: 3
+			}
 		],
 		'analysis.samples': [
 			{ id: 'workout-ride', samples },
-			{ id: 'older-ride', samples }
+			{ id: 'older-ride', samples },
+			{
+				id: 'middle-ride',
+				samples: samples.map((sample, i) => ({ ...sample, power: i < 120 ? 190 : null }))
+			}
 		],
 		'riding.sessions': [
 			{
@@ -169,6 +179,13 @@ test('a ride that followed a workout lists each step with its measured averages'
 				mode: 'indoor',
 				sport: 'ride',
 				workout: { ...workout, targetWatts: targets }
+			},
+			{
+				id: 'session-middle',
+				recordingId: 'middle-ride',
+				mode: 'indoor',
+				sport: 'ride',
+				workout: { ...workout, targetWatts: targets, steps }
 			}
 		]
 	});
@@ -186,6 +203,22 @@ test('a ride that followed a workout lists each step with its measured averages'
 	// The cool-down measured no power: its average is missing, not zero.
 	await expect(rows.nth(2)).toContainText('Unfinished');
 	await expect(rows.nth(2).getByRole('cell').nth(2)).toHaveText('--');
+	// Each step beside the same step of the newest earlier ride, which kept its steps.
+	await expect(section.getByRole('columnheader', { name: 'Last time' })).toBeVisible();
+	await expect(rows.nth(1).getByRole('cell').nth(3)).toHaveText('190 W');
+	await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('--');
+	await expect(section.getByRole('link', { name: '5 Dec 2026' })).toHaveAttribute(
+		'href',
+		/\/activity\/middle-ride$/
+	);
+	const earlier = page.getByRole('region', { name: 'Same workout before' });
+	await expect(earlier).toContainText('2 earlier rides of this workout saved on this device.');
+	const earlierRows = earlier.locator('tbody tr');
+	await expect(earlierRows).toHaveCount(3);
+	await expect(earlierRows.nth(0)).toContainText('This ride');
+	await expect(earlierRows.nth(1)).toContainText('Sat, 5 Dec 2026, 18:00');
+	await expect(earlierRows.nth(1)).toContainText('3:00');
+	await expect(earlierRows.nth(2).getByRole('cell').nth(1)).toHaveText('--');
 	// Sorting by power puts the highest first and keeps the missing value last.
 	await section.getByRole('button', { name: 'Power' }).click();
 	await expect(rows.first()).toContainText('210 W');
@@ -200,7 +233,9 @@ test('a ride that followed a workout lists each step with its measured averages'
 		'0:00 · Lap 1 · Power 100 W · Target 100 W · Heart rate 120 bpm · Cadence 90 rpm'
 	);
 	await chart.press('End');
-	await expect(readout).toContainText('2:59 · Lap 3 · Power -- · Target 100 W · Heart rate 160 bpm');
+	await expect(readout).toContainText(
+		'2:59 · Lap 3 · Power -- · Target 100 W · Heart rate 160 bpm'
+	);
 	await expect(page.getByRole('region', { name: 'Splits' })).toHaveCount(0);
 
 	// A ride saved before steps were kept still lists its laps, with averages as --.
@@ -209,6 +244,11 @@ test('a ride that followed a workout lists each step with its measured averages'
 	await expect(older).toContainText('saved before the app kept which step each second belonged to');
 	await expect(older.locator('tbody tr')).toHaveCount(3);
 	await expect(older.locator('tbody tr').nth(1).getByRole('cell').nth(2)).toHaveText('--');
+	// The first ride of a workout has nothing earlier to compare with.
+	await expect(older.getByRole('columnheader', { name: 'Last time' })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Same workout before' })).toContainText(
+		'This is the first ride of this workout saved on this device.'
+	);
 });
 
 test('a free ride draws its timeline and lists splits, skipping a pause', async ({ page }) => {

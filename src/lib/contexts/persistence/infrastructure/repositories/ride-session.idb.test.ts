@@ -110,4 +110,10 @@ it('finds the session of a recording through its index, null for none', async ()
 	);
 	expect(await reader.forRecording('r2')).toMatchObject({ ok: true, value: { id: 's2' } });
 	expect(await reader.forRecording('imported')).toEqual(ok(null));
+	expect((await repository.save({ id: 's3', recordingId: 'r3', mode: 'indoor', workout })).ok).toBe(
+		true
+	);
+	const rides = await reader.withWorkout('library:x');
+	expect(rides.ok && rides.value.map((row) => row.recordingId).sort()).toEqual(['r1', 'r3']);
+	expect(await reader.withWorkout('library:none')).toEqual(ok([]));
 });

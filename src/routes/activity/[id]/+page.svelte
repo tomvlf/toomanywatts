@@ -8,6 +8,7 @@
 	import { readSavedPowerEfforts } from '$lib/contexts/analysis/application/queries/saved-power-efforts';
 	import {
 		CURVE_WINDOW_DAYS,
+		EARLIER_RIDES,
 		type ActivityNeighbour
 	} from '$lib/contexts/analysis/application/queries/activity-detail';
 	import CurveComparison from '$lib/contexts/analysis/ui/activity/CurveComparison.svelte';
@@ -21,6 +22,8 @@
 	import ActivityExplorer from './ActivityExplorer.svelte';
 	import MeasuredStats from '$lib/contexts/analysis/ui/activity/MeasuredStats.svelte';
 	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
+	import EarlierRides from '$lib/contexts/analysis/ui/activity/EarlierRides.svelte';
+	import { formatDay } from '$lib/contexts/analysis/ui/activity/when';
 	import type {
 		ActivityStreams,
 		LapStats,
@@ -29,7 +32,7 @@
 		Timeline
 	} from '$lib/contexts/analysis/application/queries/activity-streams';
 	import { ok, type Result } from '$lib/shared-kernel/types';
-	import type { RideWorkout } from '$lib/activity';
+	import type { EarlierWorkoutRides, RideWorkout } from '$lib/activity';
 
 	type Streams = Readonly<{
 		/** The workout the ride followed, if any. */
@@ -45,6 +48,8 @@
 		measured: Result<MeasuredSummary> | null;
 		/** The opened samples, for later requests such as a selected span. */
 		streams: ActivityStreams | null;
+		/** Earlier rides of the same workout; null when the ride followed none. */
+		earlier: Result<EarlierWorkoutRides> | null;
 	}>;
 	/**
 	 * Everything the page draws from the samples, opened once per activity. Riding supplies
@@ -52,7 +57,7 @@
 	 * ride adapter loads lazily, so the page never pulls in cockpit code up front.
 	 */
 	async function loadStreams(recordingId: string, ftp: number | null): Promise<Result<Streams>> {
-		const { readRideWorkout } = await import('$lib/activity');
+		const { readRideWorkout, readEarlierWorkoutRides } = await import('$lib/activity');
 		const found = await readRideWorkout(recordingId);
 		if (!found.ok) return found;
 		const workout = found.value;
@@ -63,9 +68,13 @@
 			recordingId,
 			record && { targetWatts: record.targetWatts, ...(record.steps && { steps: record.steps }) }
 		);
+		// Read after this ride's own samples: its worker requests then reload this ride.
+		const earlier = () =>
+			workout ? readEarlierWorkoutRides(recordingId, workout.record.workoutId) : null;
 		if (!opened.ok) {
 			const failed = { ok: false as const, error: opened.error };
 			return ok({
+				earlier: await earlier(),
 				workout,
 				lapStats: null,
 				lapError: opened.error,
@@ -88,7 +97,16 @@
 			if (laps.ok) lapStats = laps.value;
 			else lapError = laps.error;
 		}
-		return ok({ workout, lapStats, lapError, timeline, splits, measured, streams });
+		return ok({
+			workout,
+			lapStats,
+			lapError,
+			timeline,
+			splits,
+			measured,
+			streams,
+			earlier: await earlier()
+		});
 	}
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
@@ -163,8 +181,9 @@
 						<PowerBandsTable bands={detail.powerBands} {ftp} analyzed={!!record.analysis} />
 					{/if}
 				{:else}
-					{@const { workout, lapStats, lapError, timeline, splits, measured, streams } =
+					{@const { workout, lapStats, lapError, timeline, splits, measured, streams, earlier } =
 						loaded.value}
+					{@const previous = earlier?.ok ? earlier.value.previous : null}
 					{#if timeline?.ok && timeline.value.x.length && streams}
 						<ActivityExplorer line={timeline.value} {streams} trackId={record.trackId} {watts} />
 					{:else if timeline && !timeline.ok}
@@ -185,8 +204,18 @@
 							ftp={workout.record.ftp}
 							stats={lapError ? (workout.record.laps.map(() => null) as null[]) : lapStats}
 							problem={workout.problem}
+							previous={previous && { ...previous, when: formatDay(previous.recordedAt) }}
 						/>
 						{#if lapError}<p role="alert">Couldn’t compute the step averages: {lapError}</p>{/if}
+						{#if earlier?.ok}
+							<EarlierRides
+								rides={earlier.value.rides}
+								current={{ activeSeconds: detail.activeSeconds, tss: record.tss ?? null }}
+								limit={EARLIER_RIDES}
+							/>
+						{:else if earlier}
+							<p role="alert">Couldn’t read the earlier rides of this workout: {earlier.error}</p>
+						{/if}
 					{:else if splits?.ok && splits.value.rows.length}
 						<SplitsTable length={splits.value.length} rows={splits.value.rows} />
 					{:else if splits && !splits.ok}

@@ -168,6 +168,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - The activity detail compares the power curve with the best of the same sport's earlier
   activities in the 42 days before (`curveComparison`), simulated ones excluded; an undated
   activity, or a duration nothing earlier recorded, has no best.
+- `earlierRides` keeps, of the rides riding found for the same workout, the five newest
+  recorded before this one, real with real and simulated with simulated, from stored
+  summaries. The page adds a "Last time" column to the laps table: the same step's average
+  power on the newest earlier ride (nth lap of a step matches its nth lap there), computed
+  in the activity worker from that ride's samples; a ride without per-step samples shows `--`.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

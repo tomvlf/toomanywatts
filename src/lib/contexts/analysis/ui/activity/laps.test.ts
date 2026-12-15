@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { lapRows, lapsTakeaway, targetLabel } from './laps';
+import { lapRows, lapsTakeaway, previousPower, targetLabel } from './laps';
 import type { RunStep, RunTarget, WorkoutLap } from '../../../riding/application/dto';
 
 const target = (watts: number | null, percent: number | null = null): RunTarget => ({
@@ -77,4 +77,22 @@ it('summarizes completion and time-weighted work compliance', () => {
 		'2 of 3 steps completed, 1 skipped. Work steps averaged 98% of their targets.'
 	);
 	expect(lapsTakeaway([lap(0, 300)], null, steps)).toBe('1 of 1 step completed.');
+});
+
+it('matches each lap with the same step of the earlier ride, repeats in order', () => {
+	const now = [lap(0, 300), lap(1, 60), lap(1, 60), lap(2, 300)];
+	const before = {
+		laps: [lap(0, 300), lap(1, 60), lap(1, 60)],
+		stats: [stats(300, 120.4, 125), stats(60, 300, 300), null]
+	};
+	expect(previousPower(now, before)).toEqual([120, 300, null, null]);
+	// An earlier ride saved before per-sample steps were kept has nothing to compare.
+	expect(previousPower(now, { laps: before.laps, stats: null })).toEqual([null, null, null, null]);
+	expect(previousPower(now, null)).toEqual([null, null, null, null]);
+	expect(lapRows(now, steps, null, null, before).map((row) => row.before)).toEqual([
+		120,
+		300,
+		null,
+		null
+	]);
 });

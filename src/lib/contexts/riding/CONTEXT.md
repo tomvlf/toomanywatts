@@ -39,6 +39,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   or a ride without a workout. The activity page joins it with the workout's prescribed steps
   (resolved with the FTP the ride used) and hands the aligned targets and steps to Analysis,
   which computes the per-lap averages; Riding never reads samples.
+- `readWorkoutRides` lists every stored ride of a workout through the `workoutId` index on
+  `riding.sessions` (key path `workout.workoutId`, `riding-003`); sessions without a workout
+  stay out of the index. Riding keeps no recording dates: Analysis decides which came earlier.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout ReadSessionWorkout
 - Ports: ClockPort RideSessionReader

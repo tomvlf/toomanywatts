@@ -12,19 +12,22 @@ import type { Recording } from '../../domain/model';
 import {
 	calculationNotes,
 	curveComparison,
+	earlierRides,
 	neighbours,
 	powerBands,
 	type ActivityNeighbour,
 	type CalculationNotes,
 	type CurveRow,
+	type EarlierRide,
 	type PowerBands
 } from '../../domain/activity-detail';
 
-export { CURVE_WINDOW_DAYS } from '../../domain/activity-detail';
+export { CURVE_WINDOW_DAYS, EARLIER_RIDES } from '../../domain/activity-detail';
 export type {
 	ActivityNeighbour,
 	CalculationNotes,
 	CurveRow,
+	EarlierRide,
 	PowerBand,
 	PowerBands,
 	UsedThreshold
@@ -91,4 +94,21 @@ export const readActivityDetail =
 			...neighbours(all, recording.id),
 			curve: curveComparison(all, recording)
 		});
+	};
+
+/**
+ * Earlier rides of the same workout as this activity. The page passes the candidates riding
+ * found; analysis keeps only those recorded before this one, from stored summaries.
+ */
+export const readEarlierRides =
+	(recordings: RecordingRepository) =>
+	async (id: ID, candidates: readonly ID[]): Promise<Result<EarlierRide[]>> => {
+		try {
+			const recording = await recordings.get(id);
+			if (!recording) return err('Activity not found.');
+			if (!candidates.length) return ok([]);
+			return ok(earlierRides(await recordings.list(), recording, candidates));
+		} catch (error) {
+			return err(`Cannot read the earlier rides: ${String(error)}`);
+		}
 	};

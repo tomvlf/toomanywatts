@@ -30,7 +30,12 @@ import {
 	rideSessionReader,
 	rideSessionRepository
 } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
-import { readSessionWorkout } from './contexts/riding/application/queries/session-workout';
+import {
+	readSessionWorkout,
+	readWorkoutRides
+} from './contexts/riding/application/queries/session-workout';
+import type { EarlierRide } from './contexts/analysis/application/queries/activity-detail';
+import type { LapStats } from './contexts/analysis/application/queries/activity-streams';
 import type { RunStep } from './contexts/riding/application/dto';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
@@ -417,4 +422,64 @@ export async function readRideWorkout(recordingId: string): Promise<Result<RideW
 	const name = described.ok ? described.value.name : null;
 	const problem = !plan.ok ? plan.error : !described.ok ? described.error : null;
 	return ok({ record, name, steps: plan.ok ? plan.value.steps : null, problem });
+}
+
+/** Earlier rides of the workout a ride followed, and the newest one's step averages. */
+export type EarlierWorkoutRides = Readonly<{
+	/** Newest first, at most a handful. */
+	rides: EarlierRide[];
+	/** The newest earlier ride's laps; null when there is none. */
+	previous: Readonly<{
+		id: string;
+		recordedAt: number;
+		laps: WorkoutRecord['laps'];
+		/** Null when that ride was saved before per-sample steps were kept, or on `error`. */
+		stats: (LapStats | null)[] | null;
+		error: string | null;
+	}> | null;
+}>;
+
+/**
+ * Find the earlier rides of a workout: riding knows which rides ran it, analysis which of
+ * them came before this one. The newest one's samples are read once more for its step
+ * averages; the worker then reloads this ride on its next request.
+ */
+export async function readEarlierWorkoutRides(
+	recordingId: string,
+	workoutId: string
+): Promise<Result<EarlierWorkoutRides>> {
+	try {
+		const found = await readWorkoutRides(rideSessionReader())(workoutId);
+		if (!found.ok) return found;
+		const app = await application();
+		const rides = await app.earlierRides(
+			recordingId,
+			found.value.map((ride) => ride.recordingId)
+		);
+		if (!rides.ok) return rides;
+		const newest = rides.value[0];
+		const record = newest && found.value.find((ride) => ride.recordingId === newest.id)?.workout;
+		if (!newest || !record) return ok({ rides: rides.value, previous: null });
+		let stats: (LapStats | null)[] | null = null;
+		let error: string | null = null;
+		if (record.steps) {
+			const opened = await app.openActivityStreams(newest.id, {
+				targetWatts: record.targetWatts,
+				steps: record.steps
+			});
+			const laps = !opened.ok
+				? opened
+				: opened.value
+					? await opened.value.laps(record.laps.map((lap) => lap.index))
+					: err('That ride has no stored samples.');
+			if (laps.ok) stats = laps.value;
+			else error = laps.error;
+		}
+		return ok({
+			rides: rides.value,
+			previous: { id: newest.id, recordedAt: newest.recordedAt, laps: record.laps, stats, error }
+		});
+	} catch (error) {
+		return err(`Cannot read the earlier rides of this workout: ${String(error)}`);
+	}
 }
