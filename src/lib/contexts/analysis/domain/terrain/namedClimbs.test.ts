@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import type { LatLng } from '$lib/shared-kernel/value-objects';
+import type { TerrainPoint } from './climbs';
+import { pointToSegmentMetres } from './geo';
+import { indexSpanLegs, matchNamedClimbs, type NamedClimbGeometry } from './namedClimbs';
+
+const M_PER_DEGREE = (Math.PI * 6_371_000) / 180;
+
+/** A point `north` and `east` metres from the origin at latitude `lat0`. */
+function at(north: number, east: number, lat0 = 0): LatLng {
+	return {
+		lat: lat0 + north / M_PER_DEGREE,
+		lng: east / (M_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180))
+	};
+}
+
+type Waypoint = readonly [north: number, east: number];
+
+/**
+ * Fixes every `spacingM` along straight lines between waypoints (in metres), with the
+ * altitude given by `elevation` at each fix's own position.
+ */
+function walk(
+	waypoints: readonly Waypoint[],
+	options: {
+		spacingM?: number;
+		lat0?: number;
+		elevation?: (north: number, east: number) => number | null;
+	} = {}
+): TerrainPoint[] {
+	const { spacingM = 10, lat0 = 0, elevation = (north) => climbAltitude(north) } = options;
+	const fixes: TerrainPoint[] = [];
+	for (let w = 1; w < waypoints.length; w++) {
+		const [n0, e0] = waypoints[w - 1];
+		const [n1, e1] = waypoints[w];
+		const length = Math.hypot(n1 - n0, e1 - e0);
+		const steps = Math.max(1, Math.round(length / spacingM));
+		for (let s = w === 1 ? 0 : 1; s <= steps; s++) {
+			const north = n0 + ((n1 - n0) * s) / steps;
+			const east = e0 + ((e1 - e0) * s) / steps;
+			fixes.push({ ...at(north, east, lat0), elevation: elevation(north, east) });
+		}
+	}
+	return fixes;
+}
+
+/** The climb road: due north from 0 m to 1000 m at 8%, flat before and after. */
+const climbAltitude = (north: number) => 100 + 0.08 * Math.min(Math.max(north, 0), 1000);
+
+/** The named climb on that road: a checkpoint every 100 m, foot at 0 m, top at 1000 m. */
+function road(options: { id?: string; lat0?: number; spacing?: number } = {}): NamedClimbGeometry {
+	const { id = 'muur', lat0 = 0, spacing = 100 } = options;
+	const checkpoints: LatLng[] = [];
+	for (let north = 0; north <= 1000; north += spacing) checkpoints.push(at(north, 0, lat0));
+	return { id, checkpoints, lengthM: 1000 };
+}
+
+const upTheClimb: Waypoint[] = [
+	[-500, 0],
+	[1500, 0]
+];
+
+describe('matchNamedClimbs', () => {
+	it('matches a ride from foot to top with its distance, rise and coverage', () => {
+		const attempts = matchNamedClimbs(walk(upTheClimb), [road()]);
+		expect(attempts).toHaveLength(1);
+		const [attempt] = attempts;
+		expect(attempt.namedClimbId).toBe('muur');
+		// Fix 50 is the foot (500 m in at 10 m spacing), fix 150 the top.
+		expect(attempt.startIdx).toBe(50);
+		expect(attempt.endIdx).toBe(150);
+		expect(attempt.distanceM).toBeCloseTo(1000, 0);
+		expect(attempt.riseM).toBeCloseTo(80, 6);
+		expect(attempt.coverage).toBe(1);
+	});
+
+	it('never counts a descent', () => {
+		expect(matchNamedClimbs(walk([...upTheClimb].reverse()), [road()])).toEqual([]);
+	});
+
+	it('accepts drift on the same road and rejects a parallel road beyond the radius', () => {
+		const offset = (east: number): Waypoint[] => upTheClimb.map(([north]) => [north, east]);
+		expect(matchNamedClimbs(walk(offset(30)), [road()])).toHaveLength(1);
+		expect(matchNamedClimbs(walk(offset(80)), [road()])).toEqual([]);
+	});
+
+	it('measures north-south offsets in full at 51°N', () => {
+		// The climb runs east here, so a parallel road lies north of it.
+		const eastward = (lat0: number): NamedClimbGeometry => ({
+			id: 'east',
+			checkpoints: Array.from({ length: 11 }, (_, i) => at(0, i * 100, lat0)),
+			lengthM: 1000
+		});
+		const ride = (north: number) =>
+			walk(
+				[
+					[north, -500],
+					[north, 1500]
+				],
+				{ lat0: 51, elevation: () => null }
+			);
+		expect(matchNamedClimbs(ride(40), [eastward(51)])).toHaveLength(1);
+		expect(matchNamedClimbs(ride(70), [eastward(51)])).toEqual([]);
+	});
+
+	it('rejects a ride that turns off before the top or joins after the foot', () => {
+		const turnsOff: Waypoint[] = [
+			[-500, 0],
+			[600, 0],
+			[600, 1000]
+		];
+		expect(matchNamedClimbs(walk(turnsOff), [road()])).toEqual([]);
+		const joinsLate: Waypoint[] = [
+			[200, -1000],
+			[200, 0],
+			[1500, 0]
+		];
+		expect(matchNamedClimbs(walk(joinsLate), [road()])).toEqual([]);
+	});
+
+	it('allows a short detour but not one past the length bound', () => {
+		const detour = (metres: number): Waypoint[] => [
+			[-500, 0],
+			[500, 0],
+			[500, metres],
+			[500, 0],
+			[1500, 0]
+		];
+		expect(matchNamedClimbs(walk(detour(100)), [road()])).toHaveLength(1);
+		// 1000 m of road plus 600 m out and back is beyond 1.25 × 1000 m + 2 × 50 m.
+		expect(matchNamedClimbs(walk(detour(300)), [road()])).toEqual([]);
+	});
+
+	it('does not bridge a GPS gap inside the climb', () => {
+		const fixes: (TerrainPoint | null)[] = walk(upTheClimb);
+		fixes.splice(100, 0, null);
+		expect(matchNamedClimbs(fixes, [road()])).toEqual([]);
+	});
+
+	it('counts every repeat of a climb in one ride', () => {
+		const repeats: Waypoint[] = [
+			[-200, 0],
+			[1100, 0],
+			[-200, 0],
+			[1100, 0],
+			[-200, 0],
+			[1100, 0]
+		];
+		const attempts = matchNamedClimbs(walk(repeats), [road()]);
+		expect(attempts).toHaveLength(3);
+		expect(attempts.map((attempt) => attempt.startIdx)).toEqual([20, 280, 540]);
+		for (const attempt of attempts) expect(attempt.distanceM).toBeCloseTo(1000, 0);
+	});
+
+	it('starts at the last foot pass when the rider rolled back and set off again', () => {
+		const restart: Waypoint[] = [
+			[-500, 0],
+			[40, 0],
+			[-200, 0],
+			[1500, 0]
+		];
+		const attempts = matchNamedClimbs(walk(restart), [road()]);
+		expect(attempts).toHaveLength(1);
+		// 540 m up to 40 m, 240 m back down to -200 m, 200 m up to the foot: fix 98.
+		expect(attempts[0].startIdx).toBe(98);
+		expect(attempts[0].distanceM).toBeCloseTo(1000, 0);
+	});
+
+	it('still matches without altitude and leaves the rise unknown', () => {
+		const attempts = matchNamedClimbs(walk(upTheClimb, { elevation: () => null }), [road()]);
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].riseM).toBeNull();
+	});
+
+	it('tolerates a few missed intermediate checkpoints, never a missed foot or top', () => {
+		// A 100 m bypass 80 m east of the road skips the checkpoint at 500 m.
+		const bypass: Waypoint[] = [
+			[-500, 0],
+			[440, 0],
+			[460, 80],
+			[540, 80],
+			[560, 0],
+			[1500, 0]
+		];
+		// 9 intermediate checkpoints: the default 10% allows none, 20% allows one.
+		expect(matchNamedClimbs(walk(bypass), [road()])).toEqual([]);
+		const attempts = matchNamedClimbs(walk(bypass), [road()], { maxMissedShare: 0.2 });
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].coverage).toBeCloseTo(10 / 11, 9);
+		const noTop: Waypoint[] = [
+			[-500, 0],
+			[940, 0],
+			[960, 80],
+			[1500, 80]
+		];
+		expect(matchNamedClimbs(walk(noTop), [road()], { maxMissedShare: 1 })).toEqual([]);
+	});
+
+	it('matches a two-checkpoint climb from sparse fixes', () => {
+		const footAndTop: NamedClimbGeometry = {
+			id: 'short',
+			checkpoints: [at(0, 0), at(360, 0)],
+			lengthM: 360
+		};
+		const attempts = matchNamedClimbs(walk(upTheClimb, { spacingM: 40 }), [footAndTop]);
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].distanceM).toBeCloseTo(360, 0);
+	});
+
+	it('reports several climbs in ride order and skips unusable geometry', () => {
+		const lower: NamedClimbGeometry = {
+			id: 'lower',
+			checkpoints: [at(-400, 0), at(-100, 0)],
+			lengthM: 300
+		};
+		const broken: NamedClimbGeometry[] = [
+			{ id: 'one-point', checkpoints: [at(0, 0)], lengthM: 1000 },
+			{ id: 'no-length', checkpoints: [at(0, 0), at(1000, 0)], lengthM: 0 }
+		];
+		const attempts = matchNamedClimbs(walk(upTheClimb), [road(), ...broken, lower]);
+		expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual(['lower', 'muur']);
+	});
+
+	it('ignores climbs far from the ride', () => {
+		const elsewhere: NamedClimbGeometry = {
+			id: 'ventoux',
+			checkpoints: [
+				{ lat: 44.1, lng: 5.2 },
+				{ lat: 44.17, lng: 5.28 }
+			],
+			lengthM: 21_000
+		};
+		expect(matchNamedClimbs(walk(upTheClimb), [elsewhere])).toEqual([]);
+		expect(matchNamedClimbs([], [road()])).toEqual([]);
+		expect(matchNamedClimbs(walk(upTheClimb), [])).toEqual([]);
+	});
+});
+
+describe('indexSpanLegs', () => {
+	it('finds exactly the legs a scan of every leg finds', () => {
+		// A deterministic wiggly ride with uneven spacing and a long jump in the middle.
+		let seed = 7;
+		const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+		const fixes: TerrainPoint[] = [];
+		let north = 0;
+		let east = 0;
+		for (let i = 0; i < 2000; i++) {
+			const step = i === 1000 ? 3000 : 2 + random() * 40;
+			const heading = random() * Math.PI * 2;
+			north += Math.cos(heading) * step;
+			east += Math.sin(heading) * step;
+			fixes.push({ ...at(north, east, 50.8), elevation: null });
+		}
+		const span = { start: 0, end: fixes.length - 1 };
+		for (const reach of [30, 50, 120]) {
+			const legs = indexSpanLegs(fixes, span, reach);
+			for (let q = 0; q < 300; q++) {
+				const probe = fixes[Math.floor(random() * fixes.length)];
+				const point = at(
+					(probe.lat - 50.8) * M_PER_DEGREE + (random() - 0.5) * 300,
+					probe.lng * M_PER_DEGREE * Math.cos((50.8 * Math.PI) / 180) + (random() - 0.5) * 300,
+					50.8
+				);
+				const expected: number[] = [];
+				for (let j = 1; j < fixes.length; j++)
+					if (pointToSegmentMetres(point, fixes[j - 1], fixes[j]) <= reach) expected.push(j);
+				expect(legs.within(point).map(({ leg }) => leg)).toEqual(expected);
+			}
+		}
+	});
+});

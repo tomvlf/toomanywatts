@@ -54,6 +54,8 @@
 | Climb difficulty index: net rise squared over ten times the length in metres                                                     | analysis      | FIETS                     |
 | Direction-free geometric identification of a segment, by point-to-path distance and covered overlap                             | analysis      | Segment match             |
 | One ride's measured duration and sensor aggregates for a recurring climb                                                          | analysis      | Climb attempt             |
+| Climb with a published name and direction, foot to top, as ordered checkpoints (catalog side or athlete-named); not a KnownClimb  | analysis      | Named climb               |
+| One ride's pass over a named climb: every checkpoint in order inside one span, within the length bounds; descents never count     | analysis      | Named climb attempt       |
 | Vertical metres climbed per hour of an attempt                                                                                     | analysis      | VAM                       |
 | Aggregation cell of GPS fixes at a chosen latitude-degree grid resolution, with fix count and mean measured speed                | analysis      | Heat cell                 |
 | Athlete's 0-10 (CR-10) rating of a whole saved session                                                                          | analysis      | Session RPE               |
