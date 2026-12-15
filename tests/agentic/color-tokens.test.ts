@@ -24,7 +24,8 @@ const sources = (path: string): string[] =>
 	statSync(path).isDirectory()
 		? readdirSync(path).flatMap((name) => sources(join(path, name)))
 		: /\.(svelte|ts)$/.test(path) && !path.includes('.test.')
-			? [path]
+			? // POSIX separators, so the data-scale paths above also match on Windows.
+				[path.replaceAll('\\', '/')]
 			: [];
 
 const withoutComments = (line: string) => line.replace(/\/\*.*?\*\/|\/\/.*$/g, '');
@@ -35,7 +36,7 @@ it('keeps every app-shell color in the base.css token block', () => {
 	expect(tokens, 'token block').not.toBe('');
 	const outside = css
 		.replace(tokens, '')
-		.split('\n')
+		.split(/\r?\n/)
 		.filter((line) => literal.test(withoutComments(line)));
 	expect(outside).toEqual([]);
 });
@@ -43,7 +44,7 @@ it('keeps every app-shell color in the base.css token block', () => {
 it('takes every UI color from the tokens, except for data scales', () => {
 	const offenders = uiRoots.flatMap(sources).flatMap((file) =>
 		readFileSync(file, 'utf8')
-			.split('\n')
+			.split(/\r?\n/)
 			.map((line, index) => ({ line: withoutComments(line), index }))
 			.filter(({ line }) => literal.test(line) && !dataScales[file]?.test(line))
 			.map(({ index }) => `${file}:${index + 1}`)
