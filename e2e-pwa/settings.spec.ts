@@ -17,7 +17,7 @@ test('Settings reloads offline with every section and reports the app as offline
 	await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 	await expect(
 		page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link')
-	).toHaveCount(7);
+	).toHaveCount(8);
 	await expect(page.getByRole('region', { name: 'Danger zone', exact: true })).toBeVisible();
 	await expect(app).toContainText(/Works offline\s*Ready/);
 	// Local controls still answer offline; nothing here waits on a server.
