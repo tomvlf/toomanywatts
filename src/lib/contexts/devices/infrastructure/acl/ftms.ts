@@ -42,7 +42,8 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 		// Average power and the energy block precede heart rate, even when not displayed.
 		if (has(7)) read.skip(2);
 		if (has(8)) read.skip(5);
-		const hr = has(9) ? read.u8() : null;
+		// Trainers without a paired strap still set the flag and send 0: unknown, not 0 bpm.
+		const hr = (has(9) ? read.u8() : null) || null;
 		if (has(10)) read.skip(1);
 		const elapsed = has(11) ? read.u16() : null;
 		if (has(12)) read.skip(2);

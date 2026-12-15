@@ -28,6 +28,15 @@ describe('FTMS codec', () => {
 		const decoded = decodeIndoorBikeData(fromHex(trace));
 		expect(decoded.ok && decoded.value).toMatchObject(expected);
 	});
+	it('reports a zero heart rate from a bike without a strap as unknown, not 0 bpm', () => {
+		// Flags 0x0200: instantaneous speed present, heart rate present; speed 10 km/h, HR 0.
+		const decoded = decodeIndoorBikeData(fromHex('00 02 e8 03 00'));
+		expect(decoded.ok && decoded.value).toMatchObject({ speed: 10, hr: null });
+		expect(decodeIndoorBikeData(fromHex('00 02 e8 03 8c'))).toMatchObject({
+			ok: true,
+			value: { hr: 140 }
+		});
+	});
 	it.each(fixtures.truncated)(
 		'rejects the truncated packet %s instead of shifting fields',
 		(trace) => {
