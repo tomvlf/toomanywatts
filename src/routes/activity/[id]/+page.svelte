@@ -15,9 +15,11 @@
 	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
 	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
 	import ActivityTimeline from '$lib/contexts/analysis/ui/activity/ActivityTimeline.svelte';
+	import MeasuredStats from '$lib/contexts/analysis/ui/activity/MeasuredStats.svelte';
 	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
 	import type {
 		LapStats,
+		MeasuredSummary,
 		Split,
 		Timeline
 	} from '$lib/contexts/analysis/application/queries/activity-streams';
@@ -34,13 +36,15 @@
 		timeline: Result<Timeline> | null;
 		/** Only for activities that did not follow a workout. */
 		splits: Result<{ length: number; rows: Split[] }> | null;
+		/** Null without stored samples. */
+		measured: Result<MeasuredSummary> | null;
 	}>;
 	/**
 	 * Everything the page draws from the samples, opened once per activity. Riding supplies
 	 * the workout laps and per-second targets and steps; Analysis computes in its worker. The
 	 * ride adapter loads lazily, so the page never pulls in cockpit code up front.
 	 */
-	async function loadStreams(recordingId: string): Promise<Result<Streams>> {
+	async function loadStreams(recordingId: string, ftp: number | null): Promise<Result<Streams>> {
 		const { readRideWorkout } = await import('$lib/activity');
 		const found = await readRideWorkout(recordingId);
 		if (!found.ok) return found;
@@ -59,12 +63,14 @@
 				lapStats: null,
 				lapError: opened.error,
 				timeline: failed,
-				splits: null
+				splits: null,
+				measured: failed
 			});
 		}
 		const streams = opened.value;
 		const timeline = streams ? await streams.timeline() : null;
 		const splits = streams && !workout ? await streams.splits() : null;
+		const measured = streams ? await streams.measured(ftp) : null;
 		let lapStats: (LapStats | null)[] | null = null;
 		let lapError: string | null = null;
 		if (record?.steps) {
@@ -74,7 +80,7 @@
 			if (laps.ok) lapStats = laps.value;
 			else lapError = laps.error;
 		}
-		return ok({ workout, lapStats, lapError, timeline, splits });
+		return ok({ workout, lapStats, lapError, timeline, splits, measured });
 	}
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
@@ -100,6 +106,8 @@
 		{@const detail = result.value}
 		{@const record = detail.recording}
 		{@const efforts = readSavedPowerEfforts(record)}
+		{@const watts = detail.sport?.unit === 'watts'}
+		{@const ftp = detail.notes?.ftp.value ?? null}
 		<h1>
 			{detail.sport?.label ?? record.sport ?? 'Activity'}{record.recordedAt == null
 				? ''
@@ -138,19 +146,27 @@
 				{/await}
 			{/if}
 			<ActivityStatsStrip {detail} />
-			{#await loadStreams(record.id)}
+			{#await loadStreams(record.id, ftp)}
 				<p role="status">Reading the recorded samples...</p>
 			{:then loaded}
 				{#if !loaded.ok}
 					<p role="alert">{loaded.error}</p>
+					{#if watts}
+						<PowerBandsTable bands={detail.powerBands} {ftp} analyzed={!!record.analysis} />
+					{/if}
 				{:else}
-					{@const { workout, lapStats, lapError, timeline, splits } = loaded.value}
+					{@const { workout, lapStats, lapError, timeline, splits, measured } = loaded.value}
 					{#if timeline?.ok && timeline.value.x.length}
 						<ActivityTimeline line={timeline.value} />
 					{:else if timeline && !timeline.ok}
 						<p role="alert">Couldn’t draw the activity: {timeline.error}</p>
 					{:else}
 						<p>This activity has no stored samples, so there is no chart or split table.</p>
+					{/if}
+					{#if measured?.ok}
+						<MeasuredStats measured={measured.value} {watts} />
+					{:else if measured}
+						<p role="alert">Couldn’t summarize the samples: {measured.error}</p>
 					{/if}
 					{#if workout}
 						<LapsTable
@@ -167,15 +183,16 @@
 					{:else if splits && !splits.ok}
 						<p role="alert">Couldn’t compute the splits: {splits.error}</p>
 					{/if}
+					{#if watts}
+						<!-- Seven zones from the samples when they exist; the four stored bands otherwise. -->
+						<PowerBandsTable
+							bands={(measured?.ok && measured.value.zones) || detail.powerBands}
+							{ftp}
+							analyzed={!!record.analysis}
+						/>
+					{/if}
 				{/if}
 			{/await}
-			{#if detail.sport?.unit === 'watts'}
-				<PowerBandsTable
-					bands={detail.powerBands}
-					ftp={detail.notes?.ftp.value ?? null}
-					analyzed={!!record.analysis}
-				/>
-			{/if}
 			<ActivityMetrics {record} summary={false} />
 			{#if !record.simulated}
 				<SessionEffortRating

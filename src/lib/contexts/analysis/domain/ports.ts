@@ -3,6 +3,7 @@ import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { LapStats } from './activity-streams/laps';
 import type { Split, Timeline } from './activity-streams/timeline';
+import type { MeasuredSummary } from './activity-streams/measured';
 import type {
 	Observation,
 	Recording,
@@ -212,4 +213,6 @@ export interface ActivityStreamsPort {
 	timeline(input: ActivityStreamsInput, budget: number): Promise<Result<Timeline>>;
 	/** Fixed-length windows of the session clock, for activities without workout laps. */
 	splits(input: ActivityStreamsInput, length: number): Promise<Result<Split[]>>;
+	/** Whole-activity averages, peaks, NP and seven power zones of the given FTP. */
+	measured(input: ActivityStreamsInput, ftp: number | null): Promise<Result<MeasuredSummary>>;
 }

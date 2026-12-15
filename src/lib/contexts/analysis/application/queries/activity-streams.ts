@@ -15,6 +15,8 @@ import {
 
 export type { LapStats } from '../../domain/activity-streams/laps';
 export type { Split, Timeline, TimelineChannel } from '../../domain/activity-streams/timeline';
+export type { MeasuredSummary } from '../../domain/activity-streams/measured';
+import type { MeasuredSummary } from '../../domain/activity-streams/measured';
 
 /** The prescription a ride followed, aligned to its samples by index (from Riding's DTO). */
 export type WorkoutAlignment = Readonly<{
@@ -35,6 +37,8 @@ export type ActivityStreams = Readonly<{
 	timeline(budget?: number): Promise<Result<Timeline>>;
 	/** Fixed windows of the session clock, at most 40 rows, with their length in seconds. */
 	splits(): Promise<Result<{ length: number; rows: Split[] }>>;
+	/** Averages, peaks, NP, IF and seven power zones of `ftp` (the one the analysis used). */
+	measured(ftp: number | null): Promise<Result<MeasuredSummary>>;
 }>;
 
 /**
@@ -69,6 +73,7 @@ export const openActivityStreams =
 				const length = splitLength((last - first) / 1000 + 1);
 				const rows = await port.splits(input, length);
 				return rows.ok ? ok({ length, rows: rows.value }) : rows;
-			}
+			},
+			measured: (ftp) => port.measured(input, ftp)
 		});
 	};

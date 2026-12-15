@@ -156,6 +156,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   reading null so pauses and dropouts draw as gaps; workout steps become shaded spans. Splits,
   for activities without a workout: fixed windows of 1, 5, 10, 15, 30 or 60 minutes, the
   shortest giving at most 40 rows, with windows that recorded nothing left out.
+  Measured summary: average and max power, NP (shared kernel), IF and seven Coggan zones
+  of the FTP the analysis used, VI, work, heart rate, cadence and max speed, computed from
+  the samples when the page opens, so nothing new is stored and no re-analysis is needed.
+  Each second counts once, as for the stored zone minutes; without that FTP there are no
+  zones or IF and the page shows the four stored bands.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
