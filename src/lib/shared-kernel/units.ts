@@ -10,3 +10,31 @@ export function formatPace(secondsPerKm: number | null) {
 	const seconds = Math.round(secondsPerKm);
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min/km`;
 }
+
+/** Elapsed time as h:mm:ss, or m:ss under an hour; `--` when nothing was measured. */
+export function formatClock(seconds: number | null | undefined) {
+	if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '--';
+	const total = Math.round(seconds);
+	const h = Math.floor(total / 3600);
+	const m = Math.floor((total % 3600) / 60);
+	const s = String(total % 60).padStart(2, '0');
+	return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/** A duration label for efforts and curves: 5 s, 1 min 30 s, 20 min, 1 h 15 min. */
+export function formatSpan(seconds: number) {
+	const total = Math.round(seconds);
+	if (total < 60) return `${total} s`;
+	const h = Math.floor(total / 3600);
+	const m = Math.floor((total % 3600) / 60);
+	const s = total % 60;
+	if (h) return m ? `${h} h ${m} min` : `${h} h`;
+	return s ? `${m} min ${s} s` : `${m} min`;
+}
+
+/** Distance labels: metres under a kilometre, otherwise kilometres with up to one decimal. */
+export function formatMetres(metres: number) {
+	if (metres < 1000) return `${Math.round(metres)} m`;
+	const km = Math.round(metres / 100) / 10;
+	return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+}

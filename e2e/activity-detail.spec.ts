@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, test, type Page } from '@playwright/test';
+
+/** Write rows into tmw stores after the app has opened (and so migrated) the database. */
+async function seed(page: Page, rows: Record<string, readonly Record<string, unknown>[]>) {
+	await page.evaluate(async (stores) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(Object.keys(stores), 'readwrite');
+			for (const [store, values] of Object.entries(stores))
+				for (const value of values) tx.objectStore(store).put(value);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	}, rows);
+}
+
+// Dates render in the viewer's locale and zone; pin both so the assertions are exact.
+test.use({ locale: 'en-GB', timezoneId: 'Europe/Brussels' });
+
+const day = 86_400_000;
+const at = (date: string) => Date.parse(`${date}T17:00:00Z`);
+
+test('summary, time in zones, calculation notes and walking to the next activity', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/activity/ride-mid');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	await seed(page, {
+		'analysis.thresholds': [
+			{
+				id: 'ride:2026-12-01',
+				sport: 'ride',
+				effectiveFrom: Date.parse('2026-12-01T00:00:00Z'),
+				ftp: 250,
+				paceSeconds: null,
+				hr: null,
+				enteredAt: Date.parse('2026-12-01T00:00:00Z')
+			}
+		],
+		'analysis.recordings': [
+			{ id: 'run-old', sport: 'run', recordedAt: at('2026-12-08'), durationMinutes: 30 },
+			{
+				id: 'ride-mid',
+				sport: 'ride',
+				recordedAt: at('2026-12-10'),
+				durationMinutes: 61.25,
+				tss: 47.83,
+				loadMethod: 'powerTSS',
+				zoneMinutesTotal: 60,
+				z1z2Minutes: 30,
+				z4plusMinutes: 18,
+				z5plusMinutes: 5,
+				sessionRpe: 6,
+				performance: { tss: 47.83, loadMethod: 'powerTSS', decoupling: 3.24, eddington: 21 },
+				analysis: {
+					version: 1,
+					analyzedAt: at('2026-12-10') + day,
+					thresholdSource: 'history',
+					thresholdEntryIds: ['ride:2026-12-01']
+				}
+			},
+			{ id: 'ride-new', sport: 'ride', recordedAt: at('2026-12-12'), durationMinutes: 20 }
+		]
+	});
+	await page.reload();
+
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Ride, .*10 Dec 2026/);
+	const summary = page.getByRole('definition');
+	const strip = page.getByLabel('Activity summary');
+	await expect(strip).toContainText('1:01:15');
+	await expect(strip).toContainText('48 powerTSS');
+	await expect(strip).toContainText('3.2%');
+	await expect(strip).toContainText('6 / 10');
+	await expect(summary.filter({ hasText: '3675 s' })).toHaveCount(0);
+
+	// Time in zones: one table whose rows name the zone, the FTP range in watts and the time.
+	const zones = page.getByRole('region', { name: 'Where the time went' });
+	await expect(zones).toContainText('Most time in Z1-Z2 Recovery and endurance: 30:00 of 1:00:00');
+	const rows = zones.locator('tbody tr');
+	await expect(rows).toHaveCount(4);
+	await expect(rows.nth(1)).toContainText('Z3 Tempo');
+	await expect(rows.nth(1)).toContainText('76-90% FTP · 188-225 W');
+	await expect(rows.nth(1)).toContainText('12:00');
+	await zones.getByRole('button', { name: 'Time' }).click();
+	await expect(zones.getByRole('columnheader', { name: 'Time' })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
+	await zones.getByRole('button', { name: 'Time' }).click();
+	await expect(rows.first()).toContainText('Z5+ VO2max and above');
+
+	// Calculation notes name the FTP used and its dated source.
+	await page.getByText('How this was calculated').click();
+	await expect(page.getByText('250 W (Athlete history from 1 Dec 2026)')).toBeVisible();
+	await expect(page.getByText(/powerTSS: power against FTP/)).toBeVisible();
+
+	// Walking stays on this route but loads the newer activity.
+	const walk = page.getByRole('navigation', { name: 'Other activities' });
+	await expect(walk.getByRole('link', { name: /^Older: Run/ })).toBeVisible();
+	await walk.getByRole('link', { name: /Newer: Ride/ }).click();
+	await expect(page).toHaveURL(/\/activity\/ride-new$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/12 Dec 2026/);
+	await expect(page.getByLabel('Activity summary')).toContainText('20:00');
+	await expect(page.getByRole('navigation', { name: 'Other activities' })).not.toContainText(
+		'Newer'
+	);
+});

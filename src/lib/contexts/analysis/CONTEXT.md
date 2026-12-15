@@ -131,6 +131,16 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   unanalyzed one counts as pending, never as missing. Simulated and undated recordings
   are listed but never counted on a day. View, day and metric are kept in the URL; arrow keys move the
   selected day.
+- The activity page (`/activity/[id]`) reads `readActivityDetail`, summaries only (never
+  samples): the recording, its sport descriptor, measured seconds, four power bands
+  derived from the stored zone minutes (Z1-Z2 up to 75% FTP, Z3 to 90%, Z4 to 105%,
+  Z5+ above; Z3 and Z4 are differences of the stored cumulative fields, never stored
+  themselves), the older and newer dated activity across sports for walking, and the
+  calculation notes. The notes re-resolve history thresholds from only the entries the
+  analysis marker names, so a later calibration never appears as used; entries removed
+  since are counted, not guessed. Without stored zone minutes there are no bands, never
+  four zeros. An unreadable threshold history costs the notes only, not the page. Watt
+  bounds floor, because each band includes its upper bound.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -232,7 +242,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
-  RecalculateAnalysis ReadActivityCalendar
+  RecalculateAnalysis ReadActivityCalendar ReadActivityDetail
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
 
 ## Do not

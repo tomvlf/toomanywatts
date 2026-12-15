@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import {
+	SPORTS,
+	getSport,
+	sportId,
+	type SportDescriptor,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
+import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
+import type { Recording } from '../../domain/model';
+import {
+	calculationNotes,
+	neighbours,
+	powerBands,
+	type ActivityNeighbour,
+	type CalculationNotes,
+	type PowerBands
+} from '../../domain/activity-detail';
+
+export type {
+	ActivityNeighbour,
+	CalculationNotes,
+	PowerBand,
+	PowerBands,
+	UsedThreshold
+} from '../../domain/activity-detail';
+
+/**
+ * Everything the activity page shows about one saved activity, read from stored summaries
+ * only: the samples stay in their own store. Missing measurements stay null.
+ */
+export type ActivityDetailDto = Readonly<{
+	recording: Recording;
+	/** Null when the registry no longer knows the stored sport; its ID is kept on the recording. */
+	sport: SportDescriptor | null;
+	/** Measured seconds; paused or missed ticks add none. */
+	activeSeconds: number | null;
+	powerBands: PowerBands | null;
+	/** Null with `notesError` when the threshold history could not be read. */
+	notes: CalculationNotes | null;
+	notesError: string | null;
+	older: ActivityNeighbour | null;
+	newer: ActivityNeighbour | null;
+}>;
+
+/**
+ * Resolve one activity for its detail page, distinguishing a missing local activity from
+ * unreadable storage. An unreadable threshold history only costs the calculation notes.
+ */
+export const readActivityDetail =
+	(
+		recordings: RecordingRepository,
+		thresholds: Pick<ThresholdHistoryRepository, 'list'>,
+		registry: SportRegistry = SPORTS
+	) =>
+	async (id: ID): Promise<Result<ActivityDetailDto>> => {
+		let recording: Recording | undefined;
+		let all: Recording[];
+		try {
+			recording = await recordings.get(id);
+			if (!recording) return err('Activity not found.');
+			all = await recordings.list();
+		} catch (error) {
+			return err(`Cannot read activity: ${String(error)}`);
+		}
+		const known = getSport(sportId(recording.sport), registry);
+		let notes: CalculationNotes | null = null;
+		let notesError: string | null = null;
+		try {
+			const history =
+				recording.analysis?.thresholdSource === 'history' ? await thresholds.list() : [];
+			notes = calculationNotes(recording, history);
+		} catch (error) {
+			notesError = `Cannot read your threshold history: ${String(error)}`;
+		}
+		const minutes = recording.durationMinutes;
+		return ok({
+			recording,
+			sport: known.ok ? known.value : null,
+			activeSeconds: minutes == null ? null : Math.round(minutes * 60),
+			powerBands: powerBands(recording),
+			notes,
+			notesError,
+			...neighbours(all, recording.id)
+		});
+	};

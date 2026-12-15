@@ -34,7 +34,7 @@ test('records, holds, resumes and saves a GPS track, kept offline', async ({ pag
 	// re-reads IndexedDB without touching the network.
 	await page.context().setOffline(true);
 	await page.goBack();
-	await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: /^Ride, / })).toBeVisible();
 	await page.goForward();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
