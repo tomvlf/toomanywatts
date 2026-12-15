@@ -3,7 +3,7 @@ import { deleteDB, openDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { backupStores, localOnlyStores, migrationsStore } from '../domain/model';
-import { migrationLog, openTrainingDB, withTrainingDB, type Schema } from './db';
+import { migrationLog, onUpgradeBlocked, openTrainingDB, withTrainingDB, type Schema } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { encodeSnapshot } from './workers/backup.codec.worker';
 import { gunzipSync } from 'node:zlib';
@@ -118,4 +118,45 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 			{ id: 'existing' }
 		]);
 	}, open);
+});
+
+it('shares one connection across operations and reopens after another tab closes it', async () => {
+	const opens = vi.spyOn(globalThis.indexedDB, 'open');
+	try {
+		for (let index = 0; index < 10; index++)
+			await withTrainingDB((db) => db.put('devices.saved', { id: `device-${index}` }));
+		expect(opens).toHaveBeenCalledOnce();
+		// Deleting the database (another tab's erase or upgrade) closes it; the next use reopens.
+		await deleteDB('tmw');
+		expect(await withTrainingDB((db) => db.count('devices.saved'))).toBe(0);
+		expect(opens).toHaveBeenCalledTimes(2);
+	} finally {
+		opens.mockRestore();
+	}
+});
+
+it('says when an upgrade waits for another tab, and finishes once that tab lets go', async () => {
+	// Another tab still runs an older build and holds its connection open.
+	const older = await openDB<Schema>('tmw', 8, {
+		upgrade(db) {
+			const legacy = db.createObjectStore('migrations');
+			for (const [path, migration] of Object.entries(legacyMigrations)) {
+				migration.migrate(db);
+				void legacy.add(path, path);
+			}
+		}
+	});
+	const heard = vi.fn();
+	const stop = onUpgradeBlocked(heard);
+	try {
+		const pending = open();
+		await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
+		older.close();
+		const upgraded = await pending;
+		expect(upgraded.version).toBeGreaterThan(8);
+		upgraded.close();
+	} finally {
+		stop();
+		older.close();
+	}
 });

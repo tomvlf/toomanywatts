@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
+import { onUpgradeBlocked } from './contexts/persistence/infrastructure/db';
 import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
@@ -172,6 +173,10 @@ export type TerrainRepositories = Readonly<{
 export const bus = new EventBus();
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
+// Another tab on an older build holds the database open: the storage update waits for it.
+onUpgradeBlocked(() =>
+	backgroundFailure('Updating storage waits for other Too Many Watts tabs. Close them to continue.')
+);
 /**
  * Discover context entry points, then connect their repositories and use cases. Registration
  * order is not a dependency order: only assemble cross-context flows after every module ran.

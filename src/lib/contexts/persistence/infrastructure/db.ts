@@ -170,11 +170,16 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 			},
 			/** Existing connections must close before this tab can change the schema. */
 			blocked() {
-				console.error('Close other training tabs to upgrade storage.');
+				for (const listener of blockedListeners) listener();
 			},
 			/** Release our connection when another tab needs a version change. */
 			blocking() {
 				connection?.close();
+				if (connection) forgetShared(connection);
+			},
+			/** The browser closed the connection (storage cleared, disk error): reopen next time. */
+			terminated() {
+				if (connection) forgetShared(connection);
 			}
 		});
 		return connection;
@@ -183,7 +188,36 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 	}
 }
 
-/** Expose the local migration log without keeping a connection open between queries. */
+const blockedListeners = new Set<() => void>();
+/**
+ * Hear when this tab's storage upgrade waits for another tab to close its connection. The
+ * open stays pending until then, so the app must say why it is waiting.
+ */
+export function onUpgradeBlocked(listener: () => void): () => void {
+	blockedListeners.add(listener);
+	return () => void blockedListeners.delete(listener);
+}
+
+/** This tab's one connection, opened on first use and reopened after another tab closed it. */
+let shared: { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> } | undefined;
+function forgetShared(db: IDBPDatabase<Schema>) {
+	if (shared?.db === db) shared = undefined;
+}
+function sharedTrainingDB(): Promise<IDBPDatabase<Schema>> {
+	if (!shared) {
+		const entry: NonNullable<typeof shared> = {
+			ready: openTrainingDB().then((db) => (entry.db = db))
+		};
+		// A failed open is not cached: the next operation tries again.
+		entry.ready.catch(() => {
+			if (shared === entry) shared = undefined;
+		});
+		shared = entry;
+	}
+	return shared.ready;
+}
+
+/** Expose the local migration log. */
 export function migrationLog(open = openTrainingDB): MigrationLog {
 	return {
 		/** Read entries in IndexedDB key order, not necessarily in application-time order. */
@@ -197,11 +231,17 @@ export function migrationLog(open = openTrainingDB): MigrationLog {
 	};
 }
 
-/** Scope a connection to one awaited operation and release it even when that operation rejects. */
+/**
+ * Run one operation on the training database. The default shares this tab's connection:
+ * opening one costs several milliseconds on a low-end phone and also lists every database.
+ * It closes when another tab upgrades or deletes the database and reopens on next use. A
+ * caller-supplied opener gets its own connection, closed after the operation.
+ */
 export async function withTrainingDB<T>(
 	operation: (db: IDBPDatabase<Schema>) => Promise<T>,
 	open = openTrainingDB
 ): Promise<T> {
+	if (open === openTrainingDB) return operation(await sharedTrainingDB());
 	const db = await open();
 	try {
 		return await operation(db);
