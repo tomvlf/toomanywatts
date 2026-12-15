@@ -12,6 +12,8 @@ export interface RideSessionRepository {
 /** Find the session that produced a recording; null when none is stored (an import). */
 export interface RideSessionReader {
 	forRecording(recordingId: ID): Promise<Result<RideSession | null>>;
+	/** Every stored session that ran this workout, in no particular order. */
+	withWorkout(workoutId: ID): Promise<Result<RideSession[]>>;
 }
 
 /**

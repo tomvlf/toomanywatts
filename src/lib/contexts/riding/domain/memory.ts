@@ -25,6 +25,14 @@ export class MemoryRideSessionRepository implements RideSessionRepository, RideS
 		);
 		return ok(found ? structuredClone(found) : null);
 	}
+
+	async withWorkout(workoutId: string): Promise<Result<RideSession[]>> {
+		return ok(
+			[...this.sessions.values()]
+				.filter((session) => session.workout?.workoutId === workoutId)
+				.map((session) => structuredClone(session))
+		);
+	}
 }
 
 /** Compare links and execution details after normalizing legacy sport omissions. */

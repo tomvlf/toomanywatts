@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
-import { readActivityDetail } from './activity-detail';
+import { readActivityDetail, readEarlierRides } from './activity-detail';
 
 const day = 86_400_000;
 const ftpEntry = {
@@ -82,4 +82,23 @@ it('still opens the activity when only the threshold history is unreadable', asy
 	expect(result.ok && result.value.notesError).toContain('blocked');
 	// Session or missing thresholds never need the history.
 	expect((await read('newer')).ok && thresholds.list).toHaveBeenCalledTimes(1);
+});
+
+it('lists earlier rides of the same workout among the candidates riding found', async () => {
+	const { recordings } = setup();
+	const read = readEarlierRides(recordings);
+	expect(await read('newer', ['ride', 'older', 'mystery'])).toEqual({
+		ok: true,
+		value: [
+			{ id: 'ride', recordedAt: 2 * day, activeSeconds: 3675, tss: 47.83 },
+			{ id: 'older', recordedAt: day, activeSeconds: null, tss: null }
+		]
+	});
+	expect(await read('newer', [])).toEqual({ ok: true, value: [] });
+	expect(await read('gone', ['ride'])).toEqual({ ok: false, error: 'Activity not found.' });
+	vi.spyOn(recordings, 'list').mockRejectedValueOnce(Error('blocked'));
+	expect(await read('newer', ['ride'])).toMatchObject({
+		ok: false,
+		error: expect.stringContaining('blocked')
+	});
 });

@@ -19,8 +19,40 @@ export type LapRow = Readonly<{
 	ofTarget: number | null;
 	hr: number | null;
 	cadence: number | null;
+	/** Average power of the same step on the earlier ride compared with, if any. */
+	before: number | null;
 	work: boolean;
 }>;
+
+/** The earlier ride of the same workout that the laps table compares with. */
+export type PreviousLaps = Readonly<{
+	laps: readonly WorkoutLap[];
+	/** Null when that ride was saved before per-sample steps were kept. */
+	stats: readonly (LapStats | null)[] | null;
+}>;
+
+/**
+ * Per lap, the earlier ride's average power on the same step: the nth lap of a step
+ * matches that step's nth lap there. Laps without a match are null.
+ */
+export function previousPower(
+	laps: readonly WorkoutLap[],
+	previous: PreviousLaps | null
+): (number | null)[] {
+	if (!previous?.stats) return laps.map(() => null);
+	const byStep = new Map<number, (number | null)[]>();
+	previous.laps.forEach((lap, i) => {
+		const list = byStep.get(lap.index) ?? [];
+		list.push(round(previous.stats?.[i]?.avgPower));
+		byStep.set(lap.index, list);
+	});
+	const seen = new Map<number, number>();
+	return laps.map((lap) => {
+		const n = seen.get(lap.index) ?? 0;
+		seen.set(lap.index, n + 1);
+		return byStep.get(lap.index)?.[n] ?? null;
+	});
+}
 
 const phases: Record<RunStep['phase'], string> = {
 	warmup: 'Warm-up',
@@ -60,8 +92,10 @@ export function lapRows(
 	laps: readonly WorkoutLap[],
 	steps: readonly RunStep[] | null,
 	stats: readonly (LapStats | null)[] | null,
-	ftp: number | null = null
+	ftp: number | null = null,
+	previous: PreviousLaps | null = null
 ): LapRow[] {
+	const before = previousPower(laps, previous);
 	return laps.map((lap, order) => {
 		const step = steps?.[lap.index];
 		const measured = stats?.[order] ?? null;
@@ -85,6 +119,7 @@ export function lapRows(
 					: null,
 			hr: round(measured?.avgHr),
 			cadence: round(measured?.avgCadence),
+			before: before[order],
 			work: step?.phase === 'main'
 		};
 	});

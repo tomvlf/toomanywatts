@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { RunStep, WorkoutLap } from '../../../riding/application/dto';
 	import type { LapStats } from '../../application/queries/activity-streams';
-	import { lapRows, lapsTakeaway, type LapRow } from './laps';
+	import { lapRows, lapsTakeaway, type LapRow, type PreviousLaps } from './laps';
 
 	/**
 	 * How a structured workout went, one row per lap in ride order (DESIGN.md rule 1's table):
@@ -16,7 +17,8 @@
 		steps,
 		stats,
 		ftp,
-		problem
+		problem,
+		previous = null
 	}: {
 		name: string | null;
 		/** The FTP the ride used, to show percent prescriptions in watts. */
@@ -26,22 +28,28 @@
 		/** Null when the ride was saved before per-sample steps were kept. */
 		stats: readonly (LapStats | null)[] | null;
 		problem: string | null;
+		/**
+		 * The newest earlier ride of the same workout, for a "Last time" column; `error` when
+		 * its step averages could not be computed.
+		 */
+		previous?: (PreviousLaps & { id: string; when: string; error: string | null }) | null;
 	} = $props();
 
-	type Column = 'order' | 'ridden' | 'target' | 'power' | 'ofTarget' | 'hr' | 'cadence';
-	const columns: readonly { key: Column; label: string }[] = [
+	type Column = 'order' | 'ridden' | 'target' | 'power' | 'before' | 'ofTarget' | 'hr' | 'cadence';
+	const columns: readonly { key: Column; label: string }[] = $derived([
 		{ key: 'order', label: 'Step' },
 		{ key: 'ridden', label: 'Ridden' },
 		{ key: 'target', label: 'Target' },
 		{ key: 'power', label: 'Power' },
+		...(previous ? [{ key: 'before' as const, label: 'Last time' }] : []),
 		{ key: 'ofTarget', label: '% of target' },
 		{ key: 'hr', label: 'Heart rate' },
 		{ key: 'cadence', label: 'Cadence' }
-	];
+	]);
 	let column = $state<Column>('order');
 	let descending = $state(false);
 
-	const rows = $derived(lapRows(laps, steps, stats, ftp));
+	const rows = $derived(lapRows(laps, steps, stats, ftp, previous));
 	/** Missing values sort last in either direction. */
 	const sorted = $derived(
 		[...rows].sort((a, b) => {
@@ -111,6 +119,7 @@
 						</td>
 						<td>{unit(row.target, ' W')}</td>
 						<td>{unit(row.power, ' W')}</td>
+						{#if previous}<td>{unit(row.before, ' W')}</td>{/if}
 						<td>{unit(row.ofTarget, '%')}</td>
 						<td>{unit(row.hr, ' bpm')}</td>
 						<td>{unit(row.cadence, ' rpm')}</td>
@@ -121,6 +130,15 @@
 			</tbody>
 		</table>
 	</div>
+	{#if previous}
+		<p class="muted">
+			Last time is the average power of the same step on your previous ride of this workout,
+			<a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>.
+			{#if previous.error}It shows -- because its samples could not be read: {previous.error}
+			{:else if previous.stats === null}It shows -- because that ride was saved before the app kept
+				which step each second belonged to.{/if}
+		</p>
+	{/if}
 	<p class="muted">
 		Target is the mean prescribed power over the seconds ridden, with any intensity change you made.
 	</p>

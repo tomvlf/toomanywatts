@@ -242,3 +242,51 @@ export function curveComparison(
 		};
 	});
 }
+
+/** At most this many earlier rides of the same workout are listed. */
+export const EARLIER_RIDES = 5;
+
+/** An earlier ride of the same workout, from its stored summary. */
+export type EarlierRide = Readonly<{
+	id: ID;
+	recordedAt: number;
+	/** Measured seconds; null when the summary has no duration. */
+	activeSeconds: number | null;
+	tss: number | null;
+}>;
+
+/**
+ * Of the candidates (other rides of the same workout, as riding knows them), those
+ * recorded before this activity, newest first. A simulated ride only compares with
+ * simulated ones and a real ride only with real ones. An undated activity has no "before".
+ */
+export function earlierRides(
+	recordings: readonly Pick<
+		Recording,
+		'id' | 'recordedAt' | 'simulated' | 'durationMinutes' | 'tss'
+	>[],
+	recording: Pick<Recording, 'id' | 'recordedAt' | 'simulated'>,
+	candidates: readonly ID[],
+	limit = EARLIER_RIDES
+): EarlierRide[] {
+	const at = recording.recordedAt;
+	if (at == null) return [];
+	const wanted = new Set(candidates);
+	return recordings
+		.filter(
+			(other) =>
+				other.id !== recording.id &&
+				wanted.has(other.id) &&
+				!!other.simulated === !!recording.simulated &&
+				other.recordedAt != null &&
+				other.recordedAt < at
+		)
+		.sort((a, b) => b.recordedAt! - a.recordedAt!)
+		.slice(0, limit)
+		.map((other) => ({
+			id: other.id,
+			recordedAt: other.recordedAt!,
+			activeSeconds: other.durationMinutes == null ? null : Math.round(other.durationMinutes * 60),
+			tss: other.tss ?? null
+		}));
+}

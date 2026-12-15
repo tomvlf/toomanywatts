@@ -19,3 +19,26 @@ export const readSessionWorkout =
 			return err(`Cannot read the workout of this ride: ${String(error)}`);
 		}
 	};
+
+/** One stored ride of a workout: the recording it produced and what the workout logged. */
+export type WorkoutRide = Readonly<{ recordingId: ID; workout: WorkoutRecord }>;
+
+/**
+ * Every stored ride that ran a workout, so the activity page can compare with earlier ones.
+ * Analysis decides which of them came earlier; riding does not keep recording dates.
+ */
+export const readWorkoutRides =
+	(reader: RideSessionReader) =>
+	async (workoutId: ID): Promise<Result<WorkoutRide[]>> => {
+		try {
+			const sessions = await reader.withWorkout(workoutId);
+			if (!sessions.ok) return sessions;
+			return ok(
+				sessions.value.flatMap((session) =>
+					session.workout ? [{ recordingId: session.recordingId, workout: session.workout }] : []
+				)
+			);
+		} catch (error) {
+			return err(`Cannot read the earlier rides of this workout: ${String(error)}`);
+		}
+	};

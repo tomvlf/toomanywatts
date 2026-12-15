@@ -76,7 +76,10 @@ import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/wo
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { readActivityCalendar } from './contexts/analysis/application/queries/activity-calendar';
-import { readActivityDetail } from './contexts/analysis/application/queries/activity-detail';
+import {
+	readActivityDetail,
+	readEarlierRides
+} from './contexts/analysis/application/queries/activity-detail';
 import { openActivityStreams } from './contexts/analysis/application/queries/activity-streams';
 import { activityStreamsInWorker } from './contexts/analysis/infrastructure/activity-in-worker';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
@@ -617,6 +620,8 @@ async function compose() {
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
+		/** Earlier rides of the same workout, among the candidates riding found. */
+		earlierRides: readEarlierRides(bindings.recordingRepository),
 		/** One activity's samples for its page; laps and later charts compute in a kept worker. */
 		openActivityStreams: openActivityStreams(
 			bindings.analysisJobs.samples,

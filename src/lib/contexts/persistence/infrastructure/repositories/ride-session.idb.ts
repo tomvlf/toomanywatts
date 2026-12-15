@@ -94,6 +94,18 @@ export function rideSessionReader(): RideSessionReader {
 			} catch (error) {
 				return storageError('Reading a ride session', error);
 			}
+		},
+		async withWorkout(workoutId) {
+			try {
+				const rows = await withTrainingDB((db) =>
+					db.getAllFromIndex('riding.sessions', 'workoutId', workoutId)
+				);
+				const bad = rows.find((row) => !isRideSession(row));
+				if (bad) return err(`Ride session ${String(bad.id)} is unreadable.`);
+				return ok(rows as RideSession[]);
+			} catch (error) {
+				return storageError('Reading the rides of a workout', error);
+			}
 		}
 	};
 }
