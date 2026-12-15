@@ -42,6 +42,12 @@ legacy sport omissions to ride and keeps event payloads unchanged.
 - `readWorkoutRides` lists every stored ride of a workout through the `workoutId` index on
   `riding.sessions` (key path `workout.workoutId`, `riding-003`); sessions without a workout
   stay out of the index. Riding keeps no recording dates: Analysis decides which came earlier.
+- Leaving the cockpit releases it, which drops every unsaved second. While a recording exists
+  (also after a failed save), any navigation is held: in-app links, back and forward open the
+  discard confirmation ("Discard and leave" continues to the chosen page, "Keep recording" stays);
+  closing or reloading the tab gets the browser's leave prompt. A committed save opens its
+  activity without asking. A failed start releases everything it acquired, the background-
+  analysis hold (`RideStarted`/`RideEnded`) included.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout ReadSessionWorkout
 - Ports: ClockPort RideSessionReader

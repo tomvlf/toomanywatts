@@ -39,6 +39,65 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 });
 
+test('holds navigation away from an unsaved ride until the rider confirms', async ({ page }) => {
+	const nav = page.getByRole('navigation', { name: 'Main' });
+	// Arrive from another page so the back button stays inside the app.
+	await page.goto('/library');
+	await nav.getByRole('link', { name: 'Train', exact: true }).click();
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await expect(ride).toBeVisible();
+
+	// A tap on the navigation mid-ride asks first; keeping the ride stays on the cockpit.
+	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
+	await expect(ride.getByText(/Leaving the cockpit discards this recording/)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
+	await page.getByRole('button', { name: 'Keep recording' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await expect(ride).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeVisible();
+
+	// The back button is held the same way.
+	await page.goBack();
+	await expect(ride.getByText(/Leaving the cockpit discards this recording/)).toBeVisible();
+	await page.getByRole('button', { name: 'Keep recording' }).click();
+	await expect(ride).toBeVisible();
+
+	// Confirming discards the ride and continues to the chosen page.
+	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
+	await page.getByRole('button', { name: 'Discard and leave' }).click();
+	await expect(page).toHaveURL(/\/coach$/);
+
+	// Once nothing is recording, navigation is free again.
+	await page.goto('/player');
+	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
+	await expect(page).toHaveURL(/\/coach$/);
+});
+
+test('asks the browser to confirm closing the tab during an unsaved ride', async ({ page }) => {
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	const dialog = page.waitForEvent('dialog');
+	await page.close({ runBeforeUnload: true });
+	const prompt = await dialog;
+	expect(prompt.type()).toBe('beforeunload');
+	await prompt.accept();
+});
+
+test('opens the saved activity after a save without asking to leave', async ({ page }) => {
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page).toHaveURL(/\/activity\//);
+	await expect(page.getByText('Saved on this device only.')).toBeVisible();
+});
+
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();

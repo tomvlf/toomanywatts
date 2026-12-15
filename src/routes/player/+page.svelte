@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { formatPace, reading } from '$lib/shared-kernel/units';
@@ -78,6 +78,20 @@
 		status = $state('');
 	// Discarding drops unsaved data, so it takes a second, deliberate tap.
 	let confirmDiscard = $state(false);
+	/** Where the rider tried to go mid-ride; confirming the discard continues there. */
+	let leavingTo = $state.raw<URL | null>(null);
+	/** Set once the recording is committed, so opening the saved activity is never held. */
+	let committed = false;
+	// Leaving the page releases the cockpit, which drops every unsaved second. Hold any
+	// navigation while a recording exists: in-app links, back and forward ask through the
+	// discard confirmation; closing or reloading the tab gets the browser's leave prompt.
+	beforeNavigate(({ cancel, type, to }) => {
+		if (!active || committed) return;
+		cancel();
+		if (type === 'leave' || !to) return;
+		leavingTo = to.url;
+		confirmDiscard = true;
+	});
 	let keepButton = $state<HTMLButtonElement>();
 	$effect(() => {
 		if (confirmDiscard) keepButton?.focus();
@@ -290,6 +304,7 @@
 			const saved = await active.save();
 			if (!saved.ok) error = saved.error;
 			else if (!disposed) {
+				committed = true;
 				selectedSport.id = sport;
 				await goto(resolve('/activity/[id]', { id: saved.value }));
 			}
@@ -339,6 +354,8 @@
 	}
 	/** Discard releases resources without passing the buffers to the save pipeline. */
 	function discard() {
+		const destination = leavingTo;
+		leavingTo = null;
 		workout?.stop();
 		workout = snapshot = undefined;
 		steps = [];
@@ -351,6 +368,15 @@
 		confirmDiscard = false;
 		error = status = '';
 		live = { seconds: 0, paused: false, fixes: 0 };
+		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
+		// SvelteKit's own navigation target, already resolved against the base path.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (destination) void goto(destination);
+	}
+	/** Keep recording after a discard or leave request. */
+	function keepRecording() {
+		leavingTo = null;
+		confirmDiscard = false;
 	}
 	/** Pause the GPS watch without storing anything; the ride itself keeps running. */
 	async function hold() {
@@ -584,13 +610,15 @@
 			<div class="ride-actions">
 				{#if confirmDiscard}
 					<div class="confirm" role="group" aria-label="Confirm discard">
-						<p>Discard this recording? Nothing has been saved.</p>
-						<button class="danger" onclick={discard}>Yes, discard</button>
-						<button
-							class="secondary"
-							bind:this={keepButton}
-							onclick={() => (confirmDiscard = false)}
-						>
+						<p>
+							{leavingTo
+								? 'Leaving the cockpit discards this recording. Nothing has been saved. Save it first to keep it.'
+								: 'Discard this recording? Nothing has been saved.'}
+						</p>
+						<button class="danger" onclick={discard}>
+							{leavingTo ? 'Discard and leave' : 'Yes, discard'}
+						</button>
+						<button class="secondary" bind:this={keepButton} onclick={keepRecording}>
 							Keep recording
 						</button>
 					</div>
