@@ -3,6 +3,7 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
 import { rangeSummary, splits, timeline } from './timeline';
 import { measuredSummary } from './measured';
+import { distribution } from './distribution';
 import type { ActivityStreamsInput } from '../ports';
 
 /**
@@ -16,7 +17,8 @@ export type ActivityMessage =
 	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
 	| Readonly<{ type: 'splits'; id: ID; length: number }>
 	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>
-	| Readonly<{ type: 'range'; id: ID; from: number; to: number }>;
+	| Readonly<{ type: 'range'; id: ID; from: number; to: number }>
+	| Readonly<{ type: 'distribution'; id: ID; budget: number }>;
 
 export const NOT_LOADED = 'The activity is not loaded in the worker.';
 
@@ -41,6 +43,8 @@ export function activityHandler() {
 					return ok(measuredSummary(loaded.samples, message.ftp));
 				case 'range':
 					return ok(rangeSummary(loaded.samples, loaded.targets, message.from, message.to));
+				case 'distribution':
+					return ok(distribution(loaded.samples, message.budget));
 			}
 		} catch (error) {
 			return err(`Cannot compute the ${message.type}: ${String(error)}`);

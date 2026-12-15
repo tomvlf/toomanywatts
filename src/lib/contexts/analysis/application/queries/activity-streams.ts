@@ -23,6 +23,12 @@ export type {
 import type { RangeSummary } from '../../domain/activity-streams/timeline';
 export type { MeasuredSummary } from '../../domain/activity-streams/measured';
 import type { MeasuredSummary } from '../../domain/activity-streams/measured';
+export type {
+	Distribution,
+	DistributionBin,
+	PowerHrPoint
+} from '../../domain/activity-streams/distribution';
+import { SCATTER_BUDGET, type Distribution } from '../../domain/activity-streams/distribution';
 
 /** The prescription a ride followed, aligned to its samples by index (from Riding's DTO). */
 export type WorkoutAlignment = Readonly<{
@@ -47,6 +53,8 @@ export type ActivityStreams = Readonly<{
 	measured(ftp: number | null): Promise<Result<MeasuredSummary>>;
 	/** Averages and NP between two session-clock seconds. */
 	range(from: number, to: number): Promise<Result<RangeSummary>>;
+	/** Time in power bins and heart rate against power; null without power readings. */
+	distribution(): Promise<Result<Distribution | null>>;
 }>;
 
 /**
@@ -83,6 +91,7 @@ export const openActivityStreams =
 				return rows.ok ? ok({ length, rows: rows.value }) : rows;
 			},
 			measured: (ftp) => port.measured(input, ftp),
-			range: (from, to) => port.range(input, from, to)
+			range: (from, to) => port.range(input, from, to),
+			distribution: () => port.distribution(input, SCATTER_BUDGET)
 		});
 	};

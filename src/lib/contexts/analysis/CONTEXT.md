@@ -173,6 +173,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   summaries. The page adds a "Last time" column to the laps table: the same step's average
   power on the newest earlier ride (nth lap of a step matches its nth lap there), computed
   in the activity worker from that ride's samples; a ride without per-step samples shows `--`.
+- The activity page's customize drawer hides timeline lines (at least one stays) and adds
+  two views computed in the worker (`distribution`): time in 25 W power bins (wider above
+  1000 W, at most 40) and heart rate against power, split at the middle of the session clock.
+  Heart-rate change between halves is compared only over 300 matched seconds, coasting left
+  out. Choices last for the visit and show as chips. W′ balance is not shown: no W′ is stored.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

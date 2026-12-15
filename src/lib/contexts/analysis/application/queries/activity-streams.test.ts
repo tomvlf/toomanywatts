@@ -67,7 +67,10 @@ it('draws a capped timeline and picks the split length from the ride duration', 
 	const opened = await open('ride', { targetWatts: [100, 250, 250], steps: [0, 1, 1] });
 	if (!opened.ok || !opened.value) throw Error('not opened');
 	const line = await opened.value.timeline(2);
-	expect(line).toMatchObject({ ok: true, value: { bucketSeconds: 2, channels: ['power', 'target'] } });
+	expect(line).toMatchObject({
+		ok: true,
+		value: { bucketSeconds: 2, channels: ['power', 'target'] }
+	});
 	expect(await opened.value.splits()).toMatchObject({
 		ok: true,
 		value: { length: 60, rows: [{ from: 0, to: 60, stats: { avgPower: 200 } }] }
@@ -92,4 +95,12 @@ it('summarizes a selected range', async () => {
 		ok: true,
 		value: { stats: { seconds: 2, avgPower: 250 } }
 	});
+});
+
+it('bins the power of the opened activity', async () => {
+	const { open } = setup();
+	const opened = await open('ride');
+	if (!opened.ok || !opened.value) throw Error('not opened');
+	const result = await opened.value.distribution();
+	expect(result.ok && result.value?.width).toBe(25);
 });

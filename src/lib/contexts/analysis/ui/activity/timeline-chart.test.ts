@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { timeline } from '../../domain/activity-streams/timeline';
-import { extent, panels, readout } from './timeline-chart';
+import { extent, panels, readout, withoutChannels } from './timeline-chart';
 
 const sample = (second: number, power: number | null, hr: number | null = null) => ({
 	at: second * 1000,
@@ -36,5 +36,13 @@ describe('timeline chart', () => {
 		expect(readout(line, 999)).toBe('');
 		const coarse = timeline([sample(0, 100), sample(9, 300)], undefined, undefined, 5);
 		expect(readout(coarse, 0)).toBe('0:00–0:02 · Power 100 W');
+	});
+
+	it('leaves out the channels hidden in the drawer, from panels and readout', () => {
+		const line = timeline([sample(0, 100, 120)]);
+		const shown = withoutChannels(line, new Set(['hr' as const]));
+		expect(panels(shown)).toEqual([{ channel: 'power', overlay: null }]);
+		expect(readout(shown, 0)).toBe('0:00 · Power 100 W');
+		expect(withoutChannels(line, new Set())).toBe(line);
 	});
 });
