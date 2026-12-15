@@ -5,6 +5,7 @@ import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import { lapStats } from './activity-streams/laps';
 import { splits, timeline } from './activity-streams/timeline';
+import { measuredSummary } from './activity-streams/measured';
 import type {
 	ActivityStreamsInput,
 	ActivityStreamsPort,
@@ -198,6 +199,10 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 		async splits(input, length) {
 			inputs.push(input);
 			return ok(splits(input.samples, input.targets, length));
+		},
+		async measured(input, ftp) {
+			inputs.push(input);
+			return ok(measuredSummary(input.samples, ftp));
 		}
 	};
 }

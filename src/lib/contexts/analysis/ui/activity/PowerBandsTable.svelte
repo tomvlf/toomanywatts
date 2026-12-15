@@ -6,7 +6,7 @@
 	import { bandRange, bandsTakeaway, share } from './power-bands';
 
 	/**
-	 * Time in the four stored power bands as one table whose last column is the bar, so the
+	 * Time in power zones (seven from the samples, or the four stored bands) as one table whose last column is the bar, so the
 	 * chart and its data table are the same element (DESIGN.md rules 1 and 6). Zones are named
 	 * in text; the bar is length only, never color alone. Sortable by every column.
 	 */

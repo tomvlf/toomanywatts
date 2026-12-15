@@ -73,3 +73,13 @@ it('draws a capped timeline and picks the split length from the ride duration', 
 		value: { length: 60, rows: [{ from: 0, to: 60, stats: { avgPower: 200 } }] }
 	});
 });
+
+it('summarizes what was measured with the FTP it is given', async () => {
+	const { open } = setup();
+	const opened = await open('ride');
+	if (!opened.ok || !opened.value) throw Error('not opened');
+	expect(await opened.value.measured(200)).toMatchObject({
+		ok: true,
+		value: { avgPower: 200, maxPower: 300, zones: { totalMinutes: 0.05 } }
+	});
+});

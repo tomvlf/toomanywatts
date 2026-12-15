@@ -2,6 +2,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
 import { splits, timeline } from './timeline';
+import { measuredSummary } from './measured';
 import type { ActivityStreamsInput } from '../ports';
 
 /**
@@ -13,7 +14,8 @@ export type ActivityMessage =
 	| Readonly<{ type: 'load'; input: ActivityStreamsInput }>
 	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>
 	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
-	| Readonly<{ type: 'splits'; id: ID; length: number }>;
+	| Readonly<{ type: 'splits'; id: ID; length: number }>
+	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>;
 
 export const NOT_LOADED = 'The activity is not loaded in the worker.';
 
@@ -36,6 +38,8 @@ export function activityHandler() {
 					return ok(timeline(loaded.samples, loaded.targets, loaded.steps, message.budget));
 				case 'splits':
 					return ok(splits(loaded.samples, loaded.targets, message.length));
+				case 'measured':
+					return ok(measuredSummary(loaded.samples, message.ftp));
 			}
 		} catch (error) {
 			return err(`Cannot compute the ${message.type}: ${String(error)}`);

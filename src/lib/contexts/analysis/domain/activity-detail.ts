@@ -5,7 +5,7 @@ import type { AnalysisMarker, Recording, Thresholds } from './model';
 import { resolveThresholds, type ThresholdEntry } from './thresholds';
 
 /** The four power bands the worker stores minutes for, named after Coggan's levels. */
-export type PowerBandId = 'z1z2' | 'z3' | 'z4' | 'z5plus';
+export type PowerBandId = 'z1z2' | 'z3' | 'z4' | 'z5plus' | 'z1' | 'z2' | 'z5' | 'z6' | 'z7';
 
 /**
  * Measured minutes in one band of FTP. `fromPercent` is exclusive and `toPercent` inclusive,

@@ -92,3 +92,12 @@ it('answers timeline and splits requests over the same loaded samples', async ()
 	});
 	expect(posted.map((message) => message.type)).toEqual(['load', 'timeline', 'splits']);
 });
+
+it('answers a measured summary in the worker', async () => {
+	const port = activityStreamsInWorker(() => fakeWorker([]));
+	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	expect(await port.measured(ride, null)).toMatchObject({
+		ok: true,
+		value: { avgPower: 200, maxPower: 300, zones: null }
+	});
+});

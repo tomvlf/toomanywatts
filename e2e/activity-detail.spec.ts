@@ -221,7 +221,19 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	].map((sample) => ({ ...sample, hr: 130, cadence: null, speedMps: 8, grade: null }));
 	await seed(page, {
 		'analysis.recordings': [
-			{ id: 'free-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 3 },
+			{
+				id: 'free-ride',
+				sport: 'ride',
+				recordedAt: at('2026-12-10'),
+				durationMinutes: 3,
+				thresholds: { ftp: 200 },
+				analysis: {
+					version: 1,
+					analyzedAt: at('2026-12-11'),
+					thresholdSource: 'session',
+					thresholdEntryIds: []
+				}
+			},
 			{ id: 'summary-only', sport: 'ride', recordedAt: at('2026-12-09'), durationMinutes: 40 }
 		],
 		'analysis.samples': [{ id: 'free-ride', samples }]
@@ -247,6 +259,26 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await splits.getByRole('button', { name: 'Power', exact: true }).click();
 	await expect(rows.first()).toContainText('200 W');
 	await expect(rows.last()).toContainText('5:00–6:00');
+
+	// Whole-activity numbers from the samples; no cadence sensor, so no cadence row.
+	const measured = page.getByLabel('Measured over the whole activity');
+	await expect(measured).toContainText('Average power 175 W');
+	await expect(measured).toContainText('Max power 200 W');
+	await expect(measured).toContainText('Work 21 kJ');
+	await expect(measured).toContainText('Average heart rate 130 bpm');
+	await expect(measured).toContainText('Max speed 28.8 km/h');
+	await expect(measured).toContainText('Normalized power --');
+	await expect(measured).not.toContainText('cadence');
+
+	// Seven zones of the FTP the analysis used, computed from the samples.
+	const zones = page.getByRole('region', { name: 'Where the time went' });
+	await expect(zones.locator('tbody tr')).toHaveCount(7);
+	await expect(zones.locator('tbody tr').nth(1)).toContainText('Z2 Endurance');
+	await expect(zones.locator('tbody tr').nth(1)).toContainText('56-75% FTP · 111-150 W');
+	await expect(zones.locator('tbody tr').nth(1)).toContainText('1:00');
+	await expect(zones.locator('tbody tr').nth(3)).toContainText('Z4 Threshold');
+	await expect(zones.locator('tbody tr').nth(3)).toContainText('1:00');
+	await expect(zones.locator('tbody tr').nth(6)).toContainText('0:00');
 
 	await page.goto('/activity/summary-only');
 	await expect(page.getByText('This activity has no stored samples')).toBeVisible();
