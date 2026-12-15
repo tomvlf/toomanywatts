@@ -25,6 +25,7 @@
 		"test:e2e": "playwright test",
 		"test:e2e:pwa": "playwright test -c playwright.pwa.config.ts",
 		"route": "node scripts/agent-route.mjs",
+		"licenses": "node scripts/build-licenses.mjs",
 		"workouts:index": "node scripts/build-workout-index.mjs",
 		"workouts:curate": "node scripts/curate-workout-library.mjs",
 		"workouts:zwo-to-swf": "node scripts/zwo-to-swf.mjs",

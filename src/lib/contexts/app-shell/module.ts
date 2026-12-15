@@ -2,6 +2,7 @@
 import { ChooseBasemap } from './application/use-cases/ChooseBasemap';
 import { readBasemap } from './application/queries/basemap';
 import { readColorScheme } from './application/queries/color-scheme';
+import { readCredits } from './application/queries/credits';
 import { ChooseColorScheme } from './application/use-cases/ChooseColorScheme';
 import type { TileLayerDto } from './application/dto';
 import { localBasemapStore } from './infrastructure/repositories/basemap.local';
@@ -29,3 +30,5 @@ export function basemapTiles(): TileLayerDto | null {
 export const colorScheme = () => readColorScheme(localColorSchemeStore());
 /** Bind the Settings chooser to the device-local preference. */
 export const chooseColorScheme = () => ChooseColorScheme(localColorSchemeStore());
+/** Licenses & credits for Settings: fixed at build time, so nothing to read or fail. */
+export const credits = readCredits;

@@ -22,11 +22,13 @@
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
 	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
 	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
+	import CreditsSettings from '$lib/contexts/app-shell/ui/CreditsSettings.svelte';
 	import {
 		basemap,
 		chooseBasemap,
 		chooseColorScheme,
-		colorScheme
+		colorScheme,
+		credits
 	} from '$lib/contexts/app-shell/module';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
@@ -46,6 +48,7 @@
 		{ id: 'recalculate', title: 'Recalculate' },
 		{ id: 'data', title: 'Data & privacy' },
 		{ id: 'app', title: 'App' },
+		{ id: 'licenses', title: 'Licenses' },
 		{ id: 'danger', title: 'Danger zone' }
 	] as const;
 
@@ -148,6 +151,14 @@
 				chooseColorScheme={chooseColorScheme()}
 			/>
 			<AppStatus />
+		</SettingSection>
+
+		<SettingSection
+			id="licenses"
+			title="Licenses & credits"
+			description="The open-source work, map data and workouts this app builds on, and the license each keeps."
+		>
+			<CreditsSettings credits={credits()} />
 		</SettingSection>
 
 		<DangerZone>

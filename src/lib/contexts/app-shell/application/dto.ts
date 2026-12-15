@@ -20,3 +20,9 @@ export type BasemapDto = Readonly<{ choice: BasemapChoice; tiles: TileLayerDto |
 
 /** The chosen color scheme; "system" follows the device's light or dark preference. */
 export type ColorSchemeDto = Readonly<{ choice: ColorSchemeChoice }>;
+
+export type { DataCredit, LibraryCredit, PortedCredit } from '../domain/credits';
+import type { Credits } from '../domain/credits';
+
+/** Licenses & credits for Settings. */
+export type CreditsDto = Credits;

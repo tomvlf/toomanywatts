@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+import credits from './credits.json';
+
+/**
+ * Credits: what Too Many Watts is built from and the license each part keeps. credits.json is
+ * the one list. Settings shows it, and scripts/finalize.mjs writes the shipped licenses.txt
+ * from it: the full text of each license below plus every bundled package's own license file.
+ * The build fails if a bundled package is missing here or listed here but no longer bundled.
+ */
+
+/** Data shipped with the app or fetched by it, which the athlete sees. */
+export interface DataCredit {
+	readonly name: string;
+	readonly holder: string;
+	/** SPDX id. */
+	readonly license: string;
+	readonly url: string;
+	/** What the app uses it for, in one plain sentence. */
+	readonly use: string;
+	/** Repository path of an upstream NOTICE file that licenses.txt reproduces. */
+	readonly notice?: string;
+}
+
+/** A project whose logic was rewritten here; its license applies to that logic. */
+export interface PortedCredit extends DataCredit {
+	/** Repository path of the upstream license text that licenses.txt reproduces. */
+	readonly text?: string;
+	/** Where the license text is published, for licenses that are not reproduced. */
+	readonly licenseUrl?: string;
+}
+
+/** An npm package whose code is in a shipped bundle: the client, a worker or the service worker. */
+export interface LibraryCredit {
+	readonly name: string;
+	readonly license: string;
+	readonly url: string;
+}
+
+export interface Credits {
+	readonly app: Readonly<{ name: string; license: string; url: string }>;
+	readonly data: readonly DataCredit[];
+	readonly ported: readonly PortedCredit[];
+	readonly libraries: readonly LibraryCredit[];
+}
+
+export const CREDITS: Credits = credits;

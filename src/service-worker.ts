@@ -23,11 +23,15 @@ registerRoute(
 		request.mode === 'navigate' &&
 		url.origin === self.location.origin &&
 		!url.pathname.startsWith('/api/'),
-	async ({ request }) => {
+	async ({ request, url }) => {
 		try {
 			return await fetch(request);
 		} catch {
-			return (await matchPrecache('/')) ?? Response.error();
+			// Offline, the license texts Settings links to open as themselves; routes get the app.
+			const licenses = url.pathname.endsWith('/licenses.txt')
+				? await matchPrecache(url.pathname)
+				: undefined;
+			return licenses ?? (await matchPrecache('/')) ?? Response.error();
 		}
 	}
 );

@@ -2,6 +2,22 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { BUNDLED_PACKAGES } from './bundled-packages.mjs';
+
+// licenses.txt must carry the license of every package that ships, and nothing stale.
+const shipped = new Set(JSON.parse(readFileSync(BUNDLED_PACKAGES, 'utf8')).map((pkg) => pkg.name));
+const credited = new Set(
+	JSON.parse(readFileSync('src/lib/contexts/app-shell/domain/credits.json', 'utf8')).libraries.map(
+		(library) => library.name
+	)
+);
+const uncredited = [...shipped].filter((name) => !credited.has(name));
+const unshipped = [...credited].filter((name) => !shipped.has(name));
+if (uncredited.length || unshipped.length)
+	throw Error(
+		`credits.json libraries differ from the bundle. Add: ${uncredited.join(', ') || 'none'}. ` +
+			`Remove: ${unshipped.join(', ') || 'none'}. Then run npm run licenses.`
+	);
 
 // Kit's bootstrap needs document.currentScript, so keep a classic external script.
 const base = process.env.TMW_BASE ?? '';
