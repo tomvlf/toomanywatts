@@ -43,7 +43,12 @@ its own typed confirmation; there is no global Save. Section shells live in `src
 and own no state; context components are embedded as they are. A setting with no real choice or
 no user is cut rather than shown disabled.
 
-- Events: PlatformChecked
+Failures: `pwa:error` is only for offline support (registration, precache, update). Background
+work after a committed change (analysis, FTP estimates, coaching checks) reports
+`BackgroundTaskFailed` instead; the layout lists up to three distinct causes, says the saved data
+is kept, and lets the athlete dismiss them. They wait while the cockpit is open.
+
+- Events: PlatformChecked BackgroundTaskFailed
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap ChooseColorScheme
 - Queries: readBasemap readColorScheme
 - Ports: ClockPort BasemapPreferenceStore ColorSchemePreferenceStore TileCache

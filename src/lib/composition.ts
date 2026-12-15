@@ -170,6 +170,8 @@ export type TerrainRepositories = Readonly<{
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
+/** A background step after a committed change failed; the shell shows it apart from offline support. */
+const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
 /**
  * Discover context entry points, then connect their repositories and use cases. Registration
  * order is not a dependency order: only assemble cross-context flows after every module ran.
@@ -345,7 +347,7 @@ async function compose() {
 		),
 		container.clock,
 		bus,
-		(message) => bus.emit('pwa:error', `Coaching review failed: ${message}`),
+		(message) => backgroundFailure(`Coaching review failed: ${message}`),
 		(review) =>
 			serialize(async () => {
 				try {
@@ -355,17 +357,17 @@ async function compose() {
 						explanation: `Coach reread training history after saved session review ${review.id}.`
 					});
 					if (!refreshed.ok)
-						bus.emit('pwa:error', `Coaching evidence refresh failed: ${refreshed.error}`);
+						backgroundFailure(`Coaching evidence refresh failed: ${refreshed.error}`);
 					const result = await adapt({ planId: review.planId, missedSessionIds: [] }, review.id);
-					if (!result.ok) bus.emit('pwa:error', `Automatic coaching check failed: ${result.error}`);
+					if (!result.ok) backgroundFailure(`Automatic coaching check failed: ${result.error}`);
 					// Guardrails first: a replan keeps any week they reduced exactly as saved.
 					const replanned = await replan(review.planId, {
 						id: `review:${review.id}`,
 						explanation: `Coach recalculated the weeks after today after saved session review ${review.id}.`
 					});
-					if (!replanned.ok) bus.emit('pwa:error', `Coaching replan failed: ${replanned.error}`);
+					if (!replanned.ok) backgroundFailure(`Coaching replan failed: ${replanned.error}`);
 				} catch (error) {
-					bus.emit('pwa:error', `Automatic coaching check failed: ${String(error)}`);
+					backgroundFailure(`Automatic coaching check failed: ${String(error)}`);
 				}
 			})
 	);
@@ -394,8 +396,7 @@ async function compose() {
 				);
 				if (!result.ok) throw Error(result.error);
 			} catch (error) {
-				bus.emit(
-					'pwa:error',
+				backgroundFailure(
 					`Automatic coaching check failed: ${error instanceof Error ? error.message : String(error)}`
 				);
 			}
@@ -413,8 +414,7 @@ async function compose() {
 				const result = await refreshEvidence(latest.value.id, { id: triggerId, explanation });
 				if (!result.ok) throw Error(result.error);
 			} catch (error) {
-				bus.emit(
-					'pwa:error',
+				backgroundFailure(
 					`Coaching evidence refresh failed: ${error instanceof Error ? error.message : String(error)}`
 				);
 			}
@@ -432,8 +432,7 @@ async function compose() {
 				const result = await replan(latest.value.id, { id: triggerId, explanation });
 				if (!result.ok) throw Error(result.error);
 			} catch (error) {
-				bus.emit(
-					'pwa:error',
+				backgroundFailure(
 					`Coaching replan failed: ${error instanceof Error ? error.message : String(error)}`
 				);
 			}
@@ -532,7 +531,7 @@ async function compose() {
 	const kickAnalysis = () => void analysisQueue.kick();
 	/** Report a rejected background step instead of leaving an unhandled rejection. */
 	const reportFailure = (prefix: string) => (error: unknown) =>
-		bus.emit('pwa:error', `${prefix}: ${error instanceof Error ? error.message : String(error)}`);
+		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
@@ -550,10 +549,10 @@ async function compose() {
 		void analysisQueue
 			.adoptSavedRecording(id)
 			.then(async (adopted) => {
-				if (!adopted.ok) bus.emit('pwa:error', `Background analysis: ${adopted.error}`);
+				if (!adopted.ok) backgroundFailure(`Background analysis: ${adopted.error}`);
 				// A ride beating the FTP in effect raises it before anything else is analyzed.
 				const raised = await raiseFtp(id);
-				if (!raised.ok) bus.emit('pwa:error', `Cannot update the estimated FTP: ${raised.error}`);
+				if (!raised.ok) backgroundFailure(`Cannot update the estimated FTP: ${raised.error}`);
 			})
 			.catch(reportFailure('Background analysis'))
 			.finally(kickAnalysis);
@@ -574,7 +573,7 @@ async function compose() {
 			}))
 		})
 			.then((estimated) => {
-				if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+				if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
 			})
 			.catch(reportFailure('Cannot estimate FTP'))
 			// Whatever the estimate did, the import is over: never leave the queue held.
@@ -591,21 +590,21 @@ async function compose() {
 		void analysisQueue
 			.requeueAfterThresholds(sport, from)
 			.then((requeued) => {
-				if (!requeued.ok) bus.emit('pwa:error', `Cannot reanalyze activities: ${requeued.error}`);
+				if (!requeued.ok) backgroundFailure(`Cannot reanalyze activities: ${requeued.error}`);
 				else kickAnalysis();
 			})
 			.catch(reportFailure('Cannot reanalyze activities'));
 	});
 	// One coaching recheck per finished run, not one per analyzed activity.
 	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
-		if (error) bus.emit('pwa:error', `Background analysis stopped: ${error}`);
+		if (error) backgroundFailure(`Background analysis stopped: ${error}`);
 		// Rides analyzed before any FTP applied (an older import, a history without a typed
 		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
 		// unchanged history announces nothing, so this settles after one rescoring pass.
 		if (recordings && !remaining && !error)
 			void estimateFtp()
 				.then((estimated) => {
-					if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+					if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
 				})
 				.catch(reportFailure('Cannot estimate FTP'));
 		if (recordings) {

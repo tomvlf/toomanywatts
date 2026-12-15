@@ -130,7 +130,7 @@ it('persists built-ins and records their schema migration', async () => {
 			stopError();
 			resolve({ ok: true, event });
 		});
-		stopError = bus.on('pwa:error', (message) => {
+		stopError = bus.on('BackgroundTaskFailed', ({ message }) => {
 			stopReview();
 			stopError();
 			resolve({ ok: false, message });

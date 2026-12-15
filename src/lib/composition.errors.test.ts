@@ -40,7 +40,7 @@ vi.mock('./contexts/analysis/application/use-cases/thresholds/EstimateFtp', asyn
 it('releases the import hold and reports the failure when the FTP estimate throws', async () => {
 	await application();
 	const reported: string[] = [];
-	const stop = bus.on('pwa:error', (message) => reported.push(message));
+	const stop = bus.on('BackgroundTaskFailed', ({ message }) => reported.push(message));
 	bus.emit('ImportStarted', { total: 0 });
 	bus.emit('ImportFinished', { imported: 0, duplicates: 0, skipped: 0, failed: 0, efforts: [] });
 	await vi.waitFor(() => expect(holds.resumed).toContain('import'));

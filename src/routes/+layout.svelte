@@ -8,6 +8,8 @@
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
+	import BackgroundFailures from '$lib/contexts/app-shell/ui/BackgroundFailures.svelte';
+	import { addBackgroundFailure } from '$lib/contexts/app-shell/ui/background-failures';
 	import {
 		applyColorScheme,
 		onDeviceSchemeChange
@@ -24,7 +26,8 @@
 	let supported = $state(true),
 		error = $state(''),
 		update = $state<ServiceWorker>(),
-		install = $state<Event & { prompt: () => Promise<void> }>();
+		install = $state<Event & { prompt: () => Promise<void> }>(),
+		failures = $state<string[]>([]);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
 	function offer(event: Event) {
 		if ('prompt' in event && typeof event.prompt === 'function') {
@@ -39,10 +42,14 @@
 			/Chrom(e|ium)/.test(navigator.userAgent) &&
 			!/iPhone|iPad|iPod/.test(navigator.userAgent);
 		const stop = bus.on('pwa:error', (message) => (error = message));
+		const stopFailures = bus.on('BackgroundTaskFailed', ({ message }) => {
+			failures = addBackgroundFailure(failures, message);
+		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
 		if (supported) void register(bus, (worker) => (update = worker));
 		return () => {
 			stop();
+			stopFailures();
 			stopScheme();
 		};
 	});
@@ -82,6 +89,10 @@
 	{:else}
 		<ConnectionStatus />
 		{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
+		<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
+		{#if !page.url.pathname.startsWith('/player')}
+			<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
+		{/if}
 		{#if install}<button onclick={promptInstall}>Install app</button>{/if}
 		{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
 				Apply update
