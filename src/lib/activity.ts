@@ -182,7 +182,17 @@ export async function beginActivity(
 	const stop = () => {
 		for (const dispose of cleanup.splice(0)) dispose();
 	};
+	// Every failed start releases what it acquired, the background-analysis hold included.
 	try {
+		const started = await startCockpit();
+		if (!started.ok) stop();
+		return started;
+	} catch (error) {
+		stop();
+		return err(`Cannot start: ${String(error)}`);
+	}
+
+	async function startCockpit(): Promise<Result<Cockpit>> {
 		// Install the save/review subscribers even if the cockpit was the first route opened.
 		await application();
 		const hardware = await devices();
@@ -249,10 +259,7 @@ export async function beginActivity(
 					end(message);
 				}
 			});
-			if (!startedTracking.ok) {
-				stop();
-				return startedTracking;
-			}
+			if (!startedTracking.ok) return startedTracking;
 			tracking = startedTracking.value;
 			cleanup.push(() => tracking?.discard());
 		}
@@ -351,9 +358,6 @@ export async function beginActivity(
 				steps.splice(0, steps.length, ...active.samples.map(() => null));
 			}
 		});
-	} catch (error) {
-		stop();
-		return err(`Cannot start: ${String(error)}`);
 	}
 }
 
