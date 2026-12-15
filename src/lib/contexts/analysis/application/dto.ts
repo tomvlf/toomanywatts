@@ -31,6 +31,8 @@ export type {
 export type { PaceEstimate } from '../domain/pace-estimate';
 export type { PaceEstimates } from './queries/thresholds';
 export type { SportZones, ZoneSet } from './queries/zones';
+export type { ThresholdOverview, ThresholdPreview } from './queries/threshold-overview';
+export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-review';
 export type { TrainingZone } from '../domain/zones';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';

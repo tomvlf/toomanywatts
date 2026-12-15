@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { ID, Result } from '$lib/shared-kernel/types';
-	import { getSport, SPORTS, defaultSport, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { onMount } from 'svelte';
 	import { bus } from '$lib/composition';
@@ -10,29 +10,37 @@
 		EstimatedPaceOutcome,
 		PaceEstimates,
 		ThresholdEntry,
-		ThresholdEntryInput
+		ThresholdEntryInput,
+		ThresholdPreview,
+		ThresholdSuggestion,
+		SportZones
 	} from '../application/dto';
 	import PaceEstimate from './PaceEstimate.svelte';
+	import ThresholdHistoryChart from './ThresholdHistoryChart.svelte';
 
 	let {
+		sport,
 		today,
 		history,
 		record,
 		remove,
+		preview,
 		estimatePace,
 		recordPace
 	}: {
+		sport: SportId;
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
 		today: string;
 		history: (sport: SportId) => Promise<Result<ThresholdEntry[]>>;
 		record: (input: ThresholdEntryInput) => Promise<Result<ThresholdEntry>>;
 		remove: (id: ID) => Promise<Result<void>>;
+		/** What saving would replace, rescore and change in today's zones; nothing is saved. */
+		preview: (input: ThresholdEntryInput) => Promise<Result<ThresholdPreview>>;
 		/** Threshold pace estimates from runs; absent hides the pace estimate tool. */
 		estimatePace?: (sport: SportId) => Promise<Result<PaceEstimates>>;
 		recordPace?: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
 	} = $props();
 
-	let sport = $state<SportId>(defaultSport);
 	let descriptor = $derived(getSport(sport));
 	let pace = $derived(descriptor.ok && descriptor.value.unit === 'pace');
 	let usesHr = $derived(descriptor.ok && descriptor.value.outdoorSensors.includes('hr'));
@@ -144,31 +152,92 @@
 	);
 
 	const show = (value: number | null, unit: string) => (value === null ? '--' : `${value} ${unit}`);
+	const showPrimary = (entry: ThresholdEntry) =>
+		pace ? formatPace(entry.paceSeconds) : show(entry.ftp, 'W');
+
+	let form = $state<HTMLFormElement>();
+
+	/**
+	 * Put a suggestion in the form for review: its date and value, plus the heart rate of
+	 * an entry already on that date, so saving does not silently drop it.
+	 */
+	export function fill(suggestion: ThresholdSuggestion) {
+		errorMessage = successMessage = '';
+		from = isoDate(suggestion.effectiveFrom);
+		primary = pace ? formatPace(suggestion.value).replace(' min/km', '') : String(suggestion.value);
+		const sameDay = entries?.find((entry) => entry.effectiveFrom === suggestion.effectiveFrom);
+		hr = sameDay?.hr != null ? String(sameDay.hr) : '';
+		form?.scrollIntoView({ block: 'start', behavior: 'auto' });
+		form?.querySelector<HTMLInputElement>('input[name="primary"]')?.focus();
+	}
+
+	// Sorting the table never changes the chart, which always runs oldest to newest.
+	type SortKey = 'from' | 'primary' | 'hr';
+	let sortKey = $state<SortKey>('from');
+	let descending = $state(true);
+	const sortValue = (entry: ThresholdEntry, key: SortKey) =>
+		key === 'from'
+			? entry.effectiveFrom
+			: key === 'hr'
+				? entry.hr
+				: pace
+					? entry.paceSeconds
+					: entry.ftp;
+	const sorted = $derived.by(() => {
+		if (!entries) return [];
+		return [...entries].sort((a, b) => {
+			const [x, y] = [sortValue(a, sortKey), sortValue(b, sortKey)];
+			// Missing values stay at the end in either direction.
+			if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+			return descending ? y - x : x - y;
+		});
+	});
+	function sortBy(key: SortKey) {
+		if (sortKey === key) descending = !descending;
+		else {
+			sortKey = key;
+			descending = true;
+		}
+	}
+	const ariaSort = (key: SortKey) =>
+		sortKey === key ? (descending ? 'descending' : 'ascending') : 'none';
+
+	/** Read without saving whenever the form changes; a stale answer is dropped. */
+	let previewed = $state.raw<Result<ThresholdPreview> | null>(null);
+	let previewTicket = 0;
+	$effect(() => {
+		const ticket = ++previewTicket;
+		void [sport, from, primary, hr, entries];
+		if (!primary.trim() && !hr.trim()) {
+			previewed = null;
+			return;
+		}
+		const input = parse();
+		if (!input.ok) {
+			previewed = input;
+			return;
+		}
+		const timer = setTimeout(async () => {
+			const result = await preview(input.value);
+			if (ticket === previewTicket) previewed = result;
+		}, 250);
+		return () => clearTimeout(timer);
+	});
+
+	/** The first threshold today's zones are drawn from, before and after; null when none. */
+	const zoneThreshold = (zones: SportZones) => (pace ? zones.pace : zones.power)?.threshold ?? null;
+	const showThreshold = (value: number | null) =>
+		value === null ? '--' : pace ? formatPace(value) : `${value} W`;
+	const activities = (count: number) =>
+		`${count} ${label} ${count === 1 ? 'activity' : 'activities'}`;
 </script>
 
 <section class="thresholds" aria-labelledby="thresholds-heading">
 	<h2 id="thresholds-heading">Training thresholds</h2>
 	<p>
-		Training load and zone minutes use the thresholds in effect on each activity’s date. An activity
-		older than your first entry gets no load score. A blank value keeps the one from the previous
-		entry. Stored on this device only.
+		Load and zone minutes use the thresholds in effect on each activity’s date. A blank value keeps
+		the one from the previous entry. Stored on this device only.
 	</p>
-	{#if !pace}
-		<p class="hint">
-			FTP is also estimated from your rides as 95% of the best 20-minute power (Allen and Coggan).
-			Before your first typed FTP, each month gets the estimate from the 90 days up to its end.
-			After that, and after every ride, an estimate only replaces the FTP in effect when it is
-			higher. Estimated values are marked; a value you type on the same date replaces it.
-		</p>
-	{/if}
-	<label class="field">
-		<span>Sport</span>
-		<select bind:value={sport} disabled={busy}>
-			{#each Object.values(SPORTS) as option (option.id)}
-				<option value={option.id}>{option.label}</option>
-			{/each}
-		</select>
-	</label>
 
 	{#if loadError}
 		<p role="alert">{loadError}</p>
@@ -177,23 +246,40 @@
 	{:else if !entries.length}
 		<p role="status">No {label} thresholds yet. {label} activities get no load score.</p>
 	{:else}
+		<ThresholdHistoryChart {entries} {pace} {label} today={Date.parse(`${today}T00:00:00Z`)} />
 		<table>
-			<caption>{label} thresholds, newest first</caption>
+			<caption>
+				{label} thresholds{sortKey === 'from'
+					? descending
+						? ', newest first'
+						: ', oldest first'
+					: ''}
+			</caption>
 			<thead>
 				<tr>
-					<th scope="col">From</th>
-					<th scope="col">{pace ? 'Threshold pace' : 'FTP'}</th>
-					{#if usesHr}<th scope="col">Threshold HR</th>{/if}
+					<th scope="col" aria-sort={ariaSort('from')}>
+						<button type="button" class="sort" onclick={() => sortBy('from')}>From</button>
+					</th>
+					<th scope="col" aria-sort={ariaSort('primary')}>
+						<button type="button" class="sort" onclick={() => sortBy('primary')}>
+							{pace ? 'Threshold pace' : 'FTP'}
+						</button>
+					</th>
+					{#if usesHr}
+						<th scope="col" aria-sort={ariaSort('hr')}>
+							<button type="button" class="sort" onclick={() => sortBy('hr')}>Threshold HR</button>
+						</th>
+					{/if}
 					<th scope="col"><span class="visually-hidden">Actions</span></th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each entries as entry (entry.id)}
+				{#each sorted as entry (entry.id)}
 					{@const date = isoDate(entry.effectiveFrom)}
 					<tr>
 						<th scope="row">{date}</th>
 						<td>
-							{pace ? formatPace(entry.paceSeconds) : show(entry.ftp, 'W')}
+							{showPrimary(entry)}
 							{#if pace ? entry.paceOrigin === 'estimate' && entry.paceSeconds !== null : entry.ftpOrigin === 'estimate' && entry.ftp !== null}
 								<span class="origin">(estimated)</span>
 							{/if}
@@ -237,7 +323,7 @@
 		{/key}
 	{/if}
 
-	<form onsubmit={submit}>
+	<form bind:this={form} onsubmit={submit}>
 		<h3>Add thresholds</h3>
 		<div class="training-fields">
 			<label>
@@ -247,6 +333,7 @@
 			<label>
 				{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
 				<input
+					name="primary"
 					bind:value={primary}
 					inputmode={pace ? 'text' : 'numeric'}
 					placeholder={pace ? 'm:ss' : 'Watts'}
@@ -260,6 +347,45 @@
 			{/if}
 		</div>
 		<p class="hint">Saving the same date again replaces that entry.</p>
+		{#if previewed}
+			<div class="preview" aria-live="polite">
+				{#if !previewed.ok}
+					<p>{previewed.error}</p>
+				{:else}
+					{@const view = previewed.value}
+					{@const before = zoneThreshold(view.before)}
+					{@const after = zoneThreshold(view.after)}
+					<p class="preview-title">If you save:</p>
+					<ul>
+						{#if view.replaces}
+							<li>
+								It replaces your entry of {isoDate(view.replaces.effectiveFrom)}
+								({showPrimary(view.replaces)}{usesHr ? `, ${show(view.replaces.hr, 'bpm')}` : ''}).
+								{#if usesHr && view.replaces.hr !== null && !hr.trim()}
+									<strong>Its threshold HR of {view.replaces.hr} bpm is dropped</strong> unless you enter
+									it again.
+								{/if}
+							</li>
+						{/if}
+						<li>
+							{view.nextFrom === null
+								? `It applies from ${from} on.`
+								: `It applies from ${from} until ${isoDate(view.nextFrom)}, when a newer entry takes over.`}
+						</li>
+						<li>
+							{view.rescored
+								? `Load for ${activities(view.rescored)} is recalculated in the background.`
+								: `No saved ${label} activity is dated from ${from} on, so no load changes.`}
+						</li>
+						<li>
+							{before === after
+								? `Today’s ${pace ? 'pace' : 'power'} zones stay on ${showThreshold(after)}.`
+								: `Today’s ${pace ? 'pace' : 'power'} zones move from ${showThreshold(before)} to ${showThreshold(after)}.`}
+						</li>
+					</ul>
+				{/if}
+			</div>
+		{/if}
 		<button type="submit" disabled={busy || !from}>{busy ? 'Saving...' : 'Save thresholds'}</button>
 	</form>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
@@ -279,15 +405,6 @@
 		font-size: 1.1rem;
 		margin-top: 1.5rem;
 	}
-	.field {
-		display: grid;
-		gap: 0.3rem;
-		max-width: 16rem;
-		font-weight: 650;
-	}
-	.field select {
-		min-height: 48px;
-	}
 	input {
 		min-height: 48px;
 	}
@@ -306,6 +423,41 @@
 		text-align: start;
 		padding: 0.5rem 1rem 0.5rem 0;
 		border-bottom: 1px solid var(--color-border);
+	}
+	.sort {
+		min-height: 48px;
+		padding: 0.5rem 0;
+		background: none;
+		border: 0;
+		color: var(--action);
+		font: inherit;
+		font-weight: 650;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	[aria-sort='ascending'] .sort::after {
+		content: ' ↑';
+	}
+	[aria-sort='descending'] .sort::after {
+		content: ' ↓';
+	}
+	.preview {
+		margin: 0.75rem 0;
+		padding: 0.75rem 1rem;
+		max-width: 44rem;
+		border: 1px solid var(--color-border);
+		border-left: 4px solid var(--action);
+		background: var(--color-surface-sunken);
+	}
+	.preview p,
+	.preview ul {
+		margin: 0;
+	}
+	.preview ul {
+		padding-left: 1.25rem;
+	}
+	.preview-title {
+		font-weight: 650;
 	}
 	.row-actions {
 		display: flex;
