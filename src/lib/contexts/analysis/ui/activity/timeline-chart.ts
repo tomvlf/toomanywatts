@@ -17,7 +17,14 @@ export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
 	hr: { label: 'Heart rate', unit: 'bpm', digits: 0, token: '--color-series-5', fromZero: false },
 	cadence: { label: 'Cadence', unit: 'rpm', digits: 0, token: '--color-series-2', fromZero: true },
 	speed: { label: 'Speed', unit: 'km/h', digits: 1, token: '--color-series-3', fromZero: true },
-	grade: { label: 'Grade', unit: '%', digits: 1, token: '--color-series-4', fromZero: false }
+	grade: { label: 'Grade', unit: '%', digits: 1, token: '--color-series-4', fromZero: false },
+	elevation: {
+		label: 'Elevation',
+		unit: 'm',
+		digits: 0,
+		token: '--color-chart-ink',
+		fromZero: false
+	}
 };
 
 /** One stacked panel per measured channel; the prescription draws over the power panel. */
@@ -31,7 +38,7 @@ export function panels(line: Timeline): Panel[] {
 			channel: has('power') ? 'power' : 'target',
 			overlay: has('power') && has('target') ? 'target' : null
 		});
-	for (const channel of ['hr', 'cadence', 'speed', 'grade'] as const)
+	for (const channel of ['hr', 'cadence', 'speed', 'grade', 'elevation'] as const)
 		if (has(channel)) result.push({ channel, overlay: null });
 	return result;
 }
@@ -70,4 +77,18 @@ export function readout(line: Timeline, index: number): string {
 	);
 	const lap = line.laps.findIndex((lap) => at >= lap.from && at < lap.to);
 	return [span, ...(lap >= 0 ? [`Lap ${lap + 1}`] : []), ...values].join(' · ');
+}
+
+/** The timeline with one more channel joined in from elsewhere (the GPS elevation). */
+export function withChannel(
+	line: Timeline,
+	channel: TimelineChannel,
+	values: readonly (number | null)[]
+): Timeline {
+	if (!values.some((value) => value !== null)) return line;
+	return {
+		...line,
+		series: { ...line.series, [channel]: values },
+		channels: [...line.channels.filter((c) => c !== channel), channel]
+	};
 }

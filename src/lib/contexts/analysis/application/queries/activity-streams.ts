@@ -14,7 +14,13 @@ import {
 } from '../../domain/activity-streams/timeline';
 
 export type { LapStats } from '../../domain/activity-streams/laps';
-export type { Split, Timeline, TimelineChannel } from '../../domain/activity-streams/timeline';
+export type {
+	RangeSummary,
+	Split,
+	Timeline,
+	TimelineChannel
+} from '../../domain/activity-streams/timeline';
+import type { RangeSummary } from '../../domain/activity-streams/timeline';
 export type { MeasuredSummary } from '../../domain/activity-streams/measured';
 import type { MeasuredSummary } from '../../domain/activity-streams/measured';
 
@@ -39,6 +45,8 @@ export type ActivityStreams = Readonly<{
 	splits(): Promise<Result<{ length: number; rows: Split[] }>>;
 	/** Averages, peaks, NP, IF and seven power zones of `ftp` (the one the analysis used). */
 	measured(ftp: number | null): Promise<Result<MeasuredSummary>>;
+	/** Averages and NP between two session-clock seconds. */
+	range(from: number, to: number): Promise<Result<RangeSummary>>;
 }>;
 
 /**
@@ -74,6 +82,7 @@ export const openActivityStreams =
 				const rows = await port.splits(input, length);
 				return rows.ok ? ok({ length, rows: rows.value }) : rows;
 			},
-			measured: (ftp) => port.measured(input, ftp)
+			measured: (ftp) => port.measured(input, ftp),
+			range: (from, to) => port.range(input, from, to)
 		});
 	};

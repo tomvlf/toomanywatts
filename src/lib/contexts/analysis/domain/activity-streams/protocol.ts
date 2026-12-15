@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
-import { splits, timeline } from './timeline';
+import { rangeSummary, splits, timeline } from './timeline';
 import { measuredSummary } from './measured';
 import type { ActivityStreamsInput } from '../ports';
 
@@ -15,7 +15,8 @@ export type ActivityMessage =
 	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>
 	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
 	| Readonly<{ type: 'splits'; id: ID; length: number }>
-	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>;
+	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>
+	| Readonly<{ type: 'range'; id: ID; from: number; to: number }>;
 
 export const NOT_LOADED = 'The activity is not loaded in the worker.';
 
@@ -31,15 +32,15 @@ export function activityHandler() {
 		try {
 			switch (message.type) {
 				case 'laps':
-					return ok(
-						lapStats(loaded.samples, loaded.steps ?? [], loaded.targets, message.lapSteps)
-					);
+					return ok(lapStats(loaded.samples, loaded.steps ?? [], loaded.targets, message.lapSteps));
 				case 'timeline':
 					return ok(timeline(loaded.samples, loaded.targets, loaded.steps, message.budget));
 				case 'splits':
 					return ok(splits(loaded.samples, loaded.targets, message.length));
 				case 'measured':
 					return ok(measuredSummary(loaded.samples, message.ftp));
+				case 'range':
+					return ok(rangeSummary(loaded.samples, loaded.targets, message.from, message.to));
 			}
 		} catch (error) {
 			return err(`Cannot compute the ${message.type}: ${String(error)}`);

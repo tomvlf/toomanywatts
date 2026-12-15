@@ -101,3 +101,12 @@ it('answers a measured summary in the worker', async () => {
 		value: { avgPower: 200, maxPower: 300, zones: null }
 	});
 });
+
+it('summarizes a selected range in the worker', async () => {
+	const port = activityStreamsInWorker(() => fakeWorker([]));
+	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	expect(await port.range(ride, 1, 2)).toMatchObject({
+		ok: true,
+		value: { from: 1, to: 2, stats: { avgPower: 300, avgTarget: 300 } }
+	});
+});

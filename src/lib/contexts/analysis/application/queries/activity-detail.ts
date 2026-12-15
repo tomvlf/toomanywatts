@@ -11,16 +11,20 @@ import type { RecordingRepository, ThresholdHistoryRepository } from '../../doma
 import type { Recording } from '../../domain/model';
 import {
 	calculationNotes,
+	curveComparison,
 	neighbours,
 	powerBands,
 	type ActivityNeighbour,
 	type CalculationNotes,
+	type CurveRow,
 	type PowerBands
 } from '../../domain/activity-detail';
 
+export { CURVE_WINDOW_DAYS } from '../../domain/activity-detail';
 export type {
 	ActivityNeighbour,
 	CalculationNotes,
+	CurveRow,
 	PowerBand,
 	PowerBands,
 	UsedThreshold
@@ -42,6 +46,8 @@ export type ActivityDetailDto = Readonly<{
 	notesError: string | null;
 	older: ActivityNeighbour | null;
 	newer: ActivityNeighbour | null;
+	/** The power curve beside the best of the 42 days before; null without a curve. */
+	curve: CurveRow[] | null;
 }>;
 
 /**
@@ -82,6 +88,7 @@ export const readActivityDetail =
 			powerBands: powerBands(recording),
 			notes,
 			notesError,
-			...neighbours(all, recording.id)
+			...neighbours(all, recording.id),
+			curve: curveComparison(all, recording)
 		});
 	};

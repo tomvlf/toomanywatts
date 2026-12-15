@@ -9,9 +9,20 @@
 	/**
 	 * The whole activity on one Canvas 2D chart (DESIGN.md rule 1): stacked panels share one
 	 * time axis and one crosshair, driven by pointer or keyboard, read out as text below. The
-	 * worker capped the series at about one bucket per pixel; gaps stay gaps.
+	 * worker capped the series at about one bucket per pixel; gaps stay gaps. Dragging, or
+	 * Enter at two points, selects a span the page summarizes.
 	 */
-	let { line }: { line: Timeline } = $props();
+	let {
+		line,
+		oncursor,
+		onselect
+	}: {
+		line: Timeline;
+		/** The bucket under the crosshair, for views that follow it (the map). */
+		oncursor?: (index: number | null) => void;
+		/** A selected span in session-clock seconds; null when cleared. */
+		onselect?: (range: { from: number; to: number } | null) => void;
+	} = $props();
 
 	const LEFT = 56;
 	const RIGHT = 8;
@@ -22,6 +33,9 @@
 
 	let canvas: HTMLCanvasElement;
 	let index = $state<number | null>(null);
+	/** Where a selection started (bucket), while the second end is being chosen. */
+	let anchor = $state<number | null>(null);
+	let selection = $state<{ from: number; to: number } | null>(null);
 	const drawn = $derived(panels(line));
 	const height = $derived(drawn.reduce((sum, panel, i) => sum + heightOf(i === 0) + GAP, 0) + AXIS);
 	const last = $derived(Math.max(0, line.x.length - 1));
@@ -31,7 +45,9 @@
 		grid: '--color-border',
 		ink: '--color-chart-ink',
 		cursor: '--color-text',
-		lap: '--color-neutral-soft'
+		lap: '--color-neutral-soft',
+		selected: '--color-action-soft',
+		mark: '--color-action-strong'
 	} as const;
 	let palette: Record<keyof typeof tokens, string> | undefined;
 	let series: Record<string, string> = {};
@@ -60,6 +76,22 @@
 		const plotWidth = Math.max(1, width - LEFT - RIGHT);
 		const toX = (seconds: number) => LEFT + (seconds / line.duration) * plotWidth;
 		const mid = (i: number) => toX(line.x[i] + line.bucketSeconds / 2);
+
+		const plotBottom = height - AXIS - GAP;
+		if (selection) {
+			context.fillStyle = palette.selected;
+			const from = toX(line.x[selection.from]);
+			const to = toX(Math.min(line.duration, line.x[selection.to] + line.bucketSeconds));
+			context.fillRect(from, 0, Math.max(2, to - from), plotBottom);
+		}
+		if (anchor !== null) {
+			context.strokeStyle = palette.mark;
+			context.lineWidth = 2;
+			context.beginPath();
+			context.moveTo(mid(anchor), 0);
+			context.lineTo(mid(anchor), plotBottom);
+			context.stroke();
+		}
 
 		let top = 0;
 		for (const [panelIndex, panel] of drawn.entries()) {
@@ -142,12 +174,46 @@
 
 	function move(to: number) {
 		index = Math.max(0, Math.min(last, to));
+		oncursor?.(index);
+		if (anchor !== null && dragging)
+			selection = { from: Math.min(anchor, index), to: Math.max(anchor, index) };
 	}
 
-	function pointer(event: PointerEvent) {
+	/** Report the selection in seconds; a single bucket is not a span. */
+	function commit() {
+		if (selection && selection.to > selection.from)
+			onselect?.({
+				from: line.x[selection.from],
+				to: Math.min(line.duration, line.x[selection.to] + line.bucketSeconds)
+			});
+		else selection = null;
+		anchor = null;
+	}
+
+	function clear() {
+		selection = null;
+		anchor = null;
+		onselect?.(null);
+	}
+
+	let dragging = $state(false);
+	const at = (event: PointerEvent) => {
 		const rect = canvas.getBoundingClientRect();
 		const ratio = (event.clientX - rect.left - LEFT) / Math.max(1, rect.width - LEFT - RIGHT);
-		move(Math.floor(Math.max(0, Math.min(0.9999, ratio)) * line.x.length));
+		return Math.floor(Math.max(0, Math.min(0.9999, ratio)) * line.x.length);
+	};
+	function pointerdown(event: PointerEvent) {
+		if (event.button !== 0) return;
+		dragging = true;
+		canvas.setPointerCapture?.(event.pointerId);
+		selection = null;
+		anchor = at(event);
+		move(anchor);
+	}
+	function pointerup() {
+		if (!dragging) return;
+		dragging = false;
+		commit();
 	}
 
 	function keydown(event: KeyboardEvent) {
@@ -161,8 +227,20 @@
 		else if (event.key === 'PageUp') move(at + big);
 		else if (event.key === 'Home') move(0);
 		else if (event.key === 'End') move(last);
-		else if (event.key === 'Escape') index = null;
-		else return;
+		else if (event.key === 'Enter' || event.key === ' ') {
+			if (anchor === null) {
+				selection = null;
+				anchor = at;
+				index = at;
+			} else {
+				selection = { from: Math.min(anchor, at), to: Math.max(anchor, at) };
+				commit();
+			}
+		} else if (event.key === 'Escape') {
+			index = null;
+			oncursor?.(null);
+			clear();
+		} else return;
 		event.preventDefault();
 	}
 
@@ -184,6 +262,8 @@
 	$effect(() => {
 		void line;
 		void index;
+		void selection;
+		void anchor;
 		void height;
 		draw();
 	});
@@ -214,13 +294,24 @@
 		aria-valuemax={last}
 		aria-valuenow={index ?? 0}
 		aria-valuetext={text || 'Use the arrow keys to read the activity second by second'}
-		onpointermove={pointer}
-		onpointerdown={pointer}
+		onpointermove={(event) => move(at(event))}
+		onpointerdown={pointerdown}
+		onpointerup={pointerup}
+		onpointercancel={pointerup}
 		onkeydown={keydown}
 	></canvas>
 	<p class="readout" aria-live="polite">
-		{text || 'Point at the chart, or focus it and use the arrow keys (Shift for bigger steps).'}
+		{text ||
+			'Point at the chart, or focus it and use the arrow keys (Shift for bigger steps). Drag, or press Enter at two points, to summarize a span.'}
 	</p>
+	{#if anchor !== null && !dragging}
+		<p class="note" aria-live="polite">
+			Span starts at {formatClock(line.x[anchor])}. Move and press Enter to end it.
+		</p>
+	{/if}
+	{#if selection}
+		<button type="button" class="clear" onclick={clear}>Clear selection</button>
+	{/if}
 	{#if line.bucketSeconds > 1}
 		<p class="note">
 			Each point averages {line.bucketSeconds} seconds; gaps are pauses or missing sensor data.
@@ -250,6 +341,10 @@
 		margin: 0.25rem 0 0;
 		font-size: 0.875rem;
 		color: var(--color-chart-ink);
+	}
+	.clear {
+		min-height: 44px;
+		margin-top: 0.25rem;
 	}
 	.legend {
 		display: flex;

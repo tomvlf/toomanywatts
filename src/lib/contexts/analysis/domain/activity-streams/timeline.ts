@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+import { normalizedPower } from '$lib/shared-kernel/load-math';
 import type { Observation } from '../model';
 import { rangeStats, stepRuns, type LapStats } from './laps';
 
 /** The measured channels a timeline can draw, plus the workout's prescription. */
-export type TimelineChannel = 'power' | 'target' | 'hr' | 'cadence' | 'speed' | 'grade';
+export type TimelineChannel =
+	| 'power'
+	| 'target'
+	| 'hr'
+	| 'cadence'
+	| 'speed'
+	| 'grade'
+	/** From the GPS track, joined on the page; the samples carry none. */
+	| 'elevation';
 
 /**
  * One activity on its session clock, averaged into at most `budget` buckets so the page draws
@@ -13,6 +22,8 @@ export type TimelineChannel = 'power' | 'target' | 'hr' | 'cadence' | 'speed' | 
 export type Timeline = Readonly<{
 	/** Bucket starts, seconds since the first sample. */
 	x: readonly number[];
+	/** The first sample's timestamp (ms), to join other streams such as the GPS track. */
+	startAt: number;
 	bucketSeconds: number;
 	/** Seconds from the first to the end of the last sample. */
 	duration: number;
@@ -24,7 +35,15 @@ export type Timeline = Readonly<{
 	laps: readonly Readonly<{ step: number; from: number; to: number }>[];
 }>;
 
-const ORDER: readonly TimelineChannel[] = ['power', 'target', 'hr', 'cadence', 'speed', 'grade'];
+const ORDER: readonly TimelineChannel[] = [
+	'power',
+	'target',
+	'hr',
+	'cadence',
+	'speed',
+	'grade',
+	'elevation'
+];
 
 const perChannel = <T>(make: (channel: TimelineChannel) => T) =>
 	Object.fromEntries(ORDER.map((channel) => [channel, make(channel)])) as Record<
@@ -43,7 +62,7 @@ export function timeline(
 ): Timeline {
 	if (!samples.length) {
 		const series = perChannel((): (number | null)[] => []);
-		return { x: [], bucketSeconds: 1, duration: 0, series, channels: [], laps: [] };
+		return { x: [], startAt: 0, bucketSeconds: 1, duration: 0, series, channels: [], laps: [] };
 	}
 	const start = samples[0].at;
 	const elapsed = (i: number) => (samples[i].at - start) / 1000;
@@ -79,6 +98,7 @@ export function timeline(
 		: [];
 	return {
 		x: Array.from({ length: count }, (_, i) => i * bucketSeconds),
+		startAt: start,
 		bucketSeconds,
 		duration,
 		series,
@@ -123,4 +143,43 @@ export function splits(
 		from = to;
 	}
 	return result;
+}
+
+/** A span the athlete selected on the timeline, with its measured averages and NP. */
+export type RangeSummary = Readonly<{
+	from: number;
+	to: number;
+	stats: LapStats;
+	normalizedPower: number | null;
+}>;
+
+/** Summarize the samples from `from` up to `to` seconds after the first sample. */
+export function rangeSummary(
+	samples: readonly Observation[],
+	targets: readonly (number | null)[] | undefined,
+	from: number,
+	to: number
+): RangeSummary {
+	const start = samples[0]?.at ?? 0;
+	const index = (seconds: number) => {
+		// First sample at or after the given second: binary search, samples are time-ordered.
+		let low = 0;
+		let high = samples.length;
+		const at = start + seconds * 1000;
+		while (low < high) {
+			const mid = (low + high) >> 1;
+			if (samples[mid].at < at) low = mid + 1;
+			else high = mid;
+		}
+		return low;
+	};
+	const first = index(Math.max(0, Math.min(from, to)));
+	const last = index(Math.max(from, to));
+	const slice = samples.slice(first, last);
+	return {
+		from: Math.min(from, to),
+		to: Math.max(from, to),
+		stats: rangeStats(samples, targets, first, last),
+		normalizedPower: normalizedPower(slice.map(({ at, power }) => ({ at, value: power })))
+	};
 }

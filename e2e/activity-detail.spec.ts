@@ -226,6 +226,7 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 				sport: 'ride',
 				recordedAt: at('2026-12-10'),
 				durationMinutes: 3,
+				trackId: 'free-track',
 				thresholds: { ftp: 200 },
 				analysis: {
 					version: 1,
@@ -236,17 +237,55 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 			},
 			{ id: 'summary-only', sport: 'ride', recordedAt: at('2026-12-09'), durationMinutes: 40 }
 		],
-		'analysis.samples': [{ id: 'free-ride', samples }]
+		'analysis.samples': [{ id: 'free-ride', samples }],
+		'outdoor.tracks': [
+			{
+				id: 'free-track',
+				sport: 'ride',
+				points: samples.map((sample, i) => ({
+					lat: 50.85 + i / 10_000,
+					lng: 4.35,
+					at: sample.at,
+					elevation: 100 + i / 10,
+					accuracy: 5,
+					speedMps: 8,
+					paused: false,
+					grade: null
+				}))
+			}
+		]
 	});
 	await page.reload();
 
 	const timeline = page.getByRole('region', { name: 'Through the activity' });
-	await expect(timeline.getByLabel('Chart lines')).toHaveText(/Power\s+Heart rate\s+Speed/);
+	await expect(timeline.getByLabel('Chart lines')).toHaveText(
+		/Power\s+Heart rate\s+Speed\s+Elevation/
+	);
 	const chart = page.getByRole('slider', { name: /Activity timeline, 6:00 long/ });
 	await chart.focus();
 	await chart.press('Home');
 	await chart.press('Shift+ArrowRight');
-	await expect(timeline).toContainText('0:18 · Power 150 W · Heart rate 130 bpm · Speed 28.8 km/h');
+	await expect(timeline).toContainText(
+		'0:18 · Power 150 W · Heart rate 130 bpm · Speed 28.8 km/h · Elevation 102 m'
+	);
+	// The map follows the crosshair with one dot.
+	const map = page.getByRole('region', { name: 'Where' });
+	await expect(map.locator('.tmw-position-dot')).toHaveCount(1);
+
+	// Enter at two points selects a span; the worker summarizes it.
+	await chart.press('Home');
+	await chart.press('Enter');
+	await expect(timeline).toContainText('Span starts at 0:00');
+	await chart.press('Shift+ArrowRight');
+	await chart.press('Shift+ArrowRight');
+	await chart.press('Enter');
+	const span = page.getByLabel('Selected span');
+	await expect(page.getByRole('heading', { name: 'Selected 0:00–0:37' })).toBeVisible();
+	await expect(span).toContainText('Recorded 0:37');
+	await expect(span).toContainText('Average power 150 W');
+	await expect(span).toContainText('Normalized power 150 W');
+	await timeline.getByRole('button', { name: 'Clear selection' }).click();
+	await expect(span).toHaveCount(0);
 
 	const splits = page.getByRole('region', { name: 'Splits' });
 	await expect(splits).toContainText('Every 1 min of the session clock');
@@ -283,4 +322,62 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await page.goto('/activity/summary-only');
 	await expect(page.getByText('This activity has no stored samples')).toBeVisible();
 	await expect(page.getByRole('slider')).toHaveCount(0);
+});
+
+test('the power curve sits beside the best of the 42 days before', async ({ page }) => {
+	await page.goto('/activity/curve-now');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	const curve = (efforts: [number, number][]) => ({
+		tss: null,
+		loadMethod: 'none',
+		powerCurve: efforts.map(([seconds, value]) => ({ seconds, value }))
+	});
+	await seed(page, {
+		'analysis.recordings': [
+			{
+				id: 'curve-now',
+				sport: 'ride',
+				recordedAt: at('2026-12-10'),
+				durationMinutes: 60,
+				performance: curve([
+					[5, 900],
+					[60, 400],
+					[1200, 250]
+				])
+			},
+			{
+				id: 'curve-before',
+				sport: 'ride',
+				recordedAt: at('2026-12-01'),
+				durationMinutes: 60,
+				performance: curve([
+					[5, 800],
+					[60, 500]
+				])
+			},
+			{
+				id: 'curve-long-ago',
+				sport: 'ride',
+				recordedAt: at('2026-09-01'),
+				durationMinutes: 60,
+				performance: curve([[1200, 320]])
+			}
+		]
+	});
+	await page.reload();
+
+	const section = page.getByRole('region', { name: 'Against your recent best' });
+	await expect(section).toContainText('Higher than anything in the 42 days before at 5 s.');
+	const rows = section.locator('tbody tr');
+	await expect(rows).toHaveCount(3);
+	await expect(rows.nth(0)).toContainText('800 W');
+	await expect(rows.nth(0)).toContainText('113%');
+	await expect(rows.nth(1)).toContainText('80%');
+	// Nothing from the window at 20 min: the old ride is outside it.
+	await expect(rows.nth(2).getByRole('cell').nth(1)).toHaveText('--');
+	await section.getByRole('button', { name: '% of that best' }).click();
+	await expect(rows.first()).toContainText('5 s');
+	await expect(rows.last()).toContainText('20 min');
+	await rows.nth(0).getByRole('link', { name: '1 Dec 2026' }).click();
+	await expect(page).toHaveURL(/\/activity\/curve-before$/);
 });

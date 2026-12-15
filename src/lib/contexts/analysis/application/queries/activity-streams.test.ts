@@ -83,3 +83,13 @@ it('summarizes what was measured with the FTP it is given', async () => {
 		value: { avgPower: 200, maxPower: 300, zones: { totalMinutes: 0.05 } }
 	});
 });
+
+it('summarizes a selected range', async () => {
+	const { open } = setup();
+	const opened = await open('ride');
+	if (!opened.ok || !opened.value) throw Error('not opened');
+	expect(await opened.value.range(1, 3)).toMatchObject({
+		ok: true,
+		value: { stats: { seconds: 2, avgPower: 250 } }
+	});
+});

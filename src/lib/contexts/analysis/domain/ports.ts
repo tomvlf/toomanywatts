@@ -2,7 +2,7 @@
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { LapStats } from './activity-streams/laps';
-import type { Split, Timeline } from './activity-streams/timeline';
+import type { RangeSummary, Split, Timeline } from './activity-streams/timeline';
 import type { MeasuredSummary } from './activity-streams/measured';
 import type {
 	Observation,
@@ -215,4 +215,6 @@ export interface ActivityStreamsPort {
 	splits(input: ActivityStreamsInput, length: number): Promise<Result<Split[]>>;
 	/** Whole-activity averages, peaks, NP and seven power zones of the given FTP. */
 	measured(input: ActivityStreamsInput, ftp: number | null): Promise<Result<MeasuredSummary>>;
+	/** Averages and NP between two session-clock seconds the athlete selected. */
+	range(input: ActivityStreamsInput, from: number, to: number): Promise<Result<RangeSummary>>;
 }
