@@ -184,3 +184,61 @@ export function neighbours(
 	if (index < 0) return { older: null, newer: null };
 	return { older: dated[index - 1] ?? null, newer: dated[index + 1] ?? null };
 }
+
+/** The window the power curve is compared with: six weeks, the usual fitness horizon. */
+export const CURVE_WINDOW_DAYS = 42;
+
+/** One duration of this activity's power curve beside the best of the weeks before it. */
+export type CurveRow = Readonly<{
+	seconds: number;
+	value: number;
+	/** Null when no earlier activity in the window recorded this duration. */
+	best: number | null;
+	bestId: ID | null;
+	bestAt: number | null;
+}>;
+
+/**
+ * Compare a power curve with the best of the same sport's earlier activities in the
+ * window, excluding the activity itself and simulated ones. An undated activity has no
+ * "before", so every best is null. Null when the activity has no power curve.
+ */
+export function curveComparison(
+	recordings: readonly Pick<
+		Recording,
+		'id' | 'recordedAt' | 'sport' | 'simulated' | 'performance'
+	>[],
+	recording: Pick<Recording, 'id' | 'recordedAt' | 'sport' | 'performance'>
+): CurveRow[] | null {
+	const curve = recording.performance?.powerCurve;
+	if (!curve?.length) return null;
+	const at = recording.recordedAt;
+	const since = at == null ? null : at - CURVE_WINDOW_DAYS * 86_400_000;
+	const earlier =
+		at == null || since === null
+			? []
+			: recordings.filter(
+					(other) =>
+						other.id !== recording.id &&
+						!other.simulated &&
+						other.sport === recording.sport &&
+						other.recordedAt != null &&
+						other.recordedAt >= since &&
+						other.recordedAt < at
+				);
+	return curve.map(({ seconds, value }) => {
+		let best: { value: number; id: ID; at: number } | null = null;
+		for (const other of earlier) {
+			const effort = other.performance?.powerCurve?.find((e) => e.seconds === seconds);
+			if (effort && (!best || effort.value > best.value))
+				best = { value: effort.value, id: other.id, at: other.recordedAt! };
+		}
+		return {
+			seconds,
+			value,
+			best: best?.value ?? null,
+			bestId: best?.id ?? null,
+			bestAt: best?.at ?? null
+		};
+	});
+}

@@ -161,6 +161,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   the samples when the page opens, so nothing new is stored and no re-analysis is needed.
   Each second counts once, as for the stored zone minutes; without that FTP there are no
   zones or IF and the page shows the four stored bands.
+  Range: a span selected on the timeline (drag, or Enter at two points) is summarized in the
+  worker by session-clock seconds, with NP. `trackOnTimeline` joins a saved GPS track to
+  the timeline by time (nearest fix within 5 s or half a bucket, a GPS gap stays a gap):
+  elevation becomes a chart panel and the crosshair moves a dot on the opt-in map.
+- The activity detail compares the power curve with the best of the same sport's earlier
+  activities in the 42 days before (`curveComparison`), simulated ones excluded; an undated
+  activity, or a duration nothing earlier recorded, has no best.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

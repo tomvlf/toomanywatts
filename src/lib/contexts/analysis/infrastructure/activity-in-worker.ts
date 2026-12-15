@@ -2,7 +2,7 @@
 import type { Result } from '$lib/shared-kernel/types';
 import type { ActivityStreamsInput, ActivityStreamsPort } from '../domain/ports';
 import type { LapStats } from '../domain/activity-streams/laps';
-import type { Split, Timeline } from '../domain/activity-streams/timeline';
+import type { RangeSummary, Split, Timeline } from '../domain/activity-streams/timeline';
 import type { MeasuredSummary } from '../domain/activity-streams/measured';
 import type { ActivityMessage } from '../domain/activity-streams/protocol';
 import { keptWorker, type WorkerLike } from './kept-worker';
@@ -45,7 +45,7 @@ export function activityStreamsInWorker(
 			ask<(LapStats | null)[]>(input, { type: 'laps', id: input.id, lapSteps }),
 		timeline: (input, budget) => ask<Timeline>(input, { type: 'timeline', id: input.id, budget }),
 		splits: (input, length) => ask<Split[]>(input, { type: 'splits', id: input.id, length }),
-		measured: (input, ftp) =>
-			ask<MeasuredSummary>(input, { type: 'measured', id: input.id, ftp })
+		measured: (input, ftp) => ask<MeasuredSummary>(input, { type: 'measured', id: input.id, ftp }),
+		range: (input, from, to) => ask<RangeSummary>(input, { type: 'range', id: input.id, from, to })
 	};
 }

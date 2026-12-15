@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../model';
-import { splitLength, splits, timeline } from './timeline';
+import { rangeSummary, splitLength, splits, timeline } from './timeline';
 
 const sample = (
 	second: number,
@@ -73,5 +73,21 @@ describe('splits', () => {
 			[8, 10, 400, 1]
 		]);
 		expect(splits([], undefined, 60)).toEqual([]);
+	});
+});
+
+describe('rangeSummary', () => {
+	it('summarizes the samples between two session-clock seconds, in either order', () => {
+		const samples = Array.from({ length: 90 }, (_, i) => sample(i, i < 30 ? 100 : 300));
+		const range = rangeSummary(samples, undefined, 60, 30);
+		expect(range).toMatchObject({ from: 30, to: 60, normalizedPower: 300 });
+		expect(range.stats).toMatchObject({ seconds: 30, avgPower: 300, maxPower: 300 });
+		const short = rangeSummary(samples, undefined, 0, 10);
+		expect(short.normalizedPower).toBeNull();
+		expect(short.stats.avgPower).toBe(100);
+	});
+
+	it('carries the first sample time so other streams can join the timeline', () => {
+		expect(timeline([sample(3, 100)]).startAt).toBe(8_000);
 	});
 });

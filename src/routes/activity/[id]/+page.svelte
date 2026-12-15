@@ -6,7 +6,11 @@
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
 	import { readSavedPowerEfforts } from '$lib/contexts/analysis/application/queries/saved-power-efforts';
-	import type { ActivityNeighbour } from '$lib/contexts/analysis/application/queries/activity-detail';
+	import {
+		CURVE_WINDOW_DAYS,
+		type ActivityNeighbour
+	} from '$lib/contexts/analysis/application/queries/activity-detail';
+	import CurveComparison from '$lib/contexts/analysis/ui/activity/CurveComparison.svelte';
 	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
 	import SessionEffortRating from '$lib/contexts/analysis/ui/SessionEffortRating.svelte';
 	import ActivityStatsStrip from '$lib/contexts/analysis/ui/activity/ActivityStatsStrip.svelte';
@@ -14,10 +18,11 @@
 	import CalculationNotes from '$lib/contexts/analysis/ui/activity/CalculationNotes.svelte';
 	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
 	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
-	import ActivityTimeline from '$lib/contexts/analysis/ui/activity/ActivityTimeline.svelte';
+	import ActivityExplorer from './ActivityExplorer.svelte';
 	import MeasuredStats from '$lib/contexts/analysis/ui/activity/MeasuredStats.svelte';
 	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
 	import type {
+		ActivityStreams,
 		LapStats,
 		MeasuredSummary,
 		Split,
@@ -38,6 +43,8 @@
 		splits: Result<{ length: number; rows: Split[] }> | null;
 		/** Null without stored samples. */
 		measured: Result<MeasuredSummary> | null;
+		/** The opened samples, for later requests such as a selected span. */
+		streams: ActivityStreams | null;
 	}>;
 	/**
 	 * Everything the page draws from the samples, opened once per activity. Riding supplies
@@ -64,7 +71,8 @@
 				lapError: opened.error,
 				timeline: failed,
 				splits: null,
-				measured: failed
+				measured: failed,
+				streams: null
 			});
 		}
 		const streams = opened.value;
@@ -80,7 +88,7 @@
 			if (laps.ok) lapStats = laps.value;
 			else lapError = laps.error;
 		}
-		return ok({ workout, lapStats, lapError, timeline, splits, measured });
+		return ok({ workout, lapStats, lapError, timeline, splits, measured, streams });
 	}
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
@@ -155,9 +163,10 @@
 						<PowerBandsTable bands={detail.powerBands} {ftp} analyzed={!!record.analysis} />
 					{/if}
 				{:else}
-					{@const { workout, lapStats, lapError, timeline, splits, measured } = loaded.value}
-					{#if timeline?.ok && timeline.value.x.length}
-						<ActivityTimeline line={timeline.value} />
+					{@const { workout, lapStats, lapError, timeline, splits, measured, streams } =
+						loaded.value}
+					{#if timeline?.ok && timeline.value.x.length && streams}
+						<ActivityExplorer line={timeline.value} {streams} trackId={record.trackId} {watts} />
 					{:else if timeline && !timeline.ok}
 						<p role="alert">Couldn’t draw the activity: {timeline.error}</p>
 					{:else}
@@ -194,6 +203,9 @@
 				{/if}
 			{/await}
 			<ActivityMetrics {record} summary={false} />
+			{#if watts && detail.curve}
+				<CurveComparison rows={detail.curve} days={CURVE_WINDOW_DAYS} />
+			{/if}
 			{#if !record.simulated}
 				<SessionEffortRating
 					current={record.sessionRpe}
