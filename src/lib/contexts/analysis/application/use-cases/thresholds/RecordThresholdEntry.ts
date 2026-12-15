@@ -32,9 +32,49 @@ const ranges = {
 } as const;
 
 /**
- * Save the athlete's thresholds for one sport from a UTC date on. Only values that
- * sport can use are accepted, at least one is required, and the date cannot be in
- * the future. Saving the same sport and date again replaces that entry.
+ * Check one entry against the sport and the clock without saving it: only values that
+ * sport can use, each in its plausible range, at least one, and a start date that is not
+ * in the future. The Athlete page preview and the save use the same rules.
+ */
+export function checkThresholdEntry(
+	input: ThresholdEntryInput,
+	now: number,
+	registry: SportRegistry = SPORTS
+): Result<Omit<ThresholdEntry, 'enteredAt'>> {
+	const sport = getSport(input.sport, registry);
+	if (!sport.ok) return sport;
+	if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
+	const effectiveFrom = parseUtcDate(input.effectiveFrom);
+	if (effectiveFrom === null) return err('Choose a valid start date.');
+	if (effectiveFrom > utcMidnight(now)) return err('Choose today or an earlier date.');
+	const usable = {
+		ftp: sport.value.unit === 'watts',
+		paceSeconds: sport.value.unit === 'pace',
+		hr: sport.value.outdoorSensors.includes('hr')
+	};
+	for (const field of ['ftp', 'paceSeconds', 'hr'] as const) {
+		const value = input[field];
+		if (value === null) continue;
+		if (!usable[field]) return err(`${sport.value.label} does not use this threshold.`);
+		const range = ranges[field];
+		if (!Number.isFinite(value) || value < range.min || value > range.max)
+			return err(range.message);
+	}
+	if (input.ftp === null && input.paceSeconds === null && input.hr === null)
+		return err('Enter at least one threshold.');
+	return ok({
+		id: thresholdEntryId(sport.value.id, effectiveFrom),
+		sport: sport.value.id,
+		effectiveFrom,
+		ftp: input.ftp,
+		paceSeconds: input.paceSeconds,
+		hr: input.hr
+	});
+}
+
+/**
+ * Save the athlete's thresholds for one sport from a UTC date on (see checkThresholdEntry).
+ * Saving the same sport and date again replaces that entry.
  */
 export function RecordThresholdEntry(
 	repo: ThresholdHistoryRepository,
@@ -43,40 +83,13 @@ export function RecordThresholdEntry(
 	registry: SportRegistry = SPORTS
 ) {
 	return async (input: ThresholdEntryInput): Promise<Result<ThresholdEntry>> => {
-		const sport = getSport(input.sport, registry);
-		if (!sport.ok) return sport;
 		const at = clock.now();
-		if (!Number.isFinite(at)) return err('The clock returned an invalid time.');
-		const effectiveFrom = parseUtcDate(input.effectiveFrom);
-		if (effectiveFrom === null) return err('Choose a valid start date.');
-		if (effectiveFrom > utcMidnight(at)) return err('Choose today or an earlier date.');
-		const usable = {
-			ftp: sport.value.unit === 'watts',
-			paceSeconds: sport.value.unit === 'pace',
-			hr: sport.value.outdoorSensors.includes('hr')
-		};
-		for (const field of ['ftp', 'paceSeconds', 'hr'] as const) {
-			const value = input[field];
-			if (value === null) continue;
-			if (!usable[field]) return err(`${sport.value.label} does not use this threshold.`);
-			const range = ranges[field];
-			if (!Number.isFinite(value) || value < range.min || value > range.max)
-				return err(range.message);
-		}
-		if (input.ftp === null && input.paceSeconds === null && input.hr === null)
-			return err('Enter at least one threshold.');
-		const entry: ThresholdEntry = {
-			id: thresholdEntryId(sport.value.id, effectiveFrom),
-			sport: sport.value.id,
-			effectiveFrom,
-			ftp: input.ftp,
-			paceSeconds: input.paceSeconds,
-			hr: input.hr,
-			enteredAt: at
-		};
+		const checked = checkThresholdEntry(input, at, registry);
+		if (!checked.ok) return checked;
+		const entry: ThresholdEntry = { ...checked.value, enteredAt: at };
 		const saved = await repo.save(entry);
 		if (!saved.ok) return saved;
-		bus.emit('ThresholdsChanged', { sport: entry.sport, from: effectiveFrom });
+		bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });
 		return ok(entry);
 	};
 }

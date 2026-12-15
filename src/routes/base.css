@@ -47,6 +47,18 @@
 	--color-series-3: #b35c00;
 	--color-series-4: #7a2ea5;
 	--color-series-5: #b5002a;
+	/*
+	 * Training zone hues, Z1 to Z7 (heart rate and pace 5a-5c take 5-7), the same hues as the
+	 * workout profile bands. Zone swatches always carry a text label and sit between
+	 * --color-control-border edges, so the hue is never the only cue.
+	 */
+	--color-zone-1: #8a9bb3;
+	--color-zone-2: #2f86d4;
+	--color-zone-3: #45a86b;
+	--color-zone-4: #d4a72c;
+	--color-zone-5: #e07a2f;
+	--color-zone-6: #cf4436;
+	--color-zone-7: #8f3bb0;
 	/* Calendar heat ramp: each fill >= 3:1 on the surface, its ink >= 4.5:1 on the fill. */
 	--color-heat-0: #ffffff;
 	--color-heat-1: #6890d6;

@@ -2,26 +2,38 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
-	import { SPORTS, type SportDescriptor, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, type SportDescriptor, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { bus } from '$lib/composition';
 	import type { SportZones, TrainingZone, ZoneSet } from '../application/dto';
+	import ZoneRibbon from './ZoneRibbon.svelte';
 
-	let { zones }: { zones: (sport: SportId) => Promise<Result<SportZones>> } = $props();
+	let { sport, zones }: { sport: SportId; zones: (sport: SportId) => Promise<Result<SportZones>> } =
+		$props();
 
-	const sports: readonly SportDescriptor[] = Object.values(SPORTS);
-	let bySport = $state.raw<Record<string, Result<SportZones> | undefined>>({});
+	const descriptor = $derived.by(() => {
+		const found = getSport(sport);
+		return found.ok ? found.value : null;
+	});
+	let result = $state.raw<Result<SportZones> | null>(null);
 
-	async function load(sport: SportId) {
-		const result = await zones(sport);
-		bySport = { ...bySport, [sport]: result };
+	async function load(id: SportId) {
+		const next = await zones(id);
+		if (id === sport) result = next;
 	}
 
-	onMount(() => {
-		for (const sport of sports) void load(sport.id);
-		// A saved, removed or estimated threshold redraws that sport's zones at once.
-		return bus.on('ThresholdsChanged', (event) => void load(event.sport));
+	$effect(() => {
+		const id = sport;
+		result = null;
+		void load(id);
 	});
+
+	// A saved, removed or estimated threshold redraws that sport's zones at once.
+	onMount(() =>
+		bus.on('ThresholdsChanged', (event) => {
+			if (event.sport === sport) void load(sport);
+		})
+	);
 
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 
@@ -55,20 +67,31 @@
 	range: (zone: TrainingZone) => string
 )}
 	{#if set}
-		<table>
-			<caption>{sport.label} {kind} zones, {threshold} {show(set.threshold)}</caption>
-			<thead>
-				<tr><th scope="col">Zone</th><th scope="col">{column}</th></tr>
-			</thead>
-			<tbody>
-				{#each set.zones as zone (zone.id)}
-					<tr>
-						<th scope="row">Z{zone.id} {zone.name}</th>
-						<td>{range(zone)}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		<div class="set">
+			<table>
+				<caption>{sport.label} {kind} zones, {threshold} {show(set.threshold)}</caption>
+				<thead>
+					<tr><th scope="col">Zone</th><th scope="col">{column}</th></tr>
+				</thead>
+				<tbody>
+					{#each set.zones as zone, index (zone.id)}
+						<tr>
+							<th scope="row">
+								<span
+									class="swatch"
+									aria-hidden="true"
+									style:background="var(--color-zone-{Math.min(7, index + 1)})"
+								></span>
+								Z{zone.id}
+								{zone.name}
+							</th>
+							<td>{range(zone)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+			<ZoneRibbon {set} pace={kind === 'pace'} />
+		</div>
 	{:else}
 		<p>No {sport.label} {threshold} yet. Add one below to see {kind} zones.</p>
 	{/if}
@@ -76,65 +99,58 @@
 
 <section class="zones" aria-labelledby="zones-heading">
 	<h2 id="zones-heading">Training zones</h2>
-	<p>
-		Calculated from the thresholds in effect today, after Joe Friel’s seven-zone tables for heart
-		rate and pace and Andrew Coggan’s seven power levels. They describe your thresholds; they are
-		not a target and not medical advice.
-	</p>
-	{#each sports as sport (sport.id)}
-		{@const result = bySport[sport.id]}
-		<h3>{sport.label}</h3>
-		{#if !result}
-			<p role="status">Reading {sport.label} thresholds...</p>
-		{:else if !result.ok}
-			<p role="alert">Couldn’t read the {sport.label} zones. {result.error}</p>
-		{:else}
-			<div class="tables">
-				{#if sport.outdoorSensors.includes('hr')}
-					{@render table(
-						sport,
-						result.value.heartRate,
-						'heart rate',
-						'Heart rate',
-						'threshold heart rate',
-						(value) => `${value} bpm`,
-						bpm
-					)}
-				{/if}
-				{#if sport.unit === 'watts'}
-					{@render table(
-						sport,
-						result.value.power,
-						'power',
-						'Power',
-						'FTP',
-						(value) => `${value} W`,
-						watts
-					)}
-				{/if}
-				{#if sport.unit === 'pace'}
-					{@render table(
-						sport,
-						result.value.pace,
-						'pace',
-						'Pace',
-						'threshold pace',
-						formatPace,
-						pace
-					)}
-				{/if}
-			</div>
-		{/if}
-	{/each}
+	{#if !descriptor}
+		<p role="alert">Unknown sport.</p>
+	{:else if !result}
+		<p role="status">Reading {descriptor.label} thresholds...</p>
+	{:else if !result.ok}
+		<p role="alert">Couldn’t read the {descriptor.label} zones. {result.error}</p>
+	{:else}
+		<div class="tables">
+			{#if descriptor.unit === 'watts'}
+				{@render table(
+					descriptor,
+					result.value.power,
+					'power',
+					'Power',
+					'FTP',
+					(value) => `${value} W`,
+					watts
+				)}
+			{/if}
+			{#if descriptor.unit === 'pace'}
+				{@render table(
+					descriptor,
+					result.value.pace,
+					'pace',
+					'Pace',
+					'threshold pace',
+					formatPace,
+					pace
+				)}
+			{/if}
+			{#if descriptor.outdoorSensors.includes('hr')}
+				{@render table(
+					descriptor,
+					result.value.heartRate,
+					'heart rate',
+					'Heart rate',
+					'threshold heart rate',
+					(value) => `${value} bpm`,
+					bpm
+				)}
+			{/if}
+		</div>
+	{/if}
 </section>
 
 <style>
 	.zones h2 {
 		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
 	}
-	.zones h3 {
-		font-size: 1.1rem;
-		margin-top: 1.5rem;
+	.set {
+		flex: 1 1 18rem;
+		max-width: 36rem;
 	}
 	.tables {
 		display: flex;
@@ -143,6 +159,7 @@
 		align-items: start;
 	}
 	table {
+		width: 100%;
 		border-collapse: collapse;
 		font-variant-numeric: tabular-nums;
 	}
@@ -159,5 +176,14 @@
 	}
 	tbody th {
 		font-weight: 500;
+	}
+	.swatch {
+		display: inline-block;
+		width: 0.75rem;
+		height: 0.75rem;
+		margin-right: 0.4rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 2px;
+		vertical-align: -0.05rem;
 	}
 </style>
