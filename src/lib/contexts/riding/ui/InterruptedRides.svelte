@@ -1,0 +1,131 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { elapsed } from './cockpit';
+
+	export type RecoverableRide = Readonly<{
+		id: string;
+		/** The sport's display label. */
+		label: string;
+		started: number;
+		/** Recorded seconds kept in the recovery copy. */
+		seconds: number;
+		simulated: boolean;
+	}>;
+
+	let {
+		rides,
+		busy,
+		onsave,
+		ondiscard
+	}: {
+		rides: readonly RecoverableRide[];
+		busy: boolean;
+		onsave: (id: string) => void;
+		ondiscard: (id: string) => void;
+	} = $props();
+
+	/** Discarding drops a ride for good, so it takes a second, deliberate tap. */
+	let confirming = $state<string | null>(null);
+	const when = (at: number) =>
+		new Date(at).toLocaleString(undefined, {
+			weekday: 'short',
+			day: 'numeric',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+</script>
+
+{#if rides.length}
+	<section class="recover" aria-labelledby="recover-title">
+		<h2 id="recover-title">{rides.length === 1 ? 'An unsaved ride' : 'Unsaved rides'}</h2>
+		<p>
+			The app closed before {rides.length === 1 ? 'this ride was' : 'these rides were'} saved. What was
+			recorded until about a minute before is kept on this device. Workout laps are not kept.
+		</p>
+		<ul>
+			{#each rides as ride (ride.id)}
+				<li>
+					<p>
+						<strong>{ride.label}</strong>, started {when(ride.started)}: {elapsed(ride.seconds)}
+						recorded{ride.simulated ? ', simulated' : ''}
+					</p>
+					{#if confirming === ride.id}
+						<div class="actions" role="group" aria-label="Confirm discard">
+							<p>Discard this ride for good? It cannot be recovered afterwards.</p>
+							<button
+								class="danger"
+								disabled={busy}
+								onclick={() => {
+									confirming = null;
+									ondiscard(ride.id);
+								}}
+							>
+								Yes, discard
+							</button>
+							<button class="secondary" onclick={() => (confirming = null)}>Keep it</button>
+						</div>
+					{:else}
+						<div class="actions">
+							<button disabled={busy} onclick={() => onsave(ride.id)}>Save this ride</button>
+							<button class="secondary" disabled={busy} onclick={() => (confirming = ride.id)}>
+								Discard
+							</button>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+<style>
+	.recover {
+		margin: 1rem 0;
+		padding: 0.8rem 1rem;
+		border: 1px solid var(--color-warn-border);
+		border-radius: 0.5rem;
+		background: var(--color-warn-soft);
+		color: var(--color-warn-text);
+	}
+	h2 {
+		margin: 0 0 0.5rem;
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	li + li {
+		border-top: 1px solid var(--color-warn-border);
+		margin-top: 0.75rem;
+		padding-top: 0.75rem;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+	}
+	.actions p {
+		flex-basis: 100%;
+		margin: 0;
+	}
+	button {
+		min-height: 3rem;
+	}
+	button:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+	.secondary {
+		background: var(--color-surface);
+		color: var(--action);
+		border-color: var(--action);
+	}
+	.danger {
+		background: var(--color-surface);
+		color: var(--color-danger);
+		border: 2px solid var(--color-danger);
+	}
+</style>

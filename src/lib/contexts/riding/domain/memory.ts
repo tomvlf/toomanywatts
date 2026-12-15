@@ -3,6 +3,9 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
 import type {
 	CockpitChoiceStore,
+	LiveRides,
+	RideCheckpoint,
+	RideCheckpointStore,
 	RideSessionReader,
 	RideSessionRepository,
 	ScreenWakeGateway
@@ -94,4 +97,54 @@ export function memoryScreenWake(): ScreenWakeGateway & {
 		}
 	};
 	return wake;
+}
+
+/**
+ * In-memory checkpoint slices, cloned like IndexedDB. Set `fail` to refuse the next writes
+ * with that message; `rows` shows what is stored.
+ */
+export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): RideCheckpointStore<
+	Sample,
+	Point
+> & { rows: Map<string, RideCheckpoint<Sample, Point>>; fail: string | null } {
+	const store = {
+		rows: new Map<string, RideCheckpoint<Sample, Point>>(),
+		fail: null as string | null,
+		async append(checkpoint: RideCheckpoint<Sample, Point>) {
+			if (store.fail) return err(store.fail);
+			if (store.rows.has(checkpoint.id)) return err(`Checkpoint ${checkpoint.id} already exists.`);
+			store.rows.set(checkpoint.id, structuredClone(checkpoint));
+			return ok(undefined);
+		},
+		async list() {
+			if (store.fail) return err(store.fail);
+			return ok(
+				[...store.rows.values()]
+					.sort((left, right) => (left.id < right.id ? -1 : 1))
+					.map((row) => structuredClone(row))
+			);
+		},
+		async forget(sessionId: string) {
+			if (store.fail) return err(store.fail);
+			for (const row of [...store.rows.values()])
+				if (row.sessionId === sessionId) store.rows.delete(row.id);
+			return ok(undefined);
+		}
+	};
+	return store;
+}
+
+/** In-memory live ride claims, as one browser's tabs would share them. */
+export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
+	const rides = {
+		claims: new Set<string>(),
+		claim(sessionId: string) {
+			rides.claims.add(sessionId);
+			return () => void rides.claims.delete(sessionId);
+		},
+		async live(): Promise<Result<ReadonlySet<string>>> {
+			return ok(new Set(rides.claims));
+		}
+	};
+	return rides;
 }

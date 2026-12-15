@@ -1,5 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Hide the page as the system does before it kills a tab, and wait for the recovery copy. */
+async function hidePage(page: Page) {
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	const stored = () =>
+		page.evaluate(
+			() =>
+				new Promise<number>((resolve, reject) => {
+					const open = indexedDB.open('tmw');
+					open.onerror = () => reject(open.error);
+					open.onsuccess = () => {
+						const db = open.result;
+						const count = db
+							.transaction('riding.checkpoints')
+							.objectStore('riding.checkpoints')
+							.count();
+						count.onsuccess = () => {
+							db.close();
+							resolve(count.result);
+						};
+						count.onerror = () => reject(count.error);
+					};
+				})
+		);
+	await expect.poll(stored).toBeGreaterThan(0);
+}
 
 test('defaults to cycling and routes only selected simulator controls', async ({ page }) => {
 	await page.goto('/player');
@@ -34,7 +63,9 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(page.getByText('5:00 min/km', { exact: true })).toBeVisible();
 	await expect(page.locator('main')).not.toContainText(/power|FTP|\bW\b/i);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
-	await expect(page.getByRole('heading', { level: 1, name: /^Run, .* \(simulated\)$/ })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: /^Run, .* \(simulated\)$/ })
+	).toBeVisible();
 	await expect(page.getByText('Saved on this device only.')).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 });
@@ -143,6 +174,57 @@ test('keeps the screen on only for a rider who opted in, and lets go after the r
 	// The choice is remembered for the next visit on this device.
 	await page.reload();
 	await expect(page.getByRole('checkbox', { name: /Keep the screen on/ })).toBeChecked();
+});
+
+test('recovers a ride whose tab was closed before it was saved', async ({ context, page }) => {
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
+	await expect(page.getByText(/^0:0[3-9]$/)).toBeVisible();
+	// The system hides the page before killing it; the cockpit writes its recovery copy then.
+	await hidePage(page);
+	// Closing without the leave prompt stands in for a tab the system killed.
+	await page.close();
+
+	const next = await context.newPage();
+	await next.goto('/player');
+	const prompt = next.getByRole('region', { name: 'An unsaved ride' });
+	await expect(prompt).toBeVisible();
+	await expect(prompt).toContainText('simulated');
+	await prompt.getByRole('button', { name: 'Save this ride' }).click();
+	await expect(next).toHaveURL(/\/activity\//);
+	await expect(next.getByText('Saved on this device only.')).toBeVisible();
+
+	// A saved ride is no longer offered.
+	await next.goto('/player');
+	await expect(next.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await expect(next.getByRole('region', { name: 'An unsaved ride' })).toHaveCount(0);
+});
+
+test('discards an unsaved ride only after a second tap', async ({ context, page }) => {
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByText(/^0:0[2-9]$/)).toBeVisible();
+	await hidePage(page);
+	// While the first tab still records, another tab never offers its ride.
+	const other = await context.newPage();
+	await other.goto('/player');
+	await expect(other.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await expect(other.getByRole('region', { name: 'An unsaved ride' })).toHaveCount(0);
+	await page.close();
+
+	await other.reload();
+	const prompt = other.getByRole('region', { name: 'An unsaved ride' });
+	await prompt.getByRole('button', { name: 'Discard' }).click();
+	await prompt.getByRole('button', { name: 'Keep it' }).click();
+	await prompt.getByRole('button', { name: 'Discard' }).click();
+	await prompt.getByRole('button', { name: 'Yes, discard' }).click();
+	await expect(prompt).toHaveCount(0);
+	await other.reload();
+	await expect(other.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await expect(other.getByRole('region', { name: 'An unsaved ride' })).toHaveCount(0);
 });
 
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {

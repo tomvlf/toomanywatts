@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { application, bus, devices, outdoor as outdoorApp } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
-import { SPORTS, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
+import { SPORTS, sportId, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
 import type { LatLng } from './shared-kernel/value-objects';
 import { ANALYSIS_VERSION } from './contexts/analysis/application/dto';
 import type {
@@ -37,6 +37,13 @@ import {
 import type { EarlierRide } from './contexts/analysis/application/queries/activity-detail';
 import type { LapStats } from './contexts/analysis/application/queries/activity-streams';
 import type { RunStep } from './contexts/riding/application/dto';
+import { CheckpointRide } from './contexts/riding/application/use-cases/CheckpointRide';
+import {
+	readInterruptedRides,
+	type InterruptedRide
+} from './contexts/riding/application/queries/interrupted-rides';
+import { browserLiveRides } from './contexts/riding/infrastructure/gateways/live-rides';
+import { rideCheckpointStore } from './contexts/persistence/infrastructure/repositories/ride-checkpoints.idb';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
@@ -46,13 +53,19 @@ type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
 const analyze: Compute = performanceInWorker;
+/** Each recording tab claims its ride, so no other tab offers it for recovery. */
+const liveRides = browserLiveRides();
+/** Report a recovery-copy cleanup failure where it stays visible after leaving the cockpit. */
+const reportForgotten = (result: Result<void>) => {
+	if (!result.ok) bus.emit('BackgroundTaskFailed', { message: result.error });
+};
 
 /**
  * Turn stopped capture buffers into an activity the detail page can open by recording ID.
  * Compute first: if analysis fails, no session is committed and the caller can retry.
  */
 export async function saveRecorded(
-	active: Active,
+	active: Pick<Active, 'session' | 'started' | 'samples' | 'points'>,
 	thresholds: Thresholds,
 	registry: SportRegistry = SPORTS,
 	compute: Compute = analyze,
@@ -121,6 +134,42 @@ export async function saveRecorded(
 	}
 }
 
+export type { InterruptedRide };
+
+/** Unsaved rides whose tab closed or was killed, newest first; live rides in other tabs excluded. */
+export function interruptedRides(): Promise<Result<InterruptedRide[]>> {
+	return readInterruptedRides(rideCheckpointStore(), liveRides)();
+}
+
+/**
+ * Save a recovered ride as recorded up to its last recovery copy, then drop the copy. The
+ * workout laps and targets are not part of the copy, so a recovered ride saves without them.
+ */
+export async function saveInterruptedRide(ride: InterruptedRide): Promise<Result<string>> {
+	if (!ride.samples.length) return err('This ride has no recorded seconds to save.');
+	try {
+		// Install the save and review subscribers even if the cockpit was the first route opened.
+		await application();
+		const session = { ...ride.session, sport: sportId(ride.session.sport) };
+		const saved = await saveRecorded(
+			{ ...ride, session },
+			ride.thresholds,
+			SPORTS,
+			analyze,
+			ride.simulated
+		);
+		if (saved.ok) reportForgotten(await rideCheckpointStore().forget(ride.session.id));
+		return saved;
+	} catch (error) {
+		return err(`Cannot save the unsaved ride: ${String(error)}`);
+	}
+}
+
+/** Drop an unsaved ride for good, after the rider confirmed it. */
+export function discardInterruptedRide(sessionId: string): Promise<Result<void>> {
+	return rideCheckpointStore().forget(sessionId);
+}
+
 /** A tick can update the pause indicator or fix count without adding a measured second. */
 export type LiveReading = { sample?: Observation; seconds: number; paused: boolean; fixes: number };
 /** Split processed points into segments at every marked teleport re-acquisition. */
@@ -138,7 +187,10 @@ function splitSegments(points: readonly TrackPoint[]) {
 	return segments;
 }
 export type Cockpit = {
-	/** Release device listeners, GPS and timers without committing any measurements. */
+	/**
+	 * Release device listeners, GPS and timers without committing any measurements, and drop
+	 * the ride's recovery copy. After a successful save there is nothing left to drop.
+	 */
 	stop(): void;
 	/** Stop capture and return the recording ID. On failure the caller can retry the same buffers. */
 	save(): Promise<Result<string>>;
@@ -182,13 +234,20 @@ export async function beginActivity(
 	const stop = () => {
 		for (const dispose of cleanup.splice(0)) dispose();
 	};
+	/** Drop the ride's recovery copy and claim; set once recording starts. */
+	let forget = () => {};
+	/** Release everything and keep nothing: no session, no recovery copy. */
+	const discard = () => {
+		stop();
+		forget();
+	};
 	// Every failed start releases what it acquired, the background-analysis hold included.
 	try {
 		const started = await startCockpit();
-		if (!started.ok) stop();
+		if (!started.ok) discard();
 		return started;
 	} catch (error) {
-		stop();
+		discard();
 		return err(`Cannot start: ${String(error)}`);
 	}
 
@@ -216,6 +275,31 @@ export async function beginActivity(
 		// Background analysis holds while a ride runs; every exit path releases it.
 		bus.emit('RideStarted', { id: active.session.id });
 		cleanup.push(() => bus.emit('RideEnded', { id: active.session.id }));
+		// Keep a recovery copy about once a minute, so a tab the system kills keeps the ride.
+		// The claim outlives stop() until the ride is saved or discarded: a save in progress
+		// is never offered for recovery in another tab.
+		const checkpoints = CheckpointRide(
+			rideCheckpointStore(),
+			browserClock,
+			{ session: active.session, started: active.started, simulated: simulate, thresholds },
+			active,
+			report
+		);
+		const unclaim = liveRides.claim(active.session.id);
+		let forgotten = false;
+		forget = () => {
+			if (forgotten) return;
+			forgotten = true;
+			unclaim();
+			void checkpoints.forget().then(reportForgotten);
+		};
+		// A hidden page may be killed without warning: write what is new while it still runs.
+		const page = globalThis.document;
+		const onHidden = () => {
+			if (page?.visibilityState === 'hidden') void checkpoints.flush();
+		};
+		page?.addEventListener('visibilitychange', onHidden);
+		cleanup.push(() => page?.removeEventListener('visibilitychange', onHidden));
 		if (simulator) {
 			const connected = await simulator.connect('simulator');
 			if (!connected.ok) return connected;
@@ -255,7 +339,7 @@ export async function beginActivity(
 				onError: report,
 				// Waiting cannot fix a refusal; transient errors keep going to report.
 				onRefused: (message) => {
-					stop();
+					discard();
 					end(message);
 				}
 			});
@@ -286,6 +370,7 @@ export async function beginActivity(
 				paused: held || (!sample && !!active.points.at(-1)?.paused),
 				fixes: active.points.length
 			});
+			checkpoints.tick();
 		};
 		// Translate descriptor control names into the gateway API only at the device boundary.
 		const commands = {
@@ -296,7 +381,7 @@ export async function beginActivity(
 			incline: 'setIncline'
 		} as const;
 		return ok({
-			stop,
+			stop: discard,
 			/** Freeze capture before analysis so the saved track and observations cannot drift. */
 			save: async () => {
 				// A held session flushes the fix buffer and stops the watch before the
@@ -308,10 +393,12 @@ export async function beginActivity(
 				}
 				stop();
 				workout?.stop();
+				// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
+				await checkpoints.flush();
 				// Pad or trim so the targets line up with the samples analysis keeps.
 				const aligned = active.samples.map((_, index) => targets[index] ?? null);
 				const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
-				return saveRecorded(
+				const saved = await saveRecorded(
 					active,
 					thresholds,
 					SPORTS,
@@ -319,6 +406,8 @@ export async function beginActivity(
 					simulate,
 					workout?.record(aligned, alignedSteps)
 				);
+				if (saved.ok) forget();
+				return saved;
 			},
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
 			control: (mode, value) =>

@@ -38,6 +38,11 @@ export const laterBackupStores: readonly AggregateStore[] = [
 ];
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
+/**
+ * Device-local stores that are deliberately not backed up or restored: a ride's recovery
+ * slices are not training data until the ride is saved. Erase still clears them.
+ */
+export const localOnlyStores = ['riding.checkpoints'] as const;
 /** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
 export const backupSizeLimit = 1024 * 1024 * 1024;
 /** A pre-restore checkpoint takes one of these slots, even with a full imported history. */

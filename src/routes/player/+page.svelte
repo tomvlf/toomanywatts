@@ -20,8 +20,9 @@
 		stepTarget,
 		type StepDirection
 	} from '$lib/contexts/riding/ui/cockpit';
-	import type { Cockpit, LiveReading } from '$lib/activity';
+	import type { Cockpit, InterruptedRide, LiveReading } from '$lib/activity';
 	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
+	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import {
 		chooseCountdownBeep,
 		chooseKeepScreenOn,
@@ -202,6 +203,69 @@
 		if (decision?.planId !== link.planId || decision.session?.id !== link.plannedSessionId)
 			return err("This session is no longer today's recommendation.");
 		return ok(decision.session);
+	}
+
+	/** Rides a closed or killed tab left unsaved; offered until saved or discarded. */
+	let interrupted = $state.raw<InterruptedRide[]>([]);
+	let recoverable = $derived(
+		interrupted.map((ride) => {
+			const known = getSport(sportId(ride.session.sport));
+			return {
+				id: ride.session.id,
+				label: known.ok ? known.value.label : String(ride.session.sport),
+				started: ride.started,
+				seconds: ride.samples.length,
+				simulated: ride.simulated
+			};
+		})
+	);
+	onMount(() => {
+		void import('$lib/activity')
+			.then((capture) => capture.interruptedRides())
+			.then((found) => {
+				if (disposed) return;
+				if (found.ok) interrupted = found.value;
+				else error = found.error;
+			})
+			.catch((cause: unknown) => {
+				if (!disposed) error = `Cannot look for unsaved rides: ${String(cause)}`;
+			});
+	});
+	/** Save a recovered ride and open it, as a finished ride opens after its save. */
+	async function recover(id: string) {
+		const ride = interrupted.find((item) => item.session.id === id);
+		if (!ride || busy) return;
+		busy = true;
+		error = status = '';
+		try {
+			const { saveInterruptedRide } = await import('$lib/activity');
+			const saved = await saveInterruptedRide(ride);
+			if (!saved.ok) error = saved.error;
+			else if (!disposed) {
+				selectedSport.id = sportId(ride.session.sport);
+				await goto(resolve('/activity/[id]', { id: saved.value }));
+			}
+		} catch (reason) {
+			error = `Cannot save the unsaved ride: ${String(reason)}`;
+		} finally {
+			busy = false;
+		}
+	}
+	/** Drop a recovered ride the rider confirmed discarding. */
+	async function dropInterrupted(id: string) {
+		if (busy) return;
+		busy = true;
+		error = status = '';
+		try {
+			const { discardInterruptedRide } = await import('$lib/activity');
+			const dropped = await discardInterruptedRide(id);
+			if (!dropped.ok) error = dropped.error;
+			else interrupted = interrupted.filter((ride) => ride.session.id !== id);
+		} catch (reason) {
+			error = `Cannot discard the unsaved ride: ${String(reason)}`;
+		} finally {
+			busy = false;
+		}
 	}
 
 	onMount(() => {
@@ -453,6 +517,12 @@
 		<p role="alert">Couldn't start the planned session. {planError}</p>
 		<a href={resolve('/coach')}>Return to Coach</a>
 	{:else if !active}
+		<InterruptedRides
+			rides={recoverable}
+			{busy}
+			onsave={(id) => void recover(id)}
+			ondiscard={(id) => void dropInterrupted(id)}
+		/>
 		{#if prescription}
 			<p>
 				Planned session: {prescription.minutes} minutes ({workoutName || prescription.workoutId}).

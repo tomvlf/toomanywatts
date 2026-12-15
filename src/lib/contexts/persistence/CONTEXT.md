@@ -4,7 +4,9 @@
 
 **Migration**: an append-only `<ctx>-NNN.ts` file. New files declare the target IndexedDB version; pending files run in filename order in the `tmw` version-change transaction. The `persistence.migrations` log stores the filename and UTC application time. The v8 upgrade preserves historical entries with `appliedAt: null` because v8 did not track timestamps.
 
-**Backup**: a local gzip JSON v3 file containing all IndexedDB stores in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
+**Local-only store**: `riding.checkpoints` holds slices of rides still recording (`riding-004`). It is not training data until the ride is saved, so backups, restores and snapshots skip it (`localOnlyStores`); the erase clears it with every other store. Its writes take the storage write lock.
+
+**Backup**: a local gzip JSON v3 file containing all IndexedDB stores except local-only ones in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
 
 `persistence-003` (v12) backfills only absent IDs in sessions, recordings, tracks and workouts.
 Route readers and verified v3 backup/snapshot imports also default missing sports to ride.

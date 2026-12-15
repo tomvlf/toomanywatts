@@ -37,3 +37,49 @@ export type ScreenWakeHold = Readonly<{ release(): void }>;
 export interface ScreenWakeGateway {
 	hold(report: (message: string) => void): Promise<Result<ScreenWakeHold>>;
 }
+
+/**
+ * One slice of a ride that is still recording, written about once a minute so a tab the
+ * system kills keeps what was ridden. Each slice repeats the small ride header, so any one
+ * of them describes the ride. Samples and points are generic: Analysis owns the sample shape
+ * and Outdoor the GPS point.
+ */
+export type RideCheckpoint<Sample = unknown, Point = unknown> = Readonly<{
+	/** `${sessionId}/${seq}`, seq zero-padded, so one key range reads a ride in order. */
+	id: string;
+	sessionId: ID;
+	seq: number;
+	/** When this slice was written, for the recovery prompt. */
+	savedAt: number;
+	session: RideSession;
+	/** When recording started: the saved activity's start time. */
+	started: number;
+	simulated: boolean;
+	/** The calibration entered on the start form, applied when a recovered ride is saved. */
+	thresholds: Readonly<{ ftp?: number; paceSeconds?: number; hr?: number }>;
+	/** The samples and GPS points recorded since the previous slice. */
+	samples: readonly Sample[];
+	points: readonly Point[];
+}>;
+
+/**
+ * Device-local slices of rides that have not been saved yet. Not training data until saved,
+ * so the store stays out of backups; the local erase clears it with the database.
+ */
+export interface RideCheckpointStore<Sample = unknown, Point = unknown> {
+	/** Add one slice; resolves after it is committed. */
+	append(checkpoint: RideCheckpoint<Sample, Point>): Promise<Result<void>>;
+	/** Every stored slice of every unsaved ride, ordered by ID. */
+	list(): Promise<Result<readonly RideCheckpoint<Sample, Point>[]>>;
+	/** Drop every slice of one ride, after it was saved or deliberately discarded. */
+	forget(sessionId: ID): Promise<Result<void>>;
+}
+
+/**
+ * Which rides are recording right now in some tab of this app, so another tab never offers
+ * a live ride for recovery. A claim lasts until released or the tab closes.
+ */
+export interface LiveRides {
+	claim(sessionId: ID): () => void;
+	live(): Promise<Result<ReadonlySet<ID>>>;
+}

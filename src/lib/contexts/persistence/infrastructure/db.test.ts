@@ -2,7 +2,7 @@
 import { deleteDB, openDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
-import { backupStores, migrationsStore } from '../domain/model';
+import { backupStores, localOnlyStores, migrationsStore } from '../domain/model';
 import { migrationLog, openTrainingDB, withTrainingDB, type Schema } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { encodeSnapshot } from './workers/backup.codec.worker';
@@ -24,7 +24,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 	const create = vi.spyOn(IDBDatabase.prototype, 'createObjectStore');
 	try {
 		await withTrainingDB(async (db) => {
-			expect([...db.objectStoreNames].sort()).toEqual([...backupStores].sort());
+			expect([...db.objectStoreNames].sort()).toEqual([...backupStores, ...localOnlyStores].sort());
 			expect([...db.transaction('coaching.audit').store.indexNames]).toContain('planId');
 			expect([...db.transaction('coaching.plan').store.indexNames]).toContain('generatedAt');
 			expect([...db.transaction('outdoor.tracks').store.indexNames]).toContain('identity');
@@ -50,6 +50,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'persistence.snapshots',
 			migrationsStore,
 			'riding.sessions',
+			'riding.checkpoints',
 			'workouts.items'
 		]);
 		const entries = await migrationLog(open).list();

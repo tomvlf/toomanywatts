@@ -52,9 +52,19 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   closing or reloading the tab gets the browser's leave prompt. A committed save opens its
   activity without asking. A failed start releases everything it acquired, the background-
   analysis hold (`RideStarted`/`RideEnded`) included.
+- `CheckpointRide` keeps a recovery copy of a ride while it records: about once a minute, and
+  whenever the page is hidden, it appends the seconds and GPS points recorded since the last
+  slice to `riding.checkpoints` (`riding-004`, local only, never backed up), one write at a
+  time off the 1 Hz path. A refused write keeps its seconds for the next try and is reported
+  once. The slices are dropped after a committed save or a discard, and kept when the tab is
+  closed or killed. Each recording tab holds a Web Lock (`tmw:ride:<session id>`, `LiveRides`),
+  so `readInterruptedRides` offers only rides no tab is recording. The start form then offers
+  "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
+  a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout ReadSessionWorkout
-- Ports: ClockPort RideSessionReader
+  CheckpointRide ReadInterruptedRides
+- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides
 
 ## Do not
 

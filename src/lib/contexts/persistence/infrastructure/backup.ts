@@ -6,6 +6,7 @@ import {
 	aggregateStores,
 	backupSizeLimit,
 	backupStores,
+	localOnlyStores,
 	migrationsStore,
 	snapshotsStore,
 	type RestoreData
@@ -27,7 +28,7 @@ export async function readBackupSource(
 	open = openTrainingDB
 ): Promise<BackupSource> {
 	return withTrainingDB(async (db) => {
-		const known = new Set<string>(backupStores);
+		const known = new Set<string>([...backupStores, ...localOnlyStores]);
 		const unexpected = [...db.objectStoreNames].find((name) => !known.has(name));
 		if (unexpected) throw new Error(`Backup does not support the local store ${unexpected}.`);
 		const tx = db.transaction(backupStores);

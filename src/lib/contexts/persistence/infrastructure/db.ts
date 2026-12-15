@@ -18,6 +18,9 @@ import type {
 import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
 import type { AnalysisJob, RecordingSamples, StoredHeatmap } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
+import type { TrackPoint } from '../../outdoor/application/dto';
+import type { Observation } from '../../analysis/application/dto';
+import type { RideCheckpoint } from '../../riding/domain/ports';
 import {
 	migrationsStore,
 	snapshotsStore,
@@ -40,6 +43,8 @@ export interface Schema extends DBSchema {
 	'riding.sessions': Row<{ id: string; sport?: string; recordingId?: string }> & {
 		indexes: { recordingId: string; workoutId: string };
 	};
+	/** Slices of rides still recording; local only, never backed up. */
+	'riding.checkpoints': Row<RideCheckpoint<Observation, TrackPoint>>;
 	'coaching.plan': {
 		key: string;
 		value: PlanDto;
