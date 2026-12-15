@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+import { formatClock, formatPace } from '$lib/shared-kernel/units';
+import type { RunStep, RunTarget, WorkoutLap } from '../../../riding/application/dto';
+import type { LapStats } from '../../application/queries/activity-streams';
+
+/** One row of the laps table: what was prescribed, what was ridden, what was measured. */
+export type LapRow = Readonly<{
+	key: string;
+	/** Ride order, for the default sort. */
+	order: number;
+	step: string;
+	prescribed: string;
+	ridden: number;
+	extendedBy: number;
+	status: WorkoutLap['status'];
+	target: number | null;
+	power: number | null;
+	/** Measured power as a whole percent of the mean target, when both exist. */
+	ofTarget: number | null;
+	hr: number | null;
+	cadence: number | null;
+	work: boolean;
+}>;
+
+const phases: Record<RunStep['phase'], string> = {
+	warmup: 'Warm-up',
+	main: 'Work',
+	cooldown: 'Cool-down'
+};
+
+/**
+ * "150 W", "150-250 W" for a ramp, "60% FTP" without a known FTP, "5:00 min/km"; else `--`.
+ * Percent targets become watts with the FTP the ride used, as the cockpit resolved them.
+ */
+export function targetLabel(from: RunTarget, to: RunTarget, ftp: number | null = null): string {
+	const watts = (t: RunTarget) =>
+		t.watts ?? (t.percent !== null && ftp ? (t.percent * ftp) / 100 : null);
+	const pair = (a: number | null, b: number | null, show: (v: number) => string) =>
+		a === null
+			? null
+			: b === null || Math.round(a) === Math.round(b)
+				? show(a)
+				: `${show(a)}-${show(b)}`;
+	return (
+		pair(watts(from), watts(to), (v) => `${Math.round(v)}`)?.concat(' W') ??
+		pair(from.percent, to.percent, (v) => `${Math.round(v)}`)?.concat('% FTP') ??
+		(from.pace !== null ? formatPace(from.pace) : null) ??
+		pair(from.hr, to.hr, (v) => `${Math.round(v)}`)?.concat(' bpm') ??
+		'--'
+	);
+}
+
+const round = (value: number | null | undefined) => (value == null ? null : Math.round(value));
+
+/**
+ * Join the recorded laps with their prescribed steps and measured stats. Missing steps
+ * (a workout deleted since) or stats (a ride saved before steps were kept) show `--`.
+ */
+export function lapRows(
+	laps: readonly WorkoutLap[],
+	steps: readonly RunStep[] | null,
+	stats: readonly (LapStats | null)[] | null,
+	ftp: number | null = null
+): LapRow[] {
+	return laps.map((lap, order) => {
+		const step = steps?.[lap.index];
+		const measured = stats?.[order] ?? null;
+		const power = round(measured?.avgPower);
+		const target = round(measured?.avgTarget);
+		return {
+			key: `${order}:${lap.index}`,
+			order,
+			step: `${lap.index + 1}${step ? ` ${phases[step.phase]}` : ''}`,
+			prescribed: step
+				? `${formatClock(step.seconds)} at ${targetLabel(step.from, step.to, ftp)}`
+				: '--',
+			ridden: lap.seconds,
+			extendedBy: lap.extendedBy,
+			status: lap.status,
+			target,
+			power,
+			ofTarget:
+				measured?.avgPower != null && measured.avgTarget
+					? Math.round((measured.avgPower / measured.avgTarget) * 100)
+					: null,
+			hr: round(measured?.avgHr),
+			cadence: round(measured?.avgCadence),
+			work: step?.phase === 'main'
+		};
+	});
+}
+
+/**
+ * The table's takeaway: completed steps, then how work steps compared with their targets,
+ * weighted by time. Without matched power and targets, no comparison is claimed.
+ */
+export function lapsTakeaway(
+	laps: readonly WorkoutLap[],
+	stats: readonly (LapStats | null)[] | null,
+	steps: readonly RunStep[] | null
+): string {
+	const completed = laps.filter((lap) => lap.status === 'completed').length;
+	const skipped = laps.filter((lap) => lap.status === 'skipped').length;
+	let text = `${completed} of ${laps.length} ${laps.length === 1 ? 'step' : 'steps'} completed`;
+	if (skipped) text += `, ${skipped} skipped`;
+	let power = 0,
+		target = 0;
+	laps.forEach((lap, i) => {
+		const measured = stats?.[i];
+		if (steps?.[lap.index]?.phase !== 'main' || measured?.avgPower == null || !measured.avgTarget)
+			return;
+		power += measured.avgPower * measured.seconds;
+		target += measured.avgTarget * measured.seconds;
+	});
+	if (target > 0)
+		text += `. Work steps averaged ${Math.round((power / target) * 100)}% of their targets`;
+	return `${text}.`;
+}

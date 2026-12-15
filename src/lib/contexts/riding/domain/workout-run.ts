@@ -76,6 +76,12 @@ export type WorkoutRecord = Readonly<{
 	laps: readonly WorkoutLap[];
 	intensity: readonly IntensityChange[];
 	targetWatts: readonly (number | null)[];
+	/**
+	 * The step index in effect for each recorded sample, aligned like `targetWatts`; null
+	 * before the workout started or after it ended. A paused workout keeps its step. Absent
+	 * on rides saved before December 2026: their laps cannot be matched to samples.
+	 */
+	steps?: readonly (number | null)[];
 }>;
 
 /** Resolved target at the current second, after ramp interpolation and the intensity bias. */
@@ -299,9 +305,14 @@ export function view(run: WorkoutRun): RunView {
 
 /**
  * The workout part of a saved ride: logged steps plus the step in progress, if any time was
- * spent in it, marked unfinished. The caller supplies the per-sample targets it collected.
+ * spent in it, marked unfinished. The caller supplies the per-sample targets and step
+ * indexes it collected, both aligned with the recording's samples.
  */
-export function recordOf(run: WorkoutRun, targetWatts: readonly (number | null)[]): WorkoutRecord {
+export function recordOf(
+	run: WorkoutRun,
+	targetWatts: readonly (number | null)[],
+	steps?: readonly (number | null)[]
+): WorkoutRecord {
 	const laps: WorkoutLap[] = run.log.map(({ skipped, ...lap }) => ({
 		...lap,
 		status: skipped ? 'skipped' : 'completed'
@@ -319,6 +330,7 @@ export function recordOf(run: WorkoutRun, targetWatts: readonly (number | null)[
 		ftp: run.plan.ftp,
 		laps,
 		intensity: run.intensity,
-		targetWatts
+		targetWatts,
+		...(steps && { steps })
 	};
 }

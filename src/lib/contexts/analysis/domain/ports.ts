@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
+import type { LapStats } from './activity-streams/laps';
 import type {
 	Observation,
 	Recording,
@@ -185,4 +186,25 @@ export type RecordingSamples = Readonly<{ id: ID; samples: readonly Observation[
 export interface RecordingSamplesReader {
 	/** Null when the recording has no stored samples. */
 	get(recordingId: ID): Promise<Result<readonly Observation[] | null>>;
+}
+
+/**
+ * One activity's samples for its detail page, with the workout prescription a ride followed
+ * aligned to them by sample index. Foreign data arrives by value: Analysis never reads the
+ * ride session itself.
+ */
+export type ActivityStreamsInput = Readonly<{
+	id: ID;
+	samples: readonly Observation[];
+	targets?: readonly (number | null)[];
+	steps?: readonly (number | null)[];
+}>;
+
+/** Computations over one activity's samples, off the main thread in the browser. */
+export interface ActivityStreamsPort {
+	/** Measured stats per lap, laps given by their step index in ride order. */
+	laps(
+		input: ActivityStreamsInput,
+		lapSteps: readonly number[]
+	): Promise<Result<(LapStats | null)[]>>;
 }

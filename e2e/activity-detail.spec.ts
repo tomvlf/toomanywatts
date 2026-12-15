@@ -112,3 +112,89 @@ test('summary, time in zones, calculation notes and walking to the next activity
 		'Newer'
 	);
 });
+
+test('a ride that followed a workout lists each step with its measured averages', async ({
+	page
+}) => {
+	await page.goto('/activity/workout-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	const samples = Array.from({ length: 180 }, (_, i) => ({
+		at: i * 1000,
+		power: i < 60 ? 100 : i < 120 ? 210 : null,
+		hr: 120 + Math.floor(i / 60) * 20,
+		cadence: 90,
+		speedMps: null,
+		grade: null
+	}));
+	const targets = samples.map((_, i) => (i < 60 ? 100 : i < 120 ? 200 : 100));
+	const steps = samples.map((_, i) => Math.min(2, Math.floor(i / 60)));
+	const laps = [
+		{ index: 0, startedAt: 0, seconds: 60, extendedBy: 0, status: 'completed' },
+		{ index: 1, startedAt: 60, seconds: 60, extendedBy: 0, status: 'completed' },
+		{ index: 2, startedAt: 120, seconds: 60, extendedBy: 0, status: 'unfinished' }
+	];
+	const workout = { workoutId: 'e2e-two-step', ftp: 200, laps, intensity: [{ at: 0, bias: 100 }] };
+	await seed(page, {
+		'workouts.items': [
+			{
+				id: 'e2e-two-step',
+				name: 'Short threshold',
+				sport: 'ride',
+				steps: [
+					{ minutes: 1, percent: 50 },
+					{ minutes: 1, percent: 100 },
+					{ minutes: 1, percent: 50 }
+				]
+			}
+		],
+		'analysis.recordings': [
+			{ id: 'workout-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 3 },
+			{ id: 'older-ride', sport: 'ride', recordedAt: at('2026-12-01'), durationMinutes: 3 }
+		],
+		'analysis.samples': [
+			{ id: 'workout-ride', samples },
+			{ id: 'older-ride', samples }
+		],
+		'riding.sessions': [
+			{
+				id: 'session-new',
+				recordingId: 'workout-ride',
+				mode: 'indoor',
+				sport: 'ride',
+				workout: { ...workout, targetWatts: targets, steps }
+			},
+			{
+				id: 'session-old',
+				recordingId: 'older-ride',
+				mode: 'indoor',
+				sport: 'ride',
+				workout: { ...workout, targetWatts: targets }
+			}
+		]
+	});
+	await page.reload();
+
+	const section = page.getByRole('region', { name: 'How the workout went' });
+	await expect(section).toContainText('Short threshold: 2 of 3 steps completed.');
+	const rows = section.locator('tbody tr');
+	await expect(rows).toHaveCount(3);
+	await expect(rows.nth(0)).toContainText('100 W');
+	await expect(rows.nth(1)).toContainText('210 W');
+	await expect(rows.nth(1)).toContainText('105%');
+	await expect(rows.nth(1)).toContainText('140 bpm');
+	await expect(rows.nth(1)).toContainText('1:00 at 200 W');
+	// The cool-down measured no power: its average is missing, not zero.
+	await expect(rows.nth(2)).toContainText('Unfinished');
+	await expect(rows.nth(2).getByRole('cell').nth(2)).toHaveText('--');
+	// Sorting by power puts the highest first and keeps the missing value last.
+	await section.getByRole('button', { name: 'Power' }).click();
+	await expect(rows.first()).toContainText('210 W');
+	await expect(rows.last()).toContainText('Unfinished');
+
+	// A ride saved before steps were kept still lists its laps, with averages as --.
+	await page.goto('/activity/older-ride');
+	const older = page.getByRole('region', { name: 'How the workout went' });
+	await expect(older).toContainText('saved before the app kept which step each second belonged to');
+	await expect(older.locator('tbody tr')).toHaveCount(3);
+	await expect(older.locator('tbody tr').nth(1).getByRole('cell').nth(2)).toHaveText('--');
+});

@@ -141,6 +141,16 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   since are counted, not guessed. Without stored zone minutes there are no bands, never
   four zeros. An unreadable threshold history costs the notes only, not the page. Watt
   bounds floor, because each band includes its upper bound.
+- `openActivityStreams` reads one recording's samples for its page (null when it has none)
+  and runs every computation over them in the activity worker (`activity.worker.ts`, a kept
+  worker closed after 15 s idle). The samples cross once per activity; a request for another
+  activity, or the first after the worker restarted, loads them again, and a worker holding
+  another activity answers with an error rather than computing over the wrong samples. A ride
+  that followed a workout passes the per-second targets and step indexes from Riding's DTO by
+  value. Laps: each lap, in ride order, takes the next contiguous run of seconds in its step,
+  so a step restarted with "back" maps each lap to its own time; a lap with no recorded second
+  has no stats, and a ride saved before steps were kept has none for any lap. Averages count
+  measured readings only; the target is the mean prescription with the intensity in effect.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage
@@ -242,8 +252,8 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
-  RecalculateAnalysis ReadActivityCalendar ReadActivityDetail
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader
+  RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
 
 ## Do not
 

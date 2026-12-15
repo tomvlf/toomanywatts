@@ -177,7 +177,8 @@ export function RunWorkout(
 		},
 		snapshot,
 		targetWatts: () => (run.done ? null : view(run).target.watts),
-		record: (targetWatts) => recordOf(run, targetWatts),
+		stepIndex: () => (run.done ? null : run.index),
+		record: (targetWatts, steps) => recordOf(run, targetWatts, steps),
 		stop() {
 			stopped = true;
 		}
@@ -199,8 +200,16 @@ export type WorkoutController = {
 	snapshot(): WorkoutSnapshot;
 	/** The prescribed watts right now, with intensity applied; null after the end or without watts. */
 	targetWatts(): number | null;
-	/** What the saved ride keeps of this workout, with the per-sample targets the cockpit collected. */
-	record(targetWatts: readonly (number | null)[]): WorkoutRecord;
+	/** The step being ridden right now, also while paused; null after the end. */
+	stepIndex(): number | null;
+	/**
+	 * What the saved ride keeps of this workout, with the per-sample targets and step indexes
+	 * the cockpit collected.
+	 */
+	record(
+		targetWatts: readonly (number | null)[],
+		steps?: readonly (number | null)[]
+	): WorkoutRecord;
 	/** Stop sending commands and notifications; the trainer keeps its last target. */
 	stop(): void;
 };

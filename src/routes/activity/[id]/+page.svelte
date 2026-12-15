@@ -13,6 +13,42 @@
 	import PowerBandsTable from '$lib/contexts/analysis/ui/activity/PowerBandsTable.svelte';
 	import CalculationNotes from '$lib/contexts/analysis/ui/activity/CalculationNotes.svelte';
 	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
+	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
+	import type { LapStats } from '$lib/contexts/analysis/application/queries/activity-streams';
+	import { ok, type Result } from '$lib/shared-kernel/types';
+	import type { RideWorkout } from '$lib/activity';
+
+	type Laps = Readonly<{
+		workout: RideWorkout;
+		stats: (LapStats | null)[] | null;
+		statsError: string | null;
+	}>;
+	/**
+	 * The workout a ride followed with its per-lap measurements. Riding supplies the laps and
+	 * the per-second targets and steps; Analysis computes the averages in its worker. The
+	 * ride adapter loads lazily, so pages without a workout never pull in cockpit code.
+	 */
+	async function loadLaps(recordingId: string): Promise<Result<Laps | null>> {
+		const { readRideWorkout } = await import('$lib/activity');
+		const found = await readRideWorkout(recordingId);
+		if (!found.ok) return found;
+		if (!found.value) return ok(null);
+		const workout = found.value;
+		const { record } = workout;
+		if (!record.steps) return ok({ workout, stats: null, statsError: null });
+		const opened = await (
+			await application()
+		).openActivityStreams(recordingId, { targetWatts: record.targetWatts, steps: record.steps });
+		if (!opened.ok) return ok({ workout, stats: null, statsError: opened.error });
+		if (!opened.value)
+			return ok({ workout, stats: null, statsError: 'This ride has no stored samples.' });
+		const laps = await opened.value.laps(record.laps.map((lap) => lap.index));
+		return ok({
+			workout,
+			stats: laps.ok ? laps.value : null,
+			statsError: laps.ok ? null : laps.error
+		});
+	}
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
 	// Read id synchronously so Older/Newer links, which stay on this route, load the new activity.
@@ -75,6 +111,22 @@
 				{/await}
 			{/if}
 			<ActivityStatsStrip {detail} />
+			{#await loadLaps(record.id) then laps}
+				{#if !laps.ok}
+					<p role="alert">{laps.error}</p>
+				{:else if laps.value}
+					{@const { workout, stats, statsError } = laps.value}
+					<LapsTable
+						name={workout.name}
+						laps={workout.record.laps}
+						steps={workout.steps}
+						ftp={workout.record.ftp}
+						stats={statsError ? (workout.record.laps.map(() => null) as null[]) : stats}
+						problem={workout.problem}
+					/>
+					{#if statsError}<p role="alert">Couldn’t compute the step averages: {statsError}</p>{/if}
+				{/if}
+			{/await}
 			{#if detail.sport?.unit === 'watts'}
 				<PowerBandsTable
 					bands={detail.powerBands}

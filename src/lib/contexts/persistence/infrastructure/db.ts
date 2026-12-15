@@ -37,7 +37,9 @@ type RepositoryRow<T extends Reader<{ id: string }>> = Row<Awaited<ReturnType<T[
 export interface Schema extends DBSchema {
 	migrations: { key: string; value: string };
 	'workouts.items': Row<Workout>;
-	'riding.sessions': Row<{ id: string; sport?: string }>;
+	'riding.sessions': Row<{ id: string; sport?: string; recordingId?: string }> & {
+		indexes: { recordingId: string };
+	};
 	'coaching.plan': {
 		key: string;
 		value: PlanDto;

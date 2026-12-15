@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { lapStats } from './laps';
+import type { ActivityStreamsInput } from '../ports';
+
+/**
+ * Messages to the activity worker. `load` replaces the one activity it holds and gets no
+ * reply; every request names the activity it expects, so a worker that restarted (and so
+ * holds nothing) answers with an error instead of computing over the wrong samples.
+ */
+export type ActivityMessage =
+	| Readonly<{ type: 'load'; input: ActivityStreamsInput }>
+	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>;
+
+export const NOT_LOADED = 'The activity is not loaded in the worker.';
+
+/** The worker's state machine, kept pure so it runs the same in tests and in the worker. */
+export function activityHandler() {
+	let loaded: ActivityStreamsInput | null = null;
+	return (message: ActivityMessage): Result<unknown> | undefined => {
+		if (message.type === 'load') {
+			loaded = message.input;
+			return undefined;
+		}
+		if (!loaded || loaded.id !== message.id) return err(NOT_LOADED);
+		try {
+			return ok(lapStats(loaded.samples, loaded.steps ?? [], loaded.targets, message.lapSteps));
+		} catch (error) {
+			return err(`Cannot compute the laps: ${String(error)}`);
+		}
+	};
+}

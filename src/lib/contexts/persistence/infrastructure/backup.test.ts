@@ -39,7 +39,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 24, savedToFile: false } });
+	expect(result).toMatchObject({ ok: true, value: { records: 25, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -192,6 +192,13 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	stores['riding.sessions'] = [
 		{ ...ride, workout: { ...workout, laps: [{ ...workout.laps[0], status: 'maybe' }] } }
 	];
+	await expect(decode()).rejects.toThrow(/invalid records in riding.sessions/);
+	// Per-sample step indexes round-trip; a fractional or negative index is rejected.
+	stores['riding.sessions'] = [{ ...ride, workout: { ...workout, steps: [0, null] } }];
+	expect((await decode()).data['riding.sessions']).toEqual([
+		{ ...ride, workout: { ...workout, steps: [0, null] } }
+	]);
+	stores['riding.sessions'] = [{ ...ride, workout: { ...workout, steps: [0.5, -1] } }];
 	await expect(decode()).rejects.toThrow(/invalid records in riding.sessions/);
 	stores['riding.sessions'] = [];
 	delete stores['analysis.recordings'];

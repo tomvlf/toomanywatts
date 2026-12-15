@@ -77,6 +77,8 @@ import { readWorkoutCatalog } from './contexts/workouts/application/queries/work
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { readActivityCalendar } from './contexts/analysis/application/queries/activity-calendar';
 import { readActivityDetail } from './contexts/analysis/application/queries/activity-detail';
+import { openActivityStreams } from './contexts/analysis/application/queries/activity-streams';
+import { activityStreamsInWorker } from './contexts/analysis/infrastructure/activity-in-worker';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
@@ -615,6 +617,11 @@ async function compose() {
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
+		/** One activity's samples for its page; laps and later charts compute in a kept worker. */
+		openActivityStreams: openActivityStreams(
+			bindings.analysisJobs.samples,
+			activityStreamsInWorker()
+		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),

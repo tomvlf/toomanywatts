@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
-import type { CuePreferenceStore, RideSessionRepository } from './ports';
+import type { CuePreferenceStore, RideSessionReader, RideSessionRepository } from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
 
-export class MemoryRideSessionRepository implements RideSessionRepository {
+export class MemoryRideSessionRepository implements RideSessionRepository, RideSessionReader {
 	private sessions = new Map<string, RideSession>();
 
 	/** Mirror write-once storage in use-case tests, including the distinction between retries and edits. */
@@ -17,6 +17,13 @@ export class MemoryRideSessionRepository implements RideSessionRepository {
 		}
 		this.sessions.set(session.id, structuredClone(session));
 		return ok(undefined);
+	}
+
+	async forRecording(recordingId: string): Promise<Result<RideSession | null>> {
+		const found = [...this.sessions.values()].find(
+			(session) => session.recordingId === recordingId
+		);
+		return ok(found ? structuredClone(found) : null);
 	}
 }
 
