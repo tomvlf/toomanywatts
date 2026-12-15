@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { SaveSession } from './application/use-cases/SaveSession';
 import { ChooseCountdownBeep } from './application/use-cases/ChooseCountdownBeep';
+import { ChooseKeepScreenOn } from './application/use-cases/ChooseKeepScreenOn';
 import { readCountdownBeep } from './application/queries/countdown-beep';
-import { localCountdownBeepStore } from './infrastructure/repositories/countdown-beep.local';
+import { readKeepScreenOn } from './application/queries/keep-screen-on';
+import {
+	localCountdownBeepStore,
+	localKeepScreenOnStore
+} from './infrastructure/repositories/cockpit-choices.local';
+import { browserScreenWake } from './infrastructure/gateways/screen-wake';
 
 type SaveSessionRegistrar = Readonly<{
 	/** Keep the registration dependency narrower than the container that supplies storage. */
@@ -18,3 +24,9 @@ export function register(container: SaveSessionRegistrar): void {
 export const countdownBeep = () => readCountdownBeep(localCountdownBeepStore());
 /** Remember the start form's beep checkbox for the next ride on this device. */
 export const chooseCountdownBeep = () => ChooseCountdownBeep(localCountdownBeepStore());
+/** The remembered "keep the screen on" choice; off until chosen, failures reported. */
+export const keepScreenOn = () => readKeepScreenOn(localKeepScreenOnStore());
+/** Remember the start form's screen checkbox for the next ride on this device. */
+export const chooseKeepScreenOn = () => ChooseKeepScreenOn(localKeepScreenOnStore());
+/** The browser's screen wake lock, taken only for a ride the rider opted in for. */
+export const screenWake = () => browserScreenWake();

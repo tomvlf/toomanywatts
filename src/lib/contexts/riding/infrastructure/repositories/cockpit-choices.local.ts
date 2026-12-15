@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok } from '$lib/shared-kernel/types';
-import type { CuePreferenceStore } from '../../domain/ports';
+import type { CockpitChoiceStore } from '../../domain/ports';
 
 export const COUNTDOWN_BEEP_KEY = 'tmw.cockpit.beep';
+export const KEEP_SCREEN_ON_KEY = 'tmw.cockpit.wake';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
 const browserStorage = (): Storage | undefined => globalThis.localStorage;
 
 /**
- * Countdown beep preference in localStorage: one key, outside IndexedDB backups and cleared
- * by the local erase. Anything but the two stored values counts as never chosen (off).
+ * One cockpit choice in localStorage: one key, outside IndexedDB backups and cleared by the
+ * local erase. Anything but the two stored values counts as never chosen (off).
  */
-export function localCountdownBeepStore(
+export function localCockpitChoiceStore(
+	key: string,
 	storage: () => Storage | undefined = browserStorage
-): CuePreferenceStore {
+): CockpitChoiceStore {
 	const unavailable = (cause: unknown) =>
 		err(`Cockpit settings are unavailable on this device: ${String(cause)}`);
 	return {
@@ -22,17 +24,17 @@ export function localCountdownBeepStore(
 			try {
 				const local = storage();
 				if (!local) return unavailable('no local storage');
-				const raw = local.getItem(COUNTDOWN_BEEP_KEY);
+				const raw = local.getItem(key);
 				return ok(raw === 'on' ? true : raw === 'off' ? false : null);
 			} catch (cause) {
 				return unavailable(cause);
 			}
 		},
-		write(beep) {
+		write(on) {
 			try {
 				const local = storage();
 				if (!local) return unavailable('no local storage');
-				local.setItem(COUNTDOWN_BEEP_KEY, beep ? 'on' : 'off');
+				local.setItem(key, on ? 'on' : 'off');
 				return ok(undefined);
 			} catch (cause) {
 				return unavailable(cause);
@@ -40,3 +42,11 @@ export function localCountdownBeepStore(
 		}
 	};
 }
+
+/** Countdown beeps before each step change. */
+export const localCountdownBeepStore = (storage?: () => Storage | undefined) =>
+	localCockpitChoiceStore(COUNTDOWN_BEEP_KEY, storage);
+
+/** Keeping the screen on during a ride. */
+export const localKeepScreenOnStore = (storage?: () => Storage | undefined) =>
+	localCockpitChoiceStore(KEEP_SCREEN_ON_KEY, storage);

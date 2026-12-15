@@ -25,7 +25,11 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   rider change at once), one command in flight, a refusal shown and retried after 3 s. Cadence
   bailout: under 40 rpm for 3 s → resistance 10% until 60 rpm for 2 s; with no cadence reading it
   stays off and says so. Countdown beeps are opt-in on the start form and remembered on the
-  device (`tmw.cockpit.beep` in localStorage, outside backups, cleared by erase). If a linked
+  device (`tmw.cockpit.beep` in localStorage, outside backups, cleared by erase). Keeping the
+  screen on is opt-in the same way (`tmw.cockpit.wake`, off by default, uses more battery): the
+  cockpit takes the Screen Wake Lock after a successful start, takes it again when the page
+  becomes visible, reports a refusal without stopping the ride, and lets go on save, discard
+  or leaving. Both choices live in `CockpitChoiceStore` (`cockpit-choices.local`). If a linked
   workout cannot be loaded, the ride still records and says the steps are not running.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target

@@ -22,7 +22,13 @@
 	} from '$lib/contexts/riding/ui/cockpit';
 	import type { Cockpit, LiveReading } from '$lib/activity';
 	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
-	import { chooseCountdownBeep, countdownBeep } from '$lib/contexts/riding/module';
+	import {
+		chooseCountdownBeep,
+		chooseKeepScreenOn,
+		countdownBeep,
+		keepScreenOn,
+		screenWake
+	} from '$lib/contexts/riding/module';
 	import {
 		MANUAL_RESISTANCE,
 		type RunStep,
@@ -51,6 +57,26 @@
 	// Remembered on this device; a storage failure keeps beeps off and the checkbox still works.
 	const remembered = countdownBeep()();
 	let beep = $state(remembered.ok && remembered.value);
+	/** A lit screen costs battery, so the wake lock is opt-in and remembered on this device. */
+	const rememberedWake = keepScreenOn()();
+	let keepAwake = $state(rememberedWake.ok && rememberedWake.value);
+	let wake: { release(): void } | undefined;
+	function releaseScreen() {
+		wake?.release();
+		wake = undefined;
+	}
+	/** Hold the screen for this cockpit; a refusal is reported and the ride records on. */
+	async function holdScreen(cockpit: Cockpit) {
+		const held = await screenWake().hold((message) => {
+			if (!disposed) error = message;
+		});
+		if (!held.ok) {
+			if (!disposed && active === cockpit) error = held.error;
+			return;
+		}
+		if (disposed || active !== cockpit || stopped) held.value.release();
+		else wake = held.value;
+	}
 	/** Why a linked workout is not running; the ride still records. */
 	let workoutNotice = $state('');
 	let audio = $state.raw<AudioContext>();
@@ -166,6 +192,7 @@
 		workout?.stop();
 		active?.stop();
 		closeAudio();
+		releaseScreen();
 	});
 
 	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
@@ -277,6 +304,7 @@
 			else if (disposed) result.value.stop();
 			else {
 				active = result.value;
+				if (keepAwake) void holdScreen(result.value);
 				if (plan?.ok) {
 					const run = runWorkout(result.value, plan.value, (next) => (snapshot = next));
 					if (!run.ok) workoutNotice = `Recording without workout steps: ${run.error}`;
@@ -300,6 +328,8 @@
 		busy = stopped = true;
 		error = status = '';
 		workout?.stop();
+		// The ride is over; a save retry does not need a lit screen.
+		releaseScreen();
 		try {
 			const saved = await active.save();
 			if (!saved.ok) error = saved.error;
@@ -361,6 +391,7 @@
 		steps = [];
 		workoutNotice = '';
 		closeAudio();
+		releaseScreen();
 		active?.stop();
 		active = undefined;
 		stopped = false;
@@ -492,6 +523,17 @@
 						Beep 3 seconds before each step change
 					</label>
 				{/if}
+				<label class="check">
+					<input
+						type="checkbox"
+						bind:checked={keepAwake}
+						onchange={() => {
+							const saved = chooseKeepScreenOn()(keepAwake);
+							if (!saved.ok) error = saved.error;
+						}}
+					/>
+					Keep the screen on during the ride (uses more battery)
+				</label>
 				{#if mode === 'outdoor'}<p>
 						Starting requests location access and stores the track on this device.
 					</p>{/if}

@@ -17,11 +17,23 @@ export interface RideSessionReader {
 }
 
 /**
- * Device-local cockpit preference: countdown beeps before each step change. A display
- * setting, not training data, so it stays out of backups and the local erase clears it.
- * Never chosen reads as null.
+ * One device-local, on/off cockpit choice: countdown beeps before each step change, or keeping
+ * the screen on. A display setting, not training data, so it stays out of backups and the
+ * local erase clears it. Never chosen reads as null.
  */
-export interface CuePreferenceStore {
+export interface CockpitChoiceStore {
 	read(): Result<boolean | null>;
-	write(beep: boolean): Result<void>;
+	write(on: boolean): Result<void>;
+}
+
+/** A held screen wake lock; release is idempotent. */
+export type ScreenWakeHold = Readonly<{ release(): void }>;
+
+/**
+ * Keep the display on during a ride, only after the rider opted in. The browser drops the
+ * lock whenever the page is hidden; the hold takes it again when the page is visible, and
+ * reports a failure to do so instead of throwing.
+ */
+export interface ScreenWakeGateway {
+	hold(report: (message: string) => void): Promise<Result<ScreenWakeHold>>;
 }

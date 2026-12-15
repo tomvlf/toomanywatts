@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { COUNTDOWN_BEEP_KEY, localCountdownBeepStore } from './countdown-beep.local';
+import {
+	COUNTDOWN_BEEP_KEY,
+	KEEP_SCREEN_ON_KEY,
+	localCountdownBeepStore,
+	localKeepScreenOnStore
+} from './cockpit-choices.local';
 
 function fakeStorage(entries: Record<string, string> = {}) {
 	const items = new Map(Object.entries(entries));
@@ -20,6 +25,14 @@ it('round-trips the choice under one key and reads never chosen as null', () => 
 	expect(store.read()).toEqual({ ok: true, value: true });
 	store.write(false);
 	expect(store.read()).toEqual({ ok: true, value: false });
+});
+
+it('keeps the screen-on choice under its own key, apart from the beeps', () => {
+	const storage = fakeStorage();
+	expect(localKeepScreenOnStore(() => storage).read()).toEqual({ ok: true, value: null });
+	localKeepScreenOnStore(() => storage).write(true);
+	expect(storage.items.get(KEEP_SCREEN_ON_KEY)).toBe('on');
+	expect(localCountdownBeepStore(() => storage).read()).toEqual({ ok: true, value: null });
 });
 
 it('treats a corrupted value as never chosen', () => {

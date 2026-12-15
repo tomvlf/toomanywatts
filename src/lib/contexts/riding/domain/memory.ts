@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
-import type { CuePreferenceStore, RideSessionReader, RideSessionRepository } from './ports';
+import type {
+	CockpitChoiceStore,
+	RideSessionReader,
+	RideSessionRepository,
+	ScreenWakeGateway
+} from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
 
 export class MemoryRideSessionRepository implements RideSessionRepository, RideSessionReader {
@@ -50,17 +55,43 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 	);
 }
 
-/** In-memory beep preference for use-case tests; `saved` shows what was written. */
-export function memoryCueStore(initial: boolean | null = null): CuePreferenceStore & {
+/** In-memory cockpit choice for use-case tests; `saved` shows what was written. */
+export function memoryChoiceStore(initial: boolean | null = null): CockpitChoiceStore & {
 	saved: boolean | null;
 } {
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
-		write(beep: boolean) {
-			store.saved = beep;
+		write(on: boolean) {
+			store.saved = on;
 			return ok(undefined);
 		}
 	};
 	return store;
+}
+
+/** In-memory screen wake lock: counts holds and releases; `refuse` fails the next hold. */
+export function memoryScreenWake(): ScreenWakeGateway & {
+	held: number;
+	released: number;
+	refuse: string | null;
+} {
+	const wake = {
+		held: 0,
+		released: 0,
+		refuse: null as string | null,
+		async hold() {
+			if (wake.refuse) return err(wake.refuse);
+			wake.held++;
+			let done = false;
+			return ok({
+				release() {
+					if (done) return;
+					done = true;
+					wake.released++;
+				}
+			});
+		}
+	};
+	return wake;
 }

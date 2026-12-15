@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err } from '$lib/shared-kernel/types';
-import { memoryCueStore } from '../../domain/memory';
+import { memoryChoiceStore } from '../../domain/memory';
 import { readCountdownBeep } from '../queries/countdown-beep';
 import { ChooseCountdownBeep } from './ChooseCountdownBeep';
 
 it('keeps beeps off until chosen, then remembers the choice', () => {
-	const store = memoryCueStore();
+	const store = memoryChoiceStore();
 	expect(readCountdownBeep(store)()).toEqual({ ok: true, value: false });
 	expect(ChooseCountdownBeep(store)(true)).toEqual({ ok: true, value: undefined });
 	expect(store.saved).toBe(true);

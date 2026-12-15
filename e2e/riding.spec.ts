@@ -98,6 +98,53 @@ test('opens the saved activity after a save without asking to leave', async ({ p
 	await expect(page.getByText('Saved on this device only.')).toBeVisible();
 });
 
+test('keeps the screen on only for a rider who opted in, and lets go after the ride', async ({
+	page
+}) => {
+	// Record wake lock traffic; the real API needs a visible, focused tab the runner cannot promise.
+	await page.addInitScript(() => {
+		const log: string[] = [];
+		Object.assign(window, { wakeLog: log });
+		Object.defineProperty(navigator, 'wakeLock', {
+			value: {
+				async request(type: string) {
+					log.push(`request ${type}`);
+					const sentinel = {
+						released: false,
+						async release() {
+							sentinel.released = true;
+							log.push('release');
+						}
+					};
+					return sentinel;
+				}
+			}
+		});
+	});
+	const wakeLog = () => page.evaluate(() => (window as unknown as { wakeLog: string[] }).wakeLog);
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	const keepOn = page.getByRole('checkbox', { name: /Keep the screen on/ });
+	await expect(keepOn).not.toBeChecked();
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	expect(await wakeLog()).toEqual([]);
+	await page.getByRole('button', { name: 'Discard session' }).click();
+	await page.getByRole('button', { name: 'Yes, discard' }).click();
+
+	await keepOn.check();
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await expect.poll(wakeLog).toEqual(['request screen']);
+	await page.getByRole('button', { name: 'Discard session' }).click();
+	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await expect.poll(wakeLog).toEqual(['request screen', 'release']);
+
+	// The choice is remembered for the next visit on this device.
+	await page.reload();
+	await expect(page.getByRole('checkbox', { name: /Keep the screen on/ })).toBeChecked();
+});
+
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
