@@ -81,6 +81,11 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(row).toContainText('6.0%');
 	await expect(row).toContainText('Cat 3');
 	await expect(page.locator('.tmw-climb-marker')).toHaveCount(1);
+	// The category colour is set through the CSSOM, which the CSP allows (Cat 3 is green).
+	await expect(page.locator('.tmw-climb-marker span')).toHaveCSS(
+		'background-color',
+		'rgb(47, 191, 58)'
+	);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	await page.getByRole('link', { name: 'Climb 1' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();

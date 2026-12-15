@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import type { ClimbSummaryDto } from '../../application/dto';
 	import { categoryColor, metres, percent } from './palette';
+	import { markerDot, tooltipText } from './map-nodes';
 	import 'leaflet/dist/leaflet.css';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
@@ -57,7 +58,7 @@
 				.marker([climb.lat, climb.lng], {
 					icon: leaflet.divIcon({
 						className: 'tmw-climb-marker',
-						html: `<span aria-hidden="true" style="background:${color}"></span>`,
+						html: markerDot(color),
 						iconSize: [48, 48],
 						iconAnchor: [24, 24]
 					}),
@@ -65,7 +66,9 @@
 					title: `${climb.name}, ${climb.category ?? 'Uncategorized'}`
 				})
 				.bindTooltip(
-					`${climb.name} · ${climb.category ?? 'Uncategorized'} · ${metres(climb.distanceM)} · ${percent(climb.avgGrade)}`
+					tooltipText(
+						`${climb.name} · ${climb.category ?? 'Uncategorized'} · ${metres(climb.distanceM)} · ${percent(climb.avgGrade)}`
+					)
 				)
 				.on('click', () => void goto(resolve('/climbs/[id]', { id: climb.id })))
 				.addTo(map);
