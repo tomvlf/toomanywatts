@@ -191,10 +191,64 @@ test('a ride that followed a workout lists each step with its measured averages'
 	await expect(rows.first()).toContainText('210 W');
 	await expect(rows.last()).toContainText('Unfinished');
 
+	// The timeline reads every channel at the crosshair, from the keyboard.
+	const chart = page.getByRole('slider', { name: /Activity timeline/ });
+	await chart.focus();
+	await chart.press('Home');
+	const readout = page.getByRole('region', { name: 'Through the activity' });
+	await expect(readout).toContainText(
+		'0:00 · Lap 1 · Power 100 W · Target 100 W · Heart rate 120 bpm · Cadence 90 rpm'
+	);
+	await chart.press('End');
+	await expect(readout).toContainText('2:59 · Lap 3 · Power -- · Target 100 W · Heart rate 160 bpm');
+	await expect(page.getByRole('region', { name: 'Splits' })).toHaveCount(0);
+
 	// A ride saved before steps were kept still lists its laps, with averages as --.
 	await page.goto('/activity/older-ride');
 	const older = page.getByRole('region', { name: 'How the workout went' });
 	await expect(older).toContainText('saved before the app kept which step each second belonged to');
 	await expect(older.locator('tbody tr')).toHaveCount(3);
 	await expect(older.locator('tbody tr').nth(1).getByRole('cell').nth(2)).toHaveText('--');
+});
+
+test('a free ride draws its timeline and lists splits, skipping a pause', async ({ page }) => {
+	await page.goto('/activity/free-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	// Two minutes of riding, a three-minute stop, then one more minute without a power meter.
+	const samples = [
+		...Array.from({ length: 120 }, (_, i) => ({ at: i * 1000, power: 150 + (i >= 60 ? 50 : 0) })),
+		...Array.from({ length: 60 }, (_, i) => ({ at: (300 + i) * 1000, power: null }))
+	].map((sample) => ({ ...sample, hr: 130, cadence: null, speedMps: 8, grade: null }));
+	await seed(page, {
+		'analysis.recordings': [
+			{ id: 'free-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 3 },
+			{ id: 'summary-only', sport: 'ride', recordedAt: at('2026-12-09'), durationMinutes: 40 }
+		],
+		'analysis.samples': [{ id: 'free-ride', samples }]
+	});
+	await page.reload();
+
+	const timeline = page.getByRole('region', { name: 'Through the activity' });
+	await expect(timeline.getByLabel('Chart lines')).toHaveText(/Power\s+Heart rate\s+Speed/);
+	const chart = page.getByRole('slider', { name: /Activity timeline, 6:00 long/ });
+	await chart.focus();
+	await chart.press('Home');
+	await chart.press('Shift+ArrowRight');
+	await expect(timeline).toContainText('0:18 · Power 150 W · Heart rate 130 bpm · Speed 28.8 km/h');
+
+	const splits = page.getByRole('region', { name: 'Splits' });
+	await expect(splits).toContainText('Every 1 min of the session clock');
+	const rows = splits.locator('tbody tr');
+	await expect(rows).toHaveCount(3);
+	await expect(rows.nth(0)).toContainText('0:00–1:00');
+	await expect(rows.nth(1)).toContainText('200 W');
+	await expect(rows.nth(2)).toContainText('5:00–6:00');
+	await expect(rows.nth(2).getByRole('cell').nth(1)).toHaveText('--');
+	await splits.getByRole('button', { name: 'Power', exact: true }).click();
+	await expect(rows.first()).toContainText('200 W');
+	await expect(rows.last()).toContainText('5:00–6:00');
+
+	await page.goto('/activity/summary-only');
+	await expect(page.getByText('This activity has no stored samples')).toBeVisible();
+	await expect(page.getByRole('slider')).toHaveCount(0);
 });

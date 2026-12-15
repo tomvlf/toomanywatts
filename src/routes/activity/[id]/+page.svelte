@@ -14,40 +14,67 @@
 	import CalculationNotes from '$lib/contexts/analysis/ui/activity/CalculationNotes.svelte';
 	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
 	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
-	import type { LapStats } from '$lib/contexts/analysis/application/queries/activity-streams';
+	import ActivityTimeline from '$lib/contexts/analysis/ui/activity/ActivityTimeline.svelte';
+	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
+	import type {
+		LapStats,
+		Split,
+		Timeline
+	} from '$lib/contexts/analysis/application/queries/activity-streams';
 	import { ok, type Result } from '$lib/shared-kernel/types';
 	import type { RideWorkout } from '$lib/activity';
 
-	type Laps = Readonly<{
-		workout: RideWorkout;
-		stats: (LapStats | null)[] | null;
-		statsError: string | null;
+	type Streams = Readonly<{
+		/** The workout the ride followed, if any. */
+		workout: RideWorkout | null;
+		/** Null when the ride was saved before per-sample steps were kept. */
+		lapStats: (LapStats | null)[] | null;
+		lapError: string | null;
+		/** Null for a summary-only import without stored samples. */
+		timeline: Result<Timeline> | null;
+		/** Only for activities that did not follow a workout. */
+		splits: Result<{ length: number; rows: Split[] }> | null;
 	}>;
 	/**
-	 * The workout a ride followed with its per-lap measurements. Riding supplies the laps and
-	 * the per-second targets and steps; Analysis computes the averages in its worker. The
-	 * ride adapter loads lazily, so pages without a workout never pull in cockpit code.
+	 * Everything the page draws from the samples, opened once per activity. Riding supplies
+	 * the workout laps and per-second targets and steps; Analysis computes in its worker. The
+	 * ride adapter loads lazily, so the page never pulls in cockpit code up front.
 	 */
-	async function loadLaps(recordingId: string): Promise<Result<Laps | null>> {
+	async function loadStreams(recordingId: string): Promise<Result<Streams>> {
 		const { readRideWorkout } = await import('$lib/activity');
 		const found = await readRideWorkout(recordingId);
 		if (!found.ok) return found;
-		if (!found.value) return ok(null);
 		const workout = found.value;
-		const { record } = workout;
-		if (!record.steps) return ok({ workout, stats: null, statsError: null });
+		const record = workout?.record;
 		const opened = await (
 			await application()
-		).openActivityStreams(recordingId, { targetWatts: record.targetWatts, steps: record.steps });
-		if (!opened.ok) return ok({ workout, stats: null, statsError: opened.error });
-		if (!opened.value)
-			return ok({ workout, stats: null, statsError: 'This ride has no stored samples.' });
-		const laps = await opened.value.laps(record.laps.map((lap) => lap.index));
-		return ok({
-			workout,
-			stats: laps.ok ? laps.value : null,
-			statsError: laps.ok ? null : laps.error
-		});
+		).openActivityStreams(
+			recordingId,
+			record && { targetWatts: record.targetWatts, ...(record.steps && { steps: record.steps }) }
+		);
+		if (!opened.ok) {
+			const failed = { ok: false as const, error: opened.error };
+			return ok({
+				workout,
+				lapStats: null,
+				lapError: opened.error,
+				timeline: failed,
+				splits: null
+			});
+		}
+		const streams = opened.value;
+		const timeline = streams ? await streams.timeline() : null;
+		const splits = streams && !workout ? await streams.splits() : null;
+		let lapStats: (LapStats | null)[] | null = null;
+		let lapError: string | null = null;
+		if (record?.steps) {
+			const laps = streams
+				? await streams.laps(record.laps.map((lap) => lap.index))
+				: { ok: false as const, error: 'This ride has no stored samples.' };
+			if (laps.ok) lapStats = laps.value;
+			else lapError = laps.error;
+		}
+		return ok({ workout, lapStats, lapError, timeline, splits });
 	}
 	// The route carries the recording key only. Retrieve metrics locally, including on a direct visit.
 	let id = $derived(page.params.id ?? '');
@@ -111,20 +138,35 @@
 				{/await}
 			{/if}
 			<ActivityStatsStrip {detail} />
-			{#await loadLaps(record.id) then laps}
-				{#if !laps.ok}
-					<p role="alert">{laps.error}</p>
-				{:else if laps.value}
-					{@const { workout, stats, statsError } = laps.value}
-					<LapsTable
-						name={workout.name}
-						laps={workout.record.laps}
-						steps={workout.steps}
-						ftp={workout.record.ftp}
-						stats={statsError ? (workout.record.laps.map(() => null) as null[]) : stats}
-						problem={workout.problem}
-					/>
-					{#if statsError}<p role="alert">Couldn’t compute the step averages: {statsError}</p>{/if}
+			{#await loadStreams(record.id)}
+				<p role="status">Reading the recorded samples...</p>
+			{:then loaded}
+				{#if !loaded.ok}
+					<p role="alert">{loaded.error}</p>
+				{:else}
+					{@const { workout, lapStats, lapError, timeline, splits } = loaded.value}
+					{#if timeline?.ok && timeline.value.x.length}
+						<ActivityTimeline line={timeline.value} />
+					{:else if timeline && !timeline.ok}
+						<p role="alert">Couldn’t draw the activity: {timeline.error}</p>
+					{:else}
+						<p>This activity has no stored samples, so there is no chart or split table.</p>
+					{/if}
+					{#if workout}
+						<LapsTable
+							name={workout.name}
+							laps={workout.record.laps}
+							steps={workout.steps}
+							ftp={workout.record.ftp}
+							stats={lapError ? (workout.record.laps.map(() => null) as null[]) : lapStats}
+							problem={workout.problem}
+						/>
+						{#if lapError}<p role="alert">Couldn’t compute the step averages: {lapError}</p>{/if}
+					{:else if splits?.ok && splits.value.rows.length}
+						<SplitsTable length={splits.value.length} rows={splits.value.rows} />
+					{:else if splits && !splits.ok}
+						<p role="alert">Couldn’t compute the splits: {splits.error}</p>
+					{/if}
 				{/if}
 			{/await}
 			{#if detail.sport?.unit === 'watts'}

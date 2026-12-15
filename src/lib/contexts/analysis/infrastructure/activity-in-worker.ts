@@ -2,6 +2,7 @@
 import type { Result } from '$lib/shared-kernel/types';
 import type { ActivityStreamsInput, ActivityStreamsPort } from '../domain/ports';
 import type { LapStats } from '../domain/activity-streams/laps';
+import type { Split, Timeline } from '../domain/activity-streams/timeline';
 import type { ActivityMessage } from '../domain/activity-streams/protocol';
 import { keptWorker, type WorkerLike } from './kept-worker';
 
@@ -40,6 +41,8 @@ export function activityStreamsInWorker(
 
 	return {
 		laps: (input, lapSteps) =>
-			ask<(LapStats | null)[]>(input, { type: 'laps', id: input.id, lapSteps })
+			ask<(LapStats | null)[]>(input, { type: 'laps', id: input.id, lapSteps }),
+		timeline: (input, budget) => ask<Timeline>(input, { type: 'timeline', id: input.id, budget }),
+		splits: (input, length) => ask<Split[]>(input, { type: 'splits', id: input.id, length })
 	};
 }

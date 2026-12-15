@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { timeline } from '../../domain/activity-streams/timeline';
+import { extent, panels, readout } from './timeline-chart';
+
+const sample = (second: number, power: number | null, hr: number | null = null) => ({
+	at: second * 1000,
+	power,
+	hr,
+	cadence: null,
+	speedMps: null,
+	grade: null
+});
+
+describe('timeline chart', () => {
+	it('stacks one panel per measured channel with the target over power', () => {
+		const line = timeline([sample(0, 100, 120), sample(1, 200, null)], [100, 200]);
+		expect(panels(line)).toEqual([
+			{ channel: 'power', overlay: 'target' },
+			{ channel: 'hr', overlay: null }
+		]);
+		expect(panels(timeline([sample(0, null, 130)]))).toEqual([{ channel: 'hr', overlay: null }]);
+	});
+
+	it('spans from zero for power, pads flat lines and ignores gaps', () => {
+		expect(extent([150, null, 250], true)).toEqual({ min: 0, max: 250 });
+		expect(extent([150, null, 250], false)).toEqual({ min: 150, max: 250 });
+		expect(extent([140, 140], false)).toEqual({ min: 139, max: 141 });
+		expect(extent([null], true)).toEqual({ min: 0, max: 1 });
+	});
+
+	it('reads every drawn channel at the crosshair, missing ones as --', () => {
+		const line = timeline([sample(0, 100, 120), sample(61, null, 130)], undefined, [0, 1]);
+		expect(readout(line, 0)).toBe('0:00 · Lap 1 · Power 100 W · Heart rate 120 bpm');
+		expect(readout(line, 61)).toBe('1:01 · Lap 2 · Power -- · Heart rate 130 bpm');
+		expect(readout(line, 999)).toBe('');
+		const coarse = timeline([sample(0, 100), sample(9, 300)], undefined, undefined, 5);
+		expect(readout(coarse, 0)).toBe('0:00–0:02 · Power 100 W');
+	});
+});

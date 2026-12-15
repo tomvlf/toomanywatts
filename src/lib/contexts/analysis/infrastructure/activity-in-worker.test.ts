@@ -77,3 +77,18 @@ it('loads the samples once per activity and again after the worker restarted', a
 	expect(posted.map((message) => message.type)).toEqual(['load', 'laps', 'laps', 'load', 'laps']);
 	expect(workers).toHaveLength(2);
 });
+
+it('answers timeline and splits requests over the same loaded samples', async () => {
+	const posted: ActivityMessage[] = [];
+	const port = activityStreamsInWorker(() => fakeWorker(posted));
+	const ride = { ...input, samples: [{ ...sample(100), at: 0 }, { ...sample(300), at: 1000 }] };
+	expect(await port.timeline(ride, 600)).toMatchObject({
+		ok: true,
+		value: { series: { power: [100, 300], target: [100, 300] }, laps: [{ step: 0 }, { step: 1 }] }
+	});
+	expect(await port.splits(ride, 60)).toMatchObject({
+		ok: true,
+		value: [{ from: 0, to: 60, stats: { avgPower: 200 } }]
+	});
+	expect(posted.map((message) => message.type)).toEqual(['load', 'timeline', 'splits']);
+});

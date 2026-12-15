@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+import { formatClock } from '$lib/shared-kernel/units';
+import type { Timeline, TimelineChannel } from '../../application/queries/activity-streams';
+
+type ChannelMeta = Readonly<{
+	label: string;
+	unit: string;
+	digits: number;
+	token: `--${string}`;
+	/** Zero is a floor worth showing (power, heart rate); speed and grade scale to their range. */
+	fromZero: boolean;
+}>;
+
+export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
+	power: { label: 'Power', unit: 'W', digits: 0, token: '--color-series-1', fromZero: true },
+	target: { label: 'Target', unit: 'W', digits: 0, token: '--color-chart-ink', fromZero: true },
+	hr: { label: 'Heart rate', unit: 'bpm', digits: 0, token: '--color-series-5', fromZero: false },
+	cadence: { label: 'Cadence', unit: 'rpm', digits: 0, token: '--color-series-2', fromZero: true },
+	speed: { label: 'Speed', unit: 'km/h', digits: 1, token: '--color-series-3', fromZero: true },
+	grade: { label: 'Grade', unit: '%', digits: 1, token: '--color-series-4', fromZero: false }
+};
+
+/** One stacked panel per measured channel; the prescription draws over the power panel. */
+export type Panel = Readonly<{ channel: TimelineChannel; overlay: TimelineChannel | null }>;
+
+export function panels(line: Timeline): Panel[] {
+	const has = (channel: TimelineChannel) => line.channels.includes(channel);
+	const result: Panel[] = [];
+	if (has('power') || has('target'))
+		result.push({
+			channel: has('power') ? 'power' : 'target',
+			overlay: has('power') && has('target') ? 'target' : null
+		});
+	for (const channel of ['hr', 'cadence', 'speed', 'grade'] as const)
+		if (has(channel)) result.push({ channel, overlay: null });
+	return result;
+}
+
+/** The value range a panel spans, padded so a flat line does not sit on the frame. */
+export function extent(
+	values: readonly (number | null)[],
+	fromZero: boolean
+): { min: number; max: number } {
+	let min = Infinity;
+	let max = -Infinity;
+	for (const value of values) {
+		if (value === null) continue;
+		if (value < min) min = value;
+		if (value > max) max = value;
+	}
+	if (min === Infinity) return { min: 0, max: 1 };
+	if (fromZero && min > 0) min = 0;
+	if (max - min < 1) return { min: min - 1, max: max + 1 };
+	return { min, max };
+}
+
+export const formatValue = (channel: TimelineChannel, value: number | null) =>
+	value === null ? '--' : `${value.toFixed(CHANNELS[channel].digits)} ${CHANNELS[channel].unit}`;
+
+/** What the crosshair reads at one bucket, every drawn channel included, gaps as `--`. */
+export function readout(line: Timeline, index: number): string {
+	const at = line.x[index];
+	if (at === undefined) return '';
+	const span =
+		line.bucketSeconds > 1
+			? `${formatClock(at)}–${formatClock(at + line.bucketSeconds)}`
+			: formatClock(at);
+	const values = line.channels.map(
+		(channel) => `${CHANNELS[channel].label} ${formatValue(channel, line.series[channel][index])}`
+	);
+	const lap = line.laps.findIndex((lap) => at >= lap.from && at < lap.to);
+	return [span, ...(lap >= 0 ? [`Lap ${lap + 1}`] : []), ...values].join(' · ');
+}
