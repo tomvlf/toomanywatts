@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { append } from '$lib/shared-kernel/arrays';
 import type { Track, TrackPoint } from '$lib/contexts/outdoor/domain/ports';
 import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 import type { AnalyzeRequest, TrackAnalysis } from '../../../domain/terrain/analyze';
@@ -30,7 +31,7 @@ export function flattenTrack(track: Track): (TrackPoint | null)[] {
 	const points: (TrackPoint | null)[] = [];
 	track.segments.forEach((segment, index) => {
 		if (index) points.push(null);
-		points.push(...segment.points);
+		append(points, segment.points);
 	});
 	return points;
 }

@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { cssColors } from '$lib/ui/css-color';
+	import { append } from '$lib/shared-kernel/arrays';
 	import { categoryColor } from './palette';
 	import type { ClimbDetailDto } from '../../application/dto';
 	import 'leaflet/dist/leaflet.css';
@@ -62,7 +63,7 @@
 					opacity: 0.75
 				}).addTo(map)
 			);
-			bounds.push(...path);
+			append(bounds, path);
 		}
 		const climbPath = detail.climb.polyline.map((point) => [point.lat, point.lng] as [number, number]);
 		if (climbPath.length) {
@@ -74,7 +75,7 @@
 					opacity: 1
 				})
 				.addTo(map);
-			bounds.push(...climbPath);
+			append(bounds, climbPath);
 		}
 		if (bounds.length) map.fitBounds(leaflet.latLngBounds(bounds), { padding: [12, 12] });
 	});

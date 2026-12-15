@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
+import { extent } from '$lib/shared-kernel/arrays';
 import type { Track, TrackRepository } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	ClimbRepository,
@@ -145,7 +146,7 @@ function bestTime(members: readonly StoredClimb[]): number | null {
 	const timed = members
 		.map((member) => member.elapsedMs)
 		.filter((value): value is number => value != null);
-	return timed.length ? Math.min(...timed) : null;
+	return extent(timed)?.[0] ?? null;
 }
 
 /** Build a marker/table summary without exposing repositories or raw point streams to UI code. */
@@ -320,7 +321,7 @@ function mean(values: readonly number[]): number | null {
 
 /** Maximum for a measured channel; no max is reported when the channel has no readings. */
 function max(values: readonly number[]): number | null {
-	return values.length ? Math.max(...values) : null;
+	return extent(values)?.[1] ?? null;
 }
 
 /** Resolve a recording only when it explicitly links to the attempt's track. */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { application, bus, devices, outdoor as outdoorApp } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
+import { append } from './shared-kernel/arrays';
 import { SPORTS, sportId, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
 import type { LatLng } from './shared-kernel/value-objects';
 import { ANALYSIS_VERSION } from './contexts/analysis/application/dto';
@@ -335,7 +336,7 @@ export async function beginActivity(
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
-				onBatch: (points) => active.points.push(...points),
+				onBatch: (points) => append(active.points, points),
 				onError: report,
 				// Waiting cannot fix a refusal; transient errors keep going to report.
 				onRefused: (message) => {
@@ -443,8 +444,9 @@ export async function beginActivity(
 				if (outdoor) return;
 				workout = next;
 				// Seconds recorded before the workout started had no prescription.
-				targets.splice(0, targets.length, ...active.samples.map(() => null));
-				steps.splice(0, steps.length, ...active.samples.map(() => null));
+				targets.length = steps.length = active.samples.length;
+				targets.fill(null);
+				steps.fill(null);
 			}
 		});
 	}

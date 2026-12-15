@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
+	import { extent } from '$lib/shared-kernel/arrays';
 	import ChartTable from './ChartTable.svelte';
 	import type { ChartColumns } from './chart-table';
 
@@ -45,15 +46,13 @@
 		const plotHeight = Math.max(1, height - top - bottom);
 		const xs = data[0] ? Array.from(data[0]) : [];
 		const finiteXs = xs.filter((value): value is number => typeof value === 'number');
-		const minX = finiteXs.length ? Math.min(...finiteXs) : 0;
-		const maxX = finiteXs.length ? Math.max(...finiteXs) : 1;
+		const [minX, maxX] = extent(finiteXs) ?? [0, 1];
 		const xSpan = Math.max(1, maxX - minX);
 		const series = data.slice(1);
 		const measured = series.flatMap((column) =>
 			Array.from(column).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
 		);
-		const minY = measured.length ? Math.min(...measured) : 0;
-		const maxY = measured.length ? Math.max(...measured) : 1;
+		const [minY, maxY] = extent(measured) ?? [0, 1];
 		const ySpan = Math.max(1, maxY - minY);
 		const x = (value: number) => left + ((value - minX) / xSpan) * plotWidth;
 		const y = (value: number) => top + ((maxY - value) / ySpan) * plotHeight;

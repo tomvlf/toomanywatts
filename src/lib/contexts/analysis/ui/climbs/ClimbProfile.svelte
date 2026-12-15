@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
+	import { extent } from '$lib/shared-kernel/arrays';
 	import type { TrackProfile } from '../../application/dto';
 	import { GRADE_CLASSES, categoryColor, km, metres, percent } from './palette';
 
@@ -99,8 +100,9 @@
 		const plotWidth = Math.max(1, width - left - right);
 		const plotHeight = Math.max(1, height - top - bottom);
 		const elev = points.map((point) => point.elevationM);
-		const minElevation = elev.length ? Math.floor(Math.min(...elev) / 10) * 10 : 0;
-		const maxElevation = elev.length ? Math.ceil(Math.max(...elev) / 10) * 10 : 100;
+		const range = extent(elev);
+		const minElevation = range ? Math.floor(range[0] / 10) * 10 : 0;
+		const maxElevation = range ? Math.ceil(range[1] / 10) * 10 : 100;
 		const elevationSpan = Math.max(1, maxElevation - minElevation);
 		const distanceSpan = Math.max(1, profile.totalM);
 		const x = (distanceM: number) => left + (distanceM / distanceSpan) * plotWidth;

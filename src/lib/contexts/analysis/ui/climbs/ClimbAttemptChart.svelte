@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
+	import { extent } from '$lib/shared-kernel/arrays';
 	import type { ClimbAttemptDto } from '../../application/dto';
 
 	/**
@@ -85,8 +86,9 @@
 		const measured = series.flatMap((item) =>
 			item.values.filter((value): value is number => value != null)
 		);
-		const maxValue = measured.length ? Math.max(...measured) : metric === 'power' ? 300 : 40;
-		const minValue = metric === 'speed' && measured.length ? Math.min(...measured) : 0;
+		const range = extent(measured);
+		const maxValue = range ? range[1] : metric === 'power' ? 300 : 40;
+		const minValue = metric === 'speed' && range ? range[0] : 0;
 		const valueSpan = Math.max(1, maxValue - minValue);
 		const x = (index: number) => left + (index / 199) * plotWidth;
 		const y = (value: number) => top + ((maxValue - value) / valueSpan) * plotHeight;

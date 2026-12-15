@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, type Result } from '$lib/shared-kernel/types';
+import { append } from '$lib/shared-kernel/arrays';
 import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { GeoFix, TrackPoint, TrackSegment } from '../../domain/model';
 import type { SegmentRollup } from '../../domain/services/rollup';
@@ -40,8 +41,10 @@ export const RecordTrackPoint = (deps: {
 			fixes: batch
 		});
 		if (!processed.ok) {
-			// Keep the failed batch buffered so a recovered processor can retry it.
-			pending.unshift(...batch);
+			// Keep the failed batch buffered so a recovered processor can retry it, ahead of
+			// the fixes that arrived meanwhile.
+			const arrived = pending.splice(0);
+			append(append(pending, batch), arrived);
 			return processed;
 		}
 		for (const point of processed.value.points) {

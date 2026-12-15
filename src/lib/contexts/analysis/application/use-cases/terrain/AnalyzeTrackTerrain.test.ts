@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { AnalyzeTrackTerrain, type TerrainCompute } from './AnalyzeTrackTerrain';
+import { AnalyzeTrackTerrain, flattenTrack, type TerrainCompute } from './AnalyzeTrackTerrain';
 import { analyzeTrackTerrain } from '../../../domain/terrain/analyze';
 import {
 	memoryClimbRepository,
@@ -64,6 +64,29 @@ const steadyClimbPoints = () =>
 	});
 
 describe('AnalyzeTrackTerrain', () => {
+	it('flattens a day-long 1 Hz segment too long to spread into call arguments', () => {
+		const point = {
+			lat: 50,
+			lng: 4,
+			at: 0,
+			elevation: null,
+			accuracy: null,
+			speedMps: null,
+			grade: null,
+			paused: false
+		};
+		const long: Track = {
+			id: 'ultra',
+			sport: 'ride',
+			startedAt: 0,
+			status: 'saved',
+			segments: [{ points: Array.from({ length: 200_000 }, () => point) }, { points: [point] }]
+		};
+		const flat = flattenTrack(long);
+		expect(flat).toHaveLength(200_002);
+		expect(flat[200_000]).toBeNull();
+	});
+
 	it('stores the detected climbs and registers long enough spans as new segments', async () => {
 		const track = trackOf(steadyClimbPoints(), 'track-1');
 		const climbs = memoryClimbRepository();
