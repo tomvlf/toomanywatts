@@ -26,7 +26,12 @@ import {
 	type WorkoutSnapshot
 } from './contexts/riding/application/use-cases/RunWorkout';
 import { workoutProfile } from './contexts/workouts/module';
-import { rideSessionRepository } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
+import {
+	rideSessionReader,
+	rideSessionRepository
+} from './contexts/persistence/infrastructure/repositories/ride-session.idb';
+import { readSessionWorkout } from './contexts/riding/application/queries/session-workout';
+import type { RunStep } from './contexts/riding/application/dto';
 import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
@@ -216,6 +221,8 @@ export async function beginActivity(
 		let workout: WorkoutController | undefined;
 		/** One prescribed target per recorded sample, aligned with active.samples. */
 		const targets: (number | null)[] = [];
+		/** The workout step in effect for each recorded sample, aligned like the targets. */
+		const steps: (number | null)[] = [];
 		let tracking: TrackingSession | undefined;
 		if (outdoor) {
 			const startedTracking = await (
@@ -254,8 +261,12 @@ export async function beginActivity(
 		timer.onmessage = () => {
 			// Read the target that applied to the second being recorded, then advance the workout.
 			const target = workout?.targetWatts() ?? null;
+			const step = workout?.stepIndex() ?? null;
 			const sample = active.tick();
-			if (sample && workout) targets.push(target);
+			if (sample && workout) {
+				targets.push(target);
+				steps.push(step);
+			}
 			workout?.tick(sample?.cadence ?? null);
 			update({
 				sample,
@@ -287,13 +298,14 @@ export async function beginActivity(
 				workout?.stop();
 				// Pad or trim so the targets line up with the samples analysis keeps.
 				const aligned = active.samples.map((_, index) => targets[index] ?? null);
+				const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
 				return saveRecorded(
 					active,
 					thresholds,
 					SPORTS,
 					analyze,
 					simulate,
-					workout?.record(aligned)
+					workout?.record(aligned, alignedSteps)
 				);
 			},
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
@@ -331,6 +343,7 @@ export async function beginActivity(
 				workout = next;
 				// Seconds recorded before the workout started had no prescription.
 				targets.splice(0, targets.length, ...active.samples.map(() => null));
+				steps.splice(0, steps.length, ...active.samples.map(() => null));
 			}
 		});
 	} catch (error) {
@@ -374,4 +387,34 @@ export function runWorkout(
 	);
 	if (run.ok) cockpit.follow(run.value);
 	return run;
+}
+
+/** The workout a saved ride followed, as its activity page shows it. */
+export type RideWorkout = Readonly<{
+	record: WorkoutRecord;
+	/** Null when the workout is no longer on this device or in the library. */
+	name: string | null;
+	/** The prescribed steps, resolved with the FTP the ride used; null when unavailable. */
+	steps: readonly RunStep[] | null;
+	/** Why the name or steps are missing, if they are. */
+	problem: string | null;
+}>;
+
+/**
+ * Find the workout a recording's ride followed and resolve its prescription with the FTP
+ * that ride used. Null for an import or a ride without a workout. A workout deleted since
+ * still shows its recorded laps; only its name and prescribed steps are missing then.
+ */
+export async function readRideWorkout(recordingId: string): Promise<Result<RideWorkout | null>> {
+	const found = await readSessionWorkout(rideSessionReader())(recordingId);
+	if (!found.ok) return found;
+	if (!found.value) return ok(null);
+	const record = found.value;
+	const [described, plan] = await Promise.all([
+		application().then((app) => app.get(record.workoutId)),
+		loadWorkoutPlan(record.workoutId, record.ftp)
+	]);
+	const name = described.ok ? described.value.name : null;
+	const problem = !plan.ok ? plan.error : !described.ok ? described.error : null;
+	return ok({ record, name, steps: plan.ok ? plan.value.steps : null, problem });
 }

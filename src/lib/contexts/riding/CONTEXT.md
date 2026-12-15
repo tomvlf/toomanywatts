@@ -31,9 +31,17 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
   backup format validates it. Retries compare it as part of the immutable session.
+  Since December 2026 it also keeps `steps`, the step index in effect for each recorded sample
+  (a paused workout keeps its step; null before the start and after the end), so laps can be
+  matched to the seconds ridden in them. Older records lack it and their laps show no averages.
+- `readSessionWorkout` finds the workout of the session that produced a recording through the
+  `recordingId` index on `riding.sessions` (`riding-002`), reading one row; null for an import
+  or a ride without a workout. The activity page joins it with the workout's prescribed steps
+  (resolved with the FTP the ride used) and hands the aligned targets and steps to Analysis,
+  which computes the per-lap averages; Riding never reads samples.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
-- Use cases (including planned): StartRide SaveSession RunWorkout
-- Ports: ClockPort
+- Use cases (including planned): StartRide SaveSession RunWorkout ReadSessionWorkout
+- Ports: ClockPort RideSessionReader
 
 ## Do not
 

@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type {
+	ActivityStreamsInput,
+	ActivityStreamsPort,
+	RecordingSamplesReader
+} from '../../domain/ports';
+import type { LapStats } from '../../domain/activity-streams/laps';
+
+export type { LapStats } from '../../domain/activity-streams/laps';
+
+/** The prescription a ride followed, aligned to its samples by index (from Riding's DTO). */
+export type WorkoutAlignment = Readonly<{
+	targetWatts: readonly (number | null)[];
+	steps?: readonly (number | null)[];
+}>;
+
+/** One activity's samples, opened once for its page; every computation runs on the port. */
+export type ActivityStreams = Readonly<{
+	/** Recorded seconds. */
+	seconds: number;
+	/**
+	 * Measured stats per lap, laps given by step index in ride order. A ride saved before
+	 * per-sample steps were kept cannot match laps to seconds: every lap is null then.
+	 */
+	laps(lapSteps: readonly number[]): Promise<Result<(LapStats | null)[]>>;
+}>;
+
+/**
+ * Read one recording's samples for its detail page. Null when it has no stored samples
+ * (a summary-only import), which the page states instead of drawing empty charts.
+ */
+export const openActivityStreams =
+	(samples: RecordingSamplesReader, port: ActivityStreamsPort) =>
+	async (id: ID, workout?: WorkoutAlignment): Promise<Result<ActivityStreams | null>> => {
+		let stored;
+		try {
+			stored = await samples.get(id);
+		} catch (error) {
+			return err(`Cannot read the activity's samples: ${String(error)}`);
+		}
+		if (!stored.ok) return stored;
+		if (!stored.value?.length) return ok(null);
+		const input: ActivityStreamsInput = {
+			id,
+			samples: stored.value,
+			...(workout && { targets: workout.targetWatts }),
+			...(workout?.steps && { steps: workout.steps })
+		};
+		return ok({
+			seconds: input.samples.length,
+			laps: async (lapSteps) =>
+				input.steps ? port.laps(input, lapSteps) : ok(lapSteps.map(() => null))
+		});
+	};

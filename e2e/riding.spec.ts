@@ -34,7 +34,7 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(page.getByText('5:00 min/km', { exact: true })).toBeVisible();
 	await expect(page.locator('main')).not.toContainText(/power|FTP|\bW\b/i);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
-	await expect(page.getByRole('heading', { name: 'Run (simulated)' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: /^Run, .* \(simulated\)$/ })).toBeVisible();
 	await expect(page.getByText('Saved on this device only.')).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 });

@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it, vi } from 'vitest';
+import {
+	MemoryRecordingRepository,
+	memoryActivityStreams,
+	memoryRecordingSamples
+} from '../../domain/memory';
+import { openActivityStreams } from './activity-streams';
+
+const sample = (at: number, power: number | null) => ({
+	at,
+	power,
+	hr: null,
+	cadence: null,
+	speedMps: null,
+	grade: null
+});
+
+function setup() {
+	const recordings = new MemoryRecordingRepository([
+		{ id: 'ride', samples: [sample(0, 100), sample(1000, 200), sample(2000, 300)] },
+		{ id: 'summary-only' }
+	]);
+	const port = memoryActivityStreams();
+	return { port, open: openActivityStreams(memoryRecordingSamples(recordings), port) };
+}
+
+it('computes laps from the samples and the aligned workout steps', async () => {
+	const { open, port } = setup();
+	const opened = await open('ride', { targetWatts: [100, 250, 250], steps: [0, 1, 1] });
+	expect(opened.ok && opened.value?.seconds).toBe(3);
+	if (!opened.ok || !opened.value) return;
+	const laps = await opened.value.laps([0, 1]);
+	expect(laps).toMatchObject({
+		ok: true,
+		value: [
+			{ seconds: 1, avgPower: 100, avgTarget: 100 },
+			{ seconds: 2, avgPower: 250, avgTarget: 250 }
+		]
+	});
+	expect(port.inputs[0].id).toBe('ride');
+});
+
+it('has no lap stats for a ride saved before steps were kept, without asking the port', async () => {
+	const { open, port } = setup();
+	const opened = await open('ride', { targetWatts: [100, 250, 250] });
+	if (!opened.ok || !opened.value) throw Error('not opened');
+	expect(await opened.value.laps([0, 1])).toEqual({ ok: true, value: [null, null] });
+	expect(port.inputs).toHaveLength(0);
+});
+
+it('opens nothing for a recording without samples and reports unreadable storage', async () => {
+	const { open } = setup();
+	expect(await open('summary-only')).toEqual({ ok: true, value: null });
+	const failing = openActivityStreams(
+		{ get: vi.fn().mockRejectedValue(Error('closed')) },
+		memoryActivityStreams()
+	);
+	expect(await failing('ride')).toMatchObject({
+		ok: false,
+		error: expect.stringContaining('closed')
+	});
+});

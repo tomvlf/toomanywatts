@@ -3,7 +3,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
 import type { TrackRow } from '../../../outdoor/domain/ports';
-import type { RideSessionRepository } from '../../../riding/domain/ports';
+import type { RideSessionReader, RideSessionRepository } from '../../../riding/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
@@ -73,6 +73,26 @@ export function rideSessionRepository(activity?: {
 				);
 			} catch (error) {
 				return storageError('Saving a ride session', error);
+			}
+		}
+	};
+}
+
+/**
+ * Find the session that produced a recording through the recordingId index, reading one
+ * row, not every session with its per-second targets. A malformed row is reported.
+ */
+export function rideSessionReader(): RideSessionReader {
+	return {
+		async forRecording(recordingId) {
+			try {
+				const row = await withTrainingDB((db) =>
+					db.getFromIndex('riding.sessions', 'recordingId', recordingId)
+				);
+				if (row === undefined) return ok(null);
+				return isRideSession(row) ? ok(row) : err(`Ride session for ${recordingId} is unreadable.`);
+			} catch (error) {
+				return storageError('Reading a ride session', error);
 			}
 		}
 	};

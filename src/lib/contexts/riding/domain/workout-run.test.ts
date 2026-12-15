@@ -223,6 +223,12 @@ describe('ride record', () => {
 		});
 	});
 
+	it('keeps the per-sample step indexes when given and omits them otherwise', () => {
+		const run = advance(begin(plan([step(10, pct(50)), step(60, pct(80))])), 11);
+		expect(recordOf(run, [100, 160], [0, 1]).steps).toEqual([0, 1]);
+		expect(recordOf(run, [100, 160])).not.toHaveProperty('steps');
+	});
+
 	it('adds no unfinished lap at a step boundary or after the end', () => {
 		const fresh = begin(plan([step(10, pct(50))]));
 		expect(recordOf(fresh, []).laps).toEqual([]);

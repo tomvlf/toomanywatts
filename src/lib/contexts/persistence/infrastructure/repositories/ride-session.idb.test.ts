@@ -3,7 +3,7 @@ import { deleteDB } from 'idb';
 import { afterEach, expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { withTrainingDB } from '../db';
-import { rideSessionRepository } from './ride-session.idb';
+import { rideSessionReader, rideSessionRepository } from './ride-session.idb';
 
 afterEach(async () => deleteDB('tmw'));
 
@@ -88,4 +88,26 @@ it('stores the workout record with the session and compares it on retry', async 
 	await withTrainingDB(async (db) => {
 		expect(await db.get('riding.sessions', session.id)).toEqual(session);
 	});
+});
+
+it('finds the session of a recording through its index, null for none', async () => {
+	const workout = {
+		workoutId: 'library:x',
+		ftp: 200,
+		laps: [],
+		intensity: [{ at: 0, bias: 100 }],
+		targetWatts: [150],
+		steps: [0]
+	};
+	const repository = rideSessionRepository();
+	expect((await repository.save({ id: 's1', recordingId: 'r1', mode: 'indoor', workout })).ok).toBe(
+		true
+	);
+	expect((await repository.save({ id: 's2', recordingId: 'r2', mode: 'outdoor' })).ok).toBe(true);
+	const reader = rideSessionReader();
+	expect(await reader.forRecording('r1')).toEqual(
+		ok({ id: 's1', recordingId: 'r1', mode: 'indoor', workout })
+	);
+	expect(await reader.forRecording('r2')).toMatchObject({ ok: true, value: { id: 's2' } });
+	expect(await reader.forRecording('imported')).toEqual(ok(null));
 });

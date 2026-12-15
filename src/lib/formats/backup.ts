@@ -108,7 +108,9 @@ const workoutRecord = z.object({
 		})
 	),
 	intensity: z.array(z.object({ at: nonNegative, bias: positive })),
-	targetWatts: z.array(z.nullable(nonNegative))
+	targetWatts: z.array(z.nullable(nonNegative)),
+	/** The step in effect per recorded sample; absent on rides saved before December 2026. */
+	steps: z.optional(z.array(z.nullable(z.int().check(z.gte(0)))))
 });
 const session = z.object({
 	sport,

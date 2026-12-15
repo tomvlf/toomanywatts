@@ -3,7 +3,10 @@ import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
+import { lapStats } from './activity-streams/laps';
 import type {
+	ActivityStreamsInput,
+	ActivityStreamsPort,
 	AnalysisJobRepository,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader,
@@ -171,6 +174,21 @@ export function memoryRecordingSamples(recordings: MemoryRecordingRepository): R
 	return {
 		async get(recordingId) {
 			return ok(recordings.samplesOf(recordingId) ?? null);
+		}
+	};
+}
+
+/**
+ * In-process activity streams for use-case tests: the same pure functions the worker runs,
+ * plus a count of the inputs it was handed so tests can see what crossed the boundary.
+ */
+export function memoryActivityStreams(): ActivityStreamsPort & { inputs: ActivityStreamsInput[] } {
+	const inputs: ActivityStreamsInput[] = [];
+	return {
+		inputs,
+		async laps(input, lapSteps) {
+			inputs.push(input);
+			return ok(lapStats(input.samples, input.steps ?? [], input.targets, lapSteps));
 		}
 	};
 }
