@@ -530,6 +530,9 @@ async function compose() {
 			)
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
+	/** Report a rejected background step instead of leaving an unhandled rejection. */
+	const reportFailure = (prefix: string) => (error: unknown) =>
+		bus.emit('pwa:error', `${prefix}: ${error instanceof Error ? error.message : String(error)}`);
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
@@ -544,13 +547,16 @@ async function compose() {
 	bus.on('TrackSaved', kickAnalysis);
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
-		void analysisQueue.adoptSavedRecording(id).then(async (adopted) => {
-			if (!adopted.ok) bus.emit('pwa:error', `Background analysis: ${adopted.error}`);
-			// A ride beating the FTP in effect raises it before anything else is analyzed.
-			const raised = await raiseFtp(id);
-			if (!raised.ok) bus.emit('pwa:error', `Cannot update the estimated FTP: ${raised.error}`);
-			kickAnalysis();
-		});
+		void analysisQueue
+			.adoptSavedRecording(id)
+			.then(async (adopted) => {
+				if (!adopted.ok) bus.emit('pwa:error', `Background analysis: ${adopted.error}`);
+				// A ride beating the FTP in effect raises it before anything else is analyzed.
+				const raised = await raiseFtp(id);
+				if (!raised.ok) bus.emit('pwa:error', `Cannot update the estimated FTP: ${raised.error}`);
+			})
+			.catch(reportFailure('Background analysis'))
+			.finally(kickAnalysis);
 	});
 	// Never compete with a ride or an import for the main thread or storage.
 	bus.on('RideStarted', () => analysisQueue.pause('ride'));
@@ -566,21 +572,29 @@ async function compose() {
 				at: effort.startedAt,
 				watts: effort.twentyMinuteWatts
 			}))
-		}).then((estimated) => {
-			if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
-			analysisQueue.resume('import');
-			kickAnalysis();
-		});
+		})
+			.then((estimated) => {
+				if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+			})
+			.catch(reportFailure('Cannot estimate FTP'))
+			// Whatever the estimate did, the import is over: never leave the queue held.
+			.finally(() => {
+				analysisQueue.resume('import');
+				kickAnalysis();
+			});
 	});
 	bus.on('ThresholdsChanged', ({ sport, from }) => {
 		void refreshLatestEvidence(
 			`thresholds:${sport}:${from}:${container.clock.now()}`,
 			`Coach reread training history after ${sport} thresholds changed.`
 		);
-		void analysisQueue.requeueAfterThresholds(sport, from).then((requeued) => {
-			if (!requeued.ok) bus.emit('pwa:error', `Cannot reanalyze activities: ${requeued.error}`);
-			else kickAnalysis();
-		});
+		void analysisQueue
+			.requeueAfterThresholds(sport, from)
+			.then((requeued) => {
+				if (!requeued.ok) bus.emit('pwa:error', `Cannot reanalyze activities: ${requeued.error}`);
+				else kickAnalysis();
+			})
+			.catch(reportFailure('Cannot reanalyze activities'));
 	});
 	// One coaching recheck per finished run, not one per analyzed activity.
 	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
@@ -589,9 +603,11 @@ async function compose() {
 		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
 		// unchanged history announces nothing, so this settles after one rescoring pass.
 		if (recordings && !remaining && !error)
-			void estimateFtp().then((estimated) => {
-				if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
-			});
+			void estimateFtp()
+				.then((estimated) => {
+					if (!estimated.ok) bus.emit('pwa:error', `Cannot estimate FTP: ${estimated.error}`);
+				})
+				.catch(reportFailure('Cannot estimate FTP'));
 		if (recordings) {
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
 			const at = container.clock.now();
@@ -726,20 +742,30 @@ async function compose() {
 		}
 	};
 }
-// Cache the in-flight promise, not just its result: parallel route loads must not subscribe twice.
-let ready: ReturnType<typeof compose> | undefined;
+/**
+ * Cache the in-flight promise, not just its result: parallel route loads must not subscribe
+ * twice. A rejection is forgotten, so a failed load (an offline chunk, a storage error) is
+ * retried by the next caller instead of failing every page until a reload.
+ */
+export function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
+	let pending: Promise<T> | undefined;
+	return () =>
+		(pending ??= load().catch((error: unknown) => {
+			pending = undefined;
+			throw error;
+		}));
+}
 /** Resolve the page-facing operations once per loaded SPA. */
-export const application = () => (ready ??= compose());
-let deviceApp: Promise<DevicesApp> | undefined;
+export const application = loadOnce(compose);
 /** Settings and the cockpit share one set of connections, loaded only when needed. */
-export const devices = () =>
-	(deviceApp ??= import('./contexts/devices/module').then((mod) =>
+export const devices = loadOnce<DevicesApp>(() =>
+	import('./contexts/devices/module').then((mod) =>
 		mod.devices({ bus, store: recordStore('devices.saved') })
-	));
-let outdoorApp: Promise<OutdoorApp> | undefined;
+	)
+);
 /** Route pages and GPS sessions share one outdoor app and the cockpit's location gateway. */
-export const outdoor = () =>
-	(outdoorApp ??= import('./contexts/outdoor/module').then((mod) =>
+export const outdoor = loadOnce<OutdoorApp>(() =>
+	import('./contexts/outdoor/module').then((mod) =>
 		mod.outdoor({
 			gateway: locationGateway,
 			processor: trackProcessor(),
@@ -752,4 +778,5 @@ export const outdoor = () =>
 			bus,
 			clock: { now: Date.now }
 		})
-	));
+	)
+);

@@ -92,6 +92,9 @@
 				if (!result.ok || id !== workoutId) return;
 				workoutName = result.value.name;
 				if (workoutLink) sport = sportId(result.value.sport);
+			})
+			.catch((cause: unknown) => {
+				if (!disposed) error = `Cannot read the workout: ${String(cause)}`;
 			});
 	});
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
@@ -120,6 +123,10 @@
 				}
 				if (heart !== undefined && descriptor.outdoorSensors.includes('hr')) hr = heart;
 				prefilled = primary !== undefined || hr !== undefined;
+			})
+			.catch((cause: unknown) => {
+				// The fields stay blank and editable; say why they were not filled in.
+				if (!disposed) error = `Cannot read your saved thresholds: ${String(cause)}`;
 			});
 	});
 	// The map redraws once per reading tick; displayPath keeps the line under 600 points.
