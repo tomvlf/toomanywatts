@@ -1,10 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Recording } from '../../analysis/application/dto';
-	import { formatPace } from '$lib/shared-kernel/units';
+	import { formatClock, formatMetres, formatPace, formatSpan } from '$lib/shared-kernel/units';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import PerformanceChart from './PerformanceChart.svelte';
-	let { record }: { record: Recording } = $props();
+	/**
+	 * `summary` shows the sport heading and headline numbers; the activity page leaves it off
+	 * because its own stats strip already leads the page.
+	 */
+	let { record, summary = true }: { record: Recording; summary?: boolean } = $props();
 	// Both detail and progress render saved results. The record's sport, not the last picker
 	// selection, decides which fields are meaningful and which units apply to each effort.
 	let found = $derived(getSport(sportId(record.sport)));
@@ -15,36 +19,38 @@
 	{@const data = record.performance}
 	{@const pace = sport.unit === 'pace'}
 	{@const curve = pace ? data?.paceCurve : data?.powerCurve}
-	<h2>{sport.label}{record.simulated ? ' (simulated)' : ''}</h2>
-	<dl class="training-stats">
-		<div>
-			<dt>Active time</dt>
-			<dd>
-				{record.durationMinutes == null ? '--' : `${Math.round(record.durationMinutes * 60)} s`}
-			</dd>
-		</div>
-		{#if sport.metrics.includes('load')}
+	{#if summary}
+		<h2>{sport.label}{record.simulated ? ' (simulated)' : ''}</h2>
+		<dl class="training-stats">
 			<div>
-				<dt>Estimated load</dt>
+				<dt>Active time</dt>
 				<dd>
-					{record.tss == null ? '--' : `${record.tss.toFixed(2)} ${record.loadMethod ?? 'TSS'}`}
+					{formatClock(record.durationMinutes == null ? null : record.durationMinutes * 60)}
 				</dd>
 			</div>
-		{/if}
-		{#if sport.metrics.includes('decoupling')}
-			<div>
-				<dt>{pace ? 'Pa:HR' : 'Pw:HR'}</dt>
-				<dd>{data?.decoupling == null ? '--' : `${data.decoupling.toFixed(1)}%`}</dd>
-			</div>
-		{/if}
-		{#if sport.metrics.includes('eddington')}
-			<div>
-				<dt>Eddington</dt>
-				<dd>{data?.eddington ?? '--'}</dd>
-			</div>
-		{/if}
-	</dl>
-	{#if data?.loadReason && sport.metrics.includes('load')}<p>{data.loadReason}</p>{/if}
+			{#if sport.metrics.includes('load')}
+				<div>
+					<dt>Estimated load</dt>
+					<dd>
+						{record.tss == null ? '--' : `${Math.round(record.tss)} ${record.loadMethod ?? 'TSS'}`}
+					</dd>
+				</div>
+			{/if}
+			{#if sport.metrics.includes('decoupling')}
+				<div>
+					<dt>{pace ? 'Pa:HR' : 'Pw:HR'}</dt>
+					<dd>{data?.decoupling == null ? '--' : `${data.decoupling.toFixed(1)}%`}</dd>
+				</div>
+			{/if}
+			{#if sport.metrics.includes('eddington')}
+				<div>
+					<dt>Eddington</dt>
+					<dd>{data?.eddington ?? '--'}</dd>
+				</div>
+			{/if}
+		</dl>
+		{#if data?.loadReason && sport.metrics.includes('load')}<p>{data.loadReason}</p>{/if}
+	{/if}
 	{#if sport.metrics.includes(pace ? 'paceCurve' : 'powerCurve')}
 		<h2>{pace ? 'Pace curve' : 'Power curve'}</h2>
 		{#if curve?.length}
@@ -59,7 +65,7 @@
 			<dl class="training-stats">
 				{#each curve as effort (effort.seconds)}
 					<div>
-						<dt>{effort.seconds} s</dt>
+						<dt>{formatSpan(effort.seconds)}</dt>
 						<dd>{pace ? formatPace(effort.value) : `${Math.round(effort.value)} W`}</dd>
 					</div>
 				{/each}
@@ -71,8 +77,8 @@
 		<dl class="training-stats">
 			{#each data.distanceEfforts as effort (effort.metres)}
 				<div>
-					<dt>{effort.metres} m</dt>
-					<dd>{effort.seconds} s</dd>
+					<dt>{formatMetres(effort.metres)}</dt>
+					<dd>{formatClock(effort.seconds)}</dd>
 				</div>
 			{/each}
 		</dl>

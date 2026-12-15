@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { ID } from '$lib/shared-kernel/types';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { AnalysisMarker, Recording, Thresholds } from './model';
+import { resolveThresholds, type ThresholdEntry } from './thresholds';
+
+/** The four power bands the worker stores minutes for, named after Coggan's levels. */
+export type PowerBandId = 'z1z2' | 'z3' | 'z4' | 'z5plus';
+
+/**
+ * Measured minutes in one band of FTP. `fromPercent` is exclusive and `toPercent` inclusive,
+ * matching the stored bands (Z1-Z2 at or below 75%, Z4+ above 90%, Z5+ above 105%).
+ */
+export type PowerBand = Readonly<{
+	id: PowerBandId;
+	zone: string;
+	name: string;
+	fromPercent: number | null;
+	toPercent: number | null;
+	minutes: number;
+}>;
+
+/** Minutes with measured power split into bands; the total counts only seconds with power. */
+export type PowerBands = Readonly<{ totalMinutes: number; bands: readonly PowerBand[] }>;
+
+type StoredZones = Pick<
+	Recording,
+	'zoneMinutesTotal' | 'z1z2Minutes' | 'z4plusMinutes' | 'z5plusMinutes'
+>;
+
+/**
+ * Split the stored cumulative zone minutes into four disjoint bands. Z3 and Z4 are the
+ * differences the stored fields imply. Without a stored total (no FTP or no power) there
+ * are no bands at all, never four zeros; a missing band field leaves the split unknown.
+ */
+export function powerBands(recording: StoredZones): PowerBands | null {
+	const total = recording.zoneMinutesTotal;
+	const low = recording.z1z2Minutes;
+	const four = recording.z4plusMinutes;
+	const five = recording.z5plusMinutes;
+	if (total == null || low == null || four == null || five == null) return null;
+	// Floating-point differences of equal sums can come out a hair below zero.
+	const minutes = (value: number) => Math.max(0, value);
+	return {
+		totalMinutes: total,
+		bands: [
+			{
+				id: 'z1z2',
+				zone: 'Z1-Z2',
+				name: 'Recovery and endurance',
+				fromPercent: null,
+				toPercent: 75,
+				minutes: minutes(low)
+			},
+			{
+				id: 'z3',
+				zone: 'Z3',
+				name: 'Tempo',
+				fromPercent: 75,
+				toPercent: 90,
+				minutes: minutes(total - low - four)
+			},
+			{
+				id: 'z4',
+				zone: 'Z4',
+				name: 'Threshold',
+				fromPercent: 90,
+				toPercent: 105,
+				minutes: minutes(four - five)
+			},
+			{
+				id: 'z5plus',
+				zone: 'Z5+',
+				name: 'VO2max and above',
+				fromPercent: 105,
+				toPercent: null,
+				minutes: minutes(five)
+			}
+		]
+	};
+}
+
+/** One threshold an analysis used, and where it came from. */
+export type UsedThreshold = Readonly<{
+	value: number | null;
+	/** Start date of the Athlete history entry that supplied it, when it came from history. */
+	effectiveFrom: number | null;
+	estimated: boolean;
+}>;
+
+/** What a stored analysis was based on, for the "How this was calculated" disclosure. */
+export type CalculationNotes = Readonly<{
+	/** Null until the background analysis has run on this recording. */
+	analysis: AnalysisMarker | null;
+	ftp: UsedThreshold;
+	paceSeconds: UsedThreshold;
+	hr: UsedThreshold;
+	/** History entries the marker names that are no longer stored. */
+	missingEntries: number;
+}>;
+
+const unused: UsedThreshold = { value: null, effectiveFrom: null, estimated: false };
+
+/**
+ * Explain which thresholds a stored analysis used. Session thresholds are on the recording;
+ * history thresholds are resolved again from only the entries the marker names, so a later
+ * calibration never appears as if it had been used. An entry removed since is counted,
+ * not guessed.
+ */
+export function calculationNotes(
+	recording: Pick<Recording, 'analysis' | 'thresholds' | 'sport' | 'recordedAt'>,
+	history: readonly ThresholdEntry[]
+): CalculationNotes {
+	const analysis = recording.analysis ?? null;
+	const notes = { analysis, ftp: unused, paceSeconds: unused, hr: unused, missingEntries: 0 };
+	if (!analysis || analysis.thresholdSource === 'none') return notes;
+	if (analysis.thresholdSource === 'session') {
+		const session: Thresholds = recording.thresholds ?? {};
+		const used = (value: number | undefined): UsedThreshold => ({
+			value: value ?? null,
+			effectiveFrom: null,
+			estimated: false
+		});
+		return {
+			...notes,
+			ftp: used(session.ftp),
+			paceSeconds: used(session.paceSeconds),
+			hr: used(session.hr)
+		};
+	}
+	const named = new Set<ID>(analysis.thresholdEntryIds);
+	const entries = history.filter((entry) => named.has(entry.id));
+	const at = recording.recordedAt ?? Number.POSITIVE_INFINITY;
+	const sport: SportId = sportId(recording.sport);
+	const resolved = resolveThresholds(entries, sport, at);
+	const from = (field: 'ftp' | 'paceSeconds' | 'hr'): UsedThreshold => {
+		const value = resolved.thresholds[field];
+		if (value === undefined) return unused;
+		// resolveThresholds picks the newest entry dated on or before the activity with a value.
+		const entry = entries
+			.filter((candidate) => candidate[field] !== null && candidate.effectiveFrom <= at)
+			.sort((a, b) => b.effectiveFrom - a.effectiveFrom)[0];
+		const estimated =
+			field === 'ftp'
+				? entry?.ftpOrigin === 'estimate'
+				: field === 'paceSeconds'
+					? entry?.paceOrigin === 'estimate'
+					: false;
+		return { value, effectiveFrom: entry?.effectiveFrom ?? null, estimated };
+	};
+	return {
+		...notes,
+		ftp: from('ftp'),
+		paceSeconds: from('paceSeconds'),
+		hr: from('hr'),
+		missingEntries: named.size - entries.length
+	};
+}
+
+/** A neighbouring activity for previous/next links. */
+export type ActivityNeighbour = Readonly<{ id: ID; recordedAt: number; sport: SportId }>;
+
+/**
+ * The activities recorded just before and just after this one, across all sports, by start
+ * time. Undated activities have no place in that order, so they get no neighbours and are
+ * never offered as one. Equal start times fall back to ID order so the walk is stable.
+ */
+export function neighbours(
+	recordings: readonly Pick<Recording, 'id' | 'recordedAt' | 'sport'>[],
+	id: ID
+): { older: ActivityNeighbour | null; newer: ActivityNeighbour | null } {
+	const dated = recordings
+		.filter(
+			(recording): recording is typeof recording & { recordedAt: number } =>
+				typeof recording.recordedAt === 'number'
+		)
+		.map((recording) => ({
+			id: recording.id,
+			recordedAt: recording.recordedAt,
+			sport: sportId(recording.sport)
+		}))
+		.sort((a, b) => a.recordedAt - b.recordedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+	const index = dated.findIndex((recording) => recording.id === id);
+	if (index < 0) return { older: null, newer: null };
+	return { older: dated[index - 1] ?? null, newer: dated[index + 1] ?? null };
+}

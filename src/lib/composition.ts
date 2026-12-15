@@ -76,6 +76,7 @@ import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/wo
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
 import { readActivityCalendar } from './contexts/analysis/application/queries/activity-calendar';
+import { readActivityDetail } from './contexts/analysis/application/queries/activity-detail';
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
@@ -612,6 +613,8 @@ async function compose() {
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
+		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
+		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
