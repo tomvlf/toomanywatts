@@ -4,6 +4,7 @@ import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn }
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import { lapStats } from './activity-streams/laps';
+import { splits, timeline } from './activity-streams/timeline';
 import type {
 	ActivityStreamsInput,
 	ActivityStreamsPort,
@@ -189,6 +190,14 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 		async laps(input, lapSteps) {
 			inputs.push(input);
 			return ok(lapStats(input.samples, input.steps ?? [], input.targets, lapSteps));
+		},
+		async timeline(input, budget) {
+			inputs.push(input);
+			return ok(timeline(input.samples, input.targets, input.steps, budget));
+		},
+		async splits(input, length) {
+			inputs.push(input);
+			return ok(splits(input.samples, input.targets, length));
 		}
 	};
 }

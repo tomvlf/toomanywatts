@@ -1,0 +1,124 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { formatClock, formatSpan } from '$lib/shared-kernel/units';
+	import type { Split } from '../../application/queries/activity-streams';
+
+	/**
+	 * The timeline's data as fixed splits of the session clock (DESIGN.md rules 1 and 6), for
+	 * activities that did not follow a workout. Windows with no recording (long pauses) are
+	 * left out; a sensor that was not connected shows `--`.
+	 */
+	let { length, rows }: { length: number; rows: readonly Split[] } = $props();
+
+	type Column = 'from' | 'seconds' | 'avgPower' | 'maxPower' | 'avgHr' | 'avgCadence';
+	const columns: readonly { key: Column; label: string; unit: string }[] = [
+		{ key: 'from', label: 'Split', unit: '' },
+		{ key: 'seconds', label: 'Recorded', unit: '' },
+		{ key: 'avgPower', label: 'Power', unit: ' W' },
+		{ key: 'maxPower', label: 'Max power', unit: ' W' },
+		{ key: 'avgHr', label: 'Heart rate', unit: ' bpm' },
+		{ key: 'avgCadence', label: 'Cadence', unit: ' rpm' }
+	];
+	let column = $state<Column>('from');
+	let descending = $state(false);
+
+	const pick = (row: Split, key: Column): number | null =>
+		key === 'from' ? row.from : row.stats[key];
+	const sorted = $derived(
+		[...rows].sort((a, b) => {
+			const left = pick(a, column);
+			const right = pick(b, column);
+			if (left === right) return a.from - b.from;
+			if (left === null) return 1;
+			if (right === null) return -1;
+			return descending ? right - left : left - right;
+		})
+	);
+	function sort(next: Column) {
+		if (next === column) descending = !descending;
+		else {
+			column = next;
+			descending = next !== 'from';
+		}
+	}
+	const value = (row: Split, key: Column, unit: string) => {
+		const found = pick(row, key);
+		return found === null ? '--' : `${Math.round(found)}${unit}`;
+	};
+</script>
+
+<section aria-labelledby="splits-heading">
+	<h2 id="splits-heading">Splits</h2>
+	<p>Every {formatSpan(length)} of the session clock, with the averages the sensors recorded.</p>
+	<div class="table-wrap">
+		<table>
+			<caption class="sr-only">Splits of {formatSpan(length)}, sortable by every column</caption>
+			<thead>
+				<tr>
+					{#each columns as { key, label } (key)}
+						<th
+							scope="col"
+							aria-sort={column === key ? (descending ? 'descending' : 'ascending') : undefined}
+						>
+							<button type="button" onclick={() => sort(key)}>{label}</button>
+						</th>
+					{/each}
+				</tr>
+			</thead>
+			<tbody>
+				{#each sorted as row (row.from)}
+					<tr>
+						<th scope="row">{formatClock(row.from)}–{formatClock(row.to)}</th>
+						<td>{formatClock(row.stats.seconds)}</td>
+						{#each columns.slice(2) as { key, unit } (key)}
+							<td>{value(row, key, unit)}</td>
+						{/each}
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<style>
+	.table-wrap {
+		overflow-x: auto;
+	}
+	table {
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+	}
+	th,
+	td {
+		padding: 0.35rem 0.6rem;
+		text-align: right;
+		white-space: nowrap;
+		border-bottom: 1px solid var(--color-border);
+	}
+	th:first-child,
+	tbody th {
+		text-align: left;
+		font-weight: 500;
+	}
+	th button {
+		font: inherit;
+		font-weight: 700;
+		color: inherit;
+		border: none;
+		background: none;
+		padding: 0;
+		min-height: 44px;
+		cursor: pointer;
+		text-decoration: underline dotted;
+	}
+	p {
+		max-width: 62ch;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+</style>

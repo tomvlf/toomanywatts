@@ -6,8 +6,15 @@ import type {
 	RecordingSamplesReader
 } from '../../domain/ports';
 import type { LapStats } from '../../domain/activity-streams/laps';
+import {
+	splitLength,
+	TIMELINE_BUDGET,
+	type Split,
+	type Timeline
+} from '../../domain/activity-streams/timeline';
 
 export type { LapStats } from '../../domain/activity-streams/laps';
+export type { Split, Timeline, TimelineChannel } from '../../domain/activity-streams/timeline';
 
 /** The prescription a ride followed, aligned to its samples by index (from Riding's DTO). */
 export type WorkoutAlignment = Readonly<{
@@ -24,6 +31,10 @@ export type ActivityStreams = Readonly<{
 	 * per-sample steps were kept cannot match laps to seconds: every lap is null then.
 	 */
 	laps(lapSteps: readonly number[]): Promise<Result<(LapStats | null)[]>>;
+	/** The activity averaged into at most `budget` buckets (about one per chart pixel). */
+	timeline(budget?: number): Promise<Result<Timeline>>;
+	/** Fixed windows of the session clock, at most 40 rows, with their length in seconds. */
+	splits(): Promise<Result<{ length: number; rows: Split[] }>>;
 }>;
 
 /**
@@ -50,6 +61,14 @@ export const openActivityStreams =
 		return ok({
 			seconds: input.samples.length,
 			laps: async (lapSteps) =>
-				input.steps ? port.laps(input, lapSteps) : ok(lapSteps.map(() => null))
+				input.steps ? port.laps(input, lapSteps) : ok(lapSteps.map(() => null)),
+			timeline: (budget = TIMELINE_BUDGET) => port.timeline(input, budget),
+			splits: async () => {
+				const first = input.samples[0].at;
+				const last = input.samples[input.samples.length - 1].at;
+				const length = splitLength((last - first) / 1000 + 1);
+				const rows = await port.splits(input, length);
+				return rows.ok ? ok({ length, rows: rows.value }) : rows;
+			}
 		});
 	};

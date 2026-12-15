@@ -151,6 +151,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   so a step restarted with "back" maps each lap to its own time; a lap with no recorded second
   has no stats, and a ride saved before steps were kept has none for any lap. Averages count
   measured readings only; the target is the mean prescription with the intensity in effect.
+  Timeline: the session clock averaged into at most 600 buckets (one per pixel of a phone
+  chart), power, target, heart rate, cadence, speed (km/h) and grade (%), a bucket without a
+  reading null so pauses and dropouts draw as gaps; workout steps become shaded spans. Splits,
+  for activities without a workout: fixed windows of 1, 5, 10, 15, 30 or 60 minutes, the
+  shortest giving at most 40 rows, with windows that recorded nothing left out.
 - Public coaching queries expose recording ID, duration and TSS for review, plus
   timestamp, plan-session association, load zones, session-RPE and wellness
   evidence for adaptation. Missing measurements remain null. Recording coverage

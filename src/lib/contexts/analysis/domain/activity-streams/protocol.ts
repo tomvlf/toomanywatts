@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
+import { splits, timeline } from './timeline';
 import type { ActivityStreamsInput } from '../ports';
 
 /**
@@ -10,7 +11,9 @@ import type { ActivityStreamsInput } from '../ports';
  */
 export type ActivityMessage =
 	| Readonly<{ type: 'load'; input: ActivityStreamsInput }>
-	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>;
+	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>
+	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
+	| Readonly<{ type: 'splits'; id: ID; length: number }>;
 
 export const NOT_LOADED = 'The activity is not loaded in the worker.';
 
@@ -24,9 +27,18 @@ export function activityHandler() {
 		}
 		if (!loaded || loaded.id !== message.id) return err(NOT_LOADED);
 		try {
-			return ok(lapStats(loaded.samples, loaded.steps ?? [], loaded.targets, message.lapSteps));
+			switch (message.type) {
+				case 'laps':
+					return ok(
+						lapStats(loaded.samples, loaded.steps ?? [], loaded.targets, message.lapSteps)
+					);
+				case 'timeline':
+					return ok(timeline(loaded.samples, loaded.targets, loaded.steps, message.budget));
+				case 'splits':
+					return ok(splits(loaded.samples, loaded.targets, message.length));
+			}
 		} catch (error) {
-			return err(`Cannot compute the laps: ${String(error)}`);
+			return err(`Cannot compute the ${message.type}: ${String(error)}`);
 		}
 	};
 }
