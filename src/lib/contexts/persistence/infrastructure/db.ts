@@ -199,13 +199,14 @@ export function onUpgradeBlocked(listener: () => void): () => void {
 }
 
 /** This tab's one connection, opened on first use and reopened after another tab closed it. */
-let shared: { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> } | undefined;
+type SharedConnection = { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> };
+let shared: SharedConnection | undefined;
 function forgetShared(db: IDBPDatabase<Schema>) {
 	if (shared?.db === db) shared = undefined;
 }
 function sharedTrainingDB(): Promise<IDBPDatabase<Schema>> {
 	if (!shared) {
-		const entry: NonNullable<typeof shared> = {
+		const entry: SharedConnection = {
 			ready: openTrainingDB().then((db) => (entry.db = db))
 		};
 		// A failed open is not cached: the next operation tries again.
