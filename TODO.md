@@ -20,7 +20,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 1.6 | Close the GPL debt (FE-C row left); owner's hardware test | DB 1.4 | open |
 | DB 2.1 | Pure protocol detection | DB 1.5 | done |
 | DB 2.2 | One picker, then detect | DB 2.1 | done |
-| DB 2.3 | One Connect button; reconnect permitted devices | DB 2.2 | open |
+| DB 2.3 | One Connect button; reconnect permitted devices | DB 2.2 | done |
 | DB 3.1 | Year heatmap fits the width | – | open |
 | DB 3.2 | Persistent storage by default | – | done |
 | DB 3.3 | Calendar under Plan | – | done |
