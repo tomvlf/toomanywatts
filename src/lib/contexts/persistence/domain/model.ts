@@ -116,6 +116,14 @@ export interface StorageEstimate {
 	quotaBytes: number | null;
 }
 
+/** The outcome of the last persistent-storage request and when it was made (epoch ms). */
+export interface PersistRequest {
+	granted: boolean;
+	at: number;
+}
+
 export interface StorageQuota extends StorageEstimate {
 	persistent: boolean;
+	/** Null until the app has asked the browser at least once on this device. */
+	lastRequest: PersistRequest | null;
 }
