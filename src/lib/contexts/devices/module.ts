@@ -8,12 +8,13 @@ import { SimulatedTrainerGateway } from './domain/simulator';
 import { connectionBoard } from './domain/services/connection-board';
 import { ScanDevices } from './application/use-cases/ScanDevices';
 import { ConnectDevice } from './application/use-cases/ConnectDevice';
+import { ConnectAnyDevice } from './application/use-cases/ConnectAnyDevice';
 import { DisconnectDevice } from './application/use-cases/DisconnectDevice';
 import { SetTrainerMode } from './application/use-cases/SetTrainerMode';
 import { ForgetDevice } from './application/use-cases/ForgetDevice';
 import { GetConnectionStatus } from './application/queries/GetConnectionStatus';
 import { browserClock } from './infrastructure/gateways/clock';
-import { bluetoothGateways } from './infrastructure/gateways/ble';
+import { bluetoothDevices } from './infrastructure/gateways/ble';
 import { deviceRegistry } from './infrastructure/repositories/devices.idb';
 export { register } from './infrastructure/module';
 
@@ -35,10 +36,11 @@ export function devices({
 	extra?: readonly DeviceGateway[];
 }) {
 	// All use cases must share the same gateway instance for a protocol: it owns the live link.
+	const bluetooth = extra ? undefined : bluetoothDevices({ clock, registry: sports });
 	const all = new Map<Protocol, DeviceGateway>(
 		[
 			SimulatedTrainerGateway({ clock, sport, registry: sports }),
-			...(extra ?? bluetoothGateways({ clock, registry: sports }))
+			...(extra ?? bluetooth!.gateways)
 		].map((gateway) => [gateway.protocol, gateway])
 	);
 	/** Resolve a protocol without instantiating hardware; absent entries signal unavailable transports. */
@@ -50,6 +52,8 @@ export function devices({
 		protocols: [...all.keys()],
 		scan: ScanDevices(deps),
 		connect: ConnectDevice(deps),
+		/** One picker for every supported device; the detected protocol connects it. */
+		connectAny: ConnectAnyDevice({ ...deps, detector: bluetooth?.detector }),
 		disconnect: DisconnectDevice(deps),
 		setMode: SetTrainerMode(deps),
 		forget: ForgetDevice(deps),

@@ -54,6 +54,26 @@ export interface DeviceGateway {
 	/** Return the gateway's current feature report without a new discovery round trip. */
 	getCapabilities(): DeviceCapabilities;
 }
+/** A device picked once for every supported kind, with the protocol detected on it. */
+export type DetectedDevice = Readonly<{ device: DeviceInfo; protocol: Protocol }>;
+/**
+ * Opens one browser picker for every supported device, then reads what the picked one offers and
+ * names the protocol to connect it with. Only called from a user gesture.
+ */
+export interface DeviceDetector {
+	pick(): Promise<Result<DetectedDevice>>;
+}
+/** A detector that answers as scripted, for use-case tests without a browser picker. */
+export const memoryDetector = (answer: Result<DetectedDevice>): DeviceDetector & { picks: number } => {
+	const detector = {
+		picks: 0,
+		async pick() {
+			detector.picks++;
+			return answer;
+		}
+	};
+	return detector;
+};
 /** Find the session's shared gateway, or undefined for an unregistered protocol. */
 export type GatewayLookup = (protocol: Protocol) => DeviceGateway | undefined;
 export interface DeviceRegistry {
