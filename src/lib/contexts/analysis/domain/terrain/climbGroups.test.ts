@@ -24,7 +24,7 @@ type Climb = Readonly<{ id: string; polyline: readonly LatLng[]; groupId?: strin
 function assignClimbGroups(fresh: readonly Climb[], stored: readonly Climb[]): Map<string, string> {
 	const index = createClimbIndex();
 	for (const climb of stored) index.add({ ...climb, trackId: 'stored' } satisfies KnownClimb);
-	const refs = index.group(
+	const { groups: refs } = index.group(
 		fresh.map((climb) => climb.polyline),
 		'fresh'
 	);
@@ -62,6 +62,22 @@ describe('assignClimbGroups', () => {
 			[{ id: 'a', polyline: north(HOME, 1_000), groupId: 'g' }]
 		);
 		expect(groups.get('b')).toBe('g');
+	});
+
+	it('merges stored groups when one climb bridges both matching paths', () => {
+		const index = createClimbIndex();
+		index.add({ id: 'a', trackId: 'ride-a', polyline: north(HOME, 1_000), groupId: 'a' });
+		index.add({
+			id: 'b',
+			trackId: 'ride-b',
+			polyline: north(HOME, 1_000, 40),
+			groupId: 'b'
+		});
+
+		expect(index.group([north(HOME, 1_000, 20)], 'bridge-ride')).toEqual({
+			groups: [{ group: 'a' }],
+			merges: [{ from: 'b', to: 'a' }]
+		});
 	});
 
 	it('tolerates the start and finish being trimmed a little differently', () => {
@@ -128,8 +144,8 @@ describe('assignClimbGroups', () => {
 	it('never matches the re-analyzed track’s own stored climbs', () => {
 		const index = createClimbIndex();
 		index.add({ id: 'old', trackId: 'same', polyline: north(HOME, 1_000) });
-		expect(index.group([north(HOME, 1_000)], 'same')).toEqual([null]);
-		expect(index.group([north(HOME, 1_000)], 'other')).toEqual([{ group: 'old' }]);
+		expect(index.group([north(HOME, 1_000)], 'same').groups).toEqual([null]);
+		expect(index.group([north(HOME, 1_000)], 'other').groups).toEqual([{ group: 'old' }]);
 		index.remove('old');
 		expect(index.size).toBe(0);
 	});

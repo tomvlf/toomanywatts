@@ -17,6 +17,7 @@ import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 import type { StoredHeatmapLines } from './terrain/heatmap-lines';
 import { heatmapLinesCacheId } from './terrain/heatmap-lines';
+import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type {
@@ -135,7 +136,11 @@ export interface ClimbRepository extends Reader<StoredClimb> {
 	/** Every stored climb's ID, read without the climbs' paths. */
 	ids(): Promise<ID[]>;
 	/** Replace every climb row of one track in one batched write; an empty list clears them. */
-	replaceForTrack(trackId: ID, climbs: readonly StoredClimb[]): Promise<Result<void>>;
+	replaceForTrack(
+		trackId: ID,
+		climbs: readonly StoredClimb[],
+		merges?: readonly ClimbGroupMerge[]
+	): Promise<Result<void>>;
 }
 
 /** Persisted passes over catalog climbs, replaced for one track in a single batch. */
@@ -219,10 +224,27 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 		async ids() {
 			return stored.map((row) => row.id);
 		},
-		async replaceForTrack(trackId, climbs) {
+		async replaceForTrack(trackId, climbs, merges = []) {
 			const kept = stored.filter((row) => row.trackId !== trackId);
+			const redirects = new Map(merges.map(({ from, to }) => [from, to]));
+			const resolve = (group: ID) => {
+				const seen = new Set<ID>();
+				let current = group;
+				while (redirects.has(current) && !seen.has(current)) {
+					seen.add(current);
+					current = redirects.get(current)!;
+				}
+				return current;
+			};
 			stored.length = 0;
-			stored.push(...kept, ...climbs.map((climb) => ({ ...climb })));
+			stored.push(
+				...kept.map((row) => {
+					const previous = row.groupId ?? row.id;
+					const groupId = resolve(previous);
+					return groupId === previous ? row : { ...row, groupId };
+				}),
+				...climbs.map((climb) => ({ ...climb }))
+			);
 			return ok(undefined);
 		},
 		rows: () => [...stored]

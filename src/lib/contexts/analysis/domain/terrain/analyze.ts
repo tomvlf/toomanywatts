@@ -4,7 +4,7 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
 import { matchSegments, type KnownSegment, type SegmentMatch } from './matchSegments';
 import { segmentSpans, type SegmentSpan } from './segments';
-import type { ClimbGroupRef, ClimbIndex } from './climbGroups';
+import type { ClimbGroupMerge, ClimbGroupRef, ClimbIndex } from './climbGroups';
 
 export type AnalyzeRequest = Readonly<{
 	kind: 'analyze';
@@ -36,6 +36,8 @@ export type TrackAnalysis = Readonly<{
 	matches: readonly (SegmentMatch & { span: number })[];
 	/** Group of each climb, in climb order; empty when no climb index was offered. */
 	climbGroups: readonly ClimbGroupRef[];
+	/** Existing groups joined by a climb that matched more than one historical group. */
+	climbGroupMerges: readonly ClimbGroupMerge[];
 }>;
 
 /** Mirrors the format parsers' point ceiling: a longer stream is refused, not truncated. */
@@ -65,7 +67,7 @@ export function analyzeTrackTerrain(
 		}
 		for (const match of matchSegments(polyline, known)) matches.push({ ...match, span: index });
 	});
-	const climbGroups = climbIndex
+	const grouping = climbIndex
 		? climbIndex.group(
 				climbs.value.map((climb) => {
 					const path: LatLng[] = [];
@@ -77,6 +79,12 @@ export function analyzeTrackTerrain(
 				}),
 				trackId
 			)
-		: [];
-	return ok({ climbs: climbs.value, spans, matches, climbGroups });
+		: { groups: [], merges: [] };
+	return ok({
+		climbs: climbs.value,
+		spans,
+		matches,
+		climbGroups: grouping.groups,
+		climbGroupMerges: grouping.merges
+	});
 }

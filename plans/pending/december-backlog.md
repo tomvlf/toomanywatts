@@ -82,8 +82,11 @@ derived files are deleted in the same branch as their replacement. Not legal adv
 ### Phase 4: Climb data quality
 - 4.1 Q5: profile of the climb only (+10% lead-in/run-out) in 250 m / 500 m / 1 km grade bands with
   labels, banded in the query.
-- 4.2 Diagnose low counts on the athlete's export. Parked (Q6).
-- 4.3 Fix the cause. Parked until 4.2.
+- 4.2 Diagnose low counts on the athlete's export. Done: the archive replay exposed paths
+  that bridged previously separate climb groups, plus compressed GPS-bearing GPX/TCX
+  activities the importer rejected.
+- 4.3 Fix the cause. Done: bridged groups are merged in stored climb history, and compressed
+  GPX/TCX activities use the same local, bounded decode path as other Strava files.
 
 ### Phase 5: Plan section (Q8, Q9, Q10)
 - 5.1 `GetPlanCalendar(from, to)` read model shared by Calendar, Coach and Home.

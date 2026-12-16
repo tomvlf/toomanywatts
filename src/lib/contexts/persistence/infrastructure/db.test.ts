@@ -39,6 +39,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			expect([...db.transaction('analysis.namedAttempts').store.indexNames]).toContain(
 				'namedClimbId'
 			);
+			expect([...db.transaction('analysis.climbs').store.indexNames]).toContain('groupId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('recordingId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('workoutId');
 		}, open);

@@ -31,6 +31,27 @@ it('replaces only the named track climbs and keeps the other tracks intact', asy
 	expect(repo.rows().map((row) => row.id)).toEqual(['b']);
 });
 
+it('reassigns stored group members when replacing a bridging ride', async () => {
+	const repo = memoryClimbRepository([
+		{ ...climb('a', 'track-1'), groupId: 'group-a' },
+		{ ...climb('b', 'track-2'), groupId: 'group-b' },
+		climb('legacy', 'track-3')
+	]);
+
+	expect(
+		await repo.replaceForTrack('track-4', [{ ...climb('bridge', 'track-4'), groupId: 'group-a' }], [
+			{ from: 'group-b', to: 'group-a' },
+			{ from: 'legacy', to: 'group-a' }
+		])
+	).toEqual({ ok: true, value: undefined });
+	expect(repo.rows().map((row) => [row.id, row.groupId ?? row.id])).toEqual([
+		['a', 'group-a'],
+		['b', 'group-a'],
+		['legacy', 'group-a'],
+		['bridge', 'group-a']
+	]);
+});
+
 it('upserts segment rows by ID and reads them back', async () => {
 	const segment: StoredSegment = {
 		id: 'seg-1',

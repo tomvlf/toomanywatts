@@ -5,6 +5,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
 import { parseGpx, type RouteDraft } from './gpx';
+import { parseTcx } from './tcx';
 import { openZip } from './zip';
 
 /**
@@ -36,7 +37,7 @@ export type StravaActivityRow =
 /** One decoded activity file: FIT samples with laps, or a GPX path with its segments. */
 export type StravaActivityFile =
 	| Readonly<{ kind: 'fit'; activity: ParsedActivity }>
-	| Readonly<{ kind: 'gpx'; route: RouteDraft }>;
+	| Readonly<{ kind: 'gpx' | 'tcx'; route: RouteDraft }>;
 
 /** One archive entry: a decoded activity, or the honest reason it was not decoded. */
 export type StravaArchiveEntry =
@@ -291,6 +292,16 @@ export function decodeStravaFile(name: string, bytes: Uint8Array): Result<Strava
 		const activity = parseFit(bytes);
 		return activity.ok ? ok({ kind: 'fit', activity: activity.value }) : activity;
 	}
+	if (lower.endsWith('.gpx.gz')) {
+		const gunzipped = gunzipBounded(bytes);
+		if (!gunzipped.ok) return gunzipped;
+		return decodeStravaFile(name.slice(0, -3), gunzipped.value);
+	}
+	if (lower.endsWith('.tcx.gz')) {
+		const gunzipped = gunzipBounded(bytes);
+		if (!gunzipped.ok) return gunzipped;
+		return decodeStravaFile(name.slice(0, -3), gunzipped.value);
+	}
 	if (lower.endsWith('.gpx')) {
 		let text: string;
 		try {
@@ -300,6 +311,16 @@ export function decodeStravaFile(name: string, bytes: Uint8Array): Result<Strava
 		}
 		const route = parseGpx(text);
 		return route.ok ? ok({ kind: 'gpx', route: route.value }) : route;
+	}
+	if (lower.endsWith('.tcx')) {
+		let text: string;
+		try {
+			text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+		} catch {
+			return err('The TCX file is not UTF-8 text.');
+		}
+		const route = parseTcx(text);
+		return route.ok ? ok({ kind: 'tcx', route: route.value }) : route;
 	}
 	return err(`Unsupported activity file: ${name}`);
 }

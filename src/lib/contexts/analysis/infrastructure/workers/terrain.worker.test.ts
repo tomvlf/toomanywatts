@@ -83,7 +83,10 @@ it('answers analyze requests with the terrain result, never storage', async () =
 		}
 	).onmessage(new MessageEvent('message', { data: { kind: 'analyze', points: [], known: [] } }));
 	expect(replies(scope)).toEqual([
-		{ ok: true, value: { climbs: [], spans: [], matches: [], climbGroups: [] } }
+		{
+			ok: true,
+			value: { climbs: [], spans: [], matches: [], climbGroups: [], climbGroupMerges: [] }
+		}
 	]);
 });
 

@@ -21,15 +21,38 @@ export function climbRepository(): ClimbRepository {
 		/** Keys only: cheap enough to check before every terrain job. */
 		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.climbs')),
 		/** Replace only the named track's rows in one batched write; other tracks stay. */
-		async replaceForTrack(trackId, climbs) {
+		async replaceForTrack(trackId, climbs, merges = []) {
 			try {
 				await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction('analysis.climbs', 'readwrite');
 						const old = await tx.store.index('trackId').getAllKeys(trackId);
+						const redirects = new Map(merges.map(({ from, to }) => [from, to]));
+						const resolve = (group: string) => {
+							const seen = new Set<string>();
+							let current = group;
+							while (redirects.has(current) && !seen.has(current)) {
+								seen.add(current);
+								current = redirects.get(current)!;
+							}
+							return current;
+						};
+						const updates = new Map<string, StoredClimb>();
+						for (const { from } of merges) {
+							const members = await tx.store.index('groupId').getAll(from);
+							const legacy = await tx.store.get(from);
+							if (legacy && legacy.groupId == null) members.push(legacy);
+							for (const member of members) {
+								if (member.trackId === trackId) continue;
+								const previous = member.groupId ?? member.id;
+								const groupId = resolve(previous);
+								if (groupId !== previous) updates.set(member.id, { ...member, groupId });
+							}
+						}
 						await Promise.all([
 							tx.done,
 							...old.map((id) => tx.store.delete(id)),
+							...[...updates.values()].map((climb) => tx.store.put(climb)),
 							...climbs.map((climb) => tx.store.put({ ...climb }))
 						]);
 					})

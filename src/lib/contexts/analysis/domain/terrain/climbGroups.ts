@@ -47,6 +47,15 @@ export type KnownClimbSync = Readonly<{
  */
 export type ClimbGroupRef = Readonly<{ group: ID }> | Readonly<{ sameAs: number }> | null;
 
+/** An existing climb group that becomes part of another group after a bridging ascent. */
+export type ClimbGroupMerge = Readonly<{ from: ID; to: ID }>;
+
+/** Group assignments for this ride and any old group IDs its paths connected. */
+export type ClimbGrouping = Readonly<{
+	groups: readonly ClimbGroupRef[];
+	merges: readonly ClimbGroupMerge[];
+}>;
+
 /**
  * Resample a path to points every `stepM` metres along it, so coverage is a share of
  * distance. Stored polylines are downsampled for display, which leaves their points
@@ -124,11 +133,11 @@ export type ClimbIndex = Readonly<{
 	remove(id: ID): void;
 	readonly size: number;
 	/**
-	 * Group each new climb path of one ride, in order, against the held climbs of other
-	 * tracks (a re-analyzed track never matches its own old rows) and the ride's earlier
-	 * new climbs, so a hill repeated in one ride joins one group.
+	 * Group each new climb path of one ride against the held climbs of other tracks and
+	 * earlier new climbs. When one path matches multiple groups, return the merges needed
+	 * to make the stored history reflect that connection.
 	 */
-	group(paths: readonly (readonly LatLng[])[], trackId?: ID): ClimbGroupRef[];
+	group(paths: readonly (readonly LatLng[])[], trackId?: ID): ClimbGrouping;
 }>;
 
 /**
@@ -154,24 +163,71 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 			return held.size;
 		},
 		group(paths, trackId) {
+			type GroupKey = ID | number;
+			const parents = new Map<GroupKey, GroupKey>();
+			const find = (key: GroupKey): GroupKey => {
+				const parent = parents.get(key);
+				if (parent === undefined) {
+					parents.set(key, key);
+					return key;
+				}
+				if (parent === key) return key;
+				const root = find(parent);
+				parents.set(key, root);
+				return root;
+			};
+			const union = (a: GroupKey, b: GroupKey) => {
+				const left = find(a);
+				const right = find(b);
+				if (left === right) return;
+				const canonical =
+					typeof left === 'string'
+						? typeof right === 'string'
+							? left < right
+								? left
+								: right
+							: left
+						: typeof right === 'string'
+							? right
+							: Math.min(left, right);
+				parents.set(left, canonical);
+				parents.set(right, canonical);
+			};
 			const fresh: Prepared[] = [];
-			return paths.map((polyline, index) => {
-				if (polyline.length < 2) return null;
+			paths.forEach((polyline, index) => {
+				if (polyline.length < 2) {
+					fresh.push(prepare([], null, index));
+					find(index);
+					return;
+				}
 				const self = prepare(polyline, null, index);
-				let best: { group: ID | number; coverage: number } | null = null;
+				const matches = new Set<GroupKey>();
 				const consider = (other: Prepared) => {
 					if (!boxesNear(self.box, other.box, options.thresholdM)) return;
 					const coverage = mutualCoverage(self.path, other.path, options);
-					if (coverage != null && (!best || coverage > best.coverage))
-						best = { group: other.group, coverage };
+					if (coverage != null) matches.add(other.group);
 				};
 				for (const other of held.values()) if (other.trackId !== trackId) consider(other);
 				for (const other of fresh) consider(other);
-				const found = best as { group: ID | number } | null;
-				fresh.push({ ...self, group: found ? found.group : index });
-				if (!found) return null;
-				return typeof found.group === 'number' ? { sameAs: found.group } : { group: found.group };
+				fresh.push(self);
+				find(index);
+				for (const group of matches) union(index, group);
 			});
+			const groups = fresh.map((climb, index) => {
+				const group = find(index);
+				if (typeof group === 'string') return { group } as const;
+				return group === index ? null : ({ sameAs: group } as const);
+			});
+			const merged = new Map<ID, ID>();
+			for (const key of parents.keys()) {
+				if (typeof key !== 'string') continue;
+				const root = find(key);
+				if (typeof root === 'string' && key !== root) merged.set(key, root);
+			}
+			return {
+				groups,
+				merges: [...merged].map(([from, to]) => ({ from, to }))
+			};
 		}
 	};
 }

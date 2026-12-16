@@ -43,6 +43,34 @@ it('replaces only the named track climbs through the per-track index', async () 
 	expect(await climbs.get('c')).toMatchObject({ trackId: 'track-2' });
 });
 
+it('merges only the stored groups connected by a bridging climb', async () => {
+	const climbs = climbRepository();
+	await climbs.replaceForTrack('track-1', [{ ...climb('a', 'track-1'), groupId: 'group-a' }]);
+	await climbs.replaceForTrack('track-2', [{ ...climb('b', 'track-2'), groupId: 'group-b' }]);
+	await climbs.replaceForTrack('track-3', [climb('legacy', 'track-3')]);
+
+	expect(
+		await climbs.replaceForTrack(
+			'bridge',
+			[{ ...climb('bridge:0-10', 'bridge'), groupId: 'group-a' }],
+			[
+				{ from: 'group-b', to: 'group-a' },
+				{ from: 'legacy', to: 'group-a' }
+			]
+		)
+	).toEqual({ ok: true, value: undefined });
+	expect(
+		(await climbs.list())
+			.map((row) => [row.id, row.groupId ?? row.id])
+			.sort(([a], [b]) => a.localeCompare(b))
+	).toEqual([
+		['a', 'group-a'],
+		['b', 'group-a'],
+		['bridge:0-10', 'group-a'],
+		['legacy', 'group-a']
+	]);
+});
+
 it('replaces named-climb attempts once per track and track pass', async () => {
 	const attempts = namedClimbAttemptRepository();
 	const attempt = (id: string, trackId: string): StoredNamedClimbAttempt => ({

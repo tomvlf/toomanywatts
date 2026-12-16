@@ -4,6 +4,7 @@ import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
+import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 
 export interface RoutePoint {
 	lat: number;
@@ -24,23 +25,15 @@ export interface RouteDraft {
 }
 
 function children(element: Element, name: string): Element[] {
-	return Array.from(element.childNodes).filter(
-		(node): node is Element => node.nodeType === 1 && 'tagName' in node && node.localName === name
-	);
+	return xmlChildren(element, name);
 }
 
 function text(element: Element, name: string): string | null {
-	return children(element, name)[0]?.textContent?.trim() || null;
+	return xmlText(element, name);
 }
 
 function number(value: string | null): number | null {
-	if (
-		value === null ||
-		!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()) ||
-		!Number.isFinite(Number(value))
-	)
-		return null;
-	return Number(value);
+	return xmlNumber(value);
 }
 
 /**
@@ -76,15 +69,7 @@ function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 }
 
 function time(value: string | null): number | null {
-	if (value === null) return null;
-	if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return null;
-	const at = Date.parse(value);
-	const day = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
-	return Number.isFinite(at) &&
-		Number.isFinite(day) &&
-		new Date(day).toISOString().slice(0, 10) === value.slice(0, 10)
-		? at
-		: null;
+	return xmlTime(value);
 }
 
 export function parseGpx(xml: string): Result<RouteDraft> {

@@ -54,8 +54,12 @@ it('clears every store without building a recovery copy, and reloads only after 
 		await db.put('ai-chat.conversations', { id: 'chat', messages: [] });
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
+	const records = await withTrainingDB(async (db) => {
+		const counts = await Promise.all([...db.objectStoreNames].map((name) => db.count(name)));
+		return counts.reduce((total, count) => total + count, 0);
+	});
 	const result = await browserEraseStore({ storage }).eraseAll();
-	expect(result).toEqual({ ok: true, value: { records: 29 } });
+	expect(result).toEqual({ ok: true, value: { records } });
 	expect(local.clear).toHaveBeenCalledOnce();
 	expect(unregister).toHaveBeenCalledOnce();
 	expect(cache.delete.mock.calls).toEqual([['tmw-shell'], ['other']]);

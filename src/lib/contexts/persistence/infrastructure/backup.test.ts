@@ -39,10 +39,11 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		return null;
 	});
 	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
-	expect(result).toMatchObject({ ok: true, value: { records: 29, savedToFile: false } });
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
+	const records = Object.values(backup.stores).reduce((total, rows) => total + rows.length, 0);
+	expect(result).toMatchObject({ ok: true, value: { records, savedToFile: false } });
 	expect(backup).toMatchObject({
 		version: 3,
 		exportedAt,

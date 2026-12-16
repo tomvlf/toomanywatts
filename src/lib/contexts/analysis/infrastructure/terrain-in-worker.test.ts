@@ -3,7 +3,8 @@ import { expect, it, vi } from 'vitest';
 import {
 	analyzeTrackTerrain,
 	type AnalyzeRequest,
-	type KnownSegmentSync
+	type KnownSegmentSync,
+	type TrackAnalysis
 } from '../domain/terrain/analyze';
 import type { KnownSegment } from '../domain/terrain/matchSegments';
 import { memoryClimbRepository, memorySegmentRepository } from '../domain/ports';
@@ -186,4 +187,53 @@ it('sends stored climbs once, then only new ones, and resends a re-analyzed trac
 		(m) => (m as { kind: string }).kind === 'climb-sync'
 	) as unknown as KnownClimbSync;
 	expect(first.add[0]).toEqual({ id: 'a:0-59', trackId: 'a', groupId: 'g', polyline: path });
+});
+
+it('rebuilds the worker from stored group IDs after a bridge merges climbs', async () => {
+	const climbs = memoryClimbRepository([
+		storedClimb('a:0-59', 'a', 'group-a'),
+		storedClimb('b:0-59', 'b', 'group-b')
+	]);
+	const workers: { worker: WorkerLike; messages: (AnalyzeRequest | KnownSegmentSync | KnownClimbSync)[] }[] = [];
+	const spawn = () => {
+		const messages: (AnalyzeRequest | KnownSegmentSync | KnownClimbSync)[] = [];
+		const generation = workers.length;
+		const worker: WorkerLike = {
+			onmessage: null,
+			onerror: null,
+			onmessageerror: null,
+			postMessage(message) {
+				const data = message as AnalyzeRequest | KnownSegmentSync | KnownClimbSync;
+				messages.push(data);
+				if (data.kind !== 'analyze') return;
+				const value: TrackAnalysis = {
+					climbs: [],
+					spans: [],
+					matches: [],
+					climbGroups: [],
+					climbGroupMerges: generation === 0 ? [{ from: 'group-b', to: 'group-a' }] : []
+				};
+				queueMicrotask(() =>
+					worker.onmessage?.(new MessageEvent('message', { data: { ok: true, value } }))
+				);
+			},
+			terminate: vi.fn()
+		};
+		workers.push({ worker, messages });
+		return worker;
+	};
+	const compute = terrainInWorker({ segments: memorySegmentRepository(), climbs, spawn });
+
+	const first = await compute({ kind: 'analyze', points });
+	expect(first.ok && first.value.climbGroupMerges).toEqual([{ from: 'group-b', to: 'group-a' }]);
+	expect(workers[0].worker.terminate).toHaveBeenCalledOnce();
+	expect(
+		await climbs.replaceForTrack('bridge', [], [{ from: 'group-b', to: 'group-a' }])
+	).toEqual({ ok: true, value: undefined });
+
+	await compute({ kind: 'analyze', points });
+	const synced = workers[1].messages.find(
+		(message): message is KnownClimbSync => message.kind === 'climb-sync'
+	);
+	expect(synced?.add.map(({ groupId }) => groupId)).toEqual(['group-a', 'group-a']);
 });

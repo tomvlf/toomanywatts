@@ -19,6 +19,19 @@ const start = Date.parse('2026-01-01T10:00:00Z');
 /** Build one bulk-export archive inline; stored entries keep the build honest and fast. */
 const archive = (files: ReadonlyMap<string, Uint8Array>) => zipEntries(files);
 const csv = (text: string) => strToU8(text);
+const tcx = strToU8(
+	'\n\n<?xml version="1.0"?>' +
+		'<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" ' +
+		'xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">' +
+		'<Activities><Activity Sport="Biking"><Lap><Track>' +
+		'<Trackpoint><Time>2026-01-02T08:00:00Z</Time><Position><LatitudeDegrees>51</LatitudeDegrees>' +
+		'<LongitudeDegrees>4</LongitudeDegrees></Position><AltitudeMeters>100</AltitudeMeters>' +
+		'<HeartRateBpm><Value>120</Value></HeartRateBpm><Cadence>80</Cadence>' +
+		'<Extensions><ns3:TPX><ns3:Watts>200</ns3:Watts></ns3:TPX></Extensions></Trackpoint>' +
+		'<Trackpoint><Time>2026-01-02T08:00:01Z</Time><Position><LatitudeDegrees>51.001</LatitudeDegrees>' +
+		'<LongitudeDegrees>4</LongitudeDegrees></Position><AltitudeMeters>106</AltitudeMeters>' +
+		'</Trackpoint></Track></Lap></Activity></Activities></TrainingCenterDatabase>'
+);
 
 describe('activities.csv manifest', () => {
 	it('maps Strava activity types onto registered sports', () => {
@@ -169,16 +182,66 @@ describe('single activity file', () => {
 			ok: true,
 			value: { kind: 'gpx', route: { name: 'Loop', sport: null } }
 		});
+		expect(decodeStravaFile('activities/103.gpx.gz', gzipSync(gpx))).toMatchObject({
+			ok: true,
+			value: { kind: 'gpx', route: { name: 'Loop', sport: null } }
+		});
+		expect(decodeStravaFile('activities/104.tcx.gz', gzipSync(tcx))).toMatchObject({
+			ok: true,
+			value: {
+				kind: 'tcx',
+				route: {
+					sport: 'ride',
+					segments: [
+						[
+							{
+								lat: 51,
+								lng: 4,
+								alt: 100,
+								time: Date.parse('2026-01-02T08:00:00Z'),
+								hr: 120,
+								cadence: 80,
+								power: 200
+							},
+							{
+								lat: 51.001,
+								lng: 4,
+								alt: 106,
+								time: Date.parse('2026-01-02T08:00:01Z')
+							}
+						]
+					]
+				}
+			}
+		});
 	});
 
 	it('reports corrupt or unsupported files instead of inventing data', () => {
 		expect(decodeStravaFile('broken.fit.gz', gzipSync(strToU8('not a fit file'))).ok).toBe(false);
 		expect(decodeStravaFile('empty.gz', new Uint8Array()).ok).toBe(false);
-		expect(failure(decodeStravaFile('route.tcx', strToU8('<xml/>')))).toContain('Unsupported');
+		expect(failure(decodeStravaFile('route.tcx', strToU8('<xml/>')))).toContain('Invalid TCX');
 	});
 });
 
 describe('Strava bulk export archive', () => {
+	it('decodes compressed TCX activities through the bulk archive importer', () => {
+		const result = readStravaZip(
+			archive(
+				new Map([
+					[
+						'activities.csv',
+						csv('Activity Type,Filename\nRun,activities/9.tcx.gz\n')
+					],
+					['activities/9.tcx.gz', gzipSync(tcx)]
+				])
+			)
+		);
+		expect(result).toMatchObject({
+			ok: true,
+			value: [{ ok: true, sport: 'ride', file: { kind: 'tcx' } }]
+		});
+	});
+
 	it('reads the manifest and decodes each mapped activity file', () => {
 		const result = readStravaZip(fixture('strava-export.zip'));
 		expect(result.ok).toBe(true);

@@ -67,7 +67,7 @@ export interface Schema extends DBSchema {
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
 	'analysis.wellness': RepositoryRow<WellnessRepository>;
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
-	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string } };
+	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
 	'analysis.segments': Row<StoredSegment>;
 	'analysis.heatmap': Row<StoredHeatmap>;
 	'analysis.heatmapLines': Row<StoredHeatmapLines>;

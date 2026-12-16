@@ -134,10 +134,14 @@ export function AnalyzeTrackTerrain(deps: {
 			return err(`The terrain worker failed: ${String(error)}`);
 		}
 		if (!analysis.ok) return analysis;
-		const { climbs, spans, matches, climbGroups } = analysis.value;
+		const { climbs, spans, matches, climbGroups, climbGroupMerges } = analysis.value;
 		try {
 			const rows = climbs.map((climb) => storedClimb(trackId, climb, points));
-			const replaced = await deps.climbs.replaceForTrack(trackId, withGroups(rows, climbGroups));
+			const replaced = await deps.climbs.replaceForTrack(
+				trackId,
+				withGroups(rows, climbGroups),
+				climbGroupMerges
+			);
 			if (!replaced.ok) return replaced;
 			const matchedSpans = new Set<number>();
 			for (const match of matches) {

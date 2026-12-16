@@ -131,6 +131,13 @@ export function terrainInWorker(deps: {
 		}
 		// The worker's own Result, or the helper's honest transport failure.
 		const result = await worker.ask({ kind: 'analyze', points, trackId });
+		if (result.ok && result.value.climbGroupMerges.length) {
+			// Its in-memory groups predate the persisted merge; rebuild from storage next job.
+			worker.close();
+			held.clear();
+			heldClimbs.clear();
+			return result;
+		}
 		forgetTrackClimbs(trackId);
 		return result;
 	}
