@@ -82,6 +82,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   history in effect on the recording's date applies, else none. The recording keeps an
   analysis marker (version, time, threshold source and entry IDs). A recording without
   samples keeps its stored summary and is only marked analyzed.
+- A dated Athlete entry may also carry an optional body weight (30–250 kg). Body weight
+  is not sport-specific: `readBodyWeight` returns the newest weighed entry of any sport in
+  effect, or null. The simulated trainer uses it plus a stated 9 kg bike for road speed;
+  without a weight, simulated speed stays null. Weight never changes load.
 - Climbs are counted by their own path, never by a segment: a segment is a whole
   uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
   Each new climb joins the group of the stored (or earlier same-ride) climb it best

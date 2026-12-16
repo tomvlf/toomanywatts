@@ -330,11 +330,16 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await section.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await section.getByLabel('FTP (W)').fill('250');
 	await section.getByLabel('Threshold heart rate (bpm)').fill('170');
+	await section.getByLabel('Body weight (kg)').fill('72,5');
 	await section.getByRole('button', { name: 'Save thresholds' }).click();
 	await expect(section.getByRole('status')).toContainText('Saved Ride thresholds from 2026-01-05.');
 	const table = section.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('250 W');
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('170 bpm');
+	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('72.5 kg');
+	await section.getByLabel('Body weight (kg)').fill('heavy');
+	await expect(section.getByText('Enter body weight in kg, for example 72.5.')).toBeVisible();
+	await section.getByLabel('Body weight (kg)').fill('');
 
 	// Running uses pace, never FTP, and keeps its own history.
 	await page.getByRole('radio', { name: 'Run' }).check();
