@@ -112,16 +112,8 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 		timeout: 30000
 	});
 	await expect(page.locator('table[aria-label="Climb attempts, newest first"] tbody tr')).toHaveCount(2);
-	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	await page.getByRole('button', { name: 'Speed', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Speed', exact: true })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	await expect(page.getByRole('region', { name: 'Attempts' }).locator('canvas')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Attempts' }).locator('canvas')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
 	await page.context().setOffline(true);

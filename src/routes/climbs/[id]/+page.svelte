@@ -12,12 +12,11 @@
 	import ClimbSteepestWindows from '$lib/contexts/analysis/ui/climbs/ClimbSteepestWindows.svelte';
 	import ClimbDetailMap from '$lib/contexts/analysis/ui/climbs/ClimbDetailMap.svelte';
 	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
-	import ClimbAttemptChart from '$lib/contexts/analysis/ui/climbs/ClimbAttemptChart.svelte';
 
 	/**
 	 * One climb detail page: exact stats lead, the grade-coloured elevation profile with
 	 * the selected span bracket answers where it rises, fixed steepest windows provide the
-	 * exact adjacent table, and a lazy map places it in surrounding local tracks.
+	 * exact adjacent table, a lazy map shows the climb, and a table lists every attempt.
 	 */
 	const tiles = basemapTiles();
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
@@ -95,7 +94,6 @@
 		{:else if attempts.value.length <= 1}
 			<p role="status">Seen once — ride it again to build history.</p>
 		{:else}
-			<ClimbAttemptChart attempts={attempts.value} />
 			<ClimbAttemptsTable attempts={attempts.value} />
 		{/if}
 	</section>

@@ -8,10 +8,9 @@ import type {
 	RecordingRepository,
 	RecordingSamplesReader
 } from '../../domain/ports';
-import type { Observation, Recording } from '../../domain/model';
+import type { Recording } from '../../domain/model';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import type { ClimbCategory } from '../../domain/terrain/stats';
-import { haversineMetres } from '../../domain/terrain/geo';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 import { readTrackProfile, type TrackProfile } from './track-profile';
 
@@ -62,7 +61,7 @@ export type ClimbDetailDto = Readonly<{
 	profile: TrackProfile | null;
 }>;
 
-/** One ride over a climb, including an honest no-sensor profile for the overlay. */
+/** One ride over a climb; unmeasured channels stay null. */
 export type ClimbAttemptDto = Readonly<{
 	id: ID;
 	dateMs: number;
@@ -72,7 +71,6 @@ export type ClimbAttemptDto = Readonly<{
 	avgSpeedMps: number | null;
 	avgHrBpm: number | null;
 	vamMPerHour: number | null;
-	profile: readonly (Readonly<{ distanceM: number; powerW: number | null; speedMps: number | null }>)[];
 }>;
 
 /** Map points are capped because one marker and tooltip cost grows on low-power phones. */
@@ -309,51 +307,6 @@ function absoluteSampleTime(track: Track, at: number): number {
 	return at < track.startedAt ? track.startedAt + at : at;
 }
 
-/** Flatten a capped attempt profile with measured power/speed only; missing channels stay null. */
-function attemptProfile(
-	track: Track,
-	climb: StoredClimb,
-	samples: readonly Observation[]
-): readonly (Readonly<{ distanceM: number; powerW: number | null; speedMps: number | null }>)[] {
-	const points = flattenTrack(track);
-	const window = points.slice(climb.startIdx, climb.endIdx + 1);
-	let travelled = 0;
-	let previous: NonNullable<(typeof points)[number]> | undefined;
-	const output: { distanceM: number; powerW: number | null; speedMps: number | null }[] = [];
-	const orderedSamples = [...samples].sort(
-		(a, b) => absoluteSampleTime(track, a.at) - absoluteSampleTime(track, b.at)
-	);
-	const nearestSample = (at: number): Observation | undefined => {
-		if (!orderedSamples.length) return undefined;
-		let low = 0;
-		let high = orderedSamples.length - 1;
-		while (low < high) {
-			const middle = (low + high) >> 1;
-			const middleTime = absoluteSampleTime(track, orderedSamples[middle].at);
-			if (middleTime < at) low = middle + 1;
-			else high = middle;
-		}
-		const left = orderedSamples[Math.max(0, low - 1)];
-		const right = orderedSamples[low];
-		const leftDelta = Math.abs(absoluteSampleTime(track, left.at) - at);
-		const rightDelta = Math.abs(absoluteSampleTime(track, right.at) - at);
-		return leftDelta <= rightDelta ? left : right;
-	};
-	for (const point of window) {
-		if (!point) continue;
-		if (previous) travelled += haversineMetres(previous, point);
-		previous = point;
-		const nearest = nearestSample(point.at);
-		output.push({
-			distanceM: travelled,
-			powerW: nearest?.power ?? null,
-			speedMps: nearest?.speedMps ?? null
-		});
-		if (output.length >= 600) break;
-	}
-	return output;
-}
-
 /** Aggregate one ride's ride-over-climb measurements into a sortable, null-safe attempt row. */
 export const getClimbAttempts =
 	(deps: ClimbAttemptDependencies) =>
@@ -416,8 +369,7 @@ export const getClimbAttempts =
 					maxPowerW: max(powers),
 					avgSpeedMps: mean(speeds),
 					avgHrBpm: mean(hrs),
-					vamMPerHour: vam,
-					profile: track ? attemptProfile(track, candidate, windowSamples) : []
+					vamMPerHour: vam
 				});
 			}
 			attempts.sort((a, b) => b.dateMs - a.dateMs);
