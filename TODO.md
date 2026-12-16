@@ -11,10 +11,10 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | Step | Task | Blocked by | Status |
 | --- | --- | --- | --- |
 | DB 0.1 | This todo list | – | done |
-| DB 1.1 | Clean-room behaviour spec from public sources | – | open |
+| DB 1.1 | Clean-room behaviour spec from public sources (FTMS, simulator; FE-C parked) | – | done |
 | DB 1.2 | Simulator rewrite | DB 1.1 | open |
 | DB 1.3 | FTMS start sequence rewrite | DB 1.1 | open |
-| DB 1.4 | FE-C over BLE rewrite | DB 1.1 | open |
+| DB 1.4 | FE-C over BLE rewrite | owner: FE-C sources (parked) | parked |
 | DB 1.5 | Remove WCPS, "Reconnect as FTMS" for saved devices | DB 1.1 | open |
 | DB 1.6 | Close the GPL debt; owner's hardware test | DB 1.2–1.5 | open |
 | DB 2.1 | Pure protocol detection | DB 1.5 | open |
