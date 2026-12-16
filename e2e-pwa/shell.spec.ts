@@ -5,7 +5,8 @@ test('installable shell stays private and usable offline', async ({ page, contex
 	context.on('request', (request) => {
 		if (new URL(request.url()).origin !== baseURL) outside.push(request.url());
 	});
-	await page.goto('/');
+	// Home is the overview dashboard; the built-in workouts live on /workouts.
+	await page.goto('/workouts');
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
 	const cdp = await context.newCDPSession(page);
 	expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
@@ -93,7 +94,7 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await expect(page).toHaveTitle('Applied');
 });
 
-test('the heatmap keeps serving its cached heat cells offline', async ({ page, context }) => {
+test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	// Honest empty state before any track exists.
@@ -129,16 +130,18 @@ test('the heatmap keeps serving its cached heat cells offline', async ({ page, c
 		}
 		db.close();
 	});
+	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
 	await page.reload();
-	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await page.getByRole('button', { name: 'Rebuild' }).click();
+	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
-	// Fully offline, the page reloads from the precached app and the local cell cache;
+	// Fully offline, the page reloads from the precached app and the local line cache;
 	// the worker never needs to run again for an unchanged track set.
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
-	await expect(page.locator('.map canvas')).toBeVisible();
+	await expect(page.locator('.map canvas').first()).toBeVisible();
 });
 
 test('the calibrated library works offline without having been opened online', async ({
