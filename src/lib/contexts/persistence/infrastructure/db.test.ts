@@ -3,7 +3,14 @@ import { deleteDB, openDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { backupStores, localOnlyStores, migrationsStore } from '../domain/model';
-import { migrationLog, onUpgradeBlocked, openTrainingDB, withTrainingDB, type Schema } from './db';
+import {
+	migrationLog,
+	onUpgradeBlocked,
+	openTrainingDB,
+	upgradeNeedsCheckpoint,
+	withTrainingDB,
+	type Schema
+} from './db';
 import { captureSnapshot } from './snapshot-data';
 import { encodeSnapshot } from './workers/backup.codec.worker';
 import { gunzipSync } from 'node:zlib';
@@ -160,4 +167,13 @@ it('says when an upgrade waits for another tab, and finishes once that tab lets 
 		stop();
 		older.close();
 	}
+});
+
+it('skips the recovery checkpoint when every pending migration only adds a store', async () => {
+	// analysis-010 (version 25) only creates the empty line heatmap store.
+	expect(upgradeNeedsCheckpoint(24)).toBe(false);
+	// Anything older still has row-changing migrations ahead of it.
+	expect(upgradeNeedsCheckpoint(23)).toBe(true);
+	// A fresh database has nothing to protect.
+	expect(upgradeNeedsCheckpoint(0)).toBe(false);
 });

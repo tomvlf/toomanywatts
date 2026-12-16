@@ -82,6 +82,12 @@ export interface Schema extends DBSchema {
 const legacyVersion = 8;
 type Migration = {
 	version?: number;
+	/**
+	 * True when the migration only adds empty stores or indexes and touches no existing row.
+	 * An upgrade made only of these needs no recovery checkpoint: there is nothing to undo,
+	 * and serializing a large history for nothing can exceed the browser's string limit.
+	 */
+	additive?: boolean;
 	/** Apply schema and row changes using the caller's active version-change transaction. */
 	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void | Promise<void>;
 };
@@ -93,9 +99,15 @@ const migrations = Object.keys(modules)
 	.map((path) => ({
 		name: path.slice(path.lastIndexOf('/') + 1),
 		version: modules[path].version ?? legacyVersion,
+		additive: modules[path].additive === true,
 		migrate: modules[path].migrate
 	}));
 export const VERSION = Math.max(...migrations.map((migration) => migration.version));
+
+/** Whether upgrading from `from` changes existing rows, so a recovery checkpoint must come first. */
+export function upgradeNeedsCheckpoint(from: number): boolean {
+	return from > 0 && migrations.some((migration) => migration.version > from && !migration.additive);
+}
 type Upgrade = IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>;
 const databaseName = 'tmw';
 
@@ -110,8 +122,9 @@ async function upgrade(
 	clock: Clock,
 	checkpoint?: { version: number; snapshot: Snapshot }
 ) {
-	// A fresh database has no prior state. Otherwise a checkpoint of another version is unsafe.
-	if (from > 0 && checkpoint?.version !== from) {
+	// A fresh database has no prior state, and additive steps change none. Otherwise a
+	// checkpoint of another version is unsafe.
+	if (upgradeNeedsCheckpoint(from) && checkpoint?.version !== from) {
 		throw new Error('Storage changed while preparing the migration snapshot. Try again.');
 	}
 	const hasLegacyLog = db.objectStoreNames.contains('migrations');
@@ -150,11 +163,11 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 		({ name }) => name === databaseName
 	);
 	let checkpoint: { version: number; snapshot: Snapshot } | undefined;
-	if (previous?.version && previous.version < VERSION) {
+	if (previous?.version && previous.version < VERSION && upgradeNeedsCheckpoint(previous.version)) {
 		const db = await openDB<Schema>(databaseName);
 		try {
 			// Another tab may have completed the upgrade since databases() returned.
-			if (db.version < VERSION) {
+			if (db.version < VERSION && upgradeNeedsCheckpoint(db.version)) {
 				const at = new Date(clock.now()).toISOString();
 				checkpoint = { version: db.version, snapshot: await capture(db, at, 'migration') };
 			}
