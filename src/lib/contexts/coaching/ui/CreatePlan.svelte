@@ -133,6 +133,27 @@
 	 * submitted; a sport with no saved history stays missing. The goal and dates
 	 * identify the plan without randomness.
 	 */
+	/** Three short steps instead of one long form; a step must be valid before the next. */
+	const STEPS = ['Goal', 'Days you can train', 'Volume'] as const;
+	let step = $state(1);
+	let form: HTMLFormElement | undefined = $state();
+	function next() {
+		const fieldset = form?.querySelectorAll('fieldset')[step - 1];
+		for (const element of fieldset?.elements ?? []) {
+			const field = element as HTMLInputElement;
+			if (field.checkValidity && !field.checkValidity()) {
+				field.reportValidity();
+				return;
+			}
+		}
+		if (step === 2 && !availability.length) {
+			error = 'Enter available minutes for at least one day.';
+			return;
+		}
+		error = '';
+		step += 1;
+	}
+
 	async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }): Promise<void> {
 		event.preventDefault();
 		if (saving) return;
@@ -178,15 +199,10 @@
 	}
 </script>
 
-<form onsubmit={submit}>
-	<p>
-		Choose a ride or a run for each available day. Without verified training history in a sport, the
-		coach schedules only easy sessions in it and leaves days empty when no whole workout fits. No
-		session is planned more than 10% longer than your longest one in that sport over the last 30
-		days.
-	</p>
-	<fieldset disabled={saving}>
-		<legend>Goal and schedule</legend>
+<form onsubmit={submit} bind:this={form}>
+	<p class="progress" aria-live="polite">Step {step} of 3: {STEPS[step - 1]}</p>
+	<fieldset disabled={saving} hidden={step !== 1}>
+		<legend>Goal</legend>
 		<label>Goal name <input name="goalName" required maxlength="100" /></label>
 		<label>Start date (UTC) <input name="startDate" type="date" required /></label>
 		<label>Goal date (UTC) <input name="goalDate" type="date" required /></label>
@@ -198,6 +214,42 @@
 				{/each}
 			</select>
 		</label>
+	</fieldset>
+	<fieldset disabled={saving} hidden={step !== 2} aria-describedby="available-hint">
+		<legend>Available minutes by day</legend>
+		<p id="available-hint">Leave unavailable days blank.</p>
+		<p>
+			Choose a ride or a run for each available day. Without verified training history in a sport,
+			the coach schedules only easy sessions in it and leaves days empty when no whole workout fits.
+			No session is planned more than 10% longer than your longest one in that sport over the last
+			30 days.
+		</p>
+		{#each days as day (day.weekday)}
+			<div class="day">
+				<label>
+					{day.label}
+					<input
+						name={`day-${day.weekday}`}
+						type="number"
+						min="1"
+						max="1440"
+						bind:value={dailyMinutes[day.weekday]}
+					/>
+				</label>
+				<select
+					name={`sport-${day.weekday}`}
+					aria-label={`${day.label} sport`}
+					bind:value={dailySport[day.weekday]}
+				>
+					{#each sportOptions as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</select>
+			</div>
+		{/each}
+	</fieldset>
+	<fieldset disabled={saving} hidden={step !== 3}>
+		<legend>Volume</legend>
 		<label>
 			Volume tier
 			<select name="volumeTier" bind:value={volumeTier}>
@@ -234,34 +286,7 @@
 			stay empty.
 		</p>
 	</fieldset>
-	<fieldset disabled={saving} aria-describedby="available-hint">
-		<legend>Available minutes by day</legend>
-		<p id="available-hint">Leave unavailable days blank.</p>
-		{#each days as day (day.weekday)}
-			<div class="day">
-				<label>
-					{day.label}
-					<input
-						name={`day-${day.weekday}`}
-						type="number"
-						min="1"
-						max="1440"
-						bind:value={dailyMinutes[day.weekday]}
-					/>
-				</label>
-				<select
-					name={`sport-${day.weekday}`}
-					aria-label={`${day.label} sport`}
-					bind:value={dailySport[day.weekday]}
-				>
-					{#each sportOptions as option (option.value)}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</select>
-			</div>
-		{/each}
-	</fieldset>
-	<div aria-live="polite">
+	<div aria-live="polite" hidden={step !== 3}>
 		{#if runOnly && !periodizationChosen}
 			<p>
 				Periodization is set to pyramidal for running: mostly easy runs with some threshold work.
@@ -312,9 +337,18 @@
 			<p>Enter valid minutes to compare your weekly limit with your available time.</p>
 		{/if}
 	</div>
-	<button type="submit" disabled={saving}>
-		{saving ? 'Creating plan...' : 'Create plan'}
-	</button>
+	<div class="actions">
+		{#if step > 1}<button type="button" onclick={() => (step -= 1)} disabled={saving}>
+				Back
+			</button>{/if}
+		{#if step < 3}
+			<button type="button" onclick={next}>Next</button>
+		{:else}
+			<button type="submit" disabled={saving}>
+				{saving ? 'Creating plan...' : 'Create plan'}
+			</button>
+		{/if}
+	</div>
 	{#if error}<p role="alert">{error}</p>{/if}
 </form>
 
@@ -351,6 +385,17 @@
 	}
 	button {
 		min-height: 3rem;
+	}
+	fieldset[hidden],
+	div[hidden] {
+		display: none;
+	}
+	.actions {
+		display: flex;
+		gap: 0.75rem;
+	}
+	.progress {
+		font-weight: 600;
 	}
 	[role='alert'] {
 		overflow-wrap: anywhere;

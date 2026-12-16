@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok } from '$lib/shared-kernel/types';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository } from '../../domain/ports';
 import type { Recording } from '../dto';
@@ -75,3 +75,41 @@ export const readActivity = (repo: RecordingRepository) => async (id: string) =>
 		return err(`Cannot read activity: ${String(error)}`);
 	}
 };
+
+/** The latest fitness, fatigue and form estimate of one sport's load series; null fields are unknown. */
+export type FormDto = Readonly<{
+	sport: SportId;
+	method: string;
+	/** UTC day of the estimate: the series stops at the last measured day. */
+	day: string;
+	ctl: number | null;
+	atl: number | null;
+	tsb: number | null;
+}>;
+
+/**
+ * Read the newest point of the sport's load series for the Coach and Home tiles. With several
+ * load methods the one measured most recently wins; no history, or a sport without load, is null.
+ */
+export const readForm =
+	(repo: RecordingRepository, registry?: SportRegistry) =>
+	async (id: SportId): Promise<Result<FormDto | null>> => {
+		const progress = await readProgress(repo, registry)(id);
+		if (!progress.ok) return progress;
+		let latest: FormDto | null = null;
+		for (const series of progress.value.pmc) {
+			const last = series.days[series.days.length - 1];
+			if (!last) continue;
+			const day = new Date(last.day * 86_400_000).toISOString().slice(0, 10);
+			if (!latest || day > latest.day)
+				latest = {
+					sport: id,
+					method: series.method,
+					day,
+					ctl: last.ctl,
+					atl: last.atl,
+					tsb: last.tsb
+				};
+		}
+		return ok(latest);
+	};

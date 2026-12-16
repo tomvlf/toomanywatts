@@ -3,6 +3,7 @@ import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,
 	CoachDecisionAuditEntry,
+	DoneActivity,
 	AdaptationEvidence,
 	Plan,
 	PlanAdaptedAuditEntry,
@@ -62,4 +63,9 @@ export interface PlanningHistoryReader {
 	 * never a zeroed one; storage failures stay errors instead of becoming missing data.
 	 */
 	get(): Promise<Result<readonly PlanningEvidence[]>>;
+}
+
+export interface DoneActivityReader {
+	/** Every saved activity with a calendar day; a read failure stays an error, never an empty list. */
+	list(): Promise<Result<readonly DoneActivity[]>>;
 }

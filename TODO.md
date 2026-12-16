@@ -31,10 +31,10 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 4.1 | Coarser, banded climb profile | DB 3.6 | done |
 | DB 4.2 | Diagnose low climb counts | owner: climbs and export (Q6) | parked |
 | DB 4.3 | Fix the low-count cause | DB 4.2 | parked |
-| DB 5.1 | Plan calendar read model | – | open |
-| DB 5.2 | Calendar page | DB 5.1, DB 3.3 | open |
-| DB 5.3 | Coach page redesign | DB 5.2 | open |
-| DB 5.4 | Home dashboard | DB 5.1 | open |
+| DB 5.1 | Plan calendar read model | – | done |
+| DB 5.2 | Calendar page | DB 5.1, DB 3.3 | done |
+| DB 5.3 | Coach page redesign | DB 5.2 | done |
+| DB 5.4 | Home dashboard | DB 5.1 | done |
 | DB 6.1 | Cockpit focus layout | – | open |
 | DB 6.2 | Live power, gap gauge, zone pill | DB 6.1 | open |
 | DB 6.3 | Workout profile and control bar | DB 6.1 | open |

@@ -22,6 +22,14 @@
 		WellnessCheckIn as CheckIn
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
+	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
+	import type { FormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
+	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
+	import {
+		coachSentence,
+		goalCountdown
+	} from '$lib/contexts/coaching/application/queries/coach-summary';
 	import { application, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
@@ -36,6 +44,35 @@
 	// Saved history prefill's the create form's advisory preview; generation re-reads it at submit.
 	let history: readonly PlanningEvidence[] | null = null;
 	let historyError = '';
+	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
+	let form: FormDto | null = null;
+	let week: PlanCalendarWeek | null = null;
+	let weekError = '';
+	/** The plan's main sport: today's session, else the most scheduled weekday sport. */
+	function planSport(value: CoachOverviewDto): string {
+		if (value.decision.session?.sport) return value.decision.session.sport;
+		const counts = new Map<string, number>();
+		for (const day of value.plan.availability)
+			counts.set(day.sport ?? 'ride', (counts.get(day.sport ?? 'ride') ?? 0) + 1);
+		return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'ride';
+	}
+	async function loadSummary(value: CoachOverviewDto | null) {
+		if (!value) return;
+		try {
+			const app = await application();
+			const [read, calendar] = await Promise.all([
+				app.form(planSport(value)),
+				app.planCalendar(value.decision.date, value.decision.date)
+			]);
+			form = read.ok ? read.value : null;
+			if (calendar.ok) week = calendar.value.weeks[0] ?? null;
+			else weekError = calendar.error;
+		} catch (error) {
+			weekError = String(error);
+		}
+	}
+	$: void loadSummary(overview);
+
 	// Opening today's workout also stores a library copy, so it can be ridden offline later.
 	let workout: { id: string; title: string | null; error: string | null } | null = null;
 
@@ -203,7 +240,7 @@
 	<p role="alert">Could not load coaching data: {errorMessage}</p>
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
-		<h2 id="empty-heading">No saved plan yet</h2>
+		<h2 id="empty-heading">Create your plan in three steps</h2>
 		{#if historyError}
 			<p role="alert">
 				Couldn't read your saved training history: {historyError} The form assumes none until it can be
@@ -213,6 +250,26 @@
 		<CreatePlan create={createPlan} {history} />
 	</section>
 {:else if overview}
+	<section class="summary" aria-labelledby="summary-heading">
+		<h2 id="summary-heading" class="visually-hidden">Where you stand</h2>
+		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
+		<FormTiles {form} />
+		<p class="goal">
+			Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal.date},
+			priority {overview.plan.goal.priority}).
+		</p>
+	</section>
+	<section aria-labelledby="week-heading">
+		<h2 id="week-heading">This week</h2>
+		{#if week}
+			<PlanWeek {week} heading="Planned and done" />
+		{:else if weekError}
+			<p role="alert">Couldn't read this week. {weekError}</p>
+		{:else}
+			<p role="status">Reading this week...</p>
+		{/if}
+		<p><a href={resolve('/calendar')}>Open the calendar</a></p>
+	</section>
 	<CoachToday decision={overview.decision} {openSession} {workout} />
 	{#if launchError}<p role="alert">{launchError}</p>{/if}
 	{#if inputs}
@@ -220,32 +277,41 @@
 	{:else if inputsError}
 		<p role="alert">Couldn't load your check-in. {inputsError}</p>
 	{/if}
-	<ConfirmMissedSessions
-		plan={overview.plan}
-		audit={overview.audit}
-		today={overview.decision.date}
-		adapt={adaptMissedSessions}
-	/>
-	{#if inputs}
-		<RecordingCoverage
-			current={inputs.coverage}
+	<details class="more">
+		<summary>Missed sessions and replanning</summary>
+		<ConfirmMissedSessions
+			plan={overview.plan}
+			audit={overview.audit}
 			today={overview.decision.date}
-			save={saveCoverage}
+			adapt={adaptMissedSessions}
 		/>
-	{/if}
-	<PlanView plan={overview.plan} audit={overview.audit} />
+		{#if inputs}
+			<RecordingCoverage
+				current={inputs.coverage}
+				today={overview.decision.date}
+				save={saveCoverage}
+			/>
+		{/if}
+	</details>
+	<details class="more">
+		<summary>Whole plan and audit</summary>
+		<PlanView plan={overview.plan} audit={overview.audit} />
+	</details>
 {/if}
 
-<RampTestPreview />
+<details class="more">
+	<summary>Ramp test</summary>
+	<RampTestPreview />
+</details>
 
-<section class="advisor" aria-labelledby="advisor-heading">
-	<h2 id="advisor-heading">Optional AI advisor</h2>
+<details class="more advisor">
+	<summary>Optional AI advisor</summary>
 	<p>
 		The AI advisor is separate from the deterministic coach. It can discuss your question but cannot
 		change plans, targets, or workouts.
 	</p>
 	<ChatPanel {send} />
-</section>
+</details>
 
 <style>
 	.page-heading {
@@ -263,16 +329,38 @@
 		padding: 1.25rem 0;
 		border-block: 1px solid var(--color-rule);
 	}
-	.empty h2,
-	.advisor h2 {
+	.empty h2 {
 		font-size: clamp(1.35rem, 3.5vw, 1.8rem);
 	}
 	.advisor p {
 		max-width: 65ch;
 	}
-	.advisor {
-		margin-top: 3rem;
-		padding-top: 1.25rem;
+	.sentence {
+		font-size: 1.15rem;
+		font-weight: 600;
+		margin: 1rem 0 0.25rem;
+	}
+	.goal {
+		font-weight: 600;
+	}
+	.more {
+		margin-top: 1rem;
+		padding-top: 0.75rem;
 		border-top: 1px solid var(--color-rule);
+	}
+	.more summary {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>

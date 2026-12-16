@@ -23,6 +23,7 @@ export {
 	weekDays,
 	weekStart,
 	weekdayIndex,
+	weekStreak,
 	yearWeeks
 } from '../../domain/activity-calendar';
 export type {

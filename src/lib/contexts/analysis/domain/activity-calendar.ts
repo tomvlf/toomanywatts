@@ -211,3 +211,20 @@ export function heatLevel(
 	const [a, b, c] = HEAT_LIMITS[metric];
 	return value < a ? 1 : value < b ? 2 : value < c ? 3 : 4;
 }
+
+/**
+ * Consecutive Monday-to-Sunday weeks with at least one counted activity, ending this week,
+ * or last week while this week has none yet: a week in progress does not break the streak.
+ */
+export function weekStreak(activeDays: Iterable<CalendarDay>, today: CalendarDay): number {
+	const weeks = new Set<CalendarDay>();
+	for (const day of activeDays) weeks.add(weekStart(day));
+	let week = weekStart(today);
+	if (!weeks.has(week)) week = addDays(week, -7);
+	let streak = 0;
+	while (weeks.has(week)) {
+		streak++;
+		week = addDays(week, -7);
+	}
+	return streak;
+}
