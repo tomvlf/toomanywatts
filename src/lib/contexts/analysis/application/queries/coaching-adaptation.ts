@@ -66,7 +66,13 @@ export const readCoachingAdaptationEvidence =
 			const wellness = (await inputs.wellness.list())
 				.filter((checkIn) => checkIn.at >= from && checkIn.at <= through)
 				.sort((a, b) => a.at - b.at)
-				.map(({ at, sleep, fatigue, stress, soreness }) => ({ at, sleep, fatigue, stress, soreness }));
+				.map(({ at, sleep, fatigue, stress, soreness }) => ({
+					at,
+					sleep,
+					fatigue,
+					stress,
+					soreness
+				}));
 			return ok({
 				recordings,
 				wellness,
@@ -89,7 +95,9 @@ function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['li
 		recording.z4plusMinutes,
 		recording.z5plusMinutes,
 		recording.sessionRpe
-	].every((value) => value === undefined || value === null || (Number.isFinite(value) && value >= 0));
+	].every(
+		(value) => value === undefined || value === null || (Number.isFinite(value) && value >= 0)
+	);
 }
 
 /** Retain the storage failure's explanation even for non-Error rejections. */

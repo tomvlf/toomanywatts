@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import {
-	getClimb,
-	getClimbAttempts,
-	getClimbMapPoints,
-	getClimbs,
-	readClimbs
-} from './climbs';
+import { getClimb, getClimbAttempts, getClimbMapPoints, getClimbs, readClimbs } from './climbs';
 import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
 import { memoryClimbRepository, memorySegmentRepository } from '../../domain/ports';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
-import {
-	MemoryRecordingRepository,
-	memoryRecordingSamples
-} from '../../domain/memory';
+import { MemoryRecordingRepository, memoryRecordingSamples } from '../../domain/memory';
 
 const climb = (id: string, trackId: string): StoredClimb => ({
 	id,
@@ -96,9 +87,36 @@ const trackFixture = (id: string, startedAt = 1_000): Track => ({
 	segments: [
 		{
 			points: [
-				{ lat: 51, lng: 4, at: startedAt, elevation: 100, accuracy: 5, speedMps: 8, paused: false, grade: 2 },
-				{ lat: 51.001, lng: 4.001, at: startedAt + 1_000, elevation: 110, accuracy: 5, speedMps: 7, paused: false, grade: 10 },
-				{ lat: 51.002, lng: 4.002, at: startedAt + 2_000, elevation: 120, accuracy: 5, speedMps: 6, paused: false, grade: 10 }
+				{
+					lat: 51,
+					lng: 4,
+					at: startedAt,
+					elevation: 100,
+					accuracy: 5,
+					speedMps: 8,
+					paused: false,
+					grade: 2
+				},
+				{
+					lat: 51.001,
+					lng: 4.001,
+					at: startedAt + 1_000,
+					elevation: 110,
+					accuracy: 5,
+					speedMps: 7,
+					paused: false,
+					grade: 10
+				},
+				{
+					lat: 51.002,
+					lng: 4.002,
+					at: startedAt + 2_000,
+					elevation: 120,
+					accuracy: 5,
+					speedMps: 6,
+					paused: false,
+					grade: 10
+				}
 			]
 		}
 	]
@@ -125,7 +143,13 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 			polyline: [{ lat: 52, lng: 5 }]
 		},
 		// The same hill as 'a' on another ride, without a measured time.
-		{ ...climb('a2', 'track-2'), groupId: 'a', elapsedMs: null, avgGrade: 5, polyline: [{ lat: 51, lng: 4 }] }
+		{
+			...climb('a2', 'track-2'),
+			groupId: 'a',
+			elapsedMs: null,
+			avgGrade: 5,
+			polyline: [{ lat: 51, lng: 4 }]
+		}
 	];
 	const climbs = memoryClimbRepository(rows);
 	const tracks = memoryTrackRepository([trackFixture('track-1'), trackFixture('track-2')]);
@@ -166,9 +190,15 @@ it('counts each climb by its own ascents, not by how often its route was ridden'
 it('returns climb detail context and capped overview map points', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
+		// The fixture track has three fixes: the climb spans all of them.
+		startIdx: 0,
+		endIdx: 2,
 		groupId: 'climb-a',
 		elapsedMs: 250_000,
-		polyline: [{ lat: 51, lng: 4 }, { lat: 51.002, lng: 4.002 }]
+		polyline: [
+			{ lat: 51, lng: 4 },
+			{ lat: 51.002, lng: 4.002 }
+		]
 	};
 	const climbs = memoryClimbRepository([row]);
 	const tracks = memoryTrackRepository([trackFixture('track-1')]);
@@ -178,6 +208,7 @@ it('returns climb detail context and capped overview map points', async () => {
 	expect(detail.ok && detail.value?.timesClimbed).toBe(1);
 	expect(detail.ok && detail.value?.bestTimeMs).toBe(250_000);
 	expect(detail.ok && detail.value?.profile?.runs).toHaveLength(1);
+	expect(detail.ok && detail.value?.profile?.bands.length).toBeGreaterThan(0);
 	expect(detail.ok && detail.value && 'surroundingTracks' in detail.value).toBe(false);
 	const map = await getClimbMapPoints({ climbs, maxPoints: 1 })();
 	expect(map.ok && map.value.points).toHaveLength(1);
@@ -204,7 +235,10 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 		endIdx: 2,
 		lengthM: 500,
 		gain: 20,
-		polyline: [{ lat: 51, lng: 4 }, { lat: 51.002, lng: 4.002 }]
+		polyline: [
+			{ lat: 51, lng: 4 },
+			{ lat: 51.002, lng: 4.002 }
+		]
 	};
 	const climbs = memoryClimbRepository([row]);
 	const tracks = memoryTrackRepository([trackFixture('track-1')]);

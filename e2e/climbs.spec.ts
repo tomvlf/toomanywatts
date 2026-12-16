@@ -16,7 +16,7 @@ async function seedClimbRides(
 			const points = Array.from({ length: 561 }, (_, i) => {
 				const distanceM = i * 10;
 				return {
-					lat: distanceM / (Math.PI * 6_371_000 / 180),
+					lat: distanceM / ((Math.PI * 6_371_000) / 180),
 					lng: 0,
 					at: ride.startAt + i * 1000,
 					elevation: distanceM <= 300 ? 100 : 100 + Math.min(distanceM - 300, 5000) * 0.06,
@@ -27,7 +27,10 @@ async function seedClimbRides(
 				};
 			});
 			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction(['outdoor.tracks', 'analysis.recordings', 'analysis.samples'], 'readwrite');
+				const tx = db.transaction(
+					['outdoor.tracks', 'analysis.recordings', 'analysis.samples'],
+					'readwrite'
+				);
 				tx.objectStore('outdoor.tracks').put({
 					id: ride.id,
 					sport: 'ride',
@@ -105,8 +108,16 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	expect(await titleColor('paper')).not.toBe(await titleColor('slate'));
 	await titleColor(savedScheme);
 	await expect(page.getByRole('table', { name: 'Steepest climb windows' })).toBeVisible();
-	await expect(page.locator('.profile canvas')).toBeVisible();
-	await expect(page.getByRole('img', { name: 'Map of the climb, its start and its top' })).toBeVisible();
+	// The climb alone, in fixed labelled grade bands, with a table of the same stretches.
+	await expect(
+		page.getByRole('img', { name: /^Climb 1: 4\.9 km in \d+ stretches, steepest/ })
+	).toBeVisible();
+	const stretches = page.getByRole('table', { name: 'Grade by stretch' });
+	await expect(stretches.getByRole('row')).toHaveCount(11);
+	await expect(stretches.getByRole('row').nth(1)).toContainText(/0\.0 km\s*0\.5 km\s*\d+\.\d%/);
+	await expect(
+		page.getByRole('img', { name: 'Map of the climb, its start and its top' })
+	).toBeVisible();
 	await expect(page.locator('path.tmw-climb-detail-line')).toHaveCount(1);
 	await expect(page.locator('path.tmw-climb-start')).toHaveCount(1);
 	await expect(page.locator('path.tmw-climb-top')).toHaveCount(1);
@@ -120,7 +131,9 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByRole('table', { name: 'Climb attempts, newest first' })).toBeVisible({
 		timeout: 30000
 	});
-	await expect(page.locator('table[aria-label="Climb attempts, newest first"] tbody tr')).toHaveCount(2);
+	await expect(
+		page.locator('table[aria-label="Climb attempts, newest first"] tbody tr')
+	).toHaveCount(2);
 	await expect(page.getByRole('region', { name: 'Attempts' }).locator('canvas')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
@@ -131,7 +144,9 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	// covered separately against the production build.
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.locator('.profile canvas')).toBeVisible();
-	await expect(page.getByRole('img', { name: 'Map of the climb, its start and its top' })).toBeVisible();
+	await expect(
+		page.getByRole('img', { name: 'Map of the climb, its start and its top' })
+	).toBeVisible();
 	await page.context().setOffline(false);
 });
 

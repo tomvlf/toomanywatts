@@ -12,7 +12,7 @@ import type { Recording } from '../../domain/model';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import type { ClimbCategory } from '../../domain/terrain/stats';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
-import { readTrackProfile, type TrackProfile } from './track-profile';
+import { readClimbBandProfile, type ClimbBandProfile } from './track-profile';
 
 export type ClimbFilter = Readonly<{ trackId?: ID }>;
 
@@ -26,13 +26,7 @@ export type ClimbListFilter = Readonly<{
 
 /** Every overview column that the list can sort by. */
 export type ClimbSortKey =
-	| 'name'
-	| 'category'
-	| 'distance'
-	| 'gain'
-	| 'avgGrade'
-	| 'timesClimbed'
-	| 'bestTime';
+	'name' | 'category' | 'distance' | 'gain' | 'avgGrade' | 'timesClimbed' | 'bestTime';
 
 export type ClimbSort = Readonly<{ key: ClimbSortKey; direction?: 'asc' | 'desc' }>;
 
@@ -58,7 +52,8 @@ export type ClimbDetailDto = Readonly<{
 	name: string;
 	timesClimbed: number;
 	bestTimeMs: number | null;
-	profile: TrackProfile | null;
+	/** The climb alone with grade bands; null without a saved track or measured altitude. */
+	profile: ClimbBandProfile | null;
 }>;
 
 /** One ride over a climb; unmeasured channels stay null. */
@@ -165,9 +160,7 @@ function summarizeClimb(
 
 /** Rank category badges deterministically; uncategorized climbs sort behind named categories. */
 const categoryRank = (category: ClimbCategory): number =>
-	({ HC: 0, 'Cat 1': 1, 'Cat 2': 2, 'Cat 3': 3, 'Cat 4': 4, null: 5 })[
-		category ?? 'null'
-	];
+	({ HC: 0, 'Cat 1': 1, 'Cat 2': 2, 'Cat 3': 3, 'Cat 4': 4, null: 5 })[category ?? 'null'];
 
 /** Reject non-finite drawer bounds so malformed UI input cannot create negative windows. */
 const finiteFilterValue = (value: number | undefined) =>
@@ -261,7 +254,7 @@ export const getClimb =
 				name: climbName(climb.trackId, climb, climbRows),
 				timesClimbed: members.length,
 				bestTimeMs: bestTime(members),
-				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null
+				profile: track ? readClimbBandProfile(track, climb) : null
 			});
 		} catch (error) {
 			return err(`Cannot read climb ${id}: ${String(error)}`);
@@ -295,10 +288,7 @@ function max(values: readonly number[]): number | null {
 }
 
 /** Resolve a recording only when it explicitly links to the attempt's track. */
-function findRecording(
-	recordings: readonly Recording[],
-	trackId: ID
-): Recording | undefined {
+function findRecording(recordings: readonly Recording[], trackId: ID): Recording | undefined {
 	return recordings.find((recording) => recording.trackId === trackId);
 }
 
@@ -327,7 +317,9 @@ export const getClimbAttempts =
 					tracks.set(candidate.trackId, await deps.tracks.get(candidate.trackId));
 				const track = tracks.get(candidate.trackId);
 				const recording = findRecording(recordings, candidate.trackId);
-				const samplesResult = recording ? await deps.samples.get(recording.id) : { ok: true as const, value: null };
+				const samplesResult = recording
+					? await deps.samples.get(recording.id)
+					: { ok: true as const, value: null };
 				if (!samplesResult.ok) return err(samplesResult.error);
 				const samples = samplesResult.value ?? [];
 				const windowSamples =
@@ -358,9 +350,7 @@ export const getClimbAttempts =
 				const durationMs = candidate.elapsedMs ?? null;
 				const dateMs = track?.startedAt || recording?.recordedAt || 0;
 				const vam =
-					durationMs != null && durationMs > 0
-						? (candidate.gain / (durationMs / 3_600_000))
-						: null;
+					durationMs != null && durationMs > 0 ? candidate.gain / (durationMs / 3_600_000) : null;
 				attempts.push({
 					id: candidate.id,
 					dateMs,
