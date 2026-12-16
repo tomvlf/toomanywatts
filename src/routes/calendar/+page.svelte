@@ -27,9 +27,12 @@
 	let month = $state(/^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : thisMonth());
 	let calendar = $state<Result<PlanCalendarDto> | null>(null);
 	let launchError = $state('');
-	let workouts = $state<
-		Record<string, Promise<{ title: string | null; profile: WorkoutProfileDto | null }>>
-	>({});
+	// A plain cache, not state: it is filled while the weeks render, and its promises are
+	// awaited in the markup, so writing it must not count as a state change during render.
+	const workouts: Record<
+		string,
+		Promise<{ title: string | null; profile: WorkoutProfileDto | null }>
+	> = {};
 
 	const bounds = (value: string) => {
 		const [year, number] = value.split('-').map(Number);
@@ -76,7 +79,9 @@
 
 	/** Title and blocks of a planned workout, read once per workout by stable ID. */
 	function workout(id: string) {
-		workouts[id] ??= (async () => {
+		const cached = workouts[id];
+		if (cached) return cached;
+		const read = (async () => {
 			const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
 			const found = await app.get(id);
 			return {
@@ -84,7 +89,8 @@
 				profile: profile.ok ? profile.value : null
 			};
 		})().catch(() => ({ title: null, profile: null }));
-		return workouts[id];
+		workouts[id] = read;
+		return read;
 	}
 
 	async function ride(planId: string, plannedSessionId: string) {
