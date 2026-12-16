@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import { err, ok } from '$lib/shared-kernel/types';
+import { memoryDetector } from '../../domain/ports';
+import { simulatedTrainer } from '../../domain/simulator';
+import { ConnectAnyDevice, NO_DETECTION } from './ConnectAnyDevice';
+import { fixture } from './ConnectDevice.test';
+
+it('connects the picked device with the detected protocol and saves that protocol', async () => {
+	const { deps, registry } = fixture();
+	const detector = memoryDetector(ok({ device: simulatedTrainer, protocol: 'simulator' }));
+	const result = await ConnectAnyDevice({ ...deps, detector })();
+	expect(result).toMatchObject({ ok: true, value: { state: 'connected', protocol: 'simulator' } });
+	expect(detector.picks).toBe(1);
+	expect(await registry.list()).toMatchObject([{ id: 'simulator', protocol: 'simulator' }]);
+});
+
+it('reports a cancelled picker or an unsupported device without connecting anything', async () => {
+	const { deps, board, registry } = fixture();
+	const refused = err('This device offers no service Too Many Watts can use.');
+	expect(await ConnectAnyDevice({ ...deps, detector: memoryDetector(refused) })()).toEqual(refused);
+	expect(board.get('simulator')).toBeUndefined();
+	expect(await registry.list()).toEqual([]);
+});
+
+it('says how to continue when this browser cannot detect devices', async () => {
+	const { deps } = fixture();
+	expect(await ConnectAnyDevice(deps)()).toEqual(err(NO_DETECTION));
+});

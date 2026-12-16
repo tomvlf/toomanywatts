@@ -46,6 +46,16 @@ export type BleProfile = Readonly<{
 	): Promise<Result<Session>>;
 }>;
 export const CONNECT_TIMEOUT_MS = 20000;
+/** A Web Bluetooth gateway, plus what the shared detector needs to hand it a picked device. */
+export type BleGateway = DeviceGateway &
+	Readonly<{ profile: BleProfile; adopt(device: BleDevice): void }>;
+/** Picker filters for a profile: each combines one advertised service with one name prefix. */
+export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
+	const prefixes = namePrefix ? [namePrefix] : (profile.namePrefixes ?? [null]);
+	return profile.services.flatMap((service) =>
+		prefixes.map((prefix) => ({ services: [service], ...(prefix ? { namePrefix: prefix } : {}) }))
+	);
+};
 const LOST = 'The Bluetooth link was lost.';
 export type BleDeps = {
 	clock: DeviceClock;
@@ -61,7 +71,7 @@ export type BleDeps = {
 export function bleGateway(
 	profile: BleProfile,
 	{ clock, bluetooth = browserBluetooth, registry }: BleDeps
-): DeviceGateway {
+): BleGateway {
 	// Browser device handles stay local to this gateway; the registry stores only metadata.
 	const known = new Map<ID, BleDevice>();
 	// Reconnecting the same object must not install a second disconnect handler.
@@ -137,19 +147,18 @@ export function bleGateway(
 		};
 	return {
 		protocol: profile.protocol,
+		profile,
+		/** Accept a device the shared detector picked, so connect() can open it without a new picker. */
+		adopt(picked) {
+			known.set(picked.id as ID, picked);
+		},
 		/** Open the user-initiated chooser; unsupported browsers and cancellations reject iteration. */
 		async *scan(filter?: ScanFilter) {
 			const api = bluetooth();
 			if (!api) throw new Error(UNSUPPORTED);
-			const prefixes = filter?.namePrefix ? [filter.namePrefix] : (profile.namePrefixes ?? [null]);
 			// Filters are alternatives; each combines one advertised service with one name prefix.
 			const picked = await api.requestDevice({
-				filters: profile.services.flatMap((service) =>
-					prefixes.map((namePrefix) => ({
-						services: [service],
-						...(namePrefix ? { namePrefix } : {})
-					}))
-				),
+				filters: pickerFilters(profile, filter?.namePrefix),
 				optionalServices: profile.optionalServices ?? []
 			});
 			known.set(picked.id as ID, picked);
