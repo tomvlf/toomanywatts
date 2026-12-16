@@ -260,6 +260,13 @@ export async function beginActivity(
 		// Install the save/review subscribers even if the cockpit was the first route opened.
 		const app = await application();
 		const hardware = await devices();
+		// Reopen remembered devices the browser still permits; the ride does not wait for them.
+		if (!simulate)
+			void hardware.reconnectSaved().then((result) => {
+				if (!result.ok) return;
+				for (const { name, error } of result.value.failed)
+					report(`Could not reconnect ${name}: ${error} Use Connect a device.`);
+			});
 		// Simulated speed needs a real mass: the athlete's weight plus a stated bike, else speed stays null.
 		const weight = simulate ? await app.readCurrentBodyWeight() : null;
 		const simulator = simulate

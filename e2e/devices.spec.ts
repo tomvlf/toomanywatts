@@ -190,7 +190,9 @@ test('one Connect a device button detects a footpod without choosing a type', as
 	});
 	await page.goto('/settings');
 	const connect = page.getByRole('button', { name: 'Connect a device' });
-	await expect(connect).toHaveAccessibleDescription(/Bluetooth list of nearby .*readings stay on this device/);
+	await expect(connect).toHaveAccessibleDescription(
+		/Bluetooth list of nearby .*readings stay on this device/
+	);
 	await expect(page.getByLabel('Device type')).toBeHidden();
 	await connect.click();
 	const pod = page.getByRole('article', { name: 'Footpod' });
@@ -206,4 +208,83 @@ test('one Connect a device button detects a footpod without choosing a type', as
 	await expect(page.getByRole('listitem').filter({ hasText: 'Footpod' })).toContainText(
 		'Running footpod (RSC)'
 	);
+});
+
+test('Start reconnects a remembered heart rate strap the browser still permits, without a picker', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const calls = { picker: 0, connects: 0 };
+		Object.assign(window, { bluetoothCalls: calls });
+		const measurement = Object.assign(new EventTarget(), {
+			value: new DataView(Uint8Array.of(0, 128).buffer),
+			async startNotifications() {
+				return this;
+			}
+		});
+		const gatt = {
+			connected: false,
+			async connect() {
+				calls.connects++;
+				gatt.connected = true;
+				return gatt;
+			},
+			disconnect() {
+				gatt.connected = false;
+			},
+			async getPrimaryService() {
+				return { getCharacteristic: async () => measurement };
+			}
+		};
+		const strap = Object.assign(new EventTarget(), { id: 'strap-1', name: 'HR strap', gatt });
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: {
+				getDevices: async () => [strap],
+				requestDevice: async () => {
+					calls.picker++;
+					throw new DOMException('No picker expected.', 'NotFoundError');
+				}
+			}
+		});
+	});
+	await page.goto('/settings');
+	await expect(page.getByRole('button', { name: 'Connect a device' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('devices.saved', 'readwrite');
+			tx.objectStore('devices.saved').put({
+				id: 'strap-1',
+				name: 'HR strap',
+				kind: 'hr',
+				protocols: ['hrs'],
+				protocol: 'hrs',
+				lastConnectedAt: 1
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.goto('/player');
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { bluetoothCalls: { connects: number } }).bluetoothCalls.connects
+			)
+		)
+		.toBe(1);
+	expect(
+		await page.evaluate(
+			() => (window as unknown as { bluetoothCalls: { picker: number } }).bluetoothCalls.picker
+		)
+	).toBe(0);
+	await expect(page.getByText(/Could not reconnect/)).toHaveCount(0);
 });

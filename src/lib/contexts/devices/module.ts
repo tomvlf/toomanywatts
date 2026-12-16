@@ -8,6 +8,7 @@ import { SimulatedTrainerGateway } from './domain/simulator';
 import { connectionBoard } from './domain/services/connection-board';
 import { ScanDevices } from './application/use-cases/ScanDevices';
 import { ConnectDevice } from './application/use-cases/ConnectDevice';
+import { ReconnectSavedDevices } from './application/use-cases/ReconnectSavedDevices';
 import { ConnectAnyDevice } from './application/use-cases/ConnectAnyDevice';
 import { DisconnectDevice } from './application/use-cases/DisconnectDevice';
 import { SetTrainerMode } from './application/use-cases/SetTrainerMode';
@@ -54,6 +55,8 @@ export function devices({
 		connect: ConnectDevice(deps),
 		/** One picker for every supported device; the detected protocol connects it. */
 		connectAny: ConnectAnyDevice({ ...deps, detector: bluetooth?.detector }),
+		/** On Start: reopen remembered devices the browser still permits, without a picker. */
+		reconnectSaved: ReconnectSavedDevices(deps),
 		disconnect: DisconnectDevice(deps),
 		setMode: SetTrainerMode(deps),
 		forget: ForgetDevice(deps),
