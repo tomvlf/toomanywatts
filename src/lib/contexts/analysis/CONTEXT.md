@@ -241,6 +241,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
+- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks
+  once and rebuilds, per GPS sport, the cells at every resolution and the line index
+  whose input changed. It runs after the analysis queue finishes new work with nothing
+  left (imports, saved rides), once at startup when the line cache is empty, and never
+  during a ride. The page reads through ShowHeatmap and ShowHeatmapLines: the newest
+  cached entry by key, without reading or hashing a track; only an empty cache builds
+  on the spot.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in
@@ -291,7 +298,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmap GetHeatmapLines RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
+  RateSessionEffort GetHeatmap GetHeatmapLines ShowHeatmap ShowHeatmapLines RefreshHeatmaps RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort

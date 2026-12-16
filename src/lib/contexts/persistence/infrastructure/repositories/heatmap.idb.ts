@@ -28,6 +28,18 @@ export function heatmapRepository(): HeatmapRepository {
 				return storageError('Reading the cached heatmap', error);
 			}
 		},
+		/** The live entry of one selection by key prefix, without knowing its input hash. */
+		async latest(selection: HeatmapSelection) {
+			try {
+				const prefix = `${slot(selection)}:`;
+				const [row] = await withTrainingDB((db) =>
+					db.getAll('analysis.heatmap', IDBKeyRange.bound(prefix, `${prefix}\uffff`), 1)
+				);
+				return ok(row ?? null);
+			} catch (error) {
+				return storageError('Reading the cached heatmap', error);
+			}
+		},
 		/** Replace this selection's entry in one batched write; other selections stay. */
 		async save(entry: StoredHeatmap) {
 			try {
