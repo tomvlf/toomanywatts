@@ -97,7 +97,11 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByRole('heading', { name: 'Steepest windows' })).toBeVisible();
 	await expect(page.getByRole('table', { name: 'Steepest climb windows' })).toBeVisible();
 	await expect(page.locator('.profile canvas')).toBeVisible();
-	await expect(page.getByRole('img', { name: 'Map of the climb and surrounding tracks' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Map of the climb, its start and its top' })).toBeVisible();
+	await expect(page.locator('path.tmw-climb-detail-line')).toHaveCount(1);
+	await expect(page.locator('path.tmw-climb-start')).toHaveCount(1);
+	await expect(page.locator('path.tmw-climb-top')).toHaveCount(1);
+	await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(3);
 	await expect(page.getByText('Seen once — ride it again to build history.')).toBeVisible();
 
 	await seedClimbRides(page, [
@@ -126,7 +130,7 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	// covered separately against the production build.
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.locator('.profile canvas')).toBeVisible();
-	await expect(page.getByRole('img', { name: 'Map of the climb and surrounding tracks' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Map of the climb, its start and its top' })).toBeVisible();
 	await page.context().setOffline(false);
 });
 

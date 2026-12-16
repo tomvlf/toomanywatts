@@ -23,7 +23,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 3.1 | Year heatmap fits the width | – | open |
 | DB 3.2 | Persistent storage by default | – | open |
 | DB 3.3 | Calendar under Plan | – | done |
-| DB 3.4 | Climb map shows only the climb | – | open |
+| DB 3.4 | Climb map shows only the climb | – | done |
 | DB 3.5 | Climb page without the power diagram | – | open |
 | DB 3.5b | Remove the "random info" heading on the climb page | owner: which heading (Q4) | parked |
 | DB 3.6 | Climb pages follow the theme | – | open |

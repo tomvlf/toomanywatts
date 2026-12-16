@@ -53,13 +53,6 @@ export type ClimbSummaryDto = Readonly<{
 	polyline: readonly LatLng[];
 }>;
 
-/** Surrounding saved track context for a climb detail map. */
-export type ClimbTrackContextDto = Readonly<{
-	id: ID;
-	startedAt: number;
-	polyline: readonly LatLng[];
-}>;
-
 /** Full read-only detail needed by the climb profile and map. */
 export type ClimbDetailDto = Readonly<{
 	climb: StoredClimb;
@@ -67,7 +60,6 @@ export type ClimbDetailDto = Readonly<{
 	timesClimbed: number;
 	bestTimeMs: number | null;
 	profile: TrackProfile | null;
-	surroundingTracks: readonly ClimbTrackContextDto[];
 }>;
 
 /** One ride over a climb, including an honest no-sensor profile for the overlay. */
@@ -253,15 +245,7 @@ export const getClimbs =
 		}
 	};
 
-/** Capped own-track polyline for detail context; it does not alter or store the full track. */
-function displayPolyline(track: Track): LatLng[] {
-	const points = flattenTrack(track).filter((point): point is NonNullable<typeof point> => point != null);
-	if (points.length <= 600) return [...points];
-	const step = Math.ceil(points.length / 600);
-	return points.filter((_, index) => index % step === 0 || index === points.length - 1);
-}
-
-/** Read one climb, its track profile bracket and every tracked context for its recurring rides. */
+/** Read one climb and its track profile bracket; the map draws the climb alone. */
 export const getClimb =
 	(deps: ClimbDetailDependencies) =>
 	async (id: ID): Promise<Result<ClimbDetailDto | null>> => {
@@ -274,24 +258,12 @@ export const getClimb =
 			]);
 			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
-			const contextIds = new Set<ID>([climb.trackId, ...members.map((row) => row.trackId)]);
-			const tracks = await Promise.all(
-				[...contextIds].slice(0, 20).map((trackId) => deps.tracks.get(trackId))
-			);
-			const surroundingTracks = tracks
-				.filter((item): item is Track => item != null)
-				.map((item) => ({
-					id: item.id,
-					startedAt: item.startedAt,
-					polyline: displayPolyline(item)
-				}));
 			return ok({
 				climb,
 				name: climbName(climb.trackId, climb, climbRows),
 				timesClimbed: members.length,
 				bestTimeMs: bestTime(members),
-				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null,
-				surroundingTracks
+				profile: track ? readTrackProfile(track, climbRows.filter((row) => row.trackId === track.id)) : null
 			});
 		} catch (error) {
 			return err(`Cannot read climb ${id}: ${String(error)}`);
