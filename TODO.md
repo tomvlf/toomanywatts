@@ -28,7 +28,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 3.5 | Climb page without the power diagram | – | done |
 | DB 3.5b | Remove the "random info" heading on the climb page | owner: which heading (Q4) | parked |
 | DB 3.6 | Climb pages follow the theme | – | done |
-| DB 4.1 | Coarser, banded climb profile | DB 3.6 | open |
+| DB 4.1 | Coarser, banded climb profile | DB 3.6 | done |
 | DB 4.2 | Diagnose low climb counts | owner: climbs and export (Q6) | parked |
 | DB 4.3 | Fix the low-count cause | DB 4.2 | parked |
 | DB 5.1 | Plan calendar read model | – | open |

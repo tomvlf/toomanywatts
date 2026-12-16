@@ -49,7 +49,12 @@ it('derives pace zones for a pace sport and leaves heart rate empty without a th
 
 it('has no zones before the first threshold and rejects an unknown sport', async () => {
 	const early = await readCurrentZones(repo, fixedClock(day('2025-12-01')))('ride');
-	expect(early.ok && early.value).toEqual({ sport: 'ride', heartRate: null, power: null, pace: null });
+	expect(early.ok && early.value).toEqual({
+		sport: 'ride',
+		heartRate: null,
+		power: null,
+		pace: null
+	});
 	expect((await read('curling')).ok).toBe(false);
 });
 

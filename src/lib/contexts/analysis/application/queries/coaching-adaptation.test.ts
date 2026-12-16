@@ -17,10 +17,12 @@ it('projects the saved worker summary for real rides without claiming complete h
 		loadMethod: 'none' as const,
 		measuredHighZone: { seconds: 1500, firstAt: start + 1000, lastAt: start + 1_500_000 }
 	};
-	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository([
-		{ id: 'measured', sport: 'ride', recordedAt: start, performance },
-		{ id: 'simulated', sport: 'ride', recordedAt: start, performance, simulated: true }
-	]));
+	const query = readCoachingAdaptationEvidence(
+		new MemoryRecordingRepository([
+			{ id: 'measured', sport: 'ride', recordedAt: start, performance },
+			{ id: 'simulated', sport: 'ride', recordedAt: start, performance, simulated: true }
+		])
+	);
 	expect(await query(start, end)).toMatchObject({
 		ok: true,
 		value: {
@@ -113,7 +115,10 @@ it('reports declared coverage and every wellness check-in inside the window', as
 		since,
 		declaredAt: since
 	});
-	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository(), { wellness, coverage });
+	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository(), {
+		wellness,
+		coverage
+	});
 	expect(await query(start, end)).toEqual(
 		ok({
 			recordings: [],

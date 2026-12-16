@@ -36,7 +36,12 @@ export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-rev
 export type { TrainingZone } from '../domain/zones';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';
-export type { ProfileRun, TrackProfile } from './queries/track-profile';
+export type {
+	ClimbBandProfile,
+	GradeBand,
+	ProfileRun,
+	TrackProfile
+} from './queries/track-profile';
 export type {
 	ClimbAttemptDto,
 	ClimbDetailDto,
