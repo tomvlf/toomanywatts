@@ -556,3 +556,9 @@ These answer the open items in section 5. Implementers follow them.
    capped at 190 bpm.
    **ERG.** A new target applies as an immediate step on the next sample.
 7. **Bluetooth SIG licence notice.** The owner confirms the project's standing.
+8. **Simulated resistance** (owner decision, overrides 4.5 item 5 for this one command). The
+   simulated trainer accepts a resistance level from 0 to 100 % and answers success. Its simulated
+   power is then the scripted rider power times (0.6 + 0.008 × level): level 50 % gives the
+   scripted power, 0 % gives 60 % of it, 100 % gives 140 %. The power stays flagged simulated.
+9. **Rider mass for simulated speed.** The app passes the athlete's latest weight plus a stated
+   9 kg bike. Without a weight, simulated speed is null and shows `--`.
