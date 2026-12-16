@@ -95,6 +95,15 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByLabel('Climb summary')).toContainText(/FIETS\s*1\.8/);
 	await expect(page.getByLabel('Climb summary')).toContainText(/Category\s*Cat 3/);
 	await expect(page.getByRole('heading', { name: 'Steepest windows' })).toBeVisible();
+	// The detail follows the chosen scheme instead of a fixed dark panel.
+	const savedScheme = await page.evaluate(() => document.documentElement.dataset.colorScheme ?? '');
+	const titleColor = (scheme: string) =>
+		page.evaluate((name) => {
+			document.documentElement.dataset.colorScheme = name;
+			return getComputedStyle(document.querySelector('h1')!).color;
+		}, scheme);
+	expect(await titleColor('paper')).not.toBe(await titleColor('slate'));
+	await titleColor(savedScheme);
 	await expect(page.getByRole('table', { name: 'Steepest climb windows' })).toBeVisible();
 	await expect(page.locator('.profile canvas')).toBeVisible();
 	await expect(page.getByRole('img', { name: 'Map of the climb, its start and its top' })).toBeVisible();

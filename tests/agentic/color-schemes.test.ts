@@ -94,6 +94,11 @@ const pairs: [string, string, number][] = [
 		'--color-surface',
 		MARK
 	]),
+	...[1, 2, 3, 4, 5, 6].flatMap((n): [string, string, number][] => [
+		[`--color-grade-${n}`, '--color-bg', MARK],
+		[`--color-grade-${n}`, '--color-surface', MARK]
+	]),
+	['--color-chart-ink', '--color-bg', TEXT],
 	['--color-heat-ink-low', '--color-heat-0', TEXT],
 	['--color-heat-ink-mid', '--color-heat-1', TEXT],
 	...[2, 3, 4].map((n): [string, string, number] => [
@@ -109,8 +114,6 @@ const pairs: [string, string, number][] = [
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--color-brand-text', '--color-brand-bg', TEXT],
 	['--color-brand-on-accent', '--color-brand-accent', TEXT],
-	['--color-hero-text', '--color-hero-bg', TEXT],
-	['--color-hero-muted', '--color-hero-bg', TEXT],
 	['--color-ride-text', '--color-ride-bg', TEXT],
 	['--color-ride-muted', '--color-ride-bg', TEXT],
 	['--color-ride-bg', '--color-ride-accent', TEXT]

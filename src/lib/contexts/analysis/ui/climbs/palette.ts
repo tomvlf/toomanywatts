@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { StoredClimb } from '../../application/dto';
 
-/** Grade colour classes, ported from gpx-climb-analyzer's palette. */
+/**
+ * Grade colour classes after gpx-climb-analyzer's palette. Each scheme sets the colours
+ * (`--color-grade-N`); CSS uses `color`, Canvas resolves `token` through `cssColors`.
+ */
 export const GRADE_CLASSES = [
-	{ max: 3, color: '#3a3a3a', label: 'Under 3%' },
-	{ max: 6, color: '#2fbf3a', label: '3-6%' },
-	{ max: 9, color: '#ffd21a', label: '6-9%' },
-	{ max: 12, color: '#ff8a12', label: '9-12%' },
-	{ max: 16, color: '#ff2a2a', label: '12-16%' },
-	{ max: Infinity, color: '#b5002a', label: '16% or more' }
+	{ max: 3, token: '--color-grade-1', color: 'var(--color-grade-1)', label: 'Under 3%' },
+	{ max: 6, token: '--color-grade-2', color: 'var(--color-grade-2)', label: '3-6%' },
+	{ max: 9, token: '--color-grade-3', color: 'var(--color-grade-3)', label: '6-9%' },
+	{ max: 12, token: '--color-grade-4', color: 'var(--color-grade-4)', label: '9-12%' },
+	{ max: 16, token: '--color-grade-5', color: 'var(--color-grade-5)', label: '12-16%' },
+	{ max: Infinity, token: '--color-grade-6', color: 'var(--color-grade-6)', label: '16% or more' }
 ] as const;
 
 /** Colour of a grade in percent: the first class whose maximum the grade stays below. */

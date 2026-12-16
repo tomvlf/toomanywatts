@@ -3,8 +3,8 @@
  * Color schemes. Each block overrides base.css tokens for one palette, selected by
  * data-color-scheme on the root (the whole app) or on any element (Settings previews).
  * "brand" is the base.css palette itself. Every pair that carries text or a control is
- * checked for WCAG AA in tests/agentic/color-schemes.test.ts. Hero, ride and home-banner
- * panels are fixed dark surfaces in every scheme and are not overridden here.
+ * checked for WCAG AA in tests/agentic/color-schemes.test.ts. Ride and home-banner panels
+ * are fixed dark surfaces in every scheme and are not overridden here.
  */
 
 /* Dark schemes share status, chart and heat colors tuned for dark surfaces. */
@@ -46,6 +46,12 @@
 	--color-highlight: #6fb0ff;
 	--color-highlight-soft: rgb(111 176 255 / 0.35);
 	--color-sidebar-focus: #ffb366;
+	--color-grade-1: #9c9c9c;
+	--color-grade-2: #2fbf3a;
+	--color-grade-3: #ffd21a;
+	--color-grade-4: #ff8a12;
+	--color-grade-5: #ff5c5c;
+	--color-grade-6: #ff8fb0;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */

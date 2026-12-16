@@ -8,39 +8,41 @@
 
 	/**
 	 * Dependency-free canvas elevation profile. The 600-point DTO is already capped,
-	 * so redraw work stays small on low-power phones. Grade bands fill and stroke in
-	 * the climb palette; bracket overlays remain DOM labels while the canvas owns data.
+	 * so redraw work stays small on low-power phones. Grade bands fill and stroke in the
+	 * scheme's grade tokens and redraw on a scheme change; bracket overlays remain DOM
+	 * labels while the canvas owns data.
 	 */
 	let {
 		profile,
 		selectedId = null,
 		label = 'Elevation profile',
-		height = 300,
-		theme = 'light'
+		height = 300
 	}: {
 		profile: TrackProfile;
 		selectedId?: string | null;
 		label?: string;
 		height?: number;
-		theme?: 'light' | 'dark';
 	} = $props();
 
 	let canvas: HTMLCanvasElement;
-	/** The dark variant sits on the fixed dark hero panel; the light one on the page surface. */
-	let dark: Record<'ink' | 'grid' | 'cursor', string> | undefined;
-	let light: typeof dark;
+	/** Chart ink and grade colours of the active scheme, read once per scheme change. */
+	let colors: Record<'ink' | 'grid' | 'cursor', string> | undefined;
+	let grades: string[] = [];
 	const readPalette = () => {
 		const root = document.documentElement;
-		light = cssColors(root, {
+		colors = cssColors(root, {
 			ink: '--color-chart-ink',
 			grid: '--color-border',
 			cursor: '--color-text'
 		});
-		dark = cssColors(root, {
-			ink: '--color-hero-ink',
-			grid: '--color-hero-grid',
-			cursor: '--color-hero-strong'
-		});
+		const resolved = cssColors(
+			root,
+			Object.fromEntries(GRADE_CLASSES.map((band, index) => [index, band.token])) as Record<
+				string,
+				`--${string}`
+			>
+		);
+		grades = GRADE_CLASSES.map((_, index) => resolved[index]!);
 	};
 	let hover = $state('');
 	let hoverIndex = $state(0);
@@ -109,7 +111,6 @@
 		const y = (elevationM: number) =>
 			top + ((maxElevation - elevationM) / elevationSpan) * plotHeight;
 
-		const colors = theme === 'dark' ? dark : light;
 		if (!colors) return;
 		const { ink, grid } = colors;
 		context.font = '12px system-ui, sans-serif';
@@ -146,8 +147,8 @@
 					run.distM[i] > run.distM[i - 1]
 						? ((run.ele[i] - run.ele[i - 1]) / (run.distM[i] - run.distM[i - 1])) * 100
 						: 0;
-				const band =
-					GRADE_CLASSES.find((entry) => Math.abs(grade) < entry.max) ?? GRADE_CLASSES.at(-1)!;
+				const bandIndex = GRADE_CLASSES.findIndex((entry) => Math.abs(grade) < entry.max);
+				const bandColor = grades[bandIndex < 0 ? GRADE_CLASSES.length - 1 : bandIndex]!;
 				context.beginPath();
 				context.moveTo(x0, y0);
 				context.lineTo(x1, y1);
@@ -155,14 +156,14 @@
 				context.lineTo(x0, top + plotHeight);
 				context.closePath();
 				context.globalAlpha = 0.72;
-				context.fillStyle = band.color;
+				context.fillStyle = bandColor;
 				context.fill();
 				context.globalAlpha = 1;
 				context.beginPath();
 				context.moveTo(x0, y0);
 				context.lineTo(x1, y1);
 				context.lineTo(x1, top + plotHeight);
-				context.strokeStyle = band.color;
+				context.strokeStyle = bandColor;
 				context.lineWidth = 2;
 				context.stroke();
 			}
@@ -241,7 +242,6 @@
 	$effect(() => {
 		void profile;
 		void height;
-		void theme;
 		draw();
 	});
 </script>

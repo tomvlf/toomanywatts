@@ -18,8 +18,8 @@ Scope and precedence:
   base.css and give it a value in every scheme block that needs one. Canvas and Leaflet read tokens
   through `cssColors` and redraw on `onColorSchemeChange` ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)).
   `tests/agentic/color-tokens.test.ts` rejects literals and `tests/agentic/color-schemes.test.ts`
-  checks AA contrast in every scheme. The hero, home banner and ride cockpit are fixed dark panels in
-  every scheme.
+  checks AA contrast in every scheme. The home banner and ride cockpit are fixed dark panels in every
+  scheme; climb pages follow the chosen scheme.
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 
