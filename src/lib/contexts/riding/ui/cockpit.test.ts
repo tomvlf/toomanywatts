@@ -74,3 +74,53 @@ describe('stepKey', () => {
 		expect(key('+', { target: { tagName: 'BUTTON' } })).toBe(1);
 	});
 });
+
+describe('ride totals', () => {
+	it('adds energy and distance from measured values over ride seconds only', async () => {
+		const { accumulate, NO_TOTALS, kilojoules, kilometres } = await import('./cockpit');
+		let totals = accumulate(NO_TOTALS, { seconds: 1, paused: false, power: 200, speedMps: 10 });
+		totals = accumulate(totals, { seconds: 2, paused: false, power: 300, speedMps: null });
+		totals = accumulate(totals, { seconds: 3, paused: true, power: 900, speedMps: 50 });
+		totals = accumulate(totals, { seconds: 60, paused: false, power: 900, speedMps: 50 });
+		expect(totals).toEqual({ seconds: 60, energyJ: 500, distanceM: 10 });
+		expect([kilojoules(totals.energyJ), kilometres(totals.distanceM)]).toEqual(['1 kJ', '0.01 km']);
+	});
+	it('keeps energy unknown without a power reading', async () => {
+		const { accumulate, NO_TOTALS, kilojoules } = await import('./cockpit');
+		const totals = accumulate(NO_TOTALS, { seconds: 1, paused: false, power: null });
+		expect(totals.energyJ).toBeNull();
+		expect(kilojoules(totals.energyJ)).toBe('--');
+	});
+});
+
+describe('gap and zone', () => {
+	it('places power under, on or over a watt target on a ±30 W window', async () => {
+		const { powerGap } = await import('./cockpit');
+		expect(powerGap(200, 200)).toEqual({ state: 'on', position: 0, label: '0 W' });
+		expect(powerGap(209, 200)?.state).toBe('on');
+		expect(powerGap(185, 200)).toEqual({ state: 'under', position: -0.5, label: '-15 W' });
+		expect(powerGap(260, 200)).toEqual({ state: 'over', position: 1, label: '+60 W' });
+		expect(powerGap(null, 200)).toBeNull();
+		expect(powerGap(200, null)).toBeNull();
+	});
+	it('compares running speed with a target pace in percent', async () => {
+		const { paceGap } = await import('./cockpit');
+		// 300 s/km is 3.333 m/s; 3.5 m/s is 5% faster.
+		expect(paceGap(3.5, 300)).toEqual({ state: 'over', position: 0.5, label: '+5%' });
+		expect(paceGap(null, 300)).toBeNull();
+	});
+	it('names the zone of live power against FTP', async () => {
+		const { powerZoneLabel, zoneOfPercent } = await import('./cockpit');
+		expect(powerZoneLabel(200, 250)).toBe('Z3 Tempo');
+		expect(powerZoneLabel(100, 250)).toBe('Z1 Recovery');
+		expect(powerZoneLabel(350, 250)).toBe('Z6 Anaerobic');
+		expect(powerZoneLabel(400, 250)).toBe('Z7 Neuromuscular');
+		expect(powerZoneLabel(200, null)).toBeNull();
+		expect([
+			zoneOfPercent(55),
+			zoneOfPercent(120),
+			zoneOfPercent(151),
+			zoneOfPercent(null)
+		]).toEqual([2, 5, 7, null]);
+	});
+});

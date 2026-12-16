@@ -113,10 +113,7 @@ const pairs: [string, string, number][] = [
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--color-brand-text', '--color-brand-bg', TEXT],
-	['--color-brand-on-accent', '--color-brand-accent', TEXT],
-	['--color-ride-text', '--color-ride-bg', TEXT],
-	['--color-ride-muted', '--color-ride-bg', TEXT],
-	['--color-ride-bg', '--color-ride-accent', TEXT]
+	['--color-brand-on-accent', '--color-brand-accent', TEXT]
 ];
 
 describe('color schemes', () => {

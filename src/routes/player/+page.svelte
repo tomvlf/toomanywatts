@@ -14,14 +14,23 @@
 	import { gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import {
+		accumulate,
 		elapsed,
+		kilojoules,
+		kilometres,
+		NO_TOTALS,
+		powerZoneLabel,
+		speedLabel,
 		stepKey,
 		stepSize,
 		stepTarget,
+		type RideTotals,
 		type StepDirection
 	} from '$lib/contexts/riding/ui/cockpit';
 	import type { Cockpit, InterruptedRide, LiveReading } from '$lib/activity';
 	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
+	import LivePower from '$lib/contexts/riding/ui/LivePower.svelte';
+	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import {
 		chooseCountdownBeep,
@@ -96,7 +105,18 @@
 	let target = $state<number>();
 	// Only the latest snapshot is reactive. The recorder keeps the growing sample and GPS buffers.
 	let live = $state.raw<LiveReading>({ seconds: 0, paused: false, fixes: 0 });
+	// Energy and distance from measured power and speed only; `--` until measured.
+	let totals = $state.raw<RideTotals>(NO_TOTALS);
+	// The FTP the session started with, for the zone pill; null without one.
+	let ftpUsed = $state<number | null>(null);
 	let active = $state.raw<Cockpit>();
+	// Focus view by default during a session; "App" shows the app navigation again.
+	let showApp = $state(false);
+	let showDevices = $state(false);
+	$effect(() => {
+		setRideFocus(!!active && !showApp);
+	});
+	onDestroy(() => setRideFocus(false));
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	let busy = $state(false),
 		stopped = $state(false),
@@ -317,6 +337,7 @@
 			error = pace ? 'Enter a positive pace as m:ss.' : 'Enter a positive FTP in watts.';
 			return;
 		}
+		ftpUsed = threshold && !pace ? value : null;
 		busy = true;
 		try {
 			const plannedSession = link;
@@ -355,6 +376,12 @@
 				},
 				(next) => {
 					live = next;
+					totals = accumulate(totals, {
+						seconds: next.seconds,
+						paused: next.paused,
+						power: next.sample?.power,
+						speedMps: next.sample?.speedMps
+					});
 				},
 				(message) => (error = message),
 				// A refused location ends the ride unsaved; the start form shows why and what works.
@@ -464,6 +491,8 @@
 		confirmDiscard = false;
 		error = status = '';
 		live = { seconds: 0, paused: false, fixes: 0 };
+		totals = NO_TOTALS;
+		showApp = showDevices = false;
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -511,7 +540,8 @@
 {#if selected.ok}
 	{@const descriptor = selected.value}
 	{@const pace = descriptor.unit === 'pace'}
-	<h1>{descriptor.label} cockpit</h1>
+	<!-- During a session the cockpit fills the screen; the heading stays for screen readers. -->
+	<h1 class:visually-hidden={!!active}>{descriptor.label} cockpit</h1>
 	{#if checkingPlan}
 		<p role="status">Checking your planned session...</p>
 	{:else if planError}
@@ -566,8 +596,8 @@
 				{:else}
 					<ConnectAnyButton {pace} />
 					<p>
-						Connected devices also show in <a href={resolve('/settings')}>Settings</a>, where you can
-						choose a type by hand.
+						Connected devices also show in <a href={resolve('/settings')}>Settings</a>, where you
+						can choose a type by hand.
 					</p>
 				{/if}
 				<h2>Optional load thresholds</h2>
@@ -615,28 +645,99 @@
 		</form>
 	{:else}
 		<section class="ride" aria-label="Live ride">
-			<div class="ride-state">
+			<div class="ride-top">
 				<!-- Announce state changes only; the clock below is not a live region. -->
 				<p role="status">
 					{stopped ? 'Stopped' : gpsHeld ? 'GPS paused' : live.paused ? 'Auto-paused' : 'Recording'}
 				</p>
 				{#if simulate}<p class="tag">Simulated readings</p>{/if}
 				<p class="tag">Stored on this device only</p>
+				<div class="top-actions">
+					<button
+						class="secondary"
+						aria-pressed={showApp}
+						onclick={() => (showApp = !showApp)}
+						title={showApp ? 'Hide the app navigation' : 'Show the app navigation'}
+					>
+						{showApp ? 'Focus' : 'App'}
+					</button>
+					{#if !simulate}
+						<button
+							class="secondary"
+							aria-expanded={showDevices}
+							aria-controls="cockpit-devices"
+							onclick={() => (showDevices = !showDevices)}
+						>
+							Devices
+						</button>
+					{/if}
+				</div>
 			</div>
-			<dl class="ride-stats" class:compact={!!workout}>
-				<div class="hero">
+			{#if showDevices && !simulate}
+				<div class="devices" id="cockpit-devices">
+					<ConnectAnyButton {pace} />
+					<p class="hint">A device that drops out reconnects by itself; add another one here.</p>
+				</div>
+			{/if}
+			{#if workoutNotice}<p class="hint">{workoutNotice}</p>{/if}
+			{#if workout && snapshot && !stopped}
+				<WorkoutPanel
+					controller={workout}
+					{snapshot}
+					{steps}
+					power={live.sample?.power ?? null}
+					speedMps={live.sample?.speedMps ?? null}
+					ftp={ftpUsed}
+					unit={descriptor.unit === 'pace' ? 'pace' : 'watts'}
+					{audio}
+					onerg={(on) => {
+						if (on) status = '';
+						else manualResistance();
+					}}
+				>
+					{#snippet finish()}
+						<button class="finish" disabled={busy || !live.seconds} onclick={save}>
+							Finish and save
+						</button>
+					{/snippet}
+				</WorkoutPanel>
+			{:else}
+				<LivePower
+					label={pace ? 'Pace' : 'Power'}
+					value={pace
+						? formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null)
+						: reading(live.sample?.power ?? null, 'W')}
+					waiting={stopped
+						? null
+						: pace
+							? live.sample?.speedMps == null
+								? 'Waiting for speed'
+								: null
+							: live.sample?.power == null
+								? 'Waiting for power'
+								: null}
+					zone={pace ? null : powerZoneLabel(live.sample?.power, ftpUsed)}
+				/>
+			{/if}
+			<dl class="ride-stats">
+				<div>
 					<dt>Elapsed</dt>
 					<dd>{elapsed(live.seconds)}</dd>
 				</div>
-				<div class="hero accent">
-					{#if pace}
-						<dt>Pace</dt>
-						<dd>{formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null)}</dd>
-					{:else}
-						<dt>Power</dt>
-						<dd>{reading(live.sample?.power ?? null, 'W')}</dd>
-					{/if}
+				<div>
+					<dt>Distance</dt>
+					<dd>{kilometres(totals.distanceM)}</dd>
 				</div>
+				<div>
+					<dt>Speed</dt>
+					<dd>{speedLabel(live.sample?.speedMps)}</dd>
+				</div>
+				{#if !pace}
+					<div>
+						<dt>Energy</dt>
+						<dd>{kilojoules(totals.energyJ)}</dd>
+					</div>
+				{/if}
 				<div>
 					<dt>Cadence</dt>
 					<dd>{reading(live.sample?.cadence ?? null, pace ? 'spm' : 'rpm')}</dd>
@@ -658,21 +759,6 @@
 					<button class="secondary" disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
 				</div>
 				<MapPane path={mapPath} {position} {tiles} label="Live map of the recording" />
-			{/if}
-			{#if workoutNotice}<p class="hint">{workoutNotice}</p>{/if}
-			{#if workout && snapshot && !stopped}
-				<WorkoutPanel
-					controller={workout}
-					{snapshot}
-					{steps}
-					power={live.sample?.power ?? null}
-					unit={descriptor.unit === 'pace' ? 'pace' : 'watts'}
-					{audio}
-					onerg={(on) => {
-						if (on) status = '';
-						else manualResistance();
-					}}
-				/>
 			{/if}
 			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped && manual}
 				<div class="training-fields">
@@ -738,13 +824,16 @@
 						</button>
 					</div>
 				{:else}
-					<button
-						class="finish"
-						disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
-						onclick={save}
-					>
-						{stopped ? 'Retry save' : 'Finish and save'}
-					</button>
+					<!-- With a workout running, Finish sits in its control bar. -->
+					{#if !(workout && snapshot && !stopped)}
+						<button
+							class="finish"
+							disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
+							onclick={save}
+						>
+							{stopped ? 'Retry save' : 'Finish and save'}
+						</button>
+					{/if}
 					<button class="secondary" disabled={busy} onclick={() => (confirmDiscard = true)}>
 						Discard session
 					</button>
@@ -780,17 +869,14 @@
 		min-height: 1.5rem;
 		min-width: 1.5rem;
 	}
-	/* Workout-time theme (DESIGN.md rule 4): dark-first, AA in sun and in a dark room. */
+	/* Workout-time screen (DESIGN.md rule 4): the chosen scheme's colours, AA in every scheme. */
 	.ride {
-		color-scheme: dark;
-		background: var(--color-ride-bg);
-		color: var(--color-ride-text);
+		background: var(--color-surface);
+		color: var(--color-text);
+		border: 1px solid var(--color-control-border);
 		border-radius: 0.75rem;
-		padding: clamp(1rem, 4vw, 1.75rem);
-		margin-block: 1rem;
-	}
-	.ride :global(:focus-visible) {
-		outline-color: var(--color-ride-focus);
+		padding: clamp(0.75rem, 3vw, 1.5rem);
+		margin-block: 0.5rem 1rem;
 	}
 	.ride button,
 	.ride select,
@@ -800,8 +886,8 @@
 		font-size: 1.125rem;
 	}
 	.ride button {
-		background: var(--color-ride-accent);
-		color: var(--color-ride-bg);
+		background: var(--action);
+		color: var(--color-on-action);
 	}
 	.ride button:disabled {
 		opacity: 0.55;
@@ -809,60 +895,64 @@
 	}
 	.ride .secondary {
 		background: transparent;
-		color: var(--color-ride-accent-text);
-		border-color: var(--color-ride-accent);
+		color: var(--action);
+		border-color: var(--action);
 	}
 	.ride .danger {
-		background: var(--color-ride-danger);
+		background: transparent;
+		color: var(--color-danger);
+		border-color: var(--color-danger);
 	}
 	.ride select,
 	.ride input {
-		background: var(--color-ride-bg);
-		color: var(--color-ride-text);
-		border-color: var(--color-ride-border);
+		background: var(--color-surface);
+		color: var(--color-text);
+		border-color: var(--color-control-border);
 	}
-	.ride-state {
+	.ride-top {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.5rem 1rem;
+		margin-bottom: 0.5rem;
 	}
-	.ride-state p {
+	.ride-top p {
 		margin: 0;
 	}
-	.ride-state [role='status'] {
+	.ride-top [role='status'] {
 		font-size: 1.25rem;
 		font-weight: 750;
+	}
+	.top-actions {
+		display: flex;
+		gap: 0.5rem;
+		margin-left: auto;
+	}
+	.devices {
+		margin-bottom: 0.75rem;
+		padding: 0.75rem 0;
+		border-block: 1px solid var(--color-control-border);
 	}
 	.tag,
 	.hint,
 	.ride dt {
-		color: var(--color-ride-muted);
+		color: var(--color-muted);
 	}
 	.ride-stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-		gap: 1rem 1.5rem;
-		margin: 1rem 0;
-		padding: 1rem 0;
-		border-block: 1px solid var(--color-ride-border);
+		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+		gap: 0.75rem 1.25rem;
+		margin: 0.75rem 0;
+		padding: 0.75rem 0;
+		border-block: 1px solid var(--color-control-border);
 		font-variant-numeric: tabular-nums;
 	}
 	.ride-stats dd {
 		margin: 0;
-		font-size: clamp(1.5rem, 5vw, 2rem);
+		font-size: clamp(1.35rem, 4.5vw, 1.75rem);
 		font-weight: 750;
 		line-height: 1.2;
-	}
-	.ride-stats .hero {
-		grid-column: span 2;
-	}
-	.ride-stats .hero dd {
-		font-size: clamp(2.75rem, 11vw, 4.5rem);
-		letter-spacing: -0.03em;
-	}
-	.ride-stats .accent dd {
-		color: var(--color-ride-accent);
+		white-space: nowrap;
 	}
 	.stepper,
 	.ride-actions,
@@ -876,38 +966,23 @@
 		flex: 1 1 8rem;
 		font-size: 1.35rem;
 	}
-	.ride-actions .finish {
+	.ride .finish {
 		flex: 1 1 100%;
 		min-height: 3.75rem;
 		font-size: 1.3rem;
+		font-weight: 750;
 	}
 	.confirm p {
 		flex: 1 1 100%;
 		margin: 0;
 		font-weight: 700;
 	}
-	/* With a workout running its panel carries the big numbers; keep these to one row. */
-	.ride-stats.compact {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 0.5rem;
-		margin: 0.5rem 0;
-		padding: 0.5rem 0;
-	}
-	.ride-stats.compact .hero {
-		grid-column: auto;
-	}
-	.ride-stats.compact dd,
-	.ride-stats.compact .hero dd {
-		font-size: 1.25rem;
-		letter-spacing: 0;
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 		white-space: nowrap;
-	}
-	.ride-stats.compact dt {
-		font-size: 1rem;
-	}
-	@media (max-width: 30rem) {
-		.ride-stats:not(.compact) .hero {
-			grid-column: 1 / -1;
-		}
 	}
 </style>

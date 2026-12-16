@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatPace, reading } from '$lib/shared-kernel/units';
+import { zoneOfPercent } from './cockpit';
 import type { RunStep, RunView } from '../application/use-cases/RunWorkout';
 
 export type WorkoutAction = 'pause' | 'skip' | 'back' | 'extend' | 'harder' | 'easier' | 'erg';
@@ -117,4 +118,27 @@ export function profilePosition(steps: readonly RunStep[], index: number, inStep
 	const before = steps.slice(0, index).reduce((sum, step) => sum + step.seconds, 0);
 	const here = Math.min(Math.max(0, inStep), steps[index]?.seconds ?? 0);
 	return Math.min(1, (before + here) / total);
+}
+
+/**
+ * The zone that colours each step on the profile, from its average % of threshold; a step
+ * prescribed only in watts, pace or heart rate has no zone and is drawn in a neutral colour.
+ */
+export function stepZones(steps: readonly RunStep[], unit: 'watts' | 'pace'): (number | null)[] {
+	return steps.map((step) =>
+		step.from.percent === null || step.to.percent === null
+			? null
+			: zoneOfPercent((step.from.percent + step.to.percent) / 2, unit)
+	);
+}
+
+/** Time-axis ticks for the profile: whole minutes, at most five labels, start and end included. */
+export function profileTicks(totalSeconds: number): { at: number; label: string }[] {
+	if (!(totalSeconds > 0)) return [];
+	const minutes = totalSeconds / 60;
+	const every = [1, 2, 5, 10, 15, 20, 30, 60].find((step) => minutes / step <= 4) ?? 60;
+	const ticks: { at: number; label: string }[] = [];
+	for (let minute = 0; minute * 60 < totalSeconds; minute += every)
+		ticks.push({ at: (minute * 60) / totalSeconds, label: `${minute}′` });
+	return ticks;
 }

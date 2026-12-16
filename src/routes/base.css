@@ -98,15 +98,6 @@
 	--color-actual-line: #8a4d00;
 	--color-highlight: #328aff;
 	--color-highlight-soft: rgb(50 138 255 / 0.35);
-	/* Ride cockpit (DESIGN.md rule 4): dark in every scheme, AA in sun and in a dark room. */
-	--color-ride-bg: #0e1726;
-	--color-ride-text: #eef3fa;
-	--color-ride-muted: #b6c3d6;
-	--color-ride-border: #5d7190;
-	--color-ride-accent: #8cbcff;
-	--color-ride-accent-text: #cfe0ff;
-	--color-ride-danger: #ffb4a8;
-	--color-ride-focus: #ffb366;
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {
@@ -241,6 +232,14 @@ button {
 main.wrap:focus {
 	outline: none;
 }
+/* Ride focus (DESIGN.md rule 4): during a session the cockpit fills the screen, no app nav. */
+:root[data-ride-focus] body {
+	padding-left: 0;
+}
+:root[data-ride-focus] main.wrap {
+	width: min(96%, 1100px);
+	padding: 0.5rem 0 1rem;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
 	html {
@@ -248,6 +247,9 @@ main.wrap:focus {
 	}
 	main.wrap {
 		padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+	}
+	:root[data-ride-focus] main.wrap {
+		padding-bottom: env(safe-area-inset-bottom);
 	}
 }
 

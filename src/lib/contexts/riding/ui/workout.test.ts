@@ -136,3 +136,32 @@ describe('profile strip', () => {
 		expect(profilePosition([], 0, 0)).toBe(0);
 	});
 });
+
+describe('profile zones and time axis', () => {
+	const none = { watts: null, percent: null, pace: null, hr: null };
+	const step = (from: number | null, to = from, watts: number | null = null) => ({
+		seconds: 60,
+		phase: 'main' as const,
+		from: { ...none, percent: from, watts },
+		to: { ...none, percent: to, watts },
+		cadence: null
+	});
+
+	it('colours steps by the zone of their average % FTP, and leaves watt-only steps neutral', async () => {
+		const { stepZones } = await import('./workout');
+		expect(stepZones([step(50), step(50, 100), step(95), step(null, null, 250)], 'watts')).toEqual([
+			1,
+			2,
+			4,
+			null
+		]);
+	});
+
+	it('labels whole minutes, at most five ticks', async () => {
+		const { profileTicks } = await import('./workout');
+		expect(profileTicks(0)).toEqual([]);
+		expect(profileTicks(240).map((tick) => tick.label)).toEqual(['0′', '1′', '2′', '3′']);
+		expect(profileTicks(3600).map((tick) => tick.label)).toEqual(['0′', '15′', '30′', '45′']);
+		expect(profileTicks(3600)[2].at).toBe(0.5);
+	});
+});
