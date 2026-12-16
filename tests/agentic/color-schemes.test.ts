@@ -98,6 +98,8 @@ const pairs: [string, string, number][] = [
 		[`--color-grade-${n}`, '--color-bg', MARK],
 		[`--color-grade-${n}`, '--color-surface', MARK]
 	]),
+	['--color-route-heat-high', '--color-bg', MARK],
+	['--color-route-heat-high', '--color-surface', MARK],
 	['--color-chart-ink', '--color-bg', TEXT],
 	['--color-heat-ink-low', '--color-heat-0', TEXT],
 	['--color-heat-ink-mid', '--color-heat-1', TEXT],

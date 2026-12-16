@@ -2,7 +2,6 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
-import type { HeatCell, HeatmapResolution } from '../domain/terrain/heatmap';
 import type { HeatmapLineIndex } from '../domain/terrain/heatmap-lines';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
 export type {
@@ -11,8 +10,8 @@ export type {
 	HeatmapSelection,
 	StoredHeatmap
 } from '../domain/terrain/heatmap';
-/** Cell sizes and fix cap for the heatmap page; UI reads them here, not from the domain. */
-export { HEATMAP_RESOLUTIONS, MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
+/** The heatmap's fix cap; the UI reads it here, not from the domain. */
+export { MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';
@@ -63,26 +62,20 @@ export type {
 	WellnessCheckIn
 } from '../domain/model';
 
-/** One sport's heat cells at one resolution, ready for the map. */
-export type HeatmapCells = Readonly<{
-	sport: SportId;
-	resolution: HeatmapResolution;
-	cells: readonly HeatCell[];
-	/** Fixes counted into cells; a capped pass covers only the earliest fixes. */
-	totalPoints: number;
-	capped: boolean;
-	/** True when the cells came from the local cache without running the worker. */
-	cached: boolean;
-}>;
-
 /** One sport's line heatmap index for the tile renderer. */
 export type HeatmapLines = Readonly<{
 	sport: SportId;
 	index: HeatmapLineIndex;
+	/** Geographic box of every drawn line, to fit the map; null when nothing is drawn. */
+	bounds: Readonly<{ south: number; west: number; north: number; east: number }> | null;
 	/** True when the index came from the device-local cache without running the worker. */
 	cached: boolean;
 }>;
 export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/heatmap-lines';
+export type { HeatColours, HeatmapTileRenderer, Rgb } from '../domain/terrain/heatmap-tiles';
+export { HEAT_SATURATION_PASSES } from '../domain/terrain/heatmap-tiles';
+export { HEATMAP_TILE_SIZE } from '../domain/terrain/heatmap-lines';
+
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

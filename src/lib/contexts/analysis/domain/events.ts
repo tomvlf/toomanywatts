@@ -17,6 +17,8 @@ declare module '$lib/shared-kernel/events' {
 		FtpEstimated: { sport: SportId; changed: number; ftp: number | null; raised: boolean };
 		/** One background analysis job finished, succeeded or not. */
 		AnalysisProgress: { done: number; remaining: number };
+		/** The background refresh rebuilt the heatmap of these sports; an open page rereads. */
+		HeatmapRefreshed: { built: number };
 		/** The queue ran out of pending work, was paused, or stopped on a storage error. */
 		AnalysisQueueDrained: {
 			analyzed: number;

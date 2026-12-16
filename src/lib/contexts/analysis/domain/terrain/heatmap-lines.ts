@@ -361,3 +361,29 @@ export type StoredHeatmapLines = HeatmapLineIndex &
 export function heatmapLinesCacheId(sport: SportId, inputHash: string): string {
 	return `lines:v${HEATMAP_LINES_VERSION}:${sport}:${inputHash}`;
 }
+
+/** Geographic edges of everything an index draws, or null when it draws nothing. */
+export function lineIndexBounds(
+	index: Pick<HeatmapLineIndex, 'bands'>
+): { south: number; west: number; north: number; east: number } | null {
+	const band = index.bands[0];
+	if (!band) return null;
+	const cells = 2 ** band.bucketZoom;
+	let minX = Infinity;
+	let minY = Infinity;
+	let maxX = -Infinity;
+	let maxY = -Infinity;
+	for (const bucket of band.buckets) {
+		for (let i = 0; i < bucket.coords.length; i += 2) {
+			const x = (bucket.x + bucket.coords[i]) / cells;
+			const y = (bucket.y + bucket.coords[i + 1]) / cells;
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (y < minY) minY = y;
+			if (y > maxY) maxY = y;
+		}
+	}
+	if (minX === Infinity) return null;
+	const lat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+	return { south: lat(maxY), north: lat(minY), west: minX * 360 - 180, east: maxX * 360 - 180 };
+}
