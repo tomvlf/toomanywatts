@@ -3,14 +3,19 @@
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
 	import { reading } from '$lib/shared-kernel/units';
-	import type { ConnectionDto, ControlMode, Protocol, SavedDevice } from '../application/dto';
+	import {
+		retiredProtocolNotice,
+		type ConnectionDto,
+		type ControlMode,
+		type Protocol,
+		type SavedDevice
+	} from '../application/dto';
 	import ConnectionBadge from './ConnectionBadge.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
 
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
 		ftms: 'Smart trainer or treadmill (FTMS)',
-		wcps: 'Wahoo KICKR',
 		'fec-ble': 'Tacx / FE-C over Bluetooth',
 		'ant-fec': 'ANT+ USB dongle',
 		hrs: 'Heart rate strap',
@@ -176,8 +181,10 @@
 		<h3>Known devices</h3>
 		<ul>
 			{#each saved as device (device.id)}
+				{@const retired = retiredProtocolNotice(device.protocol)}
 				<li>
-					{device.name} <small>{names[device.protocol]}</small>
+					{device.name} <small>{names[device.protocol] ?? 'Unsupported type'}</small>
+					{#if retired}<p class="help">{retired}</p>{/if}
 					<button onclick={() => forget(device.id)}>Forget</button>
 				</li>
 			{/each}

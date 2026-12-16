@@ -7,7 +7,6 @@ import type { Protocol } from '../application/dto';
  */
 const bluetooth: Partial<Record<Protocol, string>> = {
 	ftms: 'smart trainers and treadmills',
-	wcps: 'Wahoo trainers',
 	'fec-ble': 'Tacx and FE-C trainers',
 	hrs: 'heart rate straps',
 	cscs: 'speed and cadence sensors',
