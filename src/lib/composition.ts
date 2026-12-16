@@ -10,6 +10,7 @@ import type {
 	ClimbRepository,
 	SegmentRepository,
 	HeatmapRepository,
+	HeatmapLineRepository,
 	AnalysisJobRepository,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader
@@ -103,8 +104,12 @@ import {
 	GetHeatmap,
 	RebuildHeatmap
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
+import { GetHeatmapLines } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
-import { buildHeatmapInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
+import {
+	buildHeatmapInWorker,
+	buildHeatmapLinesInWorker
+} from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -182,6 +187,7 @@ export type TerrainRepositories = Readonly<{
 	climbs: ClimbRepository;
 	segments: SegmentRepository;
 	heatmap: HeatmapRepository;
+	heatmapLines: HeatmapLineRepository;
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
@@ -495,6 +501,13 @@ async function compose() {
 		clock: container.clock
 	});
 	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: getHeatmap });
+	// Line index for the tile heatmap: same tracks and hash, a device-local cache.
+	const getHeatmapLines = GetHeatmapLines({
+		readTracks: async () => trackRepository(recordStore('outdoor.tracks')).list(),
+		cache: terrain.heatmapLines,
+		compute: buildHeatmapLinesInWorker,
+		clock: container.clock
+	});
 	const { wellness, coverage, effort, thresholds } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
@@ -554,7 +567,13 @@ async function compose() {
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
-		heatmap: terrain.heatmap,
+		// Dropping the heatmap drops both caches: the cells and the line index.
+		heatmap: {
+			clear: async () => {
+				const cells = await terrain.heatmap.clear();
+				return cells.ok ? terrain.heatmapLines.clear() : cells;
+			}
+		},
 		estimateFtp: async () => {
 			const estimated = await estimateFtp();
 			return estimated.ok
@@ -712,6 +731,7 @@ async function compose() {
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmap,
+		getHeatmapLines,
 		rebuildHeatmap,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),

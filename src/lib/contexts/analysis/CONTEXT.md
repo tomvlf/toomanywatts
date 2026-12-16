@@ -231,6 +231,16 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   canvas on the blank offline basemap, capping the busiest drawn cells; no tiles,
   no Geolocation permission, nothing leaves the device and the cells never enter
   the service-worker precache.
+- The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
+  Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
+  13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
+  tile reads only its own bucket and one ring around it. Each GPS segment is its own
+  polyline and a non-finite fix ends one, so gaps are never drawn. The terrain worker
+  builds it from streamed batches and transfers its buffers back; the fix cap is the
+  same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
+  is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
+  that is never backed up (derived, and too large for JSON); erase clears it and
+  dropping the heatmap cache drops it too.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in
@@ -281,10 +291,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmap RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
+  RateSessionEffort GetHeatmap GetHeatmapLines RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
 
 ## Do not
 

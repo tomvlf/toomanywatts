@@ -42,8 +42,8 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 7.2 | Connect and upload rides | DB 7.1 | open |
 | DB 7.3 | Import history | DB 7.2 | open |
 | DB 7.4 | Planned workouts and thresholds | DB 7.3, DB 5.2 | open |
-| DB 8.1 | Heatmap renderer prototype (measurements) | – | open |
-| DB 8.2 | Line index in the worker | DB 8.1 | open |
+| DB 8.1 | Heatmap renderer prototype (measurements) | – | done |
+| DB 8.2 | Line index in the worker | DB 8.1 | done |
 | DB 8.3 | Tile renderer | DB 8.2, owner: colours (Q14) | parked |
 | DB 8.4 | Heatmap page and dependencies | DB 8.3 | parked |
 

@@ -11,6 +11,12 @@ import {
 	type HeatmapAggregate,
 	type HeatmapBuildRequest
 } from '../../domain/terrain/heatmap';
+import {
+	createHeatmapLineBuilder,
+	heatmapLineTransfers,
+	type HeatmapLineBuilder,
+	type HeatmapLinesRequest
+} from '../../domain/terrain/heatmap-lines';
 import type { Result } from '$lib/shared-kernel/types';
 
 /**
@@ -27,10 +33,14 @@ const climbIndex = createClimbIndex();
 let cells: HeatmapAggregate | null = null;
 /** A rejected begin parks its error here so `cells-end` can report it once. */
 let cellsError: Result<HeatmapAggregate> | null = null;
+/** One line-index build at a time, like the heat cells; a rejected begin waits for its end. */
+let lines: Result<HeatmapLineBuilder> | null = null;
 
 self.onmessage = ({
 	data
-}: MessageEvent<AnalyzeRequest | KnownSegmentSync | KnownClimbSync | HeatmapBuildRequest>): void => {
+}: MessageEvent<
+	AnalyzeRequest | KnownSegmentSync | KnownClimbSync | HeatmapBuildRequest | HeatmapLinesRequest
+>): void => {
 	if (data.kind === 'known-sync') {
 		for (const id of data.remove) known.delete(id);
 		for (const segment of data.add) known.set(segment.id, segment);
@@ -52,6 +62,23 @@ self.onmessage = ({
 	}
 	if (data.kind === 'cells-add') {
 		cells?.add(data.points);
+		return;
+	}
+	if (data.kind === 'lines-begin') {
+		lines = createHeatmapLineBuilder({ sport: data.sport });
+		return;
+	}
+	if (data.kind === 'lines-add') {
+		if (lines?.ok) lines.value.add(data.coords, data.starts);
+		return;
+	}
+	if (data.kind === 'lines-end') {
+		const finished = lines?.ok
+			? lines.value.finish()
+			: (lines ?? { ok: false as const, error: 'No line index build to finish.' });
+		lines = null;
+		if (finished.ok) self.postMessage(finished, { transfer: heatmapLineTransfers(finished.value) });
+		else self.postMessage(finished);
 		return;
 	}
 	if (data.kind === 'cells-end') {

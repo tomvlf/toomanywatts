@@ -129,6 +129,8 @@ Parked until Q14 (colours) is answered; 8.1 (prototype measurements) does not de
 | Plan read model | One `GetPlanCalendar` query shared by Calendar, Coach and Home | Three pages must never disagree about a session |
 | Compliance colours | From the coach's own session status | No second compliance rule beside the coach's |
 | Heatmap renderer | Worker-rendered line-density tiles | Matches Strava's look; keeps the main thread free |
+| Heatmap tiles (8.1) | 256 px tiles; four zoom bands 0–9, 10–12, 13–14, 15+ with 1 px Douglas-Peucker tolerance at each band's deepest zoom; buckets are the tiles of zoom 6, 10, 13, 15; 2 M points per band | Prototype, 2026-12-16, synthetic history around one town with drifting ~3 m GPS error: 5 M fixes keep 1.6 M points (14.6 MB as Float32 polylines), index built in 0.8 s; worst tile (zoom 8–10 over the busiest spot) 10–14 ms, median under 4 ms. CDP CPU throttling does not reach workers, so ×4 gives about 3.3 s build and 57 ms worst tile on a slow phone, off the main thread. 512 px tiles cost twice as much for no gain. Per-fix random noise (unrealistic) keeps 83% in the deepest band, hence the per-band budget |
+| Line index storage (8.2) | New device-local store `analysis.heatmapLines` (migration analysis-010), outside backups like `riding.checkpoints`; erase clears it | Backups are JSON: a 15 MB typed-array index would bloat every file and not round-trip. The index is derived and rebuilt from the tracks |
 
 ## Always / Never
 
