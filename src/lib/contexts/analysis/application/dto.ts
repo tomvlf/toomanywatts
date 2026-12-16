@@ -44,8 +44,7 @@ export type {
 	ClimbMapPointsDto,
 	ClimbSort,
 	ClimbSortKey,
-	ClimbSummaryDto,
-	ClimbTrackContextDto
+	ClimbSummaryDto
 } from './queries/climbs';
 export type {
 	Observation,

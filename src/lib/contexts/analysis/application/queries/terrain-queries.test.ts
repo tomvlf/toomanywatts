@@ -178,7 +178,7 @@ it('returns climb detail context and capped overview map points', async () => {
 	expect(detail.ok && detail.value?.timesClimbed).toBe(1);
 	expect(detail.ok && detail.value?.bestTimeMs).toBe(250_000);
 	expect(detail.ok && detail.value?.profile?.runs).toHaveLength(1);
-	expect(detail.ok && detail.value?.surroundingTracks.map((track) => track.id)).toEqual(['track-1']);
+	expect(detail.ok && detail.value && 'surroundingTracks' in detail.value).toBe(false);
 	const map = await getClimbMapPoints({ climbs, maxPoints: 1 })();
 	expect(map.ok && map.value.points).toHaveLength(1);
 	expect(map.ok && map.value.capped).toBe(false);

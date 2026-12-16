@@ -104,8 +104,8 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
   double-counting a ride.
 - Climb pages consume read-only projections only: `GetClimbs` applies local search,
-  category and distance filters plus sorting; `GetClimb` resolves profile and surrounding
-  track context; `GetClimbAttempts` aggregates measured power, speed and HR for each
+  category and distance filters plus sorting; `GetClimb` resolves the profile, and the detail
+  map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR for each
   recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
