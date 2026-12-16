@@ -49,6 +49,7 @@
 	let from = $state((() => today)());
 	let primary = $state('');
 	let hr = $state('');
+	let weight = $state('');
 	let entries = $state.raw<ThresholdEntry[] | null>(null);
 	let loadError = $state('');
 	let busy = $state(false);
@@ -72,7 +73,7 @@
 	// A new sport starts with an empty form: watts are never reinterpreted as pace.
 	$effect(() => {
 		const id = sport;
-		primary = hr = '';
+		primary = hr = weight = '';
 		confirming = null;
 		errorMessage = successMessage = '';
 		entries = null;
@@ -96,6 +97,9 @@
 		const heart = hr.trim() ? Number(hr) : null;
 		if (heart !== null && !Number.isFinite(heart))
 			return { ok: false, error: 'Enter threshold heart rate in bpm.' };
+		const kg = weight.trim() ? Number(weight.trim().replace(',', '.')) : null;
+		if (kg !== null && !Number.isFinite(kg))
+			return { ok: false, error: 'Enter body weight in kg, for example 72.5.' };
 		return {
 			ok: true,
 			value: {
@@ -103,7 +107,8 @@
 				effectiveFrom: from,
 				ftp: pace ? null : value,
 				paceSeconds: pace ? value : null,
-				hr: usesHr ? heart : null
+				hr: usesHr ? heart : null,
+				weightKg: kg
 			}
 		};
 	}
@@ -124,7 +129,7 @@
 			errorMessage = `Couldn’t save the thresholds. ${result.error}`;
 			return;
 		}
-		primary = hr = '';
+		primary = hr = weight = '';
 		successMessage = `Saved ${label} thresholds from ${isoDate(result.value.effectiveFrom)}.`;
 		await load(sport);
 	}
@@ -167,18 +172,21 @@
 		primary = pace ? formatPace(suggestion.value).replace(' min/km', '') : String(suggestion.value);
 		const sameDay = entries?.find((entry) => entry.effectiveFrom === suggestion.effectiveFrom);
 		hr = sameDay?.hr != null ? String(sameDay.hr) : '';
+		weight = sameDay?.weightKg != null ? String(sameDay.weightKg) : '';
 		form?.scrollIntoView({ block: 'start', behavior: 'auto' });
 		form?.querySelector<HTMLInputElement>('input[name="primary"]')?.focus();
 	}
 
 	// Sorting the table never changes the chart, which always runs oldest to newest.
-	type SortKey = 'from' | 'primary' | 'hr';
+	type SortKey = 'from' | 'primary' | 'hr' | 'weight';
 	let sortKey = $state<SortKey>('from');
 	let descending = $state(true);
 	const sortValue = (entry: ThresholdEntry, key: SortKey) =>
 		key === 'from'
 			? entry.effectiveFrom
-			: key === 'hr'
+			: key === 'weight'
+				? (entry.weightKg ?? null)
+				: key === 'hr'
 				? entry.hr
 				: pace
 					? entry.paceSeconds
@@ -207,8 +215,8 @@
 	let previewTicket = 0;
 	$effect(() => {
 		const ticket = ++previewTicket;
-		void [sport, from, primary, hr, entries];
-		if (!primary.trim() && !hr.trim()) {
+		void [sport, from, primary, hr, weight, entries];
+		if (!primary.trim() && !hr.trim() && !weight.trim()) {
 			previewed = null;
 			return;
 		}
@@ -270,6 +278,9 @@
 							<button type="button" class="sort" onclick={() => sortBy('hr')}>Threshold HR</button>
 						</th>
 					{/if}
+					<th scope="col" aria-sort={ariaSort('weight')}>
+						<button type="button" class="sort" onclick={() => sortBy('weight')}>Body weight</button>
+					</th>
 					<th scope="col"><span class="visually-hidden">Actions</span></th>
 				</tr>
 			</thead>
@@ -285,6 +296,7 @@
 							{/if}
 						</td>
 						{#if usesHr}<td>{show(entry.hr, 'bpm')}</td>{/if}
+						<td>{show(entry.weightKg ?? null, 'kg')}</td>
 						<td class="row-actions">
 							{#if confirming === entry.id}
 								<button type="button" disabled={busy} onclick={() => confirmRemove(entry)}>
@@ -345,8 +357,15 @@
 					<input bind:value={hr} inputmode="numeric" placeholder="bpm" />
 				</label>
 			{/if}
+			<label>
+				Body weight (kg)
+				<input bind:value={weight} inputmode="decimal" placeholder="kg" />
+			</label>
 		</div>
-		<p class="hint">Saving the same date again replaces that entry.</p>
+		<p class="hint">
+			Saving the same date again replaces that entry. Body weight applies to every sport: the newest
+			weighed entry counts.
+		</p>
 		{#if previewed}
 			<div class="preview" aria-live="polite">
 				{#if !previewed.ok}
@@ -364,6 +383,10 @@
 								{#if usesHr && view.replaces.hr !== null && !hr.trim()}
 									<strong>Its threshold HR of {view.replaces.hr} bpm is dropped</strong> unless you enter
 									it again.
+								{/if}
+								{#if view.replaces.weightKg != null && !weight.trim()}
+									<strong>Its body weight of {view.replaces.weightKg} kg is dropped</strong> unless you
+									enter it again.
 								{/if}
 							</li>
 						{/if}

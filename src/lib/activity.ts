@@ -50,6 +50,9 @@ import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 
+/** The bike added to the athlete's weight for simulated road speed (clean-room spec, decision 9). */
+const SIMULATED_BIKE_KG = 9;
+
 // Keep mutable capture state internal. The UI only gets snapshots and the Cockpit commands.
 type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
@@ -255,10 +258,16 @@ export async function beginActivity(
 
 	async function startCockpit(): Promise<Result<Cockpit>> {
 		// Install the save/review subscribers even if the cockpit was the first route opened.
-		await application();
+		const app = await application();
 		const hardware = await devices();
+		// Simulated speed needs a real mass: the athlete's weight plus a stated bike, else speed stays null.
+		const weight = simulate ? await app.readCurrentBodyWeight() : null;
 		const simulator = simulate
-			? SimulatedTrainerGateway({ clock: browserClock, sport })
+			? SimulatedTrainerGateway({
+					clock: browserClock,
+					sport,
+					massKg: weight?.ok && weight.value !== null ? weight.value + SIMULATED_BIKE_KG : null
+				})
 			: undefined;
 		const outdoor = mode === 'outdoor';
 		const session = StartSession(

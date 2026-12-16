@@ -40,6 +40,7 @@ import {
 	type EstimatedPaceInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedPace';
 import {
+	readBodyWeight,
 	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
@@ -700,6 +701,8 @@ async function compose() {
 		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */
 		readCurrentThresholds: (sport: string) =>
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
+		/** The athlete's body weight in kg now, from the dated threshold entries; null if never entered. */
+		readCurrentBodyWeight: () => readBodyWeight(thresholds)(container.clock.now()),
 		/** Heart rate and pace zones from the thresholds in effect now; display only. */
 		readCurrentZones: readCurrentZones(thresholds, container.clock),
 		/** Today's thresholds of a sport, their age and what the last 90 days support. */

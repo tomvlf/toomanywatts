@@ -18,6 +18,8 @@ export type ThresholdEntryInput = Readonly<{
 	ftp: number | null;
 	paceSeconds: number | null;
 	hr: number | null;
+	/** Body weight in kg; optional and valid for every sport. */
+	weightKg?: number | null;
 }>;
 
 /** Plausible ranges catch typos such as an extra digit without judging the athlete. */
@@ -28,7 +30,8 @@ const ranges = {
 		max: 1800,
 		message: 'Threshold pace must be from 1:00 to 30:00 per km.'
 	},
-	hr: { min: 60, max: 250, message: 'Threshold heart rate must be from 60 to 250 bpm.' }
+	hr: { min: 60, max: 250, message: 'Threshold heart rate must be from 60 to 250 bpm.' },
+	weightKg: { min: 30, max: 250, message: 'Body weight must be from 30 to 250 kg.' }
 } as const;
 
 /**
@@ -60,7 +63,13 @@ export function checkThresholdEntry(
 		if (!Number.isFinite(value) || value < range.min || value > range.max)
 			return err(range.message);
 	}
-	if (input.ftp === null && input.paceSeconds === null && input.hr === null)
+	const weightKg = input.weightKg ?? null;
+	if (weightKg !== null) {
+		const range = ranges.weightKg;
+		if (!Number.isFinite(weightKg) || weightKg < range.min || weightKg > range.max)
+			return err(range.message);
+	}
+	if (input.ftp === null && input.paceSeconds === null && input.hr === null && weightKg === null)
 		return err('Enter at least one threshold.');
 	return ok({
 		id: thresholdEntryId(sport.value.id, effectiveFrom),
@@ -68,7 +77,8 @@ export function checkThresholdEntry(
 		effectiveFrom,
 		ftp: input.ftp,
 		paceSeconds: input.paceSeconds,
-		hr: input.hr
+		hr: input.hr,
+		...(weightKg !== null && { weightKg: Math.round(weightKg * 10) / 10 })
 	});
 }
 

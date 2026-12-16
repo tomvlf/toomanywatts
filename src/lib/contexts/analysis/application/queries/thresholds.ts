@@ -10,6 +10,7 @@ import {
 	type RunPaceCurve
 } from '../../domain/pace-estimate';
 import {
+	bodyWeightAt,
 	resolveThresholds,
 	type ResolvedThresholds,
 	type ThresholdEntry
@@ -39,6 +40,17 @@ export const readThresholdsInEffect =
 			return ok(resolveThresholds(await repo.list(), sport, at));
 		} catch (error) {
 			return err(`Cannot read your threshold history: ${String(error)}`);
+		}
+	};
+
+/** The athlete's body weight in kg at one moment, from the newest weighed entry; null if none. */
+export const readBodyWeight =
+	(repo: ThresholdHistoryRepository) =>
+	async (at: number): Promise<Result<number | null>> => {
+		try {
+			return ok(bodyWeightAt(await repo.list(), at));
+		} catch (error) {
+			return err(`Cannot read your body weight: ${String(error)}`);
 		}
 	};
 

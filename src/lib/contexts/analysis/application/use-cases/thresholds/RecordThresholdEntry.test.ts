@@ -80,3 +80,24 @@ it('reports a storage failure without announcing a change', async () => {
 	expect(await record(ride)).toEqual({ ok: false, error: 'Disk full.' });
 	expect(changed).not.toHaveBeenCalled();
 });
+
+it('saves an optional body weight for any sport and checks its range', async () => {
+	const { record } = setup();
+	const saved = await record({ ...ride, ftp: null, hr: null, weightKg: 72.5 });
+	expect(saved.ok && saved.value.weightKg).toBe(72.5);
+	const run = await record({
+		sport: 'run',
+		effectiveFrom: '2026-03-01',
+		ftp: null,
+		paceSeconds: null,
+		hr: null,
+		weightKg: 70
+	});
+	expect(run.ok && run.value.weightKg).toBe(70);
+	expect(await record({ ...ride, weightKg: 20 })).toEqual({
+		ok: false,
+		error: 'Body weight must be from 30 to 250 kg.'
+	});
+	const without = await record(ride);
+	expect(without.ok && 'weightKg' in without.value).toBe(false);
+});

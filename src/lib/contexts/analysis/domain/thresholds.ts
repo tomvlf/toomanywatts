@@ -23,6 +23,11 @@ export type ThresholdEntry = Readonly<{
 	paceSeconds: number | null;
 	/** Threshold heart rate in beats per minute. */
 	hr: number | null;
+	/**
+	 * Body weight in kg from this date on. Body weight is not sport-specific: the newest entry
+	 * of any sport applies. Absent on entries saved without a weight.
+	 */
+	weightKg?: number | null;
 	/** When the athlete saved this entry. */
 	enteredAt: number;
 	/**
@@ -36,6 +41,15 @@ export type ThresholdEntry = Readonly<{
 	 */
 	paceOrigin?: 'estimate';
 }>;
+
+/** The body weight in effect at one moment from the newest weighed entry of any sport; null if none. */
+export function bodyWeightAt(entries: readonly ThresholdEntry[], at: number): number | null {
+	let latest: ThresholdEntry | undefined;
+	for (const entry of entries)
+		if (entry.weightKg != null && entry.effectiveFrom <= at)
+			if (!latest || entry.effectiveFrom > latest.effectiveFrom) latest = entry;
+	return latest?.weightKg ?? null;
+}
 
 /** Thresholds in effect at one moment, with the entries they came from for audit. */
 export type ResolvedThresholds = Readonly<{
