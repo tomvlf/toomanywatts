@@ -87,6 +87,14 @@ for (const entry of [...manifest]) {
 precacheAndRoute(manifest);
 cleanupOutdatedCaches();
 registerRoute(({ url }) => allowed(url), new CacheFirst({ cacheName: assets }));
+registerRoute(
+	({ url }) =>
+		url.origin === self.location.origin &&
+		url.pathname.startsWith('/climbs/') &&
+		url.pathname.endsWith('.json.gz') &&
+		!url.search,
+	new CacheFirst({ cacheName: 'tmw-named-climbs-v1' })
+);
 self.addEventListener('activate', (event) =>
 	event.waitUntil(
 		(async () => {

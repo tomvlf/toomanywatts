@@ -38,7 +38,9 @@ it('lists the keys of stored recordings and tracks and applies job changes toget
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
 	const jobs = analysisJobRepository();
-	expect(await jobs.sources()).toEqual(ok({ performance: ['ride'], terrain: ['track'] }));
+	expect(await jobs.sources()).toEqual(
+		ok({ performance: ['ride'], terrain: ['track'], named: ['track'] })
+	);
 	const other = { ...job, id: 'terrain:track', kind: 'terrain' as const, targetId: 'track' };
 	expect(await jobs.apply({ upsert: [job, other], remove: [] })).toEqual(ok(undefined));
 	expect(await jobs.apply({ upsert: [], remove: [job.id] })).toEqual(ok(undefined));
@@ -71,7 +73,11 @@ it('lists tracks in start order from index keys, undated rows last', async () =>
 		});
 	});
 	expect(await analysisJobRepository().sources()).toEqual(
-		ok({ performance: [], terrain: ['c-early', 'd-mid', 'a-late', 'b-undated'] })
+		ok({
+			performance: [],
+			terrain: ['c-early', 'd-mid', 'a-late', 'b-undated'],
+			named: ['c-early', 'd-mid', 'a-late', 'b-undated']
+		})
 	);
 });
 

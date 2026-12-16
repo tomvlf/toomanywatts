@@ -2,7 +2,7 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Shell: supported Chromium browsers over HTTPS only. Reject iOS, Safari and Firefox trainer paths. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
+Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
@@ -62,7 +62,7 @@ no longer ships, and a test fails when licenses.txt is stale.
 
 ## Do not
 
-Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
+Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. Never hide the whole app for a missing capability; report unsupported Bluetooth or GPS at the action that needs it. Null readings show `--`, never fake success.
 
 Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 

@@ -35,6 +35,10 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			expect([...db.transaction('coaching.audit').store.indexNames]).toContain('planId');
 			expect([...db.transaction('coaching.plan').store.indexNames]).toContain('generatedAt');
 			expect([...db.transaction('outdoor.tracks').store.indexNames]).toContain('identity');
+			expect([...db.transaction('analysis.namedAttempts').store.indexNames]).toContain('trackId');
+			expect([...db.transaction('analysis.namedAttempts').store.indexNames]).toContain(
+				'namedClimbId'
+			);
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('recordingId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('workoutId');
 		}, open);
@@ -50,6 +54,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.jobs',
 			'analysis.samples',
 			'analysis.heatmapLines',
+			'analysis.namedAttempts',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',

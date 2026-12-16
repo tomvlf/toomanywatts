@@ -18,17 +18,22 @@ const bluetooth: Partial<Record<Protocol, string>> = {
  * One sentence shown next to Connect a device, before the picker for every kind opens. A pace
  * sport names only what a runner uses, so a run screen never talks about power.
  */
-export const anyPickerReason = (pace = false) =>
-	`Connect a device opens your browser’s Bluetooth list of nearby ${
+export const anyPickerReason = (pace = false, bluetoothAvailable = true) => {
+	if (!bluetoothAvailable)
+		return 'This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS to connect a trainer or sensor. The simulator and riding without sensors still work here.';
+	return `Connect a device opens your browser’s Bluetooth list of nearby ${
 		pace
 			? 'treadmills, footpods and heart rate straps'
 			: 'trainers, treadmills, power meters, speed and cadence sensors, heart rate straps and footpods'
 	}. The app recognises the type itself. Nothing connects unless you pick it, and readings stay on this device.`;
+};
 
 /** One sentence shown next to Connect for the chosen device type. */
-export function pickerReason(protocol: Protocol): string {
+export function pickerReason(protocol: Protocol, bluetoothAvailable = true): string {
 	if (protocol === 'simulator')
 		return 'No hardware and no browser prompt: the simulator makes test readings, saved as simulated.';
+	if (!bluetoothAvailable)
+		return 'This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS to connect a trainer or sensor. The simulator and riding without sensors still work here.';
 	const kind = bluetooth[protocol];
 	if (kind)
 		return `Connect opens your browser's Bluetooth list of nearby ${kind}. Nothing connects unless you pick it, and readings stay on this device.`;

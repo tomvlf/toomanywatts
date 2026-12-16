@@ -273,7 +273,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	const download = await downloaded;
 	expect(download.suggestedFilename()).toBe('climbs.csv');
 	const csv = await readFile(await download.path(), 'utf-8');
-	expect(csv.startsWith('id,trackId,')).toBe(true);
+	expect(csv.startsWith('id,name,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
 	await expect(page.getByText('Climbs exported as climbs.csv.')).toBeVisible();
 });

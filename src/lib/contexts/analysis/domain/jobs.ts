@@ -9,9 +9,11 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 export const ANALYSIS_VERSION = 1;
 /** A job that failed this many times stops retrying until the athlete asks again. */
 export const MAX_ATTEMPTS = 3;
+/** Named-catalog release id; bump only when shipped pack geometry or catalog metadata changes. */
+export const NAMED_CLIMB_CATALOG_VERSION = '1';
 
 /** Performance analyzes a recording's samples; terrain analyzes a saved track. */
-export type AnalysisKind = 'performance' | 'terrain';
+export type AnalysisKind = 'performance' | 'terrain' | 'named';
 /** Where an analyzed recording's thresholds came from. */
 export type ThresholdSource = 'session' | 'history' | 'none';
 
@@ -36,6 +38,7 @@ export type AnalysisJob = Readonly<{
 	sport?: SportId;
 	recordedAt?: number | null;
 	thresholdSource?: ThresholdSource;
+	catalogVersion?: string;
 }>;
 
 /**
@@ -43,7 +46,11 @@ export type AnalysisJob = Readonly<{
  * come in start order (undated rows last), because the segment ledger depends on it:
  * the first track to ride a span registers it, and later rides match against it.
  */
-export type AnalysisSources = Readonly<{ performance: readonly ID[]; terrain: readonly ID[] }>;
+export type AnalysisSources = Readonly<{
+	performance: readonly ID[];
+	terrain: readonly ID[];
+	named?: readonly ID[];
+}>;
 /** Rows to write and job IDs to delete, applied in one transaction. */
 export type JobChanges = Readonly<{ upsert: readonly AnalysisJob[]; remove: readonly ID[] }>;
 
@@ -101,13 +108,18 @@ export function reconcileJobs(
 	const byId = new Map(jobs.map((job) => [job.id, job]));
 	const wanted = new Set<ID>();
 	const upsert: AnalysisJob[] = [];
-	for (const kind of ['performance', 'terrain'] as const) {
-		for (const targetId of sources[kind]) {
+	for (const kind of ['performance', 'terrain', 'named'] as const) {
+		for (const targetId of (sources[kind] ?? []) as readonly ID[]) {
 			const id = jobId(kind, targetId);
 			wanted.add(id);
 			const job = byId.get(id);
 			if (!job) upsert.push(pendingJob(kind, targetId, now));
-			else if (job.state === 'done' && job.version < ANALYSIS_VERSION)
+			else if (
+				job.state === 'done' &&
+				(kind === 'named'
+					? job.catalogVersion !== NAMED_CLIMB_CATALOG_VERSION
+					: job.version < ANALYSIS_VERSION)
+			)
 				upsert.push({ ...job, state: 'pending', attempts: 0, lastError: null, updatedAt: now });
 		}
 	}
@@ -124,7 +136,11 @@ export function reconcileJobs(
 export function runOrder(pending: readonly AnalysisJob[], sources: AnalysisSources): AnalysisJob[] {
 	const rank = new Map(sources.terrain.map((id, index) => [id, index]));
 	const position = (job: AnalysisJob) =>
-		job.kind === 'performance' ? -1 : (rank.get(job.targetId) ?? rank.size);
+		job.kind === 'performance'
+			? -2
+			: job.kind === 'terrain'
+				? (rank.get(job.targetId) ?? rank.size)
+				: (rank.get(job.targetId) ?? rank.size) + rank.size + 1;
 	return [...pending].sort((a, b) => position(a) - position(b));
 }
 

@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { LatLng } from '$lib/shared-kernel/value-objects';
+
+export type NamedClimbLicense = 'CC-BY-4.0' | 'ODbL-1.0' | 'CC0-1.0';
+
+/** Catalog metadata shared by ports and projections without exposing the file parser. */
+export type NamedClimbCatalogEntry = Readonly<{
+	id: string;
+	name: string;
+	aliases: readonly string[];
+	variant?: string;
+	country: string;
+	checkpoints: readonly LatLng[];
+	lengthM: number;
+	published?: Readonly<{
+		gainM?: number;
+		avgGrade?: number;
+		maxGrade?: number;
+		category?: 'HC' | '1' | '2' | '3' | '4';
+		surface?: string;
+	}>;
+	wikidata?: string;
+	source: 'cycletrip' | 'osm' | 'manual';
+	licence: NamedClimbLicense;
+}>;
+
+export type NamedClimbCatalogBBox = Readonly<{
+	south: number;
+	west: number;
+	north: number;
+	east: number;
+}>;
+
+export type NamedClimbCatalogManifest = Readonly<{
+	format: 1;
+	version: string;
+	count: number;
+	packs: readonly Readonly<{
+		country: string;
+		file: string;
+		hash: string;
+		bytes: number;
+		count: number;
+		bbox: NamedClimbCatalogBBox;
+		licences: readonly NamedClimbLicense[];
+	}>[];
+}>;
+
+/** Box for one uninterrupted track or catalog pack, without file-format knowledge. */
+export function namedCatalogBBox(points: readonly LatLng[]): NamedClimbCatalogBBox | null {
+	if (!points.length) return null;
+	let south = Infinity;
+	let west = Infinity;
+	let north = -Infinity;
+	let east = -Infinity;
+	for (const point of points) {
+		south = Math.min(south, point.lat);
+		west = Math.min(west, point.lng);
+		north = Math.max(north, point.lat);
+		east = Math.max(east, point.lng);
+	}
+	return { south, west, north, east };
+}
+
+/** Whether a track box intersects a catalog pack box; margins are not fallback matches. */
+export function namedCatalogBoxesIntersect(
+	a: NamedClimbCatalogBBox,
+	b: NamedClimbCatalogBBox
+): boolean {
+	return a.south <= b.north && b.south <= a.north && a.west <= b.east && b.west <= a.east;
+}

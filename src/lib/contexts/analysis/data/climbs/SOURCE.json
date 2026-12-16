@@ -1,0 +1,9 @@
+{
+	"repository": "https://github.com/cycletrip/european-climbs-dataset",
+	"commit": "02251d7",
+	"release": "v1.0.0",
+	"zenodo": "10.5281/zenodo.22759250",
+	"license": "CC-BY-4.0",
+	"roadGeometryLicense": "ODbL-1.0",
+	"spacingM": 200
+}

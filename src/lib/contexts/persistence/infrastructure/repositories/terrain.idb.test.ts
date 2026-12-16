@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { deleteDB } from 'idb';
 import { afterEach, expect, it } from 'vitest';
-import type { StoredClimb } from '../../../analysis/domain/ports';
-import { climbRepository, segmentRepository } from './terrain.idb';
+import type { StoredClimb, StoredNamedClimbAttempt } from '../../../analysis/domain/ports';
+import { climbRepository, namedClimbAttemptRepository, segmentRepository } from './terrain.idb';
 
 afterEach(async () => deleteDB('tmw'));
 
@@ -41,6 +41,40 @@ it('replaces only the named track climbs through the per-track index', async () 
 	});
 	expect((await climbs.list()).map((row) => row.id).sort()).toEqual(['c', 'd']);
 	expect(await climbs.get('c')).toMatchObject({ trackId: 'track-2' });
+});
+
+it('replaces named-climb attempts once per track and track pass', async () => {
+	const attempts = namedClimbAttemptRepository();
+	const attempt = (id: string, trackId: string): StoredNamedClimbAttempt => ({
+		id,
+		trackId,
+		namedClimbId: 'osm:test',
+		name: 'Test climb',
+		aliases: ['Test hill'],
+		variant: 'North',
+		country: 'BE',
+		licence: 'ODbL-1.0',
+		startIdx: 0,
+		endIdx: 100,
+		distanceM: 1000,
+		riseM: null,
+		elapsedMs: null,
+		coverage: 1
+	});
+	expect(await attempts.replaceForTrack('track-1', [attempt('a', 'track-1')])).toEqual({
+		ok: true,
+		value: undefined
+	});
+	expect(await attempts.replaceForTrack('track-2', [attempt('b', 'track-2')])).toEqual({
+		ok: true,
+		value: undefined
+	});
+	expect(await attempts.replaceForTrack('track-1', [attempt('c', 'track-1')])).toEqual({
+		ok: true,
+		value: undefined
+	});
+	expect((await attempts.list()).map((row) => row.id).sort()).toEqual(['b', 'c']);
+	expect(await attempts.get('b')).toMatchObject({ trackId: 'track-2' });
 });
 
 it('upserts segment rows with their history in one write each', async () => {

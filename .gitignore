@@ -29,3 +29,5 @@ playwright-report
 
 # Generated workout index (npm run workouts:index)
 /static/workouts
+# Generated named-climb catalog (npm run climbs:index)
+/static/climbs

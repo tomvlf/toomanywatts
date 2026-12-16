@@ -9,7 +9,11 @@ import {
 	thresholdHistoryRepository,
 	wellnessRepository
 } from './repositories/athlete-inputs.idb';
-import { climbRepository, segmentRepository } from './repositories/terrain.idb';
+import {
+	climbRepository,
+	namedClimbAttemptRepository,
+	segmentRepository
+} from './repositories/terrain.idb';
 import { heatmapRepository } from './repositories/heatmap.idb';
 import { heatmapLineRepository } from './repositories/heatmap-lines.idb';
 import {
@@ -31,6 +35,7 @@ export function register(container: Container): void {
 	});
 	container.bindTerrainRepositories({
 		climbs: climbRepository(),
+		namedAttempts: namedClimbAttemptRepository(),
 		segments: segmentRepository(),
 		heatmap: heatmapRepository(),
 		heatmapLines: heatmapLineRepository()

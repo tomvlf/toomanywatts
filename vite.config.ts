@@ -36,7 +36,10 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/licenses.txt',
 								// The calibrated library index and category chunks (static, about 47 KiB gzip),
 								// so the catalog and workout details work offline from first install.
-								'client/workouts/*.json.gz'
+								'client/workouts/*.json.gz',
+								// Named-climb manifest is local and small; individual packs stay
+								// on demand until a matching track asks for one.
+								'client/climbs/manifest.json'
 							]
 						},
 						manifest: {

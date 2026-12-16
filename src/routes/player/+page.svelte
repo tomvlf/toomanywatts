@@ -11,7 +11,7 @@
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
-	import { gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
+	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import {
 		accumulate,
@@ -98,6 +98,10 @@
 	let sport = $state(defaultSport);
 	let selected = $derived(getSport(sport));
 	let mode = $state<'indoor' | 'outdoor'>('indoor');
+	const gpsAvailable =
+		typeof navigator !== 'undefined' &&
+		isSecureContext &&
+		!!navigator.geolocation;
 	let simulate = $state(false);
 	let threshold = $state('');
 	let hr = $state<number>();
@@ -317,6 +321,10 @@
 		event.preventDefault();
 		if (!selected.ok || busy || (link && (!prescription || planError))) return;
 		error = status = '';
+		if (mode === 'outdoor' && !gpsAvailable) {
+			error = GPS_UNAVAILABLE;
+			return;
+		}
 		// Create audio inside the gesture, before any await, or the browser keeps it suspended.
 		if (beep && workoutId && mode === 'indoor' && !audio) {
 			try {
@@ -640,7 +648,12 @@
 				{#if mode === 'outdoor'}<p>
 						Starting requests location access and stores the track on this device.
 					</p>{/if}
-				<button>{mode === 'outdoor' ? 'Start with GPS' : 'Start session'}</button>
+				{#if mode === 'outdoor' && !gpsAvailable}<p role="alert">
+						{GPS_UNAVAILABLE}
+					</p>{/if}
+				<button disabled={busy || (mode === 'outdoor' && !gpsAvailable)}>
+					{mode === 'outdoor' ? 'Start with GPS' : 'Start session'}
+				</button>
 			</fieldset>
 		</form>
 	{:else}

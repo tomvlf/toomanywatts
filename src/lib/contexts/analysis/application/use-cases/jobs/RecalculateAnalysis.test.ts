@@ -40,7 +40,7 @@ it('requeues load only, keeping the segment ledger and the heatmap', async () =>
 	const { jobs, segments, clearHeatmap, recalculate } = setup();
 	expect(
 		await recalculate({ ftp: false, performance: true, terrain: false, heatmap: false })
-	).toEqual(ok({ ftpChanged: 0, performance: 2, terrain: 0, heatmap: false }));
+	).toEqual(ok({ ftpChanged: 0, performance: 2, terrain: 0, named: 0, heatmap: false }));
 	expect(
 		jobs
 			.rows()
@@ -54,7 +54,7 @@ it('requeues load only, keeping the segment ledger and the heatmap', async () =>
 it('rebuilds terrain from an empty ledger and drops the heatmap cache', async () => {
 	const { jobs, segments, clearHeatmap, recalculate } = setup();
 	expect(await recalculate({ ftp: true, performance: true, terrain: true, heatmap: true })).toEqual(
-		ok({ ftpChanged: 3, performance: 2, terrain: 1, heatmap: true })
+		ok({ ftpChanged: 3, performance: 2, terrain: 1, named: 0, heatmap: true })
 	);
 	expect(jobs.rows().every((job) => job.state === 'pending')).toBe(true);
 	expect(segments.rows()).toEqual([]);

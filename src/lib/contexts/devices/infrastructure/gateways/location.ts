@@ -46,7 +46,7 @@ export const locationGateway: LocationGateway = (() => {
 		locate: () =>
 			new Promise((resolve) => {
 				if (!navigator.geolocation) {
-					resolve(err('Location unavailable.'));
+					resolve(err('Location unavailable in this browser.'));
 					return;
 				}
 				navigator.geolocation.getCurrentPosition(
@@ -60,7 +60,7 @@ export const locationGateway: LocationGateway = (() => {
 		 * later fixes and errors flow through the callback at roughly 1 Hz.
 		 */
 		start(onFix, options) {
-			if (!navigator.geolocation) return err('Location unavailable.');
+			if (!navigator.geolocation) return err('Location unavailable in this browser.');
 			if (watch !== undefined) return err('Location is already running.');
 			// Admit the first fix immediately, then limit deliveries to roughly 1 Hz.
 			let last = -Infinity;

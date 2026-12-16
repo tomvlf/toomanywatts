@@ -49,3 +49,11 @@ it('names what a runner connects without mentioning power', () => {
 	expect(anyPickerReason(true)).not.toMatch(/power/i);
 	expect(anyPickerReason()).toMatch(/power meters/);
 });
+
+it('states Bluetooth limitations before a connect attempt in unsupported browsers', () => {
+	expect(anyPickerReason(false, false)).toMatch(
+		/cannot reach Bluetooth devices.*simulator and riding without sensors still work/
+	);
+	expect(pickerReason('hrs', false)).toMatch(/cannot reach Bluetooth devices.*simulator/);
+	expect(pickerReason('simulator', false)).toMatch(/No hardware and no browser prompt/);
+});

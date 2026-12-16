@@ -15,7 +15,11 @@ import type {
 	ThresholdHistoryRepository,
 	WellnessRepository
 } from '../../analysis/domain/ports';
-import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
+import type {
+	StoredClimb,
+	StoredNamedClimbAttempt,
+	StoredSegment
+} from '../../analysis/domain/ports';
 import type {
 	AnalysisJob,
 	RecordingSamples,
@@ -67,6 +71,9 @@ export interface Schema extends DBSchema {
 	'analysis.segments': Row<StoredSegment>;
 	'analysis.heatmap': Row<StoredHeatmap>;
 	'analysis.heatmapLines': Row<StoredHeatmapLines>;
+	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
+		indexes: { trackId: string; namedClimbId: string };
+	};
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob>;
 	'analysis.samples': Row<RecordingSamples>;

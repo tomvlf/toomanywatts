@@ -65,6 +65,25 @@ it('THIRD-PARTY.md exists and records only permissive or known-debt SPDX ids', (
 	expect(ids.length).toBeGreaterThan(0);
 });
 
+it('every named-climb source pack declares an approved data licence', () => {
+	const directory = 'src/lib/contexts/analysis/data/climbs';
+	const allowed = new Set(['CC-BY-4.0', 'ODbL-1.0', 'CC0-1.0']);
+	const files = readdirSync(directory).filter((file) => /^[a-z]{2}\.json$/.test(file));
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files) {
+		const entries = JSON.parse(readFileSync(join(directory, file), 'utf8')) as {
+			id?: string;
+			country?: string;
+			licence?: string;
+		}[];
+		for (const [index, entry] of entries.entries()) {
+			expect(entry.id, `${file} row ${index + 1}`).toBeTruthy();
+			expect(entry.country, `${file} row ${index + 1}`).toBe(file.slice(0, 2).toUpperCase());
+			expect(allowed.has(entry.licence ?? ''), `${file} row ${index + 1}`).toBe(true);
+		}
+	}
+});
+
 it('allows only explicitly approved permissive licenses for runtime dependencies', () => {
 	const lock: {
 		packages: Record<string, { dev?: boolean; license?: string }>;

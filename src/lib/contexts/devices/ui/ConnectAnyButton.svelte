@@ -12,6 +12,9 @@
 	let busy = $state(false);
 	let message = $state('');
 	let help = $state<string | null>(null);
+	const bluetoothAvailable =
+		typeof navigator !== 'undefined' &&
+		!!(navigator as Navigator & { bluetooth?: unknown }).bluetooth;
 
 	async function connect() {
 		busy = true;
@@ -34,7 +37,7 @@
 		Connect a device
 	</button>
 	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
-	<p id="{id}-reason" class="reason">{anyPickerReason(pace)}</p>
+	<p id="{id}-reason" class="reason">{anyPickerReason(pace, bluetoothAvailable)}</p>
 	<p role="status">{message}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 </div>

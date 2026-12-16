@@ -106,8 +106,10 @@ it('passes errors through and requests high accuracy only when navigating', () =
 it('reports missing browser geolocation instead of pretending a fix', async () => {
 	vi.stubGlobal('navigator', {});
 	const fixes: unknown[] = [];
-	expect(locationGateway.start((fix) => fixes.push(fix))).toEqual(err('Location unavailable.'));
-	expect(await locationGateway.locate()).toEqual(err('Location unavailable.'));
+	expect(locationGateway.start((fix) => fixes.push(fix))).toEqual(
+		err('Location unavailable in this browser.')
+	);
+	expect(await locationGateway.locate()).toEqual(err('Location unavailable in this browser.'));
 	locationGateway.stop();
 });
 

@@ -91,3 +91,6 @@ Trainer protocols, live per-sample ride charting, planning and adaptation, editi
 
 1. Implement the riding timer worker, session checkpoints and ride lifecycle update lock; profile under sustained load on a low-powered phone.
 2. Add route navigation to the cockpit: follow a planned route with high-accuracy GPS and off-course hints.
+3. Expand curated named-climb packs and, with the owner's export, calibrate the ordered-checkpoint
+   radius and miss tolerance. The Strava-export calibration is intentionally skipped until the
+   export is available.

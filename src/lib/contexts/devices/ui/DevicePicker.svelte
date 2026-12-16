@@ -57,6 +57,9 @@
 	// Plain next steps after a cancelled or blocked picker; the browser's own words stay visible.
 	let help = $state<string | null>(null);
 	let busy = $state(false);
+	const bluetoothAvailable =
+		typeof navigator !== 'undefined' &&
+		!!(navigator as Navigator & { bluetooth?: unknown }).bluetooth;
 
 	onMount(() => {
 		/** Placeholder until the lazy devices module provides the live status unsubscribe. */
@@ -129,7 +132,7 @@
 			</button>
 		</div>
 		<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
-		<p id="picker-reason" class="reason">{pickerReason(chosen)}</p>
+		<p id="picker-reason" class="reason">{pickerReason(chosen, bluetoothAvailable)}</p>
 	</details>
 
 	{#each rows.filter((row) => row.state !== 'disconnected' || row.error) as row (row.protocol)}

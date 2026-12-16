@@ -24,8 +24,7 @@
 		applyColorScheme(saved.ok ? saved.value.choice : 'system');
 	}
 	if (typeof document !== 'undefined') applySavedScheme();
-	let supported = $state(true),
-		error = $state(''),
+	let error = $state(''),
 		update = $state<ServiceWorker>(),
 		install = $state<Event & { prompt: () => Promise<void> }>(),
 		failures = $state<string[]>([]);
@@ -36,20 +35,21 @@
 			install = event as typeof install;
 		}
 	}
-	/** Check the host platform once for the whole SPA before registering offline support. */
+	/**
+	 * Register capability-based shell support without replacing routes or hiding the app on
+	 * browsers that lack Bluetooth or Geolocation. Those features report their own limitations
+	 * only when the athlete tries to use them.
+	 */
 	onMount(() => {
-		supported =
-			isSecureContext &&
-			/Chrom(e|ium)/.test(navigator.userAgent) &&
-			!/iPhone|iPad|iPod/.test(navigator.userAgent);
 		const stop = bus.on('pwa:error', (message) => (error = message));
 		const stopFailures = bus.on('BackgroundTaskFailed', ({ message }) => {
 			failures = addBackgroundFailure(failures, message);
 		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
-		if (supported) void registerServiceWorker(bus, (worker) => (update = worker));
+		if (isSecureContext && 'serviceWorker' in navigator)
+			void registerServiceWorker(bus, (worker) => (update = worker));
 		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
-		if (supported) void ensurePersistentStorage();
+		void ensurePersistentStorage();
 		return () => {
 			stop();
 			stopFailures();
@@ -85,21 +85,15 @@
 <Backdrop hidden={page.url.pathname.startsWith('/player')} />
 {#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}
 <main id="main-content" class="wrap" tabindex="-1">
-	{#if !supported}<p role="alert">
-			Unsupported platform. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. iOS,
-			Safari and Firefox trainer connections are not supported.
-		</p>
-	{:else}
-		<ConnectionStatus />
-		{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
-		<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
-		{#if !page.url.pathname.startsWith('/player')}
-			<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
-		{/if}
-		{#if install}<button onclick={promptInstall}>Install app</button>{/if}
-		{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
-				Apply update
-			</button>{/if}
-		{@render children()}
+	<ConnectionStatus />
+	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
+	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
+	{#if !page.url.pathname.startsWith('/player')}
+		<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
 	{/if}
+	{#if install}<button onclick={promptInstall}>Install app</button>{/if}
+	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
+			Apply update
+		</button>{/if}
+	{@render children()}
 </main>

@@ -55,7 +55,7 @@ it('clears every store without building a recovery copy, and reloads only after 
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
 	const result = await browserEraseStore({ storage }).eraseAll();
-	expect(result).toEqual({ ok: true, value: { records: 28 } });
+	expect(result).toEqual({ ok: true, value: { records: 29 } });
 	expect(local.clear).toHaveBeenCalledOnce();
 	expect(unregister).toHaveBeenCalledOnce();
 	expect(cache.delete.mock.calls).toEqual([['tmw-shell'], ['other']]);

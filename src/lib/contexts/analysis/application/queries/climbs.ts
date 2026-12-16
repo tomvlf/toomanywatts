@@ -5,11 +5,13 @@ import { extent } from '$lib/shared-kernel/arrays';
 import type { Track, TrackRepository } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	ClimbRepository,
+	NamedClimbAttemptRepository,
 	RecordingRepository,
 	RecordingSamplesReader
 } from '../../domain/ports';
 import type { Recording } from '../../domain/model';
 import type { StoredClimb } from '../../domain/terrain/rows';
+import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 import type { ClimbCategory } from '../../domain/terrain/stats';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 import { readClimbBandProfile, type ClimbBandProfile } from './track-profile';
@@ -22,6 +24,7 @@ export type ClimbListFilter = Readonly<{
 	category?: ClimbCategory | 'all' | null;
 	minDistanceM?: number;
 	maxDistanceM?: number;
+	named?: boolean;
 }>;
 
 /** Every overview column that the list can sort by. */
@@ -44,12 +47,15 @@ export type ClimbSummaryDto = Readonly<{
 	lat: number | null;
 	lng: number | null;
 	polyline: readonly LatLng[];
+	named: boolean;
+	namedVariant: string | null;
 }>;
 
 /** Full read-only detail needed by the climb profile and map. */
 export type ClimbDetailDto = Readonly<{
 	climb: StoredClimb;
 	name: string;
+	namedVariant: string | null;
 	timesClimbed: number;
 	bestTimeMs: number | null;
 	/** The climb alone with grade bands; null without a saved track or measured altitude. */
@@ -77,11 +83,13 @@ export type ClimbMapPointsDto = Readonly<{
 export type ClimbListDependencies = Readonly<{
 	climbs: ClimbRepository;
 	tracks?: TrackRepository;
+	namedAttempts?: NamedClimbAttemptRepository;
 }>;
 
 export type ClimbDetailDependencies = Readonly<{
 	climbs: ClimbRepository;
 	tracks: TrackRepository;
+	namedAttempts?: NamedClimbAttemptRepository;
 }>;
 
 export type ClimbAttemptDependencies = Readonly<{
@@ -103,13 +111,31 @@ export const readClimbs =
 		}
 	};
 
-/** Auto-name a climb from its position in one track; renaming is intentionally not stored yet. */
+/** Auto-name a climb from its position when no catalog pass overlaps it. */
 function climbName(trackId: ID, climb: StoredClimb, rows: readonly StoredClimb[]): string {
 	const local = rows
 		.filter((row) => row.trackId === trackId)
 		.sort((a, b) => a.startIdx - b.startIdx);
 	const position = local.findIndex((row) => row.id === climb.id);
 	return `Climb ${position >= 0 ? position + 1 : 1}`;
+}
+
+/** One named pass overlaps enough of a detected climb to name it at query time. */
+function namedFor(
+	climb: StoredClimb,
+	attempts: readonly StoredNamedClimbAttempt[]
+): StoredNamedClimbAttempt | null {
+	return (
+		attempts.find((attempt) => {
+			if (attempt.trackId !== climb.trackId) return false;
+			const overlap =
+				Math.min(climb.endIdx, attempt.endIdx) -
+				Math.max(climb.startIdx, attempt.startIdx) +
+				1;
+			const attemptLength = attempt.endIdx - attempt.startIdx + 1;
+			return overlap >= Math.ceil(attemptLength * 0.5);
+		}) ?? null
+	);
 }
 
 /** The same climb across rides; rows from before grouping stand alone. */
@@ -138,14 +164,18 @@ function bestTime(members: readonly StoredClimb[]): number | null {
 function summarizeClimb(
 	climb: StoredClimb,
 	rows: readonly StoredClimb[],
-	groups: ReadonlyMap<ID, readonly StoredClimb[]>
+	groups: ReadonlyMap<ID, readonly StoredClimb[]>,
+	namedAttempts: readonly StoredNamedClimbAttempt[] = []
 ): ClimbSummaryDto {
 	const members = groups.get(groupOf(climb)) ?? [climb];
 	const first = climb.polyline[0];
+	const named = namedFor(climb, namedAttempts);
 	return {
 		id: climb.id,
 		trackId: climb.trackId,
-		name: climbName(climb.trackId, climb, rows),
+		name: named?.name ?? climbName(climb.trackId, climb, rows),
+		named: named != null,
+		namedVariant: named?.variant ?? null,
 		category: climb.category,
 		distanceM: climb.lengthM,
 		gainM: climb.gain,
@@ -174,14 +204,32 @@ export const getClimbs =
 		sort: ClimbSort = { key: 'distance', direction: 'desc' }
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
-			const climbRows = await deps.climbs.list();
+			const [climbRows, namedAttempts] = await Promise.all([
+				deps.climbs.list(),
+				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([])
+			]);
 			const groups = groupClimbs(climbRows);
 			const search = filter.search?.trim().toLocaleLowerCase();
 			const minDistanceM = finiteFilterValue(filter.minDistanceM);
 			const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
 			const summaries = climbRows
-				.map((climb) => summarizeClimb(climb, climbRows, groups))
-				.filter((climb) => !search || climb.name.toLocaleLowerCase().includes(search))
+				.map((climb) => summarizeClimb(climb, climbRows, groups, namedAttempts))
+				.filter((climb) => {
+					if (!search) return true;
+					const attempt = namedAttempts.find(
+						(candidate) =>
+							candidate.trackId === climb.trackId &&
+							candidate.name.toLocaleLowerCase() === climb.name.toLocaleLowerCase()
+					);
+					return (
+						climb.name.toLocaleLowerCase().includes(search) ||
+						attempt?.aliases.some((alias) => alias.toLocaleLowerCase().includes(search)) === true
+					);
+				})
+				.filter((climb) => {
+					if (filter.named === undefined) return true;
+					return climb.named === filter.named;
+				})
 				.filter((climb) => {
 					if (filter.category === undefined || filter.category === 'all') return true;
 					if (filter.category === null) return climb.category == null;
@@ -243,15 +291,18 @@ export const getClimb =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok(null);
-			const [climbRows, track] = await Promise.all([
+			const [climbRows, track, namedAttempts] = await Promise.all([
 				deps.climbs.list(),
-				deps.tracks.get(climb.trackId)
+				deps.tracks.get(climb.trackId),
+				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([])
 			]);
 			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
+			const named = namedFor(climb, namedAttempts);
 			return ok({
 				climb,
-				name: climbName(climb.trackId, climb, climbRows),
+				name: named?.name ?? climbName(climb.trackId, climb, climbRows),
+				namedVariant: named?.variant ?? null,
 				timesClimbed: members.length,
 				bestTimeMs: bestTime(members),
 				profile: track ? readClimbBandProfile(track, climb) : null
@@ -263,12 +314,21 @@ export const getClimb =
 
 /** Project a capped marker list for the overview map; the UI keeps its Leaflet cluster budget. */
 export const getClimbMapPoints =
-	(deps: { climbs: ClimbRepository; maxPoints?: number }) =>
+	(deps: {
+		climbs: ClimbRepository;
+		namedAttempts?: NamedClimbAttemptRepository;
+		maxPoints?: number;
+	}) =>
 	async (): Promise<Result<ClimbMapPointsDto>> => {
 		try {
-			const rows = await deps.climbs.list();
+			const [rows, namedAttempts] = await Promise.all([
+				deps.climbs.list(),
+				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([])
+			]);
 			const groups = groupClimbs(rows);
-			const summaries = rows.map((climb) => summarizeClimb(climb, rows, groups));
+			const summaries = rows.map((climb) =>
+				summarizeClimb(climb, rows, groups, namedAttempts)
+			);
 			const maxPoints = Math.max(1, Math.min(deps.maxPoints ?? 200, 200));
 			return ok({ points: summaries.slice(0, maxPoints), capped: summaries.length > maxPoints });
 		} catch (error) {

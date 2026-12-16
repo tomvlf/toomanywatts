@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { application, bus, outdoor } from '$lib/composition';
 	import type { ClimbSummaryDto, StoredClimb } from '../application/dto';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
@@ -136,6 +137,9 @@
 <div class="climbs-page">
 <h1>Climbs</h1>
 <p>Detected locally from saved rides. Data stays on this device.</p>
+<nav aria-label="Climb views">
+	<a href={resolve('/named-climbs')}>Named climbs</a>
+</nav>
 <div class="toolbar">
 	<p class="summary">{describeClimbFilters(filters)} · {climbs.length} matching</p>
 	<div class="toolbar-actions">
@@ -181,6 +185,13 @@
 				</button>
 			</li>
 		{/if}
+		{#if filters.named !== 'all'}
+			<li>
+				<button type="button" onclick={() => (filters.named = 'all')}>
+					{filters.named === 'yes' ? 'Named' : 'Unnamed'} ×
+				</button>
+			</li>
+		{/if}
 	</ul>
 {/if}
 
@@ -210,6 +221,14 @@
 		<label>
 			Maximum distance (km)
 			<input type="number" min="0" step="0.1" bind:value={filters.maxDistance} />
+		</label>
+		<label>
+			Named catalog
+			<select bind:value={filters.named}>
+				<option value="all">Any climb</option>
+				<option value="yes">Named</option>
+				<option value="no">Unnamed</option>
+			</select>
 		</label>
 		<div class="actions">
 			{#if active}
@@ -285,6 +304,9 @@
 			<h2 id="climb-table-heading">Climb results</h2>
 			<ClimbsTable climbs={climbs} />
 		</section>
+		{#if climbs.some((climb) => climb.named)}
+			<p class="attribution">Climb data © OpenStreetMap contributors (ODbL)</p>
+		{/if}
 	{/if}
 {/if}
 </div>

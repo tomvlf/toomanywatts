@@ -162,9 +162,9 @@ browser picker appears. Unsupported platforms get an explicit message. Refusal l
 functionality, never a dead end.
 
 **Why.** Browsers ask once and remember a no. Trigger prompts "only after providing an in-context
-rationale to the user", and only when the feature is needed. TMW runs only on HTTPS Chromium-family
-browsers. iOS, Firefox and Safari have no trainer path, so a missing API must read as "not
-available here", not as a broken app.
+rationale to the user", and only when the feature is needed. The app shell stays usable in any
+browser that can render it. Missing Bluetooth or Geolocation APIs are capability limitations at
+the action that needs them, not an app-wide block.
 
 **Do**
 

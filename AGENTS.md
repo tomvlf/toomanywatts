@@ -8,7 +8,7 @@
 4. Missing sensor/GPS values are null and display `--`, never fabricated or zero-filled. Report failures; never simulate success.
 5. Require typed confirmation for local erase and backup restore.
 6. Visible focus, keyboard controls, >=16 px mobile targets, reduced motion and AA contrast.
-7. HTTPS (localhost in dev), Chrome/Edge/Opera/Brave/Samsung. Reject iOS web; Firefox/Safari have no trainer path. Show a clear unsupported message.
+7. HTTPS (localhost in dev) is required for secure browser features. The app shell remains usable when Bluetooth or Geolocation is unavailable; report feature-specific unsupported states and keep indoor/simulator/manual fallbacks usable.
 8. Coach is deterministic, auditable, grounded in training science, not medical advice. AI is an extra read-only advisor; never create, change or override plans, targets or workouts.
 
 ## Context map

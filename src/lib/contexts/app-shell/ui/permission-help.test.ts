@@ -20,4 +20,10 @@ describe('gpsHelp', () => {
 		expect(gpsHelp('Location is already running.')).toBeNull();
 		expect(gpsHelp('Location is already running.', true)).toBeNull();
 	});
+	it('names GPS as unavailable without inventing an unsupported-browser success', () => {
+		expect(gpsHelp('GPS is unavailable in this browser or context')).toMatch(
+			/supported browser.*Indoor/
+		);
+		expect(gpsHelp('Location unavailable in this browser')).toMatch(/no track.*Indoor/);
+	});
 });

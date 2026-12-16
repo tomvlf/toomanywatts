@@ -113,6 +113,34 @@ test('going offline says so in text, with what still works, and clears when back
 	await expect(status).toHaveCount(0);
 });
 
+test('unsupported browser APIs do not block the app, only Bluetooth and GPS actions', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'bluetooth', {
+			configurable: true,
+			value: undefined
+		});
+		Object.defineProperty(navigator, 'geolocation', {
+			configurable: true,
+			value: undefined
+		});
+	});
+
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+	await expect(page.getByText(/Unsupported platform/i)).toHaveCount(0);
+
+	await page.goto('/settings');
+	await expect(page.getByText(/This browser cannot reach Bluetooth devices/i)).toBeVisible();
+	await expect(page.getByText(/Indoor rides still work/i)).toBeVisible();
+
+	await page.goto('/player');
+	await page.getByLabel('Location').selectOption('outdoor');
+	await expect(page.getByRole('alert').filter({ hasText: 'GPS is unavailable' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeDisabled();
+});
+
 test('a refused GPS permission explains how to retry and that indoor still works', async ({
 	page
 }) => {
