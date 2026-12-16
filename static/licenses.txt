@@ -220,7 +220,7 @@ https://www.openstreetmap.org/copyright
 Domestique (Apache-2.0)
 ==============================================================================
 
-© Domestique Contributors. 303 library workouts, copied unchanged, and the coach's workout guardrails.
+© Domestique Contributors. 4,063 library workouts, copied unchanged, and the coach's workout guardrails.
 https://github.com/conmi-8/domestique/tree/554dd52734e5ba1b66634d9c4e65b9a3b42cc033
 
 Domestique
