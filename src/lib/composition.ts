@@ -8,6 +8,7 @@ import type {
 	ThresholdHistoryRepository,
 	WellnessRepository,
 	ClimbRepository,
+	NamedClimbAttemptRepository,
 	SegmentRepository,
 	HeatmapRepository,
 	HeatmapLineRepository,
@@ -109,6 +110,9 @@ import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/hea
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
+import { httpNamedClimbCatalog } from './contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
+import { namedClimbsInWorker } from './contexts/analysis/infrastructure/named-climbs-in-worker';
+import { MatchNamedClimbs } from './contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -184,6 +188,7 @@ export type AnalysisJobRepositories = Readonly<{
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
 	climbs: ClimbRepository;
+	namedAttempts: NamedClimbAttemptRepository;
 	segments: SegmentRepository;
 	heatmap: HeatmapRepository;
 	heatmapLines: HeatmapLineRepository;
@@ -471,13 +476,22 @@ async function compose() {
 		segments: terrain.segments,
 		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs })
 	});
+	const namedCatalog = httpNamedClimbCatalog();
+	const matchNamed = MatchNamedClimbs({
+		readTrack,
+		catalog: namedCatalog,
+		attempts: terrain.namedAttempts,
+		compute: namedClimbsInWorker()
+	});
 	const readClimbs = bindings.analysisTerrainQueries.readClimbs(terrain.climbs);
 	const getClimbs = bindings.analysisTerrainQueries.getClimbs({
 		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
 		tracks: climbTrackRepository
 	});
 	const getClimb = bindings.analysisTerrainQueries.getClimb({
 		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
 		tracks: climbTrackRepository
 	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
@@ -487,10 +501,18 @@ async function compose() {
 		samples: bindings.analysisJobs.samples
 	});
 	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
-		climbs: terrain.climbs
+		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
+	const namedDependencies = {
+		catalog: namedCatalog,
+		attempts: terrain.namedAttempts,
+		tracks: climbTrackRepository
+	};
+	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
+	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb(namedDependencies);
 	// The line heatmap reads saved tracks through Outdoor's reader, builds in the terrain
 	// worker and caches on this device; a changed track set invalidates through the hash.
 	const readAllTracks = async () => trackRepository(recordStore('outdoor.tracks')).list();
@@ -600,7 +622,8 @@ async function compose() {
 				if (track.status !== 'saved') return ok('deferred');
 				const analyzed = await analyzeTerrain(id);
 				return analyzed.ok ? ok('analyzed') : analyzed;
-			}
+			},
+			named: (id) => matchNamed(id)
 		},
 		clock: container.clock,
 		bus,
@@ -807,7 +830,9 @@ async function compose() {
 		getClimbMapPoints,
 		readSegments,
 		readSegmentHistory,
-		exportClimbsCsv: exportClimbsCsv(terrain.climbs),
+		getNamedClimbs,
+		getNamedClimb,
+		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmapLines,
 		rebuildHeatmapLines,

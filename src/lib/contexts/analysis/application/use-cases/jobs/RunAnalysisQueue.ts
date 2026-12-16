@@ -5,6 +5,7 @@ import type { SportId } from '$lib/shared-kernel/sports';
 import type { AnalysisJobRepository, RecordingRepository } from '../../../domain/ports';
 import {
 	ANALYSIS_VERSION,
+	NAMED_CLIMB_CATALOG_VERSION,
 	failedAttempt,
 	finishedPerformanceJob,
 	jobId,
@@ -68,7 +69,7 @@ export type AnalysisQueue = Readonly<{
 export function RunAnalysisQueue(deps: {
 	jobs: AnalysisJobRepository;
 	recordings: RecordingRepository;
-	run: Readonly<Record<AnalysisKind, JobRunner>>;
+	run: Partial<Readonly<Record<AnalysisKind, JobRunner>>>;
 	clock: ClockPort;
 	bus: EventBus;
 	/** Let the browser paint and handle input between jobs. */
@@ -102,7 +103,10 @@ export function RunAnalysisQueue(deps: {
 	async function runOne(job: AnalysisJob): Promise<Result<'analyzed' | 'failed' | 'other'>> {
 		let outcome: Result<JobOutcome>;
 		try {
-			outcome = await deps.run[job.kind](job.targetId);
+			const runner = deps.run[job.kind];
+			outcome = runner
+				? await runner(job.targetId)
+				: err(`No analysis runner for ${job.kind}.`);
 		} catch (error) {
 			outcome = err(String(error));
 		}
@@ -119,8 +123,8 @@ export function RunAnalysisQueue(deps: {
 		}
 		// Deferred jobs wait; unchanged ones were already stored as done by their runner.
 		if (outcome.value === 'deferred' || outcome.value === 'unchanged') return ok('other');
-		// Performance stores its finished job with the result; terrain is marked here.
-		if (job.kind === 'terrain') {
+		// Performance stores its finished job with the result; terrain/named are marked here.
+		if (job.kind === 'terrain' || job.kind === 'named') {
 			const saved = await apply({
 				upsert: [
 					{
@@ -129,7 +133,10 @@ export function RunAnalysisQueue(deps: {
 						version: ANALYSIS_VERSION,
 						attempts: 0,
 						lastError: null,
-						updatedAt: now
+						updatedAt: now,
+						...(job.kind === 'named'
+							? { catalogVersion: NAMED_CLIMB_CATALOG_VERSION }
+							: {})
 					}
 				],
 				remove: []
@@ -243,7 +250,7 @@ export function RunAnalysisQueue(deps: {
 				const changes = requeueAll(jobs.value, kinds, deps.clock.now());
 				const applied = await apply(changes);
 				if (!applied.ok) return applied;
-				const counts = { performance: 0, terrain: 0 };
+				const counts = { performance: 0, terrain: 0, named: 0 };
 				for (const job of changes.upsert) counts[job.kind]++;
 				return ok(counts);
 			} finally {

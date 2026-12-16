@@ -123,6 +123,12 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   Repeated rides add a sortable attempt table;
   before a second sighting it states that the climb was seen once rather than inventing
   history. Missing attempt channels remain null and display `--`.
+- Named climbs use licensed same-origin catalog packs, loaded only for a track's geographic
+  box or explicitly for the catalog page. The terrain worker matches ordered foot-to-top
+  checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
+  Query projections borrow catalog names onto detected climbs only for at least 50% overlap
+  and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
+  data is an unavailable-offline state, never an empty successful catalog.
 - The `/activities` page lists every saved recording and shows it as a week, month or
   year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
   groups days by the device's local calendar, unlike the UTC days of the PMC. Days are

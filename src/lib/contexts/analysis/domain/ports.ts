@@ -19,6 +19,18 @@ import type { StoredHeatmapLines } from './terrain/heatmap-lines';
 import { heatmapLinesCacheId } from './terrain/heatmap-lines';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
+import type {
+	NamedClimbCatalogBBox,
+	NamedClimbCatalogEntry
+} from './terrain/namedCatalog';
+import type { NamedClimbAttempt } from './terrain/namedClimbs';
+import type { TerrainPoint } from './terrain/climbs';
+import type { StoredNamedClimbAttempt } from './terrain/namedRows';
+export type { StoredNamedClimbAttempt } from './terrain/namedRows';
+export type {
+	NamedClimbCatalogBBox,
+	NamedClimbCatalogEntry
+} from './terrain/namedCatalog';
 
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
@@ -124,6 +136,61 @@ export interface ClimbRepository extends Reader<StoredClimb> {
 	ids(): Promise<ID[]>;
 	/** Replace every climb row of one track in one batched write; an empty list clears them. */
 	replaceForTrack(trackId: ID, climbs: readonly StoredClimb[]): Promise<Result<void>>;
+}
+
+/** Persisted passes over catalog climbs, replaced for one track in a single batch. */
+export interface NamedClimbAttemptRepository extends Reader<StoredNamedClimbAttempt> {
+	/** Replace all attempts for one track; an empty list clears stale attempts. */
+	replaceForTrack(trackId: ID, attempts: readonly StoredNamedClimbAttempt[]): Promise<Result<void>>;
+}
+
+/** In-memory NamedClimbAttemptRepository for isolated use-case and projection tests. */
+export function memoryNamedClimbAttemptRepository(
+	rows: readonly StoredNamedClimbAttempt[] = []
+): NamedClimbAttemptRepository & { rows(): StoredNamedClimbAttempt[] } {
+	const stored = [...rows];
+	return {
+		async list() {
+			return [...stored];
+		},
+		async get(id) {
+			return stored.find((row) => row.id === id);
+		},
+		async replaceForTrack(trackId, attempts) {
+			const kept = stored.filter((row) => row.trackId !== trackId);
+			stored.length = 0;
+			stored.push(...kept, ...attempts.map((attempt) => ({ ...attempt })));
+			return ok(undefined);
+		},
+		rows: () => [...stored]
+	};
+}
+
+/** Same-origin catalog data, loaded only for a track box or explicitly for the name list. */
+/** Pure off-thread matcher seam; catalog entries and points never leave the browser. */
+export type NamedClimbMatchCompute = (
+	points: readonly (TerrainPoint | null)[],
+	catalog: readonly NamedClimbCatalogEntry[]
+) => Promise<Result<readonly NamedClimbAttempt[]>>;
+
+export interface NamedClimbCatalogPort {
+	forTrack(box: NamedClimbCatalogBBox): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
+	list(): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
+}
+
+/** In-memory catalog for tests; no fetch and no implicit fallback catalogue. */
+export function memoryNamedClimbCatalog(
+	entries: readonly NamedClimbCatalogEntry[] = []
+): NamedClimbCatalogPort & { entries(): readonly NamedClimbCatalogEntry[] } {
+	return {
+		async forTrack() {
+			return ok([...entries]);
+		},
+		async list() {
+			return ok([...entries]);
+		},
+		entries: () => [...entries]
+	};
 }
 
 /** Persisted recurring segments, with their ridden counts and best efforts. */

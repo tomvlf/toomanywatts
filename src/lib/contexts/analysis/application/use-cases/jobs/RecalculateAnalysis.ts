@@ -12,6 +12,8 @@ export type RecalculationChoice = Readonly<{
 	performance: boolean;
 	/** Climbs of every track, and the segment ledger rebuilt in track start order. */
 	terrain: boolean;
+	/** Named catalog matches rebuilt for every saved track. */
+	named?: boolean;
 	/** The cached heatmap cells, rebuilt the next time the heatmap is opened. */
 	heatmap: boolean;
 }>;
@@ -22,6 +24,7 @@ export type RecalculationOutcome = Readonly<{
 	ftpChanged: number;
 	performance: number;
 	terrain: number;
+	named: number;
 	heatmap: boolean;
 }>;
 
@@ -41,7 +44,7 @@ export function RecalculateAnalysis(deps: {
 	estimateFtp: () => Promise<Result<number>>;
 }) {
 	return async (choice: RecalculationChoice): Promise<Result<RecalculationOutcome>> => {
-		if (!choice.ftp && !choice.performance && !choice.terrain && !choice.heatmap)
+		if (!choice.ftp && !choice.performance && !choice.terrain && !choice.named && !choice.heatmap)
 			return err('Choose at least one thing to recalculate.');
 		// FTP first: a changed estimate rescores its rides, and load then uses it.
 		let ftpChanged = 0;
@@ -50,10 +53,11 @@ export function RecalculateAnalysis(deps: {
 			if (!estimated.ok) return estimated;
 			ftpChanged = estimated.value;
 		}
-		let counts: Record<AnalysisKind, number> = { performance: 0, terrain: 0 };
+		let counts: Record<AnalysisKind, number> = { performance: 0, terrain: 0, named: 0 };
 		const kinds: AnalysisKind[] = [];
 		if (choice.performance) kinds.push('performance');
 		if (choice.terrain) kinds.push('terrain');
+		if (choice.named) kinds.push('named');
 		if (kinds.length) {
 			// One requeue keeps the run order: recordings first, then tracks in start order.
 			const requeued = await deps.queue.requeueAll(

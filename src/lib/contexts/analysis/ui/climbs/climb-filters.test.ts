@@ -15,7 +15,8 @@ describe('climb overview filters', () => {
 				search: 'Alpe',
 				category: 'Cat 1',
 				minDistance: '5',
-				maxDistance: ''
+				maxDistance: '',
+				named: 'all'
 			})
 		).toBe(3);
 	});
@@ -26,7 +27,8 @@ describe('climb overview filters', () => {
 				search: '  ridge ',
 				category: 'none',
 				minDistance: '2.5',
-				maxDistance: '12'
+				maxDistance: '12',
+				named: 'all'
 			})
 		).toEqual({
 			search: 'ridge',
@@ -44,7 +46,8 @@ describe('climb overview filters', () => {
 				search: 'ridge',
 				category: 'HC',
 				minDistance: '3',
-				maxDistance: ''
+				maxDistance: '',
+				named: 'all'
 			})
 		).toBe('Name: ridge · HC · from 3 km');
 	});

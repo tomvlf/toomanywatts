@@ -72,8 +72,9 @@ it('exports climbs as CSV text with a header row and empty cells for missing win
 	const csv = exported.ok ? exported.value : '';
 	const [header, row] = csv.split('\r\n');
 	expect(header).toContain('trackId,');
+	expect(header).toContain('name,');
 	expect(header).toContain('steepest100GradePercent');
-	expect(row!.startsWith('a,track-1,0,50,0,500,500,30,0,6,8.5,200,300,,,,,,,0.18,')).toBe(true);
+	expect(row!.startsWith('a,Climb 1,track-1,0,50,0,500,500,30,0,6,8.5,200,300,,,,,,,0.18,')).toBe(true);
 	// No climbs at all still yields an honest header-only file.
 	const empty = await exportClimbsCsv(memoryClimbRepository())();
 	expect(empty.ok && empty.value.split('\r\n')).toHaveLength(1);

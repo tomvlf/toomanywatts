@@ -52,6 +52,11 @@ export type {
 	ClimbSummaryDto
 } from './queries/climbs';
 export type {
+	NamedClimbAttemptDto,
+	NamedClimbDetailDto,
+	NamedClimbSummaryDto
+} from './queries/named-climbs';
+export type {
 	Observation,
 	PerformanceInput,
 	Performance,

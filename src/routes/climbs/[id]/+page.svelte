@@ -65,6 +65,7 @@
 		<p role="alert">This climb is not on this device.</p>
 	{:else}
 		<h1>{detail.value.name}</h1>
+		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
 		<ClimbStatsStrip detail={detail.value} />
 
 		<section aria-labelledby="climb-profile-heading">

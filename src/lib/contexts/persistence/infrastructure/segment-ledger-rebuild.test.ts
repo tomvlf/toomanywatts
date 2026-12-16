@@ -195,7 +195,8 @@ it('rebuilds a pre-fix segment ledger into the ledger a fresh analysis builds', 
 			terrain: async (id) => {
 				const analyzed = await analyze(id);
 				return analyzed.ok ? ok('analyzed' as const) : analyzed;
-			}
+			},
+			named: async () => ok('analyzed' as const)
 		},
 		clock,
 		bus: new EventBus(),

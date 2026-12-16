@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok } from '$lib/shared-kernel/types';
-import type { ClimbRepository, SegmentRepository, StoredClimb } from '../../../analysis/domain/ports';
+import type {
+	ClimbRepository,
+	NamedClimbAttemptRepository,
+	SegmentRepository,
+	StoredClimb,
+	StoredNamedClimbAttempt
+} from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
@@ -61,6 +67,34 @@ export function segmentRepository(): SegmentRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Clearing the segments', error);
+			}
+		}
+	};
+}
+
+/** Persisted named-climb attempts, keyed once per catalog climb and track pass. */
+export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
+	return {
+		list: () =>
+			withTrainingDB((db) => db.getAll('analysis.namedAttempts') as Promise<StoredNamedClimbAttempt[]>),
+		get: (id) =>
+			withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
+		async replaceForTrack(trackId, attempts) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.namedAttempts', 'readwrite');
+						const old = await tx.store.index('trackId').getAllKeys(trackId);
+						await Promise.all([
+							tx.done,
+							...old.map((id) => tx.store.delete(id)),
+							...attempts.map((attempt) => tx.store.put({ ...attempt }))
+						]);
+					})
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Replacing the named-climb attempts', error);
 			}
 		}
 	};

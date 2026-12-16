@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type {
+	NamedClimbCatalogBBox,
+	NamedClimbCatalogEntry,
+	NamedClimbCatalogManifest
+} from '../../domain/terrain/namedCatalog';
+import type { NamedClimbCatalogPort } from '../../domain/ports';
+import {
+	namedPackIntersects,
+	parseNamedClimbManifest,
+	parseNamedClimbPack
+} from '../acl/named-climb-catalog';
+
+type FetchFile = (url: string) => Promise<Response>;
+const MAX_PACK_BYTES = 67_108_864;
+
+async function readJson(response: Response): Promise<unknown> {
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	if (bytes.length > MAX_PACK_BYTES) throw Error('Named-climb catalog file is too large.');
+	if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(bytes));
+	const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+	const text = await new Response(stream).text();
+	if (text.length > MAX_PACK_BYTES * 8) throw Error('Named-climb catalog file expands too far.');
+	return JSON.parse(text);
+}
+
+/**
+ * Same-origin named-climb catalog. The manifest is small and cached; only packs whose
+ * geographic box intersects the track's box are downloaded, and successful loads are memoized.
+ */
+export function httpNamedClimbCatalog(
+	fetchFile: FetchFile = (url) => fetch(url),
+	base = '/climbs/'
+): NamedClimbCatalogPort {
+	let manifest: Promise<Result<NamedClimbCatalogManifest>> | null = null;
+	const packs = new Map<string, Promise<Result<readonly NamedClimbCatalogEntry[]>>>();
+
+	function remember<T>(promise: Promise<Result<T>>, forget: () => void): Promise<Result<T>> {
+		void promise.then((result) => result.ok || forget());
+		return promise;
+	}
+
+	function loadManifest(): Promise<Result<NamedClimbCatalogManifest>> {
+		manifest ??= remember(
+			(async () => {
+				try {
+					const response = await fetchFile(`${base}manifest.json`);
+					if (!response.ok)
+						return err(`Named-climb catalog returned HTTP ${response.status}.`);
+					const json = await response.json();
+					const parsed = parseNamedClimbManifest(json);
+					return parsed.ok
+						? ok(parsed.value)
+						: err(`Named-climb catalog manifest is invalid: ${parsed.error}`);
+				} catch (error) {
+					return err(
+						`Named-climb catalog unavailable (${error instanceof Error ? error.message : String(error)}). Connect once to load it.`
+					);
+				}
+			})(),
+			() => (manifest = null)
+		);
+		return manifest;
+	}
+
+	async function loadPack(
+		file: string
+	): Promise<Result<readonly NamedClimbCatalogEntry[]>> {
+		let pack = packs.get(file);
+		if (!pack) {
+			pack = remember(
+				(async () => {
+					try {
+						const response = await fetchFile(`${base}${file}`);
+						if (!response.ok)
+							return err(`Named-climb catalog pack returned HTTP ${response.status}.`);
+						const parsed = parseNamedClimbPack(await readJson(response));
+						return parsed.ok
+							? parsed
+							: err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+					} catch (error) {
+						return err(
+							`Named-climb catalog unavailable (${error instanceof Error ? error.message : String(error)}). Connect once to load it.`
+						);
+					}
+				})(),
+				() => packs.delete(file)
+			);
+			packs.set(file, pack);
+		}
+		return pack;
+	}
+
+	async function forTrack(box: NamedClimbCatalogBBox) {
+		const found = await loadManifest();
+		if (!found.ok) return found;
+		const selected = found.value.packs.filter((pack) => namedPackIntersects(box, pack.bbox));
+		const entries: NamedClimbCatalogEntry[] = [];
+		for (const pack of selected) {
+			const loaded = await loadPack(pack.file);
+			if (!loaded.ok) return loaded;
+			entries.push(...loaded.value);
+		}
+		return ok(entries);
+	}
+
+	return {
+		forTrack,
+		async list() {
+			const found = await loadManifest();
+			if (!found.ok) return found;
+			const entries: NamedClimbCatalogEntry[] = [];
+			for (const pack of found.value.packs) {
+				const loaded = await loadPack(pack.file);
+				if (!loaded.ok) return loaded;
+				entries.push(...loaded.value);
+			}
+			return ok(entries);
+		}
+	};
+}

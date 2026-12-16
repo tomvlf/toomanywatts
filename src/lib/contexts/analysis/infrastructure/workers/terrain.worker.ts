@@ -12,7 +12,13 @@ import {
 	type HeatmapLineBuilder,
 	type HeatmapLinesRequest
 } from '../../domain/terrain/heatmap-lines';
-import type { Result } from '$lib/shared-kernel/types';
+import { ok, type Result } from '$lib/shared-kernel/types';
+import type {
+	NamedClimbCatalogSync,
+	NamedClimbGeometry,
+	NamedClimbMatchRequest
+} from '../../domain/terrain/namedClimbs';
+import { matchNamedClimbs } from '../../domain/terrain/namedClimbs';
 
 /**
  * Terrain requests in order: each analyze or lines-end request gets one structured-
@@ -26,11 +32,18 @@ const known = new Map<string, KnownSegment>();
 const climbIndex = createClimbIndex();
 /** One line-index build at a time; a rejected begin waits for its end to report. */
 let lines: Result<HeatmapLineBuilder> | null = null;
+/** Catalog geometry kept by the long-lived terrain worker between named jobs. */
+const namedClimbs = new Map<string, NamedClimbGeometry>();
 
 self.onmessage = ({
 	data
 }: MessageEvent<
-	AnalyzeRequest | KnownSegmentSync | KnownClimbSync | HeatmapLinesRequest
+	AnalyzeRequest |
+		KnownSegmentSync |
+		KnownClimbSync |
+		NamedClimbCatalogSync |
+		NamedClimbMatchRequest |
+		HeatmapLinesRequest
 >): void => {
 	if (data.kind === 'known-sync') {
 		for (const id of data.remove) known.delete(id);
@@ -40,6 +53,17 @@ self.onmessage = ({
 	if (data.kind === 'climb-sync') {
 		for (const id of data.remove) climbIndex.remove(id);
 		for (const climb of data.add) climbIndex.add(climb);
+		return;
+	}
+	if (data.kind === 'named-sync') {
+		for (const id of data.remove) namedClimbs.delete(id);
+		for (const climb of data.add) namedClimbs.set(climb.id, climb);
+		return;
+	}
+	if (data.kind === 'match-named') {
+		self.postMessage(
+			ok(matchNamedClimbs(data.points, [...namedClimbs.values()]))
+		);
 		return;
 	}
 	if (data.kind === 'lines-begin') {

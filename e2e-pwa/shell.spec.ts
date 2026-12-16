@@ -38,7 +38,7 @@ test('installable shell stays private and usable offline', async ({ page, contex
 				const url = new URL(request.url);
 				if (
 					url.origin !== location.origin ||
-					!/^\/($|privacy$|licenses\.txt$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest|workouts\/[a-z0-9]+\.json\.gz$)/.test(
+					!/^\/($|privacy$|licenses\.txt$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest|workouts\/[a-z0-9]+\.json\.gz$|climbs\/(manifest\.json|[a-z]{2}\.json\.gz)$)/.test(
 						url.pathname
 					)
 				)
@@ -56,6 +56,17 @@ test('installable shell stays private and usable offline', async ({ page, contex
 	await page.reload();
 	await expect(page.getByText('Ride / 30 min')).toBeVisible();
 	expect(outside).toEqual([]);
+});
+test('named-climb packs stay available after they were fetched online', async ({ page, context }) => {
+	await page.goto('/');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await page.goto('/named-climbs');
+	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
+	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
+	await context.setOffline(true);
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
+	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
 });
 test('cockpit stays within the 50 ms steady-state task budget', async ({ page }) => {
 	await page.goto('/player');

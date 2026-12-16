@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it, vi } from 'vitest';
+import { httpNamedClimbCatalog } from './named-climb-catalog.http';
+
+const entry = {
+	id: 'osm:test',
+	name: 'Test climb',
+	aliases: [],
+	country: 'BE',
+	checkpoints: [
+		{ lat: 50.77, lng: 3.88 },
+		{ lat: 50.78, lng: 3.89 }
+	],
+	lengthM: 1000,
+	source: 'osm' as const,
+	licence: 'ODbL-1.0' as const
+};
+
+const manifest = {
+	format: 1,
+	version: 'test',
+	count: 1,
+	packs: [
+		{
+			country: 'BE',
+			file: 'be.json.gz',
+			hash: 'hash',
+			bytes: 1,
+			count: 1,
+			bbox: { south: 50.77, west: 3.88, north: 50.78, east: 3.89 },
+			licences: ['ODbL-1.0']
+		}
+	]
+};
+
+describe('named-climb catalog gateway', () => {
+	it('loads only intersecting packs and memoizes them', async () => {
+		const fetchFile = vi.fn(async (url: string) => {
+			if (url === '/climbs/manifest.json')
+				return new Response(JSON.stringify(manifest));
+			if (url === '/climbs/be.json.gz')
+				return new Response(JSON.stringify([entry]));
+			return new Response('', { status: 404 });
+		});
+		const catalog = httpNamedClimbCatalog(fetchFile);
+		expect(
+			await catalog.forTrack({ south: 50.775, west: 3.885, north: 50.79, east: 3.895 })
+		).toEqual({ ok: true, value: [entry] });
+		expect(
+			await catalog.forTrack({ south: 48, west: 2, north: 48.1, east: 2.1 })
+		).toEqual({ ok: true, value: [] });
+		expect(fetchFile.mock.calls.map(([url]) => url)).toEqual([
+			'/climbs/manifest.json',
+			'/climbs/be.json.gz'
+		]);
+	});
+
+	it('distinguishes an unavailable offline catalog and retries', async () => {
+		let online = false;
+		const catalog = httpNamedClimbCatalog(async (url) => {
+			if (!online) throw new TypeError('Failed to fetch');
+			if (url === '/climbs/manifest.json') return new Response(JSON.stringify(manifest));
+			if (url === '/climbs/be.json.gz') return new Response(JSON.stringify([entry]));
+			return new Response('', { status: 404 });
+		});
+		expect(await catalog.list()).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('Named-climb catalog unavailable')
+		});
+		online = true;
+		expect((await catalog.list()).ok).toBe(true);
+	});
+});

@@ -38,7 +38,8 @@ export function analysisJobRepository(): AnalysisJobRepository {
 					const dated = new Set(started);
 					return ok({
 						performance,
-						terrain: [...started, ...all.filter((id) => !dated.has(id))]
+						terrain: [...started, ...all.filter((id) => !dated.has(id))],
+						named: [...started, ...all.filter((id) => !dated.has(id))]
 					});
 				});
 			} catch (error) {

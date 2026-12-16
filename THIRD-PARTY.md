@@ -66,6 +66,13 @@ methods. Strava's public heatmap was looked at for the look only.
 The coaching context records its own provenance in
 [src/lib/contexts/coaching/THIRD-PARTY.md](src/lib/contexts/coaching/THIRD-PARTY.md).
 
+## Data sources
+
+| Source | Pinned release / commit | What is used | License |
+| --- | --- | --- | --- |
+| [CycleTrip European Road Cycling Climbs Dataset](https://github.com/cycletrip/european-climbs-dataset) | `02251d7`, v1.0.0 | Licensed climb names, variants, published stats and 200 m foot-to-top geometry; imported into per-country packs | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Belgian and Sault maintainer exports | Curated Belgian foot-to-top geometry and Sault additions; no proprietary climb catalogue is used | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/) |
+
 ## Dependency licenses
 
 All direct dependencies, checked against the npm registry (2026-12-12). Every one is

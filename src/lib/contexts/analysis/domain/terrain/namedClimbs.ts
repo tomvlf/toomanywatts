@@ -52,6 +52,19 @@ export type NamedClimbAttempt = Readonly<{
 	coverage: number;
 }>;
 
+/** A catalog entry sent to the worker; it never leaves the browser. */
+export type NamedClimbCatalogSync = Readonly<{
+	kind: 'named-sync';
+	add: readonly NamedClimbGeometry[];
+	remove: readonly ID[];
+}>;
+
+/** Match a track against the catalog entries already synced into the worker. */
+export type NamedClimbMatchRequest = Readonly<{
+	kind: 'match-named';
+	points: readonly (TerrainPoint | null)[];
+}>;
+
 type Box = Readonly<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>;
 
 const RADIANS = Math.PI / 180;

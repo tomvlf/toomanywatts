@@ -229,7 +229,7 @@ it('recalculates every job of a kind after the running job, preparing first', as
 		return ok('analyzed');
 	});
 	// The first recalculation starts the terrain jobs again; t1 is still running...
-	expect(await queue.requeueAll(['terrain'])).toEqual(ok({ performance: 0, terrain: 2 }));
+	expect(await queue.requeueAll(['terrain'])).toEqual(ok({ performance: 0, terrain: 2, named: 0 }));
 	await vi.waitFor(() => expect(order).toEqual(['terrain:t1']));
 	// ...when a second one that clears the ledger is asked for: it waits for t1.
 	const second = queue.requeueAll(['terrain'], async () => {
@@ -239,7 +239,7 @@ it('recalculates every job of a kind after the running job, preparing first', as
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(order).toEqual(['terrain:t1']);
 	release();
-	expect(await second).toEqual(ok({ performance: 0, terrain: 2 }));
+	expect(await second).toEqual(ok({ performance: 0, terrain: 2, named: 0 }));
 	await vi.waitFor(() =>
 		expect(order).toEqual(['terrain:t1', 'prepare', 'terrain:t1', 'terrain:t2'])
 	);
@@ -257,6 +257,8 @@ it('requeues nothing when preparing fails, and still resumes the queue', async (
 	expect(result).toEqual({ ok: false, error: 'blocked' });
 	await queue.kick();
 	expect(order).toEqual([]);
-	expect(await queue.requeueAll(['performance'])).toEqual(ok({ performance: 1, terrain: 0 }));
+	expect(await queue.requeueAll(['performance'])).toEqual(
+		ok({ performance: 1, terrain: 0, named: 0 })
+	);
 	await vi.waitFor(() => expect(order).toEqual(['performance:r1']));
 });
