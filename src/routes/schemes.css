@@ -3,8 +3,8 @@
  * Color schemes. Each block overrides base.css tokens for one palette, selected by
  * data-color-scheme on the root (the whole app) or on any element (Settings previews).
  * "brand" is the base.css palette itself. Every pair that carries text or a control is
- * checked for WCAG AA in tests/agentic/color-schemes.test.ts. Ride and home-banner panels
- * are fixed dark surfaces in every scheme and are not overridden here.
+ * checked for WCAG AA in tests/agentic/color-schemes.test.ts. The home-banner panel
+ * is a fixed dark surface in every scheme and is not overridden here.
  */
 
 /* Dark schemes share status, chart and heat colors tuned for dark surfaces. */

@@ -6,6 +6,7 @@
 	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
+	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
 	import BackgroundFailures from '$lib/contexts/app-shell/ui/BackgroundFailures.svelte';
@@ -82,7 +83,7 @@
 <svelte:head><title>Too Many Watts</title></svelte:head>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <Backdrop hidden={page.url.pathname.startsWith('/player')} />
-<AppNav pathname={page.url.pathname} />
+{#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}
 <main id="main-content" class="wrap" tabindex="-1">
 	{#if !supported}<p role="alert">
 			Unsupported platform. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. iOS,

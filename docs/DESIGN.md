@@ -18,8 +18,8 @@ Scope and precedence:
   base.css and give it a value in every scheme block that needs one. Canvas and Leaflet read tokens
   through `cssColors` and redraw on `onColorSchemeChange` ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)).
   `tests/agentic/color-tokens.test.ts` rejects literals and `tests/agentic/color-schemes.test.ts`
-  checks AA contrast in every scheme. The home banner and ride cockpit are fixed dark panels in every
-  scheme; climb pages follow the chosen scheme.
+  checks AA contrast in every scheme. The home banner is a fixed dark panel in every scheme; the ride cockpit and
+  climb pages follow the chosen scheme (a dark scheme suits riding at night).
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 
@@ -117,7 +117,8 @@ constraint 4).
 
 **Rule.** The ride cockpit, the workout player and outdoor tracking work from one screen with
 minimal taps. They have touch targets of at least 48 px, text of at least 16 px in `rem` so system
-font scaling applies, and a dark-first theme that stays legible in bright sun. Each state has one
+font scaling applies, and colours from the chosen scheme, AA in every scheme, so the rider picks a dark or
+light scheme for the light they ride in. Each state has one
 bold primary action. There is no gamification.
 
 **Why.** The rider is sweating, gloved, breathing hard, on a trainer in a dark pain cave or mounted
@@ -134,7 +135,7 @@ advance exercises or change training targets to save taps."
 - Make the single primary action (Start, Pause, Resume, Finish) the largest control, in a fixed
   thumb-reachable position, and make destructive ones (Discard) need a second step.
 - Offer keyboard shortcuts for every in-ride action (Space to pause, arrows for target offset).
-- Use the dark-first workout theme with AA contrast in both themes, and test it outdoors in daylight.
+- Use the chosen scheme's tokens with AA contrast in every scheme, and test it outdoors in daylight.
 - Condense the post-ride summary so it is fully visible without scrolling, then link to analysis.
 
 **Don't**
@@ -271,7 +272,7 @@ does not apply.
 - [ ] 1 Anatomy: stats strip first, one primary chart answering one question, adjacent sortable table
 - [ ] 2 Disclosure: settings/secondary metrics in the page's customize drawer; nothing critical more than one level deep
 - [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
-- [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, dark-first, one primary action, no motion
+- [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, scheme tokens only, one primary action, no motion
 - [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful
 - [ ] 6 Charts: ≥3:1 graphics / ≥4.5:1 text, not color alone, data table, keyboard legend and readout, reduced motion
 - [ ] 7 Tone: metrics over stickers, plain completion copy, local-only and disclosure states visible

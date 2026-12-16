@@ -35,9 +35,9 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 5.2 | Calendar page | DB 5.1, DB 3.3 | done |
 | DB 5.3 | Coach page redesign | DB 5.2 | done |
 | DB 5.4 | Home dashboard | DB 5.1 | done |
-| DB 6.1 | Cockpit focus layout | – | open |
-| DB 6.2 | Live power, gap gauge, zone pill | DB 6.1 | open |
-| DB 6.3 | Workout profile and control bar | DB 6.1 | open |
+| DB 6.1 | Cockpit focus layout | – | done |
+| DB 6.2 | Live power, gap gauge, zone pill | DB 6.1 | done |
+| DB 6.3 | Workout profile and control bar | DB 6.1 | done |
 | DB 7.1 | Intervals.icu platform branch (CSP, privacy) | owner approval | open |
 | DB 7.2 | Connect and upload rides | DB 7.1 | open |
 | DB 7.3 | Import history | DB 7.2 | open |
