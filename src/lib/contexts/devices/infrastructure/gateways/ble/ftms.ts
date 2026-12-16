@@ -29,31 +29,39 @@ import {
 	type Readings,
 	type Session
 } from './ble-gateway';
-import { commandChannel } from './command-channel';
+import { commandChannel, type CommandChannel } from './command-channel';
 import { notify, bytesOf, uuid, type BleCharacteristic, type BleService } from './web-bluetooth';
 
 /** Read a SIG characteristic by alias; callers decide whether a missing feature or range is fatal. */
 const read = async (service: BleService, characteristic: number) =>
 	bytesOf(await (await service.getCharacteristic(uuid(characteristic))).readValue());
 
-/** Subscribe before requesting FTMS control and release the reply listener if the request fails. */
-async function requestControl(service: BleService, clock: DeviceClock) {
-	const point = await service.getCharacteristic(uuid(FTMS.controlPoint));
-	const channel = commandChannel(point, clock, decodeResponse);
-	const stop = await notify(point, channel.receive);
-	const control = await channel.send(encodeRequestControl());
-	if (!control.ok) {
-		stop();
-		return err(`Trainer control was refused: ${control.error}`);
-	}
-	return ok({
-		send: channel.send,
-		/** Fail outstanding command waits before detaching control-point indications. */
-		close: () => {
-			channel.close();
-			stop();
-		}
-	});
+/*
+ * CLEAN-ROOM STUBS. The previous FTMS start sequence was derived from GPL-3.0 code and has been
+ * removed. Implement both functions from docs/clean-room/trainer-control.md (sections 2.7, 2.8,
+ * 2.11 and 6) and the helpers this file already imports.
+ */
+
+/**
+ * Take control of the fitness machine through its control point and return the open command
+ * channel. On failure, release everything acquired and report why.
+ */
+async function requestControl(
+	service: BleService,
+	clock: DeviceClock
+): Promise<Result<CommandChannel>> {
+	void service;
+	void clock;
+	throw new Error('clean-room stub: not implemented');
+}
+
+/**
+ * Start an indoor bike (never a treadmill) after control was granted. Telemetry setup must not
+ * depend on the machine accepting the start.
+ */
+async function startIndoorBike(channel: CommandChannel): Promise<void> {
+	void channel;
+	throw new Error('clean-room stub: not implemented');
 }
 
 /**
@@ -142,8 +150,7 @@ export const ftmsProfile: BleProfile = {
 		if (!requested.ok) return requested;
 		const channel = requested.value;
 		const stops = [channel.close];
-		// Bike Start/Resume is best effort; a negative reply does not prevent telemetry setup.
-		await channel.send(encodeStart());
+		await startIndoorBike(channel);
 		stops.push(
 			await notify(data, (bytes) => {
 				const decoded = decodeIndoorBikeData(bytes);
