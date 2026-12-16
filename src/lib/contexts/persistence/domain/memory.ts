@@ -4,6 +4,7 @@ import type {
 	DatabasePort,
 	EraseStore,
 	MigrationLog,
+	PersistRequestLog,
 	RecordStorePort,
 	SnapshotStore,
 	StorageQuotaPort
@@ -11,6 +12,7 @@ import type {
 import type {
 	BackupExport,
 	MigrationRecord,
+	PersistRequest,
 	RestoreReceipt,
 	SnapshotInfo,
 	StorageEstimate
@@ -66,6 +68,18 @@ export function memoryStorageQuota(
 		async persist() {
 			persistent ||= grant;
 			return ok(persistent);
+		}
+	};
+}
+
+/** Keep the last persistent-storage request in memory, as the localStorage adapter does. */
+export function memoryPersistRequestLog(initial: PersistRequest | null = null): PersistRequestLog {
+	let last = initial;
+	return {
+		read: () => ok(last),
+		write(request) {
+			last = { ...request };
+			return ok(undefined);
 		}
 	};
 }

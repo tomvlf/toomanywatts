@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { bus } from '$lib/composition';
 	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
+	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
@@ -46,6 +47,8 @@
 		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
 		if (supported) void registerServiceWorker(bus, (worker) => (update = worker));
+		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
+		if (supported) void ensurePersistentStorage();
 		return () => {
 			stop();
 			stopFailures();

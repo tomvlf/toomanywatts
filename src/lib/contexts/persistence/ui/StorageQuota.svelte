@@ -8,8 +8,8 @@
 	let quota = $state<StorageQuota>();
 	// A passive read and an explicit persistence request have different progress messages.
 	let pending = $state<'read' | 'request' | null>('read');
-	let denied = $state(false);
 	let error = $state('');
+	const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 	/** Format the estimate in decimal units while distinguishing unknown usage from zero bytes. */
@@ -25,17 +25,15 @@
 	}
 
 	/**
-	 * Inspect storage passively on mount. Only the button requests protection,
-	 * so a false status counts as a denial only after that explicit request.
+	 * The app asks for protection at launch; Settings shows the outcome and offers a manual
+	 * retry only while storage is not protected.
 	 */
 	async function refresh(request = false) {
 		pending = request ? 'request' : 'read';
 		error = '';
-		denied = false;
 		const result = await getQuota(request);
 		if (result.ok) {
 			quota = result.value;
-			denied = request && !quota.persistent;
 		} else {
 			error = result.error;
 		}
@@ -58,8 +56,10 @@
 			<p>Estimated storage used: {bytes(quota.usageBytes)} of {bytes(quota.quotaBytes)}.</p>
 			{#if quota.persistent}
 				<p>Persistent storage is enabled.</p>
-			{:else if denied}
-				<p>The browser did not grant persistent storage.</p>
+			{:else if quota.lastRequest && !quota.lastRequest.granted}
+				<p>
+					The browser did not grant persistent storage (asked {day.format(quota.lastRequest.at)}).
+				</p>
 			{:else}
 				<p>Persistent storage is not enabled.</p>
 			{/if}
@@ -68,8 +68,11 @@
 	{#if error}
 		<p role="alert">{error}</p>
 	{/if}
-	{#if !quota?.persistent}
-		<p>Request persistent storage to reduce the chance that the browser clears local data.</p>
+	{#if quota && !quota.persistent}
+		<p>
+			Persistent storage reduces the chance that the browser clears local data. Installing the app
+			makes the browser more likely to grant it.
+		</p>
 		<button type="button" onclick={() => refresh(true)} disabled={pending !== null}>
 			Request persistent storage
 		</button>

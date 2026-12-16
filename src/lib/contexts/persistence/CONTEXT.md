@@ -32,7 +32,7 @@ paths instead of by the whole-ride segment they lay on.
 
 **Erase**: requires `ERASE` and deletes all origin-local app data. It makes no recovery copy: one could not survive the erase, and failing to build one must never block it. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
 
-Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. Settings reads the estimate and persistence status on entry. The browser sees a persistence request only after the user selects **Request persistent storage**. A denial is reported without changing the estimate into a success.
+Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. At each launch while storage is not persistent, the app calls `navigator.storage.persist()` once (Chromium grants or refuses silently, without a prompt) and keeps the outcome and date under the `tmw.storage.persist` localStorage key, outside backups and cleared by erase. Settings shows that outcome and offers **Request persistent storage** only while storage is not persistent. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
 - Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData

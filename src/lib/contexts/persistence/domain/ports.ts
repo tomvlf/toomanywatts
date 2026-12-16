@@ -4,6 +4,7 @@ import type {
 	BackupExport,
 	EraseReceipt,
 	MigrationRecord,
+	PersistRequest,
 	RestoreReceipt,
 	Snapshot,
 	SnapshotInfo,
@@ -28,6 +29,12 @@ export interface StorageQuotaPort {
 	persisted(): Promise<Result<boolean>>;
 	/** Request protection after opt-in; a successful call may still return false. */
 	persist(): Promise<Result<boolean>>;
+}
+
+/** The last persistent-storage request, kept outside IndexedDB backups and cleared by erase. */
+export interface PersistRequestLog {
+	read(): Result<PersistRequest | null>;
+	write(request: PersistRequest): Result<void>;
 }
 
 export interface BackupStore {

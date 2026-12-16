@@ -2,6 +2,7 @@
 import type { EventBus } from '$lib/shared-kernel/events';
 import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
 import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
+import { EnsurePersistentStorage } from './application/use-cases/EnsurePersistentStorage';
 import { EraseAllData } from './application/use-cases/EraseAllData';
 import { ExportBackup } from './application/use-cases/ExportBackup';
 import { GetStorageQuota } from './application/use-cases/GetStorageQuota';
@@ -11,6 +12,7 @@ import { RestoreSnapshot } from './application/use-cases/RestoreSnapshot';
 import { browserBackupStore } from './infrastructure/backup';
 import { browserEraseStore } from './infrastructure/erase';
 import { browserStorageQuota } from './infrastructure/quota';
+import { localPersistRequestLog } from './infrastructure/repositories/persist-request.local';
 import { browserSnapshotStore } from './infrastructure/snapshots';
 
 export { register } from './infrastructure/module';
@@ -20,8 +22,20 @@ export {
 	recordingRepository
 } from './infrastructure/repositories/training';
 
-/** Give Settings a quota query that requests persistence only on explicit opt-in. */
-export const storageQuota = () => GetStorageQuota(browserStorageQuota());
+let launchRequest: ReturnType<ReturnType<typeof EnsurePersistentStorage>> | undefined;
+/** Ask for persistent storage once per app launch; later callers share that one attempt. */
+export const ensurePersistentStorage = () =>
+	(launchRequest ??= EnsurePersistentStorage(browserStorageQuota(), localPersistRequestLog(), {
+		now: Date.now
+	})());
+/** Give Settings a quota query that waits for the launch request, so it never shows a stale state. */
+export const storageQuota = () => {
+	const get = GetStorageQuota(browserStorageQuota(), localPersistRequestLog(), { now: Date.now });
+	return async (requestPersistence = false) => {
+		if (!requestPersistence) await ensurePersistentStorage();
+		return get(requestPersistence);
+	};
+};
 /** Bind the local file exporter without opening a picker until the user clicks. */
 export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });
 /** Bind file restore to the browser clock for dating the pre-restore checkpoint. */

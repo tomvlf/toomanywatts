@@ -3,33 +3,59 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 
-test('Settings shows quota and requests persistence only on user action', async ({ page }) => {
+test('the app asks for persistent storage at launch and offers a retry only after a refusal', async ({
+	page
+}) => {
 	await page.setViewportSize({ width: 375, height: 740 });
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript(() => {
-		let requests = 0;
+		const state = { requests: 0 };
+		Object.assign(window, { persistState: state });
 		Object.defineProperties(navigator.storage, {
 			estimate: {
 				value: async () => ({ usage: 2_000_000, quota: 8_000_000 })
 			},
-			persisted: { value: async () => requests > 1 },
-			persist: { value: async () => ++requests > 1 }
+			persisted: { value: async () => state.requests > 1 },
+			persist: { value: async () => ++state.requests > 1 }
 		});
 	});
 	await page.goto('/settings');
 	const storage = page.getByRole('region', { name: 'Device storage' });
 	await expect(storage.getByRole('status')).toContainText('2 MB of 8 MB');
-	await expect(storage.getByRole('status')).toContainText('Persistent storage is not enabled.');
+	await expect(storage.getByRole('status')).toContainText(
+		'The browser did not grant persistent storage (asked'
+	);
+	await expect(storage).toContainText('Installing the app makes the browser more likely');
+	expect(
+		await page.evaluate(() => (window as unknown as { persistState: { requests: number } }).persistState.requests)
+	).toBe(1);
 
 	const request = storage.getByRole('button', { name: 'Request persistent storage' });
 	await request.focus();
 	await expect(request).toBeFocused();
-	await request.press('Enter');
-	await expect(storage.getByRole('status')).toContainText('The browser did not grant');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-
 	await request.press('Enter');
 	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
+	await expect(request).toBeHidden();
+});
+
+test('already persistent storage is not requested again and offers no button', async ({ page }) => {
+	await page.addInitScript(() => {
+		const state = { requests: 0 };
+		Object.assign(window, { persistState: state });
+		Object.defineProperties(navigator.storage, {
+			estimate: { value: async () => ({ usage: 1_000, quota: 8_000_000 }) },
+			persisted: { value: async () => true },
+			persist: { value: async () => ++state.requests > 0 }
+		});
+	});
+	await page.goto('/settings');
+	const storage = page.getByRole('region', { name: 'Device storage' });
+	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
+	await expect(storage.getByRole('button', { name: 'Request persistent storage' })).toHaveCount(0);
+	expect(
+		await page.evaluate(() => (window as unknown as { persistState: { requests: number } }).persistState.requests)
+	).toBe(0);
 });
 
 test('exports, confirms erasure, and restores local data from Settings', async ({ page }) => {
