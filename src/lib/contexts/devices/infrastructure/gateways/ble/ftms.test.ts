@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ID } from '$lib/shared-kernel/types';
 import { manualClock } from '../../../domain/ports';
 import type { SensorSample } from '../../../domain/model';
@@ -271,5 +271,110 @@ describe('FtmsGateway', () => {
 		await settle();
 		await clock.advance(CONNECT_TIMEOUT_MS);
 		expect(await pending).toEqual({ ok: false, error: 'Connecting timed out.' });
+	});
+});
+
+describe('FTMS start sequence', () => {
+	/** Log indication setup and every control point write in the order they reach the trainer. */
+	function traced(point: FakeCharacteristic) {
+		const log: string[] = [];
+		const enable = point.startNotifications.bind(point);
+		const write = point.writeValue.bind(point);
+		point.startNotifications = async () => {
+			log.push('indications on');
+			return enable();
+		};
+		point.writeValue = async (value: BufferSource) => {
+			log.push(hex(new Uint8Array(value as Uint8Array)));
+			return write(value);
+		};
+		return log;
+	}
+
+	it('enables indications, then requests control, then starts the bike', async () => {
+		const { gateway, device, point } = trainer();
+		const log = traced(point);
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(log).toEqual(['indications on', '00', '07']);
+	});
+
+	it('sends nothing after Request Control until control is granted', async () => {
+		const { gateway, device, point } = trainer({
+			answer: (request) => (request[0] === 0x00 ? undefined : fromHex('80 07 01'))
+		});
+		const pending = gateway.connect(device.id);
+		await settle();
+		expect(writes(point)).toEqual(['00']);
+		point.push(fromHex('80 00 01'));
+		expect((await pending).ok).toBe(true);
+		expect(writes(point)).toEqual(['00', '07']);
+	});
+
+	it('fails without control when indications cannot be enabled', async () => {
+		const { gateway, device, point, data } = trainer();
+		point.startNotifications = () =>
+			Promise.reject(new DOMException('GATT error.', 'NetworkError'));
+		expect(await gateway.connect(device.id)).toEqual({
+			ok: false,
+			error: 'Trainer control could not be set up: GATT error.'
+		});
+		expect(point.writes).toHaveLength(0);
+		expect(data.notifying).toBe(false);
+	});
+
+	it('releases the reply listener and skips Start and telemetry when control is refused', async () => {
+		const { gateway, device, point, data } = trainer({ answer: () => fromHex('80 00 05') });
+		const added = vi.spyOn(point, 'addEventListener');
+		const removed = vi.spyOn(point, 'removeEventListener');
+		expect((await gateway.connect(device.id)).ok).toBe(false);
+		expect(writes(point)).toEqual(['00']);
+		expect(data.notifying).toBe(false);
+		expect(removed.mock.calls).toEqual(added.mock.calls);
+	});
+
+	it('reports a Request Control that is never answered', async () => {
+		const { gateway, device, point, clock } = trainer({ answer: () => undefined });
+		const pending = gateway.connect(device.id);
+		await settle();
+		await clock.advance(REPLY_TIMEOUT_MS);
+		expect(await pending).toEqual({
+			ok: false,
+			error: 'Trainer control was refused: The trainer did not answer the command.'
+		});
+		expect(writes(point)).toEqual(['00']);
+	});
+
+	it('still streams telemetry and accepts targets when the bike refuses Start', async () => {
+		const { gateway, device, data } = trainer({
+			answer: (request) =>
+				fromHex(`80 ${hex(request.slice(0, 1))} ${request[0] === 7 ? '04' : '01'}`)
+		});
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(data.notifying).toBe(true);
+		const samples: SensorSample[] = [];
+		gateway.onSample((sample) => samples.push(sample));
+		data.push(fromHex('44 00 ca 0c a0 00 2c 01'));
+		expect(samples).toHaveLength(1);
+		expect((await gateway.setErgTarget(200)).ok).toBe(true);
+	});
+
+	it('still streams telemetry when the bike never answers Start', async () => {
+		const { gateway, device, data, clock } = trainer({
+			answer: (request) =>
+				request[0] === 7 ? undefined : fromHex(`80 ${hex(request.slice(0, 1))} 01`)
+		});
+		const pending = gateway.connect(device.id);
+		await settle();
+		await clock.advance(REPLY_TIMEOUT_MS);
+		expect((await pending).ok).toBe(true);
+		expect(data.notifying).toBe(true);
+	});
+
+	it('never sends Start to a treadmill, even with control granted', async () => {
+		const { gateway, device, point } = treadmill();
+		const log = traced(point);
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect((await gateway.setSpeedTarget(6.1)).ok).toBe(true);
+		expect(log).toEqual(['indications on', '00', running.speedTarget]);
 	});
 });

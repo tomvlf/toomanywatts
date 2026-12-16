@@ -13,7 +13,8 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 0.1 | This todo list | – | done |
 | DB 1.1 | Clean-room behaviour spec from public sources (FTMS, simulator; FE-C parked) | – | done |
 | DB 1.2 | Simulator rewrite | DB 1.1 | done |
-| DB 1.3 | FTMS start sequence rewrite | DB 1.1 | open |
+| DB 1.3 | FTMS start sequence rewrite | DB 1.1 | done |
+| DB 1.3b | FTMS control robustness from the spec: show a refused Start, 30 s reply timeout, no commands after a timeout until reconnect, re-request control after Control Permission Lost or Reset | – | open |
 | DB 1.4 | FE-C over BLE rewrite | owner: FE-C sources (parked) | parked |
 | DB 1.5 | Remove WCPS, "Reconnect as FTMS" for saved devices | DB 1.1 | open |
 | DB 1.6 | Close the GPL debt; owner's hardware test | DB 1.2–1.5 | open |
