@@ -140,3 +140,57 @@ test('activities without load say why and link to the Settings thresholds', asyn
 	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(page.getByRole('heading', { name: 'Training thresholds' })).toBeVisible();
 });
+
+test('the year heatmap fits the width from phone to desktop, with nearest-day taps and day steps', async ({
+	page
+}) => {
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const day = (await page.evaluate(`${noon('2026-03-05')}`)) as number;
+	await seedRecordings(page, [
+		{ id: 'r1', sport: 'ride', recordedAt: day, durationMinutes: 60, tss: 40 }
+	]);
+	for (const width of [320, 390, 1440]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/activities?view=year&day=2026-03-05');
+		const region = page.getByRole('region', { name: '2026 activity heatmap' });
+		await expect(region.locator('[data-day]')).toHaveCount(365);
+		// No scrollbar: neither the page nor the heatmap scrolls sideways, and cells stay square.
+		const fit = await region.evaluate((element) => {
+			const cell = element.querySelector('[data-day]')!.getBoundingClientRect();
+			return {
+				inside: element.scrollWidth - element.clientWidth,
+				page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				square: Math.abs(cell.width - cell.height)
+			};
+		});
+		expect(fit.inside, `heatmap at ${width} px`).toBeLessThanOrEqual(0);
+		expect(fit.page, `page at ${width} px`).toBeLessThanOrEqual(0);
+		expect(fit.square).toBeLessThan(1);
+	}
+
+	// On a phone, a tap between cells picks the nearest day.
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/activities?view=year&day=2026-03-05');
+	const cell = page.locator('[data-day="2026-06-10"]');
+	const box = (await cell.boundingBox())!;
+	const gap = await page.evaluate(() => {
+		const a = document.querySelector('[data-day="2026-06-10"]')!.getBoundingClientRect();
+		const b = document.querySelector('[data-day="2026-06-11"]')!.getBoundingClientRect();
+		return b.top - a.bottom;
+	});
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height + Math.max(0.2, gap / 3));
+	await expect(cell).toHaveAttribute('aria-pressed', 'true');
+
+	// Previous and next day are 48 px targets that move the selection.
+	const next = page.getByRole('button', { name: 'Next day' });
+	expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+	await next.click();
+	await expect(page.locator('[data-day="2026-06-11"]')).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: 'Previous day' }).click();
+	await page.getByRole('button', { name: 'Previous day' }).click();
+	await expect(page.locator('[data-day="2026-06-09"]')).toHaveAttribute('aria-pressed', 'true');
+	await expect(
+		page.getByRole('heading', { level: 2, name: /9 June 2026|June 9, 2026/ })
+	).toBeVisible();
+});
