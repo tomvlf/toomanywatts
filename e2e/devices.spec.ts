@@ -3,8 +3,9 @@ import { test, expect } from '@playwright/test';
 test('connect the simulator, set ERG 200 W and see the stream', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/settings');
+	await page.getByText('Advanced: choose the type').click();
 	await page.getByLabel('Device type').selectOption('simulator');
-	await page.getByRole('button', { name: 'Connect' }).click();
+	await page.getByRole('button', { name: 'Connect this type' }).click();
 	const card = page.getByRole('article', { name: 'Simulated trainer' });
 	await expect(card.getByRole('status')).toHaveText('Connected');
 	await expect(card.locator('[data-metric="hr"]')).not.toHaveText('--');
@@ -48,8 +49,9 @@ test('pair a running footpod and show speed and cadence without invented power',
 		});
 	});
 	await page.goto('/settings');
+	await page.getByText('Advanced: choose the type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Running footpod (RSC)' });
-	await page.getByRole('button', { name: 'Connect' }).click();
+	await page.getByRole('button', { name: 'Connect this type' }).click();
 	const pod = page.getByRole('article', { name: 'Footpod' });
 	await expect(pod.getByRole('status')).toHaveText('Connected');
 	await page.evaluate(() => window.dispatchEvent(new Event('footstep')));
@@ -72,8 +74,9 @@ test('explains the picker first and keeps a cancelled picker from being a dead e
 		});
 	});
 	await page.goto('/settings');
+	await page.getByText('Advanced: choose the type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Heart rate strap' });
-	const connect = page.getByRole('button', { name: 'Connect' });
+	const connect = page.getByRole('button', { name: 'Connect this type' });
 	await expect(connect).toHaveAccessibleDescription(
 		/Bluetooth list of nearby heart rate straps.*readings stay on this device/
 	);
@@ -98,8 +101,9 @@ test.describe('real FTMS trainer', () => {
 	test('pick, connect, hold ERG 150 W', async ({ page }) => {
 		test.setTimeout(120_000);
 		await page.goto('/settings');
+		await page.getByText('Advanced: choose the type').click();
 		await page.getByLabel('Device type').selectOption('ftms');
-		await page.getByRole('button', { name: 'Connect' }).click();
+		await page.getByRole('button', { name: 'Connect this type' }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible({
 			timeout: 60_000
 		});
@@ -116,7 +120,7 @@ test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forg
 	page
 }) => {
 	await page.goto('/settings');
-	await expect(page.getByLabel('Device type')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Connect a device' })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -145,4 +149,61 @@ test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forg
 	await expect(page.getByLabel('Device type').locator('option')).not.toContainText(['Wahoo KICKR']);
 	await known.getByRole('button', { name: 'Forget' }).click();
 	await expect(page.getByRole('listitem').filter({ hasText: 'KICKR CORE' })).toHaveCount(0);
+});
+
+test('one Connect a device button detects a footpod without choosing a type', async ({ page }) => {
+	await page.addInitScript(() => {
+		const RSC = '00001814-0000-1000-8000-00805f9b34fb';
+		const requests: unknown[] = [];
+		Object.assign(window, { pickerRequests: requests });
+		const measurement = Object.assign(new EventTarget(), {
+			value: new DataView(Uint8Array.of(4, 0, 3, 180).buffer),
+			async startNotifications() {
+				window.addEventListener('footstep', () =>
+					measurement.dispatchEvent(new Event('characteristicvaluechanged'))
+				);
+				return this;
+			}
+		});
+		const gatt = {
+			connected: false,
+			async connect() {
+				gatt.connected = true;
+				return gatt;
+			},
+			disconnect() {
+				gatt.connected = false;
+			},
+			async getPrimaryService(uuid: string) {
+				if (uuid !== RSC) throw new DOMException(`No service ${uuid}.`, 'NotFoundError');
+				return { getCharacteristic: async () => measurement };
+			}
+		};
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: {
+				requestDevice: async (options: unknown) => {
+					requests.push(options);
+					return Object.assign(new EventTarget(), { id: 'pod', name: 'Footpod', gatt });
+				}
+			}
+		});
+	});
+	await page.goto('/settings');
+	const connect = page.getByRole('button', { name: 'Connect a device' });
+	await expect(connect).toHaveAccessibleDescription(/Bluetooth list of nearby .*readings stay on this device/);
+	await expect(page.getByLabel('Device type')).toBeHidden();
+	await connect.click();
+	const pod = page.getByRole('article', { name: 'Footpod' });
+	await expect(pod.getByRole('status')).toHaveText('Connected');
+	await page.evaluate(() => window.dispatchEvent(new Event('footstep')));
+	await expect(pod.locator('[data-metric="cadence"]')).toHaveText('180 spm');
+	// One picker, offering every supported kind of device.
+	const requests = await page.evaluate(
+		() => (window as unknown as { pickerRequests: { filters: unknown[] }[] }).pickerRequests
+	);
+	expect(requests).toHaveLength(1);
+	expect(requests[0]!.filters.length).toBeGreaterThanOrEqual(6);
+	await expect(page.getByRole('listitem').filter({ hasText: 'Footpod' })).toContainText(
+		'Running footpod (RSC)'
+	);
 });

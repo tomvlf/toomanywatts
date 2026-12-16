@@ -65,7 +65,8 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await page.goto('/library');
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByText('Advanced: choose the type').click();
+	await page.getByRole('button', { name: 'Connect this type' }).click();
 	const devices = page.getByRole('heading', { name: 'Known devices' });
 	await expect(devices).toBeVisible();
 	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();

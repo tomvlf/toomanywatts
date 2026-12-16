@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -563,9 +564,11 @@
 				{#if simulate}
 					<p>Simulated readings will be saved as a simulated activity.</p>
 				{:else}
-					<a href={resolve('/settings')}>
-						Connect {pace ? 'a footpod or treadmill' : 'a trainer or sensor'}
-					</a>
+					<ConnectAnyButton {pace} />
+					<p>
+						Connected devices also show in <a href={resolve('/settings')}>Settings</a>, where you can
+						choose a type by hand.
+					</p>
 				{/if}
 				<h2>Optional load thresholds</h2>
 				<p>Use measured values for this sport. Leave unknown thresholds blank.</p>

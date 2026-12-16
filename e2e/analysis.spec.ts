@@ -54,8 +54,9 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		});
 	});
 	await page.goto('/settings');
+	await page.getByText('Advanced: choose the type').click();
 	await page.getByLabel('Device type').selectOption('rscs');
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Connect this type' }).click();
 	await expect(page.getByRole('article', { name: 'Test footpod' }).getByRole('status')).toHaveText(
 		'Connected'
 	);
@@ -332,7 +333,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await section.getByLabel('Threshold heart rate (bpm)').fill('170');
 	await section.getByLabel('Body weight (kg)').fill('72,5');
 	await section.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(section.getByRole('status')).toContainText('Saved Ride thresholds from 2026-01-05.');
+	await expect(section.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
 	const table = section.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('250 W');
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('170 bpm');

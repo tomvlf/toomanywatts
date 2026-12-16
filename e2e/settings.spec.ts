@@ -117,7 +117,8 @@ test('shows a blocked location and missing Bluetooth honestly, without prompting
 	await expect(permissions).toContainText(/Bluetooth\s*Not available in this browser/);
 	await expect(permissions).toContainText('The simulator works here');
 	// The simulator stays usable: a refusal is not a dead end.
-	await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+	await page.getByText('Advanced: choose the type').click();
+	await expect(page.getByRole('button', { name: 'Connect this type' })).toBeEnabled();
 	expect(await page.evaluate(() => (window as unknown as { prompts: number }).prompts)).toBe(0);
 });
 

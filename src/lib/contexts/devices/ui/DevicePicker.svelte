@@ -11,6 +11,7 @@
 		type SavedDevice
 	} from '../application/dto';
 	import ConnectionBadge from './ConnectionBadge.svelte';
+	import ConnectAnyButton from './ConnectAnyButton.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
 
 	const names: Record<Protocol, string> = {
@@ -110,19 +111,26 @@
 
 <section aria-labelledby="devices-title">
 	<h2 id="devices-title">Devices</h2>
-	<div class="row">
-		<label>
-			Device type
-			<select bind:value={chosen}>
-				{#each protocols as protocol (protocol)}<option value={protocol}>
-						{names[protocol]}
-					</option>{/each}
-			</select>
-		</label>
-		<button onclick={connect} disabled={busy} aria-describedby="picker-reason">Connect</button>
-	</div>
-	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
-	<p id="picker-reason" class="reason">{pickerReason(chosen)}</p>
+	<ConnectAnyButton onchange={async () => (saved = await (await devices()).status.saved())} />
+	<details class="advanced">
+		<summary>Advanced: choose the type</summary>
+		<p>For troubleshooting, or for the simulator and devices the app cannot recognise.</p>
+		<div class="row">
+			<label>
+				Device type
+				<select bind:value={chosen}>
+					{#each protocols as protocol (protocol)}<option value={protocol}>
+							{names[protocol]}
+						</option>{/each}
+				</select>
+			</label>
+			<button onclick={connect} disabled={busy} aria-describedby="picker-reason">
+				Connect this type
+			</button>
+		</div>
+		<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
+		<p id="picker-reason" class="reason">{pickerReason(chosen)}</p>
+	</details>
 
 	{#each rows.filter((row) => row.state !== 'disconnected' || row.error) as row (row.protocol)}
 		<article aria-label={row.device?.name ?? names[row.protocol]}>
@@ -193,6 +201,15 @@
 </section>
 
 <style>
+	.advanced {
+		margin: 1rem 0;
+	}
+	.advanced summary {
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;

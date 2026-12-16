@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { afterRefusal, pickerReason } from './permission-copy';
+import { afterRefusal, anyPickerReason, pickerReason } from './permission-copy';
 
 describe('pickerReason', () => {
 	it('names the Bluetooth device kind and says readings stay local', () => {
@@ -42,4 +42,10 @@ describe('afterRefusal', () => {
 	it('adds nothing when the error already explains itself', () => {
 		expect(afterRefusal('Connecting timed out.')).toBeNull();
 	});
+});
+
+it('names what a runner connects without mentioning power', () => {
+	expect(anyPickerReason(true)).toMatch(/treadmills, footpods and heart rate straps/);
+	expect(anyPickerReason(true)).not.toMatch(/power/i);
+	expect(anyPickerReason()).toMatch(/power meters/);
 });
