@@ -311,6 +311,13 @@
 
 			<section aria-labelledby="activities-day-heading">
 				<h2 id="activities-day-heading">{longDate(selected)}</h2>
+				{#if view === 'year'}
+					<!-- Year cells are too small to aim at on a phone: step the selected day instead. -->
+					<div class="day-steps">
+						<button type="button" onclick={() => pick(addDays(selected, -1))}>Previous day</button>
+						<button type="button" onclick={() => pick(addDays(selected, 1))}>Next day</button>
+					</div>
+				{/if}
 				<p>{describeTotals(days.get(selected))}.</p>
 				{#if dayItems.length}<ActivityTable
 						items={dayItems}
@@ -368,6 +375,16 @@
 </div>
 
 <style>
+	.day-steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+	.day-steps button {
+		min-height: 48px;
+		min-width: 48px;
+	}
 	.local,
 	.note {
 		color: var(--color-muted);

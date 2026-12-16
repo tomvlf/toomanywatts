@@ -60,19 +60,45 @@
 		event.preventDefault();
 		pick(addDays(day, step), true);
 	}
+
+	/**
+	 * On a phone a year leaves cells of a few pixels: a tap that misses every button picks the
+	 * day whose cell centre is nearest, so the whole grid is one touch surface.
+	 */
+	function tapNearest(event: MouseEvent) {
+		const target = event.target as HTMLElement;
+		if (target.closest('[data-day]')) return;
+		const layout = event.currentTarget as HTMLElement;
+		let nearest: string | undefined;
+		let best = Infinity;
+		for (const cell of layout.querySelectorAll<HTMLElement>('[data-day]')) {
+			const box = cell.getBoundingClientRect();
+			const distance = Math.hypot(
+				event.clientX - (box.left + box.width / 2),
+				event.clientY - (box.top + box.height / 2)
+			);
+			if (distance < best) {
+				best = distance;
+				nearest = cell.dataset.day;
+			}
+		}
+		// Only taps on or between cells count, not on the month and weekday labels.
+		if (nearest && best <= 24) pick(nearest as CalendarDay);
+	}
 </script>
 
-<div class="scroll" role="region" aria-label="{year} activity heatmap">
-	<div class="layout" style:--columns={weeks.length}>
-		<div class="months" aria-hidden="true">
-			{#each monthColumns as month (month.name)}
-				<span style:grid-column={month.column}>{month.name}</span>
-			{/each}
-		</div>
-		<div class="weekdays" aria-hidden="true">
-			<span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span
-			></span>
-		</div>
+<div class="heatmap" role="region" aria-label="{year} activity heatmap">
+	<!-- Taps between cells pick the nearest day; each day stays a keyboard-reachable button. -->
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div class="layout" style:--columns={weeks.length} onclick={tapNearest}>
+		{#each monthColumns as month (month.name)}
+			<span class="month" aria-hidden="true" style:grid-column="{month.column + 1} / span 4">
+				{month.name}
+			</span>
+		{/each}
+		{#each ['Mon', '', 'Wed', '', 'Fri', '', ''] as name, row (row)}
+			<span class="weekday" aria-hidden="true" style:grid-row={row + 2}>{name}</span>
+		{/each}
 		<div class="grid" role="group" aria-label="Days of {year}">
 			{#each weeks as week, w (w)}
 				{#each week as day, d (d)}
@@ -86,6 +112,8 @@
 							class:today={day === today}
 							data-day={day}
 							data-level={level}
+							style:grid-column={w + 2}
+							style:grid-row={d + 2}
 							style:background={level === 'unknown' ? undefined : HEAT_COLORS[level]}
 							tabindex={day === selected ? 0 : -1}
 							aria-pressed={day === selected}
@@ -95,8 +123,6 @@
 							onclick={() => pick(day)}
 							onkeydown={(event) => keydown(event, day)}
 						></button>
-					{:else}
-						<span class="cell blank" aria-hidden="true"></span>
 					{/if}
 				{/each}
 			{/each}
@@ -105,54 +131,45 @@
 </div>
 
 <style>
-	.scroll {
-		overflow-x: auto;
+	/* The year always fits the width: columns shrink to square cells instead of scrolling. */
+	.heatmap {
+		container-type: inline-size;
 		padding: 0.25rem 0.25rem 0.75rem;
 	}
 	.layout {
-		--cell: 1rem;
-		--gap: 3px;
+		--gap: clamp(1px, 0.5cqi, 3px);
 		display: grid;
-		grid-template-columns: 2.4rem auto;
-		gap: 0.25rem 0.4rem;
-		width: max-content;
-	}
-	.months {
-		grid-column: 2;
-		display: grid;
-		grid-template-columns: repeat(var(--columns), var(--cell));
-		column-gap: var(--gap);
-		font-size: 0.8rem;
-		color: var(--color-muted);
-	}
-	.months span {
-		white-space: nowrap;
-	}
-	.weekdays,
-	.grid {
-		display: grid;
-		grid-template-rows: repeat(7, var(--cell));
+		grid-template-columns: 2rem repeat(var(--columns), minmax(0, 1fr));
 		gap: var(--gap);
+		max-width: calc(2rem + var(--columns) * 1.4rem);
 	}
-	.weekdays {
-		font-size: 0.75rem;
-		line-height: var(--cell);
+	.month {
+		grid-row: 1;
+		font-size: clamp(0.6rem, 3.4cqi, 0.8rem);
+		color: var(--color-muted);
+		white-space: nowrap;
+		line-height: 1.4;
+	}
+	.weekday {
+		grid-column: 1;
+		align-self: center;
+		font-size: clamp(0.6rem, 2.6cqi, 0.75rem);
+		line-height: 1;
 		color: var(--color-muted);
 	}
+	/* The day buttons sit directly in the layout grid, so weekday rows line up with them. */
 	.grid {
-		grid-auto-flow: column;
-		grid-auto-columns: var(--cell);
+		display: contents;
 	}
 	.cell {
-		width: var(--cell);
-		height: var(--cell);
+		width: 100%;
+		aspect-ratio: 1;
+		height: auto;
 		min-height: 0;
+		min-width: 0;
 		padding: 0;
 		border: 1px solid var(--color-control-border-soft);
-		border-radius: 3px;
-	}
-	.cell.blank {
-		border-color: transparent;
+		border-radius: clamp(1px, 0.4cqi, 3px);
 	}
 	.cell.unknown {
 		background: repeating-linear-gradient(

@@ -21,7 +21,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 2.1 | Pure protocol detection | DB 1.5 | done |
 | DB 2.2 | One picker, then detect | DB 2.1 | done |
 | DB 2.3 | One Connect button; reconnect permitted devices | DB 2.2 | done |
-| DB 3.1 | Year heatmap fits the width | – | open |
+| DB 3.1 | Year heatmap fits the width | – | done |
 | DB 3.2 | Persistent storage by default | – | done |
 | DB 3.3 | Calendar under Plan | – | done |
 | DB 3.4 | Climb map shows only the climb | – | done |
