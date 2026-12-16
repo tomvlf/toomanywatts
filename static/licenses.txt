@@ -464,7 +464,7 @@ SOFTWARE.
 qdomyos-zwift (GPL-3.0-only)
 ==============================================================================
 
-© qdomyos-zwift contributors. Adapted: Trainer start-up sequences, Wahoo and FE-C control frames, and the simulated bike.
+© qdomyos-zwift contributors. Adapted: FE-C over Bluetooth control frames (Tacx tunnel UUIDs, ERG and grade pages).
 https://github.com/cagnulein/qdomyos-zwift/tree/d4a43ffccdb2069373fa2875ed6dd6339615ee8f
 
 License text: https://www.gnu.org/licenses/gpl-3.0.txt

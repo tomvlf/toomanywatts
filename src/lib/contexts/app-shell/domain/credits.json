@@ -59,7 +59,7 @@
 			"holder": "qdomyos-zwift contributors",
 			"license": "GPL-3.0-only",
 			"url": "https://github.com/cagnulein/qdomyos-zwift/tree/d4a43ffccdb2069373fa2875ed6dd6339615ee8f",
-			"use": "Trainer start-up sequences, Wahoo and FE-C control frames, and the simulated bike.",
+			"use": "FE-C over Bluetooth control frames (Tacx tunnel UUIDs, ERG and grade pages).",
 			"licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.txt"
 		},
 		{
