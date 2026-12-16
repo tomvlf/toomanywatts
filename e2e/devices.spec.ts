@@ -111,3 +111,38 @@ test.describe('real FTMS trainer', () => {
 		});
 	});
 });
+
+test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forgotten', async ({
+	page
+}) => {
+	await page.goto('/settings');
+	await expect(page.getByLabel('Device type')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('devices.saved', 'readwrite');
+			tx.objectStore('devices.saved').put({
+				id: 'kickr-1',
+				name: 'KICKR CORE',
+				kind: 'trainer',
+				protocols: ['wcps'],
+				protocol: 'wcps',
+				lastConnectedAt: 1
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const known = page.getByRole('listitem').filter({ hasText: 'KICKR CORE' });
+	await expect(known).toContainText('no longer supported');
+	await expect(known).toContainText('Smart trainer or treadmill (FTMS)');
+	await expect(page.getByLabel('Device type').locator('option')).not.toContainText(['Wahoo KICKR']);
+	await known.getByRole('button', { name: 'Forget' }).click();
+	await expect(page.getByRole('listitem').filter({ hasText: 'KICKR CORE' })).toHaveCount(0);
+});

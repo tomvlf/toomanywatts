@@ -9,5 +9,6 @@ export type {
 	SavedDevice,
 	SensorSample
 } from '../domain/model';
+export { retiredProtocolNotice } from '../domain/model';
 /** Public status snapshot; consumers can observe a link without access to its gateway or teardown. */
 export type ConnectionDto = ConnectionStatus;

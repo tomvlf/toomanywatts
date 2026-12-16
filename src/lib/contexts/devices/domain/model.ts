@@ -13,7 +13,17 @@ export type Speed = number & { readonly unit: 'km/h' };
 export type HeartRate = number & { readonly unit: 'bpm' };
 /** Gateway and board key; a protocol in the model need not be available in this browser. */
 export type Protocol =
-	'simulator' | 'ftms' | 'fec-ble' | 'wcps' | 'ant-fec' | 'hrs' | 'cscs' | 'cps' | 'rscs';
+	'simulator' | 'ftms' | 'fec-ble' | 'ant-fec' | 'hrs' | 'cscs' | 'cps' | 'rscs';
+
+/** Protocols the app no longer offers, with the next step for a device saved under one. */
+const RETIRED_PROTOCOLS: Readonly<Record<string, string>> = {
+	wcps:
+		'Wahoo KICKR (WCPS) is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": KICKR trainers from 2018 on speak FTMS after a firmware update.'
+};
+
+/** The plain next step for a saved device whose protocol was retired; null for a current one. */
+export const retiredProtocolNotice = (protocol: string): string | null =>
+	Object.hasOwn(RETIRED_PROTOCOLS, protocol) ? RETIRED_PROTOCOLS[protocol]! : null;
 export type DeviceKind = 'trainer' | 'hr' | 'csc' | 'cps' | 'footpod';
 export type DeviceInfo = Readonly<{
 	id: ID;

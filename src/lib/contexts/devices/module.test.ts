@@ -19,7 +19,6 @@ it('offers the Bluetooth gateways and reports an unsupported browser honestly', 
 	expect(app.protocols).toEqual([
 		'simulator',
 		'ftms',
-		'wcps',
 		'fec-ble',
 		'hrs',
 		'cscs',

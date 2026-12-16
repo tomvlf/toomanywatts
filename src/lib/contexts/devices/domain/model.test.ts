@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
-import { controlTarget, sensorSample } from './model';
+import { controlTarget, retiredProtocolNotice, sensorSample } from './model';
 it('keeps missing or broken readings null instead of zero', () => {
 	expect(sensorSample(5, { power: 0, cadence: NaN, hr: undefined })).toEqual({
 		at: 5,
@@ -25,4 +25,10 @@ it('rejects nonfinite or unrepresentable treadmill targets without rounding', ()
 	for (const incline of [-41, NaN, 2.51]) expect(controlTarget('incline', incline).ok).toBe(false);
 	expect(controlTarget('speed', 10.12).ok).toBe(true);
 	expect(controlTarget('incline', -3.5).ok).toBe(true);
+});
+
+it('names the next step for a device saved under a retired protocol, and nothing for current ones', () => {
+	expect(retiredProtocolNotice('wcps')).toMatch(/no longer supported.*FTMS/);
+	expect(retiredProtocolNotice('ftms')).toBeNull();
+	expect(retiredProtocolNotice('toString')).toBeNull();
 });
