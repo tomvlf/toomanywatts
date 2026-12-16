@@ -29,31 +29,73 @@ import {
 	type Readings,
 	type Session
 } from './ble-gateway';
-import { commandChannel } from './command-channel';
+import { commandChannel, type CommandChannel } from './command-channel';
 import { notify, bytesOf, uuid, type BleCharacteristic, type BleService } from './web-bluetooth';
 
 /** Read a SIG characteristic by alias; callers decide whether a missing feature or range is fatal. */
 const read = async (service: BleService, characteristic: number) =>
 	bytesOf(await (await service.getCharacteristic(uuid(characteristic))).readValue());
 
-/** Subscribe before requesting FTMS control and release the reply listener if the request fails. */
-async function requestControl(service: BleService, clock: DeviceClock) {
-	const point = await service.getCharacteristic(uuid(FTMS.controlPoint));
-	const channel = commandChannel(point, clock, decodeResponse);
-	const stop = await notify(point, channel.receive);
-	const control = await channel.send(encodeRequestControl());
-	if (!control.ok) {
-		stop();
-		return err(`Trainer control was refused: ${control.error}`);
+/** Turn a browser rejection into a sentence the rider can read. */
+const reasonOf = (reason: unknown) =>
+	reason instanceof Error ? reason.message : 'The trainer did not respond.';
+
+/**
+ * Take control of the fitness machine through its control point and return the open command
+ * channel. On failure, release everything acquired and report why.
+ *
+ * The machine only accepts control point writes once indications are on, so the reply listener
+ * is attached and indications are enabled before anything is written. Request Control must then
+ * be answered with success; any other answer, or no answer, ends the setup.
+ */
+async function requestControl(
+	service: BleService,
+	clock: DeviceClock
+): Promise<Result<CommandChannel>> {
+	let control: BleCharacteristic;
+	try {
+		control = await service.getCharacteristic(uuid(FTMS.controlPoint));
+	} catch (reason) {
+		return err(
+			reason instanceof DOMException && reason.name === 'NotFoundError'
+				? 'This trainer cannot be controlled: it has no control point.'
+				: `Trainer control could not be set up: ${reasonOf(reason)}`
+		);
 	}
-	return ok({
-		send: channel.send,
-		/** Fail outstanding command waits before detaching control-point indications. */
-		close: () => {
-			channel.close();
-			stop();
-		}
-	});
+	const channel = commandChannel(control, clock, decodeResponse);
+	// Listen before enabling indications so a reply that arrives immediately is not lost.
+	const listener = (event: Event) =>
+		channel.receive(bytesOf((event.target as BleCharacteristic | null)?.value ?? control.value));
+	control.addEventListener('characteristicvaluechanged', listener);
+	/** Stop accepting writes and detach the reply listener; safe to call more than once. */
+	const release = () => {
+		channel.close();
+		control.removeEventListener('characteristicvaluechanged', listener);
+	};
+	try {
+		await control.startNotifications();
+	} catch (reason) {
+		release();
+		return err(`Trainer control could not be set up: ${reasonOf(reason)}`);
+	}
+	const granted = await channel.send(encodeRequestControl());
+	if (!granted.ok) {
+		release();
+		return err(`Trainer control was refused: ${granted.error}`);
+	}
+	return ok({ send: channel.send, receive: channel.receive, close: release });
+}
+
+/**
+ * Start an indoor bike (never a treadmill) after control was granted. Telemetry setup must not
+ * depend on the machine accepting the start.
+ *
+ * Some bikes refuse Start because they are already running, and some never answer it. Either
+ * way the rider still needs live data, so the outcome is deliberately not allowed to stop setup;
+ * later target commands report their own failures.
+ */
+async function startIndoorBike(channel: CommandChannel): Promise<void> {
+	await channel.send(encodeStart());
 }
 
 /**
@@ -142,8 +184,7 @@ export const ftmsProfile: BleProfile = {
 		if (!requested.ok) return requested;
 		const channel = requested.value;
 		const stops = [channel.close];
-		// Bike Start/Resume is best effort; a negative reply does not prevent telemetry setup.
-		await channel.send(encodeStart());
+		await startIndoorBike(channel);
 		stops.push(
 			await notify(data, (bytes) => {
 				const decoded = decodeIndoorBikeData(bytes);
