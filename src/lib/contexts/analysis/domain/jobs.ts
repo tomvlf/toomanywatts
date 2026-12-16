@@ -9,8 +9,8 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 export const ANALYSIS_VERSION = 1;
 /** A job that failed this many times stops retrying until the athlete asks again. */
 export const MAX_ATTEMPTS = 3;
-/** Named-catalog release id; bump only when shipped pack geometry or catalog metadata changes. */
-export const NAMED_CLIMB_CATALOG_VERSION = '2';
+/** Named-analysis release; bump when matching logic or shipped catalog data changes. */
+export const NAMED_CLIMB_CATALOG_VERSION = '6';
 
 /** Performance analyzes a recording's samples; terrain analyzes a saved track. */
 export type AnalysisKind = 'performance' | 'terrain' | 'named';

@@ -5,6 +5,14 @@ import type { TerrainPoint } from './climbs';
 import { pointToSegmentMetres } from './geo';
 import { indexSpanLegs, matchNamedClimbs, type NamedClimbGeometry } from './namedClimbs';
 import belgianCatalog from '../../data/climbs/be.json';
+import belgianRoads from '../../data/climbs/fixtures/be-roads.json';
+import luxembourgCatalog from '../../data/climbs/lu.json';
+import ardennesTracks from '../../data/climbs/fixtures/ardennes-tracks.json';
+import dutchCatalog from '../../data/climbs/nl.json';
+import germanCatalog from '../../data/climbs/de.json';
+import frenchCatalog from '../../data/climbs/fr.json';
+import extraCollectionTracks from '../../data/climbs/fixtures/extra-collection-tracks.json';
+import nextCollectionTracks from '../../data/climbs/fixtures/next-collection-tracks.json';
 
 const M_PER_DEGREE = (Math.PI * 6_371_000) / 180;
 
@@ -118,6 +126,128 @@ describe('Muur catalog geometry', () => {
 	});
 });
 
+describe('Belgian catalog uphill road variants', () => {
+	it.each(belgianRoads)('recognizes the independent full road trace for $id', ({ id, points }) => {
+		const catalog = belgianCatalog.filter((entry) => entry.id === id);
+		const attempts = matchNamedClimbs(points, catalog);
+		expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual([id]);
+		expect(attempts[0].startIdx).toBe(0);
+		expect(attempts[0].endIdx).toBe(points.length - 1);
+	});
+
+	it.each(belgianRoads)(
+		'rejects the reverse road and a mid-ascent GPS gap for $id',
+		({ id, points }) => {
+			const catalog = belgianCatalog.filter((entry) => entry.id === id);
+			expect(matchNamedClimbs([...points].reverse(), catalog)).toEqual([]);
+			const middle = Math.floor(points.length / 2);
+			expect(
+				matchNamedClimbs([...points.slice(0, middle), null, ...points.slice(middle)], catalog)
+			).toEqual([]);
+		}
+	);
+});
+
+describe('Ardennes GPX catalog references', () => {
+	const catalog = [...belgianCatalog, ...luxembourgCatalog];
+
+	it.each(ardennesTracks)(
+		'recognizes the full $referenceName reference in its country pack',
+		({ id, country, points }) => {
+			const pack = catalog.filter((entry) => entry.country === country && entry.id === id);
+			const attempts = matchNamedClimbs(points, pack);
+			expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual([id]);
+			expect(attempts[0].coverage).toBe(1);
+			expect(matchNamedClimbs([...points].reverse(), pack)).toEqual([]);
+			const middle = Math.floor(points.length / 2);
+			expect(
+				matchNamedClimbs([...points.slice(0, middle), null, ...points.slice(middle)], pack)
+			).toEqual([]);
+		}
+	);
+
+	it.each([
+		['osm:mur-de-huy', 'tmw:ardennes:mur-de-huy'],
+		['osm:cote-de-la-redoute', 'tmw:ardennes:redoute']
+	])('does not call the shorter %s road the longer GPX track', (shortId, fullId) => {
+		const reference = belgianRoads.find((road) => road.id === shortId)!;
+		const full = belgianCatalog.filter((entry) => entry.id === fullId);
+		expect(full).toHaveLength(1);
+		expect(matchNamedClimbs(reference.points, full)).toEqual([]);
+	});
+
+	it('counts the Garmin 001 copy under one canonical variant and keeps its search alias', () => {
+		const reference = ardennesTracks.find((track) => track.referenceName.endsWith(' 001'))!;
+		const variants = belgianCatalog.filter((entry) => entry.id.startsWith(reference.id));
+		expect(variants).toHaveLength(1);
+		expect(variants[0].aliases).toContain(reference.referenceName);
+		expect(
+			matchNamedClimbs(reference.points, variants).map((attempt) => attempt.namedClimbId)
+		).toEqual([reference.id]);
+	});
+});
+
+describe('Additional GPX climb collections', () => {
+	const catalog = [...dutchCatalog, ...germanCatalog, ...frenchCatalog];
+
+	it.each(extraCollectionTracks)(
+		'uses one canonical country-pack variant for $referenceName',
+		({ id, sourceId, country, completes, points }) => {
+			const candidates = catalog.filter(
+				(entry) => entry.country === country && (entry.id === id || entry.id === sourceId)
+			);
+			expect(candidates).toHaveLength(1);
+			expect(matchNamedClimbs(points, candidates).map((attempt) => attempt.namedClimbId)).toEqual(
+				completes ? [id] : []
+			);
+			expect(matchNamedClimbs([...points].reverse(), candidates)).toEqual([]);
+		}
+	);
+
+	it('keeps the longer Grand Ballon track distinct from the existing upper approach', () => {
+		const reference = extraCollectionTracks.find((track) => track.containedAttempt)!;
+		const contained = reference.containedAttempt!;
+		const full = frenchCatalog.filter((entry) => entry.id === reference.id);
+		const upper = frenchCatalog.filter((entry) => entry.id === contained.namedClimbId);
+		const upperRoad = reference.points.slice(contained.startIdx, contained.endIdx + 1);
+		expect(matchNamedClimbs(upperRoad, upper).map((attempt) => attempt.namedClimbId)).toEqual([
+			contained.namedClimbId
+		]);
+		expect(matchNamedClimbs(upperRoad, full)).toEqual([]);
+		expect(
+			matchNamedClimbs(reference.points, [...full, ...upper]).map((attempt) => attempt.namedClimbId)
+		).toEqual([reference.id, contained.namedClimbId]);
+	});
+});
+
+describe('Black Forest, Limburg and remaining Veluwe references', () => {
+	const catalog = [...dutchCatalog, ...germanCatalog];
+
+	it.each(nextCollectionTracks)(
+		'matches $referenceName without adding a copy of the same ascent',
+		({ id, sourceId, country, points }) => {
+			const candidates = catalog.filter(
+				(entry) => entry.country === country && (entry.id === id || entry.id === sourceId)
+			);
+			expect(candidates).toHaveLength(1);
+			expect(matchNamedClimbs(points, candidates).map((attempt) => attempt.namedClimbId)).toEqual([
+				id
+			]);
+			expect(matchNamedClimbs([...points].reverse(), candidates)).toEqual([]);
+		}
+	);
+
+	it('orients Kakertsweg uphill instead of matching the descending source direction', () => {
+		const reference = nextCollectionTracks.find((track) => track.reversedForAscent)!;
+		const attempts = matchNamedClimbs(
+			reference.points,
+			dutchCatalog.filter((entry) => entry.id === reference.id)
+		);
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].riseM).toBeCloseTo(38.1, 1);
+	});
+});
+
 describe('matchNamedClimbs', () => {
 	it('matches a ride from foot to top with its distance, rise and coverage', () => {
 		const attempts = matchNamedClimbs(walk(upTheClimb), [road()]);
@@ -221,6 +351,30 @@ describe('matchNamedClimbs', () => {
 		expect(attempts).toHaveLength(1);
 		// 540 m up to 40 m, 240 m back down to -200 m, 200 m up to the foot: fix 98.
 		expect(attempts[0].startIdx).toBe(98);
+		expect(attempts[0].distanceM).toBeCloseTo(1000, 0);
+	});
+
+	it('does not include a warm-up that stays inside the foot radius in the ascent length', () => {
+		const warmup = Array.from({ length: 20 }, (_, i) => at(i % 2 ? -20 : 0, 0));
+		const ascent = walk([
+			[0, 0],
+			[1000, 0]
+		]);
+		const attempts = matchNamedClimbs([...warmup, ...ascent], [road()]);
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].startIdx).toBe(warmup.length);
+		expect(attempts[0].distanceM).toBeCloseTo(1000, 0);
+	});
+
+	it('recognizes the final foot approach even when an earlier warm-up fix was closer', () => {
+		const warmup = [at(0, 0), ...Array.from({ length: 20 }, (_, i) => at(i % 2 ? -10 : -30, 0))];
+		const ascent = walk([
+			[0, 5],
+			[1000, 5]
+		]);
+		const attempts = matchNamedClimbs([...warmup, ...ascent], [road()]);
+		expect(attempts).toHaveLength(1);
+		expect(attempts[0].startIdx).toBe(warmup.length);
 		expect(attempts[0].distanceM).toBeCloseTo(1000, 0);
 	});
 

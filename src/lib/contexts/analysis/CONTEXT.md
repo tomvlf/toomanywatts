@@ -137,6 +137,46 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   are not copied onto the upper section. Existing completed named jobs requeue when
   `NAMED_CLIMB_CATALOG_VERSION` changes; performance and terrain jobs are unaffected.
   Matching tolerances, ordered direction and uninterrupted GPS-span rules are unchanged.
+- Named-analysis release 3 fixes a false negative when a warm-up or GPS wandering stays
+  inside the foot's 50 m radius: its earlier closest fix could consume the length limit
+  before a subsequent complete ascent. Valid closest-fix attempts remain unchanged;
+  a rejected start retries the final local approach within the same foot visit, under
+  the same checkpoint-order, uninterrupted-span and distance rules. Only named jobs
+  requeue, via `NAMED_CLIMB_CATALOG_VERSION`; performance and terrain do not rerun.
+- The Belgian pack also ships OSM-derived uphill road variants for Oude Kwaremont,
+  Paterberg, Koppenberg, Mur de Huy and La Redoute. Labels and `SOURCE.json` identify
+  their actual endpoints: an approach or plateau is not silently required by a shorter
+  uphill variant, and a partial variant never claims the full race-climb length or gain.
+  Lengths come from connected public road geometry; no missing elevation is fabricated.
+  Full public road fixtures test ascending matches, reverse rejection and GPS-gap rejection.
+- Named-analysis release 4 adds licensed `Ardennes.gpx` reference tracks: 273 Belgian
+  variants and 57 Luxembourg variants in their respective on-demand packs. A Garmin
+  `001` duplicate is a search alias, not a second climb; all other source tracks remain
+  distinct, including the longer Huy and Redoute variants beside the shorter OSM roads.
+  Lengths use the complete original paths; checkpoints retain endpoints and direction
+  with at most 5 m measured simplification error. These are contributor-supplied
+  reference geometries, not independently verified OSM roads; sparse source legs
+  remain sparse. No unverified published elevation/grade statistics are invented.
+  Source checksums, CC BY 4.0 attribution and local country classification are in
+  `data/climbs/SOURCE.json` and `NOTICE`. Full source fixtures cover matching, reverse
+  and GPS-gap rejection, variant scope and duplicate aliases. Existing named jobs
+  requeue through `NAMED_CLIMB_CATALOG_VERSION`; other analysis does not rerun.
+- Named-analysis release 5 adds 211 reference variants from the further Dutch and
+  Vosges collections (173 NL, 3 DE, 35 FR). Goudsberg Lunteren and the two existing
+  Morbieux approaches reuse canonical entries with search aliases. The supplied south
+  Morbieux reference starts beyond the mandatory foot and is not a full completion.
+  Five flat/descending bridge/tunnel references are excluded at the contributor's
+  request; the 70.7 km Waterloo journey is not turned into a named climb.
+- Named-analysis release 6 adds 342 Black Forest, Limburg and remaining Veluwe
+  reference variants (273 NL, 69 DE). The byte-identical Heerlen-Kerkrade file is
+  imported once; Mont Gaia is an alias of the same Brughofweg ascent. Kakertsweg's
+  descending source is reversed to preserve uphill matching, with a regression using
+  its real reference elevations. Both releases use the same licensed-reference
+  geometry, length and source-provenance rules as the Ardennes expansion. New roads
+  and longer approaches remain separate even when another variant has the same hill
+  name. Only named jobs requeue; matching tolerances and other analysis are unchanged.
+  The catalog build ships `NOTICE.txt` and `SOURCE.json` beside the compressed packs,
+  so static-only deployments retain data attribution and derivation details.
 - The `/activities` page lists every saved recording and shows it as a week, month or
   year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
   groups days by the device's local calendar, unlike the UTC days of the PMC. Days are

@@ -7,3 +7,36 @@ are recorded in SOURCE.json. The upper Muur/Kapelmuur section and the full Brugs
 approach are separate variants; full-climb gain and average grade are not assigned
 to the upper section. Catalog matching tests use only public OSM road positions,
 never imported athlete tracks.
+
+Belgian expansion (Oude Kwaremont, Paterberg, Koppenberg, Mur de Huy and
+Cote de La Redoute): OpenStreetMap contributors, ODbL-1.0.
+https://www.openstreetmap.org/copyright
+SOURCE.json records public source bounds, ordered ways and the precise road-variant
+scope. fixtures/be-roads.json contains the full public road traces used in matching
+tests; the pack uses sampled checkpoints. Neither contains athlete ride-history GPS.
+The earlier six TMW-owned GPX references (CC BY 4.0, Too Many Watts attribution) were
+used for local comparison only and are not redistributed in this catalog.
+
+Ardennes GPX expansion: Too Many Watts, CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Ardennes.gpx was supplied with confirmed redistribution rights under this licence.
+The BE and LU packs contain 330 unique climb variants from its 331 tracks; one Garmin
+"001" copy is retained as a search alias. Checkpoints were simplified within 5 m and
+rounded to seven decimals, while lengths use the complete original paths.
+fixtures/ardennes-tracks.json contains five unsimplified source reference geometries.
+SOURCE.json records the source checksum, modifications and country classification.
+Country assignment used geoBoundaries gbOpen ADM0 boundaries locally; those boundaries
+are not redistributed and are not the source of the climb geometry.
+
+Additional contributor GPX collections: Too Many Watts, CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+The Veluwe, Montferland, Overijssel, Nijmegen, Utrecht, other Netherlands and Vosges
+collections add 211 variants (173 NL, 3 DE, 35 FR). The Black Forest, Limburg,
+Doorwerth-Oosterbeek, Veluwezoom and Arnhem collections add 342 (273 NL, 69 DE).
+SOURCE.json lists every source filename and checksum, canonical duplicates,
+contributor-requested exclusions and country assignment. Repeated files and the same
+ascent under another name reuse a canonical entry. Other approaches remain distinct.
+The downhill Kakertsweg source is reversed for uphill matching. Simplification,
+rounding and full-path length derivation are the same as for the Ardennes expansion.
+fixtures/extra-collection-tracks.json and fixtures/next-collection-tracks.json retain
+unsimplified reference positions for regression tests, not athlete ride-history GPS.

@@ -166,16 +166,25 @@ export function indexSpanLegs(
 	};
 }
 
-/** The closest leg of each run of consecutive legs within reach: one per visit. */
+/**
+ * One approach per continuous visit inside the checkpoint radius. Normally use the
+ * closest leg; the foot fallback uses the final local approach so a nearby warm-up
+ * cannot permanently anchor the start to an earlier, closer fix.
+ */
 function visits(
-	hits: readonly Readonly<{ leg: number; distanceM: number }>[]
+	hits: readonly Readonly<{ leg: number; distanceM: number }>[],
+	lastApproach = false
 ): Readonly<{ leg: number; distanceM: number; lastLeg: number }>[] {
 	const out: { leg: number; distanceM: number; lastLeg: number }[] = [];
-	for (const hit of hits) {
+	for (const [index, hit] of hits.entries()) {
 		const current = out[out.length - 1];
 		if (current && hit.leg === current.lastLeg + 1) {
 			current.lastLeg = hit.leg;
-			if (hit.distanceM < current.distanceM) {
+			if (
+				hit.distanceM < current.distanceM ||
+				(lastApproach &&
+					(hit.distanceM === current.distanceM || hit.distanceM < hits[index - 1].distanceM))
+			) {
 				current.leg = hit.leg;
 				current.distanceM = hit.distanceM;
 			}
@@ -213,9 +222,8 @@ function matchInSpan(
 	const hitsOf = checkpoints.map((checkpoint) => legs.within(checkpoint));
 	const attempts: NamedClimbAttempt[] = [];
 	const feet = visits(hitsOf[0]);
-	let resumeAfter = -1;
-	for (const foot of feet) {
-		if (foot.leg <= resumeAfter) continue;
+	const finalApproaches = visits(hitsOf[0], true);
+	const matchFrom = (foot: (typeof feet)[number]) => {
 		const limit = at(nearerFix(points, foot.leg, checkpoints[0])) + longest;
 		let cursor = foot.leg;
 		let firstPassed = Infinity;
@@ -229,11 +237,11 @@ function matchInSpan(
 				passed++;
 			} else missed++;
 		}
-		if (missed > allowedMisses) continue;
+		if (missed > allowedMisses) return null;
 		const top = visits(hitsOf[last].filter(({ leg }) => leg >= cursor)).find(
 			({ leg }) => at(leg - 1) <= limit
 		);
-		if (!top) continue;
+		if (!top) return null;
 		// A rider who rolled back below the foot and set off again starts at the last foot pass.
 		const restart = feet.filter(
 			({ leg }) => leg > foot.leg && leg < Math.min(firstPassed, top.leg)
@@ -242,22 +250,36 @@ function matchInSpan(
 		const startIdx = nearerFix(points, start.leg, checkpoints[0]);
 		const endIdx = nearerFix(points, top.leg, checkpoints[last]);
 		const distanceM = at(endIdx) - at(startIdx);
-		if (endIdx <= startIdx || distanceM < shortest || distanceM > longest) continue;
+		if (endIdx <= startIdx || distanceM < shortest || distanceM > longest) return null;
 		const from = points[startIdx]?.elevation;
 		const to = points[endIdx]?.elevation;
-		attempts.push({
-			namedClimbId: climb.id,
-			startIdx,
-			endIdx,
-			distanceM,
-			riseM:
-				from != null && to != null && Number.isFinite(from) && Number.isFinite(to)
-					? to - from
-					: null,
-			coverage: (passed + 1) / checkpoints.length
-		});
+		return {
+			attempt: {
+				namedClimbId: climb.id,
+				startIdx,
+				endIdx,
+				distanceM,
+				riseM:
+					from != null && to != null && Number.isFinite(from) && Number.isFinite(to)
+						? to - from
+						: null,
+				coverage: (passed + 1) / checkpoints.length
+			},
+			resumeAfter: top.lastLeg
+		};
+	};
+	let resumeAfter = -1;
+	for (const [index, foot] of feet.entries()) {
+		if (foot.leg <= resumeAfter) continue;
+		let found = matchFrom(foot);
+		// Preserve already valid attempts, including their closest-fix timing. Retry
+		// only a rejected start, under exactly the same order, span and length rules.
+		const finalApproach = finalApproaches[index];
+		if (!found && finalApproach.leg > foot.leg) found = matchFrom(finalApproach);
+		if (!found) continue;
+		attempts.push(found.attempt);
 		// A repeat of the climb starts after this attempt's top.
-		resumeAfter = top.lastLeg;
+		resumeAfter = found.resumeAfter;
 	}
 	return attempts;
 }
@@ -267,6 +289,8 @@ function matchInSpan(
  * uninterrupted spans). A pass starts at the closest approach to the foot, passes the
  * intermediate checkpoints in order (missing at most `maxMissedShare` of them) and ends
  * at the closest approach to the top, all inside one span and within the length bounds.
+ * If the closest foot pass cannot complete an ascent, retry the final local approach
+ * inside that same foot visit, excluding a preceding warm-up without relaxing bounds.
  * Order makes it directional: a descent meets the checkpoints top first and never
  * matches. Each repeat of a climb is its own attempt. Matching is geometric, so a track
  * without altitude still matches, with `riseM` null; time stays with the caller's fixes.

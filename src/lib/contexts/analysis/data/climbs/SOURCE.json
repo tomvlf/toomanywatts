@@ -12,13 +12,444 @@
 			"source": "https://api.openstreetmap.org/api/0.6/map?bbox=3.878,50.765,3.895,50.776",
 			"license": "ODbL-1.0",
 			"fullAscentWays": [
-				-51812713, -1049733123, -229368632, 31295090, 31295211, 86502351, 1116471189,
-				501773779, 147154162, 439546912, 86502349, 127709175, 147154153, 365912740,
-				571820915, 571820916, -572035233, -1453533351, -410355879, 117772267, 86502347
+				-51812713, -1049733123, -229368632, 31295090, 31295211, 86502351, 1116471189, 501773779,
+				147154162, 439546912, 86502349, 127709175, 147154153, 365912740, 571820915, 571820916,
+				-572035233, -1453533351, -410355879, 117772267, 86502347
 			],
 			"wayDirection": "Negative IDs traverse the OSM way in reverse.",
 			"lengths": "Rounded haversine sums over all connected OSM road nodes: 1253 m from Brugstraat at the Dender to the summit; 355 m from the Muur junction at 50.7723404,3.888427 to the same summit. Shipped checkpoints retain road bends; spacingM describes the upstream dataset only.",
 			"metadata": "The original 1070 m length and 92 m gain described a full climb but its checkpoints covered only 263 m. The existing ID now explicitly labels the upper section, without the full-climb gain or average grade. The Brugstraat approach has its own ID and geometry-derived length; neither variant claims the original 9.3% average grade."
 		}
-	]
+	],
+	"belgianExpansion": {
+		"license": "ODbL-1.0",
+		"attribution": "OpenStreetMap contributors",
+		"checkpoints": "Original connected road nodes sampled at approximately 30 m; lengths are rounded haversine sums over all source nodes, not published full-race-climb distances.",
+		"scope": "Explicit road variants, not assertions that every variant spans the full traditional race climb. Kwaremont stops at Kwaremontplein before the plateau; Huy covers Place Saint-Denis to La Sarte; Redoute follows the explicitly climb-tagged Rue du Fond Jamin and Rue Redoute, not the unrelated nearby residential streets of the same name.",
+		"referenceInputs": "TMW-owned GPX references were authorized as CC-BY-4.0 with Too Many Watts attribution. They were compared locally, not bundled as catalog geometry: several include approaches, stop short of the summit, or describe the wrong direction. Imported ride-history GPS was never used as catalog data or committed.",
+		"roads": [
+			{
+				"id": "osm:oude-kwaremont",
+				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=3.515,50.776,3.535,50.795",
+				"verification": "https://en.wikipedia.org/wiki/Oude_Kwaremont",
+				"ways": [
+					79620616, 1375368944, 1375368938, 31295044, 169091283, 660521414, 86501829, 1527496580,
+					1472108189
+				]
+			},
+			{
+				"id": "osm:paterberg",
+				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=3.537,50.776,3.552,50.789",
+				"verification": "https://en.wikipedia.org/wiki/Paterberg",
+				"ways": [31295027]
+			},
+			{
+				"id": "osm:koppenberg",
+				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=3.570,50.805,3.590,50.819",
+				"verification": "https://en.wikipedia.org/wiki/Koppenberg",
+				"ways": [86501824, 509660327, 370297724]
+			},
+			{
+				"id": "osm:mur-de-huy",
+				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=5.236,50.508,5.255,50.523",
+				"verification": "https://en.wikipedia.org/wiki/Mur_de_Huy",
+				"ways": [
+					23862814, 54202199, 373329926, 372771813, 727409212, 373340017, 373340016, 373329920
+				]
+			},
+			{
+				"id": "osm:cote-de-la-redoute",
+				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=5.697,50.478,5.715,50.497",
+				"verification": "https://en.wikipedia.org/wiki/C%C3%B4te_de_La_Redoute",
+				"ways": [104650125, 413169698, 100599282, 100599280, 413169696]
+			}
+		],
+		"tests": "fixtures/be-roads.json retains the full public OSM road positions, independently of the sampled shipped checkpoints. No contributor identity metadata or private athlete tracks are included."
+	},
+	"ardennesExpansion": {
+		"source": "Ardennes.gpx",
+		"sha256": "73f5eb6bed6f3452653b08692c6b0ba3657cf71c6342cc98bccbe803c826214a",
+		"license": "CC-BY-4.0",
+		"attribution": "Too Many Watts",
+		"permission": "The contributor confirmed ownership or redistribution rights and authorized bundling under CC BY 4.0 with Too Many Watts attribution.",
+		"sourceTracks": 331,
+		"sourcePoints": 24339,
+		"catalogVariants": 330,
+		"countries": {
+			"BE": 273,
+			"LU": 57
+		},
+		"idPrefix": "tmw:ardennes:",
+		"names": "Original GPX track names, including direction suffixes, are retained. The longer Mur de Huy and Redoute tracks use the existing canonical hill names with an explicit Ardennes GPX variant; Redoute remains a searchable alias. The existing shorter OSM variants remain unchanged.",
+		"geometry": {
+			"direction": "Source foot-to-top order; all 331 tracks have a positive endpoint elevation difference and a single uninterrupted GPX segment. Tracks are never concatenated.",
+			"lengths": "Rounded haversine sums over every original GPX leg, not over the simplified checkpoints.",
+			"checkpoints": "Source vertices simplified by recursively retaining deviations over 5 m. Spans over 100 m are subdivided where source vertices exist; original sparse legs remain sparse. Endpoints are retained, and coordinates are rounded to seven decimals.",
+			"maxMeasuredSimplificationErrorM": 4.999085,
+			"statistics": "GPX elevations were checked for uphill direction, but no derived or unverified published gain, grade, category or surface is assigned.",
+			"scope": "Contributor-supplied climb reference geometry, not imported athlete history and not independently verified OSM road geometry. Sparse source legs, including Werbomont's approximately 1.44 km leg, are preserved rather than replaced with invented road bends."
+		},
+		"duplicates": [
+			{
+				"sourceTrack": "Circuit de Francorchamps-south-west 001",
+				"canonicalId": "tmw:ardennes:circuit-de-francorchamps-south-west",
+				"handling": "Retained as an alias, not a second attempt row. The copy has the same foot and follows the same road, ending 11.37 m before the canonical top; both full references match the canonical variant."
+			}
+		],
+		"countryAssignment": {
+			"method": "Predominant country of the original source vertices, checked against geoBoundaries gbOpen ADM0 polygons for Belgium, Luxembourg, Germany, Netherlands and France. All classification ran locally; no track coordinates were uploaded. Border points are retained: Heinerscheid belongs to LU; Ouren and Vaalserberg-west belong to BE.",
+			"boundarySource": "https://github.com/wmgeolab/geoBoundaries/tree/main/releaseData/gbOpen",
+			"boundaryFiles": [
+				{
+					"country": "BE",
+					"file": "BEL/ADM0/geoBoundaries-BEL-ADM0_simplified.geojson",
+					"sha256": "8c5ca1fe41ff77a6344764351b2ea5c9ee4a4a2c83a0588d3f7d21c083502cee"
+				},
+				{
+					"country": "LU",
+					"file": "LUX/ADM0/geoBoundaries-LUX-ADM0_simplified.geojson",
+					"sha256": "bde5aedb37feb1f2fe57eae98accbab8a01b011d069a779cb357b83b1a3f7932"
+				},
+				{
+					"country": "NL",
+					"file": "NLD/ADM0/geoBoundaries-NLD-ADM0_simplified.geojson",
+					"sha256": "83b3905b4318f506fe4feabc932d9a9425cc7663d5471077cf7f46b79b258902"
+				},
+				{
+					"country": "DE",
+					"file": "DEU/ADM0/geoBoundaries-DEU-ADM0_simplified.geojson",
+					"sha256": "deb9620cc1e805be64c4f41e7b87a709b6593c1522afe9773095f9c2f02fe0ea"
+				},
+				{
+					"country": "FR",
+					"file": "FRA/ADM0/geoBoundaries-FRA-ADM0_simplified.geojson",
+					"sha256": "57632a49e6733c21e46fb15ae267166994f575f0b1a984237a4742b9d0c0cdee"
+				}
+			]
+		},
+		"validation": "All 331 full source tracks match their canonical variant, reject reverse travel and reject a mid-track GPS gap. fixtures/ardennes-tracks.json retains five unsimplified reference tracks for persistent matching tests, including the Garmin duplicate and the Luxembourg border ascent. No raw file metadata, timestamps or sensors are redistributed."
+	},
+	"additionalGpxCollections": {
+		"license": "CC-BY-4.0",
+		"attribution": "Too Many Watts",
+		"permission": "The contributor confirmed ownership or redistribution rights and authorized this and further climb-reference GPX collections in this conversation under CC BY 4.0 with Too Many Watts attribution.",
+		"releases": [
+			{
+				"namedAnalysisRelease": "5",
+				"sourceTracks": 219,
+				"catalogVariantsAdded": 211,
+				"countries": {
+					"NL": 173,
+					"DE": 3,
+					"FR": 35
+				},
+				"sources": [
+					{
+						"file": "Zuid-west_Veluwe.gpx",
+						"sha256": "0fdb0e50249ce90d266e311daeeb5136f4a0acec4e84f06668086fa5c2bcf222",
+						"tracks": 15,
+						"sourcePoints": 193,
+						"added": 15,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Montferland.gpx",
+						"sha256": "112ebc9287a996bcad7f556329439292a165c03a0e85dd196121c4d28245d188",
+						"tracks": 9,
+						"sourcePoints": 138,
+						"added": 9,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Noord_en_Midden_Veluwe.gpx",
+						"sha256": "84ba76935acf9deabdb935bd0f478e9e944233a88bfcc44b7bc7c11e2ac9d5f0",
+						"tracks": 22,
+						"sourcePoints": 400,
+						"added": 22,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Overijsselse_Heuvelrug.gpx",
+						"sha256": "750f06055151b691aed2b511d150b0352a8e3f234f78945a2e8e22b23c87fba3",
+						"tracks": 17,
+						"sourcePoints": 387,
+						"added": 17,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"sha256": "f004cad42ac58cef6ed04e2ac29aad28eb6fb22324e06ff8046a097c848aba9e",
+						"tracks": 60,
+						"sourcePoints": 948,
+						"added": 54,
+						"duplicates": 1,
+						"skipped": 5
+					},
+					{
+						"file": "Rijk_van_Nijmegen.gpx",
+						"sha256": "3bab07409c21db84651b3ca0103fe6c91c1b813fc87187250fd6bafcf9a030c0",
+						"tracks": 23,
+						"sourcePoints": 433,
+						"added": 23,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Utrechtse_Heuvelrug.gpx",
+						"sha256": "6b4e75268e0fe7051254e00581838dc424f76c6b646cc80fc8b1235569258e94",
+						"tracks": 36,
+						"sourcePoints": 479,
+						"added": 36,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Vosges.gpx",
+						"sha256": "3c3ae669156f5ba2d044dfac7043ec68190cc3621bacb702f3f4b4569077ce78",
+						"tracks": 37,
+						"sourcePoints": 11734,
+						"added": 35,
+						"duplicates": 2,
+						"skipped": 0
+					}
+				],
+				"duplicates": [
+					{
+						"id": "tmw:noord-en-midden-veluwe:goudsberg",
+						"alias": "Goudsberg Lunteren",
+						"referenceCompletesCanonical": true,
+						"kind": "same source geometry"
+					},
+					{
+						"id": "cycletrip:col-de-morbieux:from-saulxures-sur-moselotte",
+						"alias": "Col de Morbieux-north",
+						"referenceCompletesCanonical": true,
+						"kind": "existing approach"
+					},
+					{
+						"id": "cycletrip:col-de-morbieux:from-ramonchamp",
+						"alias": "Col de Morbieux-south",
+						"referenceCompletesCanonical": false,
+						"kind": "existing approach"
+					}
+				],
+				"exclusions": [
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"track": "Jan Blankenbrug-zuid-west",
+						"reason": "Explicitly excluded by the contributor: the bridge/tunnel GPX profile is flat or descending and cannot establish its actual surface elevation."
+					},
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"track": "Kiltunnel-oost",
+						"reason": "Explicitly excluded by the contributor: the bridge/tunnel GPX profile is flat or descending and cannot establish its actual surface elevation."
+					},
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"track": "Kiltunnel-west",
+						"reason": "Explicitly excluded by the contributor: the bridge/tunnel GPX profile is flat or descending and cannot establish its actual surface elevation."
+					},
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"track": "van Brienenoordbrug-noord",
+						"reason": "Explicitly excluded by the contributor: the bridge/tunnel GPX profile is flat or descending and cannot establish its actual surface elevation."
+					},
+					{
+						"file": "Rest_van_Nederland.gpx",
+						"track": "van Brienenoordbrug-zuid",
+						"reason": "Explicitly excluded by the contributor: the bridge/tunnel GPX profile is flat or descending and cannot establish its actual surface elevation."
+					}
+				],
+				"excludedRoute": {
+					"file": "waterloo--waterloo-to-anderlues.gpx",
+					"reason": "A 70.7 km journey, not a single named climb; not bundled as catalog geometry."
+				},
+				"validation": {
+					"matchingReferences": 213,
+					"incompleteReferences": 1,
+					"reverseRejections": 214,
+					"distanceCenteredGapRejections": 214,
+					"skippedReferences": 5,
+					"maxSimplificationErrorM": 4.996664429223284,
+					"incompleteReason": "Col de Morbieux-south starts approximately 73 m beyond the existing mandatory foot. Its name is an alias of the existing Ramonchamp approach; no shorter duplicate climb or fabricated completion is added."
+				}
+			},
+			{
+				"namedAnalysisRelease": "6",
+				"sourceTracks": 367,
+				"catalogVariantsAdded": 342,
+				"countries": {
+					"NL": 273,
+					"DE": 69
+				},
+				"sources": [
+					{
+						"file": "Black_Forest.gpx",
+						"sha256": "c75626e34324a10e0100a36141e01f54c5935a465f40b9d3e90e0e818fdd4340",
+						"tracks": 69,
+						"sourcePoints": 27477,
+						"added": 69,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Doorwerth-Oosterbeek.gpx",
+						"sha256": "6b91208692a9ec27e0be41e54983edf6ecfb603b7053e08ed0c404e8c9032dc9",
+						"tracks": 18,
+						"sourcePoints": 283,
+						"added": 18,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Slenaken-Epen-Vaals.gpx",
+						"sha256": "ba6d0af7572ea181addddbf349d93de3cdd6c0b87bc21d33380efd2f03b55fbf",
+						"tracks": 29,
+						"sourcePoints": 927,
+						"added": 29,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Sint_Geertruid.gpx",
+						"sha256": "8fed67a38c21cf1b8ff938a3fb20265c38bd2ef4aa26db7424261c222e45b91a",
+						"tracks": 21,
+						"sourcePoints": 391,
+						"added": 21,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Maastricht-Cadier_en_Keer.gpx",
+						"sha256": "48bfbf66cfc08cb785928c2235b9a371f57be8ce60c44c84c59112c572085e1d",
+						"tracks": 17,
+						"sourcePoints": 313,
+						"added": 17,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Gulpen-Voerendaal.gpx",
+						"sha256": "05154b1f48ca0a3ac4be188f375ba8389dff4911124e1f5b9e80fcc5f1785cce",
+						"tracks": 64,
+						"sourcePoints": 1534,
+						"added": 64,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Valkenburg.gpx",
+						"sha256": "73349f193872601aad5f769d93d400db9a1b87ee8a7c63ba9e58e5a71efd0db6",
+						"tracks": 17,
+						"sourcePoints": 363,
+						"added": 17,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Heerlen-Kerkrade.gpx",
+						"sha256": "793f3b5d24e7ff720338771a0156efce828d38342ba55b799948edd72468db8a",
+						"tracks": 24,
+						"sourcePoints": 359,
+						"added": 23,
+						"duplicates": 1,
+						"skipped": 0
+					},
+					{
+						"file": "Heerlen-Kerkrade(1).gpx",
+						"sha256": "793f3b5d24e7ff720338771a0156efce828d38342ba55b799948edd72468db8a",
+						"tracks": 24,
+						"sourcePoints": 359,
+						"added": 0,
+						"duplicates": 24,
+						"skipped": 0
+					},
+					{
+						"file": "Geulle-Meerssen.gpx",
+						"sha256": "d5f16e21d3d69002aff43ef0f874648a9ecd9cc44c8c3a508d8b2f0e334d33f0",
+						"tracks": 13,
+						"sourcePoints": 295,
+						"added": 13,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Geleen-Hoensbroek.gpx",
+						"sha256": "05835c34e49c8bf2fb963f1c40a943656379df2784f7ab8039e50841163dde76",
+						"tracks": 39,
+						"sourcePoints": 714,
+						"added": 39,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Veluwezoom.gpx",
+						"sha256": "8ad0ca17785aa69986004e6dfc3369fcfc8982b659b6712450f17054c04c3cfd",
+						"tracks": 11,
+						"sourcePoints": 414,
+						"added": 11,
+						"duplicates": 0,
+						"skipped": 0
+					},
+					{
+						"file": "Arnhem.gpx",
+						"sha256": "d1fe4eaba035f31f57f6f23a85f7f450cf4fe6027aaf23c11207f9a0631525b0",
+						"tracks": 21,
+						"sourcePoints": 451,
+						"added": 21,
+						"duplicates": 0,
+						"skipped": 0
+					}
+				],
+				"duplicates": [
+					{
+						"sourceFile": "Heerlen-Kerkrade(1).gpx",
+						"canonicalFile": "Heerlen-Kerkrade.gpx",
+						"sha256": "793f3b5d24e7ff720338771a0156efce828d38342ba55b799948edd72468db8a",
+						"sourceTracks": 24,
+						"handling": "Byte-identical file; all 24 tracks resolve to the original canonical IDs, with no second set of catalog rows."
+					},
+					{
+						"sourceTrack": "Mont Gaia",
+						"canonicalId": "tmw:heerlen-kerkrade:brughofweg",
+						"handling": "Same ascent with a 33.8 m endpoint difference; retained as an alias. Similar endpoints alone never merge different roads: e.g. Ruhestein-west/north-west and Zuflucht-west/south-west remain distinct."
+					}
+				],
+				"directionCorrections": [
+					{
+						"id": "tmw:heerlen-kerkrade:kakertsweg",
+						"sourceFiles": ["Heerlen-Kerkrade.gpx", "Heerlen-Kerkrade(1).gpx"],
+						"change": "Reversed the descending source track to ascend from its 111 m endpoint to its 149.1 m endpoint. No coordinates or elevations are invented; original-direction traversal is rejected."
+					}
+				],
+				"validation": {
+					"matchingReferences": 367,
+					"incompleteReferences": 0,
+					"reverseRejections": 367,
+					"distanceCenteredGapRejections": 367,
+					"skippedReferences": 0,
+					"maxSimplificationErrorM": 4.998930350785914,
+					"reversedForAscent": "Kakertsweg is downhill in both identical source files. Its order is reversed to climb from 111 m to 149.1 m; original-direction traversal is rejected."
+				}
+			}
+		],
+		"idFormat": "tmw:<normalized-source-file-name>:<normalized-track-name>, with source copies mapped to canonical IDs rather than new entries.",
+		"geometry": "Single GPX segments are never concatenated. Checkpoints retain source vertices with a 5 m simplification threshold and seven-decimal rounding, subdividing spans over 100 m only where source vertices exist. Sparse source legs stay sparse. Lengths are rounded haversine sums over complete original paths; no unverified published gain, grade, category or surface is assigned.",
+		"countryAssignment": {
+			"method": "Same local predominant-source-vertex classification and geoBoundaries gbOpen ADM0 files/checksums recorded for the Ardennes expansion. Switzerland was additionally checked for Black Forest border approaches; no imported track was classified as Swiss. No reference coordinates were uploaded.",
+			"additionalBoundary": {
+				"country": "CH",
+				"file": "CHE/ADM0/geoBoundaries-CHE-ADM0_simplified.geojson",
+				"sha256": "dfbbc0c6ba14faf03521c396b9e627d8f576235dcfb14e7dfe25c58963ae0ee0"
+			}
+		},
+		"duplicateReview": "Compared against every existing country pack and earlier files, using normalized names, ordered geometry, endpoint positions, bidirectional point-to-path coverage and full lengths. Goudsberg Lunteren is an alias of Goudsberg. The two Morbieux approaches already exist; their aliases are added without changing their geometry or stats. Other approaches and materially different foot/top definitions remain distinct, even when they share the hill name or contain a shorter catalog variant.",
+		"incompleteReference": "Col de Morbieux-south begins approximately 73 m beyond the existing mandatory foot. It is not a completion of that full canonical approach, and no extra shorter duplicate or fabricated match is added.",
+		"tests": "fixtures/extra-collection-tracks.json and fixtures/next-collection-tracks.json contain unsimplified contributor reference positions, with original Kakertsweg elevations retained only for the uphill-direction regression. Tests cover canonical reuse, same-name variants, partial-vs-full scope, reverse rejection and the direction correction. Full local source checks additionally reject a GPS gap at half the path distance, not just half the vertex count.",
+		"scope": "Contributor-supplied licensed reference geometry, not independently verified public-road geometry and never imported athlete ride history. Raw file metadata, timestamps and sensors are not redistributed."
+	}
 }

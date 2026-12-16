@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Build deterministic, on-demand climb packs from curated licensed source JSON.
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'fflate';
@@ -24,6 +24,11 @@ const hash = createHash('sha256');
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
+// Keep data licences and provenance beside the packs in static-only deployments.
+await Promise.all([
+	copyFile(join(DATA, 'NOTICE'), join(OUT, 'NOTICE.txt')),
+	copyFile(join(DATA, 'SOURCE.json'), join(OUT, 'SOURCE.json'))
+]);
 
 for (const file of files) {
 	let json;
