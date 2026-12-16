@@ -235,5 +235,5 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	expect(attempt?.avgSpeedMps).toBe(7);
 	expect(attempt?.avgHrBpm).toBe(155);
 	expect(attempt?.vamMPerHour).toBe(1200);
-	expect(attempt?.profile.length).toBeGreaterThan(0);
+	expect(attempt && 'profile' in attempt).toBe(false);
 });
