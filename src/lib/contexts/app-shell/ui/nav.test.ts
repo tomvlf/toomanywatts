@@ -28,6 +28,11 @@ describe('main navigation', () => {
 		]);
 	});
 
+	it('groups planning pages under Plan', () => {
+		const plan = NAV_GROUPS.find((group) => group.label === 'Plan');
+		expect(plan?.items.map((item) => item.href)).toEqual(['/coach', '/calendar']);
+	});
+
 	it('marks home only on the root and other links on their sub-pages too', () => {
 		expect(isCurrent('/', '/')).toBe(true);
 		expect(isCurrent('/library', '/')).toBe(false);
