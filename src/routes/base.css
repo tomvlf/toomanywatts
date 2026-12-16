@@ -86,14 +86,13 @@
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
 	--color-brand-on-accent: #102952;
-	/* Fixed dark panel behind the climb detail profile. */
-	--color-hero-bg: #071827;
-	--color-hero-text: #eef4fa;
-	--color-hero-strong: #ffffff;
-	--color-hero-muted: #b9c7d6;
-	--color-hero-ink: #dce6ef;
-	--color-hero-border: #53687a;
-	--color-hero-grid: #304257;
+	/* Climb grade bands (under 3%, 3-6, 6-9, 9-12, 12-16, 16% or more), 3:1 on bg and surface. */
+	--color-grade-1: #6e6e6e;
+	--color-grade-2: #1f8a2b;
+	--color-grade-3: #8f6d00;
+	--color-grade-4: #c05400;
+	--color-grade-5: #d11f1f;
+	--color-grade-6: #8a0024;
 	/* Workout profile chart lines, AA over the zone bands. */
 	--color-target-line: #12395e;
 	--color-actual-line: #8a4d00;
