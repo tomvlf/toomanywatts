@@ -295,29 +295,27 @@ function streetRide(startAt: number, lng: number) {
 	}));
 }
 
-test('the heatmap shows heat cells of two scripted tracks and serves repeats from the local cache', async ({
+test('the heatmap draws two scripted tracks as lines and serves repeats from the local cache', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/heatmap');
 	// Honest empty state: no saved track has ever been fabricated into a map.
 	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
 	await seedTracks(page, [
 		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
 		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
 	]);
-	await page.reload();
-
-	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await page.getByRole('button', { name: 'Rebuild' }).click();
+	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
-	await expect(page.locator('.map canvas')).toBeVisible();
-	// Two distinct streets at the fine resolution, one street-width apart.
-	await page.getByLabel('Cell size').selectOption('0.01');
-	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	await expect(page.locator('.map canvas').first()).toBeVisible();
+	await expect(page.getByText('Fewer activities')).toBeVisible();
 	// A sport without saved tracks stays empty, never a fake map.
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
-	// Back on the ride, the unchanged input is served from the local cache.
+	// Back on the ride, the index is served from the local cache.
 	await page.getByLabel('Sport').selectOption('ride');
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });

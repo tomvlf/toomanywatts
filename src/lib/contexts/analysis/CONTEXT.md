@@ -219,18 +219,11 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
 - The activity FTP preview reads only the saved 8- and 20-minute best mean
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.
-- Heat cells aggregate the fixes of all saved tracks of one GPS sport at a chosen
-  latitude-degree grid resolution (0.04, 0.02 or 0.01 degrees). Each cell counts its
-  fixes and averages only measured speeds; unmeasured stays null. An empty track
-  set is an honest empty heatmap, not an error, and a sport without GPS has none.
-  The terrain worker aggregates streamed fix batches and never holds the point
-  stream; at most 5,000,000 fixes are counted and a capped pass reports itself, never
-  poses as complete. Cached per sport and resolution behind GetHeatmap and
-  RebuildHeatmap, an entry is superseded when the track ids or point counts it was
-  built from change. The heatmap page renders the cells with a lazy Leaflet.heat
-  canvas on the blank offline basemap, capping the busiest drawn cells; no tiles,
-  no Geolocation permission, nothing leaves the device and the cells never enter
-  the service-worker precache.
+- The route heatmap draws every saved track of one GPS sport as thin lines, stronger
+  where more rides share a road, on the blank offline basemap (or opted-in tiles). It
+  replaced the earlier latitude-degree heat cells; their `analysis.heatmap` store stays
+  until a migration removes it, and recalculation still clears it. No Geolocation
+  permission, nothing leaves the device, and no heatmap data enters the precache.
 - The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
   Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
   13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
@@ -242,12 +235,17 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
 - The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks
-  once and rebuilds, per GPS sport, the cells at every resolution and the line index
-  whose input changed. It runs after the analysis queue finishes new work with nothing
-  left (imports, saved rides), once at startup when the line cache is empty, and never
-  during a ride. The page reads through ShowHeatmap and ShowHeatmapLines: the newest
-  cached entry by key, without reading or hashing a track; only an empty cache builds
-  on the spot.
+  once and rebuilds each GPS sport's line index whose input changed. It runs after an
+  import finishes and after a saved track, once at startup when the cache is empty,
+  never during a ride or an import (held until they end), one run at a time, and
+  announces HeatmapRefreshed so an open page rereads. The page reads through
+  ShowHeatmapLines: the newest cached index by key, without reading or hashing a track;
+  a visit during a refresh waits for it, and only an empty cache builds on the spot.
+- Heatmap tiles (256 px) are drawn in their own worker: each ride adds one pass per
+  pixel it crosses (1, 2 or 3 px wide by zoom), and passes map logarithmically from the
+  scheme's "fewer activities" colour, half see-through, to the solid "more activities"
+  colour at 20 passes, the same on every tile. The page places the finished pixels in a
+  Leaflet grid layer and recolours on a scheme change.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in
@@ -298,7 +296,7 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmap GetHeatmapLines ShowHeatmap ShowHeatmapLines RefreshHeatmaps RebuildHeatmap RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
+  RateSessionEffort GetHeatmapLines ShowHeatmapLines RebuildHeatmapLines RefreshHeatmaps RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort

@@ -101,20 +101,14 @@ import { activityStreamsInWorker } from './contexts/analysis/infrastructure/acti
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
-	GetHeatmap,
-	RebuildHeatmap,
-	ShowHeatmap
-} from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
-import {
 	GetHeatmapLines,
+	RebuildHeatmapLines,
 	ShowHeatmapLines
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
+import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
-import {
-	buildHeatmapInWorker,
-	buildHeatmapLinesInWorker
-} from './contexts/analysis/infrastructure/heatmap-in-worker';
+import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -497,39 +491,52 @@ async function compose() {
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
-	// Heat cells read saved tracks through Outdoor's reader, stream to the worker and
-	// cache locally; a changed track set invalidates through the input hash alone.
+	// The line heatmap reads saved tracks through Outdoor's reader, builds in the terrain
+	// worker and caches on this device; a changed track set invalidates through the hash.
 	const readAllTracks = async () => trackRepository(recordStore('outdoor.tracks')).list();
-	const buildHeatmap = GetHeatmap({
-		readTracks: readAllTracks,
-		cache: terrain.heatmap,
-		compute: buildHeatmapInWorker,
-		clock: container.clock
-	});
-	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: buildHeatmap });
-	// Line index for the tile heatmap: same tracks and hash, a device-local cache.
 	const buildHeatmapLines = GetHeatmapLines({
 		readTracks: readAllTracks,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
 	});
-	// The page only reads: the newest cached entry, never the tracks. The refresh below
-	// keeps the caches current in the background after imports and saved rides.
-	const getHeatmap = ShowHeatmap({ cache: terrain.heatmap, build: buildHeatmap });
-	const getHeatmapLines = ShowHeatmapLines({ cache: terrain.heatmapLines, build: buildHeatmapLines });
+	// The page only reads: the newest cached index, never the tracks. The refresh below
+	// keeps it current in the background after imports and saved rides.
+	const showHeatmapLines = ShowHeatmapLines({ cache: terrain.heatmapLines, build: buildHeatmapLines });
+	const rebuildHeatmapLines = RebuildHeatmapLines({
+		cache: terrain.heatmapLines,
+		build: buildHeatmapLines
+	});
 	const refreshHeatmapCaches = RefreshHeatmaps({
 		readTracks: readAllTracks,
-		cells: { cache: terrain.heatmap, compute: buildHeatmapInWorker },
-		lines: { cache: terrain.heatmapLines, compute: buildHeatmapLinesInWorker },
+		cache: terrain.heatmapLines,
+		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
 	});
+	/** A page visit during a refresh waits for it instead of building the same index again. */
+	const getHeatmapLines: typeof showHeatmapLines = async (sport) => {
+		await heatmapRefresh;
+		return showHeatmapLines(sport);
+	};
 	/** One refresh at a time, never during a ride; a request while one runs reruns once. */
 	let heatmapRefresh: Promise<void> | null = null;
 	let heatmapRefreshAgain = false;
-	let riding = false;
+	/** Rides and imports hold the refresh; one asked for meanwhile runs once all release. */
+	const heatmapHolds = new Set<'ride' | 'import'>();
+	let heatmapRefreshHeld = false;
+	const holdHeatmaps = (reason: 'ride' | 'import') => heatmapHolds.add(reason);
+	const releaseHeatmaps = (reason: 'ride' | 'import') => {
+		heatmapHolds.delete(reason);
+		if (!heatmapHolds.size && heatmapRefreshHeld) {
+			heatmapRefreshHeld = false;
+			refreshHeatmaps();
+		}
+	};
 	const refreshHeatmaps = (): void => {
-		if (riding) return;
+		if (heatmapHolds.size) {
+			heatmapRefreshHeld = true;
+			return;
+		}
 		if (heatmapRefresh) {
 			heatmapRefreshAgain = true;
 			return;
@@ -537,6 +544,7 @@ async function compose() {
 		heatmapRefresh = refreshHeatmapCaches()
 			.then((refreshed) => {
 				if (!refreshed.ok) backgroundFailure(`Cannot prepare the heatmap: ${refreshed.error}`);
+				else if (refreshed.value.built) bus.emit('HeatmapRefreshed', { built: refreshed.value.built });
 			})
 			.catch((error: unknown) =>
 				backgroundFailure(
@@ -625,6 +633,9 @@ async function compose() {
 		}
 	});
 	bus.on('TrackSaved', kickAnalysis);
+	// New tracks: prepare the heatmap now, so its page only reads. It needs the stored
+	// tracks only, not their terrain analysis, so it does not wait for the queue.
+	bus.on('TrackSaved', refreshHeatmaps);
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
 		void analysisQueue
@@ -640,16 +651,24 @@ async function compose() {
 	});
 	// Never compete with a ride or an import for the main thread or storage.
 	bus.on('RideStarted', () => {
-		riding = true;
+		holdHeatmaps('ride');
 		analysisQueue.pause('ride');
 	});
 	bus.on('RideEnded', () => {
-		riding = false;
+		releaseHeatmaps('ride');
 		analysisQueue.resume('ride');
 	});
-	bus.on('ImportStarted', () => analysisQueue.pause('import'));
+	bus.on('ImportStarted', () => {
+		holdHeatmaps('import');
+		analysisQueue.pause('import');
+	});
 	// The FTP history is estimated from the import before its rides are analyzed, so each
 	// ride is scored once, against the FTP of its own date.
+	// Every imported track asked for a refresh; one runs now for all of them.
+	bus.on('ImportFinished', () => {
+		heatmapRefreshHeld = true;
+		releaseHeatmaps('import');
+	});
 	bus.on('ImportFinished', ({ efforts }) => {
 		void estimateFtp({
 			efforts: efforts.map((effort) => ({
@@ -683,13 +702,11 @@ async function compose() {
 			.catch(reportFailure('Cannot reanalyze activities'));
 	});
 	// One coaching recheck per finished run, not one per analyzed activity.
-	bus.on('AnalysisQueueDrained', ({ analyzed, recordings, remaining, error }) => {
+	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
 		if (error) backgroundFailure(`Background analysis stopped: ${error}`);
 		// Rides analyzed before any FTP applied (an older import, a history without a typed
 		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
 		// unchanged history announces nothing, so this settles after one rescoring pass.
-		// New or reanalyzed tracks: prepare the heatmap now so its page only reads.
-		if (analyzed && !remaining && !error) refreshHeatmaps();
 		if (recordings && !remaining && !error)
 			void estimateFtp()
 				.then((estimated) => {
@@ -792,9 +809,10 @@ async function compose() {
 		readSegmentHistory,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
-		getHeatmap,
 		getHeatmapLines,
-		rebuildHeatmap,
+		rebuildHeatmapLines,
+		/** Draw heatmap tiles of one index in a worker; the index's buffers move there. */
+		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),
 		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */

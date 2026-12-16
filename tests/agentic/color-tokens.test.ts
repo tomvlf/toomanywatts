@@ -12,12 +12,11 @@ const uiRoots = ['src/lib', 'src/routes'];
 
 /**
  * Data scales keep fixed colors because the color is the data: climb grade and category
- * colors, the perceptual heatmap ramp and training-zone hues.
+ * colors and training-zone hues.
  */
 const dataScales: Record<string, RegExp> = {
 	'src/lib/contexts/analysis/ui/climbs/palette.ts': /./,
-	'src/lib/contexts/workouts/ui/viz/palette.ts': /./,
-	'src/lib/contexts/analysis/ui/heatmap/HeatmapMap.svelte': /^\s*[\d.]+: '#[0-9a-f]{6}',?$/i
+	'src/lib/contexts/workouts/ui/viz/palette.ts': /./
 };
 
 const sources = (path: string): string[] =>

@@ -104,7 +104,7 @@ derived files are deleted in the same branch as their replacement. Not legal adv
 - 7.4 Planned workouts read-only in the calendar; FTP/weight as dated thresholds.
 
 ### Phase 8: Strava-style route heatmap
-Parked until Q14 (colours) is answered; 8.1 (prototype measurements) does not depend on it.
+Q14 answered 2026-12-16: orange lines on the normal map, stronger where more rides share a road.
 
 ## Decision log
 
@@ -122,7 +122,7 @@ Parked until Q14 (colours) is answered; 8.1 (prototype measurements) does not de
 | Q8–Q10 Plan section | Calendar, OpenAthlete-style Coach, v1 Overview on Home; workout list leaves Home | Owner, 2026-12-16 |
 | Q11 Cockpit colours | Follow the theme | Owner, 2026-12-16 |
 | Q12–Q13 Intervals.icu | Full scope in a new `integrations` context; no plan push | Owner, 2026-12-16 |
-| Q14 Heatmap colours | Parked | Owner skipped |
+| Q14 Heatmap colours | Strava-like: one orange, fewer to more activities, on the normal map in every scheme | Owner, 2026-12-16, from a Strava screenshot |
 | Q15 Remembered devices | Reconnect permitted devices on Start | Owner, 2026-12-16 |
 | Q16 Order | 0 → 3 next to 1 → 2 → 4 → 5 → 6 → 7 → 8 | Owner, 2026-12-16 |
 | Landing a step | Branch per step, `check:prepush`, local `--no-ff` merge into `main`, no push | Owner, 2026-12-16 |

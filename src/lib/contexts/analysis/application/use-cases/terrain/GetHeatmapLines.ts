@@ -8,6 +8,7 @@ import { heatmapInputHash } from '../../../domain/terrain/heatmap';
 import {
 	HEATMAP_LINES_VERSION,
 	heatmapLinesCacheId,
+	lineIndexBounds,
 	type HeatmapLineIndex
 } from '../../../domain/terrain/heatmap-lines';
 import type { HeatmapLines } from '../../dto';
@@ -51,7 +52,8 @@ export function GetHeatmapLines(deps: {
 		if (!cached.ok) return cached;
 		if (cached.value) {
 			const { bands, fixes, capped } = cached.value;
-			return ok({ sport, index: { sport, bands, fixes, capped }, cached: true });
+			const index = { sport, bands, fixes, capped };
+			return ok({ sport, index, bounds: lineIndexBounds(index), cached: true });
 		}
 		let computed: Result<HeatmapLineIndex>;
 		try {
@@ -68,7 +70,12 @@ export function GetHeatmapLines(deps: {
 			builtAt: deps.clock.now()
 		});
 		if (!saved.ok) return saved;
-		return ok({ sport, index: computed.value, cached: false });
+		return ok({
+			sport,
+			index: computed.value,
+			bounds: lineIndexBounds(computed.value),
+			cached: false
+		});
 	};
 }
 
@@ -90,6 +97,22 @@ export function ShowHeatmapLines(deps: {
 		if (!latest.ok) return latest;
 		if (!latest.value) return deps.build(sport);
 		const { bands, fixes, capped } = latest.value;
-		return ok({ sport, index: { sport, bands, fixes, capped }, cached: true });
+		const index = { sport, bands, fixes, capped };
+		return ok({ sport, index, bounds: lineIndexBounds(index), cached: true });
+	};
+}
+
+/**
+ * Drop every cached line index and build this sport's again. Derived data, so no
+ * confirmation is needed; other sports rebuild in the background refresh.
+ */
+export function RebuildHeatmapLines(deps: {
+	cache: HeatmapLineRepository;
+	build: ReturnType<typeof GetHeatmapLines>;
+}) {
+	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
+		const cleared = await deps.cache.clear();
+		if (!cleared.ok) return cleared;
+		return deps.build(sport);
 	};
 }

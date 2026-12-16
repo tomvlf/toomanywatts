@@ -7,6 +7,7 @@ import {
 	HEATMAP_LINE_BANDS,
 	heatmapLineTransfers,
 	lineBandForZoom,
+	lineIndexBounds,
 	lineBucketsForTile,
 	mercator,
 	simplifyIndices,
@@ -172,5 +173,20 @@ describe('tile lookup', () => {
 		const wanted = new Set(lineBucketsForTile(band, z, tx, ty).map(([bx, by]) => `${bx}:${by}`));
 		const read = band.buckets.filter((bucket) => wanted.has(`${bucket.x}:${bucket.y}`));
 		expect(read.length).toBeGreaterThan(0);
+	});
+});
+
+describe('lineIndexBounds', () => {
+	it('returns the geographic box of every drawn line, or null for none', () => {
+		const built = buildHeatmapLineIndex({ sport: 'ride' }, [eastward(100)]);
+		if (!built.ok) throw Error(built.error);
+		const bounds = lineIndexBounds(built.value);
+		expect(bounds?.south).toBeCloseTo(50.85, 5);
+		expect(bounds?.north).toBeCloseTo(50.85, 5);
+		expect(bounds?.west).toBeCloseTo(4.35, 5);
+		expect(bounds?.east).toBeCloseTo(4.35 + 99 * 0.000114, 5);
+		const empty = buildHeatmapLineIndex({ sport: 'ride' }, []);
+		if (!empty.ok) throw Error(empty.error);
+		expect(lineIndexBounds(empty.value)).toBeNull();
 	});
 });

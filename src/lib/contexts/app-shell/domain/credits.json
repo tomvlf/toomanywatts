@@ -101,16 +101,6 @@
 		{ "name": "idb", "license": "ISC", "url": "https://github.com/jakearchibald/idb" },
 		{ "name": "ieee754", "license": "BSD-3-Clause", "url": "https://github.com/feross/ieee754" },
 		{ "name": "leaflet", "license": "BSD-2-Clause", "url": "https://leafletjs.com" },
-		{
-			"name": "leaflet.heat",
-			"license": "BSD-2-Clause",
-			"url": "https://github.com/Leaflet/Leaflet.heat"
-		},
-		{
-			"name": "simpleheat",
-			"license": "BSD-2-Clause",
-			"url": "https://github.com/mourner/simpleheat"
-		},
 		{ "name": "svelte", "license": "MIT", "url": "https://github.com/sveltejs/svelte" },
 		{ "name": "workbox-core", "license": "MIT", "url": "https://github.com/GoogleChrome/workbox" },
 		{
