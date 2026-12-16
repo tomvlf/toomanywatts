@@ -21,6 +21,26 @@ export function heatmapLineRepository(): HeatmapLineRepository {
 				return storageError('Reading the cached heatmap', error);
 			}
 		},
+		/** This sport's live index at the current version, by key prefix. */
+		async latest(sport: SportId) {
+			try {
+				const prefix = heatmapLinesCacheId(sport, '');
+				const [row] = await withTrainingDB((db) =>
+					db.getAll('analysis.heatmapLines', IDBKeyRange.bound(prefix, `${prefix}\uffff`), 1)
+				);
+				return ok(row ?? null);
+			} catch (error) {
+				return storageError('Reading the cached heatmap', error);
+			}
+		},
+		/** Whether any index is cached; counts keys only. */
+		async hasAny() {
+			try {
+				return ok((await withTrainingDB((db) => db.count('analysis.heatmapLines'))) > 0);
+			} catch (error) {
+				return storageError('Reading the cached heatmap', error);
+			}
+		},
 		/** Replace this sport's entry in one write; other sports stay. */
 		async save(entry: StoredHeatmapLines) {
 			try {

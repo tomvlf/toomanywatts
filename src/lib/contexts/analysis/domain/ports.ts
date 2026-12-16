@@ -33,6 +33,8 @@ export { heatmapLinesCacheId } from './terrain/heatmap-lines';
 export interface HeatmapRepository {
 	/** The stored aggregate for this exact input, or null when it was never built or went stale. */
 	get(selection: HeatmapSelection, inputHash: string): Promise<Result<StoredHeatmap | null>>;
+	/** The live entry of one selection, whatever input it was built from; null when none. */
+	latest(selection: HeatmapSelection): Promise<Result<StoredHeatmap | null>>;
 	/** Replace the entry for one selection; a changed input hash supersedes the old cells. */
 	save(entry: StoredHeatmap): Promise<Result<void>>;
 	/** Drop every cached selection; derived data, so no typed confirmation is required. */
@@ -52,6 +54,9 @@ export function memoryHeatmapRepository(): HeatmapRepository & {
 			return ok(
 				stored.find((row) => slot(row) === slot(selection) && row.inputHash === inputHash) ?? null
 			);
+		},
+		async latest(selection) {
+			return ok(stored.find((row) => slot(row) === slot(selection)) ?? null);
 		},
 		async save(entry) {
 			const kept = stored.filter((row) => slot(row) !== slot(entry));
@@ -74,6 +79,10 @@ export function memoryHeatmapRepository(): HeatmapRepository & {
 export interface HeatmapLineRepository {
 	/** The index built from this exact input and version, or null. */
 	get(sport: SportId, inputHash: string): Promise<Result<StoredHeatmapLines | null>>;
+	/** This sport's live index at the current version, whatever input it was built from. */
+	latest(sport: SportId): Promise<Result<StoredHeatmapLines | null>>;
+	/** Whether any index is cached at all; false right after an update or a clear. */
+	hasAny(): Promise<Result<boolean>>;
 	/** Replace this sport's entry; other sports stay. */
 	save(entry: StoredHeatmapLines): Promise<Result<void>>;
 	/** Drop every cached index; derived data, so no confirmation is required. */
@@ -89,6 +98,13 @@ export function memoryHeatmapLineRepository(): HeatmapLineRepository & {
 		async get(sport, inputHash) {
 			const row = stored.get(sport);
 			return ok(row && row.id === heatmapLinesCacheId(sport, inputHash) ? row : null);
+		},
+		async latest(sport) {
+			const row = stored.get(sport);
+			return ok(row && row.id.startsWith(heatmapLinesCacheId(sport, '')) ? row : null);
+		},
+		async hasAny() {
+			return ok(stored.size > 0);
 		},
 		async save(entry) {
 			stored.set(entry.sport, entry);

@@ -102,9 +102,14 @@ import { exportClimbsCsv } from './contexts/analysis/application/queries/export-
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
 	GetHeatmap,
-	RebuildHeatmap
+	RebuildHeatmap,
+	ShowHeatmap
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmap';
-import { GetHeatmapLines } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
+import {
+	GetHeatmapLines,
+	ShowHeatmapLines
+} from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
+import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import {
 	buildHeatmapInWorker,
@@ -494,20 +499,58 @@ async function compose() {
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Heat cells read saved tracks through Outdoor's reader, stream to the worker and
 	// cache locally; a changed track set invalidates through the input hash alone.
-	const getHeatmap = GetHeatmap({
-		readTracks: async () => trackRepository(recordStore('outdoor.tracks')).list(),
+	const readAllTracks = async () => trackRepository(recordStore('outdoor.tracks')).list();
+	const buildHeatmap = GetHeatmap({
+		readTracks: readAllTracks,
 		cache: terrain.heatmap,
 		compute: buildHeatmapInWorker,
 		clock: container.clock
 	});
-	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: getHeatmap });
+	const rebuildHeatmap = RebuildHeatmap({ cache: terrain.heatmap, build: buildHeatmap });
 	// Line index for the tile heatmap: same tracks and hash, a device-local cache.
-	const getHeatmapLines = GetHeatmapLines({
-		readTracks: async () => trackRepository(recordStore('outdoor.tracks')).list(),
+	const buildHeatmapLines = GetHeatmapLines({
+		readTracks: readAllTracks,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
 	});
+	// The page only reads: the newest cached entry, never the tracks. The refresh below
+	// keeps the caches current in the background after imports and saved rides.
+	const getHeatmap = ShowHeatmap({ cache: terrain.heatmap, build: buildHeatmap });
+	const getHeatmapLines = ShowHeatmapLines({ cache: terrain.heatmapLines, build: buildHeatmapLines });
+	const refreshHeatmapCaches = RefreshHeatmaps({
+		readTracks: readAllTracks,
+		cells: { cache: terrain.heatmap, compute: buildHeatmapInWorker },
+		lines: { cache: terrain.heatmapLines, compute: buildHeatmapLinesInWorker },
+		clock: container.clock
+	});
+	/** One refresh at a time, never during a ride; a request while one runs reruns once. */
+	let heatmapRefresh: Promise<void> | null = null;
+	let heatmapRefreshAgain = false;
+	let riding = false;
+	const refreshHeatmaps = (): void => {
+		if (riding) return;
+		if (heatmapRefresh) {
+			heatmapRefreshAgain = true;
+			return;
+		}
+		heatmapRefresh = refreshHeatmapCaches()
+			.then((refreshed) => {
+				if (!refreshed.ok) backgroundFailure(`Cannot prepare the heatmap: ${refreshed.error}`);
+			})
+			.catch((error: unknown) =>
+				backgroundFailure(
+					`Cannot prepare the heatmap: ${error instanceof Error ? error.message : String(error)}`
+				)
+			)
+			.finally(() => {
+				heatmapRefresh = null;
+				if (heatmapRefreshAgain) {
+					heatmapRefreshAgain = false;
+					refreshHeatmaps();
+				}
+			});
+	};
 	const { wellness, coverage, effort, thresholds } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
@@ -596,8 +639,14 @@ async function compose() {
 			.finally(kickAnalysis);
 	});
 	// Never compete with a ride or an import for the main thread or storage.
-	bus.on('RideStarted', () => analysisQueue.pause('ride'));
-	bus.on('RideEnded', () => analysisQueue.resume('ride'));
+	bus.on('RideStarted', () => {
+		riding = true;
+		analysisQueue.pause('ride');
+	});
+	bus.on('RideEnded', () => {
+		riding = false;
+		analysisQueue.resume('ride');
+	});
 	bus.on('ImportStarted', () => analysisQueue.pause('import'));
 	// The FTP history is estimated from the import before its rides are analyzed, so each
 	// ride is scored once, against the FTP of its own date.
@@ -634,11 +683,13 @@ async function compose() {
 			.catch(reportFailure('Cannot reanalyze activities'));
 	});
 	// One coaching recheck per finished run, not one per analyzed activity.
-	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
+	bus.on('AnalysisQueueDrained', ({ analyzed, recordings, remaining, error }) => {
 		if (error) backgroundFailure(`Background analysis stopped: ${error}`);
 		// Rides analyzed before any FTP applied (an older import, a history without a typed
 		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
 		// unchanged history announces nothing, so this settles after one rescoring pass.
+		// New or reanalyzed tracks: prepare the heatmap now so its page only reads.
+		if (analyzed && !remaining && !error) refreshHeatmaps();
 		if (recordings && !remaining && !error)
 			void estimateFtp()
 				.then((estimated) => {
@@ -663,7 +714,18 @@ async function compose() {
 		}
 	});
 	// Existing history and anything left from a closed tab start once the app is idle.
-	if ('requestIdleCallback' in globalThis) requestIdleCallback(kickAnalysis, { timeout: 5000 });
+	// Once the queue settles, an empty heatmap cache (first run after an update, or after a
+	// recalculation dropped it) is prepared in the background instead of on the page.
+	const startup = () => {
+		void analysisQueue
+			.kick()
+			.then(() => terrain.heatmapLines.hasAny())
+			.then((cached) => {
+				if (cached.ok && !cached.value) refreshHeatmaps();
+			})
+			.catch(reportFailure('Cannot prepare the heatmap'));
+	};
+	if ('requestIdleCallback' in globalThis) requestIdleCallback(startup, { timeout: 5000 });
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),

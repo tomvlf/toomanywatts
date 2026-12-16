@@ -110,3 +110,33 @@ export function RebuildHeatmap(deps: {
 		return deps.build(selection);
 	};
 }
+
+/**
+ * The heatmap page's read: the selection's newest cached cells straight away, without
+ * reading or hashing a single track. The background refresh keeps that entry current
+ * after imports and saved rides; only an empty cache builds here, through `build`.
+ */
+export function ShowHeatmap(deps: {
+	cache: HeatmapRepository;
+	build: ReturnType<typeof GetHeatmap>;
+}) {
+	return async (selection: HeatmapSelection): Promise<Result<HeatmapCells>> => {
+		let latest;
+		try {
+			latest = await deps.cache.latest(selection);
+		} catch (error) {
+			return err(`Cannot read the cached heatmap: ${String(error)}`);
+		}
+		if (!latest.ok) return latest;
+		if (!latest.value) return deps.build(selection);
+		const { cells, total, capped } = latest.value;
+		return ok({
+			sport: selection.sport,
+			resolution: selection.resolution,
+			cells,
+			totalPoints: total,
+			capped,
+			cached: true
+		});
+	};
+}

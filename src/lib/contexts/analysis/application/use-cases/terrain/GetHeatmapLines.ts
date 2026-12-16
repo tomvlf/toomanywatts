@@ -71,3 +71,25 @@ export function GetHeatmapLines(deps: {
 		return ok({ sport, index: computed.value, cached: false });
 	};
 }
+
+/**
+ * The tile renderer's read: one sport's newest cached index at once, without reading a
+ * track. Only an empty cache builds here, through `build`.
+ */
+export function ShowHeatmapLines(deps: {
+	cache: HeatmapLineRepository;
+	build: ReturnType<typeof GetHeatmapLines>;
+}) {
+	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
+		let latest;
+		try {
+			latest = await deps.cache.latest(sport);
+		} catch (error) {
+			return err(`Cannot read the cached heatmap: ${String(error)}`);
+		}
+		if (!latest.ok) return latest;
+		if (!latest.value) return deps.build(sport);
+		const { bands, fixes, capped } = latest.value;
+		return ok({ sport, index: { sport, bands, fixes, capped }, cached: true });
+	};
+}

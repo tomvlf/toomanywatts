@@ -66,3 +66,19 @@ it('keeps one live entry per selection and clears every cached selection', async
 		value: null
 	});
 });
+
+it('finds the live entry of a selection without its input hash', async () => {
+	const heatmap = heatmapRepository();
+	expect(await heatmap.latest({ sport: 'ride', resolution: 0.01 })).toEqual({ ok: true, value: null });
+	await heatmap.save(entry('aaa'));
+	await heatmap.save({ ...entry('ccc'), resolution: 0.02, id: '0.02:ride:ccc' });
+	expect(await heatmap.latest({ sport: 'ride', resolution: 0.01 })).toMatchObject({
+		ok: true,
+		value: { inputHash: 'aaa' }
+	});
+	expect(await heatmap.latest({ sport: 'ride', resolution: 0.02 })).toMatchObject({
+		ok: true,
+		value: { inputHash: 'ccc' }
+	});
+	expect(await heatmap.latest({ sport: 'run', resolution: 0.01 })).toEqual({ ok: true, value: null });
+});

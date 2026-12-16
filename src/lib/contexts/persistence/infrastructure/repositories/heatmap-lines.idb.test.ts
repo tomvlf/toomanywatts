@@ -54,3 +54,14 @@ it('keeps one entry per sport and clears them all', async () => {
 	expect(await lines.clear()).toEqual({ ok: true, value: undefined });
 	expect(await lines.get('run', 'ccc')).toEqual({ ok: true, value: null });
 });
+
+it('finds the latest entry of a sport without its input hash', async () => {
+	const lines = heatmapLineRepository();
+	expect(await lines.hasAny()).toEqual({ ok: true, value: false });
+	expect(await lines.latest('ride')).toEqual({ ok: true, value: null });
+	await lines.save(entry('ride', 'aaa'));
+	await lines.save(entry('run', 'ccc'));
+	expect(await lines.latest('ride')).toMatchObject({ ok: true, value: { inputHash: 'aaa' } });
+	expect(await lines.latest('run')).toMatchObject({ ok: true, value: { inputHash: 'ccc' } });
+	expect(await lines.hasAny()).toEqual({ ok: true, value: true });
+});
