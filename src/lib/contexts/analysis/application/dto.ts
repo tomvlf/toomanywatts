@@ -3,6 +3,7 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
 import type { HeatCell, HeatmapResolution } from '../domain/terrain/heatmap';
+import type { HeatmapLineIndex } from '../domain/terrain/heatmap-lines';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
 export type {
 	HeatCell,
@@ -73,6 +74,15 @@ export type HeatmapCells = Readonly<{
 	/** True when the cells came from the local cache without running the worker. */
 	cached: boolean;
 }>;
+
+/** One sport's line heatmap index for the tile renderer. */
+export type HeatmapLines = Readonly<{
+	sport: SportId;
+	index: HeatmapLineIndex;
+	/** True when the index came from the device-local cache without running the worker. */
+	cached: boolean;
+}>;
+export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/heatmap-lines';
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

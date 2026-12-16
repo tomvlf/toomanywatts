@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
 import type { LapStats } from './activity-streams/laps';
 import type { RangeSummary, Split, Timeline } from './activity-streams/timeline';
 import type { MeasuredSummary } from './activity-streams/measured';
@@ -14,6 +15,8 @@ import type {
 } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
+import type { StoredHeatmapLines } from './terrain/heatmap-lines';
+import { heatmapLinesCacheId } from './terrain/heatmap-lines';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 
@@ -23,6 +26,8 @@ export type { AnalysisJob } from './jobs';
 export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 /** Cache id builder shared with the storage adapter, so keys can never drift. */
 export { heatmapCacheId } from './terrain/heatmap';
+export type { StoredHeatmapLines } from './terrain/heatmap-lines';
+export { heatmapLinesCacheId } from './terrain/heatmap-lines';
 
 /** Cached heatmap cells, one live entry per sport and resolution. */
 export interface HeatmapRepository {
@@ -59,6 +64,41 @@ export function memoryHeatmapRepository(): HeatmapRepository & {
 			return ok(undefined);
 		},
 		rows: () => [...stored]
+	};
+}
+
+/**
+ * Cached line heatmap indexes, one live entry per sport. Kept on this device only: the
+ * index is derived from the tracks and too large for a backup, so it is rebuilt instead.
+ */
+export interface HeatmapLineRepository {
+	/** The index built from this exact input and version, or null. */
+	get(sport: SportId, inputHash: string): Promise<Result<StoredHeatmapLines | null>>;
+	/** Replace this sport's entry; other sports stay. */
+	save(entry: StoredHeatmapLines): Promise<Result<void>>;
+	/** Drop every cached index; derived data, so no confirmation is required. */
+	clear(): Promise<Result<void>>;
+}
+
+/** In-memory HeatmapLineRepository for tests: one entry per sport. */
+export function memoryHeatmapLineRepository(): HeatmapLineRepository & {
+	rows(): StoredHeatmapLines[];
+} {
+	const stored = new Map<string, StoredHeatmapLines>();
+	return {
+		async get(sport, inputHash) {
+			const row = stored.get(sport);
+			return ok(row && row.id === heatmapLinesCacheId(sport, inputHash) ? row : null);
+		},
+		async save(entry) {
+			stored.set(entry.sport, entry);
+			return ok(undefined);
+		},
+		async clear() {
+			stored.clear();
+			return ok(undefined);
+		},
+		rows: () => [...stored.values()]
 	};
 }
 

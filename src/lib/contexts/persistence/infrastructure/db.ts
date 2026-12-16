@@ -16,7 +16,12 @@ import type {
 	WellnessRepository
 } from '../../analysis/domain/ports';
 import type { StoredClimb, StoredSegment } from '../../analysis/domain/ports';
-import type { AnalysisJob, RecordingSamples, StoredHeatmap } from '../../analysis/domain/ports';
+import type {
+	AnalysisJob,
+	RecordingSamples,
+	StoredHeatmap,
+	StoredHeatmapLines
+} from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import type { TrackPoint } from '../../outdoor/application/dto';
 import type { Observation } from '../../analysis/application/dto';
@@ -61,6 +66,7 @@ export interface Schema extends DBSchema {
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string } };
 	'analysis.segments': Row<StoredSegment>;
 	'analysis.heatmap': Row<StoredHeatmap>;
+	'analysis.heatmapLines': Row<StoredHeatmapLines>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob>;
 	'analysis.samples': Row<RecordingSamples>;

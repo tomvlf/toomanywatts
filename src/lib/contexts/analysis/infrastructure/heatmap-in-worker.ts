@@ -8,6 +8,7 @@ import type {
 	HeatmapResolution,
 	HeatmapResult
 } from '../domain/terrain/heatmap';
+import type { HeatmapLineIndex, HeatmapLinesRequest } from '../domain/terrain/heatmap-lines';
 
 /** Fixes per worker message: large enough for throughput, bounded for low-power phones. */
 export const HEATMAP_BATCH_POINTS = 10_000;
@@ -57,6 +58,60 @@ export async function buildHeatmapInWorker(input: {
 			}
 			if (batch.length) send({ kind: 'cells-add', points: batch.splice(0) });
 			send({ kind: 'cells-end' });
+		});
+	} finally {
+		worker.terminate();
+	}
+}
+
+/**
+ * Stream one sport's saved tracks into the terrain worker as line batches and get the
+ * line index back with its buffers transferred. Each GPS segment starts a new polyline,
+ * so a pause in recording is never drawn as a straight line across the map.
+ */
+export async function buildHeatmapLinesInWorker(input: {
+	sport: SportId;
+	tracks: readonly Track[];
+}): Promise<Result<HeatmapLineIndex>> {
+	let worker: Worker;
+	try {
+		worker = new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), {
+			type: 'module'
+		});
+	} catch (error) {
+		return err(`Cannot start the terrain worker: ${String(error)}`);
+	}
+	try {
+		return await new Promise<Result<HeatmapLineIndex>>((resolve) => {
+			worker.onmessage = ({ data }: MessageEvent<Result<HeatmapLineIndex>>) => resolve(data);
+			worker.onerror = (event) => {
+				event.preventDefault();
+				resolve(err(event.message || 'The terrain worker failed.'));
+			};
+			worker.onmessageerror = () => resolve(err('The terrain worker returned unreadable data.'));
+			const send = (message: HeatmapLinesRequest, transfer: Transferable[] = []) =>
+				worker.postMessage(message, transfer);
+			send({ kind: 'lines-begin', sport: input.sport });
+			let coords: number[] = [];
+			let starts: number[] = [];
+			const post = () => {
+				if (!coords.length) return;
+				const batch = Float64Array.from(coords);
+				send({ kind: 'lines-add', coords: batch, starts }, [batch.buffer]);
+				coords = [];
+				starts = [];
+			};
+			for (const track of input.tracks) {
+				for (const segment of track.segments) {
+					starts.push(coords.length / 2);
+					for (const point of segment.points) {
+						coords.push(point.lat, point.lng);
+						if (coords.length / 2 >= HEATMAP_BATCH_POINTS) post();
+					}
+				}
+			}
+			post();
+			send({ kind: 'lines-end' });
 		});
 	} finally {
 		worker.terminate();
