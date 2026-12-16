@@ -7,13 +7,15 @@ export const NAV_GROUPS = [
 		items: [
 			{ href: '/', label: 'Home', icon: 'home', tab: true },
 			{ href: '/player', label: 'Train', icon: 'train', tab: true },
-			{ href: '/library', label: 'Library', icon: 'library', tab: true },
-			{ href: '/calendar', label: 'Calendar', icon: 'calendar', tab: false }
+			{ href: '/library', label: 'Library', icon: 'library', tab: true }
 		]
 	},
 	{
 		label: 'Plan',
-		items: [{ href: '/coach', label: 'Coach', icon: 'coach', tab: true }]
+		items: [
+			{ href: '/coach', label: 'Coach', icon: 'coach', tab: true },
+			{ href: '/calendar', label: 'Calendar', icon: 'calendar', tab: false }
+		]
 	},
 	{
 		label: 'Analyse',
