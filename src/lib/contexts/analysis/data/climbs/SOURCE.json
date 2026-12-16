@@ -5,5 +5,20 @@
 	"zenodo": "10.5281/zenodo.22759250",
 	"license": "CC-BY-4.0",
 	"roadGeometryLicense": "ODbL-1.0",
-	"spacingM": 200
+	"spacingM": 200,
+	"corrections": [
+		{
+			"ids": ["osm:muur-van-geraardsbergen", "osm:muur-van-geraardsbergen:brugstraat"],
+			"source": "https://api.openstreetmap.org/api/0.6/map?bbox=3.878,50.765,3.895,50.776",
+			"license": "ODbL-1.0",
+			"fullAscentWays": [
+				-51812713, -1049733123, -229368632, 31295090, 31295211, 86502351, 1116471189,
+				501773779, 147154162, 439546912, 86502349, 127709175, 147154153, 365912740,
+				571820915, 571820916, -572035233, -1453533351, -410355879, 117772267, 86502347
+			],
+			"wayDirection": "Negative IDs traverse the OSM way in reverse.",
+			"lengths": "Rounded haversine sums over all connected OSM road nodes: 1253 m from Brugstraat at the Dender to the summit; 355 m from the Muur junction at 50.7723404,3.888427 to the same summit. Shipped checkpoints retain road bends; spacingM describes the upstream dataset only.",
+			"metadata": "The original 1070 m length and 92 m gain described a full climb but its checkpoints covered only 263 m. The existing ID now explicitly labels the upper section, without the full-climb gain or average grade. The Brugstraat approach has its own ID and geometry-derived length; neither variant claims the original 9.3% average grade."
+		}
+	]
 }

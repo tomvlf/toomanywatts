@@ -130,6 +130,13 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   Query projections borrow catalog names onto detected climbs only for at least 50% overlap
   and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
   data is an unavailable-offline state, never an empty successful catalog.
+- Catalog release 2 corrects the Muur geometry/length mismatch: the upper Muur and
+  Kapelmuur (355 m) and the full Brugstraat approach (1,253 m) are separate, explicitly
+  labelled variants with OSM-derived road lengths. A full pass can match both variants;
+  an upper-only pass never claims the full ascent. Full-climb gain and average grade
+  are not copied onto the upper section. Existing completed named jobs requeue when
+  `NAMED_CLIMB_CATALOG_VERSION` changes; performance and terrain jobs are unaffected.
+  Matching tolerances, ordered direction and uninterrupted GPS-span rules are unchanged.
 - The `/activities` page lists every saved recording and shows it as a week, month or
   year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
   groups days by the device's local calendar, unlike the UTC days of the PMC. Days are

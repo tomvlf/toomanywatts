@@ -70,4 +70,31 @@ describe('named-climb catalog gateway', () => {
 		online = true;
 		expect((await catalog.list()).ok).toBe(true);
 	});
+
+	it('reports invalid, unavailable and oversized catalog responses', async () => {
+		const invalidManifest = httpNamedClimbCatalog(async (url) =>
+			url.endsWith('manifest.json')
+				? new Response(JSON.stringify({ format: 2 }))
+				: new Response('')
+		);
+		expect(await invalidManifest.list()).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('manifest is invalid')
+		});
+
+		const httpError = httpNamedClimbCatalog(async () => new Response('', { status: 503 }));
+		expect(await httpError.list()).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('HTTP 503')
+		});
+
+		const oversized = httpNamedClimbCatalog(async (url) => {
+			if (url.endsWith('manifest.json')) return new Response(JSON.stringify(manifest));
+			return new Response(new Uint8Array(67_108_865), { status: 200 });
+		});
+		expect(await oversized.list()).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('too large')
+		});
+	});
 });

@@ -4,6 +4,7 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
 import { pointToSegmentMetres } from './geo';
 import { indexSpanLegs, matchNamedClimbs, type NamedClimbGeometry } from './namedClimbs';
+import belgianCatalog from '../../data/climbs/be.json';
 
 const M_PER_DEGREE = (Math.PI * 6_371_000) / 180;
 
@@ -60,6 +61,62 @@ const upTheClimb: Waypoint[] = [
 	[-500, 0],
 	[1500, 0]
 ];
+
+/**
+ * Public OSM road positions, not an athlete's GPS: Brugstraat, Markt, Vesten,
+ * Oudebergstraat, Muur and Kapelmuur, uphill. Independent of the shipped checkpoints
+ * so a catalog truncated to the summit section cannot pass as a complete ascent.
+ */
+const muurRoad: readonly TerrainPoint[] = [
+	{ lat: 50.7716283, lng: 3.879787 },
+	{ lat: 50.7715335, lng: 3.8809097 },
+	{ lat: 50.7714127, lng: 3.8825666 },
+	{ lat: 50.7716821, lng: 3.8833725 },
+	{ lat: 50.7717921, lng: 3.8846684 },
+	{ lat: 50.7725025, lng: 3.8850364 },
+	{ lat: 50.7731415, lng: 3.885997 },
+	{ lat: 50.7737948, lng: 3.8869216 },
+	{ lat: 50.7733833, lng: 3.8876481 },
+	{ lat: 50.7726181, lng: 3.8878953 },
+	{ lat: 50.7723616, lng: 3.8884052 },
+	{ lat: 50.7719338, lng: 3.8881905 },
+	{ lat: 50.7716063, lng: 3.8881872 },
+	{ lat: 50.7715071, lng: 3.8889517 },
+	{ lat: 50.7721404, lng: 3.8895309 },
+	{ lat: 50.7720763, lng: 3.8899548 },
+	{ lat: 50.7722413, lng: 3.8901465 },
+	{ lat: 50.7723703, lng: 3.8907427 },
+	{ lat: 50.7725505, lng: 3.8909535 }
+];
+
+describe('Muur catalog geometry', () => {
+	it('recognizes the full ascent and its separately labelled upper section', () => {
+		const attempts = matchNamedClimbs(muurRoad, belgianCatalog);
+		expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual([
+			'osm:muur-van-geraardsbergen:brugstraat',
+			'osm:muur-van-geraardsbergen'
+		]);
+		expect(attempts[0].distanceM).toBeGreaterThan(1100);
+		expect(attempts[1].distanceM).toBeGreaterThan(200);
+		expect(attempts[1].distanceM).toBeLessThan(400);
+	});
+
+	it('recognizes repeated upper ascents without calling them full ascents', () => {
+		const upper = muurRoad.slice(10);
+		const attempts = matchNamedClimbs([...upper, null, ...upper], belgianCatalog);
+		expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual([
+			'osm:muur-van-geraardsbergen',
+			'osm:muur-van-geraardsbergen'
+		]);
+	});
+
+	it('never counts a descent or bridges a GPS gap near the summit', () => {
+		expect(matchNamedClimbs([...muurRoad].reverse(), belgianCatalog)).toEqual([]);
+		const interrupted: (TerrainPoint | null)[] = [...muurRoad];
+		interrupted.splice(17, 0, null);
+		expect(matchNamedClimbs(interrupted, belgianCatalog)).toEqual([]);
+	});
+});
 
 describe('matchNamedClimbs', () => {
 	it('matches a ride from foot to top with its distance, rise and coverage', () => {

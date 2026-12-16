@@ -6,20 +6,53 @@
 		"variant": "Oudeberg",
 		"country": "BE",
 		"checkpoints": [
-			{ "lat": 50.7717059, "lng": 3.8881168 },
 			{ "lat": 50.7715071, "lng": 3.8889517 },
-			{ "lat": 50.7716506, "lng": 3.8890989 },
-			{ "lat": 50.7718326, "lng": 3.8893230 },
 			{ "lat": 50.7721404, "lng": 3.8895309 },
 			{ "lat": 50.7720903, "lng": 3.8896906 },
 			{ "lat": 50.7720678, "lng": 3.8897865 },
 			{ "lat": 50.7722328, "lng": 3.8901242 },
 			{ "lat": 50.7725505, "lng": 3.8909535 }
 		],
-		"lengthM": 1070,
+		"lengthM": 355,
 		"published": {
 			"gainM": 92,
 			"avgGrade": 9.3,
+			"maxGrade": 20,
+			"surface": "Cobblestone"
+		},
+		"wikidata": "Q110540",
+		"source": "osm",
+		"licence": "ODbL-1.0"
+	},
+	{
+		"id": "osm:muur-van-geraardsbergen:brugstraat",
+		"name": "Muur van Geraardsbergen",
+		"aliases": ["Mur de Grammont", "Kapelmuur"],
+		"variant": "Full ascent from Brugstraat",
+		"country": "BE",
+		"checkpoints": [
+			{ "lat": 50.7716283, "lng": 3.879787 },
+			{ "lat": 50.7715335, "lng": 3.8809097 },
+			{ "lat": 50.7714127, "lng": 3.8825666 },
+			{ "lat": 50.7716821, "lng": 3.8833725 },
+			{ "lat": 50.7717921, "lng": 3.8846684 },
+			{ "lat": 50.7725025, "lng": 3.8850364 },
+			{ "lat": 50.7731415, "lng": 3.885997 },
+			{ "lat": 50.7737948, "lng": 3.8869216 },
+			{ "lat": 50.7733833, "lng": 3.8876481 },
+			{ "lat": 50.7726181, "lng": 3.8878953 },
+			{ "lat": 50.7719338, "lng": 3.8881905 },
+			{ "lat": 50.7716063, "lng": 3.8881872 },
+			{ "lat": 50.7715071, "lng": 3.8889517 },
+			{ "lat": 50.7721404, "lng": 3.8895309 },
+			{ "lat": 50.7720763, "lng": 3.8899548 },
+			{ "lat": 50.7722328, "lng": 3.8901242 },
+			{ "lat": 50.7725505, "lng": 3.8909535 }
+		],
+		"lengthM": 1253,
+		"published": {
+			"gainM": 92,
+			"avgGrade": 7.3,
 			"maxGrade": 20,
 			"surface": "Cobblestone"
 		},

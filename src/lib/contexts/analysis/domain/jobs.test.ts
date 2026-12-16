@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	ANALYSIS_VERSION,
 	MAX_ATTEMPTS,
+	NAMED_CLIMB_CATALOG_VERSION,
 	failedAttempt,
 	pendingJob,
 	reconcileJobs,
@@ -52,6 +53,30 @@ describe('reconcileJobs', () => {
 		expect(reconcileJobs({ performance: [], terrain: [] }, [orphan], now)).toEqual({
 			upsert: [],
 			remove: [orphan.id]
+		});
+	});
+
+	it('reruns the corrected Muur catalog for existing tracks without rerunning other analysis', () => {
+		const sources = { performance: ['ride'], terrain: ['track'], named: ['track', 'current'] };
+		const jobs: AnalysisJob[] = [
+			done('ride'),
+			{ ...pendingJob('terrain', 'track', 0), state: 'done', version: ANALYSIS_VERSION },
+			{
+				...pendingJob('named', 'track', 0),
+				state: 'done',
+				version: ANALYSIS_VERSION,
+				catalogVersion: '1'
+			},
+			{
+				...pendingJob('named', 'current', 0),
+				state: 'done',
+				version: ANALYSIS_VERSION,
+				catalogVersion: NAMED_CLIMB_CATALOG_VERSION
+			}
+		];
+		expect(reconcileJobs(sources, jobs, now)).toEqual({
+			upsert: [{ ...jobs[2], state: 'pending', updatedAt: now }],
+			remove: []
 		});
 	});
 });

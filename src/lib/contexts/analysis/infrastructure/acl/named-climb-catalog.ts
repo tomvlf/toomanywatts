@@ -35,7 +35,10 @@ export function parseNamedClimbManifest(value: unknown):
 			typeof pack.bytes !== 'number' ||
 			typeof pack.count !== 'number' ||
 			!pack.bbox ||
-			typeof pack.bbox.south !== 'number'
+			typeof pack.bbox.south !== 'number' ||
+			typeof pack.bbox.west !== 'number' ||
+			typeof pack.bbox.north !== 'number' ||
+			typeof pack.bbox.east !== 'number'
 		)
 			return { ok: false, error: 'manifest pack is invalid' };
 	}

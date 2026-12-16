@@ -1,2 +1,9 @@
 Climb data: CycleTrip (https://cycletrip.pro), CC BY 4.0
 Underlying road geometry: © OpenStreetMap contributors (ODbL)
+
+Muur van Geraardsbergen corrections: direct OpenStreetMap road geometry (ODbL-1.0),
+https://www.openstreetmap.org/copyright . Ordered source ways and length derivation
+are recorded in SOURCE.json. The upper Muur/Kapelmuur section and the full Brugstraat
+approach are separate variants; full-climb gain and average grade are not assigned
+to the upper section. Catalog matching tests use only public OSM road positions,
+never imported athlete tracks.

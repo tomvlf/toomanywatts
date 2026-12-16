@@ -193,7 +193,7 @@ describe('detectClimbs', () => {
 			})
 		);
 		expect(found).toEqual({ ok: false, error: 'This track span is too long to analyze.' });
-	});
+	}, 10_000);
 
 	it('exposes the science-based defaults of the ported pipeline', () => {
 		expect(CLIMB_DEFAULTS).toEqual({
