@@ -25,7 +25,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - SWF (SweatStack 0.4.0) is the interchange schema. Its zod schema lives in `lib/formats/swf.ts`
   (the converter and index build need it, and the domain may not import zod-backed formats);
   `domain/model.ts` mirrors the types. `npm run workouts:zwo-to-swf` converts one `.zwo`.
-- Library: 303 curated domestique `.zwo` rides plus 10 native running SWF files under `data/`.
+- Library: every usable domestique `.zwo` ride (4,063) plus 10 native running SWF files under `data/`.
+  `npm run workouts:curate <checkout>` copies them; FreeRide files (no target) and files the ZWO
+  ACL rejects are skipped and listed with their reason under `skipped` in `SOURCE.json`.
   Originals are immutable. `npm run workouts:index` (run by `predev`/`prebuild`) simulates each at
   FTP 100, 1 s resolution, and writes `static/workouts/index.json.gz`, one chunk per category and
   a manifest (generated, not committed). Categories follow calibrated emphasis, not upstream file
