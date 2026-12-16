@@ -135,3 +135,13 @@ describe('daily totals and heat levels', () => {
 		expect(heatLevel(day(null, null, 4), 'count')).toBe(4);
 	});
 });
+
+it('counts consecutive active weeks, letting the current week still come', async () => {
+	const { weekStreak } = await import('./activity-calendar');
+	// Wednesday 2026-12-16; weeks start 12-14, 12-07, 11-30, 11-23.
+	expect(weekStreak(['2026-12-15', '2026-12-08', '2026-12-01'], '2026-12-16')).toBe(3);
+	expect(weekStreak(['2026-12-08', '2026-12-01'], '2026-12-16')).toBe(2);
+	expect(weekStreak(['2026-12-15', '2026-12-01'], '2026-12-16')).toBe(1);
+	expect(weekStreak(['2026-11-24'], '2026-12-16')).toBe(0);
+	expect(weekStreak([], '2026-12-16')).toBe(0);
+});

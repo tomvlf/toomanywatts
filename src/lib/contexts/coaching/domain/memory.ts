@@ -4,6 +4,7 @@ import type {
 	AuditEntry,
 	AdaptationEvidence,
 	CoachDecisionAuditEntry,
+	DoneActivity,
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
@@ -14,6 +15,7 @@ import type {
 } from './model';
 import type {
 	AdaptationEvidenceReader,
+	DoneActivityReader,
 	PlanningHistoryReader,
 	PlanRepository,
 	RecordingReader,
@@ -150,5 +152,14 @@ export const memoryWorkoutCatalog = (items: readonly WorkoutReference[]): Workou
 	/** Give each scheduling pass its own copy in the supplied catalog order. */
 	async list() {
 		return ok(structuredClone(items));
+	}
+});
+
+/** Stand in for Analysis's activity list with fixed activities or a read failure. */
+export const memoryDoneActivityReader = (
+	items: readonly DoneActivity[] | Readonly<{ error: string }>
+): DoneActivityReader => ({
+	async list() {
+		return 'error' in items ? err(items.error) : ok(structuredClone(items));
 	}
 });

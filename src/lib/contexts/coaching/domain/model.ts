@@ -144,6 +144,19 @@ export type CoachDecision = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/**
+ * A saved activity on the athlete's calendar day, as the plan calendar shows it next to the
+ * planned sessions. Missing measurements stay null; simulated activities are listed, not counted.
+ */
+export type DoneActivity = Readonly<{
+	id: ID;
+	sport: SportId;
+	day: string;
+	durationMinutes: number | null;
+	tss: number | null;
+	simulated: boolean;
+}>;
+
 /** Analysis measurements for a single review; zero is observed, null is unavailable. */
 export type RecordingSummary = LoadSource &
 	Readonly<{

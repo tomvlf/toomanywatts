@@ -209,6 +209,23 @@ No workout steps or foreign aggregates are stored in a plan.
   weeks when the shown revision came from a replan, and lists the changes in
   the plan history.
 
+### Implemented query: GetPlanCalendar
+
+- `application/queries/plan-calendar.ts` is the one read model behind `/calendar`, the
+  coach page's "This week" and Home, so the three never disagree about a session. It lays
+  the newest plan's sessions, the goal event and the saved activities on whole Monday-to-Sunday
+  weeks, with planned and done minutes and load per week (known sums plus a count of items
+  without a value, never a zero-filled total; simulated activities are listed, not counted).
+- Compliance is the session status the coach already keeps (completed, missed, withheld);
+  the calendar adds no rule. Activities come only through the `DoneActivityReader` port,
+  bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).
+- `coach-summary.ts` holds the coach page's one-sentence status, the TSB band words (above
+  +5 fresh, -10 to +5 neutral, -30 to -10 building fitness, below heavy fatigue: estimates,
+  not readiness) and the goal countdown.
+- Without a plan, `/coach` creates one in three steps (goal, days, volume); every step is
+  validated before the next and no planning rule changed. Missed sessions, the whole plan
+  with its audit, the ramp test and the AI advisor sit behind disclosures.
+
 ### Implemented use case: GetCoachOverview
 
 - Selects the newest saved plan by generation time, with descending plan ID as

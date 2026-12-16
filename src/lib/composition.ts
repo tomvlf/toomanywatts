@@ -80,8 +80,17 @@ import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructur
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
-import { readActivity, readProgress } from './contexts/analysis/application/queries/progress';
-import { readActivityCalendar } from './contexts/analysis/application/queries/activity-calendar';
+import {
+	readActivity,
+	readForm,
+	readProgress
+} from './contexts/analysis/application/queries/progress';
+import {
+	localDay,
+	readActivityCalendar
+} from './contexts/analysis/application/queries/activity-calendar';
+import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-calendar';
+import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
 import {
 	readActivityDetail,
 	readEarlierRides
@@ -642,6 +651,8 @@ async function compose() {
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
+		/** Latest fitness, fatigue and form of one sport for the Coach and Home tiles. */
+		form: readForm(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
@@ -655,6 +666,12 @@ async function compose() {
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
+		planCalendar: GetPlanCalendar(
+			bindings.planRepository,
+			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+			container.clock
+		),
 		/**
 		 * Read the athlete's saved history at submit time, so a stale page can never
 		 * plant outdated evidence into a plan. An unreadable history blocks generation
