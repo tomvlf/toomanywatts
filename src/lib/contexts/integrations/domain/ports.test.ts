@@ -82,3 +82,23 @@ it('keeps import progress and counts repeated files as duplicates', async () => 
 	expect(await importer.importFile('x.fit', new Uint8Array())).toMatchObject(ok({ duplicates: 1 }));
 	expect(names).toEqual(['x.fit', 'x.fit']);
 });
+
+it('fakes the calendar, thresholds and their requests', async () => {
+	const { memoryPlannedStore, memoryRideThresholds } = await import('./ports');
+	const planned = memoryPlannedStore();
+	const calendar = { athleteId: 'i1', fetchedAt: 0, oldest: 'a', newest: 'b', workouts: [] };
+	planned.write(calendar);
+	expect(planned.read()).toEqual(ok(calendar));
+	const { thresholds, entries } = memoryRideThresholds([], 70);
+	expect(await thresholds.weightOn('2026-01-01')).toEqual(ok(70));
+	const entry = { day: '2026-01-01', ftp: 200, paceSeconds: null, hr: null, weightKg: null };
+	await thresholds.record(entry);
+	expect(await thresholds.history()).toEqual(ok([entry]));
+	expect(entries.size).toBe(1);
+	const { gateway, calls } = scriptedIntervalsGateway();
+	expect(await gateway.plannedWorkouts(connection, 'a', 'b')).toEqual(ok([]));
+	expect(await gateway.rideFtp(connection)).toEqual(ok(null));
+	expect(await gateway.latestWeight(connection, 'a', 'b')).toEqual(ok(null));
+	expect(calls.planned).toEqual([['a', 'b']]);
+	expect(calls.weight).toEqual([['a', 'b']]);
+});

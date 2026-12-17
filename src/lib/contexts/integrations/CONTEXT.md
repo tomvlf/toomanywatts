@@ -30,12 +30,23 @@ skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs) is 
 activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
 finished import rechecks the last 7 days next time. The first failed request stops the run.
 
+PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched only when the
+athlete presses Refresh on the Calendar (last 7 days to 56 days ahead), kept in localStorage as
+one PlannedCalendar copy with its fetch time, and shown read-only under each week. The coach
+never reads, merges or changes them; this app never writes to the Intervals.icu calendar.
+
+ImportThresholds: on request, cycling FTP (sport settings whose `types` include Ride) is saved
+as of today and the newest weighing of the last 90 days (wellness `weight`) as of its day, both
+as dated ride entries through Analysis's RecordThresholdEntry (its range checks and
+ThresholdsChanged apply). Days are clamped to today's UTC day, which Analysis requires. A value
+already in effect is not saved again; an existing entry on that day keeps its pace and HR.
+
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
-  IntervalsHistoryImported
+  IntervalsHistoryImported IntervalsPlannedRefreshed
 - Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
   RefreshPlannedWorkouts ImportThresholds
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder
-  ImportStateStore ActivityImporter RideInProgress Clock
+  ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
 
 ## Do not
 

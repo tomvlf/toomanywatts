@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import { err, ok } from '$lib/shared-kernel/types';
+import {
+	memoryConnectionStore,
+	memoryRideThresholds,
+	scriptedIntervalsGateway,
+	type ConnectionStore,
+	type RideThresholds
+} from '../../domain/ports';
+import { ImportThresholds } from './ImportThresholds';
+
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+/** Noon local time on 17 Dec 2026; UTC and local agree on the day. */
+const now = new Date(2026, 11, 17, 12).getTime();
+
+function setup(
+	options: {
+		answer?: Parameters<typeof scriptedIntervalsGateway>[0];
+		store?: ConnectionStore;
+		thresholds?: RideThresholds;
+		riding?: boolean;
+		at?: number;
+	} = {}
+) {
+	const { gateway, calls } = scriptedIntervalsGateway(options.answer);
+	const memory = memoryRideThresholds([
+		{ day: '2026-12-01', ftp: 250, paceSeconds: null, hr: 170, weightKg: null }
+	]);
+	const run = ImportThresholds({
+		gateway,
+		store: options.store ?? memoryConnectionStore(connection),
+		thresholds: options.thresholds ?? memory.thresholds,
+		clock: { now: () => options.at ?? now },
+		riding: () => options.riding ?? false
+	});
+	return { run, calls, entries: memory.entries };
+}
+
+it('saves FTP from today and the latest weighing from its day', async () => {
+	const { run, calls, entries } = setup({
+		answer: { ftp: ok(265), weight: ok({ day: '2026-12-16', kg: 71.2 }) }
+	});
+	expect(await run()).toEqual(
+		ok({
+			ftp: { kind: 'saved', value: 265, day: '2026-12-17' },
+			weight: { kind: 'saved', value: 71.2, day: '2026-12-16' }
+		})
+	);
+	expect(calls.weight).toEqual([['2026-09-18', '2026-12-17']]);
+	expect(entries.get('2026-12-17')).toEqual({
+		day: '2026-12-17',
+		ftp: 265,
+		paceSeconds: null,
+		hr: null,
+		weightKg: null
+	});
+	expect(entries.get('2026-12-16')?.weightKg).toBe(71.2);
+});
+
+it('never dates a value after the UTC day Analysis accepts', async () => {
+	// 00:30 on 18 Dec in UTC+1 is still 17 Dec in UTC.
+	const at = Date.parse('2026-12-17T23:30:00Z');
+	const { run } = setup({
+		at,
+		answer: { ftp: ok(260), weight: ok({ day: '2026-12-18', kg: 70 }) }
+	});
+	const result = await run();
+	if (!result.ok) throw Error(result.error);
+	const utc = '2026-12-17';
+	expect(result.value.ftp).toMatchObject({ day: utc });
+	expect(result.value.weight).toMatchObject({ day: utc });
+});
+
+it('reports gateway and storage failures, and sends nothing during a ride', async () => {
+	expect(await setup({ answer: { ftp: err('refused') } }).run()).toEqual(err('refused'));
+	expect(await setup({ answer: { weight: err('down') } }).run()).toEqual(err('down'));
+	const unreadable = { ...memoryRideThresholds().thresholds, history: async () => err('io') };
+	expect(await setup({ thresholds: unreadable }).run()).toEqual(err('io'));
+	const noWeight = { ...memoryRideThresholds().thresholds, weightOn: async () => err('io2') };
+	expect(
+		await setup({
+			thresholds: noWeight,
+			answer: { weight: ok({ day: '2026-12-01', kg: 70 }) }
+		}).run()
+	).toEqual(err('io2'));
+	const refusing = {
+		...memoryRideThresholds().thresholds,
+		record: async () => err('FTP must be from 30 to 2500 W.')
+	};
+	expect(await setup({ thresholds: refusing, answer: { ftp: ok(9999) } }).run()).toEqual(
+		err('Intervals.icu values were not saved: FTP must be from 30 to 2500 W.')
+	);
+	for (const options of [
+		{ riding: true },
+		{ store: memoryConnectionStore() },
+		{ store: { ...memoryConnectionStore(), read: () => err('blocked') } }
+	])
+		expect((await setup(options).run()).ok).toBe(false);
+});

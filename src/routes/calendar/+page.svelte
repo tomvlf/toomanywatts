@@ -3,7 +3,10 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application } from '$lib/composition';
+	import { application, integrations } from '$lib/composition';
+	import IntervalsCalendarBar from '$lib/contexts/integrations/ui/IntervalsCalendarBar.svelte';
+	import IntervalsPlannedWeek from '$lib/contexts/integrations/ui/IntervalsPlannedWeek.svelte';
+	import type { PlannedView } from '$lib/contexts/integrations/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type {
 		PlanCalendarDto,
@@ -72,6 +75,57 @@
 		void load(month);
 	});
 
+	/**
+	 * Intervals.icu's planned workouts, read-only and only when this browser is connected.
+	 * Opening the calendar reads the copy on this device; only the refresh button asks
+	 * Intervals.icu. `connected` stays false (and the bar hidden) without a link.
+	 */
+	let connected = $state(false);
+	let planned = $state<PlannedView | null>(null);
+	let online = $state(globalThis.navigator?.onLine !== false);
+	const plannedRange = (value: string) => {
+		// A month's weeks can start up to six days before it and end six days after it.
+		const [from, to] = bounds(value);
+		const day = (date: string, by: number) =>
+			new Date(Date.parse(`${date}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+		return [day(from, -6), day(to, 6)] as const;
+	};
+	async function loadPlanned(value: string) {
+		try {
+			const app = await integrations();
+			const link = app.connection();
+			const view = app.planned(...plannedRange(value));
+			if (value !== month) return;
+			connected = link.ok && link.value !== null;
+			planned = view.ok ? view.value : null;
+		} catch {
+			connected = false;
+		}
+	}
+	$effect(() => {
+		void loadPlanned(month);
+	});
+	$effect(() => {
+		const update = () => (online = navigator.onLine);
+		addEventListener('online', update);
+		addEventListener('offline', update);
+		return () => {
+			removeEventListener('online', update);
+			removeEventListener('offline', update);
+		};
+	});
+	async function refreshPlanned() {
+		const result = await (await integrations()).refreshPlanned();
+		if (result.ok) await loadPlanned(month);
+		return result;
+	}
+	const weekEnd = (start: string) =>
+		new Date(Date.parse(`${start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+	const plannedIn = (start: string) => {
+		const end = weekEnd(start);
+		return (planned?.workouts ?? []).filter((row) => row.day >= start && row.day <= end);
+	};
+
 	function go(value: string) {
 		month = value;
 		void goto(resolve(`/calendar?month=${value}`), { replace: true, shallow: true });
@@ -115,6 +169,9 @@
 	<button type="button" onclick={() => go(thisMonth())}>Today</button>
 </nav>
 {#if launchError}<p role="alert">{launchError}</p>{/if}
+{#if connected}
+	<IntervalsCalendarBar view={planned} {online} refresh={refreshPlanned} />
+{/if}
 
 {#if calendar === null}
 	<p role="status">Reading your plan and activities...</p>
@@ -154,6 +211,7 @@
 				{/if}
 			{/snippet}
 		</PlanWeek>
+		{#if connected}<IntervalsPlannedWeek workouts={plannedIn(week.start)} />{/if}
 	{/each}
 {/if}
 

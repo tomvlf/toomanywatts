@@ -123,3 +123,40 @@ describe('localImportState', () => {
 			).toEqual(ok(null));
 	});
 });
+
+describe('localPlannedStore', () => {
+	it('round-trips the copy and drops damaged rows or entries', async () => {
+		const { localPlannedStore, PLANNED_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlannedStore(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const workout = {
+			id: 'e',
+			day: '2026-12-18',
+			name: 'Z2',
+			type: 'Ride',
+			movingSeconds: 60,
+			load: 1
+		};
+		const calendar = {
+			athleteId: 'i1',
+			fetchedAt: 5,
+			oldest: '2026-12-10',
+			newest: '2027-02-11',
+			workouts: [workout]
+		};
+		store.write(calendar);
+		expect(store.read()).toEqual(ok(calendar));
+		const mixed = JSON.stringify({
+			...calendar,
+			workouts: [{ ...workout, type: 3, movingSeconds: -1, load: 'x' }, { id: 'bad' }, null]
+		});
+		expect(localPlannedStore(() => memoryStorage({ [PLANNED_KEY]: mixed })).read()).toEqual(
+			ok({ ...calendar, workouts: [{ ...workout, type: null, movingSeconds: null, load: null }] })
+		);
+		for (const bad of [{ ...calendar, fetchedAt: 'x' }, { ...calendar, workouts: {} }, 3])
+			expect(
+				localPlannedStore(() => memoryStorage({ [PLANNED_KEY]: JSON.stringify(bad) })).read()
+			).toEqual(ok(null));
+	});
+});

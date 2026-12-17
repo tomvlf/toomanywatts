@@ -9,6 +9,8 @@ import {
 	memoryUploadSources,
 	memoryActivityImporter,
 	memoryImportState,
+	memoryPlannedStore,
+	memoryRideThresholds,
 	scriptedIntervalsGateway
 } from './domain/ports';
 import { integrations } from './module';
@@ -22,6 +24,8 @@ it('composes connect, status and upload over one store', async () => {
 		encoder: fakeFitEncoder,
 		state: memoryImportState(),
 		importer: memoryActivityImporter().importer,
+		planned: memoryPlannedStore(),
+		thresholds: memoryRideThresholds().thresholds,
 		bus: new EventBus(),
 		clock: fixedClock(1),
 		riding: () => false
@@ -32,5 +36,10 @@ it('composes connect, status and upload over one store', async () => {
 	expect((await app.upload('a')).ok).toBe(false);
 	expect(app.importStatus()).toEqual(ok(null));
 	expect((await app.importHistory({ from: '1970-01-01' })).ok).toBe(true);
+	expect((await app.refreshPlanned()).ok).toBe(true);
+	expect(app.planned('1970-01-01', '1970-01-31')).toMatchObject(ok({ workouts: [] }));
+	expect(await app.importThresholds()).toEqual(
+		ok({ ftp: { kind: 'missing' }, weight: { kind: 'missing' } })
+	);
 	expect(app.disconnect()).toEqual(ok(undefined));
 });

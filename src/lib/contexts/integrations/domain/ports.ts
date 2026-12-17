@@ -3,6 +3,8 @@ import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kerne
 import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
+import type { PlannedCalendar, PlannedWorkout } from './planned';
+import type { DatedThreshold } from './thresholds';
 
 export type Clock = ClockPort;
 
@@ -36,6 +38,36 @@ export interface IntervalsGateway {
 		connection: StoredConnection,
 		activityId: string
 	): Promise<Result<Uint8Array<ArrayBuffer>>>;
+	/** Workouts planned on the Intervals.icu calendar between two local days, inclusive. */
+	plannedWorkouts(
+		connection: StoredConnection,
+		oldest: Day,
+		newest: Day
+	): Promise<Result<readonly PlannedWorkout[]>>;
+	/** Cycling FTP from the athlete's Ride sport settings; null when none is set. */
+	rideFtp(connection: StoredConnection): Promise<Result<number | null>>;
+	/** The newest weighed day between two local days; null when none has a weight. */
+	latestWeight(
+		connection: StoredConnection,
+		oldest: Day,
+		newest: Day
+	): Promise<Result<Readonly<{ day: Day; kg: number }> | null>>;
+}
+
+/** The last fetched Intervals.icu calendar stretch, in localStorage beside the link. */
+export interface PlannedStore {
+	read(): Result<PlannedCalendar | null>;
+	write(calendar: PlannedCalendar): Result<void>;
+}
+
+/** Analysis's dated cycling thresholds, reached through its public queries and command. */
+export interface RideThresholds {
+	/** Every dated ride entry, in any order. */
+	history(): Promise<Result<readonly DatedThreshold[]>>;
+	/** Body weight in effect on a day, from entries of any sport; null if never entered. */
+	weightOn(day: Day): Promise<Result<number | null>>;
+	/** Save one dated ride entry, replacing an entry of the same day. */
+	record(entry: DatedThreshold): Promise<Result<void>>;
 }
 
 /** Import progress beside the link, in localStorage; one state per athlete. */
@@ -83,6 +115,34 @@ export interface FitEncoder {
 
 /** True while a ride runs: integrations sends nothing then. */
 export type RideInProgress = () => boolean;
+
+export function memoryPlannedStore(initial: PlannedCalendar | null = null): PlannedStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		write(calendar) {
+			stored = calendar;
+			return ok(undefined);
+		}
+	};
+}
+
+/** Keep ride entries by day, as Analysis keeps one entry per sport and day. */
+export function memoryRideThresholds(
+	initial: readonly DatedThreshold[] = [],
+	weight: number | null = null
+) {
+	const entries = new Map(initial.map((entry) => [entry.day, entry]));
+	const thresholds: RideThresholds = {
+		history: async () => ok([...entries.values()]),
+		weightOn: async () => ok(weight),
+		async record(entry) {
+			entries.set(entry.day, entry);
+			return ok(undefined);
+		}
+	};
+	return { thresholds, entries };
+}
 
 export function memoryImportState(initial: ImportState | null = null): ImportStateStore {
 	let stored = initial;
@@ -167,6 +227,9 @@ export function scriptedIntervalsGateway(
 		activities?: Result<readonly RemoteActivity[]>;
 		/** FIT bytes per activity ID; a missing one answers with an error. */
 		files?: Readonly<Record<string, Result<Uint8Array<ArrayBuffer>>>>;
+		planned?: Result<readonly PlannedWorkout[]>;
+		ftp?: Result<number | null>;
+		weight?: Result<Readonly<{ day: Day; kg: number }> | null>;
 	} = {}
 ) {
 	const calls: {
@@ -174,7 +237,9 @@ export function scriptedIntervalsGateway(
 		upload: { athleteId: string; file: UploadFile }[];
 		activities: [Day, Day][];
 		fitFile: string[];
-	} = { athlete: [], upload: [], activities: [], fitFile: [] };
+		planned: [Day, Day][];
+		weight: [Day, Day][];
+	} = { athlete: [], upload: [], activities: [], fitFile: [], planned: [], weight: [] };
 	const gateway: IntervalsGateway = {
 		async athlete(key) {
 			calls.athlete.push(key);
@@ -198,6 +263,15 @@ export function scriptedIntervalsGateway(
 		async fitFile(_connection, id) {
 			calls.fitFile.push(id);
 			return answers.files?.[id] ?? err(`No file for ${id}.`);
+		},
+		async plannedWorkouts(_connection, oldest, newest) {
+			calls.planned.push([oldest, newest]);
+			return answers.planned ?? ok([]);
+		},
+		rideFtp: async () => answers.ftp ?? ok(null),
+		async latestWeight(_connection, oldest, newest) {
+			calls.weight.push([oldest, newest]);
+			return answers.weight ?? ok(null);
 		}
 	};
 	return { gateway, calls };

@@ -850,6 +850,8 @@ async function compose() {
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
 		/** The athlete's body weight in kg now, from the dated threshold entries; null if never entered. */
 		readCurrentBodyWeight: () => readBodyWeight(thresholds)(container.clock.now()),
+		/** The body weight in effect at one moment, for dating an imported weighing. */
+		readBodyWeightAt: (at: number) => readBodyWeight(thresholds)(at),
 		/** Heart rate and pace zones from the thresholds in effect now; display only. */
 		readCurrentZones: readCurrentZones(thresholds, container.clock),
 		/** Today's thresholds of a sport, their age and what the last 90 days support. */
@@ -946,9 +948,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('./contexts/integrations/infrastructure/acl/upload-source'),
 		import('./contexts/integrations/infrastructure/acl/fit-encoder'),
 		import('./contexts/integrations/infrastructure/acl/outdoor-importer'),
+		import('./contexts/integrations/infrastructure/acl/analysis-thresholds'),
 		import('./contexts/persistence/infrastructure/repositories/training'),
 		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb')
-	]).then(([mod, http, local, source, fit, importer, training, jobs]) =>
+	]).then(([mod, http, local, source, fit, importer, thresholds, training, jobs]) =>
 		mod.integrations({
 			gateway: http.intervalsGateway(),
 			store: local.localConnectionStore(),
@@ -965,6 +968,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			importer: importer.outdoorActivityImporter(async (source) => {
 				await application();
 				return (await outdoor()).importStravaArchive({ source });
+			}),
+			planned: local.localPlannedStore(),
+			// Through Analysis's own query and command, so its checks and events apply.
+			thresholds: thresholds.analysisRideThresholds({
+				readHistory: async (sport) => (await application()).readThresholdHistory(sport),
+				readBodyWeight: async (at) => (await application()).readBodyWeightAt(at),
+				record: async (input) => (await application()).recordThresholdEntry(input)
 			}),
 			bus,
 			clock: { now: Date.now },

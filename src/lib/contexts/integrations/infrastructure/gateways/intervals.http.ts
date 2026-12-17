@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, type Result } from '$lib/shared-kernel/types';
-import { INTERVALS_API } from '../../domain/model';
+import { INTERVALS_API, type StoredConnection } from '../../domain/model';
 import type { IntervalsGateway } from '../../domain/ports';
-import { parseActivities, parseAthlete, parseUploadReceipt } from '../acl/intervals-json';
+import {
+	parseActivities,
+	parseAthlete,
+	parseLatestWeight,
+	parsePlannedWorkouts,
+	parseRideFtp,
+	parseUploadReceipt
+} from '../acl/intervals-json';
 import { inflate } from '../acl/fit-bytes';
 
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
@@ -79,6 +86,18 @@ export async function json(response: Response): Promise<Result<unknown>> {
 }
 
 export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
+	/** GET one JSON resource under the connected athlete and parse it. */
+	async function readJson<T>(
+		connection: StoredConnection,
+		path: string,
+		parse: (body: unknown) => Result<T>
+	): Promise<Result<T>> {
+		const athlete = `/athlete/${encodeURIComponent(connection.athleteId)}`;
+		const response = await request(deps, connection.key, `${athlete}${path}`);
+		if (!response.ok) return response;
+		const body = await json(response.value);
+		return body.ok ? parse(body.value) : body;
+	}
 	return {
 		async athlete(key) {
 			const response = await request(deps, key, '/athlete/0');
@@ -122,6 +141,20 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
+		},
+		async plannedWorkouts(connection, oldest, newest) {
+			const query = new URLSearchParams({
+				oldest,
+				newest,
+				category: 'WORKOUT',
+				fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+			});
+			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
+		},
+		rideFtp: (connection) => readJson(connection, '/sport-settings', parseRideFtp),
+		latestWeight(connection, oldest, newest) {
+			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
+			return readJson(connection, `/wellness?${query}`, parseLatestWeight);
 		},
 		async fitFile(connection, activityId) {
 			const response = await request(
