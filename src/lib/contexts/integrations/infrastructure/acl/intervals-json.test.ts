@@ -21,3 +21,45 @@ it('reads the created activity ID and whether it was new', () => {
 	);
 	expect(parseUploadReceipt(201, null).ok).toBe(false);
 });
+
+it('keeps listed activities with an ID and a start, and nulls what is missing', async () => {
+	const { parseActivities } = await import('./intervals-json');
+	expect(
+		parseActivities([
+			{
+				id: 'i5',
+				start_date_local: '2026-12-01T08:00:00',
+				type: 'Ride',
+				name: 'Loop',
+				external_id: 'garmin:1',
+				source: 'GARMIN_CONNECT',
+				file_type: 'fit'
+			},
+			{ id: '9', source: 'STRAVA', start_date_local: '2026-12-02T08:00:00', name: ' ' },
+			{ id: 'no-start' },
+			7
+		])
+	).toEqual(
+		ok([
+			{
+				id: 'i5',
+				startLocal: '2026-12-01T08:00:00',
+				type: 'Ride',
+				name: 'Loop',
+				externalId: 'garmin:1',
+				source: 'GARMIN_CONNECT',
+				fileType: 'fit'
+			},
+			{
+				id: '9',
+				startLocal: '2026-12-02T08:00:00',
+				type: null,
+				name: null,
+				externalId: null,
+				source: 'STRAVA',
+				fileType: null
+			}
+		])
+	);
+	expect(parseActivities({}).ok).toBe(false);
+});

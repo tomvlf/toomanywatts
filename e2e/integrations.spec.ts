@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 /** Write rows into tmw stores after the app has opened (and so migrated) the database. */
 async function seed(page: Page, rows: Record<string, readonly Record<string, unknown>[]>) {
@@ -27,8 +28,9 @@ const cors = {
 };
 
 /** A stand-in for intervals.icu that records every request the app makes. */
-async function fakeIntervals(page: Page) {
+async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []) {
 	const sent: Request[] = [];
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
 	await page.route('https://intervals.icu/**', async (route) => {
 		const request = route.request();
 		if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -38,6 +40,17 @@ async function fakeIntervals(page: Page) {
 			return route.fulfill({ status: 401, headers: cors, json: {} });
 		if (url.pathname === '/api/v1/athlete/0')
 			return route.fulfill({ headers: cors, json: { id: 'i77', name: 'Test Rider' } });
+		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'GET') {
+			const oldest = url.searchParams.get('oldest')!;
+			const newest = url.searchParams.get('newest')!.slice(0, 10);
+			const listed = history.filter((row) => {
+				const day = String(row.start_date_local).slice(0, 10);
+				return day >= oldest && day <= newest;
+			});
+			return route.fulfill({ headers: cors, json: listed });
+		}
+		if (url.pathname === '/api/v1/activity/r1/fit-file')
+			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
 		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'POST')
 			return route.fulfill({ status: 201, headers: cors, json: { activities: [{ id: 'a1' }] } });
 		return route.fulfill({ status: 404, headers: cors, json: {} });
@@ -54,7 +67,7 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 	await key.fill('test-key-9876');
 	expect(sent).toHaveLength(0);
 	await card.getByRole('button', { name: 'Test and connect' }).click();
-	await expect(card.getByRole('status')).toHaveText('Connected to Intervals.icu as Test Rider.');
+	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
 	await expect(card).toContainText('ending in 9876');
 	await expect(card).not.toContainText('test-key-9876');
 
@@ -89,7 +102,7 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 
 	await page.goto('/settings');
 	await card.getByRole('button', { name: 'Disconnect' }).click();
-	await expect(card.getByRole('status')).toContainText('Disconnected');
+	await expect(card.getByText(/^Disconnected\./)).toBeVisible();
 	expect(await page.evaluate(() => localStorage.getItem('tmw.intervals.connection'))).toBeNull();
 });
 
@@ -101,4 +114,59 @@ test('a refused key stores nothing and says why', async ({ page }) => {
 	await card.getByRole('button', { name: 'Test and connect' }).click();
 	await expect(card.getByRole('alert')).toContainText('refused the API key');
 	expect(await page.evaluate(() => localStorage.getItem('tmw.intervals.connection'))).toBeNull();
+});
+
+test('imports history in windows, lists skips and continues without refetching', async ({
+	page
+}) => {
+	const today = new Date();
+	const day = (back: number) => {
+		const date = new Date(today);
+		date.setDate(date.getDate() - back);
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	};
+	const sent = await fakeIntervals(page, [
+		{
+			id: 'r1',
+			start_date_local: `${day(40)}T08:00:00`,
+			type: 'Ride',
+			name: 'Long ride',
+			source: 'UPLOAD',
+			file_type: 'fit'
+		},
+		{
+			id: 's1',
+			start_date_local: `${day(10)}T08:00:00`,
+			type: 'Swim',
+			name: 'Pool',
+			source: 'UPLOAD',
+			file_type: 'fit'
+		}
+	]);
+	await page.goto('/settings');
+	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Test and connect' }).click();
+	const history = card.getByRole('region', { name: 'Import history' });
+	await expect(history).toContainText('Nothing imported from Intervals.icu yet.');
+	await history.getByLabel('From').fill(day(45));
+	await history.getByRole('button', { name: 'Import history' }).click();
+	await expect(history.getByRole('status')).toContainText(
+		'1 imported, 0 already here, 1 skipped, 0 failed. Your history is up to date.'
+	);
+	await history.getByText('Why 1 activities were not imported').click();
+	await expect(history).toContainText('Pool');
+	await expect(history).toContainText('Only rides and runs are imported (this is Swim).');
+	const lists = sent.filter(
+		(request) => request.method() === 'GET' && request.url().includes('/activities?')
+	);
+	expect(lists).toHaveLength(2);
+
+	// A second run looks back a week only and fetches no file it has seen.
+	await history.getByRole('button', { name: 'Continue import' }).click();
+	await expect(history.getByRole('status')).toContainText('0 imported');
+	expect(sent.filter((request) => request.url().includes('fit-file'))).toHaveLength(1);
+	await page.goto('/activities');
+	await expect(page.getByRole('link', { name: /2026/ }).first()).toBeVisible();
 });

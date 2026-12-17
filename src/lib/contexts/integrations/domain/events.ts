@@ -7,6 +7,8 @@ declare module '$lib/shared-kernel/events' {
 		IntervalsDisconnected: Record<string, never>;
 		/** Intervals.icu holds this local activity now (new, or a file it already had). */
 		IntervalsActivityUploaded: { activityId: string; remoteId: string | null };
+		/** An import run stopped: finished, interrupted or failed. Counts cover this run only. */
+		IntervalsHistoryImported: { imported: number; through: string | null; complete: boolean };
 	}
 }
 export {};

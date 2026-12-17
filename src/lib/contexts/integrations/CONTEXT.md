@@ -22,11 +22,20 @@ it is encoded in a codec worker. Simulated rides and other sports are refused. I
 de-duplicates by file hash (HTTP 200 = already had it, 201 = new); the UploadLedger notes the
 upload only after that answer, per activity and athlete, in localStorage beside the link.
 
+ImportHistory: from a day the athlete picks, in 31-day windows (`GET /athlete/{id}/activities`
+with `oldest`/`newest`), oldest first, one generated FIT (`/activity/{id}/fit-file`, gunzipped
+when needed) at a time through Outdoor's activity import, which detects duplicates by start and
+sport. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
+skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs) is saved after every
+activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
+finished import rechecks the last 7 days next time. The first failed request stops the run.
+
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
+  IntervalsHistoryImported
 - Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
   RefreshPlannedWorkouts ImportThresholds
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder
-  RideInProgress Clock
+  ImportStateStore ActivityImporter RideInProgress Clock
 
 ## Do not
 

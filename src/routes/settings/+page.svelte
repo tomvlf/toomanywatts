@@ -111,6 +111,8 @@
 				readConnection={async () => (await integrations()).connection()}
 				connect={async (key) => (await integrations()).connect(key)}
 				disconnect={async () => (await integrations()).disconnect()}
+				readImportStatus={async () => (await integrations()).importStatus()}
+				importHistory={async (input) => (await integrations()).importHistory(input)}
 			/>
 		</SettingSection>
 

@@ -4,9 +4,12 @@ import {
 	fakeFitEncoder,
 	memoryConnectionStore,
 	memoryUploadLedger,
+	memoryActivityImporter,
+	memoryImportState,
 	memoryUploadSources,
 	scriptedIntervalsGateway
 } from './ports';
+import { err, ok } from '$lib/shared-kernel/types';
 
 const connection = {
 	athleteId: 'i1',
@@ -43,5 +46,39 @@ it('finds sources, encodes and answers without a network', async () => {
 	expect(await gateway.athlete('k')).toEqual({ ok: true, value: { id: 'i1', name: 'Athlete' } });
 	const file = { filename: 'a.fit', bytes: new Uint8Array(1), name: 'n', externalId: 'e' };
 	expect((await gateway.upload(connection, file)).ok).toBe(true);
-	expect(calls).toEqual({ athlete: ['k'], upload: [{ athleteId: 'i1', file }] });
+	expect(calls).toMatchObject({ athlete: ['k'], upload: [{ athleteId: 'i1', file }] });
+});
+
+it('scripts history: listing by window, files and failures', async () => {
+	const row = {
+		id: 'a',
+		startLocal: '2026-12-02T08:00:00',
+		type: 'Ride',
+		name: null,
+		externalId: null,
+		source: null,
+		fileType: 'fit'
+	};
+	const { gateway } = scriptedIntervalsGateway({
+		activities: ok([row]),
+		files: { a: ok(new Uint8Array(1)) }
+	});
+	expect(await gateway.activities(connection, '2026-12-01', '2026-12-02')).toEqual(ok([row]));
+	expect(await gateway.activities(connection, '2026-12-03', '2026-12-04')).toEqual(ok([]));
+	expect((await gateway.fitFile(connection, 'a')).ok).toBe(true);
+	expect((await gateway.fitFile(connection, 'b')).ok).toBe(false);
+	const failing = scriptedIntervalsGateway({ activities: err('down') }).gateway;
+	expect(await failing.activities(connection, '2026-12-01', '2026-12-02')).toEqual(err('down'));
+	expect(await scriptedIntervalsGateway().gateway.activities(connection, 'a', 'b')).toEqual(ok([]));
+});
+
+it('keeps import progress and counts repeated files as duplicates', async () => {
+	const state = memoryImportState();
+	const progress = { athleteId: 'i1', from: '2026-01-01', next: '2026-01-02', seen: [] };
+	state.write(progress);
+	expect(state.read()).toEqual(ok(progress));
+	const { importer, names } = memoryActivityImporter();
+	expect(await importer.importFile('x.fit', new Uint8Array())).toMatchObject(ok({ imported: 1 }));
+	expect(await importer.importFile('x.fit', new Uint8Array())).toMatchObject(ok({ duplicates: 1 }));
+	expect(names).toEqual(['x.fit', 'x.fit']);
 });

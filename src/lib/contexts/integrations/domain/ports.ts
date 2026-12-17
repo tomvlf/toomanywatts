@@ -2,6 +2,7 @@
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
+import type { Day, ImportState, RemoteActivity } from './history';
 
 export type Clock = ClockPort;
 
@@ -24,6 +25,37 @@ export interface IntervalsGateway {
 	/** The athlete the key belongs to; also proves the key works. */
 	athlete(key: string): Promise<Result<IntervalsAthlete>>;
 	upload(connection: StoredConnection, file: UploadFile): Promise<Result<UploadReceipt>>;
+	/** Activities that started between two local days, both inclusive. */
+	activities(
+		connection: StoredConnection,
+		oldest: Day,
+		newest: Day
+	): Promise<Result<readonly RemoteActivity[]>>;
+	/** One activity as a FIT file Intervals.icu generates from its data. */
+	fitFile(
+		connection: StoredConnection,
+		activityId: string
+	): Promise<Result<Uint8Array<ArrayBuffer>>>;
+}
+
+/** Import progress beside the link, in localStorage; one state per athlete. */
+export interface ImportStateStore {
+	read(): Result<ImportState | null>;
+	write(state: ImportState): Result<void>;
+}
+
+/** What storing one downloaded file did, in the local importer's own counts. */
+export type FileImport = Readonly<{
+	imported: number;
+	duplicates: number;
+	skipped: number;
+	failed: number;
+	reasons: readonly string[];
+}>;
+
+/** The local activity import (Outdoor's), fed one file at a time. */
+export interface ActivityImporter {
+	importFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Result<FileImport>>;
 }
 
 /** The link and its key in this browser only: never in IndexedDB or backups. */
@@ -51,6 +83,36 @@ export interface FitEncoder {
 
 /** True while a ride runs: integrations sends nothing then. */
 export type RideInProgress = () => boolean;
+
+export function memoryImportState(initial: ImportState | null = null): ImportStateStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		write(state) {
+			stored = state;
+			return ok(undefined);
+		}
+	};
+}
+
+/** Count every file as one imported activity, or as a duplicate when its name was seen. */
+export function memoryActivityImporter() {
+	const names: string[] = [];
+	const importer: ActivityImporter = {
+		async importFile(name) {
+			const duplicate = names.includes(name);
+			names.push(name);
+			return ok({
+				imported: duplicate ? 0 : 1,
+				duplicates: duplicate ? 1 : 0,
+				skipped: duplicate ? 1 : 0,
+				failed: 0,
+				reasons: duplicate ? ['Already stored.'] : []
+			});
+		}
+	};
+	return { importer, names };
+}
 
 export function memoryConnectionStore(initial: StoredConnection | null = null): ConnectionStore {
 	let stored = initial;
@@ -101,12 +163,18 @@ export function scriptedIntervalsGateway(
 	answers: {
 		athlete?: Result<IntervalsAthlete>;
 		upload?: Result<UploadReceipt>;
+		/** Listed activities; a window gets those whose local start day falls inside it. */
+		activities?: Result<readonly RemoteActivity[]>;
+		/** FIT bytes per activity ID; a missing one answers with an error. */
+		files?: Readonly<Record<string, Result<Uint8Array<ArrayBuffer>>>>;
 	} = {}
 ) {
-	const calls: { athlete: string[]; upload: { athleteId: string; file: UploadFile }[] } = {
-		athlete: [],
-		upload: []
-	};
+	const calls: {
+		athlete: string[];
+		upload: { athleteId: string; file: UploadFile }[];
+		activities: [Day, Day][];
+		fitFile: string[];
+	} = { athlete: [], upload: [], activities: [], fitFile: [] };
 	const gateway: IntervalsGateway = {
 		async athlete(key) {
 			calls.athlete.push(key);
@@ -115,6 +183,21 @@ export function scriptedIntervalsGateway(
 		async upload(connection, file) {
 			calls.upload.push({ athleteId: connection.athleteId, file });
 			return answers.upload ?? ok({ remoteId: 'r1', created: true });
+		},
+		async activities(_connection, oldest, newest) {
+			calls.activities.push([oldest, newest]);
+			const listed = answers.activities ?? ok([]);
+			if (!listed.ok) return listed;
+			return ok(
+				listed.value.filter((row) => {
+					const day = row.startLocal.slice(0, 10);
+					return day >= oldest && day <= newest;
+				})
+			);
+		},
+		async fitFile(_connection, id) {
+			calls.fitFile.push(id);
+			return answers.files?.[id] ?? err(`No file for ${id}.`);
 		}
 	};
 	return { gateway, calls };

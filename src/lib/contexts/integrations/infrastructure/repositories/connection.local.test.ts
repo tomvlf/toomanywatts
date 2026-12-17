@@ -98,3 +98,28 @@ describe('localUploadLedger', () => {
 		).toBe(false);
 	});
 });
+
+describe('localImportState', () => {
+	it('round-trips progress and drops damaged entries', async () => {
+		const { localImportState, IMPORT_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localImportState(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const state = { athleteId: 'i1', from: '2026-01-01', next: '2026-02-01', seen: ['a'] };
+		store.write(state);
+		expect(store.read()).toEqual(ok(state));
+		const mixed = JSON.stringify({ ...state, seen: ['a', 3, ''] });
+		expect(localImportState(() => memoryStorage({ [IMPORT_KEY]: mixed })).read()).toEqual(
+			ok({ ...state, seen: ['a'] })
+		);
+		for (const bad of [
+			{ ...state, next: '2026-02-30' },
+			{ ...state, seen: 'a' },
+			{ ...state, from: 1 },
+			5
+		])
+			expect(
+				localImportState(() => memoryStorage({ [IMPORT_KEY]: JSON.stringify(bad) })).read()
+			).toEqual(ok(null));
+	});
+});

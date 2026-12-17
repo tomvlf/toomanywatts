@@ -1,3 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 export type { IntervalsConnection, UploadRecord } from '../domain/model';
 export type { UploadOutcome } from './use-cases/UploadActivity';
+export type { HistoryImport, ImportProgress } from './use-cases/ImportHistory';
+export type { ImportStatus } from './queries/history';
