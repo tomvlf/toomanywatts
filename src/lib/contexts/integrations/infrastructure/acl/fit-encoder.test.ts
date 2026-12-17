@@ -8,7 +8,7 @@ const activity = { sport: 'ride', startedAt: 0, samples: [], laps: [] };
 function fakeWorker() {
 	const worker = {
 		onmessage: null as ((event: MessageEvent) => void) | null,
-		onerror: null as ((event: ErrorEvent) => void) | null,
+		onerror: null as ((event: Pick<ErrorEvent, 'message'>) => void) | null,
 		postMessage: vi.fn(),
 		terminate: vi.fn()
 	};
@@ -24,15 +24,22 @@ it('returns the worker reply and closes it', async () => {
 	expect(worker.terminate).toHaveBeenCalled();
 });
 
-it('reports a crashed or unstartable worker', async () => {
+it.each([
+	['', 'unknown error'],
+	['worker crashed', 'worker crashed']
+])('reports a crashed worker with message %j', async (message, expected) => {
 	const worker = fakeWorker();
 	const pending = workerFitEncoder(() => worker).encode(activity);
-	worker.onerror!(new ErrorEvent('error', { message: '' }));
-	expect(await pending).toEqual({ ok: false, error: 'The FIT encoder failed: unknown error' });
+	worker.onerror!({ message });
+	expect(await pending).toEqual({ ok: false, error: `The FIT encoder failed: ${expected}` });
+	expect(worker.terminate).toHaveBeenCalled();
+});
+
+it('reports an unstartable worker', async () => {
 	const failed = await workerFitEncoder(() => {
 		throw new Error('no workers');
 	}).encode(activity);
-	expect(failed.ok).toBe(false);
+	expect(failed).toEqual({ ok: false, error: 'The FIT encoder could not start: Error: no workers' });
 });
 
 it('starts the codec worker as a module worker', async () => {
