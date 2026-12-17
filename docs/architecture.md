@@ -10,6 +10,10 @@ flowchart LR
  riding -->|SessionSaved| coaching
  riding -->|SessionSaved| analysis
  analysis -->|FitnessUpdated| coaching
+ app-shell --> integrations
+ integrations -. uploads saved rides .-> riding
+ integrations -->|imports history| outdoor
+ integrations -->|dated FTP and weight| analysis
  ai-chat -. reads .-> workouts
  ai-chat -. reads .-> analysis
  ai-chat -. reads .-> coaching
