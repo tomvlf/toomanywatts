@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
-	import { application, bus, outdoor } from '$lib/composition';
+	import { application, bus, integrations, outdoor } from '$lib/composition';
+	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
@@ -44,6 +45,7 @@
 	const sections = [
 		{ id: 'devices', title: 'Devices' },
 		{ id: 'ai', title: 'AI assistant' },
+		{ id: 'intervals', title: 'Intervals.icu' },
 		{ id: 'activities', title: 'Activities' },
 		{ id: 'recalculate', title: 'Recalculate' },
 		{ id: 'data', title: 'Data & privacy' },
@@ -98,6 +100,18 @@
 				activity you attach. Chat needs a connection.
 			</p>
 			<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
+		</SettingSection>
+
+		<SettingSection
+			id="intervals"
+			title="Intervals.icu"
+			description="Optional link to your Intervals.icu account, with your own API key. Off until you connect it."
+		>
+			<IntervalsSettings
+				readConnection={async () => (await integrations()).connection()}
+				connect={async (key) => (await integrations()).connect(key)}
+				disconnect={async () => (await integrations()).disconnect()}
+			/>
 		</SettingSection>
 
 		<SettingSection

@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, type Result } from '$lib/shared-kernel/types';
+import { INTERVALS_API } from '../../domain/model';
+import type { IntervalsGateway } from '../../domain/ports';
+import { parseAthlete, parseUploadReceipt } from '../acl/intervals-json';
+
+/** A reply slower than this counts as unreachable rather than leaving the page waiting. */
+export const REQUEST_TIMEOUT_MS = 60_000;
+
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
+
+const browser: HttpDeps = {
+	fetch: (url, init) => globalThis.fetch(url, init),
+	online: () => globalThis.navigator?.onLine !== false
+};
+
+/** Basic authentication with the fixed user name Intervals.icu documents for personal keys. */
+const authorization = (key: string) => `Basic ${btoa(`API_KEY:${key}`)}`;
+
+/** Say what went wrong in the athlete's terms; the key never appears in a message. */
+export function failure(response: Pick<Response, 'status' | 'headers'>): string {
+	if (response.status === 401 || response.status === 403)
+		return 'Intervals.icu refused the API key. Check it in Settings there, then connect again.';
+	if (response.status === 429) {
+		const wait = Number(response.headers.get('Retry-After'));
+		return Number.isFinite(wait) && wait > 0
+			? `Intervals.icu asks to wait ${Math.ceil(wait)} s before the next request.`
+			: 'Intervals.icu is limiting requests. Try again in a few minutes.';
+	}
+	if (response.status === 404) return 'Intervals.icu does not know this athlete or activity.';
+	return `Intervals.icu answered with an error (HTTP ${response.status}).`;
+}
+
+/**
+ * Send one request to Intervals.icu. Only this origin is ever contacted; the key travels in
+ * the Authorization header, never in a URL; cookies, redirects and the HTTP cache are off.
+ */
+export async function request(
+	deps: HttpDeps,
+	key: string,
+	path: string,
+	init: RequestInit = {}
+): Promise<Result<Response>> {
+	// The base carries a path, so nothing appended to it can change the host.
+	const url = `${INTERVALS_API}${path}`;
+	if (!deps.online()) return err('Intervals.icu is unavailable offline.');
+	let response: Response;
+	try {
+		response = await deps.fetch(url, {
+			...init,
+			headers: { Accept: 'application/json', Authorization: authorization(key) },
+			credentials: 'omit',
+			redirect: 'error',
+			cache: 'no-store',
+			referrerPolicy: 'no-referrer',
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+		});
+	} catch (cause) {
+		if (cause instanceof DOMException && cause.name === 'TimeoutError')
+			return err('Intervals.icu did not answer in time. Try again later.');
+		return err('Cannot reach Intervals.icu. Check the connection and try again.');
+	}
+	if (!response.ok) return err(failure(response));
+	return { ok: true, value: response };
+}
+
+/** Read a JSON reply; a body that is not JSON is reported, not treated as empty. */
+export async function json(response: Response): Promise<Result<unknown>> {
+	try {
+		return { ok: true, value: await response.json() };
+	} catch {
+		return err('Intervals.icu sent a reply this app cannot read.');
+	}
+}
+
+export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
+	return {
+		async athlete(key) {
+			const response = await request(deps, key, '/athlete/0');
+			if (!response.ok) return response;
+			const body = await json(response.value);
+			return body.ok ? parseAthlete(body.value) : body;
+		},
+		async upload(connection, file) {
+			const form = new FormData();
+			form.append(
+				'file',
+				new Blob([file.bytes], { type: 'application/octet-stream' }),
+				file.filename
+			);
+			const query = new URLSearchParams({
+				name: file.name,
+				external_id: file.externalId,
+				device_name: 'Too Many Watts'
+			});
+			const response = await request(
+				deps,
+				connection.key,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`,
+				{ method: 'POST', body: form }
+			);
+			if (!response.ok) return response;
+			const body = await json(response.value);
+			return body.ok ? parseUploadReceipt(response.value.status, body.value) : body;
+		}
+	};
+}

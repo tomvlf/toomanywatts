@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { application, selectedSport } from '$lib/composition';
+	import { application, integrations, selectedSport } from '$lib/composition';
+	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
 	import { readSavedPowerEfforts } from '$lib/contexts/analysis/application/queries/saved-power-efforts';
@@ -245,6 +246,14 @@
 				<SavedEffortFtpPreview {efforts} />
 			{/if}
 			<CalculationNotes {detail} />
+			{#if !record.simulated}
+				<UploadToIntervals
+					activityId={record.id}
+					readConnection={async () => (await integrations()).connection()}
+					readStatus={async (id) => (await integrations()).uploadStatus(id)}
+					upload={async (id) => (await integrations()).upload(id)}
+				/>
+			{/if}
 		{/key}
 		<nav class="more" aria-label="More about this activity">
 			{#if record.trackId}

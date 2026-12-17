@@ -16,10 +16,17 @@ workouts and thresholds). Nothing runs during a ride. Failures (offline, refused
 malformed reply) are reported, never retried silently or shown as success. Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
 
-- Events: IntervalsConnected IntervalsDisconnected
-- Use cases (including planned): ConnectIntervals DisconnectIntervals UploadRide ImportHistory
+Upload: one stored ride or run the athlete chose on its activity page. The FIT file holds the
+recorded seconds plus, per second, the latest GPS point at most 2 s older (never interpolated);
+it is encoded in a codec worker. Simulated rides and other sports are refused. Intervals.icu
+de-duplicates by file hash (HTTP 200 = already had it, 201 = new); the UploadLedger notes the
+upload only after that answer, per activity and athlete, in localStorage beside the link.
+
+- Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
+- Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
   RefreshPlannedWorkouts ImportThresholds
-- Ports: IntervalsGateway ConnectionStore Clock
+- Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder
+  RideInProgress Clock
 
 ## Do not
 
