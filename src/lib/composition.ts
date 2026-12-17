@@ -945,9 +945,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('./contexts/integrations/infrastructure/repositories/connection.local'),
 		import('./contexts/integrations/infrastructure/acl/upload-source'),
 		import('./contexts/integrations/infrastructure/acl/fit-encoder'),
+		import('./contexts/integrations/infrastructure/acl/outdoor-importer'),
 		import('./contexts/persistence/infrastructure/repositories/training'),
 		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb')
-	]).then(([mod, http, local, source, fit, training, jobs]) =>
+	]).then(([mod, http, local, source, fit, importer, training, jobs]) =>
 		mod.integrations({
 			gateway: http.intervalsGateway(),
 			store: local.localConnectionStore(),
@@ -958,6 +959,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				tracks: trackRepository(recordStore('outdoor.tracks'))
 			}),
 			encoder: fit.workerFitEncoder(),
+			state: local.localImportState(),
+			// Composition first, so the background analysis holds during the import and then
+			// picks the new activities up, as it does for a Strava archive.
+			importer: importer.outdoorActivityImporter(async (source) => {
+				await application();
+				return (await outdoor()).importStravaArchive({ source });
+			}),
 			bus,
 			clock: { now: Date.now },
 			riding: () => rideInProgress

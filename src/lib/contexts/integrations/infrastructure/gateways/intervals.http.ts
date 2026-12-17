@@ -2,10 +2,14 @@
 import { err, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API } from '../../domain/model';
 import type { IntervalsGateway } from '../../domain/ports';
-import { parseAthlete, parseUploadReceipt } from '../acl/intervals-json';
+import { parseActivities, parseAthlete, parseUploadReceipt } from '../acl/intervals-json';
+import { inflate } from '../acl/fit-bytes';
 
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
 export const REQUEST_TIMEOUT_MS = 60_000;
+
+/** Only what the import reads, so a month of activities stays a small reply. */
+export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
@@ -103,6 +107,34 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseUploadReceipt(response.value.status, body.value) : body;
+		},
+		async activities(connection, oldest, newest) {
+			const query = new URLSearchParams({
+				oldest,
+				newest: `${newest}T23:59:59`,
+				fields: ACTIVITY_FIELDS
+			});
+			const response = await request(
+				deps,
+				connection.key,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
+			);
+			if (!response.ok) return response;
+			const body = await json(response.value);
+			return body.ok ? parseActivities(body.value) : body;
+		},
+		async fitFile(connection, activityId) {
+			const response = await request(
+				deps,
+				connection.key,
+				`/activity/${encodeURIComponent(activityId)}/fit-file`
+			);
+			if (!response.ok) return response;
+			try {
+				return inflate(new Uint8Array(await response.value.arrayBuffer()));
+			} catch {
+				return err('The activity file download broke off. Try again.');
+			}
 		}
 	};
 }

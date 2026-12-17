@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredConnection, UploadRecord } from '../../domain/model';
-import type { ConnectionStore, UploadLedger } from '../../domain/ports';
+import { isDay, type ImportState } from '../../domain/history';
+import type { ConnectionStore, ImportStateStore, UploadLedger } from '../../domain/ports';
 
 export const CONNECTION_KEY = 'tmw.intervals.connection';
 export const UPLOADS_KEY = 'tmw.intervals.uploads';
+export const IMPORT_KEY = 'tmw.intervals.import';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -104,5 +106,30 @@ export function localUploadLedger(
 			);
 			return writeJson(storage, UPLOADS_KEY, [...kept, upload]);
 		}
+	};
+}
+
+function parseImportState(raw: unknown): ImportState | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (
+		!text(row.athleteId) ||
+		!text(row.from) ||
+		!isDay(row.from) ||
+		!text(row.next) ||
+		!isDay(row.next) ||
+		!Array.isArray(row.seen)
+	)
+		return null;
+	return { athleteId: row.athleteId, from: row.from, next: row.next, seen: row.seen.filter(text) };
+}
+
+/** Import progress beside the link; a damaged entry restarts the import, it never blocks it. */
+export function localImportState(
+	storage: () => Storage | undefined = browserStorage
+): ImportStateStore {
+	return {
+		read: () => readJson(storage, IMPORT_KEY, parseImportState),
+		write: (state) => writeJson(storage, IMPORT_KEY, state)
 	};
 }

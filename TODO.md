@@ -40,7 +40,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 6.3 | Workout profile and control bar | DB 6.1 | done |
 | DB 7.1 | Intervals.icu platform branch (CSP, privacy) | owner approval | done |
 | DB 7.2 | Connect and upload rides | DB 7.1 | done |
-| DB 7.3 | Import history | DB 7.2 | open |
+| DB 7.3 | Import history | DB 7.2 | done |
 | DB 7.4 | Planned workouts and thresholds | DB 7.3, DB 5.2 | open |
 | DB 8.1 | Heatmap renderer prototype (measurements) | – | done |
 | DB 8.2 | Line index in the worker | DB 8.1 | done |

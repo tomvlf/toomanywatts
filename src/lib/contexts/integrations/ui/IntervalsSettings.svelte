@@ -1,7 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { IntervalsConnection } from '../application/dto';
+	import type {
+		HistoryImport,
+		ImportProgress,
+		ImportStatus,
+		IntervalsConnection
+	} from '../application/dto';
+	import IntervalsHistoryImport from './IntervalsHistoryImport.svelte';
 
 	/**
 	 * Connect Intervals.icu with the athlete's own API key. The disclosure sits above the key
@@ -11,11 +17,19 @@
 	let {
 		readConnection,
 		connect,
-		disconnect
+		disconnect,
+		readImportStatus,
+		importHistory
 	}: {
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
 		connect: (key: string) => Promise<Result<IntervalsConnection>>;
 		disconnect: () => Promise<Result<void>>;
+		readImportStatus: () => Promise<Result<ImportStatus | null>>;
+		importHistory: (input: {
+			from: string;
+			signal: AbortSignal;
+			onProgress: (progress: ImportProgress) => void;
+		}) => Promise<Result<HistoryImport>>;
 	} = $props();
 
 	let connection = $state<IntervalsConnection | null>(null);
@@ -76,9 +90,10 @@
 <div class="intervals">
 	<p id="intervals-disclosure">
 		Intervals.icu is a separate online training service. Connecting it lets you upload rides you
-		choose. Your API key stays in this browser, is sent only to <strong>intervals.icu</strong> and is
-		never put in a backup. Nothing is sent during a ride or in the background: each upload is one you
-		start. What you upload is then handled under Intervals.icu's own privacy policy.
+		choose and import your past rides and runs. Your API key stays in this browser, is sent only to <strong>
+			intervals.icu
+		</strong> and is never put in a backup. Nothing is sent during a ride or in the background: each upload
+		and import is one you start. What you upload is then handled under Intervals.icu's own privacy policy.
 	</p>
 	{#if !loaded}
 		<p>Reading the Intervals.icu link...</p>
@@ -93,6 +108,7 @@
 		</dl>
 		<p>Upload a ride from its activity page.</p>
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
+		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 	{:else}
 		<form onsubmit={submit}>
 			<label for="intervals-key">API key</label>

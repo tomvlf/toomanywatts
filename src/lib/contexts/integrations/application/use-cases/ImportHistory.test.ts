@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { EventBus } from '$lib/shared-kernel/events';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import {
+	memoryActivityImporter,
+	memoryConnectionStore,
+	memoryImportState,
+	scriptedIntervalsGateway,
+	type ActivityImporter,
+	type ConnectionStore,
+	type ImportStateStore
+} from '../../domain/ports';
+import type { ImportState, RemoteActivity } from '../../domain/history';
+import { ImportHistory, type ImportProgress } from './ImportHistory';
+
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+/** Noon on 17 Dec 2026, local time: the import's today. */
+const now = new Date(2026, 11, 17, 12).getTime();
+const ride = (id: string, day: string, extra: Partial<RemoteActivity> = {}): RemoteActivity => ({
+	id,
+	startLocal: `${day}T08:00:00`,
+	type: 'Ride',
+	name: `Ride ${id}`,
+	externalId: null,
+	source: 'UPLOAD',
+	fileType: 'fit',
+	...extra
+});
+const file = ok(new Uint8Array([1]));
+
+function setup(
+	options: {
+		activities?: Result<readonly RemoteActivity[]>;
+		files?: Record<string, Result<Uint8Array<ArrayBuffer>>>;
+		state?: ImportStateStore;
+		store?: ConnectionStore;
+		importer?: ActivityImporter;
+		riding?: () => boolean;
+	} = {}
+) {
+	const { gateway, calls } = scriptedIntervalsGateway({
+		activities: options.activities,
+		files: options.files
+	});
+	const state = options.state ?? memoryImportState();
+	const fake = memoryActivityImporter();
+	const bus = new EventBus();
+	const events: unknown[] = [];
+	bus.on('IntervalsHistoryImported', (data) => events.push(data));
+	const run = ImportHistory({
+		gateway,
+		store: options.store ?? memoryConnectionStore(connection),
+		state,
+		importer: options.importer ?? fake.importer,
+		bus,
+		clock: { now: () => now },
+		riding: options.riding ?? (() => false)
+	});
+	return { run, calls, state, names: fake.names, events };
+}
+
+describe('ImportHistory', () => {
+	it('walks 31-day windows oldest first and stores each file once', async () => {
+		const { run, calls, state, names, events } = setup({
+			activities: ok([ride('b', '2026-12-03'), ride('a', '2026-11-20'), ride('c', '2026-12-16')]),
+			files: { a: file, b: file, c: file }
+		});
+		const progress: ImportProgress[] = [];
+		const result = await run({ from: '2026-11-01', onProgress: (row) => progress.push(row) });
+		expect(calls.activities).toEqual([
+			['2026-11-01', '2026-12-01'],
+			['2026-12-02', '2026-12-17']
+		]);
+		expect(names).toEqual(['intervals-a.fit', 'intervals-b.fit', 'intervals-c.fit']);
+		expect(result).toEqual(
+			ok({
+				imported: 3,
+				duplicates: 0,
+				skipped: 0,
+				failed: 0,
+				reasons: [],
+				through: '2026-12-17',
+				complete: true,
+				stopped: null
+			})
+		);
+		expect(state.read()).toEqual(
+			ok({ athleteId: 'i1', from: '2026-11-01', next: '2026-12-18', seen: ['a', 'b', 'c'] })
+		);
+		expect(progress.at(-1)).toEqual({
+			oldest: '2026-12-02',
+			newest: '2026-12-17',
+			done: 2,
+			total: 2,
+			imported: 3
+		});
+		expect(events).toEqual([{ imported: 3, through: '2026-12-17', complete: true }]);
+	});
+
+	it('lists what it skipped and what the local import refused, with names and days', async () => {
+		const importer: ActivityImporter = {
+			importFile: async () =>
+				ok({ imported: 0, duplicates: 1, skipped: 1, failed: 0, reasons: ['Already stored.'] })
+		};
+		const { run } = setup({
+			activities: ok([
+				ride('own', '2026-12-10', { externalId: 'toomanywatts:x' }),
+				ride('d', '2026-12-11')
+			]),
+			files: { d: file },
+			importer
+		});
+		const result = await run({ from: '2026-12-10' });
+		expect(result).toMatchObject({
+			ok: true,
+			value: {
+				imported: 0,
+				duplicates: 1,
+				skipped: 1,
+				reasons: [
+					'Ride own (2026-12-10): Recorded in this app and uploaded from it.',
+					'Ride d (2026-12-11): Already stored.'
+				]
+			}
+		});
+	});
+
+	it('stops at a failed download and resumes there without fetching anything twice', async () => {
+		const activities = ok([ride('a', '2026-12-01'), ride('b', '2026-12-02')]);
+		const state = memoryImportState();
+		const first = setup({ activities, files: { a: file }, state });
+		const stopped = await first.run({ from: '2026-12-01' });
+		expect(stopped).toMatchObject({
+			ok: true,
+			value: {
+				imported: 1,
+				complete: false,
+				through: null,
+				stopped: { why: 'failure', message: 'No file for b.' }
+			}
+		});
+		const second = setup({ activities, files: { a: file, b: file }, state });
+		const resumed = await second.run({ from: '2026-12-01' });
+		expect(second.calls.fitFile).toEqual(['b']);
+		expect(resumed).toMatchObject({ ok: true, value: { imported: 1, complete: true } });
+	});
+
+	it('after finishing, rechecks the last week only', async () => {
+		const state = memoryImportState({
+			athleteId: 'i1',
+			from: '2026-01-01',
+			next: '2026-12-18',
+			seen: ['old']
+		});
+		const { run, calls } = setup({ state, activities: ok([ride('old', '2026-12-12')]) });
+		await run({ from: '2026-01-01' });
+		expect(calls.activities).toEqual([['2026-12-11', '2026-12-17']]);
+		expect(calls.fitFile).toEqual([]);
+	});
+
+	it('ignores another athlete’s progress', async () => {
+		const other: ImportState = {
+			athleteId: 'i2',
+			from: '2026-01-01',
+			next: '2026-12-18',
+			seen: []
+		};
+		const { run, calls } = setup({ state: memoryImportState(other) });
+		await run({ from: '2026-12-15' });
+		expect(calls.activities).toEqual([['2026-12-15', '2026-12-17']]);
+	});
+
+	it('pauses for a ride or the stop button, keeping what it did', async () => {
+		let riding = false;
+		const { run, state } = setup({
+			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02')]),
+			files: { a: file, b: file },
+			riding: () => riding,
+			importer: {
+				importFile: async () => {
+					riding = true;
+					return ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] });
+				}
+			}
+		});
+		expect(await run({ from: '2026-12-01' })).toMatchObject({
+			ok: true,
+			value: {
+				imported: 1,
+				stopped: {
+					why: 'ride',
+					message: 'Paused for the ride. The import continues from here next time.'
+				}
+			}
+		});
+		expect(state.read()).toMatchObject({ ok: true, value: { seen: ['a'] } });
+
+		const controller = new AbortController();
+		controller.abort();
+		const stopped = await setup().run({ from: '2026-12-01', signal: controller.signal });
+		expect(stopped).toMatchObject({
+			ok: true,
+			value: { imported: 0, complete: false, stopped: { why: 'stop' } }
+		});
+	});
+
+	it('reports list, storage and import failures', async () => {
+		expect(
+			await setup({
+				activities: err('Intervals.icu asks to wait 30 s before the next request.')
+			}).run({ from: '2026-12-01' })
+		).toMatchObject({
+			ok: true,
+			value: {
+				stopped: {
+					why: 'failure',
+					message: 'Intervals.icu asks to wait 30 s before the next request.'
+				}
+			}
+		});
+		const broken = { ...memoryImportState(), write: () => err('quota') };
+		expect(
+			await setup({
+				state: broken,
+				activities: ok([ride('a', '2026-12-01')]),
+				files: { a: file }
+			}).run({
+				from: '2026-12-01'
+			})
+		).toMatchObject({
+			ok: true,
+			value: { stopped: { why: 'failure', message: 'Progress could not be saved: quota' } }
+		});
+		expect(await setup({ state: broken }).run({ from: '2026-12-01' })).toMatchObject({
+			ok: true,
+			value: { stopped: { why: 'failure', message: 'Progress could not be saved: quota' } }
+		});
+		const refusing: ActivityImporter = { importFile: async () => err('storage full') };
+		expect(
+			await setup({
+				importer: refusing,
+				activities: ok([ride('a', '2026-12-01')]),
+				files: { a: file }
+			}).run({ from: '2026-12-01' })
+		).toMatchObject({ ok: true, value: { stopped: { why: 'failure', message: 'storage full' } } });
+	});
+
+	it('refuses to start without a valid day, a link, readable progress or during a ride', async () => {
+		expect((await setup().run({ from: '17/12/2026' })).ok).toBe(false);
+		expect((await setup().run({ from: '2026-12-18' })).ok).toBe(false);
+		expect((await setup({ riding: () => true }).run({ from: '2026-12-01' })).ok).toBe(false);
+		expect((await setup({ store: memoryConnectionStore() }).run({ from: '2026-12-01' })).ok).toBe(
+			false
+		);
+		const blocked = { ...memoryConnectionStore(), read: () => err('blocked') };
+		expect(await setup({ store: blocked }).run({ from: '2026-12-01' })).toEqual(err('blocked'));
+		const unreadable = { ...memoryImportState(), read: () => err('corrupt') };
+		expect(await setup({ state: unreadable }).run({ from: '2026-12-01' })).toEqual(err('corrupt'));
+	});
+});

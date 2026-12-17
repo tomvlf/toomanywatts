@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import {
+	addDays,
+	decide,
+	isDay,
+	localDay,
+	resumeFrom,
+	windowFrom,
+	type Day,
+	type ImportState
+} from '../../domain/history';
+import type {
+	ActivityImporter,
+	Clock,
+	ConnectionStore,
+	ImportStateStore,
+	IntervalsGateway,
+	RideInProgress
+} from '../../domain/ports';
+import '../../domain/events';
+
+/** Live progress for the page: which window, and how far through its activities. */
+export type ImportProgress = Readonly<{
+	oldest: Day;
+	newest: Day;
+	/** Activities handled in this window so far, and how many it lists. */
+	done: number;
+	total: number;
+	imported: number;
+}>;
+
+/** The run's honest outcome: what was stored, what was not and why, and where it stopped. */
+export type HistoryImport = Readonly<{
+	imported: number;
+	/** Already stored locally (same start and sport): not stored twice. */
+	duplicates: number;
+	skipped: number;
+	failed: number;
+	/** One line per activity that was not imported, with its name and day. */
+	reasons: readonly string[];
+	/** The last day fully imported, or null when no window finished. */
+	through: Day | null;
+	/** True when the import reached today. */
+	complete: boolean;
+	/** Why the run stopped early; null when complete. Only a failure needs the athlete. */
+	stopped: Readonly<{ why: 'failure' | 'stop' | 'ride'; message: string }> | null;
+}>;
+type Stop = NonNullable<HistoryImport['stopped']>;
+const failure = (message: string): Stop => ({ why: 'failure', message });
+
+/**
+ * Import the athlete's Intervals.icu history in 31-day windows, oldest first, one activity
+ * file at a time through the local importer. Progress is saved after every activity, so a
+ * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
+ * The run stops at the first request failure (offline, refused key, rate limit), when a
+ * ride starts or when the athlete stops it; activities it could not store are listed.
+ */
+export const ImportHistory =
+	(deps: {
+		gateway: IntervalsGateway;
+		store: ConnectionStore;
+		state: ImportStateStore;
+		importer: ActivityImporter;
+		bus: EventBus;
+		clock: Clock;
+		riding: RideInProgress;
+	}) =>
+	async (input: {
+		from: Day;
+		signal?: AbortSignal;
+		onProgress?: (progress: ImportProgress) => void;
+	}): Promise<Result<HistoryImport>> => {
+		if (!isDay(input.from)) return err('Choose the first day to import.');
+		const today = localDay(deps.clock.now());
+		if (input.from > today) return err('The first day to import cannot be in the future.');
+		if (deps.riding()) return err('Importing waits until the ride ends.');
+		const linked = deps.store.read();
+		if (!linked.ok) return linked;
+		const connection = linked.value;
+		if (!connection) return err('Connect Intervals.icu in Settings first.');
+		const read = deps.state.read();
+		if (!read.ok) return read;
+		const previous = read.value?.athleteId === connection.athleteId ? read.value : null;
+		const start = resumeFrom(previous, input.from, today);
+		let state: ImportState = {
+			athleteId: connection.athleteId,
+			from: previous && previous.from < input.from ? previous.from : input.from,
+			next: start,
+			seen: previous?.seen ?? []
+		};
+		const seen = new Set(state.seen);
+		const totals = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
+		const reasons: string[] = [];
+		let through: Day | null = null;
+
+		const save = (): Result<void> => {
+			state = { ...state, seen: [...seen] };
+			return deps.state.write(state);
+		};
+		const finish = (stopped: Stop | null): Result<HistoryImport> => {
+			const complete = stopped === null;
+			deps.bus.emit('IntervalsHistoryImported', { imported: totals.imported, through, complete });
+			return ok({ ...totals, reasons, through, complete, stopped });
+		};
+		const interrupted = (): Stop | null =>
+			input.signal?.aborted
+				? { why: 'stop', message: 'Stopped. The import continues from here next time.' }
+				: deps.riding()
+					? {
+							why: 'ride',
+							message: 'Paused for the ride. The import continues from here next time.'
+						}
+					: null;
+
+		for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
+			const pause = interrupted();
+			if (pause) return finish(pause);
+			const listed = await deps.gateway.activities(connection, window.oldest, window.newest);
+			if (!listed.ok) return finish(failure(listed.error));
+			// Oldest first, so a stopped run has imported a contiguous stretch of history.
+			const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
+			let done = 0;
+			const report = () =>
+				input.onProgress?.({
+					oldest: window!.oldest,
+					newest: window!.newest,
+					done,
+					total: rows.length,
+					imported: totals.imported
+				});
+			report();
+			for (const row of rows) {
+				if (seen.has(row.id)) {
+					done++;
+					continue;
+				}
+				const pause = interrupted();
+				if (pause) return finish(pause);
+				const label = `${row.name ?? 'Activity'} (${row.startLocal.slice(0, 10)})`;
+				const decision = decide(row);
+				if (decision.kind === 'skip') {
+					totals.skipped++;
+					reasons.push(`${label}: ${decision.reason}`);
+				} else {
+					const file = await deps.gateway.fitFile(connection, row.id);
+					if (!file.ok) return finish(failure(file.error));
+					const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value);
+					if (!stored.ok) return finish(failure(stored.error));
+					totals.imported += stored.value.imported;
+					totals.duplicates += stored.value.duplicates;
+					totals.skipped += stored.value.skipped - stored.value.duplicates;
+					totals.failed += stored.value.failed;
+					for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+				}
+				seen.add(row.id);
+				done++;
+				const kept = save();
+				if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
+				report();
+			}
+			state = { ...state, next: addDays(window.newest, 1) };
+			const kept = save();
+			if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
+			through = window.newest;
+		}
+		return finish(null);
+	};
