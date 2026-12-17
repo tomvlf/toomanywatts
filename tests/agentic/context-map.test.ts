@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { contexts, root } from './files';
 it('documents and registers every context', () => {
-	expect(contexts).toHaveLength(9);
+	expect(contexts).toHaveLength(10);
 	for (const name of contexts) {
 		for (const map of ['AGENTS.md', 'docs/architecture.md'])
 			expect(readFileSync(map, 'utf8')).toContain(name);

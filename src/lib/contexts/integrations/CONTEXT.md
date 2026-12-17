@@ -1,0 +1,37 @@
+# integrations
+
+## Glossary, subdomains, aggregates and invariants
+
+IntervalsConnection: the athlete ID Intervals.icu returned for a key, plus that key (BYOK). The key
+lives in this browser's localStorage only: never in IndexedDB, backups, URLs, logs or caches. It is
+sent only to `https://intervals.icu` (`INTERVALS_ORIGIN`, also in the CSP `connect-src`) in the
+Authorization header (Basic, user `API_KEY`), with cookies omitted. Erase clears it; Disconnect
+removes it and keeps imported history.
+
+ExternalId: `toomanywatts:<local activity id>`. Uploads carry it, so a repeat upload updates the
+remote activity instead of duplicating it, and an import skips activities that started here.
+
+Every request is one the athlete chose (connect, upload a ride, import history, refresh planned
+workouts and thresholds). Nothing runs during a ride. Failures (offline, refused key, rate limit,
+malformed reply) are reported, never retried silently or shown as success. Remote data is
+untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
+
+- Events: IntervalsConnected IntervalsDisconnected
+- Use cases (including planned): ConnectIntervals DisconnectIntervals UploadRide ImportHistory
+  RefreshPlannedWorkouts ImportThresholds
+- Ports: IntervalsGateway ConnectionStore Clock
+
+## Do not
+
+Never bypass [the platform constraints](../../../../AGENTS.md). No servers, telemetry, background
+sync, uploads nobody chose or any request during a ride. Never send the key to another origin,
+put it in a backup or show it back in full. Planned workouts from Intervals.icu are read-only:
+never push plans or change the coach's plan from them. Null readings show `--`, never fake success.
+
+Never exceed 50 ms ride tasks. Batch IndexedDB writes, parse large files in codec workers and keep
+imports resumable. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+
+## Test
+
+`CTX=integrations npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`. Tests never
+reach the network: use the in-memory gateway fake.
