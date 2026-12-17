@@ -20,8 +20,10 @@ export type NamedClimbCatalogEntry = Readonly<{
 		surface?: string;
 	}>;
 	wikidata?: string;
-	source: 'cycletrip' | 'osm' | 'manual';
-	licence: NamedClimbLicense;
+	/** `athlete`: named on this device from one of the athlete's own ascents (plan step 6.1). */
+	source: 'cycletrip' | 'osm' | 'manual' | 'athlete';
+	/** Null only for athlete-named climbs: their name and path are the athlete's own data. */
+	licence: NamedClimbLicense | null;
 }>;
 
 export type NamedClimbCatalogBBox = Readonly<{

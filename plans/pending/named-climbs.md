@@ -335,14 +335,21 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 | v1's third-party climbs | Excluded | Unknown source and licence; v1 labels them CycleTrip CC BY by mistake |
 | Data licence | CycleTrip CC BY 4.0 plus our own OSM traces, both notices shown (Q1 yes) | Usable, attributable, keeps code Apache-2.0 |
 | Delivery | Country packs fetched automatically from our own origin when a saved track enters the pack's area (Q3 yes) | About 270 KB gzip in total is too much for every install on a GSM phone |
+| Match constants (2.3) | *r* = 50 m, length 0.8–1.25 × published, at most 10% of intermediate checkpoints missed — unchanged | Calibrated 2026-12-17 on the athlete's Strava export (546 activities, 2,177 catalog sides). *r* = 40, 50 and 60 m give the same 17 ascents; 30 m loses 2 (Koppenberg and Hopelerweg tops 50–55 m off); 75–100 m adds one partial Muur that joins 80 m above the foot (ratio 0.77). Every found ascent: ratio 0.92–1.04, coverage 1, at most 23 m off the checkpoint line (Ventoux 92 m, chords of 200 m legs) |
+| Checkpoint spacing (2.3) | Keep CycleTrip at 200 m and OSM traces at about 30 m | Ventoux from Malaucène (200 m) and every 30 m Belgian road matched with full coverage; no miss was caused by spacing. The dense-path miss share was never needed (all coverage 1); 6.1 keeps 10% |
+| GPS gaps (2.3) | Bridged when the rider reappears within *r* (50 m); a wider jump still ends the attempt | The owner's choice (2026-12-17). Real misses: Grafheuvel (20 s gap mid-climb) and the Kapelmuur (66 s gap, back 13 m further, just before the top) |
+| Late join (2.3) | A ride may start at a checkpoint within the first 10% of the climb, at most 1 km; stored as `joinedM`, counted as ridden, never as best time | The owner's choice (2026-12-17). An independent coverage check found Col de la Chaîne and Col de Suzette from Beaumes-de-Venise ridden 93-95% but joined about 600 m above the catalog foot. Full ascents are matched first, exactly as before; a late join only fills a pass no full ascent covers. Joins at 18-27% (Madeleine from Bédoin, Oude Kwaremont, Galgenberg) stay partials |
+| Berendries (2.3) | Added as `osm:berendries` (946 m, OSM ways in SOURCE.json) | Required by 2.3 but missing from 2.2b. The export has 3 ascents and 1 descent; the descent does not match |
+| Catalog gaps (2.3) | A second opt-in archive test lists hills the app's own climb detection and grouping find on at least `TMW_UNNAMED_MIN_RIDES` rides (default 3) that no catalog pass names, with the nearest catalog climb | Berendries was found only because the plan named it. On the owner's export (2026-12-17): 702 hills, 12 ridden 3+ times and 57 ridden 2+ times without a catalog name, nearly all small Flemish Ardennes hills; the one ending on a catalog climb (Bonnerue, 2 m) was ridden only two-thirds up, so the matcher is right. Adding hills stays a catalog decision, made per hill |
+| Athlete-named path (6.1) | The ascent the athlete names it from, resampled every 25 m; length = that ascent's ridden length | Auditable ("the ride you named it from"), available at once without comparing ascents; the 0.8–1.25 length bounds and 10% miss share absorb other rides' different trims. Renaming keeps the path |
+| Athlete names in matching (6.1) | Merged into the catalog port as `source: 'athlete'`, `licence: null`; requeue only named jobs | One job and one store of attempts for both; a catalog release and a name change rerun nothing else |
+| Name precedence (6.1) | Catalog pass > athlete group name > athlete pass > "Climb N"; no naming form when a catalog name applies | The athlete names hills no catalog knows; a catalog name is never overridden silently |
 
 ## Not yet specified
 
 - Phase 2: the seed list and its validation (Q2); the GPX files for step 2.3 come from the athlete.
 - Phase 4: whether the named-climb detail is its own route (`/climbs/named/[id]`) or a mode of
   `/climbs/[id]`. Assumed: its own route.
-- Phase 6: fog. Which ascent of a group becomes the path (the first, the median, or the longest
-  common one) is researched when Phase 6 starts.
 - Later, outside this plan: catalog authoring tooling (OSM-assisted), collections ("Flemish Ardennes
   12/40", "Ventoux 2/3 sides"), summit naming from OSM passes and peaks, AI chat DTOs.
 
@@ -358,12 +365,12 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 
 | Phase | Status |
 | --- | --- |
-| 1 Matcher | 1.1 done on branch `analysis/named-climb-matcher` (15 tests); 2.3 calibration pending |
+| 1 Matcher | 1.1 done; 2.3 calibration done 2026-12-17 (24 of 24 ascents, confirmed by an independent coverage check; 0 false positives) |
 | 2 Catalog data | not started (unblocked) |
 | 3 Background matching | not started |
 | 4 Read side and UI | not started |
 | 5 Offline delivery | not started (unblocked) |
-| 6 Athlete-named climbs | not started (approved) |
+| 6 Athlete-named climbs | 6.1 done 2026-12-17 |
 
 ## Decisions needed (first gate)
 

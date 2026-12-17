@@ -177,6 +177,27 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   name. Only named jobs requeue; matching tolerances and other analysis are unchanged.
   The catalog build ships `NOTICE.txt` and `SOURCE.json` beside the compressed packs,
   so static-only deployments retain data attribution and derivation details.
+- Named-analysis release 7 adds Berendries (`osm:berendries`, 946 m main carriageway,
+  OSM ways in `SOURCE.json`), which the athlete-export calibration required. The
+  calibration (`namedClimbs.archive.test.ts`, opt-in through `TMW_STRAVA_ARCHIVE`, never
+  committed data; its second test lists often ridden hills no catalog climb names) keeps radius 50 m, length 0.8-1.25 and the 10% dense-path miss share.
+  At the athlete's choice, a GPS gap is bridged when the rider reappears within the
+  radius (a wider jump still splits), and a ride may join at a checkpoint within the
+  first 10% of a climb (at most 1 km). A late join is stored with `joinedM`, counts as
+  ridden, and never as the best time; full ascents are matched first, unchanged. The
+  measured evidence is in the plan's decision log. Only named jobs requeue.
+- "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
+  name, for local hills no catalog knows. One row per group in the backed-up store
+  `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was
+  named from, resampled every 25 m from foot to top, with that ascent's ridden length.
+  Renaming keeps the path. The catalog port adds these entries (`source: 'athlete'`,
+  `licence: null`) to the shipped packs, so the same named job matches them on every
+  track with the same rules (dense path: at most 10% of checkpoints missed); naming or
+  removing a name requeues only named jobs. Climb projections name a climb by a
+  catalog pass first, then the athlete's name for its group, then an athlete-named pass,
+  then "Climb N"; the UI offers naming only when no catalog name applies. Named-climb
+  pages label such climbs "Named by you" with a measured, not published, distance and
+  no third-party attribution. Names never leave the device.
 - The `/activities` page lists every saved recording and shows it as a week, month or
   year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
   groups days by the device's local calendar, unlike the UTC days of the PMC. Days are

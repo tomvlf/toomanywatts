@@ -10,6 +10,7 @@ import {
 	wellnessRepository
 } from './repositories/athlete-inputs.idb';
 import {
+	athleteClimbRepository,
 	climbRepository,
 	namedClimbAttemptRepository,
 	segmentRepository
@@ -36,6 +37,7 @@ export function register(container: Container): void {
 	container.bindTerrainRepositories({
 		climbs: climbRepository(),
 		namedAttempts: namedClimbAttemptRepository(),
+		athleteClimbs: athleteClimbRepository(),
 		segments: segmentRepository(),
 		heatmap: heatmapRepository(),
 		heatmapLines: heatmapLineRepository()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('named-climb catalog shows unridden states and a detail page', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
@@ -7,10 +7,86 @@ test('named-climb catalog shows unridden states and a detail page', async ({ pag
 	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
 	await expect(page.getByText(/Catalog climbs matched locally/)).toBeVisible();
 	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
-	// The catalog lists the Muur twice: the upper climb and the full one from the Brugstraat.
-	await page.getByRole('link', { name: 'Muur van Geraardsbergen Upper' }).click();
+	await page.getByRole('link', { name: /Muur van Geraardsbergen Upper/ }).click();
 	await expect(page.getByRole('heading', { name: 'Muur van Geraardsbergen' })).toBeVisible();
 	await expect(page.getByText('Not ridden yet')).toBeVisible();
 	await expect(page.getByText(/Published distance/)).toBeVisible();
 	await expect(page.getByText(/Climb data © OpenStreetMap contributors/)).toBeVisible();
+});
+
+/** Seed saved tracks up one 5 km hill at 6% after the app opened tmw. */
+async function seedHillRides(page: Page, rides: readonly { id: string; startAt: number }[]) {
+	await page.evaluate(async (seed) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		for (const ride of seed) {
+			const points = Array.from({ length: 561 }, (_, i) => {
+				const distanceM = i * 10;
+				return {
+					lat: distanceM / ((Math.PI * 6_371_000) / 180),
+					lng: 0,
+					at: ride.startAt + i * 1000,
+					elevation: distanceM <= 300 ? 100 : 100 + Math.min(distanceM - 300, 5000) * 0.06,
+					accuracy: 5,
+					speedMps: 10,
+					paused: false,
+					grade: null
+				};
+			});
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('outdoor.tracks', 'readwrite');
+				tx.objectStore('outdoor.tracks').put({
+					id: ride.id,
+					sport: 'ride',
+					startedAt: ride.startAt,
+					status: 'saved',
+					segments: [{ points }]
+				});
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		}
+		db.close();
+	}, rides);
+}
+
+test('names a local climb, matches it on every ride and removes the name', async ({ page }) => {
+	test.setTimeout(120000);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/climbs');
+	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await seedHillRides(page, [
+		{ id: 'hill-ride-a', startAt: 1_700_000_000_000 },
+		{ id: 'hill-ride-b', startAt: 1_700_100_000_000 }
+	]);
+	await page.reload();
+	await expect(page.locator('tbody tr')).toHaveCount(2, { timeout: 30000 });
+	await page.getByRole('link', { name: 'Climb 1' }).first().click();
+	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
+
+	const form = page.getByRole('region', { name: 'Name this climb' });
+	await form.getByLabel('Climb name').fill('  Testberg  ');
+	await form.getByRole('button', { name: 'Save name' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Testberg' })).toBeVisible();
+	const own = page.getByRole('region', { name: 'Your name for this climb' });
+	await expect(own.getByRole('status')).toContainText('Name saved');
+	await expect(own.getByLabel('Climb name')).toHaveValue('Testberg');
+	await expect(own.getByRole('button', { name: 'Rename' })).toBeDisabled();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+	// Both rides' ascents carry the name, and the named job matched it on both.
+	await page.goto('/climbs');
+	await expect(page.getByRole('link', { name: 'Testberg' })).toHaveCount(2);
+	await page.goto('/named-climbs');
+	const listed = page.getByRole('listitem').filter({ hasText: 'Testberg' });
+	await expect(listed).toContainText(/Ridden\s*2/, { timeout: 30000 });
+
+	await page.goBack();
+	await page.getByRole('link', { name: 'Testberg' }).first().click();
+	await page.getByRole('button', { name: 'Remove name' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Climb 1' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Name this climb' })).toBeVisible();
 });

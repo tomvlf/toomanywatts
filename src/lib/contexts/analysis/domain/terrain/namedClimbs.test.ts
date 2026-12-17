@@ -2,8 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
-import { pointToSegmentMetres } from './geo';
-import { indexSpanLegs, matchNamedClimbs, type NamedClimbGeometry } from './namedClimbs';
+import { haversineMetres, pointToSegmentMetres } from './geo';
+import {
+	indexSpanLegs,
+	matchNamedClimbs,
+	NAMED_CLIMB_MATCH,
+	type NamedClimbGeometry
+} from './namedClimbs';
 import belgianCatalog from '../../data/climbs/be.json';
 import belgianRoads from '../../data/climbs/fixtures/be-roads.json';
 import luxembourgCatalog from '../../data/climbs/lu.json';
@@ -15,6 +20,22 @@ import extraCollectionTracks from '../../data/climbs/fixtures/extra-collection-t
 import nextCollectionTracks from '../../data/climbs/fixtures/next-collection-tracks.json';
 
 const M_PER_DEGREE = (Math.PI * 6_371_000) / 180;
+
+/**
+ * A GPS gap mid-ascent across which the rider reappears more than twice the match
+ * radius away: fixes around the middle are dropped until the jump is that wide.
+ */
+function wideGap(points: readonly (TerrainPoint | null)[]): (TerrainPoint | null)[] {
+	const middle = Math.floor(points.length / 2);
+	let resume = middle + 1;
+	while (
+		resume < points.length - 1 &&
+		haversineMetres(points[middle] as TerrainPoint, points[resume] as TerrainPoint) <=
+			2 * NAMED_CLIMB_MATCH.radiusM
+	)
+		resume++;
+	return [...points.slice(0, middle + 1), null, ...points.slice(resume)];
+}
 
 /** A point `north` and `east` metres from the origin at latitude `lat0`. */
 function at(north: number, east: number, lat0 = 0): LatLng {
@@ -118,11 +139,19 @@ describe('Muur catalog geometry', () => {
 		]);
 	});
 
-	it('never counts a descent or bridges a GPS gap near the summit', () => {
+	it('never counts a descent, and bridges a GPS gap near the summit only without a jump', () => {
 		expect(matchNamedClimbs([...muurRoad].reverse(), belgianCatalog)).toEqual([]);
 		const interrupted: (TerrainPoint | null)[] = [...muurRoad];
 		interrupted.splice(17, 0, null);
-		expect(matchNamedClimbs(interrupted, belgianCatalog)).toEqual([]);
+		const bridged = matchNamedClimbs(interrupted, belgianCatalog);
+		expect(bridged.map((attempt) => attempt.namedClimbId)).toEqual([
+			'osm:muur-van-geraardsbergen:brugstraat',
+			'osm:muur-van-geraardsbergen'
+		]);
+		// Indexes stay those of the stream with its gap: the top is its last fix.
+		expect(bridged[1].endIdx).toBe(interrupted.length - 1);
+		const jumped: (TerrainPoint | null)[] = [...muurRoad.slice(0, 15), null, ...muurRoad.slice(17)];
+		expect(matchNamedClimbs(jumped, belgianCatalog)).toEqual([]);
 	});
 });
 
@@ -140,10 +169,7 @@ describe('Belgian catalog uphill road variants', () => {
 		({ id, points }) => {
 			const catalog = belgianCatalog.filter((entry) => entry.id === id);
 			expect(matchNamedClimbs([...points].reverse(), catalog)).toEqual([]);
-			const middle = Math.floor(points.length / 2);
-			expect(
-				matchNamedClimbs([...points.slice(0, middle), null, ...points.slice(middle)], catalog)
-			).toEqual([]);
+			expect(matchNamedClimbs(wideGap(points), catalog)).toEqual([]);
 		}
 	);
 });
@@ -159,10 +185,7 @@ describe('Ardennes GPX catalog references', () => {
 			expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual([id]);
 			expect(attempts[0].coverage).toBe(1);
 			expect(matchNamedClimbs([...points].reverse(), pack)).toEqual([]);
-			const middle = Math.floor(points.length / 2);
-			expect(
-				matchNamedClimbs([...points.slice(0, middle), null, ...points.slice(middle)], pack)
-			).toEqual([]);
+			expect(matchNamedClimbs(wideGap(points), pack)).toEqual([]);
 		}
 	);
 
@@ -197,9 +220,10 @@ describe('Additional GPX climb collections', () => {
 				(entry) => entry.country === country && (entry.id === id || entry.id === sourceId)
 			);
 			expect(candidates).toHaveLength(1);
-			expect(matchNamedClimbs(points, candidates).map((attempt) => attempt.namedClimbId)).toEqual(
-				completes ? [id] : []
-			);
+			const attempts = matchNamedClimbs(points, candidates);
+			// A reference starting beyond the foot is at most a late join, never a full ascent.
+			if (completes) expect(attempts).toMatchObject([{ namedClimbId: id, joinedM: 0 }]);
+			else for (const attempt of attempts) expect(attempt.joinedM).toBeGreaterThan(0);
 			expect(matchNamedClimbs([...points].reverse(), candidates)).toEqual([]);
 		}
 	);
@@ -319,10 +343,33 @@ describe('matchNamedClimbs', () => {
 		expect(matchNamedClimbs(walk(detour(300)), [road()])).toEqual([]);
 	});
 
-	it('does not bridge a GPS gap inside the climb', () => {
+	it('bridges a GPS gap where the rider reappears within the radius, not a wider jump', () => {
 		const fixes: (TerrainPoint | null)[] = walk(upTheClimb);
-		fixes.splice(100, 0, null);
-		expect(matchNamedClimbs(fixes, [road()])).toEqual([]);
+		fixes.splice(100, 0, null, null, null);
+		const bridged = matchNamedClimbs(fixes, [road()]);
+		expect(bridged).toMatchObject([{ startIdx: 50, endIdx: 153, joinedM: 0 }]);
+		expect(bridged[0].distanceM).toBeCloseTo(1000, 0);
+		const jumped = [...walk(upTheClimb)];
+		expect(
+			matchNamedClimbs([...jumped.slice(0, 100), null, ...jumped.slice(106)], [road()])
+		).toEqual([]);
+	});
+
+	it('lets a ride join within the first 10% of the climb, recording where', () => {
+		const joinsAtTenPercent: Waypoint[] = [
+			[100, -1000],
+			[100, 0],
+			[1500, 0]
+		];
+		const attempts = matchNamedClimbs(walk(joinsAtTenPercent), [road()]);
+		expect(attempts).toMatchObject([{ namedClimbId: 'muur' }]);
+		expect(attempts[0].joinedM).toBeCloseTo(100, 6);
+		expect(attempts[0].distanceM).toBeCloseTo(900, 0);
+		// From the foot it is a full ascent, even when a later checkpoint is also nearby.
+		expect(matchNamedClimbs(walk(upTheClimb), [road()])).toMatchObject([{ joinedM: 0 }]);
+		// The join is capped at 1 km on a long climb.
+		const long = { id: 'long', checkpoints: road({ spacing: 100 }).checkpoints, lengthM: 20_000 };
+		expect(matchNamedClimbs(walk(joinsAtTenPercent), [long], { maxJoinM: 50 })).toEqual([]);
 	});
 
 	it('counts every repeat of a climb in one ride', () => {

@@ -18,6 +18,8 @@ export type NamedClimbAttemptDto = Readonly<{
 	riseM: number | null;
 	elapsedMs: number | null;
 	coverage: number;
+	/** Metres above the foot where the ride joined; 0 for a full ascent from the foot. */
+	joinedM: number;
 }>;
 
 export type NamedClimbSummaryDto = Readonly<{
@@ -27,6 +29,8 @@ export type NamedClimbSummaryDto = Readonly<{
 	variant: string | null;
 	country: string;
 	licence: NamedClimbCatalogEntry['licence'];
+	/** Named by the athlete on this device: its length is measured, not published. */
+	own: boolean;
 	published: NamedClimbCatalogEntry['published'];
 	lengthM: number;
 	timesRidden: number;
@@ -45,8 +49,12 @@ export type NamedClimbDependencies = Readonly<{
 	tracks: TrackRepository;
 }>;
 
+/** Only full ascents from the foot have comparable times; a late join is shorter. */
 const timed = (rows: readonly StoredNamedClimbAttempt[]) =>
-	rows.map((row) => row.elapsedMs).filter((value): value is number => value != null);
+	rows
+		.filter((row) => !row.joinedM)
+		.map((row) => row.elapsedMs)
+		.filter((value): value is number => value != null);
 
 const best = (rows: readonly StoredNamedClimbAttempt[]) => {
 	const values = timed(rows);
@@ -77,6 +85,7 @@ export const getNamedClimbs =
 					variant: entry.variant ?? null,
 					country: entry.country,
 					licence: entry.licence,
+					own: entry.source === 'athlete',
 					published: entry.published,
 					lengthM: entry.lengthM,
 					timesRidden: rides.length,
@@ -115,7 +124,8 @@ export const getNamedClimb =
 				distanceM: ride.distanceM,
 				riseM: ride.riseM,
 				elapsedMs: ride.elapsedMs,
-				coverage: ride.coverage
+				coverage: ride.coverage,
+				joinedM: ride.joinedM ?? 0
 			});
 		}
 		details.sort((a, b) => b.dateMs - a.dateMs);
@@ -127,6 +137,7 @@ export const getNamedClimb =
 				variant: entry.variant ?? null,
 				country: entry.country,
 				licence: entry.licence,
+				own: entry.source === 'athlete',
 				published: entry.published,
 				lengthM: entry.lengthM,
 				timesRidden: details.length,

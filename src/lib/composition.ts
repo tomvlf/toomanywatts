@@ -7,6 +7,7 @@ import type {
 	SessionEffortWriter,
 	ThresholdHistoryRepository,
 	WellnessRepository,
+	AthleteClimbRepository,
 	ClimbRepository,
 	NamedClimbAttemptRepository,
 	SegmentRepository,
@@ -113,6 +114,11 @@ import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/he
 import { httpNamedClimbCatalog } from './contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
 import { namedClimbsInWorker } from './contexts/analysis/infrastructure/named-climbs-in-worker';
 import { MatchNamedClimbs } from './contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
+import {
+	NameClimb,
+	RemoveClimbName
+} from './contexts/analysis/application/use-cases/terrain/NameClimb';
+import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -190,6 +196,8 @@ export type AnalysisJobRepositories = Readonly<{
 export type TerrainRepositories = Readonly<{
 	climbs: ClimbRepository;
 	namedAttempts: NamedClimbAttemptRepository;
+	/** Climbs the athlete named on this device; the named job matches them like the catalog. */
+	athleteClimbs: AthleteClimbRepository;
 	segments: SegmentRepository;
 	heatmap: HeatmapRepository;
 	heatmapLines: HeatmapLineRepository;
@@ -477,7 +485,7 @@ async function compose() {
 		segments: terrain.segments,
 		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs })
 	});
-	const namedCatalog = httpNamedClimbCatalog();
+	const namedCatalog = withAthleteClimbs(httpNamedClimbCatalog(), terrain.athleteClimbs);
 	const matchNamed = MatchNamedClimbs({
 		readTrack,
 		catalog: namedCatalog,
@@ -488,11 +496,13 @@ async function compose() {
 	const getClimbs = bindings.analysisTerrainQueries.getClimbs({
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
 		tracks: climbTrackRepository
 	});
 	const getClimb = bindings.analysisTerrainQueries.getClimb({
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
 		tracks: climbTrackRepository
 	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
@@ -503,7 +513,8 @@ async function compose() {
 	});
 	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
 		climbs: terrain.climbs,
-		namedAttempts: terrain.namedAttempts
+		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
@@ -640,6 +651,19 @@ async function compose() {
 			)
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
+	// A name of the athlete's own reaches every ride through the named job, rerun for all tracks.
+	const requeueNamed = () => analysisQueue.requeueAll(['named']);
+	const nameClimb = NameClimb({
+		climbs: terrain.climbs,
+		athleteClimbs: terrain.athleteClimbs,
+		clock: container.clock,
+		requeueNamed
+	});
+	const removeClimbName = RemoveClimbName({
+		climbs: terrain.climbs,
+		athleteClimbs: terrain.athleteClimbs,
+		requeueNamed
+	});
 	/** Report a rejected background step instead of leaving an unhandled rejection. */
 	const reportFailure = (prefix: string) => (error: unknown) =>
 		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
@@ -837,6 +861,10 @@ async function compose() {
 		readSegmentHistory,
 		getNamedClimbs,
 		getNamedClimb,
+		/** Name a detected climb's group (or rename it); every ride is matched again. */
+		nameClimb,
+		/** Forget the athlete's name for a climb's group. */
+		removeClimbName,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmapLines,

@@ -50,12 +50,17 @@
 				<li>
 					<a href={resolve('/named-climbs/[id]', { id: climb.id })}>
 						<strong>{climb.name}</strong>
-						{#if climb.variant}<span>{climb.variant}</span>{/if}
+						{#if climb.own}<span>Named by you</span>{:else if climb.variant}<span
+								>{climb.variant}</span
+							>{/if}
 					</a>
 					<dl>
 						<div><dt>Ridden</dt><dd>{climb.timesRidden}</dd></div>
 						<div><dt>Best</dt><dd>{clock(climb.bestTimeMs)}</dd></div>
-						<div><dt>Published distance</dt><dd>{(climb.lengthM / 1000).toFixed(1)} km</dd></div>
+						<div>
+							<dt>{climb.own ? 'Distance' : 'Published distance'}</dt>
+							<dd>{(climb.lengthM / 1000).toFixed(1)} km</dd>
+						</div>
 					</dl>
 					{#if climb.timesRidden === 0}<p role="status">Not ridden yet</p>{/if}
 				</li>

@@ -46,11 +46,14 @@ export type {
 	ClimbAttemptDto,
 	ClimbDetailDto,
 	ClimbListFilter,
+	ClimbNameSource,
 	ClimbMapPointsDto,
 	ClimbSort,
 	ClimbSortKey,
 	ClimbSummaryDto
 } from './queries/climbs';
+/** Longest name the athlete may give a climb; the form uses it as its limit. */
+export { ATHLETE_CLIMB_NAME_MAX } from '../domain/terrain/athleteClimbs';
 export type {
 	NamedClimbAttemptDto,
 	NamedClimbDetailDto,

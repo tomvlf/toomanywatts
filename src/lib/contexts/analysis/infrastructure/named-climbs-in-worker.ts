@@ -40,7 +40,8 @@ export function namedClimbsInWorker(deps: {
 			if (!sent.ok) return sent;
 			for (const id of remove) held.delete(id);
 		}
-		const missing = catalog.filter((entry) => !held.has(entry.id));
+		// A changed entry under a held ID (an athlete-named climb named again) is sent again.
+		const missing = catalog.filter((entry) => held.get(entry.id) !== entry);
 		for (let from = 0; from < missing.length; from += NAMED_SYNC_CHUNK) {
 			const chunk = missing.slice(from, from + NAMED_SYNC_CHUNK);
 			const sent = worker.send({

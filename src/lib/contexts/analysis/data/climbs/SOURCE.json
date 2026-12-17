@@ -62,6 +62,13 @@
 				"source": "https://api.openstreetmap.org/api/0.6/map?bbox=5.697,50.478,5.715,50.497",
 				"verification": "https://en.wikipedia.org/wiki/C%C3%B4te_de_La_Redoute",
 				"ways": [104650125, 413169698, 100599282, 100599280, 413169696]
+			},
+			{
+				"id": "osm:berendries",
+				"source": "https://www.openstreetmap.org/way/483990434 (Overpass: ways named Berendries in Brakel, fetched 2026-12-17)",
+				"verification": "https://en.wikipedia.org/wiki/Berendries",
+				"ways": [483990434, 484162034, 484162033, 86503674, 86503755],
+				"scope": "Main carriageway only; the parallel destination-only loop (ways 118603084, 484044781) is excluded. Foot at the bend where the road starts to rise (node 50.8339901,3.77058 on way 483990434), top at 50.8313964,3.7831448 on way 86503755 before the road levels off. maxGrade is the way's OSM incline=14% tag."
 			}
 		],
 		"tests": "fixtures/be-roads.json retains the full public OSM road positions, independently of the sampled shipped checkpoints. No contributor identity metadata or private athlete tracks are included."

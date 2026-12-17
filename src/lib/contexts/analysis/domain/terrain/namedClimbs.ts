@@ -3,7 +3,7 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
 import { haversineMetres, pointToSegmentMetres } from './geo';
-import { segmentSpans, type SegmentSpan } from './segments';
+import type { SegmentSpan } from './segments';
 
 /**
  * A named climb's geometry as matching needs it: ordered checkpoints from the foot
@@ -24,18 +24,31 @@ export type NamedClimbMatchOptions = Readonly<{
 	maxLengthRatio: number;
 	/** Share of the intermediate checkpoints that may be missed; foot and top never may. */
 	maxMissedShare: number;
+	/**
+	 * A ride may join the climb at a checkpoint at most this share of the climb (and at
+	 * most `maxJoinM`) above the foot, as from a side street in the foot's village.
+	 */
+	maxJoinShare: number;
+	maxJoinM: number;
 }>;
 
 /**
- * Defaults, to be calibrated on real rides (plan step 2.3). 50 m tolerates GPS drift
- * and checkpoints traced on the road's centre line; the length bounds match the segment
- * completion tolerance (1.25) and allow a trace a fifth shorter than the published length.
+ * Defaults, calibrated on real rides (plan step 2.3, `namedClimbs.archive.test.ts`).
+ * The late join (10%, at most 1 km) and bridging a GPS gap no wider than the radius
+ * were chosen by the athlete after the calibration found real ascents that missed the
+ * catalog foot by about 560 m (of 8.3 and 12.1 km) or lost the fix for 20 s mid-climb.
+ * 50 m tolerates GPS drift and checkpoints traced on the road's centre line: 40-60 m
+ * found the same ascents, 30 m missed tops logged 50 m off, 75 m let a partial ascent
+ * in. The length bounds match the segment completion tolerance (1.25) and allow a trace
+ * a fifth shorter than the published length; real ascents fell between 0.92 and 1.04.
  */
 export const NAMED_CLIMB_MATCH: NamedClimbMatchOptions = Object.freeze({
 	radiusM: 50,
 	minLengthRatio: 0.8,
 	maxLengthRatio: 1.25,
-	maxMissedShare: 0.1
+	maxMissedShare: 0.1,
+	maxJoinShare: 0.1,
+	maxJoinM: 1000
 });
 
 /** One ride's pass over a named climb, foot to top, in the climb's own direction. */
@@ -50,6 +63,11 @@ export type NamedClimbAttempt = Readonly<{
 	riseM: number | null;
 	/** Share of the checkpoints the ride passed, foot and top included. */
 	coverage: number;
+	/**
+	 * How far above the foot the ride joined, in metres of the published length: 0 for
+	 * a full ascent from the foot. A late join's time is not comparable with a full one.
+	 */
+	joinedM: number;
 }>;
 
 /** A catalog entry sent to the worker; it never leaves the browser. */
@@ -215,21 +233,31 @@ function matchInSpan(
 	const reach = options.radiusM;
 	const last = checkpoints.length - 1;
 	const allowedMisses = Math.floor(options.maxMissedShare * Math.max(0, last - 1));
-	// A checkpoint is passed up to `reach` before or after it at either end.
-	const longest = options.maxLengthRatio * lengthM + 2 * reach;
-	const shortest = Math.max(0, options.minLengthRatio * lengthM - 2 * reach);
+	// Checkpoint positions along the climb, scaled to the published length.
+	const cpAlong = new Float64Array(checkpoints.length);
+	for (let k = 1; k <= last; k++)
+		cpAlong[k] = cpAlong[k - 1] + haversineMetres(checkpoints[k - 1], checkpoints[k]);
+	const scale = cpAlong[last] > 0 ? lengthM / cpAlong[last] : 0;
+	const joinLimit = Math.min(options.maxJoinShare * lengthM, options.maxJoinM);
 	const at = (index: number) => along[index - span.start];
 	const hitsOf = checkpoints.map((checkpoint) => legs.within(checkpoint));
 	const attempts: NamedClimbAttempt[] = [];
-	const feet = visits(hitsOf[0]);
-	const finalApproaches = visits(hitsOf[0], true);
-	const matchFrom = (foot: (typeof feet)[number]) => {
-		const limit = at(nearerFix(points, foot.leg, checkpoints[0])) + longest;
+	type Visit = ReturnType<typeof visits>[number];
+	/** Where an attempt may start: a visit of checkpoint `k` (0 = the foot). */
+	type Start = { k: number; visit: Visit; visits: Visit[]; retry: Visit | undefined };
+	const matchFrom = (start: Start) => {
+		const { k: first, visit: foot, visits: sameCheckpoint } = start;
+		const joinedM = cpAlong[first] * scale;
+		const remaining = lengthM - joinedM;
+		// A checkpoint is passed up to `reach` before or after it at either end.
+		const longest = options.maxLengthRatio * remaining + 2 * reach;
+		const shortest = Math.max(0, options.minLengthRatio * remaining - 2 * reach);
+		const limit = at(nearerFix(points, foot.leg, checkpoints[first])) + longest;
 		let cursor = foot.leg;
 		let firstPassed = Infinity;
 		let missed = 0;
 		let passed = 1;
-		for (let k = 1; k < last && missed <= allowedMisses; k++) {
+		for (let k = first + 1; k < last && missed <= allowedMisses; k++) {
 			const next = hitsOf[k].find(({ leg }) => leg >= cursor);
 			if (next && at(next.leg - 1) <= limit) {
 				cursor = next.leg;
@@ -242,12 +270,12 @@ function matchInSpan(
 			({ leg }) => at(leg - 1) <= limit
 		);
 		if (!top) return null;
-		// A rider who rolled back below the foot and set off again starts at the last foot pass.
-		const restart = feet.filter(
+		// A rider who rolled back below the start and set off again starts at the last pass.
+		const restart = sameCheckpoint.filter(
 			({ leg }) => leg > foot.leg && leg < Math.min(firstPassed, top.leg)
 		);
-		const start = restart.length ? restart[restart.length - 1] : foot;
-		const startIdx = nearerFix(points, start.leg, checkpoints[0]);
+		const begin = restart.length ? restart[restart.length - 1] : foot;
+		const startIdx = nearerFix(points, begin.leg, checkpoints[first]);
 		const endIdx = nearerFix(points, top.leg, checkpoints[last]);
 		const distanceM = at(endIdx) - at(startIdx);
 		if (endIdx <= startIdx || distanceM < shortest || distanceM > longest) return null;
@@ -263,37 +291,92 @@ function matchInSpan(
 					from != null && to != null && Number.isFinite(from) && Number.isFinite(to)
 						? to - from
 						: null,
-				coverage: (passed + 1) / checkpoints.length
+				coverage: (passed + 1) / checkpoints.length,
+				joinedM
 			},
 			resumeAfter: top.lastLeg
 		};
 	};
-	let resumeAfter = -1;
-	for (const [index, foot] of feet.entries()) {
-		if (foot.leg <= resumeAfter) continue;
-		let found = matchFrom(foot);
-		// Preserve already valid attempts, including their closest-fix timing. Retry
-		// only a rejected start, under exactly the same order, span and length rules.
-		const finalApproach = finalApproaches[index];
-		if (!found && finalApproach.leg > foot.leg) found = matchFrom(finalApproach);
-		if (!found) continue;
-		attempts.push(found.attempt);
-		// A repeat of the climb starts after this attempt's top.
-		resumeAfter = found.resumeAfter;
-	}
+	// Start candidates: every visit of the foot, then of each checkpoint a late join may
+	// start from. Full ascents are found first, exactly as without late joins; a late join
+	// is tried only where no full ascent already covers the ride.
+	const startsAt = (k: number): Start[] => {
+		const closest = visits(hitsOf[k]);
+		const finalApproaches = visits(hitsOf[k], true);
+		return closest.map((visit, index) => ({
+			k,
+			visit,
+			visits: closest,
+			retry: finalApproaches[index]
+		}));
+	};
+	const covered: { from: number; to: number }[] = [];
+	const run = (starts: readonly Start[]) => {
+		let resumeAfter = -1;
+		for (const start of starts) {
+			if (start.visit.leg <= resumeAfter) continue;
+			if (covered.some(({ from, to }) => start.visit.leg >= from && start.visit.leg <= to))
+				continue;
+			let found = matchFrom(start);
+			// Preserve already valid attempts, including their closest-fix timing. Retry
+			// only a rejected start, under exactly the same order, span and length rules.
+			if (!found && start.retry && start.retry.leg > start.visit.leg)
+				found = matchFrom({ ...start, visit: start.retry });
+			if (!found) continue;
+			const { attempt } = found;
+			if (covered.some(({ from, to }) => attempt.startIdx <= to && attempt.endIdx >= from))
+				continue;
+			attempts.push(attempt);
+			// A repeat of the climb starts after this attempt's top.
+			resumeAfter = found.resumeAfter;
+			covered.push({ from: attempt.startIdx, to: found.resumeAfter });
+		}
+	};
+	run(startsAt(0));
+	const late: Start[] = [];
+	for (let k = 1; k < last && cpAlong[k] * scale <= joinLimit; k++) late.push(...startsAt(k));
+	run(late.sort((a, b) => a.visit.leg - b.visit.leg || a.k - b.k));
 	return attempts;
 }
 
 /**
- * Find every pass over the given named climbs in one point stream (nulls separate
- * uninterrupted spans). A pass starts at the closest approach to the foot, passes the
- * intermediate checkpoints in order (missing at most `maxMissedShare` of them) and ends
- * at the closest approach to the top, all inside one span and within the length bounds.
- * If the closest foot pass cannot complete an ascent, retry the final local approach
- * inside that same foot visit, excluding a preceding warm-up without relaxing bounds.
- * Order makes it directional: a descent meets the checkpoints top first and never
- * matches. Each repeat of a climb is its own attempt. Matching is geometric, so a track
- * without altitude still matches, with `riseM` null; time stays with the caller's fixes.
+ * The fix indexes of each stretch matching may treat as one: runs of fixes, joined
+ * across a GPS gap when the rider reappears within `maxJumpM` of where the fix was
+ * lost, so a short dropout mid-climb does not void the ascent. A wider jump splits.
+ */
+function bridgedRuns(points: readonly (TerrainPoint | null)[], maxJumpM: number): number[][] {
+	const runs: number[][] = [];
+	let run: number[] = [];
+	let gap = false;
+	points.forEach((point, index) => {
+		if (!point) {
+			gap = run.length > 0;
+			return;
+		}
+		if (gap && haversineMetres(points[run[run.length - 1]] as TerrainPoint, point) > maxJumpM) {
+			if (run.length > 1) runs.push(run);
+			run = [];
+		}
+		gap = false;
+		run.push(index);
+	});
+	if (run.length > 1) runs.push(run);
+	return runs;
+}
+
+/**
+ * Find every pass over the given named climbs in one point stream. A pass starts at the
+ * closest approach to the foot (or, for a late join, to a checkpoint within the first
+ * `maxJoinShare` of the climb, recorded in `joinedM`), passes the intermediate
+ * checkpoints in order (missing at most `maxMissedShare` of them) and ends at the
+ * closest approach to the top, within the length bounds of the part ridden. Nulls are
+ * GPS gaps: one is bridged when the rider reappears within the radius, any wider jump
+ * splits the stream. If the closest start pass cannot complete an ascent, retry the
+ * final local approach inside that same visit, excluding a preceding warm-up without
+ * relaxing bounds. Order makes it directional: a descent meets the checkpoints top
+ * first and never matches. Each repeat of a climb is its own attempt. Matching is
+ * geometric, so a track without altitude still matches, with `riseM` null; time stays
+ * with the caller's fixes.
  */
 export function matchNamedClimbs(
 	points: readonly (TerrainPoint | null)[],
@@ -306,17 +389,18 @@ export function matchNamedClimbs(
 		.map((climb) => ({ climb, box: boxOf(climb.checkpoints) }));
 	if (!candidates.length) return [];
 	const attempts: NamedClimbAttempt[] = [];
-	for (const span of segmentSpans(points)) {
-		const fixes = points.slice(span.start, span.end + 1) as TerrainPoint[];
-		const spanBox = boxOf(fixes);
-		const near = candidates.filter(({ box }) => boxesNear(box, spanBox, options.radiusM));
+	for (const run of bridgedRuns(points, options.radiusM)) {
+		const fixes = run.map((index) => points[index] as TerrainPoint);
+		const span: SegmentSpan = { start: 0, end: fixes.length - 1 };
+		const near = candidates.filter(({ box }) => boxesNear(box, boxOf(fixes), options.radiusM));
 		if (!near.length) continue;
 		const along = new Float64Array(fixes.length);
 		for (let i = 1; i < fixes.length; i++)
 			along[i] = along[i - 1] + haversineMetres(fixes[i - 1], fixes[i]);
-		const legs = indexSpanLegs(points, span, options.radiusM);
+		const legs = indexSpanLegs(fixes, span, options.radiusM);
 		for (const { climb } of near)
-			attempts.push(...matchInSpan(points, span, along, legs, climb, options));
+			for (const attempt of matchInSpan(fixes, span, along, legs, climb, options))
+				attempts.push({ ...attempt, startIdx: run[attempt.startIdx], endIdx: run[attempt.endIdx] });
 	}
 	return attempts.sort(
 		(a, b) => a.startIdx - b.startIdx || (a.namedClimbId < b.namedClimbId ? -1 : 1)

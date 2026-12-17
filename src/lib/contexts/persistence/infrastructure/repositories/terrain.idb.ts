@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok } from '$lib/shared-kernel/types';
 import type {
+	AthleteClimbRepository,
+	AthleteNamedClimb,
 	ClimbRepository,
 	NamedClimbAttemptRepository,
 	SegmentRepository,
@@ -118,6 +120,33 @@ export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Replacing the named-climb attempts', error);
+			}
+		}
+	};
+}
+
+/** Climbs the athlete named on this device, one row per named climb group. */
+export function athleteClimbRepository(): AthleteClimbRepository {
+	return {
+		list: () =>
+			withTrainingDB((db) => db.getAll('analysis.athleteClimbs') as Promise<AthleteNamedClimb[]>),
+		get: (id) => withTrainingDB((db) => db.get('analysis.athleteClimbs', id)),
+		async save(climb) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB((db) => db.put('analysis.athleteClimbs', { ...climb }))
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Saving the climb name', error);
+			}
+		},
+		async remove(id) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.delete('analysis.athleteClimbs', id)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Removing the climb name', error);
 			}
 		}
 	};
