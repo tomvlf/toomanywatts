@@ -18,4 +18,6 @@ export type StoredNamedClimbAttempt = Readonly<{
 	riseM: number | null;
 	elapsedMs: number | null;
 	coverage: number;
+	/** Metres above the foot where the ride joined; 0 or absent (older rows) from the foot. */
+	joinedM?: number;
 }>;

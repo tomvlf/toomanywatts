@@ -68,7 +68,8 @@ export function MatchNamedClimbs(deps: {
 					distanceM: attempt.distanceM,
 					riseM: attempt.riseM,
 					elapsedMs,
-					coverage: attempt.coverage
+					coverage: attempt.coverage,
+					joinedM: attempt.joinedM
 				}
 			];
 		});

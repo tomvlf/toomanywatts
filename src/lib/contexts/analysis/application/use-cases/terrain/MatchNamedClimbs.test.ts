@@ -51,7 +51,8 @@ describe('MatchNamedClimbs', () => {
 						endIdx: points.length - 1,
 						distanceM: 111,
 						riseM: 10,
-						coverage: 1
+						coverage: 1,
+						joinedM: 0
 					}
 				]
 			})

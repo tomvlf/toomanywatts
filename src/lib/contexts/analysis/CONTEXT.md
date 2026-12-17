@@ -177,6 +177,15 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   name. Only named jobs requeue; matching tolerances and other analysis are unchanged.
   The catalog build ships `NOTICE.txt` and `SOURCE.json` beside the compressed packs,
   so static-only deployments retain data attribution and derivation details.
+- Named-analysis release 7 adds Berendries (`osm:berendries`, 946 m main carriageway,
+  OSM ways in `SOURCE.json`), which the athlete-export calibration required. The
+  calibration (`namedClimbs.archive.test.ts`, opt-in through `TMW_STRAVA_ARCHIVE`, never
+  committed data) keeps radius 50 m, length 0.8-1.25 and the 10% dense-path miss share.
+  At the athlete's choice, a GPS gap is bridged when the rider reappears within the
+  radius (a wider jump still splits), and a ride may join at a checkpoint within the
+  first 10% of a climb (at most 1 km). A late join is stored with `joinedM`, counts as
+  ridden, and never as the best time; full ascents are matched first, unchanged. The
+  measured evidence is in the plan's decision log. Only named jobs requeue.
 - The `/activities` page lists every saved recording and shows it as a week, month or
   year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
   groups days by the device's local calendar, unlike the UTC days of the PMC. Days are

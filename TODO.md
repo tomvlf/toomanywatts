@@ -54,7 +54,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | NC 2.1     | Catalog schema and build script                        | –                    | done   |
 | NC 2.2a    | CycleTrip import                                       | NC 2.1               | done   |
 | NC 2.2b    | Belgian hellingen and Ventoux from Sault               | NC 2.1               | done   |
-| NC 2.3     | Calibration on real rides                              | owner: Strava export | open   |
+| NC 2.3     | Calibration on real rides                              | owner: Strava export | done   |
 | NC 3.1–3.4 | Attempt store, catalog gateway, worker matching, queue | NC 2.x               | done   |
 | NC 4.1–4.3 | Projections, UI, docs                                  | NC 3.x               | done   |
 | NC 5.1     | Offline packs                                          | –                    | done   |
