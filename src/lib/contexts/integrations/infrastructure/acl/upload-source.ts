@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID } from '$lib/shared-kernel/types';
+import { sportId } from '$lib/shared-kernel/sports';
+import type {
+	RecordingRepository,
+	RecordingSamplesReader
+} from '$lib/contexts/analysis/domain/ports';
+import type { TrackRepository } from '$lib/contexts/outdoor/domain/ports';
+import type { UploadPosition } from '../../domain/upload';
+import type { UploadSourceReader } from '../../domain/ports';
+
+/**
+ * Gather one activity for upload from the stores that own it: the recording row and its
+ * samples from Analysis, the GPS points from Outdoor's track. Nothing is written. A
+ * recording whose track is gone uploads without positions rather than failing.
+ */
+export const uploadSourceReader = (deps: {
+	recordings: Pick<RecordingRepository, 'get'>;
+	samples: RecordingSamplesReader;
+	tracks: Pick<TrackRepository, 'get'>;
+}): UploadSourceReader => ({
+	async get(activityId: ID) {
+		try {
+			const recording = await deps.recordings.get(activityId);
+			if (!recording) return ok(null);
+			if (recording.recordedAt == null)
+				return err('This activity has no start time, so it cannot be uploaded.');
+			const samples = await deps.samples.get(activityId);
+			if (!samples.ok) return samples;
+			const track = recording.trackId ? await deps.tracks.get(recording.trackId) : undefined;
+			const positions: UploadPosition[] = [];
+			for (const segment of track?.segments ?? [])
+				for (const point of segment.points)
+					positions.push({
+						at: point.at,
+						lat: point.lat,
+						lng: point.lng,
+						elevation: point.elevation ?? null
+					});
+			return ok({
+				id: activityId,
+				sport: sportId(recording.sport),
+				startedAt: recording.recordedAt,
+				simulated: recording.simulated === true,
+				samples: (samples.value ?? []).map((sample) => ({
+					at: sample.at,
+					power: sample.power,
+					hr: sample.hr,
+					cadence: sample.cadence,
+					speedMps: sample.speedMps
+				})),
+				positions
+			});
+		} catch (cause) {
+			return err(`Cannot read the activity for upload: ${String(cause)}`);
+		}
+	}
+});

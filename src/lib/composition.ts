@@ -123,6 +123,7 @@ import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import { importedActivityStore } from './contexts/persistence/infrastructure/repositories/imported-activity.idb';
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
+import type { IntegrationsApp } from './contexts/integrations/module';
 import { err, ok, type ID } from './shared-kernel/types';
 /** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
@@ -524,7 +525,10 @@ async function compose() {
 	});
 	// The page only reads: the newest cached index, never the tracks. The refresh below
 	// keeps it current in the background after imports and saved rides.
-	const showHeatmapLines = ShowHeatmapLines({ cache: terrain.heatmapLines, build: buildHeatmapLines });
+	const showHeatmapLines = ShowHeatmapLines({
+		cache: terrain.heatmapLines,
+		build: buildHeatmapLines
+	});
 	const rebuildHeatmapLines = RebuildHeatmapLines({
 		cache: terrain.heatmapLines,
 		build: buildHeatmapLines
@@ -566,7 +570,8 @@ async function compose() {
 		heatmapRefresh = refreshHeatmapCaches()
 			.then((refreshed) => {
 				if (!refreshed.ok) backgroundFailure(`Cannot prepare the heatmap: ${refreshed.error}`);
-				else if (refreshed.value.built) bus.emit('HeatmapRefreshed', { built: refreshed.value.built });
+				else if (refreshed.value.built)
+					bus.emit('HeatmapRefreshed', { built: refreshed.value.built });
 			})
 			.catch((error: unknown) =>
 				backgroundFailure(
@@ -926,6 +931,37 @@ export const application = loadOnce(compose);
 export const devices = loadOnce<DevicesApp>(() =>
 	import('./contexts/devices/module').then((mod) =>
 		mod.devices({ bus, store: recordStore('devices.saved') })
+	)
+);
+/** Set by the ride lifecycle, so integrations never send anything while a ride runs. */
+let rideInProgress = false;
+bus.on('RideStarted', () => (rideInProgress = true));
+bus.on('RideEnded', () => (rideInProgress = false));
+/** Intervals.icu: loaded only by the pages that offer it, so no other page pulls in its code. */
+export const integrations = loadOnce<IntegrationsApp>(() =>
+	Promise.all([
+		import('./contexts/integrations/module'),
+		import('./contexts/integrations/infrastructure/gateways/intervals.http'),
+		import('./contexts/integrations/infrastructure/repositories/connection.local'),
+		import('./contexts/integrations/infrastructure/acl/upload-source'),
+		import('./contexts/integrations/infrastructure/acl/fit-encoder'),
+		import('./contexts/persistence/infrastructure/repositories/training'),
+		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb')
+	]).then(([mod, http, local, source, fit, training, jobs]) =>
+		mod.integrations({
+			gateway: http.intervalsGateway(),
+			store: local.localConnectionStore(),
+			ledger: local.localUploadLedger(),
+			sources: source.uploadSourceReader({
+				recordings: training.recordingRepository(),
+				samples: jobs.recordingSamplesReader(),
+				tracks: trackRepository(recordStore('outdoor.tracks'))
+			}),
+			encoder: fit.workerFitEncoder(),
+			bus,
+			clock: { now: Date.now },
+			riding: () => rideInProgress
+		})
 	)
 );
 /** Route pages and GPS sessions share one outdoor app and the cockpit's location gateway. */

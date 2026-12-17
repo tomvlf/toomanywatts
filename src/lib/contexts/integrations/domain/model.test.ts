@@ -20,3 +20,18 @@ describe('Intervals.icu identity', () => {
 		expect(localActivityId(undefined)).toBeNull();
 	});
 });
+
+describe('API keys', () => {
+	it('trims a pasted key and keeps a hint of its end', async () => {
+		const { parseApiKey, keyHint } = await import('./model');
+		expect(parseApiKey('  abc123xyz \n')).toEqual({ ok: true, value: 'abc123xyz' });
+		expect(keyHint('abc123xyz')).toBe('3xyz');
+	});
+
+	it('refuses empty, spaced or oversized keys before anything is sent', async () => {
+		const { parseApiKey } = await import('./model');
+		expect(parseApiKey('   ').ok).toBe(false);
+		expect(parseApiKey('two words').ok).toBe(false);
+		expect(parseApiKey('x'.repeat(201)).ok).toBe(false);
+	});
+});

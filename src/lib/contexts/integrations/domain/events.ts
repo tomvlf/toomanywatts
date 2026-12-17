@@ -5,6 +5,8 @@ declare module '$lib/shared-kernel/events' {
 		IntervalsConnected: { athleteId: string };
 		/** The key and connection settings left this browser. Imported history stays. */
 		IntervalsDisconnected: Record<string, never>;
+		/** Intervals.icu holds this local activity now (new, or a file it already had). */
+		IntervalsActivityUploaded: { activityId: string; remoteId: string | null };
 	}
 }
 export {};

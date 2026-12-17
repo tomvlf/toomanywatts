@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { toFitActivity, uploadName, type UploadSource } from './upload';
+
+const sample = (at: number, power: number | null = 200) => ({
+	at,
+	power,
+	hr: 140,
+	cadence: null,
+	speedMps: 8
+});
+const source = (overrides: Partial<UploadSource> = {}): UploadSource => ({
+	id: 'a1',
+	sport: 'ride',
+	startedAt: 1_000,
+	simulated: false,
+	samples: [sample(1_000), sample(2_000, null), sample(3_000), sample(9_000)],
+	positions: [],
+	...overrides
+});
+
+describe('toFitActivity', () => {
+	it('keeps every reading and leaves missing ones null', () => {
+		const result = toFitActivity(source());
+		expect(result.ok && result.value.samples[1]).toEqual({
+			at: 2_000,
+			power: null,
+			hr: 140,
+			cadence: null,
+			speed: 8,
+			lat: null,
+			lng: null,
+			alt: null
+		});
+		expect(result.ok && result.value).toMatchObject({ sport: 'ride', startedAt: 1_000, laps: [] });
+	});
+
+	it('takes the latest GPS point at most two seconds old, never a future or stale one', () => {
+		const result = toFitActivity(
+			source({
+				positions: [
+					{ at: 2_500, lat: 51.1, lng: 4.1, elevation: null },
+					{ at: 900, lat: 51, lng: 4, elevation: 12 }
+				]
+			})
+		);
+		if (!result.ok) throw Error(result.error);
+		expect(result.value.samples.map(({ lat, alt }) => [lat, alt])).toEqual([
+			[51, 12],
+			[51, 12],
+			[51.1, null],
+			[null, null]
+		]);
+	});
+
+	it('refuses simulated rides, other sports and empty activities', () => {
+		expect(toFitActivity(source({ simulated: true }))).toEqual({
+			ok: false,
+			error: 'Simulated rides are not uploaded.'
+		});
+		expect(toFitActivity(source({ sport: 'swim' })).ok).toBe(false);
+		expect(toFitActivity(source({ samples: [] })).ok).toBe(false);
+	});
+
+	it('names rides and runs', () => {
+		expect(uploadName('ride')).toBe('Too Many Watts ride');
+		expect(uploadName('run')).toBe('Too Many Watts run');
+	});
+});

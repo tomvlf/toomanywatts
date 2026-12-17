@@ -17,10 +17,14 @@ test('Settings reloads offline with every section and reports the app as offline
 	await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 	await expect(
 		page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link')
-	).toHaveCount(8);
+	).toHaveCount(9);
 	await expect(page.getByRole('region', { name: 'Danger zone', exact: true })).toBeVisible();
 	await expect(app).toContainText(/Works offline\s*Ready/);
 	// Local controls still answer offline; nothing here waits on a server.
 	await expect(page.getByLabel('Show OpenStreetMap tiles under maps')).toBeEnabled();
+	// Intervals.icu needs the network, and says so instead of failing on click.
+	const intervals = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	await expect(intervals).toContainText('Connecting needs a connection.');
+	await expect(intervals.getByRole('button', { name: 'Test and connect' })).toBeDisabled();
 	await context.setOffline(false);
 });
