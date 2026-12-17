@@ -16,6 +16,7 @@ import type {
 	WellnessRepository
 } from '../../analysis/domain/ports';
 import type {
+	AthleteNamedClimb,
 	StoredClimb,
 	StoredNamedClimbAttempt,
 	StoredSegment
@@ -74,6 +75,7 @@ export interface Schema extends DBSchema {
 	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
 		indexes: { trackId: string; namedClimbId: string };
 	};
+	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob>;
 	'analysis.samples': Row<RecordingSamples>;

@@ -11,7 +11,8 @@ export type StoredNamedClimbAttempt = Readonly<{
 	aliases: readonly string[];
 	variant: string | null;
 	country: string;
-	licence: NamedClimbLicense;
+	/** Null for an athlete-named climb, which carries no third-party licence. */
+	licence: NamedClimbLicense | null;
 	startIdx: number;
 	endIdx: number;
 	distanceM: number;

@@ -140,4 +140,20 @@ describe('named-climb projections', () => {
 			0, 200
 		]);
 	});
+
+	it('marks a climb the athlete named, so its length is not called published', async () => {
+		const query = getNamedClimbs({
+			catalog: memoryNamedClimbCatalog([
+				entry,
+				{ ...entry, id: 'athlete:g', name: 'Kerkhofstraat', source: 'athlete', licence: null }
+			]),
+			attempts: memoryNamedClimbAttemptRepository(),
+			tracks: memoryTrackRepository([])
+		});
+		const result = await query();
+		expect(result.ok && result.value.map(({ name, own }) => ({ name, own }))).toEqual([
+			{ name: 'Kerkhofstraat', own: true },
+			{ name: 'Test climb', own: false }
+		]);
+	});
 });

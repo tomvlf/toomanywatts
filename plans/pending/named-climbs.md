@@ -340,14 +340,15 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 | GPS gaps (2.3) | Bridged when the rider reappears within *r* (50 m); a wider jump still ends the attempt | The owner's choice (2026-12-17). Real misses: Grafheuvel (20 s gap mid-climb) and the Kapelmuur (66 s gap, back 13 m further, just before the top) |
 | Late join (2.3) | A ride may start at a checkpoint within the first 10% of the climb, at most 1 km; stored as `joinedM`, counted as ridden, never as best time | The owner's choice (2026-12-17). An independent coverage check found Col de la Chaîne and Col de Suzette from Beaumes-de-Venise ridden 93-95% but joined about 600 m above the catalog foot. Full ascents are matched first, exactly as before; a late join only fills a pass no full ascent covers. Joins at 18-27% (Madeleine from Bédoin, Oude Kwaremont, Galgenberg) stay partials |
 | Berendries (2.3) | Added as `osm:berendries` (946 m, OSM ways in SOURCE.json) | Required by 2.3 but missing from 2.2b. The export has 3 ascents and 1 descent; the descent does not match |
+| Athlete-named path (6.1) | The ascent the athlete names it from, resampled every 25 m; length = that ascent's ridden length | Auditable ("the ride you named it from"), available at once without comparing ascents; the 0.8–1.25 length bounds and 10% miss share absorb other rides' different trims. Renaming keeps the path |
+| Athlete names in matching (6.1) | Merged into the catalog port as `source: 'athlete'`, `licence: null`; requeue only named jobs | One job and one store of attempts for both; a catalog release and a name change rerun nothing else |
+| Name precedence (6.1) | Catalog pass > athlete group name > athlete pass > "Climb N"; no naming form when a catalog name applies | The athlete names hills no catalog knows; a catalog name is never overridden silently |
 
 ## Not yet specified
 
 - Phase 2: the seed list and its validation (Q2); the GPX files for step 2.3 come from the athlete.
 - Phase 4: whether the named-climb detail is its own route (`/climbs/named/[id]`) or a mode of
   `/climbs/[id]`. Assumed: its own route.
-- Phase 6: fog. Which ascent of a group becomes the path (the first, the median, or the longest
-  common one) is researched when Phase 6 starts.
 - Later, outside this plan: catalog authoring tooling (OSM-assisted), collections ("Flemish Ardennes
   12/40", "Ventoux 2/3 sides"), summit naming from OSM passes and peaks, AI chat DTOs.
 
@@ -368,7 +369,7 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 | 3 Background matching | not started |
 | 4 Read side and UI | not started |
 | 5 Offline delivery | not started (unblocked) |
-| 6 Athlete-named climbs | not started (approved) |
+| 6 Athlete-named climbs | 6.1 done 2026-12-17 |
 
 ## Decisions needed (first gate)
 

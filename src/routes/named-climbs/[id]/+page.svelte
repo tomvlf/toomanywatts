@@ -60,28 +60,37 @@
 		<p role="alert">This named climb is not in the local catalog.</p>
 	{:else}
 		<h1>{detail.value.catalog.name}</h1>
-		{#if detail.value.catalog.variant}<p>{detail.value.catalog.variant}</p>{/if}
+		{#if detail.value.catalog.own}
+			<p>Named by you. Its path is the ascent you named it from.</p>
+		{:else if detail.value.catalog.variant}<p>{detail.value.catalog.variant}</p>{/if}
 		<dl>
-			<div>
-				<dt>Published distance</dt>
-				<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
-			</div>
-			<div>
-				<dt>Published gain</dt>
-				<dd>
-					{detail.value.catalog.published?.gainM != null
-						? `${detail.value.catalog.published.gainM} m`
-						: '--'}
-				</dd>
-			</div>
-			<div>
-				<dt>Published average grade</dt>
-				<dd>
-					{detail.value.catalog.published?.avgGrade != null
-						? `${detail.value.catalog.published.avgGrade}%`
-						: '--'}
-				</dd>
-			</div>
+			{#if detail.value.catalog.own}
+				<div>
+					<dt>Distance</dt>
+					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+				</div>
+			{:else}
+				<div>
+					<dt>Published distance</dt>
+					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+				</div>
+				<div>
+					<dt>Published gain</dt>
+					<dd>
+						{detail.value.catalog.published?.gainM != null
+							? `${detail.value.catalog.published.gainM} m`
+							: '--'}
+					</dd>
+				</div>
+				<div>
+					<dt>Published average grade</dt>
+					<dd>
+						{detail.value.catalog.published?.avgGrade != null
+							? `${detail.value.catalog.published.avgGrade}%`
+							: '--'}
+					</dd>
+				</div>
+			{/if}
 			<div>
 				<dt>Times ridden</dt>
 				<dd>{detail.value.catalog.timesRidden}</dd>
@@ -103,6 +112,10 @@
 				{/if}
 			{/if}
 		</section>
-		<p class="attribution">Climb data © OpenStreetMap contributors (ODbL); CycleTrip, CC BY 4.0.</p>
+		{#if !detail.value.catalog.own}
+			<p class="attribution">
+				Climb data © OpenStreetMap contributors (ODbL); CycleTrip, CC BY 4.0.
+			</p>
+		{/if}
 	{/if}
 </div>

@@ -23,14 +23,21 @@ const climb: ClimbCatalogEntry = {
 describe('named-climb worker adapter', () => {
 	it('syncs catalog geometry and runs matching off the main thread', async () => {
 		const spawn = vi.fn(() => {
-			const geometry = new Map<string, { id: string; checkpoints: typeof climb.checkpoints; lengthM: number }>();
+			const geometry = new Map<
+				string,
+				{ id: string; checkpoints: typeof climb.checkpoints; lengthM: number }
+			>();
 			const worker: WorkerLike = {
 				onmessage: null,
 				onerror: null,
 				onmessageerror: null,
 				postMessage(message) {
 					const data = message as
-						| { kind: 'named-sync'; add: { id: string; checkpoints: typeof climb.checkpoints; lengthM: number }[]; remove: string[] }
+						| {
+								kind: 'named-sync';
+								add: { id: string; checkpoints: typeof climb.checkpoints; lengthM: number }[];
+								remove: string[];
+						  }
 						| { kind: 'match-named'; points: TerrainPoint[] };
 					if (data.kind === 'named-sync') {
 						for (const id of data.remove) geometry.delete(id);
@@ -61,5 +68,47 @@ describe('named-climb worker adapter', () => {
 		const result = await compute(points, [climb]);
 		expect(result.ok).toBe(true);
 		expect(spawn).toHaveBeenCalledOnce();
+	});
+
+	it('sends an entry again when it changed under the same ID, and nothing unchanged', async () => {
+		const posted: { kind: string; add?: { id: string }[] }[] = [];
+		const spawn = () => {
+			const worker: WorkerLike = {
+				onmessage: null,
+				onerror: null,
+				onmessageerror: null,
+				postMessage(message) {
+					const data = message as { kind: string; add?: { id: string }[] };
+					posted.push(data);
+					if (data.kind === 'match-named')
+						queueMicrotask(() =>
+							worker.onmessage?.(new MessageEvent('message', { data: { ok: true, value: [] } }))
+						);
+				},
+				terminate: vi.fn()
+			};
+			return worker;
+		};
+		const compute = namedClimbsInWorker({ spawn });
+		const synced = () =>
+			posted
+				.filter((message) => message.kind === 'named-sync')
+				.flatMap((message) => message.add ?? []);
+		await compute([], [climb]);
+		await compute([], [climb]);
+		expect(synced().map(({ id }) => id)).toEqual(['osm:test']);
+		await compute(
+			[],
+			[
+				{
+					...climb,
+					checkpoints: [
+						{ lat: 1, lng: 1 },
+						{ lat: 1.009, lng: 1 }
+					]
+				}
+			]
+		);
+		expect(synced().map(({ id }) => id)).toEqual(['osm:test', 'osm:test']);
 	});
 });

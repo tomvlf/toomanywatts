@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getClimb, getClimbAttempts, getClimbMapPoints, getClimbs, readClimbs } from './climbs';
 import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
-import { memoryClimbRepository, memorySegmentRepository } from '../../domain/ports';
+import {
+	memoryAthleteClimbRepository,
+	memoryClimbRepository,
+	memoryNamedClimbAttemptRepository,
+	memorySegmentRepository,
+	type AthleteNamedClimb,
+	type StoredNamedClimbAttempt
+} from '../../domain/ports';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
 import { MemoryRecordingRepository, memoryRecordingSamples } from '../../domain/memory';
@@ -271,4 +278,97 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	expect(attempt?.avgHrBpm).toBe(155);
 	expect(attempt?.vamMPerHour).toBe(1200);
 	expect(attempt && 'profile' in attempt).toBe(false);
+});
+
+describe('athlete-named climbs', () => {
+	const grouped = (id: string, trackId: string, groupId: string): StoredClimb => ({
+		...climb(id, trackId),
+		groupId
+	});
+	const rows = [
+		grouped('t1:0-50', 't1', 'g'),
+		grouped('t2:0-50', 't2', 'g'),
+		grouped('t3:0-50', 't3', 'other')
+	];
+	const own: AthleteNamedClimb = {
+		id: 'athlete:g',
+		name: 'Kerkhofstraat',
+		groupId: 'g',
+		sourceClimbId: 't1:0-50',
+		checkpoints: [],
+		lengthM: 500,
+		namedAt: 1
+	};
+	const attempt = (
+		trackId: string,
+		namedClimbId: string,
+		name: string
+	): StoredNamedClimbAttempt => ({
+		id: `${trackId}:${namedClimbId}:0-50`,
+		trackId,
+		namedClimbId,
+		name,
+		aliases: [],
+		variant: null,
+		country: '',
+		licence: null,
+		startIdx: 0,
+		endIdx: 50,
+		distanceM: 500,
+		riseM: null,
+		elapsedMs: null,
+		coverage: 1
+	});
+
+	it('shows the name on every climb of the group at once, and finds it by search', async () => {
+		const list = getClimbs({
+			climbs: memoryClimbRepository(rows),
+			athleteClimbs: memoryAthleteClimbRepository([own])
+		});
+		const all = await list({}, { key: 'name', direction: 'asc' });
+		if (!all.ok) throw new Error(all.error);
+		expect(
+			all.value.map(({ id, name, nameSource, named }) => ({ id, name, nameSource, named }))
+		).toEqual([
+			{ id: 't3:0-50', name: 'Climb 1', nameSource: 'auto', named: false },
+			{ id: 't1:0-50', name: 'Kerkhofstraat', nameSource: 'athlete', named: true },
+			{ id: 't2:0-50', name: 'Kerkhofstraat', nameSource: 'athlete', named: true }
+		]);
+		expect(all.value[0]).not.toHaveProperty('aliases');
+		const found = await list({ search: 'kerkhof' });
+		expect(found.ok && found.value.map(({ id }) => id).sort()).toEqual(['t1:0-50', 't2:0-50']);
+	});
+
+	it('lets a catalog pass win, and uses the current name of an athlete-named pass', async () => {
+		const detail = getClimb({
+			climbs: memoryClimbRepository(rows),
+			tracks: memoryTrackRepository([]),
+			namedAttempts: memoryNamedClimbAttemptRepository([
+				attempt('t1', 'osm:muur', 'Muur van Geraardsbergen'),
+				attempt('t3', 'athlete:g', 'Stale name')
+			]),
+			athleteClimbs: memoryAthleteClimbRepository([own])
+		});
+		expect(await detail('t1:0-50')).toMatchObject({
+			ok: true,
+			value: { name: 'Muur van Geraardsbergen', nameSource: 'catalog' }
+		});
+		expect(await detail('t3:0-50')).toMatchObject({
+			ok: true,
+			value: { name: 'Kerkhofstraat', nameSource: 'athlete' }
+		});
+	});
+
+	it('ignores a pass over a name the athlete removed', async () => {
+		const detail = getClimb({
+			climbs: memoryClimbRepository(rows),
+			tracks: memoryTrackRepository([]),
+			namedAttempts: memoryNamedClimbAttemptRepository([attempt('t3', 'athlete:g', 'Removed')]),
+			athleteClimbs: memoryAthleteClimbRepository([])
+		});
+		expect(await detail('t3:0-50')).toMatchObject({
+			ok: true,
+			value: { name: 'Climb 1', nameSource: 'auto' }
+		});
+	});
 });
