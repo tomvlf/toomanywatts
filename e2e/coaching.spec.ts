@@ -140,6 +140,26 @@ async function seedPlans(
 	);
 }
 
+/** Open one collapsed Coach section by its summary, leaving an open one as it is. */
+async function expand(page: Page, summary: string) {
+	const toggle = page.locator('summary').filter({ hasText: new RegExp(`^${summary}$`) });
+	if (!(await toggle.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)))
+		await toggle.click();
+}
+
+/** The saved plan, its audit and the replanning forms sit behind two collapsed sections. */
+async function showPlan(page: Page) {
+	await expect(page.getByRole('heading', { name: "Today's recommendation" })).toBeVisible();
+	await expand(page, 'Missed sessions and replanning');
+	await expand(page, 'Whole plan and audit');
+}
+
+/** Move the three-step plan form forward with the visible Next button. */
+async function nextStep(page: Page, step: 2 | 3) {
+	await page.getByRole('button', { name: 'Next' }).click();
+	await expect(page.getByText(new RegExp(`^Step ${step} of 3`))).toBeVisible();
+}
+
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
 test("shows today's guidance and adapts only an explicitly confirmed missed session", async ({
 	page
@@ -150,12 +170,12 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 	});
 
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 
 	await seedPlans(page);
 	await page.reload();
+	await showPlan(page);
 
-	await expect(page.getByRole('heading', { name: "Today's recommendation" })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'latest fondo' })).toBeVisible();
 	await expect(
 		page.getByText("Today's recommendation is the planned easy workout easy-30 (30 minutes).", {
@@ -191,9 +211,10 @@ test('reviews measured training load without confirming a missed session', async
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedPlans(page, true);
 	await page.reload();
+	await showPlan(page);
 
 	await expect(page.getByText('Ride · hard session, planned')).toBeVisible();
 	const review = page.getByRole('region', { name: 'Review training load' });
@@ -208,6 +229,7 @@ test('reviews measured training load without confirming a missed session', async
 
 	await page.clock.setFixedTime(new Date('2026-12-12T12:01:00Z'));
 	await page.reload();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
 	await review.getByRole('button', { name: 'Review training load' }).click();
 	await expect(review.getByRole('status')).toContainText('Review saved. No plan changes.');
@@ -220,9 +242,10 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.clock.setFixedTime(new Date('2026-12-12T07:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
+	await showPlan(page);
 
 	await expect(page.getByText('Ride · hard session, planned')).toBeVisible();
 	const wellness = page.getByRole('region', { name: 'How do you feel today?' });
@@ -250,6 +273,7 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	await expect(coverage.getByText('Statement saved. Coach rechecked your plan.')).toBeVisible();
 
 	await page.reload();
+	await showPlan(page);
 	await expect(
 		page
 			.getByRole('group', { name: 'How sore are your muscles?' })
@@ -272,14 +296,20 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByLabel('Goal name').fill('Winter fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
+	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('45');
+	await nextStep(page, 3);
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	await expect(page.getByText(/Recent training volume is unknown/)).toBeVisible();
+	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Wednesday', { exact: true }).fill('45');
+	await nextStep(page, 3);
 	await expect(
 		page.getByText(/90 minutes available per week.*fits the time you entered/)
 	).toBeVisible();
+	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Wednesday', { exact: true }).clear();
+	await nextStep(page, 3);
 	await expect(page.getByText(/45 minutes available per week.*45 minutes higher/)).toBeVisible();
 	// Before the calibrated library ever loaded, only built-ins exist and none fits 45 minutes.
 	await page.route('**/workouts/index.json.gz', (route) => route.abort());
@@ -290,12 +320,13 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
 	await expect(
-		page.getByRole('region', { name: 'No saved plan yet' }).getByRole('alert')
+		page.getByRole('region', { name: 'Create your plan in three steps' }).getByRole('alert')
 	).toContainText('No complete easy workout fits');
 
 	// Online again: the library supplies a calibrated easy ride that fits the same 45 minutes.
 	await page.unroute('**/workouts/index.json.gz');
 	await page.getByRole('button', { name: 'Create plan' }).click();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
 	const prescribed = page.getByRole('link', { name: /^Workout / }).first();
 	await expect(prescribed).toBeVisible();
@@ -304,6 +335,7 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
 	await page.reload();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
 	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
 });
@@ -353,16 +385,18 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedRidingHistory(page);
 	await page.reload();
 
 	await page.getByLabel('Goal name').fill('History fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('120');
 	await page.getByLabel('Thursday', { exact: true }).fill('120');
+	await nextStep(page, 3);
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
 	await expect(
 		page.getByText(/240 minutes available per week.*fits the time you entered/)
 	).toBeVisible();
@@ -380,6 +414,7 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	);
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'History fondo' })).toBeVisible();
 	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
 	await expect(page.getByText(/\d+ of 150 minutes/)).toBeVisible();
@@ -401,17 +436,19 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 
 	await page.getByLabel('Goal name').fill('Priority fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
 	await page.getByLabel('Goal priority').selectOption('A');
+	await nextStep(page, 2);
+	await page.getByLabel('Monday', { exact: true }).fill('250');
+	await page.getByLabel('Thursday', { exact: true }).fill('250');
+	await nextStep(page, 3);
 	await page.getByLabel('Volume tier').selectOption('medium');
 	await page.getByLabel('Periodization').selectOption('block');
 	await page.getByLabel('Weekly training limit (minutes)').fill('500');
-	await page.getByLabel('Monday', { exact: true }).fill('250');
-	await page.getByLabel('Thursday', { exact: true }).fill('250');
 	await expect(page.getByText(/500 minutes available per week/)).toBeVisible();
 	await expect(page.getByText(/below the medium tier/)).toHaveCount(0);
 
@@ -420,6 +457,7 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	);
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Priority fondo' })).toBeVisible();
 	// The medium tier lets the cap follow the requested 500 minutes instead of the low-tier 360.
 	await expect(
@@ -441,7 +479,8 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 	page
 }) => {
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expand(page, 'Ramp test');
 	await page.getByText('Preview a cycling ramp test', { exact: true }).click();
 	await page.getByLabel('Known FTP (W)').fill('250');
 	await page.getByLabel('Maximum target (W)').fill('115');
@@ -465,6 +504,7 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 		'Effort: 1 min at 130 W'
 	]);
 	await page.reload();
+	await expand(page, 'Ramp test');
 	await page.getByText('Preview a cycling ramp test', { exact: true }).click();
 	await expect(page.getByLabel('Known FTP (W)')).toHaveValue('');
 	await expect(steps).toHaveCount(0);
@@ -533,7 +573,7 @@ test('records the recommended session and shows completion with its review after
 	page
 }) => {
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedPlans(page);
 	await page.reload();
 
@@ -546,6 +586,7 @@ test('records the recommended session and shows completion with its review after
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	await showPlan(page);
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
 	await expect(page.getByText(/linked-session-completed: The linked recording/)).toBeVisible();
@@ -559,6 +600,7 @@ test('records the recommended session and shows completion with its review after
 	).toHaveText(['--', '--']);
 	await expect(page.getByRole('button', { name: 'Record planned session' })).toHaveCount(0);
 	await page.reload();
+	await showPlan(page);
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
 	await expect(comparison).toBeVisible();
@@ -569,9 +611,10 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
+	await showPlan(page);
 
 	const today = page.getByRole('region', { name: "Today's recommendation" });
 	await expect(today.getByRole('heading', { name: 'No workout scheduled' })).toBeVisible();
@@ -608,6 +651,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	const recordingId = new URL(page.url()).pathname.split('/').at(-1)!;
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	await showPlan(page);
 	const history = page.getByRole('region', { name: 'Decision and plan history' });
 	const automaticCheck = history.getByRole('listitem').filter({
 		hasText: 'automatic-session-review:'
@@ -619,6 +663,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(automaticCheck.getByText('Plan reviewed', { exact: true })).toBeVisible();
 
 	await page.reload();
+	await showPlan(page);
 	await expect(page.getByText('Ride · easy session, completed')).toBeVisible();
 	await expect(page.getByText('Ride · easy session, planned')).toBeVisible();
 	await expect(page.getByText('Ride · easy session, missed')).toHaveCount(0);
@@ -643,7 +688,7 @@ test("today's card prescribes a calibrated library workout and opens it", async 
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedPlans(page, false, false, 'library:z2_steady_68pct_45min');
 	await page.reload();
 
@@ -689,18 +734,21 @@ test('a saved session recalculates the weeks after today from measured training'
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedRidingHistory(page);
 	await page.reload();
 
 	await page.getByLabel('Goal name').fill('Adaptive fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await page.getByLabel('Weekly training limit (minutes)').fill('360');
+	await nextStep(page, 2);
 	await page.getByLabel('Saturday', { exact: true }).fill('120');
 	await page.getByLabel('Monday', { exact: true }).fill('120');
 	await page.getByLabel('Wednesday', { exact: true }).fill('120');
+	await nextStep(page, 3);
+	await page.getByLabel('Weekly training limit (minutes)').fill('360');
 	await page.getByRole('button', { name: 'Create plan' }).click();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Adaptive fondo' })).toBeVisible();
 	const firstFullWeek = page.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
 	const before = await firstFullWeek.getByText(/\d+ of \d+ minutes/).textContent();
@@ -719,6 +767,7 @@ test('a saved session recalculates the weeks after today from measured training'
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	await showPlan(page);
 	const notice = page.getByRole('status').filter({ hasText: 'Plan recalculated on' });
 	await expect(notice).toContainText('2026-12-12');
 	await expect(notice).toContainText(/\d+ changes? after today/);
@@ -734,6 +783,7 @@ test('a saved session recalculates the weeks after today from measured training'
 	await expect(firstFullWeek.getByText(/\d+ of \d+ minutes/)).not.toHaveText(before!);
 
 	await page.reload();
+	await showPlan(page);
 	await expect(notice).toBeVisible();
 	await expect(recalculated).toHaveCount(1);
 	// Today's completed session is kept exactly; nothing is made up.
@@ -746,7 +796,7 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const request = indexedDB.open('tmw');
@@ -781,11 +831,13 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	await page.getByLabel('Goal name').fill('Spring half');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
-	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	await nextStep(page, 2);
 	for (const day of ['Tuesday', 'Saturday']) {
 		await page.getByLabel(day, { exact: true }).fill(day === 'Saturday' ? '120' : '60');
 		await page.getByLabel(`${day} sport`).selectOption('run');
 	}
+	await nextStep(page, 3);
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
 	await expect(
 		page.getByText(
 			'Your saved runs average 61 minutes per week over the last four weeks; longest in 30 days: 60 minutes.'
@@ -795,14 +847,17 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	await expect(page.getByLabel('Periodization')).toHaveValue('pyramidal');
 	await expect(page.getByText(/Periodization is set to pyramidal for running/)).toBeVisible();
 	await page.getByLabel('Periodization').selectOption('polarized');
+	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Tuesday sport').selectOption('ride');
 	await page.getByLabel('Tuesday sport').selectOption('run');
+	await nextStep(page, 3);
 	// An explicit choice is kept when the day sports change.
 	await expect(page.getByLabel('Periodization')).toHaveValue('polarized');
 	await expect(page.getByText(/Periodization is set to pyramidal/)).toHaveCount(0);
 	await page.getByLabel('Periodization').selectOption('pyramidal');
 
 	await page.getByRole('button', { name: 'Create plan' }).click();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Spring half' })).toBeVisible();
 	await expect(page.getByText('Run · easy session, planned').first()).toBeVisible();
 	await expect(page.getByText(/Ride · /)).toHaveCount(0);
@@ -851,7 +906,7 @@ async function seedRuns(page: Page, runs: readonly (readonly [string, number, nu
 test('a recorded planned run is reviewed and recalculates the running plan', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'No saved plan yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
 	await seedRuns(
 		page,
 		[
@@ -872,12 +927,15 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await page.getByLabel('Goal name').fill('Run loop');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
-	await page.getByLabel('Weekly training limit (minutes)').fill('240');
+	await nextStep(page, 2);
 	for (const day of ['Saturday', 'Tuesday', 'Thursday']) {
 		await page.getByLabel(day, { exact: true }).fill('60');
 		await page.getByLabel(`${day} sport`).selectOption('run');
 	}
+	await nextStep(page, 3);
+	await page.getByLabel('Weekly training limit (minutes)').fill('240');
 	await page.getByRole('button', { name: 'Create plan' }).click();
+	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Run loop' })).toBeVisible();
 
 	// Fresh, longer runs change the measured volume the later weeks are built on.
@@ -898,6 +956,7 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
+	await showPlan(page);
 	// The saved run is matched to today's planned run by sport, then the plan is recalculated.
 	await expect(page.getByText('Run · easy session, completed')).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'Plan recalculated on' })).toBeVisible();
