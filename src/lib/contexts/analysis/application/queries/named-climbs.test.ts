@@ -2,10 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClimbCatalogEntry } from '$lib/formats/climb-catalog';
 import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
-import {
-	memoryNamedClimbAttemptRepository,
-	memoryNamedClimbCatalog
-} from '../../domain/ports';
+import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../domain/ports';
 import { getNamedClimb, getNamedClimbs } from './named-climbs';
 
 const entry: ClimbCatalogEntry = {
@@ -103,5 +100,44 @@ describe('named-climb projections', () => {
 				tracks: memoryTrackRepository([])
 			})()
 		).toEqual({ ok: false, error: 'Named-climb catalog unavailable offline.' });
+	});
+
+	it('counts a late join as ridden but never as the best time', async () => {
+		const row = {
+			trackId: 'track-1',
+			namedClimbId: 'osm:test',
+			name: 'Test climb',
+			aliases: [],
+			variant: 'North',
+			country: 'BE',
+			licence: 'ODbL-1.0' as const,
+			riseM: null,
+			coverage: 1
+		};
+		const attempts = memoryNamedClimbAttemptRepository([
+			{ ...row, id: 'a', startIdx: 0, endIdx: 100, distanceM: 1000, elapsedMs: 300_000 },
+			{
+				...row,
+				id: 'b',
+				startIdx: 200,
+				endIdx: 280,
+				distanceM: 800,
+				elapsedMs: 200_000,
+				joinedM: 200
+			}
+		]);
+		const deps = {
+			catalog: memoryNamedClimbCatalog([entry]),
+			attempts,
+			tracks: memoryTrackRepository([track])
+		};
+		expect(await getNamedClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ timesRidden: 2, bestTimeMs: 300_000 }]
+		});
+		const detail = await getNamedClimb(deps)('osm:test');
+		expect(detail.ok && detail.value?.attempts.map(({ joinedM }) => joinedM).sort()).toEqual([
+			0, 200
+		]);
 	});
 });

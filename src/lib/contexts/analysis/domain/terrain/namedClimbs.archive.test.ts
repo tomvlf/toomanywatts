@@ -57,14 +57,15 @@ function pointsOf(file: StravaActivityFile): (TerrainPoint | null)[] {
 
 /**
  * How far a true ascent may stray from the straight checkpoint polyline: the match
- * radius plus half the longest checkpoint leg, the most a road bend can bulge from the
- * chord between two checkpoints. A ride on another road strays further.
+ * radius plus the longest checkpoint leg, as a hairpin between two checkpoints can bulge
+ * further than half the chord (Col de la Chaîne: 160 m off a 200 m leg). A ride on
+ * another road strays further for longer and misses the checkpoints anyway.
  */
 function deviationBound(climb: NamedClimbGeometry): number {
 	let longest = 0;
 	for (let i = 1; i < climb.checkpoints.length; i++)
 		longest = Math.max(longest, haversineMetres(climb.checkpoints[i - 1], climb.checkpoints[i]));
-	return NAMED_CLIMB_MATCH.radiusM + longest / 2;
+	return NAMED_CLIMB_MATCH.radiusM + longest;
 }
 
 it.skipIf(!archive)(
@@ -88,6 +89,8 @@ it.skipIf(!archive)(
 			for (const attempt of matchNamedClimbs(points, [...catalog.values()])) {
 				const climb = catalog.get(attempt.namedClimbId)!;
 				found.push(`${entry.filename} ${climb.id}`);
+				if (attempt.joinedM > 0)
+					console.info(`Late join ${Math.round(attempt.joinedM)} m: ${entry.filename} ${climb.id}`);
 				// Independent of the matcher's own checkpoint test: every fix of the ascent stays on the climb.
 				let deviation = 0;
 				for (let i = attempt.startIdx; i <= attempt.endIdx; i++) {

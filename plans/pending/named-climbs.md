@@ -337,7 +337,8 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 | Delivery | Country packs fetched automatically from our own origin when a saved track enters the pack's area (Q3 yes) | About 270 KB gzip in total is too much for every install on a GSM phone |
 | Match constants (2.3) | *r* = 50 m, length 0.8–1.25 × published, at most 10% of intermediate checkpoints missed — unchanged | Calibrated 2026-12-17 on the athlete's Strava export (546 activities, 2,177 catalog sides). *r* = 40, 50 and 60 m give the same 17 ascents; 30 m loses 2 (Koppenberg and Hopelerweg tops 50–55 m off); 75–100 m adds one partial Muur that joins 80 m above the foot (ratio 0.77). Every found ascent: ratio 0.92–1.04, coverage 1, at most 23 m off the checkpoint line (Ventoux 92 m, chords of 200 m legs) |
 | Checkpoint spacing (2.3) | Keep CycleTrip at 200 m and OSM traces at about 30 m | Ventoux from Malaucène (200 m) and every 30 m Belgian road matched with full coverage; no miss was caused by spacing. The dense-path miss share was never needed (all coverage 1); 6.1 keeps 10% |
-| GPS gaps (2.3) | Still end an attempt | One true Grafheuvel ascent has 20 s without a position mid-climb and is not counted. Bridging gaps would change the 1.1 rule; open question to the owner |
+| GPS gaps (2.3) | Bridged when the rider reappears within *r* (50 m); a wider jump still ends the attempt | The owner's choice (2026-12-17). Real misses: Grafheuvel (20 s gap mid-climb) and the Kapelmuur (66 s gap, back 13 m further, just before the top) |
+| Late join (2.3) | A ride may start at a checkpoint within the first 10% of the climb, at most 1 km; stored as `joinedM`, counted as ridden, never as best time | The owner's choice (2026-12-17). An independent coverage check found Col de la Chaîne and Col de Suzette from Beaumes-de-Venise ridden 93-95% but joined about 600 m above the catalog foot. Full ascents are matched first, exactly as before; a late join only fills a pass no full ascent covers. Joins at 18-27% (Madeleine from Bédoin, Oude Kwaremont, Galgenberg) stay partials |
 | Berendries (2.3) | Added as `osm:berendries` (946 m, OSM ways in SOURCE.json) | Required by 2.3 but missing from 2.2b. The export has 3 ascents and 1 descent; the descent does not match |
 
 ## Not yet specified
@@ -362,7 +363,7 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 
 | Phase | Status |
 | --- | --- |
-| 1 Matcher | 1.1 done; 2.3 calibration done 2026-12-17 (20 of 20 hand-checked ascents, 0 false positives) |
+| 1 Matcher | 1.1 done; 2.3 calibration done 2026-12-17 (24 of 24 ascents, confirmed by an independent coverage check; 0 false positives) |
 | 2 Catalog data | not started (unblocked) |
 | 3 Background matching | not started |
 | 4 Read side and UI | not started |
