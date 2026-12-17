@@ -15,10 +15,20 @@ export const ConnectDevice =
 		const current = board.get(protocol)?.state;
 		if (current && current !== 'disconnected') return err('Disconnect the current device first.');
 		// Reserve the protocol before awaiting GATT so a second request cannot claim it.
-		board.set(protocol, { state: 'connecting', error: null, attempt: 0, sample: null });
+		board.set(protocol, {
+			state: 'connecting',
+			error: null,
+			notice: null,
+			attempt: 0,
+			sample: null
+		});
+		// Listen before connecting: a trainer can refuse Start before connect() resolves here.
+		const stopNotices =
+			gateway.onNotice?.((notice) => board.set(protocol, { notice })) ?? (() => {});
 		const result = await gateway.connect(deviceId);
 		if (!result.ok) {
-			board.set(protocol, { state: 'disconnected', error: result.error });
+			stopNotices();
+			board.set(protocol, { state: 'disconnected', error: result.error, notice: null });
 			return result;
 		}
 		const { device } = result.value;
@@ -51,6 +61,7 @@ export const ConnectDevice =
 			board.set(protocol, {
 				state: 'reconnecting',
 				error: reason,
+				notice: null,
 				sample: null,
 				control: control?.mode === 'speed' || control?.mode === 'incline' ? null : (control ?? null)
 			});
@@ -58,6 +69,7 @@ export const ConnectDevice =
 			keeper.lost();
 		});
 		board.track(protocol, () => {
+			stopNotices();
 			stopSamples();
 			stopDrops();
 			keeper.close();

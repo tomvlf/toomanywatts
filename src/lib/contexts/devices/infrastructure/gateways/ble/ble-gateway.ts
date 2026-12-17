@@ -38,11 +38,15 @@ export type BleProfile = Readonly<{
 	optionalServices?: readonly string[];
 	/** What the protocol can do before a device reports its own features. */
 	capabilities: DeviceCapabilities;
-	/** Discover characteristics and attach the session's packet handlers on an already open server. */
+	/**
+	 * Discover characteristics and attach the session's packet handlers on an already open server.
+	 * `notice` reports trouble the rider should see while the link stays up; null clears it.
+	 */
 	open(
 		server: BleServer,
 		emit: (readings: Readings) => void,
-		clock: DeviceClock
+		clock: DeviceClock,
+		notice: (message: string | null) => void
 	): Promise<Result<Session>>;
 }>;
 export const CONNECT_TIMEOUT_MS = 20000;
@@ -78,6 +82,7 @@ export function bleGateway(
 	const watched = new WeakSet<BleDevice>();
 	const samples = new Set<(sample: SensorSample) => void>();
 	const drops = new Set<(reason: string) => void>();
+	const notices = new Set<(message: string | null) => void>();
 	let device: BleDevice | null = null;
 	let session: Session | null = null;
 	let closing = false;
@@ -85,6 +90,10 @@ export function bleGateway(
 	const emit = (readings: Readings) => {
 		const sample = sensorSample(clock.now(), readings);
 		for (const listener of samples) listener(sample);
+	};
+	/** Fan out a session's notice, or null when the problem it reported is over. */
+	const notice = (message: string | null) => {
+		for (const listener of notices) listener(message);
 	};
 	/** Project a browser handle into portable identity data for the board and saved-device list. */
 	const info = (picked: BleDevice): DeviceInfo => ({
@@ -127,7 +136,7 @@ export function bleGateway(
 			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => resolve(err('Connecting timed out.')));
 			gatt
 				.connect()
-				.then((server) => profile.open(server, emit, clock))
+				.then((server) => profile.open(server, emit, clock, notice))
 				.then(resolve, (reason: unknown) => resolve(err(failure(reason))))
 				.finally(cancel);
 		});
@@ -201,6 +210,11 @@ export function bleGateway(
 		onDisconnect(listener) {
 			drops.add(listener);
 			return () => drops.delete(listener);
+		},
+		/** Attach an observer for problems that leave the link up, such as a refused Start. */
+		onNotice(listener) {
+			notices.add(listener);
+			return () => notices.delete(listener);
 		},
 		/** Dispatch a constant-power target in watts through the active profile. */
 		setErgTarget: control('erg'),

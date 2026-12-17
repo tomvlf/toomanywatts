@@ -142,6 +142,7 @@
 				<ConnectionBadge {row} />
 			</header>
 			{#if row.error}<p role="alert">{row.error}</p>{/if}
+			{#if row.notice}<p role="status">{row.notice}</p>{/if}
 			<dl>
 				<dt>Power</dt>
 				<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>

@@ -20,6 +20,8 @@ export type ConnectionStatus = Readonly<{
 	sample: SensorSample | null;
 	attempt: number;
 	error: string | null;
+	/** Trouble on a live link, such as a refused Start or lost control; null when there is none. */
+	notice: string | null;
 	/** Time this state began, not the time of the most recent sample or retry. */
 	since: Timestamp;
 }>;
@@ -48,6 +50,7 @@ export function connectionBoard(clock: ClockPort) {
 				sample: null,
 				attempt: 0,
 				error: null,
+				notice: null,
 				...previous,
 				...patch,
 				since: (previous && previous.state === state ? previous.since : clock.now()) as Timestamp

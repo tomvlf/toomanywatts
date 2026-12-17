@@ -8,7 +8,7 @@ import running from '../../__fixtures__/running.json';
 import { fromHex, hex } from '../../acl/bytes';
 import { FTMS } from '../../acl/ftms';
 import { CONNECT_TIMEOUT_MS } from './ble-gateway';
-import { REPLY_TIMEOUT_MS } from './command-channel';
+import { REPLY_TIMEOUT_MS, STALLED } from './command-channel';
 import { FtmsGateway } from './ftms';
 import { UNSUPPORTED, uuid } from './web-bluetooth';
 
@@ -24,18 +24,22 @@ function trainer({
 } = {}) {
 	const data = new FakeCharacteristic();
 	const point = new FakeCharacteristic(undefined, answer);
+	const status = new FakeCharacteristic();
 	const device = new FakeDevice('kickr-1', 'KICKR CORE', {
 		[uuid(FTMS.service)]: {
 			[uuid(FTMS.feature)]: new FakeCharacteristic(fromHex(features)),
 			[uuid(FTMS.indoorBikeData)]: data,
 			[uuid(FTMS.controlPoint)]: point,
+			[uuid(FTMS.machineStatus)]: status,
 			...(range && { [uuid(FTMS.supportedPowerRange)]: new FakeCharacteristic(fromHex(range)) })
 		}
 	});
 	const bluetooth = fakeBluetooth([device]);
 	const clock = manualClock(1000);
 	const gateway = FtmsGateway({ clock, bluetooth: () => bluetooth.api });
-	return { gateway, device, data, point, bluetooth, clock };
+	const notices: (string | null)[] = [];
+	gateway.onNotice?.((notice) => notices.push(notice));
+	return { gateway, device, data, point, status, bluetooth, clock, notices };
 }
 async function picked(gateway: ReturnType<typeof trainer>['gateway']) {
 	const found = [];
@@ -178,20 +182,26 @@ describe('FtmsGateway', () => {
 		expect(writes(point).slice(2)).toEqual(['05 fa 00', '11 00 00 0c fe 28 33', '04 28']);
 	});
 
-	it('reports a trainer that never answers and keeps the queue usable', async () => {
+	it('stops sending commands after a 30 s silence until the trainer reconnects', async () => {
 		let silent = true;
-		const { gateway, clock } = trainer({
+		const { gateway, device, point, clock, notices } = trainer({
 			answer: (request) =>
 				silent && request[0] === 0x05 ? undefined : fromHex(`80 ${hex(request.slice(0, 1))} 01`)
 		});
-		const [info] = await picked(gateway);
-		await gateway.connect(info.id);
+		await gateway.connect(device.id);
 		const pending = gateway.setErgTarget(200);
 		await settle();
-		await clock.advance(REPLY_TIMEOUT_MS);
+		await clock.advance(REPLY_TIMEOUT_MS - 1);
+		expect(notices).toEqual([]);
+		await clock.advance(1);
 		expect(await pending).toEqual({ ok: false, error: 'The trainer did not answer the command.' });
+		expect(notices).toEqual([STALLED]);
 		silent = false;
+		expect(await gateway.setErgTarget(210)).toEqual({ ok: false, error: STALLED });
+		expect(writes(point)).toEqual(['00', '07', '05 c8 00']);
+		expect((await gateway.connect(device.id)).ok).toBe(true);
 		expect((await gateway.setErgTarget(210)).ok).toBe(true);
+		expect(writes(point).slice(3)).toEqual(['00', '07', '05 d2 00']);
 	});
 
 	it('only offers the control modes the trainer advertises', async () => {
@@ -336,20 +346,23 @@ describe('FTMS start sequence', () => {
 		const { gateway, device, point, clock } = trainer({ answer: () => undefined });
 		const pending = gateway.connect(device.id);
 		await settle();
-		await clock.advance(REPLY_TIMEOUT_MS);
-		expect(await pending).toEqual({
-			ok: false,
-			error: 'Trainer control was refused: The trainer did not answer the command.'
-		});
+		// The 20 s connect deadline ends setup before the 30 s procedure timeout.
+		await clock.advance(CONNECT_TIMEOUT_MS);
+		expect(await pending).toEqual({ ok: false, error: 'Connecting timed out.' });
+		expect(device.gatt.connected).toBe(false);
 		expect(writes(point)).toEqual(['00']);
 	});
 
-	it('still streams telemetry and accepts targets when the bike refuses Start', async () => {
-		const { gateway, device, data } = trainer({
+	it('reports a refused Start but still streams telemetry and accepts targets', async () => {
+		const { gateway, device, data, notices } = trainer({
 			answer: (request) =>
 				fromHex(`80 ${hex(request.slice(0, 1))} ${request[0] === 7 ? '04' : '01'}`)
 		});
 		expect((await gateway.connect(device.id)).ok).toBe(true);
+		await settle();
+		expect(notices).toEqual([
+			'The trainer refused Start. The trainer could not apply the command. Live data continues.'
+		]);
 		expect(data.notifying).toBe(true);
 		const samples: SensorSample[] = [];
 		gateway.onSample((sample) => samples.push(sample));
@@ -358,16 +371,19 @@ describe('FTMS start sequence', () => {
 		expect((await gateway.setErgTarget(200)).ok).toBe(true);
 	});
 
-	it('still streams telemetry when the bike never answers Start', async () => {
-		const { gateway, device, data, clock } = trainer({
+	it('connects without waiting for Start, and a silent Start blocks targets', async () => {
+		const { gateway, device, data, point, clock, notices } = trainer({
 			answer: (request) =>
 				request[0] === 7 ? undefined : fromHex(`80 ${hex(request.slice(0, 1))} 01`)
 		});
-		const pending = gateway.connect(device.id);
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(data.notifying).toBe(true);
+		const target = gateway.setErgTarget(200);
 		await settle();
 		await clock.advance(REPLY_TIMEOUT_MS);
-		expect((await pending).ok).toBe(true);
-		expect(data.notifying).toBe(true);
+		expect(await target).toEqual({ ok: false, error: STALLED });
+		expect(notices.at(-1)).toBe(`The trainer did not answer Start. ${STALLED}`);
+		expect(writes(point)).toEqual(['00', '07']);
 	});
 
 	it('never sends Start to a treadmill, even with control granted', async () => {
@@ -376,5 +392,88 @@ describe('FTMS start sequence', () => {
 		expect((await gateway.connect(device.id)).ok).toBe(true);
 		expect((await gateway.setSpeedTarget(6.1)).ok).toBe(true);
 		expect(log).toEqual(['indications on', '00', running.speedTarget]);
+	});
+});
+
+describe('FTMS control after it is lost', () => {
+	it('re-requests control before the next target after Control Permission Lost', async () => {
+		const { gateway, device, point, status, notices } = trainer();
+		await gateway.connect(device.id);
+		await settle();
+		status.push(fromHex('ff'));
+		expect(notices).toEqual([
+			'The trainer gave control to something else. The next target asks for it back.'
+		]);
+		expect((await gateway.setErgTarget(200)).ok).toBe(true);
+		expect((await gateway.setErgTarget(210)).ok).toBe(true);
+		expect(writes(point)).toEqual(['00', '07', '00', '05 c8 00', '05 d2 00']);
+		expect(notices.at(-1)).toBeNull();
+	});
+
+	it('re-requests control after the trainer reports a Reset', async () => {
+		const { gateway, device, point, status } = trainer();
+		await gateway.connect(device.id);
+		await settle();
+		status.push(fromHex('01'));
+		status.push(fromHex('08 c8 00'));
+		expect((await gateway.setSlope(2)).ok).toBe(true);
+		expect(writes(point).slice(2)).toEqual(['00', '11 00 00 c8 00 28 33']);
+	});
+
+	it('re-requests control after a Control Not Permitted reply', async () => {
+		let permitted = false;
+		const { gateway, device, point } = trainer({
+			answer: (request) =>
+				fromHex(`80 ${hex(request.slice(0, 1))} ${request[0] === 5 && !permitted ? '05' : '01'}`)
+		});
+		await gateway.connect(device.id);
+		expect(await gateway.setErgTarget(200)).toEqual({
+			ok: false,
+			error: 'The trainer did not grant control.'
+		});
+		permitted = true;
+		expect((await gateway.setErgTarget(200)).ok).toBe(true);
+		expect(writes(point)).toEqual(['00', '07', '05 c8 00', '00', '05 c8 00']);
+	});
+
+	it('sends one Request Control for targets that wait on it together', async () => {
+		const { gateway, device, point, status } = trainer();
+		await gateway.connect(device.id);
+		await settle();
+		status.push(fromHex('ff'));
+		const results = await Promise.all([gateway.setErgTarget(200), gateway.setSlope(1)]);
+		expect(results.every((result) => result.ok)).toBe(true);
+		expect(writes(point).slice(2)).toEqual(['00', '05 c8 00', '11 00 00 64 00 28 33']);
+	});
+
+	it('reports a refused re-request and sends no target', async () => {
+		let refuse = false;
+		const { gateway, device, point, status } = trainer({
+			answer: (request) =>
+				fromHex(`80 ${hex(request.slice(0, 1))} ${refuse && request[0] === 0 ? '05' : '01'}`)
+		});
+		await gateway.connect(device.id);
+		await settle();
+		refuse = true;
+		status.push(fromHex('ff'));
+		expect(await gateway.setErgTarget(200)).toEqual({
+			ok: false,
+			error: 'Trainer control was refused: The trainer did not grant control.'
+		});
+		expect(writes(point)).toEqual(['00', '07', '00']);
+	});
+
+	it('still learns of lost control from replies without a status characteristic', async () => {
+		let permitted = false;
+		const { gateway, device, point } = trainer({
+			answer: (request) =>
+				fromHex(`80 ${hex(request.slice(0, 1))} ${request[0] === 5 && !permitted ? '05' : '01'}`)
+		});
+		delete device.services[uuid(FTMS.service)][uuid(FTMS.machineStatus)];
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect((await gateway.setErgTarget(200)).ok).toBe(false);
+		permitted = true;
+		expect((await gateway.setErgTarget(200)).ok).toBe(true);
+		expect(writes(point).slice(3)).toEqual(['00', '05 c8 00']);
 	});
 });

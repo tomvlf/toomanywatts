@@ -13,20 +13,27 @@ export type CommandChannel = Readonly<{
 	/** Fail any pending reply wait and prevent queued commands from starting. */
 	close(): void;
 }>;
-export const REPLY_TIMEOUT_MS = 3000;
+/** FTMS gives a control point procedure 30 s to answer (S2 §4.4.14.3, ATT transaction timeout). */
+export const REPLY_TIMEOUT_MS = 30000;
+/** After a reply timeout the link is untrusted: FTMS forbids new procedures until it reconnects. */
+export const NO_REPLY = 'The trainer did not answer the command.';
+export const STALLED = 'The trainer stopped answering commands. Reconnect it to control it again.';
 
 /**
  * Serializes writes so a trainer sees one command at a time. With a matcher, each write waits for
- * its reply or a timeout; without one it completes when the write is acknowledged.
+ * its reply or a timeout; without one it completes when the write is acknowledged. A reply timeout
+ * stalls the channel: every later command fails until the link is rebuilt.
  */
 export function commandChannel(
 	characteristic: BleCharacteristic,
 	clock: DeviceClock,
-	matcher?: ReplyMatcher
+	matcher?: ReplyMatcher,
+	onStall: () => void = () => {}
 ): CommandChannel {
 	// The promise chain tracks the queue's tail; pending identifies the request awaiting a reply.
 	let queue: Promise<unknown> = Promise.resolve();
 	let closed = false;
+	let stalled = false;
 	const disconnected = err('The trainer disconnected before confirming the command.');
 	// Keep the request beside its completion callback so a reply can be matched to the
 	// in-flight command rather than accidentally acknowledging the next queued write.
@@ -45,9 +52,11 @@ export function commandChannel(
 			if (matcher) {
 				// An indication can arrive before the browser resolves the write promise.
 				pending = { request: bytes, settle };
-				cancel = clock.after(REPLY_TIMEOUT_MS, () =>
-					settle(err('The trainer did not answer the command.'))
-				);
+				cancel = clock.after(REPLY_TIMEOUT_MS, () => {
+					stalled = true;
+					onStall();
+					settle(err(NO_REPLY));
+				});
 			}
 			write(characteristic, bytes).then(
 				() => (matcher ? undefined : settle(ok(undefined))),
@@ -58,7 +67,7 @@ export function commandChannel(
 	return {
 		/** Chain on completion, not success: a rejected target must not block subsequent commands. */
 		send(bytes) {
-			const next = queue.then(() => (closed ? disconnected : run(bytes)));
+			const next = queue.then(() => (closed ? disconnected : stalled ? err(STALLED) : run(bytes)));
 			queue = next;
 			return next;
 		},

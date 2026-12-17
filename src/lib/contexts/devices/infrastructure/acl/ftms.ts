@@ -11,7 +11,8 @@ export const FTMS = {
 	supportedSpeedRange: 0x2ad4,
 	supportedInclinationRange: 0x2ad5,
 	supportedPowerRange: 0x2ad8,
-	controlPoint: 0x2ad9
+	controlPoint: 0x2ad9,
+	machineStatus: 0x2ada
 } as const;
 
 /** Bike packet in km/h, rpm, metres, raw resistance level, watts, bpm and elapsed seconds. */
@@ -189,6 +190,15 @@ export const encodeSimulation = ({ wind = 0, grade, crr = 0.004, cw = 0.51 }: Si
 		Math.round(crr * 10000),
 		Math.round(cw * 100)
 	);
+
+/** Result code for Control Not Permitted: the machine no longer counts us as its controller. */
+export const NOT_PERMITTED = 0x05;
+/**
+ * Fitness Machine Status op codes after which control must be requested again: Reset (0x01) and
+ * Control Permission Lost (0xFF). S1 §4.16.2.1 ends control on Reset; treating a reported Reset
+ * the same way costs one extra Request Control at most.
+ */
+export const endsControl = (status: Uint8Array) => status[0] === 0x01 || status[0] === 0xff;
 
 const RESULTS: Record<number, string> = {
 	2: 'The trainer does not support this command.',

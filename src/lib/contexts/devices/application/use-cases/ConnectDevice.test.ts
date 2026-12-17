@@ -84,3 +84,31 @@ it.each(['speed', 'incline'] as const)('does not restore %s after link loss', as
 	expect(board.get('simulator')).toMatchObject({ state: 'connected', control: null });
 	expect(sim.target).toBeNull();
 });
+it('shows notices from a live link and clears them when the link drops', async () => {
+	const { clock, sim, board, deps } = fixture();
+	let notice: (message: string | null) => void = () => {};
+	// The simulator has nothing to report, so give it a notice channel to drive.
+	Object.assign(sim, {
+		onNotice(listener: typeof notice) {
+			notice = listener;
+			return () => (notice = () => {});
+		}
+	});
+	sim.failConnects(1);
+	expect((await ConnectDevice(deps)('simulator', 'simulator')).ok).toBe(false);
+	notice('late');
+	expect(board.get('simulator')?.notice).toBeNull();
+	await ConnectDevice(deps)('simulator', 'simulator');
+	notice('The trainer refused Start.');
+	expect(board.get('simulator')).toMatchObject({
+		state: 'connected',
+		notice: 'The trainer refused Start.'
+	});
+	notice(null);
+	expect(board.get('simulator')?.notice).toBeNull();
+	notice('Control lost.');
+	sim.drop('Link lost.');
+	expect(board.get('simulator')).toMatchObject({ state: 'reconnecting', notice: null });
+	await clock.advance(0);
+	expect(board.get('simulator')?.state).toBe('connected');
+});
