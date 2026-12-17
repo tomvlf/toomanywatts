@@ -335,6 +335,10 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 | v1's third-party climbs | Excluded | Unknown source and licence; v1 labels them CycleTrip CC BY by mistake |
 | Data licence | CycleTrip CC BY 4.0 plus our own OSM traces, both notices shown (Q1 yes) | Usable, attributable, keeps code Apache-2.0 |
 | Delivery | Country packs fetched automatically from our own origin when a saved track enters the pack's area (Q3 yes) | About 270 KB gzip in total is too much for every install on a GSM phone |
+| Match constants (2.3) | *r* = 50 m, length 0.8–1.25 × published, at most 10% of intermediate checkpoints missed — unchanged | Calibrated 2026-12-17 on the athlete's Strava export (546 activities, 2,177 catalog sides). *r* = 40, 50 and 60 m give the same 17 ascents; 30 m loses 2 (Koppenberg and Hopelerweg tops 50–55 m off); 75–100 m adds one partial Muur that joins 80 m above the foot (ratio 0.77). Every found ascent: ratio 0.92–1.04, coverage 1, at most 23 m off the checkpoint line (Ventoux 92 m, chords of 200 m legs) |
+| Checkpoint spacing (2.3) | Keep CycleTrip at 200 m and OSM traces at about 30 m | Ventoux from Malaucène (200 m) and every 30 m Belgian road matched with full coverage; no miss was caused by spacing. The dense-path miss share was never needed (all coverage 1); 6.1 keeps 10% |
+| GPS gaps (2.3) | Still end an attempt | One true Grafheuvel ascent has 20 s without a position mid-climb and is not counted. Bridging gaps would change the 1.1 rule; open question to the owner |
+| Berendries (2.3) | Added as `osm:berendries` (946 m, OSM ways in SOURCE.json) | Required by 2.3 but missing from 2.2b. The export has 3 ascents and 1 descent; the descent does not match |
 
 ## Not yet specified
 
@@ -358,7 +362,7 @@ Files to touch: `analysis/application/queries/climbs.ts`, new `queries/named-cli
 
 | Phase | Status |
 | --- | --- |
-| 1 Matcher | 1.1 done on branch `analysis/named-climb-matcher` (15 tests); 2.3 calibration pending |
+| 1 Matcher | 1.1 done; 2.3 calibration done 2026-12-17 (20 of 20 hand-checked ascents, 0 false positives) |
 | 2 Catalog data | not started (unblocked) |
 | 3 Background matching | not started |
 | 4 Read side and UI | not started |

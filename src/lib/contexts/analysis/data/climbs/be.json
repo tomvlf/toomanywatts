@@ -446,6 +446,98 @@
 		"licence": "ODbL-1.0"
 	},
 	{
+		"id": "osm:berendries",
+		"name": "Berendries",
+		"aliases": [],
+		"variant": "Berendries from the Molenbeek road to the summit",
+		"country": "BE",
+		"checkpoints": [
+			{
+				"lat": 50.8339901,
+				"lng": 3.77058
+			},
+			{
+				"lat": 50.8341037,
+				"lng": 3.7711591
+			},
+			{
+				"lat": 50.8339906,
+				"lng": 3.7721717
+			},
+			{
+				"lat": 50.8338593,
+				"lng": 3.7731696
+			},
+			{
+				"lat": 50.8337793,
+				"lng": 3.7737123
+			},
+			{
+				"lat": 50.8336923,
+				"lng": 3.7742924
+			},
+			{
+				"lat": 50.8335088,
+				"lng": 3.7752956
+			},
+			{
+				"lat": 50.8332516,
+				"lng": 3.7766261
+			},
+			{
+				"lat": 50.833138,
+				"lng": 3.7772494
+			},
+			{
+				"lat": 50.8329206,
+				"lng": 3.7779392
+			},
+			{
+				"lat": 50.8326196,
+				"lng": 3.7787477
+			},
+			{
+				"lat": 50.8324831,
+				"lng": 3.7791453
+			},
+			{
+				"lat": 50.8323892,
+				"lng": 3.7796138
+			},
+			{
+				"lat": 50.8323676,
+				"lng": 3.7801102
+			},
+			{
+				"lat": 50.8322481,
+				"lng": 3.7806332
+			},
+			{
+				"lat": 50.8321217,
+				"lng": 3.7811304
+			},
+			{
+				"lat": 50.831909,
+				"lng": 3.781757
+			},
+			{
+				"lat": 50.8316834,
+				"lng": 3.7824124
+			},
+			{
+				"lat": 50.8313964,
+				"lng": 3.7831448
+			}
+		],
+		"lengthM": 946,
+		"published": {
+			"maxGrade": 14,
+			"surface": "Asphalt"
+		},
+		"source": "osm",
+		"licence": "ODbL-1.0"
+	},
+	{
 		"id": "osm:mur-de-huy",
 		"name": "Mur de Huy",
 		"aliases": ["Muur van Hoei", "Chemin des Chapelles"],

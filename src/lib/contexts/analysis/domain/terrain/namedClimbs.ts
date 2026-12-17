@@ -27,9 +27,11 @@ export type NamedClimbMatchOptions = Readonly<{
 }>;
 
 /**
- * Defaults, to be calibrated on real rides (plan step 2.3). 50 m tolerates GPS drift
- * and checkpoints traced on the road's centre line; the length bounds match the segment
- * completion tolerance (1.25) and allow a trace a fifth shorter than the published length.
+ * Defaults, calibrated on real rides (plan step 2.3, `namedClimbs.archive.test.ts`).
+ * 50 m tolerates GPS drift and checkpoints traced on the road's centre line: 40-60 m
+ * found the same ascents, 30 m missed tops logged 50 m off, 75 m let a partial ascent
+ * in. The length bounds match the segment completion tolerance (1.25) and allow a trace
+ * a fifth shorter than the published length; real ascents fell between 0.92 and 1.04.
  */
 export const NAMED_CLIMB_MATCH: NamedClimbMatchOptions = Object.freeze({
 	radiusM: 50,
