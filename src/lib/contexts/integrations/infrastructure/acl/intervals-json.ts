@@ -2,7 +2,8 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { IntervalsAthlete } from '../../domain/model';
 import type { UploadReceipt } from '../../domain/ports';
-import type { RemoteActivity } from '../../domain/history';
+import { isDay, type RemoteActivity } from '../../domain/history';
+import type { PlannedWorkout } from '../../domain/planned';
 
 /** Intervals.icu IDs arrive as strings ("i1234") or numbers; anything else is malformed. */
 const id = (value: unknown): string | null =>
@@ -67,4 +68,56 @@ export function parseActivities(body: unknown): Result<RemoteActivity[]> {
 			];
 		})
 	);
+}
+
+const count = (value: unknown): number | null =>
+	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+
+/** `GET /athlete/{id}/events?category=WORKOUT`: rows without an ID or a day are dropped. */
+export function parsePlannedWorkouts(body: unknown): Result<PlannedWorkout[]> {
+	if (!Array.isArray(body)) return err('Intervals.icu sent an unreadable calendar.');
+	return ok(
+		body.flatMap((value) => {
+			const row = record(value);
+			const eventId = id(row?.id);
+			const day = text(row?.start_date_local)?.slice(0, 10) ?? '';
+			if (!row || !eventId || !isDay(day)) return [];
+			return [
+				{
+					id: eventId,
+					day,
+					name: text(row.name) ?? 'Workout',
+					type: text(row.type),
+					movingSeconds: count(row.moving_time),
+					load: count(row.icu_training_load)
+				}
+			];
+		})
+	);
+}
+
+/** `GET /athlete/{id}/sport-settings`: the FTP of the settings whose types include Ride. */
+export function parseRideFtp(body: unknown): Result<number | null> {
+	if (!Array.isArray(body)) return err('Intervals.icu sent unreadable sport settings.');
+	for (const value of body) {
+		const row = record(value);
+		if (!row || !Array.isArray(row.types) || !row.types.includes('Ride')) continue;
+		const ftp = count(row.ftp);
+		return ok(ftp && ftp > 0 ? ftp : null);
+	}
+	return ok(null);
+}
+
+/** `GET /athlete/{id}/wellness`: the newest day (its `id`) with a positive `weight`. */
+export function parseLatestWeight(body: unknown): Result<{ day: string; kg: number } | null> {
+	if (!Array.isArray(body)) return err('Intervals.icu sent unreadable wellness data.');
+	let latest: { day: string; kg: number } | null = null;
+	for (const value of body) {
+		const row = record(value);
+		const day = text(row?.id) ?? '';
+		const kg = count(row?.weight);
+		if (!isDay(day) || !kg) continue;
+		if (!latest || day > latest.day) latest = { day, kg };
+	}
+	return ok(latest);
 }

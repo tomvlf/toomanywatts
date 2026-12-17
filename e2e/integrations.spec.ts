@@ -21,6 +21,13 @@ async function seed(page: Page, rows: Record<string, readonly Record<string, unk
 	}, rows);
 }
 
+/** Today in this machine's zone, which the browser shares. */
+const localToday = () => {
+	const now = new Date();
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
 const cors = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-headers': 'authorization, accept',
@@ -49,6 +56,27 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 			});
 			return route.fulfill({ headers: cors, json: listed });
 		}
+		if (url.pathname === '/api/v1/athlete/i77/events')
+			return route.fulfill({
+				headers: cors,
+				json: [
+					{
+						id: 501,
+						start_date_local: `${localToday()}T00:00:00`,
+						name: 'Sweet spot 3x12',
+						type: 'Ride',
+						moving_time: 4500,
+						icu_training_load: 85
+					}
+				]
+			});
+		if (url.pathname === '/api/v1/athlete/i77/sport-settings')
+			return route.fulfill({ headers: cors, json: [{ types: ['Ride', 'VirtualRide'], ftp: 265 }] });
+		if (url.pathname === '/api/v1/athlete/i77/wellness')
+			return route.fulfill({
+				headers: cors,
+				json: [{ id: url.searchParams.get('newest'), weight: 70.4 }]
+			});
 		if (url.pathname === '/api/v1/activity/r1/fit-file')
 			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
 		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'POST')
@@ -169,4 +197,51 @@ test('imports history in windows, lists skips and continues without refetching',
 	expect(sent.filter((request) => request.url().includes('fit-file'))).toHaveLength(1);
 	await page.goto('/activities');
 	await expect(page.getByRole('link', { name: /2026/ }).first()).toBeVisible();
+});
+
+async function connect(page: Page) {
+	await page.goto('/settings');
+	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Test and connect' }).click();
+	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	return card;
+}
+
+test('the calendar shows Intervals.icu workouts read-only, fetched only on request', async ({
+	page
+}) => {
+	const sent = await fakeIntervals(page);
+	await connect(page);
+	const before = sent.length;
+	await page.goto('/calendar');
+	await expect(page.getByText('Intervals.icu workouts are not fetched yet.')).toBeVisible();
+	expect(sent).toHaveLength(before);
+	await page.getByRole('button', { name: 'Refresh from Intervals.icu' }).click();
+	const planned = page.getByRole('region', { name: 'Planned in Intervals.icu' });
+	await expect(planned).toContainText('Sweet spot 3x12');
+	await expect(planned).toContainText('1:15 h');
+	await expect(planned).toContainText('load 85');
+	await expect(page.getByRole('status').filter({ hasText: 'Read-only' })).toBeVisible();
+	const events = sent.find((request) => request.url().includes('/events'))!;
+	expect(new URL(events.url()).searchParams.get('category')).toBe('WORKOUT');
+
+	// The copy stays on this device: reopening the calendar sends nothing.
+	const fetched = sent.length;
+	await page.reload();
+	await expect(planned).toContainText('Sweet spot 3x12');
+	expect(sent).toHaveLength(fetched);
+});
+
+test('FTP and weight arrive as dated thresholds once, then read as unchanged', async ({ page }) => {
+	await fakeIntervals(page);
+	const card = await connect(page);
+	const thresholds = card.getByRole('region', { name: 'FTP and weight' });
+	await thresholds.getByRole('button', { name: 'Update FTP and weight' }).click();
+	await expect(thresholds.getByRole('status')).toContainText('FTP 265 W saved from');
+	await expect(thresholds.getByRole('status')).toContainText('Weight 70.4 kg saved from');
+	await thresholds.getByRole('button', { name: 'Update FTP and weight' }).click();
+	await expect(thresholds.getByRole('status')).toContainText(
+		'FTP 265 W is already in your thresholds. Weight 70.4 kg is already in your thresholds.'
+	);
 });

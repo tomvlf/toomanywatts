@@ -4,6 +4,8 @@ import type {
 	ActivityImporter,
 	Clock,
 	ImportStateStore,
+	PlannedStore,
+	RideThresholds,
 	ConnectionStore,
 	FitEncoder,
 	IntervalsGateway,
@@ -16,6 +18,9 @@ import { UploadActivity } from './application/use-cases/UploadActivity';
 import { readIntervalsConnection, readUploadStatus } from './application/queries/connection';
 import { ImportHistory } from './application/use-cases/ImportHistory';
 import { readImportStatus } from './application/queries/history';
+import { RefreshPlannedWorkouts } from './application/use-cases/RefreshPlannedWorkouts';
+import { ImportThresholds } from './application/use-cases/ImportThresholds';
+import { readPlannedWorkouts } from './application/queries/planned';
 
 export { register } from './infrastructure/module';
 
@@ -27,6 +32,8 @@ export type IntegrationsDeps = Readonly<{
 	encoder: FitEncoder;
 	state: ImportStateStore;
 	importer: ActivityImporter;
+	planned: PlannedStore;
+	thresholds: RideThresholds;
 	bus: EventBus;
 	clock: Clock;
 	riding: RideInProgress;
@@ -41,7 +48,10 @@ export function integrations(deps: IntegrationsDeps) {
 		uploadStatus: readUploadStatus(deps.store, deps.ledger),
 		upload: UploadActivity(deps),
 		importHistory: ImportHistory(deps),
-		importStatus: readImportStatus(deps.store, deps.state)
+		importStatus: readImportStatus(deps.store, deps.state),
+		refreshPlanned: RefreshPlannedWorkouts(deps),
+		planned: readPlannedWorkouts(deps.store, deps.planned),
+		importThresholds: ImportThresholds(deps)
 	};
 }
 

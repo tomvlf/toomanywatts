@@ -5,9 +5,11 @@
 		HistoryImport,
 		ImportProgress,
 		ImportStatus,
-		IntervalsConnection
+		IntervalsConnection,
+		ThresholdImport
 	} from '../application/dto';
 	import IntervalsHistoryImport from './IntervalsHistoryImport.svelte';
+	import IntervalsThresholds from './IntervalsThresholds.svelte';
 
 	/**
 	 * Connect Intervals.icu with the athlete's own API key. The disclosure sits above the key
@@ -19,7 +21,8 @@
 		connect,
 		disconnect,
 		readImportStatus,
-		importHistory
+		importHistory,
+		importThresholds
 	}: {
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
 		connect: (key: string) => Promise<Result<IntervalsConnection>>;
@@ -30,6 +33,7 @@
 			signal: AbortSignal;
 			onProgress: (progress: ImportProgress) => void;
 		}) => Promise<Result<HistoryImport>>;
+		importThresholds: () => Promise<Result<ThresholdImport>>;
 	} = $props();
 
 	let connection = $state<IntervalsConnection | null>(null);
@@ -109,6 +113,8 @@
 		<p>Upload a ride from its activity page.</p>
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
+		<IntervalsThresholds {importThresholds} {online} />
+		<p>Planned workouts from your Intervals.icu calendar can be fetched on the Calendar page.</p>
 	{:else}
 		<form onsubmit={submit}>
 			<label for="intervals-key">API key</label>

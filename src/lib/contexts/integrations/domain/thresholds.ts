@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { Day } from './history';
+
+/** One dated cycling calibration as Analysis keeps it; null says nothing about that value. */
+export type DatedThreshold = Readonly<{
+	day: Day;
+	ftp: number | null;
+	paceSeconds: number | null;
+	hr: number | null;
+	weightKg: number | null;
+}>;
+
+/** What Intervals.icu reports now: cycling FTP, and the newest weighed day. */
+export type RemoteThresholds = Readonly<{
+	ftp: number | null;
+	weight: Readonly<{ day: Day; kg: number }> | null;
+}>;
+
+/** What one value's update did: saved as of a day, already in effect, or absent remotely. */
+export type ThresholdChange =
+	| Readonly<{ kind: 'saved'; value: number; day: Day }>
+	| Readonly<{ kind: 'unchanged'; value: number }>
+	| Readonly<{ kind: 'missing' }>;
+
+const roundWeight = (kg: number) => Math.round(kg * 10) / 10;
+
+/** The newest value at or before a day, from entries in any order. */
+function inEffect(
+	entries: readonly DatedThreshold[],
+	day: Day,
+	pick: (entry: DatedThreshold) => number | null
+): number | null {
+	let found: DatedThreshold | null = null;
+	for (const entry of entries)
+		if (pick(entry) !== null && entry.day <= day && (!found || entry.day > found.day))
+			found = entry;
+	return found ? pick(found) : null;
+}
+
+/**
+ * The entries to save so the local history agrees with Intervals.icu: FTP from today, body
+ * weight from the day it was weighed. A value already in effect on that day is left alone,
+ * so a repeated refresh saves nothing. An entry the athlete already has on that day keeps
+ * its other values: only FTP or weight is replaced, never the pace or heart rate beside it.
+ */
+export function thresholdUpdates(
+	history: readonly DatedThreshold[],
+	/** Body weight in effect on the remote weighing day, from entries of any sport. */
+	currentWeight: number | null,
+	remote: RemoteThresholds,
+	today: Day
+): Readonly<{ writes: DatedThreshold[]; ftp: ThresholdChange; weight: ThresholdChange }> {
+	const writes = new Map<Day, DatedThreshold>();
+	const base = (day: Day): DatedThreshold =>
+		writes.get(day) ??
+		history.find((entry) => entry.day === day) ?? {
+			day,
+			ftp: null,
+			paceSeconds: null,
+			hr: null,
+			weightKg: null
+		};
+	let ftp: ThresholdChange = { kind: 'missing' };
+	if (remote.ftp !== null) {
+		const value = Math.round(remote.ftp);
+		if (inEffect(history, today, (entry) => entry.ftp) === value)
+			ftp = { kind: 'unchanged', value };
+		else {
+			writes.set(today, { ...base(today), ftp: value });
+			ftp = { kind: 'saved', value, day: today };
+		}
+	}
+	let weight: ThresholdChange = { kind: 'missing' };
+	if (remote.weight !== null && remote.weight.day <= today) {
+		const { day } = remote.weight;
+		const value = roundWeight(remote.weight.kg);
+		if (currentWeight !== null && roundWeight(currentWeight) === value)
+			weight = { kind: 'unchanged', value };
+		else {
+			writes.set(day, { ...base(day), weightKg: value });
+			weight = { kind: 'saved', value, day };
+		}
+	}
+	return { writes: [...writes.values()], ftp, weight };
+}

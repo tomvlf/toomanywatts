@@ -113,6 +113,7 @@
 				disconnect={async () => (await integrations()).disconnect()}
 				readImportStatus={async () => (await integrations()).importStatus()}
 				importHistory={async (input) => (await integrations()).importHistory(input)}
+				importThresholds={async () => (await integrations()).importThresholds()}
 			/>
 		</SettingSection>
 

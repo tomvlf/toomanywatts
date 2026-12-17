@@ -2,11 +2,18 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredConnection, UploadRecord } from '../../domain/model';
 import { isDay, type ImportState } from '../../domain/history';
-import type { ConnectionStore, ImportStateStore, UploadLedger } from '../../domain/ports';
+import type {
+	ConnectionStore,
+	ImportStateStore,
+	PlannedStore,
+	UploadLedger
+} from '../../domain/ports';
+import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
 export const CONNECTION_KEY = 'tmw.intervals.connection';
 export const UPLOADS_KEY = 'tmw.intervals.uploads';
 export const IMPORT_KEY = 'tmw.intervals.import';
+export const PLANNED_KEY = 'tmw.intervals.planned';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -131,5 +138,54 @@ export function localImportState(
 	return {
 		read: () => readJson(storage, IMPORT_KEY, parseImportState),
 		write: (state) => writeJson(storage, IMPORT_KEY, state)
+	};
+}
+
+const amount = (value: unknown): number | null =>
+	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+
+function parsePlanned(raw: unknown): PlannedCalendar | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (
+		!text(row.athleteId) ||
+		!time(row.fetchedAt) ||
+		!text(row.oldest) ||
+		!isDay(row.oldest) ||
+		!text(row.newest) ||
+		!isDay(row.newest) ||
+		!Array.isArray(row.workouts)
+	)
+		return null;
+	const workouts = row.workouts.flatMap((value: Record<string, unknown>): PlannedWorkout[] =>
+		value && text(value.id) && text(value.day) && isDay(value.day) && text(value.name)
+			? [
+					{
+						id: value.id,
+						day: value.day,
+						name: value.name,
+						type: text(value.type) ? value.type : null,
+						movingSeconds: amount(value.movingSeconds),
+						load: amount(value.load)
+					}
+				]
+			: []
+	);
+	return {
+		athleteId: row.athleteId,
+		fetchedAt: row.fetchedAt,
+		oldest: row.oldest,
+		newest: row.newest,
+		workouts
+	};
+}
+
+/** The last fetched Intervals.icu calendar; a damaged copy reads as never fetched. */
+export function localPlannedStore(
+	storage: () => Storage | undefined = browserStorage
+): PlannedStore {
+	return {
+		read: () => readJson(storage, PLANNED_KEY, parsePlanned),
+		write: (calendar) => writeJson(storage, PLANNED_KEY, calendar)
 	};
 }

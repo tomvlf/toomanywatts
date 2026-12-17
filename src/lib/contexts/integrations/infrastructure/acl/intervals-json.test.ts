@@ -63,3 +63,59 @@ it('keeps listed activities with an ID and a start, and nulls what is missing', 
 	);
 	expect(parseActivities({}).ok).toBe(false);
 });
+
+it('reads planned workouts, nulling missing numbers and dropping undated rows', async () => {
+	const { parsePlannedWorkouts } = await import('./intervals-json');
+	expect(
+		parsePlannedWorkouts([
+			{
+				id: 812,
+				start_date_local: '2026-12-18T00:00:00',
+				name: 'VO2 5x4',
+				type: 'Ride',
+				moving_time: 3600,
+				icu_training_load: 82
+			},
+			{ id: 9, start_date_local: '2026-12-19T00:00:00', moving_time: -1 },
+			{ id: 10, start_date_local: 'soon' },
+			{ name: 'no id' }
+		])
+	).toEqual(
+		ok([
+			{
+				id: '812',
+				day: '2026-12-18',
+				name: 'VO2 5x4',
+				type: 'Ride',
+				movingSeconds: 3600,
+				load: 82
+			},
+			{ id: '9', day: '2026-12-19', name: 'Workout', type: null, movingSeconds: null, load: null }
+		])
+	);
+	expect(parsePlannedWorkouts({}).ok).toBe(false);
+});
+
+it('reads the Ride FTP and the newest weighing', async () => {
+	const { parseRideFtp, parseLatestWeight } = await import('./intervals-json');
+	expect(
+		parseRideFtp([
+			{ types: ['Run'], ftp: 300 },
+			{ types: ['Ride', 'VirtualRide'], ftp: 265 }
+		])
+	).toEqual(ok(265));
+	expect(parseRideFtp([{ types: ['Ride'], ftp: 0 }])).toEqual(ok(null));
+	expect(parseRideFtp([null, { types: 'Ride' }])).toEqual(ok(null));
+	expect(parseRideFtp({}).ok).toBe(false);
+	expect(
+		parseLatestWeight([
+			{ id: '2026-12-10', weight: 71 },
+			{ id: '2026-12-16', weight: 70.5 },
+			{ id: '2026-12-17', weight: null },
+			{ id: '2026-12-12', weight: 72 },
+			{ id: 'x', weight: 1 }
+		])
+	).toEqual(ok({ day: '2026-12-16', kg: 70.5 }));
+	expect(parseLatestWeight([])).toEqual(ok(null));
+	expect(parseLatestWeight(null).ok).toBe(false);
+});

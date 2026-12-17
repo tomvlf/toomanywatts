@@ -171,3 +171,39 @@ describe('history requests', () => {
 		});
 	});
 });
+
+describe('calendar and threshold requests', () => {
+	it('asks for planned workouts only, with the fields the calendar shows', async () => {
+		const { gateway, fetch } = setup(
+			reply(200, [{ id: 1, start_date_local: '2026-12-18T00:00:00', name: 'Z2' }])
+		);
+		expect(await gateway.plannedWorkouts(connection, '2026-12-10', '2027-02-11')).toMatchObject({
+			ok: true,
+			value: [{ id: '1', day: '2026-12-18' }]
+		});
+		const url = new URL(fetch.mock.calls[0][0]);
+		expect(url.pathname).toBe('/api/v1/athlete/i9/events');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			oldest: '2026-12-10',
+			newest: '2027-02-11',
+			category: 'WORKOUT',
+			fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+		});
+	});
+
+	it('reads sport settings and wellness', async () => {
+		const ftp = setup(reply(200, [{ types: ['Ride'], ftp: 270 }]));
+		expect(await ftp.gateway.rideFtp(connection)).toEqual({ ok: true, value: 270 });
+		expect(new URL(ftp.fetch.mock.calls[0][0]).pathname).toBe('/api/v1/athlete/i9/sport-settings');
+		const weight = setup(reply(200, [{ id: '2026-12-16', weight: 70 }]));
+		expect(await weight.gateway.latestWeight(connection, '2026-09-18', '2026-12-17')).toEqual({
+			ok: true,
+			value: { day: '2026-12-16', kg: 70 }
+		});
+		const url = new URL(weight.fetch.mock.calls[0][0]);
+		expect(url.pathname).toBe('/api/v1/athlete/i9/wellness');
+		expect(url.searchParams.get('fields')).toBe('id,weight');
+		expect((await setup(reply(403, {})).gateway.rideFtp(connection)).ok).toBe(false);
+		expect((await setup(reply(200, 'x')).gateway.rideFtp(connection)).ok).toBe(false);
+	});
+});
