@@ -27,7 +27,9 @@ import type {
 import type { NamedClimbAttempt } from './terrain/namedClimbs';
 import type { TerrainPoint } from './terrain/climbs';
 import type { StoredNamedClimbAttempt } from './terrain/namedRows';
+import type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { StoredNamedClimbAttempt } from './terrain/namedRows';
+export type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type {
 	NamedClimbCatalogBBox,
 	NamedClimbCatalogEntry
@@ -168,6 +170,38 @@ export function memoryNamedClimbAttemptRepository(
 			return ok(undefined);
 		},
 		rows: () => [...stored]
+	};
+}
+
+/** Climbs the athlete named on this device; backed up with the rest of the training data. */
+export interface AthleteClimbRepository extends Reader<AthleteNamedClimb> {
+	/** Insert or replace one named climb in one write. */
+	save(climb: AthleteNamedClimb): Promise<Result<void>>;
+	/** Forget one name; its matched attempts go at the next named run. */
+	remove(id: ID): Promise<Result<void>>;
+}
+
+/** In-memory AthleteClimbRepository for isolated use-case and projection tests. */
+export function memoryAthleteClimbRepository(
+	rows: readonly AthleteNamedClimb[] = []
+): AthleteClimbRepository & { rows(): AthleteNamedClimb[] } {
+	const stored = new Map(rows.map((row) => [row.id, row]));
+	return {
+		async list() {
+			return [...stored.values()];
+		},
+		async get(id) {
+			return stored.get(id);
+		},
+		async save(climb) {
+			stored.set(climb.id, { ...climb });
+			return ok(undefined);
+		},
+		async remove(id) {
+			stored.delete(id);
+			return ok(undefined);
+		},
+		rows: () => [...stored.values()]
 	};
 }
 

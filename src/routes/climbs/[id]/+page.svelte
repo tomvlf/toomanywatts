@@ -5,13 +5,18 @@
 	import { onMount } from 'svelte';
 	import { application, bus } from '$lib/composition';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
-	import type { ClimbAttemptDto, ClimbDetailDto } from '$lib/contexts/analysis/application/dto';
+	import {
+		ATHLETE_CLIMB_NAME_MAX,
+		type ClimbAttemptDto,
+		type ClimbDetailDto
+	} from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import ClimbBandProfile from '$lib/contexts/analysis/ui/climbs/ClimbBandProfile.svelte';
 	import ClimbStatsStrip from '$lib/contexts/analysis/ui/climbs/ClimbStatsStrip.svelte';
 	import ClimbSteepestWindows from '$lib/contexts/analysis/ui/climbs/ClimbSteepestWindows.svelte';
 	import ClimbDetailMap from '$lib/contexts/analysis/ui/climbs/ClimbDetailMap.svelte';
 	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
+	import ClimbNameForm from '$lib/contexts/analysis/ui/climbs/ClimbNameForm.svelte';
 
 	/**
 	 * One climb detail page: exact stats lead, the climb's profile in fixed grade bands with
@@ -23,10 +28,15 @@
 	let attempts = $state<Result<readonly ClimbAttemptDto[]> | null>(null);
 	let id = $derived(page.params.id ?? '');
 
-	/** Reload both detail projections after a route change or a terrain job completes. */
-	async function loadDetail(activeId: string) {
-		detail = null;
-		attempts = null;
+	/**
+	 * Reload both detail projections after a route change, or quietly (keeping the page and
+	 * any form on screen) after background analysis completes.
+	 */
+	async function loadDetail(activeId: string, quiet = false) {
+		if (!quiet) {
+			detail = null;
+			attempts = null;
+		}
 		try {
 			const app = await application();
 			const [found, history] = await Promise.all([
@@ -48,9 +58,31 @@
 		};
 	});
 
+	/** Show the new name in place, keeping the form and its confirmation on screen. */
+	async function refreshName() {
+		const app = await application();
+		const found = await app.getClimb(id);
+		if (found.ok) detail = found;
+	}
+
+	/** Name or rename this climb's group, then show the new name; matching reruns in the background. */
+	async function saveName(name: string) {
+		const app = await application();
+		const saved = await app.nameClimb(id, name);
+		if (saved.ok) await refreshName();
+		return saved;
+	}
+
+	async function removeName() {
+		const app = await application();
+		const removed = await app.removeClimbName(id);
+		if (removed.ok) await refreshName();
+		return removed;
+	}
+
 	onMount(() =>
 		bus.on('AnalysisQueueDrained', ({ analyzed }) => {
-			if (analyzed) void loadDetail(id);
+			if (analyzed) void loadDetail(id, true);
 		})
 	);
 </script>
@@ -93,6 +125,13 @@
 				<ClimbAttemptsTable attempts={attempts.value} />
 			{/if}
 		</section>
+		<ClimbNameForm
+			name={detail.value.name}
+			nameSource={detail.value.nameSource}
+			maxLength={ATHLETE_CLIMB_NAME_MAX}
+			save={saveName}
+			remove={removeName}
+		/>
 	{/if}
 </div>
 

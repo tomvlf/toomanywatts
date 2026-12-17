@@ -27,6 +27,8 @@ export type NamedClimbSummaryDto = Readonly<{
 	variant: string | null;
 	country: string;
 	licence: NamedClimbCatalogEntry['licence'];
+	/** Named by the athlete on this device: its length is measured, not published. */
+	own: boolean;
 	published: NamedClimbCatalogEntry['published'];
 	lengthM: number;
 	timesRidden: number;
@@ -77,6 +79,7 @@ export const getNamedClimbs =
 					variant: entry.variant ?? null,
 					country: entry.country,
 					licence: entry.licence,
+					own: entry.source === 'athlete',
 					published: entry.published,
 					lengthM: entry.lengthM,
 					timesRidden: rides.length,
@@ -127,6 +130,7 @@ export const getNamedClimb =
 				variant: entry.variant ?? null,
 				country: entry.country,
 				licence: entry.licence,
+				own: entry.source === 'athlete',
 				published: entry.published,
 				lengthM: entry.lengthM,
 				timesRidden: details.length,
