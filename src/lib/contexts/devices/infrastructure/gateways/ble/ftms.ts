@@ -4,6 +4,7 @@ import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';
 import {
 	FTMS,
+	NOT_PERMITTED,
 	decodeFeatures,
 	decodeInclineRange,
 	decodeIndoorBikeData,
@@ -18,6 +19,7 @@ import {
 	encodeSimulation,
 	encodeSpeed,
 	encodeStart,
+	endsControl,
 	type FtmsFeatures,
 	type PowerRange,
 	type TargetRange
@@ -29,7 +31,7 @@ import {
 	type Readings,
 	type Session
 } from './ble-gateway';
-import { commandChannel, type CommandChannel } from './command-channel';
+import { NO_REPLY, STALLED, commandChannel } from './command-channel';
 import { notify, bytesOf, uuid, type BleCharacteristic, type BleService } from './web-bluetooth';
 
 /** Read a SIG characteristic by alias; callers decide whether a missing feature or range is fatal. */
@@ -40,18 +42,31 @@ const read = async (service: BleService, characteristic: number) =>
 const reasonOf = (reason: unknown) =>
 	reason instanceof Error ? reason.message : 'The trainer did not respond.';
 
+/** A control point that asks for control again whenever the machine has taken it back. */
+type Controller = Readonly<{
+	/** Send one procedure, first re-requesting control if it was lost. */
+	send(bytes: Uint8Array): Promise<Result<void>>;
+	/** Stop accepting writes and detach every listener; safe to call more than once. */
+	close(): void;
+}>;
+
 /**
- * Take control of the fitness machine through its control point and return the open command
- * channel. On failure, release everything acquired and report why.
+ * Take control of the fitness machine through its control point and keep it.
  *
  * The machine only accepts control point writes once indications are on, so the reply listener
  * is attached and indications are enabled before anything is written. Request Control must then
- * be answered with success; any other answer, or no answer, ends the setup.
+ * be answered with success; any other answer, or no answer, ends the setup and releases
+ * everything acquired.
+ *
+ * Control ends when the machine reports Reset or Control Permission Lost, or answers Control Not
+ * Permitted (S1 §4.16.2.1; the app never sends Reset itself). The next procedure then re-sends
+ * Request Control first (spec 2.7.1 rule 3). A reply timeout stalls the channel until reconnection.
  */
-async function requestControl(
+async function takeControl(
 	service: BleService,
-	clock: DeviceClock
-): Promise<Result<CommandChannel>> {
+	clock: DeviceClock,
+	notice: (message: string | null) => void
+): Promise<Result<Controller>> {
 	let control: BleCharacteristic;
 	try {
 		control = await service.getCharacteristic(uuid(FTMS.controlPoint));
@@ -62,15 +77,31 @@ async function requestControl(
 				: `Trainer control could not be set up: ${reasonOf(reason)}`
 		);
 	}
-	const channel = commandChannel(control, clock, decodeResponse);
+	let granted = false;
+	/** Mark control lost once; only a grant we held is worth telling the rider about. */
+	const lose = () => {
+		if (!granted) return;
+		granted = false;
+		notice('The trainer gave control to something else. The next target asks for it back.');
+	};
+	const channel = commandChannel(
+		control,
+		clock,
+		(request, reply) => {
+			const result = decodeResponse(request, reply);
+			if (result && !result.ok && reply[2] === NOT_PERMITTED) lose();
+			return result;
+		},
+		() => notice(STALLED)
+	);
 	// Listen before enabling indications so a reply that arrives immediately is not lost.
 	const listener = (event: Event) =>
 		channel.receive(bytesOf((event.target as BleCharacteristic | null)?.value ?? control.value));
 	control.addEventListener('characteristicvaluechanged', listener);
-	/** Stop accepting writes and detach the reply listener; safe to call more than once. */
+	const stops = [() => control.removeEventListener('characteristicvaluechanged', listener)];
 	const release = () => {
 		channel.close();
-		control.removeEventListener('characteristicvaluechanged', listener);
+		stops.forEach((stop) => stop());
 	};
 	try {
 		await control.startNotifications();
@@ -78,24 +109,53 @@ async function requestControl(
 		release();
 		return err(`Trainer control could not be set up: ${reasonOf(reason)}`);
 	}
-	const granted = await channel.send(encodeRequestControl());
-	if (!granted.ok) {
+	// Status is optional ("should", S2 §4.4.15): without it we learn of a loss from 0x05 replies.
+	const status = await service.getCharacteristic(uuid(FTMS.machineStatus)).catch(() => null);
+	if (status)
+		stops.push(await notify(status, (bytes) => endsControl(bytes) && lose()).catch(() => () => {}));
+	// Commands waiting for control share one Request Control rather than sending one each.
+	let requesting: Promise<Result<void>> | null = null;
+	const request = () =>
+		(requesting ??= channel.send(encodeRequestControl()).then((result) => {
+			requesting = null;
+			if (result.ok) granted = true;
+			if (result.ok || result.error === STALLED) return result;
+			return err(`Trainer control was refused: ${result.error}`);
+		}));
+	const first = await request();
+	if (!first.ok) {
 		release();
-		return err(`Trainer control was refused: ${granted.error}`);
+		return first;
 	}
-	return ok({ send: channel.send, receive: channel.receive, close: release });
+	return ok({
+		async send(bytes) {
+			if (!granted) {
+				const regained = await request();
+				if (!regained.ok) return regained;
+				notice(null);
+			}
+			return channel.send(bytes);
+		},
+		close: release
+	});
 }
 
 /**
- * Start an indoor bike (never a treadmill) after control was granted. Telemetry setup must not
- * depend on the machine accepting the start.
+ * Start an indoor bike (never a treadmill) after control was granted, without waiting for it.
  *
  * Some bikes refuse Start because they are already running, and some never answer it. Either
- * way the rider still needs live data, so the outcome is deliberately not allowed to stop setup;
- * later target commands report their own failures.
+ * way the rider still needs live data, so setup does not wait. A refusal is reported, never
+ * treated as a start (spec 2.7.2 step 7); a silent bike stalls the channel, which reports itself.
  */
-async function startIndoorBike(channel: CommandChannel): Promise<void> {
-	await channel.send(encodeStart());
+function startIndoorBike(controller: Controller, notice: (message: string) => void) {
+	void controller.send(encodeStart()).then((result) => {
+		if (result.ok) return;
+		notice(
+			result.error === NO_REPLY
+				? `The trainer did not answer Start. ${STALLED}`
+				: `The trainer refused Start. ${result.error} Live data continues.`
+		);
+	});
 }
 
 /**
@@ -107,7 +167,8 @@ async function openTreadmill(
 	data: BleCharacteristic,
 	features: FtmsFeatures,
 	clock: DeviceClock,
-	emit: (readings: Readings) => void
+	emit: (readings: Readings) => void,
+	notice: (message: string | null) => void
 ): Promise<Result<Session>> {
 	/** Disable just this target when its range cannot be read or decoded. */
 	const range = async (id: number, decode: (data: Uint8Array) => Result<TargetRange>) => {
@@ -122,7 +183,7 @@ async function openTreadmill(
 	const control: Session['control'] = {};
 	const stops: (() => void)[] = [];
 	if (speed || incline) {
-		const channel = await requestControl(service, clock);
+		const channel = await takeControl(service, clock, notice);
 		if (!channel.ok) return channel;
 		stops.push(channel.value.close);
 		/** Bind an encoder to a device-specific range; reject off-step inputs rather than rounding. */
@@ -164,7 +225,7 @@ export const ftmsProfile: BleProfile = {
 		{ power: true, cadence: true, speed: true, hr: true }
 	),
 	/** Negotiate features on each link and select the treadmill or indoor-bike session by data UUID. */
-	async open(server, emit, clock) {
+	async open(server, emit, clock, notice) {
 		const service = await server.getPrimaryService(uuid(FTMS.service));
 		const features = decodeFeatures(await read(service, FTMS.feature));
 		if (!features.ok) return features;
@@ -174,17 +235,17 @@ export const ftmsProfile: BleProfile = {
 			if (reason instanceof DOMException && reason.name === 'NotFoundError') return null;
 			throw reason;
 		});
-		if (treadmill) return openTreadmill(service, treadmill, features.value, clock, emit);
+		if (treadmill) return openTreadmill(service, treadmill, features.value, clock, emit, notice);
 		const data = await service.getCharacteristic(uuid(FTMS.indoorBikeData));
 		// Unlike treadmill limits, a missing bike power range does not disable advertised ERG.
 		const range = await read(service, FTMS.supportedPowerRange)
 			.then(decodePowerRange)
 			.catch(() => err('No supported power range.'));
-		const requested = await requestControl(service, clock);
+		const requested = await takeControl(service, clock, notice);
 		if (!requested.ok) return requested;
 		const channel = requested.value;
 		const stops = [channel.close];
-		await startIndoorBike(channel);
+		startIndoorBike(channel, notice);
 		stops.push(
 			await notify(data, (bytes) => {
 				const decoded = decodeIndoorBikeData(bytes);

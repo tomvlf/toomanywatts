@@ -39,6 +39,8 @@ export interface DeviceGateway {
 	onSample(listener: (sample: SensorSample) => void): () => void;
 	/** Fires when the link drops without a user disconnect. */
 	onDisconnect(listener: (reason: string) => void): () => void;
+	/** Reports trouble that leaves the link up, such as a refused Start; null clears it. Absent when a gateway has none. */
+	onNotice?(listener: (message: string | null) => void): () => void;
 	/** Request constant cycling power in watts; unsupported or rejected commands return errors. */
 	setErgTarget(watts: number): Promise<Result<void>>;
 	/** Request a percentage of resistance, independent of the trainer's native scale. */
@@ -64,7 +66,9 @@ export interface DeviceDetector {
 	pick(): Promise<Result<DetectedDevice>>;
 }
 /** A detector that answers as scripted, for use-case tests without a browser picker. */
-export const memoryDetector = (answer: Result<DetectedDevice>): DeviceDetector & { picks: number } => {
+export const memoryDetector = (
+	answer: Result<DetectedDevice>
+): DeviceDetector & { picks: number } => {
 	const detector = {
 		picks: 0,
 		async pick() {
