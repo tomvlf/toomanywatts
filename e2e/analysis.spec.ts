@@ -210,6 +210,8 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 
 	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
 	await expect(rows).toHaveCount(1);
+	// Best time is the ascent's own first-to-last-fix time: the 4940 m climb at 10 m/s,
+	// one fix a second, not the whole 561-second ride. One ascent is a measured time.
 	await expect(rows.getByRole('cell')).toHaveText([
 		'Climb 1',
 		'Cat 3',
@@ -217,7 +219,7 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 		'296 m',
 		'6.0%',
 		'1',
-		'--'
+		'8:13 min'
 	]);
 	// The stats strip leads the page with the same climb's totals.
 	const overview = page.getByLabel('Detected climbs overview');
@@ -253,7 +255,8 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	]);
 	await page.reload();
 
-	// Each ride's climb row counts both rides and shows the shared best time.
+	// Each ride's climb row counts both ascents and shows the fastest ascent's own time,
+	// never the ride's duration (9:20 min).
 	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
 	await expect(rows).toHaveCount(2);
 	for (const row of await rows.all())
@@ -264,7 +267,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 			'296 m',
 			'6.0%',
 			'2',
-			'9:20 min'
+			'8:13 min'
 		]);
 
 	await page.goto('/settings');
