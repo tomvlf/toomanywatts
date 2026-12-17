@@ -6,12 +6,17 @@
 	/**
 	 * The timeline's data as fixed splits of the session clock (DESIGN.md rules 1 and 6), for
 	 * activities that did not follow a workout. Windows with no recording (long pauses) are
-	 * left out; a sensor that was not connected shows `--`.
+	 * left out; a sensor that was not connected shows `--`. A sport that does not measure
+	 * power (a run) gets no power columns at all, rather than a column of `--`.
 	 */
-	let { length, rows }: { length: number; rows: readonly Split[] } = $props();
+	let {
+		length,
+		rows,
+		power = true
+	}: { length: number; rows: readonly Split[]; power?: boolean } = $props();
 
 	type Column = 'from' | 'seconds' | 'avgPower' | 'maxPower' | 'avgHr' | 'avgCadence';
-	const columns: readonly { key: Column; label: string; unit: string }[] = [
+	const all: readonly { key: Column; label: string; unit: string }[] = [
 		{ key: 'from', label: 'Split', unit: '' },
 		{ key: 'seconds', label: 'Recorded', unit: '' },
 		{ key: 'avgPower', label: 'Power', unit: ' W' },
@@ -19,6 +24,9 @@
 		{ key: 'avgHr', label: 'Heart rate', unit: ' bpm' },
 		{ key: 'avgCadence', label: 'Cadence', unit: ' rpm' }
 	];
+	const columns = $derived(
+		power ? all : all.filter(({ key }) => key !== 'avgPower' && key !== 'maxPower')
+	);
 	let column = $state<Column>('from');
 	let descending = $state(false);
 

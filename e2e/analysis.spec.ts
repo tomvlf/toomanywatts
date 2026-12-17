@@ -133,7 +133,9 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(main.getByRole('link', { name: 'View heatmap' })).toHaveCount(0);
 	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
-	await expect(page.getByText(/GPS points in \d+ cells/)).toBeVisible();
+	// The heatmap opens on rides; this track is a run.
+	await page.getByLabel('Sport').selectOption('run');
+	await expect(page.getByText(/\d+ GPS points from your saved tracks\./)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();
 });
 

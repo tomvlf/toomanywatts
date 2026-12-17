@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 const fixture = (name: string) => readFile(`src/lib/formats/__fixtures__/${name}`);
+/** The import card's own reasons list; Settings has other lists, such as the credits. */
+const reasons = (page: Page) =>
+	page.locator('section[aria-labelledby="import-heading"]').getByRole('list');
 
 test('imports a Strava bulk export, lists the activities and skips re-imports', async ({
 	page
@@ -14,7 +17,7 @@ test('imports a Strava bulk export, lists the activities and skips re-imports', 
 		.setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: zip });
 	// The ride FIT and the run GPX import; the Swim type and the file-less Hike row are skips.
 	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
-	await expect(page.getByRole('main').getByRole('list')).toContainText(
+	await expect(reasons(page)).toContainText(
 		'Unsupported activity type: Swim'
 	);
 	await page.getByRole('link', { name: 'View imported activities' }).click();
@@ -63,7 +66,7 @@ test('imports a localized (Dutch) Strava export', async ({ page }) => {
 		.setInputFiles({ name: 'export-nl.zip', mimeType: 'application/zip', buffer: zip });
 	// Dutch headers, dates and type labels resolve structurally; Wandelen stays a skip.
 	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
-	await expect(page.getByRole('main').getByRole('list')).toContainText(
+	await expect(reasons(page)).toContainText(
 		'Unsupported activity type: Wandelen'
 	);
 	await page.getByRole('link', { name: 'View imported activities' }).click();

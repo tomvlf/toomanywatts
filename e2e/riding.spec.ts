@@ -80,6 +80,9 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 	const ride = page.getByRole('region', { name: 'Live ride' });
 	await expect(ride).toBeVisible();
 
+	// The cockpit hides the app navigation while riding; App brings it back.
+	await expect(nav).toBeHidden();
+	await ride.getByRole('button', { name: 'App', exact: true }).click();
 	// A tap on the navigation mid-ride asks first; keeping the ride stays on the cockpit.
 	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
 	await expect(ride.getByText(/Leaving the cockpit discards this recording/)).toBeVisible();
@@ -258,7 +261,7 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await page.locator('body').press('ArrowUp');
 	await expect(workout.getByText('Intensity 101%')).toBeVisible();
 	await expect(workout.getByText('Trainer: ERG 101 W')).toBeVisible();
-	await workout.getByRole('button', { name: 'Skip step' }).click();
+	await workout.getByRole('button', { name: 'Skip', exact: true }).click();
 	await expect(workout.getByText('Step 2 of 6 · Main set')).toBeVisible();
 	await expect(workout.getByText('Trainer: ERG 131 W')).toBeVisible();
 	await workout.getByRole('button', { name: '+1 min' }).click();

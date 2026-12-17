@@ -218,7 +218,7 @@
 							<p role="alert">Couldn’t read the earlier rides of this workout: {earlier.error}</p>
 						{/if}
 					{:else if splits?.ok && splits.value.rows.length}
-						<SplitsTable length={splits.value.length} rows={splits.value.rows} />
+						<SplitsTable length={splits.value.length} rows={splits.value.rows} power={watts} />
 					{:else if splits && !splits.ok}
 						<p role="alert">Couldn’t compute the splits: {splits.error}</p>
 					{/if}
