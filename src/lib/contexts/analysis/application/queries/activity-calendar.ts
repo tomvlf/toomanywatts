@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { bodyWeightAt, type ThresholdEntry } from '../../domain/thresholds';
@@ -44,6 +45,10 @@ export type ActivityListItemDto = CalendarActivity &
 		/** The title the source gave it; null when it has none. */
 		name: string | null;
 		sportLabel: string;
+		/** Mountain bike, gravel, indoor and the like; null when the source did not say. */
+		kind: ActivityKind | null;
+		/** The kind's name ("Gravel ride"), else the sport's label. */
+		kindLabel: string;
 		loadMethod: string | null;
 		loadGap: LoadGap | null;
 		distanceM: number | null;
@@ -89,6 +94,8 @@ export const readActivityCalendar =
 				const sport = sportId(record.sport);
 				const known = getSport(sport, registry);
 				const summary = record.summary ?? null;
+				const sportLabel = known.ok ? known.value.label : sport;
+				const kind = isActivityKind(record.kind) ? record.kind : null;
 				const best = record.performance?.powerCurve?.find(
 					({ seconds }) => seconds === BEST_POWER_SECONDS
 				)?.value;
@@ -99,7 +106,9 @@ export const readActivityCalendar =
 					id: record.id,
 					name: record.name?.trim() || null,
 					sport,
-					sportLabel: known.ok ? known.value.label : sport,
+					sportLabel,
+					kind,
+					kindLabel: kindLabel(sport, kind, sportLabel),
 					recordedAt: record.recordedAt ?? null,
 					durationMinutes: record.durationMinutes ?? null,
 					tss: record.tss ?? null,

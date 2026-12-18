@@ -130,6 +130,7 @@ test('the list searches, filters, picks columns and totals what it shows', async
 		{
 			id: 'long',
 			name: 'Toertje van West-Vlaanderen',
+			kind: 'gravel',
 			sport: 'ride',
 			recordedAt: may16,
 			durationMinutes: 900,
@@ -140,6 +141,7 @@ test('the list searches, filters, picks columns and totals what it shows', async
 		{
 			id: 'commute',
 			name: 'Commute',
+			kind: 'indoor',
 			sport: 'ride',
 			recordedAt: may21,
 			durationMinutes: 20,
@@ -160,9 +162,11 @@ test('the list searches, filters, picks columns and totals what it shows', async
 	await expect(long).toContainText('13:32:20');
 	await expect(long).toContainText('666');
 	await expect(table.getByRole('row', { name: /Commute/ })).toContainText('--');
-	// Each title has a decorative sport icon; the sport name stays as text beside it.
-	await expect(long.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-	await expect(long).toContainText('Ride');
+	// Each title has an icon for its kind of sport, named for assistive technology.
+	await expect(long.getByRole('img', { name: 'Gravel ride' })).toBeVisible();
+	await expect(table.getByRole('row', { name: /Commute/ }).getByRole('img')).toHaveAccessibleName(
+		'Indoor ride'
+	);
 	// Totals add measured values only and say how many had one.
 	const total = table.locator('tfoot');
 	await expect(total).toContainText('351');
@@ -207,6 +211,37 @@ test('the list searches, filters, picks columns and totals what it shows', async
 	expect(overflow).toBeLessThanOrEqual(0);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.screenshot({ path: 'test-results/activities-list-1440.png', fullPage: true });
+});
+
+test('each kind of ride and run has its own named icon', async ({ page }) => {
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const kinds = [
+		['ride', null, 'Ride'],
+		['ride', 'road', 'Road ride'],
+		['ride', 'mtb', 'Mountain bike ride'],
+		['ride', 'gravel', 'Gravel ride'],
+		['ride', 'ebike', 'E-bike ride'],
+		['ride', 'indoor', 'Indoor ride'],
+		['run', null, 'Run'],
+		['run', 'trail', 'Trail run'],
+		['run', 'indoor', 'Indoor run'],
+		['rowing', null, 'rowing']
+	] as const;
+	await seedRecordings(
+		page,
+		kinds.map(([sport, kind], index) => ({
+			id: `k${index}`,
+			sport,
+			...(kind && { kind }),
+			recordedAt: Date.parse('2026-05-01T08:00:00Z') - index * 86_400_000
+		}))
+	);
+	await page.reload();
+	const table = page.getByRole('region', { name: 'Activities', exact: true });
+	for (const [, , label] of kinds)
+		await expect(table.getByRole('img', { name: label, exact: true })).toHaveCount(1);
+	await table.screenshot({ path: 'test-results/activities-kinds.png' });
 });
 
 test('activities without load say why and link to the Settings thresholds', async ({ page }) => {

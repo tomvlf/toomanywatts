@@ -61,6 +61,7 @@ it('takes an isolated third descriptor through simulation, analysis, commit and 
 	expect(stored?.performance).not.toHaveProperty('summary');
 	expect(stored?.summary).toMatchObject({ avgHr: 150, avgPower: null, source: 'samples' });
 	expect(stored?.summary?.distanceM).toBeGreaterThan(0);
+	expect(stored?.kind).toBe('indoor');
 	// The summary row stays small; the samples are stored apart and read only for analysis.
 	expect(stored).not.toHaveProperty('samples');
 	const samples = await recordingSamplesReader().get('test-recording');

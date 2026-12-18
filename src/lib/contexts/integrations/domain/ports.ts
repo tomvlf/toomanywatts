@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
@@ -91,11 +92,11 @@ export type FileImport = Readonly<{
  * FTP estimate wait for the whole run instead of restarting after every file.
  */
 export interface ActivityImporter {
-	/** The title is the source's activity name; it wins over a name inside the file. */
+	/** The source's activity name and kind win over what the file itself says. */
 	importFile(
 		name: string,
 		bytes: Uint8Array<ArrayBuffer>,
-		title?: string
+		details?: Readonly<{ title?: string; kind?: ActivityKind }>
 	): Promise<Result<FileImport>>;
 	/** End the run the imported files belong to; nothing happens without one. */
 	finish(): Promise<void>;

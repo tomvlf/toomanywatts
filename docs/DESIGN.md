@@ -235,7 +235,8 @@ the user chooses an upload or an explicit AI request.
 - Write errors as cause plus next step: "Could not read the file: no timestamps. Export it again
   with timestamps."
 - Feel free to add icons, emoji and other visual touches (a sport icon beside an activity title, for
-  example), but treat them as a low priority and never let one carry meaning alone: keep the text.
+  example), but treat them as a low priority. An icon may stand in for a word only when it has an
+  accessible name and a tooltip with that word; otherwise keep the text.
 
 **Don't**
 

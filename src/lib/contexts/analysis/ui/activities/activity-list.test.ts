@@ -20,6 +20,8 @@ const item = (id: string, extra: Partial<ActivityListItemDto> = {}): ActivityLis
 	name: null,
 	sport: 'ride',
 	sportLabel: 'Ride',
+	kind: null,
+	kindLabel: 'Ride',
 	recordedAt: Date.parse('2026-05-16T08:00:00Z'),
 	durationMinutes: null,
 	tss: null,
@@ -56,6 +58,16 @@ describe('filterActivities', () => {
 		expect(ids({ search: 'west TOERTJE' })).toEqual(['long']);
 		expect(ids({ search: 'run' })).toEqual(['run']);
 		expect(ids({ search: '  ' })).toEqual(['long', 'commute', 'run']);
+	});
+
+	it('finds an activity by its kind', () => {
+		const gravel = item('gravel', { kind: 'gravel', kindLabel: 'Gravel ride' });
+		expect(
+			filterActivities([gravel, ...items], { ...NO_FILTERS, search: 'gravel' }, dayOf).map(
+				(row) => row.id
+			)
+		).toEqual(['gravel']);
+		expect(activityTitle(gravel)).toBe('Gravel ride');
 	});
 
 	it('keeps an inclusive day range', () => {

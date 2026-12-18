@@ -7,6 +7,7 @@ import {
 	type StravaArchiveEntry
 } from '$lib/formats/strava';
 import { defaultSport, type SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { ImportEntry } from '../../domain/model';
 import { importedFromFit, importedFromGpx } from '../../domain/services/imported';
 import { ok, type Result } from '$lib/shared-kernel/types';
@@ -59,16 +60,24 @@ function normalize(filename: string, sport: SportId, file: StravaActivityFile): 
 	return importedFromGpx(filename, sport, file.route);
 }
 
-/** Give a stored-ready activity its title; a blank title is no title. */
-function titled(entry: ImportEntry, name: string | null): ImportEntry {
+/** Give a stored-ready activity its title and kind; a blank title is no title. */
+function described(
+	entry: ImportEntry,
+	name: string | null,
+	kind: ActivityKind | null
+): ImportEntry {
+	if (!entry.ok) return entry;
 	const title = name?.trim().slice(0, MAX_NAME_LENGTH);
-	return entry.ok && title ? { ...entry, activity: { ...entry.activity, name: title } } : entry;
+	return {
+		...entry,
+		activity: { ...entry.activity, ...(title && { name: title }), ...(kind && { kind }) }
+	};
 }
 
 /** Manifest facts become skipped entries; missing or corrupt files become failed entries. */
 function toEntry(row: StravaArchiveEntry): ImportEntry {
 	if (!row.ok) return { ok: false, kind: row.kind, filename: row.filename, reason: row.reason };
-	return titled(normalize(row.filename, row.sport, row.file), row.name);
+	return described(normalize(row.filename, row.sport, row.file), row.name, row.kind);
 }
 
 /** The memory an entry holds while it waits to be stored. */
@@ -141,9 +150,10 @@ function start(request: StravaRequest, post: (reply: StravaReply) => void) {
 		post(
 			ok([
 				decoded.ok
-					? titled(
+					? described(
 							normalize(request.file.name, fileSport(decoded.value), decoded.value),
-							decoded.value.kind === 'fit' ? null : decoded.value.route.name
+							decoded.value.kind === 'fit' ? null : decoded.value.route.name,
+							decoded.value.kind === 'fit' ? (decoded.value.activity.kind ?? null) : null
 						)
 					: { ok: false, kind: 'failed', filename: request.file.name, reason: decoded.error }
 			])

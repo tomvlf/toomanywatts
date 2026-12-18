@@ -7,6 +7,8 @@ const item = (id: string, recordedAt: number | null) => ({
 	id,
 	sport: 'ride',
 	sportLabel: 'Ride',
+	kind: null,
+	kindLabel: 'Ride',
 	recordedAt,
 	durationMinutes: 30,
 	tss: null,

@@ -5,17 +5,20 @@ import { sportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
 import type { StravaImporter } from '../../domain/ports';
-import type { ImportedActivityStore, ImportedBundle, UntitledActivity } from '../dto';
+import type { ImportedActivityStore, ImportedBundle, EarlierDetails } from '../dto';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { Recording } from '../../../analysis/application/dto';
 import '../../domain/events';
 
 /**
  * One import request: a Strava bulk export archive or a single FIT/GPX activity file. A
- * file's title comes from its source (an Intervals.icu activity name) and wins over its own.
+ * file's title and kind come from its source (an Intervals.icu activity) and win over its own.
  */
 export type ImportSource =
 	| Readonly<{ zip: Uint8Array }>
-	| Readonly<{ file: { name: string; bytes: Uint8Array; title?: string } }>;
+	| Readonly<{
+			file: { name: string; bytes: Uint8Array; title?: string; kind?: ActivityKind };
+	  }>;
 
 /** Honest import outcome; every refused entry keeps its filename and reason. */
 export type ImportSummary = {
@@ -32,6 +35,7 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
 	return {
 		id,
 		...(activity.name && { name: activity.name }),
+		...(activity.kind && { kind: activity.kind }),
 		sport: activity.sport,
 		recordedAt: activity.startedAt,
 		...(trackId !== undefined && { trackId }),
@@ -40,10 +44,18 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
 	};
 }
 
-/** A source title wins over the file's own; a blank one is no title. */
-function titled(entry: ImportEntry, title: string | undefined): ImportEntry {
-	const name = title?.trim();
-	return entry.ok && name ? { ...entry, activity: { ...entry.activity, name } } : entry;
+/** A source's title and kind win over the file's own; a blank title is no title. */
+function fromSource(
+	entry: ImportEntry,
+	source: Readonly<{ title?: string; kind?: ActivityKind }>
+): ImportEntry {
+	if (!entry.ok) return entry;
+	const name = source.title?.trim() || entry.activity.name;
+	const kind = source.kind ?? entry.activity.kind;
+	return {
+		...entry,
+		activity: { ...entry.activity, ...(name && { name }), ...(kind && { kind }) }
+	};
 }
 
 /** A stored activity's 20-minute best (null without one), reported with ImportFinished. */
@@ -166,8 +178,8 @@ async function importSource(
 	let failed = 0;
 	let total: number | null = null;
 	const reasons: { filename: string | null; reason: string }[] = [];
-	/** Titles for activities stored before without one, such as by an older version. */
-	const titles: UntitledActivity[] = [];
+	/** Titles and kinds for activities stored before without them, such as by an older version. */
+	const earlier: EarlierDetails[] = [];
 	const begin = (count: number) => {
 		if (total !== null) return;
 		total = count;
@@ -197,11 +209,12 @@ async function importSource(
 			const { activity } = entry;
 			const identity = `${activity.startedAt}:${sportId(activity.sport)}`;
 			if (seen.has(identity)) {
-				if (activity.name)
-					titles.push({
+				if (activity.name || activity.kind)
+					earlier.push({
 						startedAt: activity.startedAt,
 						sport: activity.sport,
-						name: activity.name
+						...(activity.name && { name: activity.name }),
+						...(activity.kind && { kind: activity.kind })
 					});
 				outcomes.push({
 					kind: 'duplicate',
@@ -273,15 +286,15 @@ async function importSource(
 		});
 	} else {
 		const file = await deps.importer.file(source.file.name, source.file.bytes);
-		if (file.ok) await store([titled(file.value, source.file.title)], 1);
+		if (file.ok) await store([fromSource(file.value, source.file)], 1);
 		decoded = file.ok ? ok(undefined) : file;
 	}
-	if (titles.length) {
-		const named = await deps.store.nameUntitled(titles);
-		if (!named.ok)
+	if (earlier.length) {
+		const completed = await deps.store.completeEarlier(earlier);
+		if (!completed.ok)
 			reasons.push({
 				filename: null,
-				reason: `Titles of activities imported before could not be added: ${named.error}`
+				reason: `Titles and kinds of activities imported before could not be added: ${completed.error}`
 			});
 	}
 	const summary = { imported, duplicates, skipped, failed, reasons };

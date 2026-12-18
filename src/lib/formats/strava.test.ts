@@ -76,6 +76,22 @@ describe('activities.csv manifest', () => {
 		]);
 	});
 
+	it('reads the kind of ride or run from the localized type, none for a plain one', () => {
+		const result = parseActivitiesCsv(
+			'Activity Date,Activity Type,Filename\n' +
+				'"Sep 4, 2024",Mountain Bike Ride,activities/1.fit.gz\n' +
+				'"Sep 5, 2024",Virtuele fietsrit,activities/2.fit.gz\n' +
+				'"Sep 6, 2024",Ride,activities/3.fit.gz\n' +
+				'"Sep 7, 2024",Trail Run,activities/4.fit.gz\n'
+		);
+		expect(result.ok && result.value.map((row) => row.ok && row.kind)).toEqual([
+			'mtb',
+			'indoor',
+			null,
+			'trail'
+		]);
+	});
+
 	it('finds the title column of a Dutch export', () => {
 		const result = parseActivitiesCsv(
 			'Activiteits-ID,Datum van activiteit,Naam activiteit,Activiteitstype,Bestandsnaam\n' +

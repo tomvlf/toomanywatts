@@ -6,6 +6,7 @@ import {
 	decide,
 	isDay,
 	localDay,
+	remoteKind,
 	resumeFrom,
 	windowFrom,
 	type Day,
@@ -148,11 +149,10 @@ export const ImportHistory =
 					} else {
 						const file = await deps.gateway.fitFile(connection, row.id);
 						if (!file.ok) return finish(failure(file.error));
-						const stored = await deps.importer.importFile(
-							`intervals-${row.id}.fit`,
-							file.value,
-							row.name ?? undefined
-						);
+						const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
+							title: row.name ?? undefined,
+							kind: remoteKind(row.type)
+						});
 						if (!stored.ok) return finish(failure(stored.error));
 						totals.imported += stored.value.imported;
 						totals.duplicates += stored.value.duplicates;

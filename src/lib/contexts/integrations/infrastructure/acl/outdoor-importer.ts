@@ -15,7 +15,7 @@ export const outdoorActivityImporter = (
 ): ActivityImporter => {
 	let session: Promise<Result<ImportSession>> | null = null;
 	return {
-		async importFile(name, bytes, title) {
+		async importFile(name, bytes, details = {}) {
 			session ??= openSession();
 			const opened = await session;
 			if (!opened.ok) {
@@ -24,7 +24,7 @@ export const outdoorActivityImporter = (
 				return opened;
 			}
 			const summary = await opened.value.import({
-				file: { name, bytes, ...(title && { title }) }
+				file: { name, bytes, ...details }
 			});
 			if (!summary.ok) return summary;
 			const { imported, duplicates, skipped, failed, reasons } = summary.value;
