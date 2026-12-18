@@ -50,4 +50,22 @@ describe('memoryImportedActivityStore', () => {
 		expect(repeated.ok).toBe(false);
 		expect(store.saved).toEqual([]);
 	});
+	it('completes the missing name and kind of saved and earlier activities, once each', async () => {
+		const store = memoryImportedActivityStore([{ startedAt: 1, sport: 'run' }]);
+		await store.saveAll([
+			bundle('r1'),
+			bundle('r2', { recordedAt: start + 1, name: 'Kept', kind: 'road' }),
+			bundle('r3', { recordedAt: null })
+		]);
+		const details = [
+			{ startedAt: start, sport: 'ride', name: 'Morning loop', kind: 'gravel' },
+			{ startedAt: start + 1, sport: 'ride', name: 'Kept', kind: 'road' },
+			{ startedAt: 1, sport: 'run', name: 'Track session' }
+		] as const;
+		expect(await store.completeEarlier(details)).toEqual({ ok: true, value: 2 });
+		expect(store.saved[0].recording).toMatchObject({ name: 'Morning loop', kind: 'gravel' });
+		expect(store.saved[1].recording).toMatchObject({ name: 'Kept', kind: 'road' });
+		expect(store.completed).toEqual([details[2]]);
+		expect(await store.completeEarlier(details)).toEqual({ ok: true, value: 0 });
+	});
 });
