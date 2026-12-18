@@ -179,6 +179,10 @@ export interface Container {
 	bus: EventBus;
 	clock: ClockPort;
 }
+/**
+ * The stores behind the athlete's own inputs: wellness, recording coverage, session RPE and
+ * dated thresholds.
+ */
 export type AthleteInputRepositories = Readonly<{
 	wellness: WellnessRepository;
 	coverage: RecordingCoverageRepository;

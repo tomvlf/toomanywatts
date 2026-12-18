@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
+/**
+ * Size limits every codec enforces, so a hostile or broken file cannot exhaust a phone:
+ * input bytes, points, ZIP entries and expansion.
+ */
 export const FORMAT_LIMITS = Object.freeze({
 	inputBytes: 256 * 1024 * 1024,
 	points: 5_000_000,

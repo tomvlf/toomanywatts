@@ -6,6 +6,7 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 /** Propagate a failure through any result type without supplying a substitute value. */
 export const err = (error: string): Result<never> => ({ ok: false, error });
+/** The current time, injected wherever a result depends on it, so tests can fix it. */
 export interface ClockPort {
 	/** Milliseconds on the caller's time base; use the same clock for related observations. */
 	now(): number;

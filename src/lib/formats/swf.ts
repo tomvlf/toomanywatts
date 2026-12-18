@@ -9,21 +9,29 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
  * are accepted; parameter references, ranges of volume and swimming are rejected.
  */
 export const SWF_VERSION = '0.4.0';
+/** Nesting depth, repeat count and expanded step count an SWF workout may reach. */
 export const SWF_LIMITS = Object.freeze({ depth: 4, repeat: 100, expandedSteps: 2000 });
 
+/** The sports an SWF workout can be for. */
 export type SwfSport = 'cycling' | 'running';
+/** What a percentage target is a percent of: FTP or the sport's threshold. */
 export type SwfReference = 'ftp' | 'threshold';
+/** A target value: absolute, or a percent of FTP or threshold. */
 export type SwfValue = number | Readonly<{ percent: number; of: SwfReference }>;
+/** What a step targets: power, speed, heart rate or RPE (CR10 scale). */
 export type SwfQuantity = 'power' | 'speed' | 'heart_rate' | 'rpe_cr10';
+/** A step target: one value, a range to stay in, or a ramp from start to end. */
 export type SwfIntensity =
 	| Readonly<{ type: 'constant'; quantity: SwfQuantity; value: SwfValue }>
 	| Readonly<{ type: 'range'; quantity: SwfQuantity; min: SwfValue; max: SwfValue }>
 	| Readonly<{ type: 'ramp'; quantity: SwfQuantity; start: SwfValue; end: SwfValue }>;
+/** How long a step lasts: a fixed duration (s) or distance (m). */
 export type SwfVolume = Readonly<{
 	type: 'constant';
 	quantity: 'duration' | 'distance';
 	value: number;
 }>;
+/** One step of a workout, with its target and how long it lasts. */
 export type SwfStep = Readonly<{
 	type: 'step';
 	effort?: 'work' | 'rest';
@@ -32,19 +40,23 @@ export type SwfStep = Readonly<{
 	volume?: SwfVolume;
 	intensity?: SwfIntensity;
 }>;
+/** A block of items repeated `count` times. */
 export type SwfRepeat = Readonly<{
 	type: 'repeat';
 	note?: string;
 	count: number;
 	content: readonly SwfItem[];
 }>;
+/** A warm-up, main set or cool-down grouping of items. */
 export type SwfSection = Readonly<{
 	type: 'section';
 	note?: string;
 	phase: 'warmup' | 'main' | 'cooldown';
 	content: readonly SwfItem[];
 }>;
+/** Anything a workout or block contains. */
 export type SwfItem = SwfStep | SwfRepeat | SwfSection;
+/** One structured workout in the pinned SWF subset. */
 export type SwfWorkout = Readonly<{
 	version?: typeof SWF_VERSION;
 	title: string;
@@ -97,6 +109,7 @@ const item: z.ZodMiniType<SwfItem> = z.discriminatedUnion('type', [
 		}
 	})
 ]);
+/** The strict schema an SWF file must pass; unknown fields are refused. */
 export const swfWorkout: z.ZodMiniType<SwfWorkout> = z.strictObject({
 	$schema: z.optional(z.string()),
 	version: z.optional(z.literal(SWF_VERSION)),

@@ -243,6 +243,10 @@ function splitSegments(points: readonly TrackPoint[]) {
 	segments.push({ points: current });
 	return segments;
 }
+/**
+ * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
+ * stopped or saved through these calls.
+ */
 export type Cockpit = {
 	/**
 	 * Release device listeners, GPS and timers without committing any measurements, and drop

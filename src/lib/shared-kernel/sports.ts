@@ -3,8 +3,11 @@ import { err, ok, type Result } from './types';
 
 /** Open identifiers. Built-ins: ride, run. */
 export type SportId = string;
+/** How an indoor machine can be steered for a sport. */
 export type IndoorControl = 'erg' | 'resistance' | 'slope' | 'speed' | 'incline';
+/** The sensors a sport can record outdoors. */
 export type OutdoorSensor = 'gps' | 'hr' | 'cadence' | 'power';
+/** The analyses a sport supports; the others are left out of results and views. */
 export type MetricKind =
 	| 'powerCurve'
 	| 'paceCurve'
@@ -14,6 +17,7 @@ export type MetricKind =
 	| 'eddington'
 	| 'climbs'
 	| 'segments';
+/** Where a sport's training load fallback chain starts, or `none` when it scores no load. */
 export type LoadStrategy = 'powerTSS' | 'rTSS' | 'hrTSS' | 'sTSS' | 'none';
 /**
  * Common contract for the editor, live controls, workers and progress views. Keep this
@@ -34,8 +38,11 @@ export interface SportDescriptor {
 	readonly unit: 'watts' | 'pace';
 	readonly acceptsZwo?: boolean;
 }
+/** A sport as a picker lists it: its ID and label. */
 export type Sport = Readonly<Pick<SportDescriptor, 'id' | 'label'>>;
+/** Every sport the app knows, by ID. */
 export type SportRegistry = Readonly<Record<SportId, SportDescriptor>>;
+/** The sport stored rows without one belong to. */
 export const defaultSport = 'ride';
 
 /** Only absent legacy fields default. Preserve unfamiliar IDs for backup round trips. */
