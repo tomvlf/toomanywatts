@@ -62,9 +62,9 @@
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.75rem;
+		padding: 0.25rem 0.5rem;
 		border: 1px solid var(--color-control-border-soft);
-		border-radius: 1.5rem;
+		border-radius: 1.25rem;
 		background: var(--color-surface-sunken);
 	}
 	.target-card.plain {
@@ -80,13 +80,14 @@
 	.label {
 		font-size: 1rem;
 		font-weight: 700;
+		line-height: 1.2;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--color-muted);
 	}
 	.value {
 		font-family: var(--cockpit-figures);
-		font-size: clamp(2.5rem, 12vw, 4rem);
+		font-size: clamp(2rem, min(10vw, 5dvh), 4rem);
 		font-style: italic;
 		font-weight: 800;
 		line-height: 1.05;
@@ -94,8 +95,8 @@
 		overflow-wrap: anywhere;
 	}
 	.round {
-		width: clamp(3.5rem, 18vw, 5rem);
-		height: clamp(3.5rem, 18vw, 5rem);
+		width: clamp(3rem, min(15vw, 7dvh), 5rem);
+		height: clamp(3rem, min(15vw, 7dvh), 5rem);
 		padding: 0;
 		border-radius: 999px;
 		border: 1px solid var(--color-control-border);

@@ -666,12 +666,14 @@
 	{:else}
 		<section class="ride" aria-label="Live ride">
 			<div class="ride-top">
-				<!-- Announce state changes only; the clock below is not a live region. -->
-				<p class="state" role="status">
-					{stopped ? 'Stopped' : gpsHeld ? 'GPS paused' : live.paused ? 'Auto-paused' : 'Recording'}
-				</p>
-				{#if simulate}<p class="tag">Simulated readings</p>{/if}
-				<p class="tag">Stored on this device only</p>
+				<div class="ride-meta">
+					<!-- Announce state changes only; the clock below is not a live region. -->
+					<p class="state" role="status">
+						{stopped ? 'Stopped' : gpsHeld ? 'GPS paused' : live.paused ? 'Auto-paused' : 'Recording'}
+					</p>
+					{#if simulate}<p class="tag">Simulated</p>{/if}
+					<p class="tag">On this device only</p>
+				</div>
 				<div class="top-actions">
 					<button
 						class="secondary"
@@ -722,6 +724,11 @@
 						<dt>Elapsed</dt>
 						<dd>{elapsed(live.seconds)}</dd>
 					</div>
+				</dl>
+			{/snippet}
+			<!-- Figures a rider rarely needs mid-interval: below the workout, in the live card without one. -->
+			{#snippet more()}
+				<dl class="ride-stats">
 					<div>
 						<dt>Distance</dt>
 						<dd>{@render figure(kilometres(totals.distanceM))}</dd>
@@ -794,6 +801,7 @@
 						</button>
 					{/snippet}
 				</WorkoutPanel>
+				<div class="panel">{@render more()}</div>
 			{:else}
 				{@const power = live.sample?.power ?? null}
 				{@const zone = pace ? null : powerZone(power, ftpUsed)}
@@ -827,6 +835,7 @@
 							)}{/if}
 					{/snippet}
 					{@render stats()}
+					{@render more()}
 				</LivePower>
 			{/if}
 			{#if mode === 'outdoor' && !stopped}
@@ -840,7 +849,7 @@
 			{/if}
 			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped && manual}
 				<div class="panel">
-					<div class="training-fields">
+					<div class="control-row">
 						<label>
 							Control
 							<select bind:value={command} onchange={() => (target = undefined)}>
@@ -940,9 +949,9 @@
 			sans-serif;
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: 0.4rem;
 		color: var(--color-text);
-		margin-block: 0.5rem 1rem;
+		margin-block: 0 1rem;
 	}
 	.ride button,
 	.ride select,
@@ -979,14 +988,37 @@
 	.ride p {
 		margin: 0;
 	}
+	/* One row: the status and tags wrap among themselves, the buttons stay beside them. */
 	.ride-top {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem 1rem;
+		gap: 0.75rem;
+	}
+	.ride-meta {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.75rem;
+	}
+	/* Control, value and Apply side by side, so the trainer controls take one row. */
+	.control-row {
+		display: grid;
+		grid-template-columns: minmax(7rem, 1fr) minmax(0, 4.5rem) auto;
+		align-items: end;
+		gap: 0.5rem;
+	}
+	.control-row label {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.control-row button {
+		padding-inline: 0.9rem;
 	}
 	.ride-top .state {
-		font-size: 1.15rem;
+		font-size: 1rem;
 		font-weight: 750;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -1003,10 +1035,10 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		padding: clamp(1rem, 4vw, 1.5rem);
+		gap: 0.5rem;
+		padding: 0.75rem clamp(0.875rem, 3.5vw, 1.25rem);
 		border: 1px solid var(--color-border);
-		border-radius: 1.75rem;
+		border-radius: 1.25rem;
 		background: var(--color-surface);
 	}
 	.tag,
@@ -1019,9 +1051,9 @@
 	.ride-stats {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 1rem 0;
+		gap: 0.5rem 0;
 		margin: 0;
-		padding-top: 1rem;
+		padding-top: 0.5rem;
 		border-top: 1px solid var(--color-border);
 		font-variant-numeric: tabular-nums;
 	}
@@ -1030,22 +1062,27 @@
 		padding-inline: 0.75rem;
 		border-left: 1px solid var(--color-border);
 	}
+	/* The second row of figures, or figures alone in a panel, need no rule above them. */
+	.ride-stats + .ride-stats,
+	.panel > .ride-stats {
+		padding-top: 0;
+		border-top: 0;
+	}
 	.ride-stats div:nth-child(3n + 1) {
 		padding-left: 0;
 		border-left: 0;
 	}
 	.ride-stats dt {
 		font-weight: 700;
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
+		white-space: nowrap;
 	}
 	.ride-stats dd {
 		margin: 0;
 		font-family: var(--cockpit-figures);
-		font-size: clamp(1.75rem, 8vw, 2.5rem);
+		font-size: clamp(1.5rem, min(7vw, 4dvh), 2.5rem);
 		font-style: italic;
 		font-weight: 800;
-		line-height: 1.15;
+		line-height: 1.1;
 		overflow-wrap: anywhere;
 	}
 	.ride-stats .unit {
@@ -1058,11 +1095,11 @@
 	.confirm {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem;
+		gap: 0.5rem;
 	}
 	/* Without a workout, Finish and Discard sit in the same dock the workout uses. */
 	.ride-actions.dock {
-		padding: 0.75rem;
+		padding: 0.5rem;
 		border: 1px solid var(--color-border);
 		border-radius: 2rem;
 		background: var(--color-surface);
@@ -1072,13 +1109,13 @@
 	}
 	.ride .finish {
 		flex: 3 1 12rem;
-		min-height: 4.5rem;
-		font-size: 1.3rem;
+		min-height: 3.5rem;
+		font-size: 1.25rem;
 		font-weight: 750;
 	}
 	/* In the workout dock Pause is the bold action; Finish stays a step quieter. */
 	.ride .finish.quiet {
-		min-height: 4.5rem;
+		font-size: 1rem;
 		background: var(--color-surface-sunken);
 		color: var(--color-text);
 		border: 1px solid var(--color-control-border);
