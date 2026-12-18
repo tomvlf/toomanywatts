@@ -18,11 +18,17 @@ export interface ActivitySample {
 	alt: number | null;
 }
 
+/** One lap as the device marked it; null when the file has no valid time for it. */
 export interface ActivityLap {
 	startedAt: number | null;
 	endedAt: number | null;
 }
 
+/**
+ * One recorded activity in a device-neutral shape instead of raw FIT messages. The Strava
+ * import hands it to the outdoor context, which stores it; encodeFit writes it back out.
+ * Sport is null unless the file says cycling or running.
+ */
 export interface ParsedActivity {
 	sport: SportId | null;
 	/** The session's sub-sport as a display kind; null when generic or unrecognized. */
@@ -64,6 +70,11 @@ const finite = (value: number | undefined): number | null =>
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
+/**
+ * Turn the decoder's output into a ParsedActivity, or refuse the whole file. A file with
+ * several sessions, no records, an impossible reading or time running backwards is an error,
+ * not a partial import, so no ride is stored with silently wrong data.
+ */
 function normalize(data: ParsedFit): Result<ParsedActivity> {
 	if ((data.sessions?.length ?? 0) > 1)
 		return err('Multi-session FIT activities must be imported separately.');
@@ -108,6 +119,13 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	});
 }
 
+/**
+ * Read a FIT activity file (Garmin, Wahoo, Zwift and most head units) into a ParsedActivity.
+ * Bytes parse synchronously; a stream is first collected within the 256 MiB input limit.
+ * Strict decoding: a damaged file is an error, never a guessed ride. Absent readings stay
+ * null. The Strava import (`decodeStravaFile` in strava.ts) calls this for `.fit` and
+ * `.fit.gz` entries inside the outdoor context's codec worker, so the main thread never decodes.
+ */
 export function parseFit(bytes: Uint8Array): Result<ParsedActivity>;
 export function parseFit(input: ReadableStream<Uint8Array>): Promise<Result<ParsedActivity>>;
 export function parseFit(
