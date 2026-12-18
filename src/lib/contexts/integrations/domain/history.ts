@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { localActivityId } from './model';
 
 /** A calendar day as Intervals.icu takes it: `YYYY-MM-DD` in the athlete's local time. */
@@ -63,6 +64,21 @@ const SPORTS: Readonly<Record<string, SportId>> = {
 	VirtualRun: 'run',
 	TrailRun: 'run'
 };
+
+/** Intervals.icu types that name a kind of ride or run; plain Ride and Run name none. */
+const KINDS: Readonly<Record<string, ActivityKind>> = {
+	VirtualRide: 'indoor',
+	VirtualRun: 'indoor',
+	GravelRide: 'gravel',
+	MountainBikeRide: 'mtb',
+	EBikeRide: 'ebike',
+	EMountainBikeRide: 'ebike',
+	TrailRun: 'trail'
+};
+
+/** The kind an Intervals.icu activity type names, if any. */
+export const remoteKind = (type: string | null): ActivityKind | undefined =>
+	type ? KINDS[type] : undefined;
 
 export type ImportDecision =
 	Readonly<{ kind: 'download' }> | Readonly<{ kind: 'skip'; reason: string }>;

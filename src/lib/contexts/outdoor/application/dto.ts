@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	FixResult,
@@ -136,49 +137,58 @@ export interface ImportedActivityStore {
 	 */
 	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<void>>;
 	/**
-	 * Give stored activities without a title the title an import found for the same
-	 * (startedAt, sport) identity; titled ones are kept. Resolves to how many were named.
+	 * Give stored activities the title and kind an import found for the same (startedAt,
+	 * sport) identity, where they have none; stored values are kept. Resolves to how many
+	 * activities changed.
 	 */
-	nameUntitled(titles: readonly UntitledActivity[]): Promise<Result<number>>;
+	completeEarlier(details: readonly EarlierDetails[]): Promise<Result<number>>;
 }
 
-/** The title an import found for an activity already stored. */
-export type UntitledActivity = Readonly<{ startedAt: number; sport: SportId; name: string }>;
+/** The title and kind an import found for an activity already stored. */
+export type EarlierDetails = Readonly<{
+	startedAt: number;
+	sport: SportId;
+	name?: string;
+	kind?: ActivityKind;
+}>;
 
 /** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
 export function memoryImportedActivityStore(
 	existing: readonly { startedAt: number; sport: SportId }[] = []
 ): ImportedActivityStore & {
 	readonly saved: readonly ImportedBundle[];
-	/** Titles given to the `existing` activities, which have no stored row to change. */
-	readonly named: readonly UntitledActivity[];
+	/** Details given to the `existing` activities, which have no stored row to change. */
+	readonly completed: readonly EarlierDetails[];
 } {
 	const saved: ImportedBundle[] = [];
-	const named: UntitledActivity[] = [];
+	const completed: EarlierDetails[] = [];
 	const ids = new Set<string>();
 	const key = (startedAt: number, sport: SportId) => `${startedAt}:${sportId(sport)}`;
 	return {
 		saved,
-		named,
-		async nameUntitled(titles) {
-			const found = new Map(titles.map((title) => [key(title.startedAt, title.sport), title]));
+		completed,
+		async completeEarlier(details) {
+			const found = new Map(details.map((entry) => [key(entry.startedAt, entry.sport), entry]));
 			let count = 0;
 			saved.forEach((bundle, index) => {
 				const { recording } = bundle;
-				if (recording.name || typeof recording.recordedAt !== 'number') return;
-				const title = found.get(key(recording.recordedAt, recording.sport ?? 'ride'));
-				if (!title) return;
-				saved[index] = { ...bundle, recording: { ...recording, name: title.name } };
+				if (typeof recording.recordedAt !== 'number') return;
+				const entry = found.get(key(recording.recordedAt, recording.sport ?? 'ride'));
+				const name = recording.name ?? entry?.name;
+				const kind = recording.kind ?? entry?.kind;
+				if (name === recording.name && kind === recording.kind) return;
+				saved[index] = {
+					...bundle,
+					recording: { ...recording, ...(name && { name }), ...(kind && { kind }) }
+				};
 				count++;
 			});
 			for (const row of existing) {
-				const title = found.get(key(row.startedAt, row.sport));
-				if (
-					!title ||
-					named.some((done) => key(done.startedAt, done.sport) === key(row.startedAt, row.sport))
-				)
-					continue;
-				named.push(title);
+				const entry = found.get(key(row.startedAt, row.sport));
+				const done = (other: EarlierDetails) =>
+					key(other.startedAt, other.sport) === key(row.startedAt, row.sport);
+				if (!entry || completed.some(done)) continue;
+				completed.push(entry);
 				count++;
 			}
 			return ok(count);

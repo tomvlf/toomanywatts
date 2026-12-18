@@ -98,19 +98,22 @@ describe('ImportHistory', () => {
 		expect(events).toEqual([{ imported: 3, through: '2026-12-17', complete: true }]);
 	});
 
-	it('hands each activity name to the local import as its title', async () => {
+	it('hands each activity name and kind to the local import', async () => {
 		const importFile = vi.fn<ActivityImporter['importFile']>(async () =>
 			ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] })
 		);
 		const { run } = setup({
-			activities: ok([ride('n', '2026-12-11'), ride('u', '2026-12-12', { name: null })]),
+			activities: ok([
+				ride('n', '2026-12-11'),
+				ride('u', '2026-12-12', { name: null, type: 'GravelRide' })
+			]),
 			files: { n: file, u: file },
 			importer: { finish: async () => {}, importFile }
 		});
 		await run({ from: '2026-12-11' });
-		expect(importFile.mock.calls.map(([name, , title]) => [name, title])).toEqual([
-			['intervals-n.fit', 'Ride n'],
-			['intervals-u.fit', undefined]
+		expect(importFile.mock.calls.map(([name, , details]) => [name, details])).toEqual([
+			['intervals-n.fit', { title: 'Ride n', kind: undefined }],
+			['intervals-u.fit', { title: undefined, kind: 'gravel' }]
 		]);
 	});
 

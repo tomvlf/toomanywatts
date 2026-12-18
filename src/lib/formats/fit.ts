@@ -2,6 +2,7 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { collectBytes, FORMAT_LIMITS } from './limits';
 
@@ -24,10 +25,39 @@ export interface ActivityLap {
 
 export interface ParsedActivity {
 	sport: SportId | null;
+	/** The session's sub-sport as a display kind; null when generic or unrecognized. */
+	kind?: ActivityKind | null;
 	startedAt: number | null;
 	samples: ActivitySample[];
 	laps: ActivityLap[];
 }
+
+/** FIT sub-sports that name a kind of ride or run; every other one stays null. */
+const SUB_SPORT_KINDS: Readonly<Record<string, ActivityKind>> = {
+	road: 'road',
+	street: 'road',
+	mountain: 'mtb',
+	downhill: 'mtb',
+	mountain_enduro: 'mtb',
+	mountain_downhill: 'mtb',
+	enduro: 'mtb',
+	gravel_cycling: 'gravel',
+	cyclocross: 'gravel',
+	mixed_surface: 'gravel',
+	e_bike_fitness: 'ebike',
+	e_bike_mountain: 'ebike',
+	e_bike_enduro: 'ebike',
+	indoor_cycling: 'indoor',
+	spin: 'indoor',
+	virtual_activity: 'indoor',
+	treadmill: 'indoor',
+	indoor_running: 'indoor',
+	trail: 'trail'
+};
+
+/** The display kind a FIT session's sub-sport names; null for generic or unknown ones. */
+export const subSportKind = (subSport: unknown): ActivityKind | null =>
+	typeof subSport === 'string' ? (SUB_SPORT_KINDS[subSport] ?? null) : null;
 
 const finite = (value: number | undefined): number | null =>
 	value !== undefined && Number.isFinite(value) ? value : null;
@@ -68,6 +98,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	}
 	return ok({
 		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,
+		kind: subSportKind(session?.sub_sport),
 		startedAt: timestamp(session?.start_time),
 		samples,
 		laps: (data.laps ?? []).map((lap) => ({

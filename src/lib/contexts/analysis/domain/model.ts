@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { ActivitySummary } from './activity-summary';
 
 /** One measured second. Pauses and missing seconds break contiguous windows. */
@@ -68,6 +69,8 @@ export type Recording = Readonly<{
 	id: ID;
 	/** The title the source gave the activity (an import or a followed workout); absent if none. */
 	name?: string;
+	/** Mountain bike, gravel, indoor and the like, as its source recorded it; absent if not. */
+	kind?: ActivityKind;
 	simulated?: boolean;
 	sport?: SportId;
 	loadMethod?: LoadStrategy;

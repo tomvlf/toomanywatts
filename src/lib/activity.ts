@@ -114,6 +114,8 @@ export async function saveRecorded(
 		const recording: Recording = {
 			id: session.recordingId,
 			...(title && { name: title }),
+			// A trainer session is an indoor ride or run; outdoor ones name no kind.
+			...(session.mode === 'indoor' && { kind: 'indoor' as const }),
 			sport: session.sport,
 			recordedAt: started,
 			simulated,

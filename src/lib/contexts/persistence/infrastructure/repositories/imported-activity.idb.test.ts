@@ -164,7 +164,7 @@ it('titles only untitled recordings whose start and sport match', async () => {
 		await db.add('analysis.recordings', { id: 'other-sport', sport: 'run', recordedAt: 1000 });
 		await db.add('analysis.recordings', { id: 'undated', sport: 'ride' });
 	});
-	const result = await store.nameUntitled([
+	const result = await store.completeEarlier([
 		{ startedAt: 1000, sport: 'ride', name: 'Zone 2' },
 		{ startedAt: 2000, sport: 'ride', name: 'Replaced?' }
 	]);
@@ -176,5 +176,28 @@ it('titles only untitled recordings whose start and sport match', async () => {
 		'other-sport': null,
 		undated: null
 	});
-	expect(await store.nameUntitled([])).toEqual({ ok: true, value: 0 });
+	expect(await store.completeEarlier([])).toEqual({ ok: true, value: 0 });
+});
+
+it('adds a missing kind without replacing a kind already stored', async () => {
+	const store = importedActivityStore(encodeTrack);
+	await withTrainingDB(async (db) => {
+		await db.add('analysis.recordings', { id: 'plain', sport: 'ride', recordedAt: 1000 });
+		await db.add('analysis.recordings', {
+			id: 'kinded',
+			sport: 'ride',
+			kind: 'mtb',
+			recordedAt: 2000
+		});
+	});
+	const result = await store.completeEarlier([
+		{ startedAt: 1000, sport: 'ride', kind: 'gravel' },
+		{ startedAt: 2000, sport: 'ride', kind: 'road' }
+	]);
+	expect(result).toEqual({ ok: true, value: 1 });
+	const rows = await withTrainingDB((db) => db.getAll('analysis.recordings'));
+	expect(Object.fromEntries(rows.map((row) => [row.id, row.kind]))).toEqual({
+		plain: 'gravel',
+		kinded: 'mtb'
+	});
 });

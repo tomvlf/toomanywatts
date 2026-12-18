@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Gunzip } from 'fflate';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
@@ -31,6 +32,8 @@ export type StravaActivityRow =
 			date: string;
 			/** The athlete's title for the activity; null when the manifest carries none. */
 			name: string | null;
+			/** The kind the localized type names (Mountain Bike Ride), null for a plain one. */
+			kind: ActivityKind | null;
 			/** Mapped sport; null defers the decision to the activity file's own metadata. */
 			sport: SportId | null;
 	  }>
@@ -51,6 +54,8 @@ export type StravaArchiveEntry =
 			date: string;
 			/** Manifest title, else a GPX file's own name; null when neither has one. */
 			name: string | null;
+			/** Manifest kind, else the FIT file's sub-sport; null when neither names one. */
+			kind: ActivityKind | null;
 			sport: SportId;
 			file: StravaActivityFile;
 	  }>
@@ -114,6 +119,24 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	course: 'run',
 	corsa: 'run',
 	correr: 'run'
+};
+
+/** Localized type labels (normalized) that name a kind of ride or run. */
+const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
+	virtualride: 'indoor',
+	virtuelefietsrit: 'indoor',
+	virtuellesradfahren: 'indoor',
+	virtualrun: 'indoor',
+	virtueelhardlopen: 'indoor',
+	mountainbikeride: 'mtb',
+	mountainbikerit: 'mtb',
+	mountainbikeritde: 'mtb',
+	emountainbikeride: 'ebike',
+	ebikeride: 'ebike',
+	gravelride: 'gravel',
+	gravelrit: 'gravel',
+	trailrun: 'trail',
+	trailrunning: 'trail'
 };
 
 /** Map one localized activity type onto a registered sport; unknown labels stay null. */
@@ -256,6 +279,7 @@ export function parseActivitiesCsv(
 			type: type || null,
 			date,
 			name: name ? name.slice(0, MAX_NAME_LENGTH) : null,
+			kind: type ? (TYPE_KINDS[normalizeLabel(type)] ?? null) : null,
 			sport: type ? csvSport(type, registry) : null
 		});
 	}
@@ -420,6 +444,7 @@ function decodeRow(
 		type: row.type,
 		date: row.date,
 		name: row.name ?? (decoded.value.kind === 'fit' ? null : decoded.value.route.name),
+		kind: row.kind ?? (decoded.value.kind === 'fit' ? (decoded.value.activity.kind ?? null) : null),
 		sport,
 		file: decoded.value
 	};

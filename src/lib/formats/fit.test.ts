@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
-import { encodeFit, parseFit, type ParsedActivity } from './fit';
+import { encodeFit, parseFit, subSportKind, type ParsedActivity } from './fit';
 import { FORMAT_LIMITS } from './limits';
 
 const fixture = (name: string) =>
@@ -118,4 +118,16 @@ describe('FIT normalized activity codec', () => {
 		];
 		for (const value of invalid) expect(encodeFit(value).ok).toBe(false);
 	});
+});
+
+it('maps FIT sub-sports onto display kinds and leaves the rest unknown', () => {
+	expect(subSportKind('mountain')).toBe('mtb');
+	expect(subSportKind('gravel_cycling')).toBe('gravel');
+	expect(subSportKind('e_bike_mountain')).toBe('ebike');
+	expect(subSportKind('virtual_activity')).toBe('indoor');
+	expect(subSportKind('treadmill')).toBe('indoor');
+	expect(subSportKind('trail')).toBe('trail');
+	expect(subSportKind('generic')).toBeNull();
+	expect(subSportKind(58)).toBeNull();
+	expect(subSportKind(undefined)).toBeNull();
 });

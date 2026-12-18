@@ -22,6 +22,8 @@ it('lists summaries newest first, undated last, keeping missing values null', as
 		name: null,
 		sport: 'run',
 		sportLabel: 'Run',
+		kind: null,
+		kindLabel: 'Run',
 		recordedAt: 5_000,
 		durationMinutes: null,
 		tss: null,
@@ -111,7 +113,7 @@ it('lists the title, the stored measured totals and the best 5 s per kg of that 
 		]
 	};
 	const repo = new MemoryRecordingRepository([
-		{ id: 'long', name: ' Toertje ', recordedAt: day, summary, performance },
+		{ id: 'long', name: ' Toertje ', kind: 'gravel', recordedAt: day, summary, performance },
 		{ id: 'early', name: '  ', recordedAt: Date.parse('2025-01-01'), performance }
 	]);
 	const thresholds = new MemoryThresholdHistoryRepository([
@@ -129,6 +131,8 @@ it('lists the title, the stored measured totals and the best 5 s per kg of that 
 	const result = await readActivityCalendar(repo, { thresholds })();
 	expect(result.ok && result.value[0]).toMatchObject({
 		name: 'Toertje',
+		kind: 'gravel',
+		kindLabel: 'Gravel ride',
 		distanceM: 346_000,
 		movingSeconds: 48_740,
 		elevationGainM: 1097,

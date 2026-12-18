@@ -36,7 +36,9 @@ localized type labels map through an alias table, and the machine activity file'
 wins over the manifest label. An activity keeps its title from the manifest's name column,
 else a GPX name, else the source's (an Intervals.icu activity name); a duplicate stored
 without a title takes the title found (re-importing an archive names older imports), and a
-titled one is never renamed. The import use case detects duplicates by (startedAt, sport),
+titled one is never renamed. The kind (road, mtb, gravel, ebike, indoor, trail) comes the
+same way from the manifest type, else the FIT sub-sport, else the source's type, and only fills a
+missing kind. The import use case detects duplicates by (startedAt, sport),
 read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
 from track points; a track without a start time or sport has no import identity. Imports
 stream with backpressure so memory stays flat on low-power phones: the archive is transferred

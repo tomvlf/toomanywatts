@@ -124,8 +124,9 @@
 							{:else if column.key === 'title'}
 								<td class="title">
 									<div class="titled">
-										<span class="icon"><SportIcon sport={item.sport} /></span>
-										{#if item.name}<span class="sport">{item.sportLabel}</span>{/if}
+										<span class="icon">
+											<SportIcon sport={item.sport} kind={item.kind} label={item.kindLabel} />
+										</span>
 										<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
 										{#if item.simulated}<span class="tag">Simulated</span>{/if}
 									</div>
@@ -235,7 +236,7 @@
 		white-space: normal;
 		min-width: 16rem;
 	}
-	/* Icon and sport stay on the first line; only a long title wraps, inside its own box. */
+	/* The icon stays on the first line; only a long title wraps, inside its own box. */
 	.titled {
 		display: flex;
 		align-items: center;
@@ -243,21 +244,14 @@
 	.titled a {
 		min-width: 0;
 	}
-	.icon,
-	.sport {
-		flex: none;
-	}
 	.title a {
 		font-weight: 600;
 	}
 	.icon {
-		margin-right: 0.35rem;
+		flex: none;
+		display: inline-flex;
+		margin-right: 0.5rem;
 		color: var(--action);
-	}
-	.sport {
-		margin-right: 0.4rem;
-		font-size: 0.8rem;
-		color: var(--color-muted);
 	}
 	small {
 		color: var(--color-muted);

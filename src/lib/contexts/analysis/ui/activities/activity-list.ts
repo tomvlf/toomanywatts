@@ -147,8 +147,8 @@ export function parseColumns(stored: string | null): ColumnKey[] {
 	}
 }
 
-/** The source's title, else the sport: an untitled import is still findable and openable. */
-export const activityTitle = (item: ActivityListItemDto) => item.name ?? item.sportLabel;
+/** The source's title, else its kind or sport: an untitled import is still findable and openable. */
+export const activityTitle = (item: ActivityListItemDto) => item.name ?? item.kindLabel;
 
 /** List-only filters; null or empty means not filtering on it. */
 export type ListFilters = Readonly<{
@@ -194,7 +194,7 @@ export function filterActivities(
 	const words = filters.search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
 	return items.filter((item) => {
 		if (words.length) {
-			const text = `${item.name ?? ''} ${item.sportLabel}`.toLocaleLowerCase();
+			const text = `${item.name ?? ''} ${item.sportLabel} ${item.kindLabel}`.toLocaleLowerCase();
 			if (!words.every((word) => text.includes(word))) return false;
 		}
 		if (filters.from !== null || filters.to !== null) {
