@@ -126,3 +126,14 @@ it('sends nothing after stop', async () => {
 	h.run.shift(1);
 	expect(h.sent).toEqual([]);
 });
+
+it('reports a trainer link that throws as a refusal', async () => {
+	const h = harness({
+		answer: () => {
+			throw new Error('GATT disconnected');
+		}
+	});
+	await h.second(90);
+	expect(h.run.snapshot().trainer.sent).toBeNull();
+	expect(h.run.snapshot().trainer.error).toContain('GATT disconnected');
+});

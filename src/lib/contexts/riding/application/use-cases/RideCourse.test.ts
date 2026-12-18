@@ -108,3 +108,19 @@ it('sends no grade when shifting holds the trainer, but still moves and reports 
 	expect(run.value.snapshot()).toMatchObject({ distanceM: 600, grade: 8, difficulty: 60 });
 	expect(run.value.snapshot().target).toBe(4.8);
 });
+
+it('reports a trainer link that throws as a refusal', async () => {
+	const h = harness(() => {
+		throw new Error('GATT disconnected');
+	});
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(h.run.snapshot().trainer.sent).toBeNull();
+	expect(h.run.snapshot().trainer.error).toContain('GATT disconnected');
+});
+
+it('makes the course easier in steps of ten', () => {
+	const h = harness();
+	expect(h.run.easier()).toEqual({ ok: true, value: undefined });
+	expect(h.run.snapshot().difficulty).toBe(40);
+});
