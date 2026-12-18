@@ -88,6 +88,34 @@ test('saves a ride after the rider empties a threshold field', async ({ page }) 
 	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
 
+test('says when it cannot read the saved thresholds', async ({ page }) => {
+	await page.addInitScript(() => {
+		const getAll = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
+			if (this.name === 'analysis.thresholds')
+				throw new DOMException('Simulated read failure', 'UnknownError');
+			return getAll.apply(this, args);
+		};
+	});
+	await page.goto('/player');
+	await expect(page.getByText(/^Cannot read your threshold history: .*Simulated/)).toBeVisible();
+});
+
+test('says when it cannot read the opened workout', async ({ page }) => {
+	// Fail only the cockpit's own read, after the workout page has opened the workout.
+	await page.addInitScript(() => {
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args) {
+			if (this.name === 'workouts.items' && location.pathname.startsWith('/player'))
+				throw new DOMException('Simulated read failure', 'UnknownError');
+			return get.apply(this, args);
+		};
+	});
+	await page.goto('/workouts/cadence');
+	await page.getByRole('button', { name: 'Open ride' }).click();
+	await expect(page.getByText(/^Cannot open workout: .*Simulated/)).toBeVisible();
+});
+
 test('holds navigation away from an unsaved ride until the rider confirms', async ({ page }) => {
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	// Arrive from another page so the back button stays inside the app.

@@ -161,11 +161,14 @@ then open a not-yet-visited route in the other. **Fix (see D3).** Listen in ever
 
 ### B7: The cockpit drops two read failures silently
 
-**Status:** confirmed by reading the code.
+**Status:** reproduced in browser tests, then fixed in step 1.3.
 
 A failed workout read returns without a message (`+page.svelte:241`), and so does a failed
 thresholds read (`:262`). Only a thrown error is reported. AGENTS rule 4 says to report
-failures. **Fix.** Report the `Result` error the same way as the thrown one.
+failures. **Fix.** After the stale-result checks, show the `Result` error, which already says
+what failed ("Cannot open workout: …", "Cannot read your threshold history: …").
+**Test.** `e2e/riding.spec.ts`: an init script makes the one IndexedDB read fail
+(`workouts.items` only on `/player`, `analysis.thresholds` everywhere) and expects the message.
 
 ### B8: Named-climb passes: full track reads for a date, 1970 for unknown
 
@@ -425,9 +428,9 @@ D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.
 
 ## Progress
 
-| Phase                    | Status                        |
-| ------------------------ | ----------------------------- |
-| 1. Ride-path bugs        | in progress: 1.1 and 1.2 done |
-| 2. Main-thread work      | approved                      |
-| 3. App shell and updates | approved                      |
-| 4. Structure             | approved                      |
+| Phase                    | Status   |
+| ------------------------ | -------- |
+| 1. Ride-path bugs        | done     |
+| 2. Main-thread work      | approved |
+| 3. App shell and updates | approved |
+| 4. Structure             | approved |
