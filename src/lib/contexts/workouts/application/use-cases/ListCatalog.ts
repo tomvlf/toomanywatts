@@ -6,6 +6,7 @@ import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
 import type { WorkoutCatalogDto } from '../dto';
 import { readWorkoutCatalogStatus } from '../queries/workout-catalog';
 
+/** How to narrow the workout library. */
 export type CatalogFilter = Readonly<{
 	sport: SportId;
 	difficulty?: Difficulty;

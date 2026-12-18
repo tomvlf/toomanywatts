@@ -11,6 +11,7 @@ export interface CatalogFilterState {
 	maxDuration: '' | `${number}`;
 }
 
+/** The library filters before the athlete changes any. */
 export const defaultCatalogFilters: CatalogFilterState = {
 	sport: 'ride',
 	difficulty: '',

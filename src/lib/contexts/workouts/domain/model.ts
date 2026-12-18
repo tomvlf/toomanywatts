@@ -2,6 +2,7 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 
+/** What one step aims at: watts, a pace range or a heart-rate range. */
 export type StepTarget =
 	| Readonly<{ kind: 'power'; watts: number }>
 	| Readonly<{ kind: 'pace'; min: number; max: number }> // seconds per kilometre
@@ -12,6 +13,7 @@ export type WorkoutStep =
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
 	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>;
 
+/** One of the athlete's own workouts, immutable under its ID. */
 export type Workout = Readonly<{
 	id: ID;
 	name: string;
@@ -60,8 +62,10 @@ export type SwfWorkout = Readonly<{
 
 /** Calibrated intensity class of a library workout, computed at build time from its profile. */
 export type Difficulty = 'easy' | 'moderate' | 'hard';
+/** What a library workout mainly trains. */
 export type Emphasis =
 	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+/** The library categories, in display order. */
 export const LIBRARY_CATEGORIES = [
 	'recovery',
 	'endurance',
@@ -72,6 +76,7 @@ export const LIBRARY_CATEGORIES = [
 	'anaerobic',
 	'test'
 ] as const;
+/** One library category. */
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 
 /**

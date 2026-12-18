@@ -4,6 +4,7 @@ import { formatClock, formatValue, nearestSample } from './profile-chart';
 
 /** Measured overlay for the ride page; timestamps drive the timeline when present. */
 export type ActualSeries = Readonly<{ t: readonly number[]; value: readonly (number | null)[] }>;
+/** Which lines the workout chart shows: the target, the ride, or both. */
 export type ChartVisibility = Readonly<{ target: boolean; actual: boolean }>;
 
 /** Text under the cursor: elapsed time, prescribed target and zone. */

@@ -12,6 +12,7 @@ export type {
 	LibraryCategory
 } from '../domain/model';
 
+/** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {
 	readonly minutes: number;
 	readonly sportLabel: string;
