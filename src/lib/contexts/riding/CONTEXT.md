@@ -70,9 +70,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
-- Use cases (including planned): StartRide SaveSession RunWorkout ReadSessionWorkout
+- Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
   CheckpointRide ReadInterruptedRides
-- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides
+- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles
 
 ## Do not
 
