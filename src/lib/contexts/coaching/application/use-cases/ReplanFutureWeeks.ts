@@ -31,6 +31,10 @@ type SeasonPlanner = (
 /** What prompted the recalculation: a saved review, a threshold change or new activities. */
 export type ReplanTrigger = Readonly<{ id: ID; explanation: string }>;
 
+/**
+ * The plan revision after the replan, the audit entry when weeks changed, and why it was
+ * skipped when it did not run.
+ */
 export type ReplanFutureWeeksResult = Readonly<{
 	planRevision: number;
 	/** Null when nothing was written: no change, or the replan was skipped. */

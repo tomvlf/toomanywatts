@@ -10,6 +10,10 @@ import {
 	type WeeklyVolumeInput
 } from '../../domain/services/capacity';
 
+/**
+ * What to estimate: an FTP from an effort, a ramp preview, and the weekly volume check.
+ * Each part is optional; a missing part gives no estimate.
+ */
 export type EstimateCapacityInput = Readonly<{
 	effort: PowerEffort | null;
 	ramp: RampProtocolInput | null;

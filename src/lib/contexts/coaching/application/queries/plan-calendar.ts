@@ -17,6 +17,7 @@ export type PlanCalendarSession = Readonly<{
 	status: PlannedSession['status'];
 }>;
 
+/** One day of the plan calendar: what was planned, what was done and the goal on that day. */
 export type PlanCalendarDay = Readonly<{
 	date: string;
 	today: boolean;
@@ -37,6 +38,7 @@ export type CalendarTotals = Readonly<{
 	tssMissing: number;
 }>;
 
+/** One calendar week, Monday to Sunday, with planned and done totals. */
 export type PlanCalendarWeek = Readonly<{
 	start: string;
 	end: string;
@@ -50,6 +52,7 @@ export type PlanCalendarWeek = Readonly<{
 	withheld: number;
 }>;
 
+/** The plan calendar for the Calendar page: its weeks, planned beside done. */
 export type PlanCalendarDto = Readonly<{
 	planId: ID | null;
 	goal: GoalEvent | null;
@@ -61,6 +64,7 @@ export type PlanCalendarDto = Readonly<{
 const DAY_MS = 86_400_000;
 const toDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
+/** The UTC day `days` after `day` (negative goes back), as `YYYY-MM-DD`. */
 export const shiftDay = (day: string, days: number) => toDay(parseDay(day) + days * DAY_MS);
 /** Monday of the day's week (UTC calendar arithmetic, host time zone independent). */
 export const mondayOf = (day: string) =>

@@ -10,12 +10,14 @@ const FTP_METHODS = {
 	'eight-minute': { seconds: 480, factor: 0.9 }
 } as const;
 
+/** One test effort to estimate FTP from: the test method and its power. */
 export type PowerEffort = Readonly<{
 	method: keyof typeof FTP_METHODS;
 	/** One slot per elapsed second of the effort, excluding warm-up; gaps are null. */
 	powerWatts: ReadonlyArray<number | null>;
 }>;
 
+/** The steady tests an FTP can be estimated from: an 8- or 20-minute effort. */
 export type SteadyFtpMethod = 'eight-minute' | 'twenty-minute';
 
 /** A preview requires an explicit watt ceiling independent of the known reference FTP. */
@@ -25,6 +27,10 @@ export type RampProtocolInput = Readonly<{
 	maxTargetWatts: number;
 }>;
 
+/**
+ * The weekly minutes requested, available in the calendar and recently ridden (null when
+ * unknown), compared separately.
+ */
 export type WeeklyVolumeInput = Readonly<{
 	requestedMinutes: number;
 	availableMinutes: number;
