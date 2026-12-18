@@ -11,7 +11,9 @@ export type BackupSource = {
 	};
 };
 
+/** A backup before its checksum is added. */
 export type BackupPayload = Omit<BackupV3, 'checksum'>;
+/** A compressed backup file and how many records it holds. */
 export type EncodedBackup = { bytes: Uint8Array<ArrayBuffer>; records: number };
 /** Only live data belongs in a checkpoint, so recovery history cannot grow recursively. */
 export type SnapshotSource = {
@@ -26,12 +28,14 @@ type Inputs = {
 	decode: Uint8Array<ArrayBuffer>;
 	verifySnapshot: Snapshot;
 };
+/** What each backup worker operation returns. */
 export type CodecOutputs = {
 	backup: EncodedBackup;
 	snapshot: Snapshot;
 	decode: RestoreData;
 	verifySnapshot: RestoreData;
 };
+/** The backup worker operations: encode a backup or snapshot, decode or verify one. */
 export type CodecOperation = keyof Inputs;
 /** Pair each worker operation with its own input so binary and structured requests cannot mix. */
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {
