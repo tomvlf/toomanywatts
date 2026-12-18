@@ -36,6 +36,13 @@
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
+	import CourseCard from '$lib/contexts/riding/ui/CourseCard.svelte';
+	import type {
+		CourseController,
+		CourseSnapshot
+	} from '$lib/contexts/riding/application/use-cases/RideCourse';
+	import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
+	import type { CourseOption } from '$lib/activity';
 	import {
 		chooseCountdownBeep,
 		chooseKeepScreenOn,
@@ -72,8 +79,16 @@
 	let workout = $state.raw<WorkoutController>();
 	let snapshot = $state.raw<WorkoutSnapshot>();
 	let steps = $state.raw<readonly RunStep[]>([]);
-	/** With ERG on the workout drives the trainer; the manual controls return when it is off. */
-	let manual = $derived(!workout || !snapshot?.view.erg);
+	/** A course ride's profile, controller and latest state; a course never runs beside a workout. */
+	let course = $state.raw<CourseController>();
+	let courseSnapshot = $state.raw<CourseSnapshot>();
+	let coursePoints = $state.raw<readonly ProfilePoint[]>([]);
+	/** The stored routes and own climbs on offer, and the choice: '' rides free, else `kind:id`. */
+	let courses = $state.raw<CourseOption[]>([]);
+	let coursesError = $state('');
+	let courseChoice = $state('');
+	/** With ERG on the workout drives the trainer, and a course does; otherwise the rider does. */
+	let manual = $derived((!workout || !snapshot?.view.erg) && !course);
 	/** Countdown beeps are opt-in; the context is created from the Start tap so it may play. */
 	// Remembered on this device; a storage failure keeps beeps off and the checkbox still works.
 	const remembered = countdownBeep()();
@@ -109,6 +124,29 @@
 	let sport = $state(defaultSport);
 	let selected = $derived(getSport(sport));
 	let mode = $state<'indoor' | 'outdoor'>('indoor');
+	/** A course is a free indoor ride on a sport whose trainer takes a slope. */
+	let courseOffered = $derived(
+		!workoutId &&
+			!link &&
+			mode === 'indoor' &&
+			selected.ok &&
+			selected.value.indoorControl.includes('slope')
+	);
+	/** Read the stored courses once they can be offered; the start form needs them, nothing else. */
+	let coursesRead = false;
+	$effect(() => {
+		if (!courseOffered || coursesRead) return;
+		coursesRead = true;
+		void refreshCourses();
+	});
+	/** `route:<id>` or `climb:<id>` from the select; '' and anything else ride free. */
+	function courseFrom(choice: string): { kind: 'route' | 'climb'; id: string } | null {
+		const at = choice.indexOf(':');
+		const kind = choice.slice(0, at);
+		const id = choice.slice(at + 1);
+		if (at <= 0 || !id) return null;
+		return kind === 'route' || kind === 'climb' ? { kind, id } : null;
+	}
 	const gpsAvailable =
 		typeof navigator !== 'undefined' &&
 		isSecureContext &&
@@ -229,10 +267,25 @@
 	onDestroy(() => {
 		disposed = true;
 		workout?.stop();
+		course?.stop();
 		active?.stop();
 		closeAudio();
 		releaseScreen();
 	});
+
+	/** Read the routes and own climbs a course ride can follow; a failure is said, not hidden. */
+	async function refreshCourses(select?: string) {
+		const { listCourses } = await import('$lib/activity');
+		const listed = await listCourses();
+		if (disposed) return;
+		if (!listed.ok) {
+			coursesError = `Cannot list courses: ${listed.error}`;
+			return;
+		}
+		coursesError = '';
+		courses = listed.value;
+		if (select) courseChoice = select;
+	}
 
 	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
 		const result = await (await application()).coachOverview();
@@ -386,6 +439,14 @@
 					: undefined;
 			if (disposed) return;
 			workoutNotice = plan && !plan.ok ? `Recording without workout steps: ${plan.error}` : '';
+			// A chosen course must load before any device work; a refused one does not start.
+			const chosen = courseOffered ? courseFrom(courseChoice) : null;
+			const profile = chosen ? await (await import('$lib/activity')).loadCourse(chosen) : null;
+			if (disposed) return;
+			if (profile && !profile.ok) {
+				error = `Cannot ride this course: ${profile.error} Choose another course or ride free.`;
+				return;
+			}
 			const result = await beginActivity(
 				sport,
 				mode,
@@ -418,6 +479,15 @@
 			else {
 				active = result.value;
 				if (keepAwake) void holdScreen(result.value);
+				if (profile?.ok) {
+					const { rideCourse } = await import('$lib/activity');
+					const run = rideCourse(result.value, profile.value, (next) => (courseSnapshot = next));
+					if (!run.ok) error = `Recording without the course: ${run.error}`;
+					else {
+						coursePoints = profile.value.points;
+						course = run.value;
+					}
+				}
 				if (plan?.ok) {
 					const run = runWorkout(result.value, plan.value, (next) => (snapshot = next));
 					if (!run.ok) workoutNotice = `Recording without workout steps: ${run.error}`;
@@ -441,6 +511,7 @@
 		busy = stopped = true;
 		error = status = '';
 		workout?.stop();
+		course?.stop();
 		// The ride is over; a save retry does not need a lit screen.
 		releaseScreen();
 		try {
@@ -489,6 +560,15 @@
 	function onkeydown(event: KeyboardEvent) {
 		// A running workout owns the keyboard; its panel maps the keys.
 		if (workout && !stopped) return;
+		// On a course, − and + change difficulty.
+		if (course && !stopped) {
+			const direction = busy ? null : stepKey(event);
+			if (!direction) return;
+			event.preventDefault();
+			const changed = direction > 0 ? course.harder() : course.easier();
+			if (!changed.ok) error = changed.error;
+			return;
+		}
 		if (!active || stopped || busy || mode !== 'indoor' || !command || target === undefined) return;
 		const direction = stepKey(event);
 		if (!direction) return;
@@ -501,6 +581,9 @@
 		leavingTo = null;
 		workout?.stop();
 		workout = snapshot = undefined;
+		course?.stop();
+		course = courseSnapshot = undefined;
+		coursePoints = [];
 		steps = [];
 		workoutNotice = '';
 		closeAudio();
@@ -636,8 +719,36 @@
 						<label>Threshold heart rate (bpm)<input type="number" min="1" bind:value={hr} /></label>
 					</div>
 				</details>
-				{#if !workoutId && !link && mode === 'indoor' && descriptor.indoorControl.includes('slope')}
-					<GpxRouteImport {importRoute} />
+				{#if courseOffered}
+					<div class="training-fields">
+						<label>
+							Course
+							<select bind:value={courseChoice}>
+								<option value="">Free ride</option>
+								{#if courses.some((c) => c.source.kind === 'route')}<optgroup label="Routes">
+										{#each courses.filter((c) => c.source.kind === 'route') as c (c.source.id)}
+											<option value={`route:${c.source.id}`}>{c.name}</option>
+										{/each}
+									</optgroup>{/if}
+								{#if courses.some((c) => c.source.kind === 'climb')}<optgroup label="Your climbs">
+										{#each courses.filter((c) => c.source.kind === 'climb') as c (c.source.id)}
+											<option value={`climb:${c.source.id}`}>
+												{c.name}{c.lengthM === null ? '' : ` · ${(c.lengthM / 1000).toFixed(1)} km`}
+											</option>
+										{/each}
+									</optgroup>{/if}
+							</select>
+						</label>
+					</div>
+					<p class="hint">
+						A course sets the trainer's slope from its profile as your trainer's speed moves you
+						along. Only climbs you rode have an elevation profile to follow.
+					</p>
+					{#if coursesError}<p role="alert">{coursesError}</p>{/if}
+					<GpxRouteImport
+						{importRoute}
+						onimported={(route) => refreshCourses(`route:${route.id}`)}
+					/>
 				{/if}
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
@@ -841,6 +952,18 @@
 					bar={!pace && ftpUsed !== null}
 				>
 					{#snippet target()}
+						{#if course && courseSnapshot && !stopped}<CourseCard
+								snapshot={courseSnapshot}
+								points={coursePoints}
+								onharder={() => {
+									const changed = course?.harder();
+									if (changed && !changed.ok) error = changed.error;
+								}}
+								oneasier={() => {
+									const changed = course?.easier();
+									if (changed && !changed.ok) error = changed.error;
+								}}
+							/>{/if}
 						{#if mode === 'indoor' && command && !stopped && manual}{@render manualTarget(
 								command
 							)}{/if}
