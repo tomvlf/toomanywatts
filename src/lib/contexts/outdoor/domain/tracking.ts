@@ -7,6 +7,7 @@ import { haversineMetres } from './services/distance';
 import { elevationFilter, type ElevationFilter } from './services/elevation';
 import type { SegmentRollup } from './services/rollup';
 
+/** GPS fixes to turn into track points for one sport. */
 export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly GeoFix[] };
 /** One processed batch: enriched points plus the current segment's cumulative rollup. */
 export type TrackBatch = Readonly<{ points: readonly TrackPoint[]; rollup: SegmentRollup }>;

@@ -49,4 +49,5 @@ export function outdoor(deps: OutdoorDeps) {
 	};
 }
 
+/** The outdoor operations composition exposes to the UI. */
 export type OutdoorApp = ReturnType<typeof outdoor>;
