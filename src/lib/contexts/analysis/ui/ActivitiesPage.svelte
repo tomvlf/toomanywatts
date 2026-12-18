@@ -77,7 +77,6 @@
 	let items = $state<ActivityListItemDto[]>([]);
 	let status = $state('Reading activities...');
 	let error = $state('');
-	let pending = $state(0);
 	let drawer = $state<HTMLDialogElement>();
 	let root = $state<HTMLElement>();
 
@@ -104,13 +103,6 @@
 	};
 	const periodItems = $derived(
 		range ? filtered.filter((item) => inRange(item, range[0], range[1])) : filtered
-	);
-	const totals = $derived(
-		range ? rangeTotals(days, range[0], range[1]) : rangeTotals(days, '0000-01-01', '9999-12-31')
-	);
-	const simulatedCount = $derived(periodItems.filter((item) => item.simulated).length);
-	const undatedCount = $derived(
-		range ? 0 : filtered.filter((item) => item.recordedAt == null).length
 	);
 	const listItems = $derived(filterActivities(filtered, filters, localDay));
 	const listFilterCount = $derived(activeFilterCount(filters));
@@ -171,8 +163,7 @@
 	async function load() {
 		try {
 			const app = await application();
-			const [result, queue] = await Promise.all([app.activities(), app.analysisStatus()]);
-			pending = queue.ok ? queue.value.pending : 0;
+			const result = await app.activities();
 			if (!result.ok) error = result.error;
 			else {
 				items = result.value;
@@ -387,15 +378,6 @@
 			</div>
 		{/if}
 
-		{#if totals.minutesMissing || simulatedCount || undatedCount || pending}
-			<p class="note">
-				{#if totals.minutesMissing}{totals.minutesMissing} without time.{/if}
-				{#if simulatedCount}{simulatedCount} simulated, not counted.{/if}
-				{#if undatedCount}{undatedCount} undated, listed but not on a day.{/if}
-				{#if pending}Analyzing {pending} in the background; load appears when it finishes.{/if}
-			</p>
-		{/if}
-
 		{#if !items.length}
 			<p>No activities yet. Record or import one to see it here.</p>
 		{:else if view === 'list'}
@@ -541,10 +523,6 @@
 	.day-steps button {
 		min-height: 48px;
 		min-width: 48px;
-	}
-	.note {
-		color: var(--color-muted);
-		margin-top: 0;
 	}
 	.toolbar,
 	.chart-head,
