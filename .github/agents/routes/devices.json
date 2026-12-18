@@ -22,5 +22,8 @@
 	"cps",
 	"cscs",
 	"bluetooth",
-	"pairing"
+	"pairing",
+	"obc",
+	"openbikecontrol",
+	"controller"
 ]
