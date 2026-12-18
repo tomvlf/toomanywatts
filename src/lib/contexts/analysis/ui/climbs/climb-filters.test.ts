@@ -37,4 +37,12 @@ describe('climb overview filters', () => {
 		});
 		expect(toClimbFilter(defaultClimbFilters)).toEqual({});
 	});
+
+	it('reads number inputs as numbers and a cleared bound as no bound', () => {
+		// Svelte binds a number input as a number, or null once the field is cleared.
+		const typed = { ...defaultClimbFilters, minDistance: 3, maxDistance: null };
+		expect(toClimbFilter(typed)).toEqual({ minDistanceM: 3000 });
+		expect(activeFilterCount(typed)).toBe(1);
+		expect(activeFilterCount({ ...defaultClimbFilters, minDistance: null })).toBe(0);
+	});
 });
