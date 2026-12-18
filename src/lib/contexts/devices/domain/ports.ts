@@ -3,9 +3,11 @@ import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
 	Connection,
+	ControllerPress,
 	DeviceCapabilities,
 	DeviceInfo,
 	DeviceKind,
+	HapticPattern,
 	Protocol,
 	SavedDevice,
 	SensorSample
@@ -41,6 +43,10 @@ export interface DeviceGateway {
 	onDisconnect(listener: (reason: string) => void): () => void;
 	/** Reports trouble that leaves the link up, such as a refused Start; null clears it. Absent when a gateway has none. */
 	onNotice?(listener: (message: string | null) => void): () => void;
+	/** Button presses from a controller, across reconnects; absent on gateways without buttons. */
+	onButton?(listener: (press: ControllerPress) => void): () => void;
+	/** Ask a controller to vibrate; absent on gateways without haptics, an error when refused. */
+	haptic?(pattern: HapticPattern): Promise<Result<void>>;
 	/** Request constant cycling power in watts; unsupported or rejected commands return errors. */
 	setErgTarget(watts: number): Promise<Result<void>>;
 	/** Request a percentage of resistance, independent of the trainer's native scale. */

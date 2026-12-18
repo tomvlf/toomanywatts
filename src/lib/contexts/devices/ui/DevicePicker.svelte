@@ -22,7 +22,8 @@
 		hrs: 'Heart rate strap',
 		cscs: 'Speed / cadence sensor',
 		cps: 'Power meter',
-		rscs: 'Running footpod (RSC)'
+		rscs: 'Running footpod (RSC)',
+		obc: 'Controller (OpenBikeControl)'
 	};
 	const units: Record<ControlMode, string> = {
 		erg: 'W',
@@ -143,21 +144,26 @@
 			</header>
 			{#if row.error}<p role="alert">{row.error}</p>{/if}
 			{#if row.notice}<p role="status">{row.notice}</p>{/if}
-			<dl>
-				<dt>Power</dt>
-				<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
-				<dt>Cadence</dt>
-				<dd data-metric="cadence">
-					{reading(
-						row.sample?.cadence ?? null,
-						row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
-					)}
-				</dd>
-				<dt>Heart rate</dt>
-				<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
-				<dt>Speed</dt>
-				<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
-			</dl>
+			{#if row.protocol === 'obc'}
+				<p class="reason">
+					Buttons only, no readings: during a ride they shift gears, change difficulty, skip a step
+					or pause.
+				</p>
+			{:else}<dl>
+					<dt>Power</dt>
+					<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
+					<dt>Cadence</dt>
+					<dd data-metric="cadence">
+						{reading(
+							row.sample?.cadence ?? null,
+							row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
+						)}
+					</dd>
+					<dt>Heart rate</dt>
+					<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
+					<dt>Speed</dt>
+					<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
+				</dl>{/if}
 			{#if row.state !== 'disconnected'}
 				<button onclick={() => disconnect(row.protocol)} disabled={busy}>Disconnect</button>
 			{/if}

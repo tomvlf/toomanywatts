@@ -11,7 +11,8 @@ const bluetooth: Partial<Record<Protocol, string>> = {
 	hrs: 'heart rate straps',
 	cscs: 'speed and cadence sensors',
 	cps: 'power meters',
-	rscs: 'running footpods'
+	rscs: 'running footpods',
+	obc: 'controllers that speak OpenBikeControl over Bluetooth'
 };
 
 /**

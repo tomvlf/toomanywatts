@@ -2,10 +2,12 @@
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type {
+	ControllerPress,
 	ControlMode,
 	DeviceCapabilities,
 	DeviceInfo,
 	DeviceKind,
+	HapticPattern,
 	Protocol,
 	SensorSample
 } from '../../../domain/model';
@@ -25,6 +27,8 @@ export type Readings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', numb
 export type Session = Readonly<{
 	capabilities: DeviceCapabilities;
 	control: Partial<Record<ControlMode, (value: number) => Promise<Result<void>>>>;
+	/** Play a vibration on a controller; absent when the device has no haptics. */
+	haptic?(pattern: HapticPattern): Promise<Result<void>>;
 	/** Release profile subscriptions; the shared gateway owns the underlying GATT disconnect. */
 	close(): void;
 }>;
@@ -46,7 +50,9 @@ export type BleProfile = Readonly<{
 		server: BleServer,
 		emit: (readings: Readings) => void,
 		clock: DeviceClock,
-		notice: (message: string | null) => void
+		notice: (message: string | null) => void,
+		/** Controller button presses; only controller profiles call it. */
+		press: (press: ControllerPress) => void
 	): Promise<Result<Session>>;
 }>;
 export const CONNECT_TIMEOUT_MS = 20000;
@@ -83,6 +89,7 @@ export function bleGateway(
 	const samples = new Set<(sample: SensorSample) => void>();
 	const drops = new Set<(reason: string) => void>();
 	const notices = new Set<(message: string | null) => void>();
+	const buttons = new Set<(press: ControllerPress) => void>();
 	let device: BleDevice | null = null;
 	let session: Session | null = null;
 	let closing = false;
@@ -94,6 +101,10 @@ export function bleGateway(
 	/** Fan out a session's notice, or null when the problem it reported is over. */
 	const notice = (message: string | null) => {
 		for (const listener of notices) listener(message);
+	};
+	/** Fan out one controller press to every listener. */
+	const press = (value: ControllerPress) => {
+		for (const listener of buttons) listener(value);
 	};
 	/** Project a browser handle into portable identity data for the board and saved-device list. */
 	const info = (picked: BleDevice): DeviceInfo => ({
@@ -136,7 +147,7 @@ export function bleGateway(
 			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => resolve(err('Connecting timed out.')));
 			gatt
 				.connect()
-				.then((server) => profile.open(server, emit, clock, notice))
+				.then((server) => profile.open(server, emit, clock, notice, press))
 				.then(resolve, (reason: unknown) => resolve(err(failure(reason))))
 				.finally(cancel);
 		});
@@ -215,6 +226,17 @@ export function bleGateway(
 		onNotice(listener) {
 			notices.add(listener);
 			return () => notices.delete(listener);
+		},
+		/** Listen for controller presses across reconnects until the disposer is called. */
+		onButton(listener) {
+			buttons.add(listener);
+			return () => buttons.delete(listener);
+		},
+		/** Ask the connected controller to vibrate; an error when none is connected or it has no haptics. */
+		async haptic(pattern) {
+			if (!session) return err('No controller is connected.');
+			if (!session.haptic) return err('This device cannot vibrate.');
+			return session.haptic(pattern);
 		},
 		/** Dispatch a constant-power target in watts through the active profile. */
 		setErgTarget: control('erg'),

@@ -23,7 +23,8 @@ it('offers the Bluetooth gateways and reports an unsupported browser honestly', 
 		'hrs',
 		'cscs',
 		'cps',
-		'rscs'
+		'rscs',
+		'obc'
 	]);
 	const found = await app.scan('ftms');
 	expect(found.ok || found.error).toMatch(/Web Bluetooth is unavailable/);

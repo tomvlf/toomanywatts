@@ -13,6 +13,7 @@ import { ConnectAnyDevice } from './application/use-cases/ConnectAnyDevice';
 import { DisconnectDevice } from './application/use-cases/DisconnectDevice';
 import { SetTrainerMode } from './application/use-cases/SetTrainerMode';
 import { ForgetDevice } from './application/use-cases/ForgetDevice';
+import { ControllerHaptic } from './application/use-cases/ControllerHaptic';
 import { GetConnectionStatus } from './application/queries/GetConnectionStatus';
 import { browserClock } from './infrastructure/gateways/clock';
 import { bluetoothDevices } from './infrastructure/gateways/ble';
@@ -60,6 +61,8 @@ export function devices({
 		disconnect: DisconnectDevice(deps),
 		setMode: SetTrainerMode(deps),
 		forget: ForgetDevice(deps),
+		/** Vibrate the connected controller; an error when there is none. */
+		haptic: ControllerHaptic(deps),
 		status: GetConnectionStatus(deps)
 	};
 }
