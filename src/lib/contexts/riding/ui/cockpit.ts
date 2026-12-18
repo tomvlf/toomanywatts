@@ -28,10 +28,10 @@ export type StepDirection = 1 | -1;
 /** The next target after one step, or null when there is no target to step from. */
 export function stepTarget(
 	control: IndoorControl,
-	target: number | undefined,
+	target: number | null,
 	direction: StepDirection
 ): number | null {
-	if (target === undefined || !Number.isFinite(target)) return null;
+	if (target === null || !Number.isFinite(target)) return null;
 	const { step, min = -Infinity, max = Infinity } = steps[control];
 	// Round to the step's precision so repeated half steps never drift to 2.4999999.
 	const next = Math.round((target + direction * step) * 10) / 10;

@@ -94,12 +94,19 @@ async function workoutTitle(workoutId: string): Promise<string | null> {
 }
 
 /**
+ * A number field the rider emptied binds null: that threshold was left blank, not set to
+ * nothing. Recovery copies made before the cockpit dropped blank fields still hold null.
+ */
+const withoutBlanks = (thresholds: Thresholds): Thresholds =>
+	Object.fromEntries(Object.entries(thresholds).filter(([, value]) => value != null));
+
+/**
  * Turn stopped capture buffers into an activity the detail page can open by recording ID.
  * Compute first: if analysis fails, no session is committed and the caller can retry.
  */
 export async function saveRecorded(
 	active: Pick<Active, 'session' | 'started' | 'samples' | 'points'>,
-	thresholds: Thresholds,
+	entered: Thresholds,
 	registry: SportRegistry = SPORTS,
 	compute: Compute = analyze,
 	simulated = false,
@@ -107,6 +114,7 @@ export async function saveRecorded(
 	course?: Readonly<{ source: CourseSource; name: string }>
 ) {
 	const { started, samples, points } = active;
+	const thresholds = withoutBlanks(entered);
 	const session = {
 		...active.session,
 		...(workout && { workout }),

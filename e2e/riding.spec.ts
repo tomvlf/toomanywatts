@@ -45,6 +45,11 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await page.locator('body').press('-');
 	await expect(page.getByText('Accepted: ERG (W) 200')).toBeVisible();
 	await expect(page.getByLabel('Target')).toHaveValue('200');
+	// An emptied target is no target: nothing to apply or step from.
+	await page.getByLabel('Target').fill('');
+	await expect(page.getByRole('button', { name: 'Apply target' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: '+5 W' })).toBeDisabled();
+	await expect(page.getByText('Apply a first value, then step it here.')).toBeVisible();
 	// Discarding unsaved data takes a second, deliberate tap.
 	await page.getByRole('button', { name: 'Discard session' }).click();
 	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
@@ -68,6 +73,19 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	).toBeVisible();
 	await expect(page.getByText('Saved on this device only.')).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
+});
+
+test('saves a ride after the rider empties a threshold field', async ({ page }) => {
+	await page.goto('/player');
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByText('Optional load thresholds').click();
+	// An emptied number field is blank, not a threshold of nothing.
+	const hr = page.getByLabel('Threshold heart rate (bpm)');
+	await hr.fill('150');
+	await hr.fill('');
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
 
 test('holds navigation away from an unsaved ride until the rider confirms', async ({ page }) => {

@@ -186,9 +186,10 @@
 		!!navigator.geolocation;
 	let simulate = $state(false);
 	let threshold = $state('');
-	let hr = $state<number>();
+	// An emptied number field binds null, so null is "blank" for both fields.
+	let hr = $state<number | null>(null);
 	let command = $state<IndoorControl>();
-	let target = $state<number>();
+	let target = $state<number | null>(null);
 	// Only the latest snapshot is reactive. The recorder keeps the growing sample and GPS buffers.
 	let live = $state.raw<LiveReading>({ seconds: 0, paused: false, fixes: 0 });
 	// Energy and distance from measured power and speed only; `--` until measured.
@@ -253,13 +254,14 @@
 		if (!selected.ok) return;
 		const descriptor = selected.value;
 		threshold = '';
-		hr = command = target = undefined;
+		hr = target = null;
+		command = undefined;
 		prefilled = false;
 		void application()
 			.then((app) => app.readCurrentThresholds(descriptor.id))
 			.then((current) => {
 				// A later sport change or typed value wins over a slow read.
-				if (!current.ok || sport !== descriptor.id || threshold || hr !== undefined) return;
+				if (!current.ok || sport !== descriptor.id || threshold || hr !== null) return;
 				const { ftp, paceSeconds, hr: heart } = current.value.thresholds;
 				const primary = descriptor.unit === 'pace' ? paceSeconds : ftp;
 				if (primary !== undefined) {
@@ -271,7 +273,7 @@
 							: String(primary);
 				}
 				if (heart !== undefined && descriptor.outdoorSensors.includes('hr')) hr = heart;
-				prefilled = primary !== undefined || hr !== undefined;
+				prefilled = primary !== undefined || hr !== null;
 			})
 			.catch((cause: unknown) => {
 				// The fields stay blank and editable; say why they were not filled in.
@@ -519,7 +521,7 @@
 				{
 					// Omit blank thresholds: the load chain can fall back, but must never infer them.
 					...(threshold && (pace ? { paceSeconds: value } : { ftp: value })),
-					...(hr !== undefined && { hr })
+					...(hr !== null && { hr })
 				},
 				(next) => {
 					live = next;
@@ -621,7 +623,7 @@
 	}
 	/** Report command acceptance, not attainment: actual measured output still comes from sensors. */
 	async function apply() {
-		if (!active || !command || target === undefined || busy) return;
+		if (!active || !command || target === null || busy) return;
 		busy = true;
 		error = status = '';
 		try {
@@ -671,7 +673,7 @@
 			if (!changed.ok) error = changed.error;
 			return;
 		}
-		if (!active || stopped || busy || mode !== 'indoor' || !command || target === undefined) return;
+		if (!active || stopped || busy || mode !== 'indoor' || !command || target === null) return;
 		const direction = stepKey(event);
 		if (!direction) return;
 		event.preventDefault();
@@ -1009,22 +1011,22 @@
 				{@const size = `${stepSize(control)} ${units[control]}`}
 				<TargetCard
 					label={`Target · ${units[control]}`}
-					value={target === undefined ? '--' : String(target)}
+					value={target === null ? '--' : String(target)}
 					less={{
 						label: `−${size}`,
 						keys: '-',
-						disabled: busy || target === undefined,
+						disabled: busy || target === null,
 						onclick: () => step(-1)
 					}}
 					more={{
 						label: `+${size}`,
 						keys: '+',
-						disabled: busy || target === undefined,
+						disabled: busy || target === null,
 						onclick: () => step(1)
 					}}
 				>
 					<p class="hint">
-						{target === undefined
+						{target === null
 							? 'Apply a first value, then step it here.'
 							: `${size} per tap or − + key`}
 					</p>
@@ -1124,7 +1126,7 @@
 					<div class="control-row">
 						<label>
 							Control
-							<select bind:value={command} onchange={() => (target = undefined)}>
+							<select bind:value={command} onchange={() => (target = null)}>
 								<option value={undefined}>Select control</option>
 								{#each descriptor.indoorControl as key (key)}<option value={key}>
 										{labels[key]}
@@ -1134,7 +1136,7 @@
 						<label>Target<input type="number" step="any" bind:value={target} /></label>
 						<button
 							class="secondary"
-							disabled={busy || !command || target === undefined}
+							disabled={busy || !command || target === null}
 							onclick={apply}
 						>
 							Apply target

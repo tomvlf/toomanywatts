@@ -39,7 +39,8 @@ describe('stepTarget', () => {
 		expect(stepTarget('speed', 10, 1)).toBe(10.5);
 	});
 	it('refuses to invent a starting target', () => {
-		expect(stepTarget('erg', undefined, 1)).toBeNull();
+		// An emptied number field binds null.
+		expect(stepTarget('erg', null, 1)).toBeNull();
 		expect(stepTarget('erg', NaN, 1)).toBeNull();
 	});
 	it('exposes the step size for the visible label', () => {
