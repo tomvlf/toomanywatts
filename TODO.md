@@ -73,7 +73,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | CR 2.3  | Named-climb pass dates without track decoding (B8)                      | –                           | done   |
 | CR 3.1a | Say why an update waits, shell half (B5)                                | –                           | done   |
 | CR 3.1b | The service worker posts `UPDATE_REFUSED` (B5)                          | owner: platform PR approval | open   |
-| CR 3.2  | Other tabs learn about an applied update (B6, verify first)             | –                           | open   |
+| CR 3.2  | Other tabs learn about an applied update (B6, verify first)             | –                           | done   |
 | CR 3.3  | Startup analysis fallback without `requestIdleCallback` (N2)            | –                           | open   |
 | CR 4.1  | One trainer command channel (S4)                                        | CR phases 1–3               | open   |
 | CR 4.2a | Ride session controller out of the cockpit page (S1)                    | CR phases 1–3               | open   |

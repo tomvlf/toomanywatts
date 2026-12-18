@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { bus } from '$lib/composition';
 	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
@@ -27,6 +28,8 @@
 	let error = $state(''),
 		update = $state<() => void>(),
 		refusal = $state(''),
+		/** Another tab applied an update; this tab still runs the previous version. */
+		older = $state(false),
 		install = $state<Event & { prompt: () => Promise<void> }>(),
 		failures = $state<string[]>([]);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
@@ -51,7 +54,12 @@
 			void registerServiceWorker(bus, {
 				waiting: (apply) => (update = apply),
 				refused: () =>
-					(refusal = 'A ride cockpit is open in another tab. Close the ride cockpit to update.')
+					(refusal = 'A ride cockpit is open in another tab. Close the ride cockpit to update.'),
+				replaced: () => {
+					older = true;
+					update = undefined;
+					refusal = '';
+				}
 			});
 		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
 		void ensurePersistentStorage();
@@ -71,6 +79,17 @@
 		refusal = '';
 		update();
 	}
+	/**
+	 * A tab left on the previous version may lack the code of a page it has not opened yet,
+	 * and offline it cannot fetch it. Load the next page whole instead: the same navigation,
+	 * from the new version. The cockpit is left to its own leave guard; an update never
+	 * takes over while a cockpit is open.
+	 */
+	beforeNavigate(({ to, cancel, willUnload }) => {
+		if (!older || willUnload || !to || page.url.pathname.startsWith('/player')) return;
+		cancel();
+		location.assign(to.url);
+	});
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {
 		const event = install;
@@ -100,5 +119,11 @@
 			Apply update
 		</button>{/if}
 	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{refusal}</p>{/if}
+	{#if older && !page.url.pathname.startsWith('/player')}
+		<p role="status">
+			The app was updated in another tab. Reload to finish the update.
+			<button onclick={() => location.reload()}>Reload</button>
+		</p>
+	{/if}
 	{@render children()}
 </main>

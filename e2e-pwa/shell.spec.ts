@@ -132,6 +132,42 @@ test('a refused update says to close the cockpit and never reloads the tab later
 	expect(await page.evaluate(() => (window as Window & { stayed?: boolean }).stayed)).toBe(true);
 });
 
+test('a tab left on an older version asks for a reload and loads its next page whole', async ({
+	page
+}) => {
+	// Note when the shell starts listening for a new controller, so the takeover below is heard.
+	await page.addInitScript(() => {
+		const container = navigator.serviceWorker;
+		const add = container.addEventListener.bind(container);
+		container.addEventListener = (...args: Parameters<typeof add>) => {
+			if (args[0] === 'controllerchange')
+				(window as Window & { listening?: boolean }).listening = true;
+			add(...args);
+		};
+	});
+	await page.goto('/workouts');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	// The first install taking control is not an update.
+	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+	// A tab opened under the worker, then another tab's update takes over.
+	await page.reload();
+	await page.waitForFunction(
+		() =>
+			navigator.serviceWorker.controller?.state === 'activated' &&
+			(window as Window & { listening?: boolean }).listening === true
+	);
+	await page.evaluate(() => {
+		(window as Window & { older?: boolean }).older = true;
+		navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+	});
+	await expect(page.getByText(/Reload to finish the update/)).toBeVisible();
+	// Its route code may be gone from the device, so the next page loads whole.
+	await page.getByRole('link', { name: 'Calendar' }).first().click();
+	await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
+	expect(await page.evaluate(() => (window as Window & { older?: boolean }).older)).toBeUndefined();
+	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+});
+
 test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');

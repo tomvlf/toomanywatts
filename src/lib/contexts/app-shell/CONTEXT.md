@@ -48,7 +48,10 @@ no user is cut rather than shown disabled.
 Updates: `register` tells the layout when a new version waits, handing it the one way to apply
 it. The tab reloads only once that version controls it, and only after its own request. A
 waiting version refuses to take over while any tab holds the ride cockpit (`UPDATE_REFUSED`);
-the layout then says to close the cockpit, and the request and its reload are dropped.
+the layout then says to close the cockpit, and the request and its reload are dropped. Every
+other tab hears that its version was replaced (a controller change after the first install):
+it says "Reload to finish the update", drops its stale Apply update, and loads its next page
+whole, because its route code may be gone from the device. It never reloads on its own.
 
 Failures: `pwa:error` is only for offline support (registration, precache, update). Background
 work after a committed change (analysis, FTP estimates, coaching checks) reports
