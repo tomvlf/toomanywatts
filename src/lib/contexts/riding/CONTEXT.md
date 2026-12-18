@@ -22,6 +22,11 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   times difficulty (whole percent 0-100, default 50, steps of 10), rounded to 0.1 % and limited
   to the trainer's ±40 %. A slope change of at least 0.3 % is sent at once, a smaller one after
   5 s, and a refusal is retried no sooner than 3 s later. A course never runs beside a workout.
+  The start form offers a course indoors, without a workout, on a sport whose trainer takes a
+  slope: stored routes (a GPX file can be imported there) and the athlete's own climbs. A course
+  that cannot load stops the start with its reason. In the cockpit `CourseCard` replaces the
+  manual target: grade, distance, a Canvas profile thinned to 500 points with a position marker
+  (redrawn once per snapshot) and difficulty − / + (also the − and + keys).
 - `RunWorkout` runs a structured workout beside the recorder (indoor only). `planFromProfile`
   turns the workouts `GetWorkoutProfile` segments into steps; percentages become watts only with
   the FTP confirmed on the start form, otherwise targets stay in % and ERG is unavailable. The pure

@@ -506,6 +506,12 @@ async function compose() {
 		athleteClimbs: terrain.athleteClimbs,
 		tracks: climbTrackRepository
 	});
+	const getClimbRideProfile = bindings.analysisTerrainQueries.getClimbRideProfile({
+		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
+		tracks: climbTrackRepository
+	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
 		climbs: terrain.climbs,
 		tracks: climbTrackRepository,
@@ -867,6 +873,8 @@ async function compose() {
 		readClimbs,
 		getClimbs,
 		getClimb,
+		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
+		getClimbRideProfile,
 		getClimbAttempts,
 		getClimbMapPoints,
 		readSegments,

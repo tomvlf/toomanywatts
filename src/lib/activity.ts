@@ -28,6 +28,13 @@ import {
 	type WorkoutRecord,
 	type WorkoutSnapshot
 } from './contexts/riding/application/use-cases/RunWorkout';
+import {
+	RideCourse,
+	type CourseController,
+	type CourseSnapshot
+} from './contexts/riding/application/use-cases/RideCourse';
+import type { CourseProfile, CourseSource } from './contexts/riding/domain/course-ride';
+import { courseProfiles } from './contexts/riding/infrastructure/acl/course-profiles';
 import { workoutProfile } from './contexts/workouts/module';
 import {
 	rideSessionReader,
@@ -231,6 +238,11 @@ export type Cockpit = {
 	 * the saved session carries the workout record. Seconds before this call have no target.
 	 */
 	follow(workout: WorkoutController): void;
+	/**
+	 * Ride a course on this cockpit's ticks, indoors and without a workout. Each tick hands the
+	 * course the trainer's measured speed; nothing about the course is recorded as a reading.
+	 */
+	followCourse(course: CourseController): Result<void>;
 };
 /**
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
@@ -355,6 +367,7 @@ export async function beginActivity(
 		/** A held GPS watch reports paused without waiting for the next processed point. */
 		let held = false;
 		let workout: WorkoutController | undefined;
+		let course: CourseController | undefined;
 		/** One prescribed target per recorded sample, aligned with active.samples. */
 		const targets: (number | null)[] = [];
 		/** The workout step in effect for each recorded sample, aligned like the targets. */
@@ -401,6 +414,8 @@ export async function beginActivity(
 				steps.push(step);
 			}
 			workout?.tick(sample?.cadence ?? null);
+			// Indoors the speed is the trainer's own reading; without one the course holds.
+			course?.tick(sample?.speedMps != null ? sample.speedMps * 3.6 : null);
 			update({
 				sample,
 				seconds: active.samples.length,
@@ -430,6 +445,7 @@ export async function beginActivity(
 				}
 				stop();
 				workout?.stop();
+				course?.stop();
 				// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
 				await checkpoints.flush();
 				// Pad or trim so the targets line up with the samples analysis keeps.
@@ -476,8 +492,14 @@ export async function beginActivity(
 				const last = active.points.at(-1);
 				return last ? { lat: last.lat, lng: last.lng } : null;
 			},
+			followCourse: (next) => {
+				if (outdoor) return err('A course is ridden indoors only.');
+				if (workout) return err('A course cannot run beside a workout.');
+				course = next;
+				return ok(undefined);
+			},
 			follow: (next) => {
-				if (outdoor) return;
+				if (outdoor || course) return;
 				workout = next;
 				// Seconds recorded before the workout started had no prescription.
 				targets.length = steps.length = active.samples.length;
@@ -522,6 +544,61 @@ export function runWorkout(
 		notify
 	);
 	if (run.ok) cockpit.follow(run.value);
+	return run;
+}
+
+/** One course the start form offers: a stored GPX route or one of the athlete's climbs. */
+export type CourseOption = Readonly<{ source: CourseSource; name: string; lengthM: number | null }>;
+
+/** Routes first, then the athlete's own climbs; catalog climbs have no altitude to ride. */
+export async function listCourses(): Promise<Result<CourseOption[]>> {
+	try {
+		const [outdoorRoutes, app] = await Promise.all([outdoorApp(), application()]);
+		const [routes, climbs] = await Promise.all([outdoorRoutes.listRoutes(), app.getClimbs()]);
+		if (!climbs.ok) return climbs;
+		return ok([
+			...routes.map((route) => ({
+				source: { kind: 'route' as const, id: route.id },
+				name: route.name ?? 'Unnamed route',
+				lengthM: null
+			})),
+			...climbs.value.map((climb) => ({
+				source: { kind: 'climb' as const, id: climb.id },
+				name: climb.name,
+				lengthM: climb.distanceM
+			}))
+		]);
+	} catch (error) {
+		return err(`Cannot list courses: ${String(error)}`);
+	}
+}
+
+/** Load a course's profile through riding's ACL; a refusal says why it cannot be ridden. */
+export async function loadCourse(source: CourseSource): Promise<Result<CourseProfile>> {
+	try {
+		const [outdoorRoutes, app] = await Promise.all([outdoorApp(), application()]);
+		return await courseProfiles({
+			route: outdoorRoutes.getRouteProfile,
+			climb: app.getClimbRideProfile
+		}).load(source);
+	} catch (error) {
+		return err(`Cannot load the course: ${String(error)}`);
+	}
+}
+
+/** Ride a course on a started indoor cockpit; slope commands go through its control path. */
+export function rideCourse(
+	cockpit: Cockpit,
+	profile: CourseProfile,
+	notify: (snapshot: CourseSnapshot) => void
+): Result<CourseController> {
+	const run = RideCourse(profile, browserClock, (grade) => cockpit.control('slope', grade), notify);
+	if (!run.ok) return run;
+	const followed = cockpit.followCourse(run.value);
+	if (!followed.ok) {
+		run.value.stop();
+		return followed;
+	}
 	return run;
 }
 
