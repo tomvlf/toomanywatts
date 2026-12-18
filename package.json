@@ -16,7 +16,7 @@
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync",
 		"check": "npm run lint && npm run test:unit && npm run test:agentic && npm run build",
-		"check:prepush": "npm run check && npm run test:e2e:pwa && sh scripts/container.sh optional",
+		"check:prepush": "npm run lint && npm run test:unit -- --coverage && npm run test:agentic && npm run build && npm run test:e2e:pwa && sh scripts/container.sh optional",
 		"check:container": "sh scripts/container.sh",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest run src",
