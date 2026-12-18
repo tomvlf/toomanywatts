@@ -15,8 +15,15 @@ import type {
 	RecordingSamplesReader,
 	ThresholdHistoryRepository
 } from '../../../domain/ports';
-import { ANALYSIS_VERSION, finishedPerformanceJob } from '../../../domain/jobs';
+import { PERFORMANCE_VERSION, finishedPerformanceJob } from '../../../domain/jobs';
 import { resolveThresholds } from '../../../domain/thresholds';
+import { withTrack, type TrackTotalsInput } from '../../../domain/activity-summary';
+
+/**
+ * Measured totals of the GPS track a recording links to; null when that track is gone.
+ * Read through the outdoor track totals query, by ID only.
+ */
+export type TrackTotalsReader = (trackId: ID) => Promise<Result<TrackTotalsInput | null>>;
 
 /** Runs the pure performance analysis off the main thread. */
 export type PerformanceCompute = (input: PerformanceInput) => Promise<Result<Performance>>;
@@ -33,10 +40,13 @@ function hasSessionThresholds(recording: Recording) {
 }
 
 /** The recording fields that mirror one performance result; unknown zones stay null. */
-export function recordingFields(performance: Performance): Omit<RecordingAnalysis, 'analysis'> {
+export function recordingFields(result: Performance): Omit<RecordingAnalysis, 'analysis'> {
+	// The summary is stored beside the performance, where lists read it, not inside it.
+	const { summary, ...performance } = result;
 	const zones = performance.zoneMinutes;
 	return {
 		performance,
+		summary: summary ?? null,
 		tss: performance.tss,
 		loadMethod: performance.loadMethod,
 		zoneMinutesTotal: zones?.total ?? null,
@@ -51,6 +61,7 @@ export function recordingFields(performance: Performance): Omit<RecordingAnalysi
  * thresholds typed in the cockpit are kept; otherwise each threshold comes from the
  * Settings history in effect on the recording's date, and none when there is none.
  * A recording without samples keeps its stored summary: nothing is recomputed to null.
+ * Distance, moving time and ascent come from the linked GPS track when it covered any.
  */
 export function AnalyzeRecording(deps: {
 	recordings: RecordingRepository;
@@ -59,6 +70,8 @@ export function AnalyzeRecording(deps: {
 	writer: RecordingAnalysisWriter;
 	compute: PerformanceCompute;
 	clock: ClockPort;
+	/** Without it, distance and ascent come from the samples alone. */
+	trackTotals?: TrackTotalsReader;
 	registry?: SportRegistry;
 }) {
 	return async (id: ID): Promise<Result<AnalyzeOutcome>> => {
@@ -110,10 +123,16 @@ export function AnalyzeRecording(deps: {
 			if (!result.ok) return result;
 			fields = recordingFields(result.value);
 		}
+		if (recording.trackId && deps.trackTotals) {
+			const totals = await deps.trackTotals(recording.trackId);
+			if (!totals.ok) return totals;
+			const summary = withTrack(fields.summary ?? null, totals.value);
+			if (summary) fields = { ...fields, summary };
+		}
 		const now = deps.clock.now();
 		const job = finishedPerformanceJob(id, { sport, recordedAt, thresholdSource: source }, now);
 		const analysis: AnalysisMarker = {
-			version: ANALYSIS_VERSION,
+			version: PERFORMANCE_VERSION,
 			analyzedAt: now,
 			thresholdSource: source,
 			thresholdEntryIds: entryIds

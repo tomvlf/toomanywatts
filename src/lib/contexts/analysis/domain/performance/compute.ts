@@ -9,6 +9,7 @@ import type {
 	ZoneMinutes
 } from '../model';
 import { adjustedSpeed, load } from './load';
+import { sampleSummary } from '../activity-summary';
 
 /**
  * Produce rolling intensity means for a duration in seconds. Both arrays share indices:
@@ -211,5 +212,6 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 			? minutes.sort((a, b) => b - a).filter((v, i) => v >= i + 1).length
 			: null;
 	}
+	performance.summary = sampleSummary(samples);
 	return ok(performance);
 }

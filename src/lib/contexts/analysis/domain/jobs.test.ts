@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ANALYSIS_VERSION,
+	PERFORMANCE_VERSION,
 	MAX_ATTEMPTS,
 	NAMED_CLIMB_CATALOG_VERSION,
 	failedAttempt,
@@ -17,7 +18,7 @@ const now = 1_000;
 const done = (targetId: string, extra: Partial<AnalysisJob> = {}): AnalysisJob => ({
 	...pendingJob('performance', targetId, 0),
 	state: 'done',
-	version: ANALYSIS_VERSION,
+	version: PERFORMANCE_VERSION,
 	sport: 'ride',
 	recordedAt: Date.parse('2026-05-01T08:00:00Z'),
 	thresholdSource: 'history',
@@ -35,7 +36,7 @@ describe('reconcileJobs', () => {
 	it('leaves current, pending and failed jobs alone and reruns jobs from an older version', () => {
 		const jobs = [
 			done('current'),
-			done('stale', { version: ANALYSIS_VERSION - 1 }),
+			done('stale', { version: PERFORMANCE_VERSION - 1 }),
 			pendingJob('performance', 'waiting', 0),
 			{ ...pendingJob('performance', 'broken', 0), state: 'failed' as const, attempts: 3 }
 		];
@@ -46,6 +47,16 @@ describe('reconcileJobs', () => {
 		);
 		expect(upsert).toEqual([{ ...jobs[1], state: 'pending', updatedAt: now }]);
 		expect(remove).toEqual([]);
+	});
+
+	it('reruns performance from before the stored summary but leaves current terrain alone', () => {
+		const jobs: AnalysisJob[] = [
+			done('ride', { version: ANALYSIS_VERSION }),
+			{ ...pendingJob('terrain', 'track', 0), state: 'done', version: ANALYSIS_VERSION }
+		];
+		const { upsert } = reconcileJobs({ performance: ['ride'], terrain: ['track'] }, jobs, now);
+		expect(PERFORMANCE_VERSION).toBeGreaterThan(ANALYSIS_VERSION);
+		expect(upsert.map((job) => job.id)).toEqual(['performance:ride']);
 	});
 
 	it('drops jobs whose recording or track no longer exists', () => {

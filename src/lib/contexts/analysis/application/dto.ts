@@ -21,7 +21,9 @@ export type {
 	RecalculationChoice,
 	RecalculationOutcome
 } from './use-cases/jobs/RecalculateAnalysis';
-export { ANALYSIS_VERSION } from '../domain/jobs';
+export { ANALYSIS_VERSION, PERFORMANCE_VERSION } from '../domain/jobs';
+export { withTrack as summaryWithTrack } from '../domain/activity-summary';
+export type { ActivitySummary, TrackTotalsInput } from '../domain/activity-summary';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
 export type { FtpEstimateOutcome, KnownEffort } from './use-cases/thresholds/EstimateFtp';
 export type {
@@ -36,11 +38,7 @@ export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-rev
 export type { TrainingZone } from '../domain/zones';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';
-export type {
-	ClimbBandProfile,
-	GradeBand,
-	ProfileRun
-} from './queries/track-profile';
+export type { ClimbBandProfile, GradeBand, ProfileRun } from './queries/track-profile';
 export type {
 	ClimbAttemptDto,
 	ClimbDetailDto,
@@ -82,7 +80,6 @@ export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/h
 export type { HeatColours, HeatmapTileRenderer, Rgb } from '../domain/terrain/heatmap-tiles';
 export { HEAT_SATURATION_PASSES } from '../domain/terrain/heatmap-tiles';
 export { HEATMAP_TILE_SIZE } from '../domain/terrain/heatmap-lines';
-
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

@@ -2,7 +2,12 @@
 import { deleteDB, openDB, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { afterEach, expect, it } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
-import { ANALYSIS_VERSION, pendingJob, type AnalysisJob } from '$lib/contexts/analysis/domain/jobs';
+import {
+	ANALYSIS_VERSION,
+	PERFORMANCE_VERSION,
+	pendingJob,
+	type AnalysisJob
+} from '$lib/contexts/analysis/domain/jobs';
 import { migrationsStore } from '../domain/model';
 import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { captureSnapshot } from './snapshot-data';
@@ -44,7 +49,7 @@ it('clears climbs linked to whole-ride segments so every track is analyzed again
 	const performanceDone: AnalysisJob = {
 		...pendingJob('performance', 'ride', 1),
 		state: 'done',
-		version: ANALYSIS_VERSION,
+		version: PERFORMANCE_VERSION,
 		sport: 'ride',
 		recordedAt: 1,
 		thresholdSource: 'none'

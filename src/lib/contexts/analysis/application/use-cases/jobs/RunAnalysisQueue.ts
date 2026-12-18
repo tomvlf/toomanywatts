@@ -5,6 +5,7 @@ import type { SportId } from '$lib/shared-kernel/sports';
 import type { AnalysisJobRepository, RecordingRepository } from '../../../domain/ports';
 import {
 	ANALYSIS_VERSION,
+	PERFORMANCE_VERSION,
 	NAMED_CLIMB_CATALOG_VERSION,
 	failedAttempt,
 	finishedPerformanceJob,
@@ -104,9 +105,7 @@ export function RunAnalysisQueue(deps: {
 		let outcome: Result<JobOutcome>;
 		try {
 			const runner = deps.run[job.kind];
-			outcome = runner
-				? await runner(job.targetId)
-				: err(`No analysis runner for ${job.kind}.`);
+			outcome = runner ? await runner(job.targetId) : err(`No analysis runner for ${job.kind}.`);
 		} catch (error) {
 			outcome = err(String(error));
 		}
@@ -134,9 +133,7 @@ export function RunAnalysisQueue(deps: {
 						attempts: 0,
 						lastError: null,
 						updatedAt: now,
-						...(job.kind === 'named'
-							? { catalogVersion: NAMED_CLIMB_CATALOG_VERSION }
-							: {})
+						...(job.kind === 'named' ? { catalogVersion: NAMED_CLIMB_CATALOG_VERSION } : {})
 					}
 				],
 				remove: []
@@ -223,7 +220,7 @@ export function RunAnalysisQueue(deps: {
 				return err(`Cannot read the saved recording: ${String(error)}`);
 			}
 			const marker = recording?.analysis;
-			if (!recording || marker?.version !== ANALYSIS_VERSION) return ok(false);
+			if (!recording || marker?.version !== PERFORMANCE_VERSION) return ok(false);
 			const job = finishedPerformanceJob(
 				id,
 				{

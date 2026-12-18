@@ -11,8 +11,12 @@ import {
 import { computePerformance } from '../../../domain/performance/compute';
 import type { Observation, Recording } from '../../../domain/model';
 import type { ThresholdEntry } from '../../../domain/thresholds';
-import { ANALYSIS_VERSION } from '../../../domain/jobs';
-import { AnalyzeRecording, type PerformanceCompute } from './AnalyzeRecording';
+import { PERFORMANCE_VERSION } from '../../../domain/jobs';
+import {
+	AnalyzeRecording,
+	type PerformanceCompute,
+	type TrackTotalsReader
+} from './AnalyzeRecording';
 
 const now = Date.parse('2026-12-13T10:00:00Z');
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -41,7 +45,11 @@ const entry: ThresholdEntry = {
 	enteredAt: 0
 };
 
-function setup(recordings: Recording[], entries: ThresholdEntry[] = [entry]) {
+function setup(
+	recordings: Recording[],
+	entries: ThresholdEntry[] = [entry],
+	trackTotals?: TrackTotalsReader
+) {
 	const repo = new MemoryRecordingRepository(recordings);
 	const jobs = new MemoryAnalysisJobRepository();
 	const compute = vi.fn<PerformanceCompute>(async (input) => computePerformance(input));
@@ -51,7 +59,8 @@ function setup(recordings: Recording[], entries: ThresholdEntry[] = [entry]) {
 		thresholds: new MemoryThresholdHistoryRepository(entries),
 		writer: memoryRecordingAnalysisWriter(repo, jobs),
 		compute,
-		clock: fixedClock(now)
+		clock: fixedClock(now),
+		trackTotals
 	});
 	return { repo, jobs, compute, analyze };
 }
@@ -68,7 +77,7 @@ it('analyzes an imported ride with the FTP in effect on its date and records whe
 		z4plusMinutes: 0,
 		performance: { eddington: 30 },
 		analysis: {
-			version: ANALYSIS_VERSION,
+			version: PERFORMANCE_VERSION,
 			analyzedAt: now,
 			thresholdSource: 'history',
 			thresholdEntryIds: ['ride:2026-06-01']
@@ -109,7 +118,10 @@ it('marks a recording without samples analyzed without replacing its stored summ
 	const { compute, repo, analyze } = setup([summary]);
 	expect(await analyze('old')).toEqual({ ok: true, value: 'unchanged' });
 	expect(compute).not.toHaveBeenCalled();
-	expect(await repo.get('old')).toMatchObject({ tss: 55, analysis: { version: ANALYSIS_VERSION } });
+	expect(await repo.get('old')).toMatchObject({
+		tss: 55,
+		analysis: { version: PERFORMANCE_VERSION }
+	});
 });
 
 it('reports a recording that no longer exists without failing', async () => {
@@ -126,4 +138,46 @@ it('stores nothing when the worker fails', async () => {
 	});
 	expect((await repo.get('imported'))?.analysis).toBeUndefined();
 	expect(jobs.rows()).toEqual([]);
+});
+
+it('stores the measured summary beside the performance, not inside it', async () => {
+	const { repo, analyze } = setup([imported]);
+	await analyze('imported');
+	const stored = await repo.get('imported');
+	expect(stored?.summary).toEqual({
+		distanceM: null,
+		movingSeconds: null,
+		elevationGainM: null,
+		avgSpeedKmh: null,
+		avgHr: 140,
+		avgPower: 200,
+		workKj: 360,
+		source: 'samples'
+	});
+	expect(stored?.performance).not.toHaveProperty('summary');
+});
+
+it('takes distance, moving time and ascent from the linked track', async () => {
+	const reader = vi.fn<TrackTotalsReader>(async () => ({
+		ok: true,
+		value: { distance: 15_000, elevationGain: 120, movingTime: 1_800_000, hasElevation: true }
+	}));
+	const { repo, analyze } = setup([{ ...imported, trackId: 'track-1' }], [entry], reader);
+	await analyze('imported');
+	expect(reader).toHaveBeenCalledWith('track-1');
+	expect((await repo.get('imported'))?.summary).toMatchObject({
+		distanceM: 15_000,
+		movingSeconds: 1800,
+		elevationGainM: 120,
+		avgSpeedKmh: 30,
+		avgPower: 200,
+		source: 'track'
+	});
+});
+
+it('reports a track that cannot be read instead of storing a partial summary', async () => {
+	const reader: TrackTotalsReader = async () => ({ ok: false, error: 'disk' });
+	const { repo, analyze } = setup([{ ...imported, trackId: 'track-1' }], [entry], reader);
+	expect(await analyze('imported')).toEqual({ ok: false, error: 'disk' });
+	expect((await repo.get('imported'))?.summary).toBeUndefined();
 });

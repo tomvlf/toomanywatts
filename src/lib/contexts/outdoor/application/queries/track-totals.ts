@@ -9,6 +9,8 @@ export type TrackTotals = Readonly<{
 	distance: number;
 	elevationGain: number;
 	movingTime: number;
+	/** False when no fix carried an altitude: the gain is then unknown, not zero. */
+	hasElevation: boolean;
 }>;
 
 /** Sum the measured distance, gain and moving time of a saved track's segments. */
@@ -18,6 +20,9 @@ export function readTrackTotals(track: Track): TrackTotals {
 		segments,
 		distance: segments.reduce((sum, rollup) => sum + rollup.distance, 0),
 		elevationGain: segments.reduce((sum, rollup) => sum + rollup.elevationGain, 0),
-		movingTime: segments.reduce((sum, rollup) => sum + rollup.movingTime, 0)
+		movingTime: segments.reduce((sum, rollup) => sum + rollup.movingTime, 0),
+		hasElevation: track.segments.some((segment) =>
+			segment.points.some((point) => point.elevation !== null)
+		)
 	};
 }
