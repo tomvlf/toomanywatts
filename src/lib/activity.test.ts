@@ -57,6 +57,10 @@ it('takes an isolated third descriptor through simulation, analysis, commit and 
 	const stored = await recordingRepository().get('test-recording');
 	expect(stored?.performance?.bestEfforts?.[0]).toEqual({ seconds: 1, value: 400 });
 	expect(stored?.performance).not.toHaveProperty('paceCurve');
+	// Measured totals sit beside the performance, where the activity list reads them.
+	expect(stored?.performance).not.toHaveProperty('summary');
+	expect(stored?.summary).toMatchObject({ avgHr: 150, avgPower: null, source: 'samples' });
+	expect(stored?.summary?.distanceM).toBeGreaterThan(0);
 	// The summary row stays small; the samples are stored apart and read only for analysis.
 	expect(stored).not.toHaveProperty('samples');
 	const samples = await recordingSamplesReader().get('test-recording');
@@ -100,5 +104,7 @@ it('saves the workout a ride followed with its session', async () => {
 	expect(result).toEqual({ ok: true, value: 'workout-recording' });
 	await withTrainingDB(async (db) => {
 		expect(await db.get('riding.sessions', 'workout-session')).toMatchObject({ workout });
+		// A workout that is no longer on this device gives the ride no title, not a made-up one.
+		expect(await db.get('analysis.recordings', 'workout-recording')).not.toHaveProperty('name');
 	});
 });

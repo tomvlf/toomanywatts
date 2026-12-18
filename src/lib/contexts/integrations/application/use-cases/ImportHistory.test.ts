@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
@@ -96,6 +96,22 @@ describe('ImportHistory', () => {
 			imported: 3
 		});
 		expect(events).toEqual([{ imported: 3, through: '2026-12-17', complete: true }]);
+	});
+
+	it('hands each activity name to the local import as its title', async () => {
+		const importFile = vi.fn<ActivityImporter['importFile']>(async () =>
+			ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] })
+		);
+		const { run } = setup({
+			activities: ok([ride('n', '2026-12-11'), ride('u', '2026-12-12', { name: null })]),
+			files: { n: file, u: file },
+			importer: { finish: async () => {}, importFile }
+		});
+		await run({ from: '2026-12-11' });
+		expect(importFile.mock.calls.map(([name, , title]) => [name, title])).toEqual([
+			['intervals-n.fit', 'Ride n'],
+			['intervals-u.fit', undefined]
+		]);
 	});
 
 	it('lists what it skipped and what the local import refused, with names and days', async () => {

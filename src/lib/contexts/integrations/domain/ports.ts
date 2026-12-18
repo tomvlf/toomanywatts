@@ -91,7 +91,12 @@ export type FileImport = Readonly<{
  * FTP estimate wait for the whole run instead of restarting after every file.
  */
 export interface ActivityImporter {
-	importFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Result<FileImport>>;
+	/** The title is the source's activity name; it wins over a name inside the file. */
+	importFile(
+		name: string,
+		bytes: Uint8Array<ArrayBuffer>,
+		title?: string
+	): Promise<Result<FileImport>>;
 	/** End the run the imported files belong to; nothing happens without one. */
 	finish(): Promise<void>;
 }

@@ -65,6 +65,38 @@ export function importedActivityStore(
 				return storageError('Reading stored activities', error);
 			}
 		},
+		async nameUntitled(titles) {
+			if (!titles.length) return ok(0);
+			const found = new Map(
+				titles.map((title) => [`${title.startedAt}:${sportId(title.sport)}`, title.name])
+			);
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						// One pass over the summary rows; samples and tracks are never read.
+						const tx = db.transaction('analysis.recordings', 'readwrite');
+						let named = 0;
+						let cursor = await tx.store.openCursor();
+						while (cursor) {
+							const row = cursor.value;
+							const name =
+								!row.name && typeof row.recordedAt === 'number'
+									? found.get(`${row.recordedAt}:${sportId(row.sport ?? 'ride')}`)
+									: undefined;
+							if (name) {
+								await cursor.update({ ...row, name });
+								named++;
+							}
+							cursor = await cursor.continue();
+						}
+						await tx.done;
+						return ok(named);
+					})
+				);
+			} catch (error) {
+				return storageError('Adding activity titles', error);
+			}
+		},
 		async saveAll(bundles) {
 			if (!bundles.length) return ok(undefined);
 			try {

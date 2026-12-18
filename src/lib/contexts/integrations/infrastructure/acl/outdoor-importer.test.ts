@@ -27,6 +27,8 @@ it('hands one named file to the local import and keeps its counts and reasons', 
 		ok({ imported: 0, duplicates: 1, skipped: 1, failed: 0, reasons: ['Already stored.'] })
 	);
 	expect(run.import).toHaveBeenCalledWith({ file: { name: 'a.fit', bytes } });
+	await outdoorActivityImporter(async () => ok(run)).importFile('b.fit', bytes, 'Zone 2');
+	expect(run.import).toHaveBeenLastCalledWith({ file: { name: 'b.fit', bytes, title: 'Zone 2' } });
 	expect(await outdoorActivityImporter(async () => err('busy')).importFile('a', bytes)).toEqual(
 		err('busy')
 	);

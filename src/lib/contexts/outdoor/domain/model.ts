@@ -76,6 +76,8 @@ export type ImportedSample = Readonly<{
 export type ImportedActivity = Readonly<{
 	/** Archive file name, for honest progress and failure reporting. */
 	filename: string;
+	/** The athlete's title from the manifest, a GPX name or the source; absent if none. */
+	name?: string;
 	sport: SportId;
 	startedAt: number;
 	/** Last timestamp of the activity; the caller derives the duration without a scan. */

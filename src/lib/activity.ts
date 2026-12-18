@@ -4,7 +4,8 @@ import { err, ok, type Result } from './shared-kernel/types';
 import { append } from './shared-kernel/arrays';
 import { SPORTS, sportId, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
 import type { LatLng } from './shared-kernel/value-objects';
-import { ANALYSIS_VERSION } from './contexts/analysis/application/dto';
+import { PERFORMANCE_VERSION, summaryWithTrack } from './contexts/analysis/application/dto';
+import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import type {
 	Observation,
 	Performance,
@@ -65,6 +66,16 @@ const reportForgotten = (result: Result<void>) => {
 	if (!result.ok) bus.emit('BackgroundTaskFailed', { message: result.error });
 };
 
+/** The followed workout's name as the ride's title; a workout that cannot be read gives none. */
+async function workoutTitle(workoutId: string): Promise<string | null> {
+	try {
+		const described = await (await application()).get(workoutId);
+		return described.ok ? described.value.name.trim() || null : null;
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Turn stopped capture buffers into an activity the detail page can open by recording ID.
  * Compute first: if analysis fails, no session is committed and the caller can retry.
@@ -85,11 +96,24 @@ export async function saveRecorded(
 	try {
 		const result = await compute({ sport: session.sport, registry, samples, thresholds });
 		if (!result.ok) return result;
-		const { tss, loadMethod, zoneMinutes } = result.value;
+		const { summary, ...performance } = result.value;
+		const title = workout ? await workoutTitle(workout.workoutId) : null;
+		const { tss, loadMethod, zoneMinutes } = performance;
+		const track = session.trackId
+			? {
+					id: session.trackId,
+					sport: session.sport,
+					startedAt: started,
+					status: 'saved' as const,
+					// Teleport re-acquisitions marked by the tracker end a segment here too.
+					segments: splitSegments(points)
+				}
+			: undefined;
 		// Store the calibration and actual load method together so later settings do not
 		// silently change the meaning of this result. Paused or missed ticks add no time.
 		const recording: Recording = {
 			id: session.recordingId,
+			...(title && { name: title }),
 			sport: session.sport,
 			recordedAt: started,
 			simulated,
@@ -105,10 +129,11 @@ export async function saveRecorded(
 			z1z2Minutes: zoneMinutes?.z1z2 ?? null,
 			z4plusMinutes: zoneMinutes?.z4plus ?? null,
 			z5plusMinutes: zoneMinutes?.z5plus ?? null,
-			performance: result.value,
+			performance,
+			summary: summaryWithTrack(summary ?? null, track ? readTrackTotals(track) : null),
 			// Analyzed here with the session's own thresholds; the queue adopts it as done.
 			analysis: {
-				version: ANALYSIS_VERSION,
+				version: PERFORMANCE_VERSION,
 				analyzedAt: browserClock.now(),
 				thresholdSource: Object.values(thresholds).some((value) => value !== undefined)
 					? 'session'
@@ -116,16 +141,6 @@ export async function saveRecorded(
 				thresholdEntryIds: []
 			}
 		};
-		const track = session.trackId
-			? {
-					id: session.trackId,
-					sport: session.sport,
-					startedAt: started,
-					status: 'saved' as const,
-					// Teleport re-acquisitions marked by the tracker end a segment here too.
-					segments: splitSegments(points)
-				}
-			: undefined;
 		// Stage all three records in one repository transaction. Coaching reads the
 		// recording as soon as SaveSession publishes, so separate writes could race.
 		const saved = await SaveSession(

@@ -66,6 +66,8 @@ export type AnalysisMarker = Readonly<{
  */
 export type Recording = Readonly<{
 	id: ID;
+	/** The title the source gave the activity (an import or a followed workout); absent if none. */
+	name?: string;
 	simulated?: boolean;
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
