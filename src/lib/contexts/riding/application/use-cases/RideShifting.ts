@@ -2,6 +2,7 @@
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	DEFAULT_GEAR,
+	GEAR_COUNT,
 	gearLabel,
 	ratioOf,
 	setGear as checkGear,
@@ -25,6 +26,8 @@ export type ShiftingSnapshot = Readonly<{
 	gear: number;
 	/** The gear as the rider reads it: `12/24`. */
 	label: string;
+	/** How many gears the table has; the highest gear is `gearCount - 1`. */
+	gearCount: number;
 	ratio: number;
 	/** The target for the last cadence reading; null without cadence (the UI shows `--`). */
 	targetWatts: number | null;
@@ -85,6 +88,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	const snapshot = (): ShiftingSnapshot => ({
 		gear,
 		label: gearLabel(gear),
+		gearCount: GEAR_COUNT,
 		ratio: ratioOf(gear),
 		targetWatts: cadence === null ? null : target,
 		grade,

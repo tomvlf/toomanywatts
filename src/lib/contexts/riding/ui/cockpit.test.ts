@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { elapsed, stepKey, stepSize, stepTarget } from './cockpit';
+import { elapsed, shiftKey, stepKey, stepSize, stepTarget } from './cockpit';
 
 describe('elapsed', () => {
 	it('formats minutes and seconds below an hour', () => {
@@ -72,6 +72,23 @@ describe('stepKey', () => {
 		expect(key('+', { target: { tagName: 'SELECT' } })).toBeNull();
 		expect(key('+', { target: { tagName: 'TEXTAREA' } })).toBeNull();
 		expect(key('+', { target: { tagName: 'BUTTON' } })).toBe(1);
+	});
+});
+
+describe('shiftKey', () => {
+	const key = (key: string, extra: Partial<Parameters<typeof shiftKey>[0]> = {}) =>
+		shiftKey({ key, altKey: false, ctrlKey: false, metaKey: false, target: null, ...extra });
+
+	it('shifts up on ArrowUp and down on ArrowDown, leaving − and + to difficulty', () => {
+		expect(key('ArrowUp')).toBe(1);
+		expect(key('ArrowDown')).toBe(-1);
+		expect(key('+')).toBeNull();
+		expect(key('-')).toBeNull();
+	});
+	it('never shifts with a modifier or while the rider is in a field', () => {
+		expect(key('ArrowUp', { altKey: true })).toBeNull();
+		expect(key('ArrowDown', { target: { tagName: 'SELECT' } })).toBeNull();
+		expect(key('ArrowUp', { target: { tagName: 'INPUT' } })).toBeNull();
 	});
 });
 

@@ -23,6 +23,7 @@
 		powerZoneLabel,
 		zoneBarPosition,
 		speedLabel,
+		shiftKey,
 		stepKey,
 		stepSize,
 		stepTarget,
@@ -37,6 +38,7 @@
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
 	import CourseCard from '$lib/contexts/riding/ui/CourseCard.svelte';
+	import GearCard from '$lib/contexts/riding/ui/GearCard.svelte';
 	import type {
 		CourseController,
 		CourseSnapshot
@@ -637,6 +639,17 @@
 	function onkeydown(event: KeyboardEvent) {
 		// A running workout owns the keyboard; its panel maps the keys.
 		if (workout && !stopped) return;
+		// With shifting, ArrowUp and ArrowDown change gear; − and + stay on difficulty (D11).
+		if (shifting && !stopped && !busy) {
+			const gear = shiftKey(event);
+			if (gear) {
+				event.preventDefault();
+				shifting.shift(gear);
+				return;
+			}
+			// Shifting holds the trainer: no manual target step may compete with it.
+			if (!course) return;
+		}
 		// On a course, − and + change difficulty.
 		if (course && !stopped) {
 			const direction = busy ? null : stepKey(event);
@@ -1072,9 +1085,10 @@
 						{#if mode === 'indoor' && command && !stopped && manual}{@render manualTarget(
 								command
 							)}{/if}
-						{#if shifting && shiftingSnapshot?.trainer.error && !stopped}<p role="alert">
-								The trainer refused the shifting target: {shiftingSnapshot.trainer.error}
-							</p>{/if}
+						{#if shifting && shiftingSnapshot && !stopped}<GearCard
+								snapshot={shiftingSnapshot}
+								onshift={(by) => shifting?.shift(by)}
+							/>{/if}
 					{/snippet}
 					{@render stats()}
 					{@render more()}

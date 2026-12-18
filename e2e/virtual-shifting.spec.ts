@@ -21,6 +21,20 @@ test('asks once for a body weight, then shifts a free ride on the simulator', as
 	await expect(page.getByRole('button', { name: 'Discard session' })).toBeVisible();
 	await expect(page.getByLabel('Control')).toHaveCount(0);
 	await expect(page.getByText(/Recording without virtual shifting/)).toHaveCount(0);
+
+	// The gear card starts in 12/24; buttons and arrow keys shift, and the target follows cadence.
+	const gear = page.getByRole('region', { name: 'Gear' });
+	await expect(gear.getByText('12/24')).toBeVisible();
+	await expect(gear.getByText(/^Target \d+ W$/)).toBeVisible({ timeout: 10_000 });
+	await gear.getByRole('button', { name: 'Shift up' }).click();
+	await expect(gear.getByText('13/24')).toBeVisible();
+	await page.locator('body').press('ArrowUp');
+	await expect(gear.getByText('14/24')).toBeVisible();
+	await page.locator('body').press('ArrowDown');
+	await page.locator('body').press('ArrowDown');
+	await expect(gear.getByText('12/24')).toBeVisible();
+	const box = await gear.getByRole('button', { name: 'Shift up' }).boundingBox();
+	expect(box?.height).toBeGreaterThanOrEqual(48);
 	await page.getByRole('button', { name: 'Discard session' }).click();
 	await page.getByRole('button', { name: 'Yes, discard' }).click();
 

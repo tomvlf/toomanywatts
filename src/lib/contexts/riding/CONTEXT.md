@@ -66,6 +66,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   the cadence bailout drops to the light resistance as in a workout. A shift is sent at once;
   refusals are reported in the cockpit. The start form asks for a body weight once when none was
   entered and saves it as today's threshold entry, keeping that day's thresholds.
+  The cockpit's Gear card (`ui/GearCard.svelte`) shows `12/24`, the target (`--` without
+  cadence) and two 48 px shift buttons; ArrowUp/ArrowDown shift (`shiftKey`), while − and + stay
+  on course difficulty (D11). The end of the table and a bailout are said in words.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
