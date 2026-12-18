@@ -120,6 +120,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
+- `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
+  ride, from its foot to its top, resampled on the shared 10 m grid (`shared-kernel/elevation-profile`).
+  Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
+  measured altitudes are missing; catalog climbs carry no altitude and are never offered.
 - The `/climbs` overview uses only application projections for list and map data. Its
   search/category/distance controls live in one modal customize drawer; the map uses
   lazy Leaflet markers capped at 200, while the adjacent table sorts the full filtered
