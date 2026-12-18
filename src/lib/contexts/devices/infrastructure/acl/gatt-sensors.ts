@@ -37,6 +37,10 @@ export function decodeHeartRate(data: Uint8Array): Result<number> {
 
 /** Cumulative count and last event's 16-bit device tick, not the notification's arrival time. */
 export type Revolutions = Readonly<{ revs: number; time: number }>;
+/**
+ * Raw wheel and crank counters from one CSC notification; null when the sensor did not send
+ * that part. Rates come later from `revolutionRate`.
+ */
 export type CscMeasurement = Readonly<{ wheel: Revolutions | null; crank: Revolutions | null }>;
 /** CSC Measurement: wheel uint32 + uint16 (1/1024 s), crank uint16 + uint16 (1/1024 s). */
 export function decodeCsc(data: Uint8Array): Result<CscMeasurement> {
@@ -51,6 +55,7 @@ export function decodeCsc(data: Uint8Array): Result<CscMeasurement> {
 	}
 }
 
+/** One Cycling Power notification: watts plus the optional wheel and crank counters. */
 export type PowerMeasurement = CscMeasurement & Readonly<{ power: number }>;
 /** Cycling Power Measurement: signed watts, then optional fields; wheel time is 1/2048 s. */
 export function decodeCyclingPower(data: Uint8Array): Result<PowerMeasurement> {
@@ -69,6 +74,7 @@ export function decodeCyclingPower(data: Uint8Array): Result<PowerMeasurement> {
 	}
 }
 
+/** No new revolution for this long counts as a measured stop (0), not a missing reading. */
 export const STOPPED_AFTER_MS = 3000;
 /**
  * Turns cumulative revolution counters into revolutions per second. The first event only sets a
@@ -103,6 +109,7 @@ export function revolutionRate({
 		return rate;
 	};
 }
+/** Wheel circumference for speed from wheel revolutions: 2.105 m, a common 700x25C road wheel. */
 export const DEFAULT_WHEEL_CIRCUMFERENCE_M = 2.105;
 /** Convert crank revolutions per second to rpm without treating the baseline as zero. */
 export const rpm = (perSecond: number | null) => (perSecond === null ? null : perSecond * 60);

@@ -6,6 +6,10 @@ import type { DeviceClock, DeviceGateway } from '../ports';
 /** Waits between reconnect attempts; the last one repeats (v1 reconnector.js). */
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 30000] as const;
 
+/**
+ * What the reconnector reports: another attempt is scheduled (with its delay and the last
+ * error), or the link is back.
+ */
 export type ReconnectEvent =
 	| { type: 'retrying'; attempt: number; inMs: number; error: string }
 	| { type: 'back'; connection: Connection };

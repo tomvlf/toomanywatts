@@ -90,6 +90,10 @@ export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
 	}
 }
 
+/**
+ * What a fitness machine says it can measure and which targets it accepts (FTMS Feature
+ * characteristic). Reading a metric never implies the matching target is supported.
+ */
 export type FtmsFeatures = Readonly<{
 	cadence: boolean;
 	hr: boolean;
@@ -125,6 +129,10 @@ export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 
 /** Inclusive limits and increment from min, all in the target's application units. */
 export type TargetRange = Readonly<{ min: number; max: number; inc: number }>;
+/**
+ * The ERG range a trainer accepts in watts (Supported Power Range); targets outside it are
+ * rejected.
+ */
 export type PowerRange = TargetRange;
 /** Decode signed watt bounds and an unsigned watt increment; the bike gateway checks bounds. */
 export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
@@ -156,6 +164,7 @@ export const decodeSpeedRange = (data: Uint8Array) => treadmillRange(data, false
 /** Convert signed inclination bounds from tenths of a percent, preserving declines. */
 export const decodeInclineRange = (data: Uint8Array) => treadmillRange(data, true, 10);
 
+/** FTMS Control Point opcodes, as numbered in the FTMS specification. */
 export const OP = {
 	requestControl: 0x00,
 	reset: 0x01,
@@ -180,6 +189,10 @@ export const encodeIncline = (percent: number) =>
 export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
 /** Encode a nonnegative bike ERG target in whole watts. */
 export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));
+/**
+ * Inputs for slope mode: wind (m/s), grade (%), rolling resistance coefficient and wind
+ * resistance (kg/m). Unset values take the defaults in `encodeSimulation`.
+ */
 export type Simulation = Readonly<{ wind?: number; grade: number; crr?: number; cw?: number }>;
 /** Indoor Bike Simulation Parameters: wind 0.001 m/s, grade 0.01 %, crr 0.0001, cw 0.01 kg/m. */
 export const encodeSimulation = ({ wind = 0, grade, crr = 0.004, cw = 0.51 }: Simulation) =>

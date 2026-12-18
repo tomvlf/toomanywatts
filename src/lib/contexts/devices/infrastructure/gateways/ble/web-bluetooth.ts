@@ -11,10 +11,15 @@ export interface BleCharacteristic extends EventTarget {
 	/** Enable characteristicvaluechanged delivery for control replies or measurements. */
 	startNotifications(): Promise<BleCharacteristic>;
 }
+/**
+ * The slice of the Web Bluetooth API the gateways use, typed here so tests can script it.
+ * One GATT service of a connected device.
+ */
 export interface BleService {
 	/** Resolve a characteristic within this service; absent UUIDs reject with NotFoundError. */
 	getCharacteristic(uuid: string): Promise<BleCharacteristic>;
 }
+/** A device's GATT server: the link the profiles talk over. */
 export interface BleServer {
 	readonly connected: boolean;
 	/** Establish the GATT link before the profile attempts service discovery. */
@@ -24,15 +29,21 @@ export interface BleServer {
 	/** Discover a service accessible under the device's chooser grant. */
 	getPrimaryService(uuid: string): Promise<BleService>;
 }
+/** A device the browser picker returned or still permits; it fires `gattserverdisconnected`. */
 export interface BleDevice extends EventTarget {
 	readonly id: string;
 	readonly name?: string;
 	readonly gatt?: BleServer;
 }
+/**
+ * Picker options: a device matching any filter is offered; optional services may be used
+ * after connecting.
+ */
 export type BleRequest = Readonly<{
 	filters: readonly Readonly<{ services?: readonly string[]; namePrefix?: string }>[];
 	optionalServices?: readonly string[];
 }>;
+/** `navigator.bluetooth`, or a scripted stand-in in tests. Absent when the browser has none. */
 export interface BleApi {
 	/** Prompt from a user gesture; cancellation rejects rather than returning an empty handle. */
 	requestDevice(options: BleRequest): Promise<BleDevice>;
@@ -40,6 +51,7 @@ export interface BleApi {
 	getDevices?(): Promise<BleDevice[]>;
 }
 
+/** Shown when this browser has no Web Bluetooth; the app still works without sensors. */
 export const UNSUPPORTED =
 	'Web Bluetooth is unavailable. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS.';
 

@@ -37,6 +37,7 @@ function rates(clock: DeviceClock, wheelTicks: number) {
 	});
 }
 
+/** Heart-rate straps (standard Heart Rate Service). */
 export const heartRateProfile: BleProfile = {
 	protocol: 'hrs',
 	kind: 'hr',
@@ -52,6 +53,7 @@ export const heartRateProfile: BleProfile = {
 	}
 };
 
+/** Speed and cadence sensors (standard CSC service): rates come from counter deltas. */
 export const cadenceSpeedProfile: BleProfile = {
 	protocol: 'cscs',
 	kind: 'csc',
@@ -68,6 +70,7 @@ export const cadenceSpeedProfile: BleProfile = {
 	}
 };
 
+/** Power meters (standard Cycling Power Service): watts, plus cadence and speed when sent. */
 export const cyclingPowerProfile: BleProfile = {
 	protocol: 'cps',
 	kind: 'cps',
@@ -84,6 +87,7 @@ export const cyclingPowerProfile: BleProfile = {
 	}
 };
 
+/** Running footpods (standard Running Speed and Cadence service): speed and steps per minute. */
 export const footpodProfile: BleProfile = {
 	protocol: 'rscs',
 	kind: 'footpod',

@@ -5,6 +5,7 @@ import type { ConnectionDto } from '../dto';
 import type { DeviceDeps } from '../deps';
 import { ConnectDevice } from './ConnectDevice';
 
+/** Shown when the browser has no Web Bluetooth, so automatic detection cannot run. */
 export const NO_DETECTION =
 	'Finding devices automatically needs Web Bluetooth. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS, or choose the type under Advanced.';
 
