@@ -46,7 +46,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   screen on is opt-in the same way (`tmw.cockpit.wake`, off by default, uses more battery): the
   cockpit takes the Screen Wake Lock after a successful start, takes it again when the page
   becomes visible, reports a refusal without stopping the ride, and lets go on save, discard
-  or leaving. Both choices live in `CockpitChoiceStore` (`cockpit-choices.local`). If a linked
+  or leaving. `ChooseCountdownBeep` and `ChooseKeepScreenOn` store both choices in
+  `CockpitChoiceStore` (`cockpit-choices.local`); `readCountdownBeep` and `readKeepScreenOn`
+  read them back. If a linked
   workout cannot be loaded, the ride still records and says the steps are not running.
 - Bike weight (Settings, "Bike"): 3 to 30 kg, rounded to 0.1 kg, 9 kg until set
   (`domain/bike.ts`). `ChooseBikeWeight` checks and stores it in `BikeWeightStore`
@@ -106,10 +108,12 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved (consumes ControllerButton)
-- Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
+- Use cases and queries: StartSession SaveSession RunWorkout RideCourse ReadSessionWorkout
   ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting HandleControllerButton
-  CheckpointRide ReadInterruptedRides
-- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles BikeWeightStore
+  CheckpointRide ReadInterruptedRides ChooseCountdownBeep ReadCountdownBeep
+  ChooseKeepScreenOn ReadKeepScreenOn
+- Ports: ClockPort RideSessionRepository RideSessionReader RideCheckpointStore LiveRides
+  CourseProfiles BikeWeightStore CockpitChoiceStore ScreenWakeGateway
 
 ## Do not
 
