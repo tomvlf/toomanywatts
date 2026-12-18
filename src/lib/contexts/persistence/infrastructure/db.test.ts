@@ -176,11 +176,13 @@ it('says when an upgrade waits for another tab, and finishes once that tab lets 
 	}
 });
 
-it('skips the recovery checkpoint when every pending migration only adds a store', async () => {
-	// analysis-010 (version 25) only creates the empty line heatmap store.
-	expect(upgradeNeedsCheckpoint(24)).toBe(false);
-	// Anything older still has row-changing migrations ahead of it.
-	expect(upgradeNeedsCheckpoint(23)).toBe(true);
+it('skips the recovery checkpoint when no pending migration rewrites a kept row', async () => {
+	// From version 18 on, migrations only add stores or indexes, or clear derived caches the
+	// queue rebuilds from the tracks (analysis-008, analysis-009).
+	for (const from of [18, 19, 20, 21, 22, 23, 24, 27])
+		expect(upgradeNeedsCheckpoint(from)).toBe(false);
+	// analysis-007 (version 18) moves samples out of every recording row.
+	expect(upgradeNeedsCheckpoint(17)).toBe(true);
 	// A fresh database has nothing to protect.
 	expect(upgradeNeedsCheckpoint(0)).toBe(false);
 });

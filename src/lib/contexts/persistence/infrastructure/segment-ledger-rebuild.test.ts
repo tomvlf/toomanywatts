@@ -174,8 +174,9 @@ it('rebuilds a pre-fix segment ledger into the ledger a fresh analysis builds', 
 			name: 'analysis-008.ts',
 			appliedAt
 		});
-		const checkpoints = await current.getAll('persistence.snapshots');
-		expect(checkpoints).toMatchObject([{ reason: 'migration' }]);
+		// Only derived rows were cleared: no full-history checkpoint, which can exceed the
+		// browser's string limit on a large history.
+		expect(await current.getAll('persistence.snapshots')).toEqual([]);
 	}, open);
 
 	// The background queue then reruns every track and rebuilds the ledger.
