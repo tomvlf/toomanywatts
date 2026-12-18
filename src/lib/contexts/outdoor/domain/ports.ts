@@ -68,6 +68,7 @@ export interface RouteImporter {
 	/** Corrupt or ambiguous input is an honest error, never an empty path. */
 	import(request: GpxImport): Promise<Result<RouteDraft>>;
 }
+/** One GPX import: the file text, or a ZIP archive holding one GPX. */
 export type GpxImport = { xml: string } | { zip: Uint8Array };
 
 /** Decode progress of one archive: manifest rows decoded or refused so far, of all rows. */
