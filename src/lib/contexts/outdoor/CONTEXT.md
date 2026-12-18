@@ -58,8 +58,14 @@ OpenImportSession groups several sources (the Intervals.icu history, file by fil
 run: one ImportStarted, cumulative ImportProgress, duplicates checked across its files, and
 one ImportFinished with every effort on close. ImportStravaArchive is a run of one source.
 
+GetRouteProfile resamples a stored route onto a 10 m grid for an indoor course ride: distance
+counts every point and the gap between segments, altitude is interpolated along the distance
+between measured points (held before the first and after the last), smoothed over a centred 50 m
+window, and grade is the centred slope in percent. A route with fewer than two measured altitudes
+is refused; flat ground is never assumed.
+
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
-- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: track detail with totals (routes have no pages yet; their use cases stay for a later
   navigation feature), and the

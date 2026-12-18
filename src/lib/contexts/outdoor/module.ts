@@ -8,7 +8,7 @@ import {
 import { PlanRoute } from './application/use-cases/PlanRoute';
 import { ListTracks } from './application/use-cases/ListTracks';
 import { GetTrack } from './application/use-cases/GetTrack';
-import { ListRoutes, GetRoute } from './application/queries/routes';
+import { ListRoutes, GetRoute, GetRouteProfile } from './application/queries/routes';
 import type { OutdoorDeps } from './application/dto';
 
 export { register } from './infrastructure/module';
@@ -44,7 +44,8 @@ export function outdoor(deps: OutdoorDeps) {
 		listTracks: ListTracks(deps.tracks),
 		getTrack: GetTrack(deps.tracks),
 		listRoutes: ListRoutes(deps.routes),
-		getRoute: GetRoute(deps.routes)
+		getRoute: GetRoute(deps.routes),
+		getRouteProfile: GetRouteProfile(deps.routes)
 	};
 }
 
