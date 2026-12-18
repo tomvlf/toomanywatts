@@ -7,6 +7,11 @@ export interface UpdateListener {
 	waiting(apply: () => void): void;
 	/** The waiting version refused to take over because a ride cockpit is open. */
 	refused(): void;
+	/**
+	 * Another tab applied an update: this tab still runs the previous version, whose route
+	 * code may be gone from the device.
+	 */
+	replaced(): void;
 }
 
 /**
@@ -25,9 +30,13 @@ export async function register(bus: EventBus, updates: UpdateListener) {
 				applying = true;
 				worker.postMessage({ type: 'SKIP_WAITING' });
 			});
+		// The first install taking control of the page is not an update.
+		let controlled = Boolean(sw.controller);
 		// Reload once the new worker controls the page, so the shell never restarts under the old one.
 		sw.addEventListener('controllerchange', () => {
 			if (applying) location.reload();
+			else if (controlled) updates.replaced();
+			controlled = true;
 		});
 		sw.addEventListener('message', ({ data }) => {
 			if (data?.type === 'CACHE_ERROR') bus.emit('pwa:error', data.message);

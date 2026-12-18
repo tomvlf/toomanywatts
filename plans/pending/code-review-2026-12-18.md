@@ -180,7 +180,8 @@ service worker.
 
 ### B6: Other tabs keep the old shell after an update (verify first)
 
-**Status:** reproduced offline in step 3.2's probe; online it heals itself.
+**Status:** reproduced offline in step 3.2's probe (online it heals itself), then fixed in
+step 3.2.
 
 Only the tab that pressed Apply update listens for `controllerchange`
 (`routes/+layout.svelte:65`). Workbox removes the old precache entries when the new worker
@@ -198,9 +199,15 @@ update, tab 2 opens Calendar, which it never visited.
   and the version check could not run. Tab 2 also still showed Apply update, which did
   nothing, because its waiting worker was already active.
 
-**Verify.** Two tabs on a preview build, deploy a rebuilt bundle, apply the update in one tab,
-then open a not-yet-visited route in the other. **Fix (see D3).** Listen in every tab and show
-"Reload to finish the update" there.
+**Fix (D3, D10).** `register.ts` reports a controller change after the first install, in a tab
+that did not ask for the update, as `replaced`. That tab says "The app was updated in another
+tab. Reload to finish the update." with a Reload button, drops its stale Apply update, and its
+layout turns the next in-app navigation into a full page load, as SvelteKit itself does once it
+knows of a new version. Nothing reloads on its own, and the cockpit keeps its own leave guard.
+**Test.** `register.test.ts` (replaced, not on the first install, not in the applying tab);
+`e2e-pwa/shell.spec.ts` against the real worker: notice shown, next page loaded whole. The probe
+rerun on the fixed builds: offline, tab 2 showed the notice and no Apply update, and Calendar
+opened on B's shell.
 
 ### B7: The cockpit drops two read failures silently
 
@@ -400,7 +407,7 @@ Split from 3.1 at pickup (D9), so only the service worker waits for the platform
 #### Step 3.2: Other tabs learn about an applied update (Size: S)
 
 - Acceptance criteria: B6 reproduced first (or closed with a note); then every non-cockpit tab
-  shows the D3 notice after another tab applies an update.
+  shows the D3 notice after another tab applies an update, and its next page loads whole (D10).
 - Verification command: `npm run build && npm run test:e2e:pwa`
 - Files likely touched: `+layout.svelte`, `register.ts`
 - Test seams: `e2e-pwa/shell.spec.ts` with two pages
@@ -468,19 +475,20 @@ Phase 4 step touches.
 ## Decision log
 
 D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1, D7 during
-step 2.2, D8 during step 2.3, D9 during step 3.1.
+step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2.
 
-| ID  | Decision                                                                  | Chosen option                                                                                    | Why                                                                                      |
-| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                                | Bugs first in small diffs; the splits are safer on fixed code                            |
-| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                            | Yielding between tracks keeps the total cost on the main thread                          |
-| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                      | An automatic reload can lose a half-filled form                                          |
-| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                           | The policies cannot move out without touching it                                         |
-| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit       | No deployment uses `TMW_BASE`; local "today" matches the calendar                        |
-| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                            | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it               |
-| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes   | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers |
-| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole   | The index already holds every start; storing it on the pass would need a migration       |
-| D9  | How B5 ships                                                              | `register.ts` owns the update protocol and ships first (3.1a); the service worker follows (3.1b) | Only the CODEOWNERS file waits for review, and open tabs understand the new message      |
+| ID  | Decision                                                                  | Chosen option                                                                                    | Why                                                                                         |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                                | Bugs first in small diffs; the splits are safer on fixed code                               |
+| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                            | Yielding between tracks keeps the total cost on the main thread                             |
+| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                      | An automatic reload can lose a half-filled form                                             |
+| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                           | The policies cannot move out without touching it                                            |
+| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit       | No deployment uses `TMW_BASE`; local "today" matches the calendar                           |
+| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                            | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it                  |
+| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes   | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers    |
+| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole   | The index already holds every start; storing it on the pass would need a migration          |
+| D9  | How B5 ships                                                              | `register.ts` owns the update protocol and ships first (3.1a); the service worker follows (3.1b) | Only the CODEOWNERS file waits for review, and open tabs understand the new message         |
+| D10 | B6 beyond the D3 notice                                                   | A replaced tab turns its next in-app navigation into a full page load                            | The notice alone left an offline click on "500 Internal Error"; this is the same navigation |
 
 ## Not yet specified
 
@@ -506,5 +514,5 @@ step 2.2, D8 during step 2.3, D9 during step 3.1.
 | ------------------------ | ------------------------------ |
 | 1. Ride-path bugs        | done                           |
 | 2. Main-thread work      | done                           |
-| 3. App shell and updates | 3.1a done; 3.1b, 3.2, 3.3 open |
+| 3. App shell and updates | 3.1a, 3.2 done; 3.1b, 3.3 open |
 | 4. Structure             | approved                       |
