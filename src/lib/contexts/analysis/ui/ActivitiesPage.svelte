@@ -20,6 +20,15 @@
 		type HeatMetric
 	} from '../application/queries/activity-calendar';
 	import ActivityTable from './activities/ActivityTable.svelte';
+	import {
+		COLUMNS,
+		DEFAULT_COLUMNS,
+		NO_FILTERS,
+		activeFilterCount,
+		filterActivities,
+		type ColumnKey,
+		type ListFilters
+	} from './activities/activity-list';
 	import WeekStrip from './activities/WeekStrip.svelte';
 	import MonthGrid from './activities/MonthGrid.svelte';
 	import YearHeatmap from './activities/YearHeatmap.svelte';
@@ -50,6 +59,7 @@
 	const initialView = params.get('view');
 	const initialDay = params.get('day') ?? '';
 	const initialMetric = params.get('metric');
+	const initialColumns = params.get('cols');
 
 	let view = $state<View>(VIEWS.some(([v]) => v === initialView) ? (initialView as View) : 'list');
 	let selected = $state<CalendarDay>(isCalendarDay(initialDay) ? initialDay : today);
@@ -57,6 +67,13 @@
 		initialMetric && initialMetric in METRICS ? (initialMetric as HeatMetric) : 'load'
 	);
 	let sport = $state('all');
+	let filters = $state<ListFilters>({ ...NO_FILTERS });
+	/** Shown columns; only a choice that differs from the default goes into the address. */
+	let columns = $state<ColumnKey[]>(
+		initialColumns === null
+			? [...DEFAULT_COLUMNS]
+			: DEFAULT_COLUMNS.filter((key) => initialColumns.split(',').includes(key))
+	);
 	let items = $state<ActivityListItemDto[]>([]);
 	let status = $state('Reading activities...');
 	let error = $state('');
@@ -101,6 +118,33 @@
 		for (const item of periodItems)
 			if (item.loadGap && !item.simulated && item.recordedAt != null) count[item.loadGap]++;
 		return count;
+	});
+	const listItems = $derived(filterActivities(filtered, filters, localDay));
+	const listFilterCount = $derived(activeFilterCount(filters));
+	const customized = $derived((sport !== 'all' ? 1 : 0) + listFilterCount);
+	/** Number input to filter value: empty or not a number means no limit. */
+	const limit = (value: string) => {
+		const parsed = Number.parseFloat(value);
+		return value.trim() === '' || !Number.isFinite(parsed) ? null : parsed;
+	};
+	/** One removable chip per active list filter, so a filtered list never looks incomplete. */
+	const chips = $derived.by(() => {
+		const active: { label: string; clear: Partial<ListFilters> }[] = [];
+		const search = filters.search.trim();
+		if (search) active.push({ label: `Search: ${search}`, clear: { search: '' } });
+		if (filters.from)
+			active.push({ label: `From ${longDate(filters.from)}`, clear: { from: null } });
+		if (filters.to) active.push({ label: `To ${longDate(filters.to)}`, clear: { to: null } });
+		if (filters.minKm !== null)
+			active.push({ label: `At least ${filters.minKm} km`, clear: { minKm: null } });
+		if (filters.maxKm !== null)
+			active.push({ label: `At most ${filters.maxKm} km`, clear: { maxKm: null } });
+		if (filters.minElevation !== null)
+			active.push({
+				label: `At least ${filters.minElevation} m climbing`,
+				clear: { minElevation: null }
+			});
+		return active;
 	});
 	const dayItems = $derived(filtered.filter((item) => inRange(item, selected, selected)));
 	const monthRows = $derived(
@@ -164,10 +208,12 @@
 				: addMonths(selected, view === 'month' ? direction : 12 * direction);
 	}
 
-	// Keep the period in the address so back from an activity returns here. Only the three
-	// choices are tracked: reading the reactive page URL here would re-run on every update.
+	// Keep the period and columns in the address so back from an activity returns here. Only
+	// these choices are tracked: reading the reactive page URL here would re-run on every update.
 	$effect(() => {
-		const query = String(new URLSearchParams({ view, day: selected, metric }));
+		const state: Record<string, string> = { view, day: selected, metric };
+		if (columns.length !== DEFAULT_COLUMNS.length) state.cols = columns.join(',');
+		const query = String(new URLSearchParams(state));
 		if (`?${query}` !== location.search)
 			void goto(resolve(`/activities?${query}`), { replace: true, shallow: true });
 	});
@@ -198,13 +244,32 @@
 			aria-haspopup="dialog"
 			onclick={() => drawer?.showModal()}
 		>
-			Customize{sport !== 'all' ? ' (1)' : ''}
+			Customize{customized ? ` (${customized})` : ''}
 		</button>
 	</div>
 
-	{#if sport !== 'all'}
+	{#if sport !== 'all' || (view === 'list' && chips.length)}
 		<ul class="chips" aria-label="Active activity filters">
-			<li><button type="button" onclick={() => (sport = 'all')}>Sport: {sportLabel} ×</button></li>
+			{#if sport !== 'all'}
+				<li>
+					<button type="button" onclick={() => (sport = 'all')}>
+						Sport: {sportLabel} <span aria-hidden="true">×</span><span class="visually-hidden">
+							, remove
+						</span>
+					</button>
+				</li>
+			{/if}
+			{#if view === 'list'}
+				{#each chips as chip (chip.label)}
+					<li>
+						<button type="button" onclick={() => (filters = { ...filters, ...chip.clear })}>
+							{chip.label} <span aria-hidden="true">×</span><span class="visually-hidden">
+								, remove
+							</span>
+						</button>
+					</li>
+				{/each}
+			{/if}
 		</ul>
 	{/if}
 
@@ -225,6 +290,85 @@
 					{/each}
 				</select>
 			</label>
+			{#if view === 'list'}
+				<fieldset>
+					<legend>List filters</legend>
+					<div class="pair">
+						<label>
+							From
+							<input
+								type="date"
+								value={filters.from ?? ''}
+								onchange={(event) =>
+									(filters = { ...filters, from: event.currentTarget.value || null })}
+							/>
+						</label>
+						<label>
+							To
+							<input
+								type="date"
+								value={filters.to ?? ''}
+								onchange={(event) =>
+									(filters = { ...filters, to: event.currentTarget.value || null })}
+							/>
+						</label>
+					</div>
+					<div class="pair">
+						<label>
+							Min. distance (km)
+							<input
+								type="number"
+								inputmode="decimal"
+								min="0"
+								value={filters.minKm ?? ''}
+								onchange={(event) =>
+									(filters = { ...filters, minKm: limit(event.currentTarget.value) })}
+							/>
+						</label>
+						<label>
+							Max. distance (km)
+							<input
+								type="number"
+								inputmode="decimal"
+								min="0"
+								value={filters.maxKm ?? ''}
+								onchange={(event) =>
+									(filters = { ...filters, maxKm: limit(event.currentTarget.value) })}
+							/>
+						</label>
+					</div>
+					<label>
+						Min. elevation gain (m)
+						<input
+							type="number"
+							inputmode="numeric"
+							min="0"
+							value={filters.minElevation ?? ''}
+							onchange={(event) =>
+								(filters = { ...filters, minElevation: limit(event.currentTarget.value) })}
+						/>
+					</label>
+				</fieldset>
+			{/if}
+			<fieldset>
+				<legend>Table columns</legend>
+				<p class="hint">Date and title are always shown.</p>
+				<div class="checks">
+					{#each COLUMNS.filter((column) => !column.fixed) as column (column.key)}
+						<label class="check">
+							<input
+								type="checkbox"
+								checked={columns.includes(column.key)}
+								onchange={(event) =>
+									(columns = event.currentTarget.checked
+										? DEFAULT_COLUMNS.filter((key) => key === column.key || columns.includes(key))
+										: columns.filter((key) => key !== column.key))}
+							/>
+							{column.long}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
 			<div class="actions"><button>Done</button></div>
 		</form>
 	</dialog>
@@ -266,10 +410,42 @@
 			<p>No activities yet. Record or import one to see it here.</p>
 		{:else if view === 'list'}
 			<section aria-labelledby="activities-list-heading">
-				<h2 id="activities-list-heading">
-					{sport === 'all' ? 'All activities' : `${sportLabel} activities`}, newest first
+				<h2 id="activities-list-heading" class="visually-hidden">
+					{sport === 'all' ? 'All activities' : `${sportLabel} activities`}
 				</h2>
-				<ActivityTable items={filtered} label="Activities" />
+				<label class="search">
+					<span class="visually-hidden">Search activities by title or sport</span>
+					<input
+						type="search"
+						placeholder="Search by title or sport"
+						autocomplete="off"
+						value={filters.search}
+						oninput={(event) => (filters = { ...filters, search: event.currentTarget.value })}
+					/>
+				</label>
+				<p class="count" role="status">
+					<strong>{listItems.length}</strong>
+					{listItems.length === 1 ? 'activity' : 'activities'}{listFilterCount || sport !== 'all'
+						? ` of ${items.length}`
+						: ''}
+				</p>
+				{#if listItems.length}
+					<ActivityTable items={listItems} label="Activities" {columns} />
+				{:else}
+					<p>
+						No activities match the active filters.
+						<button
+							type="button"
+							class="link"
+							onclick={() => {
+								filters = { ...NO_FILTERS };
+								sport = 'all';
+							}}
+						>
+							Clear all filters
+						</button>
+					</p>
+				{/if}
 			</section>
 		{:else}
 			<section aria-labelledby="activities-chart-heading">
@@ -322,6 +498,7 @@
 				{#if dayItems.length}<ActivityTable
 						items={dayItems}
 						label="Activities on {longDate(selected)}"
+						{columns}
 					/>{/if}
 			</section>
 
@@ -367,7 +544,7 @@
 			{:else}
 				<section aria-labelledby="activities-period-heading">
 					<h2 id="activities-period-heading">Activities this {unit}</h2>
-					<ActivityTable items={periodItems} label="Activities in {heading}" />
+					<ActivityTable items={periodItems} label="Activities in {heading}" {columns} />
 				</section>
 			{/if}
 		{/if}
@@ -504,6 +681,8 @@
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 100%;
+		max-height: 90dvh;
+		overflow-y: auto;
 		margin: auto 0 0;
 		padding: 1.25rem;
 		border: 0;
@@ -527,6 +706,73 @@
 	.actions {
 		display: flex;
 		justify-content: end;
+	}
+	fieldset {
+		display: grid;
+		gap: 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		padding: 0.75rem;
+		margin: 0;
+	}
+	legend {
+		font-weight: 600;
+		padding: 0 0.25rem;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+	input:not([type='checkbox']) {
+		min-height: 48px;
+		box-sizing: border-box;
+		width: 100%;
+	}
+	.checks {
+		display: grid;
+		gap: 0.25rem;
+	}
+	label.check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 400;
+		min-height: 44px;
+	}
+	label.check input {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+	.hint {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.9rem;
+	}
+	.search {
+		display: block;
+		margin-bottom: 0.5rem;
+	}
+	.search input {
+		font-size: 1rem;
+		padding: 0 0.9rem;
+		border: 1px solid var(--color-border-strong);
+		border-radius: 0.5rem;
+	}
+	.count {
+		margin: 0.5rem 0;
+		color: var(--color-muted);
+	}
+	.count strong {
+		color: var(--color-text-strong);
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	@media (min-width: 720px) {
 		.drawer {

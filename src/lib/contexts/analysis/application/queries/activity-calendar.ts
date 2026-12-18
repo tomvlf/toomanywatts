@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
-import type { RecordingRepository } from '../../domain/ports';
+import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
+import { bodyWeightAt, type ThresholdEntry } from '../../domain/thresholds';
 import {
 	loadGap,
 	type CalendarActivity,
@@ -34,9 +35,32 @@ export type {
 	LoadGap
 } from '../../domain/activity-calendar';
 
-/** One saved activity as the Activities page lists it: summary fields only, never samples. */
+/**
+ * One saved activity as the Activities page lists it: summary fields only, never samples.
+ * Measured values are null until analysis stored them, or when nothing measured them.
+ */
 export type ActivityListItemDto = CalendarActivity &
-	Readonly<{ sportLabel: string; loadMethod: string | null; loadGap: LoadGap | null }>;
+	Readonly<{
+		/** The title the source gave it; null when it has none. */
+		name: string | null;
+		sportLabel: string;
+		loadMethod: string | null;
+		loadGap: LoadGap | null;
+		distanceM: number | null;
+		movingSeconds: number | null;
+		elevationGainM: number | null;
+		avgSpeedKmh: number | null;
+		avgHr: number | null;
+		avgPower: number | null;
+		workKj: number | null;
+		/** Best 5-second power from the stored power curve. */
+		best5sWatts: number | null;
+		/** The same per kg of the body weight in effect on its date; null without one. */
+		best5sWattsPerKg: number | null;
+	}>;
+
+/** Seconds of the short power best the list shows. */
+export const BEST_POWER_SECONDS = 5;
 
 /** The viewer's local calendar day of a timestamp: the calendar follows the athlete's clock. */
 export function localDay(time: number): CalendarDay {
@@ -50,15 +74,30 @@ export function localDay(time: number): CalendarDay {
  * stay null; a sport the registry no longer knows keeps its stored ID as its label.
  */
 export const readActivityCalendar =
-	(repo: RecordingRepository, registry: SportRegistry = SPORTS) =>
+	(
+		repo: RecordingRepository,
+		options: Readonly<{ registry?: SportRegistry; thresholds?: ThresholdHistoryRepository }> = {}
+	) =>
 	async (): Promise<Result<ActivityListItemDto[]>> => {
+		const registry = options.registry ?? SPORTS;
 		try {
-			const records = await repo.list();
+			const [records, entries] = await Promise.all([
+				repo.list(),
+				options.thresholds?.list() ?? ([] as ThresholdEntry[])
+			]);
 			const items = records.map((record): ActivityListItemDto => {
 				const sport = sportId(record.sport);
 				const known = getSport(sport, registry);
+				const summary = record.summary ?? null;
+				const best = record.performance?.powerCurve?.find(
+					({ seconds }) => seconds === BEST_POWER_SECONDS
+				)?.value;
+				const recordedAt = record.recordedAt ?? null;
+				const weight =
+					best != null && recordedAt !== null ? bodyWeightAt(entries, recordedAt) : null;
 				return {
 					id: record.id,
+					name: record.name?.trim() || null,
 					sport,
 					sportLabel: known.ok ? known.value.label : sport,
 					recordedAt: record.recordedAt ?? null,
@@ -66,7 +105,16 @@ export const readActivityCalendar =
 					tss: record.tss ?? null,
 					loadMethod: record.loadMethod ?? null,
 					loadGap: loadGap(record, known.ok && known.value.metrics.includes('load')),
-					simulated: record.simulated === true
+					simulated: record.simulated === true,
+					distanceM: summary?.distanceM ?? null,
+					movingSeconds: summary?.movingSeconds ?? null,
+					elevationGainM: summary?.elevationGainM ?? null,
+					avgSpeedKmh: summary?.avgSpeedKmh ?? null,
+					avgHr: summary?.avgHr ?? null,
+					avgPower: summary?.avgPower ?? null,
+					workKj: summary?.workKj ?? null,
+					best5sWatts: best ?? null,
+					best5sWattsPerKg: best != null && weight ? best / weight : null
 				};
 			});
 			items.sort((a, b) => (b.recordedAt ?? -Infinity) - (a.recordedAt ?? -Infinity));

@@ -826,7 +826,7 @@ async function compose() {
 			activityStreamsInWorker()
 		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
-		activities: readActivityCalendar(bindings.recordingRepository),
+		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(

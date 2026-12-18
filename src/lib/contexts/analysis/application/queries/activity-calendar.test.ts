@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { MemoryRecordingRepository } from '../../domain/memory';
+import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import { localDay, readActivityCalendar } from './activity-calendar';
 
 it('lists summaries newest first, undated last, keeping missing values null', async () => {
@@ -19,6 +19,7 @@ it('lists summaries newest first, undated last, keeping missing values null', as
 	]);
 	expect(result.ok && result.value[0]).toEqual({
 		id: 'new',
+		name: null,
 		sport: 'run',
 		sportLabel: 'Run',
 		recordedAt: 5_000,
@@ -26,7 +27,16 @@ it('lists summaries newest first, undated last, keeping missing values null', as
 		tss: null,
 		loadMethod: 'rTSS',
 		loadGap: null,
-		simulated: true
+		simulated: true,
+		distanceM: null,
+		movingSeconds: null,
+		elevationGainM: null,
+		avgSpeedKmh: null,
+		avgHr: null,
+		avgPower: null,
+		workKj: null,
+		best5sWatts: null,
+		best5sWattsPerKg: null
 	});
 	expect(result.ok && result.value[1].sportLabel).toBe('rowing');
 	expect(result.ok && result.value[2]).toMatchObject({
@@ -78,4 +88,61 @@ it('says why an analyzed activity has no load, and leaves unanalyzed ones pendin
 		['sim', null],
 		['rowing', null]
 	]);
+});
+
+it('lists the title, the stored measured totals and the best 5 s per kg of that day', async () => {
+	const day = Date.parse('2026-05-16T08:00:00Z');
+	const summary = {
+		distanceM: 346_000,
+		movingSeconds: 48_740,
+		elevationGainM: 1097,
+		avgSpeedKmh: 25.6,
+		avgHr: 140,
+		avgPower: 128,
+		workKj: 6240,
+		source: 'track' as const
+	};
+	const performance = {
+		tss: 300,
+		loadMethod: 'powerTSS' as const,
+		powerCurve: [
+			{ seconds: 1, value: 700 },
+			{ seconds: 5, value: 666 }
+		]
+	};
+	const repo = new MemoryRecordingRepository([
+		{ id: 'long', name: ' Toertje ', recordedAt: day, summary, performance },
+		{ id: 'early', name: '  ', recordedAt: Date.parse('2025-01-01'), performance }
+	]);
+	const thresholds = new MemoryThresholdHistoryRepository([
+		{
+			id: 'ride:2026-01-01',
+			sport: 'ride',
+			effectiveFrom: Date.parse('2026-01-01'),
+			ftp: 250,
+			paceSeconds: null,
+			hr: null,
+			weightKg: 64.5,
+			enteredAt: 0
+		}
+	]);
+	const result = await readActivityCalendar(repo, { thresholds })();
+	expect(result.ok && result.value[0]).toMatchObject({
+		name: 'Toertje',
+		distanceM: 346_000,
+		movingSeconds: 48_740,
+		elevationGainM: 1097,
+		avgSpeedKmh: 25.6,
+		avgHr: 140,
+		avgPower: 128,
+		workKj: 6240,
+		best5sWatts: 666
+	});
+	expect(result.ok && result.value[0].best5sWattsPerKg).toBeCloseTo(10.33, 2);
+	// Before any weighed entry the power stays, its per-kg value is unknown.
+	expect(result.ok && result.value[1]).toMatchObject({
+		name: null,
+		best5sWatts: 666,
+		best5sWattsPerKg: null
+	});
 });
