@@ -2,6 +2,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
 import type {
+	BikeWeightStore,
 	CockpitChoiceStore,
 	LiveRides,
 	RideCheckpoint,
@@ -147,4 +148,19 @@ export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
 		}
 	};
 	return rides;
+}
+
+/** In-memory bike weight store for use-case tests; never set reads as null. */
+export function memoryBikeWeightStore(initial: number | null = null): BikeWeightStore & {
+	saved: number | null;
+} {
+	const store = {
+		saved: initial,
+		read: () => ok(store.saved),
+		write(kg: number) {
+			store.saved = kg;
+			return ok(undefined);
+		}
+	};
+	return store;
 }

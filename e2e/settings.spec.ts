@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const SECTIONS = [
 	['devices', 'Devices', 'Devices and permissions'],
+	['bike', 'Bike', 'Bike'],
 	['ai', 'AI assistant', 'AI assistant'],
 	['intervals', 'Intervals.icu', 'Intervals.icu'],
 	['activities', 'Activities', 'Activities'],
@@ -60,6 +61,24 @@ test('saves a changed setting on its own, with no page-wide Save, and keeps it a
 	await expect(
 		card(page, 'Data & privacy').getByLabel('Show OpenStreetMap tiles under maps')
 	).toBeChecked();
+});
+
+test('keeps the bike weight on this device and refuses one outside 3 to 30 kg', async ({
+	page
+}) => {
+	await page.goto('/settings');
+	const bike = card(page, 'Bike');
+	const field = bike.getByLabel('Bike weight (kg)');
+	await expect(field).toHaveValue('9');
+	await field.fill('45');
+	await bike.getByRole('button', { name: 'Save bike weight' }).click();
+	await expect(bike.getByRole('alert')).toHaveText('Enter a bike weight from 3 to 30 kg.');
+	await field.fill('7,8');
+	await field.press('Enter');
+	await expect(bike.getByRole('status')).toHaveText('Bike weight 7.8 kg saved on this device.');
+	await expect(bike.getByRole('alert')).toHaveText('');
+	await page.reload();
+	await expect(card(page, 'Bike').getByLabel('Bike weight (kg)')).toHaveValue('7.8');
 });
 
 test('the danger zone erases only after the exact typed word', async ({ page }) => {

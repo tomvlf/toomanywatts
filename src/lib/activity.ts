@@ -45,6 +45,7 @@ import {
 	readWorkoutRides
 } from './contexts/riding/application/queries/session-workout';
 import { readSessionCourse } from './contexts/riding/application/queries/session-course';
+import { bikeWeight } from './contexts/riding/module';
 import type { EarlierRide } from './contexts/analysis/application/queries/activity-detail';
 import type { LapStats } from './contexts/analysis/application/queries/activity-streams';
 import type { RunStep } from './contexts/riding/application/dto';
@@ -59,8 +60,6 @@ import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 
-/** The bike added to the athlete's weight for simulated road speed (clean-room spec, decision 9). */
-const SIMULATED_BIKE_KG = 9;
 
 // Keep mutable capture state internal. The UI only gets snapshots and the Cockpit commands.
 type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
@@ -307,13 +306,15 @@ export async function beginActivity(
 				for (const { name, error } of result.value.failed)
 					report(`Could not reconnect ${name}: ${error} Use Connect a device.`);
 			});
-		// Simulated speed needs a real mass: the athlete's weight plus a stated bike, else speed stays null.
+		// Simulated speed needs a real mass: the athlete's weight plus the bike, else speed stays null.
 		const weight = simulate ? await app.readCurrentBodyWeight() : null;
+		// The bike from Settings (9 kg until set); an unreadable setting leaves speed null.
+		const bike = bikeWeight()();
 		const simulator = simulate
 			? SimulatedTrainerGateway({
 					clock: browserClock,
 					sport,
-					massKg: weight?.ok && weight.value !== null ? weight.value + SIMULATED_BIKE_KG : null
+					massKg: weight?.ok && weight.value !== null && bike.ok ? weight.value + bike.value : null
 				})
 			: undefined;
 		const outdoor = mode === 'outdoor';
