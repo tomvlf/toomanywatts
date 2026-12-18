@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, err, type Result } from '$lib/shared-kernel/types';
+import type { HapticPattern } from '../../domain/model';
 import { bytes } from './bytes';
 
 /**
@@ -46,8 +47,7 @@ export function decodeButtons(data: Uint8Array): Result<ButtonChange[]> {
 	return ok(changes);
 }
 
-export type HapticPattern =
-	'stop' | 'single' | 'double' | 'triple' | 'long' | 'success' | 'warning' | 'error';
+export type { HapticPattern };
 const PATTERNS: readonly HapticPattern[] = [
 	'stop',
 	'single',

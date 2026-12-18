@@ -7,6 +7,7 @@ import {
 	FootpodGateway
 } from './gatt-sensors';
 import { FecBleGateway } from './fec';
+import { ObcGateway } from './obc';
 import type { BleDeps, BleGateway } from './ble-gateway';
 import { bleDetector } from './detector';
 
@@ -17,7 +18,8 @@ export const bluetoothGateways = (deps: BleDeps): BleGateway[] => [
 	HeartRateGateway(deps),
 	CadenceSpeedGateway(deps),
 	CyclingPowerGateway(deps),
-	FootpodGateway(deps)
+	FootpodGateway(deps),
+	ObcGateway(deps)
 ];
 
 /** The Bluetooth gateways and one detector that picks any supported device and hands it to them. */
