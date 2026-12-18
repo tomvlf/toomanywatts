@@ -87,29 +87,41 @@ export type FormDto = Readonly<{
 	tsb: number | null;
 }>;
 
+/** One load method's chart series, as readProgress returns it. */
+export type PmcSeries = Readonly<{
+	method: string;
+	days: readonly Readonly<{
+		day: number;
+		ctl: number | null;
+		atl: number | null;
+		tsb: number | null;
+	}>[];
+}>;
+
 /**
- * Read the newest point of the sport's load series for the Coach and Home tiles. With several
- * load methods the one measured most recently wins; no history, or a sport without load, is null.
+ * The newest point across a sport's load series. With several load methods the one measured
+ * most recently wins; no series with a day is null.
+ */
+export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto | null {
+	let latest: FormDto | null = null;
+	for (const series of pmc) {
+		const last = series.days[series.days.length - 1];
+		if (!last) continue;
+		const day = new Date(last.day * 86_400_000).toISOString().slice(0, 10);
+		if (!latest || day > latest.day)
+			latest = { sport, method: series.method, day, ctl: last.ctl, atl: last.atl, tsb: last.tsb };
+	}
+	return latest;
+}
+
+/**
+ * Read the newest point of the sport's load series for the Coach and Home tiles; no history, or
+ * a sport without load, is null.
  */
 export const readForm =
 	(repo: RecordingRepository, registry?: SportRegistry) =>
 	async (id: SportId): Promise<Result<FormDto | null>> => {
 		const progress = await readProgress(repo, registry)(id);
 		if (!progress.ok) return progress;
-		let latest: FormDto | null = null;
-		for (const series of progress.value.pmc) {
-			const last = series.days[series.days.length - 1];
-			if (!last) continue;
-			const day = new Date(last.day * 86_400_000).toISOString().slice(0, 10);
-			if (!latest || day > latest.day)
-				latest = {
-					sport: id,
-					method: series.method,
-					day,
-					ctl: last.ctl,
-					atl: last.atl,
-					tsb: last.tsb
-				};
-		}
-		return ok(latest);
+		return ok(latestForm(id, progress.value.pmc));
 	};

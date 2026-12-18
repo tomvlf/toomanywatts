@@ -17,11 +17,10 @@ test('imports a Strava bulk export, lists the activities and skips re-imports', 
 		.setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: zip });
 	// The ride FIT and the run GPX import; the Swim type and the file-less Hike row are skips.
 	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
-	await expect(reasons(page)).toContainText(
-		'Unsupported activity type: Swim'
-	);
+	await expect(reasons(page)).toContainText('Unsupported activity type: Swim');
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await expect(page.getByRole('link', { name: /2026/ })).toBeVisible();
+	// Activities lists both imported sports together.
+	await expect(page.locator('tbody tr')).toHaveCount(2);
 
 	// Re-importing the same archive detects both stored activities as duplicates.
 	await page.goto('/settings');
@@ -66,9 +65,7 @@ test('imports a localized (Dutch) Strava export', async ({ page }) => {
 		.setInputFiles({ name: 'export-nl.zip', mimeType: 'application/zip', buffer: zip });
 	// Dutch headers, dates and type labels resolve structurally; Wandelen stays a skip.
 	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
-	await expect(reasons(page)).toContainText(
-		'Unsupported activity type: Wandelen'
-	);
+	await expect(reasons(page)).toContainText('Unsupported activity type: Wandelen');
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await expect(page.getByRole('link', { name: /2026/ })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(2);
 });

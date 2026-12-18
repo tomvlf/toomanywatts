@@ -6,7 +6,9 @@ Shell: the app remains usable in every browser where the static shell works. Che
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
-for units, control choices and metric visibility. Progress keeps load methods separate. The last
+for units, control choices and metric visibility. Progress answers one question, how load
+changed over time: a fitness, fatigue and form strip, then one PMC per load method, kept
+separate. It lists no activities; Activities does. The last
 selection lives in memory, not in a query string or service worker cache. Settings hosts the
 Strava import flow: a chosen archive or activity file runs through Outdoor's import use case in
 the codec worker, with a two-step progress bar (reading files, then saving activities: count,
