@@ -6,6 +6,8 @@ export type SessionSavedEvent = Readonly<{
 	trackId?: ID;
 	planId?: ID;
 	plannedSessionId?: ID;
+	/** The route or climb an indoor ride followed, by ID only. */
+	course?: Readonly<{ kind: 'route' | 'climb'; id: ID }>;
 }>;
 
 declare module '$lib/shared-kernel/events' {

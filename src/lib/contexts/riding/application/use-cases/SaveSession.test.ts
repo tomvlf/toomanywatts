@@ -147,3 +147,48 @@ it('rejects an unknown mode and reports a repository that throws', async () => {
 	expect(result.ok).toBe(false);
 	if (!result.ok) expect(result.error).toContain('disk');
 });
+
+it('keeps the course an indoor free ride followed and names it in SessionSaved', async () => {
+	const repository = new MemoryRideSessionRepository();
+	const bus = new EventBus();
+	const emitted = vi.fn();
+	bus.on('SessionSaved', emitted);
+	const ride: SaveSessionInput = {
+		id: 'ride-2',
+		recordingId: 'recording-2',
+		mode: 'indoor',
+		course: { kind: 'climb', id: 'track-1:climb' }
+	};
+	expect(await SaveSession(repository, bus)(ride)).toEqual(ok(undefined));
+	expect(emitted).toHaveBeenCalledWith({
+		id: 'recording-2',
+		course: { kind: 'climb', id: 'track-1:climb' }
+	});
+});
+
+it('refuses a course outdoors, beside a workout, or without an ID', async () => {
+	const repository = new MemoryRideSessionRepository();
+	const bus = new EventBus();
+	const emitted = vi.fn();
+	bus.on('SessionSaved', emitted);
+	const ride: SaveSessionInput = {
+		id: 'ride-3',
+		recordingId: 'recording-3',
+		mode: 'indoor',
+		course: { kind: 'route', id: 'r1' }
+	};
+	const save = SaveSession(repository, bus);
+	expect(await save({ ...ride, mode: 'outdoor' })).toEqual(
+		err('Only indoor sessions follow a course.')
+	);
+	expect(await save({ ...ride, course: { kind: 'route', id: ' ' } })).toEqual(
+		err('Course ID must not be empty.')
+	);
+	expect(
+		await save({
+			...ride,
+			workout: { workoutId: 'w', ftp: null, laps: [], intensity: [], targetWatts: [] }
+		})
+	).toEqual(err('A course cannot run beside a workout.'));
+	expect(emitted).not.toHaveBeenCalled();
+});

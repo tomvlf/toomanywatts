@@ -44,6 +44,7 @@ import {
 	readSessionWorkout,
 	readWorkoutRides
 } from './contexts/riding/application/queries/session-workout';
+import { readSessionCourse } from './contexts/riding/application/queries/session-course';
 import type { EarlierRide } from './contexts/analysis/application/queries/activity-detail';
 import type { LapStats } from './contexts/analysis/application/queries/activity-streams';
 import type { RunStep } from './contexts/riding/application/dto';
@@ -93,10 +94,15 @@ export async function saveRecorded(
 	registry: SportRegistry = SPORTS,
 	compute: Compute = analyze,
 	simulated = false,
-	workout?: WorkoutRecord
+	workout?: WorkoutRecord,
+	course?: Readonly<{ source: CourseSource; name: string }>
 ) {
 	const { started, samples, points } = active;
-	const session = workout ? { ...active.session, workout } : active.session;
+	const session = {
+		...active.session,
+		...(workout && { workout }),
+		...(course && { course: course.source })
+	};
 	if (!samples.length) return err('Wait for a recorded second before saving.');
 	if (session.trackId && !points.length)
 		return err('No GPS fixes recorded. Check location permission.');
@@ -104,7 +110,12 @@ export async function saveRecorded(
 		const result = await compute({ sport: session.sport, registry, samples, thresholds });
 		if (!result.ok) return result;
 		const { summary, ...performance } = result.value;
-		const title = workout ? await workoutTitle(workout.workoutId) : null;
+		// A course names the ride after itself, as a workout does.
+		const title = workout
+			? await workoutTitle(workout.workoutId)
+			: course
+				? course.name.trim() || null
+				: null;
 		const { tss, loadMethod, zoneMinutes } = performance;
 		const track = session.trackId
 			? {
@@ -457,7 +468,8 @@ export async function beginActivity(
 					SPORTS,
 					analyze,
 					simulate,
-					workout?.record(aligned, alignedSteps)
+					workout?.record(aligned, alignedSteps),
+					course && { source: course.snapshot().source, name: course.snapshot().name }
 				);
 				if (saved.ok) forget();
 				return saved;
@@ -545,6 +557,11 @@ export function runWorkout(
 	);
 	if (run.ok) cockpit.follow(run.value);
 	return run;
+}
+
+/** The route or climb a saved ride followed, by ID; null for an import or a ride without one. */
+export function readRideCourse(recordingId: string): Promise<Result<CourseSource | null>> {
+	return readSessionCourse(rideSessionReader())(recordingId);
 }
 
 /** One course the start form offers: a stored GPX route or one of the athlete's climbs. */
