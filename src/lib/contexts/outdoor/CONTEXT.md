@@ -49,9 +49,12 @@ always, else at most every 200 ms), surfaced as ImportDecoding until the first b
 stored; then ImportStarted (manifest rows) and ImportProgress count the stored entries. If
 decoding stops mid-archive, stored batches stay, ImportFinished still follows (the analysis
 queue resumes on it) and the error says how many were stored; a re-import skips them.
+OpenImportSession groups several sources (the Intervals.icu history, file by file) into one
+run: one ImportStarted, cumulative ImportProgress, duplicates checked across its files, and
+one ImportFinished with every effort on close. ImportStravaArchive is a run of one source.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
-- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: track detail with totals (routes have no pages yet; their use cases stay for a later
   navigation feature), and the

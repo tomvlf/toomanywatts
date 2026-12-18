@@ -57,7 +57,7 @@ function setup(
 		clock: { now: () => now },
 		riding: options.riding ?? (() => false)
 	});
-	return { run, calls, state, names: fake.names, events };
+	return { run, calls, state, names: fake.names, runs: fake.runs, events };
 }
 
 describe('ImportHistory', () => {
@@ -100,6 +100,7 @@ describe('ImportHistory', () => {
 
 	it('lists what it skipped and what the local import refused, with names and days', async () => {
 		const importer: ActivityImporter = {
+			finish: async () => {},
 			importFile: async () =>
 				ok({ imported: 0, duplicates: 1, skipped: 1, failed: 0, reasons: ['Already stored.'] })
 		};
@@ -171,6 +172,26 @@ describe('ImportHistory', () => {
 		expect(calls.activities).toEqual([['2026-12-15', '2026-12-17']]);
 	});
 
+	it('stores the whole history as one local import run, also when it stops early', async () => {
+		const complete = setup({
+			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02'), ride('c', '2026-12-16')]),
+			files: { a: file, b: file, c: file }
+		});
+		await complete.run({ from: '2026-11-01' });
+		// One run, so analysis and the FTP estimate start once instead of after every file.
+		expect(complete.runs).toEqual([['intervals-a.fit', 'intervals-b.fit', 'intervals-c.fit']]);
+
+		const failing = setup({
+			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02')]),
+			files: { a: file, b: err('offline') }
+		});
+		expect(await failing.run({ from: '2026-12-01' })).toMatchObject({
+			ok: true,
+			value: { stopped: { why: 'failure', message: 'offline' } }
+		});
+		expect(failing.runs).toEqual([['intervals-a.fit']]);
+	});
+
 	it('pauses for a ride or the stop button, keeping what it did', async () => {
 		let riding = false;
 		const { run, state } = setup({
@@ -178,6 +199,7 @@ describe('ImportHistory', () => {
 			files: { a: file, b: file },
 			riding: () => riding,
 			importer: {
+				finish: async () => {},
 				importFile: async () => {
 					riding = true;
 					return ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] });
@@ -236,7 +258,10 @@ describe('ImportHistory', () => {
 			ok: true,
 			value: { stopped: { why: 'failure', message: 'Progress could not be saved: quota' } }
 		});
-		const refusing: ActivityImporter = { importFile: async () => err('storage full') };
+		const refusing: ActivityImporter = {
+			finish: async () => {},
+			importFile: async () => err('storage full')
+		};
 		expect(
 			await setup({
 				importer: refusing,

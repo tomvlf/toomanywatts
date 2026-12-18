@@ -85,9 +85,15 @@ export type FileImport = Readonly<{
 	reasons: readonly string[];
 }>;
 
-/** The local activity import (Outdoor's), fed one file at a time. */
+/**
+ * The local activity import (Outdoor's), fed one file at a time. The files of one history
+ * import form one run: the local import announces it once, so background analysis and the
+ * FTP estimate wait for the whole run instead of restarting after every file.
+ */
 export interface ActivityImporter {
 	importFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Result<FileImport>>;
+	/** End the run the imported files belong to; nothing happens without one. */
+	finish(): Promise<void>;
 }
 
 /** The link and its key in this browser only: never in IndexedDB or backups. */
@@ -158,10 +164,18 @@ export function memoryImportState(initial: ImportState | null = null): ImportSta
 /** Count every file as one imported activity, or as a duplicate when its name was seen. */
 export function memoryActivityImporter() {
 	const names: string[] = [];
+	/** Each finish() that ended a run, with the files that run imported. */
+	const runs: string[][] = [];
+	let run: string[] | null = null;
 	const importer: ActivityImporter = {
+		async finish() {
+			if (run) runs.push(run);
+			run = null;
+		},
 		async importFile(name) {
 			const duplicate = names.includes(name);
 			names.push(name);
+			(run ??= []).push(name);
 			return ok({
 				imported: duplicate ? 0 : 1,
 				duplicates: duplicate ? 1 : 0,
@@ -171,7 +185,7 @@ export function memoryActivityImporter() {
 			});
 		}
 	};
-	return { importer, names };
+	return { importer, names, runs };
 }
 
 export function memoryConnectionStore(initial: StoredConnection | null = null): ConnectionStore {

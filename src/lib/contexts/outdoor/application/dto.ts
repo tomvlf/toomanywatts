@@ -38,7 +38,7 @@ export type {
 	TrackStatus
 } from '../domain/model';
 export type { GpxImport } from '../domain/ports';
-export type { ImportSource, ImportSummary } from './use-cases/ImportStravaArchive';
+export type { ImportSession, ImportSource, ImportSummary } from './use-cases/ImportStravaArchive';
 export type { TrackBatch, TrackRequest } from '../domain/tracking';
 export type { SegmentRollup } from '../domain/services/rollup';
 

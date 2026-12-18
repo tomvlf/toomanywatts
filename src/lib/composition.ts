@@ -991,11 +991,11 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			}),
 			encoder: fit.workerFitEncoder(),
 			state: local.localImportState(),
-			// Composition first, so the background analysis holds during the import and then
-			// picks the new activities up, as it does for a Strava archive.
-			importer: importer.outdoorActivityImporter(async (source) => {
+			// Composition first, so the background analysis holds during the whole history
+			// import and then picks the new activities up once, as it does for a Strava archive.
+			importer: importer.outdoorActivityImporter(async () => {
 				await application();
-				return (await outdoor()).importStravaArchive({ source });
+				return (await outdoor()).openImportSession();
 			}),
 			planned: local.localPlannedStore(),
 			// Through Analysis's own query and command, so its checks and events apply.

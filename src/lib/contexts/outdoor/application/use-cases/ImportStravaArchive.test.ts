@@ -5,7 +5,7 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
 import type { ImportEntry, ImportedActivity } from '../../domain/model';
 import { memoryImportedActivityStore, type ImportedActivityStore } from '../dto';
-import { ImportStravaArchive } from './ImportStravaArchive';
+import { ImportStravaArchive, OpenImportSession } from './ImportStravaArchive';
 
 const start = Date.parse('2026-01-01T10:00:00Z');
 
@@ -384,4 +384,60 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 			{ recordingId: 'recording-b', sport: 'ride', startedAt: start + 1, twentyMinuteWatts: null }
 		]
 	]);
+});
+
+it('announces a run of several files once, with every effort, and closes once', async () => {
+	const bus = new EventBus();
+	const events: string[] = [];
+	const efforts: unknown[] = [];
+	bus.on('ImportStarted', ({ total }) => events.push(`started:${total}`));
+	bus.on('ImportProgress', ({ done, total }) => events.push(`progress:${done}/${total}`));
+	bus.on('ImportFinished', (counts) => {
+		events.push(`finished:${counts.imported}/${counts.duplicates}`);
+		efforts.push(counts.efforts.map((effort) => effort.recordingId));
+	});
+	const files: Record<string, ImportEntry> = {
+		'a.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 })),
+		'b.fit': ready(activity({ segments: [], startedAt: start + 1, twentyMinuteWatts: 260 })),
+		// The same ride as a.fit: a duplicate across the files of one run.
+		'c.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 }))
+	};
+	const ids = ['recording-a', 'recording-b'];
+	const open = OpenImportSession({
+		importer: {
+			archive: async () => err('No archive.'),
+			file: async (name) => ok(files[name])
+		},
+		store: memoryStore().store,
+		bus,
+		newId: () => ids.shift() ?? 'id-run-out'
+	});
+	const session = await open();
+	if (!session.ok) throw new Error(session.error);
+	const bytes = new Uint8Array();
+	for (const name of ['a.fit', 'b.fit', 'c.fit'])
+		await session.value.import({ file: { name, bytes } });
+	expect(events).toEqual(['started:1', 'progress:1/1', 'progress:2/2', 'progress:3/3']);
+	session.value.close();
+	session.value.close();
+	expect(events.slice(4)).toEqual(['finished:2/1']);
+	expect(efforts).toEqual([['recording-a', 'recording-b']]);
+});
+
+it('closes a run that stored nothing without announcing it', async () => {
+	const bus = new EventBus();
+	const events: string[] = [];
+	bus.on('ImportFinished', () => events.push('finished'));
+	const session = await OpenImportSession({
+		importer: fakeStravaImporter({ archive: ok([]), file: err('Unreadable.') }),
+		store: memoryStore().store,
+		bus,
+		newId: () => 'id'
+	})();
+	if (!session.ok) throw new Error(session.error);
+	expect(await session.value.import({ file: { name: 'x.fit', bytes: new Uint8Array() } })).toEqual(
+		err('Unreadable.')
+	);
+	session.value.close();
+	expect(events).toEqual([]);
 });
