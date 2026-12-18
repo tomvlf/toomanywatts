@@ -160,6 +160,9 @@ test('the list searches, filters, picks columns and totals what it shows', async
 	await expect(long).toContainText('13:32:20');
 	await expect(long).toContainText('666');
 	await expect(table.getByRole('row', { name: /Commute/ })).toContainText('--');
+	// Each title has a decorative sport icon; the sport name stays as text beside it.
+	await expect(long.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+	await expect(long).toContainText('Ride');
 	// Totals add measured values only and say how many had one.
 	const total = table.locator('tfoot');
 	await expect(total).toContainText('351');

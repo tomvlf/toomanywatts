@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
+	import SportIcon from './SportIcon.svelte';
 	import {
 		DEFAULT_COLUMNS,
 		activityTitle,
@@ -122,9 +123,12 @@
 								</td>
 							{:else if column.key === 'title'}
 								<td class="title">
-									{#if item.name}<span class="sport">{item.sportLabel}</span>{/if}
-									<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
-									{#if item.simulated}<span class="tag">Simulated</span>{/if}
+									<div class="titled">
+										<span class="icon"><SportIcon sport={item.sport} /></span>
+										{#if item.name}<span class="sport">{item.sportLabel}</span>{/if}
+										<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
+										{#if item.simulated}<span class="tag">Simulated</span>{/if}
+									</div>
 								</td>
 							{:else}
 								{@const cell = numeric(column, item)}
@@ -229,10 +233,26 @@
 	}
 	.title {
 		white-space: normal;
-		min-width: 12rem;
+		min-width: 16rem;
+	}
+	/* Icon and sport stay on the first line; only a long title wraps, inside its own box. */
+	.titled {
+		display: flex;
+		align-items: center;
+	}
+	.titled a {
+		min-width: 0;
+	}
+	.icon,
+	.sport {
+		flex: none;
 	}
 	.title a {
 		font-weight: 600;
+	}
+	.icon {
+		margin-right: 0.35rem;
+		color: var(--action);
 	}
 	.sport {
 		margin-right: 0.4rem;
