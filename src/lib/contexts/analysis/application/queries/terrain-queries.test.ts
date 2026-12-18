@@ -280,6 +280,24 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	expect(attempt && 'profile' in attempt).toBe(false);
 });
 
+it('leaves an attempt without a saved track or dated recording undated, listed last', async () => {
+	const climbs = memoryClimbRepository([
+		{ ...climb('climb-gone', 'track-gone'), groupId: 'g' },
+		{ ...climb('climb-a', 'track-1'), groupId: 'g' }
+	]);
+	const recordings = new MemoryRecordingRepository([]);
+	const attempts = await getClimbAttempts({
+		climbs,
+		tracks: memoryTrackRepository([trackFixture('track-1')]),
+		recordings,
+		samples: memoryRecordingSamples(recordings)
+	})('climb-a');
+	expect(attempts.ok && attempts.value.map(({ id, dateMs }) => [id, dateMs])).toEqual([
+		['climb-a', trackFixture('track-1').startedAt],
+		['climb-gone', null]
+	]);
+});
+
 describe('athlete-named climbs', () => {
 	const grouped = (id: string, trackId: string, groupId: string): StoredClimb => ({
 		...climb(id, trackId),

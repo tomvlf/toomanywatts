@@ -35,7 +35,7 @@ Priorities as in the 2026-12-15 review: **P1** data loss or a broken production 
 | B5  | P3  | app-shell         | The update refusal reads "Offline support unavailable"                 |
 | B6  | P3  | app-shell         | Other tabs keep the old shell after an update (verify first)           |
 | B7  | P2  | riding            | The cockpit drops two read failures silently                           |
-| B8  | P3  | analysis          | Named-climb passes: full track reads for a date, 1970 for unknown      |
+| B8  | P3  | analysis          | Named-climb passes: one full track read per pass for its date          |
 | S1  | P3  | riding            | The cockpit page is 1,393 lines with seven jobs                        |
 | S2  | P3  | platform          | `activity.ts` is a second composition root with three jobs             |
 | S3  | P3  | platform          | `composition.ts` holds two scheduling policies beside the wiring       |
@@ -190,17 +190,30 @@ what failed ("Cannot open workout: …", "Cannot read your threshold history: �
 **Test.** `e2e/riding.spec.ts`: an init script makes the one IndexedDB read fail
 (`workouts.items` only on `/player`, `analysis.thresholds` everywhere) and expects the message.
 
-### B8: Named-climb passes: full track reads for a date, 1970 for unknown
+### B8: Named-climb passes: one full track read per pass for its date
 
-**Status:** confirmed by reading the code.
+**Status:** confirmed by reading the code and by a counting test, then fixed in step 2.3. Two
+claims in the first version were wrong, found at pickup:
 
-`getNamedClimb` awaits a full `tracks.get()` per pass, one after another, only to read
-`startedAt` (`analysis/application/queries/named-climbs.ts:116-121`). `get()` decodes the whole
-polyline. A missing track gives `dateMs: 0`, shown as 1 January 1970; `climbs.ts:496` has the
-same fallback, and `joinedM ?? 0` (`named-climbs.ts:128`) invents a zero.
+- **No 1970 date reached the screen.** A missing track did give `dateMs: 0`, in
+  `named-climbs.ts` and `climbs.ts:496`, but `ClimbAttemptsTable.svelte` already rendered any
+  date not above 0 as `--`. The defect was the `0` standing for "unknown" in the DTO, which
+  sorted an undated pass as the oldest and could become `lastRiddenMs`.
+- **`joinedM ?? 0` is correct.** Late joins arrived on 2026-12-17 (`44dd5f8`), and the type
+  documents a missing `joinedM` as a pass from the foot, which every older row is.
 
-**Fix.** Read track start times without decoding points (a heads read, or `startedAt` stored on
-the attempt), and carry `null` through to a `--` date.
+`getNamedClimb` and `getNamedClimbs` awaited a full `tracks.get()` per pass, one after another,
+only to read `startedAt`. `get()` reads the row and decodes its whole polyline: a climb ridden
+50 times decoded 50 tracks to show 50 dates.
+
+**Fix (D8).** Outdoor's new `TrackStartReader` port serves every track's start time from the
+keys of the `identity` index (`['startedAt', 'sport']`, `outdoor-002`) through one key cursor,
+so no row is read. A row missing from the index (one stored without `startedAt` or `sport`) is
+read whole, as before. An unknown start is `null` in `NamedClimbAttemptDto.dateMs` and
+`ClimbAttemptDto.dateMs`, shown as `--` and sorted after every dated pass.
+**Test.** `named-climbs.test.ts` with a track store that counts reads: dated passes read no
+track, an unindexed track is read once, an unknown start stays `null` and last, and a failing
+start read is reported. `track-starts.idb.test.ts` runs the key cursor over fake IndexedDB.
 
 ### S1: The cockpit page is 1,393 lines with seven jobs
 
@@ -328,8 +341,8 @@ Files to touch: `analysis/application/use-cases/terrain/*`, `analysis/infrastruc
 
 #### Step 2.3: Named-climb pass dates without track decoding (Size: S)
 
-- Acceptance criteria: one store read per climb page, not one per pass; unknown dates and
-  joins are `null` and show `--`.
+- Acceptance criteria: one store read per climb page, not one per pass; unknown dates are
+  `null` and show `--` (joins stay as they are; see B8).
 - Verification command: `npx vitest related src/lib/contexts/analysis/application/queries/named-climbs.ts --run` and `npx playwright test e2e/named-climbs.spec.ts`
 - Files likely touched: `named-climbs.ts`, `climbs.ts`, the track port and repository, the climb UI
 - Test seams: `getNamedClimb` with an in-memory track store that counts reads
@@ -419,7 +432,7 @@ virtual-shifting e2e specs green with no assertion changed. Starts after Phases 
 ## Decision log
 
 D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1, D7 during
-step 2.2.
+step 2.2, D8 during step 2.3.
 
 | ID  | Decision                                                                  | Chosen option                                                                                  | Why                                                                                      |
 | --- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -430,6 +443,7 @@ step 2.2.
 | D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit     | No deployment uses `TMW_BASE`; local "today" matches the calendar                        |
 | D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                          | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it               |
 | D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers |
+| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole | The index already holds every start; storing it on the pass would need a migration       |
 
 ## Not yet specified
 
@@ -450,9 +464,9 @@ step 2.2.
 
 ## Progress
 
-| Phase                    | Status                  |
-| ------------------------ | ----------------------- |
-| 1. Ride-path bugs        | done                    |
-| 2. Main-thread work      | 2.1, 2.2 done; 2.3 open |
-| 3. App shell and updates | approved                |
-| 4. Structure             | approved                |
+| Phase                    | Status   |
+| ------------------------ | -------- |
+| 1. Ride-path bugs        | done     |
+| 2. Main-thread work      | done     |
+| 3. App shell and updates | approved |
+| 4. Structure             | approved |

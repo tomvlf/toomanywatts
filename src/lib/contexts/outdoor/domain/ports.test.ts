@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { fakeLocationGateway, fakeStravaImporter, memoryTrackLines } from './ports';
+import {
+	fakeLocationGateway,
+	fakeStravaImporter,
+	memoryTrackLines,
+	memoryTrackStarts
+} from './ports';
 import type { GeoFix, ImportEntry } from './model';
 
 const fix: GeoFix = { at: 0, lat: 51.1, lng: 3.7, elevation: null, accuracy: 5, speedMps: null };
@@ -109,4 +114,13 @@ it('serves the given track lines, a fresh list each read', async () => {
 	expect(first).toEqual(rows);
 	expect(first).not.toBe(rows);
 	expect(await memoryTrackLines().lines()).toEqual([]);
+});
+
+it('serves the start time of every dated track, like the identity index', async () => {
+	const track = (id: string, startedAt: number) =>
+		({ id, sport: 'ride', startedAt, status: 'saved', segments: [] }) as const;
+	expect(await memoryTrackStarts([track('a', 50_000), track('b', 0)]).starts()).toEqual(
+		ok(new Map([['a', 50_000]]))
+	);
+	expect(await memoryTrackStarts().starts()).toEqual(ok(new Map()));
 });

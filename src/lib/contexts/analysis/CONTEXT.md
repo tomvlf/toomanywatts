@@ -139,7 +139,9 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
   Query projections borrow catalog names onto detected climbs only for at least 50% overlap
   and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
-  data is an unavailable-offline state, never an empty successful catalog.
+  data is an unavailable-offline state, never an empty successful catalog. A pass is dated
+  from Outdoor's TrackStartReader in one read, never by decoding its track; an unknown date
+  is null, shown as `--` and listed after every dated pass.
 - Catalog release 2 corrects the Muur geometry/length mismatch: the upper Muur and
   Kapelmuur (355 m) and the full Brugstraat approach (1,253 m) are separate, explicitly
   labelled variants with OSM-derived road lengths. A full pass can match both variants;

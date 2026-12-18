@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { ClimbCatalogEntry } from '$lib/formats/climb-catalog';
-import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
+import {
+	memoryTrackRepository,
+	memoryTrackStarts,
+	type Track,
+	type TrackRepository
+} from '$lib/contexts/outdoor/domain/ports';
 import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../domain/ports';
+import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 import { getNamedClimb, getNamedClimbs } from './named-climbs';
 
 const entry: ClimbCatalogEntry = {
@@ -21,13 +27,52 @@ const entry: ClimbCatalogEntry = {
 	licence: 'ODbL-1.0'
 };
 
-const track: Track = {
-	id: 'track-1',
+const ridden = (id: string, startedAt: number): Track => ({
+	id,
 	sport: 'ride',
-	startedAt: 50_000,
+	startedAt,
 	status: 'saved',
 	segments: []
-};
+});
+
+const track = ridden('track-1', 50_000);
+
+/** Indexed start times for every given track, and the full reader behind them. */
+const tracksOf = (tracks: readonly Track[]) => ({
+	tracks: memoryTrackRepository(tracks),
+	trackStarts: memoryTrackStarts(tracks)
+});
+
+/** A full-track reader that counts its reads, to show which dates needed one. */
+function countingTracks(tracks: readonly Track[]) {
+	const inner = memoryTrackRepository(tracks);
+	const read: string[] = [];
+	const counted: TrackRepository = {
+		...inner,
+		async get(id) {
+			read.push(id);
+			return inner.get(id);
+		}
+	};
+	return { counted, read };
+}
+
+const pass = (id: string, trackId: string): StoredNamedClimbAttempt => ({
+	id,
+	trackId,
+	namedClimbId: 'osm:test',
+	name: 'Test climb',
+	aliases: [],
+	variant: 'North',
+	country: 'BE',
+	licence: 'ODbL-1.0',
+	startIdx: 0,
+	endIdx: 100,
+	distanceM: 1000,
+	riseM: 90,
+	elapsedMs: 300_000,
+	coverage: 1
+});
 
 describe('named-climb projections', () => {
 	it('shows ridden counts, best and last ride with published values', async () => {
@@ -52,7 +97,7 @@ describe('named-climb projections', () => {
 		const query = getNamedClimbs({
 			catalog: memoryNamedClimbCatalog([entry]),
 			attempts,
-			tracks: memoryTrackRepository([track])
+			...tracksOf([track])
 		});
 		expect(await query()).toMatchObject({
 			ok: true,
@@ -68,11 +113,89 @@ describe('named-climb projections', () => {
 		});
 	});
 
+	it('dates every pass from the start times, reading no track', async () => {
+		const tracks = [
+			ridden('track-1', 50_000),
+			ridden('track-2', 70_000),
+			ridden('track-3', 60_000)
+		];
+		const { counted, read } = countingTracks(tracks);
+		const deps = {
+			catalog: memoryNamedClimbCatalog([entry]),
+			attempts: memoryNamedClimbAttemptRepository(tracks.map((t) => pass(`${t.id}:p`, t.id))),
+			tracks: counted,
+			trackStarts: memoryTrackStarts(tracks)
+		};
+		const detail = await getNamedClimb(deps)('osm:test');
+		expect(detail.ok && detail.value?.attempts.map((a) => a.dateMs)).toEqual([
+			70_000, 60_000, 50_000
+		]);
+		expect(detail.ok && detail.value?.catalog.lastRiddenMs).toBe(70_000);
+		expect(await getNamedClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ lastRiddenMs: 70_000 }]
+		});
+		expect(read).toEqual([]);
+	});
+
+	it('reads an unindexed older track whole, and leaves an unknown start null and last', async () => {
+		const indexed = ridden('track-1', 50_000);
+		const older = ridden('track-old', 40_000);
+		const { counted, read } = countingTracks([indexed, older]);
+		const deps = {
+			catalog: memoryNamedClimbCatalog([entry]),
+			attempts: memoryNamedClimbAttemptRepository([
+				pass('gone:p', 'track-gone'),
+				pass('old:p', 'track-old'),
+				pass('one:p', 'track-1')
+			]),
+			tracks: counted,
+			// The older row has no start time in the index; the deleted one is nowhere.
+			trackStarts: memoryTrackStarts([indexed])
+		};
+		const detail = await getNamedClimb(deps)('osm:test');
+		expect(detail.ok && detail.value?.attempts.map((a) => [a.trackId, a.dateMs])).toEqual([
+			['track-1', 50_000],
+			['track-old', 40_000],
+			['track-gone', null]
+		]);
+		expect(read.sort()).toEqual(['track-gone', 'track-old']);
+	});
+
+	it('keeps the latest known date when the newest pass has none', async () => {
+		const deps = {
+			catalog: memoryNamedClimbCatalog([entry]),
+			attempts: memoryNamedClimbAttemptRepository([
+				pass('gone:p', 'track-gone'),
+				pass('one:p', 'track-1')
+			]),
+			...tracksOf([track])
+		};
+		const detail = await getNamedClimb(deps)('osm:test');
+		expect(detail.ok && detail.value?.catalog.lastRiddenMs).toBe(50_000);
+		const unknown = await getNamedClimb({ ...deps, ...tracksOf([]) })('osm:test');
+		expect(unknown.ok && unknown.value?.catalog.lastRiddenMs).toBeNull();
+	});
+
+	it('reports unreadable start times instead of undated passes', async () => {
+		const deps = {
+			catalog: memoryNamedClimbCatalog([entry]),
+			attempts: memoryNamedClimbAttemptRepository([pass('one:p', 'track-1')]),
+			tracks: memoryTrackRepository([track]),
+			trackStarts: {
+				starts: async () => ({ ok: false as const, error: 'Reading the track start times failed.' })
+			}
+		};
+		const failure = { ok: false, error: 'Reading the track start times failed.' };
+		expect(await getNamedClimb(deps)('osm:test')).toEqual(failure);
+		expect(await getNamedClimbs(deps)()).toEqual(failure);
+	});
+
 	it('reports an unridden catalog climb and returns a detail without invented attempts', async () => {
 		const deps = {
 			catalog: memoryNamedClimbCatalog([entry]),
 			attempts: memoryNamedClimbAttemptRepository(),
-			tracks: memoryTrackRepository([])
+			...tracksOf([])
 		};
 		expect(await getNamedClimbs(deps)()).toMatchObject({
 			ok: true,
@@ -97,7 +220,7 @@ describe('named-climb projections', () => {
 			await getNamedClimbs({
 				catalog,
 				attempts: memoryNamedClimbAttemptRepository(),
-				tracks: memoryTrackRepository([])
+				...tracksOf([])
 			})()
 		).toEqual({ ok: false, error: 'Named-climb catalog unavailable offline.' });
 	});
@@ -129,7 +252,7 @@ describe('named-climb projections', () => {
 		const deps = {
 			catalog: memoryNamedClimbCatalog([entry]),
 			attempts,
-			tracks: memoryTrackRepository([track])
+			...tracksOf([track])
 		};
 		expect(await getNamedClimbs(deps)()).toMatchObject({
 			ok: true,
@@ -148,7 +271,7 @@ describe('named-climb projections', () => {
 				{ ...entry, id: 'athlete:g', name: 'Kerkhofstraat', source: 'athlete', licence: null }
 			]),
 			attempts: memoryNamedClimbAttemptRepository(),
-			tracks: memoryTrackRepository([])
+			...tracksOf([])
 		});
 		const result = await query();
 		expect(result.ok && result.value.map(({ name, own }) => ({ name, own }))).toEqual([

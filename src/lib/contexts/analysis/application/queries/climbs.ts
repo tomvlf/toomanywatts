@@ -76,7 +76,8 @@ export type ClimbDetailDto = Readonly<{
 /** One ride over a climb; unmeasured channels stay null. */
 export type ClimbAttemptDto = Readonly<{
 	id: ID;
-	dateMs: number;
+	/** When the ride started; null without a saved track or dated recording. */
+	dateMs: number | null;
 	durationMs: number | null;
 	avgPowerW: number | null;
 	maxPowerW: number | null;
@@ -501,7 +502,7 @@ export const getClimbAttempts =
 					.filter((value): value is number => value != null);
 				// The ascent's own time only: a whole ride's duration is not a climb time.
 				const durationMs = candidate.elapsedMs ?? null;
-				const dateMs = track?.startedAt || recording?.recordedAt || 0;
+				const dateMs = track?.startedAt || recording?.recordedAt || null;
 				const vam =
 					durationMs != null && durationMs > 0 ? candidate.gain / (durationMs / 3_600_000) : null;
 				attempts.push({
@@ -515,7 +516,10 @@ export const getClimbAttempts =
 					vamMPerHour: vam
 				});
 			}
-			attempts.sort((a, b) => b.dateMs - a.dateMs);
+			// Newest first; an undated attempt after every dated one.
+			attempts.sort((a, b) =>
+				a.dateMs === b.dateMs ? 0 : a.dateMs === null ? 1 : b.dateMs === null ? -1 : b.dateMs - a.dateMs
+			);
 			return ok(attempts);
 		} catch (error) {
 			return err(`Cannot read climb attempts: ${String(error)}`);

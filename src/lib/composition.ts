@@ -131,6 +131,7 @@ import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
 import { stravaImporter } from './contexts/outdoor/infrastructure/acl/strava';
 import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import { importedActivityStore } from './contexts/persistence/infrastructure/repositories/imported-activity.idb';
+import { trackStartReader } from './contexts/persistence/infrastructure/repositories/track-starts.idb';
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
 import type { IntegrationsApp } from './contexts/integrations/module';
@@ -532,9 +533,11 @@ async function compose() {
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
+	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
 	const namedDependencies = {
 		catalog: namedCatalog,
 		attempts: terrain.namedAttempts,
+		trackStarts: trackStartReader(),
 		tracks: climbTrackRepository
 	};
 	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
