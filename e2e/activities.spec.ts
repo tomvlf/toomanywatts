@@ -50,7 +50,6 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	);
 	await expect(page.locator('tbody tr')).toHaveCount(4);
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
-	await expect(page.getByText('1 without load.')).toBeVisible();
 	await expect(page.getByText('1 simulated, not counted.')).toBeVisible();
 	await expect(page.getByRole('definition')).toHaveCount(0);
 
@@ -180,10 +179,11 @@ test('the list searches, filters, picks columns and totals what it shows', async
 	await expect(distance).toHaveAttribute('aria-sort', 'ascending');
 	await expect(table.locator('tbody tr').first()).toContainText('Commute');
 
-	// Search narrows the list and shows as a removable chip.
-	await page
-		.getByRole('searchbox', { name: 'Search activities by title or sport' })
-		.fill('toertje');
+	// Search lives in the Customize drawer, narrows the list and shows as a removable chip.
+	await page.getByRole('button', { name: 'Customize', exact: true }).click();
+	await page.getByRole('dialog').getByRole('searchbox', { name: 'Search' }).fill('toertje');
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('button', { name: /^Search: toertje/ })).toBeVisible();
 	await expect(table.locator('tbody tr')).toHaveCount(1);
 	await expect(page.getByRole('status').filter({ hasText: 'activit' })).toHaveText(
 		'1 activity of 2'
@@ -244,7 +244,7 @@ test('each kind of ride and run has its own named icon', async ({ page }) => {
 	await table.screenshot({ path: 'test-results/activities-kinds.png' });
 });
 
-test('activities without load say why and link to the Settings thresholds', async ({ page }) => {
+test('activities without load show -- for load, without an explanation note', async ({ page }) => {
 	await page.goto('/activities');
 	await expect(page.getByText('No activities yet.')).toBeVisible();
 	const marker = { version: 1, analyzedAt: 0, thresholdSource: 'none', thresholdEntryIds: [] };
@@ -269,14 +269,12 @@ test('activities without load say why and link to the Settings thresholds', asyn
 		}
 	]);
 	await page.reload();
-	await expect(page.getByText('2 without load.')).toBeVisible();
-	await expect(page.getByText(/1 with no FTP or threshold on their date/)).toBeVisible();
-	await expect(
-		page.getByText('1 with no recorded samples, such as a GPS-only file.')
-	).toBeVisible();
-	await page.getByRole('link', { name: 'add an earlier threshold on Athlete' }).click();
-	await expect(page).toHaveURL(/\/athlete$/);
-	await expect(page.getByRole('heading', { name: 'Training thresholds' })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(page.getByText(/without load|threshold on their date|recorded samples/)).toHaveCount(
+		0
+	);
+	await expect(page.getByText(/Saved on this device only/)).toHaveCount(0);
+	for (const row of await page.locator('tbody tr').all()) await expect(row).toContainText('--');
 });
 
 test('the year heatmap fits the width from phone to desktop, with nearest-day taps and day steps', async ({
