@@ -11,7 +11,6 @@
 		calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 		coach: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z',
 		activities: 'M3 12h4l3-7 4 14 3-7h4',
-		progress: 'M4 20V11M10 20V5M16 20v-6M3 20h18',
 		athlete: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM4 21a8 8 0 0 1 16 0',
 		climbs: 'M2 20l7-12 4 6 3-4 6 10z',
 		heatmap: 'M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18',

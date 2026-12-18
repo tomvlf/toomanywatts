@@ -259,8 +259,8 @@
 			{#if record.trackId}
 				<a href={resolve('/tracks/[id]', { id: record.trackId })}>View GPS track</a>
 			{/if}
-			<a href={resolve('/progress')} onclick={() => (selectedSport.id = sportId(record.sport))}>
-				View progress
+			<a href={resolve('/athlete')} onclick={() => (selectedSport.id = sportId(record.sport))}>
+				View fitness and form
 			</a>
 		</nav>
 	{:else}

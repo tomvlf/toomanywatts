@@ -190,7 +190,6 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Coach',
 		'Calendar',
 		'Activities',
-		'Progress',
 		'Athlete',
 		'Climbs',
 		'Heatmap',
@@ -217,7 +216,6 @@ test('phones get five tabs and a More sheet that closes on Escape', async ({ pag
 	const sheet = page.getByRole('dialog', { name: 'More' });
 	await expect(sheet.getByRole('link')).toHaveText([
 		'Calendar',
-		'Progress',
 		'Athlete',
 		'Climbs',
 		'Heatmap',

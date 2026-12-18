@@ -1,7 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { application } from '$lib/composition';
+	import { application, selectedSport } from '$lib/composition';
+	import PerformanceChart from '$lib/contexts/app-shell/ui/PerformanceChart.svelte';
+	import FormGauges from '$lib/contexts/analysis/ui/FormGauges.svelte';
+	import {
+		formGauges,
+		PMC_RANGES,
+		pmcWindow,
+		type PmcRange
+	} from '$lib/contexts/analysis/ui/form-gauges';
+	import { latestForm } from '$lib/contexts/analysis/application/queries/progress';
 	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
 	import ThresholdSummary from '$lib/contexts/analysis/ui/ThresholdSummary.svelte';
 	import TrainingZones from '$lib/contexts/analysis/ui/TrainingZones.svelte';
@@ -10,12 +19,31 @@
 		ThresholdEntryInput,
 		ThresholdSuggestion
 	} from '$lib/contexts/analysis/application/dto';
-	import { defaultSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import type { ID } from '$lib/shared-kernel/types';
 
 	const sports = Object.values(SPORTS);
-	/** One sport drives the whole page: the strip, the zones, the history and the form. */
-	let sport = $state<SportId>(defaultSport);
+	/**
+	 * One sport drives the whole page: the form, the strip, the zones and the history. It starts
+	 * on the sport handed over by an activity page, like the other analysis pages.
+	 */
+	let sport = $state<SportId>(selectedSport.id);
+	let selected = $derived(getSport(sport));
+	/** The chart's range; the gauges always show the newest day. */
+	let range = $state<PmcRange>('3m');
+	const today = Math.floor(Date.now() / 86_400_000);
+	const rangeName = (id: PmcRange) => PMC_RANGES.find((option) => option.id === id)!.name;
+	/** Ask Analysis for the sport's load series on each sport selection, not on a range change. */
+	async function progress(id: SportId) {
+		return (await application()).progress(id);
+	}
+	const dayLabel = (day: string) =>
+		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
 	let history = $state<ReturnType<typeof ThresholdHistory>>();
 
 	/** Thresholds are dated here only; the cockpit's per-session values never edit them. */
@@ -47,9 +75,72 @@
 	</fieldset>
 </header>
 <p class="lede">
-	Your thresholds today, the training zones they give and how they changed. Progress and the coach
-	work from the load they produce.
+	Your fitness, fatigue and form, your thresholds today, the training zones they give and how they
+	changed. The coach works from the load they produce.
 </p>
+
+<section class="form" aria-labelledby="form-heading">
+	<div class="form-head">
+		<h2 id="form-heading">Fitness, fatigue and form over time (PMC)</h2>
+		<fieldset class="switch range">
+			<legend class="visually-hidden">Time range</legend>
+			{#each PMC_RANGES as option (option.id)}
+				<label>
+					<input type="radio" name="pmc-range" value={option.id} bind:group={range} />
+					<span>{option.label}</span>
+				</label>
+			{/each}
+		</fieldset>
+	</div>
+	{#await progress(sport)}<p role="status">Reading your load history...</p>
+	{:then result}
+		{#if !result.ok}<p role="alert">{result.error}</p>
+		{:else if !selected.ok}<p role="alert">{selected.error}</p>
+		{:else if !selected.value.metrics.includes('load')}
+			<p>{selected.value.label} activities have no training load, so there is no trend to show.</p>
+		{:else if !result.value.records.length}
+			<p>
+				No {selected.value.label.toLowerCase()} activities yet. Record or import one to see a trend.
+			</p>
+		{:else}
+			{@const series = result.value.pmc.filter((entry) => entry.days.length)}
+			{@const latest = latestForm(sport, series)}
+			{@const current = series.find((entry) => entry.method === latest?.method)}
+			{@const shown = pmcWindow(series, range, today)}
+			{#if !current || !latest}
+				<p>
+					None of these activities has a load score yet. Load needs a threshold in effect on the
+					activity's date: set your thresholds below.
+				</p>
+			{:else}
+				<FormGauges {...formGauges(current.days)} />
+				<p class="as-of">
+					Estimated from {latest.method} up to {dayLabel(latest.day)}. Fitness (CTL), fatigue (ATL)
+					and form (TSB) are estimates, not medical advice. Missing days restart the series.
+				</p>
+				{#if !shown.length}
+					<p>No load in the last {rangeName(range)}. Choose a longer range.</p>
+				{:else}
+					{#each shown as entry (entry.method)}
+						{@const days = entry.days}
+						{#if shown.length > 1}<h3>{entry.method}</h3>{/if}
+						<PerformanceChart
+							time
+							labels={['CTL', 'ATL', 'TSB']}
+							table="{entry.method} fitness (CTL), fatigue (ATL) and form (TSB) by day"
+							data={[
+								days.map((d) => d.day * 86400),
+								days.map((d) => d.ctl),
+								days.map((d) => d.atl),
+								days.map((d) => d.tsb)
+							]}
+						/>
+					{/each}
+				{/if}
+			{/if}
+		{/if}
+	{:catch error}<p role="alert">{String(error)}</p>{/await}
+</section>
 
 <ThresholdSummary
 	{sport}
@@ -61,6 +152,18 @@
 
 <details class="how">
 	<summary>How these are calculated</summary>
+	<h2>Fitness, fatigue and form</h2>
+	<p>
+		Fitness (CTL) and fatigue (ATL) are the 42- and 7-day weighted averages of your daily load, after
+		the performance management chart of Coggan and Allen; form (TSB) is fitness minus fatigue. The
+		gauges show the newest day. Fitness reads as building, steady or declining from its change over
+		7 days, and as building fast above 8 a week, a ramp coaches commonly stay under. Form is placed
+		by its share of fitness, in the bands Intervals.icu uses: high risk under −30%, optimal training
+		to −10%, a grey zone to +5%, fresh to +20% and transition above. Fatigue is placed by its ratio
+		to fitness: recovered under 0.8, balanced to 1.3, high to 1.5 and very high above (Gabbett).
+		Both need a fitness of at least 5; before that a share of it says nothing yet. These are
+		estimates from your load, not a readiness score and not medical advice.
+	</p>
 	<h2>Zones</h2>
 	<p>
 		Zones come from the thresholds in effect today, after Joe Friel’s seven-zone tables for heart
@@ -94,7 +197,7 @@
 </details>
 
 <p class="links">
-	<a href={resolve('/progress')}>See your load on Progress</a>
+	<a href={resolve('/activities')}>See every activity on Activities</a>
 	<a href={resolve('/coach')}>Open Coach</a>
 </p>
 
@@ -145,6 +248,36 @@
 	}
 	.lede {
 		max-width: 46rem;
+	}
+	/* Form first: the gauges over the chart, in one card like the other Athlete sections. */
+	.form {
+		margin-block: 1rem 1.5rem;
+		padding: clamp(0.75rem, 3vw, 1.25rem);
+		border: 1px solid var(--color-border-soft);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+	.form-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-bottom: 0.75rem;
+	}
+	.form-head h2 {
+		margin: 0;
+		font-size: 1.15rem;
+	}
+	/* Five short ranges fit a phone: narrower pills than the sport switch. */
+	.range span {
+		min-width: 0;
+		padding: 0 0.85rem;
+	}
+	.as-of {
+		margin: 0.5rem 0 0.75rem;
+		font-size: 0.9rem;
+		color: var(--color-muted);
 	}
 	.how {
 		margin-top: 2rem;

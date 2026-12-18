@@ -254,7 +254,7 @@
 		<h2 id="summary-heading" class="visually-hidden">Where you stand</h2>
 		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
 		<FormTiles {form} />
-		<p><a href={resolve('/progress')}>See how they changed on Progress</a></p>
+		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
 		<p class="goal">
 			Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal.date},
 			priority {overview.plan.goal.priority}).
