@@ -39,8 +39,7 @@ export type { ActivityListItemDto } from './queries/activity-calendar';
 export type {
 	ClimbBandProfile,
 	GradeBand,
-	ProfileRun,
-	TrackProfile
+	ProfileRun
 } from './queries/track-profile';
 export type {
 	ClimbAttemptDto,

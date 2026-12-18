@@ -50,16 +50,3 @@ export function toClimbFilter(filters: ClimbFilterState): ClimbListFilter {
 		...(filters.named !== 'all' ? { named: filters.named === 'yes' } : {})
 	};
 }
-
-/** Human-readable active state for the page toolbar, avoiding zero-filled assumptions. */
-export function describeClimbFilters(filters: ClimbFilterState): string {
-	const labels: string[] = [];
-	if (filters.search.trim()) labels.push(`Name: ${filters.search.trim()}`);
-	if (filters.category !== 'all') {
-		labels.push(filters.category === 'none' ? 'Uncategorized' : filters.category);
-	}
-	if (filters.minDistance !== '') labels.push(`from ${filters.minDistance} km`);
-	if (filters.maxDistance !== '') labels.push(`up to ${filters.maxDistance} km`);
-	if (filters.named !== 'all') labels.push(filters.named === 'yes' ? 'Named' : 'Unnamed');
-	return labels.length ? labels.join(' · ') : 'All climbs';
-}
