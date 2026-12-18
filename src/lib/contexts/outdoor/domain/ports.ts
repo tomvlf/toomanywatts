@@ -80,6 +80,24 @@ export function memoryTrackLines(rows: readonly TrackLines[] = []): TrackLinesRe
 	return { lines: async () => [...rows] };
 }
 
+/**
+ * Every saved track's start time by track ID, read from the tracks' (startedAt, sport)
+ * index keys, never from a row: nothing is decoded. Older rows without a start time or
+ * sport are not indexed and so absent, and a zero start is no date; a caller that needs
+ * one of those reads the track itself.
+ */
+export interface TrackStartReader {
+	starts(): Promise<Result<ReadonlyMap<string, number>>>;
+}
+
+/** In-memory start times of the given tracks, dated ones only, as the index holds them. */
+export function memoryTrackStarts(tracks: readonly Track[] = []): TrackStartReader {
+	return {
+		starts: async () =>
+			ok(new Map(tracks.filter((track) => track.startedAt > 0).map((t) => [t.id, t.startedAt])))
+	};
+}
+
 /** Persisted routes with their segment gaps preserved. */
 export interface RouteRepository extends Reader<Route> {
 	/** Insert or replace one route. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { TrackRepository } from '$lib/contexts/outdoor/domain/ports';
+import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	NamedClimbAttemptRepository,
 	NamedClimbCatalogPort,
@@ -12,7 +12,8 @@ import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 export type NamedClimbAttemptDto = Readonly<{
 	id: ID;
 	trackId: ID;
-	dateMs: number;
+	/** When the ride started; null when its track is gone or never had a start time. */
+	dateMs: number | null;
 	startIdx: number;
 	endIdx: number;
 	distanceM: number;
@@ -46,12 +47,44 @@ export type NamedClimbDetailDto = Readonly<{
 	attempts: readonly NamedClimbAttemptDto[];
 }>;
 
-/** What the named-climb pages read: the catalog, the stored attempts and the tracks. */
+/**
+ * What the named-climb pages read: the catalog, the stored attempts and the rides' start
+ * times. A track missing from `trackStarts` (an older row) is read whole from `tracks`.
+ */
 export type NamedClimbDependencies = Readonly<{
 	catalog: NamedClimbCatalogPort;
 	attempts: NamedClimbAttemptRepository;
+	trackStarts: TrackStartReader;
 	tracks: TrackRepository;
 }>;
+
+/**
+ * The start of every given track, from one read of the start times; only a track missing
+ * there is read whole. A track that is gone, or has no start, has a null date.
+ */
+async function rideDates(
+	deps: NamedClimbDependencies,
+	trackIds: readonly ID[]
+): Promise<Result<ReadonlyMap<ID, number | null>>> {
+	const starts = await deps.trackStarts.starts();
+	if (!starts.ok) return starts;
+	const dates = new Map<ID, number | null>();
+	for (const id of new Set(trackIds)) {
+		const start = starts.value.get(id) ?? (await deps.tracks.get(id))?.startedAt;
+		dates.set(id, start != null && start > 0 ? start : null);
+	}
+	return ok(dates);
+}
+
+/** The latest known date, or null when none is known. */
+const latest = (dates: readonly (number | null)[]) => {
+	const known = dates.filter((date): date is number => date !== null);
+	return known.length ? Math.max(...known) : null;
+};
+
+/** Sort order for dates: newest first, and an unknown date after every known one. */
+const newestFirst = (a: number | null, b: number | null) =>
+	a === b ? 0 : a === null ? 1 : b === null ? -1 : b - a;
 
 /** Only full ascents from the foot have comparable times; a late join is shorter. */
 const timed = (rows: readonly StoredNamedClimbAttempt[]) =>
@@ -73,15 +106,15 @@ export const getNamedClimbs =
 			const catalog = await deps.catalog.list();
 			if (!catalog.ok) return catalog;
 			const attempts = await deps.attempts.list();
+			const dates = await rideDates(
+				deps,
+				attempts.map((attempt) => attempt.trackId)
+			);
+			if (!dates.ok) return dates;
 			const summaries: NamedClimbSummaryDto[] = [];
 			for (const entry of catalog.value) {
 				const rides = attempts.filter((attempt) => attempt.namedClimbId === entry.id);
-				let lastRiddenMs: number | null = null;
-				for (const ride of rides) {
-					const track = await deps.tracks.get(ride.trackId);
-					if (track && (!lastRiddenMs || track.startedAt > lastRiddenMs))
-						lastRiddenMs = track.startedAt;
-				}
+				const lastRiddenMs = latest(rides.map((ride) => dates.value.get(ride.trackId) ?? null));
 				summaries.push({
 					id: entry.id,
 					name: entry.name,
@@ -104,7 +137,7 @@ export const getNamedClimbs =
 		}
 	};
 
-/** One catalog climb and all of its stored passes, in ride order. */
+/** One catalog climb and all of its stored passes, newest first and undated ones last. */
 export const getNamedClimb =
 	(deps: NamedClimbDependencies) =>
 	async (id: ID): Promise<Result<NamedClimbDetailDto | null>> => {
@@ -116,23 +149,25 @@ export const getNamedClimb =
 		const rides = attempts
 			.filter((attempt) => attempt.namedClimbId === id)
 			.sort((a, b) => a.trackId.localeCompare(b.trackId));
-		const details: NamedClimbAttemptDto[] = [];
-		for (const ride of rides) {
-			const track = await deps.tracks.get(ride.trackId);
-			details.push({
-				id: ride.id,
-				trackId: ride.trackId,
-				dateMs: track?.startedAt ?? 0,
-				startIdx: ride.startIdx,
-				endIdx: ride.endIdx,
-				distanceM: ride.distanceM,
-				riseM: ride.riseM,
-				elapsedMs: ride.elapsedMs,
-				coverage: ride.coverage,
-				joinedM: ride.joinedM ?? 0
-			});
-		}
-		details.sort((a, b) => b.dateMs - a.dateMs);
+		const dates = await rideDates(
+			deps,
+			rides.map((ride) => ride.trackId)
+		);
+		if (!dates.ok) return dates;
+		const details: NamedClimbAttemptDto[] = rides.map((ride) => ({
+			id: ride.id,
+			trackId: ride.trackId,
+			dateMs: dates.value.get(ride.trackId) ?? null,
+			startIdx: ride.startIdx,
+			endIdx: ride.endIdx,
+			distanceM: ride.distanceM,
+			riseM: ride.riseM,
+			elapsedMs: ride.elapsedMs,
+			coverage: ride.coverage,
+			// Rows stored before late joins existed are full ascents from the foot.
+			joinedM: ride.joinedM ?? 0
+		}));
+		details.sort((a, b) => newestFirst(a.dateMs, b.dateMs));
 		return ok({
 			catalog: {
 				id: entry.id,
@@ -146,7 +181,7 @@ export const getNamedClimb =
 				lengthM: entry.lengthM,
 				timesRidden: details.length,
 				bestTimeMs: best(rides),
-				lastRiddenMs: details.length ? details[0].dateMs : null
+				lastRiddenMs: latest(details.map((detail) => detail.dateMs))
 			},
 			attempts: details
 		});

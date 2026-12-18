@@ -70,7 +70,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | CR 1.3  | The cockpit reports every read failure (B7, N1)                         | –                           | done   |
 | CR 2.1  | Measure the heatmap refresh (B2)                                        | –                           | done   |
 | CR 2.2  | Decode tracks in the heatmap worker (B2), only if 2.1 finds over 200 ms | CR 2.1                      | done   |
-| CR 2.3  | Named-climb pass dates without track decoding (B8)                      | –                           | open   |
+| CR 2.3  | Named-climb pass dates without track decoding (B8)                      | –                           | done   |
 | CR 3.1  | Say why an update waits (B5)                                            | owner: platform PR approval | open   |
 | CR 3.2  | Other tabs learn about an applied update (B6, verify first)             | –                           | open   |
 | CR 3.3  | Startup analysis fallback without `requestIdleCallback` (N2)            | –                           | open   |
