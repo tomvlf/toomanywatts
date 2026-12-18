@@ -282,7 +282,9 @@ test it once, and have the three controllers use it.
 - **N1:** `h2` selector is unused in `routes/player/+page.svelte:1196`; delete it.
 - **N2:** the startup analysis kick runs only where `requestIdleCallback` exists
   (`composition.ts:815`), unlike `pauseBetween` just above (`:664-668`). Chromium is the target,
-  so this only matters for consistency; add the same `setTimeout` fallback.
+  so this only matters for consistency; add the same `setTimeout` fallback. Done in step 3.3:
+  one `whenIdle` helper serves both, and `composition.startup.test.ts` shows the queue starting
+  in Node, which has no idle callbacks.
 - **N3:** `trackRepository(recordStore('outdoor.tracks'))` is built five times
   (`composition.ts:481, 482, 537, 1010, 1039`), and `{ now: Date.now }` is repeated
   (`:1028, :1046`) where `container.clock` exists.
@@ -510,9 +512,9 @@ step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2.
 
 ## Progress
 
-| Phase                    | Status                         |
-| ------------------------ | ------------------------------ |
-| 1. Ride-path bugs        | done                           |
-| 2. Main-thread work      | done                           |
-| 3. App shell and updates | 3.1a, 3.2 done; 3.1b, 3.3 open |
-| 4. Structure             | approved                       |
+| Phase                    | Status                                                      |
+| ------------------------ | ----------------------------------------------------------- |
+| 1. Ride-path bugs        | done                                                        |
+| 2. Main-thread work      | done                                                        |
+| 3. App shell and updates | done except 3.1b (platform PR, awaiting the owner's review) |
+| 4. Structure             | approved                                                    |
