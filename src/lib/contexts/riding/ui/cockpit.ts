@@ -10,6 +10,24 @@ export function elapsed(seconds: number): string {
 	return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
+/** Each trainer control as the cockpit names it, with its unit. */
+export const CONTROL_LABELS: Record<IndoorControl, string> = {
+	erg: 'ERG (W)',
+	resistance: 'Resistance (%)',
+	slope: 'Slope (%)',
+	speed: 'Speed (km/h)',
+	incline: 'Incline (%)'
+};
+
+/** The unit of each trainer control's target. */
+export const CONTROL_UNITS: Record<IndoorControl, string> = {
+	erg: 'W',
+	resistance: '%',
+	slope: '%',
+	speed: 'km/h',
+	incline: '%'
+};
+
 /**
  * One tap of the cockpit's minus/plus buttons. Steps are the smallest change a rider
  * usually wants mid-interval; floors only stop impossible negative targets. Device limits
