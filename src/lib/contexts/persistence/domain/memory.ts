@@ -34,6 +34,13 @@ export function memoryRecords<T extends { id: string }>(): RecordStorePort<T> {
 	const items: T[] = [];
 	return {
 		...memoryReader(items),
+		/** Page in ID order like IndexedDB, whatever order the rows were added in. */
+		async listAfter(after, limit) {
+			return items
+				.filter((item) => after === null || item.id > after)
+				.sort((a, b) => (a.id < b.id ? -1 : 1))
+				.slice(0, limit);
+		},
 		/** Replace existing rows in place so updates do not reorder the collection. */
 		async putAll(rows) {
 			for (const row of rows) {

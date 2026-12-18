@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
-import type { Track } from '$lib/contexts/outdoor/domain/ports';
+import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapLineRepository } from '../../../domain/ports';
 import { GetHeatmapLines, type HeatmapLinesCompute } from './GetHeatmapLines';
 
@@ -10,17 +10,17 @@ export type HeatmapRefresh = Readonly<{ sports: number; built: number }>;
 
 /**
  * Bring every sport's heatmap up to date in the background, so the page only reads.
- * Tracks are read once; each GPS sport's line index is rebuilt when its input changed
- * and left alone when it did not.
+ * The stored lines are read once, undecoded; each GPS sport's line index is rebuilt when
+ * its input changed and left alone when it did not.
  */
 export function RefreshHeatmaps(deps: {
-	readTracks: () => Promise<readonly Track[]>;
+	readTracks: () => Promise<readonly TrackLines[]>;
 	cache: HeatmapLineRepository;
 	compute: HeatmapLinesCompute;
 	clock: ClockPort;
 }) {
 	return async (): Promise<Result<HeatmapRefresh>> => {
-		let tracks: readonly Track[];
+		let tracks: readonly TrackLines[];
 		try {
 			tracks = await deps.readTracks();
 		} catch (error) {

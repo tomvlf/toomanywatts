@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Track } from '$lib/contexts/outdoor/domain/ports';
+import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { HeatmapLineIndex, HeatmapLinesRequest } from '../domain/terrain/heatmap-lines';
@@ -8,52 +8,44 @@ import type { HeatmapLineIndex, HeatmapLinesRequest } from '../domain/terrain/he
 export const HEATMAP_BATCH_POINTS = 10_000;
 
 /**
- * Stream one sport's saved tracks into the terrain worker as line batches and get the
- * line index back with its buffers transferred. Each GPS segment starts a new polyline,
- * so a pause in recording is never drawn as a straight line across the map.
+ * Send one sport's stored lines to the heatmap worker in batches and get the line index
+ * back with its buffers transferred. The lines cross as stored polyline text and are
+ * decoded only in the worker. A batch closes once it holds HEATMAP_BATCH_POINTS fixes and
+ * never splits a track, so the worker can skip a track with a corrupt line whole.
  */
 export async function buildHeatmapLinesInWorker(input: {
 	sport: SportId;
-	tracks: readonly Track[];
+	tracks: readonly TrackLines[];
 }): Promise<Result<HeatmapLineIndex>> {
 	let worker: Worker;
 	try {
-		worker = new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), {
+		worker = new Worker(new URL('./workers/heatmap-lines.codec.worker.ts', import.meta.url), {
 			type: 'module'
 		});
 	} catch (error) {
-		return err(`Cannot start the terrain worker: ${String(error)}`);
+		return err(`Cannot start the heatmap worker: ${String(error)}`);
 	}
 	try {
 		return await new Promise<Result<HeatmapLineIndex>>((resolve) => {
 			worker.onmessage = ({ data }: MessageEvent<Result<HeatmapLineIndex>>) => resolve(data);
 			worker.onerror = (event) => {
 				event.preventDefault();
-				resolve(err(event.message || 'The terrain worker failed.'));
+				resolve(err(event.message || 'The heatmap worker failed.'));
 			};
-			worker.onmessageerror = () => resolve(err('The terrain worker returned unreadable data.'));
-			const send = (message: HeatmapLinesRequest, transfer: Transferable[] = []) =>
-				worker.postMessage(message, transfer);
+			worker.onmessageerror = () => resolve(err('The heatmap worker returned unreadable data.'));
+			const send = (message: HeatmapLinesRequest) => worker.postMessage(message);
 			send({ kind: 'lines-begin', sport: input.sport });
-			let coords: number[] = [];
-			let starts: number[] = [];
-			const post = () => {
-				if (!coords.length) return;
-				const batch = Float64Array.from(coords);
-				send({ kind: 'lines-add', coords: batch, starts }, [batch.buffer]);
-				coords = [];
-				starts = [];
-			};
+			let batch: (readonly string[])[] = [];
+			let fixes = 0;
 			for (const track of input.tracks) {
-				for (const segment of track.segments) {
-					starts.push(coords.length / 2);
-					for (const point of segment.points) {
-						coords.push(point.lat, point.lng);
-						if (coords.length / 2 >= HEATMAP_BATCH_POINTS) post();
-					}
-				}
+				batch.push(track.segments);
+				fixes += track.fixes;
+				if (fixes < HEATMAP_BATCH_POINTS) continue;
+				send({ kind: 'lines-add', tracks: batch });
+				batch = [];
+				fixes = 0;
 			}
-			post();
+			if (batch.length) send({ kind: 'lines-add', tracks: batch });
 			send({ kind: 'lines-end' });
 		});
 	} finally {

@@ -6,7 +6,7 @@ import { MAX_HEATMAP_POINTS } from './heatmap';
 /**
  * Line heatmap index: every saved track as simplified polylines in Web Mercator, per zoom
  * band, bucketed on a tile grid so a tile renderer reads only the buckets around it.
- * Pure and structured-clonable, so the terrain worker builds it and the cache stores it.
+ * Pure and structured-clonable, so the heatmap worker builds it and the cache stores it.
  *
  * Sizes come from the step 8.1 prototype (plans/pending/december-backlog.md, decision
  * log): 256 px tiles, 1 px Douglas-Peucker tolerance at each band's deepest zoom, and a
@@ -340,13 +340,13 @@ export function heatmapLineTransfers(index: HeatmapLineIndex): ArrayBuffer[] {
 }
 
 /**
- * Messages that build one line index in the terrain worker. `coords` are lat,lng pairs
- * and `starts` the point indices where a new polyline begins; `lines-end` gets the one
- * reply, a Result whose buffers are transferred.
+ * Messages that build one line index in the heatmap worker. Each `tracks` entry is one
+ * track's GPS segments as stored encoded polylines, decoded in the worker, each its own
+ * polyline; `lines-end` gets the one reply, a Result whose buffers are transferred.
  */
 export type HeatmapLinesRequest =
 	| Readonly<{ kind: 'lines-begin'; sport: SportId }>
-	| Readonly<{ kind: 'lines-add'; coords: Float64Array; starts: readonly number[] }>
+	| Readonly<{ kind: 'lines-add'; tracks: readonly (readonly string[])[] }>
 	| Readonly<{ kind: 'lines-end' }>;
 
 /** One cached line index; `builtAt` is the caller's clock reading. */

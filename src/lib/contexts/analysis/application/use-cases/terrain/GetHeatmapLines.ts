@@ -2,7 +2,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ClockPort } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
-import type { Track } from '$lib/contexts/outdoor/domain/ports';
+import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapLineRepository } from '../../../domain/ports';
 import { heatmapInputHash } from '../../../domain/terrain/heatmap';
 import {
@@ -13,35 +13,36 @@ import {
 } from '../../../domain/terrain/heatmap-lines';
 import type { HeatmapLines } from '../../dto';
 
-/** Off-thread line index build; injected so tests run the pure builder directly. */
+/**
+ * Off-thread line index build from the stored lines, decoded only there; injected so
+ * tests run the pure builder directly.
+ */
 export type HeatmapLinesCompute = (input: {
 	sport: SportId;
-	tracks: readonly Track[];
+	tracks: readonly TrackLines[];
 }) => Promise<Result<HeatmapLineIndex>>;
 
 /**
- * Read one sport's line heatmap index. Saved tracks are hashed by id and fix count like
- * the heat cells; an unchanged input is served from the device-local cache without
- * starting the worker. No tracks is an honest empty index, and a capped build says so.
+ * Read one sport's line heatmap index. Saved tracks are hashed by id and stored fix count
+ * like the heat cells, so an unchanged input is served from the device-local cache
+ * without decoding a line or starting the worker. No tracks is an honest empty index, and
+ * a capped build says so.
  */
 export function GetHeatmapLines(deps: {
-	readTracks: () => Promise<readonly Track[]>;
+	readTracks: () => Promise<readonly TrackLines[]>;
 	cache: HeatmapLineRepository;
 	compute: HeatmapLinesCompute;
 	clock: ClockPort;
 }) {
 	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
-		let tracks: readonly Track[];
+		let tracks: readonly TrackLines[];
 		try {
 			tracks = (await deps.readTracks()).filter((track) => sportId(track.sport) === sport);
 		} catch (error) {
 			return err(`Cannot read the saved tracks: ${String(error)}`);
 		}
 		const inputHash = heatmapInputHash(
-			tracks.map((track) => ({
-				id: track.id,
-				points: track.segments.reduce((sum, segment) => sum + segment.points.length, 0)
-			}))
+			tracks.map((track) => ({ id: track.id, points: track.fixes }))
 		);
 		let cached;
 		try {
@@ -59,7 +60,7 @@ export function GetHeatmapLines(deps: {
 		try {
 			computed = await deps.compute({ sport, tracks });
 		} catch (error) {
-			return err(`The terrain worker failed: ${String(error)}`);
+			return err(`The heatmap worker failed: ${String(error)}`);
 		}
 		if (!computed.ok) return computed;
 		const saved = await deps.cache.save({

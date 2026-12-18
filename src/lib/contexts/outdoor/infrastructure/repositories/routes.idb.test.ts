@@ -9,6 +9,11 @@ import { encodeRoute } from '../acl/polyline';
 function memoryStore(rows: StoredRoute[] = []): RecordStorePort<StoredRoute> {
 	return {
 		list: async () => [...rows],
+		listAfter: async (after, limit) =>
+			rows
+				.filter((row) => after === null || row.id > after)
+				.sort((a, b) => (a.id < b.id ? -1 : 1))
+				.slice(0, limit),
 		get: async (id) => rows.find((row) => row.id === id),
 		putAll: async (updates) => {
 			for (const row of updates) {

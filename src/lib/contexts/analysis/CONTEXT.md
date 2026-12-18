@@ -313,14 +313,18 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
   13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
   tile reads only its own bucket and one ring around it. Each GPS segment is its own
-  polyline and a non-finite fix ends one, so gaps are never drawn. The terrain worker
-  builds it from streamed batches and transfers its buffers back; the fix cap is the
+  polyline and a non-finite fix ends one, so gaps are never drawn. The heatmap worker
+  (`heatmap-lines.codec.worker.ts`) receives the stored polylines in batches of about
+  10,000 fixes, decodes them there (a track with a corrupt line is skipped whole), builds
+  the index and transfers its buffers back; the fix cap is the
   same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
   is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
-- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks
-  once and rebuilds each GPS sport's line index whose input changed. It runs after an
+- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
+  stored lines once through Outdoor's TrackLinesReader, in small pages and without
+  decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
+  counts and rebuilds each GPS sport's line index whose input changed. It runs after an
   import finishes and after a saved track, once at startup when the cache is empty,
   never during a ride or an import (held until they end), one run at a time, and
   announces HeatmapRefreshed so an open page rereads. The page reads through

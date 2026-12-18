@@ -72,7 +72,7 @@ ERG off, so it never covered this.
 
 ### B2: Heatmap refresh decodes every track on the main thread
 
-**Status:** confirmed by reading the code. **Measure before fixing** (step 2.1).
+**Status:** measured in step 2.1, then fixed in step 2.2.
 
 `RefreshHeatmaps` calls `readTracks()`, which is `trackRepository(...).list()`
 (`composition.ts:537`). `list()` decodes every stored track's polyline in one synchronous loop
@@ -88,11 +88,31 @@ low-power phone the page freezes for seconds. This breaks AGENTS rule 2 ("Comput
 workers"). The 50 ms rule covers rides, and rides do hold the refresh, but the freeze lands
 straight after one.
 
-**Fix (proposed, see D2).** Give the worker the encoded rows (polyline strings are cheap to
-clone) and decode them there; `formats` codecs are allowed in workers. Compute the cache hash
-(id and fix count) from row metadata, so an unchanged track set needs no decoding at all.
-**Test.** A unit test that the refresh never decodes on the calling side (an injected decoder
-spy), plus the 2.1 measurement repeated after the fix.
+**Measured (step 2.1).** A preview build of `main` with 1,000 stored rides of 3,600 fixes each
+(3.6 million fixes), CPU throttled 4×: the startup refresh ran two main-thread tasks of
+**3,467 ms** and **816 ms** (plus one of 199 ms; app boot added 263 ms and 229 ms). Timing the
+parts on the same data showed the cost is mostly IndexedDB deserializing the rows' per-fix
+arrays, not the polyline decoding: reading every row with one `getAll` took 3,026 ms, decoding
+only the coordinates 142 ms, and counting fixes from the stored timestamps 4 ms. Reading in
+pages of 25 rows took the same total, with its longest page at 231 ms.
+
+**Fix (D2, D7).** Outdoor's new `TrackLinesReader` reads four rows per page through a new
+`RecordStorePort.listAfter` and keeps only each track's stored polylines and fix count, decoding
+nothing. The heatmap use cases take these lines and hash the stored fix counts, so an unchanged
+set needs no decoding at all and existing caches stay valid. The polylines go to a new
+`heatmap-lines.codec.worker.ts` in batches of about 10,000 fixes, which decodes and builds the
+index there. It has its own worker because the boundary rules let only `*.codec.worker.ts`
+files import a `formats` codec; the terrain worker keeps analysis and matching.
+**Test.** Unit tests: the reader pages and passes a corrupt line through undecoded; the use
+cases hash stored counts and hand over the lines as read; the worker adapter batches whole
+tracks; the codec worker decodes and skips a track with a corrupt line whole.
+
+**Measured after the fix (step 2.2).** Same data and throttle, five runs on the rebuilt preview.
+Four runs had no task over 200 ms: the longest were 157 ms at boot and about 110–160 ms for
+writing the finished index to IndexedDB. The first run after the build had two tasks of 760 ms
+and 662 ms within 2.5 s of load; they did not recur in the four later runs, two of which were
+profiled, and the profiles put the remaining main-thread time in the background analysis queue
+working through the 1,000 new rides, in short tasks.
 
 ### B3: A ride started after emptying the HR field cannot be saved
 
@@ -398,21 +418,23 @@ virtual-shifting e2e specs green with no assertion changed. Starts after Phases 
 
 ## Decision log
 
-D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1.
+D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1, D7 during
+step 2.2.
 
-| ID  | Decision                                                                  | Chosen option                                                                              | Why                                                                        |
-| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                          | Bugs first in small diffs; the splits are safer on fixed code              |
-| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                      | Yielding between tracks keeps the total cost on the main thread            |
-| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                | An automatic reload can lose a half-filled form                            |
-| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                     | The policies cannot move out without touching it                           |
-| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit | No deployment uses `TMW_BASE`; local "today" matches the calendar          |
-| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                      | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it |
+| ID  | Decision                                                                  | Chosen option                                                                                  | Why                                                                                      |
+| --- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                              | Bugs first in small diffs; the splits are safer on fixed code                            |
+| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                          | Yielding between tracks keeps the total cost on the main thread                          |
+| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                    | An automatic reload can lose a half-filled form                                          |
+| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                         | The policies cannot move out without touching it                                         |
+| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit     | No deployment uses `TMW_BASE`; local "today" matches the calendar                        |
+| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                          | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it               |
+| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers |
 
 ## Not yet specified
 
-- Phase 2: whether the outdoor track port may expose encoded rows to analysis through its ACL,
-  or analysis needs its own read port. Decide at 2.2 pickup from the context map.
+- Phase 2 (answered at 2.2): Outdoor exposes a `TrackLinesReader` port in its `domain/ports`,
+  which analysis already reads `Track` from; analysis needs no read port of its own (D7).
 - Phase 3: B6 may not reproduce; then 3.2 closes with a note.
 - Phase 4: the controller's shape in 4.2a is fog until Phase 1 lands; design it twice at pickup.
 
@@ -428,9 +450,9 @@ D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.
 
 ## Progress
 
-| Phase                    | Status   |
-| ------------------------ | -------- |
-| 1. Ride-path bugs        | done     |
-| 2. Main-thread work      | approved |
-| 3. App shell and updates | approved |
-| 4. Structure             | approved |
+| Phase                    | Status                  |
+| ------------------------ | ----------------------- |
+| 1. Ride-path bugs        | done                    |
+| 2. Main-thread work      | 2.1, 2.2 done; 2.3 open |
+| 3. App shell and updates | approved                |
+| 4. Structure             | approved                |
