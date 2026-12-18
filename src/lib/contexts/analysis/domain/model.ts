@@ -17,6 +17,7 @@ export type Observation = Readonly<{
 }>;
 /** Explicit activity calibration in watts, seconds/km and bpm. Absence disables that method. */
 export type Thresholds = { ftp?: number; paceSeconds?: number; hr?: number };
+/** What a performance analysis needs: the sport, the samples and the athlete's thresholds. */
 export type PerformanceInput = {
 	sport: SportId;
 	registry?: SportRegistry;
@@ -126,6 +127,7 @@ export type WellnessCheckIn = Readonly<{
 	soreness: number | null;
 }>;
 
+/** The fixed ID of the single recording coverage statement. */
 export const recordingCoverageId = 'recording-coverage';
 /**
  * The athlete's statement that every training session on or after `since` (UTC midnight)

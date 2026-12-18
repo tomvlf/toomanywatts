@@ -11,6 +11,7 @@ type ChannelMeta = Readonly<{
 	fromZero: boolean;
 }>;
 
+/** Label, unit, precision and colour token of each timeline channel. */
 export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
 	power: { label: 'Power', unit: 'W', digits: 0, token: '--color-series-1', fromZero: true },
 	target: { label: 'Target', unit: 'W', digits: 0, token: '--color-chart-ink', fromZero: true },
@@ -30,6 +31,7 @@ export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
 /** One stacked panel per measured channel; the prescription draws over the power panel. */
 export type Panel = Readonly<{ channel: TimelineChannel; overlay: TimelineChannel | null }>;
 
+/** The chart panels for an activity: one per measured channel, the targets over power. */
 export function panels(line: Timeline): Panel[] {
 	const has = (channel: TimelineChannel) => line.channels.includes(channel);
 	const result: Panel[] = [];
@@ -61,6 +63,7 @@ export function extent(
 	return { min, max };
 }
 
+/** A channel value with its unit, or `--` when nothing was measured. */
 export const formatValue = (channel: TimelineChannel, value: number | null) =>
 	value === null ? '--' : `${value.toFixed(CHANNELS[channel].digits)} ${CHANNELS[channel].unit}`;
 

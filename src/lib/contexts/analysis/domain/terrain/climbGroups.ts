@@ -4,6 +4,7 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from './geo';
 import { matchSegments } from './matchSegments';
 
+/** How closely two climbs must overlap to count as the same climb. */
 export type ClimbMatchOptions = Readonly<{
 	/** Maximum point-to-path distance in metres for a point to count as covered. */
 	thresholdM: number;

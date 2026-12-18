@@ -19,6 +19,7 @@ export type ColumnKey =
 	| 'best5sKg'
 	| 'load';
 
+/** One column of the activities table. */
 export type Column = Readonly<{
 	key: ColumnKey;
 	/** Header text; `long` names it in the column picker and for screen readers. */
@@ -32,6 +33,7 @@ export type Column = Readonly<{
 	value(item: ActivityListItemDto): number | string | null;
 }>;
 
+/** Every column the activities table can show, in display order. */
 export const COLUMNS: readonly Column[] = [
 	{
 		key: 'date',
@@ -161,6 +163,7 @@ export type ListFilters = Readonly<{
 	minElevation: number | null;
 }>;
 
+/** The activities list with no filter applied. */
 export const NO_FILTERS: ListFilters = {
 	search: '',
 	from: null,

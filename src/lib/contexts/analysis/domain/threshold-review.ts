@@ -14,6 +14,7 @@ export const STALE_AFTER_DAYS = ESTIMATE_SPAN_DAYS;
 /** The stats strip compares each threshold with the one in effect this many days ago. */
 export const COMPARE_DAYS = 90;
 
+/** The thresholds an entry can set: FTP, threshold pace and threshold HR. */
 export type ThresholdField = 'ftp' | 'paceSeconds' | 'hr';
 
 /** One threshold in effect now, where it came from and how it moved. */

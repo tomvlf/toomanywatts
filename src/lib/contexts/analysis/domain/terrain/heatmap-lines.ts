@@ -53,6 +53,7 @@ export type LineBucket = Readonly<{
 	runs: Uint32Array;
 }>;
 
+/** One zoom band of the line heatmap: its buckets of line points. */
 export type LineBand = LineBandSpec &
 	Readonly<{
 		buckets: readonly LineBucket[];
@@ -62,6 +63,7 @@ export type LineBand = LineBandSpec &
 		capped: boolean;
 	}>;
 
+/** The cached line heatmap for one sport: every band, and whether caps left lines out. */
 export type HeatmapLineIndex = Readonly<{
 	sport: SportId;
 	bands: readonly LineBand[];

@@ -16,6 +16,9 @@ export type NamedClimbGeometry = Readonly<{
 	lengthM: number;
 }>;
 
+/**
+ * How closely a ride must follow a named climb, checkpoint by checkpoint, to count as an attempt.
+ */
 export type NamedClimbMatchOptions = Readonly<{
 	/** A checkpoint counts as passed when the track comes this close to it, in metres. */
 	radiusM: number;

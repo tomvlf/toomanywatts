@@ -32,6 +32,7 @@ export type ClimbOptions = Readonly<{
 	trimM: number;
 }>;
 
+/** The climb detection settings used unless a caller overrides them; see ClimbOptions. */
 export const CLIMB_DEFAULTS: Readonly<Required<ClimbOptions>> = Object.freeze({
 	step: 10,
 	smoothM: 60,

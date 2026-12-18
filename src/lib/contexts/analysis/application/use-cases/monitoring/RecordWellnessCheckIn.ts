@@ -4,6 +4,7 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import type { WellnessCheckIn } from '../../../domain/model';
 import type { WellnessRepository } from '../../../domain/ports';
 
+/** The four daily wellness answers on the Hooper 1 to 7 scale; null when left blank. */
 export type WellnessAnswers = Readonly<{
 	sleep: number | null;
 	fatigue: number | null;

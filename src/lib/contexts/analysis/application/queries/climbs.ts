@@ -19,6 +19,7 @@ import type { ClimbCategory } from '../../domain/terrain/stats';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 import { readClimbBandProfile, type ClimbBandProfile } from './track-profile';
 
+/** Narrow the stored climbs to one track; absent lists them all. */
 export type ClimbFilter = Readonly<{ trackId?: ID }>;
 
 /** Stable options for the overview's customize drawer and sortable table. */
@@ -34,6 +35,7 @@ export type ClimbListFilter = Readonly<{
 export type ClimbSortKey =
 	'name' | 'category' | 'distance' | 'gain' | 'avgGrade' | 'timesClimbed' | 'bestTime';
 
+/** Sort the climb overview by one column, ascending unless asked otherwise. */
 export type ClimbSort = Readonly<{ key: ClimbSortKey; direction?: 'asc' | 'desc' }>;
 
 /** One climb row for the overview table and map marker projections. */
@@ -89,6 +91,10 @@ export type ClimbMapPointsDto = Readonly<{
 	capped: boolean;
 }>;
 
+/**
+ * What the climb overview reads; tracks, named attempts and own climbs add names and dates
+ * when supplied.
+ */
 export type ClimbListDependencies = Readonly<{
 	climbs: ClimbRepository;
 	tracks?: TrackRepository;
@@ -96,6 +102,7 @@ export type ClimbListDependencies = Readonly<{
 	athleteClimbs?: AthleteClimbRepository;
 }>;
 
+/** What one climb page reads: the climb with its track. */
 export type ClimbDetailDependencies = Readonly<{
 	climbs: ClimbRepository;
 	tracks: TrackRepository;
@@ -103,6 +110,7 @@ export type ClimbDetailDependencies = Readonly<{
 	athleteClimbs?: AthleteClimbRepository;
 }>;
 
+/** What the attempts on one climb read: the climb, the tracks and the recorded samples. */
 export type ClimbAttemptDependencies = Readonly<{
 	climbs: ClimbRepository;
 	tracks: TrackRepository;

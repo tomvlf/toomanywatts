@@ -9,6 +9,7 @@ import type { Recording } from './model';
  * which time zone turns a timestamp into a day, so the arithmetic here is zone-free.
  */
 export type CalendarDay = string;
+/** What the activity calendar colours a day by: load, time or count. */
 export type HeatMetric = 'load' | 'time' | 'count';
 /** 0 means no activity; `unknown` means activities exist but none measured the metric. */
 export type HeatLevel = 0 | 1 | 2 | 3 | 4 | 'unknown';
@@ -32,6 +33,7 @@ export type CalendarActivity = Readonly<{
  */
 export type LoadGap = 'no-samples' | 'no-threshold' | 'no-match';
 
+/** Why a saved activity has no load score; null when it has one, or none is expected yet. */
 export function loadGap(
 	record: Pick<Recording, 'tss' | 'simulated' | 'performance' | 'analysis'>,
 	scoresLoad: boolean

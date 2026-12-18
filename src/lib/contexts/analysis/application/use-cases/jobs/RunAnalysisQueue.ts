@@ -26,11 +26,16 @@ import '../../../domain/events';
  * ready yet (a track still being recorded).
  */
 export type JobOutcome = 'analyzed' | 'unchanged' | 'missing' | 'deferred';
+/** Run one kind of analysis for one recording or track, and say how it went. */
 export type JobRunner = (targetId: ID) => Promise<Result<JobOutcome>>;
 
 /** Why the queue is held; it continues once every reason is released. */
 export type PauseReason = 'ride' | 'import' | 'recalculate';
 
+/**
+ * The background analysis queue that composition kicks after imports and saves; it pauses
+ * during a ride, an import or a recalculation.
+ */
 export type AnalysisQueue = Readonly<{
 	/** Reconcile with storage and run pending jobs; concurrent kicks share one run. */
 	kick(): Promise<void>;

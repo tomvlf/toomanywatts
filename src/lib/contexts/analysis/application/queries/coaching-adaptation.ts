@@ -22,6 +22,10 @@ export type AthleteInputSources = Readonly<{
 	coverage: RecordingCoverageRepository;
 }>;
 
+/**
+ * The public query behind Coaching's AdaptationEvidenceReader ACL: recordings and wellness
+ * in an interval, and whether coverage makes the recordings complete.
+ */
 export const readCoachingAdaptationEvidence =
 	(repository: RecordingRepository, inputs?: AthleteInputSources): ReadCoachingAdaptationEvidence =>
 	async (from, through) => {

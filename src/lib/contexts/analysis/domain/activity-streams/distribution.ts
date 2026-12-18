@@ -19,6 +19,7 @@ export type DistributionBin = Readonly<{
 /** A dot of the power against heart rate chart: the mean of `pointSeconds` paired seconds. */
 export type PowerHrPoint = Readonly<{ power: number; hr: number; late: boolean }>;
 
+/** Time in power bins and heart rate against power for one activity, ready to draw. */
 export type Distribution = Readonly<{
 	/** Bin width in watts. */
 	width: number;
@@ -31,7 +32,9 @@ export type Distribution = Readonly<{
 
 /** The histogram never has more bins than this; wider bins for very high peaks. */
 export const MAX_BINS = 40;
+/** The default histogram bin width in watts. */
 export const BIN_WATTS = 25;
+/** The most heart-rate-against-power dots drawn, so the chart stays cheap on a phone. */
 export const SCATTER_BUDGET = 600;
 
 /**

@@ -29,6 +29,7 @@ export type PreparedLineIndex = Readonly<{
 	bands: readonly (Readonly<{ band: LineBand; buckets: ReadonlyMap<number, LineBucket> }>)[];
 }>;
 
+/** Key each band's buckets once, so drawing a map tile looks them up instead of scanning. */
 export function prepareLineIndex(index: Pick<HeatmapLineIndex, 'bands'>): PreparedLineIndex {
 	return {
 		bands: index.bands.map((band) => ({

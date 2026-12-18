@@ -8,6 +8,7 @@ import type {
 } from '../../domain/ports';
 import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 
+/** One ride over a named climb, with where on the track it ran. */
 export type NamedClimbAttemptDto = Readonly<{
 	id: ID;
 	trackId: ID;
@@ -22,6 +23,7 @@ export type NamedClimbAttemptDto = Readonly<{
 	joinedM: number;
 }>;
 
+/** A named climb from the catalog, as the overview lists it. */
 export type NamedClimbSummaryDto = Readonly<{
 	id: ID;
 	name: string;
@@ -38,11 +40,13 @@ export type NamedClimbSummaryDto = Readonly<{
 	lastRiddenMs: number | null;
 }>;
 
+/** One named climb with every attempt the athlete rode on it. */
 export type NamedClimbDetailDto = Readonly<{
 	catalog: NamedClimbSummaryDto;
 	attempts: readonly NamedClimbAttemptDto[];
 }>;
 
+/** What the named-climb pages read: the catalog, the stored attempts and the tracks. */
 export type NamedClimbDependencies = Readonly<{
 	catalog: NamedClimbCatalogPort;
 	attempts: NamedClimbAttemptRepository;
