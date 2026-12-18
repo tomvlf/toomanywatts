@@ -3,6 +3,11 @@ import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { Schema } from '../infrastructure/db';
 
 export const version = 12;
+/**
+ * Backfill `sport: 'ride'` on rows saved before running became a sport. Rows that already
+ * name a sport are untouched. Stores that do not exist yet are skipped: on a fresh install
+ * the riding and workouts stores are created later in filename order, empty.
+ */
 export async function migrate(
 	db: IDBPDatabase<Schema>,
 	tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>
