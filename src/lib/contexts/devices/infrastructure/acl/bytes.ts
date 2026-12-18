@@ -26,6 +26,7 @@ export function reader(bytes: Uint8Array) {
 		skip: (size: number) => take(size, () => 0)
 	};
 }
+/** The little-endian cursor `reader()` returns; every read checks the packet is long enough. */
 export type Reader = ReturnType<typeof reader>;
 
 /** Assemble protocol octets into one GATT payload; encoders supply already scaled values. */

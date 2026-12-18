@@ -216,6 +216,10 @@ async function openTreadmill(
 	});
 }
 
+/**
+ * Smart trainers and treadmills that speak FTMS, the standard Fitness Machine Service. On each
+ * link it reads the machine features, then opens a treadmill or an indoor-bike session.
+ */
 export const ftmsProfile: BleProfile = {
 	protocol: 'ftms',
 	kind: 'trainer',

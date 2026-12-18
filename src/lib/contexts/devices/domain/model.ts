@@ -9,7 +9,9 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 
+/** Speed in km/h, branded so it cannot be mixed up with another number. */
 export type Speed = number & { readonly unit: 'km/h' };
+/** Heart rate in beats per minute, branded like Speed. */
 export type HeartRate = number & { readonly unit: 'bpm' };
 /** Gateway and board key; a protocol in the model need not be available in this browser. */
 export type Protocol =
@@ -24,6 +26,10 @@ const RETIRED_PROTOCOLS: Readonly<Record<string, string>> = {
 /** The plain next step for a saved device whose protocol was retired; null for a current one. */
 export const retiredProtocolNotice = (protocol: string): string | null =>
 	Object.hasOwn(RETIRED_PROTOCOLS, protocol) ? RETIRED_PROTOCOLS[protocol]! : null;
+/**
+ * What a device is to the rider: a smart trainer, a heart-rate strap, a speed/cadence sensor, a
+ * power meter, a running footpod or a ride controller with buttons.
+ */
 export type DeviceKind = 'trainer' | 'hr' | 'csc' | 'cps' | 'footpod' | 'controller';
 /**
  * One controller input worth acting on: a button that went down (value 1), or the 1-based gear
@@ -33,6 +39,7 @@ export type ControllerPress = Readonly<{ button: number; value: number }>;
 /** The vibration a controller can play back, as OpenBikeControl names them. */
 export type HapticPattern =
 	'stop' | 'single' | 'double' | 'triple' | 'long' | 'success' | 'warning' | 'error';
+/** A device as the browser picker reported it: its ID, name, kind and the protocols it speaks. */
 export type DeviceInfo = Readonly<{
 	id: ID;
 	name: string;
@@ -50,18 +57,29 @@ export type SensorSample = Readonly<{
 	speed: Speed | null;
 	hr: HeartRate | null;
 }>;
+/** Which readings a connection can deliver; false means the gateway never reports it. */
 export type Telemetry = Readonly<{ power: boolean; cadence: boolean; speed: boolean; hr: boolean }>;
+/**
+ * How a trainer or treadmill can be steered; the sport descriptor decides which modes a ride
+ * may use.
+ */
 export type ControlMode = IndoorControl;
 /** Top-level flags permit commands; telemetry.speed alone never authorizes speed changes. */
 export type DeviceCapabilities = Readonly<Record<ControlMode, boolean> & { telemetry: Telemetry }>;
 /** ERG uses watts, speed uses km/h, and resistance, grade and incline use percentages. */
 export type ControlTarget = Readonly<{ mode: ControlMode; value: number }>;
+/** One live link: the device, the protocol it was opened with and what it can measure and do. */
 export type Connection = Readonly<{
 	device: DeviceInfo;
 	protocol: Protocol;
 	capabilities: DeviceCapabilities;
 }>;
+/** The status a connection row shows while a link opens, runs, retries after a drop or ends. */
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+/**
+ * A device remembered on this device after an explicit connection, with the protocol used and
+ * when (Unix ms). `ReconnectSavedDevices` reopens the newest one per protocol.
+ */
 export type SavedDevice = DeviceInfo & Readonly<{ protocol: Protocol; lastConnectedAt: number }>;
 
 type Reading = number | null | undefined;
@@ -81,6 +99,7 @@ export const sensorSample = (
 	hr: measured(values.hr) as HeartRate | null
 });
 
+/** No readings at all: the starting point that `capabilities` fills in per gateway. */
 export const noTelemetry: Telemetry = { power: false, cadence: false, speed: false, hr: false };
 /** Expand a gateway's partial feature report, treating unspecified capabilities as unsupported. */
 export const capabilities = (

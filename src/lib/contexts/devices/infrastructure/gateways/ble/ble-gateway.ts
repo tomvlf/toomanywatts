@@ -32,6 +32,11 @@ export type Session = Readonly<{
 	/** Release profile subscriptions; the shared gateway owns the underlying GATT disconnect. */
 	close(): void;
 }>;
+/**
+ * Everything that differs between Bluetooth protocols: the picker services, the device kind,
+ * the capabilities and how to open the link and decode its notifications. One shared gateway
+ * (`bleGateway`) runs every profile.
+ */
 export type BleProfile = Readonly<{
 	protocol: Protocol;
 	kind: DeviceKind;
@@ -55,6 +60,7 @@ export type BleProfile = Readonly<{
 		press: (press: ControllerPress) => void
 	): Promise<Result<Session>>;
 }>;
+/** Give up on a GATT connection after 20 s instead of waiting on the browser indefinitely. */
 export const CONNECT_TIMEOUT_MS = 20000;
 /** A Web Bluetooth gateway, plus what the shared detector needs to hand it a picked device. */
 export type BleGateway = DeviceGateway &
@@ -67,6 +73,10 @@ export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
 	);
 };
 const LOST = 'The Bluetooth link was lost.';
+/**
+ * What a Bluetooth gateway needs from outside: a clock for timeouts, the Web Bluetooth API
+ * and the sport registry.
+ */
 export type BleDeps = {
 	clock: DeviceClock;
 	/** Resolve Web Bluetooth lazily, or supply a scripted adapter for gateway tests. */

@@ -27,6 +27,7 @@ export interface DeviceClock extends ClockPort {
 	/** Schedule one callback after a delay in milliseconds and return its cancellation handle. */
 	after(ms: number, run: () => void): () => void;
 }
+/** Narrow the browser picker to one kind of device or a name prefix; the user still chooses. */
 export type ScanFilter = Readonly<{ kind?: DeviceKind; namePrefix?: string }>;
 /** One live connection per gateway instance; every protocol implements this same port. */
 export interface DeviceGateway {
@@ -86,6 +87,10 @@ export const memoryDetector = (
 };
 /** Find the session's shared gateway, or undefined for an unregistered protocol. */
 export type GatewayLookup = (protocol: Protocol) => DeviceGateway | undefined;
+/**
+ * The devices remembered on this device (`devices.saved`), so a ride can reopen them without
+ * the picker. Production: the IndexedDB repository over the store Persistence lends.
+ */
 export interface DeviceRegistry {
 	/** Load local history independently of the browser's permission list. */
 	list(): Promise<SavedDevice[]>;

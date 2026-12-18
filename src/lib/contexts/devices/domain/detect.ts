@@ -8,6 +8,7 @@ export type DetectionCandidate = Readonly<{
 	kind: DeviceKind;
 	services: readonly string[];
 }>;
+/** The protocol `detectProtocol` chose for a picked device, and the kind it then is. */
 export type Detection = Readonly<{ protocol: Protocol; kind: DeviceKind }>;
 
 /**

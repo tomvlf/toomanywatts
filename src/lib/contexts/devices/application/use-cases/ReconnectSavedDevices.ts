@@ -4,6 +4,10 @@ import type { Protocol, SavedDevice } from '../../domain/model';
 import type { DeviceDeps } from '../deps';
 import { ConnectDevice } from './ConnectDevice';
 
+/**
+ * Which saved devices came back at ride start and which failed, with the reason, for the
+ * cockpit to show.
+ */
 export type ReconnectReport = Readonly<{
 	connected: readonly Protocol[];
 	failed: readonly Readonly<{ protocol: Protocol; name: string; error: string }>[];

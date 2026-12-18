@@ -88,6 +88,10 @@ export const ramp = (
 	};
 };
 
+/**
+ * The built-in simulated trainer, so a ride can be tried without hardware. It is never
+ * reconnected automatically like a saved device.
+ */
 export const simulatedTrainer: DeviceInfo = {
 	id: 'simulator',
 	name: 'Simulated trainer',

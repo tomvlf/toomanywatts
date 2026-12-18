@@ -5,6 +5,7 @@ import { write, type BleCharacteristic } from './web-bluetooth';
 
 /** Matches a control-point reply to its request: `undefined` means "not a reply to this request". */
 export type ReplyMatcher = (request: Uint8Array, reply: Uint8Array) => Result<void> | undefined;
+/** The one-command-at-a-time queue in front of a trainer control point; see `commandChannel`. */
 export type CommandChannel = Readonly<{
 	/** Queue a complete encoded command and resolve with its transport or protocol outcome. */
 	send(bytes: Uint8Array): Promise<Result<void>>;
@@ -17,6 +18,7 @@ export type CommandChannel = Readonly<{
 export const REPLY_TIMEOUT_MS = 30000;
 /** After a reply timeout the link is untrusted: FTMS forbids new procedures until it reconnects. */
 export const NO_REPLY = 'The trainer did not answer the command.';
+/** Every command after a reply timeout fails with this until the trainer reconnects. */
 export const STALLED = 'The trainer stopped answering commands. Reconnect it to control it again.';
 
 /**

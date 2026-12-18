@@ -75,4 +75,5 @@ export function connectionBoard(clock: ClockPort) {
 		}
 	};
 }
+/** The aggregate that holds one live connection per protocol; see `connectionBoard`. */
 export type ConnectionBoard = ReturnType<typeof connectionBoard>;
