@@ -116,6 +116,7 @@ const migrations = Object.keys(modules)
 		skipsCheckpoint: modules[path].additive === true || modules[path].derivedOnly === true,
 		migrate: modules[path].migrate
 	}));
+/** The IndexedDB version the app opens: the highest version any migration declares. */
 export const VERSION = Math.max(...migrations.map((migration) => migration.version));
 
 /** Whether upgrading from `from` changes existing rows, so a recovery checkpoint must come first. */
