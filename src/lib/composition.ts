@@ -215,6 +215,14 @@ export type TerrainRepositories = Readonly<{
 export const bus = new EventBus();
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
+/**
+ * Run once the page is idle, at the latest after `timeout` ms. Where idle callbacks do not
+ * exist, run on the next turn of the event loop instead of never.
+ */
+function whenIdle(run: () => void, timeout: number) {
+	if ('requestIdleCallback' in globalThis) requestIdleCallback(() => run(), { timeout });
+	else setTimeout(run, 0);
+}
 // Another tab on an older build holds the database open: the storage update waits for it.
 onUpgradeBlocked(() =>
 	backgroundFailure('Updating storage waits for other Too Many Watts tabs. Close them to continue.')
@@ -672,12 +680,7 @@ async function compose() {
 		},
 		clock: container.clock,
 		bus,
-		pauseBetween: () =>
-			new Promise((resolve) =>
-				'requestIdleCallback' in globalThis
-					? requestIdleCallback(() => resolve(), { timeout: 1000 })
-					: setTimeout(resolve, 0)
-			)
+		pauseBetween: () => new Promise((resolve) => whenIdle(resolve, 1000))
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
 	// A name of the athlete's own reaches every ride through the named job, rerun for all tracks.
@@ -823,7 +826,7 @@ async function compose() {
 			})
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
-	if ('requestIdleCallback' in globalThis) requestIdleCallback(startup, { timeout: 5000 });
+	whenIdle(startup, 5000);
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
