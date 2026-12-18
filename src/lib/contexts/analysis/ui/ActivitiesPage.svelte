@@ -112,13 +112,6 @@
 	const undatedCount = $derived(
 		range ? 0 : filtered.filter((item) => item.recordedAt == null).length
 	);
-	/** Why counted activities lack load; unanalyzed ones are reported as pending instead. */
-	const gaps = $derived.by(() => {
-		const count = { 'no-threshold': 0, 'no-samples': 0, 'no-match': 0 };
-		for (const item of periodItems)
-			if (item.loadGap && !item.simulated && item.recordedAt != null) count[item.loadGap]++;
-		return count;
-	});
 	const listItems = $derived(filterActivities(filtered, filters, localDay));
 	const listFilterCount = $derived(activeFilterCount(filters));
 	const customized = $derived((sport !== 'all' ? 1 : 0) + listFilterCount);
@@ -228,7 +221,6 @@
 
 <div class="activities-page" bind:this={root}>
 	<h1>Activities</h1>
-	<p class="local">Saved on this device only. Calendar days follow this device's clock.</p>
 
 	<div class="toolbar">
 		<div class="views" role="group" aria-label="Activities view">
@@ -293,6 +285,16 @@
 			{#if view === 'list'}
 				<fieldset>
 					<legend>List filters</legend>
+					<label>
+						Search
+						<input
+							type="search"
+							placeholder="Title or sport"
+							autocomplete="off"
+							value={filters.search}
+							oninput={(event) => (filters = { ...filters, search: event.currentTarget.value })}
+						/>
+					</label>
 					<div class="pair">
 						<label>
 							From
@@ -385,20 +387,8 @@
 			</div>
 		{/if}
 
-		{#if totals.tssMissing || totals.minutesMissing || simulatedCount || undatedCount || pending}
+		{#if totals.minutesMissing || simulatedCount || undatedCount || pending}
 			<p class="note">
-				{#if totals.tssMissing}{totals.tssMissing} without load.{/if}
-				{#if gaps['no-threshold']}
-					{gaps['no-threshold']} with no FTP or threshold on their date. FTP is estimated from your rides'
-					best 20-minute power once analysis finishes; for anything earlier,
-					<a href={resolve('/athlete')}>add an earlier threshold on Athlete</a>.
-				{/if}
-				{#if gaps['no-samples']}
-					{gaps['no-samples']} with no recorded samples, such as a GPS-only file.
-				{/if}
-				{#if gaps['no-match']}
-					{gaps['no-match']} without the measurement their threshold needs, such as power for FTP.
-				{/if}
 				{#if totals.minutesMissing}{totals.minutesMissing} without time.{/if}
 				{#if simulatedCount}{simulatedCount} simulated, not counted.{/if}
 				{#if undatedCount}{undatedCount} undated, listed but not on a day.{/if}
@@ -413,16 +403,6 @@
 				<h2 id="activities-list-heading" class="visually-hidden">
 					{sport === 'all' ? 'All activities' : `${sportLabel} activities`}
 				</h2>
-				<label class="search">
-					<span class="visually-hidden">Search activities by title or sport</span>
-					<input
-						type="search"
-						placeholder="Search by title or sport"
-						autocomplete="off"
-						value={filters.search}
-						oninput={(event) => (filters = { ...filters, search: event.currentTarget.value })}
-					/>
-				</label>
 				<p class="count" role="status">
 					<strong>{listItems.length}</strong>
 					{listItems.length === 1 ? 'activity' : 'activities'}{listFilterCount || sport !== 'all'
@@ -562,7 +542,6 @@
 		min-height: 48px;
 		min-width: 48px;
 	}
-	.local,
 	.note {
 		color: var(--color-muted);
 		margin-top: 0;
@@ -748,16 +727,6 @@
 		margin: 0;
 		color: var(--color-muted);
 		font-size: 0.9rem;
-	}
-	.search {
-		display: block;
-		margin-bottom: 0.5rem;
-	}
-	.search input {
-		font-size: 1rem;
-		padding: 0 0.9rem;
-		border: 1px solid var(--color-border-strong);
-		border-radius: 0.5rem;
 	}
 	.count {
 		margin: 0.5rem 0;
