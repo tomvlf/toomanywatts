@@ -113,8 +113,11 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
 	await page.getByRole('link', { name: 'View progress' }).click();
 	await expect(page.getByRole('heading', { name: /PMC/ })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
-	await expect(main.locator('canvas')).toHaveCount(2);
+	// Progress is the trend only: the stats strip and one chart, no copy of the activity's analysis.
+	await expect(main.getByRole('definition').first()).toHaveText(/\d+/);
+	await expect(page.getByRole('heading', { name: 'Pace curve' })).toHaveCount(0);
+	await expect(main.locator('canvas')).toHaveCount(1);
+	await expect(main.getByRole('link', { name: 'See every activity on Activities' })).toBeVisible();
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
 	await main.getByText(/Show the data as a table \(\d+ rows?\)/).click();
 	const pmc = main.getByRole('table', { name: /rTSS fitness/ });
@@ -130,7 +133,6 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	);
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-	await expect(main.getByRole('link', { name: 'View heatmap' })).toHaveCount(0);
 	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
 	// The heatmap opens on rides; this track is a run.

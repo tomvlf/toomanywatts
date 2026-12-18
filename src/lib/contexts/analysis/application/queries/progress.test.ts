@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository } from '../../domain/memory';
-import { readActivity, readForm, readProgress } from './progress';
+import { latestForm, readActivity, readForm, readProgress } from './progress';
 it('separates sport history and load methods without assuming missing days are rest', async () => {
 	const repo = new MemoryRecordingRepository([
 		{ id: 'a', tss: 100, recordedAt: 0 },
@@ -62,4 +62,16 @@ it('reads the latest form of the most recently measured load method, or null wit
 		}
 	});
 	expect(await readForm(repo)('ride')).toEqual({ ok: true, value: null });
+});
+
+it('takes the stats strip from the newest day across methods and skips empty series', () => {
+	const point = { ctl: 1, atl: 2, tsb: -1 };
+	expect(
+		latestForm('ride', [
+			{ method: 'powerTSS', days: [{ day: 1, ...point }] },
+			{ method: 'hrTSS', days: [] },
+			{ method: 'trimp', days: [{ day: 0, ctl: null, atl: null, tsb: null }] }
+		])
+	).toEqual({ sport: 'ride', method: 'powerTSS', day: '1970-01-02', ...point });
+	expect(latestForm('ride', [{ method: 'hrTSS', days: [] }])).toBeNull();
 });
