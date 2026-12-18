@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { application, bus, outdoor } from '$lib/composition';
 	import type { ClimbSummaryDto } from '../application/dto';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
@@ -122,17 +121,8 @@
 
 <div class="climbs-page">
 <h1>Climbs</h1>
-<p>Detected locally from saved rides. Data stays on this device.</p>
-<nav aria-label="Climb views">
-	<a href={resolve('/named-climbs')}>Named climbs</a>
-</nav>
-<div class="toolbar">
-	<button type="button" class="customize" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
-		Customize{active ? ` (${active})` : ''}
-	</button>
-</div>
 
-{#if active}
+{#snippet chipList()}
 	<ul class="chips" aria-label="Active climb filters">
 		{#if filters.search}
 			<li><button type="button" onclick={() => (filters.search = '')}>Name: {filters.search} ×</button></li>
@@ -166,7 +156,7 @@
 			</li>
 		{/if}
 	</ul>
-{/if}
+{/snippet}
 
 <dialog class="drawer" aria-labelledby="climb-drawer-heading" closedby="any" bind:this={drawer}>
 	<form method="dialog" class="filters">
@@ -225,24 +215,30 @@
 	{#if tracks.length === 0}
 		<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>
 	{:else}
-		<dl class="training-stats" aria-label="Detected climbs overview">
-			<div>
-				<dt>Climbs</dt>
-				<dd>{climbs.length}</dd>
-			</div>
-			<div>
-				<dt>Total gain</dt>
-				<dd>{metres(stats.gain)}</dd>
-			</div>
-			<div>
-				<dt>Longest</dt>
-				<dd>{stats.longest === null ? '--' : km(stats.longest)}</dd>
-			</div>
-			<div>
-				<dt>Hardest category</dt>
-				<dd>{stats.hardest ?? '--'}</dd>
-			</div>
-		</dl>
+		<div class="overview">
+			<dl class="training-stats" aria-label="Detected climbs overview">
+				<div>
+					<dt>Climbs</dt>
+					<dd>{climbs.length}</dd>
+				</div>
+				<div>
+					<dt>Total gain</dt>
+					<dd>{metres(stats.gain)}</dd>
+				</div>
+				<div>
+					<dt>Longest</dt>
+					<dd>{stats.longest === null ? '--' : km(stats.longest)}</dd>
+				</div>
+				<div>
+					<dt>Hardest category</dt>
+					<dd>{stats.hardest ?? '--'}</dd>
+				</div>
+			</dl>
+			<button type="button" class="customize" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
+				Customize{active ? ` (${active})` : ''}
+			</button>
+		</div>
+		{#if active}{@render chipList()}{/if}
 
 		<section class="climb-map" aria-labelledby="climb-map-heading">
 			<h2 id="climb-map-heading">Where the climbs are</h2>
@@ -272,13 +268,20 @@
 </div>
 
 <style>
-	.toolbar {
+	/* Totals and Customize share one ruled row; the button wraps under the totals on narrow screens. */
+	.overview {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
+		gap: 0.75rem 1rem;
 		align-items: center;
-		justify-content: end;
-		margin: 1rem 0;
+		justify-content: space-between;
+		border-block: 1px solid var(--color-rule);
+		padding: 0.75rem 0;
+	}
+	.overview .training-stats {
+		border: 0;
+		padding: 0;
+		margin: 0;
 	}
 	button {
 		min-height: 48px;
@@ -288,7 +291,7 @@
 		flex-wrap: wrap;
 		gap: 0.5rem;
 		list-style: none;
-		margin: 0 0 1rem;
+		margin: 0.75rem 0 0;
 		padding: 0;
 	}
 	.chips button {
