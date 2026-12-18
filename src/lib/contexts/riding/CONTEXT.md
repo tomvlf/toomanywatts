@@ -55,6 +55,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   weight. `powerAt(speedKmh, grade, massKg)` (`domain/road-physics.ts`) gives the pedal power for
   a steady speed from the shared road model (`shared-kernel/road-model.ts`, the same model the
   simulator solves for speed); a missing speed or mass gives null.
+- Virtual gears (`domain/gearing.ts`): TMW's own table of 24 ratios, geometric from 0.75 to 4.8,
+  starting in gear 12/24. `shift` stops at the ends and says so; `setGear` refuses an index
+  outside the table; `wheelSpeed(cadence, gear)` uses a 2.1 m wheel and gives null without cadence.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
