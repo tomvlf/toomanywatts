@@ -67,8 +67,8 @@ is refused; flat ground is never assumed.
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
 - Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
-- UI: track detail with totals (routes have no pages yet; their use cases stay for a later
-  navigation feature), and the
+- UI: track detail with totals; `GpxRouteImport` on the player start form stores a chosen GPX
+  file as a route for indoor course rides (routes have no pages of their own yet), and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit
   holds/resumes GPS without persisting a paused row and saves the track atomically with its
   recording through the persistence rules.

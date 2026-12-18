@@ -35,6 +35,7 @@
 	import TargetCard from '$lib/contexts/riding/ui/TargetCard.svelte';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
+	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
 	import {
 		chooseCountdownBeep,
 		chooseKeepScreenOn,
@@ -48,7 +49,14 @@
 		type WorkoutController,
 		type WorkoutSnapshot
 	} from '$lib/contexts/riding/application/use-cases/RunWorkout';
-	import { application, selectedSport } from '$lib/composition';
+	import { application, outdoor, selectedSport } from '$lib/composition';
+
+	/** Store a chosen GPX file as a route for indoor course rides; it never leaves the device. */
+	async function importRoute(xml: string) {
+		const app = await outdoor();
+		const imported = await app.importRoute({ id: crypto.randomUUID(), source: { xml } });
+		return imported.ok ? ok({ id: imported.value.id, name: imported.value.name }) : imported;
+	}
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
@@ -628,6 +636,9 @@
 						<label>Threshold heart rate (bpm)<input type="number" min="1" bind:value={hr} /></label>
 					</div>
 				</details>
+				{#if !workoutId && !link && mode === 'indoor' && descriptor.indoorControl.includes('slope')}
+					<GpxRouteImport {importRoute} />
+				{/if}
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
 						<input
