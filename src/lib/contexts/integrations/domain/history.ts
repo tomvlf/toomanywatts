@@ -14,6 +14,7 @@ export const RECHECK_DAYS = 7;
 const DAY_MS = 86_400_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Whether a string is a real calendar day as `YYYY-MM-DD`. */
 export const isDay = (value: string): value is Day =>
 	DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
@@ -80,6 +81,7 @@ const KINDS: Readonly<Record<string, ActivityKind>> = {
 export const remoteKind = (type: string | null): ActivityKind | undefined =>
 	type ? KINDS[type] : undefined;
 
+/** Whether to download one listed activity, or why not. */
 export type ImportDecision =
 	Readonly<{ kind: 'download' }> | Readonly<{ kind: 'skip'; reason: string }>;
 

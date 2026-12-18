@@ -24,6 +24,7 @@ import { readPlannedWorkouts } from './application/queries/planned';
 
 export { register } from './infrastructure/module';
 
+/** What the Intervals.icu integration needs from composition. */
 export type IntegrationsDeps = Readonly<{
 	gateway: IntervalsGateway;
 	store: ConnectionStore;
@@ -55,4 +56,5 @@ export function integrations(deps: IntegrationsDeps) {
 	};
 }
 
+/** The Intervals.icu operations composition exposes to the UI. */
 export type IntegrationsApp = ReturnType<typeof integrations>;
