@@ -19,7 +19,9 @@
 		kilojoules,
 		kilometres,
 		NO_TOTALS,
+		powerZone,
 		powerZoneLabel,
+		zoneBarPosition,
 		speedLabel,
 		stepKey,
 		stepSize,
@@ -30,6 +32,7 @@
 	import type { Cockpit, InterruptedRide, LiveReading } from '$lib/activity';
 	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
 	import LivePower from '$lib/contexts/riding/ui/LivePower.svelte';
+	import TargetCard from '$lib/contexts/riding/ui/TargetCard.svelte';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import {
@@ -127,6 +130,8 @@
 		gpsHeld = $state(false),
 		error = $state(''),
 		status = $state('');
+	/** A running workout takes over the live card, its steps and the control dock. */
+	let workoutShown = $derived(!!workout && !!snapshot && !stopped);
 	// Discarding drops unsaved data, so it takes a second, deliberate tap.
 	let confirmDiscard = $state(false);
 	/** Where the rider tried to go mid-ride; confirming the discard continues there. */
@@ -662,7 +667,7 @@
 		<section class="ride" aria-label="Live ride">
 			<div class="ride-top">
 				<!-- Announce state changes only; the clock below is not a live region. -->
-				<p role="status">
+				<p class="state" role="status">
 					{stopped ? 'Stopped' : gpsHeld ? 'GPS paused' : live.paused ? 'Auto-paused' : 'Recording'}
 				</p>
 				{#if simulate}<p class="tag">Simulated readings</p>{/if}
@@ -695,7 +700,78 @@
 				</div>
 			{/if}
 			{#if workoutNotice}<p class="hint">{workoutNotice}</p>{/if}
-			{#if workout && snapshot && !stopped}
+
+			<!-- A figure as its number with a smaller unit; the text still reads "90 rpm". -->
+			{#snippet figure(text: string)}
+				{@const space = text.indexOf(' ')}
+				{#if space < 0}{text}{:else}{text.slice(0, space)}<span class="unit"
+						>{text.slice(space)}</span
+					>{/if}
+			{/snippet}
+			{#snippet stats()}
+				<dl class="ride-stats">
+					<div>
+						<dt>Cadence</dt>
+						<dd>{@render figure(reading(live.sample?.cadence ?? null, pace ? 'spm' : 'rpm'))}</dd>
+					</div>
+					<div>
+						<dt>Heart rate</dt>
+						<dd>{@render figure(reading(live.sample?.hr ?? null, 'bpm'))}</dd>
+					</div>
+					<div>
+						<dt>Elapsed</dt>
+						<dd>{elapsed(live.seconds)}</dd>
+					</div>
+					<div>
+						<dt>Distance</dt>
+						<dd>{@render figure(kilometres(totals.distanceM))}</dd>
+					</div>
+					<div>
+						<dt>Speed</dt>
+						<dd>{@render figure(speedLabel(live.sample?.speedMps))}</dd>
+					</div>
+					{#if !pace}
+						<div>
+							<dt>Energy</dt>
+							<dd>{@render figure(kilojoules(totals.energyJ))}</dd>
+						</div>
+					{/if}
+					{#if mode === 'outdoor'}
+						<div>
+							<dt>GPS</dt>
+							<dd>{@render figure(`${live.fixes} fixes`)}</dd>
+						</div>
+					{/if}
+				</dl>
+			{/snippet}
+			<!-- The manual target between − and +: one tap or key sends one step. -->
+			{#snippet manualTarget(control: IndoorControl)}
+				{@const size = `${stepSize(control)} ${units[control]}`}
+				<TargetCard
+					label={`Target · ${units[control]}`}
+					value={target === undefined ? '--' : String(target)}
+					less={{
+						label: `−${size}`,
+						keys: '-',
+						disabled: busy || target === undefined,
+						onclick: () => step(-1)
+					}}
+					more={{
+						label: `+${size}`,
+						keys: '+',
+						disabled: busy || target === undefined,
+						onclick: () => step(1)
+					}}
+				>
+					<p class="hint">
+						{target === undefined
+							? 'Apply a first value, then step it here.'
+							: `${size} per tap or − + key`}
+					</p>
+				</TargetCard>
+			{/snippet}
+
+			{#if workoutShown && workout && snapshot}
 				<WorkoutPanel
 					controller={workout}
 					{snapshot}
@@ -704,126 +780,91 @@
 					speedMps={live.sample?.speedMps ?? null}
 					ftp={ftpUsed}
 					unit={descriptor.unit === 'pace' ? 'pace' : 'watts'}
+					name={workoutName}
 					{audio}
+					{stats}
 					onerg={(on) => {
 						if (on) status = '';
 						else manualResistance();
 					}}
 				>
 					{#snippet finish()}
-						<button class="finish" disabled={busy || !live.seconds} onclick={save}>
+						<button class="finish quiet" disabled={busy || !live.seconds} onclick={save}>
 							Finish and save
 						</button>
 					{/snippet}
 				</WorkoutPanel>
 			{:else}
+				{@const power = live.sample?.power ?? null}
+				{@const zone = pace ? null : powerZone(power, ftpUsed)}
 				<LivePower
 					label={pace ? 'Pace' : 'Power'}
+					unit={pace ? 'min/km' : 'W'}
 					value={pace
-						? formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null)
-						: reading(live.sample?.power ?? null, 'W')}
+						? formatPace(live.sample?.speedMps ? 1000 / live.sample.speedMps : null).replace(
+								/ min\/km$/,
+								''
+							)
+						: power === null
+							? '--'
+							: String(power)}
 					waiting={stopped
 						? null
 						: pace
 							? live.sample?.speedMps == null
 								? 'Waiting for speed'
 								: null
-							: live.sample?.power == null
+							: power === null
 								? 'Waiting for power'
 								: null}
-					zone={pace ? null : powerZoneLabel(live.sample?.power, ftpUsed)}
-				/>
+					zone={zone === null ? null : { number: zone, label: powerZoneLabel(power, ftpUsed)! }}
+					zoneAt={pace ? null : zoneBarPosition(power, ftpUsed)}
+					bar={!pace && ftpUsed !== null}
+				>
+					{#snippet target()}
+						{#if mode === 'indoor' && command && !stopped && manual}{@render manualTarget(
+								command
+							)}{/if}
+					{/snippet}
+					{@render stats()}
+				</LivePower>
 			{/if}
-			<dl class="ride-stats">
-				<div>
-					<dt>Elapsed</dt>
-					<dd>{elapsed(live.seconds)}</dd>
-				</div>
-				<div>
-					<dt>Distance</dt>
-					<dd>{kilometres(totals.distanceM)}</dd>
-				</div>
-				<div>
-					<dt>Speed</dt>
-					<dd>{speedLabel(live.sample?.speedMps)}</dd>
-				</div>
-				{#if !pace}
-					<div>
-						<dt>Energy</dt>
-						<dd>{kilojoules(totals.energyJ)}</dd>
-					</div>
-				{/if}
-				<div>
-					<dt>Cadence</dt>
-					<dd>{reading(live.sample?.cadence ?? null, pace ? 'spm' : 'rpm')}</dd>
-				</div>
-				<div>
-					<dt>Heart rate</dt>
-					<dd>{reading(live.sample?.hr ?? null, 'bpm')}</dd>
-				</div>
-				{#if mode === 'outdoor'}
-					<div>
-						<dt>GPS</dt>
-						<dd>{live.fixes} fixes</dd>
-					</div>
-				{/if}
-			</dl>
 			{#if mode === 'outdoor' && !stopped}
-				<div class="training-fields">
-					<button class="secondary" disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
-					<button class="secondary" disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
+				<div class="panel">
+					<div class="training-fields">
+						<button class="secondary" disabled={busy || gpsHeld} onclick={hold}>Pause GPS</button>
+						<button class="secondary" disabled={busy || !gpsHeld} onclick={resume}>Resume GPS</button>
+					</div>
+					<MapPane path={mapPath} {position} {tiles} label="Live map of the recording" />
 				</div>
-				<MapPane path={mapPath} {position} {tiles} label="Live map of the recording" />
 			{/if}
 			{#if mode === 'indoor' && descriptor.indoorControl.length && !stopped && manual}
-				<div class="training-fields">
-					<label>
-						Control
-						<select bind:value={command} onchange={() => (target = undefined)}>
-							<option value={undefined}>Select control</option>
-							{#each descriptor.indoorControl as key (key)}<option value={key}>
-									{labels[key]}
-								</option>{/each}
-						</select>
-					</label>
-					<label>Target<input type="number" step="any" bind:value={target} /></label>
-					<button
-						class="secondary"
-						disabled={busy || !command || target === undefined}
-						onclick={apply}
-					>
-						Apply target
-					</button>
-				</div>
-				{#if command}
-					{@const size = `${stepSize(command)} ${units[command]}`}
-					<div class="stepper" role="group" aria-label="Adjust while riding">
+				<div class="panel">
+					<div class="training-fields">
+						<label>
+							Control
+							<select bind:value={command} onchange={() => (target = undefined)}>
+								<option value={undefined}>Select control</option>
+								{#each descriptor.indoorControl as key (key)}<option value={key}>
+										{labels[key]}
+									</option>{/each}
+							</select>
+						</label>
+						<label>Target<input type="number" step="any" bind:value={target} /></label>
 						<button
 							class="secondary"
-							aria-keyshortcuts="-"
-							disabled={busy || target === undefined}
-							onclick={() => step(-1)}
+							disabled={busy || !command || target === undefined}
+							onclick={apply}
 						>
-							−{size}
-						</button>
-						<button
-							class="secondary"
-							aria-keyshortcuts="+"
-							disabled={busy || target === undefined}
-							onclick={() => step(1)}
-						>
-							+{size}
+							Apply target
 						</button>
 					</div>
-					<p class="hint">
-						{target === undefined
-							? 'Apply a first value, then step it here.'
-							: `Each tap, or the − and + keys, sends a ${size} change.`}
-					</p>
-				{/if}
-				{#if status}<p role="status">{status}</p>{/if}
+					<!-- Without a workout the stepper sits in the live card; with one, here. -->
+					{#if command && workoutShown}{@render manualTarget(command)}{/if}
+					{#if status}<p role="status">{status}</p>{/if}
+				</div>
 			{/if}
-			<div class="ride-actions">
+			<div class="ride-actions" class:dock={!workoutShown}>
 				{#if confirmDiscard}
 					<div class="confirm" role="group" aria-label="Confirm discard">
 						<p>
@@ -839,8 +880,8 @@
 						</button>
 					</div>
 				{:else}
-					<!-- With a workout running, Finish sits in its control bar. -->
-					{#if !(workout && snapshot && !stopped)}
+					<!-- With a workout running, Finish sits in its control dock. -->
+					{#if !workoutShown}
 						<button
 							class="finish"
 							disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
@@ -893,11 +934,14 @@
 	}
 	/* Workout-time screen (DESIGN.md rule 4): the chosen scheme's colours, AA in every scheme. */
 	.ride {
-		background: var(--color-surface);
+		/* Condensed figures where the phone has them (Roboto Condensed on Android); no download. */
+		--cockpit-figures:
+			'Barlow Condensed', 'Roboto Condensed', sans-serif-condensed, 'Arial Narrow', system-ui,
+			sans-serif;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
 		color: var(--color-text);
-		border: 1px solid var(--color-control-border);
-		border-radius: 0.75rem;
-		padding: clamp(0.75rem, 3vw, 1.5rem);
 		margin-block: 0.5rem 1rem;
 	}
 	.ride button,
@@ -908,6 +952,7 @@
 		font-size: 1.125rem;
 	}
 	.ride button {
+		border-radius: 999px;
 		background: var(--action);
 		color: var(--color-on-action);
 	}
@@ -916,12 +961,12 @@
 		cursor: not-allowed;
 	}
 	.ride .secondary {
-		background: transparent;
-		color: var(--action);
-		border-color: var(--action);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		border-color: var(--color-control-border);
 	}
 	.ride .danger {
-		background: transparent;
+		background: var(--color-surface);
 		color: var(--color-danger);
 		border-color: var(--color-danger);
 	}
@@ -931,72 +976,115 @@
 		color: var(--color-text);
 		border-color: var(--color-control-border);
 	}
+	.ride p {
+		margin: 0;
+	}
 	.ride-top {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 1rem;
-		margin-bottom: 0.5rem;
 	}
-	.ride-top p {
-		margin: 0;
-	}
-	.ride-top [role='status'] {
-		font-size: 1.25rem;
+	.ride-top .state {
+		font-size: 1.15rem;
 		font-weight: 750;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 	.top-actions {
 		display: flex;
 		gap: 0.5rem;
 		margin-left: auto;
 	}
-	.devices {
-		margin-bottom: 0.75rem;
-		padding: 0.75rem 0;
-		border-block: 1px solid var(--color-control-border);
+	.top-actions button {
+		padding-inline: 1.1rem;
+	}
+	.devices,
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: clamp(1rem, 4vw, 1.5rem);
+		border: 1px solid var(--color-border);
+		border-radius: 1.75rem;
+		background: var(--color-surface);
 	}
 	.tag,
 	.hint,
-	.ride dt {
+	.ride dt,
+	.unit {
 		color: var(--color-muted);
 	}
+	/* Ride figures: three columns split by rules, the number large and its unit beside it. */
 	.ride-stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-		gap: 0.75rem 1.25rem;
-		margin: 0.75rem 0;
-		padding: 0.75rem 0;
-		border-block: 1px solid var(--color-control-border);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1rem 0;
+		margin: 0;
+		padding-top: 1rem;
+		border-top: 1px solid var(--color-border);
 		font-variant-numeric: tabular-nums;
+	}
+	.ride-stats div {
+		min-width: 0;
+		padding-inline: 0.75rem;
+		border-left: 1px solid var(--color-border);
+	}
+	.ride-stats div:nth-child(3n + 1) {
+		padding-left: 0;
+		border-left: 0;
+	}
+	.ride-stats dt {
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
 	}
 	.ride-stats dd {
 		margin: 0;
-		font-size: clamp(1.35rem, 4.5vw, 1.75rem);
-		font-weight: 750;
-		line-height: 1.2;
-		white-space: nowrap;
+		font-family: var(--cockpit-figures);
+		font-size: clamp(1.75rem, 8vw, 2.5rem);
+		font-style: italic;
+		font-weight: 800;
+		line-height: 1.15;
+		overflow-wrap: anywhere;
 	}
-	.stepper,
+	.ride-stats .unit {
+		font-family: system-ui, sans-serif;
+		font-size: 1rem;
+		font-style: normal;
+		font-weight: 500;
+	}
 	.ride-actions,
 	.confirm {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.75rem;
-		margin-top: 1rem;
 	}
-	.stepper button {
+	/* Without a workout, Finish and Discard sit in the same dock the workout uses. */
+	.ride-actions.dock {
+		padding: 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 2rem;
+		background: var(--color-surface);
+	}
+	.ride-actions > button {
 		flex: 1 1 8rem;
-		font-size: 1.35rem;
 	}
 	.ride .finish {
-		flex: 1 1 100%;
-		min-height: 3.75rem;
+		flex: 3 1 12rem;
+		min-height: 4.5rem;
 		font-size: 1.3rem;
 		font-weight: 750;
 	}
+	/* In the workout dock Pause is the bold action; Finish stays a step quieter. */
+	.ride .finish.quiet {
+		min-height: 4.5rem;
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		border: 1px solid var(--color-control-border);
+	}
 	.confirm p {
 		flex: 1 1 100%;
-		margin: 0;
 		font-weight: 700;
 	}
 	.visually-hidden {

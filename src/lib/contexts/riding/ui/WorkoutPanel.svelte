@@ -9,7 +9,14 @@
 		WorkoutController,
 		WorkoutSnapshot
 	} from '../application/use-cases/RunWorkout';
-	import { elapsed, paceGap, powerGap, powerZoneLabel } from './cockpit';
+	import {
+		elapsed,
+		paceGap,
+		powerGap,
+		powerZone,
+		powerZoneLabel,
+		zoneBarPosition
+	} from './cockpit';
 	import {
 		countdownCue,
 		profileBars,
@@ -22,6 +29,7 @@
 		type WorkoutAction
 	} from './workout';
 	import LivePower from './LivePower.svelte';
+	import TargetCard from './TargetCard.svelte';
 
 	let {
 		controller,
@@ -33,6 +41,8 @@
 		onerg,
 		speedMps = null,
 		ftp = null,
+		name = '',
+		stats,
 		finish
 	}: {
 		controller: WorkoutController;
@@ -49,29 +59,40 @@
 		speedMps?: number | null;
 		/** The FTP the session started with, for the zone pill; null shows no zone. */
 		ftp?: number | null;
+		/** The workout's name, heading its card; blank shows "Workout". */
+		name?: string;
+		/** The page's ride figures, at the bottom of the hero card. */
+		stats?: Snippet;
 		/** The page's Finish button, placed last in the fixed control bar. */
 		finish?: Snippet;
 	} = $props();
 
-
 	let view = $derived(snapshot.view);
-	let live = $derived(
-		unit === 'watts'
-			? {
-					label: 'Power',
-					value: reading(power, 'W'),
-					waiting: power === null ? 'Waiting for power' : null,
-					gap: powerGap(power, view.target.watts),
-					zone: powerZoneLabel(power, ftp)
-				}
-			: {
-					label: 'Pace',
-					value: formatPace(speedMps ? 1000 / speedMps : null),
-					waiting: speedMps == null ? 'Waiting for speed' : null,
-					gap: paceGap(speedMps, view.target.pace),
-					zone: null
-				}
-	);
+	let live = $derived.by(() => {
+		if (unit === 'pace')
+			return {
+				label: 'Pace',
+				unit: 'min/km',
+				value: formatPace(speedMps ? 1000 / speedMps : null).replace(/ min\/km$/, ''),
+				waiting: speedMps == null ? 'Waiting for speed' : null,
+				gap: paceGap(speedMps, view.target.pace),
+				zone: null,
+				zoneAt: null,
+				bar: false
+			};
+		const zone = powerZone(power, ftp);
+		return {
+			label: 'Power',
+			unit: 'W',
+			value: power === null ? '--' : String(power),
+			waiting: power === null ? 'Waiting for power' : null,
+			gap: powerGap(power, view.target.watts),
+			zone: zone === null ? null : { number: zone, label: powerZoneLabel(power, ftp)! },
+			zoneAt: zoneBarPosition(power, ftp),
+			// Zones need an FTP; without one the bar stays away rather than showing a guess.
+			bar: ftp !== null
+		};
+	});
 	/** "250 W · 100% FTP": the watt target and, when both are known, its share of FTP. */
 	let targetDetail = $derived(
 		unit === 'watts' && view.target.watts !== null && view.target.percent !== null
@@ -231,109 +252,117 @@
 <svelte:window {onkeydown} />
 
 <section class="workout" aria-label="Workout">
-	<div class="head">
-		<p>Step {view.index + 1} of {view.count} · {phaseLabel[view.phase]}</p>
-		<p>{elapsed(Math.max(0, view.total - view.elapsed))} left of {elapsed(view.total)}</p>
-	</div>
-	<!-- Announce state changes only; the countdown below is not a live region. -->
-	<p class="state" role="status">{notice}</p>
+	<LivePower {...live}>
+		{#snippet target()}
+			{#if !view.done && unit === 'watts'}
+				<TargetCard
+					label="Target"
+					value={targetLabel(view.target, unit)}
+					less={{
+						label: 'Easier',
+						keys: 'ArrowDown',
+						disabled: view.bias <= 75,
+						onclick: () => act('easier')
+					}}
+					more={{
+						label: 'Harder',
+						keys: 'ArrowUp',
+						disabled: view.bias >= 125,
+						onclick: () => act('harder')
+					}}
+				>
+					{#if targetDetail}<p class="detail">{targetDetail}</p>{/if}
+					<p class="detail">Intensity {view.bias}%</p>
+				</TargetCard>
+			{:else}
+				<TargetCard label="Target" value={targetLabel(view.target, unit)} />
+			{/if}
+		{/snippet}
+		{@render stats?.()}
+	</LivePower>
 
-	<div class="now">
-		<dl>
+	<div class="card">
+		<div class="head">
+			<h2>{name || 'Workout'}</h2>
+			<p class="clock">{elapsed(view.elapsed)} / {elapsed(view.total)}</p>
+		</div>
+		<!-- Announce state changes only; the countdown below is not a live region. -->
+		<p class="state" role="status">{notice}</p>
+
+		<div class="now">
 			<div>
-				<dt>Step left</dt>
-				<dd class="countdown" class:soon={!view.done && view.remaining <= 3}>
+				<p class="step">Step {view.index + 1} of {view.count} · {phaseLabel[view.phase]}</p>
+				<p class="detail">
+					{#if view.cadence !== null}Cadence {reading(view.cadence, 'rpm')} ·
+					{/if}{#if unit === 'watts'}Step average {stepAverage}{/if}
+				</p>
+			</div>
+			<div class="left">
+				<p class="detail">Step left</p>
+				<p class="countdown" class:soon={!view.done && view.remaining <= 3}>
 					{elapsed(view.remaining)}
-				</dd>
+				</p>
 			</div>
-			<div>
-				<dt>Target</dt>
-				<dd class="target">{targetLabel(view.target, unit)}</dd>
-				{#if targetDetail}<dd class="detail">{targetDetail}</dd>{/if}
-				{#if view.cadence !== null}<dd class="detail">{reading(view.cadence, 'rpm')}</dd>{/if}
-				{#if unit === 'watts'}<dd class="detail">Step average {stepAverage}</dd>{/if}
-			</div>
-		</dl>
-		<LivePower {...live} />
-	</div>
+		</div>
 
-	<p class="next">
-		{#if view.next}
-			Next: {stepLength(view.next.seconds)} at {targetLabel(view.next.target, unit)}{view.next
-				.cadence !== null
-				? `, ${view.next.cadence} rpm`
-				: ''}
-		{:else if !view.done}
-			Last step
+		<div
+			class="profile"
+			role="img"
+			aria-label={`Workout profile: step ${view.index + 1} of ${view.count}, ${elapsed(view.elapsed)} of ${elapsed(view.total)} done.`}
+		>
+			<canvas bind:this={canvas} aria-hidden="true"></canvas>
+			<div class="axis" aria-hidden="true">
+				{#each ticks as tick (tick.at)}<span style:left="{tick.at * 100}%">{tick.label}</span>{/each}
+			</div>
+		</div>
+
+		<p class="next">
+			{#if view.next}
+				Next: {stepLength(view.next.seconds)} at {targetLabel(view.next.target, unit)}{view.next
+					.cadence !== null
+					? `, ${view.next.cadence} rpm`
+					: ''}
+			{:else if !view.done}
+				Last step
+			{/if}
+		</p>
+		{#if !view.done && unit === 'watts'}
+			<p class="hint center">− and + change the intensity of every step.</p>
 		{/if}
-	</p>
 
-	<div
-		class="profile"
-		role="img"
-		aria-label={`Workout profile: step ${view.index + 1} of ${view.count}, ${elapsed(view.elapsed)} of ${elapsed(view.total)} done.`}
-	>
-		<canvas bind:this={canvas} aria-hidden="true"></canvas>
-		<span class="now-label" aria-hidden="true" style:left="{at * 100}%"
-			style:transform="translateX(-{Math.round(at * 100)}%)">Now</span>
-		<div class="axis" aria-hidden="true">
-			{#each ticks as tick (tick.at)}<span style:left="{tick.at * 100}%">{tick.label}</span>{/each}
-		</div>
+		{#if unit === 'watts' && view.erg && !snapshot.bailout.sensed}
+			<p class="hint">No cadence reading yet, so the low-cadence bailout is off.</p>
+		{/if}
+		{#if trainer}<p class="hint">{trainer}</p>{/if}
+		{#if message}<p role="alert">{message}</p>{/if}
+
+		{#if !view.done}
+			<div class="steps" role="group" aria-label="Step controls">
+				<button class="soft" aria-keyshortcuts="ArrowLeft" onclick={() => act('back')}>Back</button>
+				<button class="soft" aria-keyshortcuts="ArrowRight" onclick={() => act('skip')}>Skip</button>
+				<button class="soft" aria-keyshortcuts="+" onclick={() => act('extend')}>+1 min</button>
+				{#if unit === 'watts'}
+					<button
+						class="soft"
+						aria-keyshortcuts="E"
+						aria-pressed={view.erg}
+						onclick={() => act('erg')}
+					>
+						ERG {view.erg ? 'on' : 'off'}
+					</button>
+				{/if}
+			</div>
+		{/if}
+		<p class="hint keys">
+			Keys: Space pause, ← back, → skip, + extend{unit === 'watts' ? ', ↑ ↓ intensity, E ERG' : ''}.
+		</p>
 	</div>
 
-	{#if !view.done && unit === 'watts'}
-		<div class="controls intensity" role="group" aria-label="Intensity">
-			<button
-				class="secondary"
-				aria-keyshortcuts="ArrowDown"
-				disabled={view.bias <= 75}
-				onclick={() => act('easier')}
-			>
-				Easier
-			</button>
-			<p class="bias">Intensity {view.bias}%</p>
-			<button
-				class="secondary"
-				aria-keyshortcuts="ArrowUp"
-				disabled={view.bias >= 125}
-				onclick={() => act('harder')}
-			>
-				Harder
-			</button>
-			<button
-				class="secondary"
-				aria-keyshortcuts="E"
-				aria-pressed={view.erg}
-				onclick={() => act('erg')}
-			>
-				ERG {view.erg ? 'on' : 'off'}
-			</button>
-		</div>
-	{/if}
-
-	{#if unit === 'watts' && view.erg && !snapshot.bailout.sensed}
-		<p class="hint">No cadence reading yet, so the low-cadence bailout is off.</p>
-	{/if}
-	{#if trainer}<p class="hint">{trainer}</p>{/if}
-	{#if message}<p role="alert">{message}</p>{/if}
-	<p class="hint keys">
-		Keys: Space pause, ← back, → skip, + extend{unit === 'watts' ? ', ↑ ↓ intensity, E ERG' : ''}.
-	</p>
-
-	<!-- One fixed bar of 48 px controls; Finish stays the single bold action. -->
+	<!-- One fixed dock of large controls; Pause is the single bold action. -->
 	<div class="bar" role="group" aria-label="Workout controls">
 		{#if !view.done}
-			<button class="secondary" aria-keyshortcuts="ArrowLeft" onclick={() => act('back')}>
-				Back
-			</button>
-			<button class="secondary" aria-keyshortcuts="Space" onclick={() => act('pause')}>
+			<button class="pause" aria-keyshortcuts="Space" onclick={() => act('pause')}>
 				{view.paused ? 'Resume' : 'Pause'}
-			</button>
-			<button class="secondary" aria-keyshortcuts="ArrowRight" onclick={() => act('skip')}>
-				Skip
-			</button>
-			<button class="secondary" aria-keyshortcuts="+" onclick={() => act('extend')}>
-				+1 min
 			</button>
 		{/if}
 		{@render finish?.()}
@@ -342,66 +371,84 @@
 
 <style>
 	.workout {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
 		margin-block: 0 1rem;
-		padding-block: 0.25rem 0;
+	}
+	.workout p,
+	.workout h2 {
+		margin: 0;
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding: clamp(1rem, 4vw, 1.5rem);
+		border: 1px solid var(--color-border);
+		border-radius: 1.75rem;
+		background: var(--color-surface);
 	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: baseline;
 		justify-content: space-between;
 		gap: 0.25rem 0.75rem;
-		font-size: 1.15rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
 	}
-	.head p,
-	.now dd,
-	.bias {
-		margin: 0;
+	h2 {
+		font-size: 1.35rem;
+		font-weight: 750;
+	}
+	.clock {
+		font-size: 1.15rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--color-muted);
 	}
 	.state {
 		min-height: 1.5em;
-		margin: 0.25rem 0;
 		font-weight: 700;
 	}
 	.now {
-		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		gap: 1rem 1.5rem;
-		align-items: start;
-		margin: 0.25rem 0 0.75rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
 	}
-	.now dl {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 1rem 1.5rem;
-		margin: 0;
+	.step,
+	.countdown {
+		font-family: var(--cockpit-figures);
+		font-style: italic;
+		font-weight: 800;
+		line-height: 1.05;
 		font-variant-numeric: tabular-nums;
 	}
-	.now dt,
-	.hint {
-		color: var(--color-muted);
+	.step {
+		font-size: clamp(1.6rem, 7vw, 2.25rem);
+		text-transform: uppercase;
 	}
-	.now .countdown,
-	.now .target {
-		font-size: clamp(2.5rem, 10vw, 4.5rem);
-		font-weight: 750;
-		line-height: 1.1;
-		letter-spacing: -0.03em;
+	.left {
+		text-align: right;
+		margin-left: auto;
+	}
+	.countdown {
+		font-size: clamp(3rem, 16vw, 5rem);
+		letter-spacing: -0.02em;
 	}
 	.countdown.soon {
 		color: var(--color-danger);
 	}
-	.detail {
-		font-weight: 650;
+	.detail,
+	.hint {
 		color: var(--color-muted);
 	}
-	.next {
-		font-size: 1.2rem;
-		font-weight: 700;
-		min-height: 1.5em;
-		margin: 0.25rem 0 0.5rem;
+	.detail {
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
+	}
+	.center {
+		text-align: center;
 	}
 	.profile {
 		position: relative;
@@ -411,12 +458,8 @@
 		display: block;
 		width: 100%;
 		height: 5rem;
-	}
-	.now-label {
-		position: absolute;
-		top: -1.3rem;
-		font-size: 0.85rem;
-		font-weight: 700;
+		border-radius: 1rem;
+		background: var(--color-surface-sunken);
 	}
 	.axis {
 		position: absolute;
@@ -431,65 +474,64 @@
 	.axis span {
 		position: absolute;
 	}
-	.profile {
-		margin-top: 1.5rem;
+	.next {
+		font-size: 1.2rem;
+		font-weight: 700;
+		min-height: 1.5em;
 	}
-	/* Ride buttons (DESIGN.md rule 4): at least 48 px. */
-	.controls,
-	.bar {
+	/* Ride buttons (DESIGN.md rule 4): at least 48 px, pills a gloved thumb can hit. */
+	.steps {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
 		gap: 0.75rem;
-		margin-top: 0.75rem;
+		margin-top: 0.25rem;
 	}
-	.controls button,
+	.soft,
 	.bar :global(button) {
-		min-height: 3rem;
+		min-height: 3.5rem;
+		border-radius: 999px;
 		font-size: 1.125rem;
+		font-weight: 700;
 	}
-	.controls button:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
+	.soft {
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		border: 1px solid var(--color-control-border);
 	}
-	/* The control bar stays at the bottom of the screen while the page scrolls. */
+	.soft[aria-pressed='true'] {
+		border-width: 2px;
+		border-color: var(--action);
+	}
+	/* The dock stays at the bottom of the screen while the page scrolls. */
 	.bar {
 		position: sticky;
 		bottom: 0;
 		z-index: 2;
-		grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
-		padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		gap: 0.75rem;
+		padding: 0.75rem;
+		margin-bottom: env(safe-area-inset-bottom);
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
 		background: var(--color-surface);
-		border-top: 1px solid var(--color-control-border);
 	}
-	.bias {
-		align-self: center;
-		text-align: center;
-		font-weight: 750;
-		font-variant-numeric: tabular-nums;
+	.bar > :global(:only-child) {
+		grid-column: 1 / -1;
+	}
+	.bar .pause {
+		min-height: 4.5rem;
+		font-family: var(--cockpit-figures);
+		font-size: 1.75rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 	.keys {
 		font-size: 1rem;
 	}
-	@media (max-width: 40rem) {
-		.now {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
+	/* Phones rarely have a keyboard; keep the screen to one view. */
 	@media (max-width: 30rem) {
-		.bar {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		/* Five controls on two columns: Finish takes the last row. */
-		.bar > :global(:last-child:nth-child(odd)) {
-			grid-column: 1 / -1;
-		}
-		.intensity {
-			grid-template-columns: 1fr auto 1fr;
-		}
-		.intensity [aria-pressed] {
-			grid-column: 1 / -1;
-		}
-		/* Phones rarely have a keyboard; keep the screen to one view. */
 		.keys {
 			display: none;
 		}

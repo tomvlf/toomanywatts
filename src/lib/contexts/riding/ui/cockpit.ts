@@ -164,6 +164,31 @@ export function zoneOfPercent(
 	return Math.min(above + 1, unit === 'watts' ? 7 : 6);
 }
 
+/** Zone 1-7 of live power against FTP; null without power or FTP. */
+export function powerZone(power: number | null | undefined, ftp: number | null): number | null {
+	if (power == null || ftp == null || !(ftp > 0)) return null;
+	return zoneOfPercent((power / ftp) * 100);
+}
+
+/** The top of the zone bar's last segment: Z7 has no ceiling, so the bar stops at 200% FTP. */
+const BAR_CEILING = 200;
+
+/**
+ * Where live power sits on the cockpit's zone bar of seven equal segments, Z1 to Z7, from 0 to
+ * 1: the zone picks the segment, the share of the zone's range the place within it. Null
+ * without power or FTP, so the bar shows no marker rather than a guessed one.
+ */
+export function zoneBarPosition(power: number | null | undefined, ftp: number | null): number | null {
+	if (power == null || !Number.isFinite(power) || power < 0) return null;
+	const zone = powerZone(power, ftp);
+	if (zone == null) return null;
+	const edges = [0, ...RIDE_FLOORS, BAR_CEILING];
+	const percent = (power / ftp!) * 100;
+	const floor = edges[zone - 1]!;
+	const within = Math.min(1, (percent - floor) / (edges[zone]! - floor));
+	return (zone - 1 + within) / 7;
+}
+
 /** "Z4 Threshold" for live power against FTP; null without power or FTP. */
 export function powerZoneLabel(
 	power: number | null | undefined,
