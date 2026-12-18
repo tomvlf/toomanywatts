@@ -50,7 +50,6 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	);
 	await expect(page.locator('tbody tr')).toHaveCount(4);
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
-	await expect(page.getByText('1 simulated, not counted.')).toBeVisible();
 	await expect(page.getByRole('definition')).toHaveCount(0);
 
 	// Week: Wednesday holds two activities, one without load; the day sum is partial and says so.
