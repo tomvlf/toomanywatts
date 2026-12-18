@@ -3,6 +3,8 @@ import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { Schema } from '../infrastructure/db';
 
 export const version = 23;
+/** Only an index on stored sessions; no existing row changes. */
+export const additive = true;
 
 /**
  * Index ride sessions by the workout they ran, so an activity page lists earlier rides of

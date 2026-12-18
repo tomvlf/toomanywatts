@@ -97,6 +97,11 @@ type Migration = {
 	 * and serializing a large history for nothing can exceed the browser's string limit.
 	 */
 	additive?: boolean;
+	/**
+	 * True when the migration only clears caches derived from the stored tracks, which the
+	 * analysis queue rebuilds. A checkpoint would preserve nothing worth restoring.
+	 */
+	derivedOnly?: boolean;
 	/** Apply schema and row changes using the caller's active version-change transaction. */
 	migrate(db: IDBPDatabase<Schema>, tx: Upgrade): void | Promise<void>;
 };
@@ -108,14 +113,17 @@ const migrations = Object.keys(modules)
 	.map((path) => ({
 		name: path.slice(path.lastIndexOf('/') + 1),
 		version: modules[path].version ?? legacyVersion,
-		additive: modules[path].additive === true,
+		skipsCheckpoint: modules[path].additive === true || modules[path].derivedOnly === true,
 		migrate: modules[path].migrate
 	}));
 export const VERSION = Math.max(...migrations.map((migration) => migration.version));
 
 /** Whether upgrading from `from` changes existing rows, so a recovery checkpoint must come first. */
 export function upgradeNeedsCheckpoint(from: number): boolean {
-	return from > 0 && migrations.some((migration) => migration.version > from && !migration.additive);
+	return (
+		from > 0 &&
+		migrations.some((migration) => migration.version > from && !migration.skipsCheckpoint)
+	);
 }
 type Upgrade = IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>;
 const databaseName = 'tmw';

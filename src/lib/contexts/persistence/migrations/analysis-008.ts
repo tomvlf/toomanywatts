@@ -3,6 +3,8 @@ import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { Schema } from '../infrastructure/db';
 
 export const version = 20;
+/** Clears only derived climbs, segments and terrain jobs; the queue rebuilds them. */
+export const derivedOnly = true;
 
 /**
  * Rebuild the segment ledger. Until December 2026, point-to-path distance under-measured
