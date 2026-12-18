@@ -10,7 +10,12 @@ import {
 	type SegmentRepository,
 	type StoredSegment
 } from '$lib/contexts/analysis/domain/ports';
-import { ANALYSIS_VERSION, pendingJob, type AnalysisJob } from '$lib/contexts/analysis/domain/jobs';
+import {
+	ANALYSIS_VERSION,
+	PERFORMANCE_VERSION,
+	pendingJob,
+	type AnalysisJob
+} from '$lib/contexts/analysis/domain/jobs';
 import { MemoryRecordingRepository } from '$lib/contexts/analysis/domain/memory';
 import { analyzeTrackTerrain } from '$lib/contexts/analysis/domain/terrain/analyze';
 import {
@@ -141,7 +146,7 @@ it('rebuilds a pre-fix segment ledger into the ledger a fresh analysis builds', 
 	const performanceDone: AnalysisJob = {
 		...pendingJob('performance', 'ride', 1),
 		state: 'done',
-		version: ANALYSIS_VERSION,
+		version: PERFORMANCE_VERSION,
 		sport: 'ride',
 		recordedAt: 1,
 		thresholdSource: 'none'

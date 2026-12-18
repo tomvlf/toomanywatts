@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	FixResult,
@@ -135,16 +135,54 @@ export interface ImportedActivityStore {
 	 * all of them or, on any failure, none. One bundle is a batch of one.
 	 */
 	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<void>>;
+	/**
+	 * Give stored activities without a title the title an import found for the same
+	 * (startedAt, sport) identity; titled ones are kept. Resolves to how many were named.
+	 */
+	nameUntitled(titles: readonly UntitledActivity[]): Promise<Result<number>>;
 }
+
+/** The title an import found for an activity already stored. */
+export type UntitledActivity = Readonly<{ startedAt: number; sport: SportId; name: string }>;
 
 /** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
 export function memoryImportedActivityStore(
 	existing: readonly { startedAt: number; sport: SportId }[] = []
-): ImportedActivityStore & { readonly saved: readonly ImportedBundle[] } {
+): ImportedActivityStore & {
+	readonly saved: readonly ImportedBundle[];
+	/** Titles given to the `existing` activities, which have no stored row to change. */
+	readonly named: readonly UntitledActivity[];
+} {
 	const saved: ImportedBundle[] = [];
+	const named: UntitledActivity[] = [];
 	const ids = new Set<string>();
+	const key = (startedAt: number, sport: SportId) => `${startedAt}:${sportId(sport)}`;
 	return {
 		saved,
+		named,
+		async nameUntitled(titles) {
+			const found = new Map(titles.map((title) => [key(title.startedAt, title.sport), title]));
+			let count = 0;
+			saved.forEach((bundle, index) => {
+				const { recording } = bundle;
+				if (recording.name || typeof recording.recordedAt !== 'number') return;
+				const title = found.get(key(recording.recordedAt, recording.sport ?? 'ride'));
+				if (!title) return;
+				saved[index] = { ...bundle, recording: { ...recording, name: title.name } };
+				count++;
+			});
+			for (const row of existing) {
+				const title = found.get(key(row.startedAt, row.sport));
+				if (
+					!title ||
+					named.some((done) => key(done.startedAt, done.sport) === key(row.startedAt, row.sport))
+				)
+					continue;
+				named.push(title);
+				count++;
+			}
+			return ok(count);
+		},
 		async identities() {
 			// An undated recording has no import identity; none is invented for it.
 			const stored = saved.flatMap(({ recording: { recordedAt, sport } }) =>

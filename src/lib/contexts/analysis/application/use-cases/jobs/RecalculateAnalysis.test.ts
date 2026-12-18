@@ -4,14 +4,14 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
 import { memoryHeatmapRepository, memorySegmentRepository } from '../../../domain/ports';
-import { ANALYSIS_VERSION, pendingJob } from '../../../domain/jobs';
+import { jobVersion, pendingJob } from '../../../domain/jobs';
 import { RecalculateAnalysis } from './RecalculateAnalysis';
 import { RunAnalysisQueue } from './RunAnalysisQueue';
 
 const done = (kind: 'performance' | 'terrain', id: string) => ({
 	...pendingJob(kind, id, 0),
 	state: 'done' as const,
-	version: ANALYSIS_VERSION
+	version: jobVersion(kind)
 });
 
 function setup() {

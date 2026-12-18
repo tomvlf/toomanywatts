@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
+import type { ActivitySummary } from './activity-summary';
 
 /** One measured second. Pauses and missing seconds break contiguous windows. */
 export type Observation = Readonly<{
@@ -36,6 +37,8 @@ export type Performance = {
 	loadReason?: string;
 	measuredHighZone?: MeasuredHighZone;
 	zoneMinutes?: ZoneMinutes;
+	/** Sample totals and averages; distance and ascent may later come from the track. */
+	summary?: ActivitySummary;
 };
 
 /**
@@ -63,6 +66,8 @@ export type AnalysisMarker = Readonly<{
  */
 export type Recording = Readonly<{
 	id: ID;
+	/** The title the source gave the activity (an import or a followed workout); absent if none. */
+	name?: string;
 	simulated?: boolean;
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
@@ -83,6 +88,8 @@ export type Recording = Readonly<{
 	z4plusMinutes?: number | null;
 	z5plusMinutes?: number | null;
 	sessionRpe?: number | null;
+	/** Measured totals for lists; absent until analysis has run, null when nothing measured. */
+	summary?: ActivitySummary | null;
 	/** Absent until the background analysis has run on this recording. */
 	analysis?: AnalysisMarker;
 }>;
@@ -98,6 +105,7 @@ export type RecordingAnalysis = Readonly<
 		| 'z1z2Minutes'
 		| 'z4plusMinutes'
 		| 'z5plusMinutes'
+		| 'summary'
 	> & { analysis: AnalysisMarker }
 >;
 

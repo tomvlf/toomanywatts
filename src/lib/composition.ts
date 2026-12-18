@@ -120,6 +120,7 @@ import {
 } from './contexts/analysis/application/use-cases/terrain/NameClimb';
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
+import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import { defaultSport } from './shared-kernel/sports';
 import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
@@ -624,7 +625,18 @@ async function compose() {
 				thresholds,
 				writer: bindings.analysisJobs.writer,
 				compute: performanceInWorker,
-				clock: container.clock
+				clock: container.clock,
+				// Reading and summing a long track are separate tasks, each under the 50 ms budget.
+				trackTotals: async (trackId) => {
+					try {
+						const track = await readTrack(trackId);
+						if (!track) return ok(null);
+						await new Promise((resolve) => setTimeout(resolve, 0));
+						return ok(readTrackTotals(track));
+					} catch (error) {
+						return err(`Cannot read the saved track: ${String(error)}`);
+					}
+				}
 			}),
 			terrain: async (id) => {
 				let track;
@@ -814,7 +826,7 @@ async function compose() {
 			activityStreamsInWorker()
 		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
-		activities: readActivityCalendar(bindings.recordingRepository),
+		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(

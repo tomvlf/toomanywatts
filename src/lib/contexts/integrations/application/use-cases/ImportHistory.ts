@@ -148,7 +148,11 @@ export const ImportHistory =
 					} else {
 						const file = await deps.gateway.fitFile(connection, row.id);
 						if (!file.ok) return finish(failure(file.error));
-						const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value);
+						const stored = await deps.importer.importFile(
+							`intervals-${row.id}.fit`,
+							file.value,
+							row.name ?? undefined
+						);
 						if (!stored.ok) return finish(failure(stored.error));
 						totals.imported += stored.value.imported;
 						totals.duplicates += stored.value.duplicates;

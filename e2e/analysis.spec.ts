@@ -577,7 +577,12 @@ test('an imported activity is analyzed in the background and its page reads the 
 	const status = page.getByRole('region', { name: 'Activity analysis' });
 	await expect(status.getByText('All stored activities are analyzed.')).toBeVisible();
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await page.getByRole('link', { name: /2026/ }).click();
+	await expect(page).toHaveURL(/\/activities/);
+	await page
+		.getByRole('region', { name: 'Activities', exact: true })
+		.getByRole('link')
+		.first()
+		.click();
 	await expect(page.getByRole('heading', { name: 'Power curve' })).toBeVisible();
 	// The 1 s best effort exists only after the worker analyzed the stored samples.
 	await expect(page.locator('main')).toContainText('180 W');

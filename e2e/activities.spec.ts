@@ -44,7 +44,10 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await page.reload();
 
 	// List: every activity, sortable, linking to its detail page; simulated is labelled.
-	await expect(page.getByRole('heading', { name: 'All activities, newest first' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'All activities' })).toBeAttached();
+	await expect(page.getByRole('status').filter({ hasText: 'activities' })).toHaveText(
+		'4 activities'
+	);
 	await expect(page.locator('tbody tr')).toHaveCount(4);
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
 	await expect(page.getByText('1 without load.')).toBeVisible();
@@ -93,7 +96,7 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await page.getByRole('button', { name: 'Customize' }).click();
 	await page.getByRole('dialog').getByLabel('Sport').selectOption('run');
 	await page.getByRole('button', { name: 'Done' }).click();
-	await expect(page.getByRole('button', { name: 'Sport: Run ×' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Sport: Run/ })).toBeVisible();
 	await metric('Load').click();
 	await expect(page.locator('[data-day="2026-03-04"]')).toHaveAttribute('data-level', 'unknown');
 	await expect(page.locator('[data-day="2026-03-02"]')).toHaveAttribute('data-level', '0');
@@ -104,6 +107,103 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	);
 	expect(overflow).toBeLessThanOrEqual(0);
 	await page.screenshot({ path: 'test-results/activities-month-360.png', fullPage: true });
+});
+
+test('the list searches, filters, picks columns and totals what it shows', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const [may16, may21] = (await page.evaluate(
+		`[${noon('2026-05-16')}, ${noon('2026-05-21')}]`
+	)) as number[];
+	const summary = (distanceM: number, elevationGainM: number | null, movingSeconds: number) => ({
+		distanceM,
+		elevationGainM,
+		movingSeconds,
+		avgSpeedKmh: (distanceM / movingSeconds) * 3.6,
+		avgHr: 140,
+		avgPower: null,
+		workKj: null,
+		source: 'track'
+	});
+	await seedRecordings(page, [
+		{
+			id: 'long',
+			name: 'Toertje van West-Vlaanderen',
+			sport: 'ride',
+			recordedAt: may16,
+			durationMinutes: 900,
+			tss: 300,
+			summary: summary(346_000, 1097, 48_740),
+			performance: { tss: 300, loadMethod: 'powerTSS', powerCurve: [{ seconds: 5, value: 666 }] }
+		},
+		{
+			id: 'commute',
+			name: 'Commute',
+			sport: 'ride',
+			recordedAt: may21,
+			durationMinutes: 20,
+			tss: null,
+			summary: summary(5_210, null, 1201)
+		}
+	]);
+	await page.reload();
+
+	// Every activity with its title, measured columns, `--` for what was not measured.
+	const table = page.getByRole('region', { name: 'Activities' });
+	const long = table.getByRole('row', { name: /Toertje/ });
+	await expect(long.getByRole('link', { name: 'Toertje van West-Vlaanderen' })).toHaveAttribute(
+		'href',
+		/\/activity\/long$/
+	);
+	await expect(long).toContainText('346');
+	await expect(long).toContainText('13:32:20');
+	await expect(long).toContainText('666');
+	await expect(table.getByRole('row', { name: /Commute/ })).toContainText('--');
+	// Totals add measured values only and say how many had one.
+	const total = table.locator('tfoot');
+	await expect(total).toContainText('351');
+	await expect(total).toContainText('1 of 2');
+
+	// Sorting by distance, ascending on the second press, exposed through aria-sort.
+	const distance = table.getByRole('columnheader', { name: /Distance/ });
+	await distance.getByRole('button').click();
+	await expect(distance).toHaveAttribute('aria-sort', 'descending');
+	await distance.getByRole('button').click();
+	await expect(distance).toHaveAttribute('aria-sort', 'ascending');
+	await expect(table.locator('tbody tr').first()).toContainText('Commute');
+
+	// Search narrows the list and shows as a removable chip.
+	await page
+		.getByRole('searchbox', { name: 'Search activities by title or sport' })
+		.fill('toertje');
+	await expect(table.locator('tbody tr')).toHaveCount(1);
+	await expect(page.getByRole('status').filter({ hasText: 'activit' })).toHaveText(
+		'1 activity of 2'
+	);
+
+	// Drawer: a distance filter that matches nothing says so and clears in one step.
+	await page.getByRole('button', { name: 'Customize (1)' }).click();
+	const drawer = page.getByRole('dialog');
+	await drawer.getByLabel('Min. distance (km)').fill('400');
+	await drawer.getByLabel('Min. distance (km)').blur();
+	// Hide a column; date and title cannot be hidden.
+	await drawer.getByRole('checkbox', { name: 'Best 5-second power per kg' }).uncheck();
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('button', { name: /^At least 400 km/ })).toBeVisible();
+	await expect(page.getByText('No activities match the active filters.')).toBeVisible();
+	await page.getByRole('button', { name: 'Clear all filters' }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(page.getByRole('columnheader', { name: /per kg/ })).toHaveCount(0);
+	await expect(page).toHaveURL(/cols=/);
+
+	// The wide table scrolls inside its region; the 360 px page never scrolls sideways.
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.screenshot({ path: 'test-results/activities-list-1440.png', fullPage: true });
 });
 
 test('activities without load say why and link to the Settings thresholds', async ({ page }) => {

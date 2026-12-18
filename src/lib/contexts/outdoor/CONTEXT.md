@@ -33,7 +33,10 @@ before its queue resumes. Strava localizes the
 archive by athlete locale, so the manifest resolves structurally: known header aliases first,
 then language-independent value shapes and the wide GDPR generation's fixed column order;
 localized type labels map through an alias table, and the machine activity file's own sport
-wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
+wins over the manifest label. An activity keeps its title from the manifest's name column,
+else a GPX name, else the source's (an Intervals.icu activity name); a duplicate stored
+without a title takes the title found (re-importing an archive names older imports), and a
+titled one is never renamed. The import use case detects duplicates by (startedAt, sport),
 read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
 from track points; a track without a start time or sport has no import identity. Imports
 stream with backpressure so memory stays flat on low-power phones: the archive is transferred

@@ -82,7 +82,7 @@ function harness(options: {
 		bus,
 		newId: () => ids.shift() ?? 'id-run-out'
 	});
-	return { run, bus, events, saved: memory.saved };
+	return { run, bus, events, saved: memory.saved, named: memory.store.named };
 }
 
 const refused = (reason: string, kind: 'skipped' | 'failed' = 'failed'): ImportEntry => ({
@@ -169,6 +169,7 @@ it('skips duplicates by started time and sport, and reports every refused entry'
 it('counts a failed save as a failed entry and keeps importing the rest', async () => {
 	const calls: number[] = [];
 	const flaky: ImportedActivityStore = {
+		nameUntitled: async () => ok(0),
 		async identities() {
 			return ok([]);
 		},
@@ -219,6 +220,7 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		err('Invalid ZIP: truncated.')
 	);
 	const unreadable: ImportedActivityStore = {
+		nameUntitled: async () => ok(0),
 		async identities() {
 			return err('Reading stored activities failed.');
 		},
@@ -344,6 +346,7 @@ it('retries a refused activity from a failed batch later in the archive', async 
 	let refusals = 0;
 	const store = memoryImportedActivityStore();
 	const once: ImportedActivityStore = {
+		nameUntitled: (titles) => store.nameUntitled(titles),
 		identities: () => store.identities(),
 		saveAll: async (bundles) =>
 			refusals++ === 0 ? err('Importing an activity failed. Busy.') : store.saveAll(bundles)
@@ -440,4 +443,48 @@ it('closes a run that stored nothing without announcing it', async () => {
 	);
 	session.value.close();
 	expect(events).toEqual([]);
+});
+
+it('stores the activity title, and a source title over the file name', async () => {
+	const archive = harness({ entries: [ready(activity({ name: 'Zone 2' }))] });
+	await archive.run({ source: { zip: new Uint8Array() } });
+	expect(archive.saved[0]?.recording.name).toBe('Zone 2');
+	const untitled = harness({ entries: [ready(activity())] });
+	await untitled.run({ source: { zip: new Uint8Array() } });
+	expect(untitled.saved[0]?.recording).not.toHaveProperty('name');
+	const file = harness({ file: ready(activity({ name: 'GPX name' })) });
+	await file.run({
+		source: { file: { name: 'a.fit', bytes: new Uint8Array(), title: ' Commute ' } }
+	});
+	expect(file.saved[0]?.recording.name).toBe('Commute');
+});
+
+it('gives an activity imported before without a title the title found now', async () => {
+	const { run, named } = harness({
+		existing: [
+			{ startedAt: start, sport: 'ride' },
+			{ startedAt: start + 1, sport: 'ride' }
+		],
+		entries: [
+			ready(activity({ name: 'Toertje van West-Vlaanderen' })),
+			ready(activity({ startedAt: start + 1 }))
+		]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.duplicates).toBe(2);
+	expect(named).toEqual([{ startedAt: start, sport: 'ride', name: 'Toertje van West-Vlaanderen' }]);
+});
+
+it('reports titles that could not be added without failing the import', async () => {
+	const store = memoryImportedActivityStore([{ startedAt: start, sport: 'ride' }]);
+	const failing: ImportedActivityStore = {
+		...store,
+		nameUntitled: async () => err('Storage blocked.')
+	};
+	const { run } = harness({ store: failing, entries: [ready(activity({ name: 'Zone 2' }))] });
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.reasons).toContainEqual({
+		filename: null,
+		reason: 'Titles of activities imported before could not be added: Storage blocked.'
+	});
 });

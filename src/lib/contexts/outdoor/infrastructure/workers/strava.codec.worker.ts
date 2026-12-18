@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+	MAX_NAME_LENGTH,
 	decodeStravaFile,
 	openStravaZip,
 	type StravaActivityFile,
@@ -22,8 +23,7 @@ export const BATCH_LIMITS: BatchLimits = Object.freeze({ entries: 20, points: 10
 
 /** One import request: a bulk export archive or a single activity file. */
 export type StravaRequest =
-	| { zip: Uint8Array; limits?: BatchLimits }
-	| { file: { name: string; bytes: Uint8Array } };
+	{ zip: Uint8Array; limits?: BatchLimits } | { file: { name: string; bytes: Uint8Array } };
 
 /** The main thread took the last batch: decode the next one. */
 export type StravaAck = { next: true };
@@ -59,10 +59,16 @@ function normalize(filename: string, sport: SportId, file: StravaActivityFile): 
 	return importedFromGpx(filename, sport, file.route);
 }
 
+/** Give a stored-ready activity its title; a blank title is no title. */
+function titled(entry: ImportEntry, name: string | null): ImportEntry {
+	const title = name?.trim().slice(0, MAX_NAME_LENGTH);
+	return entry.ok && title ? { ...entry, activity: { ...entry.activity, name: title } } : entry;
+}
+
 /** Manifest facts become skipped entries; missing or corrupt files become failed entries. */
 function toEntry(row: StravaArchiveEntry): ImportEntry {
 	if (!row.ok) return { ok: false, kind: row.kind, filename: row.filename, reason: row.reason };
-	return normalize(row.filename, row.sport, row.file);
+	return titled(normalize(row.filename, row.sport, row.file), row.name);
 }
 
 /** The memory an entry holds while it waits to be stored. */
@@ -135,7 +141,10 @@ function start(request: StravaRequest, post: (reply: StravaReply) => void) {
 		post(
 			ok([
 				decoded.ok
-					? normalize(request.file.name, fileSport(decoded.value), decoded.value)
+					? titled(
+							normalize(request.file.name, fileSport(decoded.value), decoded.value),
+							decoded.value.kind === 'fit' ? null : decoded.value.route.name
+						)
 					: { ok: false, kind: 'failed', filename: request.file.name, reason: decoded.error }
 			])
 		);

@@ -4,7 +4,13 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok, type ID } from '$lib/shared-kernel/types';
 import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
 import type { Recording } from '../../../domain/model';
-import { ANALYSIS_VERSION, MAX_ATTEMPTS, pendingJob, type AnalysisJob } from '../../../domain/jobs';
+import {
+	ANALYSIS_VERSION,
+	MAX_ATTEMPTS,
+	PERFORMANCE_VERSION,
+	pendingJob,
+	type AnalysisJob
+} from '../../../domain/jobs';
 import { RunAnalysisQueue, type JobOutcome, type JobRunner } from './RunAnalysisQueue';
 
 const now = 5_000;
@@ -20,7 +26,9 @@ function setup(
 	// Like AnalyzeRecording, an analyzed performance job is stored as done by the runner itself.
 	const finish = (id: ID) =>
 		repo.apply({
-			upsert: [{ ...pendingJob('performance', id, now), state: 'done', version: ANALYSIS_VERSION }],
+			upsert: [
+				{ ...pendingJob('performance', id, now), state: 'done', version: PERFORMANCE_VERSION }
+			],
 			remove: []
 		});
 	const runner = (kind: string) =>
@@ -166,7 +174,7 @@ it('requeues finished recordings after a threshold change and runs them on the n
 	const finished: AnalysisJob = {
 		...pendingJob('performance', 'r1', 0),
 		state: 'done',
-		version: ANALYSIS_VERSION,
+		version: PERFORMANCE_VERSION,
 		sport: 'ride',
 		recordedAt: 2_000,
 		thresholdSource: 'none'
@@ -189,7 +197,7 @@ it('adopts a recording the cockpit analyzed while saving, so only its track is a
 		sport: 'ride',
 		recordedAt: 3_000,
 		analysis: {
-			version: ANALYSIS_VERSION,
+			version: PERFORMANCE_VERSION,
 			analyzedAt: 3_000,
 			thresholdSource: 'session',
 			thresholdEntryIds: []

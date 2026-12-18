@@ -41,7 +41,10 @@ test('imports one single FIT file through the same path', async ({ page }) => {
 	});
 	await expect(page.getByText('1 imported')).toBeVisible();
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await expect(page.getByRole('link', { name: /2026/ })).toBeVisible();
+	// A FIT file carries no title: the row is named by its sport and dated.
+	const row = page.getByRole('region', { name: 'Activities' }).locator('tbody tr');
+	await expect(row.getByRole('link', { name: 'Ride' })).toBeVisible();
+	await expect(row.locator('time')).toHaveAttribute('datetime', /^2026-/);
 });
 
 test('reports a corrupt archive honestly instead of an empty summary', async ({ page }) => {

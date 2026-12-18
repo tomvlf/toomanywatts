@@ -196,7 +196,8 @@ test('imports history in windows, lists skips and continues without refetching',
 	await expect(history.getByRole('status')).toContainText('0 imported');
 	expect(sent.filter((request) => request.url().includes('fit-file'))).toHaveLength(1);
 	await page.goto('/activities');
-	await expect(page.getByRole('link', { name: /2026/ }).first()).toBeVisible();
+	// The Intervals.icu activity name becomes the stored activity's title.
+	await expect(page.getByRole('link', { name: 'Long ride' }).first()).toBeVisible();
 });
 
 async function connect(page: Page) {

@@ -41,6 +41,12 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   a fresh analysis builds. Until those jobs finish the ledger is partial. A backup or snapshot taken
   before v20 restores its loose ledger with done jobs: neither carries a schema marker
   the restore could use to rebuild.
+- Activity summary: performance analysis also stores `Recording.summary` (distance,
+  moving time, ascent, average speed, HR and power, work) beside the performance, so the
+  activity list never reads samples. Readings are time-weighted, never bridged across a
+  gap over 5 s; distance, moving time and ascent come from the linked GPS track when it
+  covered any, else from speed and grade. Unmeasured values stay null. PERFORMANCE_VERSION
+  (2) reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
