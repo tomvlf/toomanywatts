@@ -3,6 +3,7 @@
 /** What Settings can say about a browser permission without ever opening its prompt. */
 export type PermissionState = 'granted' | 'denied' | 'ask' | 'off' | 'unsupported' | 'unknown';
 
+/** One row of the permissions list in Settings: a browser permission and its current state. */
 export interface PermissionRow {
 	id: 'bluetooth' | 'location';
 	label: string;

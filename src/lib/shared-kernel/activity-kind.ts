@@ -6,8 +6,10 @@ import type { SportId } from './sports';
  * the sport for display, never a different sport. Absent when the source did not say.
  */
 export const ACTIVITY_KINDS = ['road', 'mtb', 'gravel', 'ebike', 'indoor', 'trail'] as const;
+/** What kind of ride or run an activity was, for display. */
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
+/** Whether a stored value is a known activity kind. */
 export const isActivityKind = (value: unknown): value is ActivityKind =>
 	typeof value === 'string' && (ACTIVITY_KINDS as readonly string[]).includes(value);
 

@@ -14,6 +14,7 @@ export interface XmlElement {
 /** Parse XML text into a root element, or null when the document is not well-formed. */
 export type XmlParse = (xml: string) => XmlElement | null;
 
+/** A Zwift workout converted to SWF, with the tags it carried. */
 export type ZwoConversion = Readonly<{ workout: SwfWorkout; tags: readonly string[] }>;
 
 const MAX_BYTES = 4_194_304;
