@@ -25,6 +25,8 @@ export type CourseSnapshot = Readonly<{
 	/** The course grade under the rider, before difficulty. */
 	grade: number;
 	difficulty: number;
+	/** The grade the trainer should feel: the course grade scaled by difficulty, clamped. */
+	target: number;
 	done: boolean;
 	/** The grade the trainer last accepted, and the last refusal, if any. */
 	trainer: Readonly<{ sent: number | null; error: string | null }>;
@@ -43,12 +45,15 @@ export type CourseController = {
  * Ride a course indoors beside the recorder. Each tick moves the rider by the trainer's
  * measured speed and sends the grade under them, scaled by difficulty, when it changed
  * enough. One command is in flight at a time; a refused one is reported and retried later.
+ * With virtual shifting the course sends nothing: shifting reads `target` for its ERG power.
  */
 export function RideCourse(
 	profile: CourseProfile,
 	clock: ClockPort,
 	send: SendGrade,
-	notify: (snapshot: CourseSnapshot) => void
+	notify: (snapshot: CourseSnapshot) => void,
+	/** False when virtual shifting holds the trainer in ERG: the course then only moves and reports its grade. */
+	controlTrainer = true
 ): Result<CourseController> {
 	const started = startCourse(profile);
 	if (!started.ok) return started;
@@ -67,6 +72,7 @@ export function RideCourse(
 		distanceM: ride.distanceM,
 		grade: Math.round(gradeAt(profile, ride.distanceM) * 10) / 10,
 		difficulty: ride.difficulty,
+		target: trainerGrade(ride, profile),
 		done: ride.done,
 		trainer: { sent: last?.grade ?? null, error }
 	});
@@ -97,7 +103,7 @@ export function RideCourse(
 
 	/** A finished course keeps its last grade; the rider decides what comes next. */
 	function control(rider = false) {
-		if (inFlight || stopped || ride.done) return;
+		if (!controlTrainer || inFlight || stopped || ride.done) return;
 		const next = trainerGrade(ride, profile);
 		if ((rider && next !== last?.grade) || shouldSendGrade(next, last, failedAt, clock.now()))
 			void dispatch(next);
