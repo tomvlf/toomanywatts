@@ -2,6 +2,7 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BikeWeightStore } from '../../domain/ports';
 
+/** The localStorage key that holds the bike weight. */
 export const BIKE_WEIGHT_KEY = 'tmw.cockpit.bike';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 

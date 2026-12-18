@@ -2,6 +2,7 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import type { CockpitChoiceStore } from '../../domain/ports';
 
+/** The localStorage keys of the two cockpit choices: countdown beeps and keeping the screen on. */
 export const COUNTDOWN_BEEP_KEY = 'tmw.cockpit.beep';
 export const KEEP_SCREEN_ON_KEY = 'tmw.cockpit.wake';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;

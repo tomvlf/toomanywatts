@@ -24,6 +24,7 @@ export type ControllerTargets = Readonly<{
 	workout: boolean;
 }>;
 
+/** What one controller button does on the cockpit, as `controllerAction` maps it. */
 export type ControllerAction =
 	| Readonly<{ kind: 'shift'; by: 1 | -1 }>
 	| Readonly<{ kind: 'gear'; index: number }>

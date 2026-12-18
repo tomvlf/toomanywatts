@@ -8,6 +8,9 @@ import type { WorkoutController } from './RunWorkout';
 /** The vibration that answers a press: one buzz when it was applied, an error pattern otherwise. */
 export type PressFeedback = 'single' | 'error';
 
+/**
+ * What runs on the cockpit now, each part optional; a controller press acts only on what is there.
+ */
 export type RunningRide = Readonly<{
 	shifting?: ShiftingController;
 	course?: CourseController;

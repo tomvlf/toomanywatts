@@ -23,6 +23,7 @@ const steps: Record<IndoorControl, { step: number; min?: number; max?: number }>
 	incline: { step: 0.5 }
 };
 
+/** One step up (+1) or down (-1) on a target. */
 export type StepDirection = 1 | -1;
 
 /** The next target after one step, or null when there is no target to step from. */
@@ -86,6 +87,7 @@ export type RideTotals = Readonly<{
 	energyJ: number | null;
 	distanceM: number | null;
 }>;
+/** Ride totals before the first reading: no time yet, energy and distance unknown (`--`). */
 export const NO_TOTALS: RideTotals = { seconds: 0, energyJ: null, distanceM: null };
 /** A longer jump (a stalled tab, a resumed timer) adds nothing rather than a guessed stretch. */
 const MAX_STEP_SECONDS = 5;
@@ -116,10 +118,13 @@ export function accumulate(
 	return next;
 }
 
+/** Energy in kJ for the cockpit; `--` when nothing was measured. */
 export const kilojoules = (joules: number | null) =>
 	joules == null ? '--' : `${Math.round(joules / 1000)} kJ`;
+/** Distance in km, two decimals under 10 km; `--` when not measured. */
 export const kilometres = (metres: number | null) =>
 	metres == null ? '--' : `${(metres / 1000).toFixed(metres < 10_000 ? 2 : 1)} km`;
+/** Speed in km/h from m/s; `--` when not measured. */
 export const speedLabel = (speedMps: number | null | undefined) =>
 	speedMps == null ? '--' : `${(speedMps * 3.6).toFixed(1)} km/h`;
 

@@ -21,6 +21,7 @@ export type RunStep = Readonly<{
 	cadence: number | null;
 }>;
 
+/** A workout ready to ride: its steps, and the FTP that turns percentage targets into watts. */
 export type WorkoutPlan = Readonly<{
 	workoutId: ID;
 	ftp: number | null;
@@ -59,6 +60,7 @@ export type WorkoutRun = Readonly<{
 	intensity: readonly IntensityChange[];
 }>;
 
+/** One intensity change, at workout seconds, kept for the saved ride. */
 export type IntensityChange = Readonly<{ at: number; bias: number }>;
 
 /** One step as ridden, for the saved ride: completed, skipped, or cut off by finishing early. */
@@ -92,6 +94,7 @@ export type ResolvedTarget = Readonly<{
 	hr: number | null;
 }>;
 
+/** What the cockpit and the trainer command read of the run now; see `view`. */
 export type RunView = Readonly<{
 	index: number;
 	count: number;
@@ -112,12 +115,14 @@ export type RunView = Readonly<{
 	done: boolean;
 }>;
 
+/** The intensity range the rider can choose, in percent of the prescription. */
 export const MIN_BIAS = 75;
 export const MAX_BIAS = 125;
 /** Skipping in the last seconds of a step is refused: it is almost over and a tap is likely late. */
 export const SKIP_LOCK_SECONDS = 3;
 /** A back press early in a step goes to the previous step; later it restarts the current one. */
 export const BACK_WINDOW_SECONDS = 3;
+/** How much one extend press adds to the current step. */
 export const EXTEND_SECONDS = 60;
 
 const positive = (value: number | null) => value !== null && Number.isFinite(value) && value > 0;
@@ -215,6 +220,10 @@ export function advance(run: WorkoutRun, seconds: number): WorkoutRun {
 	return next;
 }
 
+/**
+ * Go to the next step. Refused when the workout is done or the step ends within
+ * SKIP_LOCK_SECONDS.
+ */
 export function skip(run: WorkoutRun): Result<WorkoutRun> {
 	if (run.done) return err('The workout is already complete.');
 	if (duration(run, run.index) - run.inStep <= SKIP_LOCK_SECONDS)
@@ -239,6 +248,7 @@ export function back(run: WorkoutRun): Result<WorkoutRun> {
 	return ok({ ...run, inStep: 0 });
 }
 
+/** Add time to the current step, EXTEND_SECONDS by default. */
 export function extend(run: WorkoutRun, seconds = EXTEND_SECONDS): Result<WorkoutRun> {
 	if (run.done) return err('The workout is already complete.');
 	const extensions = [...run.extensions];
@@ -258,11 +268,13 @@ export function changeBias(run: WorkoutRun, delta: number): Result<WorkoutRun> {
 	return ok({ ...run, bias, intensity: [...kept, { at, bias }] });
 }
 
+/** Turn ERG on or off. On needs every step in watts, which percentage targets get from the FTP. */
 export function setErg(run: WorkoutRun, on: boolean): Result<WorkoutRun> {
 	if (on && !canErg(run.plan)) return err('ERG needs your FTP for this workout.');
 	return ok({ ...run, erg: on });
 }
 
+/** Pause or resume; a finished workout stays as it is. */
 export const setPaused = (run: WorkoutRun, paused: boolean): WorkoutRun =>
 	run.done ? run : { ...run, paused };
 

@@ -13,6 +13,7 @@ import type {
 } from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
 
+/** In-memory fake of the ride session store for tests; write-once like the real one. */
 export class MemoryRideSessionRepository implements RideSessionRepository, RideSessionReader {
 	private sessions = new Map<string, RideSession>();
 

@@ -3,6 +3,7 @@ import { formatPace, reading } from '$lib/shared-kernel/units';
 import { zoneOfPercent } from './cockpit';
 import type { RunStep, RunView } from '../application/use-cases/RunWorkout';
 
+/** What a workout key or button asks for; `workoutKey` maps keys to it. */
 export type WorkoutAction = 'pause' | 'skip' | 'back' | 'extend' | 'harder' | 'easier' | 'erg';
 
 /**

@@ -17,6 +17,7 @@ import {
 /** Ask the trainer for a simulated grade in percent; a refusal comes back as an error. */
 export type SendGrade = (grade: number) => Promise<Result<void>>;
 
+/** What the cockpit shows of a course ride: where the rider is, the grade and the difficulty. */
 export type CourseSnapshot = Readonly<{
 	source: CourseSource;
 	name: string;
@@ -32,6 +33,10 @@ export type CourseSnapshot = Readonly<{
 	trainer: Readonly<{ sent: number | null; error: string | null }>;
 }>;
 
+/**
+ * A running course ride: the cockpit ticks it with measured speed, the rider makes it harder or
+ * easier, and it sends the resulting slope to the trainer.
+ */
 export type CourseController = {
 	/** Call once per recorder tick with the trainer's measured speed in km/h, or null. */
 	tick(speedKmh: number | null): void;

@@ -6,6 +6,7 @@ import type { RideSessionRepository } from '../../domain/ports';
 import '../../domain/events';
 import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 
+/** A complete ride session, as the cockpit hands it over to be saved. */
 export type SaveSessionInput = RideSession;
 
 /**
