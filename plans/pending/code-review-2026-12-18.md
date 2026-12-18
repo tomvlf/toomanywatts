@@ -155,25 +155,48 @@ Apply and +5 W disabled and the "Apply a first value" hint.
 
 ### B5: The update refusal reads "Offline support unavailable"
 
-**Status:** confirmed by reading the code.
+**Status:** confirmed by reading the code; the shell half is fixed in step 3.1a, the
+service-worker half waits in the platform PR of step 3.1b.
 
 When a cockpit tab is open, the service worker refuses `SKIP_WAITING` by posting
 `CACHE_ERROR` (`src/service-worker.ts:113-116`). `register.ts:13` turns every `CACHE_ERROR` into
 `pwa:error`, and the layout shows it as "Offline support unavailable: Close the ride cockpit
 before updating." (`routes/+layout.svelte:89`). Offline support is fine; the message is wrong.
 
-**Fix.** A separate message type (for example `UPDATE_REFUSED`) with its own wording next to
-the Apply update button. The service-worker half needs a CODEOWNERS platform PR.
+A second defect sat beside it, found at pickup: the refused tab kept its one-time
+`controllerchange` reload. When another tab applied the update later, the refused tab reloaded
+without being asked, which D3 rules out.
+
+**Fix (D9).** `register.ts` owns the update protocol: it hands the layout an `apply` function
+instead of the worker, reloads only after this tab's own request, and on `UPDATE_REFUSED` drops
+that request and tells the layout, which says "A ride cockpit is open in another tab. Close the
+ride cockpit to update." The service worker then posts `UPDATE_REFUSED` instead of
+`CACHE_ERROR` (3.1b, CODEOWNERS). The shell half ships first, so a tab already open when the
+new service worker arrives understands its message.
+**Test.** `register.test.ts` (offer, apply, reload only after the request, refusal drops the
+reload, cache errors unchanged); `e2e-pwa/shell.spec.ts` fakes a refusing worker and checks the
+wording and that a later takeover does not reload the tab. 3.1b adds a test against the real
+service worker.
 
 ### B6: Other tabs keep the old shell after an update (verify first)
 
-**Status:** suggested by the code, not reproduced.
+**Status:** reproduced offline in step 3.2's probe; online it heals itself.
 
 Only the tab that pressed Apply update listens for `controllerchange`
 (`routes/+layout.svelte:65`). Workbox removes the old precache entries when the new worker
 activates, so another open tab still runs the old shell and lazy-loads chunks the worker no
 longer holds. Online they are fetched from the server, where they may no longer exist after a
 deploy; offline they fail.
+
+**Probe** (throwaway, not committed): builds A and B differing in the calendar route chunk,
+served by a static server whose root switches from A to B; two tabs on A, tab 1 applies the
+update, tab 2 opens Calendar, which it never visited.
+
+- Online, tab 2 got a 404 for A's chunk; SvelteKit 3.5's own check of `_app/version.json` then
+  loaded the page fully, on B's shell. No defect.
+- Offline, tab 2 showed "500 Internal Error" on A's shell: the chunk was gone from the cache
+  and the version check could not run. Tab 2 also still showed Apply update, which did
+  nothing, because its waiting worker was already active.
 
 **Verify.** Two tabs on a preview build, deploy a rebuilt bundle, apply the update in one tab,
 then open a not-yet-visited route in the other. **Fix (see D3).** Listen in every tab and show
@@ -354,14 +377,25 @@ Verified when: the update refusal and the other-tab notice show their own wordin
 `e2e-pwa/shell.spec.ts`. Files to touch: `src/service-worker.ts` (CODEOWNERS),
 `app-shell/infrastructure/pwa/register.ts`, `routes/+layout.svelte`, `composition.ts` (N2).
 
-#### Step 3.1: Say why an update waits (Size: S, platform PR)
+#### Step 3.1a: Say why an update waits, shell half (Size: S)
 
-- Acceptance criteria: a cockpit tab elsewhere gives "Close the ride cockpit to update", never
-  "Offline support unavailable".
+Split from 3.1 at pickup (D9), so only the service worker waits for the platform review.
+
+- Acceptance criteria: an `UPDATE_REFUSED` message gives "Close the ride cockpit to update",
+  never "Offline support unavailable"; a refused tab never reloads later on its own.
+- Verification command: `npx vitest run src/lib/contexts/app-shell/infrastructure/pwa` and `npm run build && npm run test:e2e:pwa`
+- Files likely touched: `register.ts`, `+layout.svelte`, their tests
+- Test seams: `register.ts` unit test with a fake container; `e2e-pwa/shell.spec.ts`
+- Blocked by: none
+
+#### Step 3.1b: The service worker posts `UPDATE_REFUSED` (Size: XS, platform PR)
+
+- Acceptance criteria: the real service worker, asked to update while a `/player` tab is open,
+  makes the asking tab show the 3.1a wording.
 - Verification command: `npm run build && npm run test:e2e:pwa`
-- Files likely touched: `service-worker.ts`, `register.ts`, `+layout.svelte`
-- Test seams: `register.ts` unit test with a fake message; `e2e-pwa/shell.spec.ts`
-- Blocked by: owner approval of the platform PR
+- Files likely touched: `src/service-worker.ts` (CODEOWNERS), `e2e-pwa/shell.spec.ts`
+- Test seams: `e2e-pwa/shell.spec.ts` with a cockpit page and a second page
+- Blocked by: 3.1a merged; owner approval of the platform PR
 
 #### Step 3.2: Other tabs learn about an applied update (Size: S)
 
@@ -383,7 +417,9 @@ Verified when: the update refusal and the other-tab notice show their own wordin
 ### Phase 4: Structure (behaviour-preserving)
 
 Verified when: every step leaves all unit tests and the riding, course-ride and
-virtual-shifting e2e specs green with no assertion changed. Starts after Phases 1 to 3 merge.
+virtual-shifting e2e specs green with no assertion changed. Starts after Phases 1 to 3 merge,
+except 3.1b: it waits for the owner's review and touches only the service worker, which no
+Phase 4 step touches.
 
 #### Step 4.1: One trainer command channel (Size: M)
 
@@ -432,24 +468,25 @@ virtual-shifting e2e specs green with no assertion changed. Starts after Phases 
 ## Decision log
 
 D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1, D7 during
-step 2.2, D8 during step 2.3.
+step 2.2, D8 during step 2.3, D9 during step 3.1.
 
-| ID  | Decision                                                                  | Chosen option                                                                                  | Why                                                                                      |
-| --- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                              | Bugs first in small diffs; the splits are safer on fixed code                            |
-| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                          | Yielding between tracks keeps the total cost on the main thread                          |
-| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                    | An automatic reload can lose a half-filled form                                          |
-| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                         | The policies cannot move out without touching it                                         |
-| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit     | No deployment uses `TMW_BASE`; local "today" matches the calendar                        |
-| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                          | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it               |
-| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers |
-| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole | The index already holds every start; storing it on the pass would need a migration       |
+| ID  | Decision                                                                  | Chosen option                                                                                    | Why                                                                                      |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                                | Bugs first in small diffs; the splits are safer on fixed code                            |
+| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                            | Yielding between tracks keeps the total cost on the main thread                          |
+| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                      | An automatic reload can lose a half-filled form                                          |
+| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                           | The policies cannot move out without touching it                                         |
+| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit       | No deployment uses `TMW_BASE`; local "today" matches the calendar                        |
+| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                            | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it               |
+| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes   | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers |
+| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole   | The index already holds every start; storing it on the pass would need a migration       |
+| D9  | How B5 ships                                                              | `register.ts` owns the update protocol and ships first (3.1a); the service worker follows (3.1b) | Only the CODEOWNERS file waits for review, and open tabs understand the new message      |
 
 ## Not yet specified
 
 - Phase 2 (answered at 2.2): Outdoor exposes a `TrackLinesReader` port in its `domain/ports`,
   which analysis already reads `Track` from; analysis needs no read port of its own (D7).
-- Phase 3: B6 may not reproduce; then 3.2 closes with a note.
+- Phase 3 (answered at 3.2): B6 reproduces offline only; see its probe.
 - Phase 4: the controller's shape in 4.2a is fog until Phase 1 lands; design it twice at pickup.
 
 ## Always / Never
@@ -458,15 +495,16 @@ step 2.2, D8 during step 2.3.
   into `main` through `C:\Users\tvan\tmw-main` with `--no-ff`; `npm run check:prepush` once per
   phase.
 - Always: Phase 4 changes no behaviour and no test assertion.
-- Never: push, or merge a CODEOWNERS file without the owner's approval.
+- Never: push before every step is done (the owner asked on 2026-12-18 to push when finished),
+  or merge a CODEOWNERS file without the owner's approval.
 - Never: fix the carried-over 2026-12-15 items here; they stay in their own todo.
 - Never: lower coverage floors or raise test timeouts.
 
 ## Progress
 
-| Phase                    | Status   |
-| ------------------------ | -------- |
-| 1. Ride-path bugs        | done     |
-| 2. Main-thread work      | done     |
-| 3. App shell and updates | approved |
-| 4. Structure             | approved |
+| Phase                    | Status                         |
+| ------------------------ | ------------------------------ |
+| 1. Ride-path bugs        | done                           |
+| 2. Main-thread work      | done                           |
+| 3. App shell and updates | 3.1a done; 3.1b, 3.2, 3.3 open |
+| 4. Structure             | approved                       |

@@ -105,6 +105,33 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await expect(page).toHaveTitle('Applied');
 });
 
+test('a refused update says to close the cockpit and never reloads the tab later', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		// The waiting version refuses, as it does while a cockpit tab is open.
+		const worker = Object.assign(new EventTarget(), {
+			state: 'installed',
+			postMessage: () =>
+				navigator.serviceWorker.dispatchEvent(
+					new MessageEvent('message', { data: { type: 'UPDATE_REFUSED' } })
+				)
+		});
+		Object.defineProperty(navigator.serviceWorker, 'register', {
+			value: async () => Object.assign(new EventTarget(), { waiting: worker })
+		});
+	});
+	await page.goto('/workouts');
+	await page.evaluate(() => ((window as Window & { stayed?: boolean }).stayed = true));
+	await page.getByRole('button', { name: 'Apply update' }).click();
+	await expect(page.getByText('Close the ride cockpit to update.')).toBeVisible();
+	await expect(page.getByText(/Offline support unavailable/)).toHaveCount(0);
+	// Another tab applying the update later must not reload this one under the athlete.
+	await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+	await page.waitForTimeout(500);
+	expect(await page.evaluate(() => (window as Window & { stayed?: boolean }).stayed)).toBe(true);
+});
+
 test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');

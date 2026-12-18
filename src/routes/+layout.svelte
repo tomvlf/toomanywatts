@@ -25,7 +25,8 @@
 	}
 	if (typeof document !== 'undefined') applySavedScheme();
 	let error = $state(''),
-		update = $state<ServiceWorker>(),
+		update = $state<() => void>(),
+		refusal = $state(''),
 		install = $state<Event & { prompt: () => Promise<void> }>(),
 		failures = $state<string[]>([]);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
@@ -47,7 +48,11 @@
 		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
 		if (isSecureContext && 'serviceWorker' in navigator)
-			void registerServiceWorker(bus, (worker) => (update = worker));
+			void registerServiceWorker(bus, {
+				waiting: (apply) => (update = apply),
+				refused: () =>
+					(refusal = 'A ride cockpit is open in another tab. Close the ride cockpit to update.')
+			});
 		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
 		void ensurePersistentStorage();
 		return () => {
@@ -57,15 +62,14 @@
 		};
 	});
 	/**
-	 * Recheck the cockpit guard at click time. Wait for the new controller before reloading
-	 * so the current shell cannot be restarted under the previous worker.
+	 * Recheck the cockpit guard at click time. The service worker checks the other tabs
+	 * itself and refuses while one holds the cockpit; the page reloads once the update
+	 * controls it.
 	 */
 	function applyUpdate() {
 		if (!update || page.url.pathname.startsWith('/player')) return;
-		navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
-			once: true
-		});
-		update.postMessage({ type: 'SKIP_WAITING' });
+		refusal = '';
+		update();
 	}
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {
@@ -95,5 +99,6 @@
 	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
 			Apply update
 		</button>{/if}
+	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{refusal}</p>{/if}
 	{@render children()}
 </main>
