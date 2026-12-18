@@ -67,7 +67,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | ------- | ----------------------------------------------------------------------- | --------------------------- | ------ |
 | CR 1.1  | ERG off hands the trainer to the rider even mid-command (B1)            | –                           | done   |
 | CR 1.2  | An emptied number field counts as absent (B3, B4)                       | –                           | done   |
-| CR 1.3  | The cockpit reports every read failure (B7, N1)                         | –                           | open   |
+| CR 1.3  | The cockpit reports every read failure (B7, N1)                         | –                           | done   |
 | CR 2.1  | Measure the heatmap refresh (B2)                                        | –                           | open   |
 | CR 2.2  | Decode tracks in the terrain worker (B2), only if 2.1 finds over 200 ms | CR 2.1                      | open   |
 | CR 2.3  | Named-climb pass dates without track decoding (B8)                      | –                           | open   |

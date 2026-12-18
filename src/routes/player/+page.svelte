@@ -239,7 +239,11 @@
 		void application()
 			.then((app) => app.get(id))
 			.then((result) => {
-				if (!result.ok || id !== workoutId) return;
+				if (id !== workoutId) return;
+				if (!result.ok) {
+					if (!disposed) error = result.error;
+					return;
+				}
 				workoutName = result.value.name;
 				if (workoutLink) sport = sportId(result.value.sport);
 			})
@@ -261,7 +265,11 @@
 			.then((app) => app.readCurrentThresholds(descriptor.id))
 			.then((current) => {
 				// A later sport change or typed value wins over a slow read.
-				if (!current.ok || sport !== descriptor.id || threshold || hr !== null) return;
+				if (sport !== descriptor.id || threshold || hr !== null) return;
+				if (!current.ok) {
+					if (!disposed) error = current.error;
+					return;
+				}
 				const { ftp, paceSeconds, hr: heart } = current.value.thresholds;
 				const primary = descriptor.unit === 'pace' ? paceSeconds : ftp;
 				if (primary !== undefined) {
@@ -1194,9 +1202,6 @@
 		min-width: 0;
 		padding: 0;
 		margin: 0;
-	}
-	h2 {
-		margin-top: 1.5rem;
 	}
 	.thresholds summary {
 		min-height: 48px;
