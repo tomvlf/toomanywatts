@@ -602,25 +602,27 @@
 				{#if simulate}
 					<p>Simulated readings will be saved as a simulated activity.</p>
 				{:else}
-					<ConnectAnyButton {pace} />
+					<ConnectAnyButton />
 					<p>
 						Connected devices also show in <a href={resolve('/settings')}>Settings</a>, where you
 						can choose a type by hand.
 					</p>
 				{/if}
-				<h2>Optional load thresholds</h2>
-				<p>Use measured values for this sport. Leave unknown thresholds blank.</p>
-				{#if prefilled}<p>
-						Filled in from your thresholds on <a href={resolve('/athlete')}>Athlete</a>. Changes
-						here apply to this session only.
-					</p>{/if}
-				<div class="training-fields">
-					<label>
-						{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
-						<input bind:value={threshold} placeholder={pace ? 'm:ss' : 'Watts'} />
-					</label>
-					<label>Threshold heart rate (bpm)<input type="number" min="1" bind:value={hr} /></label>
-				</div>
+				<details class="thresholds">
+					<summary>Optional load thresholds</summary>
+					<p>Use measured values for this sport. Leave unknown thresholds blank.</p>
+					{#if prefilled}<p>
+							Filled in from your thresholds on <a href={resolve('/athlete')}>Athlete</a>. Changes
+							here apply to this session only.
+						</p>{/if}
+					<div class="training-fields">
+						<label>
+							{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
+							<input bind:value={threshold} placeholder={pace ? 'm:ss' : 'Watts'} />
+						</label>
+						<label>Threshold heart rate (bpm)<input type="number" min="1" bind:value={hr} /></label>
+					</div>
+				</details>
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
 						<input
@@ -688,7 +690,7 @@
 			</div>
 			{#if showDevices && !simulate}
 				<div class="devices" id="cockpit-devices">
-					<ConnectAnyButton {pace} />
+					<ConnectAnyButton />
 					<p class="hint">A device that drops out reconnects by itself; add another one here.</p>
 				</div>
 			{/if}
@@ -871,6 +873,13 @@
 	}
 	h2 {
 		margin-top: 1.5rem;
+	}
+	.thresholds summary {
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+		font-weight: 600;
 	}
 	.check {
 		display: flex;

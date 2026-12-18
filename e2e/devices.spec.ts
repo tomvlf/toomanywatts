@@ -191,7 +191,7 @@ test('one Connect a device button detects a footpod without choosing a type', as
 	await page.goto('/settings');
 	const connect = page.getByRole('button', { name: 'Connect a device' });
 	await expect(connect).toHaveAccessibleDescription(
-		/Bluetooth list of nearby .*readings stay on this device/
+		/nearby Bluetooth devices\. Readings stay on this device/
 	);
 	await expect(page.getByLabel('Device type')).toBeHidden();
 	await connect.click();

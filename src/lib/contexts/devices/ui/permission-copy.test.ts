@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { afterRefusal, anyPickerReason, pickerReason } from './permission-copy';
+import { afterRefusal, anyPickerReason, pickerCancelled, pickerReason } from './permission-copy';
 
 describe('pickerReason', () => {
 	it('names the Bluetooth device kind and says readings stay local', () => {
@@ -44,14 +44,17 @@ describe('afterRefusal', () => {
 	});
 });
 
-it('names what a runner connects without mentioning power', () => {
-	expect(anyPickerReason(true)).toMatch(/treadmills, footpods and heart rate straps/);
-	expect(anyPickerReason(true)).not.toMatch(/power/i);
-	expect(anyPickerReason()).toMatch(/power meters/);
+it('keeps the Connect a device reason to one short line that says readings stay local', () => {
+	expect(anyPickerReason()).toBe('Lists nearby Bluetooth devices. Readings stay on this device.');
+});
+
+it('treats a closed picker as a choice, not a failure', () => {
+	expect(pickerCancelled('User cancelled the requestDevice() chooser.')).toBe(true);
+	expect(pickerCancelled('NotAllowedError')).toBe(false);
 });
 
 it('states Bluetooth limitations before a connect attempt in unsupported browsers', () => {
-	expect(anyPickerReason(false, false)).toMatch(
+	expect(anyPickerReason(false)).toMatch(
 		/cannot reach Bluetooth devices.*simulator and riding without sensors still work/
 	);
 	expect(pickerReason('hrs', false)).toMatch(/cannot reach Bluetooth devices.*simulator/);

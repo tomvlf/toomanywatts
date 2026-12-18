@@ -235,6 +235,7 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await page.getByRole('button', { name: 'Open ride' }).click();
 	await expect(page.getByText(/Cadence ladder: the cockpit runs each step/)).toBeVisible();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByText('Optional load thresholds').click();
 	await page.getByLabel('FTP (W)').fill('200');
 	// The beep choice is remembered on this device for the next ride.
 	const beep = page.getByLabel('Beep 3 seconds before each step change');
@@ -246,6 +247,7 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await expect(beep).toBeChecked();
 	await beep.uncheck();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByText('Optional load thresholds').click();
 	await page.getByLabel('FTP (W)').fill('200');
 	await page.getByRole('button', { name: 'Start session' }).click();
 
@@ -317,6 +319,7 @@ test('keeps percent targets and leaves ERG off without an FTP', async ({ page })
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByText('Optional load thresholds').click();
 	await page.getByLabel('FTP (W)').fill('');
 	await page.getByRole('button', { name: 'Start session' }).click();
 	const workout = page.getByRole('region', { name: 'Workout' });
