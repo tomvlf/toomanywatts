@@ -115,12 +115,16 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await page.getByRole('link', { name: 'View fitness and form' }).click();
 	// Fitness, fatigue and form live on Athlete, which opens on the activity's sport.
 	await expect(page).toHaveURL(/\/athlete$/);
+	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
+	// Today's three gauges on top; the chart over time follows the thresholds.
+	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
+	await expect(gauges.getByRole('definition').first()).toHaveText(/\d+\.\d/);
+	await expect(gauges).toContainText(/Estimated from rTSS/);
+	await expect(gauges.locator('canvas')).toHaveCount(0);
+	await expect(gauges).not.toContainText(/power|FTP|\bW\b/i);
 	const form = page.getByRole('region', { name: /PMC/ });
 	await expect(form).toBeVisible();
-	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
-	// Three gauges over one chart, no copy of the activity's analysis.
-	await expect(form.getByRole('definition').first()).toHaveText(/\d+\.\d/);
-	await expect(form).toContainText(/Estimated from rTSS/);
+	// No copy of the activity's analysis.
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toHaveCount(0);
 	await expect(form.locator('canvas')).toHaveCount(1);
 	// The chart opens on 3 months; a range is one tap.
@@ -377,6 +381,9 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');
+	// With entries saved, the list and the form fold away under the chart.
+	await expect(section.getByRole('table')).toBeHidden();
+	await section.getByText('Show and add Ride thresholds (1 entry)').click();
 	await section.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
 	await section.getByRole('button', { name: 'Remove 2026-01-05' }).click();
 	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
@@ -423,6 +430,7 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	});
 	// 95% of the 250 W 20-minute best, dated the first of the ride's month.
 	await page.goto('/athlete');
+	await thresholds.getByText(/^Show and add Ride thresholds/).click();
 	const history = thresholds.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('238 W (estimated)');
 	await page.goto('/activities');

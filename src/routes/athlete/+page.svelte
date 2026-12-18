@@ -37,6 +37,8 @@
 	async function progress(id: SportId) {
 		return (await application()).progress(id);
 	}
+	/** One read per sport, shared by the gauges and the chart. */
+	let load = $derived(progress(sport));
 	const dayLabel = (day: string) =>
 		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
 			day: 'numeric',
@@ -79,20 +81,10 @@
 	changed. The coach works from the load they produce.
 </p>
 
+<!-- Today first: the three gauges. The chart over time follows the thresholds below. -->
 <section class="form" aria-labelledby="form-heading">
-	<div class="form-head">
-		<h2 id="form-heading">Fitness, fatigue and form over time (PMC)</h2>
-		<fieldset class="switch range">
-			<legend class="visually-hidden">Time range</legend>
-			{#each PMC_RANGES as option (option.id)}
-				<label>
-					<input type="radio" name="pmc-range" value={option.id} bind:group={range} />
-					<span>{option.label}</span>
-				</label>
-			{/each}
-		</fieldset>
-	</div>
-	{#await progress(sport)}<p role="status">Reading your load history...</p>
+	<h2 id="form-heading">Fitness, fatigue and form</h2>
+	{#await load}<p role="status">Reading your load history...</p>
 	{:then result}
 		{#if !result.ok}<p role="alert">{result.error}</p>
 		{:else if !selected.ok}<p role="alert">{selected.error}</p>
@@ -106,7 +98,6 @@
 			{@const series = result.value.pmc.filter((entry) => entry.days.length)}
 			{@const latest = latestForm(sport, series)}
 			{@const current = series.find((entry) => entry.method === latest?.method)}
-			{@const shown = pmcWindow(series, range, today)}
 			{#if !current || !latest}
 				<p>
 					None of these activities has a load score yet. Load needs a threshold in effect on the
@@ -115,8 +106,43 @@
 			{:else}
 				<FormGauges {...formGauges(current.days)} />
 				<p class="as-of">
-					Estimated from {latest.method} up to {dayLabel(latest.day)}. Fitness (CTL), fatigue (ATL)
-					and form (TSB) are estimates, not medical advice. Missing days restart the series.
+					Estimated from {latest.method} up to {dayLabel(latest.day)}. Estimates, not medical advice.
+				</p>
+			{/if}
+		{/if}
+	{:catch error}<p role="alert">{String(error)}</p>{/await}
+</section>
+
+<ThresholdSummary
+	{sport}
+	overview={async (id) => (await application()).readThresholdOverview(id)}
+	{use}
+/>
+<TrainingZones {sport} zones={async (id) => (await application()).readCurrentZones(id)} />
+<ThresholdHistory bind:this={history} {sport} {...thresholds} />
+
+<!-- The same load history over time, in a range the athlete picks; shown once there is load. -->
+{#await load then result}
+	{#if result.ok && selected.ok && selected.value.metrics.includes('load')}
+		{@const series = result.value.pmc.filter((entry) => entry.days.length)}
+		{@const shown = pmcWindow(series, range, today)}
+		{#if series.length}
+			<section class="form" aria-labelledby="pmc-heading">
+				<div class="form-head">
+					<h2 id="pmc-heading">Fitness, fatigue and form over time (PMC)</h2>
+					<fieldset class="switch range">
+						<legend class="visually-hidden">Time range</legend>
+						{#each PMC_RANGES as option (option.id)}
+							<label>
+								<input type="radio" name="pmc-range" value={option.id} bind:group={range} />
+								<span>{option.label}</span>
+							</label>
+						{/each}
+					</fieldset>
+				</div>
+				<p class="as-of">
+					Fitness (CTL), fatigue (ATL) and form (TSB) are estimates. Missing days restart the
+					series.
 				</p>
 				{#if !shown.length}
 					<p>No load in the last {rangeName(range)}. Choose a longer range.</p>
@@ -137,18 +163,10 @@
 						/>
 					{/each}
 				{/if}
-			{/if}
+			</section>
 		{/if}
-	{:catch error}<p role="alert">{String(error)}</p>{/await}
-</section>
-
-<ThresholdSummary
-	{sport}
-	overview={async (id) => (await application()).readThresholdOverview(id)}
-	{use}
-/>
-<TrainingZones {sport} zones={async (id) => (await application()).readCurrentZones(id)} />
-<ThresholdHistory bind:this={history} {sport} {...thresholds} />
+	{/if}
+{/await}
 
 <details class="how">
 	<summary>How these are calculated</summary>
@@ -249,7 +267,7 @@
 	.lede {
 		max-width: 46rem;
 	}
-	/* Form first: the gauges over the chart, in one card like the other Athlete sections. */
+	/* One card each for today's gauges (top) and the PMC over time (under the thresholds). */
 	.form {
 		margin-block: 1rem 1.5rem;
 		padding: clamp(0.75rem, 3vw, 1.25rem);
