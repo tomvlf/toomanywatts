@@ -100,6 +100,8 @@
 	/** Shown only when shifting is on and no body weight was ever entered. */
 	let weightNeeded = $state(false);
 	let bodyWeight = $state('');
+	/** The last controller press that nothing on the cockpit could take; cleared by the next one. */
+	let controllerNotice = $state('');
 	/** With ERG on the workout drives the trainer, and a course does; otherwise the rider does. */
 	let manual = $derived((!workout || !snapshot?.view.erg) && !course && !shifting);
 	/** Countdown beeps are opt-in; the context is created from the Start tap so it may play. */
@@ -460,7 +462,9 @@
 					return;
 				}
 			}
-			const { beginActivity, loadWorkoutPlan, runWorkout } = await import('$lib/activity');
+			const { beginActivity, loadWorkoutPlan, pressControllerButton, runWorkout } = await import(
+				'$lib/activity'
+			);
 			if (disposed) return;
 			// Resolve the workout before any device or GPS work. If it cannot be read, the ride
 			// still records, as it did before steps ran, and the cockpit says the steps are off.
@@ -540,6 +544,14 @@
 			else {
 				active = result.value;
 				if (keepAwake) void holdScreen(result.value);
+				// A connected controller steers what runs; a press with nothing to act on says so.
+				const cockpit = result.value;
+				cockpit.onControllerButton((button, value) => {
+					if (stopped || active !== cockpit) return;
+					const pressed = pressControllerButton(cockpit, { shifting, course, workout }, button, value);
+					if (pressed.ok && pressed.value === null) return;
+					controllerNotice = pressed.ok ? '' : pressed.error;
+				});
 				if (profile?.ok) {
 					const { rideCourse } = await import('$lib/activity');
 					// With shifting the course only moves and reports its grade; shifting holds ERG.
@@ -675,6 +687,7 @@
 		course = courseSnapshot = undefined;
 		shifting?.stop();
 		shifting = shiftingSnapshot = undefined;
+		controllerNotice = '';
 		coursePoints = [];
 		steps = [];
 		workoutNotice = '';
@@ -1085,6 +1098,9 @@
 						{#if mode === 'indoor' && command && !stopped && manual}{@render manualTarget(
 								command
 							)}{/if}
+						{#if controllerNotice && !stopped}<p class="hint" role="status">
+								{controllerNotice}
+							</p>{/if}
 						{#if shifting && shiftingSnapshot && !stopped}<GearCard
 								snapshot={shiftingSnapshot}
 								onshift={(by) => shifting?.shift(by)}

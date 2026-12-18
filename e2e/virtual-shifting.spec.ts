@@ -50,3 +50,86 @@ test('offers shifting only for a free indoor ride with ERG', async ({ page }) =>
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByLabel('Virtual shifting')).toHaveCount(0);
 });
+
+test('a connected OpenBikeControl controller shifts gears and buzzes once per shift', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const OBC = 'd273f680-d548-419d-b9d1-fa0472345229';
+		const haptics: number[][] = [];
+		Object.assign(window, { obcHaptics: haptics });
+		const buttons = Object.assign(new EventTarget(), {
+			value: undefined as DataView | undefined,
+			async startNotifications() {
+				return this;
+			}
+		});
+		const writable = (log?: number[][]) =>
+			Object.assign(new EventTarget(), {
+				async writeValue(value: Uint8Array) {
+					log?.push([...new Uint8Array(value)]);
+				}
+			});
+		const characteristics: Record<string, unknown> = {
+			'd273f681-d548-419d-b9d1-fa0472345229': buttons,
+			'd273f682-d548-419d-b9d1-fa0472345229': writable(haptics),
+			'd273f683-d548-419d-b9d1-fa0472345229': writable()
+		};
+		const gatt = {
+			connected: false,
+			async connect() {
+				gatt.connected = true;
+				return gatt;
+			},
+			disconnect() {
+				gatt.connected = false;
+			},
+			async getPrimaryService(service: string) {
+				if (service !== OBC) throw new DOMException('No such service.', 'NotFoundError');
+				return { getCharacteristic: async (id: string) => characteristics[id] };
+			}
+		};
+		const device = Object.assign(new EventTarget(), { id: 'obc-1', name: 'Shifter', gatt });
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: { requestDevice: async () => device, getDevices: async () => [device] }
+		});
+		// The test presses a button by sending one Button State message.
+		window.addEventListener('obc', (event) => {
+			buttons.value = new DataView(Uint8Array.from((event as CustomEvent<number[]>).detail).buffer);
+			buttons.dispatchEvent(new Event('characteristicvaluechanged'));
+		});
+	});
+	const press = (...bytes: number[]) =>
+		page.evaluate((detail) => window.dispatchEvent(new CustomEvent('obc', { detail })), bytes);
+
+	await page.goto('/athlete');
+	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
+	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await thresholds.getByLabel('Body weight (kg)').fill('72');
+	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	await expect(thresholds.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+
+	await page.goto('/player');
+	await page.getByRole('button', { name: 'Connect a device' }).click();
+	await expect(page.getByText('Shifter')).toBeVisible();
+	await page.getByLabel('Virtual shifting').check();
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+
+	const gear = page.getByRole('region', { name: 'Gear' });
+	await expect(gear.getByText('12/24')).toBeVisible();
+	await press(0x01, 0x01, 0x01);
+	await press(0x01, 0x01, 0x00);
+	await expect(gear.getByText('13/24')).toBeVisible();
+	// Gear Set: 0x06 is gear 5.
+	await press(0x01, 0x03, 0x06);
+	await expect(gear.getByText('5/24')).toBeVisible();
+	// Skip has no workout to act on: a short notice, and the error buzz.
+	await press(0x01, 0x32, 0x01);
+	await expect(page.getByText('That button works during a workout.')).toBeVisible();
+	const haptics = await page.evaluate(
+		() => (window as unknown as { obcHaptics: number[][] }).obcHaptics
+	);
+	// One buzz per shift (pattern 1 = single), then the error pattern (7).
+	expect(haptics.map((bytes) => bytes[1])).toEqual([1, 1, 7]);
+});
