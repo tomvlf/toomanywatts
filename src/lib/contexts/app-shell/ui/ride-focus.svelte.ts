@@ -6,6 +6,7 @@
  */
 export const rideFocus = $state({ on: false });
 
+/** Turn ride focus on or off; the cockpit calls this when a session starts and ends. */
 export function setRideFocus(on: boolean) {
 	rideFocus.on = on;
 	if (typeof document === 'undefined') return;

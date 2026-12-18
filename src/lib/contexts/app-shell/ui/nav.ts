@@ -34,7 +34,9 @@ export const NAV_FOOTER = [
 	{ href: '/privacy', label: 'Privacy', icon: 'privacy', tab: false }
 ] as const;
 
+/** One navigation link. */
 export type NavItem = (typeof NAV_GROUPS)[number]['items'][number] | (typeof NAV_FOOTER)[number];
+/** The icon names navigation links use. */
 export type NavIcon = NavItem['icon'];
 
 /** Links that do not fit the phone tab bar, in sidebar order. */
