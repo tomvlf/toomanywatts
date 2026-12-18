@@ -4,6 +4,9 @@ import { ChooseCountdownBeep } from './application/use-cases/ChooseCountdownBeep
 import { ChooseKeepScreenOn } from './application/use-cases/ChooseKeepScreenOn';
 import { readCountdownBeep } from './application/queries/countdown-beep';
 import { readKeepScreenOn } from './application/queries/keep-screen-on';
+import { ChooseBikeWeight } from './application/use-cases/ChooseBikeWeight';
+import { readBikeWeight } from './application/queries/bike-weight';
+import { localBikeWeightStore } from './infrastructure/repositories/bike-weight.local';
 import {
 	localCountdownBeepStore,
 	localKeepScreenOnStore
@@ -28,5 +31,9 @@ export const chooseCountdownBeep = () => ChooseCountdownBeep(localCountdownBeepS
 export const keepScreenOn = () => readKeepScreenOn(localKeepScreenOnStore());
 /** Remember the start form's screen checkbox for the next ride on this device. */
 export const chooseKeepScreenOn = () => ChooseKeepScreenOn(localKeepScreenOnStore());
+/** The bike weight in kg for shifting and the simulator; 9 kg until set, failures reported. */
+export const bikeWeight = () => readBikeWeight(localBikeWeightStore());
+/** Remember the Settings bike weight on this device after checking it is 3 to 30 kg. */
+export const chooseBikeWeight = () => ChooseBikeWeight(localBikeWeightStore());
 /** The browser's screen wake lock, taken only for a ride the rider opted in for. */
 export const screenWake = () => browserScreenWake();

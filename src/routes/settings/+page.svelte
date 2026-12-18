@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
+	import BikeSetting from '$lib/contexts/riding/ui/BikeSetting.svelte';
+	import { bikeWeight, chooseBikeWeight } from '$lib/contexts/riding/module';
 	import { application, bus, integrations, outdoor } from '$lib/composition';
 	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
@@ -44,6 +46,7 @@
 	/** Jump-list order is page order: what the athlete sets most often comes first. */
 	const sections = [
 		{ id: 'devices', title: 'Devices' },
+		{ id: 'bike', title: 'Bike' },
 		{ id: 'ai', title: 'AI assistant' },
 		{ id: 'intervals', title: 'Intervals.icu' },
 		{ id: 'activities', title: 'Activities' },
@@ -79,6 +82,14 @@
 		>
 			<DevicePicker />
 			<PermissionStatus />
+		</SettingSection>
+
+		<SettingSection
+			id="bike"
+			title="Bike"
+			description="Used for virtual shifting and the simulator. It stays on this device, outside backups."
+		>
+			<BikeSetting read={bikeWeight()} choose={chooseBikeWeight()} />
 		</SettingSection>
 
 		<SettingSection

@@ -48,6 +48,13 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   becomes visible, reports a refusal without stopping the ride, and lets go on save, discard
   or leaving. Both choices live in `CockpitChoiceStore` (`cockpit-choices.local`). If a linked
   workout cannot be loaded, the ride still records and says the steps are not running.
+- Bike weight (Settings, "Bike"): 3 to 30 kg, rounded to 0.1 kg, 9 kg until set
+  (`domain/bike.ts`). `ChooseBikeWeight` checks and stores it in `BikeWeightStore`
+  (`tmw.cockpit.bike` in localStorage, outside backups, cleared by erase); `readBikeWeight`
+  falls back to 9 kg for a never-set or out-of-range value. The simulator adds it to the body
+  weight. `powerAt(speedKmh, grade, massKg)` (`domain/road-physics.ts`) gives the pedal power for
+  a steady speed from the shared road model (`shared-kernel/road-model.ts`, the same model the
+  simulator solves for speed); a missing speed or mass gives null.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
@@ -80,9 +87,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
-  ReadSessionCourse
+  ReadSessionCourse ChooseBikeWeight ReadBikeWeight
   CheckpointRide ReadInterruptedRides
-- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles
+- Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles BikeWeightStore
 
 ## Do not
 

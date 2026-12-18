@@ -27,6 +27,16 @@ export interface CockpitChoiceStore {
 	write(on: boolean): Result<void>;
 }
 
+/**
+ * The rider's bike weight in kg for virtual shifting and the simulator, kept on this device
+ * next to the cockpit choices: outside backups, cleared by the local erase. Never set reads
+ * as null.
+ */
+export interface BikeWeightStore {
+	read(): Result<number | null>;
+	write(kg: number): Result<void>;
+}
+
 /** A held screen wake lock; release is idempotent. */
 export type ScreenWakeHold = Readonly<{ release(): void }>;
 
