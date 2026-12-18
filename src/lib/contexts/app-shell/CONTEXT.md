@@ -45,6 +45,11 @@ its own typed confirmation; there is no global Save. Section shells live in `src
 and own no state; context components are embedded as they are. A setting with no real choice or
 no user is cut rather than shown disabled.
 
+Updates: `register` tells the layout when a new version waits, handing it the one way to apply
+it. The tab reloads only once that version controls it, and only after its own request. A
+waiting version refuses to take over while any tab holds the ride cockpit (`UPDATE_REFUSED`);
+the layout then says to close the cockpit, and the request and its reload are dropped.
+
 Failures: `pwa:error` is only for offline support (registration, precache, update). Background
 work after a committed change (analysis, FTP estimates, coaching checks) reports
 `BackgroundTaskFailed` instead; the layout lists up to three distinct causes, says the saved data
