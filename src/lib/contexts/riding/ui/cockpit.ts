@@ -45,20 +45,40 @@ export const stepSize = (control: IndoorControl) => steps[control].step;
  * Map a key press to a target step. Plain -, + and = only: arrows and space keep their
  * scrolling and activation meaning, and typing in a field or holding a modifier never steps.
  */
-export function stepKey(event: {
+export function stepKey(event: KeyEvent): StepDirection | null {
+	if (!plainKey(event)) return null;
+	if (event.key === '-') return -1;
+	if (event.key === '+' || event.key === '=') return 1;
+	return null;
+}
+
+/**
+ * Map a key press to a gear shift during a shifting ride (decision D11): ArrowUp shifts to a
+ * harder gear, ArrowDown to an easier one. Fields and modifiers keep their own meaning, and
+ * − and + stay on course difficulty.
+ */
+export function shiftKey(event: KeyEvent): StepDirection | null {
+	if (!plainKey(event)) return null;
+	if (event.key === 'ArrowUp') return 1;
+	if (event.key === 'ArrowDown') return -1;
+	return null;
+}
+
+type KeyEvent = {
 	key: string;
 	altKey: boolean;
 	ctrlKey: boolean;
 	metaKey: boolean;
 	target: unknown;
-}): StepDirection | null {
-	if (event.altKey || event.ctrlKey || event.metaKey) return null;
+};
+
+/** A key press with no modifier, outside any text field or select. */
+function plainKey(event: KeyEvent): boolean {
+	if (event.altKey || event.ctrlKey || event.metaKey) return false;
 	const tag = (event.target as { tagName?: unknown } | null)?.tagName;
-	if (typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return null;
-	if (event.key === '-') return -1;
-	if (event.key === '+' || event.key === '=') return 1;
-	return null;
+	return !(typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag));
 }
+
 
 /** Ride totals the cockpit adds up from live readings; null until a reading was measured. */
 export type RideTotals = Readonly<{
