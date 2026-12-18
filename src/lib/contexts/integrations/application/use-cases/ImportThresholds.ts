@@ -13,6 +13,7 @@ import type {
 /** How far back a weighing still counts as the athlete's current weight. */
 export const WEIGHT_LOOKBACK_DAYS = 90;
 
+/** What the threshold import did with FTP and with weight. */
 export type ThresholdImport = Readonly<{ ftp: ThresholdChange; weight: ThresholdChange }>;
 
 /**

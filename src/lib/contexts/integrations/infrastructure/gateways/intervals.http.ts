@@ -19,6 +19,7 @@ export const REQUEST_TIMEOUT_MS = 60_000;
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+/** The network calls the gateway makes, replaceable in tests. */
 export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
 
 const browser: HttpDeps = {
@@ -85,6 +86,10 @@ export async function json(response: Response): Promise<Result<unknown>> {
 	}
 }
 
+/**
+ * The Intervals.icu HTTP gateway. Every request goes to `https://intervals.icu` with the
+ * athlete key, and none is made while offline.
+ */
 export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 	/** GET one JSON resource under the connected athlete and parse it. */
 	async function readJson<T>(

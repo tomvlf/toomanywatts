@@ -28,6 +28,7 @@ export type PlannedCalendar = Readonly<{
 export const PLANNED_DAYS_BACK = 7;
 export const PLANNED_DAYS_AHEAD = 56;
 
+/** The days a planned-workout refresh reads around `today`. */
 export const plannedRange = (today: Day): Readonly<{ oldest: Day; newest: Day }> => ({
 	oldest: addDays(today, -PLANNED_DAYS_BACK),
 	newest: addDays(today, PLANNED_DAYS_AHEAD)

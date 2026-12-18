@@ -7,6 +7,7 @@ import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { DatedThreshold } from './thresholds';
 
+/** The current time, injected so tests can fix it. */
 export type Clock = ClockPort;
 
 /** One file for Intervals.icu, with the name and external ID it should carry. */
@@ -128,6 +129,7 @@ export interface FitEncoder {
 /** True while a ride runs: integrations sends nothing then. */
 export type RideInProgress = () => boolean;
 
+/** In-memory planned-workout store for tests. */
 export function memoryPlannedStore(initial: PlannedCalendar | null = null): PlannedStore {
 	let stored = initial;
 	return {
@@ -156,6 +158,7 @@ export function memoryRideThresholds(
 	return { thresholds, entries };
 }
 
+/** In-memory import progress store for tests. */
 export function memoryImportState(initial: ImportState | null = null): ImportStateStore {
 	let stored = initial;
 	return {
@@ -194,6 +197,7 @@ export function memoryActivityImporter() {
 	return { importer, names, runs };
 }
 
+/** In-memory connection store for tests. */
 export function memoryConnectionStore(initial: StoredConnection | null = null): ConnectionStore {
 	let stored = initial;
 	return {
@@ -226,6 +230,7 @@ export function memoryUploadLedger(initial: readonly UploadRecord[] = []): Uploa
 	};
 }
 
+/** In-memory upload sources for tests. */
 export const memoryUploadSources = (sources: readonly UploadSource[]): UploadSourceReader => ({
 	get: async (id) => ok(sources.find((source) => source.id === id) ?? null)
 });

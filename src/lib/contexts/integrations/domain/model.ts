@@ -6,6 +6,7 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
  * in `connect-src`, and `tests/agentic/csp.test.ts` keeps the two in step.
  */
 export const INTERVALS_ORIGIN = 'https://intervals.icu';
+/** The base URL of the Intervals.icu API. */
 export const INTERVALS_API = `${INTERVALS_ORIGIN}/api/v1`;
 
 /** Prefix of every external ID this app gives Intervals.icu, so a re-upload never duplicates. */
@@ -45,6 +46,7 @@ export function parseApiKey(raw: string): Result<string> {
 	return ok(key);
 }
 
+/** The last four characters of an API key: enough to recognise it, never the key itself. */
 export const keyHint = (key: string): string => key.slice(-4);
 
 /** One local activity this browser uploaded, for the athlete the upload went to. */

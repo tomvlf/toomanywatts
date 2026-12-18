@@ -11,6 +11,7 @@ export type ImportStatus = Readonly<{
 	through: Day | null;
 }>;
 
+/** How far the Intervals.icu history import got; null when not connected. */
 export const readImportStatus =
 	(store: ConnectionStore, state: ImportStateStore) => (): Result<ImportStatus | null> => {
 		const connection = store.read();
