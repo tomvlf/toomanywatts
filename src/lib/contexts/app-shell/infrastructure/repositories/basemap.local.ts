@@ -3,6 +3,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { isBasemapChoice } from '../../domain/basemap';
 import type { BasemapPreferenceStore } from '../../domain/ports';
 
+/** The localStorage key that holds the basemap choice. */
 export const BASEMAP_KEY = 'tmw.basemap';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
