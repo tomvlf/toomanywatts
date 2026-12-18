@@ -112,16 +112,24 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(id).toBe(recording.id);
 	expect(samples.every((s) => s.power === null)).toBe(true);
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
-	await page.getByRole('link', { name: 'View progress' }).click();
-	await expect(page.getByRole('heading', { name: /PMC/ })).toBeVisible();
-	// Progress is the trend only: the stats strip and one chart, no copy of the activity's analysis.
-	await expect(main.getByRole('definition').first()).toHaveText(/\d+/);
+	await page.getByRole('link', { name: 'View fitness and form' }).click();
+	// Fitness, fatigue and form live on Athlete, which opens on the activity's sport.
+	await expect(page).toHaveURL(/\/athlete$/);
+	const form = page.getByRole('region', { name: /PMC/ });
+	await expect(form).toBeVisible();
+	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
+	// Three gauges over one chart, no copy of the activity's analysis.
+	await expect(form.getByRole('definition').first()).toHaveText(/\d+\.\d/);
+	await expect(form).toContainText(/Estimated from rTSS/);
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toHaveCount(0);
-	await expect(main.locator('canvas')).toHaveCount(1);
-	await expect(main.getByRole('link', { name: 'See every activity on Activities' })).toBeVisible();
+	await expect(form.locator('canvas')).toHaveCount(1);
+	// The chart opens on 3 months; a range is one tap.
+	await expect(form.getByRole('radio', { name: '3 mo' })).toBeChecked();
+	await form.getByRole('radio', { name: 'All' }).check();
+	await expect(form.locator('canvas')).toHaveCount(1);
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
-	await main.getByText(/Show the data as a table \(\d+ rows?\)/).click();
-	const pmc = main.getByRole('table', { name: /rTSS fitness/ });
+	await form.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	const pmc = form.getByRole('table', { name: /rTSS fitness/ });
 	await expect(pmc.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
 		'aria-sort',
 		'descending'
@@ -132,8 +140,11 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		'aria-sort',
 		'descending'
 	);
-	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
+	await expect(form).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+	// Old Progress links and bookmarks land on Athlete.
+	await page.goto('/progress');
+	await expect(page).toHaveURL(/\/athlete$/);
 	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
 	// The heatmap opens on rides; this track is a run.
