@@ -12,6 +12,7 @@ import type {
 	TrackRow,
 	TrackPoint
 } from '../../domain/model';
+import type { TrackLines } from '../../domain/ports';
 import { normalizeRouteRow, normalizeTrackRow } from '../../domain/services/normalize';
 
 /** A stored row is encoded when its segments carry polyline text instead of point objects. */
@@ -117,6 +118,29 @@ export function upgradeTrackRow(row: StoredTrack): Result<Track> {
 	}
 	// Decoded rows, including legacy flat points, upgrade through the domain normalizer.
 	return ok(normalizeTrackRow(row));
+}
+
+/**
+ * A stored track row's lines without decoding it: an encoded row hands over its polylines
+ * as stored, with the fix count from its timestamps. A decoded legacy row is encoded here,
+ * at the polyline format's 1e-5° (about 1 m) precision.
+ */
+export function trackLinesOf(row: StoredTrack): TrackLines {
+	if (isEncodedTrack(row)) {
+		return {
+			id: row.id,
+			sport: row.sport,
+			fixes: row.segments.reduce((sum, segment) => sum + segment.at.length, 0),
+			segments: row.segments.map((segment) => segment.poly)
+		};
+	}
+	const track = normalizeTrackRow(row);
+	return {
+		id: track.id,
+		sport: track.sport,
+		fixes: track.segments.reduce((sum, segment) => sum + segment.points.length, 0),
+		segments: track.segments.map((segment) => encodePolyline(segment.points))
+	};
 }
 
 /** Upgrade any stored route row, from the current encoded format or any decoded generation. */

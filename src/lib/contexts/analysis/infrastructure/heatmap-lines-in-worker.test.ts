@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Track } from '$lib/contexts/outdoor/domain/ports';
+import { decodePolyline, encodePolyline } from '$lib/formats/polyline';
+import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import {
 	buildHeatmapLineIndex,
 	createHeatmapLineBuilder,
@@ -12,90 +13,85 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-const fix = (lat: number, lng: number) => ({
-	lat,
-	lng,
-	at: 0,
-	elevation: null,
-	accuracy: null,
-	speedMps: null,
-	paused: false,
-	grade: null
+/** One stored line of `count` fixes heading east about 8 m per fix. */
+const line = (count: number, lat = 50.85) =>
+	encodePolyline(Array.from({ length: count }, (_, i) => ({ lat, lng: 4.35 + i * 0.000114 })));
+
+/** One track with one stored line per fix count, each a little further north. */
+const track = (id: string, ...segments: number[]): TrackLines => ({
+	id,
+	sport: 'ride',
+	fixes: segments.reduce((sum, count) => sum + count, 0),
+	segments: segments.map((count, s) => line(count, 50.85 + s * 0.01))
 });
 
-/** One track with one segment per list of fixes, heading east about 8 m per fix. */
-const track = (...segments: number[]): Track => ({
-	id: 't',
-	sport: 'ride',
-	startedAt: 0,
-	status: 'saved',
-	segments: segments.map((count, s) => ({
-		points: Array.from({ length: count }, (_, i) => fix(50.85 + s * 0.01, 4.35 + i * 0.000114))
-	}))
-});
+const coords = (poly: string) => {
+	const points = decodePolyline(poly);
+	if (!points.ok) throw Error(points.error);
+	return points.value.flatMap((p) => [p.lat, p.lng]);
+};
 
 /**
- * Worker double that runs the real domain builder on the posted messages, so the test
- * checks the stream the adapter sends, not a canned reply.
+ * Worker double that decodes the posted lines and runs the real domain builder, so the
+ * test checks the stream the adapter sends, not a canned reply.
  */
 function stubLineWorker() {
 	const posted: HeatmapLinesRequest[] = [];
-	const transfers: unknown[][] = [];
+	const urls: string[] = [];
 	const terminate = vi.fn();
-	class FakeTerrainWorker {
+	class FakeLinesWorker {
 		onmessage: ((event: MessageEvent) => void) | null = null;
 		onerror: ((event: ErrorEvent) => void) | null = null;
 		onmessageerror: ((event: MessageEvent) => void) | null = null;
 		builder = createHeatmapLineBuilder({ sport: 'ride' });
+		constructor(url: URL) {
+			urls.push(url.pathname);
+		}
 		terminate() {
 			terminate();
 		}
-		postMessage(message: HeatmapLinesRequest, transfer: unknown[] = []) {
+		postMessage(message: HeatmapLinesRequest) {
 			posted.push(message);
-			transfers.push(transfer);
 			if (!this.builder.ok) throw Error(this.builder.error);
-			if (message.kind === 'lines-add') this.builder.value.add(message.coords, message.starts);
+			if (message.kind === 'lines-add')
+				for (const segments of message.tracks)
+					for (const poly of segments) this.builder.value.add(coords(poly), [0]);
 			if (message.kind === 'lines-end') {
 				const data = this.builder.value.finish();
 				queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data })));
 			}
 		}
 	}
-	vi.stubGlobal('Worker', FakeTerrainWorker);
-	return { posted, transfers, terminate };
+	vi.stubGlobal('Worker', FakeLinesWorker);
+	return { posted, urls, terminate };
 }
 
-it('streams each GPS segment as its own polyline and returns the index', async () => {
-	const { posted, terminate } = stubLineWorker();
-	const result = await buildHeatmapLinesInWorker({ sport: 'ride', tracks: [track(30, 20)] });
+it('sends each track as its stored lines to the codec worker and returns the index', async () => {
+	const { posted, urls, terminate } = stubLineWorker();
+	const ride = track('t', 30, 20);
+	const result = await buildHeatmapLinesInWorker({ sport: 'ride', tracks: [ride] });
 	if (!result.ok) throw Error(result.error);
-	expect(posted.map((message) => message.kind)).toEqual(['lines-begin', 'lines-add', 'lines-end']);
-	expect(posted[1]).toMatchObject({ kind: 'lines-add', starts: [0, 30] });
+	expect(urls).toEqual([expect.stringMatching(/\/heatmap-lines\.codec\.worker\.ts$/)]);
+	expect(posted).toEqual([
+		{ kind: 'lines-begin', sport: 'ride' },
+		{ kind: 'lines-add', tracks: [ride.segments] },
+		{ kind: 'lines-end' }
+	]);
 	expect(result.value.fixes).toBe(50);
 	// Two segments, never joined across the jump between them.
-	const lines = (lat: number, n: number) =>
-		Array.from({ length: n }, (_, i) => [lat, 4.35 + i * 0.000114]).flat();
-	expect(result).toEqual(
-		buildHeatmapLineIndex({ sport: 'ride' }, [lines(50.85, 30), lines(50.86, 20)])
-	);
+	expect(result).toEqual(buildHeatmapLineIndex({ sport: 'ride' }, ride.segments.map(coords)));
 	expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-it('bounds every batch and keeps a polyline whole across batches', async () => {
-	const { posted, transfers } = stubLineWorker();
-	const result = await buildHeatmapLinesInWorker({
-		sport: 'ride',
-		tracks: [track(HEATMAP_BATCH_POINTS + 5)]
-	});
+it('bounds every batch by fixes and never splits a track', async () => {
+	const { posted } = stubLineWorker();
+	const half = HEATMAP_BATCH_POINTS / 2 + 1;
+	const tracks = [track('a', half), track('b', half), track('c', half)];
+	const result = await buildHeatmapLinesInWorker({ sport: 'ride', tracks });
 	if (!result.ok) throw Error(result.error);
-	const batches = posted.filter((message) => message.kind === 'lines-add');
-	expect(batches).toHaveLength(2);
-	expect(batches[0].coords).toHaveLength(HEATMAP_BATCH_POINTS * 2);
-	expect(batches[0].starts).toEqual([0]);
-	expect(batches[1].starts).toEqual([]);
-	// Batches move to the worker instead of being copied.
-	expect(transfers[1]).toHaveLength(1);
-	expect(result.value.fixes).toBe(HEATMAP_BATCH_POINTS + 5);
+	const batches = posted.flatMap((message) => (message.kind === 'lines-add' ? [message.tracks] : []));
+	expect(batches).toEqual([[tracks[0].segments, tracks[1].segments], [tracks[2].segments]]);
+	expect(result.value.fixes).toBe(half * 3);
 });
 
 it('reports a crashed worker instead of hanging', async () => {
@@ -111,7 +107,7 @@ it('reports a crashed worker instead of hanging', async () => {
 	vi.stubGlobal('Worker', Crashing);
 	expect(await buildHeatmapLinesInWorker({ sport: 'ride', tracks: [] })).toEqual({
 		ok: false,
-		error: 'The terrain worker failed.'
+		error: 'The heatmap worker failed.'
 	});
 });
 
@@ -126,6 +122,6 @@ it('reports a spawn failure', async () => {
 	);
 	expect(await buildHeatmapLinesInWorker({ sport: 'ride', tracks: [] })).toEqual({
 		ok: false,
-		error: 'Cannot start the terrain worker: Error: no workers'
+		error: 'Cannot start the heatmap worker: Error: no workers'
 	});
 });

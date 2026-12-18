@@ -26,6 +26,11 @@ export interface DatabasePort<T> extends Reader<T> {
  * wraps this in its own repository. Built by `recordStore(key)` in `infrastructure/database.ts`.
  */
 export interface RecordStorePort<T extends { id: string }> extends Reader<T> {
+	/**
+	 * At most `limit` rows whose ID sorts after `after` (from the first when null), in ID
+	 * order. A long read takes small pages, so no single task deserializes every row.
+	 */
+	listAfter(after: string | null, limit: number): Promise<T[]>;
 	/** Insert or replace the supplied device records, leaving unrelated IDs alone. */
 	putAll(rows: readonly T[]): Promise<void>;
 	/** Forget a device; an already-absent ID is not an error. */

@@ -122,7 +122,10 @@ import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/a
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import { defaultSport } from './shared-kernel/sports';
-import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
+import {
+	trackLinesReader,
+	trackRepository
+} from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
 import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
 import { stravaImporter } from './contexts/outdoor/infrastructure/acl/strava';
@@ -536,11 +539,12 @@ async function compose() {
 	};
 	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb(namedDependencies);
-	// The line heatmap reads saved tracks through Outdoor's reader, builds in the terrain
-	// worker and caches on this device; a changed track set invalidates through the hash.
-	const readAllTracks = async () => trackRepository(recordStore('outdoor.tracks')).list();
+	// The line heatmap reads the saved tracks' stored lines through Outdoor's paged reader,
+	// decodes and builds them in the heatmap worker and caches on this device; a changed
+	// track set invalidates through the hash.
+	const readTrackLines = trackLinesReader(recordStore('outdoor.tracks')).lines;
 	const buildHeatmapLines = GetHeatmapLines({
-		readTracks: readAllTracks,
+		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
@@ -556,7 +560,7 @@ async function compose() {
 		build: buildHeatmapLines
 	});
 	const refreshHeatmapCaches = RefreshHeatmaps({
-		readTracks: readAllTracks,
+		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { err, fixedClock, type Result } from '$lib/shared-kernel/types';
-import type { Track } from '$lib/contexts/outdoor/domain/ports';
+import { decodePolyline, encodePolyline } from '$lib/formats/polyline';
+import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import { memoryHeatmapLineRepository } from '../../../domain/ports';
 import {
 	buildHeatmapLineIndex,
@@ -10,28 +11,16 @@ import {
 } from '../../../domain/terrain/heatmap-lines';
 import { GetHeatmapLines, type HeatmapLinesCompute } from './GetHeatmapLines';
 
-const ride = (id: string, points: number, sport = 'ride'): Track => ({
+const ride = (id: string, points: number, sport = 'ride'): TrackLines => ({
 	id,
 	sport,
-	startedAt: 0,
-	status: 'saved',
+	fixes: points,
 	segments: [
-		{
-			points: Array.from({ length: points }, (_, i) => ({
-				lat: 50.85,
-				lng: 4.35 + i * 0.000114,
-				at: i * 1000,
-				elevation: null,
-				accuracy: null,
-				speedMps: null,
-				paused: false,
-				grade: null
-			}))
-		}
+		encodePolyline(Array.from({ length: points }, (_, i) => ({ lat: 50.85, lng: 4.35 + i * 0.000114 })))
 	]
 });
 
-/** Runs the pure builder in place of the worker and counts the runs. */
+/** Runs the pure builder in place of the worker, decoding the lines there as the worker does. */
 function computeInPlace() {
 	const calls: string[][] = [];
 	const compute: HeatmapLinesCompute = async ({ sport, tracks }) => {
@@ -39,7 +28,11 @@ function computeInPlace() {
 		return buildHeatmapLineIndex(
 			{ sport },
 			tracks.flatMap((track) =>
-				track.segments.map((segment) => segment.points.flatMap((p) => [p.lat, p.lng]))
+				track.segments.map((line) => {
+					const points = decodePolyline(line);
+					if (!points.ok) throw Error(points.error);
+					return points.value.flatMap((p) => [p.lat, p.lng]);
+				})
 			)
 		);
 	};
@@ -77,6 +70,18 @@ describe('GetHeatmapLines', () => {
 		expect(cache.rows()).toHaveLength(1);
 	});
 
+	it('hashes the stored fix counts, so an unchanged set never reaches the decoder', async () => {
+		const cache = memoryHeatmapLineRepository();
+		const { compute, calls } = computeInPlace();
+		const get = (tracks: readonly TrackLines[]) =>
+			GetHeatmapLines({ readTracks: async () => tracks, cache, compute, clock: fixedClock(1) })('ride');
+		await get([ride('a', 20)]);
+		// The same IDs and fix counts, with a line nothing could decode: served from the cache.
+		const again = await get([{ ...ride('a', 20), segments: ['!!!'] }]);
+		expect(again).toMatchObject({ ok: true, value: { cached: true, index: { fixes: 20 } } });
+		expect(calls).toHaveLength(1);
+	});
+
 	it('returns an honest empty index when the sport has no tracks', async () => {
 		const { compute } = computeInPlace();
 		const get = GetHeatmapLines({
@@ -94,14 +99,14 @@ describe('GetHeatmapLines', () => {
 	it('reports a failed build and caches nothing', async () => {
 		const cache = memoryHeatmapLineRepository();
 		const failing: HeatmapLinesCompute = async (): Promise<Result<HeatmapLineIndex>> =>
-			err('The terrain worker failed.');
+			err('The heatmap worker failed.');
 		const get = GetHeatmapLines({
 			readTracks: async () => [ride('a', 5)],
 			cache,
 			compute: failing,
 			clock: fixedClock(1)
 		});
-		expect(await get('ride')).toEqual({ ok: false, error: 'The terrain worker failed.' });
+		expect(await get('ride')).toEqual({ ok: false, error: 'The heatmap worker failed.' });
 		expect(cache.rows()).toEqual([]);
 	});
 

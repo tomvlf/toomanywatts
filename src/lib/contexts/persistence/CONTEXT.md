@@ -38,6 +38,8 @@ Storage quota: the browser's estimated usage and capacity for this origin, not a
 - Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData, EnsurePersistentStorage
 - Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, PersistRequestLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 
+A RecordStorePort (devices, tracks, routes) also reads in pages (`listAfter`: rows after an ID, in ID order, one read transaction each), so a long read never deserializes every row in one task.
+
 Persistence provides typed readers for recordings, tracks, routes, and conversations, an idempotent IndexedDB repository for saved ride sessions (indexed by recording ID since `riding-002`, so a recording finds its session by one row), and a coaching repository for plans and audit entries. Plan creation, adaptation and reviewed session completion update the plan and audit in one transaction; decision and review audit writes are idempotent. Plans are indexed by generation time to retrieve the newest plan, and audit entries are indexed by plan ID and returned in stable time order. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
 
 ## Do not

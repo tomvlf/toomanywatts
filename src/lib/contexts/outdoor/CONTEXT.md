@@ -8,7 +8,10 @@ Route: name, sport and segments of nullable altitude/time points, imported via t
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).
 Tracks and routes are stored polyline-encoded with measured sidecars; every earlier row
-generation decodes transparently and corrupt rows never block storage. Start one tracking
+generation decodes transparently and corrupt rows never block storage. TrackLinesReader
+serves map overviews (the analysis heatmap): every track's stored polylines and fix count,
+read four rows per page and never decoded, so the consumer decodes off the main thread; a
+legacy decoded row is encoded on read. Start one tracking
 accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
 teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing
@@ -66,7 +69,7 @@ is refused; flat ground is never assumed.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
 - Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
-- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
+- Ports: LocationGateway TrackProcessor TrackRepository TrackLinesReader RouteRepository RouteImporter StravaImporter ImportedActivityStore
 - UI: track detail with totals; `GpxRouteImport` on the player start form stores a chosen GPX
   file as a route for indoor course rides (routes have no pages of their own yet), and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit

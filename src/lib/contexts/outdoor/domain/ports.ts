@@ -57,6 +57,29 @@ export interface TrackRepository extends Reader<Track> {
 	save(track: Track): Promise<Result<void>>;
 }
 
+/**
+ * A saved track's path without its per-fix measurements, for map overviews. `segments`
+ * holds each GPS segment as stored, in the shared encoded-polyline format, so the reader
+ * decodes nothing and the consumer decodes off the main thread. `fixes` is the stored
+ * fix count, known without decoding.
+ */
+export type TrackLines = Readonly<{
+	id: string;
+	sport: string;
+	fixes: number;
+	segments: readonly string[];
+}>;
+
+/** Every saved track's lines, read in small pages so no single task holds the main thread. */
+export interface TrackLinesReader {
+	lines(): Promise<readonly TrackLines[]>;
+}
+
+/** In-memory track lines for tests and offline flows. */
+export function memoryTrackLines(rows: readonly TrackLines[] = []): TrackLinesReader {
+	return { lines: async () => [...rows] };
+}
+
 /** Persisted routes with their segment gaps preserved. */
 export interface RouteRepository extends Reader<Route> {
 	/** Insert or replace one route. */

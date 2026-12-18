@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { fakeLocationGateway, fakeStravaImporter } from './ports';
+import { fakeLocationGateway, fakeStravaImporter, memoryTrackLines } from './ports';
 import type { GeoFix, ImportEntry } from './model';
 
 const fix: GeoFix = { at: 0, lat: 51.1, lng: 3.7, elevation: null, accuracy: 5, speedMps: null };
@@ -100,4 +100,13 @@ it('reports missing scripts instead of inventing an activity', async () => {
 		err('No scripted archive.')
 	);
 	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('No scripted file.'));
+});
+
+it('serves the given track lines, a fresh list each read', async () => {
+	const rows = [{ id: 't', sport: 'ride', fixes: 2, segments: ['_p~iF~ps|U_ulLnnqC'] }];
+	const reader = memoryTrackLines(rows);
+	const first = await reader.lines();
+	expect(first).toEqual(rows);
+	expect(first).not.toBe(rows);
+	expect(await memoryTrackLines().lines()).toEqual([]);
 });

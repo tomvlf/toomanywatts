@@ -2,11 +2,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Result } from '$lib/shared-kernel/types';
 import type { AnalyzeRequest, KnownSegmentSync } from '../../domain/terrain/analyze';
-import type { HeatmapLineIndex, HeatmapLinesRequest } from '../../domain/terrain/heatmap-lines';
 import type { KnownClimbSync } from '../../domain/terrain/climbGroups';
 import { rampElevation, trackAlongLatitude } from '../../domain/terrain/__fixtures__/tracks';
 
-/** Fresh module state per test: the worker keeps the active line build between messages. */
+/** Fresh module state per test: the worker keeps synced segments and climbs between messages. */
 async function loadWorker() {
 	vi.resetModules();
 	await import('./terrain.worker');
@@ -15,63 +14,11 @@ async function loadWorker() {
 type Replies = { postMessage: ReturnType<typeof vi.fn> };
 
 function replies(scope: Replies) {
-	return scope.postMessage.mock.calls.map(([value]) => value as Result<HeatmapLineIndex>);
+	return scope.postMessage.mock.calls.map(([value]) => value as Result<unknown>);
 }
-
-function send(payload: HeatmapLinesRequest) {
-	(
-		self as unknown as {
-			onmessage: (event: MessageEvent<HeatmapLinesRequest>) => void;
-		}
-	).onmessage(new MessageEvent('message', { data: payload }));
-}
-
-/** An east-west street of `n` fixes as lat,lng pairs. */
-const street = (n: number) =>
-	Float64Array.from(Array.from({ length: n }, (_, i) => [50.85, 4.35 + i * 0.000114]).flat());
 
 beforeEach(() => {
 	vi.stubGlobal('self', { postMessage: vi.fn() });
-});
-
-it('builds a line index from streamed batches and replies once at the end', async () => {
-	await loadWorker();
-	const scope = self as unknown as Replies;
-	const coords = street(40);
-	send({ kind: 'lines-begin', sport: 'ride' });
-	send({ kind: 'lines-add', coords: coords.slice(0, 40), starts: [0] });
-	send({ kind: 'lines-add', coords: coords.slice(40), starts: [] });
-	// Batches produce no reply; storage stays on the calling thread.
-	expect(scope.postMessage).not.toHaveBeenCalled();
-	send({ kind: 'lines-end' });
-	const [reply] = replies(scope);
-	if (!reply.ok) throw Error(reply.error);
-	expect(reply.value.fixes).toBe(40);
-	expect(reply.value.bands.every((band) => band.buckets.length > 0)).toBe(true);
-	// The buffers move back to the page instead of being copied.
-	const transfer = (scope.postMessage.mock.calls[0][1] as { transfer: ArrayBuffer[] }).transfer;
-	expect(transfer.length).toBeGreaterThan(0);
-});
-
-it('reports a rejected begin once at the end, then starts the next build clean', async () => {
-	await loadWorker();
-	const scope = self as unknown as Replies;
-	send({ kind: 'lines-begin', sport: 'swim' });
-	send({ kind: 'lines-add', coords: street(5), starts: [0] });
-	send({ kind: 'lines-end' });
-	expect(replies(scope)).toEqual([{ ok: false, error: expect.any(String) }]);
-	send({ kind: 'lines-begin', sport: 'ride' });
-	send({ kind: 'lines-add', coords: street(5), starts: [0] });
-	send({ kind: 'lines-end' });
-	expect(replies(scope)[1]).toMatchObject({ ok: true, value: { fixes: 5 } });
-});
-
-it('refuses to finish a build that never began instead of faking an empty map', async () => {
-	await loadWorker();
-	const scope = self as unknown as Replies;
-	send({ kind: 'lines-add', coords: street(5), starts: [0] });
-	send({ kind: 'lines-end' });
-	expect(replies(scope)).toEqual([{ ok: false, error: 'No line index build to finish.' }]);
 });
 
 it('answers analyze requests with the terrain result, never storage', async () => {
