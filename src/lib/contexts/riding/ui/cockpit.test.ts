@@ -123,4 +123,18 @@ describe('gap and zone', () => {
 			zoneOfPercent(null)
 		]).toEqual([2, 5, 7, null]);
 	});
+	it('places live power on seven equal zone segments, capped at 200% FTP', async () => {
+		const { powerZone, zoneBarPosition } = await import('./cockpit');
+		expect(powerZone(200, 250)).toBe(3);
+		expect(powerZone(200, null)).toBeNull();
+		expect(zoneBarPosition(0, 200)).toBe(0);
+		// 55% FTP is the floor of Z2, the start of the second segment.
+		expect(zoneBarPosition(110, 200)).toBeCloseTo(1 / 7);
+		// Halfway through Z3 (76-91%): 83.5% FTP.
+		expect(zoneBarPosition(167, 200)).toBeCloseTo(2.5 / 7);
+		expect(zoneBarPosition(600, 200)).toBe(1);
+		expect(zoneBarPosition(null, 200)).toBeNull();
+		expect(zoneBarPosition(200, null)).toBeNull();
+		expect(zoneBarPosition(-5, 200)).toBeNull();
+	});
 });
