@@ -69,6 +69,12 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   The cockpit's Gear card (`ui/GearCard.svelte`) shows `12/24`, the target (`--` without
   cadence) and two 48 px shift buttons; ArrowUp/ArrowDown shift (`shiftKey`), while − and + stay
   on course difficulty (D11). The end of the table and a bailout are said in words.
+- Controller buttons (`domain/controller-buttons.ts`, `HandleControllerButton`): riding listens
+  to devices' `ControllerButton` events during a ride and maps the OpenBikeControl IDs (D6):
+  0x01/0x02 shift, 0x03 Gear Set (1-based, clamped to the table), 0x30/0x31 course difficulty
+  or workout intensity, 0x32/0x36 skip/back, 0x33/0x34 pause/resume a workout. Other IDs are
+  ignored. A press that acts buzzes the controller once (`single`); one that nothing takes
+  shows a short notice in the cockpit and plays the `error` pattern.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
@@ -99,9 +105,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   so `readInterruptedRides` offers only rides no tab is recording. The start form then offers
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
-- Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
+- Events: RideStarted RideModeSelected IntervalCompleted SessionSaved (consumes ControllerButton)
 - Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
-  ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting
+  ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting HandleControllerButton
   CheckpointRide ReadInterruptedRides
 - Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles BikeWeightStore
 

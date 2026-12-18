@@ -34,6 +34,11 @@ import {
 	type CourseSnapshot
 } from './contexts/riding/application/use-cases/RideCourse';
 import {
+	HandleControllerButton,
+	type PressFeedback,
+	type RunningRide
+} from './contexts/riding/application/use-cases/HandleControllerButton';
+import {
 	RideShifting,
 	type ShiftingController,
 	type ShiftingSnapshot
@@ -263,6 +268,13 @@ export type Cockpit = {
 	 * shifting the measured cadence; its ERG targets are commands, never recorded as readings.
 	 */
 	followShifting(shifting: ShiftingController): Result<void>;
+	/**
+	 * Hand each press of a connected controller to `listener` until the ride ends or the returned
+	 * disposer runs. Riding decides what a press does (HandleControllerButton).
+	 */
+	onControllerButton(listener: (button: number, value: number) => void): () => void;
+	/** Vibrate the connected controller; best effort, a refusal changes nothing on the ride. */
+	buzz(pattern: PressFeedback): Promise<Result<void>>;
 };
 /**
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
@@ -525,6 +537,12 @@ export async function beginActivity(
 				course = next;
 				return ok(undefined);
 			},
+			onControllerButton: (listener) => {
+				const off = bus.on('ControllerButton', ({ button, value }) => listener(button, value));
+				cleanup.push(off);
+				return off;
+			},
+			buzz: (pattern) => hardware.haptic(pattern),
 			followShifting: (next) => {
 				if (outdoor) return err('Virtual shifting works indoors only.');
 				if (workout) return err('Virtual shifting cannot run beside a workout.');
@@ -707,6 +725,22 @@ export function rideShifting(
 		return followed;
 	}
 	return run;
+}
+
+/**
+ * Apply one controller press to what runs on the cockpit, then answer on the controller: one
+ * buzz when it acted, the error pattern with a short notice when nothing took it.
+ */
+export function pressControllerButton(
+	cockpit: Cockpit,
+	ride: RunningRide,
+	button: number,
+	value: number
+): Result<null | 'applied'> {
+	const result = HandleControllerButton(ride)(button, value);
+	if (result.ok && result.value === null) return ok(null);
+	void cockpit.buzz(result.ok ? result.value! : 'error');
+	return result.ok ? ok('applied') : result;
 }
 
 /** The workout a saved ride followed, as its activity page shows it. */
