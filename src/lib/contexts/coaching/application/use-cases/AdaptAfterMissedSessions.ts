@@ -13,6 +13,7 @@ import '../../domain/events';
 
 const DAY = 86_400_000;
 
+/** Which sessions of which plan the athlete confirmed as missed. */
 export type AdaptAfterMissedSessionsInput = Readonly<{
 	planId: ID;
 	/** IDs explicitly confirmed as missed; absence of a recording is not confirmation. */
@@ -25,6 +26,7 @@ export type AdaptAfterMissedSessionsInput = Readonly<{
  */
 export type AdaptationTrigger = ID | Readonly<{ evidenceId: ID; explanation: string }>;
 
+/** The plan revision after the adaptation, and the audit entry that explains it. */
 export type AdaptAfterMissedSessionsResult = Readonly<{
 	planRevision: number;
 	audit: PlanAdaptedAuditEntry;

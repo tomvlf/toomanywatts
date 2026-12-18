@@ -2,9 +2,11 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
+/** The training phases a plan moves through towards its goal. */
 export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
 /** Selects a sequence of training purposes, not a prescribed distribution of time in zones. */
 export type Periodization = 'linear' | 'block' | 'reverse-linear' | 'polarized' | 'pyramidal';
+/** The weekly training volume level a plan is generated for. */
 export type VolumeTier = 'low' | 'medium' | 'high';
 /** Stable policy identifier plus the explanation captured when the decision was made. */
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
@@ -236,8 +238,11 @@ type AuditEntryBase = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/** Audit entry written when a plan is generated. */
 export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
+/** Audit entry for one coach decision, written once even if the decision is asked again. */
 export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
+/** Audit entry for the review of a saved ride against its planned session. */
 export type SessionReviewAuditEntry = SessionReview & Readonly<{ kind: 'session-reviewed' }>;
 /** An evaluation may leave the revision unchanged; skipped checks are distinct from applied rules. */
 export type PlanAdaptedAuditEntry = AuditEntryBase &
@@ -251,6 +256,7 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		/** One line per changed session or weekly target, for replans. */
 		changes?: readonly string[];
 	}>;
+/** Every kind of entry in the coach audit log, the trail behind each coaching change. */
 export type AuditEntry =
 	| PlanGeneratedAuditEntry
 	| CoachDecisionAuditEntry
