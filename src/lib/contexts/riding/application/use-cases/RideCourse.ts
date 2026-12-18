@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	advance,
 	changeDifficulty,
@@ -10,9 +10,9 @@ import {
 	trainerGrade,
 	type CourseProfile,
 	type CourseRide,
-	type CourseSource,
-	type SentGrade
+	type CourseSource
 } from '../../domain/course-ride';
+import { trainerChannel } from '../trainer-channel';
 
 /** Ask the trainer for a simulated grade in percent; a refusal comes back as an error. */
 export type SendGrade = (grade: number) => Promise<Result<void>>;
@@ -63,10 +63,6 @@ export function RideCourse(
 	const started = startCourse(profile);
 	if (!started.ok) return started;
 	let ride: CourseRide = started.value;
-	let last: SentGrade | null = null;
-	let failedAt: number | null = null;
-	let error: string | null = null;
-	let inFlight = false;
 	let lastTick = clock.now();
 	let stopped = false;
 
@@ -79,45 +75,30 @@ export function RideCourse(
 		difficulty: ride.difficulty,
 		target: trainerGrade(ride, profile),
 		done: ride.done,
-		trainer: { sent: last?.grade ?? null, error }
+		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() }
 	});
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
-
-	async function dispatch(grade: number) {
-		inFlight = true;
-		const at = clock.now();
-		let result: Result<void>;
-		try {
-			result = await send(grade);
-		} catch (cause) {
-			result = err(String(cause));
-		}
-		inFlight = false;
-		if (result.ok) {
-			last = { grade, at };
-			failedAt = null;
-			error = null;
-		} else {
-			failedAt = clock.now();
-			error = result.error;
-		}
-		publish();
-	}
+	const trainer = trainerChannel(clock, send, publish);
 
 	/** A finished course keeps its last grade; the rider decides what comes next. */
 	function control(rider = false) {
-		if (!controlTrainer || inFlight || stopped || ride.done) return;
+		if (!controlTrainer || trainer.busy() || stopped || ride.done) return;
 		const next = trainerGrade(ride, profile);
-		if ((rider && next !== last?.grade) || shouldSendGrade(next, last, failedAt, clock.now()))
-			void dispatch(next);
+		const sent = trainer.accepted();
+		const last = sent && { grade: sent.command, at: sent.at };
+		if (
+			(rider && next !== last?.grade) ||
+			shouldSendGrade(next, last, trainer.failedAt(), clock.now())
+		)
+			trainer.send(next);
 	}
 
 	function apply(result: Result<CourseRide>): Result<void> {
 		if (!result.ok) return result;
 		ride = result.value;
-		failedAt = null;
+		trainer.forgetRefusal();
 		control(true);
 		publish();
 		return ok(undefined);
