@@ -15,6 +15,7 @@ export type SegmentMatch = Readonly<{
 	hausdorffM: number;
 }>;
 
+/** How closely a ride must follow a stored segment to count as riding it. */
 export type MatchThresholds = Readonly<{
 	/** Maximum point-to-path distance in metres for a point to count as covered. */
 	thresholdM: number;
@@ -22,6 +23,7 @@ export type MatchThresholds = Readonly<{
 	minOverlap: number;
 }>;
 
+/** Within 30 m for 90% of the segment: tight enough to keep parallel roads apart. */
 export const MATCH_DEFAULTS: Readonly<Required<MatchThresholds>> = Object.freeze({
 	thresholdM: 30,
 	minOverlap: 0.9

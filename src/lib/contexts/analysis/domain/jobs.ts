@@ -62,6 +62,7 @@ export type AnalysisSources = Readonly<{
 /** Rows to write and job IDs to delete, applied in one transaction. */
 export type JobChanges = Readonly<{ upsert: readonly AnalysisJob[]; remove: readonly ID[] }>;
 
+/** The stored job ID for one kind of analysis on one target: `<kind>:<targetId>`. */
 export const jobId = (kind: AnalysisKind, targetId: ID) => `${kind}:${targetId}`;
 
 /** A job that waits for its first run, or for a rerun after a change. */
@@ -224,6 +225,7 @@ export type AnalysisStatus = Readonly<{
 	failed: readonly Pick<AnalysisJob, 'kind' | 'targetId' | 'lastError'>[];
 }>;
 
+/** Count pending jobs and list failed ones, for the analysis status the app shows. */
 export function summarizeJobs(jobs: readonly AnalysisJob[]): AnalysisStatus {
 	return {
 		pending: jobs.filter((job) => job.state === 'pending').length,

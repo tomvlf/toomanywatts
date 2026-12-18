@@ -11,6 +11,7 @@ import {
 } from '../../../domain/thresholds';
 import '../../../domain/events';
 
+/** One dated threshold entry as the Athlete form submits it; blank fields stay null. */
 export type ThresholdEntryInput = Readonly<{
 	sport: SportId;
 	/** UTC `YYYY-MM-DD` from which the values apply. */

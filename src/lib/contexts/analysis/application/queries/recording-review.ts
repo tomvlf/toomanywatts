@@ -3,6 +3,7 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingReviewDto } from '../dto';
 
+/** The public query behind Coaching's RecordingReader ACL: one saved ride's review metrics. */
 export type ReadRecordingForCoaching = (id: ID) => Promise<Result<RecordingReviewDto | null>>;
 
 /**

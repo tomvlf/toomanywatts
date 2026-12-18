@@ -6,6 +6,7 @@ import { matchSegments, type KnownSegment, type SegmentMatch } from './matchSegm
 import { segmentSpans, type SegmentSpan } from './segments';
 import type { ClimbGroupMerge, ClimbGroupRef, ClimbIndex } from './climbGroups';
 
+/** One terrain analysis request to the worker: the track points and the segments to match. */
 export type AnalyzeRequest = Readonly<{
 	kind: 'analyze';
 	points: readonly (TerrainPoint | null)[];

@@ -113,6 +113,7 @@ export type CoachingAdaptationRecordingDto = Readonly<{
 	sessionRpe: number | null;
 }>;
 
+/** One daily wellness check-in as Coaching's guardrails read it. */
 export type CoachingWellnessCheckInDto = Readonly<{
 	at: number;
 	/** Hooper 1-7 scale; null when not reported. */
@@ -122,6 +123,10 @@ export type CoachingWellnessCheckInDto = Readonly<{
 	soreness: number | null;
 }>;
 
+/**
+ * The evidence Coaching's guardrails ask for over an interval: recordings, wellness and
+ * whether the recordings are known to be complete.
+ */
 export type CoachingAdaptationEvidenceDto = Readonly<{
 	recordings: readonly CoachingAdaptationRecordingDto[];
 	wellness: readonly CoachingWellnessCheckInDto[];

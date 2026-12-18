@@ -54,6 +54,10 @@ const perChannel = <T>(make: (channel: TimelineChannel) => T) =>
 /** The default cap: about one bucket per horizontal pixel of a phone-width chart. */
 export const TIMELINE_BUDGET = 600;
 
+/**
+ * Build the Timeline for an activity: its samples, and the workout targets and steps when
+ * it followed one, averaged into at most `budget` buckets.
+ */
 export function timeline(
 	samples: readonly Observation[],
 	targets?: readonly (number | null)[],
@@ -109,8 +113,10 @@ export function timeline(
 
 /** Candidate split lengths; the shortest giving at most `MAX_SPLITS` rows is used. */
 const SPLIT_LENGTHS = [60, 300, 600, 900, 1800, 3600];
+/** The most rows the fixed-length splits table shows. */
 export const MAX_SPLITS = 40;
 
+/** The shortest split length that gives at most MAX_SPLITS rows; an hour when none does. */
 export const splitLength = (duration: number) =>
 	SPLIT_LENGTHS.find((length) => Math.ceil(duration / length) <= MAX_SPLITS) ?? 3600;
 

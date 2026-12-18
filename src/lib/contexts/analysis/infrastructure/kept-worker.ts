@@ -10,6 +10,10 @@ export type WorkerLike = {
 	terminate(): void;
 };
 
+/**
+ * A worker kept alive between requests and closed after it has been idle, so repeated work
+ * does not pay its start-up each time.
+ */
 export type KeptWorker<Reply> = Readonly<{
 	/**
 	 * Start the worker if none runs and hold off its idle close until the next answered

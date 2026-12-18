@@ -20,6 +20,7 @@ import type {
 	WellnessRepository
 } from './ports';
 
+/** In-memory fake of the recording store for tests; also records session RPE ratings. */
 export class MemoryRecordingRepository implements RecordingRepository, SessionEffortWriter {
 	private recordings: Map<ID, Recording>;
 
@@ -62,6 +63,7 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 	}
 }
 
+/** In-memory fake of the wellness check-in store for tests. */
 export class MemoryWellnessRepository implements WellnessRepository {
 	private checkIns = new Map<ID, WellnessCheckIn>();
 
@@ -83,6 +85,7 @@ export class MemoryWellnessRepository implements WellnessRepository {
 	}
 }
 
+/** In-memory fake of the athlete's recording coverage statement for tests. */
 export class MemoryRecordingCoverageRepository implements RecordingCoverageRepository {
 	constructor(private coverage: RecordingCoverage | null = null) {}
 
@@ -101,6 +104,7 @@ export class MemoryRecordingCoverageRepository implements RecordingCoverageRepos
 	}
 }
 
+/** In-memory fake of the dated threshold history for tests. */
 export class MemoryThresholdHistoryRepository implements ThresholdHistoryRepository {
 	private entries = new Map<ID, ThresholdEntry>();
 

@@ -14,6 +14,7 @@ export const HEAT_COLORS: Readonly<Record<Exclude<HeatLevel, 'unknown'>, string>
 	3: 'var(--color-heat-3)',
 	4: 'var(--color-heat-4)'
 };
+/** The text colour drawn on a heat cell, chosen by level so the text stays readable. */
 export const heatInk = (level: HeatLevel) =>
 	level === 0 || level === 'unknown'
 		? 'var(--color-heat-ink-low)'
@@ -21,6 +22,7 @@ export const heatInk = (level: HeatLevel) =>
 			? 'var(--color-heat-ink-mid)'
 			: 'var(--color-heat-ink-high)';
 
+/** Label and unit of each calendar metric. */
 export const METRICS: Readonly<Record<HeatMetric, { label: string; unit: string }>> = {
 	load: { label: 'Load', unit: 'TSS' },
 	time: { label: 'Time', unit: 'min' },

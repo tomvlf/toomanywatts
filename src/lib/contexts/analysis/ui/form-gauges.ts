@@ -12,6 +12,7 @@ export const PMC_RANGES = [
 	{ id: '1y', label: '1 yr', name: 'year', days: 365 },
 	{ id: 'all', label: 'All', name: 'history', days: null }
 ] as const;
+/** A time range the PMC chart on Athlete can show. */
 export type PmcRange = (typeof PMC_RANGES)[number]['id'];
 
 /**

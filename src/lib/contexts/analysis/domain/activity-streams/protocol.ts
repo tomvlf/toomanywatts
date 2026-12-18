@@ -20,6 +20,7 @@ export type ActivityMessage =
 	| Readonly<{ type: 'range'; id: ID; from: number; to: number }>
 	| Readonly<{ type: 'distribution'; id: ID; budget: number }>;
 
+/** The error a stream request gets before the worker has an activity. */
 export const NOT_LOADED = 'The activity is not loaded in the worker.';
 
 /** The worker's state machine, kept pure so it runs the same in tests and in the worker. */

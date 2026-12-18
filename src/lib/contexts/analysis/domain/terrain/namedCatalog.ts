@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
+/** The licences named-climb catalog data is published under. */
 export type NamedClimbLicense = 'CC-BY-4.0' | 'ODbL-1.0' | 'CC0-1.0';
 
 /** Catalog metadata shared by ports and projections without exposing the file parser. */
@@ -26,6 +27,7 @@ export type NamedClimbCatalogEntry = Readonly<{
 	licence: NamedClimbLicense | null;
 }>;
 
+/** A box in degrees, used to fetch only the climbs near a track. */
 export type NamedClimbCatalogBBox = Readonly<{
 	south: number;
 	west: number;
@@ -33,6 +35,7 @@ export type NamedClimbCatalogBBox = Readonly<{
 	east: number;
 }>;
 
+/** The catalog index: its version and the per-country packs fetched on demand. */
 export type NamedClimbCatalogManifest = Readonly<{
 	format: 1;
 	version: string;

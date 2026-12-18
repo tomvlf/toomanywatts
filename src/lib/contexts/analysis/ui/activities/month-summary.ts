@@ -11,6 +11,7 @@ import type { ActivityListItemDto, CalendarDay } from '../../application/queries
 /** A sum over the activities that have the value, and how many lack it; null when none has it. */
 export type Measured = Readonly<{ sum: number | null; missing: number }>;
 
+/** Measured totals of a month or year; a total no activity measured stays null. */
 export type PeriodTotals = Readonly<{
 	activities: number;
 	distanceM: Measured;
@@ -19,6 +20,7 @@ export type PeriodTotals = Readonly<{
 	tss: Measured;
 }>;
 
+/** The totals of one kind of activity in a month, and its share of the time. */
 export type KindSummary = Readonly<{
 	label: string;
 	totals: PeriodTotals;
@@ -26,6 +28,7 @@ export type KindSummary = Readonly<{
 	share: number | null;
 }>;
 
+/** One month on the Activities page: totals, active days and kinds. */
 export type MonthSummary = Readonly<{
 	/** First day of the month, `YYYY-MM-01`. */
 	first: CalendarDay;
@@ -37,6 +40,7 @@ export type MonthSummary = Readonly<{
 	kinds: readonly KindSummary[];
 }>;
 
+/** One year on the Activities page: totals and its months, newest first. */
 export type YearSummary = Readonly<{
 	year: number;
 	totals: PeriodTotals;

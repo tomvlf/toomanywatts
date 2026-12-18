@@ -9,7 +9,9 @@ import type { NamedClimbAttempt } from '../domain/terrain/namedClimbs';
 import type { NamedClimbCatalogSync } from '../domain/terrain/namedClimbs';
 import { keptWorker, type WorkerLike } from './kept-worker';
 
+/** How many catalog entries one message to the named-climb worker carries. */
 export const NAMED_SYNC_CHUNK = 50;
+/** Close the named-climb worker after this long without a request. */
 export const NAMED_IDLE_MS = 15_000;
 
 const spawnNamedWorker = (): WorkerLike =>

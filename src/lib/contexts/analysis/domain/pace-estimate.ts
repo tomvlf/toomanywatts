@@ -17,7 +17,9 @@ import type { Effort } from './model';
  * understate rTSS, which is the unsafe direction for load limits.
  */
 export const CRITICAL_SPEED_SECONDS = [300, 600, 1200] as const;
+/** The length of the threshold run test the athlete can pick: 30 minutes. */
 export const TEST_SECONDS = 1800;
+/** How far back runs count for a pace estimate. */
 export const PACE_ESTIMATE_SPAN_DAYS = 90;
 /** Plausible D′ for runners in metres; outside it the efforts are not maximal or GPS is wrong. */
 export const D_PRIME_RANGE = { min: 50, max: 600 } as const;
@@ -37,6 +39,7 @@ export type PaceBasis = Readonly<{
 	paceSeconds: number;
 }>;
 
+/** A threshold pace suggestion, where it came from and from which date it would apply. */
 export type PaceEstimate = Readonly<{
 	source: 'critical-speed' | 'thirty-minute-test';
 	/** Threshold pace in whole seconds per kilometre. */
