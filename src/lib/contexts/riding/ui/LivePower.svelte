@@ -16,6 +16,7 @@
 		waiting,
 		gap = null,
 		zone = null,
+		extra = null,
 		zoneAt = null,
 		bar = false,
 		target,
@@ -29,6 +30,8 @@
 		/** Shown instead of the gap while no reading has arrived. */
 		waiting: string | null;
 		gap?: Gap | null;
+		/** A figure appended to the gap line, e.g. the step's average power. */
+		extra?: string | null;
 		/** The zone number and name, e.g. { number: 3, label: "Z3 Tempo" }. */
 		zone?: { number: number; label: string } | null;
 		/** Where the reading sits on the zone bar, 0 to 1; null hides the marker. */
@@ -55,7 +58,11 @@
 	{#if waiting}
 		<p class="note">{waiting}</p>
 	{:else if gap}
-		<p class="note" data-state={gap.state}>{STATE[gap.state]} · {gap.label}</p>
+		<p class="note" data-state={gap.state}>
+			{STATE[gap.state]} · {gap.label}{#if extra}<span class="extra">{` · ${extra}`}</span>{/if}
+		</p>
+	{:else if extra}
+		<p class="note">{extra}</p>
 	{/if}
 	{@render target?.()}
 	{#if bar}
@@ -72,10 +79,10 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		padding: clamp(1rem, 4vw, 1.5rem);
+		gap: 0.4rem;
+		padding: 0.6rem clamp(0.875rem, 3.5vw, 1.25rem);
 		border: 1px solid var(--color-border);
-		border-radius: 1.75rem;
+		border-radius: 1.25rem;
 		background: var(--color-surface);
 	}
 	.hero p {
@@ -100,7 +107,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.3rem 0.9rem;
+		padding: 0.15rem 0.8rem;
 		border: 2px solid var(--zone);
 		border-radius: 999px;
 		font-weight: 750;
@@ -114,18 +121,23 @@
 	}
 	.value {
 		font-family: var(--cockpit-figures);
-		font-size: clamp(5.5rem, 34vw, 11rem);
+		/* Shrinks with a short screen too, so the cockpit fits one phone view. */
+		font-size: clamp(3.5rem, min(30vw, 10dvh), 11rem);
 		font-weight: 800;
 		line-height: 0.95;
 		letter-spacing: -0.02em;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
-		padding-block: clamp(0.5rem, 4vw, 2rem);
+		padding-block: clamp(0rem, 0.5dvh, 1rem);
 	}
 	.note {
 		text-align: center;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
+		color: var(--color-muted);
+	}
+	/* The step average stays muted when the gap turns red. */
+	.note .extra {
 		color: var(--color-muted);
 	}
 	.note[data-state='under'],
@@ -136,7 +148,7 @@
 		position: relative;
 		display: grid;
 		grid-template-columns: repeat(7, 1fr);
-		height: 0.75rem;
+		height: 0.6rem;
 		margin-block: 0.25rem;
 		border-radius: 999px;
 		overflow: visible;

@@ -252,7 +252,7 @@
 <svelte:window {onkeydown} />
 
 <section class="workout" aria-label="Workout">
-	<LivePower {...live}>
+	<LivePower {...live} extra={unit === 'watts' ? `Step average ${stepAverage}` : null}>
 		{#snippet target()}
 			{#if !view.done && unit === 'watts'}
 				<TargetCard
@@ -271,8 +271,9 @@
 						onclick: () => act('harder')
 					}}
 				>
-					{#if targetDetail}<p class="detail">{targetDetail}</p>{/if}
-					<p class="detail">Intensity {view.bias}%</p>
+					<p class="detail">
+						{targetDetail ? `${targetDetail} · ` : ''}Intensity {view.bias}%
+					</p>
 				</TargetCard>
 			{:else}
 				<TargetCard label="Target" value={targetLabel(view.target, unit)} />
@@ -292,17 +293,11 @@
 		<div class="now">
 			<div>
 				<p class="step">Step {view.index + 1} of {view.count} · {phaseLabel[view.phase]}</p>
-				<p class="detail">
-					{#if view.cadence !== null}Cadence {reading(view.cadence, 'rpm')} ·
-					{/if}{#if unit === 'watts'}Step average {stepAverage}{/if}
-				</p>
+				{#if view.cadence !== null}<p class="detail">Cadence {reading(view.cadence, 'rpm')}</p>{/if}
 			</div>
-			<div class="left">
-				<p class="detail">Step left</p>
-				<p class="countdown" class:soon={!view.done && view.remaining <= 3}>
-					{elapsed(view.remaining)}
-				</p>
-			</div>
+			<p class="countdown" class:soon={!view.done && view.remaining <= 3}>
+				<span>{elapsed(view.remaining)}</span><span class="left-label">&nbsp;left</span>
+			</p>
 		</div>
 
 		<div
@@ -316,24 +311,23 @@
 			</div>
 		</div>
 
-		<p class="next">
-			{#if view.next}
-				Next: {stepLength(view.next.seconds)} at {targetLabel(view.next.target, unit)}{view.next
-					.cadence !== null
-					? `, ${view.next.cadence} rpm`
-					: ''}
-			{:else if !view.done}
-				Last step
-			{/if}
-		</p>
-		{#if !view.done && unit === 'watts'}
-			<p class="hint center">− and + change the intensity of every step.</p>
-		{/if}
+		<div class="next-row">
+			<p class="next">
+				{#if view.next}
+					Next: {stepLength(view.next.seconds)} at {targetLabel(view.next.target, unit)}{view.next
+						.cadence !== null
+						? `, ${view.next.cadence} rpm`
+						: ''}
+				{:else if !view.done}
+					Last step
+				{/if}
+			</p>
+			{#if trainer}<p class="hint">{trainer}</p>{/if}
+		</div>
 
 		{#if unit === 'watts' && view.erg && !snapshot.bailout.sensed}
 			<p class="hint">No cadence reading yet, so the low-cadence bailout is off.</p>
 		{/if}
-		{#if trainer}<p class="hint">{trainer}</p>{/if}
 		{#if message}<p role="alert">{message}</p>{/if}
 
 		{#if !view.done}
@@ -370,11 +364,12 @@
 </section>
 
 <style>
+	/* One phone screen (DESIGN.md rule 4): tight gaps, sizes that shrink with the screen height. */
 	.workout {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		margin-block: 0 1rem;
+		gap: 0.4rem;
+		margin-block: 0 0.5rem;
 	}
 	.workout p,
 	.workout h2 {
@@ -383,58 +378,66 @@
 	.card {
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
-		padding: clamp(1rem, 4vw, 1.5rem);
+		gap: 0.4rem;
+		padding: 0.6rem clamp(0.875rem, 3.5vw, 1.25rem);
 		border: 1px solid var(--color-border);
-		border-radius: 1.75rem;
+		border-radius: 1.25rem;
 		background: var(--color-surface);
 	}
-	.head {
+	.head,
+	.next-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 0.25rem 0.75rem;
+		gap: 0 0.75rem;
 	}
 	h2 {
-		font-size: 1.35rem;
+		font-size: 1.15rem;
 		font-weight: 750;
+		line-height: 1.3;
 	}
 	.clock {
-		font-size: 1.15rem;
+		font-size: 1rem;
 		font-variant-numeric: tabular-nums;
 		color: var(--color-muted);
 	}
 	.state {
-		min-height: 1.5em;
 		font-weight: 700;
 	}
 	.now {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 0.5rem 1rem;
+		gap: 0.75rem;
+	}
+	.now > div {
+		min-width: 0;
 	}
 	.step,
 	.countdown {
 		font-family: var(--cockpit-figures);
 		font-style: italic;
 		font-weight: 800;
-		line-height: 1.05;
+		line-height: 1;
 		font-variant-numeric: tabular-nums;
 	}
 	.step {
-		font-size: clamp(1.6rem, 7vw, 2.25rem);
+		font-size: clamp(1.25rem, 5.5vw, 2rem);
 		text-transform: uppercase;
 	}
-	.left {
-		text-align: right;
-		margin-left: auto;
-	}
 	.countdown {
-		font-size: clamp(3rem, 16vw, 5rem);
+		flex: none;
+		font-size: clamp(2.5rem, min(13vw, 6.5dvh), 4.5rem);
 		letter-spacing: -0.02em;
+	}
+	.left-label {
+		font-family: system-ui, sans-serif;
+		font-size: 1rem;
+		font-style: normal;
+		font-weight: 600;
+		letter-spacing: 0;
+		color: var(--color-muted);
 	}
 	.countdown.soon {
 		color: var(--color-danger);
@@ -447,18 +450,15 @@
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
 	}
-	.center {
-		text-align: center;
-	}
 	.profile {
 		position: relative;
-		padding-bottom: 1.4rem;
+		padding-bottom: 1.2rem;
 	}
 	canvas {
 		display: block;
 		width: 100%;
-		height: 5rem;
-		border-radius: 1rem;
+		height: clamp(2rem, 4dvh, 4.5rem);
+		border-radius: 0.75rem;
 		background: var(--color-surface-sunken);
 	}
 	.axis {
@@ -466,7 +466,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		height: 1.2rem;
+		height: 1.1rem;
 		font-size: 0.85rem;
 		color: var(--color-muted);
 		font-variant-numeric: tabular-nums;
@@ -475,22 +475,21 @@
 		position: absolute;
 	}
 	.next {
-		font-size: 1.2rem;
+		font-size: 1.1rem;
 		font-weight: 700;
-		min-height: 1.5em;
 	}
-	/* Ride buttons (DESIGN.md rule 4): at least 48 px, pills a gloved thumb can hit. */
+	/* Ride buttons (DESIGN.md rule 4): 48 px, pills a gloved thumb can hit. */
 	.steps {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-		gap: 0.75rem;
-		margin-top: 0.25rem;
+		grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+		gap: 0.5rem;
 	}
 	.soft,
 	.bar :global(button) {
-		min-height: 3.5rem;
+		min-height: 3rem;
+		padding-inline: 0.5rem;
 		border-radius: 999px;
-		font-size: 1.125rem;
+		font-size: 1rem;
 		font-weight: 700;
 	}
 	.soft {
@@ -509,8 +508,8 @@
 		z-index: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-		gap: 0.75rem;
-		padding: 0.75rem;
+		gap: 0.5rem;
+		padding: 0.4rem;
 		margin-bottom: env(safe-area-inset-bottom);
 		border: 1px solid var(--color-border);
 		border-radius: 999px;
@@ -520,20 +519,27 @@
 		grid-column: 1 / -1;
 	}
 	.bar .pause {
-		min-height: 4.5rem;
+		min-height: 3.25rem;
 		font-family: var(--cockpit-figures);
-		font-size: 1.75rem;
+		font-size: 1.5rem;
 		font-weight: 800;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}
+	.bar :global(.finish) {
+		min-height: 3.25rem;
+	}
 	.keys {
 		font-size: 1rem;
 	}
-	/* Phones rarely have a keyboard; keep the screen to one view. */
+	/* Phones: no keyboard and no room for the time axis; the profile keeps its text summary. */
 	@media (max-width: 30rem) {
-		.keys {
+		.keys,
+		.axis {
 			display: none;
+		}
+		.profile {
+			padding-bottom: 0;
 		}
 	}
 </style>
