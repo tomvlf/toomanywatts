@@ -10,6 +10,7 @@ import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/
 import { recordingRepository } from './contexts/persistence/infrastructure/repositories/training';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
 import { withTrainingDB } from './contexts/persistence/infrastructure/db';
+import type { Thresholds } from './contexts/analysis/application/dto';
 import { saveRecorded } from './activity';
 
 afterEach(async () => deleteDB('tmw'));
@@ -107,6 +108,33 @@ it('saves the workout a ride followed with its session', async () => {
 		expect(await db.get('riding.sessions', 'workout-session')).toMatchObject({ workout });
 		// A workout that is no longer on this device gives the ride no title, not a made-up one.
 		expect(await db.get('analysis.recordings', 'workout-recording')).not.toHaveProperty('name');
+	});
+});
+
+it('saves a ride whose threshold field the rider emptied, as one without thresholds', async () => {
+	const clock = manualClock();
+	const active = StartSession(
+		{ id: 'blank-session', mode: 'indoor', sport: 'ride', recordingId: 'blank-recording' },
+		clock
+	);
+	if (!active.ok) throw Error(active.error);
+	for (let i = 0; i < 3; i++) {
+		await clock.advance(1000);
+		active.value.receive({ at: clock.now(), power: 150, cadence: 90, speed: null, hr: null });
+		active.value.tick();
+	}
+	// An emptied number field binds null, not undefined. Recovery copies made before the
+	// cockpit dropped blank fields still hold it, so the save must accept it.
+	const blank = { hr: null } as unknown as Thresholds;
+	const result = await saveRecorded(active.value, blank, SPORTS, async (input) =>
+		computePerformance(structuredClone(input))
+	);
+	expect(result).toEqual({ ok: true, value: 'blank-recording' });
+	// Not 'session': a threshold entered later on Athlete can still score this ride.
+	await withTrainingDB(async (db) => {
+		const stored = await db.get('analysis.recordings', 'blank-recording');
+		expect(stored?.thresholds).toEqual({});
+		expect(stored?.analysis?.thresholdSource).toBe('none');
 	});
 });
 

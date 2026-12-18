@@ -30,8 +30,8 @@ Priorities as in the 2026-12-15 review: **P1** data loss or a broken production 
 | --- | --- | ----------------- | ---------------------------------------------------------------------- |
 | B1  | P2  | riding            | ERG off while a command is in flight leaves the trainer in ERG         |
 | B2  | P2  | analysis, outdoor | Heatmap refresh decodes every track on the main thread                 |
-| B3  | P2  | riding            | Clearing the HR field saves `hr: null` and blocks rescoring forever    |
-| B4  | P3  | riding            | Clearing the manual target sends `null` to the trainer                 |
+| B3  | P1  | riding            | A ride started after emptying the HR field cannot be saved             |
+| B4  | P3  | riding            | An emptied manual target keeps Apply and −/+ enabled                   |
 | B5  | P3  | app-shell         | The update refusal reads "Offline support unavailable"                 |
 | B6  | P3  | app-shell         | Other tabs keep the old shell after an update (verify first)           |
 | B7  | P2  | riding            | The cockpit drops two read failures silently                           |
@@ -94,39 +94,44 @@ clone) and decode them there; `formats` codecs are allowed in workers. Compute t
 **Test.** A unit test that the refresh never decodes on the calling side (an injected decoder
 spy), plus the 2.1 measurement repeated after the fix.
 
-### B3: Clearing the HR field saves `hr: null` and blocks rescoring forever
+### B3: A ride started after emptying the HR field cannot be saved
 
-**Status:** confirmed by reading the code and the Svelte source.
+**Status:** reproduced in a browser test, then fixed in step 1.2. Raised from P2 to P1: the
+review predicted a missing rescore; the test showed the save itself fails.
 
 Svelte binds `null`, not `undefined`, when a number input is emptied
 (`node_modules/svelte/src/internal/client/dom/elements/bindings/input.js:282-284`). The cockpit
-spreads `...(hr !== undefined && { hr })` (`routes/player/+page.svelte:522`), so an emptied
-field sends `{ hr: null }`. `saveRecorded` then tags the ride `thresholdSource: 'session'`
-because a value is not `undefined` (`activity.ts:167`), and `requeueForThresholds` skips every
-`'session'` job (`analysis/domain/jobs.ts:172`).
+spread `...(hr !== undefined && { hr })` (`routes/player/+page.svelte:522`), so an emptied
+field sent `{ hr: null }`. The start form checks FTP and pace but not heart rate, and the
+browser's `min="1"` allows an empty field, so the ride starts. At "Finish and save",
+`computePerformance` refuses any threshold that is not a positive number
+(`analysis/domain/performance/compute.ts:139`): "Thresholds must be positive numbers." Every
+retry fails the same way, and so does the recovery copy, which holds the same thresholds.
 
 **Failure scenario.** The HR field is prefilled from Athlete. The rider clears it (no strap
-today), leaves FTP blank and rides. The ride is saved without a load score, and when they set
-an FTP on Athlete dated before the ride, it is never rescored.
+today) and rides. The ride can only be discarded.
 
-**Fix.** Treat `null` as absent in both places: `hr != null` in the page and
-`value != null` in `saveRecorded`. Type the field as `number | null`.
-**Test.** A unit test of `saveRecorded` with `{ hr: null }` expecting `'none'`; a unit test that
-`requeueForThresholds` picks that ride up.
+**Fix.** `saveRecorded` drops blank (`null`) thresholds before analysis, so live saves and
+recovery copies made before the fix both save, as a ride without session thresholds
+(`thresholdSource: 'none'`, rescored when a threshold is entered later). The cockpit types `hr`
+as `number | null` and never sends `null`. A stored recording never holds `null`, because the
+save always failed, so `AnalyzeRecording` needs no change.
+**Test.** `activity.test.ts`: `saveRecorded` with `{ hr: null }` saves with `thresholds: {}` and
+`'none'`. `e2e/riding.spec.ts`: fill and empty the HR field, ride, save, open the activity.
 
-### B4: Clearing the manual target sends `null` to the trainer
+### B4: An emptied manual target keeps Apply and −/+ enabled
 
-**Status:** confirmed by reading the code.
+**Status:** reproduced in a browser test, then fixed in step 1.2. The review said the simulator
+skips validation; it does not: its own `command()` calls `controlTarget`
+(`devices/domain/simulator.ts:226`), so `null` was always refused with "needs a number".
 
-The same binding gives `target = null` (`+page.svelte:1134`). Apply checks only
-`target === undefined` (`:1137`, `:624`), so it stays enabled and calls
-`control(command, null)`. Live devices answer "needs a number" from `SetTrainerMode`
-(`devices/domain/model.ts:133`), but the simulator path skips that validation
-(`activity.ts:507`).
+The same binding gives `target = null` (`+page.svelte:1134`). The cockpit checked only
+`target === undefined`, so Apply and the −/+ buttons stayed enabled, and the stepper card showed
+the word "null" instead of `--`.
 
-**Fix.** Guard `target == null` in the page; send simulator commands through the same
-validation as live ones. **Test.** A unit test of the cockpit's control path with `null` for
-the simulator.
+**Fix.** The cockpit types `target` as `number | null` and treats `null` as no target
+everywhere; `stepTarget` takes `null`. **Test.** `e2e/riding.spec.ts`: empty the target, expect
+Apply and +5 W disabled and the "Apply a first value" hint.
 
 ### B5: The update refusal reads "Offline support unavailable"
 
@@ -256,11 +261,12 @@ Files to touch: `riding/application/use-cases/RunWorkout.ts`, `src/lib/activity.
 
 #### Step 1.2: An emptied number field counts as absent (Size: S)
 
-- Acceptance criteria: `{ hr: null }` saves as `thresholdSource: 'none'`; Apply is disabled
-  for an empty target; simulator commands are validated like live ones.
+- Acceptance criteria: a ride saved with `{ hr: null }` saves, as `thresholdSource: 'none'`;
+  Apply and −/+ are disabled for an empty target, which shows `--`. (The simulator already
+  validated commands like live devices; see B4.)
 - Verification command: `npx vitest related src/lib/activity.ts --run` and `npx playwright test e2e/riding.spec.ts`
-- Files likely touched: `activity.ts`, `routes/player/+page.svelte`, an `activity` test file
-- Test seams: `saveRecorded`; `requeueForThresholds`; the cockpit control path
+- Files likely touched: `activity.ts`, `routes/player/+page.svelte`, `riding/ui/cockpit.ts`, their tests
+- Test seams: `saveRecorded`; the cockpit in `e2e/riding.spec.ts`
 - Blocked by: none
 
 #### Step 1.3: The cockpit reports every read failure (Size: XS)
@@ -419,9 +425,9 @@ D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.
 
 ## Progress
 
-| Phase                    | Status                |
-| ------------------------ | --------------------- |
-| 1. Ride-path bugs        | in progress: 1.1 done |
-| 2. Main-thread work      | approved              |
-| 3. App shell and updates | approved              |
-| 4. Structure             | approved              |
+| Phase                    | Status                        |
+| ------------------------ | ----------------------------- |
+| 1. Ride-path bugs        | in progress: 1.1 and 1.2 done |
+| 2. Main-thread work      | approved                      |
+| 3. App shell and updates | approved                      |
+| 4. Structure             | approved                      |
