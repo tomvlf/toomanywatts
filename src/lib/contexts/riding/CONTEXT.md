@@ -39,7 +39,10 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   continues), skip (refused in a step's last 3 s), back (restart, or previous step within 3 s),
   +1 min, intensity 75–125% in 1% steps, ERG on/off (off sends resistance 20%). Keys: Space, ←, →,
   +, ↑/↓, E. `domain/trainer-control` sends ERG on step changes and ramps (≥5 W or every 5 s; any
-  rider change at once), one command in flight, a refusal shown and retried after 3 s. Cadence
+  rider change at once), one command in flight, a refusal shown and retried after 3 s. The
+  sending itself is `application/trainer-channel`, shared with `RideCourse` and `RideShifting`:
+  it keeps the last accepted command and the last refusal; each controller decides what to
+  send and when. Cadence
   bailout: under 40 rpm for 3 s → resistance 10% until 60 rpm for 2 s; with no cadence reading it
   stays off and says so. Countdown beeps are opt-in on the start form and remembered on the
   device (`tmw.cockpit.beep` in localStorage, outside backups, cleared by erase). Keeping the

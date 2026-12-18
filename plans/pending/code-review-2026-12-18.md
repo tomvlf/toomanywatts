@@ -275,7 +275,11 @@ policies, not wiring. Extract a `HeatmapRefreshScheduler` (analysis application)
 single-in-flight dispatch, throttle and retry; the `dispatch` bodies are identical. B1 is a bug
 in one copy. Course and shifting recover on their next tick because they always have a desired
 command, so they do not have B1. Extract one command channel in riding's application layer,
-test it once, and have the three controllers use it.
+test it once, and have the three controllers use it. Done in step 4.1:
+`riding/application/trainer-channel.ts` sends, counts commands in flight (so the B1 hand-off
+can queue behind one) and keeps the last accepted command and refusal. Throttle and retry stay
+with each controller, because they are domain rules (`shouldSend`, `shouldSendGrade`) that
+already have their own tests.
 
 ### Nits
 
@@ -517,4 +521,4 @@ step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2.
 | 1. Ride-path bugs        | done                                                        |
 | 2. Main-thread work      | done                                                        |
 | 3. App shell and updates | done except 3.1b (platform PR, awaiting the owner's review) |
-| 4. Structure             | approved                                                    |
+| 4. Structure             | 4.1 done; 4.2a, 4.2b, 4.3, 4.4 open                         |

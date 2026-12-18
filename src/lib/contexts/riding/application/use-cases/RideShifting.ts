@@ -14,9 +14,9 @@ import {
 	shouldSend,
 	trackCadence,
 	type Bailout,
-	type Sent,
 	type TrainerCommand
 } from '../../domain/trainer-control';
+import { trainerChannel } from '../trainer-channel';
 
 /** Ask the trainer for an ERG target or a resistance; a refusal comes back as an error. */
 export type SendCommand = (command: TrainerCommand) => Promise<Result<void>>;
@@ -86,10 +86,6 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	let target: number | null = null;
 	let grade = gradeNow();
 	let bailout: Bailout = NO_BAILOUT;
-	let last: Sent | null = null;
-	let failedAt: number | null = null;
-	let error: string | null = null;
-	let inFlight = false;
 	let lastTick = clock.now();
 	let stopped = false;
 
@@ -102,32 +98,12 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 		grade,
 		limited,
 		bailout,
-		trainer: { sent: last?.command ?? null, error }
+		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() }
 	});
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
-
-	async function dispatch(command: TrainerCommand) {
-		inFlight = true;
-		const at = clock.now();
-		let result: Result<void>;
-		try {
-			result = await send(command);
-		} catch (cause) {
-			result = err(String(cause));
-		}
-		inFlight = false;
-		if (result.ok) {
-			last = { command, at };
-			failedAt = null;
-			error = null;
-		} else {
-			failedAt = clock.now();
-			error = result.error;
-		}
-		publish();
-	}
+	const trainer = trainerChannel(clock, send, publish);
 
 	/** Recompute the target from the newest cadence; without cadence the last one holds. */
 	function retarget() {
@@ -137,16 +113,18 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	}
 
 	function control(rider = false) {
-		if (inFlight || stopped) return;
+		if (trainer.busy() || stopped) return;
 		const next = shiftCommand(target, bailout);
 		if (!next) return;
+		const last = trainer.accepted();
 		const changed = !last || last.command.mode !== next.mode || last.command.value !== next.value;
-		if ((rider && changed) || shouldSend(next, last, failedAt, clock.now())) void dispatch(next);
+		if ((rider && changed) || shouldSend(next, last, trainer.failedAt(), clock.now()))
+			trainer.send(next);
 	}
 
 	function moved() {
 		retarget();
-		failedAt = null;
+		trainer.forgetRefusal();
 		control(true);
 		publish();
 	}
