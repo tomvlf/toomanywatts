@@ -3,17 +3,14 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { application, bus, outdoor } from '$lib/composition';
-	import type { ClimbSummaryDto, StoredClimb } from '../application/dto';
+	import type { ClimbSummaryDto } from '../application/dto';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import ClimbsTable from './climbs/ClimbsTable.svelte';
 	import ClimbsMap from './climbs/ClimbsMap.svelte';
-	import ClimbProfile from './climbs/ClimbProfile.svelte';
-	import { readTrackProfile } from '../application/queries/track-profile';
 	import {
 		activeFilterCount,
 		defaultClimbFilters,
-		describeClimbFilters,
 		toClimbFilter,
 		type ClimbFilterState
 	} from './climbs/climb-filters';
@@ -29,8 +26,6 @@
 	let drawer = $state<HTMLDialogElement>();
 	let tracks = $state<Track[]>([]);
 	let climbs = $state<ClimbSummaryDto[]>([]);
-	let storedClimbs = $state<StoredClimb[]>([]);
-	let selectedTrackId = $state('');
 	let mapPoints = $state<ClimbSummaryDto[]>([]);
 	let mapCapped = $state(false);
 	let error = $state('');
@@ -55,19 +50,6 @@
 			track.segments.some((segment) => segment.points.some((point) => point.elevation != null))
 		)
 	);
-	const selectedTrack = $derived(
-		tracks.find((track) => track.id === selectedTrackId) ??
-			tracks.find((track) => storedClimbs.some((climb) => climb.trackId === track.id)) ??
-			null
-	);
-	const selectedStoredClimbs = $derived(
-		selectedTrack
-			? storedClimbs.filter((climb) => climb.trackId === selectedTrack.id)
-			: []
-	);
-	const overviewProfile = $derived(
-		selectedTrack ? readTrackProfile(selectedTrack, selectedStoredClimbs) : null
-	);
 
 	/** Load saved tracks for honest no-altitude state and run only read projections for list/map. */
 	async function load() {
@@ -81,12 +63,6 @@
 			tracks = saved;
 			const queued = await app.analysisStatus();
 			pendingAnalysis = queued.ok ? queued.value.pending : 0;
-			const raw = await app.readClimbs();
-			storedClimbs = raw.ok ? [...raw.value] : [];
-			const withClimbs = saved.find((track) =>
-				storedClimbs.some((climb) => climb.trackId === track.id)
-			);
-			selectedTrackId = withClimbs?.id ?? saved[0]?.id ?? '';
 			await refresh(app);
 		} catch (cause) {
 			error = `Cannot load climbs: ${String(cause)}`;
@@ -141,22 +117,9 @@
 	<a href={resolve('/named-climbs')}>Named climbs</a>
 </nav>
 <div class="toolbar">
-	<p class="summary">{describeClimbFilters(filters)} · {climbs.length} matching</p>
-	<div class="toolbar-actions">
-		{#if tracks.length > 1}
-			<label class="track-picker">
-				<span>Track</span>
-				<select bind:value={selectedTrackId}>
-					{#each tracks as track (track.id)}
-						<option value={track.id}>{new Date(track.startedAt).toLocaleDateString()}</option>
-					{/each}
-				</select>
-			</label>
-		{/if}
-		<button type="button" class="customize" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
-			Customize{active ? ` (${active})` : ''}
-		</button>
-	</div>
+	<button type="button" class="customize" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
+		Customize{active ? ` (${active})` : ''}
+	</button>
 </div>
 
 {#if active}
@@ -271,33 +234,20 @@
 			</div>
 		</dl>
 
-		<section class="climb-hero" aria-label="Climb map and elevation profile">
-			<div class="hero-map">
-				<h2 id="climb-map-heading">Where the climbs are</h2>
-				{#if mapPoints.length}
-					<ClimbsMap climbs={mapPoints} {tiles} />
-					{#if mapCapped}<p role="status">Map capped at 200 climbs; the table remains complete.</p>{/if}
-				{:else if !hasAltitude}
-					<p role="note">Saved tracks have no measured altitude. Climbs need track elevation; none is invented.</p>
-				{:else}
-					<p role="note">
-						{active
-							? 'No climbs match the active filters.'
-							: 'No climbs detected: none rose 30 m over 300 m at 3% or more.'}
-					</p>
-				{/if}
-			</div>
-			<div class="hero-profile">
-				<h2>Elevation profile</h2>
-				{#if overviewProfile && overviewProfile.runs.length}
-					<ClimbProfile
-						profile={overviewProfile}
-						label="Elevation profile of the selected track"
-					/>
-				{:else}
-					<p role="note">No measured altitude to draw a profile from.</p>
-				{/if}
-			</div>
+		<section class="climb-map" aria-labelledby="climb-map-heading">
+			<h2 id="climb-map-heading">Where the climbs are</h2>
+			{#if mapPoints.length}
+				<ClimbsMap climbs={mapPoints} {tiles} />
+				{#if mapCapped}<p role="status">Map capped at 200 climbs; the table remains complete.</p>{/if}
+			{:else if !hasAltitude}
+				<p role="note">Saved tracks have no measured altitude. Climbs need track elevation; none is invented.</p>
+			{:else}
+				<p role="note">
+					{active
+						? 'No climbs match the active filters.'
+						: 'No climbs detected: none rose 30 m over 300 m at 3% or more.'}
+				</p>
+			{/if}
 		</section>
 
 		<section aria-labelledby="climb-table-heading">
@@ -317,26 +267,8 @@
 		flex-wrap: wrap;
 		gap: 0.5rem 1rem;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: end;
 		margin: 1rem 0;
-	}
-	.summary {
-		margin: 0;
-	}
-	.toolbar-actions {
-		display: flex;
-		align-items: end;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-	}
-	.track-picker {
-		display: grid;
-		gap: 0.2rem;
-		font-size: 0.85rem;
-		font-weight: 700;
-	}
-	.track-picker select {
-		min-width: 10rem;
 	}
 	button {
 		min-height: 48px;
@@ -385,25 +317,8 @@
 		gap: 0.75rem;
 		justify-content: end;
 	}
-	.climb-hero {
-		display: grid;
-		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-		gap: 1.25rem;
-		align-items: stretch;
-	}
-	.hero-map,
-	.hero-profile {
-		min-width: 0;
-	}
-	.hero-map :global(.map),
-	.hero-profile :global(.canvas) {
+	.climb-map :global(.map) {
 		min-height: 22rem;
-	}
-	.hero-profile :global(.profile) {
-		min-height: 22rem;
-	}
-	section {
-		margin-top: 1.5rem;
 	}
 	@media (min-width: 720px) {
 		.drawer {
@@ -415,12 +330,7 @@
 		}
 	}
 	@media (max-width: 899px) {
-		.climb-hero {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.hero-map :global(.map),
-		.hero-profile :global(.canvas),
-		.hero-profile :global(.profile) {
+		.climb-map :global(.map) {
 			min-height: 18rem;
 		}
 	}

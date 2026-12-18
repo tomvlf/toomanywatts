@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	activeFilterCount,
 	defaultClimbFilters,
-	describeClimbFilters,
 	toClimbFilter
 } from './climb-filters';
 
@@ -37,18 +36,5 @@ describe('climb overview filters', () => {
 			maxDistanceM: 12000
 		});
 		expect(toClimbFilter(defaultClimbFilters)).toEqual({});
-	});
-
-	it('names active drawer choices without implying a result is present', () => {
-		expect(describeClimbFilters(defaultClimbFilters)).toBe('All climbs');
-		expect(
-			describeClimbFilters({
-				search: 'ridge',
-				category: 'HC',
-				minDistance: '3',
-				maxDistance: '',
-				named: 'all'
-			})
-		).toBe('Name: ridge · HC · from 3 km');
 	});
 });

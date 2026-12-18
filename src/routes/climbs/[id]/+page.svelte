@@ -19,9 +19,9 @@
 	import ClimbNameForm from '$lib/contexts/analysis/ui/climbs/ClimbNameForm.svelte';
 
 	/**
-	 * One climb detail page: exact stats lead, the climb's profile in fixed grade bands with
-	 * a table of the same stretches answers where it rises, fixed steepest windows provide the
-	 * exact adjacent table, a lazy map shows the climb, and a table lists every attempt.
+	 * One climb detail page: a lazy map of the climb leads, exact stats follow, the climb's
+	 * profile in fixed grade bands with a table of the same stretches answers where it rises,
+	 * fixed steepest windows provide the exact adjacent table, and a table lists every attempt.
 	 */
 	const tiles = basemapTiles();
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
@@ -98,6 +98,7 @@
 	{:else}
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
+		<ClimbDetailMap detail={detail.value} {tiles} />
 		<ClimbStatsStrip detail={detail.value} />
 
 		<section aria-labelledby="climb-profile-heading">
@@ -112,7 +113,6 @@
 		</section>
 
 		<ClimbSteepestWindows climb={detail.value.climb} />
-		<ClimbDetailMap detail={detail.value} {tiles} />
 		<section aria-labelledby="attempts-heading">
 			<h2 id="attempts-heading">Attempts</h2>
 			{#if attempts === null}
