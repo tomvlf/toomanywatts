@@ -83,3 +83,28 @@ it('finishes at the end and stops publishing once stopped', async () => {
 	await h.second(36);
 	expect(h.seen).toHaveLength(count);
 });
+
+it('sends no grade when shifting holds the trainer, but still moves and reports the target', async () => {
+	let time = 0;
+	const sent: number[] = [];
+	const run = RideCourse(
+		course,
+		{ now: () => time },
+		async (grade) => {
+			sent.push(grade);
+			return ok(undefined);
+		},
+		() => {},
+		false
+	);
+	if (!run.ok) throw new Error(run.error);
+	for (let s = 0; s < 60; s++) {
+		time += 1000;
+		run.value.tick(36);
+	}
+	run.value.harder();
+	await Promise.resolve();
+	expect(sent).toEqual([]);
+	expect(run.value.snapshot()).toMatchObject({ distanceM: 600, grade: 8, difficulty: 60 });
+	expect(run.value.snapshot().target).toBe(4.8);
+});

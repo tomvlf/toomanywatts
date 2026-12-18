@@ -41,6 +41,10 @@
 		CourseController,
 		CourseSnapshot
 	} from '$lib/contexts/riding/application/use-cases/RideCourse';
+	import type {
+		ShiftingController,
+		ShiftingSnapshot
+	} from '$lib/contexts/riding/application/use-cases/RideShifting';
 	import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 	import type { CourseOption } from '$lib/activity';
 	import {
@@ -87,8 +91,15 @@
 	let courses = $state.raw<CourseOption[]>([]);
 	let coursesError = $state('');
 	let courseChoice = $state('');
+	/** Virtual shifting: ERG from gear, cadence and grade; a free ride or a course, never a workout. */
+	let shifting = $state.raw<ShiftingController>();
+	let shiftingSnapshot = $state.raw<ShiftingSnapshot>();
+	let shiftingOn = $state(false);
+	/** Shown only when shifting is on and no body weight was ever entered. */
+	let weightNeeded = $state(false);
+	let bodyWeight = $state('');
 	/** With ERG on the workout drives the trainer, and a course does; otherwise the rider does. */
-	let manual = $derived((!workout || !snapshot?.view.erg) && !course);
+	let manual = $derived((!workout || !snapshot?.view.erg) && !course && !shifting);
 	/** Countdown beeps are opt-in; the context is created from the Start tap so it may play. */
 	// Remembered on this device; a storage failure keeps beeps off and the checkbox still works.
 	const remembered = countdownBeep()();
@@ -132,6 +143,24 @@
 			selected.ok &&
 			selected.value.indoorControl.includes('slope')
 	);
+	/** Shifting needs a trainer that takes an ERG target, indoors and without a workout. */
+	let shiftingOffered = $derived(
+		!workoutId &&
+			!link &&
+			mode === 'indoor' &&
+			selected.ok &&
+			selected.value.indoorControl.includes('erg')
+	);
+	/** Ask for a body weight up front when shifting is chosen and none was ever entered. */
+	async function checkShiftingWeight() {
+		weightNeeded = false;
+		if (!shiftingOn) return;
+		const { shiftingMass } = await import('$lib/activity');
+		const mass = await shiftingMass();
+		if (disposed) return;
+		if (!mass.ok) error = `Cannot read your weight: ${mass.error}`;
+		else weightNeeded = mass.value === null;
+	}
 	/** Read the stored courses once they can be offered; the start form needs them, nothing else. */
 	let coursesRead = false;
 	$effect(() => {
@@ -268,6 +297,7 @@
 		disposed = true;
 		workout?.stop();
 		course?.stop();
+		shifting?.stop();
 		active?.stop();
 		closeAudio();
 		releaseScreen();
@@ -447,6 +477,35 @@
 				error = `Cannot ride this course: ${profile.error} Choose another course or ride free.`;
 				return;
 			}
+			// Shifting needs rider plus bike mass before the ride starts; a typed weight is saved first.
+			let mass: number | null = null;
+			if (shiftingOffered && shiftingOn) {
+				const { saveBodyWeight, shiftingMass } = await import('$lib/activity');
+				if (weightNeeded) {
+					const kg = Number(bodyWeight.trim().replace(',', '.'));
+					if (!bodyWeight.trim() || !Number.isFinite(kg)) {
+						error = 'Enter your body weight in kg to shift virtual gears, or turn shifting off.';
+						return;
+					}
+					const saved = await saveBodyWeight(sport, kg);
+					if (disposed) return;
+					if (!saved.ok) {
+						error = `Cannot save your body weight: ${saved.error}`;
+						return;
+					}
+				}
+				const read = await shiftingMass();
+				if (disposed) return;
+				if (!read.ok || read.value === null) {
+					error = read.ok
+						? 'Enter your body weight in kg to shift virtual gears, or turn shifting off.'
+						: `Cannot read your weight: ${read.error}`;
+					weightNeeded = read.ok;
+					return;
+				}
+				weightNeeded = false;
+				mass = read.value;
+			}
 			const result = await beginActivity(
 				sport,
 				mode,
@@ -481,12 +540,29 @@
 				if (keepAwake) void holdScreen(result.value);
 				if (profile?.ok) {
 					const { rideCourse } = await import('$lib/activity');
-					const run = rideCourse(result.value, profile.value, (next) => (courseSnapshot = next));
+					// With shifting the course only moves and reports its grade; shifting holds ERG.
+					const run = rideCourse(
+						result.value,
+						profile.value,
+						(next) => (courseSnapshot = next),
+						mass === null
+					);
 					if (!run.ok) error = `Recording without the course: ${run.error}`;
 					else {
 						coursePoints = profile.value.points;
 						course = run.value;
 					}
+				}
+				if (mass !== null) {
+					const { rideShifting } = await import('$lib/activity');
+					const run = rideShifting(
+						result.value,
+						mass,
+						course,
+						(next) => (shiftingSnapshot = next)
+					);
+					if (!run.ok) error = `Recording without virtual shifting: ${run.error}`;
+					else shifting = run.value;
 				}
 				if (plan?.ok) {
 					const run = runWorkout(result.value, plan.value, (next) => (snapshot = next));
@@ -512,6 +588,7 @@
 		error = status = '';
 		workout?.stop();
 		course?.stop();
+		shifting?.stop();
 		// The ride is over; a save retry does not need a lit screen.
 		releaseScreen();
 		try {
@@ -583,6 +660,8 @@
 		workout = snapshot = undefined;
 		course?.stop();
 		course = courseSnapshot = undefined;
+		shifting?.stop();
+		shifting = shiftingSnapshot = undefined;
 		coursePoints = [];
 		steps = [];
 		workoutNotice = '';
@@ -749,6 +828,32 @@
 						{importRoute}
 						onimported={(route) => refreshCourses(`route:${route.id}`)}
 					/>
+				{/if}
+				{#if shiftingOffered}
+					<label class="check">
+						<input
+							type="checkbox"
+							bind:checked={shiftingOn}
+							onchange={() => void checkShiftingWeight()}
+						/>
+						Virtual shifting
+					</label>
+					<p class="hint">
+						Your trainer holds the power your cadence and gear would take on the road, on the
+						course's grade or on the flat. Weight is your body weight plus the bike from Settings.
+					</p>
+					{#if shiftingOn && weightNeeded}
+						<label>
+							Body weight (kg)
+							<input
+								bind:value={bodyWeight}
+								inputmode="decimal"
+								autocomplete="off"
+								placeholder="kg"
+							/>
+						</label>
+						<p class="hint">Saved on this device as today's entry on Athlete.</p>
+					{/if}
 				{/if}
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
@@ -967,6 +1072,9 @@
 						{#if mode === 'indoor' && command && !stopped && manual}{@render manualTarget(
 								command
 							)}{/if}
+						{#if shifting && shiftingSnapshot?.trainer.error && !stopped}<p role="alert">
+								The trainer refused the shifting target: {shiftingSnapshot.trainer.error}
+							</p>{/if}
 					{/snippet}
 					{@render stats()}
 					{@render more()}

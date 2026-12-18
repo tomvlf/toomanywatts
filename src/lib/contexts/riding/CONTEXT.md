@@ -58,6 +58,14 @@ legacy sport omissions to ride and keeps event payloads unchanged.
 - Virtual gears (`domain/gearing.ts`): TMW's own table of 24 ratios, geometric from 0.75 to 4.8,
   starting in gear 12/24. `shift` stops at the ends and says so; `setGear` refuses an index
   outside the table; `wheelSpeed(cadence, gear)` uses a 2.1 m wheel and gives null without cadence.
+- Virtual shifting (`domain/shifting.ts`, `RideShifting`): on a free indoor ride or a course,
+  never beside a workout, the trainer holds in ERG `powerAt(wheelSpeed(cadence, gear), grade,
+  body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the course's scaled
+  `target` on a course; the course then sends no slope (`RideCourse(..., controlTrainer = false)`)
+  and still moves on the trainer's speed. Without cadence the last target holds and reads `--`;
+  the cadence bailout drops to the light resistance as in a workout. A shift is sent at once;
+  refusals are reported in the cockpit. The start form asks for a body weight once when none was
+  entered and saves it as today's threshold entry, keeping that day's thresholds.
 - A session that ran a workout saves `workout`: workout ID, FTP used, laps (completed, skipped
   or unfinished, with extensions), the intensity history and `targetWatts`, one prescribed target
   per recorded sample (null without one). No schema migration: the field is optional and the
@@ -90,7 +98,7 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
-  ReadSessionCourse ChooseBikeWeight ReadBikeWeight
+  ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting
   CheckpointRide ReadInterruptedRides
 - Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles BikeWeightStore
 

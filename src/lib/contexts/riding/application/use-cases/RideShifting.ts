@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import {
+	DEFAULT_GEAR,
+	gearLabel,
+	ratioOf,
+	setGear as checkGear,
+	shift
+} from '../../domain/gearing';
+import { shiftCommand, shiftTarget } from '../../domain/shifting';
+import {
+	NO_BAILOUT,
+	shouldSend,
+	trackCadence,
+	type Bailout,
+	type Sent,
+	type TrainerCommand
+} from '../../domain/trainer-control';
+
+/** Ask the trainer for an ERG target or a resistance; a refusal comes back as an error. */
+export type SendCommand = (command: TrainerCommand) => Promise<Result<void>>;
+
+export type ShiftingSnapshot = Readonly<{
+	/** Gear index, 0 is the easiest. */
+	gear: number;
+	/** The gear as the rider reads it: `12/24`. */
+	label: string;
+	ratio: number;
+	/** The target for the last cadence reading; null without cadence (the UI shows `--`). */
+	targetWatts: number | null;
+	/** The grade the target used, in percent. */
+	grade: number;
+	/** True when the last shift was stopped by the end of the table. */
+	limited: boolean;
+	bailout: Bailout;
+	/** The command the trainer last accepted, and the last refusal, if any. */
+	trainer: Readonly<{ sent: TrainerCommand | null; error: string | null }>;
+}>;
+
+export type ShiftingController = {
+	/** Call once per recorder tick with the measured cadence in rpm, or null. */
+	tick(cadenceRpm: number | null): void;
+	/** Shift by gears: +1 harder, −1 easier. Stops at the ends of the table. */
+	shift(by: number): void;
+	/** Choose a gear by index, as a controller's Gear Set does. */
+	setGear(index: number): Result<void>;
+	snapshot(): ShiftingSnapshot;
+	stop(): void;
+};
+
+export type RideShiftingInput = Readonly<{
+	/** Rider plus bike in kg; shifting cannot start without it. */
+	massKg: number | null;
+	clock: ClockPort;
+	send: SendCommand;
+	notify: (snapshot: ShiftingSnapshot) => void;
+	/** The grade under the rider in percent, already scaled by course difficulty; 0 on a free ride. */
+	grade?: () => number;
+}>;
+
+/**
+ * Virtual shifting beside the recorder (decision D4). Each tick turns the measured cadence,
+ * the gear and the grade into an ERG target and sends it when it changed enough; a shift is
+ * sent at once. The cadence bailout drops to a light resistance when the rider stops. One
+ * command is in flight at a time; a refused one is reported and retried later.
+ */
+export function RideShifting(input: RideShiftingInput): Result<ShiftingController> {
+	const { massKg, clock, send, notify } = input;
+	const gradeNow = input.grade ?? (() => 0);
+	if (massKg === null || !Number.isFinite(massKg) || massKg <= 0)
+		return err('Virtual shifting needs your body weight. Enter it to start.');
+	let gear = DEFAULT_GEAR;
+	let limited = false;
+	let cadence: number | null = null;
+	let target: number | null = null;
+	let grade = gradeNow();
+	let bailout: Bailout = NO_BAILOUT;
+	let last: Sent | null = null;
+	let failedAt: number | null = null;
+	let error: string | null = null;
+	let inFlight = false;
+	let lastTick = clock.now();
+	let stopped = false;
+
+	const snapshot = (): ShiftingSnapshot => ({
+		gear,
+		label: gearLabel(gear),
+		ratio: ratioOf(gear),
+		targetWatts: cadence === null ? null : target,
+		grade,
+		limited,
+		bailout,
+		trainer: { sent: last?.command ?? null, error }
+	});
+	const publish = () => {
+		if (!stopped) notify(snapshot());
+	};
+
+	async function dispatch(command: TrainerCommand) {
+		inFlight = true;
+		const at = clock.now();
+		let result: Result<void>;
+		try {
+			result = await send(command);
+		} catch (cause) {
+			result = err(String(cause));
+		}
+		inFlight = false;
+		if (result.ok) {
+			last = { command, at };
+			failedAt = null;
+			error = null;
+		} else {
+			failedAt = clock.now();
+			error = result.error;
+		}
+		publish();
+	}
+
+	/** Recompute the target from the newest cadence; without cadence the last one holds. */
+	function retarget() {
+		grade = gradeNow();
+		const next = shiftTarget(cadence, gear, grade, massKg);
+		if (next !== null) target = next;
+	}
+
+	function control(rider = false) {
+		if (inFlight || stopped) return;
+		const next = shiftCommand(target, bailout);
+		if (!next) return;
+		const changed = !last || last.command.mode !== next.mode || last.command.value !== next.value;
+		if ((rider && changed) || shouldSend(next, last, failedAt, clock.now())) void dispatch(next);
+	}
+
+	function moved() {
+		retarget();
+		failedAt = null;
+		control(true);
+		publish();
+	}
+
+	const controller: ShiftingController = {
+		tick(cadenceRpm) {
+			if (stopped) return;
+			const now = clock.now();
+			const seconds = Math.max(0, (now - lastTick) / 1000);
+			lastTick = now;
+			cadence = cadenceRpm !== null && Number.isFinite(cadenceRpm) ? cadenceRpm : null;
+			bailout = trackCadence(bailout, cadence, seconds);
+			retarget();
+			control();
+			publish();
+		},
+		shift(by) {
+			if (stopped) return;
+			const result = shift(gear, by);
+			gear = result.gear;
+			limited = result.limited;
+			moved();
+		},
+		setGear(index) {
+			if (stopped) return ok(undefined);
+			const chosen = checkGear(index);
+			if (!chosen.ok) return chosen;
+			gear = chosen.value;
+			limited = false;
+			moved();
+			return ok(undefined);
+		},
+		snapshot,
+		stop() {
+			stopped = true;
+		}
+	};
+	publish();
+	return ok(controller);
+}

@@ -33,6 +33,11 @@ import {
 	type CourseController,
 	type CourseSnapshot
 } from './contexts/riding/application/use-cases/RideCourse';
+import {
+	RideShifting,
+	type ShiftingController,
+	type ShiftingSnapshot
+} from './contexts/riding/application/use-cases/RideShifting';
 import type { CourseProfile, CourseSource } from './contexts/riding/domain/course-ride';
 import { courseProfiles } from './contexts/riding/infrastructure/acl/course-profiles';
 import { workoutProfile } from './contexts/workouts/module';
@@ -253,6 +258,11 @@ export type Cockpit = {
 	 * course the trainer's measured speed; nothing about the course is recorded as a reading.
 	 */
 	followCourse(course: CourseController): Result<void>;
+	/**
+	 * Shift virtual gears on this cockpit's ticks, indoors and without a workout. Each tick hands
+	 * shifting the measured cadence; its ERG targets are commands, never recorded as readings.
+	 */
+	followShifting(shifting: ShiftingController): Result<void>;
 };
 /**
  * Own one cockpit run from explicit start to save or discard. Riding decides what to
@@ -380,6 +390,7 @@ export async function beginActivity(
 		let held = false;
 		let workout: WorkoutController | undefined;
 		let course: CourseController | undefined;
+		let shifting: ShiftingController | undefined;
 		/** One prescribed target per recorded sample, aligned with active.samples. */
 		const targets: (number | null)[] = [];
 		/** The workout step in effect for each recorded sample, aligned like the targets. */
@@ -428,6 +439,8 @@ export async function beginActivity(
 			workout?.tick(sample?.cadence ?? null);
 			// Indoors the speed is the trainer's own reading; without one the course holds.
 			course?.tick(sample?.speedMps != null ? sample.speedMps * 3.6 : null);
+			// After the course moved, so the target uses the grade under the rider now.
+			shifting?.tick(sample?.cadence ?? null);
 			update({
 				sample,
 				seconds: active.samples.length,
@@ -458,6 +471,7 @@ export async function beginActivity(
 				stop();
 				workout?.stop();
 				course?.stop();
+				shifting?.stop();
 				// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
 				await checkpoints.flush();
 				// Pad or trim so the targets line up with the samples analysis keeps.
@@ -511,8 +525,14 @@ export async function beginActivity(
 				course = next;
 				return ok(undefined);
 			},
+			followShifting: (next) => {
+				if (outdoor) return err('Virtual shifting works indoors only.');
+				if (workout) return err('Virtual shifting cannot run beside a workout.');
+				shifting = next;
+				return ok(undefined);
+			},
 			follow: (next) => {
-				if (outdoor || course) return;
+				if (outdoor || course || shifting) return;
 				workout = next;
 				// Seconds recorded before the workout started had no prescription.
 				targets.length = steps.length = active.samples.length;
@@ -608,11 +628,80 @@ export async function loadCourse(source: CourseSource): Promise<Result<CoursePro
 export function rideCourse(
 	cockpit: Cockpit,
 	profile: CourseProfile,
-	notify: (snapshot: CourseSnapshot) => void
+	notify: (snapshot: CourseSnapshot) => void,
+	/** False with virtual shifting: shifting then holds the trainer in ERG. */
+	controlTrainer = true
 ): Result<CourseController> {
-	const run = RideCourse(profile, browserClock, (grade) => cockpit.control('slope', grade), notify);
+	const run = RideCourse(
+		profile,
+		browserClock,
+		(grade) => cockpit.control('slope', grade),
+		notify,
+		controlTrainer
+	);
 	if (!run.ok) return run;
 	const followed = cockpit.followCourse(run.value);
+	if (!followed.ok) {
+		run.value.stop();
+		return followed;
+	}
+	return run;
+}
+
+/**
+ * Rider plus bike in kg for virtual shifting: the body weight in effect now plus the bike from
+ * Settings. Null when no body weight was ever entered; the start form then asks for one.
+ */
+export async function shiftingMass(): Promise<Result<number | null>> {
+	const weight = await (await application()).readCurrentBodyWeight();
+	if (!weight.ok) return weight;
+	if (weight.value === null) return ok(null);
+	const bike = bikeWeight()();
+	return bike.ok ? ok(weight.value + bike.value) : bike;
+}
+
+/**
+ * Save the body weight the start form asked for as today's threshold entry of this sport.
+ * Today's entry, if any, keeps its thresholds: saving the same date replaces the entry.
+ */
+export async function saveBodyWeight(sport: string, weightKg: number): Promise<Result<void>> {
+	const app = await application();
+	const today = new Date(browserClock.now()).toISOString().slice(0, 10);
+	const history = await app.readThresholdHistory(sport);
+	if (!history.ok) return history;
+	const existing = history.value.find(
+		(entry) => new Date(entry.effectiveFrom).toISOString().slice(0, 10) === today
+	);
+	const saved = await app.recordThresholdEntry({
+		sport,
+		effectiveFrom: today,
+		ftp: existing?.ftp ?? null,
+		paceSeconds: existing?.paceSeconds ?? null,
+		hr: existing?.hr ?? null,
+		weightKg
+	});
+	return saved.ok ? ok(undefined) : saved;
+}
+
+/**
+ * Shift virtual gears on a started indoor cockpit. ERG targets and the bailout resistance go
+ * through its control path; on a course the grade comes from the course's scaled target.
+ */
+export function rideShifting(
+	cockpit: Cockpit,
+	massKg: number | null,
+	course: CourseController | undefined,
+	notify: (snapshot: ShiftingSnapshot) => void
+): Result<ShiftingController> {
+	const run = RideShifting({
+		massKg,
+		clock: browserClock,
+		send: (command) => cockpit.control(command.mode, command.value),
+		notify,
+		...(course && { grade: () => course.snapshot().target })
+	});
+	if (!run.ok) return run;
+	const followed = cockpit.followShifting(run.value);
 	if (!followed.ok) {
 		run.value.stop();
 		return followed;
