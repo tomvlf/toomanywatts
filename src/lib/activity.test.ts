@@ -109,3 +109,36 @@ it('saves the workout a ride followed with its session', async () => {
 		expect(await db.get('analysis.recordings', 'workout-recording')).not.toHaveProperty('name');
 	});
 });
+
+it('saves the course an indoor ride followed and names the ride after it', async () => {
+	const clock = manualClock();
+	const active = StartSession(
+		{ id: 'course-session', mode: 'indoor', sport: 'ride', recordingId: 'course-recording' },
+		clock
+	);
+	if (!active.ok) throw Error(active.error);
+	for (let i = 0; i < 3; i++) {
+		await clock.advance(1000);
+		active.value.receive({ at: clock.now(), power: 180, cadence: 85, speed: 25, hr: null });
+		active.value.tick();
+	}
+	const result = await saveRecorded(
+		active.value,
+		{},
+		SPORTS,
+		async (input) => computePerformance(structuredClone(input)),
+		false,
+		undefined,
+		{ source: { kind: 'route', id: 'route-1' }, name: 'Kemmel loop' }
+	);
+	expect(result).toEqual({ ok: true, value: 'course-recording' });
+	await withTrainingDB(async (db) => {
+		expect(await db.get('riding.sessions', 'course-session')).toMatchObject({
+			course: { kind: 'route', id: 'route-1' }
+		});
+		expect(await db.get('analysis.recordings', 'course-recording')).toMatchObject({
+			name: 'Kemmel loop',
+			kind: 'indoor'
+		});
+	});
+});

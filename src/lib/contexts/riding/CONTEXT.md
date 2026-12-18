@@ -27,6 +27,10 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   that cannot load stops the start with its reason. In the cockpit `CourseCard` replaces the
   manual target: grade, distance, a Canvas profile thinned to 500 points with a position marker
   (redrawn once per snapshot) and difficulty − / + (also the − and + keys).
+  A saved course ride stores `course: {kind, id}` on its session (validated: indoor, non-empty ID,
+  never with a workout), adds it to `SessionSaved`, and names the recording after the course.
+  `readSessionCourse` gives the activity page "Indoor on <name>". The recorded streams are the
+  sensors' own; nothing of the course is stored as a reading. A recovered ride saves without it.
 - `RunWorkout` runs a structured workout beside the recorder (indoor only). `planFromProfile`
   turns the workouts `GetWorkoutProfile` segments into steps; percentages become watts only with
   the FTP confirmed on the start form, otherwise targets stay in % and ERG is unavailable. The pure
@@ -76,6 +80,7 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved
 - Use cases (including planned): StartRide SaveSession RunWorkout RideCourse ReadSessionWorkout
+  ReadSessionCourse
   CheckpointRide ReadInterruptedRides
 - Ports: ClockPort RideSessionReader RideCheckpointStore LiveRides CourseProfiles
 

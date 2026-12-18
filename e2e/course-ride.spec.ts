@@ -81,3 +81,28 @@ test('rides an imported route on the simulator and changes difficulty from the c
 	await page.getByRole('button', { name: 'Yes, discard' }).click();
 	await expect(card).toHaveCount(0);
 });
+
+test('saves a course ride under the course name, as an indoor activity', async ({ page }) => {
+	await page.goto('/athlete');
+	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
+	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await thresholds.getByLabel('Body weight (kg)').fill('72');
+	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	await expect(thresholds.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+
+	await page.goto('/player');
+	await page.getByLabel('Import a GPX route').setInputFiles({
+		name: 'kemmel.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx)
+	});
+	await expect(page.getByLabel('Course')).toHaveValue(/^route:/);
+	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
+	await page.getByRole('button', { name: 'Start session' }).click();
+	await expect(page.getByRole('region', { name: 'Course' })).toBeVisible();
+	const finish = page.getByRole('button', { name: 'Finish and save' });
+	await expect(finish).toBeEnabled({ timeout: 10_000 });
+	await finish.click();
+	await expect(page).toHaveURL(/\/activity\//);
+	await expect(page.getByText('Indoor on Kemmel loop')).toBeVisible();
+});
