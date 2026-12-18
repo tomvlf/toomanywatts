@@ -11,10 +11,8 @@
 		addMonths,
 		dailyTotals,
 		isCalendarDay,
-		isoWeek,
 		localDay,
 		rangeTotals,
-		weekDays,
 		type ActivityListItemDto,
 		type CalendarDay,
 		type HeatMetric
@@ -29,8 +27,8 @@
 		type ColumnKey,
 		type ListFilters
 	} from './activities/activity-list';
-	import WeekStrip from './activities/WeekStrip.svelte';
-	import MonthGrid from './activities/MonthGrid.svelte';
+	import MonthList from './activities/MonthList.svelte';
+	import { yearSummary } from './activities/month-summary';
 	import YearHeatmap from './activities/YearHeatmap.svelte';
 	import {
 		HEAT_COLORS,
@@ -43,14 +41,13 @@
 	} from './activities/heat';
 
 	/**
-	 * Every saved activity as a list, or as a week, month or year heatmap shaded by load,
-	 * time or count. Reads stored summaries only; view, day and metric live in the URL so
+	 * Every saved activity as a list, a year of month totals, or a year heatmap shaded by
+	 * load, time or count. Reads stored summaries only; view, day and metric live in the URL so
 	 * returning from an activity restores the same period.
 	 */
-	type View = 'list' | 'week' | 'month' | 'year';
+	type View = 'list' | 'month' | 'year';
 	const VIEWS: readonly [View, string][] = [
 		['list', 'List'],
-		['week', 'Week'],
 		['month', 'Month'],
 		['year', 'Year']
 	];
@@ -83,27 +80,11 @@
 	const filtered = $derived(sport === 'all' ? items : items.filter((item) => item.sport === sport));
 	const days = $derived(dailyTotals(filtered, localDay));
 	const year = $derived(Number(selected.slice(0, 4)));
-	const month = $derived(Number(selected.slice(5, 7)));
-	const range = $derived.by((): [CalendarDay, CalendarDay] | null => {
-		if (view === 'week') {
-			const week = weekDays(selected);
-			return [week[0], week[6]];
-		}
-		if (view === 'month') {
-			const first = `${selected.slice(0, 7)}-01`;
-			return [first, addDays(addMonths(first, 1), -1)];
-		}
-		if (view === 'year') return [`${year}-01-01`, `${year}-12-31`];
-		return null;
-	});
 	const inRange = (item: ActivityListItemDto, from: CalendarDay, to: CalendarDay) => {
 		if (item.recordedAt == null) return false;
 		const day = localDay(item.recordedAt);
 		return day >= from && day <= to;
 	};
-	const periodItems = $derived(
-		range ? filtered.filter((item) => inRange(item, range[0], range[1])) : filtered
-	);
 	const listItems = $derived(filterActivities(filtered, filters, localDay));
 	const listFilterCount = $derived(activeFilterCount(filters));
 	const customized = $derived((sport !== 'all' ? 1 : 0) + listFilterCount);
@@ -131,6 +112,7 @@
 			});
 		return active;
 	});
+	const months = $derived(view === 'month' ? yearSummary(filtered, year, today, localDay) : null);
 	const dayItems = $derived(filtered.filter((item) => inRange(item, selected, selected)));
 	const monthRows = $derived(
 		Array.from({ length: 12 }, (_, index) => {
@@ -142,21 +124,6 @@
 			};
 		})
 	);
-	const heading = $derived.by(() => {
-		if (view === 'week') {
-			const [from, to] = range!;
-			const short = { weekday: undefined, year: undefined, month: 'short' } as const;
-			return `Week ${isoWeek(from)} · ${longDate(from, short)} to ${longDate(to, { ...short, year: 'numeric' })}`;
-		}
-		if (view === 'month')
-			return new Date(`${selected}T12:00:00`).toLocaleDateString(undefined, {
-				month: 'long',
-				year: 'numeric'
-			});
-		if (view === 'year') return String(year);
-		return 'All activities';
-	});
-	const unit = $derived(view === 'week' ? 'week' : view === 'month' ? 'month' : 'year');
 	const sportLabel = $derived(SPORTS[sport]?.label ?? sport);
 
 	/** Read summaries only; a failure is shown, never an empty history. */
@@ -184,12 +151,15 @@
 		root?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
 	}
 
-	/** Step one period back or forward, keeping the selected weekday or date where possible. */
+	/** Open the list filtered to one month. */
+	function showMonth(first: CalendarDay) {
+		filters = { ...NO_FILTERS, from: first, to: addDays(addMonths(first, 1), -1) };
+		view = 'list';
+	}
+
+	/** Step one year back or forward, keeping the selected date where possible. */
 	function step(direction: -1 | 1) {
-		selected =
-			view === 'week'
-				? addDays(selected, 7 * direction)
-				: addMonths(selected, view === 'month' ? direction : 12 * direction);
+		selected = addMonths(selected, 12 * direction);
 	}
 
 	// Keep the period and columns in the address so back from an activity returns here. Only
@@ -371,9 +341,9 @@
 	{:else}
 		{#if view !== 'list'}
 			<div class="period">
-				<button type="button" aria-label="Previous {unit}" onclick={() => step(-1)}>‹</button>
-				<h2 aria-live="polite">{heading}</h2>
-				<button type="button" aria-label="Next {unit}" onclick={() => step(1)}>›</button>
+				<button type="button" aria-label="Previous year" onclick={() => step(-1)}>‹</button>
+				<h2 aria-live="polite">{year}</h2>
+				<button type="button" aria-label="Next year" onclick={() => step(1)}>›</button>
 				<button type="button" onclick={() => pick(today)}>Today</button>
 			</div>
 		{/if}
@@ -409,6 +379,13 @@
 					</p>
 				{/if}
 			</section>
+		{:else if view === 'month' && months}
+			<section aria-labelledby="activities-months-list-heading">
+				<h2 id="activities-months-list-heading" class="visually-hidden">
+					Monthly totals{sport === 'all' ? '' : ` · ${sportLabel}`}
+				</h2>
+				<MonthList summary={months} {selected} {showMonth} />
+			</section>
 		{:else}
 			<section aria-labelledby="activities-chart-heading">
 				<div class="chart-head">
@@ -427,13 +404,7 @@
 						{/each}
 					</div>
 				</div>
-				{#if view === 'week'}
-					<WeekStrip {days} items={filtered} dayOf={localDay} {metric} {selected} {today} {pick} />
-				{:else if view === 'month'}
-					<MonthGrid {days} {year} {month} {metric} {selected} {today} {pick} />
-				{:else}
-					<YearHeatmap {days} {year} {metric} {selected} {today} {pick} />
-				{/if}
+				<YearHeatmap {days} {year} {metric} {selected} {today} {pick} />
 				<ul class="legend" aria-label="{METRICS[metric].label} legend">
 					{#each legend(metric) as entry (entry.level)}
 						<li>
@@ -449,13 +420,11 @@
 
 			<section aria-labelledby="activities-day-heading">
 				<h2 id="activities-day-heading">{longDate(selected)}</h2>
-				{#if view === 'year'}
-					<!-- Year cells are too small to aim at on a phone: step the selected day instead. -->
-					<div class="day-steps">
-						<button type="button" onclick={() => pick(addDays(selected, -1))}>Previous day</button>
-						<button type="button" onclick={() => pick(addDays(selected, 1))}>Next day</button>
-					</div>
-				{/if}
+				<!-- Year cells are too small to aim at on a phone: step the selected day instead. -->
+				<div class="day-steps">
+					<button type="button" onclick={() => pick(addDays(selected, -1))}>Previous day</button>
+					<button type="button" onclick={() => pick(addDays(selected, 1))}>Next day</button>
+				</div>
 				<p>{describeTotals(days.get(selected))}.</p>
 				{#if dayItems.length}<ActivityTable
 						items={dayItems}
@@ -464,51 +433,44 @@
 					/>{/if}
 			</section>
 
-			{#if view === 'year'}
-				<section aria-labelledby="activities-months-heading">
-					<h2 id="activities-months-heading">Months of {year}</h2>
-					<div class="scroll" role="region" aria-label="Totals per month">
-						<table>
-							<thead>
+			<section aria-labelledby="activities-months-heading">
+				<h2 id="activities-months-heading">Months of {year}</h2>
+				<div class="scroll" role="region" aria-label="Totals per month">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">Month</th>
+								<th scope="col" class="num">Activities</th>
+								<th scope="col" class="num">Time</th>
+								<th scope="col" class="num">Load</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each monthRows as row (row.first)}
 								<tr>
-									<th scope="col">Month</th>
-									<th scope="col" class="num">Activities</th>
-									<th scope="col" class="num">Time</th>
-									<th scope="col" class="num">Load</th>
+									<th scope="row">
+										<button
+											type="button"
+											class="link"
+											onclick={() => {
+												selected = row.first;
+												view = 'month';
+											}}
+										>
+											{row.name}
+										</button>
+									</th>
+									<td class="num">{row.totals.activities}</td>
+									<td class="num">
+										{row.totals.activities ? formatMinutes(row.totals.minutes) : '--'}
+									</td>
+									<td class="num">{row.totals.activities ? formatLoad(row.totals.tss) : '--'}</td>
 								</tr>
-							</thead>
-							<tbody>
-								{#each monthRows as row (row.first)}
-									<tr>
-										<th scope="row">
-											<button
-												type="button"
-												class="link"
-												onclick={() => {
-													selected = row.first;
-													view = 'month';
-												}}
-											>
-												{row.name}
-											</button>
-										</th>
-										<td class="num">{row.totals.activities}</td>
-										<td class="num">
-											{row.totals.activities ? formatMinutes(row.totals.minutes) : '--'}
-										</td>
-										<td class="num">{row.totals.activities ? formatLoad(row.totals.tss) : '--'}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				</section>
-			{:else}
-				<section aria-labelledby="activities-period-heading">
-					<h2 id="activities-period-heading">Activities this {unit}</h2>
-					<ActivityTable items={periodItems} label="Activities in {heading}" {columns} />
-				</section>
-			{/if}
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
 		{/if}
 	{/if}
 </div>

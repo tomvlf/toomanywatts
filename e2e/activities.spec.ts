@@ -22,7 +22,7 @@ async function seedRecordings(page: Page, rows: readonly Record<string, unknown>
 /** Local noon of a calendar day, so the browser's time zone cannot move it. */
 const noon = (day: string) => `new Date('${day}T12:00:00').getTime()`;
 
-test('list, week, month and year views with keyboard day selection', async ({ page }) => {
+test('list, month and year views with keyboard day selection', async ({ page }) => {
 	test.setTimeout(60000);
 	const metric = (name: string) =>
 		page.getByRole('group', { name: 'Heatmap metric' }).getByRole('button', { name });
@@ -52,9 +52,14 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
 	await expect(page.getByRole('definition')).toHaveCount(0);
 
-	// Week: Wednesday holds two activities, one without load; the day sum is partial and says so.
-	await page.goto('/activities?view=week&day=2026-03-04&metric=load');
-	await expect(page.getByRole('heading', { name: /^Week 10/ })).toBeVisible();
+	// The retired week view falls back to the list.
+	await page.goto('/activities?view=week&day=2026-03-04');
+	await expect(page.getByRole('heading', { name: 'All activities' })).toBeAttached();
+	await expect(view('Week')).toHaveCount(0);
+
+	// Year: Wednesday holds two activities, one without load; the day sum is partial and says so.
+	await page.goto('/activities?view=year&day=2026-03-04&metric=load');
+	await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
 	const wednesday = page.locator('[data-day="2026-03-04"]');
 	await expect(wednesday).toHaveAttribute('data-level', '3');
 	await expect(wednesday).toHaveAccessibleName(
@@ -62,22 +67,37 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	);
 	await expect(page.locator('[data-day="2026-03-03"]')).toHaveAttribute('data-level', '0');
 
-	// Time metric and keyboard: Right arrow selects Thursday, which only has a simulation.
+	// Time metric and keyboard: Down arrow selects Thursday, which only has a simulation.
 	await metric('Time').click();
 	await expect(wednesday).toHaveAttribute('data-level', '4');
 	await wednesday.focus();
-	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('[data-day="2026-03-05"]')).toBeFocused();
 	await expect(page.locator('[data-day="2026-03-05"]')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page).toHaveURL(/day=2026-03-05/);
 
-	// Month: the March grid and a working "Next month".
+	// Month: the year as month rows; the selected month opens split by kind, simulation left out.
 	await view('Month').click();
-	await expect(page.getByRole('heading', { name: /March 2026/ })).toBeVisible();
-	await expect(page.locator('[data-day="2026-03-02"]')).toHaveAttribute('data-level', '3');
-	await page.getByRole('button', { name: 'Next month' }).click();
-	await expect(page.getByRole('heading', { name: /April 2026/ })).toBeVisible();
-	await expect(page.getByText('No activities in this period.')).toBeVisible();
+	await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
+	const monthRows = page.getByRole('region', { name: 'Months of 2026' });
+	const march = monthRows.getByRole('row', { name: /March/ }).first();
+	await expect(march).toContainText('3 activities');
+	await expect(march).toContainText('2/31');
+	const byKind = monthRows.getByRole('button', { name: 'March by kind' });
+	await expect(byKind).toHaveAttribute('aria-expanded', 'true');
+	const kinds = monthRows.getByRole('table', { name: /March by kind/ });
+	await expect(kinds.getByRole('row', { name: /^Ride/ })).toContainText('2');
+	await expect(kinds.getByRole('row', { name: /^Run/ })).toContainText('1');
+	await byKind.click();
+	await expect(kinds).toHaveCount(0);
+	await page.getByRole('button', { name: 'Previous year' }).click();
+	await expect(page.getByText('No activities in 2025.')).toBeVisible();
+	await page.getByRole('button', { name: 'Next year' }).click();
+
+	// The month name opens the list filtered to that month.
+	await monthRows.getByRole('button', { name: 'March', exact: true }).click();
+	await expect(page.getByRole('button', { name: /^From / })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(4);
 
 	// Year: 365 day cells, unmeasured load shows as its own level, month table links back.
 	await view('Year').click();
@@ -88,7 +108,8 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	const months = page.getByRole('region', { name: 'Totals per month' });
 	await expect(months.getByRole('row', { name: /March/ })).toContainText('3');
 	await months.getByRole('button', { name: 'March' }).click();
-	await expect(page.getByRole('heading', { name: /March 2026/ })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Months of 2026' })).toBeVisible();
+	await view('Year').click();
 
 	// Sport filter lives in the drawer and shows as a removable chip.
 	await page.getByRole('button', { name: 'Customize' }).click();
