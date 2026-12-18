@@ -5,6 +5,10 @@ import type { RideSession } from './model';
 
 export type { ClockPort } from '$lib/shared-kernel/types';
 
+/**
+ * Where saved ride sessions go, write-once. Production: the IndexedDB repository in
+ * persistence (`riding.sessions`).
+ */
 export interface RideSessionRepository {
 	/** Save once; an identical retry succeeds, but conflicting data for an ID fails. */
 	save(session: RideSession): Promise<Result<void>>;

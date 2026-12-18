@@ -11,6 +11,10 @@ type Header = Pick<RideCheckpoint, 'session' | 'started' | 'simulated' | 'thresh
 /** The recorder's growing buffers, read but never changed here. */
 type Buffers = Readonly<{ samples: readonly Observation[]; points: readonly TrackPoint[] }>;
 
+/**
+ * The recovery copy of one recording ride: the cockpit ticks it, flushes it when the page is
+ * hidden and forgets it after a save or discard.
+ */
 export type RideCheckpointer = Readonly<{
 	/** Call on every recorder tick; writes only once the interval has passed. */
 	tick(): void;

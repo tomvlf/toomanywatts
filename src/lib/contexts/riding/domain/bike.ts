@@ -3,6 +3,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /** Bike weight when the rider never set one; the clean-room spec's stated bike (decision 9). */
 export const DEFAULT_BIKE_KG = 9;
+/** The bike weights `bikeWeight` accepts, in kg. */
 export const MIN_BIKE_KG = 3;
 export const MAX_BIKE_KG = 30;
 

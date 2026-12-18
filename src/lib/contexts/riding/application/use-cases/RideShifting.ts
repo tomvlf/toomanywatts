@@ -21,6 +21,7 @@ import {
 /** Ask the trainer for an ERG target or a resistance; a refusal comes back as an error. */
 export type SendCommand = (command: TrainerCommand) => Promise<Result<void>>;
 
+/** The gear state the cockpit shows after each tick or shift. */
 export type ShiftingSnapshot = Readonly<{
 	/** Gear index, 0 is the easiest. */
 	gear: number;
@@ -40,6 +41,10 @@ export type ShiftingSnapshot = Readonly<{
 	trainer: Readonly<{ sent: TrainerCommand | null; error: string | null }>;
 }>;
 
+/**
+ * Virtual shifting while a ride runs: the cockpit ticks it with cadence, keys and controller
+ * buttons shift, and it turns gear, cadence and grade into trainer commands.
+ */
 export type ShiftingController = {
 	/** Call once per recorder tick with the measured cadence in rpm, or null. */
 	tick(cadenceRpm: number | null): void;
@@ -51,6 +56,9 @@ export type ShiftingController = {
 	stop(): void;
 };
 
+/**
+ * What `RideShifting` needs: the total mass, a clock, the trainer command sender and a listener.
+ */
 export type RideShiftingInput = Readonly<{
 	/** Rider plus bike in kg; shifting cannot start without it. */
 	massKg: number | null;

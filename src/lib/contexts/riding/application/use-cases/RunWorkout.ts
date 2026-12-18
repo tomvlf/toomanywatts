@@ -43,6 +43,7 @@ export type TrainerState = Readonly<{
 	error: string | null;
 }>;
 
+/** What the workout panel shows after each tick: the step, the bailout, the trainer and the log. */
 export type WorkoutSnapshot = Readonly<{
 	view: RunView;
 	bailout: Bailout;
@@ -191,6 +192,10 @@ export function RunWorkout(
 	return ok(controller);
 }
 
+/**
+ * A running workout: the cockpit ticks it with cadence, and the rider's keys and controller
+ * buttons skip, go back, extend, change intensity, pause and switch ERG.
+ */
 export type WorkoutController = {
 	/** Call once per recorder tick with the newest cadence, or null when none was measured. */
 	tick(cadence: number | null): void;

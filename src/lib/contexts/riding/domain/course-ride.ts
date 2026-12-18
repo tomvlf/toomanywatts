@@ -15,10 +15,12 @@ export type CourseProfile = Readonly<{
 
 /** Share of the course grade sent to the trainer, in percent. */
 export const DEFAULT_DIFFICULTY = 50;
+/** How much one harder or easier tap changes the difficulty, in percentage points. */
 export const DIFFICULTY_STEP = 10;
 /** The trainer's simulated grade range; the device boundary refuses anything outside it. */
 export const MAX_GRADE = 40;
 
+/** Progress along a course: distance ridden, difficulty and whether it is done. */
 export type CourseRide = Readonly<{
 	/** Metres ridden along the course, from the trainer's measured speed only. */
 	distanceM: number;
@@ -26,6 +28,7 @@ export type CourseRide = Readonly<{
 	done: boolean;
 }>;
 
+/** Start a course at 0 m. Refuses a course without a profile or a difficulty outside 0 to 100. */
 export function startCourse(
 	profile: CourseProfile,
 	difficulty = DEFAULT_DIFFICULTY
@@ -90,18 +93,25 @@ export function changeDifficulty(ride: CourseRide, delta: number): Result<Course
 	return setDifficulty(ride, Math.max(0, Math.min(100, ride.difficulty + delta)));
 }
 
+/** Set the difficulty directly: a whole percent from 0 to 100. */
 export function setDifficulty(ride: CourseRide, value: number): Result<CourseRide> {
 	const checked = checkDifficulty(value);
 	return checked.ok ? ok({ ...ride, difficulty: checked.value }) : checked;
 }
 
-/** Slope commands: send a change of at least MIN_DELTA_GRADE, or the same grade every RESEND_MS. */
+/**
+ * Slope commands: a change of at least MIN_DELTA_GRADE goes at once, a smaller one once
+ * SLOPE_RESEND_MS has passed. An unchanged grade is never sent again.
+ */
 export const MIN_DELTA_GRADE = 0.3;
 export const SLOPE_RESEND_MS = 5000;
+/** After the trainer refuses a slope, wait this long before sending again. */
 export const SLOPE_RETRY_MS = 3000;
 
+/** The last grade the trainer accepted, and when (ms). */
 export type SentGrade = Readonly<{ grade: number; at: number }>;
 
+/** Decide whether to send `next` now, given the last accepted grade and the last refusal. */
 export function shouldSendGrade(
 	next: number,
 	last: SentGrade | null,

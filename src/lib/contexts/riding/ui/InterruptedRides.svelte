@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { elapsed } from './cockpit';
 
+	/** A ride whose tab closed while recording, as `readInterruptedRides` offers it to save. */
 	export type RecoverableRide = Readonly<{
 		id: string;
 		/** The sport's display label. */
