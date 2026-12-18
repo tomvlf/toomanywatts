@@ -11,6 +11,7 @@
 	import {
 		activeFilterCount,
 		defaultClimbFilters,
+		distanceKm,
 		toClimbFilter,
 		type ClimbFilterState
 	} from './climbs/climb-filters';
@@ -63,7 +64,7 @@
 			tracks = saved;
 			const queued = await app.analysisStatus();
 			pendingAnalysis = queued.ok ? queued.value.pending : 0;
-			await refresh(app);
+			await refresh(app, toClimbFilter(filters));
 		} catch (cause) {
 			error = `Cannot load climbs: ${String(cause)}`;
 		} finally {
@@ -71,15 +72,23 @@
 		}
 	}
 
+	/** Latest refresh request; an older, slower answer never overwrites a newer filter's list. */
+	let refreshes = 0;
+
 	/** Refresh the local list and map without main-thread climbing or terrain computation. */
-	async function refresh(app: Awaited<ReturnType<typeof application>>) {
-		const filter = toClimbFilter(filters);
+	async function refresh(
+		app: Awaited<ReturnType<typeof application>>,
+		filter: ReturnType<typeof toClimbFilter>
+	) {
+		const request = ++refreshes;
 		const [listed, mapped] = await Promise.all([
 			app.getClimbs(filter, { key: 'distance', direction: 'desc' }),
 			app.getClimbMapPoints()
 		]);
 		if (!listed.ok) throw Error(listed.error);
 		if (!mapped.ok) throw Error(mapped.error);
+		if (request !== refreshes) return;
+		error = '';
 		climbs = [...listed.value];
 		const visibleIds = new Set(climbs.map((climb) => climb.id));
 		mapPoints = mapped.value.points.filter((point) => visibleIds.has(point.id));
@@ -87,12 +96,13 @@
 	}
 
 	$effect(() => {
-		void filters;
+		// Read every field now, so editing any one of them reruns this effect.
+		const filter = toClimbFilter(filters);
 		let active = true;
 		void (async () => {
 			try {
 				const app = await application();
-				if (active) await refresh(app);
+				if (active) await refresh(app, filter);
 			} catch (cause) {
 				if (active) error = `Cannot load climbs: ${String(cause)}`;
 			}
@@ -134,14 +144,14 @@
 				</button>
 			</li>
 		{/if}
-		{#if filters.minDistance}
+		{#if distanceKm(filters.minDistance) != null}
 			<li>
 				<button type="button" onclick={() => (filters.minDistance = '')}>
 					Min: {filters.minDistance} km ×
 				</button>
 			</li>
 		{/if}
-		{#if filters.maxDistance}
+		{#if distanceKm(filters.maxDistance) != null}
 			<li>
 				<button type="button" onclick={() => (filters.maxDistance = '')}>
 					Max: {filters.maxDistance} km ×
