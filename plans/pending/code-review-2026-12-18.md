@@ -1,0 +1,427 @@
+# Code review 2026-12-18: findings and fix plan
+
+Ticket: none. Steps are tracked in `TODO.md` (section "Code review 2026-12-18", prefix CR).
+Status: **approved by the owner on 2026-12-18**, with D1 to D5 as proposed (see "Decision log").
+
+Reviewed on `riding/context-use-cases` @ `a6d8530`. It differs from `main` only in
+`riding/CONTEXT.md`, so every finding applies to `main` too. This review follows the
+[2026-12-15 review](../../docs/reviews/2026-12-15-code-review.md). Findings it already lists
+are not repeated here; its open items stay tracked in
+[its todo](../../docs/reviews/2026-12-15-todo.md) (see "Carried over").
+
+## Baseline
+
+- `npm run lint`: svelte-check 0 errors, 1 warning across 1,720 files (finding N1); ESLint clean.
+- `vitest run src tests/agentic`: 327 files and 1,746 tests passed, 2 skipped, on mains power.
+- Rule checks that came back clean: no `throw` and no direct `Date.now()`/`new Date()` in any
+  domain or application source file; no `{@html}`, `innerHTML` or `eval`; only three `fetch`
+  call sites, and the Intervals.icu one sends the key only in the header
+  (`credentials: 'omit'`, `redirect: 'error'`, timeout). Every Intervals.icu use case checks
+  `riding()` before its first request. Restore and import require the typed token and replace
+  stores in one transaction. The ZIP reader validates the directory, overlaps, expansion ratio,
+  CRC and entry names.
+
+## Findings
+
+Priorities as in the 2026-12-15 review: **P1** data loss or a broken production feature,
+**P2** wrong behaviour or a broken AGENTS.md rule, **P3** hardening, performance or cleanup.
+
+| ID  | P   | Context           | Title                                                                  |
+| --- | --- | ----------------- | ---------------------------------------------------------------------- |
+| B1  | P2  | riding            | ERG off while a command is in flight leaves the trainer in ERG         |
+| B2  | P2  | analysis, outdoor | Heatmap refresh decodes every track on the main thread                 |
+| B3  | P2  | riding            | Clearing the HR field saves `hr: null` and blocks rescoring forever    |
+| B4  | P3  | riding            | Clearing the manual target sends `null` to the trainer                 |
+| B5  | P3  | app-shell         | The update refusal reads "Offline support unavailable"                 |
+| B6  | P3  | app-shell         | Other tabs keep the old shell after an update (verify first)           |
+| B7  | P2  | riding            | The cockpit drops two read failures silently                           |
+| B8  | P3  | analysis          | Named-climb passes: full track reads for a date, 1970 for unknown      |
+| S1  | P3  | riding            | The cockpit page is 1,393 lines with seven jobs                        |
+| S2  | P3  | platform          | `activity.ts` is a second composition root with three jobs             |
+| S3  | P3  | platform          | `composition.ts` holds two scheduling policies beside the wiring       |
+| S4  | P3  | riding            | Three copies of the trainer command loop                               |
+| N1  | nit | riding            | Unused `h2` selector in the cockpit (svelte-check warning)             |
+| N2  | nit | platform          | Startup analysis kick has no `requestIdleCallback` fallback            |
+| N3  | nit | platform          | Repeated `trackRepository(...)` and `{ now: Date.now }` in composition |
+
+### B1: ERG off while a command is in flight leaves the trainer in ERG
+
+**Status:** reproduced with a throwaway unit test, then fixed in step 1.1.
+
+`RunWorkout.erg(false)` sends the hand-off to manual resistance only when no command is in
+flight (`riding/application/use-cases/RunWorkout.ts:173`). Otherwise it calls `control(true)`,
+which returns early, and every later tick asks `desiredCommand`. That function returns `null`
+whenever ERG is off (`riding/domain/trainer-control.ts:49`). Nothing ever sends the hand-off.
+
+**Failure scenario.** Mid-interval the rider turns ERG off while the trainer is still
+acknowledging a target. The cockpit shows manual mode at 20 % resistance, but the trainer
+keeps holding the last ERG watts. With a ramp, a new target goes out every few seconds, and
+an FTMS reply can take up to 30 s, so this is not rare. Probe result: after `erg(false)`
+during an in-flight 300 W command and 30 ticks, the only command sent was `erg 300`.
+
+**Fix (D6).** Send the hand-off at once, behind the command in flight. Every trainer path
+answers commands in the order they were sent: the BLE `command-channel.ts` queues writes, and
+the simulator answers at once. Waiting for the in-flight command instead would be wrong: the
+rider's +/− taps go through the cockpit's own control path, so a tap made meanwhile would reach
+the trainer first and the late 20 % would then overwrite it. `RunWorkout` counts the commands
+in flight and sends nothing else until all are answered.
+**Test.** In `RunWorkout.test.ts`: a first reply that stays pending and a second that waits for
+it, as the channel does; `erg(false)`; expect both commands sent at once, and after release the
+trainer state to show the 20 % resistance. The existing test (`:171`) flushes before turning
+ERG off, so it never covered this.
+
+### B2: Heatmap refresh decodes every track on the main thread
+
+**Status:** confirmed by reading the code. **Measure before fixing** (step 2.1).
+
+`RefreshHeatmaps` calls `readTracks()`, which is `trackRepository(...).list()`
+(`composition.ts:537`). `list()` decodes every stored track's polyline in one synchronous loop
+(`outdoor/infrastructure/repositories/tracks.idb.ts:15-22`). Then `buildHeatmapLinesInWorker`
+copies every point into batches in one more synchronous loop with no yield
+(`analysis/infrastructure/heatmap-in-worker.ts:47-55`). Only the line building runs in the
+worker. The refresh runs after every `TrackSaved`, after imports, and at idle startup when the
+cache is empty (`composition.ts:705-708, 738-741, 806-815`).
+
+**Failure scenario.** An athlete has imported a few years of Strava rides. After saving an
+outdoor ride, the activity page opens while the main thread decodes the whole history. On a
+low-power phone the page freezes for seconds. This breaks AGENTS rule 2 ("Compute in
+workers"). The 50 ms rule covers rides, and rides do hold the refresh, but the freeze lands
+straight after one.
+
+**Fix (proposed, see D2).** Give the worker the encoded rows (polyline strings are cheap to
+clone) and decode them there; `formats` codecs are allowed in workers. Compute the cache hash
+(id and fix count) from row metadata, so an unchanged track set needs no decoding at all.
+**Test.** A unit test that the refresh never decodes on the calling side (an injected decoder
+spy), plus the 2.1 measurement repeated after the fix.
+
+### B3: Clearing the HR field saves `hr: null` and blocks rescoring forever
+
+**Status:** confirmed by reading the code and the Svelte source.
+
+Svelte binds `null`, not `undefined`, when a number input is emptied
+(`node_modules/svelte/src/internal/client/dom/elements/bindings/input.js:282-284`). The cockpit
+spreads `...(hr !== undefined && { hr })` (`routes/player/+page.svelte:522`), so an emptied
+field sends `{ hr: null }`. `saveRecorded` then tags the ride `thresholdSource: 'session'`
+because a value is not `undefined` (`activity.ts:167`), and `requeueForThresholds` skips every
+`'session'` job (`analysis/domain/jobs.ts:172`).
+
+**Failure scenario.** The HR field is prefilled from Athlete. The rider clears it (no strap
+today), leaves FTP blank and rides. The ride is saved without a load score, and when they set
+an FTP on Athlete dated before the ride, it is never rescored.
+
+**Fix.** Treat `null` as absent in both places: `hr != null` in the page and
+`value != null` in `saveRecorded`. Type the field as `number | null`.
+**Test.** A unit test of `saveRecorded` with `{ hr: null }` expecting `'none'`; a unit test that
+`requeueForThresholds` picks that ride up.
+
+### B4: Clearing the manual target sends `null` to the trainer
+
+**Status:** confirmed by reading the code.
+
+The same binding gives `target = null` (`+page.svelte:1134`). Apply checks only
+`target === undefined` (`:1137`, `:624`), so it stays enabled and calls
+`control(command, null)`. Live devices answer "needs a number" from `SetTrainerMode`
+(`devices/domain/model.ts:133`), but the simulator path skips that validation
+(`activity.ts:507`).
+
+**Fix.** Guard `target == null` in the page; send simulator commands through the same
+validation as live ones. **Test.** A unit test of the cockpit's control path with `null` for
+the simulator.
+
+### B5: The update refusal reads "Offline support unavailable"
+
+**Status:** confirmed by reading the code.
+
+When a cockpit tab is open, the service worker refuses `SKIP_WAITING` by posting
+`CACHE_ERROR` (`src/service-worker.ts:113-116`). `register.ts:13` turns every `CACHE_ERROR` into
+`pwa:error`, and the layout shows it as "Offline support unavailable: Close the ride cockpit
+before updating." (`routes/+layout.svelte:89`). Offline support is fine; the message is wrong.
+
+**Fix.** A separate message type (for example `UPDATE_REFUSED`) with its own wording next to
+the Apply update button. The service-worker half needs a CODEOWNERS platform PR.
+
+### B6: Other tabs keep the old shell after an update (verify first)
+
+**Status:** suggested by the code, not reproduced.
+
+Only the tab that pressed Apply update listens for `controllerchange`
+(`routes/+layout.svelte:65`). Workbox removes the old precache entries when the new worker
+activates, so another open tab still runs the old shell and lazy-loads chunks the worker no
+longer holds. Online they are fetched from the server, where they may no longer exist after a
+deploy; offline they fail.
+
+**Verify.** Two tabs on a preview build, deploy a rebuilt bundle, apply the update in one tab,
+then open a not-yet-visited route in the other. **Fix (see D3).** Listen in every tab and show
+"Reload to finish the update" there.
+
+### B7: The cockpit drops two read failures silently
+
+**Status:** confirmed by reading the code.
+
+A failed workout read returns without a message (`+page.svelte:241`), and so does a failed
+thresholds read (`:262`). Only a thrown error is reported. AGENTS rule 4 says to report
+failures. **Fix.** Report the `Result` error the same way as the thrown one.
+
+### B8: Named-climb passes: full track reads for a date, 1970 for unknown
+
+**Status:** confirmed by reading the code.
+
+`getNamedClimb` awaits a full `tracks.get()` per pass, one after another, only to read
+`startedAt` (`analysis/application/queries/named-climbs.ts:116-121`). `get()` decodes the whole
+polyline. A missing track gives `dateMs: 0`, shown as 1 January 1970; `climbs.ts:496` has the
+same fallback, and `joinedM ?? 0` (`named-climbs.ts:128`) invents a zero.
+
+**Fix.** Read track start times without decoding points (a heads read, or `startedAt` stored on
+the attempt), and carry `null` through to a `--` date.
+
+### S1: The cockpit page is 1,393 lines with seven jobs
+
+`routes/player/+page.svelte` holds the start form, the planned-session check, interrupted-ride
+recovery, course, shifting and body-weight setup, the live display, manual control, GPS hold
+and the leave guard. Most of a ride's lifecycle state lives in its 740-line script, and only
+e2e specs cover it. Split it into `RideStartForm.svelte`, `RideCockpit.svelte` and a
+`ride-session.svelte.ts` controller (start, save, discard, leave guard). The controller is then
+unit-testable under jsdom.
+
+### S2: `activity.ts` is a second composition root with three jobs
+
+`src/lib/activity.ts` (809 lines) mixes the ride session adapter (`beginActivity`,
+`saveRecorded`, interrupted rides), the course, shifting and workout facades, and the queries
+behind the activity page (`readRideWorkout`, `readEarlierWorkoutRides`). Split it by reason to
+change into three modules, re-exported from one entry point so callers do not change.
+
+### S3: `composition.ts` holds two scheduling policies beside the wiring
+
+The heatmap refresh holds and rerun logic (`composition.ts:560-606`) and the coaching queue
+with three near-identical "latest plan" wrappers (`:366-478`: `recheck`,
+`refreshLatestEvidence`, `replanLatest` share the same try, `getLatest` and report shape) are
+policies, not wiring. Extract a `HeatmapRefreshScheduler` (analysis application) and a
+`CoachingAutomation` (coaching application), each with unit tests; the three wrappers become one.
+
+### S4: Three copies of the trainer command loop
+
+`RunWorkout.ts:105-138`, `RideCourse.ts:84-106` and `RideShifting.ts:103-137` each hand-roll a
+single-in-flight dispatch, throttle and retry; the `dispatch` bodies are identical. B1 is a bug
+in one copy. Course and shifting recover on their next tick because they always have a desired
+command, so they do not have B1. Extract one command channel in riding's application layer,
+test it once, and have the three controllers use it.
+
+### Nits
+
+- **N1:** `h2` selector is unused in `routes/player/+page.svelte:1196`; delete it.
+- **N2:** the startup analysis kick runs only where `requestIdleCallback` exists
+  (`composition.ts:815`), unlike `pauseBetween` just above (`:664-668`). Chromium is the target,
+  so this only matters for consistency; add the same `setTimeout` fallback.
+- **N3:** `trackRepository(recordStore('outdoor.tracks'))` is built five times
+  (`composition.ts:481, 482, 537, 1010, 1039`), and `{ now: Date.now }` is repeated
+  (`:1028, :1046`) where `container.clock` exists.
+
+### Checked and dropped
+
+- Outdoor save retry after `tracking.discard()`: `discard()` only stops the watch and a second
+  `hold()` flushes an empty buffer, so retries work.
+- `clock(elapsedMs ?? 0)` in `SegmentList.svelte` and the cadence average in
+  `WorkoutProfileCanvas.svelte`: both filter out `null` first; the `?? 0` only satisfies the
+  type checker (a type-guard filter would be cleaner).
+- Course and shifting controllers: recover from a skipped command on the next tick (see S4).
+
+### Carried over from 2026-12-15 (still open, tracked in that todo)
+
+Rechecked today: **SW-1** (no navigation timeout, `service-worker.ts:28`) and **CFG-1**
+(`/player` hard-coded in the service worker and layout) are still open. Also open there:
+PERF-1, CFG-2, TEST-1, TEST-2, CLEAN-1 (which already lists `ai-chat/.../prompt-builder.ts`),
+splits showing power on runs, two failing climb e2e tests, and two owner decisions (UTC or
+local "today"; Strava exports over 256 MiB).
+
+## Phases
+
+Each step is one branch, test first. Per step, run only the impacted tests; run
+`npm run check:prepush` once per phase before committing.
+
+### Phase 1: Ride-path bugs
+
+Verified when: B1, B3, B4 and B7 each have a regression test that fails before the fix and
+passes after it, and `e2e/riding.spec.ts` passes.
+Files to touch: `riding/application/use-cases/RunWorkout.ts`, `src/lib/activity.ts`,
+`src/routes/player/+page.svelte`, and their tests.
+
+#### Step 1.1: ERG off hands the trainer to the rider even mid-command (Size: S)
+
+- Acceptance criteria: the hand-off is sent at once, also behind a command in flight; nothing
+  else is sent until both are answered; existing RunWorkout tests unchanged.
+- Verification command: `npx vitest run src/lib/contexts/riding/application/use-cases/RunWorkout.test.ts`
+- Files likely touched: `RunWorkout.ts`, `RunWorkout.test.ts`
+- Test seams: `RunWorkout` with an injected pending `send`
+- Blocked by: none
+
+#### Step 1.2: An emptied number field counts as absent (Size: S)
+
+- Acceptance criteria: `{ hr: null }` saves as `thresholdSource: 'none'`; Apply is disabled
+  for an empty target; simulator commands are validated like live ones.
+- Verification command: `npx vitest related src/lib/activity.ts --run` and `npx playwright test e2e/riding.spec.ts`
+- Files likely touched: `activity.ts`, `routes/player/+page.svelte`, an `activity` test file
+- Test seams: `saveRecorded`; `requeueForThresholds`; the cockpit control path
+- Blocked by: none
+
+#### Step 1.3: The cockpit reports every read failure (Size: XS)
+
+- Acceptance criteria: failed workout and threshold reads show a message; N1 removed.
+- Verification command: `npm run lint` and `npx playwright test e2e/riding.spec.ts`
+- Files likely touched: `routes/player/+page.svelte`, `e2e/riding.spec.ts`
+- Test seams: mocked browser flow with a failing read
+- Blocked by: none
+
+### Phase 2: Main-thread work off the UI
+
+Verified when: a saved outdoor ride with 1,000 stored tracks opens its activity page with no
+main-thread task over 200 ms in a 4× CPU-throttled trace, and B8 shows `--` for an unknown date.
+Files to touch: `analysis/application/use-cases/terrain/*`, `analysis/infrastructure/heatmap-in-worker.ts`,
+`analysis/infrastructure/workers/terrain.worker.ts`, `outdoor/infrastructure/repositories/tracks.idb.ts`,
+`analysis/application/queries/named-climbs.ts`, `climbs.ts`.
+
+#### Step 2.1: Measure the heatmap refresh (Size: XS)
+
+- Acceptance criteria: the longest main-thread task of one refresh over a 1,000-track fixture
+  is recorded in this plan, throttled 4×.
+- Verification command: a throwaway Playwright trace on `vite preview` (not committed)
+- Files likely touched: none committed
+- Test seams: none
+- Blocked by: none
+
+#### Step 2.2: Decode tracks in the terrain worker (Size: M)
+
+- Acceptance criteria: the refresh decodes nothing on the main thread; an unchanged track set
+  starts no worker and decodes nothing; heatmap e2e unchanged.
+- Verification command: `npx vitest run src/lib/contexts/analysis/application/use-cases/terrain` and `npx playwright test e2e/analysis.spec.ts`
+- Files likely touched: as Phase 2, plus an encoded-rows read on the outdoor track port
+- Test seams: `RefreshHeatmaps` with a decoder spy; the worker's message protocol
+- Blocked by: 2.1, D2
+
+#### Step 2.3: Named-climb pass dates without track decoding (Size: S)
+
+- Acceptance criteria: one store read per climb page, not one per pass; unknown dates and
+  joins are `null` and show `--`.
+- Verification command: `npx vitest related src/lib/contexts/analysis/application/queries/named-climbs.ts --run` and `npx playwright test e2e/named-climbs.spec.ts`
+- Files likely touched: `named-climbs.ts`, `climbs.ts`, the track port and repository, the climb UI
+- Test seams: `getNamedClimb` with an in-memory track store that counts reads
+- Blocked by: none
+
+### Phase 3: App shell and updates
+
+Verified when: the update refusal and the other-tab notice show their own wording in
+`e2e-pwa/shell.spec.ts`. Files to touch: `src/service-worker.ts` (CODEOWNERS),
+`app-shell/infrastructure/pwa/register.ts`, `routes/+layout.svelte`, `composition.ts` (N2).
+
+#### Step 3.1: Say why an update waits (Size: S, platform PR)
+
+- Acceptance criteria: a cockpit tab elsewhere gives "Close the ride cockpit to update", never
+  "Offline support unavailable".
+- Verification command: `npm run build && npm run test:e2e:pwa`
+- Files likely touched: `service-worker.ts`, `register.ts`, `+layout.svelte`
+- Test seams: `register.ts` unit test with a fake message; `e2e-pwa/shell.spec.ts`
+- Blocked by: owner approval of the platform PR
+
+#### Step 3.2: Other tabs learn about an applied update (Size: S)
+
+- Acceptance criteria: B6 reproduced first (or closed with a note); then every non-cockpit tab
+  shows the D3 notice after another tab applies an update.
+- Verification command: `npm run build && npm run test:e2e:pwa`
+- Files likely touched: `+layout.svelte`, `register.ts`
+- Test seams: `e2e-pwa/shell.spec.ts` with two pages
+- Blocked by: D3
+
+#### Step 3.3: Startup fallback (Size: XS)
+
+- Acceptance criteria: N2 done; existing composition tests unchanged.
+- Verification command: `npx vitest run src/lib/composition.test.ts`
+- Files likely touched: `composition.ts`
+- Test seams: composition test without `requestIdleCallback`
+- Blocked by: D4
+
+### Phase 4: Structure (behaviour-preserving)
+
+Verified when: every step leaves all unit tests and the riding, course-ride and
+virtual-shifting e2e specs green with no assertion changed. Starts after Phases 1 to 3 merge.
+
+#### Step 4.1: One trainer command channel (Size: M)
+
+- Acceptance criteria: RunWorkout, RideCourse and RideShifting share one channel; its own test
+  covers in-flight, throttle, retry and the pending hand-off; controller tests unchanged.
+- Verification command: `CTX=riding npm run test:unit:ctx`
+- Files likely touched: `riding/application/use-cases/{RunWorkout,RideCourse,RideShifting}.ts`, a new channel module
+- Test seams: the channel's interface
+- Blocked by: 1.1
+
+#### Step 4.2a: Ride session controller out of the cockpit page (Size: M)
+
+- Acceptance criteria: start, save, discard and the leave guard live in `ride-session.svelte.ts`
+  with jsdom unit tests; the page only renders.
+- Verification command: `npx vitest related src/lib/contexts/riding/ui --run` and `npx playwright test e2e/riding.spec.ts e2e/course-ride.spec.ts e2e/virtual-shifting.spec.ts`
+- Files likely touched: `routes/player/+page.svelte`, `riding/ui/ride-session.svelte.ts`
+- Test seams: the controller under jsdom
+- Blocked by: Phase 1
+
+#### Step 4.2b: Start form and cockpit view as components (Size: M)
+
+- Acceptance criteria: `RideStartForm.svelte` and `RideCockpit.svelte`; page under 200 lines.
+- Verification command: as 4.2a
+- Files likely touched: `routes/player/+page.svelte`, two new `riding/ui` components
+- Test seams: e2e specs as 4.2a
+- Blocked by: 4.2a
+
+#### Step 4.3: Split `activity.ts` by reason to change (Size: M)
+
+- Acceptance criteria: ride session, ride facades and activity-page queries in three modules;
+  `$lib/activity` re-exports them, so no caller changes; boundary tests pass.
+- Verification command: `npx vitest run src/lib/activity.test.ts src/lib/activity.start.test.ts src/lib/activity.recovery.test.ts tests/agentic/boundaries.test.ts`
+- Files likely touched: `src/lib/activity.ts` and three new modules
+- Test seams: the existing `activity*.test.ts`
+- Blocked by: 4.2a
+
+#### Step 4.4: Scheduling policies out of `composition.ts` (Size: M)
+
+- Acceptance criteria: `HeatmapRefreshScheduler` and `CoachingAutomation` with their own unit
+  tests; one "latest plan" wrapper instead of three; N3 done.
+- Verification command: `npx vitest run src/lib/composition.test.ts src/lib/composition.errors.test.ts` and `npm run test:agentic`
+- Files likely touched: `composition.ts`, a new analysis application module, a new coaching application module
+- Test seams: each scheduler with a fake clock and a real in-memory EventBus
+- Blocked by: D4, 2.2 (both change the heatmap refresh)
+
+## Decision log
+
+D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1.
+
+| ID  | Decision                                                                  | Chosen option                                                                              | Why                                                                        |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                          | Bugs first in small diffs; the splits are safer on fixed code              |
+| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                      | Yielding between tracks keeps the total cost on the main thread            |
+| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                | An automatic reload can lose a half-filled form                            |
+| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                     | The policies cannot move out without touching it                           |
+| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit | No deployment uses `TMW_BASE`; local "today" matches the calendar          |
+| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                      | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it |
+
+## Not yet specified
+
+- Phase 2: whether the outdoor track port may expose encoded rows to analysis through its ACL,
+  or analysis needs its own read port. Decide at 2.2 pickup from the context map.
+- Phase 3: B6 may not reproduce; then 3.2 closes with a note.
+- Phase 4: the controller's shape in 4.2a is fog until Phase 1 lands; design it twice at pickup.
+
+## Always / Never
+
+- Always: one finding per branch, in a worktree outside OneDrive, test first; merge locally
+  into `main` through `C:\Users\tvan\tmw-main` with `--no-ff`; `npm run check:prepush` once per
+  phase.
+- Always: Phase 4 changes no behaviour and no test assertion.
+- Never: push, or merge a CODEOWNERS file without the owner's approval.
+- Never: fix the carried-over 2026-12-15 items here; they stay in their own todo.
+- Never: lower coverage floors or raise test timeouts.
+
+## Progress
+
+| Phase                    | Status                |
+| ------------------------ | --------------------- |
+| 1. Ride-path bugs        | in progress: 1.1 done |
+| 2. Main-thread work      | approved              |
+| 3. App shell and updates | approved              |
+| 4. Structure             | approved              |

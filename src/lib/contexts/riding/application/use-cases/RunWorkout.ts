@@ -72,8 +72,8 @@ export function planFromProfile(profile: WorkoutProfileDto, ftp: number | null):
 /**
  * Run a structured workout alongside the recorder. Each timer tick advances the workout by the
  * real time since the last tick, updates the cadence bailout and sends the trainer a new target
- * when it changed enough. One command is in flight at a time; a refused one is reported and
- * retried later, never shown as accepted.
+ * when it changed enough. One command is in flight at a time, except the hand-off to the rider,
+ * which queues behind it. A refused one is reported and retried later, never shown as accepted.
  */
 export function RunWorkout(
 	plan: WorkoutPlan,
@@ -88,7 +88,8 @@ export function RunWorkout(
 	let last: Sent | null = null;
 	let failedAt: number | null = null;
 	let error: string | null = null;
-	let inFlight = false;
+	/** Commands sent that the trainer has not answered yet. */
+	let inFlight = 0;
 	let lastTick = clock.now();
 	let stopped = false;
 
@@ -103,7 +104,7 @@ export function RunWorkout(
 	};
 
 	async function dispatch(command: TrainerCommand) {
-		inFlight = true;
+		inFlight++;
 		const at = clock.now();
 		let result: Result<void>;
 		try {
@@ -111,7 +112,7 @@ export function RunWorkout(
 		} catch (cause) {
 			result = err(String(cause));
 		}
-		inFlight = false;
+		inFlight--;
 		if (result.ok) {
 			last = { command, at };
 			failedAt = null;
@@ -128,7 +129,7 @@ export function RunWorkout(
 	 * A rider action sends any change at once: the ramp throttle is for the clock, not for taps.
 	 */
 	function control(rider = false) {
-		if (inFlight || stopped) return;
+		if (inFlight > 0 || stopped) return;
 		const next = desiredCommand(view(run), bailout);
 		const changed =
 			next !== null &&
@@ -169,8 +170,10 @@ export function RunWorkout(
 			run = result.value;
 			bailout = NO_BAILOUT;
 			failedAt = null;
-			// Leaving ERG hands the trainer to the rider at a light, stated resistance.
-			if (!on && !inFlight) void dispatch({ mode: 'resistance', value: MANUAL_RESISTANCE });
+			// Leaving ERG hands the trainer to the rider at a light, stated resistance. It is sent at
+			// once, also behind a command in flight: the trainer answers commands in order, so a
+			// target the rider sets next lands after it. Waiting would let it overwrite that target.
+			if (!on) void dispatch({ mode: 'resistance', value: MANUAL_RESISTANCE });
 			else control(true);
 			publish();
 			return ok(undefined);
