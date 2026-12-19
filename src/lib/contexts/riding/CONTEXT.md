@@ -101,7 +101,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   closing or reloading the tab gets the browser's leave prompt. A committed save opens its
   activity without asking. `ui/ride-session.svelte.ts` (`RideSession`) holds one ride on the
   cockpit, from start to save or discard: what runs on it, manual control, GPS hold and this
-  leave guard; the page prepares the start and renders its state. A failed start releases
+  leave guard. On the cockpit page (`routes/player`), `RideStartForm` prepares the start and
+  `RideCockpit` renders the ride; the start choices and unsaved rides live with the page, so a
+  discarded ride returns to the same form. A failed start releases
   everything it acquired, the background-analysis hold (`RideStarted`/`RideEnded`) included.
 - `CheckpointRide` keeps a recovery copy of a ride while it records: about once a minute, and
   whenever the page is hidden, it appends the seconds and GPS points recorded since the last

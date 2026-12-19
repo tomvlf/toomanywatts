@@ -257,6 +257,11 @@ the form, its reads and the checks before a start, and hands `start` a `prepare`
 returns the checked request or null. `ride-session.test.ts` covers start, workout hand-off,
 save and retry, discard, the leave guard, the location refusal and dispose; removing the
 commit flag or the stop-after-dispose check fails it. The page went from 1,414 to 1,147 lines.
+Step 4.2b split the rest beside the page in `routes/player` (D12): `RideStartForm.svelte`
+(the form and its start checks), `RideCockpit.svelte` (the live ride and its styles),
+`start-choices.svelte.ts` (the form's values, prefill, courses and weight check) and
+`unsaved-rides.svelte.ts` (interrupted-ride recovery). The page is 171 lines. A throwaway probe
+confirmed a discarded ride still returns to the typed FTP, heart rate and sensor choice.
 
 ### S2: `activity.ts` is a second composition root with three jobs
 
@@ -485,21 +490,23 @@ Phase 4 step touches.
 ## Decision log
 
 D1 to D5 were approved by the owner on 2026-12-18. D6 was decided during step 1.1, D7 during
-step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2, D11 during step 4.2a.
+step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2, D11 during step 4.2a,
+D12 during step 4.2b.
 
-| ID  | Decision                                                                  | Chosen option                                                                                      | Why                                                                                         |
-| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                                  | Bugs first in small diffs; the splits are safer on fixed code                               |
-| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                              | Yielding between tracks keeps the total cost on the main thread                             |
-| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                        | An automatic reload can lose a half-filled form                                             |
-| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                             | The policies cannot move out without touching it                                            |
-| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit         | No deployment uses `TMW_BASE`; local "today" matches the calendar                           |
-| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                              | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it                  |
-| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes     | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers    |
-| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole     | The index already holds every start; storing it on the pass would need a migration          |
-| D9  | How B5 ships                                                              | `register.ts` owns the update protocol and ships first (3.1a); the service worker follows (3.1b)   | Only the CODEOWNERS file waits for review, and open tabs understand the new message         |
-| D10 | B6 beyond the D3 notice                                                   | A replaced tab turns its next in-app navigation into a full page load                              | The notice alone left an offline click on "500 Internal Error"; this is the same navigation |
-| D11 | Where the 4.2a split runs                                                 | `RideSession` owns the ride once a start is prepared; the form's reads and checks stay on the page | The form state moves to `RideStartForm` in 4.2b; the session needs only the checked request |
+| ID  | Decision                                                                  | Chosen option                                                                                            | Why                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Scope                                                                     | All four phases, in order; Phase 4 only after Phases 1 to 3 merge                                        | Bugs first in small diffs; the splits are safer on fixed code                                                                                                  |
+| D2  | B2 approach                                                               | Worker decodes encoded rows, but only if 2.1 finds a task over 200 ms                                    | Yielding between tracks keeps the total cost on the main thread                                                                                                |
+| D3  | Other tabs after an update                                                | A "Reload to finish the update" notice, no automatic reload                                              | An automatic reload can lose a half-filled form                                                                                                                |
+| D4  | Editing `composition.ts` (AGENTS rule 4: "Do not edit shared registries") | Allowed for 3.3 and 4.4, each as its own PR you review                                                   | The policies cannot move out without touching it                                                                                                               |
+| D5  | Still-open 2026-12-15 decisions                                           | Local day for athlete-facing "today"; remove `TMW_BASE`; document the 256 MiB Strava limit               | No deployment uses `TMW_BASE`; local "today" matches the calendar                                                                                              |
+| D6  | When the B1 hand-off is sent                                              | At once, behind the command in flight                                                                    | Waiting lets a rider's +/− tap reach the trainer first, then overwrites it                                                                                     |
+| D7  | How B2's tracks reach the worker                                          | Outdoor's paged `TrackLinesReader` hands over stored polylines; a heatmap codec worker decodes           | Deserializing the rows, not decoding, was the 3 s task; codecs only run in codec workers                                                                       |
+| D8  | How B8's pass dates are read                                              | Outdoor's `TrackStartReader` walks the `identity` index keys; an unindexed track is read whole           | The index already holds every start; storing it on the pass would need a migration                                                                             |
+| D9  | How B5 ships                                                              | `register.ts` owns the update protocol and ships first (3.1a); the service worker follows (3.1b)         | Only the CODEOWNERS file waits for review, and open tabs understand the new message                                                                            |
+| D10 | B6 beyond the D3 notice                                                   | A replaced tab turns its next in-app navigation into a full page load                                    | The notice alone left an offline click on "500 Internal Error"; this is the same navigation                                                                    |
+| D11 | Where the 4.2a split runs                                                 | `RideSession` owns the ride once a start is prepared; the form's reads and checks stay on the page       | The form state moves to `RideStartForm` in 4.2b; the session needs only the checked request                                                                    |
+| D12 | Where the 4.2b components live                                            | Beside the page in `routes/player`, with the form's values and unsaved rides in page-owned state classes | A `riding/ui` component may not import other contexts' UI (map, connect button, sport picker, GPX import); a component's own state would reset after a discard |
 
 ## Not yet specified
 
@@ -526,4 +533,4 @@ step 2.2, D8 during step 2.3, D9 during step 3.1, D10 during step 3.2, D11 durin
 | 1. Ride-path bugs        | done                                                        |
 | 2. Main-thread work      | done                                                        |
 | 3. App shell and updates | done except 3.1b (platform PR, awaiting the owner's review) |
-| 4. Structure             | 4.1 and 4.2a done; 4.2b, 4.3, 4.4 open                      |
+| 4. Structure             | 4.1, 4.2a and 4.2b done; 4.3, 4.4 open                      |
