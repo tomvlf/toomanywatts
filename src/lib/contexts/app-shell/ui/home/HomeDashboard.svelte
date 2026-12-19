@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { FormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { GoalEvent } from '$lib/contexts/coaching/application/dto';
 	import type {
 		PlanCalendarSession,
@@ -28,7 +27,8 @@
 		hasPlan,
 		start
 	}: {
-		form: FormDto | null;
+		/** Newest all-sports fitness, fatigue and form; `source` names what was added up. */
+		form: { ctl: number | null; atl: number | null; tsb: number | null; source: string } | null;
 		week: PlanCalendarWeek | null;
 		next: (PlanCalendarSession & { date: string }) | null;
 		nextTitle: string | null;
@@ -106,7 +106,7 @@
 		{#if form}
 			<p>{word ? `Form is ${word}.` : 'Form is unknown for the last day.'}</p>
 			<p class="small">
-				Fitness {whole(form.ctl)} · fatigue {whole(form.atl)}, estimated from {form.method}.
+				Fitness {whole(form.ctl)} · fatigue {whole(form.atl)}, estimated from {form.source}.
 			</p>
 		{:else}
 			<p>No load history yet.</p>

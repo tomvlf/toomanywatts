@@ -6,7 +6,6 @@ import {
 	readActivity,
 	readCombinedForm,
 	readCombinedProgress,
-	readForm,
 	readProgress
 } from './progress';
 it('separates sport history and load methods without assuming missing days are rest', async () => {
@@ -49,26 +48,6 @@ it('breaks PMC at unknown loads, skips simulated training and reports storage er
 		ok: false,
 		error: expect.stringContaining('closed')
 	});
-});
-
-it('reads the latest form of the most recently measured load method, or null without history', async () => {
-	const day = 86_400_000;
-	const repo = new MemoryRecordingRepository([
-		{ id: 'a', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 },
-		{ id: 'b', sport: 'run', tss: 70, loadMethod: 'hrTSS', recordedAt: 2 * day }
-	]);
-	expect(await readForm(repo)('run')).toEqual({
-		ok: true,
-		value: {
-			sport: 'run',
-			method: 'hrTSS',
-			day: '1970-01-03',
-			ctl: 70 / 42,
-			atl: 10,
-			tsb: 70 / 42 - 10
-		}
-	});
-	expect(await readForm(repo)('ride')).toEqual({ ok: true, value: null });
 });
 
 it('takes the stats strip from the newest day across methods and skips empty series', () => {

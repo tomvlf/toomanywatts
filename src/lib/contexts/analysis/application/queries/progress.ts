@@ -141,18 +141,6 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 	return latest;
 }
 
-/**
- * Read the newest point of the sport's load series for the Coach and Home tiles; no history, or
- * a sport without load, is null.
- */
-export const readForm =
-	(repo: RecordingRepository, registry?: SportRegistry) =>
-	async (id: SportId): Promise<Result<FormDto | null>> => {
-		const progress = await readProgress(repo, registry)(id);
-		if (!progress.ok) return progress;
-		return ok(latestForm(id, progress.value.pmc));
-	};
-
 /** The newest all-sports fitness, fatigue and form, with the sports and load methods it added up. */
 export type CombinedFormDto = Readonly<{
 	/** UTC day of the estimate: the series stops at the last measured day. */
@@ -165,8 +153,8 @@ export type CombinedFormDto = Readonly<{
 }>;
 
 /**
- * Read the newest point of the all-sports load series for the Coach summary: fatigue from a
- * ride carries into the next run. No scored activity in any sport is null.
+ * Read the newest point of the all-sports load series for the Coach summary and Home: fatigue
+ * from a ride carries into the next run. No scored activity in any sport is null.
  */
 export const readCombinedForm =
 	(repo: RecordingRepository, registry?: SportRegistry) =>

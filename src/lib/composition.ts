@@ -87,7 +87,6 @@ import {
 	readActivity,
 	readCombinedForm,
 	readCombinedProgress,
-	readForm,
 	readProgress
 } from './contexts/analysis/application/queries/progress';
 import {
@@ -773,10 +772,8 @@ async function compose() {
 		progress: readProgress(bindings.recordingRepository),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
 		combinedProgress: readCombinedProgress(bindings.recordingRepository),
-		/** Latest all-sports fitness, fatigue and form for the Coach summary. */
+		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
 		combinedForm: readCombinedForm(bindings.recordingRepository),
-		/** Latest fitness, fatigue and form of one sport for the Coach and Home tiles. */
-		form: readForm(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
