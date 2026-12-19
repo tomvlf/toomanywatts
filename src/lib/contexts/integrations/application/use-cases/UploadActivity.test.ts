@@ -118,7 +118,7 @@ describe('UploadActivity', () => {
 			riding: () => false
 		};
 		expect(await UploadActivity(deps)('ride-1')).toEqual(err('storage'));
-		const encoder = { encode: async () => err('too long') };
+		const encoder = { sports: ['ride'], encode: async () => err('too long') };
 		expect(
 			await UploadActivity({ ...deps, sources: memoryUploadSources([ride]), encoder })('ride-1')
 		).toEqual(err('too long'));

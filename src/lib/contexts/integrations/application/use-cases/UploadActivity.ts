@@ -41,7 +41,7 @@ export const UploadActivity =
 		const source = await deps.sources.get(activityId);
 		if (!source.ok) return source;
 		if (!source.value) return err('This activity is no longer stored on this device.');
-		const activity = toFitActivity(source.value);
+		const activity = toFitActivity(source.value, deps.encoder.sports);
 		if (!activity.ok) return activity;
 		const bytes = await deps.encoder.encode(activity.value);
 		if (!bytes.ok) return bytes;
