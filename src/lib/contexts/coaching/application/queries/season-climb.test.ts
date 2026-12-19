@@ -12,14 +12,15 @@ const week = (number: number, phase: Phase, minutes: number) => ({
 });
 
 describe('climbGrade', () => {
-	it('uses the planner’s 2.5% and 5% ramp ceilings as band edges', () => {
-		expect(climbGrade(0, false)).toBe(1);
-		expect(climbGrade(2.4, false)).toBe(2);
-		expect(climbGrade(2.5, false)).toBe(3);
-		expect(climbGrade(4.9, false)).toBe(3);
-		expect(climbGrade(5, false)).toBe(4);
+	it('colours a steady week and uses the planner’s 2.5% and 5% ramp ceilings as edges', () => {
+		expect(climbGrade(0, false)).toBe(2);
+		expect(climbGrade(-0.4, false)).toBe(2);
+		expect(climbGrade(2.4, false)).toBe(3);
+		expect(climbGrade(2.5, false)).toBe(4);
+		expect(climbGrade(4.9, false)).toBe(4);
+		expect(climbGrade(5, false)).toBe(5);
 		expect(climbGrade(9.9, false)).toBe(5);
-		expect(climbGrade(25, false)).toBe(6);
+		expect(climbGrade(10, false)).toBe(6);
 	});
 
 	it('gives easier and unknown weeks the lowest grade', () => {
@@ -39,7 +40,7 @@ describe('climbWeeks', () => {
 		]);
 		expect(weeks.map((w) => w.rampPercent)).toEqual([null, 5, -30.2, 4.8, -39.4]);
 		expect(weeks.map((w) => w.easier)).toEqual([false, false, true, false, true]);
-		expect(weeks.map((w) => w.grade)).toEqual([1, 4, 1, 3, 1]);
+		expect(weeks.map((w) => w.grade)).toEqual([1, 5, 1, 4, 1]);
 	});
 
 	it('treats a build week below the reference as easier and keeps the old reference', () => {

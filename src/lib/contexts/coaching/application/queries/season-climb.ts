@@ -30,16 +30,18 @@ export type ClimbWeek = Readonly<{
 	grade: ClimbGrade;
 }>;
 
-/** Upper bounds of grades 2 to 5; 2.5% and 5% are the planner's own weekly ramp ceilings. */
+/**
+ * Upper bounds of grades 2 to 5. A steady week is green: holding the load is the plan
+ * working. 2.5% and 5% are the planner's own weekly ramp ceilings; 10% is a spike.
+ */
 const BANDS: readonly [number, ClimbGrade][] = [
-	[0.5, 1],
-	[2.5, 2],
-	[5, 3],
-	[7.5, 4],
+	[0.5, 2],
+	[2.5, 3],
+	[5, 4],
 	[10, 5]
 ];
 
-/** The grade for a week's ramp. Holding, unknown and easier weeks are grade 1. */
+/** The grade for a week's ramp. Easier weeks and weeks without a ramp are grade 1. */
 export function climbGrade(rampPercent: number | null, easier: boolean): ClimbGrade {
 	if (easier || rampPercent === null) return 1;
 	for (const [below, grade] of BANDS) if (rampPercent < below) return grade;

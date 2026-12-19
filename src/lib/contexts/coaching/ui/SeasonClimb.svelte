@@ -122,15 +122,14 @@
 		});
 	const ariaSort = (column: Column) =>
 		sort.column === column ? (sort.descending ? 'descending' : 'ascending') : 'none';
-	const GRADE_WORDS = [
-		'',
-		'holding or easier',
-		'up to 2.5%',
-		'2.5 to 5%',
-		'5 to 7.5%',
-		'7.5 to 10%',
-		'10% or more'
-	];
+	const KEY = [
+		{ grade: 2, label: 'steady' },
+		{ grade: 3, label: '≤2.5%' },
+		{ grade: 4, label: '≤5%' },
+		{ grade: 5, label: '≤10%' },
+		{ grade: 6, label: '>10%' }
+	] as const;
+	const GRADE_WORDS = ['', '--', 'steady', 'up to 2.5%', '2.5 to 5%', '5 to 10%', '10% or more'];
 </script>
 
 <figure class="climb" bind:clientWidth={width}>
@@ -154,7 +153,7 @@
 				class="stretch {stretch.week.easier ? 'easy' : `g${stretch.week.grade}`}"
 				fill={stretch.week.easier ? `url(#${uid}-easy)` : undefined}
 			/>
-			{#if !stretch.week.easier && stretch.week.grade >= 4 && stretch.wide}
+			{#if !stretch.week.easier && stretch.week.grade >= 5 && stretch.wide}
 				<text x={stretch.mid} y={stretch.crest - 5} class="pct">{ramp(stretch.week)}</text>
 			{/if}
 		{/each}
@@ -198,10 +197,12 @@
 		{/if}
 	</svg>
 	<figcaption>
-		<span class="key" aria-hidden="true">
-			{#each [2, 3, 4, 5, 6] as grade (grade)}<i class="g{grade}"></i>{/each}
-		</span>
-		Ramp · hatched = easier
+		<ul class="key" aria-label="Colour is the weekly ramp">
+			{#each KEY as item (item.grade)}
+				<li><i class="g{item.grade}"></i>{item.label}</li>
+			{/each}
+			<li><i class="easy-swatch"></i>easier</li>
+		</ul>
 	</figcaption>
 </figure>
 {#if table}
@@ -335,10 +336,18 @@
 		max-width: 70ch;
 	}
 	.key {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-variant-numeric: tabular-nums;
+	}
+	.key li {
 		display: inline-flex;
-		gap: 2px;
-		vertical-align: -1px;
-		margin-inline-end: 0.35rem;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	.key i {
 		display: block;
@@ -360,6 +369,14 @@
 	}
 	.key .g6 {
 		background: var(--color-grade-6);
+	}
+	.key .easy-swatch {
+		border: 1px solid var(--color-grade-1);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-grade-1) 0 1.5px,
+			transparent 1.5px 4px
+		);
 	}
 	details {
 		margin-top: 0.5rem;
