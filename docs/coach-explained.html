@@ -503,10 +503,10 @@
 				<div class="eyebrow">Too Many Watts · Coach explained</div>
 				<h1>How the coach thinks, step by step</h1>
 				<p class="lede">
-					The coach is a set of fixed, written-down rules. No AI and no randomness are involved,
-					and nothing leaves your device. Give it the same training history and the same choices,
-					and it builds the same plan every time. It writes down why for every decision it makes.
-					This page goes through each rule with the real numbers, and lets you try them.
+					The coach is a set of fixed, written-down rules. No AI and no randomness are involved, and
+					nothing leaves your device. Give it the same training history and the same choices, and it
+					builds the same plan every time. It writes down why for every decision it makes. This page
+					goes through each rule with the real numbers, and lets you try them.
 				</p>
 			</div>
 		</header>
@@ -534,8 +534,8 @@
 			<section id="loop" aria-labelledby="loop-h">
 				<h2 id="loop-h">The whole thing in one picture</h2>
 				<p class="sub">
-					The coach runs in a loop. It builds a plan once. After every linked ride or run it
-					checks the plan again, using what you actually did.
+					The coach runs in a loop. It builds a plan once. After every linked ride or run it checks
+					the plan again, using what you actually did.
 				</p>
 				<div class="card">
 					<svg
@@ -655,7 +655,9 @@
 								rx="12"
 								style="fill: var(--panel-2); stroke: var(--peak)"
 							/>
-							<text x="355" y="220" text-anchor="middle" font-weight="700">Review + guardrails</text>
+							<text x="355" y="220" text-anchor="middle" font-weight="700">
+								Review + guardrails
+							</text>
 							<text x="355" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
 								can only make things easier
 							</text>
@@ -667,7 +669,9 @@
 								rx="12"
 								style="fill: var(--panel-2); stroke: var(--peak)"
 							/>
-							<text x="110" y="220" text-anchor="middle" font-weight="700">Replan from tomorrow</text>
+							<text x="110" y="220" text-anchor="middle" font-weight="700">
+								Replan from tomorrow
+							</text>
 							<text x="110" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
 								grow from what you did
 							</text>
@@ -705,8 +709,8 @@
 				<h2 id="load-h"><span class="step">1</span>Measuring how hard a session was</h2>
 				<p class="sub">
 					Every activity gets a Training Stress Score (TSS). An hour at your threshold scores 100
-					points. Easier efforts score fewer points per hour, and harder efforts score more,
-					because intensity counts <em>squared</em>.
+					points. Easier efforts score fewer points per hour, and harder efforts score more, because
+					intensity counts <em>squared</em>.
 				</p>
 				<div class="grid g2">
 					<div class="card">
@@ -784,10 +788,10 @@
 				<h2 id="pmc-h"><span class="step">2</span>Fitness, fatigue and form</h2>
 				<p class="sub">
 					Daily TSS feeds two moving averages. <b>Fitness</b> (CTL) reacts slowly, over about 42
-					days. <b>Fatigue</b> (ATL) reacts quickly, over about 7 days. <b>Form</b> (TSB) is
-					fitness minus fatigue. These are estimates from your saved load, not a measurement of
-					how ready you are. The coach shows them, including an all-sports view, but no
-					planning or guardrail rule reads them.
+					days. <b>Fatigue</b> (ATL) reacts quickly, over about 7 days. <b>Form</b> (TSB) is fitness
+					minus fatigue. These are estimates from your saved load, not a measurement of how ready
+					you are. The coach shows them, including an all-sports view, but no planning or guardrail
+					rule reads them.
 				</p>
 				<div class="grid g2">
 					<div class="formula">
@@ -800,7 +804,9 @@
 				<div class="card" style="margin-top: 16px">
 					<div class="btnrow" role="group" aria-label="Example training pattern">
 						<button type="button" data-scn="build" aria-pressed="true">Steady build</button>
-						<button type="button" data-scn="block" aria-pressed="false">Big block, then rest</button>
+						<button type="button" data-scn="block" aria-pressed="false">
+							Big block, then rest
+						</button>
 						<button type="button" data-scn="taper" aria-pressed="false">Build and taper</button>
 						<label class="check" style="margin: 0 0 0 auto"
 							><input type="checkbox" id="pmc-gap" /> Add a day with unknown load</label
@@ -854,8 +860,8 @@
 				<h2 id="thr-h"><span class="step">3</span>Where your thresholds come from</h2>
 				<p class="sub">
 					Every load number depends on a threshold: FTP for rides, threshold pace for runs. The
-					coach only estimates them from efforts you pick, shows you the result, and changes
-					nothing until you save it yourself.
+					coach only estimates them from efforts you pick, shows you the result, and changes nothing
+					until you save it yourself.
 				</p>
 				<div class="grid g2">
 					<div class="card">
@@ -911,8 +917,8 @@
 							and fit a straight line through distance against time. The slope is your critical
 							speed. The intercept, D′, has to be 50–600 m, which shows the efforts were hard and
 							the GPS was right. The other option is a 30-minute test run that you pick. Paces are
-							rounded up to the next slower second, because a threshold that is too fast would
-							make rTSS look lower than it is.
+							rounded up to the next slower second, because a threshold that is too fast would make
+							rTSS look lower than it is.
 						</p>
 						<div class="controls">
 							<div>
@@ -920,10 +926,12 @@
 								><input id="c5" value="3:50" inputmode="numeric" />
 							</div>
 							<div>
-								<label for="c10">Best 10 min</label><input id="c10" value="4:05" inputmode="numeric" />
+								<label for="c10">Best 10 min</label
+								><input id="c10" value="4:05" inputmode="numeric" />
 							</div>
 							<div>
-								<label for="c20">Best 20 min</label><input id="c20" value="4:15" inputmode="numeric" />
+								<label for="c20">Best 20 min</label
+								><input id="c20" value="4:15" inputmode="numeric" />
 							</div>
 						</div>
 						<p aria-live="polite" id="c-out" style="margin: 0">--</p>
@@ -933,7 +941,9 @@
 
 			<!-- 4 EVIDENCE -->
 			<section id="evidence" aria-labelledby="ev-h">
-				<h2 id="ev-h"><span class="step">4</span>The evidence check: can the coach trust your data?</h2>
+				<h2 id="ev-h">
+					<span class="step">4</span>The evidence check: can the coach trust your data?
+				</h2>
 				<p class="sub">
 					Before it plans anything, the coach reads a summary of each sport you train. This is the
 					<em>evidence snapshot</em>. It holds weekly minutes and TSS averaged over the last 4
@@ -947,9 +957,7 @@
 								<b>Is it recent?</b> The snapshot must be <b>at most 7 days old</b> by the coach's
 								clock. The coach checks this when it builds the plan and again every day.
 							</li>
-							<li>
-								<b>Do you actually train?</b> Recent weekly volume must be above zero.
-							</li>
+							<li><b>Do you actually train?</b> Recent weekly volume must be above zero.</li>
 							<li>
 								<b>Is the sport calibrated?</b> Rides need an FTP. Runs need a threshold pace. Your
 								cycling FTP never unlocks run intervals.
@@ -1062,9 +1070,9 @@
 					<div class="card tight">
 						<h3>Ceiling</h3>
 						<p class="muted">
-							Each day's minutes are a maximum, so no week goes above <b>the sum of your training
-							days</b>. That is a ceiling, not a quota: the ramp decides how fast the weeks grow
-							towards it. The coach never promises you'll reach the goal.
+							Each day's minutes are a maximum, so no week goes above
+							<b>the sum of your training days</b>. That is a ceiling, not a quota: the ramp decides
+							how fast the weeks grow towards it. The coach never promises you'll reach the goal.
 						</p>
 					</div>
 					<div class="card tight">
@@ -1087,9 +1095,9 @@
 				<div class="card" style="margin-top: 16px">
 					<h3>How each template splits the time before the taper</h3>
 					<p class="muted">
-						The templates only decide each phase's purpose. They don't claim to produce a
-						particular mix of intensity zones. Plans shorter than 21 days stay in base until the
-						taper, so hard build work is never squeezed in.
+						The templates only decide each phase's purpose. They don't claim to produce a particular
+						mix of intensity zones. Plans shorter than 21 days stay in base until the taper, so hard
+						build work is never squeezed in.
 					</p>
 					<div id="tpl"></div>
 				</div>
@@ -1112,12 +1120,12 @@
 							days )
 						</div>
 						<p class="muted">
-							The 110% <b>session-spike cap</b> comes from a study of 5,200 runners (Frandsen et
-							al. 2025). Single runs more than 10% longer than the runner's longest run in the
-							previous 30 days were linked to more overuse injuries. Week-to-week changes were not.
-							The coach uses minutes instead of distance and applies the same limit to rides as a
-							careful assumption. The plan's audit says both. Without a recent longest session, it
-							uses 60 minutes as the reference.
+							The 110% <b>session-spike cap</b> comes from a study of 5,200 runners (Frandsen et al.
+							2025). Single runs more than 10% longer than the runner's longest run in the previous
+							30 days were linked to more overuse injuries. Week-to-week changes were not. The coach
+							uses minutes instead of distance and applies the same limit to rides as a careful
+							assumption. The plan's audit says both. Without a recent longest session, it uses 60
+							minutes as the reference.
 						</p>
 						<div class="controls" style="margin-top: 10px">
 							<div>
@@ -1241,10 +1249,13 @@
 				<h2 id="g-h"><span class="step">8</span>After the ride: guardrails</h2>
 				<p class="sub">
 					Every linked recording runs this chain: <b>review</b> the session, <b>refresh</b> the
-					evidence, run the <b>guardrails</b>, then <b>replan</b>. A wellness check-in or a
-					session-RPE rating also starts a check. Guardrails can only make the plan easier: they
-					swap a hard session for an easy workout of the same sport that is no longer and has no
-					more TSS, or they hold the session back. They never add or move sessions.
+					evidence, run the <b>guardrails</b>, then <b>replan</b>. An imported ride or run (or a
+					cockpit ride without a plan link) closes the open session of its day and sport by itself;
+					with two candidates the closest duration wins. You can unlink a wrong pair on the
+					calendar, and the coach never makes that pair again. A wellness check-in or a session-RPE
+					rating also starts a check. Guardrails can only make the plan easier: they swap a hard
+					session for an easy workout of the same sport that is no longer and has no more TSS, or
+					they hold the session back. They never add or move sessions.
 				</p>
 				<div class="card">
 					<h3>Try it: which guardrails fire?</h3>
@@ -1258,7 +1269,8 @@
 							><input id="g-yact" type="number" min="0" value="150" />
 						</div>
 						<div>
-							<label for="g-yref">Larger of yesterday's planned TSS and the phase's daily average</label
+							<label for="g-yref"
+								>Larger of yesterday's planned TSS and the phase's daily average</label
 							><input id="g-yref" type="number" min="1" value="90" />
 						</div>
 						<div>
@@ -1331,7 +1343,10 @@
 							<tbody>
 								<tr>
 									<td>Yesterday too hard</td>
-									<td>Yesterday's TSS &gt; 1.5 × the larger of yesterday's planned TSS and the phase's daily average</td>
+									<td>
+										Yesterday's TSS &gt; 1.5 × the larger of yesterday's planned TSS and the phase's
+										daily average
+									</td>
 									<td>Today easy</td>
 								</tr>
 								<tr>
@@ -1403,9 +1418,7 @@
 						<ul style="margin: 0; padding-left: 20px">
 							<li>Today and every earlier day</li>
 							<li>Completed, missed and held-back sessions</li>
-							<li>
-								Any future week a guardrail changed, so a replan never undoes a reduction
-							</li>
+							<li>Any future week a guardrail changed, so a replan never undoes a reduction</li>
 							<li>Week and session IDs and the week boundaries</li>
 							<li>Taper weeks never go up (<code>taper-maintained</code>)</li>
 						</ul>
@@ -1458,8 +1471,8 @@
 								Frandsen et al., BJSM 2025: single-session spikes above 10% → the 110% session cap
 							</li>
 							<li>
-								Impellizzeri et al. 2020: acute:chronic ratios lack support, so the coach doesn't use
-								ACWR
+								Impellizzeri et al. 2020: acute:chronic ratios lack support, so the coach doesn't
+								use ACWR
 							</li>
 							<li>Foster 1998: training monotony and strain</li>
 							<li>Hooper &amp; Mackinnon: wellness score (sleep, fatigue, stress, soreness)</li>
@@ -1501,7 +1514,8 @@
 		<script>
 			(() => {
 				const $ = (id) => document.getElementById(id);
-				const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+				const css = (name) =>
+					getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 				const num = (id) => {
 					const v = $(id).value.trim();
 					if (v === '') return null;
@@ -1547,7 +1561,11 @@
 						let scale;
 						if (kind === 'build') scale = (1 + 0.05 * w) * (w % 4 === 3 ? 0.7 : 1);
 						else if (kind === 'block') scale = w < 6 ? 1.0 : w < 10 ? 1.9 : w < 12 ? 0.35 : 1.0;
-						else scale = w < 12 ? (1 + 0.05 * w) * (w % 4 === 3 && w < 11 ? 0.7 : 1) : 1.55 * [0.75, 0.55, 0.4, 0.3][w - 12];
+						else
+							scale =
+								w < 12
+									? (1 + 0.05 * w) * (w % 4 === 3 && w < 11 ? 0.7 : 1)
+									: 1.55 * [0.75, 0.55, 0.4, 0.3][w - 12];
 						loads.push(Math.round(week[d % 7] * scale));
 					}
 					return loads;
@@ -1602,7 +1620,12 @@
 						ctx.stroke();
 						ctx.fillText(String(v), 4, y(v) + 4);
 					}
-					for (let wk = 0; wk <= 16; wk += 4) ctx.fillText('wk ' + wk, Math.min(x(Math.min(wk * 7, DAYS - 1)) - 12, w - pad.r - 34), h - 6);
+					for (let wk = 0; wk <= 16; wk += 4)
+						ctx.fillText(
+							'wk ' + wk,
+							Math.min(x(Math.min(wk * 7, DAYS - 1)) - 12, w - pad.r - 34),
+							h - 6
+						);
 					// bands for TSB
 					const bands = [
 						[5, 60, '--ok'],
@@ -1618,7 +1641,13 @@
 					// load bars
 					ctx.fillStyle = css('--line');
 					s.forEach((p, i) => {
-						if (p.load) ctx.fillRect(x(i) - 1.5, y(Math.min(p.load, max)), 3, y(0) - y(Math.min(p.load, max)));
+						if (p.load)
+							ctx.fillRect(
+								x(i) - 1.5,
+								y(Math.min(p.load, max)),
+								3,
+								y(0) - y(Math.min(p.load, max))
+							);
 					});
 					// tsb area
 					ctx.fillStyle = css('--tsb');
@@ -1677,7 +1706,9 @@
 				document.querySelectorAll('[data-scn]').forEach((b) =>
 					b.addEventListener('click', () => {
 						scn = b.dataset.scn;
-						document.querySelectorAll('[data-scn]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+						document
+							.querySelectorAll('[data-scn]')
+							.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
 						drawPmc();
 					})
 				);
@@ -1711,7 +1742,8 @@
 					const mt = pts.reduce((a, p) => a + p.t, 0) / pts.length;
 					const md = pts.reduce((a, p) => a + p.d, 0) / pts.length;
 					const slope =
-						pts.reduce((a, p) => a + (p.t - mt) * (p.d - md), 0) / pts.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+						pts.reduce((a, p) => a + (p.t - mt) * (p.d - md), 0) /
+						pts.reduce((a, p) => a + (p.t - mt) ** 2, 0);
 					const dp = md - slope * mt;
 					if (!(slope > 0) || dp < 50) {
 						out.innerHTML = `<span class="bad">D′ ${Math.round(dp)} m is below 50 m. The efforts are too similar to show a hard effort. Try the 30-minute test.</span>`;
@@ -1751,7 +1783,9 @@
 							];
 					$('ev-kv').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 				}
-				['ev-fresh', 'ev-vol', 'ev-cal'].forEach((id) => $(id).addEventListener('change', evidence));
+				['ev-fresh', 'ev-vol', 'ev-cal'].forEach((id) =>
+					$(id).addEventListener('change', evidence)
+				);
 				evidence();
 
 				/* ---------- 5 · season simulator (mirrors phase-policy.ts + season-planner.ts) ---------- */
@@ -1784,7 +1818,8 @@
 						['race', 0.15]
 					]
 				};
-				const focusPhase = (f) => (f === 'base' || f === 'aerobic' ? 'base' : f === 'race' ? 'peak' : 'build');
+				const focusPhase = (f) =>
+					f === 'base' || f === 'aerobic' ? 'base' : f === 'race' ? 'peak' : 'build';
 				const PH = {
 					base: ['--base', 'B', 'Base'],
 					build: ['--build', 'U', 'Build'],
@@ -1830,7 +1865,9 @@
 					let taperIndex = 0;
 					for (let off = 0; off < total; off += 7) {
 						const days = Math.min(7, total - off);
-						const phases = Array.from({ length: days }, (_, i) => phaseOn(total, off + i, per, pri));
+						const phases = Array.from({ length: days }, (_, i) =>
+							phaseOn(total, off + i, per, pri)
+						);
 						const taperCount = phases.filter((p) => p === 'taper').length;
 						const phase = taperCount ? 'taper' : phaseOn(total, off, per, pri);
 						const envelope = Math.max(normal, ...targets.slice(-4));
@@ -1848,7 +1885,8 @@
 						let target = Math.floor(
 							Math.min(capacity, (avail * days) / 7, (taperCount ? normal : envelope) * factor)
 						);
-						if (target === capacity && phase !== 'recovery' && !taperCount && targets.length) note = 'at ceiling';
+						if (target === capacity && phase !== 'recovery' && !taperCount && targets.length)
+							note = 'at ceiling';
 						targets.push(target);
 						if (!taperCount && phase !== 'recovery') normal = target;
 						rows.push({ week: off / 7 + 1, phase, target, note, phases });
@@ -1866,7 +1904,9 @@
 					cap.style.bottom = (capacity / top) * 100 + '%';
 					cap.innerHTML = `<em>ceiling ${capacity}</em>`;
 					bars.appendChild(cap);
-					$('s-wl').innerHTML = rows.map((r) => `<span>${weeks <= 20 || r.week % 2 ? r.week : ''}</span>`).join('');
+					$('s-wl').innerHTML = rows
+						.map((r) => `<span>${weeks <= 20 || r.week % 2 ? r.week : ''}</span>`)
+						.join('');
 					$('s-strip').innerHTML = rows
 						.flatMap((r) => r.phases)
 						.reduce((acc, p) => {
@@ -1880,12 +1920,19 @@
 								`<div style="flex:${seg.n};background:var(${PH[seg.p][0]})">${seg.n >= 5 ? PH[seg.p][1] : ''}</div>`
 						)
 						.join('');
-					const noHist = !(sup && measured > 0) ? ' Without supported evidence: starts at 90 min with a 2.5% ramp and easy sessions only.' : '';
+					const noHist = !(sup && measured > 0)
+						? ' Without supported evidence: starts at 90 min with a 2.5% ramp and easy sessions only.'
+						: '';
 					$('s-sum').textContent =
 						`${weeks} weeks, ${td}-day taper, ceiling ${capacity} min/week (the sum of your training days). Peak target ${Math.max(...targets)} min.${noHist}${total < 21 ? ' Under 21 days, so the plan stays in base until the taper.' : ''}`;
 					$('s-table').innerHTML =
 						'<thead><tr><th>Week</th><th>Phase</th><th>Target min</th><th>Why</th></tr></thead><tbody>' +
-						rows.map((r) => `<tr><td>${r.week}</td><td>${PH[r.phase][2]}</td><td>${r.target}</td><td>${r.note}</td></tr>`).join('') +
+						rows
+							.map(
+								(r) =>
+									`<tr><td>${r.week}</td><td>${PH[r.phase][2]}</td><td>${r.target}</td><td>${r.note}</td></tr>`
+							)
+							.join('') +
 						'</tbody>';
 				}
 				['s-per', 's-pri', 's-wk', 's-start', 's-av', 's-sup'].forEach((id) =>
@@ -1942,57 +1989,97 @@
 					const add = (state, name, text) => res.push({ state, name, text });
 					const yA = num('g-yact'),
 						yR = num('g-yref');
-					if (yA === null || yR === null) add('na', 'Yesterday', 'Unavailable: yesterday\'s load or plan is unknown.');
-					else if (yA / yR > 1.5) add('fire', 'Yesterday', `${yA} is ${(yA / yR).toFixed(2)}× the reference (more than 1.5×). Today stays easy.`);
+					if (yA === null || yR === null)
+						add('na', 'Yesterday', "Unavailable: yesterday's load or plan is unknown.");
+					else if (yA / yR > 1.5)
+						add(
+							'fire',
+							'Yesterday',
+							`${yA} is ${(yA / yR).toFixed(2)}× the reference (more than 1.5×). Today stays easy.`
+						);
 					else add('ok', 'Yesterday', `${(yA / yR).toFixed(2)}× the reference, within 1.5×.`);
 
 					const hz = num('g-hz');
-					if (hz === null) add('na', 'High intensity', 'Unavailable: no measured time above threshold.');
-					else if (hz >= 25) add('fire', 'High intensity', `${hz} min above 105% in 48 h (25 or more). Today stays easy.`);
+					if (hz === null)
+						add('na', 'High intensity', 'Unavailable: no measured time above threshold.');
+					else if (hz >= 25)
+						add(
+							'fire',
+							'High intensity',
+							`${hz} min above 105% in 48 h (25 or more). Today stays easy.`
+						);
 					else add('ok', 'High intensity', `${hz} min, under 25.`);
 
 					const z12 = num('g-z12'),
 						z4 = num('g-z4'),
 						t12 = num('g-tz12'),
 						t4 = num('g-tz4');
-					if ([z12, z4, t12, t4].includes(null)) add('na', 'Polarization', 'Unavailable: needs measured zones and targets you set for the plan.');
+					if ([z12, z4, t12, t4].includes(null))
+						add(
+							'na',
+							'Polarization',
+							'Unavailable: needs measured zones and targets you set for the plan.'
+						);
 					else if (z4 > t4 + 8 || z12 < t12 - 10)
-						add('fire', 'Polarization', `Z4+ ${z4}% vs target ${t4}% (+8 allowed), Z1–Z2 ${z12}% vs ${t12}% (−10 allowed). The next 2 hard sessions get easier.`);
+						add(
+							'fire',
+							'Polarization',
+							`Z4+ ${z4}% vs target ${t4}% (+8 allowed), Z1–Z2 ${z12}% vs ${t12}% (−10 allowed). The next 2 hard sessions get easier.`
+						);
 					else add('ok', 'Polarization', 'Within tolerance.');
 
 					const reasons = [];
 					const wA = num('g-wact'),
 						wP = num('g-wplan');
-					if (wA === null || wP === null) add('na', 'Weekly spike', 'Unavailable: last week\'s actual or planned TSS is unknown.');
+					if (wA === null || wP === null)
+						add('na', 'Weekly spike', "Unavailable: last week's actual or planned TSS is unknown.");
 					else if (wA / wP > 1.5) {
 						reasons.push('weekly spike');
 						add('fire', 'Weekly spike', `${(wA / wP).toFixed(2)}× planned (more than 1.5×).`);
 					} else add('ok', 'Weekly spike', `${(wA / wP).toFixed(2)}× planned, within 1.5×.`);
 
 					const d14 = list('g-14');
-					if (!d14 || d14.length !== 14) add('na', 'Monotony & strain', 'Unavailable: needs 14 complete days of load.');
+					if (!d14 || d14.length !== 14)
+						add('na', 'Monotony & strain', 'Unavailable: needs 14 complete days of load.');
 					else {
 						const mean = d14.reduce((a, b) => a + b, 0) / 14;
 						const sd = Math.sqrt(d14.reduce((a, b) => a + (b - mean) ** 2, 0) / 14);
-						if (mean === 0) add('na', 'Monotony & strain', 'Unavailable: monotony has no value when every day is zero.');
+						if (mean === 0)
+							add(
+								'na',
+								'Monotony & strain',
+								'Unavailable: monotony has no value when every day is zero.'
+							);
 						else {
 							const mono = sd === 0 ? Infinity : mean / sd;
 							const weekly = d14.reduce((a, b) => a + b, 0) / 2;
 							if (mono > 2) {
 								reasons.push('monotony');
-								add('fire', 'Monotony', `Mean ${mean.toFixed(0)} ÷ SD ${sd.toFixed(1)} = ${sd === 0 ? '∞' : mono.toFixed(2)} (more than 2.0). The days are too alike.`);
+								add(
+									'fire',
+									'Monotony',
+									`Mean ${mean.toFixed(0)} ÷ SD ${sd.toFixed(1)} = ${sd === 0 ? '∞' : mono.toFixed(2)} (more than 2.0). The days are too alike.`
+								);
 							} else add('ok', 'Monotony', `${mono.toFixed(2)}, 2.0 or less.`);
 							if (sd > 0) {
 								const strain = weekly * mono;
 								if (strain > 2000) {
 									reasons.push('strain');
-									add('fire', 'Strain', `${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)} (more than 2000).`);
+									add(
+										'fire',
+										'Strain',
+										`${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)} (more than 2000).`
+									);
 								} else add('ok', 'Strain', `${Math.round(strain)}, 2000 or less.`);
 							}
 						}
 					}
 					if (reasons.length)
-						add('fire', '→ Next week', `Because of ${reasons.join(', ')}: −15% TSS budget and one hard session fewer. Applied once, however many of these fire.`);
+						add(
+							'fire',
+							'→ Next week',
+							`Because of ${reasons.join(', ')}: −15% TSS budget and one hard session fewer. Applied once, however many of these fire.`
+						);
 
 					const so = num('g-so'),
 						sl = num('g-sl'),
@@ -2001,17 +2088,24 @@
 					if (so === null) add('na', 'Soreness', 'Unavailable: no soreness reported today.');
 					else if (so >= 6) add('fire', 'Soreness', `${so} (6 or more). No hard work today.`);
 					else add('ok', 'Soreness', `${so}, under 6.`);
-					if ([so, sl, fa, st].includes(null)) add('na', 'Hooper', 'Unavailable: needs all four of today\'s wellness answers.');
+					if ([so, sl, fa, st].includes(null))
+						add('na', 'Hooper', "Unavailable: needs all four of today's wellness answers.");
 					else {
 						const h = so + sl + fa + st;
 						if (h >= 18) add('fire', 'Hooper', `Total ${h} (18 or more). No hard work today.`);
 						else add('ok', 'Hooper', `Total ${h}, under 18.`);
 					}
 					const rpe = list('g-rpe');
-					if (!rpe || !rpe.length) add('na', 'Session-RPE', 'Unavailable: every recording in the 3 days needs an RPE.');
+					if (!rpe || !rpe.length)
+						add('na', 'Session-RPE', 'Unavailable: every recording in the 3 days needs an RPE.');
 					else {
 						const m = rpe.reduce((a, b) => a + b, 0) / rpe.length;
-						if (m >= 7) add('fire', 'Session-RPE', `Average ${m.toFixed(1)} (7 or more). Today uses an existing easy workout.`);
+						if (m >= 7)
+							add(
+								'fire',
+								'Session-RPE',
+								`Average ${m.toFixed(1)} (7 or more). Today uses an existing easy workout.`
+							);
 						else add('ok', 'Session-RPE', `Average ${m.toFixed(1)}, under 7.`);
 					}
 					const label = { fire: ['bad', 'Fires'], ok: ['ok', 'OK'], na: ['na', 'Unavailable'] };
@@ -2022,7 +2116,9 @@
 						)
 						.join('');
 				}
-				document.querySelectorAll('#guardrails input').forEach((el) => el.addEventListener('input', guard));
+				document
+					.querySelectorAll('#guardrails input')
+					.forEach((el) => el.addEventListener('input', guard));
 				guard();
 
 				/* ---------- 9 · replan illustration ---------- */

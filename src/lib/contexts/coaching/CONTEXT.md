@@ -334,6 +334,27 @@ No workout steps or foreign aggregates are stored in a plan.
   The recorder uses the prescribed sport and never links simulated activities. It
   tracks the ride without running workout steps or setting targets.
 
+### Implemented use cases: MatchActivitiesToPlan and UnlinkSessionMatch
+
+- After background analysis adds or reanalyzes activities, and after a plan is
+  generated, the newest plan's open (`planned`) sessions are paired with done
+  activities of the same local day and sport: imported rides and runs, and cockpit
+  rides saved without a plan link. Simulated activities and recordings the cockpit
+  linked to a session (their review stays with `ReviewSession`) are never paired.
+- More than one candidate on a day: pairs are taken by the smallest duration gap
+  (unknown duration last), then session ID, then activity ID, one to one.
+- Each pair gets the same review as a linked ride (shared `buildSessionReview`),
+  with rule `date-sport-match` instead of `planned-session-match` and completion rule
+  `matched-session-completed`. The session stores `completedBy: { recordingId,
+match: 'same-day' }`. An activity already reviewed for this plan is never paired
+  again, and a completed, missed or withheld session is never reopened by matching.
+- `UnlinkSessionMatch` reopens a `same-day` pairing only (never a cockpit link): the
+  session is `planned` again, the pair is kept in `rejectedMatches` so it is never
+  made again, and a `plan-adapted` audit entry with rule `match-undone` records it at
+  the next revision. The calendar's week view offers the Unlink button.
+- All runs go through the coaching automation queue, so matching, guardrails and
+  replans never compete for the same plan revision.
+
 ### Implemented use case: AdaptAfterMissedSessions
 
 - Accepts only explicitly confirmed missed-session IDs; absence of a recording

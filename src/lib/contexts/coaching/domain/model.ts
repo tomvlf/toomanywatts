@@ -86,6 +86,11 @@ export type PlannedSession = LoadSource &
 		intensity: 'easy' | 'hard';
 		estimatedTss: number | null;
 		appliedRules: readonly AppliedRule[];
+		/**
+		 * The recording that closed a completed session: linked by the cockpit, or paired by
+		 * the coach on the same day and sport. Absent on sessions completed before this existed.
+		 */
+		completedBy?: Readonly<{ recordingId: ID; match: 'linked' | 'same-day' }>;
 	}>;
 
 /** Compare a budget with the sum of fitted workouts only within one sport and load method. */
@@ -140,6 +145,8 @@ export type Plan = Readonly<{
 	weeks: readonly PlanWeek[];
 	workoutIds: readonly ID[];
 	appliedRules: readonly AppliedRule[];
+	/** Same-day pairs the athlete undid; the coach never pairs them again. */
+	rejectedMatches?: readonly Readonly<{ plannedSessionId: ID; recordingId: ID }>[];
 }>;
 
 /** A null session is an explained recommendation to do no planned work, not a lookup failure. */
@@ -173,6 +180,8 @@ export type RecordingSummary = LoadSource &
 		id: ID;
 		durationMinutes: number | null;
 		tss: number | null;
+		/** The planned session the cockpit linked this recording to; null or absent when none. */
+		plannedSessionId?: ID | null;
 	}>;
 
 /**

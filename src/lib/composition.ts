@@ -117,6 +117,8 @@ import {
 import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
+import { MatchActivitiesToPlan } from './contexts/coaching/application/use-cases/MatchActivitiesToPlan';
+import { UnlinkSessionMatch } from './contexts/coaching/application/use-cases/UnlinkSessionMatch';
 import { ScheduleHeatmapRefresh } from './contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
@@ -406,6 +408,17 @@ async function compose() {
 		plans: bindings.planRepository,
 		report: backgroundFailure
 	});
+	// Imported activities close the planned session of their day and sport.
+	const matchActivities = MatchActivitiesToPlan(
+		bindings.planRepository,
+		analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+		analysisRecordingReader(
+			bindings.analysisRecordingQueries.readRecordingForCoaching(bindings.recordingRepository)
+		),
+		container.clock,
+		bus
+	);
+	const unlinkMatch = UnlinkSessionMatch(bindings.planRepository, container.clock, bus);
 	const adapt = bindings.adaptAfterMissedSessions(
 		bindings.planRepository,
 		adaptationEvidenceReader,
@@ -738,6 +751,13 @@ async function compose() {
 			})
 			.catch(reportFailure('Cannot reanalyze activities'));
 	});
+	// A new plan picks up what was already done on its first day.
+	bus.on('PlanGenerated', ({ id }) => {
+		void coaching.serialize(async () => {
+			const matched = await matchActivities(id);
+			if (!matched.ok) backgroundFailure(`Session matching failed: ${matched.error}`);
+		});
+	});
 	// One coaching recheck per finished run, not one per analyzed activity.
 	bus.on('AnalysisQueueDrained', ({ recordings, remaining, error }) => {
 		if (error) backgroundFailure(`Background analysis stopped: ${error}`);
@@ -751,6 +771,8 @@ async function compose() {
 				})
 				.catch(reportFailure('Cannot estimate FTP'));
 		if (recordings) {
+			// Pair new activities with their sessions first, so the checks below see them done.
+			void coaching.onLatest('Session matching failed', (planId) => matchActivities(planId));
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
 			const at = container.clock.now();
 			void refreshLatestEvidence(
@@ -827,6 +849,9 @@ async function compose() {
 		previewPlan: (input: GeneratePlanInput, history: readonly PlanningEvidence[]) =>
 			preview(withPlanningEvidence(input, history)),
 		readPlanningEvidence: () => planningHistory.get(),
+		/** Reopen a session the coach paired with an activity by day; the pair is never made again. */
+		unlinkSessionMatch: (planId: ID, plannedSessionId: ID) =>
+			coaching.serialize(() => unlinkMatch(planId, plannedSessionId)),
 		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
@@ -985,40 +1010,40 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		([mod, http, local, source, fit, importer, thresholds, training, jobs, candidates, rides]) => {
 			const encoder = fit.workerFitEncoder();
 			return mod.integrations({
-			gateway: http.intervalsGateway(),
-			store: local.localConnectionStore(),
-			ledger: local.localUploadLedger(),
-			sources: source.uploadSourceReader({
-				recordings: training.recordingRepository(),
-				samples: jobs.recordingSamplesReader(),
-				tracks
-			}),
-			encoder,
-			state: local.localImportState(),
-			status: local.localSyncStatus(),
-			// Only what the cockpit recorded goes back; imports have no ride session.
-			candidates: candidates.uploadCandidates({
-				recordings: training.recordingRepository(),
-				sessions: rides.rideSessionReader(),
-				sports: encoder.sports
-			}),
-			// Composition first, so the background analysis holds during the whole history
-			// import and then picks the new activities up once, as it does for a Strava archive.
-			importer: importer.outdoorActivityImporter(async () => {
-				await application();
-				return (await outdoor()).openImportSession();
-			}),
-			planned: local.localPlannedStore(),
-			// Through Analysis's own query and command, so its checks and events apply.
-			thresholds: thresholds.analysisRideThresholds({
-				readHistory: async (sport) => (await application()).readThresholdHistory(sport),
-				readBodyWeight: async (at) => (await application()).readBodyWeightAt(at),
-				record: async (input) => (await application()).recordThresholdEntry(input)
-			}),
-			bus,
-			clock,
-			riding: () => rideInProgress
-		});
+				gateway: http.intervalsGateway(),
+				store: local.localConnectionStore(),
+				ledger: local.localUploadLedger(),
+				sources: source.uploadSourceReader({
+					recordings: training.recordingRepository(),
+					samples: jobs.recordingSamplesReader(),
+					tracks
+				}),
+				encoder,
+				state: local.localImportState(),
+				status: local.localSyncStatus(),
+				// Only what the cockpit recorded goes back; imports have no ride session.
+				candidates: candidates.uploadCandidates({
+					recordings: training.recordingRepository(),
+					sessions: rides.rideSessionReader(),
+					sports: encoder.sports
+				}),
+				// Composition first, so the background analysis holds during the whole history
+				// import and then picks the new activities up once, as it does for a Strava archive.
+				importer: importer.outdoorActivityImporter(async () => {
+					await application();
+					return (await outdoor()).openImportSession();
+				}),
+				planned: local.localPlannedStore(),
+				// Through Analysis's own query and command, so its checks and events apply.
+				thresholds: thresholds.analysisRideThresholds({
+					readHistory: async (sport) => (await application()).readThresholdHistory(sport),
+					readBodyWeight: async (at) => (await application()).readBodyWeightAt(at),
+					record: async (input) => (await application()).recordThresholdEntry(input)
+				}),
+				bus,
+				clock,
+				riding: () => rideInProgress
+			});
 		}
 	)
 );
@@ -1033,7 +1058,8 @@ bus.on('ImportFinished', () => (importRunning = false));
  */
 async function syncIntervals(force = false) {
 	if (rideInProgress || importRunning || globalThis.navigator?.onLine === false) return;
-	const local = await import('./contexts/integrations/infrastructure/repositories/connection.local');
+	const local =
+		await import('./contexts/integrations/infrastructure/repositories/connection.local');
 	const linked = local.localConnectionStore().read();
 	if (!linked.ok || !linked.value) return;
 	await (await integrations()).sync({ force });
