@@ -9,15 +9,15 @@ already merged: `hrCurve`, `hrPower`, `hrSpeed` stored per activity, PERFORMANCE
 
 ## What the code says today, per item
 
-| #   | Item                                            | Where it lives now                                                                                                                                                 | Finding                                                                                                                                                                                                                                                                                       |
-| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Match imported activities to planned sessions   | `coaching/application/use-cases/ReviewSession.ts`, `coaching/application/queries/plan-calendar.ts`, `acl/analysis-activity-reader.ts`                              | A session closes only from `SessionSaved` with explicit `planId` + `plannedSessionId` (cockpit rides). Strava and Intervals.icu imports never close one. The calendar already lays activities beside sessions by **local** day (`localDay`), display only.                                     |
-| 2   | Missed sessions under declared coverage         | `AdaptAfterMissedSessions.ts`, `ConfirmMissedSessions.svelte`, `analysis/domain/model.ts` (`recordingCoverageId`)                                                  | Misses need explicit confirmation. CONTEXT: "absence of a recording is never taken as proof". The coverage model already says: "Only this statement lets absence of a recording mean no training." Nothing uses it for misses yet.                                                             |
-| 3   | Suggest threshold updates without a tap         | `analysis/application/queries/threshold-overview.ts`, `analysis/ui/ThresholdSummary.svelte`                                                                         | FTP raises itself (EstimateFtpHistory, RaiseFtpFromRecording). The Athlete strip suggests FTP or pace (critical speed). Threshold HR has estimates (`readHrEstimates`) but no suggestion in the strip and nothing on Coach.                                                                    |
-| 4   | Prefill plan setup from history                 | `coaching/ui/CreatePlan.svelte`, `TrainingDays.svelte`                                                                                                             | A first plan starts with empty days; `dailyMinutes`/`dailySport` come only from a saved plan. `DoneActivityReader` already lists activities with local days.                                                                                                                                 |
-| 5   | Intervals.icu wellness                          | `integrations/infrastructure/acl/intervals-json.ts` (`parseLatestWeight`), `ImportThresholds.ts`, `analysis.wellness` (Hooper only, `analysis-002`)                 | Wellness is fetched today only for weight. Every Intervals.icu request is one the athlete chose (integrations CONTEXT). The OpenAPI `Wellness` schema has `restingHR`, `hrv`, `hrvSDNN`, `sleepSecs`, `sleepScore`, `sleepQuality`, `soreness`, `fatigue`, `stress`, with **no documented scale** for the subjective fields. |
-| 6   | Session RPE prefill                             | `analysis/ui/SessionEffortRating.svelte` on `/activity/[id]`                                                                                                        | CR-10 integer 0-10 or null, typed by the athlete. The 3-day RPE guardrail reads it.                                                                                                                                                                                                           |
-| 7   | Heart rate drift and aerobic base               | `Performance.decoupling`, `hrPower`, `hrSpeed`, `coaching/ui/RoadReport.svelte`                                                                                      | Decoupling is stored per activity but read by nothing on Coach. The steady stretches stored for threshold HR give "heart rate at a given effort" per activity for free.                                                                                                                      |
+| #   | Item                                          | Where it lives now                                                                                                                                  | Finding                                                                                                                                                                                                                                                                                                                      |
+| --- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Match imported activities to planned sessions | `coaching/application/use-cases/ReviewSession.ts`, `coaching/application/queries/plan-calendar.ts`, `acl/analysis-activity-reader.ts`               | A session closes only from `SessionSaved` with explicit `planId` + `plannedSessionId` (cockpit rides). Strava and Intervals.icu imports never close one. The calendar already lays activities beside sessions by **local** day (`localDay`), display only.                                                                   |
+| 2   | Missed sessions under declared coverage       | `AdaptAfterMissedSessions.ts`, `ConfirmMissedSessions.svelte`, `analysis/domain/model.ts` (`recordingCoverageId`)                                   | Misses need explicit confirmation. CONTEXT: "absence of a recording is never taken as proof". The coverage model already says: "Only this statement lets absence of a recording mean no training." Nothing uses it for misses yet.                                                                                           |
+| 3   | Suggest threshold updates without a tap       | `analysis/application/queries/threshold-overview.ts`, `analysis/ui/ThresholdSummary.svelte`                                                         | FTP raises itself (EstimateFtpHistory, RaiseFtpFromRecording). The Athlete strip suggests FTP or pace (critical speed). Threshold HR has estimates (`readHrEstimates`) but no suggestion in the strip and nothing on Coach.                                                                                                  |
+| 4   | Prefill plan setup from history               | `coaching/ui/CreatePlan.svelte`, `TrainingDays.svelte`                                                                                              | A first plan starts with empty days; `dailyMinutes`/`dailySport` come only from a saved plan. `DoneActivityReader` already lists activities with local days.                                                                                                                                                                 |
+| 5   | Intervals.icu wellness                        | `integrations/infrastructure/acl/intervals-json.ts` (`parseLatestWeight`), `ImportThresholds.ts`, `analysis.wellness` (Hooper only, `analysis-002`) | Wellness is fetched today only for weight. Every Intervals.icu request is one the athlete chose (integrations CONTEXT). The OpenAPI `Wellness` schema has `restingHR`, `hrv`, `hrvSDNN`, `sleepSecs`, `sleepScore`, `sleepQuality`, `soreness`, `fatigue`, `stress`, with **no documented scale** for the subjective fields. |
+| 6   | Session RPE prefill                           | `analysis/ui/SessionEffortRating.svelte` on `/activity/[id]`                                                                                        | CR-10 integer 0-10 or null, typed by the athlete. The 3-day RPE guardrail reads it.                                                                                                                                                                                                                                          |
+| 7   | Heart rate drift and aerobic base             | `Performance.decoupling`, `hrPower`, `hrSpeed`, `coaching/ui/RoadReport.svelte`                                                                     | Decoupling is stored per activity but read by nothing on Coach. The steady stretches stored for threshold HR give "heart rate at a given effort" per activity for free.                                                                                                                                                      |
 
 ## Phases
 
@@ -231,12 +231,12 @@ HRV guardrail fires or reports unavailable in the road report.
 
 ## Decision log
 
-| Decision                               | Chosen option                                                                            | Why                                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Who links an activity to a session     | Coaching keeps the match in its own review/audit; Analysis recordings are not written    | Cross-context rule: reference foreign data by ID only                                                   |
-| Day used for matching                  | The activity's local day, as the Calendar already shows it                               | The athlete sees the same pairing the coach uses                                                        |
-| Order                                  | 0.1 -> 0.2 -> 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)             | Biggest gap first; the migration and the new guardrail last                                              |
-| Intervals.icu consent (Q8)             | A saved key is consent to background sync both ways; never during a ride                 |                                                                                                         |
+| Decision                           | Chosen option                                                                         | Why                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Who links an activity to a session | Coaching keeps the match in its own review/audit; Analysis recordings are not written | Cross-context rule: reference foreign data by ID only       |
+| Day used for matching              | The activity's local day, as the Calendar already shows it                            | The athlete sees the same pairing the coach uses            |
+| Order                              | 0.1 -> 0.2 -> 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)       | Biggest gap first; the migration and the new guardrail last |
+| Intervals.icu consent (Q8)         | A saved key is consent to background sync both ways; never during a ride              |                                                             |
 
 ## Not yet specified
 
@@ -255,16 +255,16 @@ HRV guardrail fires or reports unavailable in the road report.
 
 ## Progress
 
-| Step | Status  |
-| ---- | ------- |
-| 0.1  | done (6aaec50) |
-| 0.2  | done: SyncIntervals; holds on rideInProgress and a running import (no separate ride-page check) |
-| 1.1  | done: MatchActivitiesToPlan after analysis and PlanGenerated; Unlink in the week view only |
-| 1.2  | pending |
-| 2.1  | pending |
-| 2.2  | pending |
-| 2.3  | pending |
-| 3.1  | pending |
-| 4.1  | pending |
-| 4.2  | pending |
-| 4.3  | pending |
+| Step | Status                                                                                                                |
+| ---- | --------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done (6aaec50)                                                                                                        |
+| 0.2  | done: SyncIntervals; holds on rideInProgress and a running import (no separate ride-page check)                       |
+| 1.1  | done: MatchActivitiesToPlan after analysis and PlanGenerated; Unlink in the week view only                            |
+| 1.2  | done: InferMissedSessions on start, after analysis and on coverage; inferred misses keep missedBy, no extra UI marker |
+| 2.1  | pending                                                                                                               |
+| 2.2  | pending                                                                                                               |
+| 2.3  | pending                                                                                                               |
+| 3.1  | pending                                                                                                               |
+| 4.1  | pending                                                                                                               |
+| 4.2  | pending                                                                                                               |
+| 4.3  | pending                                                                                                               |

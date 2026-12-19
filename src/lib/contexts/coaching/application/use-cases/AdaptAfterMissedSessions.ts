@@ -18,6 +18,8 @@ export type AdaptAfterMissedSessionsInput = Readonly<{
 	planId: ID;
 	/** IDs explicitly confirmed as missed; absence of a recording is not confirmation. */
 	missedSessionIds: readonly ID[];
+	/** Sessions the coach found missed under the recording-coverage statement, never typed by the athlete. */
+	inferredMissedSessionIds?: readonly ID[];
 }>;
 
 /**
@@ -107,6 +109,7 @@ export const AdaptAfterMissedSessions =
 			plan: planResult.value,
 			at,
 			confirmedMissedSessionIds: missedSessionIds,
+			inferredMissedSessionIds: input.inferredMissedSessionIds ?? [],
 			evidence: evidence.value,
 			workouts: workouts.value
 		});

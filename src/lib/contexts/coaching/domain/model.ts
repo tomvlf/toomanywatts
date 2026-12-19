@@ -91,6 +91,12 @@ export type PlannedSession = LoadSource &
 		 * the coach on the same day and sport. Absent on sessions completed before this existed.
 		 */
 		completedBy?: Readonly<{ recordingId: ID; match: 'linked' | 'same-day' }>;
+		/**
+		 * `coverage`: the coach marked this session missed because no activity arrived under the
+		 * athlete's recording-coverage statement. A later activity still completes it. Absent on
+		 * misses the athlete confirmed, which stay missed.
+		 */
+		missedBy?: 'coverage';
 	}>;
 
 /** Compare a budget with the sum of fitted workouts only within one sport and load method. */

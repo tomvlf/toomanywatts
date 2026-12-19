@@ -19,6 +19,11 @@ export type AdaptivePlanInput = Readonly<{
 	plan: Plan;
 	at: number;
 	confirmedMissedSessionIds: readonly ID[];
+	/**
+	 * Sessions the coach found missed under the recording-coverage statement. Each must be
+	 * still planned and dated on or after the coverage start; see `inferMissedSessions`.
+	 */
+	inferredMissedSessionIds?: readonly ID[];
 	evidence: AdaptationEvidence;
 	workouts: readonly WorkoutReference[];
 }>;
@@ -129,6 +134,12 @@ function validate(input: AdaptivePlanInput): string | null {
 	}
 	if (new Set(input.confirmedMissedSessionIds).size !== input.confirmedMissedSessionIds.length)
 		return 'Confirmed missed session IDs must be unique.';
+	const inferred = input.inferredMissedSessionIds ?? [];
+	if (
+		new Set(inferred).size !== inferred.length ||
+		inferred.some((id) => input.confirmedMissedSessionIds.includes(id))
+	)
+		return 'Inferred missed session IDs must be unique and not also confirmed.';
 	if (
 		new Set(input.workouts.map((workout) => workout.id)).size !== input.workouts.length ||
 		input.workouts.some(
@@ -228,7 +239,25 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		if (evidence.recordings.some((recording) => recording.plannedSessionId === id))
 			return err(`Session ${id} cannot be both recorded and confirmed missed.`);
 	}
+	const inferredIds = [...(input.inferredMissedSessionIds ?? [])].sort();
+	for (const id of inferredIds) {
+		const session = knownSessions.get(id);
+		if (!session) return err(`Inferred missed session ${id} is not in plan ${plan.id}.`);
+		if (session.date >= today) return err(`Session ${id} is not over yet.`);
+		if (session.status !== 'planned') return err(`Session ${id} is not an open planned session.`);
+		if (evidence.recordings.some((recording) => recording.plannedSessionId === id))
+			return err(`Session ${id} has a linked recording.`);
+		// Only the coverage statement makes an absent activity mean a missed session.
+		const start = dateTimestamp(session.date);
+		if (
+			start === null ||
+			typeof evidence.recordingsCompleteFrom !== 'number' ||
+			start < evidence.recordingsCompleteFrom
+		)
+			return err(`Session ${id} is before your recordings are complete.`);
+	}
 	const markedMissed = new Set(missedSessionIds);
+	const inferredMissed = new Set(inferredIds);
 	// Several guardrails may touch the same prescription. Report its ID once.
 	const changed = new Set<ID>();
 	let weeks = plan.weeks.map((week) =>
@@ -238,9 +267,16 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				const matched = evidence.recordings.some(
 					(recording) => recording.plannedSessionId === session.id
 				);
-				if (markedMissed.has(session.id) && session.status !== 'missed') {
+				if (markedMissed.has(session.id) && (session.status !== 'missed' || session.missedBy)) {
+					// The athlete's confirmation turns an inferred miss into a confirmed one.
 					changed.add(session.id);
-					return { ...session, status: 'missed' };
+					const confirmed: PlannedSession = { ...session, status: 'missed' };
+					delete (confirmed as { missedBy?: string }).missedBy;
+					return confirmed;
+				}
+				if (inferredMissed.has(session.id)) {
+					changed.add(session.id);
+					return { ...session, status: 'missed', missedBy: 'coverage' };
 				}
 				if (matched && session.status === 'planned') {
 					changed.add(session.id);
@@ -278,6 +314,13 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 				)
 			);
 	}
+	for (const id of inferredIds)
+		appliedRules.push(
+			rule(
+				'coverage-inferred-miss',
+				`Session ${id} is marked missed: its day and the day after have ended with no activity of its sport, and your recordings are complete since before it. An activity that arrives later still completes it. Its load is not moved or added to another day.`
+			)
+		);
 
 	/** Read the current working schedule in plan order, including changes made by earlier rules. */
 	const flatSessions = (): PlannedSession[] => weeks.flatMap((week) => week.sessions);
@@ -838,7 +881,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		plan: nextPlan,
 		appliedRules,
 		unavailableRules,
-		missedSessionIds,
+		missedSessionIds: [...missedSessionIds, ...inferredIds].sort(),
 		changedSessionIds: [...changed].sort()
 	});
 }
