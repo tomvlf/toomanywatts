@@ -68,7 +68,9 @@ async function seedWeek(page: Page) {
 					scheduledTss: null,
 					rampRate: 0,
 					sessions: [
-						session('mon', '2026-12-14', 'completed', 60, 50),
+						session('mon', '2026-12-14', 'completed', 60, 50, {
+							completedBy: { recordingId: 'cal-ride', match: 'same-day' }
+						}),
 						session('tue', '2026-12-15', 'missed', 45, 35),
 						session('wed', '2026-12-16', 'planned', 30, null),
 						session('fri', '2026-12-18', 'withheld', 45, 60, { intensity: 'hard' }),
@@ -177,6 +179,20 @@ test('the week view shows each day against the plan and the week column sums it'
 	await expect(page).toHaveURL(/week=2026-12-21/);
 	await page.getByRole('button', { name: 'This week' }).click();
 	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+});
+
+test('a session the coach paired by day can be unlinked and reopens', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await openSeeded(page);
+	const monday = page.locator('.days > li').nth(0);
+	await expect(monday).toContainText('Done · Ride easy');
+	await monday.getByRole('button', { name: 'Unlink' }).click();
+	await expect(monday).toContainText('Planned · Ride easy');
+	await expect(monday.getByRole('button', { name: 'Unlink' })).toHaveCount(0);
+	// The ride stays on its day; only the pairing is undone, and stays undone after a reload.
+	await expect(monday).toContainText('55 / 60 min');
+	await page.reload();
+	await expect(page.locator('.days > li').nth(0)).toContainText('Planned · Ride easy');
 });
 
 test('the month view is one grid of weeks and keeps the period when switching', async ({

@@ -169,6 +169,35 @@ it('lays planned sessions, done activities and the goal on their days with week 
 	});
 });
 
+it('marks only sessions the coach paired by day as undoable', async () => {
+	const repo = await repoWith(
+		plan([
+			{
+				...session('auto', '2026-12-14', 'completed', 50),
+				completedBy: { recordingId: 'r1', match: 'same-day' }
+			},
+			{
+				...session('ride', '2026-12-15', 'completed', 50),
+				completedBy: { recordingId: 'r2', match: 'linked' }
+			},
+			session('open', '2026-12-16', 'planned', 50)
+		])
+	);
+	const result = await GetPlanCalendar(
+		repo,
+		memoryDoneActivityReader([]),
+		clock
+	)('2026-12-14', '2026-12-16');
+	expect(
+		result.ok &&
+			result.value.weeks[0].days.flatMap((day) => day.sessions.map((s) => [s.id, s.autoMatched]))
+	).toEqual([
+		['auto', true],
+		['ride', false],
+		['open', false]
+	]);
+});
+
 it('shows activities without a plan and keeps unmeasured weeks null', async () => {
 	const result = await GetPlanCalendar(
 		await repoWith(null),

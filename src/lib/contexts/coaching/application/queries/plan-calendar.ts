@@ -15,6 +15,8 @@ export type PlanCalendarSession = Readonly<{
 	intensity: PlannedSession['intensity'];
 	phase: PlannedSession['phase'];
 	status: PlannedSession['status'];
+	/** The coach paired this session with an activity done that day; the athlete may undo it. */
+	autoMatched: boolean;
 }>;
 
 /** One day of the plan calendar: what was planned, what was done and the goal on that day. */
@@ -116,7 +118,8 @@ const toSession = (session: PlannedSession): PlanCalendarSession => ({
 	estimatedTss: session.estimatedTss,
 	intensity: session.intensity,
 	phase: session.phase,
-	status: session.status
+	status: session.status,
+	autoMatched: session.status === 'completed' && session.completedBy?.match === 'same-day'
 });
 
 /** Lay out whole Monday-to-Sunday weeks from one plan and the saved activities. Pure. */

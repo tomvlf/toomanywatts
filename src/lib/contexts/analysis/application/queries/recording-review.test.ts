@@ -8,7 +8,7 @@ it('projects only coaching review fields and keeps missing measurements null', a
 	const read = readRecordingForCoaching(new MemoryRecordingRepository([{ id: 'recording-1' }]));
 
 	expect(await read('recording-1')).toEqual(
-		ok({ id: 'recording-1', durationMinutes: null, tss: null })
+		ok({ id: 'recording-1', durationMinutes: null, tss: null, plannedSessionId: null })
 	);
 	expect(await read('missing')).toEqual(ok(null));
 });

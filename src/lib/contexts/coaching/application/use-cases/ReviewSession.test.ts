@@ -100,7 +100,13 @@ it.each([
 				weeks: plan.weeks.map((week) => ({
 					...week,
 					sessions: week.sessions.map((session) =>
-						session.id === plannedSession.id ? { ...session, status: 'completed' } : session
+						session.id === plannedSession.id
+							? {
+									...session,
+									status: 'completed',
+									completedBy: { recordingId: 'recording', match: 'linked' }
+								}
+							: session
 					)
 				}))
 			})

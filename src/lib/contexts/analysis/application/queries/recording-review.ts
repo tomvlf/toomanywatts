@@ -23,7 +23,8 @@ export const readRecordingForCoaching =
 				...(recording.sport !== undefined && { sport: recording.sport }),
 				...(recording.loadMethod && { loadMethod: recording.loadMethod }),
 				durationMinutes: recording.durationMinutes ?? null,
-				tss: recording.tss ?? null
+				tss: recording.tss ?? null,
+				plannedSessionId: recording.plannedSessionId ?? null
 			});
 		} catch (error) {
 			return err(`Cannot read analysis recording ${id}: ${describeError(error)}`);

@@ -109,6 +109,18 @@
 	$effect(() => {
 		void load(period);
 	});
+	let unlinkError = $state<string | null>(null);
+	/** Reopen a session the coach paired by day; the pair is never made again. */
+	async function unlink(planId: string, sessionId: string) {
+		unlinkError = null;
+		try {
+			const result = await (await application()).unlinkSessionMatch(planId, sessionId);
+			if (!result.ok) unlinkError = result.error;
+			else void load(period);
+		} catch (error) {
+			unlinkError = String(error);
+		}
+	}
 
 	/**
 	 * Intervals.icu's planned workouts, read-only and only when this browser is connected.
@@ -252,6 +264,7 @@
 	</ul>
 </div>
 {#if launchError}<p role="alert">{launchError}</p>{/if}
+{#if unlinkError}<p role="alert">{unlinkError}</p>{/if}
 {#if connected}
 	<IntervalsCalendarBar view={planned} {online} refresh={refreshPlanned} />
 {/if}
@@ -314,6 +327,9 @@
 					{/await}
 					{#if day.today && planned.status === 'planned' && plan.planId}
 						<button type="button" onclick={() => ride(plan.planId!, planned.id)}>Ride this</button>
+					{/if}
+					{#if planned.autoMatched && plan.planId}
+						<button type="button" onclick={() => unlink(plan.planId!, planned.id)}>Unlink</button>
 					{/if}
 				{/snippet}
 			</PlanWeek>
