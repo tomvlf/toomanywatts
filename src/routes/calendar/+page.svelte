@@ -23,13 +23,6 @@
 		mondayOf,
 		shiftDay
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import {
-		formWord,
-		goalCountdown
-	} from '$lib/contexts/coaching/application/queries/coach-summary';
-	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
-	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
-	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
 	import { getSport } from '$lib/shared-kernel/sports';
 
 	/**
@@ -53,9 +46,6 @@
 	let weekStart = $state(validWeek ? mondayOf(askedWeek) : thisWeek());
 	/** The shown period as one key, so a late read for another period is dropped. */
 	const period = $derived(view === 'week' ? `week:${weekStart}` : `month:${month}`);
-	let form = $state<CombinedFormDto | null>(null);
-	let formLoading = $state(true);
-	let formError = $state('');
 	let calendar = $state<Result<PlanCalendarDto> | null>(null);
 	let launchError = $state('');
 	// A plain cache, not state: it is filled while the weeks render, and its promises are
@@ -104,26 +94,12 @@
 
 	async function load(key: string) {
 		calendar = null;
-		form = null;
-		formError = '';
-		formLoading = true;
 		const [from, to] = range(key);
 		try {
-			const app = await application();
-			const result = await app.planCalendar(from, to);
-			if (key !== period) return;
-			calendar = result;
-			const read = await app.combinedForm();
-			if (key !== period) return;
-			if (read.ok) form = read.value;
-			else formError = read.error;
+			const result = await (await application()).planCalendar(from, to);
+			if (key === period) calendar = result;
 		} catch (error) {
-			if (key === period) {
-				if (calendar === null) calendar = { ok: false, error: String(error) };
-				else formError = String(error);
-			}
-		} finally {
-			if (key === period) formLoading = false;
+			if (key === period) calendar = { ok: false, error: String(error) };
 		}
 	}
 	const getSportLabel = (id: string) => {
@@ -241,33 +217,6 @@
 </svelte:head>
 
 <h1 class="visually-hidden">Calendar</h1>
-{#if calendar?.ok}
-	{@const plan = calendar.value}
-	<section class="banner" aria-label="Where you stand">
-		<p class="sentence">
-			{#if formLoading}
-				…
-			{:else if formError}
-				Form --
-			{:else if form?.tsb != null}
-				Form {Math.round(form.tsb)} · {formWord(form.tsb)}
-			{:else}
-				Form --
-			{/if}
-			{#if plan.goal}
-				· {goalCountdown(plan.goal, plan.today)}
-			{/if}
-		</p>
-		{#if formError}
-			<p role="status">{formError}</p>
-		{:else if !formLoading}
-			<FormTiles
-				{form}
-				source={form ? combinedSource(form.sports, form.methods, getSportLabel) : undefined}
-			/>
-		{/if}
-	</section>
-{/if}
 
 <header class="head">
 	<div class="title">
@@ -381,29 +330,6 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
-	}
-	.banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1.5rem;
-		padding: 0.6rem 0.9rem;
-		margin-bottom: 1.25rem;
-		border: 1px solid var(--color-border-soft);
-		border-radius: 0.5rem;
-		background: var(--color-surface-raised);
-	}
-	.banner :global(.as-of) {
-		flex-basis: 100%;
-		margin: 0;
-		font-size: 0.85rem;
-		color: var(--color-muted);
-	}
-	.sentence {
-		margin: 0;
-		flex: 1 1 18rem;
-		font-weight: 600;
-		color: var(--color-text-strong);
 	}
 	.head {
 		display: flex;
