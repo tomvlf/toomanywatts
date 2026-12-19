@@ -266,6 +266,6 @@ HRV guardrail fires or reports unavailable in the road report.
 | 2.2  | done: hrSuggestion on the overview; Coach shows one link row per planned sport that moved                             |
 | 2.3  | done: guessSessionRpe in the activity detail; preselected, saved only on Save                                         |
 | 3.1  | done: readAerobicSignals; the last 3 compared against a baseline without them (not each against all others)           |
-| 4.1  | pending                                                                                                               |
+| 4.1  | done: ImportWellness as a SyncIntervals step (background and on connect; no separate Refresh button)                  |
 | 4.2  | done before 4.1: analysis.morning (analysis-014, v29), RecordMorningReadings; 4.1 writes into it                      |
 | 4.3  | pending                                                                                                               |

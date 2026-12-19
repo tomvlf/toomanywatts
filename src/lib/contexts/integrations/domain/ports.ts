@@ -8,6 +8,7 @@ import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { DatedThreshold } from './thresholds';
 import type { SyncStatus } from './sync';
+import type { RemoteWellness } from './wellness';
 
 /** The current time, injected so tests can fix it. */
 export type Clock = ClockPort;
@@ -56,6 +57,42 @@ export interface IntervalsGateway {
 		oldest: Day,
 		newest: Day
 	): Promise<Result<Readonly<{ day: Day; kg: number }> | null>>;
+	/** Overnight values (resting HR, HRV, sleep) per day between two local days, inclusive. */
+	wellness(
+		connection: StoredConnection,
+		oldest: Day,
+		newest: Day
+	): Promise<Result<readonly RemoteWellness[]>>;
+}
+
+/**
+ * Where imported overnight values go: Analysis's morning readings, through its own query
+ * and command so its range checks and events apply.
+ */
+export interface MorningReadings {
+	/** The newest local day already stored; null before the first import. */
+	newestDay(): Promise<Result<Day | null>>;
+	/** Store the days; returns the days that changed. */
+	record(days: readonly RemoteWellness[]): Promise<Result<readonly Day[]>>;
+}
+
+/** Keep morning readings in memory for tests. */
+export function memoryMorningReadings(newest: Day | null = null) {
+	const recorded: RemoteWellness[] = [];
+	const readings: MorningReadings = {
+		newestDay: async () =>
+			ok(
+				recorded
+					.map((r) => r.day)
+					.sort()
+					.at(-1) ?? newest
+			),
+		async record(days) {
+			recorded.push(...days);
+			return ok(days.map((d) => d.day));
+		}
+	};
+	return { readings, recorded };
 }
 
 /** The last fetched Intervals.icu calendar stretch, in localStorage beside the link. */
@@ -301,6 +338,7 @@ export function scriptedIntervalsGateway(
 		planned?: Result<readonly PlannedWorkout[]>;
 		ftp?: Result<number | null>;
 		weight?: Result<Readonly<{ day: Day; kg: number }> | null>;
+		wellness?: Result<readonly RemoteWellness[]>;
 	} = {}
 ) {
 	const calls: {
@@ -310,7 +348,16 @@ export function scriptedIntervalsGateway(
 		fitFile: string[];
 		planned: [Day, Day][];
 		weight: [Day, Day][];
-	} = { athlete: [], upload: [], activities: [], fitFile: [], planned: [], weight: [] };
+		wellness: [Day, Day][];
+	} = {
+		athlete: [],
+		upload: [],
+		activities: [],
+		fitFile: [],
+		planned: [],
+		weight: [],
+		wellness: []
+	};
 	const gateway: IntervalsGateway = {
 		async athlete(key) {
 			calls.athlete.push(key);
@@ -343,6 +390,10 @@ export function scriptedIntervalsGateway(
 		async latestWeight(_connection, oldest, newest) {
 			calls.weight.push([oldest, newest]);
 			return answers.weight ?? ok(null);
+		},
+		async wellness(_connection, oldest, newest) {
+			calls.wellness.push([oldest, newest]);
+			return answers.wellness ?? ok([]);
 		}
 	};
 	return { gateway, calls };

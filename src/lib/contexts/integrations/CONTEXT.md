@@ -45,11 +45,18 @@ as dated ride entries through Analysis's RecordThresholdEntry (its range checks 
 ThresholdsChanged apply). Days are clamped to today's UTC day, which Analysis requires. A value
 already in effect is not saved again; an existing entry on that day keeps its pace and HR.
 
+ImportWellness: `GET /athlete/{id}/wellness` with `restingHR`, `hrv` (rMSSD, ms), `sleepSecs` and
+`sleepScore`, from the last 60 days on the first run and from the newest stored day after that,
+into Analysis's morning readings through its RecordMorningReadings (its ranges, change
+detection and MorningReadingsRecorded apply). The subjective fields (soreness, fatigue, stress,
+mood) are never requested: Intervals.icu documents no scale for them. It runs only within
+SyncIntervals; a failure is the sync's to report, never retried silently.
+
 SyncIntervals (background, with a saved key): runs when the app is idle after start, when the
 device is back online, every 15 minutes while open (a run is due once an hour, 5 minutes after a
 failure) and right after connecting. It skips during a ride, a local import or offline. In order:
 ImportHistory from the saved import's first day (the last 7 days if none), RefreshPlannedWorkouts,
-ImportThresholds, then UploadActivity for every activity recorded here (it has a Riding session;
+ImportThresholds, ImportWellness, then UploadActivity for every activity recorded here (it has a Riding session;
 imports have none) since the key was saved that the UploadLedger lacks for this athlete. A ride
 that starts ends the run before its next request. The first failure ends the run and is kept in
 SyncStatus (localStorage `tmw.intervals.sync`) for Settings; a refused key stops syncing until
@@ -58,8 +65,8 @@ the athlete connects again.
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
   IntervalsHistoryImported IntervalsPlannedRefreshed IntervalsSynced
 - Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
-  RefreshPlannedWorkouts ImportThresholds SyncIntervals
-- Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder
+  RefreshPlannedWorkouts ImportThresholds ImportWellness SyncIntervals
+- Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder MorningReadings
   ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
   SyncStatusStore UploadCandidates
 

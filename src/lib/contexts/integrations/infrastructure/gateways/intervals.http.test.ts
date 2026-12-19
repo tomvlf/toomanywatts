@@ -203,6 +203,18 @@ describe('calendar and threshold requests', () => {
 		const url = new URL(weight.fetch.mock.calls[0][0]);
 		expect(url.pathname).toBe('/api/v1/athlete/i9/wellness');
 		expect(url.searchParams.get('fields')).toBe('id,weight');
+		const night = setup(reply(200, [{ id: '2026-12-16', restingHR: 47, hrv: 64 }]));
+		expect(await night.gateway.wellness(connection, '2026-10-18', '2026-12-16')).toEqual({
+			ok: true,
+			value: [{ day: '2026-12-16', restingHr: 47, hrv: 64, sleepSeconds: null, sleepScore: null }]
+		});
+		const asked = new URL(night.fetch.mock.calls[0][0]);
+		expect(asked.pathname).toBe('/api/v1/athlete/i9/wellness');
+		expect([...asked.searchParams]).toEqual([
+			['oldest', '2026-10-18'],
+			['newest', '2026-12-16'],
+			['fields', 'id,restingHR,hrv,sleepSecs,sleepScore']
+		]);
 		expect((await setup(reply(403, {})).gateway.rideFtp(connection)).ok).toBe(false);
 		expect((await setup(reply(200, 'x')).gateway.rideFtp(connection)).ok).toBe(false);
 	});

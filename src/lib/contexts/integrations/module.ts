@@ -9,6 +9,7 @@ import type {
 	ConnectionStore,
 	FitEncoder,
 	IntervalsGateway,
+	MorningReadings,
 	RideInProgress,
 	SyncStatusStore,
 	UploadCandidates,
@@ -23,6 +24,7 @@ import { ImportHistory } from './application/use-cases/ImportHistory';
 import { readImportStatus } from './application/queries/history';
 import { RefreshPlannedWorkouts } from './application/use-cases/RefreshPlannedWorkouts';
 import { ImportThresholds } from './application/use-cases/ImportThresholds';
+import { ImportWellness } from './application/use-cases/ImportWellness';
 import { readPlannedWorkouts } from './application/queries/planned';
 
 export { register } from './infrastructure/module';
@@ -43,6 +45,8 @@ export type IntegrationsDeps = Readonly<{
 	riding: RideInProgress;
 	status: SyncStatusStore;
 	candidates: UploadCandidates;
+	/** Analysis's morning readings, filled from Intervals.icu wellness. */
+	morning: MorningReadings;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */
@@ -51,6 +55,7 @@ export function integrations(deps: IntegrationsDeps) {
 	const refreshPlanned = RefreshPlannedWorkouts(deps);
 	const importThresholds = ImportThresholds(deps);
 	const upload = UploadActivity(deps);
+	const importWellness = ImportWellness(deps);
 	return {
 		connect: ConnectIntervals(deps),
 		disconnect: DisconnectIntervals(deps),
@@ -63,7 +68,14 @@ export function integrations(deps: IntegrationsDeps) {
 		planned: readPlannedWorkouts(deps.store, deps.planned),
 		importThresholds,
 		/** Background sync; composition decides when, the use case decides whether. */
-		sync: SyncIntervals(deps, { importHistory, refreshPlanned, importThresholds, upload }),
+		importWellness,
+		sync: SyncIntervals(deps, {
+			importHistory,
+			refreshPlanned,
+			importThresholds,
+			more: [importWellness],
+			upload
+		}),
 		syncStatus: () => deps.status.read()
 	};
 }
