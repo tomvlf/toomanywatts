@@ -15,6 +15,29 @@ Stop with `docker compose down` using the same file selection. For public HTTPS 
 
 For a different static host, deploy the contents of `build/`, serve `/privacy` from `privacy.html` and fall back to `200.html` for client routes. Apply the CSP generated in `.csp.conf` as a response header, not a public file. Mirror nginx's other headers, method restrictions and immutable-asset policy.
 
+## Cloudflare Workers Builds
+
+The Cloudflare deployment serves the existing static SPA as assets only: it has no Worker script, database or bindings. The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf` from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html` and unmatched paths from `index.html` (the same shell as `200.html`).
+
+For an existing Git-connected Worker, disconnect the repository under **Settings** > **Builds** before merging this configuration; otherwise the old deploy command can run on the merge. Disconnecting removes the build configuration and cancels unfinished builds, but does not delete the Worker. After merging, reconnect `tomvlf/toomanywatts` to the existing `toomanywatts` Worker under **Settings** > **Builds**, or connect a new Worker in **Workers & Pages** > **Create application** > **GitHub**. The Worker name must match `cloudflare.config.ts`. Set:
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | repository root |
+| Node build variable | `NODE_VERSION=22` (22.19 or newer) |
+| Build command | `npm run build && npm run test:cloudflare` |
+| Deploy command | `npx cf deploy build` |
+| Preview builds | Disabled |
+
+Workers Builds installs dependencies from the lockfile. Do not set `TMW_BASE`: this deployment uses the origin root. Cloudflare supplies its own build token; do not put Cloudflare or app credentials in the repository. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
+
+After saving these settings, check that a build of the merged commit starts; trigger one if needed.
+
+Protect `main` with the `green` PR check and required reviews described below. Workers Builds deploys on a `main` push independently of the GitHub CI run for that push; it does not wait for that run. Direct pushes or bypassing branch protection can deploy unverified changes. Preview builds are disabled to avoid deploying unreviewed branches.
+
+Before connecting production, validate the built assets locally with `npm run build && npm run test:cloudflare && npx cf deploy build --dry-run`. Once connected, check the deployed HTTPS origin, `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
+
 ## Pin and verify
 
 ```sh
