@@ -988,9 +988,7 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await expect(page.getByText(/Ride · /)).toHaveCount(0);
 });
 
-test('Coach shows fatigue from every sport and links to the all-sports view on Athlete', async ({
-	page
-}) => {
+test('Coach shows fatigue from every sport and links to it on Athlete', async ({ page }) => {
 	await page.addInitScript(() => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
@@ -1030,11 +1028,10 @@ test('Coach shows fatigue from every sport and links to the all-sports view on A
 	await expect(tiles.nth(1)).toHaveText('19');
 	await expect(summary).toContainText(/Your form is building fitness \(TSB -16\)/);
 	await summary.getByRole('link', { name: 'See how they changed on Athlete' }).click();
-	await expect(page).toHaveURL(/\/athlete\?load=all$/);
-	await expect(page.getByRole('radio', { name: 'All sports' })).toBeChecked();
+	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(
 		page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true })
-	).toContainText('Estimated from Ride and Run load (powerTSS and rTSS) up to');
+	).toContainText('Ride and Run load (powerTSS and rTSS), added up, to');
 });
 
 /**

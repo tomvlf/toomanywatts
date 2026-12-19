@@ -119,7 +119,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	// Today's three gauges on top; the chart over time follows the thresholds.
 	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
 	await expect(gauges.getByRole('definition').first()).toHaveText(/\d+\.\d/);
-	await expect(gauges).toContainText(/Estimated from rTSS/);
+	await expect(gauges).toContainText('Run load (rTSS), to');
 	await expect(gauges.locator('canvas')).toHaveCount(0);
 	await expect(gauges).not.toContainText(/power|FTP|\bW\b/i);
 	const form = page.getByRole('region', { name: /PMC/ });
@@ -133,7 +133,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(form.locator('canvas')).toHaveCount(1);
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
 	await form.getByText(/Show the data as a table \(\d+ rows?\)/).click();
-	const pmc = form.getByRole('table', { name: /rTSS fitness/ });
+	const pmc = form.getByRole('table', { name: /by day, Run load \(rTSS\)/ });
 	await expect(pmc.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
 		'aria-sort',
 		'descending'
@@ -651,13 +651,13 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await expect(zones.getByText('No Run threshold heart rate yet.')).toBeVisible();
 });
 
-test('Athlete adds every sport’s load up for all-sports fitness, fatigue and form', async ({
+test('Athlete fitness, fatigue and form count every sport’s load on each sport', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/athlete');
 	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
-	await expect(gauges).toContainText('No ride activities yet.');
+	await expect(gauges).toContainText('No load yet.');
 	// Rides only, with their stored load scores.
 	const now = Date.now();
 	await page.evaluate(
@@ -681,26 +681,18 @@ test('Athlete adds every sport’s load up for all-sports fitness, fatigue and f
 		]
 	);
 	await page.reload();
+	// Rides only: one sport, so the caption names it without "added up".
+	await expect(gauges).toContainText('Ride load (powerTSS), to');
+	await expect(page.getByRole('radio', { name: 'This sport' })).toHaveCount(0);
+	const ctl = await gauges.getByRole('definition').first().textContent();
+	expect(ctl).toMatch(/\d/);
+	// Run shows the same totals: the rides' fatigue carries into the next run.
 	await page.getByRole('radio', { name: 'Run' }).check();
-	await expect(gauges).toContainText('No run activities yet.');
-	await expect(gauges.getByRole('radio', { name: 'This sport' })).toBeChecked();
-	await expect(page.getByRole('region', { name: /PMC/ })).toHaveCount(0);
-
-	// All sports: the rides' load counts for the run tab too, and the page names what it added.
-	await gauges.getByRole('radio', { name: 'All sports' }).check();
-	await expect(gauges).toContainText('Estimated from Ride load (powerTSS) up to');
-	await expect(gauges.getByRole('definition').first()).toHaveText(/\d/);
+	await expect(gauges.getByRole('definition').first()).toHaveText(ctl!);
 	const chart = page.getByRole('region', { name: /PMC/ });
-	await expect(chart.getByRole('heading', { name: /all sports/ })).toBeVisible();
-	await expect(chart).toContainText('estimates from Ride load (powerTSS) added up per day');
 	await chart.getByText(/Show the data as a table \(\d+ rows?\)/).click();
-	await expect(chart.getByRole('table', { name: /All sports fitness/ })).toBeVisible();
+	await expect(chart.getByRole('table', { name: /by day, Ride load/ })).toBeVisible();
 	// Thresholds stay per sport.
 	await expect(page.getByRole('region', { name: 'Training thresholds' })).toContainText('Run');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-
-	// Back to this sport only: the chart follows the one switch.
-	await gauges.getByRole('radio', { name: 'This sport' }).check();
-	await expect(gauges).toContainText('No run activities yet.');
-	await expect(chart).toHaveCount(0);
 });
