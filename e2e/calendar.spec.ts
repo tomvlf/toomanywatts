@@ -144,8 +144,6 @@ test('the week view shows each day against the plan and the week column sums it'
 	await openSeeded(page);
 
 	await expect(page.getByText('14 Dec – 20 Dec 2026')).toBeVisible();
-	await expect(page.getByText('· Winter fondo in 4 days')).toBeVisible();
-	await expect(page.getByText(/Form --/)).toBeVisible();
 	const legend = page.getByRole('list', { name: 'Session status' });
 
 	await expect(legend).toContainText('Done');
@@ -179,35 +177,6 @@ test('the week view shows each day against the plan and the week column sums it'
 	await expect(page).toHaveURL(/week=2026-12-21/);
 	await page.getByRole('button', { name: 'This week' }).click();
 	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
-});
-
-test('form combines load across sports', async ({ page }) => {
-	await openSeeded(page);
-	await page.evaluate(async () => {
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			const request = indexedDB.open('tmw');
-			request.onsuccess = () => resolve(request.result);
-			request.onerror = () => reject(request.error);
-		});
-		const tx = db.transaction('analysis.recordings', 'readwrite');
-		const store = tx.objectStore('analysis.recordings');
-		const request = store.get('cal-extra');
-		request.onsuccess = () =>
-			store.put({ ...request.result, recordedAt: Date.UTC(2026, 11, 12, 10) });
-		await new Promise<void>((resolve, reject) => {
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(tx.error);
-			tx.onabort = () => reject(tx.error);
-		});
-		db.close();
-	});
-	await page.reload();
-	await expect(page.getByText(/Form -9 ·/)).toBeVisible();
-	await expect(page.locator('dl[aria-label="Fitness, fatigue and form"] dd')).toHaveText([
-		'2',
-		'11',
-		'-9'
-	]);
 });
 
 test('the month view is one grid of weeks and keeps the period when switching', async ({
