@@ -36,7 +36,12 @@ export type PlanPreviewDto = Readonly<{
 	weeks: readonly PlanPreviewWeek[];
 	/** Lowest of the weekly limit, the tier maximum and the summed availability. */
 	ceilingMinutes: number;
-	tier: Readonly<{ name: GeneratePlanInput['volumeTier']; min: number; max: number }>;
+	/** The legacy volume band, or null when the plan is capped only by its days. */
+	tier: Readonly<{
+		name: NonNullable<GeneratePlanInput['volumeTier']>;
+		min: number;
+		max: number;
+	}> | null;
 	belowTier: boolean;
 	confidence: Plan['confidence'];
 	/** Maximum weekly growth above the prior four-week envelope, in percent. */
@@ -89,13 +94,13 @@ export function projectPreview(input: GeneratePlanInput, plan: Plan): PlanPrevie
 				: best,
 		null
 	);
-	const [min, max] = VOLUME_TIERS[input.volumeTier];
+	const band = input.volumeTier ? VOLUME_TIERS[input.volumeTier] : null;
 	const ceilingMinutes = weeklyCeiling(input);
 	return {
 		weeks,
 		ceilingMinutes,
-		tier: { name: input.volumeTier, min, max },
-		belowTier: ceilingMinutes < min,
+		tier: band && input.volumeTier ? { name: input.volumeTier, min: band[0], max: band[1] } : null,
+		belowTier: band !== null && ceilingMinutes < band[0],
 		confidence: plan.confidence,
 		rampPercent: (plan.weeks[0]?.rampRate ?? 0) * 100,
 		taperDays: taperDays(input),

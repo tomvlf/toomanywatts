@@ -210,7 +210,8 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			revision: number,
 			phase,
 			periodization: z.enum(['linear', 'block', 'reverse-linear', 'polarized', 'pyramidal']),
-			volumeTier: z.enum(['low', 'medium', 'high']),
+			// Absent on plans capped only by their training days.
+			volumeTier: z.optional(z.enum(['low', 'medium', 'high'])),
 			evidence: z.object({
 				sport,
 				asOf: z.nullable(text),

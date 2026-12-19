@@ -53,12 +53,15 @@ function validate(
 	if (input.startDate < today && !continuing)
 		return 'A new plan cannot start before the clock date (UTC).';
 	if (
-		!Object.hasOwn(VOLUME_TIERS, input.volumeTier) ||
+		(input.volumeTier !== undefined && !Object.hasOwn(VOLUME_TIERS, input.volumeTier)) ||
 		!Object.hasOwn(PERIODIZATION_TEMPLATES, input.periodization) ||
 		!['A', 'B', 'C'].includes(input.goal.priority)
 	)
 		return 'Unknown volume tier, periodization model or goal priority.';
-	if (!positive(input.weeklyMinutes)) return 'Weekly minutes must be positive and finite.';
+	if (input.weeklyMinutes !== undefined && !positive(input.weeklyMinutes))
+		return 'Weekly minutes must be positive and finite.';
+	if (input.replaces !== undefined && (!input.replaces.trim() || input.replaces === input.id))
+		return 'A replacement plan needs the ID of a different plan.';
 	if (
 		!input.availability.length ||
 		input.availability.some(
@@ -116,14 +119,19 @@ function validate(
 }
 
 /**
- * The weekly minute ceiling: the lowest of the requested limit, the tier maximum and the
- * summed daily availability. A ceiling, not a quota.
+ * The weekly minute ceiling: the summed daily availability, each day's minutes being a
+ * maximum. A legacy plan's requested limit and tier maximum can only lower it. A ceiling,
+ * not a quota.
  */
 export function weeklyCeiling(
 	input: Pick<GeneratePlanInput, 'weeklyMinutes' | 'volumeTier' | 'availability'>
 ): number {
 	const available = input.availability.reduce((sum, day) => sum + day.minutes, 0);
-	return Math.min(input.weeklyMinutes, VOLUME_TIERS[input.volumeTier][1], available);
+	return Math.min(
+		input.weeklyMinutes ?? Infinity,
+		input.volumeTier ? VOLUME_TIERS[input.volumeTier][1] : Infinity,
+		available
+	);
 }
 
 /** At most 10% longer than the reference session (Frandsen et al., BJSM 2025). */
@@ -265,8 +273,13 @@ export function buildSeasonPlan(
 			: 90;
 	const rampRate = supported ? 0.05 : 0.025;
 	const total = daysBetween(input.startDate, input.goal.date);
-	const tier = VOLUME_TIERS[input.volumeTier];
+	const tier = input.volumeTier ? VOLUME_TIERS[input.volumeTier] : null;
 	const capacity = weeklyCeiling(input);
+	const capBy = [
+		...(input.weeklyMinutes !== undefined ? ['requested volume'] : []),
+		...(tier ? ['tier'] : []),
+		'the minutes per training day'
+	];
 	const rules: AppliedRule[] = [
 		rule(
 			'periodization',
@@ -274,7 +287,7 @@ export function buildSeasonPlan(
 		),
 		rule(
 			'volume-cap',
-			`Weekly volume is capped at ${capacity} minutes by requested volume, tier and availability.`
+			`Weekly volume is capped at ${capacity} minutes by ${capBy.length > 1 ? `${capBy.slice(0, -1).join(', ')} and ${capBy.at(-1)}` : capBy[0]}.`
 		),
 		rule(
 			'ramp-rate',
@@ -289,7 +302,7 @@ export function buildSeasonPlan(
 			'Training support, not medical advice or a guarantee of performance or injury prevention.'
 		)
 	];
-	if (capacity < tier[0])
+	if (tier && capacity < tier[0])
 		rules.push(
 			rule(
 				'volume-feasibility',
@@ -684,6 +697,13 @@ export function buildSeasonPlan(
 		return err(
 			'No complete easy workout fits the plan. Increase availability or provide a shorter stable workout ID.'
 		);
+	if (input.replaces !== undefined)
+		rules.push(
+			rule(
+				'replaces-plan',
+				`Replaces plan ${input.replaces} from ${input.startDate} after a goal or training-day change. The earlier plan and its history stay saved.`
+			)
+		);
 	if (from !== undefined)
 		rules.push(
 			rule(
@@ -698,9 +718,10 @@ export function buildSeasonPlan(
 		generatedAt: continuation?.plan.generatedAt ?? generatedAt,
 		revision: continuation ? continuation.plan.revision + 1 : 1,
 		phase: phaseOnDate(input, input.startDate),
-		weeklyMinutes: input.weeklyMinutes,
+		...(input.weeklyMinutes !== undefined && { weeklyMinutes: input.weeklyMinutes }),
 		periodization: input.periodization,
-		volumeTier: input.volumeTier,
+		...(input.volumeTier !== undefined && { volumeTier: input.volumeTier }),
+		...(input.replaces !== undefined && { replaces: input.replaces }),
 		availability: input.availability.map((day) => ({ ...day })),
 		polarizationTargets: input.polarizationTargets ? { ...input.polarizationTargets } : null,
 		evidence: { ...input.evidence },

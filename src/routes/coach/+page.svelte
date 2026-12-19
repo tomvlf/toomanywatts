@@ -240,6 +240,19 @@
 		return ok(undefined);
 	}
 
+	/** The change form is open; it closes once a replacement plan is saved. */
+	let changing = false;
+
+	/**
+	 * Save a plan that replaces the current one from its start date, then show it. The
+	 * earlier plan and its history stay saved; the coach always shows the newest plan.
+	 */
+	async function replacePlan(input: GeneratePlanInput): Promise<Result<void>> {
+		const result = await createPlan(input);
+		if (result.ok && state === 'ready') changing = false;
+		return result;
+	}
+
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved
 	 * overview so the revised schedule and its audit become visible together.
@@ -342,6 +355,15 @@
 		<FormTiles {form} />
 	</section>
 	<h2 class="tools-heading">Plan tools</h2>
+	<!-- Built only while open, so the page does not run the planner for a closed form. -->
+	<details class="more" bind:open={changing}>
+		<summary>Change goal or days</summary>
+		{#if changing}
+			{#key overview.plan.id}
+				<CreatePlan create={replacePlan} preview={previewPlan} {history} current={overview.plan} />
+			{/key}
+		{/if}
+	</details>
 	<details class="more">
 		<summary>Missed sessions</summary>
 		<ConfirmMissedSessions

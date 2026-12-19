@@ -1026,23 +1026,11 @@
 							><input id="s-wk" type="range" min="2" max="30" value="16" />
 						</div>
 						<div>
-							<label for="s-tier">Volume tier</label>
-							<select id="s-tier">
-								<option value="low">Low 240–360</option>
-								<option value="medium" selected>Medium 420–600</option>
-								<option value="high">High 660–900</option>
-							</select>
-						</div>
-						<div>
 							<label for="s-start">Measured weekly minutes</label
 							><input id="s-start" type="number" min="0" max="2000" value="360" />
 						</div>
 						<div>
-							<label for="s-lim">Your weekly limit</label
-							><input id="s-lim" type="number" min="30" max="2000" value="600" />
-						</div>
-						<div>
-							<label for="s-av">Sum of available days</label
+							<label for="s-av">Sum of your training days (min)</label
 							><input id="s-av" type="number" min="30" max="3000" value="660" />
 						</div>
 						<div class="check" style="align-self: end">
@@ -1074,9 +1062,9 @@
 					<div class="card tight">
 						<h3>Ceiling</h3>
 						<p class="muted">
-							No week goes above <b>min(your limit, tier maximum, sum of available days)</b>. These
-							are ceilings, not quotas. If the ceiling is below the tier minimum, the coach says so
-							and doesn't promise you'll reach the goal.
+							Each day's minutes are a maximum, so no week goes above <b>the sum of your training
+							days</b>. That is a ceiling, not a quota: the ramp decides how fast the weeks grow
+							towards it. The coach never promises you'll reach the goal.
 						</p>
 					</div>
 					<div class="card tight">
@@ -1427,7 +1415,7 @@
 						<ul style="margin: 0; padding-left: 20px">
 							<li>
 								Trained less than planned? The following weeks go down. Trained more? They go up,
-								but only within the 5% ramp, the tier, your availability and the spike cap.
+								but only within the 5% ramp, your training days and the spike cap.
 							</li>
 							<li>Increases apply automatically, and every change is listed.</li>
 							<li>A missed hard session doesn't count for spacing. It is never made up.</li>
@@ -1796,7 +1784,6 @@
 						['race', 0.15]
 					]
 				};
-				const TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] };
 				const focusPhase = (f) => (f === 'base' || f === 'aerobic' ? 'base' : f === 'race' ? 'peak' : 'build');
 				const PH = {
 					base: ['--base', 'B', 'Base'],
@@ -1827,13 +1814,11 @@
 						pri = $('s-pri').value,
 						weeks = Number($('s-wk').value);
 					$('s-wk-v').textContent = weeks;
-					const tier = TIERS[$('s-tier').value];
 					const sup = $('s-sup').checked;
 					const measured = num('s-start') ?? 0;
-					const limit = num('s-lim') ?? 0,
-						avail = num('s-av') ?? 0;
+					const avail = num('s-av') ?? 0;
 					const total = weeks * 7;
-					const capacity = Math.min(limit, tier[1], avail);
+					const capacity = avail;
 					const start = sup && measured > 0 ? measured : 90;
 					const ramp = sup && measured > 0 ? 0.05 : 0.025;
 					const td = taperDays(total, pri);
@@ -1895,16 +1880,15 @@
 								`<div style="flex:${seg.n};background:var(${PH[seg.p][0]})">${seg.n >= 5 ? PH[seg.p][1] : ''}</div>`
 						)
 						.join('');
-					const warn = capacity < tier[0] ? ` The ceiling is below the tier minimum (${tier[0]}), and the plan says so.` : '';
 					const noHist = !(sup && measured > 0) ? ' Without supported evidence: starts at 90 min with a 2.5% ramp and easy sessions only.' : '';
 					$('s-sum').textContent =
-						`${weeks} weeks, ${td}-day taper, ceiling ${capacity} min/week (the lowest of your limit, the tier maximum and your available days). Peak target ${Math.max(...targets)} min.${warn}${noHist}${total < 21 ? ' Under 21 days, so the plan stays in base until the taper.' : ''}`;
+						`${weeks} weeks, ${td}-day taper, ceiling ${capacity} min/week (the sum of your training days). Peak target ${Math.max(...targets)} min.${noHist}${total < 21 ? ' Under 21 days, so the plan stays in base until the taper.' : ''}`;
 					$('s-table').innerHTML =
 						'<thead><tr><th>Week</th><th>Phase</th><th>Target min</th><th>Why</th></tr></thead><tbody>' +
 						rows.map((r) => `<tr><td>${r.week}</td><td>${PH[r.phase][2]}</td><td>${r.target}</td><td>${r.note}</td></tr>`).join('') +
 						'</tbody>';
 				}
-				['s-per', 's-pri', 's-wk', 's-tier', 's-start', 's-lim', 's-av', 's-sup'].forEach((id) =>
+				['s-per', 's-pri', 's-wk', 's-start', 's-av', 's-sup'].forEach((id) =>
 					$(id).addEventListener('input', season)
 				);
 				season();

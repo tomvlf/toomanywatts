@@ -235,7 +235,7 @@ describe('deterministic planner input matrix', () => {
 							week.sessions.filter((session) => session.intensity === 'hard').length
 						).toBeLessThanOrEqual(week.phase === 'taper' ? 1 : 2);
 						expect(week.scheduledMinutes).toBeLessThanOrEqual(week.targetMinutes);
-						expect(week.targetMinutes).toBeLessThanOrEqual(candidate.weeklyMinutes);
+						expect(week.targetMinutes).toBeLessThanOrEqual(candidate.weeklyMinutes!);
 						if (week.scheduledTss !== null && week.targetTss !== null)
 							expect(week.scheduledTss).toBeLessThanOrEqual(week.targetTss);
 						for (const session of week.sessions) {
@@ -266,5 +266,41 @@ describe('deterministic planner input matrix', () => {
 				}
 			}
 		}
+	});
+});
+
+describe('plans capped by their training days', () => {
+	it('caps the week at the days’ total and states no tier', () => {
+		const rest: GeneratePlanInput = { ...input };
+		delete (rest as { weeklyMinutes?: number }).weeklyMinutes;
+		delete (rest as { volumeTier?: string }).volumeTier;
+		const result = buildSeasonPlan(rest, catalog, at);
+		if (!result.ok) throw Error(result.error);
+		const actual = result.value;
+		expect(actual).not.toHaveProperty('volumeTier');
+		expect(actual).not.toHaveProperty('weeklyMinutes');
+		const cap = actual.appliedRules.find((rule) => rule.id === 'volume-cap')!;
+		expect(cap.explanation).toBe(
+			'Weekly volume is capped at 420 minutes by the minutes per training day.'
+		);
+		expect(actual.appliedRules.map((rule) => rule.id)).not.toContain('volume-feasibility');
+		for (const week of actual.weeks) expect(week.targetMinutes).toBeLessThanOrEqual(420);
+	});
+
+	it('keeps a legacy tier and limit as lower ceilings', () => {
+		const cap = plan().appliedRules.find((rule) => rule.id === 'volume-cap')!;
+		expect(cap.explanation).toBe(
+			'Weekly volume is capped at 360 minutes by requested volume, tier and the minutes per training day.'
+		);
+	});
+
+	it('records the plan it replaces, and never itself', () => {
+		const actual = plan({ id: 'next', replaces: 'athlete:mountain-fondo' });
+		expect(actual.replaces).toBe('athlete:mountain-fondo');
+		expect(actual.appliedRules.find((rule) => rule.id === 'replaces-plan')?.explanation).toContain(
+			'Replaces plan athlete:mountain-fondo from 2026-01-01'
+		);
+		const self = buildSeasonPlan({ ...input, replaces: input.id }, catalog, at);
+		expect(self.ok).toBe(false);
 	});
 });

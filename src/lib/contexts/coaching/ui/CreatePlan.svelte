@@ -1,14 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { planSportOptions } from './plan-sports';
-	import {
-		VOLUME_TIERS,
-		type GeneratePlanInput,
-		type PlanningEvidence,
-		type PlanPreviewDto
-	} from '../application/dto';
+	import type { GeneratePlanInput, PlanningEvidence, PlanPreviewDto } from '../application/dto';
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 	import SeasonPreview from './SeasonPreview.svelte';
@@ -16,16 +12,27 @@
 	import { PHASES } from './season-chart';
 	import { seasonShapes } from '../application/queries/season-shapes';
 
+	/** The saved plan a change starts from: its goal, days and season shape. */
+	type CurrentPlan = Readonly<{
+		id: string;
+		goal: GeneratePlanInput['goal'];
+		availability: GeneratePlanInput['availability'];
+		periodization: GeneratePlanInput['periodization'];
+	}>;
+
 	let {
 		create,
 		preview = null,
-		history = null
+		history = null,
+		current = null
 	}: {
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
 		/** The season these options would generate, from the same planner; nothing is saved. */
 		preview?: ((input: GeneratePlanInput) => Promise<Result<PlanPreviewDto>>) | null;
 		/** Every sport's saved history for this page; composition re-reads it when generating. */
 		history: readonly PlanningEvidence[] | null;
+		/** Set to change a saved plan: the form starts from it and the new plan replaces it. */
+		current?: CurrentPlan | null;
 	} = $props();
 
 	// Offered from the sport registry: a sport added later appears with no change here.
@@ -41,11 +48,6 @@
 		{ label: 'Saturday', weekday: 6 },
 		{ label: 'Sunday', weekday: 0 }
 	];
-	const tierOptions = [
-		{ value: 'low', short: 'Low' },
-		{ value: 'medium', short: 'Medium' },
-		{ value: 'high', short: 'High' }
-	] as const satisfies readonly { value: GeneratePlanInput['volumeTier']; short: string }[];
 	const periodizationOptions = [
 		{ value: 'linear', label: 'Linear' },
 		{ value: 'block', label: 'Block' },
@@ -64,6 +66,11 @@
 		value: GeneratePlanInput['goal']['priority'];
 		short: string;
 	}[];
+	const PRIORITY_LABEL: Record<GeneratePlanInput['goal']['priority'], string> = {
+		A: 'Biggest goal',
+		B: 'Important goal',
+		C: 'Training ride'
+	};
 	// The planner's taper by priority, capped at a quarter of a short season.
 	const TAPER = { A: 14, B: 7, C: 3 } as const;
 	// How each periodization splits the weeks before the taper, from the planner's templates.
@@ -75,26 +82,37 @@
 		vo2max: 'VO2max',
 		race: 'race-specific'
 	} as const;
+
+	// The form starts empty for a first plan and from the saved plan for a change. A change
+	// starts tomorrow, so today's session, done or not, stays with the saved plan.
+	// Read once: the page rebuilds the form when the saved plan changes.
+	const saved = untrack(() => current);
+	const isoDay = (offset: number) =>
+		new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+	const fallbackSport = sportOptions[0]?.value ?? 'ride';
 	let saving = $state(false);
 	let error = $state('');
-	let goalName = $state('');
-	// Today in the planner's UTC calendar; the athlete can move it.
-	let startDate = $state(new Date(Date.now()).toISOString().slice(0, 10));
-	let goalDate = $state('');
-	let weeklyMinutes = $state<number | null | undefined>(90);
-	let volumeTier = $state<GeneratePlanInput['volumeTier']>('low');
-	let periodization = $state<GeneratePlanInput['periodization']>('linear');
+	let goalName = $state(saved?.goal.name ?? '');
+	// In the planner's UTC calendar; the athlete can move it.
+	let startDate = $state(isoDay(saved ? 1 : 0));
+	let goalDate = $state(saved?.goal.date ?? '');
+	let periodization = $state<GeneratePlanInput['periodization']>(saved?.periodization ?? 'linear');
 	// Until the athlete picks one, run-only plans default to pyramidal: mostly easy running
 	// with a moderate share of threshold work, the most common distribution in distance runners.
-	let periodizationChosen = $state(false);
-	let priority = $state<GeneratePlanInput['goal']['priority']>('B');
-	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
-	let dailySport = $state<Record<number, SportId>>(
-		Object.fromEntries(days.map(({ weekday }) => [weekday, sportOptions[0]?.value ?? 'ride']))
+	let periodizationChosen = $state(!!saved);
+	// An important goal unless the athlete says otherwise.
+	let priority = $state<GeneratePlanInput['goal']['priority']>(saved?.goal.priority ?? 'B');
+	let dailyMinutes = $state<Partial<Record<number, number | null>>>(
+		Object.fromEntries((saved?.availability ?? []).map((day) => [day.weekday, day.minutes]))
 	);
-	// The requested weekly limit never exceeds the selected tier's ceiling.
-	const weeklyCeiling = $derived(VOLUME_TIERS[volumeTier][1]);
-	const tierFloor = $derived(VOLUME_TIERS[volumeTier][0]);
+	let dailySport = $state<Record<number, SportId>>(
+		Object.fromEntries(
+			days.map(({ weekday }) => [
+				weekday,
+				saved?.availability.find((day) => day.weekday === weekday)?.sport ?? fallbackSport
+			])
+		)
+	);
 	const availability = $derived(
 		days.flatMap(({ weekday }) => {
 			const minutes = dailyMinutes[weekday];
@@ -125,11 +143,9 @@
 			? sportHistory.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
 			: null
 	);
+	// Each day's minutes are a maximum, so the week's ceiling is their total.
 	const capacity = $derived(
-		typeof weeklyMinutes === 'number' &&
-			Number.isInteger(weeklyMinutes) &&
-			weeklyMinutes >= 1 &&
-			weeklyMinutes <= weeklyCeiling &&
+		availability.length > 0 &&
 			availability.every(
 				({ minutes }) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
 			)
@@ -137,7 +153,7 @@
 					effort: null,
 					ramp: null,
 					volume: {
-						requestedMinutes: weeklyMinutes,
+						requestedMinutes: availableMinutes,
 						availableMinutes,
 						recentWeeklyMinutes: recentMinutes
 					}
@@ -148,19 +164,20 @@
 	/**
 	 * The plan request for these options. The evidence is the no-history placeholder for the
 	 * first chosen sport: composition replaces it with saved history, one entry per sport.
-	 * The goal and dates identify the plan without randomness.
+	 * The goal and dates identify the plan without randomness; a change, which may repeat
+	 * the same goal and start, adds the time it was saved.
 	 */
-	function request(name: string, start: string, goal: string, minutes: number): GeneratePlanInput {
-		const id = `${chosenSports.map((item) => item.value).join('+')}:${start}:${goal}:${encodeURIComponent(name)}`;
+	function request(name: string, start: string, goal: string, at?: number): GeneratePlanInput {
+		const base = `${chosenSports.map((item) => item.value).join('+')}:${start}:${goal}:${encodeURIComponent(name)}`;
+		const id = saved && at !== undefined ? `${base}:${at}` : base;
 		const primary = chosenSports[0]!;
 		return {
 			id,
 			goal: { id: `${id}-goal`, name, date: goal, priority },
 			startDate: start,
 			availability,
-			weeklyMinutes: minutes,
-			volumeTier,
 			periodization,
+			...(saved && { replaces: saved.id }),
 			evidence: {
 				sport: primary.value,
 				loadMethod: primary.method,
@@ -174,10 +191,10 @@
 		};
 	}
 
-	// The preview needs dates, a day and a valid weekly limit; the goal name is optional there.
+	// The preview needs dates and a training day; the goal name is optional there.
 	const previewRequest = $derived(
 		capacity?.ok && startDate && goalDate && chosenSports.length
-			? request(goalName.trim() || 'Goal', startDate, goalDate, weeklyMinutes as number)
+			? request(goalName.trim() || 'Goal', startDate, goalDate)
 			: null
 	);
 	let season = $state<PlanPreviewDto | null>(null);
@@ -230,12 +247,12 @@
 					goalName.trim(),
 					String(data.get('startDate')),
 					String(data.get('goalDate')),
-					Number(data.get('weeklyMinutes'))
+					Date.now()
 				)
 			);
 			if (!result.ok) error = result.error;
 		} catch (cause) {
-			error = `Couldn't finish creating the plan. Refresh the page before trying again. ${String(cause)}`;
+			error = `Couldn't finish saving the plan. Refresh the page before trying again. ${String(cause)}`;
 		} finally {
 			saving = false;
 		}
@@ -263,20 +280,30 @@
 						Goal date (UTC) <input name="goalDate" type="date" required bind:value={goalDate} />
 					</label>
 				</div>
-				<fieldset class="cards priority">
-					<legend>Goal priority</legend>
-					{#each priorityOptions as option (option.value)}
-						<label class="card">
-							<input type="radio" name="goalPriority" value={option.value} bind:group={priority} />
-							<span class="title">{option.value} · {TAPER[option.value]}-day taper</span>
-							<span class="sub">{option.short}</span>
-						</label>
-					{/each}
-				</fieldset>
+				<!-- Optional: an important goal unless changed here. -->
+				<details class="priority">
+					<summary>Goal priority: {priority} · {PRIORITY_LABEL[priority]}</summary>
+					<fieldset class="cards">
+						<legend class="visually-hidden">Goal priority</legend>
+						{#each priorityOptions as option (option.value)}
+							<label class="card">
+								<input
+									type="radio"
+									name="goalPriority"
+									value={option.value}
+									bind:group={priority}
+								/>
+								<span class="title">{option.value} · {TAPER[option.value]}-day taper</span>
+								<span class="sub">{option.short}</span>
+							</label>
+						{/each}
+					</fieldset>
+				</details>
 			</fieldset>
 
 			<fieldset class="block" disabled={saving}>
 				<legend>Training days</legend>
+				<p class="hint">The most minutes you can train each day; the coach never plans more.</p>
 				<TrainingDays
 					{days}
 					sports={sportOptions}
@@ -288,20 +315,6 @@
 
 			<fieldset class="block" disabled={saving}>
 				<legend>Season shape</legend>
-				<fieldset class="cards tier">
-					<legend>Volume tier</legend>
-					{#each tierOptions as option (option.value)}
-						{@const peak = 6 + (18 * VOLUME_TIERS[option.value][1]) / VOLUME_TIERS.high[1]}
-						<label class="card">
-							<input type="radio" name="volumeTier" value={option.value} bind:group={volumeTier} />
-							<svg class="peak" viewBox="0 0 48 26" aria-hidden="true" focusable="false">
-								<path d={`M0 26 L18 ${26 - peak * 0.7} L26 ${26 - peak} L48 26 Z`} />
-							</svg>
-							<span class="title">{option.short}</span>
-							<span class="sub">up to {VOLUME_TIERS[option.value][1]} min a week</span>
-						</label>
-					{/each}
-				</fieldset>
 				<fieldset class="cards shapes">
 					<legend>Periodization</legend>
 					{#each periodizationOptions as option (option.value)}
@@ -328,25 +341,14 @@
 						</label>
 					{/each}
 				</fieldset>
-				<label class="limit">
-					Weekly limit (min)
-					<input
-						name="weeklyMinutes"
-						type="number"
-						min="1"
-						max={weeklyCeiling}
-						bind:value={weeklyMinutes}
-						required
-					/>
-				</label>
 			</fieldset>
 
 			<div aria-live="polite">
-				{#if capacity?.ok && availability.length}
+				{#if capacity?.ok}
 					<dl class="capacity">
 						<div>
-							<dt>Available</dt>
-							<dd>{availableMinutes} min/wk</dd>
+							<dt>Most per week</dt>
+							<dd>{availableMinutes} min</dd>
 						</div>
 						{#each sportHistory as item (item.value)}
 							<div>
@@ -359,16 +361,15 @@
 							</div>
 						{/each}
 					</dl>
-					{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
-						<p>Below the {volumeTier} minimum ({tierFloor} min)</p>
-					{/if}
 				{:else if capacity && !capacity.ok}
 					<p role="alert">{capacity.error}</p>
 				{/if}
 			</div>
 			<div class="actions">
 				<button type="submit" disabled={saving}>
-					{saving ? 'Creating…' : 'Create plan'}
+					{#if saving}{saved ? 'Replanning…' : 'Creating…'}{:else}{saved
+							? 'Replan'
+							: 'Create plan'}{/if}
 				</button>
 			</div>
 			{#if error}<p role="alert">{error}</p>{/if}
@@ -426,6 +427,11 @@
 		font-weight: 700;
 		font-size: 1.05rem;
 	}
+	.hint {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--color-muted);
+	}
 	.fields {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -443,8 +449,14 @@
 		min-height: 2.5rem;
 		font: inherit;
 	}
-	.limit {
-		max-width: 14rem;
+	/* Keeps the browser's disclosure triangle, so it reads as something to open. */
+	.priority summary {
+		padding: 0.6rem 0;
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.priority fieldset {
+		margin-top: 0.5rem;
 	}
 	button {
 		min-height: 3rem;
@@ -476,7 +488,6 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 		gap: 0.5rem;
-		margin: 0;
 		padding: 0;
 		border: 0;
 	}
@@ -541,15 +552,12 @@
 		border-radius: 3px;
 		background: var(--phase);
 	}
-	/* Each tier as a mountain whose height follows its weekly ceiling. */
-	.peak {
-		width: 3rem;
-		height: 1.6rem;
-		fill: currentColor;
-		opacity: 0.55;
-	}
-	.card:has(input:checked) .peak {
-		opacity: 1;
-		color: var(--color-action-strong);
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>
