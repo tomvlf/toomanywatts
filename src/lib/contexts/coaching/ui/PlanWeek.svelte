@@ -16,21 +16,19 @@
 	 * Each day heads with its done-against-planned time; planned sessions are cards with their
 	 * status in words, a status dot and a coloured edge; done activities link to their detail.
 	 * The week column sums time, load and session statuses with progress bars and a day-by-day
-	 * load strip. Seven columns from 700 px of room, a day list below that. `compact` trims the
-	 * cards for a month of weeks. The page supplies each session's workout (title, tile,
-	 * actions) through `session`, so Coaching never copies a workout.
+	 * load strip. Seven columns from 700 px of room, a day list below that.
+	 * The page supplies each session's workout (title, tile, actions) through `session`, so
+	 * Coaching never copies a workout.
 	 */
 	let {
 		week,
 		heading,
 		session,
-		compact = false,
 		hideHeading = false
 	}: {
 		week: PlanCalendarWeek;
 		heading: string;
 		session?: Snippet<[PlanCalendarSession, PlanCalendarDay]>;
-		compact?: boolean;
 		/** Keep the heading for assistive technology only, when the page already shows it. */
 		hideHeading?: boolean;
 	} = $props();
@@ -90,7 +88,7 @@
 	const id = $props.id();
 </script>
 
-<section class="week" class:compact aria-labelledby="{id}-heading">
+<section class="week" aria-labelledby="{id}-heading">
 	<h3 id="{id}-heading" class:visually-hidden={hideHeading}>{heading}</h3>
 	<div class="row">
 		<ol class="days">
@@ -138,7 +136,7 @@
 							</span>
 						</a>
 					{/each}
-					{#if empty}<p class="rest" class:visually-hidden={compact}>Nothing planned</p>{/if}
+					{#if empty}<p class="rest">Nothing planned</p>{/if}
 				</li>
 			{/each}
 		</ol>
@@ -413,10 +411,6 @@
 	.done-bar {
 		background: var(--color-ok);
 	}
-	.compact .card {
-		padding: 0.25rem 0.35rem;
-		font-size: 0.85rem;
-	}
 	/* A phone lists only the days with something on them; the week column keeps the rest. */
 	@container (max-width: 699px) {
 		.day.empty:not(.today) {
@@ -431,9 +425,6 @@
 			min-height: 7rem;
 			border-bottom: none;
 			border-inline-end: 1px solid var(--color-border-soft);
-		}
-		.compact .day {
-			min-height: 5rem;
 		}
 		/* Below the days, the week column becomes one band: number, totals, then the strip. */
 		.totals {
