@@ -282,6 +282,11 @@ with three near-identical "latest plan" wrappers (`:366-478`: `recheck`,
 `refreshLatestEvidence`, `replanLatest` share the same try, `getLatest` and report shape) are
 policies, not wiring. Extract a `HeatmapRefreshScheduler` (analysis application) and a
 `CoachingAutomation` (coaching application), each with unit tests; the three wrappers become one.
+Done in step 4.4: `analysis/application/use-cases/terrain/ScheduleHeatmapRefresh.ts` runs the
+refresh one at a time, paused for rides and imports, and `getHeatmapLines` awaits its
+`settled()`. `coaching/application/use-cases/CoachingAutomation.ts` holds the shared queue and
+`onLatest(failurePrefix, step)`, so `recheck`, `refreshLatestEvidence` and `replanLatest` are
+one-line calls with their error texts unchanged.
 
 ### S4: Three copies of the trainer command loop
 
@@ -305,7 +310,9 @@ already have their own tests.
   in Node, which has no idle callbacks.
 - **N3:** `trackRepository(recordStore('outdoor.tracks'))` is built five times
   (`composition.ts:481, 482, 537, 1010, 1039`), and `{ now: Date.now }` is repeated
-  (`:1028, :1046`) where `container.clock` exists.
+  (`:1028, :1046`) where `container.clock` exists. Done in step 4.4: one module-level `tracks`
+  repository and one module-level `clock`. The clock reads `Date.now()` on each call, because a
+  `{ now: Date.now }` built at import ignores a test's `vi.spyOn(Date, 'now')`.
 
 ### Checked and dropped
 
@@ -534,9 +541,9 @@ D12 during step 4.2b, D13 during step 4.3.
 
 ## Progress
 
-| Phase                    | Status                                                      |
-| ------------------------ | ----------------------------------------------------------- |
-| 1. Ride-path bugs        | done                                                        |
-| 2. Main-thread work      | done                                                        |
-| 3. App shell and updates | done except 3.1b (platform PR, awaiting the owner's review) |
-| 4. Structure             | 4.1, 4.2a, 4.2b and 4.3 done; 4.4 open                      |
+| Phase                    | Status                                        |
+| ------------------------ | --------------------------------------------- |
+| 1. Ride-path bugs        | done                                          |
+| 2. Main-thread work      | done                                          |
+| 3. App shell and updates | done (3.1b merged by the owner on 2026-12-19) |
+| 4. Structure             | done                                          |
