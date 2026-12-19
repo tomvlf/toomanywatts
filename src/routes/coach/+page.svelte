@@ -196,6 +196,14 @@
 		saveInput((app) => app.declareRecordingCoverage(since));
 
 	/**
+	 * Preview the season these options would generate, with the history this page read; an
+	 * unreadable history previews as none, as the form already says.
+	 */
+	async function previewPlan(input: GeneratePlanInput) {
+		return (await application()).previewPlan(input, history ?? []);
+	}
+
+	/**
 	 * Create the plan and then display its saved overview. If only the refresh
 	 * fails, show a load error instead of leaving the create form open for retry.
 	 */
@@ -272,7 +280,7 @@
 				read.
 			</p>
 		{/if}
-		<CreatePlan create={createPlan} {history} />
+		<CreatePlan create={createPlan} preview={previewPlan} {history} />
 	</section>
 {:else if overview}
 	<section class="summary" aria-labelledby="summary-heading">

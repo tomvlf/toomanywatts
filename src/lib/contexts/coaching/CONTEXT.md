@@ -130,6 +130,23 @@ No workout steps or foreign aggregates are stored in a plan.
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
 
+### Implemented use case: PreviewPlan
+
+- Read-only twin of GeneratePlan for the create form: the same catalog snapshot, clock
+  reading and planner (in the planning worker in the browser), with the page's saved
+  history applied through `withPlanningEvidence`. Nothing is stored and no event is
+  published; planner and catalog errors are returned unchanged.
+- Projects the plan onto `PlanPreviewDto`: per week its phase, target and scheduled
+  minutes, hard minutes and sessions, and available days left empty; plus the weekly
+  ceiling (`weeklyCeiling`, shared with the planner), tier, confidence, ramp, taper days
+  and the plan-level rules worth stating (volume-feasibility, missing-evidence,
+  short-lead-time, estimated-threshold) in the planner's own words.
+- The form recomputes it 300 ms after the options settle and drops a slower, older
+  answer. `SeasonPreview` draws the weeks as phase-colored bars: dashed outline for the
+  target, filled whole-workout minutes, hatched hard minutes, the ceiling and tier as
+  references (named off the chart when far above the bars), a phase ribbon, a range-input
+  week picker with a readout, and a sortable table of the same values.
+
 ### Implemented use case: GetTodaysSession
 
 - Uses the injected clock's UTC calendar date to select only a session already

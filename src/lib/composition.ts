@@ -60,9 +60,10 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
-import type { GeneratePlanInput } from './contexts/coaching/application/dto';
+import type { GeneratePlanInput, PlanningEvidence } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
@@ -162,6 +163,7 @@ export interface Container {
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command without starting a worker at startup. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	bindPreviewPlan(factory: typeof PreviewPlan): void;
 	/** Supply the command that rereads planning history into the saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the saved plan's weeks after today. */
@@ -249,6 +251,7 @@ async function compose() {
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
+		previewPlan?: typeof PreviewPlan;
 		refreshPlanEvidence?: typeof RefreshPlanEvidence;
 		replanFutureWeeks?: typeof ReplanFutureWeeks;
 		recordingRepository?: RecordingRepository;
@@ -288,6 +291,10 @@ async function compose() {
 		/** Bind generation after the catalog and atomic plan repository have registered. */
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
+		},
+		/** Bind the read-only plan preview beside generation, on the same catalog and clock. */
+		bindPreviewPlan(factory) {
+			bindings.previewPlan = factory;
 		},
 		/** Bind the evidence refresh after the planning-history query has registered. */
 		bindRefreshPlanEvidence(factory) {
@@ -343,6 +350,7 @@ async function compose() {
 	if (!bindings.adaptAfterMissedSessions)
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
+	if (!bindings.previewPlan) throw Error('Missing coaching plan preview use case');
 	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
 	if (!bindings.replanFutureWeeks) throw Error('Missing coaching replanning use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
@@ -440,6 +448,8 @@ async function compose() {
 		undefined,
 		planInWorker
 	);
+	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
+	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
 	/**
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
@@ -803,6 +813,12 @@ async function compose() {
 			if (!history.ok) return err(`Cannot read your saved training history. ${history.error}`);
 			return generate(withPlanningEvidence(input, history.value));
 		},
+		/**
+		 * Preview the season a plan request would generate, with the history the page
+		 * already read. Generation rereads it at submit, so a stale preview saves nothing.
+		 */
+		previewPlan: (input: GeneratePlanInput, history: readonly PlanningEvidence[]) =>
+			preview(withPlanningEvidence(input, history)),
 		readPlanningEvidence: () => planningHistory.get(),
 		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(

@@ -451,11 +451,12 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	await page.getByLabel('Goal name').fill('Priority fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
-	await page.getByLabel('Goal priority').selectOption('A');
 	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('250');
 	await page.getByLabel('Thursday', { exact: true }).fill('250');
 	await nextStep(page, 3);
+	// Priority sets the taper, so it sits with the other season-shape options.
+	await page.getByLabel('Goal priority').selectOption('A');
 	await page.getByLabel('Volume tier').selectOption('medium');
 	await page.getByLabel('Periodization').selectOption('block');
 	await page.getByLabel('Weekly training limit (minutes)').fill('500');
@@ -1034,4 +1035,55 @@ test('Coach shows fatigue from every sport and links to the all-sports view on A
 	await expect(
 		page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true })
 	).toContainText('Estimated from Ride and Run load (powerTSS and rTSS) up to');
+});
+
+/**
+ * The create form draws the season its options would generate, from the planner in its
+ * worker, updates it as the options change and saves nothing until Create plan.
+ */
+test('previews the season live from the plan options without saving a plan', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await page.getByLabel('Goal name').fill('Preview fondo');
+	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
+	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
+	await nextStep(page, 2);
+	const season = page.getByRole('region', { name: 'Your season at a glance' });
+	const planned = page.waitForEvent('worker', (item) =>
+		item.url().includes('season-planner.worker')
+	);
+	await page.getByLabel('Tuesday', { exact: true }).fill('60');
+	await page.getByLabel('Saturday', { exact: true }).fill('120');
+	// The preview runs the real planner off the main thread, as generation does.
+	await planned;
+	await expect(season).toContainText('11 weeks to Preview fondo');
+	await expect(season).toContainText('7-day taper');
+	await nextStep(page, 3);
+	await page.getByLabel('Goal priority').selectOption('A');
+	await expect(season).toContainText('14-day taper');
+	// Without saved history the planner starts conservatively, and the preview says so.
+	await expect(
+		season.getByRole('listitem').filter({ hasText: /starting ceiling of 90/ })
+	).toBeVisible();
+	await expect(season.getByText('low', { exact: true })).toBeVisible();
+
+	await season.getByRole('slider').fill('3');
+	await expect(season.getByText(/Week 3 · \d/)).toBeVisible();
+	await season.getByText('Show the weeks as a table').click();
+	await expect(season.getByRole('table').getByRole('row')).toHaveCount(12);
+	await season.getByRole('button', { name: 'Scheduled (min)' }).click();
+	await expect(season.getByRole('columnheader', { name: 'Scheduled (min)' })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+	// A preview is never a plan: reloading still offers the create form.
+	await page.reload();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 });
