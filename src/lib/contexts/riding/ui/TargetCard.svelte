@@ -39,8 +39,10 @@
 			title={less.label}
 			aria-keyshortcuts={less.keys}
 			disabled={less.disabled}
-			onclick={less.onclick}><span aria-hidden="true">−</span></button
-		>{/if}
+			onclick={less.onclick}
+		>
+			<span aria-hidden="true">−</span>
+		</button>{/if}
 	<div class="middle">
 		<p class="label">{label}</p>
 		<p class="value">{value}</p>
@@ -52,8 +54,10 @@
 			title={more.label}
 			aria-keyshortcuts={more.keys}
 			disabled={more.disabled}
-			onclick={more.onclick}><span aria-hidden="true">+</span></button
-		>{/if}
+			onclick={more.onclick}
+		>
+			<span aria-hidden="true">+</span>
+		</button>{/if}
 </div>
 
 <style>

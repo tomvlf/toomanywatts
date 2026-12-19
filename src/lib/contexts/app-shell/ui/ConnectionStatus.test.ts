@@ -46,15 +46,13 @@ it('says nothing while online but keeps a polite live region ready', () => {
 	expect(host.textContent!.trim()).toBe('');
 });
 
-it('reports going offline in text, with what still works, and clears on reconnect', () => {
+it('reports going offline in text and clears on reconnect', () => {
 	const host = render();
 	online = false;
 	window.dispatchEvent(new Event('offline'));
 	flushSync();
 	const text = host.textContent!;
-	expect(text).toContain('Offline.');
-	expect(text).toContain('keep working on this device');
-	expect(text).toContain('wait for a connection');
+	expect(text).toContain('Offline');
 	// The icon is decoration; the words carry the meaning.
 	expect(host.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
 	online = true;
@@ -65,5 +63,5 @@ it('reports going offline in text, with what still works, and clears on reconnec
 
 it('starts offline when the page loads without a connection', () => {
 	online = false;
-	expect(render().textContent).toContain('Offline.');
+	expect(render().textContent).toContain('Offline');
 });

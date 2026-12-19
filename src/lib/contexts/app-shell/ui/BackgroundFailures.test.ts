@@ -43,7 +43,7 @@ it('shows nothing without failures', () => {
 it('names background failures as such, never as missing offline support', () => {
 	const host = render(['Cannot estimate FTP: estimator crashed']);
 	const alert = host.querySelector('[role="alert"]');
-	expect(alert?.textContent).toContain('Some background work did not finish.');
+	expect(alert?.textContent).toContain('Background work failed.');
 	expect(alert?.textContent).toContain('Cannot estimate FTP: estimator crashed');
 	expect(alert?.textContent).not.toContain('Offline support');
 });

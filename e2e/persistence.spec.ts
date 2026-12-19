@@ -20,22 +20,21 @@ test('the app asks for persistent storage at launch and offers a retry only afte
 		});
 	});
 	await page.goto('/settings');
-	const storage = page.getByRole('region', { name: 'Device storage' });
-	await expect(storage.getByRole('status')).toContainText('2 MB of 8 MB');
-	await expect(storage.getByRole('status')).toContainText(
-		'The browser did not grant persistent storage (asked'
-	);
-	await expect(storage).toContainText('Installing the app makes the browser more likely');
+	const storage = page.getByRole('region', { name: 'Storage' });
+	await expect(storage.getByRole('status')).toContainText('2 MB / 8 MB');
+	await expect(storage.getByRole('status')).toContainText('Not persistent (denied');
 	expect(
-		await page.evaluate(() => (window as unknown as { persistState: { requests: number } }).persistState.requests)
+		await page.evaluate(
+			() => (window as unknown as { persistState: { requests: number } }).persistState.requests
+		)
 	).toBe(1);
 
-	const request = storage.getByRole('button', { name: 'Request persistent storage' });
+	const request = storage.getByRole('button', { name: 'Make persistent' });
 	await request.focus();
 	await expect(request).toBeFocused();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 	await request.press('Enter');
-	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
+	await expect(storage.getByRole('status')).toContainText('Persistent');
 	await expect(request).toBeHidden();
 });
 
@@ -50,11 +49,13 @@ test('already persistent storage is not requested again and offers no button', a
 		});
 	});
 	await page.goto('/settings');
-	const storage = page.getByRole('region', { name: 'Device storage' });
-	await expect(storage.getByRole('status')).toContainText('Persistent storage is enabled.');
-	await expect(storage.getByRole('button', { name: 'Request persistent storage' })).toHaveCount(0);
+	const storage = page.getByRole('region', { name: 'Storage' });
+	await expect(storage.getByRole('status')).toContainText('Persistent');
+	await expect(storage.getByRole('button', { name: 'Make persistent' })).toHaveCount(0);
 	expect(
-		await page.evaluate(() => (window as unknown as { persistState: { requests: number } }).persistState.requests)
+		await page.evaluate(
+			() => (window as unknown as { persistState: { requests: number } }).persistState.requests
+		)
 	).toBe(0);
 });
 
@@ -65,9 +66,9 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await page.goto('/library');
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await page.getByText('Advanced: choose the type').click();
-	await page.getByRole('button', { name: 'Connect this type' }).click();
-	const devices = page.getByRole('heading', { name: 'Known devices' });
+	await page.getByText('Choose type').click();
+	await page.getByRole('button', { name: 'Connect type' }).click();
+	const devices = page.getByRole('heading', { name: 'Known', exact: true });
 	await expect(devices).toBeVisible();
 	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
 	const backup = page.getByRole('region', { name: 'Backups' });
@@ -88,11 +89,11 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
 
 	const erase = page.getByRole('region', { name: 'Erase local data' });
-	const eraseButton = erase.getByRole('button', { name: 'Erase all local data' });
+	const eraseButton = erase.getByRole('button', { name: 'Erase', exact: true });
 	await eraseButton.click();
 	await expect(erase.getByRole('alert')).toContainText('Type ERASE');
 	await expect(devices).toBeVisible();
-	await erase.getByLabel('Type ERASE to erase all local data').fill('ERASE');
+	await erase.getByLabel('Type ERASE to confirm').fill('ERASE');
 	const reloaded = page.waitForEvent('framenavigated', {
 		predicate: (frame) => frame === page.mainFrame()
 	});
@@ -101,45 +102,45 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 	await expect(devices).toBeHidden();
 
-	const restore = backup.getByRole('button', { name: 'Choose backup and restore' });
+	const restore = backup.getByRole('button', { name: 'Choose file' });
 	await restore.click();
 	await expect(backup.getByRole('alert')).toContainText('Type RESTORE');
 
-	await backup.getByLabel('Type RESTORE to restore a backup').fill('RESTORE');
+	await backup.getByLabel('Type RESTORE to confirm').fill('RESTORE');
 	const selected = page.waitForEvent('filechooser');
 	await restore.click();
 	await (await selected).setFiles(await download.path());
 	await expect(backup.getByRole('status')).toContainText('Backup restored: 4 data records');
-	await expect(
-		page.getByRole('region', { name: 'Recovery snapshots' }).getByRole('listitem')
-	).toContainText('restore');
+	await expect(page.getByRole('region', { name: 'Snapshots' }).getByRole('listitem')).toContainText(
+		'restore'
+	);
 	await page.reload();
 	await expect(devices).toBeVisible();
 });
 
 test('Settings saves, lists, and deletes a local recovery snapshot', async ({ page }) => {
 	await page.goto('/settings');
-	const section = page.getByRole('region', { name: 'Recovery snapshots' });
-	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
-	await section.getByRole('button', { name: 'Create snapshot' }).click();
+	const section = page.getByRole('region', { name: 'Snapshots' });
+	await expect(section.getByText('--', { exact: true })).toBeVisible();
+	await section.getByRole('button', { name: 'Create', exact: true }).click();
 	await expect(section.getByRole('status')).toHaveText('Recovery snapshot saved on this device.');
 	await page.reload();
-	await expect(section.getByRole('listitem')).toContainText(/manual, \d+ bytes/);
-	await section.getByRole('button', { name: 'Delete snapshot' }).click();
-	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
-	await expect(section.getByRole('button', { name: 'Create snapshot' })).toBeFocused();
+	await expect(section.getByRole('listitem')).toContainText(/manual/);
+	await section.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(section.getByText('--', { exact: true })).toBeVisible();
+	await expect(section.getByRole('button', { name: 'Create', exact: true })).toBeFocused();
 	await page.reload();
-	await expect(section.getByText('No recovery snapshots yet.')).toBeVisible();
+	await expect(section.getByText('--', { exact: true })).toBeVisible();
 });
 
 test('Settings requires confirmation to restore a selected snapshot', async ({ page }) => {
 	await page.goto('/settings');
-	const section = page.getByRole('region', { name: 'Recovery snapshots' });
-	await section.getByRole('button', { name: 'Create snapshot' }).click();
-	await section.getByRole('button', { name: 'Restore snapshot', exact: true }).click();
-	const input = section.getByLabel('Type RESTORE to restore a snapshot');
+	const section = page.getByRole('region', { name: 'Snapshots' });
+	await section.getByRole('button', { name: 'Create', exact: true }).click();
+	await section.getByRole('button', { name: 'Restore', exact: true }).click();
+	const input = section.getByLabel('Type RESTORE to confirm');
 	await expect(input).toBeFocused();
-	const restore = section.getByRole('button', { name: 'Restore selected snapshot' });
+	const restore = section.getByRole('button', { name: 'Restore now' });
 	await restore.click();
 	await expect(section.getByRole('alert')).toContainText('Type RESTORE');
 	await input.fill('RESTORE');

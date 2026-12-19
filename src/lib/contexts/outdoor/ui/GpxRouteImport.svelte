@@ -59,7 +59,7 @@
 	</label>
 	{#if busy}<p role="status">Reading the route…</p>{/if}
 	{#if stored}<p role="status">
-			Route {stored.name ? `“${stored.name}”` : '(unnamed)'} stored on this device only.
+			Saved {stored.name ? `“${stored.name}”` : ''}
 		</p>{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 </div>

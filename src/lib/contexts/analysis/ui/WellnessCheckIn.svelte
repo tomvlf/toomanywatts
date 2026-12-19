@@ -47,17 +47,14 @@
 		errorMessage = successMessage = '';
 		const result = await save({ ...answers });
 		saving = false;
-		if (result.ok) successMessage = 'Check-in saved. Coach rechecked today’s session.';
+		if (result.ok) successMessage = 'Saved.';
 		else errorMessage = `Couldn’t save your check-in. ${result.error}`;
 	}
 </script>
 
 <section class="wellness" aria-labelledby="wellness-heading">
 	<h2 id="wellness-heading">How do you feel today?</h2>
-	<p>
-		Answer from 1 (best) to 7 (worst). High soreness or a high total can make Coach swap today’s
-		hard session for an easy one. Skip any question you’d rather not answer.
-	</p>
+	<p>1 best · 7 worst</p>
 	<form onsubmit={submit}>
 		{#each questions as question (question.key)}
 			<fieldset>
@@ -81,21 +78,18 @@
 				</div>
 				{#if answers[question.key] !== null}
 					<button type="button" class="link" onclick={() => (answers[question.key] = null)}>
-						Clear answer
+						Clear
 					</button>
 				{/if}
 			</fieldset>
 		{/each}
 		<button type="submit" disabled={saving || !answered}>
-			{saving ? 'Saving check-in...' : 'Save check-in'}
+			{saving ? 'Saving…' : 'Save'}
 		</button>
 	</form>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
-	<p class="limit">
-		This is a training check, not a health assessment. If you feel unwell, rest and get medical
-		advice.
-	</p>
+	<p class="limit">Not medical advice.</p>
 </section>
 
 <style>

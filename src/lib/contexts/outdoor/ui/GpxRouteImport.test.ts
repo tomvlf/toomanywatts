@@ -54,7 +54,7 @@ it('stores a route, says it stays on this device and hands it to the page', asyn
 	);
 	expect(importRoute).toHaveBeenCalledWith('<gpx/>');
 	expect(onimported).toHaveBeenCalledWith({ id: 'r1', name: 'Kemmel loop' });
-	expect(text('[role="status"]')).toBe('Route “Kemmel loop” stored on this device only.');
+	expect(text('[role="status"]')).toBe('Saved “Kemmel loop”');
 	unmount(component);
 });
 

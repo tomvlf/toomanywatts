@@ -80,11 +80,14 @@ function convert(element: XmlElement): SwfItem | string {
 			const high = positive(element, 'PowerHigh');
 			if (seconds === null || low === null || high === null) return `Invalid ZWO ${tag}.`;
 			// Zwift's PowerLow is the starting target and PowerHigh the end, also for cooldowns.
-			return withCadence({
-				type: 'step',
-				volume: duration(seconds),
-				intensity: { type: 'ramp', quantity: 'power', start: percent(low), end: percent(high) }
-			}, cadence(element));
+			return withCadence(
+				{
+					type: 'step',
+					volume: duration(seconds),
+					intensity: { type: 'ramp', quantity: 'power', start: percent(low), end: percent(high) }
+				},
+				cadence(element)
+			);
 		}
 		case 'SteadyState': {
 			const target = positive(element, 'Power');
@@ -92,13 +95,19 @@ function convert(element: XmlElement): SwfItem | string {
 			const high = positive(element, 'PowerHigh');
 			if (seconds === null) return 'Invalid ZWO SteadyState duration.';
 			if (target !== null)
-				return withCadence({ type: 'step', volume: duration(seconds), intensity: power(target) }, cadence(element));
+				return withCadence(
+					{ type: 'step', volume: duration(seconds), intensity: power(target) },
+					cadence(element)
+				);
 			if (low !== null && high !== null && low <= high)
-				return withCadence({
-					type: 'step',
-					volume: duration(seconds),
-					intensity: { type: 'range', quantity: 'power', min: percent(low), max: percent(high) }
-				}, cadence(element));
+				return withCadence(
+					{
+						type: 'step',
+						volume: duration(seconds),
+						intensity: { type: 'range', quantity: 'power', min: percent(low), max: percent(high) }
+					},
+					cadence(element)
+				);
 			return 'Invalid ZWO SteadyState power.';
 		}
 		case 'IntervalsT': {
@@ -115,8 +124,14 @@ function convert(element: XmlElement): SwfItem | string {
 				type: 'repeat',
 				count: repeat,
 				content: [
-					withCadence({ type: 'step', volume: duration(on), intensity: power(onPower) }, cadence(element)),
-					withCadence({ type: 'step', effort: 'rest', volume: duration(off), intensity: power(offPower) }, cadence(element, true))
+					withCadence(
+						{ type: 'step', volume: duration(on), intensity: power(onPower) },
+						cadence(element)
+					),
+					withCadence(
+						{ type: 'step', effort: 'rest', volume: duration(off), intensity: power(offPower) },
+						cadence(element, true)
+					)
 				]
 			};
 		}

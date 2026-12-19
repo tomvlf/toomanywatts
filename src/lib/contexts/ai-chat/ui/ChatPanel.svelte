@@ -26,11 +26,8 @@
 	}
 </script>
 
-<h2>Ask about training</h2>
-<p>
-	Read-only advice. Only your question and the sports you select will be included. No provider is
-	connected yet.
-</p>
+<h2>Ask</h2>
+<p>Read-only · sends only your question and selected sports</p>
 <form onsubmit={ask}>
 	<label>
 		Sport

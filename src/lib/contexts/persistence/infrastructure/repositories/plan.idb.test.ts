@@ -50,39 +50,47 @@ function generatedAudit(
 
 it('atomically creates a plan and audit, and makes audit writes idempotent and plan-scoped', async () => {
 	const repo = planRepository();
-	expect(await repo.saveGenerated(plan, generatedAudit('generated', plan.id))).toEqual(ok(undefined));
-	expect(await repo.recordDecision({
-		id: 'decision',
-		planId: plan.id,
-		at: 3,
-		kind: 'coach-decision-made',
-		confidence: 'low',
-		explanation: 'Rest day.',
-		appliedRules: []
-	})).toEqual(ok(true));
-	expect(await repo.recordDecision({
-		id: 'decision',
-		planId: plan.id,
-		at: 3,
-		kind: 'coach-decision-made',
-		confidence: 'low',
-		explanation: 'Rest day.',
-		appliedRules: []
-	})).toEqual(ok(false));
-	expect(await repo.recordDecision({
-		id: 'missing-plan-decision',
-		planId: 'missing',
-		at: 4,
-		kind: 'coach-decision-made',
-		confidence: 'low',
-		explanation: 'Not written.',
-		appliedRules: []
-	})).toEqual(err('Plan missing does not exist.'));
-
-	const otherPlan = { ...plan, id: 'other' };
-	expect(await repo.saveGenerated(otherPlan, generatedAudit('other-generated', otherPlan.id))).toEqual(
+	expect(await repo.saveGenerated(plan, generatedAudit('generated', plan.id))).toEqual(
 		ok(undefined)
 	);
+	expect(
+		await repo.recordDecision({
+			id: 'decision',
+			planId: plan.id,
+			at: 3,
+			kind: 'coach-decision-made',
+			confidence: 'low',
+			explanation: 'Rest day.',
+			appliedRules: []
+		})
+	).toEqual(ok(true));
+	expect(
+		await repo.recordDecision({
+			id: 'decision',
+			planId: plan.id,
+			at: 3,
+			kind: 'coach-decision-made',
+			confidence: 'low',
+			explanation: 'Rest day.',
+			appliedRules: []
+		})
+	).toEqual(ok(false));
+	expect(
+		await repo.recordDecision({
+			id: 'missing-plan-decision',
+			planId: 'missing',
+			at: 4,
+			kind: 'coach-decision-made',
+			confidence: 'low',
+			explanation: 'Not written.',
+			appliedRules: []
+		})
+	).toEqual(err('Plan missing does not exist.'));
+
+	const otherPlan = { ...plan, id: 'other' };
+	expect(
+		await repo.saveGenerated(otherPlan, generatedAudit('other-generated', otherPlan.id))
+	).toEqual(ok(undefined));
 	expect(await repo.listAudit(plan.id)).toEqual(
 		ok([
 			generatedAudit('generated', plan.id),
@@ -127,9 +135,7 @@ it('commits the reviewed revision once and rejects stale writes without appendin
 		err('Plan plan changed before the session review could be saved.')
 	);
 	expect(await repo.get(plan.id)).toEqual(ok(reviewed));
-	expect(await repo.listAudit(plan.id)).toEqual(
-		ok([generatedAudit('generated', plan.id), review])
-	);
+	expect(await repo.listAudit(plan.id)).toEqual(ok([generatedAudit('generated', plan.id), review]));
 });
 
 it('updates the plan and audit atomically only at the expected revision', async () => {
@@ -163,9 +169,9 @@ it('updates the plan and audit atomically only at the expected revision', async 
 it('does not create a plan when its generated audit ID is already in use', async () => {
 	const repo = planRepository();
 	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
-	expect(await repo.saveGenerated({ ...plan, id: 'other' }, generatedAudit('generated', 'other'))).toEqual(
-		err('Audit entry generated already exists.')
-	);
+	expect(
+		await repo.saveGenerated({ ...plan, id: 'other' }, generatedAudit('generated', 'other'))
+	).toEqual(err('Audit entry generated already exists.'));
 	expect(await repo.get('other')).toEqual(ok(null));
 });
 

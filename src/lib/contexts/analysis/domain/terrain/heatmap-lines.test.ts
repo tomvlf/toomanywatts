@@ -15,7 +15,12 @@ import {
 	type LineBand
 } from './heatmap-lines';
 
-const NO_GPS = registerSports({ ...SPORTS.ride, id: 'rowing', outdoorSensors: ['hr'], metrics: [] });
+const NO_GPS = registerSports({
+	...SPORTS.ride,
+	id: 'rowing',
+	outdoorSensors: ['hr'],
+	metrics: []
+});
 if (!NO_GPS.ok) throw Error(NO_GPS.error);
 
 /** A straight east-west line of `n` fixes, about 8 m apart, near Brussels. */
@@ -65,7 +70,9 @@ describe('buildHeatmapLineIndex', () => {
 		const index = value(buildHeatmapLineIndex({ sport: 'ride' }, [eastward(200)]));
 		expect(index.fixes).toBe(200);
 		expect(index.capped).toBe(false);
-		expect(index.bands.map((band) => band.minZoom)).toEqual(HEATMAP_LINE_BANDS.map((b) => b.minZoom));
+		expect(index.bands.map((band) => band.minZoom)).toEqual(
+			HEATMAP_LINE_BANDS.map((b) => b.minZoom)
+		);
 		for (const band of index.bands) {
 			const points = absolute(band);
 			const [x0, y0] = mercator(50.85, 4.35);
@@ -115,7 +122,10 @@ describe('buildHeatmapLineIndex', () => {
 	});
 
 	it('stops a band at its point budget and says so', () => {
-		const zigzag = Array.from({ length: 50 }, (_, i) => [50.85 + (i % 2) * 0.01, 4.35 + i * 0.01]).flat();
+		const zigzag = Array.from({ length: 50 }, (_, i) => [
+			50.85 + (i % 2) * 0.01,
+			4.35 + i * 0.01
+		]).flat();
 		const index = value(
 			buildHeatmapLineIndex({ sport: 'ride', maxBandPoints: 60 }, [zigzag, zigzag])
 		);

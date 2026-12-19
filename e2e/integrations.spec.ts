@@ -94,9 +94,9 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 	const key = card.getByLabel('API key');
 	await key.fill('test-key-9876');
 	expect(sent).toHaveLength(0);
-	await card.getByRole('button', { name: 'Test and connect' }).click();
+	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
-	await expect(card).toContainText('ending in 9876');
+	await expect(card).toContainText('…9876');
 	await expect(card).not.toContainText('test-key-9876');
 
 	const start = Date.parse('2026-12-10T17:00:00Z');
@@ -120,8 +120,8 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 	});
 	await page.goto('/activity/ride-up');
 	const upload = page.getByRole('region', { name: 'Intervals.icu' });
-	await expect(upload).toContainText("sends this activity's recorded seconds");
-	await upload.getByRole('button', { name: 'Upload to Intervals.icu' }).click();
+	await expect(upload).toContainText('Sends samples and GPS track');
+	await upload.getByRole('button', { name: 'Upload', exact: true }).click();
 	await expect(upload.getByRole('status')).toHaveText('Uploaded to Intervals.icu.');
 	await expect(upload.getByRole('button', { name: 'Upload again' })).toBeVisible();
 	const post = sent.find((request) => request.method() === 'POST')!;
@@ -139,7 +139,7 @@ test('a refused key stores nothing and says why', async ({ page }) => {
 	await page.goto('/settings');
 	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
 	await card.getByLabel('API key').fill('wrong-key');
-	await card.getByRole('button', { name: 'Test and connect' }).click();
+	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByRole('alert')).toContainText('refused the API key');
 	expect(await page.evaluate(() => localStorage.getItem('tmw.intervals.connection'))).toBeNull();
 });
@@ -175,15 +175,15 @@ test('imports history in windows, lists skips and continues without refetching',
 	await page.goto('/settings');
 	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
 	await card.getByLabel('API key').fill('test-key-9876');
-	await card.getByRole('button', { name: 'Test and connect' }).click();
+	await card.getByRole('button', { name: 'Connect' }).click();
 	const history = card.getByRole('region', { name: 'Import history' });
-	await expect(history).toContainText('Nothing imported from Intervals.icu yet.');
+	await expect(history).toContainText('--');
 	await history.getByLabel('From').fill(day(45));
-	await history.getByRole('button', { name: 'Import history' }).click();
+	await history.getByRole('button', { name: 'Import', exact: true }).click();
 	await expect(history.getByRole('status')).toContainText(
-		'1 imported, 0 already here, 1 skipped, 0 failed. Your history is up to date.'
+		'1 imported, 0 already here, 1 skipped, 0 failed · Up to date'
 	);
-	await history.getByText('Why 1 activities were not imported').click();
+	await history.locator('summary', { hasText: '1 skipped' }).click();
 	await expect(history).toContainText('Pool');
 	await expect(history).toContainText('Only rides and runs are imported (this is Swim).');
 	const lists = sent.filter(
@@ -192,7 +192,7 @@ test('imports history in windows, lists skips and continues without refetching',
 	expect(lists).toHaveLength(2);
 
 	// A second run looks back a week only and fetches no file it has seen.
-	await history.getByRole('button', { name: 'Continue import' }).click();
+	await history.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect(history.getByRole('status')).toContainText('0 imported');
 	expect(sent.filter((request) => request.url().includes('fit-file'))).toHaveLength(1);
 	await page.goto('/activities');
@@ -204,7 +204,7 @@ async function connect(page: Page) {
 	await page.goto('/settings');
 	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
 	await card.getByLabel('API key').fill('test-key-9876');
-	await card.getByRole('button', { name: 'Test and connect' }).click();
+	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
 	return card;
 }
@@ -216,14 +216,14 @@ test('the calendar shows Intervals.icu workouts read-only, fetched only on reque
 	await connect(page);
 	const before = sent.length;
 	await page.goto('/calendar');
-	await expect(page.getByText('Intervals.icu workouts are not fetched yet.')).toBeVisible();
+	await expect(page.getByText('Intervals.icu · --')).toBeVisible();
 	expect(sent).toHaveLength(before);
-	await page.getByRole('button', { name: 'Refresh from Intervals.icu' }).click();
+	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	const planned = page.getByRole('region', { name: 'Planned in Intervals.icu' });
 	await expect(planned).toContainText('Sweet spot 3x12');
 	await expect(planned).toContainText('1:15 h');
 	await expect(planned).toContainText('load 85');
-	await expect(page.getByRole('status').filter({ hasText: 'Read-only' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Intervals.icu ·' })).toBeVisible();
 	const events = sent.find((request) => request.url().includes('/events'))!;
 	expect(new URL(events.url()).searchParams.get('category')).toBe('WORKOUT');
 
@@ -238,10 +238,10 @@ test('FTP and weight arrive as dated thresholds once, then read as unchanged', a
 	await fakeIntervals(page);
 	const card = await connect(page);
 	const thresholds = card.getByRole('region', { name: 'FTP and weight' });
-	await thresholds.getByRole('button', { name: 'Update FTP and weight' }).click();
+	await thresholds.getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(thresholds.getByRole('status')).toContainText('FTP 265 W saved from');
 	await expect(thresholds.getByRole('status')).toContainText('Weight 70.4 kg saved from');
-	await thresholds.getByRole('button', { name: 'Update FTP and weight' }).click();
+	await thresholds.getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(thresholds.getByRole('status')).toContainText(
 		'FTP 265 W is already in your thresholds. Weight 70.4 kg is already in your thresholds.'
 	);

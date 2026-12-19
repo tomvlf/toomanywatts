@@ -224,6 +224,13 @@ could leave the device.
 depends on knowing what stays local: TMW's promise is that training, GPS and chat stay on the device unless
 the user chooses an upload or an explicit AI request.
 
+**Minimal text.** The interface explains itself through layout, labels and numbers, as the home
+page does. No intro paragraphs, "how it works" sections, hints under fields or explanatory
+footnotes. Labels are one to three words; status reads like `Loading…`, `Offline`, `Saved`,
+`--`. Keep only text a constraint requires, as short as possible: "Not medical advice", the
+disclosure before data leaves the device, typed-confirmation prompts, map attribution, and errors
+(cause plus next step, shown only on failure). Methodology belongs in docs, not on screens.
+
 **Do**
 
 - Write "Workout complete · 1:02:14 · 48 TSS · IF 0.81" rather than "Crushed it! +50 XP".

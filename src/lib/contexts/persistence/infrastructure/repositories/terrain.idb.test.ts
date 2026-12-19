@@ -27,7 +27,9 @@ const climb = (id: string, trackId: string): StoredClimb => ({
 
 it('replaces only the named track climbs through the per-track index', async () => {
 	const climbs = climbRepository();
-	expect(await climbs.replaceForTrack('track-1', [climb('a', 'track-1'), climb('b', 'track-1')])).toEqual({
+	expect(
+		await climbs.replaceForTrack('track-1', [climb('a', 'track-1'), climb('b', 'track-1')])
+	).toEqual({
 		ok: true,
 		value: undefined
 	});
@@ -110,7 +112,10 @@ it('upserts segment rows with their history in one write each', async () => {
 	expect(
 		await segments.save({
 			id: 'seg-1',
-			points: [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }],
+			points: [
+				{ lat: 0, lng: 0 },
+				{ lat: 0.001, lng: 0 }
+			],
 			lengthM: 111,
 			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
 		})
@@ -118,7 +123,10 @@ it('upserts segment rows with their history in one write each', async () => {
 	expect(
 		await segments.save({
 			id: 'seg-1',
-			points: [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }],
+			points: [
+				{ lat: 0, lng: 0 },
+				{ lat: 0.001, lng: 0 }
+			],
 			lengthM: 111,
 			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
 		})

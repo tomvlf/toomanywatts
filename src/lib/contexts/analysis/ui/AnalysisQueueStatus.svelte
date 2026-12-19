@@ -66,39 +66,34 @@
 </script>
 
 <section class="analysis" aria-labelledby="analysis-heading">
-	<h2 id="analysis-heading">Activity analysis</h2>
-	<p>
-		Every saved or imported activity is analyzed once on this device, one at a time, and paused
-		while you ride. Pages then read the stored results.
-	</p>
+	<h2 id="analysis-heading">Analysis</h2>
 	{#if ftpNotice}<p role="status">{ftpNotice}</p>{/if}
 	{#if loadError}
 		<p role="alert">{loadError}</p>
 	{:else if current === null}
-		<p role="status">Reading the analysis status...</p>
+		<p role="status">Loading…</p>
 	{:else}
 		<p role="status" aria-live="polite">
 			{#if remaining}
-				Analyzing in the background: {remaining}
-				{remaining === 1 ? 'activity' : 'activities'} left.
+				{remaining} left
 			{:else if current.failed.length}
-				Analysis finished, except for the activities below.
+				Done, with failures
 			{:else}
-				All stored activities are analyzed.
+				Done
 			{/if}
 		</p>
 		{#if current.failed.length}
-			<h3>Couldn’t analyze {current.failed.length}</h3>
+			<h3>Failed: {current.failed.length}</h3>
 			<ul>
 				{#each current.failed as failure (`${failure.kind}:${failure.targetId}`)}
 					<li>
 						{failure.kind === 'terrain' ? 'GPS track' : 'Activity'}
-						<code>{failure.targetId}</code>: {failure.lastError ?? 'No reason recorded.'}
+						<code>{failure.targetId}</code>: {failure.lastError ?? '--'}
 					</li>
 				{/each}
 			</ul>
 			<button type="button" disabled={retrying} onclick={tryAgain}>
-				{retrying ? 'Restarting...' : 'Try again'}
+				{retrying ? 'Restarting…' : 'Retry'}
 			</button>
 			{#if retryError}<p role="alert">{retryError}</p>{/if}
 		{/if}

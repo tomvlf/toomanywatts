@@ -118,20 +118,16 @@
 </script>
 
 <section aria-labelledby="import-heading">
-	<h2 id="import-heading">Import activities</h2>
-	<p>
-		Choose a Strava bulk export (a ZIP with an activities.csv manifest) or one FIT or GPX activity
-		file. The import runs on this device; nothing is uploaded.
-	</p>
+	<h2 id="import-heading">Import</h2>
 	<label>
-		Strava export or activity file
+		Strava ZIP, FIT or GPX
 		<input type="file" accept=".zip,.fit,.fit.gz,.gpx" disabled={busy} onchange={pick} />
 	</label>
 	{#if busy}
 		<div class="import-progress">
 			<!-- Announces each step once; the counts below change too often to read aloud. -->
 			<p id="import-step" aria-live="polite">
-				{view?.label ?? (steps === 2 ? 'Unpacking the archive...' : 'Reading the file...')}
+				{view?.label ?? (steps === 2 ? 'Unpacking…' : 'Reading…')}
 			</p>
 			{#if progress && view}
 				<progress
@@ -145,7 +141,7 @@
 					{#if view.rate}
 						<span>{view.rate}</span>
 					{:else if progress.done < progress.total}
-						<span>Measuring speed...</span>
+						<span>…</span>
 					{/if}
 					{#if view.remaining}<span>{view.remaining}</span>{/if}
 				</p>
@@ -154,19 +150,19 @@
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if summary}
-		<h3>Import summary</h3>
-		<p>{summaryLine}{summary.failed ? ': see the reasons below' : ''}</p>
+		<h3>Summary</h3>
+		<p>{summaryLine}</p>
 		{#if summary.reasons.length}
 			<ul>
 				{#each summary.reasons as entry, index (index)}
-					<li>{entry.filename ?? 'An activity'} — {entry.reason}</li>
+					<li>{entry.filename ?? '--'} — {entry.reason}</li>
 				{/each}
 			</ul>
 		{/if}
 		{#if summary.imported}
-			<a href={resolve('/activities')}>View imported activities</a>
+			<a href={resolve('/activities')}>View</a>
 		{:else}
-			<p>No new activities were stored.</p>
+			<p>Nothing new.</p>
 		{/if}
 	{/if}
 </section>

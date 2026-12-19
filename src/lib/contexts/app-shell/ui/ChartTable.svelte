@@ -42,7 +42,7 @@
 </script>
 
 <details bind:open>
-	<summary>Show the data as a table ({count} {count === 1 ? 'row' : 'rows'})</summary>
+	<summary>Table ({count})</summary>
 	{#if open}
 		<div class="table-wrap">
 			<table>

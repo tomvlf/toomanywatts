@@ -55,49 +55,37 @@
 </script>
 
 <div class="recalculate">
-	<p>
-		Useful after importing older rides or changing many thresholds. Your recorded activities and
-		tracks are not changed. It runs one activity at a time and pauses while you ride.
-	</p>
 	<form onsubmit={submit}>
 		<fieldset disabled={busy}>
-			<legend>What to recalculate</legend>
+			<legend>Recalculate</legend>
 			<label>
 				<input type="checkbox" bind:checked={ftp} />
 				<span>
 					<strong>FTP estimates</strong>
-					Estimate FTP again from every analyzed ride. FTP values you typed stay. Runs first, so the load
-					below uses it.
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={performance} />
 				<span>
 					<strong>Load and power</strong>
-					Load, zone minutes, power and pace curves and best efforts, using the thresholds in effect on
-					each activity’s date.
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={terrain} />
 				<span>
 					<strong>Climbs and segments</strong>
-					Climbs of every GPS track, and the segments rebuilt from scratch in ride order. Segment history
-					is incomplete until every track is done.
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={heatmap} />
 				<span>
 					<strong>Heatmap</strong>
-					Drop the stored heatmap; it is rebuilt the next time you open it.
 				</span>
 			</label>
 		</fieldset>
 		<button type="submit" disabled={busy || !chosen}>
-			{busy ? 'Starting...' : 'Recalculate'}
+			{busy ? 'Starting…' : 'Recalculate'}
 		</button>
-		{#if !chosen}<p class="hint">Choose at least one.</p>{/if}
 	</form>
 	{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p role="status" aria-live="polite">{successMessage}</p>{/if}
@@ -133,9 +121,6 @@
 	button {
 		min-height: 48px;
 		padding: 0.65rem 1rem;
-	}
-	.hint {
-		font-size: 0.95rem;
 	}
 	:focus-visible {
 		outline: 3px solid var(--action);

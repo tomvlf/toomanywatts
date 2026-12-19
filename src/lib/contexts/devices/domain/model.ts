@@ -19,8 +19,7 @@ export type Protocol =
 
 /** Protocols the app no longer offers, with the next step for a device saved under one. */
 const RETIRED_PROTOCOLS: Readonly<Record<string, string>> = {
-	wcps:
-		'Wahoo KICKR (WCPS) is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": KICKR trainers from 2018 on speak FTMS after a firmware update.'
+	wcps: 'Wahoo KICKR (WCPS) is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": KICKR trainers from 2018 on speak FTMS after a firmware update.'
 };
 
 /** The plain next step for a saved device whose protocol was retired; null for a current one. */

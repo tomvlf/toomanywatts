@@ -301,21 +301,15 @@
 		onkeydown={keydown}
 	></canvas>
 	<p class="readout" aria-live="polite">
-		{text ||
-			'Point at the chart, or focus it and use the arrow keys (Shift for bigger steps). Drag, or press Enter at two points, to summarize a span.'}
+		{text || '\u00a0'}
 	</p>
 	{#if anchor !== null && !dragging}
 		<p class="note" aria-live="polite">
-			Span starts at {formatClock(line.x[anchor])}. Move and press Enter to end it.
+			From {formatClock(line.x[anchor])}…
 		</p>
 	{/if}
 	{#if selection}
-		<button type="button" class="clear" onclick={clear}>Clear selection</button>
-	{/if}
-	{#if line.bucketSeconds > 1}
-		<p class="note">
-			Each point averages {line.bucketSeconds} seconds; gaps are pauses or missing sensor data.
-		</p>
+		<button type="button" class="clear" onclick={clear}>Clear</button>
 	{/if}
 </section>
 

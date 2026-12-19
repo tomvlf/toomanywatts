@@ -41,8 +41,7 @@
 			return;
 		}
 		saved = rating = value;
-		successMessage =
-			value === null ? 'Rating cleared.' : 'Rating saved. Coach rechecked your plan.';
+		successMessage = value === null ? 'Cleared.' : 'Saved.';
 	}
 
 	function submit(event: SubmitEvent) {
@@ -53,14 +52,10 @@
 
 <section class="effort" aria-labelledby="effort-heading">
 	<h2 id="effort-heading">How hard was this session?</h2>
-	<p>
-		Rate the whole session about 30 minutes after you finish, from 0 (rest) to 10 (maximal). Coach
-		uses your ratings from the last three days to spot accumulated fatigue.
-	</p>
-	<p class="current">Saved rating: <strong>{saved ?? '--'}</strong></p>
+	<p class="current">Saved: <strong>{saved ?? '--'}</strong></p>
 	<form onsubmit={submit}>
 		<fieldset>
-			<legend>Session effort, 0 to 10</legend>
+			<legend>Effort, 0–10</legend>
 			<div class="scale">
 				{#each scale as value (value)}
 					<label class="point">
@@ -76,18 +71,16 @@
 				{/each}
 			</div>
 			<p class="anchor" aria-live="polite">
-				{rating === null
-					? 'Choose a number.'
-					: `${rating}: ${anchors[rating] ?? 'Between the labelled points'}`}
+				{rating === null ? '' : `${rating}${anchors[rating] ? `: ${anchors[rating]}` : ''}`}
 			</p>
 		</fieldset>
 		<div class="actions">
 			<button type="submit" disabled={saving || rating === null || rating === saved}>
-				{saving ? 'Saving...' : 'Save rating'}
+				{saving ? 'Saving…' : 'Save'}
 			</button>
 			{#if saved !== null}
 				<button type="button" class="secondary" disabled={saving} onclick={() => run(null)}>
-					Clear rating
+					Clear
 				</button>
 			{/if}
 		</div>

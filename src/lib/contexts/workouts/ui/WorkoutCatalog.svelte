@@ -56,10 +56,6 @@
 
 <section aria-labelledby="catalog-heading">
 	<h2 id="catalog-heading">Calibrated workouts</h2>
-	<p class="intro">
-		Training stress is calculated at your threshold, so the same workout scores the same for
-		everyone. The coach picks from this list.
-	</p>
 	<form class="filters" onsubmit={(event) => event.preventDefault()}>
 		<label>
 			Sport
@@ -93,12 +89,10 @@
 	{#if result === null}
 		<p role="status">Loading workouts...</p>
 	{:else if !result.ok}
-		<p role="alert">Couldn't load the workout list. {result.error}</p>
+		<p role="alert">{result.error}</p>
 	{:else}
 		{#if !result.value.library.available}
-			<p role="status" class="offline">
-				Calibrated workouts aren't on this device yet. Connect to the internet once to load them.
-			</p>
+			<p role="status" class="offline">Offline · not downloaded yet</p>
 		{/if}
 		<p class="count" aria-live="polite">
 			{library.length}
@@ -127,11 +121,11 @@
 					</a>
 				</li>
 			{:else}
-				<li class="empty">No workouts match. Try a longer duration or any difficulty.</li>
+				<li class="empty">No matches.</li>
 			{/each}
 		</ul>
 		{#if library.length > shown}
-			<button type="button" onclick={() => (shown += PAGE)}>Show more workouts</button>
+			<button type="button" onclick={() => (shown += PAGE)}>Show more</button>
 		{/if}
 	{/if}
 </section>
@@ -140,7 +134,6 @@
 	section {
 		margin-top: 2.5rem;
 	}
-	.intro,
 	.count,
 	small {
 		color: var(--color-muted);

@@ -44,7 +44,7 @@
 
 <h2>Segments</h2>
 {#if segments.length === 0}
-	<p>No recurring segments yet. Ride the same road twice to see it recognized.</p>
+	<p>No segments yet.</p>
 {:else}
 	<ul class="segments">
 		{#each segments as segment (segment.id)}

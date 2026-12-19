@@ -121,7 +121,7 @@
 	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{refusal}</p>{/if}
 	{#if older && !page.url.pathname.startsWith('/player')}
 		<p role="status">
-			The app was updated in another tab. Reload to finish the update.
+			Updated in another tab
 			<button onclick={() => location.reload()}>Reload</button>
 		</p>
 	{/if}

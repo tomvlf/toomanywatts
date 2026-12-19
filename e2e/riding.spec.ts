@@ -34,7 +34,7 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await page.getByLabel('Control').selectOption('erg');
 	await page.getByLabel('Target').fill('200');
 	await page.getByRole('button', { name: 'Apply target' }).click();
@@ -49,7 +49,6 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await page.getByLabel('Target').fill('');
 	await expect(page.getByRole('button', { name: 'Apply target' })).toBeDisabled();
 	await expect(page.getByRole('button', { name: '+5 W' })).toBeDisabled();
-	await expect(page.getByText('Apply a first value, then step it here.')).toBeVisible();
 	// Discarding unsaved data takes a second, deliberate tap.
 	await page.getByRole('button', { name: 'Discard session' }).click();
 	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
@@ -59,7 +58,7 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await page.getByRole('button', { name: 'Yes, discard' }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
 	await page.getByLabel('Sport').selectOption('run');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByLabel('Control').locator('option')).toHaveText([
 		'Select control',
 		'Speed (km/h)',
@@ -71,19 +70,19 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(
 		page.getByRole('heading', { level: 1, name: /^Run, .* \(simulated\)$/ })
 	).toBeVisible();
-	await expect(page.getByText('Saved on this device only.')).toBeVisible();
+	await expect(page.getByText('On this device only')).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 });
 
 test('saves a ride after the rider empties a threshold field', async ({ page }) => {
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	// An emptied number field is blank, not a threshold of nothing.
 	const hr = page.getByLabel('Threshold heart rate (bpm)');
 	await hr.fill('150');
 	await hr.fill('');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
@@ -122,7 +121,7 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 	await page.goto('/library');
 	await nav.getByRole('link', { name: 'Train', exact: true }).click();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
 	await expect(ride).toBeVisible();
 
@@ -131,7 +130,7 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 	await ride.getByRole('button', { name: 'App', exact: true }).click();
 	// A tap on the navigation mid-ride asks first; keeping the ride stays on the cockpit.
 	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
-	await expect(ride.getByText(/Leaving the cockpit discards this recording/)).toBeVisible();
+	await expect(ride.getByText(/Leave and discard this unsaved ride/)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
 	await page.getByRole('button', { name: 'Keep recording' }).click();
 	await expect(page).toHaveURL(/\/player$/);
@@ -140,7 +139,7 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 
 	// The back button is held the same way.
 	await page.goBack();
-	await expect(ride.getByText(/Leaving the cockpit discards this recording/)).toBeVisible();
+	await expect(ride.getByText(/Leave and discard this unsaved ride/)).toBeVisible();
 	await page.getByRole('button', { name: 'Keep recording' }).click();
 	await expect(ride).toBeVisible();
 
@@ -158,7 +157,7 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 test('asks the browser to confirm closing the tab during an unsaved ride', async ({ page }) => {
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	const dialog = page.waitForEvent('dialog');
 	await page.close({ runBeforeUnload: true });
@@ -170,12 +169,12 @@ test('asks the browser to confirm closing the tab during an unsaved ride', async
 test('opens the saved activity after a save without asking to leave', async ({ page }) => {
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page).toHaveURL(/\/activity\//);
-	await expect(page.getByText('Saved on this device only.')).toBeVisible();
+	await expect(page.getByText('On this device only')).toBeVisible();
 });
 
 test('keeps the screen on only for a rider who opted in, and lets go after the ride', async ({
@@ -204,16 +203,16 @@ test('keeps the screen on only for a rider who opted in, and lets go after the r
 	const wakeLog = () => page.evaluate(() => (window as unknown as { wakeLog: string[] }).wakeLog);
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	const keepOn = page.getByRole('checkbox', { name: /Keep the screen on/ });
+	const keepOn = page.getByRole('checkbox', { name: /Keep screen on/ });
 	await expect(keepOn).not.toBeChecked();
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	expect(await wakeLog()).toEqual([]);
 	await page.getByRole('button', { name: 'Discard session' }).click();
 	await page.getByRole('button', { name: 'Yes, discard' }).click();
 
 	await keepOn.check();
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	await expect.poll(wakeLog).toEqual(['request screen']);
 	await page.getByRole('button', { name: 'Discard session' }).click();
@@ -222,13 +221,13 @@ test('keeps the screen on only for a rider who opted in, and lets go after the r
 
 	// The choice is remembered for the next visit on this device.
 	await page.reload();
-	await expect(page.getByRole('checkbox', { name: /Keep the screen on/ })).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: /Keep screen on/ })).toBeChecked();
 });
 
 test('recovers a ride whose tab was closed before it was saved', async ({ context, page }) => {
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
 	await expect(page.getByText(/^0:0[3-9]$/)).toBeVisible();
 	// The system hides the page before killing it; the cockpit writes its recovery copy then.
@@ -243,7 +242,7 @@ test('recovers a ride whose tab was closed before it was saved', async ({ contex
 	await expect(prompt).toContainText('simulated');
 	await prompt.getByRole('button', { name: 'Save this ride' }).click();
 	await expect(next).toHaveURL(/\/activity\//);
-	await expect(next.getByText('Saved on this device only.')).toBeVisible();
+	await expect(next.getByText('On this device only')).toBeVisible();
 
 	// A saved ride is no longer offered.
 	await next.goto('/player');
@@ -254,7 +253,7 @@ test('recovers a ride whose tab was closed before it was saved', async ({ contex
 test('discards an unsaved ride only after a second tap', async ({ context, page }) => {
 	await page.goto('/player');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByText(/^0:0[2-9]$/)).toBeVisible();
 	await hidePage(page);
 	// While the first tab still records, another tab never offers its ride.
@@ -279,12 +278,12 @@ test('discards an unsaved ride only after a second tap', async ({ context, page 
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
-	await expect(page.getByText(/Cadence ladder: the cockpit runs each step/)).toBeVisible();
+	await expect(page.getByText('Cadence ladder', { exact: true })).toBeVisible();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	await page.getByLabel('FTP (W)').fill('200');
 	// The beep choice is remembered on this device for the next ride.
-	const beep = page.getByLabel('Beep 3 seconds before each step change');
+	const beep = page.getByLabel('Beep before step change');
 	await expect(beep).not.toBeChecked();
 	await beep.check();
 	await page.reload();
@@ -293,9 +292,9 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await expect(beep).toBeChecked();
 	await beep.uncheck();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	await page.getByLabel('FTP (W)').fill('200');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 
 	const workout = page.getByRole('region', { name: 'Workout' });
 	await expect(workout.getByText('Step 1 of 6 · Main set')).toBeVisible();
@@ -365,9 +364,9 @@ test('keeps percent targets and leaves ERG off without an FTP', async ({ page })
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	await page.getByLabel('FTP (W)').fill('');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	const workout = page.getByRole('region', { name: 'Workout' });
 	await expect(workout.getByText('50% FTP', { exact: true })).toBeVisible();
 	await expect(workout.getByRole('button', { name: 'ERG off' })).toBeVisible();

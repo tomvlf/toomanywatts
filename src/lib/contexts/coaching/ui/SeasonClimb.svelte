@@ -11,7 +11,7 @@
 		weeks,
 		current = null,
 		goalLabel,
-		tableLabel = 'Every week of the climb as a table',
+		tableLabel = 'Table',
 		marker = 'You',
 		table = true
 	}: {
@@ -201,9 +201,7 @@
 		<span class="key" aria-hidden="true">
 			{#each [2, 3, 4, 5, 6] as grade (grade)}<i class="g{grade}"></i>{/each}
 		</span>
-		Colour is how much a week rises over the last full-load week, as on climb profiles: green up to 2.5%,
-		olive up to 5%, orange and red above the planner’s usual ramp. Hatched stretches are easier weeks
-		and the taper.
+		Ramp · hatched = easier
 	</figcaption>
 </figure>
 {#if table}

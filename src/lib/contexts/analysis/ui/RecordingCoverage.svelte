@@ -34,10 +34,7 @@
 		}
 		confirmed = false;
 		declared = result.value;
-		successMessage =
-			value === null
-				? 'Statement withdrawn. Coach no longer treats your history as complete.'
-				: 'Statement saved. Coach rechecked your plan.';
+		successMessage = value === null ? 'Withdrawn.' : 'Saved.';
 	}
 
 	function submit(event: SubmitEvent) {
@@ -48,33 +45,29 @@
 
 <section class="coverage" aria-labelledby="coverage-heading">
 	<h2 id="coverage-heading">Complete recording history</h2>
-	<p>
-		Some load checks, like weekly spikes and monotony, only work if Coach sees every session. Tell
-		Coach the date from which you’ve recorded all your training in this app.
-	</p>
 	<p class="current" role="status">
 		{#if declared}
-			You record all your training here since <strong>{isoDate(declared.since)}</strong>.
+			Since <strong>{isoDate(declared.since)}</strong>
 		{:else}
-			No statement yet. Coach treats your history as incomplete.
+			--
 		{/if}
 	</p>
 	<form onsubmit={submit}>
 		<label class="field">
-			<span>Recording everything since</span>
+			<span>Since</span>
 			<input type="date" max={today} required bind:value={since} />
 		</label>
 		<label class="confirmation">
 			<input type="checkbox" bind:checked={confirmed} />
-			<span>Since this date, every training session I’ve done is recorded in this app.</span>
+			<span>Every session since then is recorded here</span>
 		</label>
 		<div class="actions">
 			<button type="submit" disabled={saving || !confirmed || !since}>
-				{saving ? 'Saving...' : 'Save statement'}
+				{saving ? 'Saving…' : 'Save'}
 			</button>
 			{#if declared}
 				<button type="button" class="secondary" disabled={saving} onclick={() => run(null)}>
-					Withdraw statement
+					Withdraw
 				</button>
 			{/if}
 		</div>

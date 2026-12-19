@@ -43,11 +43,9 @@
 	{#if snapshot.limited}<p class="note" role="status">
 			{lowest ? 'Lowest gear: there is no easier one.' : 'Highest gear: there is no harder one.'}
 		</p>{/if}
-	{#if snapshot.bailout.active}<p class="note" role="status">
-			You stopped pedalling, so the trainer eases off. Pedal at 60 rpm or more to return to ERG.
-		</p>{/if}
+	{#if snapshot.bailout.active}<p class="note" role="status">Pedal ≥ 60 rpm to resume ERG</p>{/if}
 	{#if snapshot.trainer.error}<p class="note" role="alert">
-			The trainer refused the shifting target: {snapshot.trainer.error}
+			Shifting refused: {snapshot.trainer.error}
 		</p>{/if}
 </section>
 

@@ -101,9 +101,10 @@ export function segmentRepository(): SegmentRepository {
 export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
 	return {
 		list: () =>
-			withTrainingDB((db) => db.getAll('analysis.namedAttempts') as Promise<StoredNamedClimbAttempt[]>),
-		get: (id) =>
-			withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
+			withTrainingDB(
+				(db) => db.getAll('analysis.namedAttempts') as Promise<StoredNamedClimbAttempt[]>
+			),
+		get: (id) => withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
 		async replaceForTrack(trackId, attempts) {
 			try {
 				await withStorageWrite(() =>
@@ -143,7 +144,9 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 		},
 		async remove(id) {
 			try {
-				await withStorageWrite(() => withTrainingDB((db) => db.delete('analysis.athleteClimbs', id)));
+				await withStorageWrite(() =>
+					withTrainingDB((db) => db.delete('analysis.athleteClimbs', id))
+				);
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Removing the climb name', error);

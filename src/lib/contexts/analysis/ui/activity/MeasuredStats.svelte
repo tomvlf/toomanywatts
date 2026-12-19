@@ -46,13 +46,6 @@
 			</div>
 		{/each}
 	</dl>
-	{#if watts}
-		<p class="note">
-			Normalized power weights hard surges more than steady riding; it needs at least 30 seconds of
-			continuous power and shows -- otherwise. Intensity factor divides it by the FTP the analysis
-			used.
-		</p>
-	{/if}
 </section>
 
 <style>
@@ -71,11 +64,5 @@
 		font-size: 1.125rem;
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
-	}
-	.note {
-		margin-top: 0.75rem;
-		max-width: 62ch;
-		font-size: 0.875rem;
-		color: var(--color-muted);
 	}
 </style>

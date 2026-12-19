@@ -93,28 +93,22 @@
 
 <div class="intervals">
 	<p id="intervals-disclosure">
-		Intervals.icu is a separate online training service. Connecting it lets you upload rides you
-		choose and import your past rides and runs. Your API key stays in this browser, is sent only to <strong>
-			intervals.icu
-		</strong> and is never put in a backup. Nothing is sent during a ride or in the background: each upload
-		and import is one you start. What you upload is then handled under Intervals.icu's own privacy policy.
+		Key stays in this browser, sent only to <strong>intervals.icu</strong>, never backed up.
 	</p>
 	{#if !loaded}
-		<p>Reading the Intervals.icu link...</p>
+		<p>Loading…</p>
 	{:else if connection}
 		<dl>
 			<dt>Athlete</dt>
 			<dd>{connection.athleteName ?? '--'} ({connection.athleteId})</dd>
 			<dt>Key</dt>
-			<dd>ending in {connection.keyHint}</dd>
+			<dd>…{connection.keyHint}</dd>
 			<dt>Connected</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
 		</dl>
-		<p>Upload a ride from its activity page.</p>
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
-		<p>Planned workouts from your Intervals.icu calendar can be fetched on the Calendar page.</p>
 	{:else}
 		<form onsubmit={submit}>
 			<label for="intervals-key">API key</label>
@@ -124,16 +118,13 @@
 				autocomplete="off"
 				spellcheck="false"
 				bind:value={key}
-				aria-describedby="intervals-disclosure intervals-key-help"
+				aria-describedby="intervals-disclosure"
 				disabled={busy}
 			/>
-			<p id="intervals-key-help" class="help">
-				Find it at intervals.icu under Settings, Developer Settings.
-			</p>
 			<button type="submit" disabled={busy || !online || !key.trim()}>
-				{busy ? 'Checking the key...' : 'Test and connect'}
+				{busy ? 'Checking…' : 'Connect'}
 			</button>
-			{#if !online}<p>Connecting needs a connection.</p>{/if}
+			{#if !online}<p>Offline</p>{/if}
 		</form>
 	{/if}
 	<p role="status">{status}</p>
@@ -156,10 +147,6 @@
 	button {
 		min-height: 44px;
 		justify-self: start;
-	}
-	.help {
-		margin: 0;
-		color: var(--color-muted);
 	}
 	dl {
 		display: grid;

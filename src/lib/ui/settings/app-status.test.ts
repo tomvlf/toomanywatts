@@ -19,8 +19,8 @@ it('reports an installed, offline-ready app with no update waiting', async () =>
 
 it('points a browser tab to the shell’s Install app button', async () => {
 	const [install] = await readAppStatus({ installed: false, serviceWorker: worker({}, null) });
-	expect(install.value).toBe('No, running in a browser tab');
-	expect(install.detail).toMatch(/Install app appears at the top/);
+	expect(install.value).toBe('No');
+	expect(install.detail).toMatch(/Install app at the top/);
 });
 
 it('says offline is not ready before the service worker controls the page', async () => {
@@ -29,17 +29,11 @@ it('says offline is not ready before the service worker controls the page', asyn
 	expect(offline.detail).toMatch(/Reload once while online/);
 });
 
-it('names what works offline and what waits for a connection', async () => {
-	const [, offline] = await readAppStatus({ installed: true, serviceWorker: worker({}, null) });
-	expect(offline.detail).toMatch(/Training, history and analysis work/);
-	expect(offline.detail).toMatch(/Uploads, AI chat and new map tiles wait/);
-});
-
 it('points a waiting update to the shell button, which never applies it mid-ride', async () => {
 	const [, , update] = await readAppStatus({ installed: true, serviceWorker: worker({}, {}) });
 	expect(update.value).toBe('Ready to apply');
 	expect(update.detail).toMatch(/Apply update at the top/);
-	expect(update.detail).toMatch(/never applied during a ride/);
+	expect(update.detail).toMatch(/never during a ride/);
 });
 
 it('shows -- when the browser fails to report the registration, never "up to date"', async () => {
@@ -52,7 +46,7 @@ it('shows -- when the browser fails to report the registration, never "up to dat
 
 it('drops the update row and says pages need a connection without service workers', async () => {
 	expect(await values({ installed: false })).toEqual([
-		['install', 'No, running in a browser tab'],
-		['offline', 'Not available in this browser']
+		['install', 'No'],
+		['offline', 'Not available']
 	]);
 });

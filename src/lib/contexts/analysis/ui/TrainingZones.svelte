@@ -94,12 +94,9 @@
 			<ZoneRibbon {set} pace={kind === 'pace'} />
 		</div>
 	{:else if !available}
-		<p>
-			There is no {kind} zone table for {sport.label} yet, so no {kind} zones are shown rather than borrowing
-			another sport’s.
-		</p>
+		<p>No {kind} zones for {sport.label}.</p>
 	{:else}
-		<p>No {sport.label} {threshold} yet. Add one below to see {kind} zones.</p>
+		<p>No {threshold}.</p>
 	{/if}
 {/snippet}
 
@@ -108,9 +105,9 @@
 	{#if !descriptor}
 		<p role="alert">Unknown sport.</p>
 	{:else if !result}
-		<p role="status">Reading {descriptor.label} thresholds...</p>
+		<p role="status">Loading…</p>
 	{:else if !result.ok}
-		<p role="alert">Couldn’t read the {descriptor.label} zones. {result.error}</p>
+		<p role="alert">{result.error}</p>
 	{:else}
 		<div class="tables">
 			{#if descriptor.unit === 'watts'}

@@ -46,9 +46,9 @@ it('does not emit for invalid or failed saves and omits plan fields for unplanne
 	const emitted = vi.fn();
 	bus.on('SessionSaved', emitted);
 
-	expect(
-		await SaveSession(repository, bus)({ ...session, plannedSessionId: undefined })
-	).toEqual(err('A planned ride must include both planId and plannedSessionId.'));
+	expect(await SaveSession(repository, bus)({ ...session, plannedSessionId: undefined })).toEqual(
+		err('A planned ride must include both planId and plannedSessionId.')
+	);
 	expect(emitted).not.toHaveBeenCalled();
 
 	const failure = SaveSession({ save: async () => err('storage unavailable') }, bus);
@@ -58,7 +58,10 @@ it('does not emit for invalid or failed saves and omits plan fields for unplanne
 	expect(emitted).not.toHaveBeenCalled();
 
 	expect(
-		await SaveSession(repository, bus)({
+		await SaveSession(
+			repository,
+			bus
+		)({
 			id: 'ride-2',
 			recordingId: 'recording-2',
 			mode: 'indoor'
@@ -133,7 +136,10 @@ it('rejects malformed workout records', async () => {
 it('rejects an unknown mode and reports a repository that throws', async () => {
 	const bus = new EventBus();
 	expect(
-		await SaveSession(new MemoryRideSessionRepository(), bus)({
+		await SaveSession(
+			new MemoryRideSessionRepository(),
+			bus
+		)({
 			...indoor,
 			mode: 'water' as 'indoor'
 		})

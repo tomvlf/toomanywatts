@@ -8,7 +8,11 @@ import type { PersistRequestLog, StorageQuotaPort } from '../../domain/ports';
  * last request's outcome. A manual request is remembered like the one made at launch; denial
  * is a valid false status, distinct from failing to read either browser API.
  */
-export function GetStorageQuota(storage: StorageQuotaPort, log: PersistRequestLog, clock: ClockPort) {
+export function GetStorageQuota(
+	storage: StorageQuotaPort,
+	log: PersistRequestLog,
+	clock: ClockPort
+) {
 	return async (requestPersistence = false): Promise<Result<StorageQuota>> => {
 		const status = await (requestPersistence ? storage.persist() : storage.persisted());
 		if (!status.ok) return status;

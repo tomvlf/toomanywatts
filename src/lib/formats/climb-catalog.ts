@@ -49,9 +49,9 @@ export const climbCatalogEntriesSchema = z.array(entry).superRefine((entries, co
 export type ClimbCatalogEntry = z.infer<typeof entry>;
 
 /** Validate source entries before a build writes a shipped pack or exposes a name. */
-export function parseClimbCatalogEntries(value: unknown):
-	| { ok: true; value: readonly ClimbCatalogEntry[] }
-	| { ok: false; error: string } {
+export function parseClimbCatalogEntries(
+	value: unknown
+): { ok: true; value: readonly ClimbCatalogEntry[] } | { ok: false; error: string } {
 	const result = climbCatalogEntriesSchema.safeParse(value);
 	return result.success
 		? { ok: true, value: result.data }
@@ -83,7 +83,9 @@ export type ClimbCatalogManifest = Readonly<{
 }>;
 
 /** Geographic box for a track or catalog pack. */
-export function catalogBBox(points: readonly { lat: number; lng: number }[]): ClimbCatalogBBox | null {
+export function catalogBBox(
+	points: readonly { lat: number; lng: number }[]
+): ClimbCatalogBBox | null {
 	if (!points.length) return null;
 	let south = Infinity;
 	let west = Infinity;

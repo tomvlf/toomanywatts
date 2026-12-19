@@ -100,8 +100,7 @@ const best = (rows: readonly StoredNamedClimbAttempt[]) => {
 
 /** Catalog and attempt summary: no catalog entry is invented when the pack is unavailable. */
 export const getNamedClimbs =
-	(deps: NamedClimbDependencies) =>
-	async (): Promise<Result<readonly NamedClimbSummaryDto[]>> => {
+	(deps: NamedClimbDependencies) => async (): Promise<Result<readonly NamedClimbSummaryDto[]>> => {
 		try {
 			const catalog = await deps.catalog.list();
 			if (!catalog.ok) return catalog;

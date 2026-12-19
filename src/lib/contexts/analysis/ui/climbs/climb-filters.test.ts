@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	activeFilterCount,
-	defaultClimbFilters,
-	toClimbFilter
-} from './climb-filters';
+import { activeFilterCount, defaultClimbFilters, toClimbFilter } from './climb-filters';
 
 describe('climb overview filters', () => {
 	it('counts only drawer values that narrow the local list', () => {

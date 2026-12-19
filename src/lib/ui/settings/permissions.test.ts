@@ -22,7 +22,7 @@ it('says Bluetooth and location are unavailable on a browser without either API'
 it('reports Bluetooth as asked on each connect, since the browser has no site-wide grant', async () => {
 	const [row] = await readPermissions({ bluetooth: { getAvailability: async () => true } });
 	expect([row.state, row.value]).toEqual(['ask', 'Asked each time you connect']);
-	expect(row.detail).toMatch(/stay on this device/);
+	expect(row.detail).toBe('');
 });
 
 it('reports a missing or switched-off Bluetooth adapter with the next step', async () => {

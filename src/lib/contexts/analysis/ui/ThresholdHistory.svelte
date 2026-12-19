@@ -134,11 +134,11 @@
 		const result = await record(input.value);
 		busy = false;
 		if (!result.ok) {
-			errorMessage = `Couldn’t save the thresholds. ${result.error}`;
+			errorMessage = result.error;
 			return;
 		}
 		primary = hr = weight = '';
-		successMessage = `Saved ${label} thresholds from ${isoDate(result.value.effectiveFrom)}.`;
+		successMessage = `Saved · ${isoDate(result.value.effectiveFrom)}`;
 		await load(sport);
 	}
 
@@ -150,10 +150,10 @@
 		busy = false;
 		confirming = null;
 		if (!result.ok) {
-			errorMessage = `Couldn’t remove the entry. ${result.error}`;
+			errorMessage = result.error;
 			return;
 		}
-		successMessage = `Removed the ${label} thresholds from ${isoDate(entry.effectiveFrom)}.`;
+		successMessage = `Removed · ${isoDate(entry.effectiveFrom)}`;
 		await load(sport);
 	}
 
@@ -200,10 +200,10 @@
 			: key === 'weight'
 				? (entry.weightKg ?? null)
 				: key === 'hr'
-				? entry.hr
-				: pace
-					? entry.paceSeconds
-					: entry.ftp;
+					? entry.hr
+					: pace
+						? entry.paceSeconds
+						: entry.ftp;
 	const sorted = $derived.by(() => {
 		if (!entries) return [];
 		return [...entries].sort((a, b) => {
@@ -255,184 +255,172 @@
 
 <section class="thresholds" aria-labelledby="thresholds-heading">
 	<h2 id="thresholds-heading">Training thresholds</h2>
-	<p>
-		Load and zone minutes use the thresholds in effect on each activity’s date. A blank value keeps
-		the one from the previous entry. Stored on this device only.
-	</p>
 
 	{#if loadError}
 		<p role="alert">{loadError}</p>
 	{:else if entries === null}
-		<p role="status">Reading thresholds...</p>
+		<p role="status">Loading…</p>
 	{:else if !entries.length}
-		<p role="status">No {label} thresholds yet. {label} activities get no load score.</p>
+		<p role="status">No thresholds.</p>
 	{:else}
 		<ThresholdHistoryChart {entries} {pace} {label} today={Date.parse(`${today}T00:00:00Z`)} />
 	{/if}
 
 	<details class="edit" bind:open={editing}>
 		<summary>
-			{entries?.length
-				? `Show and add ${label} thresholds (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'})`
-				: `Add ${label} thresholds`}
+			{entries?.length ? `History (${entries.length})` : 'Add'}
 		</summary>
 		{#if entries?.length}
 			<table>
-			<caption>
-				{label} thresholds{sortKey === 'from'
-					? descending
-						? ', newest first'
-						: ', oldest first'
-					: ''}
-			</caption>
-			<thead>
-				<tr>
-					<th scope="col" aria-sort={ariaSort('from')}>
-						<button type="button" class="sort" onclick={() => sortBy('from')}>From</button>
-					</th>
-					<th scope="col" aria-sort={ariaSort('primary')}>
-						<button type="button" class="sort" onclick={() => sortBy('primary')}>
-							{pace ? 'Threshold pace' : 'FTP'}
-						</button>
-					</th>
-					{#if usesHr}
-						<th scope="col" aria-sort={ariaSort('hr')}>
-							<button type="button" class="sort" onclick={() => sortBy('hr')}>Threshold HR</button>
-						</th>
-					{/if}
-					<th scope="col" aria-sort={ariaSort('weight')}>
-						<button type="button" class="sort" onclick={() => sortBy('weight')}>Body weight</button>
-					</th>
-					<th scope="col"><span class="visually-hidden">Actions</span></th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each sorted as entry (entry.id)}
-					{@const date = isoDate(entry.effectiveFrom)}
+				<caption>
+					{label} thresholds{sortKey === 'from'
+						? descending
+							? ', newest first'
+							: ', oldest first'
+						: ''}
+				</caption>
+				<thead>
 					<tr>
-						<th scope="row">{date}</th>
-						<td>
-							{showPrimary(entry)}
-							{#if pace ? entry.paceOrigin === 'estimate' && entry.paceSeconds !== null : entry.ftpOrigin === 'estimate' && entry.ftp !== null}
-								<span class="origin">(estimated)</span>
-							{/if}
-						</td>
-						{#if usesHr}<td>{show(entry.hr, 'bpm')}</td>{/if}
-						<td>{show(entry.weightKg ?? null, 'kg')}</td>
-						<td class="row-actions">
-							{#if confirming === entry.id}
-								<button type="button" disabled={busy} onclick={() => confirmRemove(entry)}>
-									Remove {date}
+						<th scope="col" aria-sort={ariaSort('from')}>
+							<button type="button" class="sort" onclick={() => sortBy('from')}>From</button>
+						</th>
+						<th scope="col" aria-sort={ariaSort('primary')}>
+							<button type="button" class="sort" onclick={() => sortBy('primary')}>
+								{pace ? 'Threshold pace' : 'FTP'}
+							</button>
+						</th>
+						{#if usesHr}
+							<th scope="col" aria-sort={ariaSort('hr')}>
+								<button type="button" class="sort" onclick={() => sortBy('hr')}>
+									Threshold HR
 								</button>
-								<button type="button" class="secondary" onclick={() => (confirming = null)}>
-									Keep
-								</button>
-							{:else}
-								<button
-									type="button"
-									class="secondary"
-									disabled={busy}
-									aria-label={`Remove thresholds from ${date}`}
-									onclick={() => (confirming = entry.id)}
-								>
-									Remove
-								</button>
-							{/if}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-		{/if}
-
-	{#if estimatePace && recordPace && pace && entries !== null}
-		{#key sport}
-			<PaceEstimate
-				{sport}
-				{label}
-				estimate={estimatePace}
-				record={recordPace}
-				saved={() => load(sport)}
-			/>
-		{/key}
-	{/if}
-
-	<form bind:this={form} onsubmit={submit}>
-		<h3>Add thresholds</h3>
-		<div class="training-fields">
-			<label>
-				From
-				<input type="date" max={today} required bind:value={from} />
-			</label>
-			<label>
-				{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
-				<input
-					name="primary"
-					bind:value={primary}
-					inputmode={pace ? 'text' : 'numeric'}
-					placeholder={pace ? 'm:ss' : 'Watts'}
-				/>
-			</label>
-			{#if usesHr}
-				<label>
-					Threshold heart rate (bpm)
-					<input bind:value={hr} inputmode="numeric" placeholder="bpm" />
-				</label>
-			{/if}
-			<label>
-				Body weight (kg)
-				<input bind:value={weight} inputmode="decimal" placeholder="kg" />
-			</label>
-		</div>
-		<p class="hint">
-			Saving the same date again replaces that entry. Body weight applies to every sport: the newest
-			weighed entry counts.
-		</p>
-		{#if previewed}
-			<div class="preview" aria-live="polite">
-				{#if !previewed.ok}
-					<p>{previewed.error}</p>
-				{:else}
-					{@const view = previewed.value}
-					{@const before = zoneThreshold(view.before)}
-					{@const after = zoneThreshold(view.after)}
-					<p class="preview-title">If you save:</p>
-					<ul>
-						{#if view.replaces}
-							<li>
-								It replaces your entry of {isoDate(view.replaces.effectiveFrom)}
-								({showPrimary(view.replaces)}{usesHr ? `, ${show(view.replaces.hr, 'bpm')}` : ''}).
-								{#if usesHr && view.replaces.hr !== null && !hr.trim()}
-									<strong>Its threshold HR of {view.replaces.hr} bpm is dropped</strong> unless you enter
-									it again.
-								{/if}
-								{#if view.replaces.weightKg != null && !weight.trim()}
-									<strong>Its body weight of {view.replaces.weightKg} kg is dropped</strong> unless you
-									enter it again.
-								{/if}
-							</li>
+							</th>
 						{/if}
-						<li>
-							{view.nextFrom === null
-								? `It applies from ${from} on.`
-								: `It applies from ${from} until ${isoDate(view.nextFrom)}, when a newer entry takes over.`}
-						</li>
-						<li>
-							{view.rescored
-								? `Load for ${activities(view.rescored)} is recalculated in the background.`
-								: `No saved ${label} activity is dated from ${from} on, so no load changes.`}
-						</li>
-						<li>
-							{before === after
-								? `Today’s ${pace ? 'pace' : 'power'} zones stay on ${showThreshold(after)}.`
-								: `Today’s ${pace ? 'pace' : 'power'} zones move from ${showThreshold(before)} to ${showThreshold(after)}.`}
-						</li>
-					</ul>
-				{/if}
-			</div>
+						<th scope="col" aria-sort={ariaSort('weight')}>
+							<button type="button" class="sort" onclick={() => sortBy('weight')}>
+								Body weight
+							</button>
+						</th>
+						<th scope="col"><span class="visually-hidden">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each sorted as entry (entry.id)}
+						{@const date = isoDate(entry.effectiveFrom)}
+						<tr>
+							<th scope="row">{date}</th>
+							<td>
+								{showPrimary(entry)}
+								{#if pace ? entry.paceOrigin === 'estimate' && entry.paceSeconds !== null : entry.ftpOrigin === 'estimate' && entry.ftp !== null}
+									<span class="origin">(estimated)</span>
+								{/if}
+							</td>
+							{#if usesHr}<td>{show(entry.hr, 'bpm')}</td>{/if}
+							<td>{show(entry.weightKg ?? null, 'kg')}</td>
+							<td class="row-actions">
+								{#if confirming === entry.id}
+									<button type="button" disabled={busy} onclick={() => confirmRemove(entry)}>
+										Remove {date}
+									</button>
+									<button type="button" class="secondary" onclick={() => (confirming = null)}>
+										Keep
+									</button>
+								{:else}
+									<button
+										type="button"
+										class="secondary"
+										disabled={busy}
+										aria-label={`Remove thresholds from ${date}`}
+										onclick={() => (confirming = entry.id)}
+									>
+										Remove
+									</button>
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
 		{/if}
-		<button type="submit" disabled={busy || !from}>{busy ? 'Saving...' : 'Save thresholds'}</button>
-	</form>
+
+		{#if estimatePace && recordPace && pace && entries !== null}
+			{#key sport}
+				<PaceEstimate
+					{sport}
+					{label}
+					estimate={estimatePace}
+					record={recordPace}
+					saved={() => load(sport)}
+				/>
+			{/key}
+		{/if}
+
+		<form bind:this={form} onsubmit={submit}>
+			<h3>Add thresholds</h3>
+			<div class="training-fields">
+				<label>
+					From
+					<input type="date" max={today} required bind:value={from} />
+				</label>
+				<label>
+					{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
+					<input
+						name="primary"
+						bind:value={primary}
+						inputmode={pace ? 'text' : 'numeric'}
+						placeholder={pace ? 'm:ss' : 'Watts'}
+					/>
+				</label>
+				{#if usesHr}
+					<label>
+						Threshold heart rate (bpm)
+						<input bind:value={hr} inputmode="numeric" placeholder="bpm" />
+					</label>
+				{/if}
+				<label>
+					Body weight (kg)
+					<input bind:value={weight} inputmode="decimal" placeholder="kg" />
+				</label>
+			</div>
+			{#if previewed}
+				<div class="preview" aria-live="polite">
+					{#if !previewed.ok}
+						<p>{previewed.error}</p>
+					{:else}
+						{@const view = previewed.value}
+						{@const before = zoneThreshold(view.before)}
+						{@const after = zoneThreshold(view.after)}
+
+						<ul>
+							{#if view.replaces}
+								<li>
+									Replaces {isoDate(view.replaces.effectiveFrom)}
+									({showPrimary(view.replaces)}{usesHr ? `, ${show(view.replaces.hr, 'bpm')}` : ''})
+									{#if usesHr && view.replaces.hr !== null && !hr.trim()}
+										<strong>· drops {view.replaces.hr} bpm</strong>
+									{/if}
+									{#if view.replaces.weightKg != null && !weight.trim()}
+										<strong>· drops {view.replaces.weightKg} kg</strong>
+									{/if}
+								</li>
+							{/if}
+							<li>
+								{view.nextFrom === null ? `${from} →` : `${from} → ${isoDate(view.nextFrom)}`}
+							</li>
+							<li>
+								{view.rescored ? `Recalculates ${activities(view.rescored)}` : 'No load change'}
+							</li>
+							<li>
+								Zones {before === after
+									? showThreshold(after)
+									: `${showThreshold(before)} → ${showThreshold(after)}`}
+							</li>
+						</ul>
+					{/if}
+				</div>
+			{/if}
+			<button type="submit" disabled={busy || !from}>{busy ? 'Saving…' : 'Save'}</button>
+		</form>
 	</details>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
@@ -518,9 +506,6 @@
 	.preview ul {
 		padding-left: 1.25rem;
 	}
-	.preview-title {
-		font-weight: 650;
-	}
 	.row-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -534,9 +519,6 @@
 		background: var(--color-surface);
 		color: var(--action);
 		border-color: var(--action);
-	}
-	.hint {
-		font-size: 0.95rem;
 	}
 	.origin {
 		font-size: 0.95rem;

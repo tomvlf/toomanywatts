@@ -67,7 +67,8 @@
 	{@render target?.()}
 	{#if bar}
 		<div class="bar" aria-hidden="true">
-			{#each [1, 2, 3, 4, 5, 6, 7] as n (n)}<span style:--zone="var(--color-zone-{n})"></span>{/each}
+			{#each [1, 2, 3, 4, 5, 6, 7] as n (n)}<span style:--zone="var(--color-zone-{n})"
+				></span>{/each}
 			{#if zoneAt !== null}<i style:left="{zoneAt * 100}%"></i>{/if}
 		</div>
 	{/if}

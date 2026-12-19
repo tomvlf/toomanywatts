@@ -8,7 +8,7 @@
 	 * the estimate came from, the load method unless given.
 	 */
 	type Reading = Pick<FormDto, 'day' | 'ctl' | 'atl' | 'tsb'> & { method?: string };
-	let { form, source }: { form: Reading | null; source?: string } = $props();
+	let { form }: { form: Reading | null; source?: string } = $props();
 	const value = (number: number | null | undefined) =>
 		number == null ? '--' : String(Math.round(number));
 	const date = (day: string) =>
@@ -35,8 +35,7 @@
 	</div>
 </dl>
 <p class="as-of">
-	{#if form}Estimated from {source ?? form.method} up to {date(form.day)}.{:else}No load history
-		yet.{/if}
+	{#if form}{date(form.day)}{:else}--{/if}
 </p>
 
 <style>

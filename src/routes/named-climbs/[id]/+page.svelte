@@ -57,11 +57,11 @@
 	{:else if !detail.ok}
 		<p role="alert">{detail.error}</p>
 	{:else if !detail.value}
-		<p role="alert">This named climb is not in the local catalog.</p>
+		<p role="alert">Not found</p>
 	{:else}
 		<h1>{detail.value.catalog.name}</h1>
 		{#if detail.value.catalog.own}
-			<p>Named by you. Its path is the ascent you named it from.</p>
+			<p>Named by you</p>
 		{:else if detail.value.catalog.variant}<p>{detail.value.catalog.variant}</p>{/if}
 		<dl>
 			{#if detail.value.catalog.own}
@@ -105,9 +105,7 @@
 				{@const late = detail.value.attempts.filter((attempt) => attempt.joinedM > 0)}
 				{#if late.length}
 					<p role="note">
-						{late.length === 1 ? '1 ascent' : `${late.length} ascents`} joined the climb above the foot
-						({late.map((attempt) => `${Math.round(attempt.joinedM)} m`).join(', ')}). Their times
-						cover only the part ridden and never count as the best time.
+						{late.length === 1 ? '1 partial ascent' : `${late.length} partial ascents`} (not ranked)
 					</p>
 				{/if}
 			{/if}

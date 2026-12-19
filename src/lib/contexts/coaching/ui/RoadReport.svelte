@@ -42,20 +42,9 @@
 <section class="road" aria-labelledby="road-heading">
 	<h2 id="road-heading">{heading}</h2>
 	{#if report.checkedAt === null}
-		<p class="note">
-			The coach runs its guardrails after each linked session, check-in or recording statement, or
-			when you choose Review training load under Missed sessions and replanning.
-		</p>
+		<p class="note">--</p>
 	{:else}
-		<p class="note">
-			Last checked {when}. Guardrails are software limits, not injury predictions or medical advice.
-		</p>
-		{#if count('unavailable') >= 3}
-			<p class="note">
-				Most checks need to know that every session is recorded. Tell the coach from which date that
-				is true under Missed sessions and replanning.
-			</p>
-		{/if}
+		<p class="note">{when} · not medical advice</p>
 		<ul>
 			{#each report.checks as check (check.id)}
 				<li class="road-check {check.state}">

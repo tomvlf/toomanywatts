@@ -30,8 +30,7 @@
 				<path d="M3 3l18 18" />
 				<circle cx="12" cy="19" r="1.4" />
 			</svg>
-			<strong>Offline.</strong> Training, history and analysis keep working on this device. Uploads, AI
-			chat and new map tiles wait for a connection.
+			<strong>Offline</strong>
 		</p>
 	{/if}
 </div>

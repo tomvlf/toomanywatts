@@ -20,20 +20,14 @@ import { heatmapLinesCacheId } from './terrain/heatmap-lines';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
-import type {
-	NamedClimbCatalogBBox,
-	NamedClimbCatalogEntry
-} from './terrain/namedCatalog';
+import type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
 import type { NamedClimbAttempt } from './terrain/namedClimbs';
 import type { TerrainPoint } from './terrain/climbs';
 import type { StoredNamedClimbAttempt } from './terrain/namedRows';
 import type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { StoredNamedClimbAttempt } from './terrain/namedRows';
 export type { AthleteNamedClimb } from './terrain/athleteClimbs';
-export type {
-	NamedClimbCatalogBBox,
-	NamedClimbCatalogEntry
-} from './terrain/namedCatalog';
+export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
 
 /** Read access to the saved activities. Production: the training reader in persistence. */
 export type RecordingRepository = Reader<Recording>;

@@ -98,7 +98,6 @@ function plainKey(event: KeyEvent): boolean {
 	return !(typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag));
 }
 
-
 /** Ride totals the cockpit adds up from live readings; null until a reading was measured. */
 export type RideTotals = Readonly<{
 	seconds: number;
@@ -221,7 +220,10 @@ const BAR_CEILING = 200;
  * 1: the zone picks the segment, the share of the zone's range the place within it. Null
  * without power or FTP, so the bar shows no marker rather than a guessed one.
  */
-export function zoneBarPosition(power: number | null | undefined, ftp: number | null): number | null {
+export function zoneBarPosition(
+	power: number | null | undefined,
+	ftp: number | null
+): number | null {
 	if (power == null || !Number.isFinite(power) || power < 0) return null;
 	const zone = powerZone(power, ftp);
 	if (zone == null) return null;

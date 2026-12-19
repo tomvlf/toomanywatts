@@ -40,10 +40,6 @@
 {#if rides.length}
 	<section class="recover" aria-labelledby="recover-title">
 		<h2 id="recover-title">{rides.length === 1 ? 'An unsaved ride' : 'Unsaved rides'}</h2>
-		<p>
-			The app closed before {rides.length === 1 ? 'this ride was' : 'these rides were'} saved. What was
-			recorded until about a minute before is kept on this device. Workout laps are not kept.
-		</p>
 		<ul>
 			{#each rides as ride (ride.id)}
 				<li>
@@ -53,7 +49,7 @@
 					</p>
 					{#if confirming === ride.id}
 						<div class="actions" role="group" aria-label="Confirm discard">
-							<p>Discard this ride for good? It cannot be recovered afterwards.</p>
+							<p>Discard for good?</p>
 							<button
 								class="danger"
 								disabled={busy}

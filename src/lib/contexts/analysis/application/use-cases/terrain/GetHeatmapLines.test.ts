@@ -16,7 +16,9 @@ const ride = (id: string, points: number, sport = 'ride'): TrackLines => ({
 	sport,
 	fixes: points,
 	segments: [
-		encodePolyline(Array.from({ length: points }, (_, i) => ({ lat: 50.85, lng: 4.35 + i * 0.000114 })))
+		encodePolyline(
+			Array.from({ length: points }, (_, i) => ({ lat: 50.85, lng: 4.35 + i * 0.000114 }))
+		)
 	]
 });
 
@@ -44,7 +46,12 @@ describe('GetHeatmapLines', () => {
 		let tracks = [ride('a', 50), ride('b', 30, 'run')];
 		const cache = memoryHeatmapLineRepository();
 		const { compute, calls } = computeInPlace();
-		const get = GetHeatmapLines({ readTracks: async () => tracks, cache, compute, clock: fixedClock(7) });
+		const get = GetHeatmapLines({
+			readTracks: async () => tracks,
+			cache,
+			compute,
+			clock: fixedClock(7)
+		});
 
 		const first = await get('ride');
 		if (!first.ok) throw Error(first.error);
@@ -52,7 +59,12 @@ describe('GetHeatmapLines', () => {
 		expect(first.value.index.fixes).toBe(50);
 		expect(calls).toEqual([['a']]);
 		expect(cache.rows()).toMatchObject([
-			{ sport: 'ride', version: HEATMAP_LINES_VERSION, builtAt: 7, id: expect.stringMatching(/^lines:v\d+:ride:/) }
+			{
+				sport: 'ride',
+				version: HEATMAP_LINES_VERSION,
+				builtAt: 7,
+				id: expect.stringMatching(/^lines:v\d+:ride:/)
+			}
 		]);
 
 		const second = await get('ride');
@@ -74,7 +86,9 @@ describe('GetHeatmapLines', () => {
 		const cache = memoryHeatmapLineRepository();
 		const { compute, calls } = computeInPlace();
 		const get = (tracks: readonly TrackLines[]) =>
-			GetHeatmapLines({ readTracks: async () => tracks, cache, compute, clock: fixedClock(1) })('ride');
+			GetHeatmapLines({ readTracks: async () => tracks, cache, compute, clock: fixedClock(1) })(
+				'ride'
+			);
 		await get([ride('a', 20)]);
 		// The same IDs and fix counts, with a line nothing could decode: served from the cache.
 		const again = await get([{ ...ride('a', 20), segments: ['!!!'] }]);

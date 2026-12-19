@@ -72,7 +72,9 @@ describe('zwoToSwf', () => {
 
 	it('preserves explicit cadence on work and rest interval steps', () => {
 		const result = zwoToSwf(
-			zwo('<IntervalsT Repeat="2" OnDuration="60" OffDuration="30" OnPower="1.0" OffPower="0.55" Cadence="105" CadenceResting="80"/>')
+			zwo(
+				'<IntervalsT Repeat="2" OnDuration="60" OffDuration="30" OnPower="1.0" OffPower="0.55" Cadence="105" CadenceResting="80"/>'
+			)
 		);
 		const flat = result.ok ? flattenSwf(result.value.workout) : result;
 		expect(flat.ok && flat.value).toMatchObject([

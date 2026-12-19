@@ -28,8 +28,6 @@
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
-	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
-	import { getSport } from '$lib/shared-kernel/sports';
 	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
 	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import {
@@ -73,10 +71,6 @@
 			: here.rampPercent === null
 				? null
 				: `${here.rampPercent >= 0 ? '+' : '−'}${Math.abs(here.rampPercent)}%`;
-	const sportLabel = (id: string) => {
-		const found = getSport(id);
-		return found.ok ? found.value.label : id;
-	};
 	async function loadSummary(value: CoachOverviewDto | null) {
 		if (!value) return;
 		try {
@@ -285,24 +279,18 @@
 
 <section class="page-heading" aria-labelledby="page-title">
 	<h1 id="page-title">Coach</h1>
-	<p>
-		Rule-based training guidance from your saved plan and the activities on this device. Not medical
-		advice.
-	</p>
+	<p>Rule-based · not medical advice</p>
 </section>
 
 {#if state === 'loading'}
-	<p role="status" aria-live="polite">Loading your saved plan...</p>
+	<p role="status" aria-live="polite">Loading…</p>
 {:else if state === 'error'}
-	<p role="alert">Could not load coaching data: {errorMessage}</p>
+	<p role="alert">{errorMessage}</p>
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
-		<h2 id="empty-heading">Create your plan in three steps</h2>
+		<h2 id="empty-heading">New plan</h2>
 		{#if historyError}
-			<p role="alert">
-				Couldn't read your saved training history: {historyError} The form assumes none until it can be
-				read.
-			</p>
+			<p role="alert">{historyError}</p>
 		{/if}
 		<CreatePlan create={createPlan} preview={previewPlan} {history} />
 	</section>
@@ -312,8 +300,7 @@
 			<div>
 				<h2 id="climb-heading">{climbHeading}</h2>
 				<p class="goal">
-					Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal
-						.date}, priority {overview.plan.goal.priority}).
+					{goalCountdown(overview.plan.goal, overview.decision.date)} · {overview.plan.goal.date}
 				</p>
 			</div>
 			<KilometreStone
@@ -336,31 +323,27 @@
 	{#if inputs}
 		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
 	{:else if inputsError}
-		<p role="alert">Couldn't load your check-in. {inputsError}</p>
+		<p role="alert">{inputsError}</p>
 	{/if}
 	<section aria-labelledby="week-heading">
 		<h2 id="week-heading">This week</h2>
 		{#if week}
 			<PlanWeek {week} heading="Planned and done" />
 		{:else if weekError}
-			<p role="alert">Couldn't read this week. {weekError}</p>
+			<p role="alert">{weekError}</p>
 		{:else}
-			<p role="status">Reading this week...</p>
+			<p role="status">Loading…</p>
 		{/if}
-		<p><a href={resolve('/calendar')}>Open the calendar</a></p>
+		<p><a href={resolve('/calendar')}>Calendar</a></p>
 	</section>
 	<section class="summary" aria-labelledby="summary-heading">
 		<h2 id="summary-heading">Where you stand</h2>
 		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
-		<FormTiles
-			{form}
-			source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
-		/>
-		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
+		<FormTiles {form} />
 	</section>
 	<h2 class="tools-heading">Plan tools</h2>
 	<details class="more">
-		<summary>Missed sessions and replanning</summary>
+		<summary>Missed sessions</summary>
 		<ConfirmMissedSessions
 			plan={overview.plan}
 			audit={overview.audit}
@@ -376,7 +359,7 @@
 		{/if}
 	</details>
 	<details class="more">
-		<summary>Whole plan and audit</summary>
+		<summary>Full plan</summary>
 		<PlanView plan={overview.plan} audit={overview.audit} />
 	</details>
 {/if}
@@ -386,10 +369,7 @@
 	<RampTestPreview />
 </details>
 
-<p class="advisor">
-	<a href={resolve('/chat')}>Ask the AI advisor</a>: a separate, read-only opinion. It cannot change
-	plans, targets or workouts.
-</p>
+<p class="advisor"><a href={resolve('/chat')}>AI advisor</a> (read-only)</p>
 
 <style>
 	.page-heading {

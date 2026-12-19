@@ -78,17 +78,14 @@
 </script>
 
 <section class="season" aria-labelledby="season-heading" aria-busy={updating}>
-	<h3 id="season-heading">Your season at a glance</h3>
+	<h3 id="season-heading">Season</h3>
 	{#if !preview}
 		{#if error}
-			<p class="note" role="status">Preview unavailable: {error}</p>
+			<p class="note" role="status">{error}</p>
 		{:else if updating}
-			<p class="note" role="status">Drawing your season...</p>
+			<p class="note" role="status">Loading…</p>
 		{:else}
-			<p class="note">
-				Enter the start and goal dates, at least one training day and a weekly limit to see the
-				season the coach would plan.
-			</p>
+			<p class="note">--</p>
 		{/if}
 	{:else}
 		<p class="takeaway">{takeaway}</p>
@@ -148,24 +145,10 @@
 					Week {week.number} · {weekRange(week)} · {PHASES[week.phase].name}
 				</p>
 				<p>
-					Target {week.targetMinutes} min · scheduled {wholeMinutes(week.scheduledMinutes)} min in {week.sessions}
-					{week.sessions === 1 ? 'session' : 'sessions'}{#if week.hardSessions}, {week.hardSessions}
-						hard ({wholeMinutes(week.hardMinutes)} min){/if}.
+					{wholeMinutes(week.scheduledMinutes)}/{week.targetMinutes} min · {week.sessions}
+					{week.sessions === 1 ? 'session' : 'sessions'}{#if week.hardSessions}
+						· {week.hardSessions} hard{/if}
 				</p>
-				{#if week.scheduledMinutes < week.targetMinutes}
-					<p>
-						{wholeMinutes(week.targetMinutes - week.scheduledMinutes)} min of the target stay open: only
-						whole workouts are scheduled, and a week grows at most {preview.rampPercent}% above the
-						weeks before it.
-					</p>
-				{/if}
-				{#if week.emptyDays}
-					<p>
-						{week.emptyDays} available {week.emptyDays === 1 ? 'day stays' : 'days stay'} empty: no whole
-						workout fits there.
-					</p>
-				{/if}
-				<p class="why">{PHASES[week.phase].why}</p>
 			</div>
 		{/if}
 
@@ -174,11 +157,11 @@
 				{#each preview.notes as note (note.id)}<li>{note.explanation}</li>{/each}
 			</ul>
 		{/if}
-		{#if error}<p class="note" role="status">Preview not updated: {error}</p>{/if}
-		{#if updating}<p class="visually-hidden" role="status">Updating the preview...</p>{/if}
+		{#if error}<p class="note" role="status">{error}</p>{/if}
+		{#if updating}<p class="visually-hidden" role="status">Updating…</p>{/if}
 
 		<details>
-			<summary>Show the weeks as a table</summary>
+			<summary>Table</summary>
 			<div class="table-scroll">
 				<table>
 					<thead>
@@ -213,10 +196,7 @@
 			</div>
 		</details>
 	{/if}
-	<p class="source">
-		Drawn by the coach's deterministic rules on this device from your options and saved history.
-		Nothing is saved until you create the plan. Not medical advice.
-	</p>
+	<p class="source">Not medical advice.</p>
 </section>
 
 <style>
@@ -302,9 +282,6 @@
 		border-radius: 0.35rem;
 		border: 2px solid var(--phase);
 		font-size: 0.8rem;
-	}
-	.why {
-		color: var(--color-muted);
 	}
 	.notes {
 		margin: 0;

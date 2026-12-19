@@ -3,9 +3,9 @@ import { test, expect } from '@playwright/test';
 test('connect the simulator, set ERG 200 W and see the stream', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/settings');
-	await page.getByText('Advanced: choose the type').click();
+	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption('simulator');
-	await page.getByRole('button', { name: 'Connect this type' }).click();
+	await page.getByRole('button', { name: 'Connect type' }).click();
 	const card = page.getByRole('article', { name: 'Simulated trainer' });
 	await expect(card.getByRole('status')).toHaveText('Connected');
 	await expect(card.locator('[data-metric="hr"]')).not.toHaveText('--');
@@ -15,7 +15,7 @@ test('connect the simulator, set ERG 200 W and see the stream', async ({ page })
 	await expect(card.locator('[data-metric="power"]')).toHaveText('200 W', { timeout: 3000 });
 	await page.getByRole('button', { name: 'Disconnect' }).click();
 	await expect(card).toBeHidden();
-	await expect(page.getByRole('heading', { name: 'Known devices' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Known', exact: true })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -49,9 +49,9 @@ test('pair a running footpod and show speed and cadence without invented power',
 		});
 	});
 	await page.goto('/settings');
-	await page.getByText('Advanced: choose the type').click();
+	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Running footpod (RSC)' });
-	await page.getByRole('button', { name: 'Connect this type' }).click();
+	await page.getByRole('button', { name: 'Connect type' }).click();
 	const pod = page.getByRole('article', { name: 'Footpod' });
 	await expect(pod.getByRole('status')).toHaveText('Connected');
 	await page.evaluate(() => window.dispatchEvent(new Event('footstep')));
@@ -74,9 +74,9 @@ test('explains the picker first and keeps a cancelled picker from being a dead e
 		});
 	});
 	await page.goto('/settings');
-	await page.getByText('Advanced: choose the type').click();
+	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Heart rate strap' });
-	const connect = page.getByRole('button', { name: 'Connect this type' });
+	const connect = page.getByRole('button', { name: 'Connect type' });
 	await expect(connect).toHaveAccessibleDescription(
 		/Bluetooth list of nearby heart rate straps.*readings stay on this device/
 	);
@@ -101,9 +101,9 @@ test.describe('real FTMS trainer', () => {
 	test('pick, connect, hold ERG 150 W', async ({ page }) => {
 		test.setTimeout(120_000);
 		await page.goto('/settings');
-		await page.getByText('Advanced: choose the type').click();
+		await page.getByText('Choose type').click();
 		await page.getByLabel('Device type').selectOption('ftms');
-		await page.getByRole('button', { name: 'Connect this type' }).click();
+		await page.getByRole('button', { name: 'Connect type' }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible({
 			timeout: 60_000
 		});
@@ -271,7 +271,7 @@ test('Start reconnects a remembered heart rate strap the browser still permits, 
 		db.close();
 	});
 	await page.goto('/player');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	await expect
 		.poll(() =>
@@ -322,13 +322,15 @@ test('connects an OpenBikeControl controller as buttons only and tells it which 
 		});
 	});
 	await page.goto('/settings');
-	await page.getByText('Advanced: choose the type').click();
+	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Controller (OpenBikeControl)' });
-	await expect(page.getByText(/controllers that speak OpenBikeControl over Bluetooth/)).toBeVisible();
-	await page.getByRole('button', { name: 'Connect this type' }).click();
+	await expect(
+		page.getByText(/controllers that speak OpenBikeControl over Bluetooth/)
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Connect type' }).click();
 	const shifter = page.getByRole('article', { name: 'Shifter' });
 	await expect(shifter.getByText('Connected')).toBeVisible();
-	await expect(shifter.getByText(/^Buttons only, no readings/)).toBeVisible();
+	await expect(shifter.getByText(/^Buttons only/)).toBeVisible();
 	await expect(shifter.locator('[data-metric="power"]')).toHaveCount(0);
 	// App Info (type 0x04) went out first, naming TMW.
 	const writes = await page.evaluate(

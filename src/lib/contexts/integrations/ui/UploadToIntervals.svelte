@@ -65,20 +65,17 @@
 {#if connected}
 	<section class="upload" aria-labelledby="intervals-upload-heading">
 		<h2 id="intervals-upload-heading">Intervals.icu</h2>
-		<p id="intervals-upload-disclosure">
-			Uploading sends this activity's recorded seconds (power, heart rate, cadence, speed) and its
-			GPS track, if it has one, to intervals.icu.
-		</p>
-		{#if uploaded}<p>Uploaded {formatWhen(uploaded.uploadedAt)}.</p>{/if}
+		<p id="intervals-upload-disclosure">Sends samples and GPS track to intervals.icu</p>
+		{#if uploaded}<p>Uploaded {formatWhen(uploaded.uploadedAt)}</p>{/if}
 		<button
 			type="button"
 			onclick={send}
 			disabled={busy || !online}
 			aria-describedby="intervals-upload-disclosure"
 		>
-			{busy ? 'Uploading...' : uploaded ? 'Upload again' : 'Upload to Intervals.icu'}
+			{busy ? 'Uploading…' : uploaded ? 'Upload again' : 'Upload'}
 		</button>
-		{#if !online}<p>Upload needs a connection.</p>{/if}
+		{#if !online}<p>Offline</p>{/if}
 		<p role="status">{status}</p>
 		<p role="alert">{error}</p>
 	</section>

@@ -135,7 +135,7 @@
 		</button>
 	{/if}
 {:else}
-	<p>No climb results match. Clear or change the active filters.</p>
+	<p>No matches.</p>
 {/if}
 
 <style>

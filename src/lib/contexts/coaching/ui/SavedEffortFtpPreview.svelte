@@ -11,11 +11,7 @@
 </script>
 
 <details>
-	<summary>Estimate FTP from this ride</summary>
-	<p>
-		Choose a test only if this ride included that all-out effort. The preview does not change your
-		FTP or plan.
-	</p>
+	<summary>Estimate FTP</summary>
 	<form
 		class="training-fields"
 		onsubmit={(event) => {
@@ -24,26 +20,22 @@
 		}}
 	>
 		<label>
-			Test effort
+			Test
 			<select required bind:value={method} onchange={() => (estimate = undefined)}>
-				<option value="" disabled>Choose the test you rode</option>
+				<option value="" disabled>Choose</option>
 				<option value="eight-minute">8-minute test</option>
 				<option value="twenty-minute">20-minute test</option>
 			</select>
 		</label>
-		<button type="submit">Preview FTP estimate</button>
+		<button type="submit">Estimate</button>
 	</form>
 	{#if estimate?.ok && estimate.value}
 		<p role="status">
-			Estimated FTP: <strong>{estimate.value.watts} W</strong>. Uses {estimate.value.factor * 100}%
-			of the best continuous
-			{estimate.value.seconds / 60}-minute average ({Math.round(estimate.value.bestMeanWatts)} W). This
-			is an estimate, not a measured threshold.
+			FTP <strong>{estimate.value.watts} W</strong> · {estimate.value.factor * 100}% of
+			{Math.round(estimate.value.bestMeanWatts)} W
 		</p>
 	{:else if estimate?.ok}
-		<p role="status">
-			FTP estimate: --. This ride has no usable saved power average for that test.
-		</p>
+		<p role="status">FTP --</p>
 	{:else if estimate}
 		<p role="alert">{estimate.error}</p>
 	{/if}

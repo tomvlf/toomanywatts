@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { memoryClimbRepository, memorySegmentRepository, type StoredClimb, type StoredSegment } from './ports';
+import {
+	memoryClimbRepository,
+	memorySegmentRepository,
+	type StoredClimb,
+	type StoredSegment
+} from './ports';
 
 const climb = (id: string, trackId: string): StoredClimb => ({
 	id,
@@ -23,7 +28,10 @@ const climb = (id: string, trackId: string): StoredClimb => ({
 
 it('replaces only the named track climbs and keeps the other tracks intact', async () => {
 	const repo = memoryClimbRepository([climb('a', 'track-1'), climb('b', 'track-2')]);
-	expect(await repo.replaceForTrack('track-1', [climb('c', 'track-1')])).toEqual({ ok: true, value: undefined });
+	expect(await repo.replaceForTrack('track-1', [climb('c', 'track-1')])).toEqual({
+		ok: true,
+		value: undefined
+	});
 	expect(repo.rows().map((row) => row.id)).toEqual(['b', 'c']);
 	expect(await repo.get('b')).toMatchObject({ id: 'b' });
 	// An empty replacement clears the track's rows rather than leaving stale climbs.
@@ -39,10 +47,14 @@ it('reassigns stored group members when replacing a bridging ride', async () => 
 	]);
 
 	expect(
-		await repo.replaceForTrack('track-4', [{ ...climb('bridge', 'track-4'), groupId: 'group-a' }], [
-			{ from: 'group-b', to: 'group-a' },
-			{ from: 'legacy', to: 'group-a' }
-		])
+		await repo.replaceForTrack(
+			'track-4',
+			[{ ...climb('bridge', 'track-4'), groupId: 'group-a' }],
+			[
+				{ from: 'group-b', to: 'group-a' },
+				{ from: 'legacy', to: 'group-a' }
+			]
+		)
 	).toEqual({ ok: true, value: undefined });
 	expect(repo.rows().map((row) => [row.id, row.groupId ?? row.id])).toEqual([
 		['a', 'group-a'],

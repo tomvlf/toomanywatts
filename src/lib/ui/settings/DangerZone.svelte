@@ -10,11 +10,6 @@
 	let { id = 'danger', children }: { id?: string; children: Snippet } = $props();
 </script>
 
-<SettingSection
-	{id}
-	title="Danger zone"
-	tone="danger"
-	description="Nothing here can be undone. Each action runs only after you type the word it asks for."
->
+<SettingSection {id} title="Danger zone" tone="danger">
 	{@render children()}
 </SettingSection>

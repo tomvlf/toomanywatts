@@ -46,11 +46,8 @@
 		aria-describedby="bike-weight-help"
 		aria-invalid={error ? 'true' : undefined}
 	/>
-	<p id="bike-weight-help" class="help">
-		From 3 to 30 kg; 9 kg until you set it. Virtual shifting adds it to your body weight from
-		Athlete.
-	</p>
-	<button type="submit">Save bike weight</button>
+	<p id="bike-weight-help" class="help">3–30 kg</p>
+	<button type="submit">Save</button>
 	<p role="status">{status}</p>
 	<p role="alert">{error}</p>
 </form>

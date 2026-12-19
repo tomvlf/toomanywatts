@@ -79,7 +79,13 @@ const RUN_ZONE_FLOORS = [78, 88, 95, 101, 107, 116] as const;
 const MAX_DEPTH = 4;
 const MAX_REPEAT = 100;
 
-const emptyTarget: ProfileTarget = { watts: null, percent: null, pace: null, hr: null, cadence: null };
+const emptyTarget: ProfileTarget = {
+	watts: null,
+	percent: null,
+	pace: null,
+	hr: null,
+	cadence: null
+};
 const positive = (value: number | null | undefined) =>
 	value !== null && value !== undefined && Number.isFinite(value) && value > 0;
 const percentOf = (value: SwfValue) =>

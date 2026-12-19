@@ -51,10 +51,6 @@
 {#if nameSource !== 'catalog'}
 	<section class="climb-name" aria-labelledby="climb-name-heading">
 		<h2 id="climb-name-heading">{own ? 'Your name for this climb' : 'Name this climb'}</h2>
-		<p>
-			For a hill no catalog knows. This ascent's path becomes the climb, and every ride over it from
-			foot to top counts. The name stays on this device.
-		</p>
 		<form onsubmit={submit}>
 			<label for="climb-name-input">Climb name</label>
 			<div class="row">
@@ -74,8 +70,7 @@
 						type="button"
 						class="secondary"
 						disabled={saving}
-						onclick={() =>
-							run(remove, 'Name removed. Your rides are matched again in the background.')}
+						onclick={() => run(remove, 'Name removed.')}
 					>
 						Remove name
 					</button>

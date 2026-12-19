@@ -23,10 +23,7 @@
 />
 
 <section aria-labelledby="permissions-heading">
-	<h2 id="permissions-heading">Browser permissions</h2>
-	<p>
-		Settings only reads these. Each one is requested on the screen that needs it, after saying why.
-	</p>
+	<h2 id="permissions-heading">Permissions</h2>
 	{#if rows}
 		{#each rows as row (row.id)}
 			<SettingRow label={row.label} value={row.value} detail={row.detail} />

@@ -49,17 +49,8 @@
 
 <section aria-labelledby="climbs-export-heading">
 	<h2 id="climbs-export-heading">Climbs</h2>
-	<p id="climbs-export-help">
-		Every climb detected in your saved rides, one row each, as a CSV file for a spreadsheet. The
-		file is saved on this device.
-	</p>
-	<button
-		type="button"
-		disabled={exporting}
-		aria-describedby="climbs-export-help"
-		onclick={exportCsv}
-	>
-		{exporting ? 'Exporting climbs…' : 'Export all climbs as CSV'}
+	<button type="button" disabled={exporting} onclick={exportCsv}>
+		{exporting ? 'Exporting…' : 'Export CSV'}
 	</button>
 	<p role="status">{done}</p>
 	<p role="alert">{error}</p>

@@ -46,8 +46,7 @@ export function httpNamedClimbCatalog(
 			(async () => {
 				try {
 					const response = await fetchFile(`${base}manifest.json`);
-					if (!response.ok)
-						return err(`Named-climb catalog returned HTTP ${response.status}.`);
+					if (!response.ok) return err(`Named-climb catalog returned HTTP ${response.status}.`);
 					const json = await response.json();
 					const parsed = parseNamedClimbManifest(json);
 					return parsed.ok
@@ -64,9 +63,7 @@ export function httpNamedClimbCatalog(
 		return manifest;
 	}
 
-	async function loadPack(
-		file: string
-	): Promise<Result<readonly NamedClimbCatalogEntry[]>> {
+	async function loadPack(file: string): Promise<Result<readonly NamedClimbCatalogEntry[]>> {
 		let pack = packs.get(file);
 		if (!pack) {
 			pack = remember(
@@ -76,9 +73,7 @@ export function httpNamedClimbCatalog(
 						if (!response.ok)
 							return err(`Named-climb catalog pack returned HTTP ${response.status}.`);
 						const parsed = parseNamedClimbPack(await readJson(response));
-						return parsed.ok
-							? parsed
-							: err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+						return parsed.ok ? parsed : err(`Named-climb catalog pack is invalid: ${parsed.error}`);
 					} catch (error) {
 						return err(
 							`Named-climb catalog unavailable (${error instanceof Error ? error.message : String(error)}). Connect once to load it.`

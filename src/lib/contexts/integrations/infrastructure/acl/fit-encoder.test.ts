@@ -39,7 +39,10 @@ it('reports an unstartable worker', async () => {
 	const failed = await workerFitEncoder(() => {
 		throw new Error('no workers');
 	}).encode(activity);
-	expect(failed).toEqual({ ok: false, error: 'The FIT encoder could not start: Error: no workers' });
+	expect(failed).toEqual({
+		ok: false,
+		error: 'The FIT encoder could not start: Error: no workers'
+	});
 });
 
 it('starts the codec worker as a module worker', async () => {

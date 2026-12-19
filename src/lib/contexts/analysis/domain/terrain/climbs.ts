@@ -74,7 +74,9 @@ export type Climb = Readonly<{
 	}>;
 
 /** Runs of consecutive points that all carry altitude; a missing reading splits the run. */
-function elevationSpans(points: readonly (TerrainPoint | null)[]): { start: number; end: number }[] {
+function elevationSpans(
+	points: readonly (TerrainPoint | null)[]
+): { start: number; end: number }[] {
 	const spans: { start: number; end: number }[] = [];
 	let start = 0;
 	let length = 0;
@@ -228,7 +230,12 @@ function risingLegs(ele: ArrayLike<number>, turns: number[]): Leg[] {
 }
 
 /** Repeatedly merge neighbouring legs separated by a small, short dip. */
-function mergeLegs(ele: ArrayLike<number>, legs: Leg[], step: number, options: ClimbOptions): Leg[] {
+function mergeLegs(
+	ele: ArrayLike<number>,
+	legs: Leg[],
+	step: number,
+	options: ClimbOptions
+): Leg[] {
 	let merged = true;
 	while (merged && legs.length > 1) {
 		merged = false;

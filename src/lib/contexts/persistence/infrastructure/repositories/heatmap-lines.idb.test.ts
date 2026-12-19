@@ -24,7 +24,12 @@ const entry = (sport: string, hash: string): StoredHeatmapLines => ({
 			points: 2,
 			capped: false,
 			buckets: [
-				{ x: 1, y: 2, coords: Float32Array.from([0.25, 0.5, 0.75, 0.5]), runs: Uint32Array.from([0]) }
+				{
+					x: 1,
+					y: 2,
+					coords: Float32Array.from([0.25, 0.5, 0.75, 0.5]),
+					runs: Uint32Array.from([0])
+				}
 			]
 		}
 	]
@@ -49,7 +54,9 @@ it('keeps one entry per sport and clears them all', async () => {
 	await lines.save(entry('run', 'ccc'));
 	await lines.save(entry('ride', 'bbb'));
 	expect(await lines.get('ride', 'aaa')).toEqual({ ok: true, value: null });
-	expect((await lines.get('ride', 'bbb')).ok && (await lines.get('ride', 'bbb'))).toMatchObject({ value: { inputHash: 'bbb' } });
+	expect((await lines.get('ride', 'bbb')).ok && (await lines.get('ride', 'bbb'))).toMatchObject({
+		value: { inputHash: 'bbb' }
+	});
 	expect(await lines.get('run', 'ccc')).toMatchObject({ ok: true, value: { sport: 'run' } });
 	expect(await lines.clear()).toEqual({ ok: true, value: undefined });
 	expect(await lines.get('run', 'ccc')).toEqual({ ok: true, value: null });

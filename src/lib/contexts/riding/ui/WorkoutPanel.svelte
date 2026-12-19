@@ -307,7 +307,9 @@
 		>
 			<canvas bind:this={canvas} aria-hidden="true"></canvas>
 			<div class="axis" aria-hidden="true">
-				{#each ticks as tick (tick.at)}<span style:left="{tick.at * 100}%">{tick.label}</span>{/each}
+				{#each ticks as tick (tick.at)}<span style:left="{tick.at * 100}%">
+						{tick.label}
+					</span>{/each}
 			</div>
 		</div>
 
@@ -326,14 +328,16 @@
 		</div>
 
 		{#if unit === 'watts' && view.erg && !snapshot.bailout.sensed}
-			<p class="hint">No cadence reading yet, so the low-cadence bailout is off.</p>
+			<p class="hint">Cadence --</p>
 		{/if}
 		{#if message}<p role="alert">{message}</p>{/if}
 
 		{#if !view.done}
 			<div class="steps" role="group" aria-label="Step controls">
 				<button class="soft" aria-keyshortcuts="ArrowLeft" onclick={() => act('back')}>Back</button>
-				<button class="soft" aria-keyshortcuts="ArrowRight" onclick={() => act('skip')}>Skip</button>
+				<button class="soft" aria-keyshortcuts="ArrowRight" onclick={() => act('skip')}>
+					Skip
+				</button>
 				<button class="soft" aria-keyshortcuts="+" onclick={() => act('extend')}>+1 min</button>
 				{#if unit === 'watts'}
 					<button

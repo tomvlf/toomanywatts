@@ -94,7 +94,7 @@
 	{:else if !detail.ok}
 		<p role="alert">Couldn't open the climb. {detail.error}</p>
 	{:else if !detail.value}
-		<p role="alert">This climb is not on this device.</p>
+		<p role="alert">Not found</p>
 	{:else}
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
@@ -106,9 +106,7 @@
 			{#if detail.value.profile}
 				<ClimbBandProfile profile={detail.value.profile} label={detail.value.name} />
 			{:else}
-				<p role="note">
-					No measured altitude to draw a profile from. The climb has no elevation context.
-				</p>
+				<p role="note">No elevation data</p>
 			{/if}
 		</section>
 
@@ -120,7 +118,7 @@
 			{:else if !attempts.ok}
 				<p role="alert">Couldn't load attempt history. {attempts.error}</p>
 			{:else if attempts.value.length <= 1}
-				<p role="status">Seen once — ride it again to build history.</p>
+				<p role="status">Ridden once</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts.value} />
 			{/if}

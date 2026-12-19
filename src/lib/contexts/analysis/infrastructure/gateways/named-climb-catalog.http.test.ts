@@ -36,19 +36,18 @@ const manifest = {
 describe('named-climb catalog gateway', () => {
 	it('loads only intersecting packs and memoizes them', async () => {
 		const fetchFile = vi.fn(async (url: string) => {
-			if (url === '/climbs/manifest.json')
-				return new Response(JSON.stringify(manifest));
-			if (url === '/climbs/be.json.gz')
-				return new Response(JSON.stringify([entry]));
+			if (url === '/climbs/manifest.json') return new Response(JSON.stringify(manifest));
+			if (url === '/climbs/be.json.gz') return new Response(JSON.stringify([entry]));
 			return new Response('', { status: 404 });
 		});
 		const catalog = httpNamedClimbCatalog(fetchFile);
 		expect(
 			await catalog.forTrack({ south: 50.775, west: 3.885, north: 50.79, east: 3.895 })
 		).toEqual({ ok: true, value: [entry] });
-		expect(
-			await catalog.forTrack({ south: 48, west: 2, north: 48.1, east: 2.1 })
-		).toEqual({ ok: true, value: [] });
+		expect(await catalog.forTrack({ south: 48, west: 2, north: 48.1, east: 2.1 })).toEqual({
+			ok: true,
+			value: []
+		});
 		expect(fetchFile.mock.calls.map(([url]) => url)).toEqual([
 			'/climbs/manifest.json',
 			'/climbs/be.json.gz'
@@ -73,9 +72,7 @@ describe('named-climb catalog gateway', () => {
 
 	it('reports invalid, unavailable and oversized catalog responses', async () => {
 		const invalidManifest = httpNamedClimbCatalog(async (url) =>
-			url.endsWith('manifest.json')
-				? new Response(JSON.stringify({ format: 2 }))
-				: new Response('')
+			url.endsWith('manifest.json') ? new Response(JSON.stringify({ format: 2 })) : new Response('')
 		);
 		expect(await invalidManifest.list()).toMatchObject({
 			ok: false,

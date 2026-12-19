@@ -5,10 +5,7 @@ import {
 	parseNamedClimbManifest,
 	parseNamedClimbPack
 } from './named-climb-catalog';
-import {
-	namedCatalogBBox,
-	namedCatalogBoxesIntersect
-} from '../../domain/terrain/namedCatalog';
+import { namedCatalogBBox, namedCatalogBoxesIntersect } from '../../domain/terrain/namedCatalog';
 
 describe('named climb catalog ACL', () => {
 	it('parses packs and manifest values', () => {

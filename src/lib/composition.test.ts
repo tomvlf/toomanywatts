@@ -121,21 +121,20 @@ it('persists built-ins and records their schema migration', async () => {
 	});
 	let stopReview = () => {};
 	let stopError = () => {};
-	const reviewResult = new Promise<
-		| { ok: true; event: unknown }
-		| { ok: false; message: string }
-	>((resolve) => {
-		stopReview = bus.on('SessionReviewed', (event) => {
-			stopReview();
-			stopError();
-			resolve({ ok: true, event });
-		});
-		stopError = bus.on('BackgroundTaskFailed', ({ message }) => {
-			stopReview();
-			stopError();
-			resolve({ ok: false, message });
-		});
-	});
+	const reviewResult = new Promise<{ ok: true; event: unknown } | { ok: false; message: string }>(
+		(resolve) => {
+			stopReview = bus.on('SessionReviewed', (event) => {
+				stopReview();
+				stopError();
+				resolve({ ok: true, event });
+			});
+			stopError = bus.on('BackgroundTaskFailed', ({ message }) => {
+				stopReview();
+				stopError();
+				resolve({ ok: false, message });
+			});
+		}
+	);
 	const autoAdapted = new Promise<void>((resolve) => {
 		const stop = bus.on('PlanAdapted', () => {
 			stop();
@@ -225,7 +224,8 @@ it('persists built-ins and records their schema migration', async () => {
 		})
 	).toEqual({
 		ok: false,
-		error: 'Session session-composition-test already has a saved review and cannot be marked missed.'
+		error:
+			'Session session-composition-test already has a saved review and cannot be marked missed.'
 	});
 	const adapted = await app.adaptAfterMissedSessions({
 		planId: plan.id,
@@ -274,7 +274,9 @@ it('persists built-ins and records their schema migration', async () => {
 		expect.objectContaining({
 			kind: 'plan-adapted',
 			fromRevision: 5,
-			explanation: expect.stringContaining('automatic-evidence-check: Coach checked the plan after the wellness check-in')
+			explanation: expect.stringContaining(
+				'automatic-evidence-check: Coach checked the plan after the wellness check-in'
+			)
 		})
 	);
 	expect(await db.getAllFromIndex('coaching.audit', 'planId', plan.id)).toContainEqual(

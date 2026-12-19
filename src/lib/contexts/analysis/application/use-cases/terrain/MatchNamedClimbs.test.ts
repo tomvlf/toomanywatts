@@ -28,8 +28,26 @@ const track: Track = {
 	segments: [
 		{
 			points: [
-				{ lat: 51, lng: 4, at: 1000, elevation: 100, accuracy: 5, speedMps: null, paused: false, grade: null },
-				{ lat: 51.001, lng: 4, at: 3000, elevation: 110, accuracy: 5, speedMps: null, paused: false, grade: null }
+				{
+					lat: 51,
+					lng: 4,
+					at: 1000,
+					elevation: 100,
+					accuracy: 5,
+					speedMps: null,
+					paused: false,
+					grade: null
+				},
+				{
+					lat: 51.001,
+					lng: 4,
+					at: 3000,
+					elevation: 110,
+					accuracy: 5,
+					speedMps: null,
+					paused: false,
+					grade: null
+				}
 			]
 		}
 	]

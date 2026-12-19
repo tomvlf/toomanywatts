@@ -26,7 +26,7 @@ export type HeatColours = Readonly<{ low: Rgb; high: Rgb }>;
 
 /** An index with its buckets looked up by key, ready to draw tiles from. */
 export type PreparedLineIndex = Readonly<{
-	bands: readonly (Readonly<{ band: LineBand; buckets: ReadonlyMap<number, LineBucket> }>)[];
+	bands: readonly Readonly<{ band: LineBand; buckets: ReadonlyMap<number, LineBucket> }>[];
 }>;
 
 /** Key each band's buckets once, so drawing a map tile looks them up instead of scanning. */
@@ -160,7 +160,10 @@ export type HeatmapTileRequest =
 	| Readonly<{ kind: 'tile'; id: number; z: number; x: number; y: number }>;
 
 /** The worker's answer to one tile: its RGBA bytes, or null when it has nothing to draw. */
-export type HeatmapTileReply = Readonly<{ id: number; pixels: Uint8ClampedArray<ArrayBuffer> | null }>;
+export type HeatmapTileReply = Readonly<{
+	id: number;
+	pixels: Uint8ClampedArray<ArrayBuffer> | null;
+}>;
 
 /** Draws heatmap tiles off the main thread for one sport's line index. */
 export type HeatmapTileRenderer = Readonly<{

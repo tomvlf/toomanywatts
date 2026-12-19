@@ -30,7 +30,11 @@ const namedClimbs = new Map<string, NamedClimbGeometry>();
 self.onmessage = ({
 	data
 }: MessageEvent<
-	AnalyzeRequest | KnownSegmentSync | KnownClimbSync | NamedClimbCatalogSync | NamedClimbMatchRequest
+	| AnalyzeRequest
+	| KnownSegmentSync
+	| KnownClimbSync
+	| NamedClimbCatalogSync
+	| NamedClimbMatchRequest
 >): void => {
 	if (data.kind === 'known-sync') {
 		for (const id of data.remove) known.delete(id);
@@ -48,9 +52,7 @@ self.onmessage = ({
 		return;
 	}
 	if (data.kind === 'match-named') {
-		self.postMessage(
-			ok(matchNamedClimbs(data.points, [...namedClimbs.values()]))
-		);
+		self.postMessage(ok(matchNamedClimbs(data.points, [...namedClimbs.values()])));
 		return;
 	}
 	self.postMessage(

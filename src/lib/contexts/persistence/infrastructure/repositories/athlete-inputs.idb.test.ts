@@ -29,7 +29,9 @@ it('replaces a same-day wellness check-in and keeps one coverage declaration unt
 });
 
 it('rates only an existing recording and preserves its other fields', async () => {
-	await withTrainingDB((db) => db.put('analysis.recordings', { id: 'ride', sport: 'ride', tss: 50 }));
+	await withTrainingDB((db) =>
+		db.put('analysis.recordings', { id: 'ride', sport: 'ride', tss: 50 })
+	);
 	const writer = sessionEffortWriter();
 	expect(await writer.rate('ride', 7)).toEqual(ok(true));
 	expect(await writer.rate('missing', 7)).toEqual(ok(false));

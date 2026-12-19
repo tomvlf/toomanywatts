@@ -38,12 +38,8 @@
 <section aria-labelledby="basemap-heading">
 	<h2 id="basemap-heading">Map background</h2>
 	<p id="basemap-disclosure">
-		By default, maps draw your routes on a plain grid and make no network requests. If you turn this
-		on, your browser downloads map images from <strong>tile.openstreetmap.org</strong>, run by the
-		OpenStreetMap Foundation. Those requests show them the map area you are viewing, your IP address
-		and this app's address, and they use mobile data. Your tracks and recordings are never sent.
-		Tiles you view are kept on this device (up to 1,000) so maps also work offline; areas you have
-		not viewed show the grid. Turning this off or erasing local data deletes them.
+		Loads tiles from <strong>tile.openstreetmap.org</strong> (it sees the map area and your IP address);
+		cached on this device.
 	</p>
 	<label>
 		<input
@@ -53,9 +49,9 @@
 			aria-describedby="basemap-disclosure"
 			onchange={toggle}
 		/>
-		Show OpenStreetMap tiles under maps
+		OpenStreetMap tiles
 	</label>
-	<p role="status">{on ? 'OpenStreetMap tiles are on.' : 'Maps use the offline grid.'}</p>
+	<p role="status">{on ? 'Tiles on' : 'Tiles off'}</p>
 	<p role="alert">{error}</p>
 </section>
 

@@ -4,7 +4,6 @@
 	import { application, bus } from '$lib/composition';
 	import HeatmapMap from './heatmap/HeatmapMap.svelte';
 	import {
-		MAX_HEATMAP_POINTS,
 		type HeatColours,
 		type HeatmapLines,
 		type HeatmapTileRenderer
@@ -85,25 +84,13 @@
 {#if error}<p role="alert">{error}</p>{/if}
 {#if result}
 	{#if !result.bounds}
-		<p>No GPS tracks yet.</p>
+		<p>No tracks yet.</p>
 	{:else}
 		<p>
-			{result.index.fixes.toLocaleString()} GPS points from your saved tracks.
-			{result.cached ? 'Read from the local cache.' : 'Computed from your saved tracks.'}
+			{result.index.fixes.toLocaleString()} points{result.index.capped ? ' (capped)' : ''}
 		</p>
-		{#if result.index.capped}
-			<p role="note">
-				Some rides are missing: the heatmap stops at {MAX_HEATMAP_POINTS.toLocaleString()} GPS points
-				or at its size limit per zoom level.
-			</p>
-		{/if}
 		{#key shown}
-			<HeatmapMap
-				{open}
-				bounds={result.bounds}
-				{tiles}
-				label="Route heatmap of your saved tracks"
-			/>
+			<HeatmapMap {open} bounds={result.bounds} {tiles} label="Heatmap" />
 		{/key}
 	{/if}
 {/if}
