@@ -25,6 +25,8 @@ import type { NamedClimbAttempt } from './terrain/namedClimbs';
 import type { TerrainPoint } from './terrain/climbs';
 import type { StoredNamedClimbAttempt } from './terrain/namedRows';
 import type { AthleteNamedClimb } from './terrain/athleteClimbs';
+import type { MorningReading } from './morning';
+export type { MorningReading } from './morning';
 export type { StoredNamedClimbAttempt } from './terrain/namedRows';
 export type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
@@ -321,6 +323,15 @@ export function memorySegmentRepository(rows: readonly StoredSegment[] = []): Se
 export interface WellnessRepository extends Reader<WellnessCheckIn> {
 	/** Insert or replace the check-in for its UTC date. */
 	save(checkIn: WellnessCheckIn): Promise<Result<void>>;
+}
+
+/**
+ * Overnight readings per local day (resting HR, HRV, sleep) from a connected service.
+ * Production: `athlete-inputs.idb.ts` in persistence.
+ */
+export interface MorningReadingRepository extends Reader<MorningReading> {
+	/** Insert or replace each day's reading in one write. */
+	saveAll(readings: readonly MorningReading[]): Promise<Result<void>>;
 }
 
 /**

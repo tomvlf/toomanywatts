@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok } from '$lib/shared-kernel/types';
 import type {
+	MorningReadingRepository,
 	RecordingCoverageRepository,
 	SessionEffortWriter,
 	ThresholdHistoryRepository,
@@ -25,6 +26,27 @@ export function wellnessRepository(): WellnessRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Saving the wellness check-in', error);
+			}
+		}
+	};
+}
+
+/** Store overnight readings per local day; one batch writes every changed day. */
+export function morningReadingRepository(): MorningReadingRepository {
+	return {
+		list: () => withTrainingDB((db) => db.getAll('analysis.morning')),
+		get: (id) => withTrainingDB((db) => db.get('analysis.morning', id)),
+		async saveAll(readings) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.morning', 'readwrite');
+						await Promise.all([...readings.map((reading) => tx.store.put(reading)), tx.done]);
+					})
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Saving the morning readings', error);
 			}
 		}
 	};

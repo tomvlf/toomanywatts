@@ -158,6 +158,14 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		})
 	],
 	[
+		'analysis.morning',
+		z.object({
+			id: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)),
+			source: z.literal('intervals.icu'),
+			at: number
+		})
+	],
+	[
 		'analysis.coverage',
 		z.object({ id: z.literal('recording-coverage'), since: number, declaredAt: number })
 	],

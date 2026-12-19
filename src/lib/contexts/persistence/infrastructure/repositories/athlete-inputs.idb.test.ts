@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
 import { withTrainingDB } from '../db';
 import {
+	morningReadingRepository,
 	recordingCoverageRepository,
 	sessionEffortWriter,
 	thresholdHistoryRepository,
@@ -26,6 +27,26 @@ it('replaces a same-day wellness check-in and keeps one coverage declaration unt
 	expect(await coverage.get()).toEqual(ok(declared));
 	await coverage.clear();
 	expect(await coverage.get()).toEqual(ok(null));
+});
+
+it('writes morning readings in one batch and replaces a day', async () => {
+	const repo = morningReadingRepository();
+	const day = (id: string, hrv: number) => ({
+		id,
+		source: 'intervals.icu' as const,
+		at: 1,
+		restingHr: 48,
+		hrv,
+		sleepSeconds: null,
+		sleepScore: null
+	});
+	expect(await repo.saveAll([day('2026-12-17', 60), day('2026-12-18', 61)])).toEqual(ok(undefined));
+	expect(await repo.saveAll([day('2026-12-18', 70)])).toEqual(ok(undefined));
+	expect((await repo.list()).map((r) => [r.id, r.hrv])).toEqual([
+		['2026-12-17', 60],
+		['2026-12-18', 70]
+	]);
+	expect(await repo.get('2026-12-18')).toEqual(day('2026-12-18', 70));
 });
 
 it('rates only an existing recording and preserves its other fields', async () => {

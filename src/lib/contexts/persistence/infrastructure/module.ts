@@ -4,6 +4,7 @@ import { planRepository } from './repositories/plan.idb';
 import { recordingRepository } from './repositories/training';
 import { rideSessionRepository } from './repositories/ride-session.idb';
 import {
+	morningReadingRepository,
 	recordingCoverageRepository,
 	sessionEffortWriter,
 	thresholdHistoryRepository,
@@ -32,7 +33,8 @@ export function register(container: Container): void {
 		wellness: wellnessRepository(),
 		coverage: recordingCoverageRepository(),
 		effort: sessionEffortWriter(),
-		thresholds: thresholdHistoryRepository()
+		thresholds: thresholdHistoryRepository(),
+		morning: morningReadingRepository()
 	});
 	container.bindTerrainRepositories({
 		climbs: climbRepository(),
