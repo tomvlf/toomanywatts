@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import type { SportId } from '$lib/shared-kernel/sports';
 import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
@@ -123,6 +124,8 @@ export interface UploadSourceReader {
 
 /** Encode off the main thread: a long ride is too much work for one ride-time task. */
 export interface FitEncoder {
+	/** The sports the FIT file can carry; an upload of any other one is refused up front. */
+	readonly sports: readonly SportId[];
 	encode(activity: FitActivity): Promise<Result<Uint8Array<ArrayBuffer>>>;
 }
 
@@ -237,10 +240,11 @@ export const memoryUploadSources = (sources: readonly UploadSource[]): UploadSou
 
 /** Encode to the sample count as one byte per sample, enough to check what was sent. */
 export const fakeFitEncoder: FitEncoder = {
+	sports: ['ride', 'run'],
 	encode: async (activity) =>
 		activity.samples.length
 			? ok(new Uint8Array(activity.samples.length))
-			: err('FIT export needs a ride/run, a start time and 1 to 200000 samples.')
+			: err('FIT export needs a known sport, a start time and 1 to 200000 samples.')
 };
 
 /** Answer with fixed results and record every call, without any network. */

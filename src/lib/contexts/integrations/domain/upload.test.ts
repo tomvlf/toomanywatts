@@ -19,9 +19,12 @@ const source = (overrides: Partial<UploadSource> = {}): UploadSource => ({
 	...overrides
 });
 
+/** The sports today's FIT encoder carries. */
+const FIT = ['ride', 'run'];
+
 describe('toFitActivity', () => {
 	it('keeps every reading and leaves missing ones null', () => {
-		const result = toFitActivity(source());
+		const result = toFitActivity(source(), FIT);
 		expect(result.ok && result.value.samples[1]).toEqual({
 			at: 2_000,
 			power: null,
@@ -42,7 +45,8 @@ describe('toFitActivity', () => {
 					{ at: 2_500, lat: 51.1, lng: 4.1, elevation: null },
 					{ at: 900, lat: 51, lng: 4, elevation: 12 }
 				]
-			})
+			}),
+			FIT
 		);
 		if (!result.ok) throw Error(result.error);
 		expect(result.value.samples.map(({ lat, alt }) => [lat, alt])).toEqual([
@@ -54,16 +58,30 @@ describe('toFitActivity', () => {
 	});
 
 	it('refuses simulated rides, other sports and empty activities', () => {
-		expect(toFitActivity(source({ simulated: true }))).toEqual({
+		expect(toFitActivity(source({ simulated: true }), FIT)).toEqual({
 			ok: false,
 			error: 'Simulated rides are not uploaded.'
 		});
-		expect(toFitActivity(source({ sport: 'swim' })).ok).toBe(false);
-		expect(toFitActivity(source({ samples: [] })).ok).toBe(false);
+		expect(toFitActivity(source({ sport: 'swim' }), FIT)).toEqual({
+			ok: false,
+			error:
+				"Activities in this sport can't be uploaded yet: the FIT file has no sport code for them."
+		});
+		expect(toFitActivity(source({ samples: [] }), FIT).ok).toBe(false);
 	});
 
-	it('names rides and runs', () => {
+	it('uploads whatever sport the encoder can carry, and names a refused sport', () => {
+		// A sport the FIT file gains a code for is uploaded with no change here.
+		expect(toFitActivity(source({ sport: 'row' }), [...FIT, 'row']).ok).toBe(true);
+		expect(toFitActivity(source({ sport: 'run' }), ['ride'])).toEqual({
+			ok: false,
+			error: "Runs can't be uploaded yet: the FIT file has no sport code for them."
+		});
+	});
+
+	it('names an upload after its sport', () => {
 		expect(uploadName('ride')).toBe('Too Many Watts ride');
 		expect(uploadName('run')).toBe('Too Many Watts run');
+		expect(uploadName('curling')).toBe('Too Many Watts activity');
 	});
 });

@@ -2,6 +2,7 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
+import { FIT_SPORT_CODES } from './fit-sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { collectBytes, FORMAT_LIMITS } from './limits';
@@ -190,13 +191,13 @@ function measurement(
 export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 	try {
 		if (
-			!['ride', 'run'].includes(activity.sport ?? '') ||
+			!Object.hasOwn(FIT_SPORT_CODES, activity.sport ?? '') ||
 			activity.startedAt === null ||
 			!activity.samples.length ||
 			activity.samples.length > FORMAT_LIMITS.points ||
 			activity.laps.length > FORMAT_LIMITS.points
 		)
-			return err('FIT export needs a ride/run, a start time and 1 to 200000 samples.');
+			return err('FIT export needs a known sport, a start time and 1 to 200000 samples.');
 		const encoder = new FitEncoder();
 		encoder.writeMessage(0, [
 			field(0, FitBaseType.Enum, 4, 1),
@@ -231,7 +232,7 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 		encoder.writeMessage(18, [
 			timeField(2, activity.startedAt),
 			timeField(253, previous),
-			field(5, FitBaseType.Enum, activity.sport === 'ride' ? 2 : 1, 1)
+			field(5, FitBaseType.Enum, FIT_SPORT_CODES[activity.sport!], 1)
 		]);
 		encoder.writeMessage(34, [timeField(253, previous), field(1, FitBaseType.Uint16, 1, 2)]);
 		const bytes = encoder.close();

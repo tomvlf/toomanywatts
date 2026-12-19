@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
+import { getSport, type SportId } from '$lib/shared-kernel/sports';
 
 /** One recorded second, as Analysis stores it: epoch milliseconds, null when not measured. */
 export type UploadSample = Readonly<{
@@ -48,17 +48,22 @@ export type FitActivity = Readonly<{
 
 /** A GPS point counts for a sample only when it is this recent; older ones mean no position. */
 export const POSITION_MAX_AGE_MS = 2000;
-const UPLOADABLE: readonly SportId[] = ['ride', 'run'];
 
 /**
  * Join an activity's samples with its track's positions into one file's records. Each sample
  * takes the latest point at most two seconds older than it; without one its position stays
- * null rather than being interpolated. A simulated ride, another sport or an activity
- * without samples is refused with the reason.
+ * null rather than being interpolated. A simulated ride, a sport the FIT file cannot carry
+ * (`uploadable`, from the encoder) or an activity without samples is refused with the reason.
  */
-export function toFitActivity(source: UploadSource): Result<FitActivity> {
+export function toFitActivity(
+	source: UploadSource,
+	uploadable: readonly SportId[]
+): Result<FitActivity> {
 	if (source.simulated) return err('Simulated rides are not uploaded.');
-	if (!UPLOADABLE.includes(source.sport)) return err('Only rides and runs can be uploaded.');
+	if (!uploadable.includes(source.sport))
+		return err(
+			`${sportName(source.sport, 'Activities in this sport')} can't be uploaded yet: the FIT file has no sport code for them.`
+		);
 	if (!source.samples.length) return err('This activity has no recorded samples to upload.');
 	const positions = [...source.positions].sort((a, b) => a.at - b.at);
 	let next = 0;
@@ -80,6 +85,14 @@ export function toFitActivity(source: UploadSource): Result<FitActivity> {
 	return ok({ sport: source.sport, startedAt: source.startedAt, samples, laps: [] });
 }
 
-/** The name Intervals.icu shows for an uploaded activity. */
-export const uploadName = (sport: SportId): string =>
-	sport === 'run' ? 'Too Many Watts run' : 'Too Many Watts ride';
+/** A sport's label as a plural, e.g. "Rides"; `fallback` when the registry does not know it. */
+function sportName(sport: SportId, fallback: string): string {
+	const found = getSport(sport);
+	return found.ok ? `${found.value.label}s` : fallback;
+}
+
+/** The name Intervals.icu shows for an uploaded activity, after the sport's own label. */
+export const uploadName = (sport: SportId): string => {
+	const found = getSport(sport);
+	return `Too Many Watts ${found.ok ? found.value.label.toLowerCase() : 'activity'}`;
+};
