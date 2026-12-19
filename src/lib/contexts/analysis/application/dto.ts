@@ -33,7 +33,9 @@ export type {
 	EstimatedPaceOutcome
 } from './use-cases/thresholds/RecordEstimatedPace';
 export type { PaceEstimate } from '../domain/pace-estimate';
-export type { PaceEstimates } from './queries/thresholds';
+export type { PaceEstimates, HrEstimates } from './queries/thresholds';
+export type { EstimatedHrInput, EstimatedHrOutcome } from './use-cases/thresholds/RecordEstimatedHr';
+export type { HrEstimate } from '../domain/hr-estimate';
 export type { SportZones, ZoneSet } from './queries/zones';
 export type { ThresholdOverview, ThresholdPreview } from './queries/threshold-overview';
 export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-review';

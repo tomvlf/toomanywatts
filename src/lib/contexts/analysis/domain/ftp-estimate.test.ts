@@ -174,6 +174,27 @@ describe('ftpEstimateChanges', () => {
 		expect(changes.from).toBe(day('2023-11-01'));
 	});
 
+	it('keeps body weight and the other values\' origins when it rewrites an entry', () => {
+		const marked = { paceOrigin: 'estimate', hrOrigin: 'estimate', weightKg: 71 } as const;
+		const changes = ftpEstimateChanges(
+			'ride',
+			[plan('2024-02-01', 240)],
+			[
+				{ ...estimated('2023-12-01', 225, 170), ...marked },
+				{ ...estimated('2024-01-01', 230), weightKg: 72 },
+				{ ...entry('2024-02-01', null, 168), ...marked }
+			],
+			at,
+			'replace'
+		);
+		expect(changes.remove).toEqual([]);
+		expect(changes.save).toEqual([
+			{ ...entry('2023-12-01', null, 170), ...marked, enteredAt: at },
+			{ ...entry('2024-01-01', null), weightKg: 72, enteredAt: at },
+			{ ...estimated('2024-02-01', 240, 168), ...marked, enteredAt: at }
+		]);
+	});
+
 	it('only adds in add mode, and reports no change when nothing differs', () => {
 		const history = [estimated('2024-01-01', 230)];
 		expect(ftpEstimateChanges('ride', [plan('2024-04-02', 260)], history, at, 'add')).toEqual({

@@ -489,7 +489,10 @@ test('Athlete estimates threshold pace from runs and saves it only when chosen',
 	await page.reload();
 	await page.getByRole('radio', { name: 'Run' }).check();
 
-	await section.getByRole('button', { name: 'Estimate', exact: true }).click();
+	await section
+		.getByRole('group', { name: 'Estimate pace' })
+		.getByRole('button', { name: 'Estimate', exact: true })
+		.click();
 	await expect(section.getByText(/4:10 min\/km · D′ 200 m/)).toBeVisible();
 	await expect(section.getByLabel('Test run')).toContainText('2026-12-08 · 4:06 min/km');
 	// Estimates are not history until the athlete saves one.
@@ -502,6 +505,75 @@ test('Athlete estimates threshold pace from runs and saves it only when chosen',
 	const history = section.getByRole('table', { name: 'Run thresholds, newest first' });
 	await expect(history.getByRole('row', { name: /2026-12-01/ })).toContainText(
 		'4:10 min/km (estimated)'
+	);
+});
+
+test('Athlete estimates threshold heart rate from rides and saves it only when chosen', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date('2026-12-19T12:00:00Z'));
+	await page.goto('/athlete');
+	const section = page.getByRole('region', { name: 'Training thresholds' });
+	await expect(section.getByText('No thresholds.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		// Heart rate = 60 + 0.4 × watts on every steady stretch, so 172 bpm at a 280 W FTP.
+		const ride = (watts: number[], best: number) => ({
+			tss: null,
+			loadMethod: 'none',
+			hrCurve: [{ seconds: 1200, value: best }],
+			hrPower: watts.map((w) => ({ watts: w, hr: 60 + 0.4 * w }))
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(['analysis.recordings', 'analysis.thresholds'], 'readwrite');
+			tx.objectStore('analysis.thresholds').put({
+				id: 'ride:2026-10-01',
+				sport: 'ride',
+				effectiveFrom: Date.parse('2026-10-01T00:00:00Z'),
+				ftp: 280,
+				paceSeconds: null,
+				hr: null,
+				enteredAt: 0
+			});
+			const store = tx.objectStore('analysis.recordings');
+			store.put({
+				id: 'tempo',
+				sport: 'ride',
+				recordedAt: Date.parse('2026-12-01T07:00:00Z'),
+				durationMinutes: 90,
+				performance: ride([150, 180, 210, 240], 170)
+			});
+			store.put({
+				id: 'threshold',
+				sport: 'ride',
+				recordedAt: Date.parse('2026-12-10T07:00:00Z'),
+				durationMinutes: 75,
+				performance: ride([160, 190, 220, 250], 176)
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const history = section.getByRole('table', { name: 'Ride thresholds, newest first' });
+	await section.getByText(/^History/).click();
+
+	const tool = section.getByRole('group', { name: 'Estimate threshold heart rate' });
+	await tool.getByRole('button', { name: 'Estimate', exact: true }).click();
+	await expect(tool.getByText(/172 bpm · 280 W · 8 stretches/)).toBeVisible();
+	await expect(tool.getByText('167 bpm · 95% of 176 bpm · 2026-12-10')).toBeVisible();
+	// Estimates are not history until the athlete saves one.
+	await expect(history.getByRole('row', { name: /2026-12-01/ })).toHaveCount(0);
+
+	await tool.getByRole('button', { name: 'Save 172 bpm' }).click();
+	await expect(tool.getByRole('status').last()).toContainText('Saved Ride 172 bpm · 2026-12-01');
+	await expect(history.getByRole('row', { name: /2026-12-01/ })).toContainText(
+		'172 bpm (estimated)'
 	);
 });
 

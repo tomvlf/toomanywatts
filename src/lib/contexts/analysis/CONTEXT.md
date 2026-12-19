@@ -388,11 +388,27 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   would understate rTSS. RecordEstimatedPace saves the chosen one marked
   `paceOrigin: 'estimate'`; a typed pace on that date is never replaced, other values on
   the date stay, and ThresholdsChanged rescores from that date.
+- Threshold heart rate estimates for every sport with HR (`readHrEstimates`, a proposal
+  only). Performance analysis stores, from plausible readings (30-240 bpm) only, the best
+  10/20/30/60-minute mean HR (`hrCurve`) and, for watts sports, disjoint steady 5-minute
+  stretches with power and HR in every second (`hrPower`: mean power against the mean HR
+  of the last 3 minutes, after the lag; each 30-second mean within 15% of the stretch,
+  at least 50 W; at most 48 per recording). Heart rate at FTP (watts sports with an FTP
+  in effect now) reads a least-squares line of HR on power at that FTP over the last 90
+  days; it needs 8 stretches reaching 75% of FTP and spanning 20% of it, a rising line
+  and r² of at least 0.3, and is dated from its oldest ride. Best 20 minutes is 95% of
+  the highest 20-minute HR of the last 90 days (Friel's field test), dated on that
+  activity; it reads low without a real all-out effort. Both round down to whole bpm
+  (a too-high threshold understates hrTSS) and must fall in 100-210 bpm.
+  RecordEstimatedHr saves the chosen one marked `hrOrigin: 'estimate'`; a typed HR on
+  that date is never replaced, other values and their origins on the date stay, and
+  ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the new fields.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmapLines ShowHeatmapLines RebuildHeatmapLines RefreshHeatmaps RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
+  RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort

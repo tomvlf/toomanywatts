@@ -33,7 +33,8 @@ export type ThresholdFact = Readonly<{
 
 const originOf = (entry: ThresholdEntry, field: ThresholdField): 'typed' | 'estimate' =>
 	(field === 'ftp' && entry.ftpOrigin === 'estimate') ||
-	(field === 'paceSeconds' && entry.paceOrigin === 'estimate')
+	(field === 'paceSeconds' && entry.paceOrigin === 'estimate') ||
+	(field === 'hr' && entry.hrOrigin === 'estimate')
 		? 'estimate'
 		: 'typed';
 

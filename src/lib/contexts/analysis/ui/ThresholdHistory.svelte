@@ -8,6 +8,9 @@
 	import type {
 		EstimatedPaceInput,
 		EstimatedPaceOutcome,
+		EstimatedHrInput,
+		EstimatedHrOutcome,
+		HrEstimates,
 		PaceEstimates,
 		ThresholdEntry,
 		ThresholdEntryInput,
@@ -16,6 +19,7 @@
 		SportZones
 	} from '../application/dto';
 	import PaceEstimate from './PaceEstimate.svelte';
+	import HrEstimate from './HrEstimate.svelte';
 	import ThresholdHistoryChart from './ThresholdHistoryChart.svelte';
 
 	let {
@@ -26,7 +30,9 @@
 		remove,
 		preview,
 		estimatePace,
-		recordPace
+		recordPace,
+		estimateHr,
+		recordHr
 	}: {
 		sport: SportId;
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
@@ -39,6 +45,9 @@
 		/** Threshold pace estimates from runs; absent hides the pace estimate tool. */
 		estimatePace?: (sport: SportId) => Promise<Result<PaceEstimates>>;
 		recordPace?: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
+		/** Threshold heart rate estimates; absent hides the heart rate estimate tool. */
+		estimateHr?: (sport: SportId) => Promise<Result<HrEstimates>>;
+		recordHr?: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
 	} = $props();
 
 	let descriptor = $derived(getSport(sport));
@@ -315,7 +324,14 @@
 									<span class="origin">(estimated)</span>
 								{/if}
 							</td>
-							{#if usesHr}<td>{show(entry.hr, 'bpm')}</td>{/if}
+							{#if usesHr}
+								<td>
+									{show(entry.hr, 'bpm')}
+									{#if entry.hrOrigin === 'estimate' && entry.hr !== null}
+										<span class="origin">(estimated)</span>
+									{/if}
+								</td>
+							{/if}
 							<td>{show(entry.weightKg ?? null, 'kg')}</td>
 							<td class="row-actions">
 								{#if confirming === entry.id}
@@ -350,6 +366,18 @@
 					{label}
 					estimate={estimatePace}
 					record={recordPace}
+					saved={() => load(sport)}
+				/>
+			{/key}
+		{/if}
+
+		{#if estimateHr && recordHr && usesHr && entries !== null}
+			{#key sport}
+				<HrEstimate
+					{sport}
+					{label}
+					estimate={estimateHr}
+					record={recordHr}
 					saved={() => load(sport)}
 				/>
 			{/key}

@@ -71,8 +71,8 @@
 	}
 </script>
 
-<div class="estimates">
-	<h3>Estimate pace</h3>
+<div class="estimates" role="group" aria-labelledby="pace-estimate-heading">
+	<h3 id="pace-estimate-heading">Estimate pace</h3>
 	{#if estimates === null}
 		<button type="button" class="secondary" disabled={reading || busy} onclick={find}>
 			{reading ? 'Loading…' : 'Estimate'}

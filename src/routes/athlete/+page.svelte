@@ -16,6 +16,7 @@
 	import TrainingZones from '$lib/contexts/analysis/ui/TrainingZones.svelte';
 	import type {
 		EstimatedPaceInput,
+		EstimatedHrInput,
 		ThresholdEntryInput,
 		ThresholdSuggestion
 	} from '$lib/contexts/analysis/application/dto';
@@ -83,7 +84,9 @@
 			(await application()).previewThresholdEntry(input),
 		estimatePace: async (id: string) => (await application()).readPaceEstimates(id),
 		recordPace: async (input: EstimatedPaceInput) =>
-			(await application()).recordEstimatedPace(input)
+			(await application()).recordEstimatedPace(input),
+		estimateHr: async (id: string) => (await application()).readHrEstimates(id),
+		recordHr: async (input: EstimatedHrInput) => (await application()).recordEstimatedHr(input)
 	};
 
 	const use = (suggestion: ThresholdSuggestion) => history?.fill(suggestion);

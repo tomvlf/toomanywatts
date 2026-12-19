@@ -174,7 +174,7 @@ export type FtpEstimateChanges = Readonly<{
 /**
  * Turn estimates into history changes. `replace` makes the estimates the whole estimated
  * history: older estimates not proposed again are dropped (an entry that also holds a
- * typed pace or heart rate keeps them and only loses its FTP); `add` only writes the given
+ * pace, heart rate or body weight keeps them and only loses its FTP); `add` only writes the given
  * ones. A typed FTP is never touched, a same-date entry keeps its other thresholds, and
  * an estimate already stored with the same FTP is no change.
  */
@@ -196,7 +196,8 @@ export function ftpEstimateChanges(
 		for (const entry of entries) {
 			if (entry.ftpOrigin !== 'estimate' || wanted.has(entry.id)) continue;
 			from = Math.min(from, entry.effectiveFrom);
-			if (entry.hr === null && entry.paceSeconds === null) remove.push(entry.id);
+			if (entry.hr === null && entry.paceSeconds === null && entry.weightKg == null)
+				remove.push(entry.id);
 			else {
 				save.push({
 					id: entry.id,
@@ -205,7 +206,10 @@ export function ftpEstimateChanges(
 					ftp: null,
 					paceSeconds: entry.paceSeconds,
 					hr: entry.hr,
-					enteredAt: now
+					...(entry.weightKg != null && { weightKg: entry.weightKg }),
+					enteredAt: now,
+					...(entry.paceOrigin && { paceOrigin: entry.paceOrigin }),
+					...(entry.hrOrigin && { hrOrigin: entry.hrOrigin })
 				});
 			}
 		}
@@ -221,8 +225,11 @@ export function ftpEstimateChanges(
 			ftp: estimate.ftp,
 			paceSeconds: existing?.paceSeconds ?? null,
 			hr: existing?.hr ?? null,
+			...(existing?.weightKg != null && { weightKg: existing.weightKg }),
 			enteredAt: now,
-			ftpOrigin: 'estimate'
+			ftpOrigin: 'estimate',
+			...(existing?.paceOrigin && { paceOrigin: existing.paceOrigin }),
+			...(existing?.hrOrigin && { hrOrigin: existing.hrOrigin })
 		});
 	}
 	return { save, remove, from: Number.isFinite(from) ? from : null };
