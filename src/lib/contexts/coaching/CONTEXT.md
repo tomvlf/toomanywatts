@@ -267,7 +267,9 @@ No workout steps or foreign aggregates are stored in a plan.
   test). The AI advisor is a link to Chat, not a panel on the coach page.
 - `application/queries/season-climb.ts` draws each week at its scheduled minutes and grades
   it by its ramp against the last full-load week on the climb grade bands
-  (`--color-grade-1..6`), with the planner's 2.5% and 5% ramp ceilings as band edges.
+  (`--color-grade-1..6`): a steady week (under 0.5%) is green, then the planner's 2.5% and
+  5% ramp ceilings and 10% are band edges; grey is only for easier weeks and the first
+  week, which has no ramp.
   Recovery, taper and lighter weeks are hatched descents and never the reference, so the
   return after a recovery week is not drawn as a spike. A display read model only: no
   planning rule reads it and it claims nothing about safe progression.
