@@ -119,9 +119,12 @@ h1,
 h2 {
 	margin: 0;
 }
+/* Pages use the full width beside the nav; only paragraphs keep a reading measure. */
 .wrap {
-	width: min(92%, 960px);
+	box-sizing: border-box;
+	width: 100%;
 	margin: auto;
+	padding-inline: clamp(1rem, 3vw, 2.5rem);
 }
 :root {
 	--sidebar-width: 15rem;
@@ -157,16 +160,7 @@ a:hover {
 	outline-offset: 3px;
 }
 main.wrap {
-	padding: clamp(2rem, 6vw, 4rem) 0;
-}
-main.wrap:has(.workout-detail-page) {
-	width: min(94%, 1400px);
-}
-/* Dense climb charts and tables, and the activity table, need a wider workspace. */
-main.wrap:has(.climbs-page),
-main.wrap:has(.climbs-detail-page),
-main.wrap:has(.activities-page) {
-	width: min(94%, 1400px);
+	padding-block: clamp(2rem, 6vw, 4rem);
 }
 h1 {
 	font-size: clamp(2.25rem, 6vw, 4.25rem);
@@ -241,8 +235,8 @@ main.wrap:focus {
 	padding-left: 0;
 }
 :root[data-ride-focus] main.wrap {
-	width: min(96%, 1100px);
-	padding: 0.5rem 0 1rem;
+	width: min(100%, 1100px);
+	padding-block: 0.5rem 1rem;
 }
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
