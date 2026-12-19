@@ -132,6 +132,23 @@ test('a refused update says to close the cockpit and never reloads the tab later
 	expect(await page.evaluate(() => (window as Window & { stayed?: boolean }).stayed)).toBe(true);
 });
 
+test('the service worker refuses to update while a cockpit tab is open, and says so', async ({
+	page,
+	context
+}) => {
+	await page.goto('/workouts');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	const cockpit = await context.newPage();
+	await cockpit.goto('/player');
+	await expect(cockpit.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	// Ask the worker to take over, as Apply update asks a waiting version.
+	await page.evaluate(() =>
+		navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' })
+	);
+	await expect(page.getByText('Close the ride cockpit to update.')).toBeVisible();
+	await expect(page.getByText(/Offline support unavailable/)).toHaveCount(0);
+});
+
 test('a tab left on an older version asks for a reload and loads its next page whole', async ({
 	page
 }) => {
