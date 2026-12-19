@@ -240,6 +240,7 @@
 			{#if !record.simulated}
 				<SessionEffortRating
 					current={record.sessionRpe}
+					guess={detail.rpeGuess}
 					save={(rpe) => application().then((app) => app.rateSessionEffort(record.id, rpe))}
 				/>
 			{/if}

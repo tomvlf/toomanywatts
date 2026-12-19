@@ -22,6 +22,7 @@ import {
 	type PowerBands
 } from '../../domain/activity-detail';
 
+import { guessSessionRpe } from '../../domain/rpe-estimate';
 export { CURVE_WINDOW_DAYS, EARLIER_RIDES } from '../../domain/activity-detail';
 export type {
 	ActivityNeighbour,
@@ -51,7 +52,16 @@ export type ActivityDetailDto = Readonly<{
 	newer: ActivityNeighbour | null;
 	/** The power curve beside the best of the 42 days before; null without a curve. */
 	curve: CurveRow[] | null;
+	/** A first CR-10 guess for the effort rating from intensity; null without load. Never saved here. */
+	rpeGuess: number | null;
 }>;
+
+/** Measured minutes above 105% of threshold: the exact span if stored, else the Z5+ band. */
+const highZoneMinutes = (recording: Recording) => {
+	const seconds = recording.performance?.measuredHighZone?.seconds;
+	if (typeof seconds === 'number') return seconds / 60;
+	return recording.z5plusMinutes ?? recording.performance?.zoneMinutes?.z5plus ?? null;
+};
 
 /**
  * Resolve one activity for its detail page, distinguishing a missing local activity from
@@ -92,7 +102,12 @@ export const readActivityDetail =
 			notes,
 			notesError,
 			...neighbours(all, recording.id),
-			curve: curveComparison(all, recording)
+			curve: curveComparison(all, recording),
+			rpeGuess: guessSessionRpe(
+				recording.tss ?? recording.performance?.tss,
+				minutes,
+				highZoneMinutes(recording)
+			)
 		});
 	};
 
