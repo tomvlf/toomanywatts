@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { application, bus, outdoor } from '$lib/composition';
-	import type { ClimbSummaryDto } from '../application/dto';
-	import type { Track } from '$lib/contexts/outdoor/application/dto';
+	import { application, bus } from '$lib/composition';
+	import type { ClimbOverviewDto, ClimbSummaryDto } from '../application/dto';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import ClimbsTable from './climbs/ClimbsTable.svelte';
 	import ClimbsMap from './climbs/ClimbsMap.svelte';
@@ -24,7 +23,12 @@
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 	let filters = $state<ClimbFilterState>({ ...defaultClimbFilters });
 	let drawer = $state<HTMLDialogElement>();
-	let tracks = $state<Track[]>([]);
+	/** What the saved tracks hold; only read from storage while no climb exists. */
+	let tracks = $state<ClimbOverviewDto['tracks']>('measured');
+	/** Bumped when background analysis stored new results, so the list reads again. */
+	let reloads = $state(0);
+	/** Set by the first successful read: a failed one shows its error, never an empty list. */
+	let loaded = $state(false);
 	let climbs = $state<ClimbSummaryDto[]>([]);
 	let mapPoints = $state<ClimbSummaryDto[]>([]);
 	let mapCapped = $state(false);
@@ -45,76 +49,58 @@
 			)[0];
 		return { longest, gain, hardest: hardest ?? null };
 	});
-	const hasAltitude = $derived(
-		tracks.some((track) =>
-			track.segments.some((segment) => segment.points.some((point) => point.elevation != null))
-		)
-	);
-
-	/** Load saved tracks for honest no-altitude state and run only read projections for list/map. */
-	async function load() {
-		status = 'Loading climbs...';
-		error = '';
-		try {
-			const app = await application();
-			const saved = (await (await outdoor()).listTracks())
-				.filter((track) => track.status === 'saved')
-				.sort((a, b) => b.startedAt - a.startedAt);
-			tracks = saved;
-			const queued = await app.analysisStatus();
-			pendingAnalysis = queued.ok ? queued.value.pending : 0;
-			await refresh(app, toClimbFilter(filters));
-		} catch (cause) {
-			error = `Cannot load climbs: ${String(cause)}`;
-		} finally {
-			status = '';
-		}
-	}
-
 	/** Latest refresh request; an older, slower answer never overwrites a newer filter's list. */
 	let refreshes = 0;
 
-	/** Refresh the local list and map without main-thread climbing or terrain computation. */
-	async function refresh(
-		app: Awaited<ReturnType<typeof application>>,
-		filter: ReturnType<typeof toClimbFilter>
-	) {
+	/**
+	 * Read the table, map and empty state in one stored-results read. No track is read
+	 * while any climb exists, and nothing is climbed or decoded on the main thread.
+	 */
+	async function refresh(filter: ReturnType<typeof toClimbFilter>) {
 		const request = ++refreshes;
-		const [listed, mapped] = await Promise.all([
-			app.getClimbs(filter, { key: 'distance', direction: 'desc' }),
-			app.getClimbMapPoints()
-		]);
-		if (!listed.ok) throw Error(listed.error);
-		if (!mapped.ok) throw Error(mapped.error);
-		if (request !== refreshes) return;
-		error = '';
-		climbs = [...listed.value];
-		const visibleIds = new Set(climbs.map((climb) => climb.id));
-		mapPoints = mapped.value.points.filter((point) => visibleIds.has(point.id));
-		mapCapped = mapped.value.capped;
+		try {
+			const app = await application();
+			const overview = await app.getClimbOverview(filter, { key: 'distance', direction: 'desc' });
+			if (request !== refreshes) return;
+			if (!overview.ok) {
+				error = `Cannot load climbs: ${overview.error}`;
+				return;
+			}
+			error = '';
+			climbs = [...overview.value.climbs];
+			mapPoints = [...overview.value.map.points];
+			mapCapped = overview.value.map.capped;
+			tracks = overview.value.tracks;
+			loaded = true;
+		} catch (cause) {
+			if (request === refreshes) error = `Cannot load climbs: ${String(cause)}`;
+		} finally {
+			if (request === refreshes) status = '';
+		}
+	}
+
+	/** Count the jobs still queued, for the background-analysis notice. */
+	async function readPending() {
+		try {
+			const queued = await (await application()).analysisStatus();
+			pendingAnalysis = queued.ok ? queued.value.pending : 0;
+		} catch (cause) {
+			error = `Cannot read the analysis status: ${String(cause)}`;
+		}
 	}
 
 	$effect(() => {
-		// Read every field now, so editing any one of them reruns this effect.
+		// Read every field now, so editing any one of them, or new results, reruns this.
 		const filter = toClimbFilter(filters);
-		let active = true;
-		void (async () => {
-			try {
-				const app = await application();
-				if (active) await refresh(app, filter);
-			} catch (cause) {
-				if (active) error = `Cannot load climbs: ${String(cause)}`;
-			}
-		})();
-		return () => {
-			active = false;
-		};
+		void reloads;
+		void refresh(filter);
 	});
 
 	onMount(() => {
-		void load();
+		void readPending();
 		return bus.on('AnalysisQueueDrained', ({ analyzed }) => {
-			if (analyzed) void load();
+			void readPending();
+			if (analyzed) reloads += 1;
 		});
 	});
 </script>
@@ -211,8 +197,8 @@
 {/if}
 {#if error}<p role="alert">{error}</p>{/if}
 
-{#if !status}
-	{#if tracks.length === 0}
+{#if loaded}
+	{#if tracks === 'none'}
 		<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>
 	{:else}
 		<div class="overview">
@@ -245,7 +231,7 @@
 			{#if mapPoints.length}
 				<ClimbsMap climbs={mapPoints} {tiles} />
 				{#if mapCapped}<p role="status">Map capped at 200 climbs; the table remains complete.</p>{/if}
-			{:else if !hasAltitude}
+			{:else if tracks === 'unmeasured'}
 				<p role="note">Saved tracks have no measured altitude. Climbs need track elevation; none is invented.</p>
 			{:else}
 				<p role="note">

@@ -2,7 +2,12 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { extent } from '$lib/shared-kernel/arrays';
-import type { Track, TrackRepository } from '$lib/contexts/outdoor/domain/ports';
+import type {
+	Track,
+	TrackCensus,
+	TrackCensusReader,
+	TrackRepository
+} from '$lib/contexts/outdoor/domain/ports';
 import type {
 	AthleteClimbRepository,
 	AthleteNamedClimb,
@@ -131,14 +136,28 @@ export const readClimbs =
 		}
 	};
 
-/** Auto-name a climb from its position when no catalog pass overlaps it. */
-function climbName(trackId: ID, climb: StoredClimb, rows: readonly StoredClimb[]): string {
-	const local = rows
-		.filter((row) => row.trackId === trackId)
-		.sort((a, b) => a.startIdx - b.startIdx);
-	const position = local.findIndex((row) => row.id === climb.id);
-	return `Climb ${position >= 0 ? position + 1 : 1}`;
+/**
+ * Each climb's 1-based position along its own track, for the made-up "Climb N". Built
+ * once per read, so naming every climb stays linear in the number of climbs.
+ */
+function climbPositions(rows: readonly StoredClimb[]): ReadonlyMap<ID, number> {
+	const byTrack = new Map<ID, StoredClimb[]>();
+	for (const row of rows) {
+		const local = byTrack.get(row.trackId);
+		if (local) local.push(row);
+		else byTrack.set(row.trackId, [row]);
+	}
+	const positions = new Map<ID, number>();
+	for (const local of byTrack.values()) {
+		local.sort((a, b) => a.startIdx - b.startIdx);
+		local.forEach((row, index) => positions.set(row.id, index + 1));
+	}
+	return positions;
 }
+
+/** Auto-name a climb from its position when no catalog pass overlaps it. */
+const climbName = (climb: StoredClimb, positions: ReadonlyMap<ID, number>): string =>
+	`Climb ${positions.get(climb.id) ?? 1}`;
 
 /** One named pass overlaps enough of a detected climb to name it at query time. */
 function namedFor(
@@ -165,9 +184,12 @@ type Naming = Readonly<{
 	/** Current athlete names by ID and by the climb group they name. */
 	athleteById: ReadonlyMap<ID, AthleteNamedClimb>;
 	athleteByGroup: ReadonlyMap<ID, AthleteNamedClimb>;
+	/** Each climb's position along its track, for the made-up "Climb N". */
+	positions: ReadonlyMap<ID, number>;
 }>;
 
 function naming(
+	rows: readonly StoredClimb[],
 	attempts: readonly StoredNamedClimbAttempt[],
 	athleteClimbs: readonly AthleteNamedClimb[]
 ): Naming {
@@ -177,7 +199,8 @@ function naming(
 		// A pass over a name since removed waits for its rerun; it no longer names anything.
 		athlete: attempts.filter((attempt) => athleteById.has(attempt.namedClimbId)),
 		athleteById,
-		athleteByGroup: new Map(athleteClimbs.map((climb) => [climb.groupId, climb]))
+		athleteByGroup: new Map(athleteClimbs.map((climb) => [climb.groupId, climb])),
+		positions: climbPositions(rows)
 	};
 }
 
@@ -188,7 +211,6 @@ function naming(
  */
 function resolveName(
 	climb: StoredClimb,
-	rows: readonly StoredClimb[],
 	names: Naming
 ): Readonly<{
 	name: string;
@@ -209,7 +231,7 @@ function resolveName(
 		names.athleteById.get(namedFor(climb, names.athlete)?.namedClimbId ?? '');
 	if (own) return { name: own.name, nameSource: 'athlete', namedVariant: null, aliases: [] };
 	return {
-		name: climbName(climb.trackId, climb, rows),
+		name: climbName(climb, names.positions),
 		nameSource: 'auto',
 		namedVariant: null,
 		aliases: []
@@ -244,13 +266,12 @@ function bestTime(members: readonly StoredClimb[]): number | null {
 /** Build a marker/table summary without exposing repositories or raw point streams to UI code. */
 function summarizeClimb(
 	climb: StoredClimb,
-	rows: readonly StoredClimb[],
 	groups: ReadonlyMap<ID, readonly StoredClimb[]>,
 	names: Naming
 ): ClimbSummaryDto & { aliases: readonly string[] } {
 	const members = groups.get(groupOf(climb)) ?? [climb];
 	const first = climb.polyline[0];
-	const resolved = resolveName(climb, rows, names);
+	const resolved = resolveName(climb, names);
 	return {
 		id: climb.id,
 		trackId: climb.trackId,
@@ -287,6 +308,98 @@ const categoryRank = (category: ClimbCategory): number =>
 const finiteFilterValue = (value: number | undefined) =>
 	value != null && Number.isFinite(value) ? value : undefined;
 
+/** Every climb with what names it, read once per projection. */
+type ClimbRead = Readonly<{
+	rows: readonly StoredClimb[];
+	namedAttempts: readonly StoredNamedClimbAttempt[];
+	athleteClimbs: readonly AthleteNamedClimb[];
+}>;
+
+async function readClimbList(deps: ClimbListDependencies): Promise<ClimbRead> {
+	const [rows, namedAttempts, athleteClimbs] = await Promise.all([
+		deps.climbs.list(),
+		deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
+		readAthleteClimbs(deps.athleteClimbs)
+	]);
+	return { rows, namedAttempts, athleteClimbs };
+}
+
+/** Filter and sort one read of the climbs; null numeric values always sort last. */
+function listClimbs(
+	{ rows: climbRows, namedAttempts, athleteClimbs }: ClimbRead,
+	filter: ClimbListFilter,
+	sort: ClimbSort
+): ClimbSummaryDto[] {
+		const groups = groupClimbs(climbRows);
+		const names = naming(climbRows, namedAttempts, athleteClimbs);
+		const search = filter.search?.trim().toLocaleLowerCase();
+		const minDistanceM = finiteFilterValue(filter.minDistanceM);
+		const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
+		const searched = climbRows
+			.map((climb) => summarizeClimb(climb, groups, names))
+			.filter((climb) => {
+				if (!search) return true;
+				return (
+					climb.name.toLocaleLowerCase().includes(search) ||
+					climb.aliases.some((alias) => alias.toLocaleLowerCase().includes(search))
+				);
+			})
+			.filter((climb) => {
+				if (filter.named === undefined) return true;
+				return climb.named === filter.named;
+			})
+			.filter((climb) => {
+				if (filter.category === undefined || filter.category === 'all') return true;
+				if (filter.category === null) return climb.category == null;
+				return climb.category === filter.category;
+			})
+			.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
+			.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
+		const summaries: ClimbSummaryDto[] = searched.map(withoutAliases);
+		const direction = sort.direction === 'asc' ? 1 : -1;
+		summaries.sort((a, b) => {
+			let left: string | number | null;
+			let right: string | number | null;
+			switch (sort.key) {
+				case 'name':
+					left = a.name;
+					right = b.name;
+					break;
+				case 'category':
+					left = categoryRank(a.category);
+					right = categoryRank(b.category);
+					break;
+				case 'distance':
+					left = a.distanceM;
+					right = b.distanceM;
+					break;
+				case 'gain':
+					left = a.gainM;
+					right = b.gainM;
+					break;
+				case 'avgGrade':
+					left = a.avgGrade;
+					right = b.avgGrade;
+					break;
+				case 'timesClimbed':
+					left = a.timesClimbed;
+					right = b.timesClimbed;
+					break;
+				case 'bestTime':
+					left = a.bestTimeMs;
+					right = b.bestTimeMs;
+					break;
+			}
+			if (left === right) return 0;
+			if (left == null) return 1;
+			if (right == null) return -1;
+			if (typeof left === 'string' && typeof right === 'string')
+				return left.localeCompare(right) * direction;
+			return ((left as number) > (right as number) ? 1 : -1) * direction;
+		});
+	return summaries;
+}
+
 /** Filter and sort every local climb; null numeric values always sort last. */
 export const getClimbs =
 	(deps: ClimbListDependencies) =>
@@ -295,79 +408,57 @@ export const getClimbs =
 		sort: ClimbSort = { key: 'distance', direction: 'desc' }
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
-			const [climbRows, namedAttempts, athleteClimbs] = await Promise.all([
-				deps.climbs.list(),
-				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
-				readAthleteClimbs(deps.athleteClimbs)
-			]);
-			const groups = groupClimbs(climbRows);
-			const names = naming(namedAttempts, athleteClimbs);
-			const search = filter.search?.trim().toLocaleLowerCase();
-			const minDistanceM = finiteFilterValue(filter.minDistanceM);
-			const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
-			const searched = climbRows
-				.map((climb) => summarizeClimb(climb, climbRows, groups, names))
-				.filter((climb) => {
-					if (!search) return true;
-					return (
-						climb.name.toLocaleLowerCase().includes(search) ||
-						climb.aliases.some((alias) => alias.toLocaleLowerCase().includes(search))
-					);
-				})
-				.filter((climb) => {
-					if (filter.named === undefined) return true;
-					return climb.named === filter.named;
-				})
-				.filter((climb) => {
-					if (filter.category === undefined || filter.category === 'all') return true;
-					if (filter.category === null) return climb.category == null;
-					return climb.category === filter.category;
-				})
-				.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
-				.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
-			const summaries: ClimbSummaryDto[] = searched.map(withoutAliases);
-			const direction = sort.direction === 'asc' ? 1 : -1;
-			summaries.sort((a, b) => {
-				let left: string | number | null;
-				let right: string | number | null;
-				switch (sort.key) {
-					case 'name':
-						left = a.name;
-						right = b.name;
-						break;
-					case 'category':
-						left = categoryRank(a.category);
-						right = categoryRank(b.category);
-						break;
-					case 'distance':
-						left = a.distanceM;
-						right = b.distanceM;
-						break;
-					case 'gain':
-						left = a.gainM;
-						right = b.gainM;
-						break;
-					case 'avgGrade':
-						left = a.avgGrade;
-						right = b.avgGrade;
-						break;
-					case 'timesClimbed':
-						left = a.timesClimbed;
-						right = b.timesClimbed;
-						break;
-					case 'bestTime':
-						left = a.bestTimeMs;
-						right = b.bestTimeMs;
-						break;
-				}
-				if (left === right) return 0;
-				if (left == null) return 1;
-				if (right == null) return -1;
-				if (typeof left === 'string' && typeof right === 'string')
-					return left.localeCompare(right) * direction;
-				return ((left as number) > (right as number) ? 1 : -1) * direction;
+			return ok(listClimbs(await readClimbList(deps), filter, sort));
+		} catch (error) {
+			return err(`Cannot read climb list: ${String(error)}`);
+		}
+	};
+
+/** At most 200 map markers, because each marker and tooltip costs on low-power phones. */
+function capMapPoints(summaries: readonly ClimbSummaryDto[], maxPoints = 200): ClimbMapPointsDto {
+	const cap = Math.max(1, Math.min(maxPoints, 200));
+	return { points: summaries.slice(0, cap), capped: summaries.length > cap };
+}
+
+/**
+ * The climbs page in one read: the filtered, sorted table, the map markers for those rows
+ * and what the saved tracks hold. Tracks are only consulted without any stored climb,
+ * because a climb already shows that a saved track has altitude.
+ */
+export type ClimbOverviewDto = Readonly<{
+	climbs: readonly ClimbSummaryDto[];
+	map: ClimbMapPointsDto;
+	/** Stored climbs before any filter. */
+	total: number;
+	tracks: TrackCensus;
+}>;
+
+/** What the climbs page reads: the climb list's stores and the saved tracks' census. */
+export type ClimbOverviewDependencies = ClimbListDependencies &
+	Readonly<{ census: TrackCensusReader; maxPoints?: number }>;
+
+/** Read the climbs page's table, map and empty state from one read of the stored climbs. */
+export const getClimbOverview =
+	(deps: ClimbOverviewDependencies) =>
+	async (
+		filter: ClimbListFilter = {},
+		sort: ClimbSort = { key: 'distance', direction: 'desc' }
+	): Promise<Result<ClimbOverviewDto>> => {
+		try {
+			const read = await readClimbList(deps);
+			let tracks: TrackCensus = 'measured';
+			if (!read.rows.length) {
+				const census = await deps.census.census();
+				if (!census.ok) return census;
+				tracks = census.value;
+			}
+			const climbs = listClimbs(read, filter, sort);
+			return ok({
+				climbs,
+				map: capMapPoints(climbs, deps.maxPoints),
+				total: read.rows.length,
+				tracks
 			});
-			return ok(summaries);
 		} catch (error) {
 			return err(`Cannot read climb list: ${String(error)}`);
 		}
@@ -388,7 +479,7 @@ export const getClimb =
 			]);
 			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
-			const resolved = resolveName(climb, climbRows, naming(namedAttempts, athleteClimbs));
+			const resolved = resolveName(climb, naming(climbRows, namedAttempts, athleteClimbs));
 			return ok({
 				climb,
 				name: resolved.name,
@@ -400,33 +491,6 @@ export const getClimb =
 			});
 		} catch (error) {
 			return err(`Cannot read climb ${id}: ${String(error)}`);
-		}
-	};
-
-/** Project a capped marker list for the overview map; the UI keeps its Leaflet cluster budget. */
-export const getClimbMapPoints =
-	(deps: {
-		climbs: ClimbRepository;
-		namedAttempts?: NamedClimbAttemptRepository;
-		athleteClimbs?: AthleteClimbRepository;
-		maxPoints?: number;
-	}) =>
-	async (): Promise<Result<ClimbMapPointsDto>> => {
-		try {
-			const [rows, namedAttempts, athleteClimbs] = await Promise.all([
-				deps.climbs.list(),
-				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
-				readAthleteClimbs(deps.athleteClimbs)
-			]);
-			const groups = groupClimbs(rows);
-			const names = naming(namedAttempts, athleteClimbs);
-			const summaries = rows.map((climb) =>
-				withoutAliases(summarizeClimb(climb, rows, groups, names))
-			);
-			const maxPoints = Math.max(1, Math.min(deps.maxPoints ?? 200, 200));
-			return ok({ points: summaries.slice(0, maxPoints), capped: summaries.length > maxPoints });
-		} catch (error) {
-			return err(`Cannot read climb map points: ${String(error)}`);
 		}
 	};
 
