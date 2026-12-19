@@ -1,7 +1,7 @@
 # Coach automation: deduce what the coach needs from saved activities
 
 Ticket: requested in session 2026-12-19 ("plan all 1-7"). Status: **approved 2026-12-19 ("all yes": every
-recommendation Q1-Q12 accepted, Q8 replaced by Phase 0). Executing.** Owner decision 2026-12-19: giving an Intervals.icu API
+recommendation Q1-Q12 accepted, Q8 replaced by Phase 0). Done 2026-12-19; archived with the execution record at the end.** Owner decision 2026-12-19: giving an Intervals.icu API
 key is consent to sync with Intervals.icu in any way, in the background (Phase 0).
 
 Researched 2026-12-19 on `main` @ `d413005` (threshold heart rate estimates for rides and runs
@@ -269,3 +269,42 @@ HRV guardrail fires or reports unavailable in the road report.
 | 4.1  | done: ImportWellness as a SyncIntervals step (background and on connect; no separate Refresh button)                                 |
 | 4.2  | done before 4.1: analysis.morning (analysis-014, v29), RecordMorningReadings; 4.1 writes into it                                     |
 | 4.3  | done: rule `guardrail-hrv-below-baseline`; adaptation also rechecks on new morning readings; needs 3 readings in the last 7 days too |
+
+## Execution record
+
+Every step was merged into local `main` with `--no-ff`; nothing was pushed.
+
+| Step | Merge   | What shipped                                                                                    |
+| ---- | ------- | ----------------------------------------------------------------------------------------------- |
+| 0.1  | 6aaec50 | AGENTS.md and integrations CONTEXT: a saved Intervals.icu key is consent to background sync     |
+| 0.2  | 877c0bb | `SyncIntervals`: on idle start, on reconnect and hourly; holds during a ride or an import       |
+| 1.1  | 6b2adce | `MatchActivitiesToPlan`: an activity closes the planned session of its local day and sport      |
+| 1.2  | 1b3e89b | `InferMissedSessions`: under declared coverage an absent session counts as missed after 2 days  |
+| 2.1  | e8a3c99 | `SuggestAvailability`: a first plan's days start from the last 8 weeks                          |
+| 2.2  | 3059e9a | Threshold heart rate suggestion on Athlete; Coach links to a threshold that moved               |
+| 2.3  | 44c9ea7 | `guessSessionRpe`: the effort rating opens on a guess, saved only on Save                       |
+| 3.1  | 6852dc9 | `readAerobicSignals`: heart rate against your usual and decoupling on Coach, information only   |
+| 4.2  | 098e7ef | `analysis.morning` store (migration analysis-014, v29) and `RecordMorningReadings`              |
+| 4.1  | 3e8ed94 | `ImportWellness`: resting HR, HRV and sleep from Intervals.icu as a sync step                   |
+| 4.3  | 2941f10 | `guardrail-hrv-below-baseline`: low 7-day HRV against your 60 days makes today's hard work easy |
+
+Deviations from the plan:
+
+- 0.2: the ride hold uses the app's ride-in-progress flag; there is no separate check on the ride page.
+- 1.1: Unlink exists in the Calendar week view only.
+- 1.2: an inferred miss keeps `missedBy: 'coverage'` but has no separate marker on screen.
+- 2.2: Coach shows one link row per planned sport whose threshold moved.
+- 3.1: the last 3 activities are compared against a baseline without them, so a run of raised
+  days cannot lift its own baseline.
+- 4.2 was built before 4.1, so the sync had a store to write into.
+- 4.1: wellness is fetched only as part of the background sync and on connect; there is no
+  separate Refresh button.
+- 4.3: the HRV check also needs 3 readings in the last 7 days, so a 7-day mean of one morning
+  is never acted on. New morning readings recheck the newest plan. The `0.5 × SD` threshold is
+  cited from Plews et al. 2013 (Sports Med, doi:10.1007/s40279-013-0071-8).
+
+Verification: every step passed `npm run check:prepush` before its merge, with the PWA e2e on
+port 4191 because another session held 4173. The last gate (4.3): unit 352 files, 1,891 passed
+and 2 skipped; agentic 37 passed; PWA e2e 12 passed; the container image built (Trivy is not installed, so no image scan).
+
+Open: none from this plan. Not pushed.
