@@ -6,8 +6,10 @@ import type {
 	ConnectionStore,
 	ImportStateStore,
 	PlannedStore,
+	SyncStatusStore,
 	UploadLedger
 } from '../../domain/ports';
+import type { SyncStatus } from '../../domain/sync';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
 /**
@@ -18,6 +20,7 @@ export const CONNECTION_KEY = 'tmw.intervals.connection';
 export const UPLOADS_KEY = 'tmw.intervals.uploads';
 export const IMPORT_KEY = 'tmw.intervals.import';
 export const PLANNED_KEY = 'tmw.intervals.planned';
+export const SYNC_KEY = 'tmw.intervals.sync';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -191,5 +194,28 @@ export function localPlannedStore(
 	return {
 		read: () => readJson(storage, PLANNED_KEY, parsePlanned),
 		write: (calendar) => writeJson(storage, PLANNED_KEY, calendar)
+	};
+}
+
+function parseSyncStatus(raw: unknown): SyncStatus | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (!text(row.athleteId) || !time(row.lastRunAt)) return null;
+	return {
+		athleteId: row.athleteId,
+		lastRunAt: row.lastRunAt,
+		lastOkAt: time(row.lastOkAt) ? row.lastOkAt : null,
+		lastError: text(row.lastError) ? row.lastError : null,
+		refused: row.refused === true
+	};
+}
+
+/** The last background sync beside the link; a damaged entry reads as never synced. */
+export function localSyncStatus(
+	storage: () => Storage | undefined = browserStorage
+): SyncStatusStore {
+	return {
+		read: () => readJson(storage, SYNC_KEY, parseSyncStatus),
+		write: (status) => writeJson(storage, SYNC_KEY, status)
 	};
 }

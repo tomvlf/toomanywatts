@@ -780,6 +780,7 @@ async function compose() {
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
 	whenIdle(startup, 5000);
+	startIntervalsSync();
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
@@ -977,9 +978,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('./contexts/integrations/infrastructure/acl/outdoor-importer'),
 		import('./contexts/integrations/infrastructure/acl/analysis-thresholds'),
 		import('./contexts/persistence/infrastructure/repositories/training'),
-		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb')
-	]).then(([mod, http, local, source, fit, importer, thresholds, training, jobs]) =>
-		mod.integrations({
+		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb'),
+		import('./contexts/integrations/infrastructure/acl/upload-candidates'),
+		import('./contexts/persistence/infrastructure/repositories/ride-session.idb')
+	]).then(
+		([mod, http, local, source, fit, importer, thresholds, training, jobs, candidates, rides]) => {
+			const encoder = fit.workerFitEncoder();
+			return mod.integrations({
 			gateway: http.intervalsGateway(),
 			store: local.localConnectionStore(),
 			ledger: local.localUploadLedger(),
@@ -988,8 +993,15 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				samples: jobs.recordingSamplesReader(),
 				tracks
 			}),
-			encoder: fit.workerFitEncoder(),
+			encoder,
 			state: local.localImportState(),
+			status: local.localSyncStatus(),
+			// Only what the cockpit recorded goes back; imports have no ride session.
+			candidates: candidates.uploadCandidates({
+				recordings: training.recordingRepository(),
+				sessions: rides.rideSessionReader(),
+				sports: encoder.sports
+			}),
 			// Composition first, so the background analysis holds during the whole history
 			// import and then picks the new activities up once, as it does for a Strava archive.
 			importer: importer.outdoorActivityImporter(async () => {
@@ -1006,9 +1018,40 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			bus,
 			clock,
 			riding: () => rideInProgress
-		})
+		});
+		}
 	)
 );
+/** True while a local import (a Strava archive or an Intervals.icu history run) stores files. */
+let importRunning = false;
+bus.on('ImportStarted', () => (importRunning = true));
+bus.on('ImportFinished', () => (importRunning = false));
+/**
+ * Background Intervals.icu sync, which a saved key consents to (AGENTS.md rule 3). Loads the
+ * integration only when a key is saved; never during a ride or another import, never offline.
+ * The use case decides whether a run is due and keeps its outcome for the Settings panel.
+ */
+async function syncIntervals(force = false) {
+	if (rideInProgress || importRunning || globalThis.navigator?.onLine === false) return;
+	const local = await import('./contexts/integrations/infrastructure/repositories/connection.local');
+	const linked = local.localConnectionStore().read();
+	if (!linked.ok || !linked.value) return;
+	await (await integrations()).sync({ force });
+}
+let intervalsSyncStarted = false;
+/** Start the sync triggers once, in the browser: idle after start, online again, every 15 min. */
+export function startIntervalsSync() {
+	if (intervalsSyncStarted || typeof globalThis.addEventListener !== 'function') return;
+	intervalsSyncStarted = true;
+	const quietly = (force = false) =>
+		void syncIntervals(force).catch((error: unknown) =>
+			backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)
+		);
+	whenIdle(() => quietly(), 10_000);
+	globalThis.addEventListener('online', () => quietly());
+	setInterval(() => quietly(), 15 * 60_000);
+	bus.on('IntervalsConnected', () => quietly(true));
+}
 /** Route pages and GPS sessions share one outdoor app and the cockpit's location gateway. */
 export const outdoor = loadOnce<OutdoorApp>(() =>
 	import('./contexts/outdoor/module').then((mod) =>

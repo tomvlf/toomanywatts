@@ -11,6 +11,8 @@ declare module '$lib/shared-kernel/events' {
 		/** The Intervals.icu calendar stretch was fetched again; shown read-only. */
 		IntervalsPlannedRefreshed: { oldest: string; newest: string; count: number };
 		IntervalsHistoryImported: { imported: number; through: string | null; complete: boolean };
+		/** A background sync finished without a failure. */
+		IntervalsSynced: { imported: number; uploaded: number; plannedWorkouts: number };
 	}
 }
 export {};

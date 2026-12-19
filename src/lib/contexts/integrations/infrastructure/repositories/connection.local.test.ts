@@ -160,3 +160,27 @@ describe('localPlannedStore', () => {
 			).toEqual(ok(null));
 	});
 });
+
+describe('localSyncStatus', () => {
+	it('round-trips the last sync and reads a damaged entry as never synced', async () => {
+		const { localSyncStatus, SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localSyncStatus(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const status = {
+			athleteId: 'i1',
+			lastRunAt: 5,
+			lastOkAt: null,
+			lastError: 'Offline',
+			refused: false
+		};
+		expect(store.write(status)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(status));
+		storage.items.set(SYNC_KEY, JSON.stringify({ athleteId: 'i1', lastRunAt: 5, lastOkAt: 9, refused: true }));
+		expect(store.read()).toEqual(
+			ok({ athleteId: 'i1', lastRunAt: 5, lastOkAt: 9, lastError: null, refused: true })
+		);
+		storage.items.set(SYNC_KEY, JSON.stringify({ lastRunAt: 'x' }));
+		expect(store.read()).toEqual(ok(null));
+	});
+});

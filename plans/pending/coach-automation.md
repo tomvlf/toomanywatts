@@ -257,8 +257,8 @@ HRV guardrail fires or reports unavailable in the road report.
 
 | Step | Status  |
 | ---- | ------- |
-| 0.1  | pending |
-| 0.2  | pending |
+| 0.1  | done (6aaec50) |
+| 0.2  | done: SyncIntervals; holds on rideInProgress and a running import (no separate ride-page check) |
 | 1.1  | pending |
 | 1.2  | pending |
 | 2.1  | pending |

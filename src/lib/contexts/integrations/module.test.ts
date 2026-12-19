@@ -11,6 +11,8 @@ import {
 	memoryImportState,
 	memoryPlannedStore,
 	memoryRideThresholds,
+	memorySyncStatus,
+	memoryUploadCandidates,
 	scriptedIntervalsGateway
 } from './domain/ports';
 import { integrations } from './module';
@@ -28,7 +30,9 @@ it('composes connect, status and upload over one store', async () => {
 		thresholds: memoryRideThresholds().thresholds,
 		bus: new EventBus(),
 		clock: fixedClock(1),
-		riding: () => false
+		riding: () => false,
+		status: memorySyncStatus(),
+		candidates: memoryUploadCandidates()
 	});
 	await app.connect('key');
 	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));
@@ -41,5 +45,10 @@ it('composes connect, status and upload over one store', async () => {
 	expect(await app.importThresholds()).toEqual(
 		ok({ ftp: { kind: 'missing' }, weight: { kind: 'missing' } })
 	);
+	expect(app.syncStatus()).toEqual(ok(null));
+	expect((await app.sync()).ok).toBe(true);
+	expect(app.syncStatus()).toMatchObject(ok({ athleteId: 'i1' }));
 	expect(app.disconnect()).toEqual(ok(undefined));
+	// Without a key nothing syncs.
+	expect(await app.sync({ force: true })).toEqual(ok(null));
 });

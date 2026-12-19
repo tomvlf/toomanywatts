@@ -86,6 +86,13 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 	return sent;
 }
 
+/** The sync that connecting starts has fetched thresholds and weight, its last request. */
+async function synced(sent: Request[]) {
+	await expect
+		.poll(() => sent.some((request) => new URL(request.url()).pathname.endsWith('/wellness')))
+		.toBe(true);
+}
+
 test('connect with a key, upload one chosen ride, then disconnect', async ({ page }) => {
 	const sent = await fakeIntervals(page);
 	await page.goto('/settings');
@@ -134,6 +141,63 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 	expect(await page.evaluate(() => localStorage.getItem('tmw.intervals.connection'))).toBeNull();
 });
 
+test('a saved key syncs in the background and uploads only rides recorded here', async ({
+	page
+}) => {
+	const connectAt = new Date('2026-12-19T08:00:00');
+	await page.clock.install({ time: connectAt });
+	const sent = await fakeIntervals(page);
+	await page.goto('/settings');
+	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	await expect(card).toContainText('syncs activities, plans, thresholds and wellness');
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Connect' }).click();
+	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	// Connecting syncs at once: activities, planned workouts, thresholds and weight come in.
+	await expect
+		.poll(() => sent.map((request) => new URL(request.url()).pathname))
+		.toEqual(
+			expect.arrayContaining([
+				'/api/v1/athlete/i77/activities',
+				'/api/v1/athlete/i77/events',
+				'/api/v1/athlete/i77/sport-settings'
+			])
+		);
+
+	const start = connectAt.getTime() + 10 * 60_000;
+	const samples = Array.from({ length: 60 }, (_, i) => ({
+		at: start + i * 1000,
+		power: 200,
+		speedMps: null,
+		grade: null,
+		hr: null,
+		cadence: 90
+	}));
+	await seed(page, {
+		'analysis.recordings': [
+			{ id: 'cockpit-ride', sport: 'ride', recordedAt: start, durationMinutes: 1 },
+			{ id: 'imported-ride', sport: 'ride', recordedAt: start + 3_600_000, durationMinutes: 1 }
+		],
+		'analysis.samples': [
+			{ id: 'cockpit-ride', samples },
+			{ id: 'imported-ride', samples }
+		],
+		'riding.sessions': [{ id: 'session-1', recordingId: 'cockpit-ride', mode: 'indoor' }]
+	});
+	await page.clock.fastForward('01:01:00');
+	await expect
+		.poll(() =>
+			sent
+				.filter((request) => request.method() === 'POST')
+				.map((request) => new URL(request.url()).searchParams.get('external_id'))
+		)
+		.toEqual(['toomanywatts:cockpit-ride']);
+	expect(sent.every((request) => !request.url().includes('test-key'))).toBe(true);
+	await page.reload();
+	await expect(card.getByRole('definition').filter({ hasText: /Dec/ }).last()).toBeVisible();
+	await expect(card.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
+});
+
 test('a refused key stores nothing and says why', async ({ page }) => {
 	await fakeIntervals(page);
 	await page.goto('/settings');
@@ -176,8 +240,10 @@ test('imports history in windows, lists skips and continues without refetching',
 	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
+	// Connecting syncs the last week first; the Pool swim is older than that.
+	await synced(sent);
+	const before = sent.length;
 	const history = card.getByRole('region', { name: 'Import history' });
-	await expect(history).toContainText('--');
 	await history.getByLabel('From').fill(day(45));
 	await history.getByRole('button', { name: 'Import', exact: true }).click();
 	await expect(history.getByRole('status')).toContainText(
@@ -186,9 +252,9 @@ test('imports history in windows, lists skips and continues without refetching',
 	await history.locator('summary', { hasText: '1 skipped' }).click();
 	await expect(history).toContainText('Pool');
 	await expect(history).toContainText('Only rides and runs are imported (this is Swim).');
-	const lists = sent.filter(
-		(request) => request.method() === 'GET' && request.url().includes('/activities?')
-	);
+	const lists = sent
+		.slice(before)
+		.filter((request) => request.method() === 'GET' && request.url().includes('/activities?'));
 	expect(lists).toHaveLength(2);
 
 	// A second run looks back a week only and fetches no file it has seen.
@@ -209,14 +275,17 @@ async function connect(page: Page) {
 	return card;
 }
 
-test('the calendar shows Intervals.icu workouts read-only, fetched only on request', async ({
+test('the calendar shows Intervals.icu workouts read-only, synced after connecting', async ({
 	page
 }) => {
 	const sent = await fakeIntervals(page);
 	await connect(page);
+	await synced(sent);
 	const before = sent.length;
 	await page.goto('/calendar');
-	await expect(page.getByText('Intervals.icu · --')).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Planned in Intervals.icu' })
+	).toContainText('Sweet spot 3x12');
 	expect(sent).toHaveLength(before);
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	const planned = page.getByRole('region', { name: 'Planned in Intervals.icu' });
@@ -234,13 +303,13 @@ test('the calendar shows Intervals.icu workouts read-only, fetched only on reque
 	expect(sent).toHaveLength(fetched);
 });
 
-test('FTP and weight arrive as dated thresholds once, then read as unchanged', async ({ page }) => {
-	await fakeIntervals(page);
+test('FTP and weight arrive as dated thresholds with the first sync, then read as unchanged', async ({
+	page
+}) => {
+	const sent = await fakeIntervals(page);
 	const card = await connect(page);
+	await synced(sent);
 	const thresholds = card.getByRole('region', { name: 'FTP and weight' });
-	await thresholds.getByRole('button', { name: 'Update', exact: true }).click();
-	await expect(thresholds.getByRole('status')).toContainText('FTP 265 W saved from');
-	await expect(thresholds.getByRole('status')).toContainText('Weight 70.4 kg saved from');
 	await thresholds.getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(thresholds.getByRole('status')).toContainText(
 		'FTP 265 W is already in your thresholds. Weight 70.4 kg is already in your thresholds.'
