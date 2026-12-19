@@ -40,6 +40,8 @@ export type { SportZones, ZoneSet } from './queries/zones';
 export type { ThresholdOverview, ThresholdPreview } from './queries/threshold-overview';
 export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-review';
 export type { AerobicSignals, HrOffset } from './queries/aerobic-signals';
+export type { MorningReadingInput } from './use-cases/monitoring/RecordMorningReadings';
+export type { MorningReading } from '../domain/morning';
 export type { TrainingZone } from '../domain/zones';
 export type { SegmentSummary } from './queries/segments';
 export type { ActivityListItemDto } from './queries/activity-calendar';

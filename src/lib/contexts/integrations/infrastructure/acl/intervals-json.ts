@@ -4,6 +4,7 @@ import type { IntervalsAthlete } from '../../domain/model';
 import type { UploadReceipt } from '../../domain/ports';
 import { isDay, type RemoteActivity } from '../../domain/history';
 import type { PlannedWorkout } from '../../domain/planned';
+import type { RemoteWellness } from '../../domain/wellness';
 
 /** Intervals.icu IDs arrive as strings ("i1234") or numbers; anything else is malformed. */
 const id = (value: unknown): string | null =>
@@ -106,6 +107,34 @@ export function parseRideFtp(body: unknown): Result<number | null> {
 		return ok(ftp && ftp > 0 ? ftp : null);
 	}
 	return ok(null);
+}
+
+const measure = (value: unknown): number | null =>
+	typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+/**
+ * `GET /athlete/{id}/wellness` with `restingHR`, `hrv` (rMSSD, ms), `sleepSecs` and
+ * `sleepScore`: one entry per day (its `id`) that has any of them. Ranges are Analysis's to
+ * check; only numbers are kept here, and no subjective field is read.
+ */
+export function parseWellness(body: unknown): Result<RemoteWellness[]> {
+	if (!Array.isArray(body)) return err('Intervals.icu sent unreadable wellness data.');
+	return ok(
+		body.flatMap((value) => {
+			const row = record(value);
+			const day = text(row?.id) ?? '';
+			if (!row || !isDay(day)) return [];
+			const reading = {
+				day,
+				restingHr: measure(row.restingHR),
+				hrv: measure(row.hrv),
+				sleepSeconds: measure(row.sleepSecs),
+				sleepScore: measure(row.sleepScore)
+			};
+			const { restingHr, hrv, sleepSeconds, sleepScore } = reading;
+			return [restingHr, hrv, sleepSeconds, sleepScore].some((v) => v !== null) ? [reading] : [];
+		})
+	);
 }
 
 /** `GET /athlete/{id}/wellness`: the newest day (its `id`) with a positive `weight`. */

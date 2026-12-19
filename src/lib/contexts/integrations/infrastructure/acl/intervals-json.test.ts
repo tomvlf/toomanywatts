@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
-import { parseAthlete, parseUploadReceipt } from './intervals-json';
+import { parseAthlete, parseUploadReceipt, parseWellness } from './intervals-json';
 
 it('reads the athlete and treats a blank name as missing', () => {
 	expect(parseAthlete({ id: 'i42', name: ' Tom ' })).toEqual(ok({ id: 'i42', name: 'Tom' }));
@@ -118,4 +118,32 @@ it('reads the Ride FTP and the newest weighing', async () => {
 	).toEqual(ok({ day: '2026-12-16', kg: 70.5 }));
 	expect(parseLatestWeight([])).toEqual(ok(null));
 	expect(parseLatestWeight(null).ok).toBe(false);
+});
+
+describe('parseWellness', () => {
+	it('keeps the objective overnight numbers per day and never a subjective field', () => {
+		expect(
+			parseWellness([
+				{
+					id: '2026-12-19',
+					restingHR: 48,
+					hrv: 62.4,
+					sleepSecs: 27000,
+					sleepScore: 81,
+					soreness: 3,
+					fatigue: 2
+				},
+				{ id: '2026-12-18', restingHR: '50', hrv: null },
+				{ id: 'not-a-day', restingHR: 50 },
+				{ id: '2026-12-17', restingHR: 51 },
+				'noise'
+			])
+		).toEqual(
+			ok([
+				{ day: '2026-12-19', restingHr: 48, hrv: 62.4, sleepSeconds: 27000, sleepScore: 81 },
+				{ day: '2026-12-17', restingHr: 51, hrv: null, sleepSeconds: null, sleepScore: null }
+			])
+		);
+		expect(parseWellness({}).ok).toBe(false);
+	});
 });

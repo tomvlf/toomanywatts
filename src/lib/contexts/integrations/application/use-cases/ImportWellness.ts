@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, type Result } from '$lib/shared-kernel/types';
+import { localDay, type Day } from '../../domain/history';
+import { wellnessFrom } from '../../domain/wellness';
+import type {
+	Clock,
+	ConnectionStore,
+	IntervalsGateway,
+	MorningReadings,
+	RideInProgress
+} from '../../domain/ports';
+
+/**
+ * Bring resting heart rate, HRV and sleep from Intervals.icu into Analysis's morning
+ * readings: the last 60 days on the first run, then from the newest stored day on. One
+ * request per run; a failure (offline, refused key, rate limit) is returned as it is, for
+ * the sync to report, never retried here. Returns the days Analysis stored or changed.
+ */
+export const ImportWellness =
+	(deps: {
+		gateway: IntervalsGateway;
+		store: ConnectionStore;
+		morning: MorningReadings;
+		clock: Clock;
+		riding: RideInProgress;
+	}) =>
+	async (): Promise<Result<readonly Day[]>> => {
+		if (deps.riding()) return err('Intervals.icu waits until the ride ends.');
+		const linked = deps.store.read();
+		if (!linked.ok) return linked;
+		if (!linked.value) return err('Connect Intervals.icu in Settings first.');
+		const today = localDay(deps.clock.now());
+		const newest = await deps.morning.newestDay();
+		if (!newest.ok) return newest;
+		const days = await deps.gateway.wellness(
+			linked.value,
+			wellnessFrom(today, newest.value),
+			today
+		);
+		if (!days.ok) return days;
+		return deps.morning.record(days.value);
+	};

@@ -61,6 +61,10 @@ import {
 import { readCurrentZones } from './contexts/analysis/application/queries/zones';
 import { readAerobicSignals } from './contexts/analysis/application/queries/aerobic-signals';
 import {
+	readMorningReadings,
+	readNewestMorningDay
+} from './contexts/analysis/application/queries/morning';
+import {
 	previewThresholdEntry,
 	readThresholdOverview
 } from './contexts/analysis/application/queries/threshold-overview';
@@ -991,6 +995,10 @@ async function compose() {
 		},
 		/** Store overnight readings from a connected service; changed days announce themselves. */
 		recordMorningReadings: (inputs: readonly MorningReadingInput[]) => recordMorning(inputs),
+		/** Stored overnight readings, oldest day first. */
+		readMorningReadings: readMorningReadings(morning),
+		/** The newest day with an overnight reading, where a wellness sync resumes. */
+		readNewestMorningDay: readNewestMorningDay(morning),
 		rateSessionEffort: async (id: ID, sessionRpe: number | null) => {
 			const saved = await rateEffort(id, sessionRpe);
 			if (saved.ok)
@@ -1037,12 +1045,26 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('./contexts/integrations/infrastructure/acl/fit-encoder'),
 		import('./contexts/integrations/infrastructure/acl/outdoor-importer'),
 		import('./contexts/integrations/infrastructure/acl/analysis-thresholds'),
+		import('./contexts/integrations/infrastructure/acl/analysis-morning'),
 		import('./contexts/persistence/infrastructure/repositories/training'),
 		import('./contexts/persistence/infrastructure/repositories/analysis-jobs.idb'),
 		import('./contexts/integrations/infrastructure/acl/upload-candidates'),
 		import('./contexts/persistence/infrastructure/repositories/ride-session.idb')
 	]).then(
-		([mod, http, local, source, fit, importer, thresholds, training, jobs, candidates, rides]) => {
+		([
+			mod,
+			http,
+			local,
+			source,
+			fit,
+			importer,
+			thresholds,
+			morning,
+			training,
+			jobs,
+			candidates,
+			rides
+		]) => {
 			const encoder = fit.workerFitEncoder();
 			return mod.integrations({
 				gateway: http.intervalsGateway(),
@@ -1056,6 +1078,11 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				encoder,
 				state: local.localImportState(),
 				status: local.localSyncStatus(),
+				// Through Analysis's own query and command, so its range checks and events apply.
+				morning: morning.analysisMorningReadings({
+					newestDay: async () => (await application()).readNewestMorningDay(),
+					record: async (inputs) => (await application()).recordMorningReadings(inputs)
+				}),
 				// Only what the cockpit recorded goes back; imports have no ride session.
 				candidates: candidates.uploadCandidates({
 					recordings: training.recordingRepository(),

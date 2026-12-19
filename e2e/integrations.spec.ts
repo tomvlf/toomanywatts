@@ -75,7 +75,9 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 		if (url.pathname === '/api/v1/athlete/i77/wellness')
 			return route.fulfill({
 				headers: cors,
-				json: [{ id: url.searchParams.get('newest'), weight: 70.4 }]
+				json: url.searchParams.get('fields')?.includes('hrv')
+					? [{ id: url.searchParams.get('newest'), restingHR: 47, hrv: 64, sleepSecs: 26_100 }]
+					: [{ id: url.searchParams.get('newest'), weight: 70.4 }]
 			});
 		if (url.pathname === '/api/v1/activity/r1/fit-file')
 			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
@@ -86,11 +88,13 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 	return sent;
 }
 
-/** The sync that connecting starts has fetched thresholds and weight, its last request. */
+/** The sync that connecting starts has fetched thresholds, weight and wellness. */
 async function synced(sent: Request[]) {
 	await expect
-		.poll(() => sent.some((request) => new URL(request.url()).pathname.endsWith('/wellness')))
-		.toBe(true);
+		.poll(
+			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/wellness')).length
+		)
+		.toBe(2);
 }
 
 test('connect with a key, upload one chosen ride, then disconnect', async ({ page }) => {
@@ -184,6 +188,34 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 		],
 		'riding.sessions': [{ id: 'session-1', recordingId: 'cockpit-ride', mode: 'indoor' }]
 	});
+	// The overnight values of the day came in with that sync: resting HR, HRV and sleep.
+	await expect
+		.poll(() =>
+			page.evaluate(async () => {
+				const db = await new Promise<IDBDatabase>((resolve, reject) => {
+					const open = indexedDB.open('tmw');
+					open.onsuccess = () => resolve(open.result);
+					open.onerror = () => reject(open.error);
+				});
+				const rows = await new Promise<unknown[]>((resolve, reject) => {
+					const read = db.transaction('analysis.morning').objectStore('analysis.morning').getAll();
+					read.onsuccess = () => resolve(read.result);
+					read.onerror = () => reject(read.error);
+				});
+				db.close();
+				return rows;
+			})
+		)
+		.toEqual([
+			expect.objectContaining({
+				id: '2026-12-19',
+				source: 'intervals.icu',
+				restingHr: 47,
+				hrv: 64,
+				sleepSeconds: 26_100,
+				sleepScore: null
+			})
+		]);
 	await page.clock.fastForward('01:01:00');
 	await expect
 		.poll(() =>
@@ -283,9 +315,9 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	await synced(sent);
 	const before = sent.length;
 	await page.goto('/calendar');
-	await expect(
-		page.getByRole('region', { name: 'Planned in Intervals.icu' })
-	).toContainText('Sweet spot 3x12');
+	await expect(page.getByRole('region', { name: 'Planned in Intervals.icu' })).toContainText(
+		'Sweet spot 3x12'
+	);
 	expect(sent).toHaveLength(before);
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	const planned = page.getByRole('region', { name: 'Planned in Intervals.icu' });

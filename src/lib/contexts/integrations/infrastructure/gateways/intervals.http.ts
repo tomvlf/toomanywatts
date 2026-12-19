@@ -7,6 +7,7 @@ import {
 	parseActivities,
 	parseAthlete,
 	parseLatestWeight,
+	parseWellness,
 	parsePlannedWorkouts,
 	parseRideFtp,
 	parseUploadReceipt
@@ -33,8 +34,7 @@ const authorization = (key: string) => `Basic ${btoa(`API_KEY:${key}`)}`;
 
 /** Say what went wrong in the athlete's terms; the key never appears in a message. */
 export function failure(response: Pick<Response, 'status' | 'headers'>): string {
-	if (response.status === 401 || response.status === 403)
-		return KEY_REFUSED;
+	if (response.status === 401 || response.status === 403) return KEY_REFUSED;
 	if (response.status === 429) {
 		const wait = Number(response.headers.get('Retry-After'));
 		return Number.isFinite(wait) && wait > 0
@@ -161,6 +161,14 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		latestWeight(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseLatestWeight);
+		},
+		wellness(connection, oldest, newest) {
+			const query = new URLSearchParams({
+				oldest,
+				newest,
+				fields: 'id,restingHR,hrv,sleepSecs,sleepScore'
+			});
+			return readJson(connection, `/wellness?${query}`, parseWellness);
 		},
 		async fitFile(connection, activityId) {
 			const response = await request(
