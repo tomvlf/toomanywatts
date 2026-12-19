@@ -4,6 +4,7 @@
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { getSport, SPORTS } from '$lib/shared-kernel/sports';
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
 	import type { WorkoutCatalogDto } from '$lib/contexts/workouts/application/dto';
 	import WorkoutTile from '$lib/contexts/workouts/ui/WorkoutTile.svelte';
@@ -72,6 +73,11 @@
 	});
 
 	const active = $derived(activeFilterCount(filters));
+	/** The sport's name inside a sentence, e.g. "run"; an unknown ID is shown as is. */
+	const sportName = (id: string) => {
+		const found = getSport(id);
+		return found.ok ? found.value.label.toLowerCase() : id;
+	};
 </script>
 
 <h1>Workouts</h1>
@@ -98,8 +104,9 @@
 		<label>
 			Sport
 			<select bind:value={filters.sport}>
-				<option value="ride">Ride</option>
-				<option value="run">Run</option>
+				{#each Object.values(SPORTS) as option (option.id)}
+					<option value={option.id}>{option.label}</option>
+				{/each}
 			</select>
 		</label>
 		<label>
@@ -188,7 +195,7 @@
 				{#if active}
 					No workouts match. Try a longer duration or any difficulty.
 				{:else}
-					<strong>No {filters.sport === 'run' ? 'run' : 'ride'} workouts here yet.</strong>
+					<strong>No {sportName(filters.sport)} workouts here yet.</strong>
 					Build one in the <a href={resolve('/editor')}>workout editor</a>{result.value.library
 						.available
 						? '.'

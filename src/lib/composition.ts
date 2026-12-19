@@ -60,9 +60,10 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
-import type { GeneratePlanInput } from './contexts/coaching/application/dto';
+import type { GeneratePlanInput, PlanningEvidence } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
@@ -85,7 +86,8 @@ import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/wo
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import {
 	readActivity,
-	readForm,
+	readCombinedForm,
+	readCombinedProgress,
 	readProgress
 } from './contexts/analysis/application/queries/progress';
 import {
@@ -109,6 +111,8 @@ import {
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
 import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
+import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
+import { ScheduleHeatmapRefresh } from './contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { httpNamedClimbCatalog } from './contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
@@ -120,13 +124,19 @@ import {
 } from './contexts/analysis/application/use-cases/terrain/NameClimb';
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
+import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import { defaultSport } from './shared-kernel/sports';
-import { trackRepository } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
+import {
+	trackCensusReader,
+	trackLinesReader,
+	trackRepository
+} from './contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { routeRepository } from './contexts/outdoor/infrastructure/repositories/routes.idb';
 import { routeImporter } from './contexts/outdoor/infrastructure/acl/gpx';
 import { stravaImporter } from './contexts/outdoor/infrastructure/acl/strava';
 import { encodeTrack } from './contexts/outdoor/infrastructure/acl/polyline';
 import { importedActivityStore } from './contexts/persistence/infrastructure/repositories/imported-activity.idb';
+import { trackStartReader } from './contexts/persistence/infrastructure/repositories/track-starts.idb';
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
 import type { IntegrationsApp } from './contexts/integrations/module';
@@ -153,6 +163,7 @@ export interface Container {
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command without starting a worker at startup. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	bindPreviewPlan(factory: typeof PreviewPlan): void;
 	/** Supply the command that rereads planning history into the saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the saved plan's weeks after today. */
@@ -178,6 +189,10 @@ export interface Container {
 	bus: EventBus;
 	clock: ClockPort;
 }
+/**
+ * The stores behind the athlete's own inputs: wellness, recording coverage, session RPE and
+ * dated thresholds.
+ */
 export type AthleteInputRepositories = Readonly<{
 	wellness: WellnessRepository;
 	coverage: RecordingCoverageRepository;
@@ -206,6 +221,18 @@ export type TerrainRepositories = Readonly<{
 export const bus = new EventBus();
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
+/** The wall clock every context is given here; it reads `Date.now` on each call, not at import. */
+const clock: ClockPort = { now: () => Date.now() };
+/** Saved tracks, for Analysis, Integrations and Outdoor; it opens the database only when read. */
+const tracks = trackRepository(recordStore('outdoor.tracks'));
+/**
+ * Run once the page is idle, at the latest after `timeout` ms. Where idle callbacks do not
+ * exist, run on the next turn of the event loop instead of never.
+ */
+function whenIdle(run: () => void, timeout: number) {
+	if ('requestIdleCallback' in globalThis) requestIdleCallback(() => run(), { timeout });
+	else setTimeout(run, 0);
+}
 // Another tab on an older build holds the database open: the storage update waits for it.
 onUpgradeBlocked(() =>
 	backgroundFailure('Updating storage waits for other Too Many Watts tabs. Close them to continue.')
@@ -224,6 +251,7 @@ async function compose() {
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
+		previewPlan?: typeof PreviewPlan;
 		refreshPlanEvidence?: typeof RefreshPlanEvidence;
 		replanFutureWeeks?: typeof ReplanFutureWeeks;
 		recordingRepository?: RecordingRepository;
@@ -238,7 +266,7 @@ async function compose() {
 	} = {};
 	const container: Container = {
 		bus,
-		clock: { now: Date.now },
+		clock,
 		store: workoutStore(),
 		/** Share the seeded library between list, detail and editor operations. */
 		bindWorkouts(repo) {
@@ -263,6 +291,10 @@ async function compose() {
 		/** Bind generation after the catalog and atomic plan repository have registered. */
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
+		},
+		/** Bind the read-only plan preview beside generation, on the same catalog and clock. */
+		bindPreviewPlan(factory) {
+			bindings.previewPlan = factory;
 		},
 		/** Bind the evidence refresh after the planning-history query has registered. */
 		bindRefreshPlanEvidence(factory) {
@@ -318,6 +350,7 @@ async function compose() {
 	if (!bindings.adaptAfterMissedSessions)
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
+	if (!bindings.previewPlan) throw Error('Missing coaching plan preview use case');
 	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
 	if (!bindings.replanFutureWeeks) throw Error('Missing coaching replanning use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
@@ -364,12 +397,10 @@ async function compose() {
 	);
 	// Automatic coaching writes share one queue, so an evidence refresh, a
 	// guardrail check and a replan never compete for the same plan revision.
-	let coachingChecks: Promise<unknown> = Promise.resolve();
-	const serialize = <T>(task: () => Promise<T>): Promise<T> => {
-		const run = coachingChecks.then(task, task);
-		coachingChecks = run.catch(() => undefined);
-		return run;
-	};
+	const coaching = CoachingAutomation({
+		plans: bindings.planRepository,
+		report: backgroundFailure
+	});
 	const adapt = bindings.adaptAfterMissedSessions(
 		bindings.planRepository,
 		adaptationEvidenceReader,
@@ -387,7 +418,7 @@ async function compose() {
 		bus,
 		(message) => backgroundFailure(`Coaching review failed: ${message}`),
 		(review) =>
-			serialize(async () => {
+			coaching.serialize(async () => {
 				try {
 					// Reread history first so today's advice does not age out on generation-time evidence.
 					const refreshed = await refreshEvidence(review.planId, {
@@ -409,7 +440,6 @@ async function compose() {
 				}
 			})
 	);
-	const planRepository = bindings.planRepository;
 	const generate = bindings.generatePlan(
 		bindings.planRepository,
 		workoutCatalog,
@@ -418,67 +448,35 @@ async function compose() {
 		undefined,
 		planInWorker
 	);
+	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
+	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
 	/**
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
 	 */
 	const recheck = (evidenceId: ID, explanation: string) =>
-		serialize(async () => {
-			try {
-				const latest = await planRepository.getLatest();
-				if (!latest.ok) throw Error(latest.error);
-				if (!latest.value) return;
-				const result = await adapt(
-					{ planId: latest.value.id, missedSessionIds: [] },
-					{ evidenceId, explanation }
-				);
-				if (!result.ok) throw Error(result.error);
-			} catch (error) {
-				backgroundFailure(
-					`Automatic coaching check failed: ${error instanceof Error ? error.message : String(error)}`
-				);
-			}
-		});
+		coaching.onLatest('Automatic coaching check failed', (planId) =>
+			adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation })
+		);
 	/**
 	 * Reread the newest plan's planning evidence from Analysis. Unchanged history
 	 * writes nothing; a failure is reported without blocking the trigger.
 	 */
 	const refreshLatestEvidence = (triggerId: ID, explanation: string) =>
-		serialize(async () => {
-			try {
-				const latest = await planRepository.getLatest();
-				if (!latest.ok) throw Error(latest.error);
-				if (!latest.value) return;
-				const result = await refreshEvidence(latest.value.id, { id: triggerId, explanation });
-				if (!result.ok) throw Error(result.error);
-			} catch (error) {
-				backgroundFailure(
-					`Coaching evidence refresh failed: ${error instanceof Error ? error.message : String(error)}`
-				);
-			}
-		});
+		coaching.onLatest('Coaching evidence refresh failed', (planId) =>
+			refreshEvidence(planId, { id: triggerId, explanation })
+		);
 	/**
 	 * Recalculate the newest plan's weeks after today from current history. A skipped
 	 * replan (no fresh measured volume) is not an error; failures never block the trigger.
 	 */
 	const replanLatest = (triggerId: ID, explanation: string) =>
-		serialize(async () => {
-			try {
-				const latest = await planRepository.getLatest();
-				if (!latest.ok) throw Error(latest.error);
-				if (!latest.value) return;
-				const result = await replan(latest.value.id, { id: triggerId, explanation });
-				if (!result.ok) throw Error(result.error);
-			} catch (error) {
-				backgroundFailure(
-					`Coaching replan failed: ${error instanceof Error ? error.message : String(error)}`
-				);
-			}
-		});
+		coaching.onLatest('Coaching replan failed', (planId) =>
+			replan(planId, { id: triggerId, explanation })
+		);
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
-	const readTrack = GetTrack(trackRepository(recordStore('outdoor.tracks')));
-	const climbTrackRepository = trackRepository(recordStore('outdoor.tracks'));
+	const readTrack = GetTrack(tracks);
 	const analyzeTerrain = AnalyzeTrackTerrain({
 		readTrack,
 		climbs: terrain.climbs,
@@ -497,39 +495,50 @@ async function compose() {
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
 		athleteClimbs: terrain.athleteClimbs,
-		tracks: climbTrackRepository
+		tracks
 	});
 	const getClimb = bindings.analysisTerrainQueries.getClimb({
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
 		athleteClimbs: terrain.athleteClimbs,
-		tracks: climbTrackRepository
+		tracks
+	});
+	const getClimbRideProfile = bindings.analysisTerrainQueries.getClimbRideProfile({
+		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
+		tracks
 	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
 		climbs: terrain.climbs,
-		tracks: climbTrackRepository,
+		tracks,
 		recordings: bindings.recordingRepository,
 		samples: bindings.analysisJobs.samples
 	});
-	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
+	// The climbs page reads the climbs once; the tracks only when there is no climb at all.
+	const getClimbOverview = bindings.analysisTerrainQueries.getClimbOverview({
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
-		athleteClimbs: terrain.athleteClimbs
+		athleteClimbs: terrain.athleteClimbs,
+		census: trackCensusReader(recordStore('outdoor.tracks'))
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
+	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
 	const namedDependencies = {
 		catalog: namedCatalog,
 		attempts: terrain.namedAttempts,
-		tracks: climbTrackRepository
+		trackStarts: trackStartReader(),
+		tracks
 	};
 	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb(namedDependencies);
-	// The line heatmap reads saved tracks through Outdoor's reader, builds in the terrain
-	// worker and caches on this device; a changed track set invalidates through the hash.
-	const readAllTracks = async () => trackRepository(recordStore('outdoor.tracks')).list();
+	// The line heatmap reads the saved tracks' stored lines through Outdoor's paged reader,
+	// decodes and builds them in the heatmap worker and caches on this device; a changed
+	// track set invalidates through the hash.
+	const readTrackLines = trackLinesReader(recordStore('outdoor.tracks')).lines;
 	const buildHeatmapLines = GetHeatmapLines({
-		readTracks: readAllTracks,
+		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
@@ -545,57 +554,21 @@ async function compose() {
 		build: buildHeatmapLines
 	});
 	const refreshHeatmapCaches = RefreshHeatmaps({
-		readTracks: readAllTracks,
+		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
 		clock: container.clock
 	});
+	/** One refresh at a time, never during a ride or an import; a page visit waits for it. */
+	const heatmapRefresh = ScheduleHeatmapRefresh({
+		refresh: refreshHeatmapCaches,
+		bus,
+		report: backgroundFailure
+	});
 	/** A page visit during a refresh waits for it instead of building the same index again. */
 	const getHeatmapLines: typeof showHeatmapLines = async (sport) => {
-		await heatmapRefresh;
+		await heatmapRefresh.settled();
 		return showHeatmapLines(sport);
-	};
-	/** One refresh at a time, never during a ride; a request while one runs reruns once. */
-	let heatmapRefresh: Promise<void> | null = null;
-	let heatmapRefreshAgain = false;
-	/** Rides and imports hold the refresh; one asked for meanwhile runs once all release. */
-	const heatmapHolds = new Set<'ride' | 'import'>();
-	let heatmapRefreshHeld = false;
-	const holdHeatmaps = (reason: 'ride' | 'import') => heatmapHolds.add(reason);
-	const releaseHeatmaps = (reason: 'ride' | 'import') => {
-		heatmapHolds.delete(reason);
-		if (!heatmapHolds.size && heatmapRefreshHeld) {
-			heatmapRefreshHeld = false;
-			refreshHeatmaps();
-		}
-	};
-	const refreshHeatmaps = (): void => {
-		if (heatmapHolds.size) {
-			heatmapRefreshHeld = true;
-			return;
-		}
-		if (heatmapRefresh) {
-			heatmapRefreshAgain = true;
-			return;
-		}
-		heatmapRefresh = refreshHeatmapCaches()
-			.then((refreshed) => {
-				if (!refreshed.ok) backgroundFailure(`Cannot prepare the heatmap: ${refreshed.error}`);
-				else if (refreshed.value.built)
-					bus.emit('HeatmapRefreshed', { built: refreshed.value.built });
-			})
-			.catch((error: unknown) =>
-				backgroundFailure(
-					`Cannot prepare the heatmap: ${error instanceof Error ? error.message : String(error)}`
-				)
-			)
-			.finally(() => {
-				heatmapRefresh = null;
-				if (heatmapRefreshAgain) {
-					heatmapRefreshAgain = false;
-					refreshHeatmaps();
-				}
-			});
 	};
 	const { wellness, coverage, effort, thresholds } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
@@ -624,7 +597,18 @@ async function compose() {
 				thresholds,
 				writer: bindings.analysisJobs.writer,
 				compute: performanceInWorker,
-				clock: container.clock
+				clock: container.clock,
+				// Reading and summing a long track are separate tasks, each under the 50 ms budget.
+				trackTotals: async (trackId) => {
+					try {
+						const track = await readTrack(trackId);
+						if (!track) return ok(null);
+						await new Promise((resolve) => setTimeout(resolve, 0));
+						return ok(readTrackTotals(track));
+					} catch (error) {
+						return err(`Cannot read the saved track: ${String(error)}`);
+					}
+				}
 			}),
 			terrain: async (id) => {
 				let track;
@@ -643,12 +627,7 @@ async function compose() {
 		},
 		clock: container.clock,
 		bus,
-		pauseBetween: () =>
-			new Promise((resolve) =>
-				'requestIdleCallback' in globalThis
-					? requestIdleCallback(() => resolve(), { timeout: 1000 })
-					: setTimeout(resolve, 0)
-			)
+		pauseBetween: () => new Promise((resolve) => whenIdle(resolve, 1000))
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
 	// A name of the athlete's own reaches every ride through the named job, rerun for all tracks.
@@ -687,7 +666,7 @@ async function compose() {
 	bus.on('TrackSaved', kickAnalysis);
 	// New tracks: prepare the heatmap now, so its page only reads. It needs the stored
 	// tracks only, not their terrain analysis, so it does not wait for the queue.
-	bus.on('TrackSaved', refreshHeatmaps);
+	bus.on('TrackSaved', heatmapRefresh.request);
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
 		void analysisQueue
@@ -703,23 +682,23 @@ async function compose() {
 	});
 	// Never compete with a ride or an import for the main thread or storage.
 	bus.on('RideStarted', () => {
-		holdHeatmaps('ride');
+		heatmapRefresh.pause('ride');
 		analysisQueue.pause('ride');
 	});
 	bus.on('RideEnded', () => {
-		releaseHeatmaps('ride');
+		heatmapRefresh.resume('ride');
 		analysisQueue.resume('ride');
 	});
 	bus.on('ImportStarted', () => {
-		holdHeatmaps('import');
+		heatmapRefresh.pause('import');
 		analysisQueue.pause('import');
 	});
 	// The FTP history is estimated from the import before its rides are analyzed, so each
 	// ride is scored once, against the FTP of its own date.
 	// Every imported track asked for a refresh; one runs now for all of them.
 	bus.on('ImportFinished', () => {
-		heatmapRefreshHeld = true;
-		releaseHeatmaps('import');
+		heatmapRefresh.request();
+		heatmapRefresh.resume('import');
 	});
 	bus.on('ImportFinished', ({ efforts }) => {
 		void estimateFtp({
@@ -790,19 +769,21 @@ async function compose() {
 			.kick()
 			.then(() => terrain.heatmapLines.hasAny())
 			.then((cached) => {
-				if (cached.ok && !cached.value) refreshHeatmaps();
+				if (cached.ok && !cached.value) heatmapRefresh.request();
 			})
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
-	if ('requestIdleCallback' in globalThis) requestIdleCallback(startup, { timeout: 5000 });
+	whenIdle(startup, 5000);
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
-		/** Latest fitness, fatigue and form of one sport for the Coach and Home tiles. */
-		form: readForm(bindings.recordingRepository),
+		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
+		combinedProgress: readCombinedProgress(bindings.recordingRepository),
+		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
+		combinedForm: readCombinedForm(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
@@ -814,7 +795,7 @@ async function compose() {
 			activityStreamsInWorker()
 		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
-		activities: readActivityCalendar(bindings.recordingRepository),
+		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(
@@ -832,6 +813,12 @@ async function compose() {
 			if (!history.ok) return err(`Cannot read your saved training history. ${history.error}`);
 			return generate(withPlanningEvidence(input, history.value));
 		},
+		/**
+		 * Preview the season a plan request would generate, with the history the page
+		 * already read. Generation rereads it at submit, so a stale preview saves nothing.
+		 */
+		previewPlan: (input: GeneratePlanInput, history: readonly PlanningEvidence[]) =>
+			preview(withPlanningEvidence(input, history)),
 		readPlanningEvidence: () => planningHistory.get(),
 		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
@@ -855,8 +842,10 @@ async function compose() {
 		readClimbs,
 		getClimbs,
 		getClimb,
+		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
+		getClimbRideProfile,
 		getClimbAttempts,
-		getClimbMapPoints,
+		getClimbOverview,
 		readSegments,
 		readSegmentHistory,
 		getNamedClimbs,
@@ -987,15 +976,15 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			sources: source.uploadSourceReader({
 				recordings: training.recordingRepository(),
 				samples: jobs.recordingSamplesReader(),
-				tracks: trackRepository(recordStore('outdoor.tracks'))
+				tracks
 			}),
 			encoder: fit.workerFitEncoder(),
 			state: local.localImportState(),
-			// Composition first, so the background analysis holds during the import and then
-			// picks the new activities up, as it does for a Strava archive.
-			importer: importer.outdoorActivityImporter(async (source) => {
+			// Composition first, so the background analysis holds during the whole history
+			// import and then picks the new activities up once, as it does for a Strava archive.
+			importer: importer.outdoorActivityImporter(async () => {
 				await application();
-				return (await outdoor()).importStravaArchive({ source });
+				return (await outdoor()).openImportSession();
 			}),
 			planned: local.localPlannedStore(),
 			// Through Analysis's own query and command, so its checks and events apply.
@@ -1005,7 +994,7 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				record: async (input) => (await application()).recordThresholdEntry(input)
 			}),
 			bus,
-			clock: { now: Date.now },
+			clock,
 			riding: () => rideInProgress
 		})
 	)
@@ -1016,14 +1005,14 @@ export const outdoor = loadOnce<OutdoorApp>(() =>
 		mod.outdoor({
 			gateway: locationGateway,
 			processor: trackProcessor(),
-			tracks: trackRepository(recordStore('outdoor.tracks')),
+			tracks,
 			routes: routeRepository(recordStore('outdoor.routes')),
 			importer: routeImporter(),
 			strava: stravaImporter(),
 			store: importedActivityStore(encodeTrack),
 			newId: () => crypto.randomUUID(),
 			bus,
-			clock: { now: Date.now }
+			clock
 		})
 	)
 );

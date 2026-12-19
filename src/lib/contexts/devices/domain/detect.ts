@@ -8,13 +8,14 @@ export type DetectionCandidate = Readonly<{
 	kind: DeviceKind;
 	services: readonly string[];
 }>;
+/** The protocol `detectProtocol` chose for a picked device, and the kind it then is. */
 export type Detection = Readonly<{ protocol: Protocol; kind: DeviceKind }>;
 
 /**
  * Most capable first: a trainer controls and measures, so it wins over the power, speed/cadence,
  * heart-rate and footpod services it may also expose, and the device is connected once.
  */
-const ORDER: readonly Protocol[] = ['ftms', 'fec-ble', 'cps', 'cscs', 'hrs', 'rscs'];
+const ORDER: readonly Protocol[] = ['ftms', 'fec-ble', 'cps', 'cscs', 'hrs', 'rscs', 'obc'];
 
 /**
  * Choose the one protocol to connect a picked device with, from the primary services it exposes.
@@ -34,6 +35,6 @@ export function detectProtocol(
 	return match
 		? ok({ protocol: match.protocol, kind: match.kind })
 		: err(
-				'This device offers no service Too Many Watts can use (trainer, power meter, speed or cadence sensor, heart rate strap or footpod).'
+				'This device offers no service Too Many Watts can use (trainer, power meter, speed or cadence sensor, heart rate strap, footpod or OpenBikeControl controller).'
 			);
 }

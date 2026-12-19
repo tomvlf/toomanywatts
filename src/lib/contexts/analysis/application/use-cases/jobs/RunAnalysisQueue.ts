@@ -5,6 +5,7 @@ import type { SportId } from '$lib/shared-kernel/sports';
 import type { AnalysisJobRepository, RecordingRepository } from '../../../domain/ports';
 import {
 	ANALYSIS_VERSION,
+	PERFORMANCE_VERSION,
 	NAMED_CLIMB_CATALOG_VERSION,
 	failedAttempt,
 	finishedPerformanceJob,
@@ -25,11 +26,16 @@ import '../../../domain/events';
  * ready yet (a track still being recorded).
  */
 export type JobOutcome = 'analyzed' | 'unchanged' | 'missing' | 'deferred';
+/** Run one kind of analysis for one recording or track, and say how it went. */
 export type JobRunner = (targetId: ID) => Promise<Result<JobOutcome>>;
 
 /** Why the queue is held; it continues once every reason is released. */
 export type PauseReason = 'ride' | 'import' | 'recalculate';
 
+/**
+ * The background analysis queue that composition kicks after imports and saves; it pauses
+ * during a ride, an import or a recalculation.
+ */
 export type AnalysisQueue = Readonly<{
 	/** Reconcile with storage and run pending jobs; concurrent kicks share one run. */
 	kick(): Promise<void>;
@@ -104,9 +110,7 @@ export function RunAnalysisQueue(deps: {
 		let outcome: Result<JobOutcome>;
 		try {
 			const runner = deps.run[job.kind];
-			outcome = runner
-				? await runner(job.targetId)
-				: err(`No analysis runner for ${job.kind}.`);
+			outcome = runner ? await runner(job.targetId) : err(`No analysis runner for ${job.kind}.`);
 		} catch (error) {
 			outcome = err(String(error));
 		}
@@ -134,9 +138,7 @@ export function RunAnalysisQueue(deps: {
 						attempts: 0,
 						lastError: null,
 						updatedAt: now,
-						...(job.kind === 'named'
-							? { catalogVersion: NAMED_CLIMB_CATALOG_VERSION }
-							: {})
+						...(job.kind === 'named' ? { catalogVersion: NAMED_CLIMB_CATALOG_VERSION } : {})
 					}
 				],
 				remove: []
@@ -223,7 +225,7 @@ export function RunAnalysisQueue(deps: {
 				return err(`Cannot read the saved recording: ${String(error)}`);
 			}
 			const marker = recording?.analysis;
-			if (!recording || marker?.version !== ANALYSIS_VERSION) return ok(false);
+			if (!recording || marker?.version !== PERFORMANCE_VERSION) return ok(false);
 			const job = finishedPerformanceJob(
 				id,
 				{

@@ -13,6 +13,7 @@ import type { ID } from '$lib/shared-kernel/types';
  * with the cosine of the latitude like the terrain grid does; the key stays plain degrees.
  */
 export const HEATMAP_RESOLUTIONS = [0.04, 0.02, 0.01] as const;
+/** One of the heatmap cell sizes, in degrees. */
 export type HeatmapResolution = (typeof HEATMAP_RESOLUTIONS)[number];
 
 /** Geographic edges of one cell, so the map can place and size it without recomputing. */

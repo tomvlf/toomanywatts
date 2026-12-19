@@ -191,7 +191,7 @@ test('one Connect a device button detects a footpod without choosing a type', as
 	await page.goto('/settings');
 	const connect = page.getByRole('button', { name: 'Connect a device' });
 	await expect(connect).toHaveAccessibleDescription(
-		/Bluetooth list of nearby .*readings stay on this device/
+		/nearby Bluetooth devices\. Readings stay on this device/
 	);
 	await expect(page.getByLabel('Device type')).toBeHidden();
 	await connect.click();
@@ -287,4 +287,52 @@ test('Start reconnects a remembered heart rate strap the browser still permits, 
 		)
 	).toBe(0);
 	await expect(page.getByText(/Could not reconnect/)).toHaveCount(0);
+});
+
+test('connects an OpenBikeControl controller as buttons only and tells it which buttons count', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const writes: number[][] = [];
+		(window as unknown as { obcWrites: number[][] }).obcWrites = writes;
+		const characteristic = () =>
+			Object.assign(new EventTarget(), {
+				async startNotifications() {
+					return this;
+				},
+				async writeValue(value: Uint8Array) {
+					writes.push([...new Uint8Array(value)]);
+				}
+			});
+		const gatt = {
+			connected: true,
+			async connect() {
+				return this;
+			},
+			async getPrimaryService(service: string) {
+				if (service !== 'd273f680-d548-419d-b9d1-fa0472345229') throw new Error('NotFoundError');
+				return { getCharacteristic: async () => characteristic() };
+			}
+		};
+		Object.defineProperty(navigator, 'bluetooth', {
+			value: {
+				requestDevice: async () =>
+					Object.assign(new EventTarget(), { id: 'obc', name: 'Shifter', gatt })
+			}
+		});
+	});
+	await page.goto('/settings');
+	await page.getByText('Advanced: choose the type').click();
+	await page.getByLabel('Device type').selectOption({ label: 'Controller (OpenBikeControl)' });
+	await expect(page.getByText(/controllers that speak OpenBikeControl over Bluetooth/)).toBeVisible();
+	await page.getByRole('button', { name: 'Connect this type' }).click();
+	const shifter = page.getByRole('article', { name: 'Shifter' });
+	await expect(shifter.getByText('Connected')).toBeVisible();
+	await expect(shifter.getByText(/^Buttons only, no readings/)).toBeVisible();
+	await expect(shifter.locator('[data-metric="power"]')).toHaveCount(0);
+	// App Info (type 0x04) went out first, naming TMW.
+	const writes = await page.evaluate(
+		() => (window as unknown as { obcWrites: number[][] }).obcWrites
+	);
+	expect(writes[0]?.slice(0, 2)).toEqual([0x04, 0x01]);
 });

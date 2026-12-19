@@ -115,6 +115,17 @@ function validate(
 	return null;
 }
 
+/**
+ * The weekly minute ceiling: the lowest of the requested limit, the tier maximum and the
+ * summed daily availability. A ceiling, not a quota.
+ */
+export function weeklyCeiling(
+	input: Pick<GeneratePlanInput, 'weeklyMinutes' | 'volumeTier' | 'availability'>
+): number {
+	const available = input.availability.reduce((sum, day) => sum + day.minutes, 0);
+	return Math.min(input.weeklyMinutes, VOLUME_TIERS[input.volumeTier][1], available);
+}
+
 /** At most 10% longer than the reference session (Frandsen et al., BJSM 2025). */
 export const SESSION_SPIKE_LIMIT = 1.1;
 
@@ -255,8 +266,7 @@ export function buildSeasonPlan(
 	const rampRate = supported ? 0.05 : 0.025;
 	const total = daysBetween(input.startDate, input.goal.date);
 	const tier = VOLUME_TIERS[input.volumeTier];
-	const availabilityMinutes = input.availability.reduce((sum, day) => sum + day.minutes, 0);
-	const capacity = Math.min(input.weeklyMinutes, tier[1], availabilityMinutes);
+	const capacity = weeklyCeiling(input);
 	const rules: AppliedRule[] = [
 		rule(
 			'periodization',

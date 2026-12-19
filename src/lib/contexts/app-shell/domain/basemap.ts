@@ -8,6 +8,7 @@
  * service-worker cache so maps also work offline; opting out or erasing deletes it.
  */
 export const BASEMAP_CHOICES = ['none', 'openstreetmap'] as const;
+/** Whether maps show OpenStreetMap tiles or none. */
 export type BasemapChoice = (typeof BASEMAP_CHOICES)[number];
 /** Off until chosen: the area being viewed must not leave the device without consent. */
 export const DEFAULT_BASEMAP: BasemapChoice = 'none';

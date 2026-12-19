@@ -25,7 +25,8 @@ upload only after that answer, per activity and athlete, in localStorage beside 
 ImportHistory: from a day the athlete picks, in 31-day windows (`GET /athlete/{id}/activities`
 with `oldest`/`newest`), oldest first, one generated FIT (`/activity/{id}/fit-file`, gunzipped
 when needed) at a time through Outdoor's activity import, which detects duplicates by start and
-sport. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
+sport. All files of one run share one Outdoor import run (`openImportSession`), closed however
+the run ends, so analysis holds and FTP is estimated once per history import, not per file. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
 skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs) is saved after every
 activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
 finished import rechecks the last 7 days next time. The first failed request stops the run.

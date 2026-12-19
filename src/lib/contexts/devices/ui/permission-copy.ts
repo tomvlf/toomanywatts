@@ -11,22 +11,25 @@ const bluetooth: Partial<Record<Protocol, string>> = {
 	hrs: 'heart rate straps',
 	cscs: 'speed and cadence sensors',
 	cps: 'power meters',
-	rscs: 'running footpods'
+	rscs: 'running footpods',
+	obc: 'controllers that speak OpenBikeControl over Bluetooth'
 };
 
 /**
- * One sentence shown next to Connect a device, before the picker for every kind opens. A pace
- * sport names only what a runner uses, so a run screen never talks about power.
+ * One short line next to Connect a device, before the picker opens. The picker itself names the
+ * devices, so the line only says where they come from and that readings stay local.
  */
-export const anyPickerReason = (pace = false, bluetoothAvailable = true) => {
-	if (!bluetoothAvailable)
-		return 'This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS to connect a trainer or sensor. The simulator and riding without sensors still work here.';
-	return `Connect a device opens your browser’s Bluetooth list of nearby ${
-		pace
-			? 'treadmills, footpods and heart rate straps'
-			: 'trainers, treadmills, power meters, speed and cadence sensors, heart rate straps and footpods'
-	}. The app recognises the type itself. Nothing connects unless you pick it, and readings stay on this device.`;
-};
+export const anyPickerReason = (bluetoothAvailable = true) =>
+	bluetoothAvailable
+		? 'Lists nearby Bluetooth devices. Readings stay on this device.'
+		: 'This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. The simulator and riding without sensors still work.';
+
+/**
+ * True when the person closed the picker without choosing: their own choice, so the Connect
+ * button needs no message and stays ready for another try.
+ */
+export const pickerCancelled = (error: string) =>
+	/cancel|No device was selected|NotFoundError/i.test(error);
 
 /** One sentence shown next to Connect for the chosen device type. */
 export function pickerReason(protocol: Protocol, bluetoothAvailable = true): string {

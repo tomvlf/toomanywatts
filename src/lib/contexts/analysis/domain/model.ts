@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import type { ActivitySummary } from './activity-summary';
 
 /** One measured second. Pauses and missing seconds break contiguous windows. */
 export type Observation = Readonly<{
@@ -15,6 +17,7 @@ export type Observation = Readonly<{
 }>;
 /** Explicit activity calibration in watts, seconds/km and bpm. Absence disables that method. */
 export type Thresholds = { ftp?: number; paceSeconds?: number; hr?: number };
+/** What a performance analysis needs: the sport, the samples and the athlete's thresholds. */
 export type PerformanceInput = {
 	sport: SportId;
 	registry?: SportRegistry;
@@ -36,6 +39,8 @@ export type Performance = {
 	loadReason?: string;
 	measuredHighZone?: MeasuredHighZone;
 	zoneMinutes?: ZoneMinutes;
+	/** Sample totals and averages; distance and ascent may later come from the track. */
+	summary?: ActivitySummary;
 };
 
 /**
@@ -63,6 +68,10 @@ export type AnalysisMarker = Readonly<{
  */
 export type Recording = Readonly<{
 	id: ID;
+	/** The title the source gave the activity (an import or a followed workout); absent if none. */
+	name?: string;
+	/** Mountain bike, gravel, indoor and the like, as its source recorded it; absent if not. */
+	kind?: ActivityKind;
 	simulated?: boolean;
 	sport?: SportId;
 	loadMethod?: LoadStrategy;
@@ -83,6 +92,8 @@ export type Recording = Readonly<{
 	z4plusMinutes?: number | null;
 	z5plusMinutes?: number | null;
 	sessionRpe?: number | null;
+	/** Measured totals for lists; absent until analysis has run, null when nothing measured. */
+	summary?: ActivitySummary | null;
 	/** Absent until the background analysis has run on this recording. */
 	analysis?: AnalysisMarker;
 }>;
@@ -98,6 +109,7 @@ export type RecordingAnalysis = Readonly<
 		| 'z1z2Minutes'
 		| 'z4plusMinutes'
 		| 'z5plusMinutes'
+		| 'summary'
 	> & { analysis: AnalysisMarker }
 >;
 
@@ -115,6 +127,7 @@ export type WellnessCheckIn = Readonly<{
 	soreness: number | null;
 }>;
 
+/** The fixed ID of the single recording coverage statement. */
 export const recordingCoverageId = 'recording-coverage';
 /**
  * The athlete's statement that every training session on or after `since` (UTC midnight)

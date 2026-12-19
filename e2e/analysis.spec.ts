@@ -65,6 +65,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByLabel('Sport').selectOption('run');
 	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByText('Optional load thresholds').click();
 	await page.getByLabel('Threshold pace').fill('4:10');
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	const main = page.locator('main');
@@ -111,13 +112,28 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(id).toBe(recording.id);
 	expect(samples.every((s) => s.power === null)).toBe(true);
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
-	await page.getByRole('link', { name: 'View progress' }).click();
-	await expect(page.getByRole('heading', { name: /PMC/ })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
-	await expect(main.locator('canvas')).toHaveCount(2);
+	await page.getByRole('link', { name: 'View fitness and form' }).click();
+	// Fitness, fatigue and form live on Athlete, which opens on the activity's sport.
+	await expect(page).toHaveURL(/\/athlete$/);
+	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
+	// Today's three gauges on top; the chart over time follows the thresholds.
+	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
+	await expect(gauges.getByRole('definition').first()).toHaveText(/\d+\.\d/);
+	await expect(gauges).toContainText('Run load (rTSS), to');
+	await expect(gauges.locator('canvas')).toHaveCount(0);
+	await expect(gauges).not.toContainText(/power|FTP|\bW\b/i);
+	const form = page.getByRole('region', { name: /PMC/ });
+	await expect(form).toBeVisible();
+	// No copy of the activity's analysis.
+	await expect(page.getByRole('heading', { name: 'Pace curve' })).toHaveCount(0);
+	await expect(form.locator('canvas')).toHaveCount(1);
+	// The chart opens on 3 months; a range is one tap.
+	await expect(form.getByRole('radio', { name: '3 mo' })).toBeChecked();
+	await form.getByRole('radio', { name: 'All', exact: true }).check();
+	await expect(form.locator('canvas')).toHaveCount(1);
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
-	await main.getByText(/Show the data as a table \(\d+ rows?\)/).click();
-	const pmc = main.getByRole('table', { name: /rTSS fitness/ });
+	await form.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	const pmc = form.getByRole('table', { name: /by day, Run load \(rTSS\)/ });
 	await expect(pmc.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
 		'aria-sort',
 		'descending'
@@ -128,13 +144,15 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		'aria-sort',
 		'descending'
 	);
-	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
+	await expect(form).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-	await expect(main.getByRole('link', { name: 'View heatmap' })).toHaveCount(0);
+	// Old Progress links and bookmarks land on Athlete.
+	await page.goto('/progress');
+	await expect(page).toHaveURL(/\/athlete$/);
 	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
-	// The heatmap opens on rides; this track is a run.
-	await page.getByLabel('Sport').selectOption('run');
+	// The heatmap opens on every sport, so this run shows without choosing it.
+	await expect(page.getByLabel('Sport')).toHaveValue('all');
 	await expect(page.getByText(/\d+ GPS points from your saved tracks\./)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();
 });
@@ -312,16 +330,20 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
 		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
 	]);
+	// Rebuild on the default, every sport.
 	await page.getByRole('button', { name: 'Rebuild' }).click();
 	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
 	await expect(page.locator('.map canvas').first()).toBeVisible();
 	await expect(page.getByText('Fewer activities')).toBeVisible();
+	// Both tracks are rides, so rides alone draw the same points.
+	await page.getByLabel('Sport').selectOption('ride');
+	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	// A sport without saved tracks stays empty, never a fake map.
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
-	// Back on the ride, the index is served from the local cache.
-	await page.getByLabel('Sport').selectOption('ride');
+	// Back on every sport, the index is served from the local cache.
+	await page.getByLabel('Sport').selectOption('all');
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });
 
@@ -355,6 +377,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	);
 
 	await page.goto('/player');
+	await page.getByText('Optional load thresholds').click();
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
 	await expect(page.getByText(/Filled in from your thresholds on/)).toBeVisible();
@@ -362,6 +385,9 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');
+	// With entries saved, the list and the form fold away under the chart.
+	await expect(section.getByRole('table')).toBeHidden();
+	await section.getByText('Show and add Ride thresholds (1 entry)').click();
 	await section.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
 	await section.getByRole('button', { name: 'Remove 2026-01-05' }).click();
 	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
@@ -408,6 +434,7 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	});
 	// 95% of the 250 W 20-minute best, dated the first of the ride's month.
 	await page.goto('/athlete');
+	await thresholds.getByText(/^Show and add Ride thresholds/).click();
 	const history = thresholds.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('238 W (estimated)');
 	await page.goto('/activities');
@@ -573,7 +600,12 @@ test('an imported activity is analyzed in the background and its page reads the 
 	const status = page.getByRole('region', { name: 'Activity analysis' });
 	await expect(status.getByText('All stored activities are analyzed.')).toBeVisible();
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await page.getByRole('link', { name: /2026/ }).click();
+	await expect(page).toHaveURL(/\/activities/);
+	await page
+		.getByRole('region', { name: 'Activities', exact: true })
+		.getByRole('link')
+		.first()
+		.click();
 	await expect(page.getByRole('heading', { name: 'Power curve' })).toBeVisible();
 	// The 1 s best effort exists only after the worker analyzed the stored samples.
 	await expect(page.locator('main')).toContainText('180 W');
@@ -617,4 +649,50 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 		'4:46–4:30 min/km'
 	);
 	await expect(zones.getByText('No Run threshold heart rate yet.')).toBeVisible();
+});
+
+test('Athlete fitness, fatigue and form count every sport’s load on each sport', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/athlete');
+	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
+	await expect(gauges).toContainText('No load yet.');
+	// Rides only, with their stored load scores.
+	const now = Date.now();
+	await page.evaluate(
+		async (rows) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('analysis.recordings', 'readwrite');
+				for (const row of rows) tx.objectStore('analysis.recordings').put(row);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		[
+			{ id: 'r1', sport: 'ride', recordedAt: now - 2 * 86_400_000, durationMinutes: 60, tss: 60 },
+			{ id: 'r2', sport: 'ride', recordedAt: now - 86_400_000, durationMinutes: 90, tss: 90 }
+		]
+	);
+	await page.reload();
+	// Rides only: one sport, so the caption names it without "added up".
+	await expect(gauges).toContainText('Ride load (powerTSS), to');
+	await expect(page.getByRole('radio', { name: 'This sport' })).toHaveCount(0);
+	const ctl = await gauges.getByRole('definition').first().textContent();
+	expect(ctl).toMatch(/\d/);
+	// Run shows the same totals: the rides' fatigue carries into the next run.
+	await page.getByRole('radio', { name: 'Run' }).check();
+	await expect(gauges.getByRole('definition').first()).toHaveText(ctl!);
+	const chart = page.getByRole('region', { name: /PMC/ });
+	await chart.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	await expect(chart.getByRole('table', { name: /by day, Ride load/ })).toBeVisible();
+	// Thresholds stay per sport.
+	await expect(page.getByRole('region', { name: 'Training thresholds' })).toContainText('Run');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

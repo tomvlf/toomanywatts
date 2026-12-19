@@ -3,6 +3,14 @@
 export interface EventMap {
 	'pwa:error': string;
 }
+/**
+ * How contexts react to each other without importing each other. A context declares its
+ * events by extending EventMap in its `domain/events.ts`. `composition.ts` creates the one
+ * bus the app shares, hands it to the use cases that publish, and wires the cross-context
+ * reactions (a saved ride starts analysis, a ride pauses background work). Tests create their
+ * own bus. Payloads carry IDs, not copies of training data. Delivery is synchronous and in
+ * memory only: nothing is queued, stored or sent off the device.
+ */
 export class EventBus {
 	// Each application (or isolated test) owns its listeners; messages never leave this process.
 	private target = new EventTarget();

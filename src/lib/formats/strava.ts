@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Gunzip } from 'fflate';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
@@ -29,6 +30,10 @@ export type StravaActivityRow =
 			/** Localized type label, kept for honest reporting; null when unresolvable. */
 			type: string | null;
 			date: string;
+			/** The athlete's title for the activity; null when the manifest carries none. */
+			name: string | null;
+			/** The kind the localized type names (Mountain Bike Ride), null for a plain one. */
+			kind: ActivityKind | null;
 			/** Mapped sport; null defers the decision to the activity file's own metadata. */
 			sport: SportId | null;
 	  }>
@@ -47,6 +52,10 @@ export type StravaArchiveEntry =
 			/** Localized manifest label; null when the manifest carried none. */
 			type: string | null;
 			date: string;
+			/** Manifest title, else a GPX file's own name; null when neither has one. */
+			name: string | null;
+			/** Manifest kind, else the FIT file's sub-sport; null when neither names one. */
+			kind: ActivityKind | null;
 			sport: SportId;
 			file: StravaActivityFile;
 	  }>
@@ -67,12 +76,16 @@ function normalizeLabel(value: string): string {
 		.replace(/[^a-z0-9]/g, '');
 }
 
+/** Longest activity title kept; a longer manifest cell is cut, never rejected. */
+export const MAX_NAME_LENGTH = 200;
+
 /**
  * Header names (normalized) for the columns the import needs, across the known export
  * locales. Unlisted locales resolve by value shape and the GDPR layout instead.
  */
-const COLUMN_ALIASES: Readonly<Record<'type' | 'filename' | 'date', readonly string[]>> = {
+const COLUMN_ALIASES: Readonly<Record<'type' | 'filename' | 'date' | 'name', readonly string[]>> = {
 	type: ['activitytype', 'activiteitstype'],
+	name: ['activityname', 'naamactiviteit', 'activiteitsnaam', 'namederaktivitat', 'nomdelactivite'],
 	filename: ['filename', 'bestandsnaam', 'activityfilename'],
 	date: ['activitydate', 'datumvanactiviteit', 'startdatelocal', 'startdate']
 };
@@ -108,6 +121,24 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	correr: 'run'
 };
 
+/** Localized type labels (normalized) that name a kind of ride or run. */
+const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
+	virtualride: 'indoor',
+	virtuelefietsrit: 'indoor',
+	virtuellesradfahren: 'indoor',
+	virtualrun: 'indoor',
+	virtueelhardlopen: 'indoor',
+	mountainbikeride: 'mtb',
+	mountainbikerit: 'mtb',
+	mountainbikeritde: 'mtb',
+	emountainbikeride: 'ebike',
+	ebikeride: 'ebike',
+	gravelride: 'gravel',
+	gravelrit: 'gravel',
+	trailrun: 'trail',
+	trailrunning: 'trail'
+};
+
 /** Map one localized activity type onto a registered sport; unknown labels stay null. */
 function csvSport(type: string, registry: SportRegistry): SportId | null {
 	const key = normalizeLabel(type);
@@ -121,6 +152,7 @@ interface ManifestColumns {
 	filename: number;
 	type: number | null;
 	date: number | null;
+	name: number | null;
 }
 
 /** Share of data rows whose value in one column passes the test; empty manifests probe 0. */
@@ -139,7 +171,7 @@ function valueShare(rows: string[][], column: number, test: (value: string) => b
  */
 function resolveManifestColumns(header: string[], rows: string[][]): Result<ManifestColumns> {
 	const normalized = header.map(normalizeLabel);
-	const alias = (field: 'type' | 'filename' | 'date'): number | null => {
+	const alias = (field: keyof typeof COLUMN_ALIASES): number | null => {
 		let found: number | null = null;
 		for (let index = 0; index < normalized.length; index++)
 			if (COLUMN_ALIASES[field].includes(normalized[index]!)) found = index;
@@ -152,6 +184,7 @@ function resolveManifestColumns(header: string[], rows: string[][]): Result<Mani
 	let filename = alias('filename');
 	let type = alias('type');
 	let date = alias('date');
+	let name = alias('name');
 	if (filename === null) filename = probe((value) => /^activities\/\d+\./i.test(value), 0.9);
 	if (date === null)
 		date = probe(
@@ -161,10 +194,11 @@ function resolveManifestColumns(header: string[], rows: string[][]): Result<Mani
 	// The GDPR generation keeps one column order in every language; its anchors validate it.
 	if (header.length >= 60 && filename === 12) {
 		date ??= 1;
+		name ??= 2;
 		type ??= 3;
 	}
 	if (filename === null) return err('activities.csv has no recognizable Filename column.');
-	return ok({ filename, type, date });
+	return ok({ filename, type, date, name });
 }
 
 /** RFC-4180-style field splitting: quoted fields may contain commas, quotes and newlines. */
@@ -229,6 +263,7 @@ export function parseActivitiesCsv(
 		const filename = (record[columns.value.filename] ?? '').trim();
 		const type = columns.value.type !== null ? (record[columns.value.type] ?? '').trim() : '';
 		const date = columns.value.date !== null ? (record[columns.value.date] ?? '').trim() : '';
+		const name = columns.value.name !== null ? (record[columns.value.name] ?? '').trim() : '';
 		if (!filename) {
 			rows.push({
 				ok: false,
@@ -243,6 +278,8 @@ export function parseActivitiesCsv(
 			filename,
 			type: type || null,
 			date,
+			name: name ? name.slice(0, MAX_NAME_LENGTH) : null,
+			kind: type ? (TYPE_KINDS[normalizeLabel(type)] ?? null) : null,
 			sport: type ? csvSport(type, registry) : null
 		});
 	}
@@ -406,6 +443,8 @@ function decodeRow(
 		filename: row.filename,
 		type: row.type,
 		date: row.date,
+		name: row.name ?? (decoded.value.kind === 'fit' ? null : decoded.value.route.name),
+		kind: row.kind ?? (decoded.value.kind === 'fit' ? (decoded.value.activity.kind ?? null) : null),
 		sport,
 		file: decoded.value
 	};

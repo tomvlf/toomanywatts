@@ -19,7 +19,6 @@ describe('main navigation', () => {
 		]);
 		expect(MORE_ITEMS.map((item) => item.label)).toEqual([
 			'Calendar',
-			'Progress',
 			'Athlete',
 			'Climbs',
 			'Heatmap',

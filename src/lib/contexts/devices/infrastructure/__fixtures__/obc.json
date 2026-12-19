@@ -1,0 +1,29 @@
+{
+	"source": "OpenBikeControl BLE.md and PROTOCOL.md examples (github.com/OpenBikeControl/openbikecontrol-protocol, MIT)",
+	"buttons": [
+		{ "name": "shift up pressed", "hex": "01 01 01", "expected": [{ "id": 1, "state": 1 }] },
+		{
+			"name": "shift up pressed, shift down released",
+			"hex": "01 01 01 02 00",
+			"expected": [
+				{ "id": 1, "state": 1 },
+				{ "id": 2, "state": 0 }
+			]
+		},
+		{ "name": "analog up", "hex": "01 10 80", "expected": [{ "id": 16, "state": 128 }] },
+		{
+			"name": "multi-action press",
+			"hex": "01 01 01 30 01 14 01",
+			"expected": [
+				{ "id": 1, "state": 1 },
+				{ "id": 48, "state": 1 },
+				{ "id": 20, "state": 1 }
+			]
+		}
+	],
+	"refused": ["", "01", "01 01", "02 01 01", "01 01 01 02"],
+	"haptic": { "hex": "03 02 14 80" },
+	"appInfo": {
+		"hex": "04 01 05 7a 77 69 66 74 06 31 2e 35 32 2e 30 04 01 02 10 14"
+	}
+}

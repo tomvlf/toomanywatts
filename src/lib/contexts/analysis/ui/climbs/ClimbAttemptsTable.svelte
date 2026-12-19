@@ -21,8 +21,8 @@
 	let descending = $state(true);
 
 	/** Date and duration strings are calculated once per render, never during sensor polling. */
-	function date(ms: number) {
-		return ms > 0 ? new Date(ms).toLocaleDateString() : '--';
+	function date(ms: number | null) {
+		return ms === null ? '--' : new Date(ms).toLocaleDateString();
 	}
 	function duration(ms: number | null) {
 		if (ms == null) return '--';

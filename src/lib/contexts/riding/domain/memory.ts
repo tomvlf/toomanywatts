@@ -2,6 +2,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
 import type {
+	BikeWeightStore,
 	CockpitChoiceStore,
 	LiveRides,
 	RideCheckpoint,
@@ -12,6 +13,7 @@ import type {
 } from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
 
+/** In-memory fake of the ride session store for tests; write-once like the real one. */
 export class MemoryRideSessionRepository implements RideSessionRepository, RideSessionReader {
 	private sessions = new Map<string, RideSession>();
 
@@ -147,4 +149,19 @@ export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
 		}
 	};
 	return rides;
+}
+
+/** In-memory bike weight store for use-case tests; never set reads as null. */
+export function memoryBikeWeightStore(initial: number | null = null): BikeWeightStore & {
+	saved: number | null;
+} {
+	const store = {
+		saved: initial,
+		read: () => ok(store.saved),
+		write(kg: number) {
+			store.saved = kg;
+			return ok(undefined);
+		}
+	};
+	return store;
 }

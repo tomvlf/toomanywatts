@@ -4,7 +4,8 @@ Every open task, with what blocks it. Details live in the linked plans. Mark a t
 branch that finishes it.
 
 Plans: [december backlog](plans/pending/december-backlog.md) (DB),
-[named climbs](plans/pending/named-climbs.md) (NC).
+[named climbs](plans/pending/named-climbs.md) (NC),
+[code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done).
 
 ## December backlog
 
@@ -59,6 +60,26 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | NC 4.1–4.3 | Projections, UI, docs                                  | NC 3.x               | done   |
 | NC 5.1     | Offline packs                                          | –                    | done   |
 | NC 6.1     | "Name this climb"                                      | NC 4.x               | done   |
+
+## Code review 2026-12-18
+
+| Step    | Task                                                                    | Blocked by                  | Status |
+| ------- | ----------------------------------------------------------------------- | --------------------------- | ------ |
+| CR 1.1  | ERG off hands the trainer to the rider even mid-command (B1)            | –                           | done   |
+| CR 1.2  | An emptied number field counts as absent (B3, B4)                       | –                           | done   |
+| CR 1.3  | The cockpit reports every read failure (B7, N1)                         | –                           | done   |
+| CR 2.1  | Measure the heatmap refresh (B2)                                        | –                           | done   |
+| CR 2.2  | Decode tracks in the heatmap worker (B2), only if 2.1 finds over 200 ms | CR 2.1                      | done   |
+| CR 2.3  | Named-climb pass dates without track decoding (B8)                      | –                           | done   |
+| CR 3.1a | Say why an update waits, shell half (B5)                                | –                           | done   |
+| CR 3.1b | The service worker posts `UPDATE_REFUSED` (B5)                          | owner: platform PR approval | done   |
+| CR 3.2  | Other tabs learn about an applied update (B6, verify first)             | –                           | done   |
+| CR 3.3  | Startup analysis fallback without `requestIdleCallback` (N2)            | –                           | done   |
+| CR 4.1  | One trainer command channel (S4)                                        | CR phases 1–3               | done   |
+| CR 4.2a | Ride session controller out of the cockpit page (S1)                    | CR phases 1–3               | done   |
+| CR 4.2b | Start form and cockpit view as components (S1)                          | CR 4.2a                     | done   |
+| CR 4.3  | Split `activity.ts` by reason to change (S2)                            | CR 4.2a                     | done   |
+| CR 4.4  | Scheduling policies out of `composition.ts` (S3, N3)                    | CR 2.2                      | done   |
 
 ## Scaffold
 

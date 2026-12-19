@@ -6,7 +6,9 @@ Shell: the app remains usable in every browser where the static shell works. Che
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
-for units, control choices and metric visibility. Progress keeps load methods separate. The last
+for units, control choices and metric visibility. Progress answers one question, how load
+changed over time: a fitness, fatigue and form strip, then one PMC per load method, kept
+separate. It lists no activities; Activities does. The last
 selection lives in memory, not in a query string or service worker cache. Settings hosts the
 Strava import flow: a chosen archive or activity file runs through Outdoor's import use case in
 the codec worker, with a two-step progress bar (reading files, then saving activities: count,
@@ -42,6 +44,14 @@ level deep and no section is hidden behind a tab. Each embedded control keeps it
 its own typed confirmation; there is no global Save. Section shells live in `src/lib/ui/settings`
 and own no state; context components are embedded as they are. A setting with no real choice or
 no user is cut rather than shown disabled.
+
+Updates: `register` tells the layout when a new version waits, handing it the one way to apply
+it. The tab reloads only once that version controls it, and only after its own request. A
+waiting version refuses to take over while any tab holds the ride cockpit (`UPDATE_REFUSED`);
+the layout then says to close the cockpit, and the request and its reload are dropped. Every
+other tab hears that its version was replaced (a controller change after the first install):
+it says "Reload to finish the update", drops its stale Apply update, and loads its next page
+whole, because its route code may be gone from the device. It never reloads on its own.
 
 Failures: `pwa:error` is only for offline support (registration, precache, update). Background
 work after a committed change (analysis, FTP estimates, coaching checks) reports

@@ -12,6 +12,7 @@ import type {
 	TrackRow,
 	TrackPoint
 } from '../../domain/model';
+import type { TrackCensus, TrackLines } from '../../domain/ports';
 import { normalizeRouteRow, normalizeTrackRow } from '../../domain/services/normalize';
 
 /** A stored row is encoded when its segments carry polyline text instead of point objects. */
@@ -117,6 +118,50 @@ export function upgradeTrackRow(row: StoredTrack): Result<Track> {
 	}
 	// Decoded rows, including legacy flat points, upgrade through the domain normalizer.
 	return ok(normalizeTrackRow(row));
+}
+
+/**
+ * A stored track row's lines without decoding it: an encoded row hands over its polylines
+ * as stored, with the fix count from its timestamps. A decoded legacy row is encoded here,
+ * at the polyline format's 1e-5° (about 1 m) precision.
+ */
+export function trackLinesOf(row: StoredTrack): TrackLines {
+	if (isEncodedTrack(row)) {
+		return {
+			id: row.id,
+			sport: row.sport,
+			fixes: row.segments.reduce((sum, segment) => sum + segment.at.length, 0),
+			segments: row.segments.map((segment) => segment.poly)
+		};
+	}
+	const track = normalizeTrackRow(row);
+	return {
+		id: track.id,
+		sport: track.sport,
+		fixes: track.segments.reduce((sum, segment) => sum + segment.points.length, 0),
+		segments: track.segments.map((segment) => encodePolyline(segment.points))
+	};
+}
+
+/**
+ * One stored track row's share of the census without decoding it: `none` when it is not
+ * saved, else whether any point carries a measured altitude. An encoded row answers from
+ * its elevation sidecar, which storage omits while it holds no reading.
+ */
+export function trackCensusOf(row: StoredTrack): TrackCensus {
+	if (isEncodedTrack(row)) {
+		if (row.status !== 'saved') return 'none';
+		const measured = row.segments.some((segment) =>
+			segment.elevation?.some((value) => value != null)
+		);
+		return measured ? 'measured' : 'unmeasured';
+	}
+	const track = normalizeTrackRow(row);
+	if (track.status !== 'saved') return 'none';
+	const measured = track.segments.some((segment) =>
+		segment.points.some((point) => point.elevation != null)
+	);
+	return measured ? 'measured' : 'unmeasured';
 }
 
 /** Upgrade any stored route row, from the current encoded format or any decoded generation. */

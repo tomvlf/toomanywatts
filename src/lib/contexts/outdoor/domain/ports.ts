@@ -57,6 +57,75 @@ export interface TrackRepository extends Reader<Track> {
 	save(track: Track): Promise<Result<void>>;
 }
 
+/**
+ * A saved track's path without its per-fix measurements, for map overviews. `segments`
+ * holds each GPS segment as stored, in the shared encoded-polyline format, so the reader
+ * decodes nothing and the consumer decodes off the main thread. `fixes` is the stored
+ * fix count, known without decoding.
+ */
+export type TrackLines = Readonly<{
+	id: string;
+	sport: string;
+	fixes: number;
+	segments: readonly string[];
+}>;
+
+/** Every saved track's lines, read in small pages so no single task holds the main thread. */
+export interface TrackLinesReader {
+	lines(): Promise<readonly TrackLines[]>;
+}
+
+/** In-memory track lines for tests and offline flows. */
+export function memoryTrackLines(rows: readonly TrackLines[] = []): TrackLinesReader {
+	return { lines: async () => [...rows] };
+}
+
+/**
+ * Every saved track's start time by track ID, read from the tracks' (startedAt, sport)
+ * index keys, never from a row: nothing is decoded. Older rows without a start time or
+ * sport are not indexed and so absent, and a zero start is no date; a caller that needs
+ * one of those reads the track itself.
+ */
+export interface TrackStartReader {
+	starts(): Promise<Result<ReadonlyMap<string, number>>>;
+}
+
+/** In-memory start times of the given tracks, dated ones only, as the index holds them. */
+export function memoryTrackStarts(tracks: readonly Track[] = []): TrackStartReader {
+	return {
+		starts: async () =>
+			ok(new Map(tracks.filter((track) => track.startedAt > 0).map((t) => [t.id, t.startedAt])))
+	};
+}
+
+/**
+ * What the saved tracks hold, for empty states: `none` without a saved track, `measured`
+ * when one carries any altitude reading, else `unmeasured`.
+ */
+export type TrackCensus = 'none' | 'measured' | 'unmeasured';
+
+/**
+ * Takes the saved tracks' census in small pages, decoding no point, and stops at the first
+ * saved track with a measured altitude.
+ */
+export interface TrackCensusReader {
+	census(): Promise<Result<TrackCensus>>;
+}
+
+/** The census of the given tracks, in memory for tests and offline flows. */
+export function memoryTrackCensus(tracks: readonly Track[] = []): TrackCensusReader {
+	return {
+		census: async () => {
+			const saved = tracks.filter((track) => track.status === 'saved');
+			if (!saved.length) return ok('none');
+			const measured = saved.some((track) =>
+				track.segments.some((segment) => segment.points.some((point) => point.elevation != null))
+			);
+			return ok(measured ? 'measured' : 'unmeasured');
+		}
+	};
+}
+
 /** Persisted routes with their segment gaps preserved. */
 export interface RouteRepository extends Reader<Route> {
 	/** Insert or replace one route. */
@@ -68,6 +137,7 @@ export interface RouteImporter {
 	/** Corrupt or ambiguous input is an honest error, never an empty path. */
 	import(request: GpxImport): Promise<Result<RouteDraft>>;
 }
+/** One GPX import: the file text, or a ZIP archive holding one GPX. */
 export type GpxImport = { xml: string } | { zip: Uint8Array };
 
 /** Decode progress of one archive: manifest rows decoded or refused so far, of all rows. */

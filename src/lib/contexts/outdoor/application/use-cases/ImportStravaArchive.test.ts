@@ -5,7 +5,7 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
 import type { ImportEntry, ImportedActivity } from '../../domain/model';
 import { memoryImportedActivityStore, type ImportedActivityStore } from '../dto';
-import { ImportStravaArchive } from './ImportStravaArchive';
+import { ImportStravaArchive, OpenImportSession } from './ImportStravaArchive';
 
 const start = Date.parse('2026-01-01T10:00:00Z');
 
@@ -82,7 +82,7 @@ function harness(options: {
 		bus,
 		newId: () => ids.shift() ?? 'id-run-out'
 	});
-	return { run, bus, events, saved: memory.saved };
+	return { run, bus, events, saved: memory.saved, completed: memory.store.completed };
 }
 
 const refused = (reason: string, kind: 'skipped' | 'failed' = 'failed'): ImportEntry => ({
@@ -169,6 +169,7 @@ it('skips duplicates by started time and sport, and reports every refused entry'
 it('counts a failed save as a failed entry and keeps importing the rest', async () => {
 	const calls: number[] = [];
 	const flaky: ImportedActivityStore = {
+		completeEarlier: async () => ok(0),
 		async identities() {
 			return ok([]);
 		},
@@ -219,6 +220,7 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		err('Invalid ZIP: truncated.')
 	);
 	const unreadable: ImportedActivityStore = {
+		completeEarlier: async () => ok(0),
 		async identities() {
 			return err('Reading stored activities failed.');
 		},
@@ -344,6 +346,7 @@ it('retries a refused activity from a failed batch later in the archive', async 
 	let refusals = 0;
 	const store = memoryImportedActivityStore();
 	const once: ImportedActivityStore = {
+		completeEarlier: (titles) => store.completeEarlier(titles),
 		identities: () => store.identities(),
 		saveAll: async (bundles) =>
 			refusals++ === 0 ? err('Importing an activity failed. Busy.') : store.saveAll(bundles)
@@ -384,4 +387,116 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 			{ recordingId: 'recording-b', sport: 'ride', startedAt: start + 1, twentyMinuteWatts: null }
 		]
 	]);
+});
+
+it('announces a run of several files once, with every effort, and closes once', async () => {
+	const bus = new EventBus();
+	const events: string[] = [];
+	const efforts: unknown[] = [];
+	bus.on('ImportStarted', ({ total }) => events.push(`started:${total}`));
+	bus.on('ImportProgress', ({ done, total }) => events.push(`progress:${done}/${total}`));
+	bus.on('ImportFinished', (counts) => {
+		events.push(`finished:${counts.imported}/${counts.duplicates}`);
+		efforts.push(counts.efforts.map((effort) => effort.recordingId));
+	});
+	const files: Record<string, ImportEntry> = {
+		'a.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 })),
+		'b.fit': ready(activity({ segments: [], startedAt: start + 1, twentyMinuteWatts: 260 })),
+		// The same ride as a.fit: a duplicate across the files of one run.
+		'c.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 }))
+	};
+	const ids = ['recording-a', 'recording-b'];
+	const open = OpenImportSession({
+		importer: {
+			archive: async () => err('No archive.'),
+			file: async (name) => ok(files[name])
+		},
+		store: memoryStore().store,
+		bus,
+		newId: () => ids.shift() ?? 'id-run-out'
+	});
+	const session = await open();
+	if (!session.ok) throw new Error(session.error);
+	const bytes = new Uint8Array();
+	for (const name of ['a.fit', 'b.fit', 'c.fit'])
+		await session.value.import({ file: { name, bytes } });
+	expect(events).toEqual(['started:1', 'progress:1/1', 'progress:2/2', 'progress:3/3']);
+	session.value.close();
+	session.value.close();
+	expect(events.slice(4)).toEqual(['finished:2/1']);
+	expect(efforts).toEqual([['recording-a', 'recording-b']]);
+});
+
+it('closes a run that stored nothing without announcing it', async () => {
+	const bus = new EventBus();
+	const events: string[] = [];
+	bus.on('ImportFinished', () => events.push('finished'));
+	const session = await OpenImportSession({
+		importer: fakeStravaImporter({ archive: ok([]), file: err('Unreadable.') }),
+		store: memoryStore().store,
+		bus,
+		newId: () => 'id'
+	})();
+	if (!session.ok) throw new Error(session.error);
+	expect(await session.value.import({ file: { name: 'x.fit', bytes: new Uint8Array() } })).toEqual(
+		err('Unreadable.')
+	);
+	session.value.close();
+	expect(events).toEqual([]);
+});
+
+it('stores the activity title, and a source title over the file name', async () => {
+	const archive = harness({ entries: [ready(activity({ name: 'Zone 2' }))] });
+	await archive.run({ source: { zip: new Uint8Array() } });
+	expect(archive.saved[0]?.recording.name).toBe('Zone 2');
+	const untitled = harness({ entries: [ready(activity())] });
+	await untitled.run({ source: { zip: new Uint8Array() } });
+	expect(untitled.saved[0]?.recording).not.toHaveProperty('name');
+	const file = harness({ file: ready(activity({ name: 'GPX name' })) });
+	await file.run({
+		source: { file: { name: 'a.fit', bytes: new Uint8Array(), title: ' Commute ' } }
+	});
+	expect(file.saved[0]?.recording.name).toBe('Commute');
+});
+
+it('gives an activity imported before without a title the title found now', async () => {
+	const { run, completed } = harness({
+		existing: [
+			{ startedAt: start, sport: 'ride' },
+			{ startedAt: start + 1, sport: 'ride' }
+		],
+		entries: [
+			ready(activity({ name: 'Toertje van West-Vlaanderen' })),
+			ready(activity({ startedAt: start + 1 }))
+		]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.duplicates).toBe(2);
+	expect(completed).toEqual([
+		{ startedAt: start, sport: 'ride', name: 'Toertje van West-Vlaanderen' }
+	]);
+});
+
+it('gives an activity imported before without a kind the kind found now', async () => {
+	const { run, completed } = harness({
+		existing: [{ startedAt: start, sport: 'ride' }],
+		entries: [ready(activity({ kind: 'gravel' }))]
+	});
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.duplicates).toBe(1);
+	expect(completed).toEqual([{ startedAt: start, sport: 'ride', kind: 'gravel' }]);
+});
+
+it('reports titles that could not be added without failing the import', async () => {
+	const store = memoryImportedActivityStore([{ startedAt: start, sport: 'ride' }]);
+	const failing: ImportedActivityStore = {
+		...store,
+		completeEarlier: async () => err('Storage blocked.')
+	};
+	const { run } = harness({ store: failing, entries: [ready(activity({ name: 'Zone 2' }))] });
+	const result = await run({ source: { zip: new Uint8Array() } });
+	expect(result.ok && result.value.reasons).toContainEqual({
+		filename: null,
+		reason: 'Titles and kinds of activities imported before could not be added: Storage blocked.'
+	});
 });

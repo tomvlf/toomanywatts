@@ -16,6 +16,7 @@ export type ClimbStats = Readonly<{
 
 const order = ['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4'] as const;
 
+/** The overview figures for a list of climbs; see ClimbStats. */
 export function climbStats(climbs: readonly StoredClimb[]): ClimbStats {
 	const grades = climbs
 		.map((climb) => climb.steepest100?.grade)

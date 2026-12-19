@@ -150,3 +150,54 @@ it('commits a batch of activities in one transaction, or none when one conflicts
 		expect(await db.count('analysis.recordings')).toBe(2);
 	});
 });
+
+it('titles only untitled recordings whose start and sport match', async () => {
+	const store = importedActivityStore(encodeTrack);
+	await withTrainingDB(async (db) => {
+		await db.add('analysis.recordings', { id: 'untitled', sport: 'Ride', recordedAt: 1000 });
+		await db.add('analysis.recordings', {
+			id: 'titled',
+			name: 'Kept',
+			sport: 'ride',
+			recordedAt: 2000
+		});
+		await db.add('analysis.recordings', { id: 'other-sport', sport: 'run', recordedAt: 1000 });
+		await db.add('analysis.recordings', { id: 'undated', sport: 'ride' });
+	});
+	const result = await store.completeEarlier([
+		{ startedAt: 1000, sport: 'ride', name: 'Zone 2' },
+		{ startedAt: 2000, sport: 'ride', name: 'Replaced?' }
+	]);
+	expect(result).toEqual({ ok: true, value: 1 });
+	const rows = await withTrainingDB((db) => db.getAll('analysis.recordings'));
+	expect(Object.fromEntries(rows.map((row) => [row.id, row.name ?? null]))).toEqual({
+		untitled: 'Zone 2',
+		titled: 'Kept',
+		'other-sport': null,
+		undated: null
+	});
+	expect(await store.completeEarlier([])).toEqual({ ok: true, value: 0 });
+});
+
+it('adds a missing kind without replacing a kind already stored', async () => {
+	const store = importedActivityStore(encodeTrack);
+	await withTrainingDB(async (db) => {
+		await db.add('analysis.recordings', { id: 'plain', sport: 'ride', recordedAt: 1000 });
+		await db.add('analysis.recordings', {
+			id: 'kinded',
+			sport: 'ride',
+			kind: 'mtb',
+			recordedAt: 2000
+		});
+	});
+	const result = await store.completeEarlier([
+		{ startedAt: 1000, sport: 'ride', kind: 'gravel' },
+		{ startedAt: 2000, sport: 'ride', kind: 'road' }
+	]);
+	expect(result).toEqual({ ok: true, value: 1 });
+	const rows = await withTrainingDB((db) => db.getAll('analysis.recordings'));
+	expect(Object.fromEntries(rows.map((row) => [row.id, row.kind]))).toEqual({
+		plain: 'gravel',
+		kinded: 'mtb'
+	});
+});

@@ -1,0 +1,2114 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>How the Too Many Watts coach works</title>
+		<meta
+			name="description"
+			content="A visual walk-through of how the Too Many Watts coach measures load, builds a season, picks today's session and adapts after every ride."
+		/>
+		<style>
+			:root {
+				--bg: #0e1217;
+				--panel: #161c24;
+				--panel-2: #1d2530;
+				--line: #2c3746;
+				--text: #e7ebf0;
+				--muted: #a7b1bf;
+				--accent: #ffb547;
+				--accent-ink: #1a1203;
+				--ok: #5fd08a;
+				--warn: #ffb547;
+				--bad: #ff7a7a;
+				--na: #9aa6b5;
+				--base: #5b9bff;
+				--build: #ffb547;
+				--peak: #ff7a7a;
+				--recovery: #5fd08a;
+				--taper: #b79cff;
+				--ctl: #5b9bff;
+				--atl: #ff7a7a;
+				--tsb: #5fd08a;
+				--strip-ink: #0e1217;
+				--radius: 14px;
+				--mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+				color-scheme: dark;
+			}
+			@media (prefers-color-scheme: light) {
+				:root {
+					--bg: #f6f7f9;
+					--panel: #ffffff;
+					--panel-2: #eef1f5;
+					--line: #d5dbe3;
+					--text: #151a21;
+					--muted: #4d5866;
+					--accent: #a35a00;
+					--accent-ink: #ffffff;
+					--ok: #1d7a43;
+					--warn: #8a5300;
+					--bad: #b42323;
+					--na: #5c6774;
+					--base: #1f5fd1;
+					--build: #a35a00;
+					--peak: #b42323;
+					--recovery: #1d7a43;
+					--taper: #6941c6;
+					--ctl: #1f5fd1;
+					--atl: #b42323;
+					--tsb: #1d7a43;
+					--strip-ink: #ffffff;
+					color-scheme: light;
+				}
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html {
+				scroll-behavior: smooth;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				html {
+					scroll-behavior: auto;
+				}
+				*,
+				*::before,
+				*::after {
+					animation: none !important;
+					transition: none !important;
+				}
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--text);
+				font:
+					17px/1.6 system-ui,
+					-apple-system,
+					'Segoe UI',
+					Roboto,
+					sans-serif;
+			}
+			a {
+				color: var(--accent);
+			}
+			:focus-visible {
+				outline: 3px solid var(--accent);
+				outline-offset: 2px;
+				border-radius: 4px;
+			}
+			.wrap {
+				max-width: 1040px;
+				margin: 0 auto;
+				padding: 0 20px;
+			}
+			header.hero {
+				padding: 56px 0 28px;
+				border-bottom: 1px solid var(--line);
+			}
+			.eyebrow {
+				text-transform: uppercase;
+				letter-spacing: 0.12em;
+				font-size: 13px;
+				color: var(--accent);
+				font-weight: 700;
+			}
+			h1 {
+				font-size: clamp(32px, 5vw, 52px);
+				line-height: 1.1;
+				margin: 8px 0 14px;
+			}
+			h2 {
+				font-size: clamp(24px, 3.2vw, 32px);
+				line-height: 1.2;
+				margin: 0 0 8px;
+			}
+			h3 {
+				font-size: 19px;
+				margin: 0 0 6px;
+			}
+			.lede {
+				font-size: 19px;
+				color: var(--muted);
+				max-width: 60ch;
+			}
+			nav.toc {
+				position: sticky;
+				top: 0;
+				z-index: 5;
+				background: color-mix(in srgb, var(--bg) 92%, transparent);
+				backdrop-filter: blur(6px);
+				border-bottom: 1px solid var(--line);
+			}
+			nav.toc ol {
+				display: flex;
+				gap: 4px;
+				overflow-x: auto;
+				list-style: none;
+				margin: 0;
+				padding: 8px 0;
+			}
+			nav.toc a {
+				display: block;
+				white-space: nowrap;
+				padding: 6px 10px;
+				border-radius: 999px;
+				color: var(--muted);
+				text-decoration: none;
+				font-size: 15px;
+				min-height: 32px;
+			}
+			nav.toc a:hover {
+				color: var(--text);
+				background: var(--panel-2);
+			}
+			section {
+				padding: 56px 0 8px;
+				scroll-margin-top: 56px;
+			}
+			.step {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 34px;
+				height: 34px;
+				border-radius: 50%;
+				background: var(--accent);
+				color: var(--accent-ink);
+				font-weight: 800;
+				margin-right: 10px;
+				vertical-align: 4px;
+			}
+			.sub {
+				color: var(--muted);
+				max-width: 68ch;
+				margin: 0 0 22px;
+			}
+			.grid {
+				display: grid;
+				gap: 16px;
+			}
+			.g2 {
+				grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+			}
+			.g3 {
+				grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+			}
+			.card {
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: var(--radius);
+				padding: 18px 20px;
+			}
+			.card.tight p {
+				margin: 0.3em 0;
+			}
+			.card p:last-child {
+				margin-bottom: 0;
+			}
+			.formula {
+				font-family: var(--mono);
+				background: var(--panel-2);
+				border-radius: 10px;
+				padding: 10px 14px;
+				font-size: 15px;
+				overflow-x: auto;
+				white-space: nowrap;
+			}
+			.pill {
+				display: inline-block;
+				font-size: 13px;
+				font-weight: 700;
+				padding: 2px 9px;
+				border-radius: 999px;
+				border: 1px solid currentColor;
+			}
+			.ok {
+				color: var(--ok);
+			}
+			.bad {
+				color: var(--bad);
+			}
+			.warn {
+				color: var(--warn);
+			}
+			.na {
+				color: var(--na);
+			}
+			.muted {
+				color: var(--muted);
+			}
+			.big {
+				font-size: 34px;
+				font-weight: 800;
+				line-height: 1.1;
+				font-variant-numeric: tabular-nums;
+			}
+			label {
+				display: block;
+				font-size: 15px;
+				color: var(--muted);
+				margin-bottom: 4px;
+			}
+			input,
+			select {
+				width: 100%;
+				font: inherit;
+				font-size: 16px;
+				color: var(--text);
+				background: var(--panel-2);
+				border: 1px solid var(--line);
+				border-radius: 10px;
+				padding: 8px 10px;
+				min-height: 42px;
+			}
+			input[type='range'] {
+				padding: 0;
+				accent-color: var(--accent);
+			}
+			input[type='checkbox'] {
+				width: 22px;
+				height: 22px;
+				min-height: 0;
+				accent-color: var(--accent);
+				vertical-align: middle;
+			}
+			.controls {
+				display: grid;
+				gap: 12px;
+				grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+				margin-bottom: 16px;
+			}
+			.check {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				color: var(--text);
+				min-height: 42px;
+			}
+			button {
+				font: inherit;
+				font-size: 16px;
+				min-height: 42px;
+				padding: 8px 14px;
+				border-radius: 10px;
+				border: 1px solid var(--line);
+				background: var(--panel-2);
+				color: var(--text);
+				cursor: pointer;
+			}
+			button[aria-pressed='true'] {
+				background: var(--accent);
+				color: var(--accent-ink);
+				border-color: var(--accent);
+				font-weight: 700;
+			}
+			.btnrow {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin-bottom: 14px;
+			}
+			canvas {
+				width: 100%;
+				display: block;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 15px;
+			}
+			th,
+			td {
+				text-align: left;
+				padding: 9px 10px;
+				border-bottom: 1px solid var(--line);
+				vertical-align: top;
+			}
+			th {
+				color: var(--muted);
+				font-weight: 600;
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			.legend {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 14px;
+				font-size: 14px;
+				color: var(--muted);
+				margin: 8px 0 0;
+			}
+			.sw {
+				display: inline-block;
+				width: 14px;
+				height: 14px;
+				border-radius: 4px;
+				vertical-align: -2px;
+				margin-right: 6px;
+			}
+			.callout {
+				border-left: 4px solid var(--accent);
+				background: var(--panel);
+				padding: 12px 16px;
+				border-radius: 0 10px 10px 0;
+				margin: 18px 0;
+			}
+			.flow {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: stretch;
+				gap: 8px;
+			}
+			.flow .node {
+				flex: 1 1 130px;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 12px;
+				padding: 12px;
+				font-size: 15px;
+			}
+			.flow .node b {
+				display: block;
+				font-size: 16px;
+			}
+			.flow .arrow {
+				align-self: center;
+				color: var(--muted);
+				font-size: 22px;
+			}
+			.result-list {
+				list-style: none;
+				padding: 0;
+				margin: 0;
+			}
+			.result-list li {
+				display: grid;
+				grid-template-columns: 120px 1fr;
+				gap: 10px;
+				padding: 9px 0;
+				border-bottom: 1px solid var(--line);
+				font-size: 15px;
+			}
+			.result-list li:last-child {
+				border-bottom: 0;
+			}
+			.weekbars {
+				display: flex;
+				align-items: flex-end;
+				gap: 3px;
+				height: 220px;
+				border-bottom: 1px solid var(--line);
+				position: relative;
+				padding-top: 18px;
+			}
+			.weekbars .bar {
+				flex: 1;
+				border-radius: 4px 4px 0 0;
+				position: relative;
+				min-width: 6px;
+			}
+			.weekbars .bar span {
+				position: absolute;
+				top: -18px;
+				left: 50%;
+				transform: translateX(-50%);
+				font-size: 11px;
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+			.capline {
+				position: absolute;
+				left: 0;
+				right: 0;
+				border-top: 2px dashed var(--muted);
+				pointer-events: none;
+			}
+			.capline em {
+				position: absolute;
+				right: 0;
+				top: -22px;
+				font-size: 12px;
+				font-style: normal;
+				color: var(--muted);
+				background: var(--panel);
+				padding: 0 4px;
+			}
+			.strip {
+				display: flex;
+				height: 34px;
+				border-radius: 8px;
+				overflow: hidden;
+				margin-top: 10px;
+			}
+			.strip div {
+				flex: 1;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 12px;
+				font-weight: 800;
+				color: var(--strip-ink);
+			}
+			.weeklabels {
+				display: flex;
+				gap: 3px;
+				font-size: 11px;
+				color: var(--muted);
+				margin-top: 4px;
+			}
+			.weeklabels span {
+				flex: 1;
+				text-align: center;
+				min-width: 6px;
+			}
+			.kv {
+				display: grid;
+				grid-template-columns: auto 1fr;
+				gap: 4px 14px;
+				font-size: 15px;
+			}
+			.kv dt {
+				color: var(--muted);
+			}
+			.kv dd {
+				margin: 0;
+				font-variant-numeric: tabular-nums;
+			}
+			footer {
+				margin-top: 64px;
+				padding: 28px 0 56px;
+				border-top: 1px solid var(--line);
+				color: var(--muted);
+				font-size: 15px;
+			}
+			.sr {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+			svg text {
+				fill: var(--text);
+				font-family: inherit;
+			}
+		</style>
+	</head>
+	<body>
+		<header class="hero">
+			<div class="wrap">
+				<div class="eyebrow">Too Many Watts · Coach explained</div>
+				<h1>How the coach thinks, step by step</h1>
+				<p class="lede">
+					The coach is a set of fixed, written-down rules. No AI and no randomness are involved,
+					and nothing leaves your device. Give it the same training history and the same choices,
+					and it builds the same plan every time. It writes down why for every decision it makes.
+					This page goes through each rule with the real numbers, and lets you try them.
+				</p>
+			</div>
+		</header>
+
+		<nav class="toc" aria-label="Sections">
+			<div class="wrap">
+				<ol>
+					<li><a href="#loop">The loop</a></li>
+					<li><a href="#load">1 · Load</a></li>
+					<li><a href="#pmc">2 · Fitness &amp; form</a></li>
+					<li><a href="#thresholds">3 · Thresholds</a></li>
+					<li><a href="#evidence">4 · Evidence</a></li>
+					<li><a href="#season">5 · Season</a></li>
+					<li><a href="#days">6 · Filling days</a></li>
+					<li><a href="#today">7 · Today</a></li>
+					<li><a href="#guardrails">8 · Guardrails</a></li>
+					<li><a href="#replan">9 · Replanning</a></li>
+					<li><a href="#science">Science &amp; limits</a></li>
+				</ol>
+			</div>
+		</nav>
+
+		<main class="wrap">
+			<!-- THE LOOP -->
+			<section id="loop" aria-labelledby="loop-h">
+				<h2 id="loop-h">The whole thing in one picture</h2>
+				<p class="sub">
+					The coach runs in a loop. It builds a plan once. After every linked ride or run it
+					checks the plan again, using what you actually did.
+				</p>
+				<div class="card">
+					<svg
+						viewBox="0 0 960 300"
+						role="img"
+						aria-labelledby="loop-title loop-desc"
+						style="width: 100%; height: auto"
+					>
+						<title id="loop-title">The coaching loop</title>
+						<desc id="loop-desc">
+							Saved activities become an evidence snapshot. That feeds the season planner, which
+							produces a plan. Each day the coach picks today's session from the plan. You record
+							it. The review refreshes the evidence, runs guardrails and replans future weeks, and
+							the loop starts again.
+						</desc>
+						<defs>
+							<marker
+								id="ah"
+								viewBox="0 0 10 10"
+								refX="9"
+								refY="5"
+								markerWidth="7"
+								markerHeight="7"
+								orient="auto-start-reverse"
+							>
+								<path d="M0 0L10 5L0 10z" style="fill: var(--muted)" />
+							</marker>
+						</defs>
+						<g style="stroke: var(--muted); stroke-width: 2; fill: none" marker-end="url(#ah)">
+							<path d="M215 70 H248" />
+							<path d="M460 70 H493" />
+							<path d="M705 70 H738" />
+							<path d="M845 105 V188" />
+							<path d="M740 225 H707" />
+							<path d="M495 225 H462" />
+							<path d="M250 225 H217" />
+							<path d="M110 190 V107" />
+						</g>
+						<g font-size="15">
+							<rect
+								x="5"
+								y="35"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--base)"
+							/>
+							<text x="110" y="65" text-anchor="middle" font-weight="700">Your activities</text>
+							<text x="110" y="87" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								load · minutes · FTP
+							</text>
+							<rect
+								x="250"
+								y="35"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--base)"
+							/>
+							<text x="355" y="65" text-anchor="middle" font-weight="700">Evidence snapshot</text>
+							<text x="355" y="87" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								fresh? calibrated?
+							</text>
+							<rect
+								x="495"
+								y="35"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--build)"
+							/>
+							<text x="600" y="65" text-anchor="middle" font-weight="700">Season planner</text>
+							<text x="600" y="87" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								phases · ramps · taper
+							</text>
+							<rect
+								x="740"
+								y="35"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--build)"
+							/>
+							<text x="845" y="65" text-anchor="middle" font-weight="700">The plan</text>
+							<text x="845" y="87" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								weeks of whole workouts
+							</text>
+							<rect
+								x="740"
+								y="190"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--recovery)"
+							/>
+							<text x="845" y="220" text-anchor="middle" font-weight="700">Today's session</text>
+							<text x="845" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								hard only if evidence is fresh
+							</text>
+							<rect
+								x="495"
+								y="190"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--recovery)"
+							/>
+							<text x="600" y="220" text-anchor="middle" font-weight="700">You ride or run</text>
+							<text x="600" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								recording linked to the session
+							</text>
+							<rect
+								x="250"
+								y="190"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--peak)"
+							/>
+							<text x="355" y="220" text-anchor="middle" font-weight="700">Review + guardrails</text>
+							<text x="355" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								can only make things easier
+							</text>
+							<rect
+								x="5"
+								y="190"
+								width="210"
+								height="70"
+								rx="12"
+								style="fill: var(--panel-2); stroke: var(--peak)"
+							/>
+							<text x="110" y="220" text-anchor="middle" font-weight="700">Replan from tomorrow</text>
+							<text x="110" y="242" text-anchor="middle" font-size="13" style="fill: var(--muted)">
+								grow from what you did
+							</text>
+						</g>
+					</svg>
+				</div>
+				<div class="grid g3" style="margin-top: 16px">
+					<div class="card tight">
+						<h3>Unknown stays unknown</h3>
+						<p class="muted">
+							A missing value stays empty and shows as <code>--</code>. A day without a recording
+							doesn't mean you rested. If a check doesn't have the data it needs, it is marked
+							"unavailable". It never guesses.
+						</p>
+					</div>
+					<div class="card tight">
+						<h3>No make-up work</h3>
+						<p class="muted">
+							A missed or short session is not moved to another day. The coach never invents a
+							workout either. It only schedules whole workouts from your catalog, unchanged.
+						</p>
+					</div>
+					<div class="card tight">
+						<h3>Every decision is logged</h3>
+						<p class="muted">
+							Every week, session and change carries a rule ID and the reason it fired. The plan
+							history on <code>/coach</code> shows all of them.
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<!-- 1 LOAD -->
+			<section id="load" aria-labelledby="load-h">
+				<h2 id="load-h"><span class="step">1</span>Measuring how hard a session was</h2>
+				<p class="sub">
+					Every activity gets a Training Stress Score (TSS). An hour at your threshold scores 100
+					points. Easier efforts score fewer points per hour, and harder efforts score more,
+					because intensity counts <em>squared</em>.
+				</p>
+				<div class="grid g2">
+					<div class="card">
+						<h3>Rides: power TSS</h3>
+						<p class="muted">
+							Normalized Power (NP) works from 30-second rolling averages of your 1-second power.
+							Each average is raised to the 4th power, the results are averaged, and the 4th root is
+							taken. A dropout or a pause starts a new window, so a gap never counts as rest.
+						</p>
+						<div class="formula">IF = NP ÷ FTP<br />TSS = hours × IF² × 100</div>
+					</div>
+					<div class="card">
+						<h3>Runs: rTSS, with hills taken into account</h3>
+						<p class="muted">
+							Speed is first adjusted for the slope with Minetti's energy-cost curve, so running
+							uphill counts as faster. Each second's ratio to your threshold speed is squared and
+							the seconds are added up.
+						</p>
+						<div class="formula">rTSS = Σ (adjusted speed ÷ threshold speed)² ÷ 36</div>
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
+					<h3>Which method is used?</h3>
+					<div class="flow" style="margin-top: 10px">
+						<div class="node"><b>Power TSS</b>Needs power and an FTP</div>
+						<div class="arrow" aria-hidden="true">→</div>
+						<div class="node"><b>rTSS</b>Pace sports only. Needs a threshold pace</div>
+						<div class="arrow" aria-hidden="true">→</div>
+						<div class="node"><b>hrTSS</b>Needs heart rate and a threshold heart rate</div>
+						<div class="arrow" aria-hidden="true">→</div>
+						<div class="node"><b>None</b>TSS stays empty (<code>--</code>), never 0</div>
+					</div>
+					<p class="muted" style="margin-top: 12px">
+						Each method also needs at least 80% of the samples. The coach never adds or compares
+						scores from different methods. A 60 powerTSS ride and a 60 rTSS run stay on separate
+						tallies.
+					</p>
+				</div>
+
+				<div class="card" style="margin-top: 16px">
+					<h3>Try it: power TSS</h3>
+					<div class="controls">
+						<div>
+							<label for="t-min">Duration (minutes)</label
+							><input id="t-min" type="number" min="1" max="600" value="90" />
+						</div>
+						<div>
+							<label for="t-np">Normalized Power (W)</label
+							><input id="t-np" type="number" min="1" max="1500" value="210" />
+						</div>
+						<div>
+							<label for="t-ftp">FTP (W)</label
+							><input id="t-ftp" type="number" min="1" max="800" value="250" />
+						</div>
+					</div>
+					<div class="grid g3" aria-live="polite">
+						<div>
+							<div class="muted">Intensity Factor</div>
+							<div class="big" id="t-if">--</div>
+						</div>
+						<div>
+							<div class="muted">TSS</div>
+							<div class="big" id="t-tss">--</div>
+						</div>
+						<div>
+							<div class="muted">What it feels like</div>
+							<div id="t-feel" style="font-size: 18px; font-weight: 700">--</div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- 2 PMC -->
+			<section id="pmc" aria-labelledby="pmc-h">
+				<h2 id="pmc-h"><span class="step">2</span>Fitness, fatigue and form</h2>
+				<p class="sub">
+					Daily TSS feeds two moving averages. <b>Fitness</b> (CTL) reacts slowly, over about 42
+					days. <b>Fatigue</b> (ATL) reacts quickly, over about 7 days. <b>Form</b> (TSB) is
+					fitness minus fatigue. These are estimates from your saved load, not a measurement of
+					how ready you are. The coach shows them, including an all-sports view, but no
+					planning or guardrail rule reads them.
+				</p>
+				<div class="grid g2">
+					<div class="formula">
+						CTL<sub>today</sub> = CTL<sub>yesterday</sub> + (TSS − CTL<sub>yesterday</sub>) ÷ 42
+					</div>
+					<div class="formula">
+						ATL<sub>today</sub> = ATL<sub>yesterday</sub> + (TSS − ATL<sub>yesterday</sub>) ÷ 7
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
+					<div class="btnrow" role="group" aria-label="Example training pattern">
+						<button type="button" data-scn="build" aria-pressed="true">Steady build</button>
+						<button type="button" data-scn="block" aria-pressed="false">Big block, then rest</button>
+						<button type="button" data-scn="taper" aria-pressed="false">Build and taper</button>
+						<label class="check" style="margin: 0 0 0 auto"
+							><input type="checkbox" id="pmc-gap" /> Add a day with unknown load</label
+						>
+					</div>
+					<canvas
+						id="pmc-chart"
+						height="320"
+						role="img"
+						aria-label="Example chart of fitness, fatigue and form over 16 weeks"
+					></canvas>
+					<div class="legend">
+						<span><i class="sw" style="background: var(--ctl)"></i>Fitness (CTL), solid line</span>
+						<span><i class="sw" style="background: var(--atl)"></i>Fatigue (ATL), dashed line</span>
+						<span><i class="sw" style="background: var(--tsb)"></i>Form (TSB), filled area</span>
+						<span><i class="sw" style="background: var(--line)"></i>Daily TSS, grey bars</span>
+					</div>
+					<p class="muted" id="pmc-read" aria-live="polite" style="margin-bottom: 0"></p>
+				</div>
+				<div class="grid g3" style="margin-top: 16px">
+					<div class="card tight">
+						<span class="pill ok">above +5</span>
+						<h3 style="margin-top: 8px">Fresh</h3>
+						<p class="muted">Fatigue is well below fitness, as after a taper or a rest week.</p>
+					</div>
+					<div class="card tight">
+						<span class="pill na">−10 to +5</span>
+						<h3 style="margin-top: 8px">Neutral</h3>
+						<p class="muted">Load is about the same as you've been doing.</p>
+					</div>
+					<div class="card tight">
+						<span class="pill warn">−30 to −10</span>
+						<h3 style="margin-top: 8px">Building fitness</h3>
+						<p class="muted">Normal while you train more than before.</p>
+					</div>
+					<div class="card tight">
+						<span class="pill bad">below −30</span>
+						<h3 style="margin-top: 8px">Heavy fatigue</h3>
+						<p class="muted">Recent load is far above what you're used to.</p>
+					</div>
+				</div>
+				<div class="callout">
+					<b>A missing day restarts the estimate.</b> If a day's load is unknown, the chart breaks
+					and fitness and fatigue start again from zero. Counting the day as zero would invent a
+					rest day. Tick the box above to see it. Simulated activities never count.
+				</div>
+			</section>
+
+			<!-- 3 THRESHOLDS -->
+			<section id="thresholds" aria-labelledby="thr-h">
+				<h2 id="thr-h"><span class="step">3</span>Where your thresholds come from</h2>
+				<p class="sub">
+					Every load number depends on a threshold: FTP for rides, threshold pace for runs. The
+					coach only estimates them from efforts you pick, shows you the result, and changes
+					nothing until you save it yourself.
+				</p>
+				<div class="grid g2">
+					<div class="card">
+						<h3>FTP from a test ride</h3>
+						<table>
+							<thead>
+								<tr>
+									<th>Test</th>
+									<th>Effort used</th>
+									<th>FTP =</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Ramp / ramp-lite</td>
+									<td>Best full minute</td>
+									<td>75%</td>
+								</tr>
+								<tr>
+									<td>20-minute test</td>
+									<td>Best 20 minutes</td>
+									<td>95%</td>
+								</tr>
+								<tr>
+									<td>8-minute test</td>
+									<td>Best 8 minutes</td>
+									<td>90%</td>
+								</tr>
+							</tbody>
+						</table>
+						<div class="controls" style="margin-top: 14px">
+							<div>
+								<label for="f-test">Test</label>
+								<select id="f-test">
+									<option value="0.75">Ramp (best 1 min)</option>
+									<option value="0.95" selected>20-minute</option>
+									<option value="0.9">8-minute</option>
+								</select>
+							</div>
+							<div>
+								<label for="f-w">Average power (W)</label
+								><input id="f-w" type="number" min="1" max="2000" value="280" />
+							</div>
+						</div>
+						<p aria-live="polite" style="margin: 0">
+							Estimated FTP: <b class="big" id="f-out" style="font-size: 26px">--</b>
+						</p>
+					</div>
+					<div class="card">
+						<h3>Threshold pace from your best runs</h3>
+						<p class="muted">
+							<b>Critical speed:</b> take your best 5, 10 and 20 minute paces from the last 90 days
+							and fit a straight line through distance against time. The slope is your critical
+							speed. The intercept, D′, has to be 50–600 m, which shows the efforts were hard and
+							the GPS was right. The other option is a 30-minute test run that you pick. Paces are
+							rounded up to the next slower second, because a threshold that is too fast would
+							make rTSS look lower than it is.
+						</p>
+						<div class="controls">
+							<div>
+								<label for="c5">Best 5 min (m:ss /km)</label
+								><input id="c5" value="3:50" inputmode="numeric" />
+							</div>
+							<div>
+								<label for="c10">Best 10 min</label><input id="c10" value="4:05" inputmode="numeric" />
+							</div>
+							<div>
+								<label for="c20">Best 20 min</label><input id="c20" value="4:15" inputmode="numeric" />
+							</div>
+						</div>
+						<p aria-live="polite" id="c-out" style="margin: 0">--</p>
+					</div>
+				</div>
+			</section>
+
+			<!-- 4 EVIDENCE -->
+			<section id="evidence" aria-labelledby="ev-h">
+				<h2 id="ev-h"><span class="step">4</span>The evidence check: can the coach trust your data?</h2>
+				<p class="sub">
+					Before it plans anything, the coach reads a summary of each sport you train. This is the
+					<em>evidence snapshot</em>. It holds weekly minutes and TSS averaged over the last 4
+					weeks, your longest session in the last 30 days, and the threshold you used. Three
+					questions decide how bold the plan can be.
+				</p>
+				<div class="grid g2">
+					<div class="card">
+						<ol style="margin: 0; padding-left: 22px">
+							<li>
+								<b>Is it recent?</b> The snapshot must be <b>at most 7 days old</b> by the coach's
+								clock. The coach checks this when it builds the plan and again every day.
+							</li>
+							<li>
+								<b>Do you actually train?</b> Recent weekly volume must be above zero.
+							</li>
+							<li>
+								<b>Is the sport calibrated?</b> Rides need an FTP. Runs need a threshold pace. Your
+								cycling FTP never unlocks run intervals.
+							</li>
+						</ol>
+						<div class="check" style="margin-top: 14px">
+							<input type="checkbox" id="ev-fresh" checked /><label
+								for="ev-fresh"
+								style="margin: 0; color: var(--text)"
+								>Recent (≤ 7 days)</label
+							>
+						</div>
+						<div class="check">
+							<input type="checkbox" id="ev-vol" checked /><label
+								for="ev-vol"
+								style="margin: 0; color: var(--text)"
+								>Weekly volume above zero</label
+							>
+						</div>
+						<div class="check">
+							<input type="checkbox" id="ev-cal" checked /><label
+								for="ev-cal"
+								style="margin: 0; color: var(--text)"
+								>Calibrated for this sport</label
+							>
+						</div>
+					</div>
+					<div class="card" aria-live="polite" id="ev-card">
+						<div id="ev-badge"></div>
+						<dl class="kv" style="margin-top: 12px" id="ev-kv"></dl>
+					</div>
+				</div>
+				<div class="callout">
+					New data keeps the plan up to date. After every reviewed ride, a threshold change or a
+					background analysis, the coach rereads the snapshot (<code>RefreshPlanEvidence</code>).
+					Without this, hard sessions would stop about a week after the plan was made. A refresh
+					never makes old recordings look recent: the 7-day check uses the date of the newest
+					recording.
+				</div>
+			</section>
+
+			<!-- 5 SEASON -->
+			<section id="season" aria-labelledby="se-h">
+				<h2 id="se-h"><span class="step">5</span>Shaping the season</h2>
+				<p class="sub">
+					The time from your start date to your goal is split into phases. Each week then gets a
+					minute budget that grows slowly, drops in every fourth week and shrinks before the goal.
+					The simulator below uses the same rules as the planner. It shows the
+					<em>target</em> minutes before real workouts are fitted in. Fitting whole workouts can
+					leave some of each target unused.
+				</p>
+				<div class="card">
+					<div class="controls">
+						<div>
+							<label for="s-per">Periodization</label>
+							<select id="s-per">
+								<option value="linear">Linear</option>
+								<option value="block">Block</option>
+								<option value="reverse-linear">Reverse linear</option>
+								<option value="polarized">Polarized</option>
+								<option value="pyramidal">Pyramidal</option>
+							</select>
+						</div>
+						<div>
+							<label for="s-pri">Goal priority</label>
+							<select id="s-pri">
+								<option value="A">A (14-day taper)</option>
+								<option value="B">B (7-day taper)</option>
+								<option value="C">C (3-day taper)</option>
+							</select>
+						</div>
+						<div>
+							<label for="s-wk">Weeks to goal: <b id="s-wk-v">16</b></label
+							><input id="s-wk" type="range" min="2" max="30" value="16" />
+						</div>
+						<div>
+							<label for="s-tier">Volume tier</label>
+							<select id="s-tier">
+								<option value="low">Low 240–360</option>
+								<option value="medium" selected>Medium 420–600</option>
+								<option value="high">High 660–900</option>
+							</select>
+						</div>
+						<div>
+							<label for="s-start">Measured weekly minutes</label
+							><input id="s-start" type="number" min="0" max="2000" value="360" />
+						</div>
+						<div>
+							<label for="s-lim">Your weekly limit</label
+							><input id="s-lim" type="number" min="30" max="2000" value="600" />
+						</div>
+						<div>
+							<label for="s-av">Sum of available days</label
+							><input id="s-av" type="number" min="30" max="3000" value="660" />
+						</div>
+						<div class="check" style="align-self: end">
+							<input type="checkbox" id="s-sup" checked /><label
+								for="s-sup"
+								style="margin: 0; color: var(--text)"
+								>Evidence supported</label
+							>
+						</div>
+					</div>
+					<div class="weekbars" id="s-bars" aria-hidden="true"></div>
+					<div class="weeklabels" id="s-wl" aria-hidden="true"></div>
+					<div class="strip" id="s-strip" aria-hidden="true"></div>
+					<div class="legend">
+						<span><i class="sw" style="background: var(--base)"></i>B Base</span>
+						<span><i class="sw" style="background: var(--build)"></i>U Build</span>
+						<span><i class="sw" style="background: var(--peak)"></i>P Peak</span>
+						<span><i class="sw" style="background: var(--recovery)"></i>R Recovery</span>
+						<span><i class="sw" style="background: var(--taper)"></i>T Taper</span>
+					</div>
+					<p id="s-sum" aria-live="polite" class="muted" style="margin-bottom: 0"></p>
+					<details style="margin-top: 10px">
+						<summary>Show the weeks as a table</summary>
+						<div class="scroll"><table id="s-table"></table></div>
+					</details>
+				</div>
+
+				<div class="grid g3" style="margin-top: 16px">
+					<div class="card tight">
+						<h3>Ceiling</h3>
+						<p class="muted">
+							No week goes above <b>min(your limit, tier maximum, sum of available days)</b>. These
+							are ceilings, not quotas. If the ceiling is below the tier minimum, the coach says so
+							and doesn't promise you'll reach the goal.
+						</p>
+					</div>
+					<div class="card tight">
+						<h3>Ramp</h3>
+						<p class="muted">
+							Each week may be at most <b>5%</b> above the highest of the previous 4 weeks, or
+							<b>2.5%</b> without supported evidence. Without history, week 1 starts at
+							<b>90 minutes</b>. The same limit applies to TSS when TSS is known.
+						</p>
+					</div>
+					<div class="card tight">
+						<h3>Recovery and taper</h3>
+						<p class="muted">
+							Every 4th week drops to <b>70%</b>, except right before the taper. The taper (A/B/C:
+							14/7/3 days, never more than a quarter of the plan) shrinks each week until the last
+							week is at <b>55%</b> of the last normal week.
+						</p>
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
+					<h3>How each template splits the time before the taper</h3>
+					<p class="muted">
+						The templates only decide each phase's purpose. They don't claim to produce a
+						particular mix of intensity zones. Plans shorter than 21 days stay in base until the
+						taper, so hard build work is never squeezed in.
+					</p>
+					<div id="tpl"></div>
+				</div>
+			</section>
+
+			<!-- 6 DAYS -->
+			<section id="days" aria-labelledby="d-h">
+				<h2 id="d-h"><span class="step">6</span>Filling each day with a real workout</h2>
+				<p class="sub">
+					The coach then goes through the week day by day, in date order. For each day you're
+					available, it picks one whole workout from your catalog or the calibrated library. It
+					stores only the workout's ID and its planned TSS. The coach never edits workout steps.
+				</p>
+				<div class="grid g2">
+					<div class="card">
+						<h3>The longest a session can be</h3>
+						<div class="formula">
+							cap = min( today's availability,<br />&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;minutes left
+							÷ days left,<br />&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;110% × longest session in 30
+							days )
+						</div>
+						<p class="muted">
+							The 110% <b>session-spike cap</b> comes from a study of 5,200 runners (Frandsen et
+							al. 2025). Single runs more than 10% longer than the runner's longest run in the
+							previous 30 days were linked to more overuse injuries. Week-to-week changes were not.
+							The coach uses minutes instead of distance and applies the same limit to rides as a
+							careful assumption. The plan's audit says both. Without a recent longest session, it
+							uses 60 minutes as the reference.
+						</p>
+						<div class="controls" style="margin-top: 10px">
+							<div>
+								<label for="sp-l">Longest in 30 days (min)</label
+								><input id="sp-l" type="number" min="10" max="600" value="120" />
+							</div>
+							<div>
+								<label for="sp-a">Today's availability</label
+								><input id="sp-a" type="number" min="0" max="600" value="180" />
+							</div>
+							<div>
+								<label for="sp-r">Minutes left ÷ days left</label
+								><input id="sp-r" type="number" min="0" max="600" value="150" />
+							</div>
+						</div>
+						<p aria-live="polite" style="margin: 0">
+							Session cap: <b id="sp-out" class="big" style="font-size: 26px">--</b>
+							<span id="sp-why" class="muted"></span>
+						</p>
+					</div>
+					<div class="card">
+						<h3>When is a hard session allowed?</h3>
+						<p class="muted">All of these must be true:</p>
+						<ul style="margin: 0; padding-left: 20px">
+							<li>The evidence is supported (step 4)</li>
+							<li>The plan is at least 21 days long</li>
+							<li>
+								The day falls in a build or peak phase, or in the taper at least 3 days before the
+								goal
+							</li>
+							<li>It is not a recovery week</li>
+							<li>Fewer than 2 hard sessions this week (fewer than 1 in the taper)</li>
+							<li>
+								At least <b>2 calendar days</b> since the last hard session, counting across week
+								boundaries
+							</li>
+							<li>The workout's TSS method matches your history for that sport</li>
+						</ul>
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
+					<h3>How the candidates are ranked</h3>
+					<ol class="flow" style="list-style: none; padding: 0; margin: 10px 0 0">
+						<li class="node"><b>1 · Hard first</b>when a hard session is allowed</li>
+						<li class="node">
+							<b>2 · Best fit</b>longest that fits. Any calibrated workout within 85% of the longest
+							counts as an equal fit
+						</li>
+						<li class="node"><b>3 · Phase emphasis</b>see the table below</li>
+						<li class="node"><b>4 · Variety</b>not the same hard emphasis as last time</li>
+						<li class="node"><b>5 · Rotation</b>the least-used workout ID, then by ID</li>
+					</ol>
+					<div class="scroll" style="margin-top: 14px">
+						<table>
+							<thead>
+								<tr>
+									<th>Phase</th>
+									<th>Preferred emphasis, in order</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td><span class="sw" style="background: var(--base)"></span>Base</td>
+									<td>endurance → recovery → tempo → sweet spot</td>
+								</tr>
+								<tr>
+									<td><span class="sw" style="background: var(--build)"></span>Build</td>
+									<td>endurance → sweet spot / threshold → VO2max / tempo</td>
+								</tr>
+								<tr>
+									<td><span class="sw" style="background: var(--peak)"></span>Peak</td>
+									<td>endurance → VO2max / threshold → anaerobic</td>
+								</tr>
+								<tr>
+									<td>
+										<span class="sw" style="background: var(--taper)"></span>Taper &amp;
+										<span class="sw" style="background: var(--recovery)"></span>recovery
+									</td>
+									<td>easy work</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<p class="muted" style="margin-bottom: 0">
+						Fitness tests are never scheduled automatically. If nothing fits a day's cap, the day
+						stays <b>empty</b> with an explanation. The coach doesn't overbook it or make up a
+						workout.
+					</p>
+				</div>
+			</section>
+
+			<!-- 7 TODAY -->
+			<section id="today" aria-labelledby="t-h">
+				<h2 id="t-h"><span class="step">7</span>What should I do today?</h2>
+				<p class="sub">
+					Each morning the coach looks up today's date (UTC) in the saved plan and shows that
+					session. It doesn't invent a new one.
+				</p>
+				<div class="flow">
+					<div class="node"><b>Find today</b>in the plan, by UTC date</div>
+					<div class="arrow" aria-hidden="true">→</div>
+					<div class="node"><b>Rest day?</b>It says so, with no make-up work</div>
+					<div class="arrow" aria-hidden="true">→</div>
+					<div class="node">
+						<b>Evidence still fresh?</b>If older than 7 days or not calibrated, no hard session and
+						confidence drops
+					</div>
+					<div class="arrow" aria-hidden="true">→</div>
+					<div class="node"><b>Record the decision</b>once per plan revision and day</div>
+				</div>
+				<p class="muted" style="margin-top: 14px">
+					Confidence is <b>low</b> when evidence is missing, limited or stale. It is
+					<b>medium</b> at best when evidence is recent, supported and calibrated for the sport. It
+					is never "high". A threshold pace you estimated and reviewed also keeps confidence at
+					medium at most.
+				</p>
+			</section>
+
+			<!-- 8 GUARDRAILS -->
+			<section id="guardrails" aria-labelledby="g-h">
+				<h2 id="g-h"><span class="step">8</span>After the ride: guardrails</h2>
+				<p class="sub">
+					Every linked recording runs this chain: <b>review</b> the session, <b>refresh</b> the
+					evidence, run the <b>guardrails</b>, then <b>replan</b>. A wellness check-in or a
+					session-RPE rating also starts a check. Guardrails can only make the plan easier: they
+					swap a hard session for an easy workout of the same sport that is no longer and has no
+					more TSS, or they hold the session back. They never add or move sessions.
+				</p>
+				<div class="card">
+					<h3>Try it: which guardrails fire?</h3>
+					<p class="muted">
+						Leave a field empty to see what happens when a value is unknown. The check becomes
+						<span class="na">unavailable</span>. It doesn't pass.
+					</p>
+					<div class="controls">
+						<div>
+							<label for="g-yact">Yesterday's actual TSS</label
+							><input id="g-yact" type="number" min="0" value="150" />
+						</div>
+						<div>
+							<label for="g-yref">Larger of yesterday's planned TSS and the phase's daily average</label
+							><input id="g-yref" type="number" min="1" value="90" />
+						</div>
+						<div>
+							<label for="g-hz">Minutes above 105% of threshold, last 48 h</label
+							><input id="g-hz" type="number" min="0" value="18" />
+						</div>
+						<div>
+							<label for="g-wact">Last plan week: actual TSS</label
+							><input id="g-wact" type="number" min="0" value="520" />
+						</div>
+						<div>
+							<label for="g-wplan">Last plan week: planned TSS</label
+							><input id="g-wplan" type="number" min="1" value="400" />
+						</div>
+						<div>
+							<label for="g-z12">Measured Z1–Z2 % (7 days)</label
+							><input id="g-z12" type="number" min="0" max="100" value="72" />
+						</div>
+						<div>
+							<label for="g-z4">Measured Z4+ % (7 days)</label
+							><input id="g-z4" type="number" min="0" max="100" value="16" />
+						</div>
+						<div>
+							<label for="g-tz12">Plan target Z1–Z2 %</label
+							><input id="g-tz12" type="number" min="0" max="100" value="80" />
+						</div>
+						<div>
+							<label for="g-tz4">Plan target Z4+ %</label
+							><input id="g-tz4" type="number" min="0" max="100" value="10" />
+						</div>
+						<div>
+							<label for="g-sl">Sleep (1 good – 7 bad)</label
+							><input id="g-sl" type="number" min="1" max="7" value="4" />
+						</div>
+						<div>
+							<label for="g-fa">Fatigue (1–7)</label
+							><input id="g-fa" type="number" min="1" max="7" value="5" />
+						</div>
+						<div>
+							<label for="g-st">Stress (1–7)</label
+							><input id="g-st" type="number" min="1" max="7" value="3" />
+						</div>
+						<div>
+							<label for="g-so">Soreness (1–7)</label
+							><input id="g-so" type="number" min="1" max="7" value="4" />
+						</div>
+						<div>
+							<label for="g-rpe">Session-RPE of the last 3 days (0–10, commas)</label
+							><input id="g-rpe" value="6, 8, 7" />
+						</div>
+						<div style="grid-column: 1 / -1">
+							<label for="g-14">Daily TSS of the last 14 days (commas, one sport)</label
+							><input id="g-14" value="60, 60, 70, 60, 65, 60, 60, 60, 70, 60, 65, 60, 60, 65" />
+						</div>
+					</div>
+					<ul class="result-list" id="g-out" aria-live="polite"></ul>
+				</div>
+
+				<div class="card" style="margin-top: 16px">
+					<h3>All guardrails</h3>
+					<div class="scroll">
+						<table>
+							<thead>
+								<tr>
+									<th>Check</th>
+									<th>Fires when</th>
+									<th>Action</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Yesterday too hard</td>
+									<td>Yesterday's TSS &gt; 1.5 × the larger of yesterday's planned TSS and the phase's daily average</td>
+									<td>Today easy</td>
+								</tr>
+								<tr>
+									<td>High-intensity time</td>
+									<td>≥ 25 min above 105% of threshold (or in Z5–Z7) in the last 48 hours</td>
+									<td>Today easy</td>
+								</tr>
+								<tr>
+									<td>Polarization</td>
+									<td>Z4+ more than 8 points above target, or Z1–Z2 more than 10 points below</td>
+									<td>Next 2 hard sessions easier</td>
+								</tr>
+								<tr>
+									<td>Weekly load spike</td>
+									<td>Last plan week's TSS &gt; 1.5 × planned</td>
+									<td rowspan="3">Next week −15% TSS and 1 fewer hard session (applied once)</td>
+								</tr>
+								<tr>
+									<td>Monotony (Foster)</td>
+									<td>Mean ÷ SD of 14 daily loads &gt; 2.0</td>
+								</tr>
+								<tr>
+									<td>Strain (Foster)</td>
+									<td>Weekly load × monotony &gt; 2000</td>
+								</tr>
+								<tr>
+									<td>Soreness</td>
+									<td>Today's soreness ≥ 6</td>
+									<td>Today easy</td>
+								</tr>
+								<tr>
+									<td>Hooper score</td>
+									<td>Sleep + fatigue + stress + soreness ≥ 18</td>
+									<td>Today easy</td>
+								</tr>
+								<tr>
+									<td>Session-RPE</td>
+									<td>Average over today and the 2 days before ≥ 7</td>
+									<td>Today easy</td>
+								</tr>
+								<tr>
+									<td>Hard spacing</td>
+									<td>Two remaining hard sessions less than 2 days apart</td>
+									<td>The later one becomes easy</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<p class="muted" style="margin-bottom: 0">
+						Load checks run separately for each sport, but a breach protects the whole schedule.
+						Wellness, zone and RPE checks cover all sports together. A load window only counts if
+						you've said your recordings are complete from that date. The taper can only be kept or
+						reduced. These are screening rules, not injury predictions.
+					</p>
+				</div>
+			</section>
+
+			<!-- 9 REPLAN -->
+			<section id="replan" aria-labelledby="r-h">
+				<h2 id="r-h"><span class="step">9</span>Replanning from tomorrow</h2>
+				<p class="sub">
+					After the guardrails, the coach recalculates every week from tomorrow (UTC) with the same
+					season planner. It starts from your <em>measured</em> weekly minutes, not from the old
+					targets.
+				</p>
+				<div class="grid g2">
+					<div class="card">
+						<h3>What stays exactly as saved</h3>
+						<ul style="margin: 0; padding-left: 20px">
+							<li>Today and every earlier day</li>
+							<li>Completed, missed and held-back sessions</li>
+							<li>
+								Any future week a guardrail changed, so a replan never undoes a reduction
+							</li>
+							<li>Week and session IDs and the week boundaries</li>
+							<li>Taper weeks never go up (<code>taper-maintained</code>)</li>
+						</ul>
+					</div>
+					<div class="card">
+						<h3>What changes</h3>
+						<ul style="margin: 0; padding-left: 20px">
+							<li>
+								Trained less than planned? The following weeks go down. Trained more? They go up,
+								but only within the 5% ramp, the tier, your availability and the spike cap.
+							</li>
+							<li>Increases apply automatically, and every change is listed.</li>
+							<li>A missed hard session doesn't count for spacing. It is never made up.</li>
+							<li>
+								Without fresh measured minutes for every sport, the plan is kept as it is. Missing
+								data never counts as rest.
+							</li>
+						</ul>
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
+					<h3>Example: measured volume steers the next weeks</h3>
+					<canvas
+						id="rp"
+						height="240"
+						role="img"
+						aria-label="Example of how measured minutes change the replanned weekly targets"
+					></canvas>
+					<div class="controls" style="margin-top: 12px">
+						<div>
+							<label for="rp-m">Measured minutes last week: <b id="rp-mv">300</b></label
+							><input id="rp-m" type="range" min="60" max="700" step="10" value="300" />
+						</div>
+					</div>
+					<div class="legend">
+						<span><i class="sw" style="background: var(--muted)"></i>Old plan, dashed</span>
+						<span><i class="sw" style="background: var(--accent)"></i>Replanned targets, bars</span>
+					</div>
+				</div>
+			</section>
+
+			<!-- SCIENCE -->
+			<section id="science" aria-labelledby="sc-h">
+				<h2 id="sc-h">The science, and what the coach doesn't claim</h2>
+				<div class="grid g2">
+					<div class="card">
+						<h3>Sources behind the rules</h3>
+						<ul style="margin: 0; padding-left: 20px; font-size: 15px">
+							<li>
+								Frandsen et al., BJSM 2025: single-session spikes above 10% → the 110% session cap
+							</li>
+							<li>
+								Impellizzeri et al. 2020: acute:chronic ratios lack support, so the coach doesn't use
+								ACWR
+							</li>
+							<li>Foster 1998: training monotony and strain</li>
+							<li>Hooper &amp; Mackinnon: wellness score (sleep, fatigue, stress, soreness)</li>
+							<li>Bosquet et al. 2007: taper meta-analysis (taper length and reduction)</li>
+							<li>Meeusen et al. 2013: overtraining consensus</li>
+							<li>Minetti et al. 2002: energy cost of running on slopes (rTSS)</li>
+							<li>Jones &amp; Vanhatalo 2017; Galbraith et al. 2014: critical speed</li>
+							<li>Banister impulse–response model: fitness, fatigue and form (42 and 7 days)</li>
+						</ul>
+					</div>
+					<div class="card">
+						<h3>Honest limits</h3>
+						<ul style="margin: 0; padding-left: 20px; font-size: 15px">
+							<li>Not medical advice, diagnosis or a readiness measurement.</li>
+							<li>
+								Limits are cautious engineering rules informed by research, not proven safety
+								thresholds. No weekly increase is safe for everyone.
+							</li>
+							<li>It doesn't promise you'll reach your goal or stay free of injury.</li>
+							<li>
+								The AI advisor can read the plan but never creates, changes or overrides plans,
+								targets or workouts.
+							</li>
+							<li>It doesn't use randomness, the network or an LLM. It all runs on your device.</li>
+						</ul>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer>
+			<div class="wrap">
+				Standalone explainer for Too Many Watts, not part of the app. The numbers on this page come
+				from <code>src/lib/contexts/coaching</code> and the Analysis load and fitness code as of
+				December 2026. The example charts use made-up data.
+			</div>
+		</footer>
+
+		<script>
+			(() => {
+				const $ = (id) => document.getElementById(id);
+				const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+				const num = (id) => {
+					const v = $(id).value.trim();
+					if (v === '') return null;
+					const n = Number(v);
+					return Number.isFinite(n) ? n : null;
+				};
+				const fmt = (n, d = 0) => (n === null || !Number.isFinite(n) ? '--' : n.toFixed(d));
+
+				/* ---------- 1 · TSS calculator ---------- */
+				function tss() {
+					const m = num('t-min'),
+						np = num('t-np'),
+						ftp = num('t-ftp');
+					if (!m || !np || !ftp) {
+						$('t-if').textContent = $('t-tss').textContent = $('t-feel').textContent = '--';
+						return;
+					}
+					const IF = np / ftp;
+					const score = (m / 60) * IF * IF * 100;
+					$('t-if').textContent = IF.toFixed(2);
+					$('t-tss').textContent = Math.round(score);
+					$('t-feel').textContent =
+						IF < 0.75
+							? 'Easy / endurance'
+							: IF < 0.85
+								? 'Tempo'
+								: IF < 0.95
+									? 'Sweet spot'
+									: IF < 1.05
+										? 'Threshold'
+										: 'Above threshold';
+				}
+				['t-min', 't-np', 't-ftp'].forEach((id) => $(id).addEventListener('input', tss));
+				tss();
+
+				/* ---------- 2 · PMC chart ---------- */
+				const DAYS = 112;
+				function scenario(kind) {
+					const loads = [];
+					const week = [0, 55, 75, 0, 60, 110, 80];
+					for (let d = 0; d < DAYS; d++) {
+						const w = Math.floor(d / 7);
+						let scale;
+						if (kind === 'build') scale = (1 + 0.05 * w) * (w % 4 === 3 ? 0.7 : 1);
+						else if (kind === 'block') scale = w < 6 ? 1.0 : w < 10 ? 1.9 : w < 12 ? 0.35 : 1.0;
+						else scale = w < 12 ? (1 + 0.05 * w) * (w % 4 === 3 && w < 11 ? 0.7 : 1) : 1.55 * [0.75, 0.55, 0.4, 0.3][w - 12];
+						loads.push(Math.round(week[d % 7] * scale));
+					}
+					return loads;
+				}
+				let scn = 'build';
+				function pmcSeries(loads) {
+					let ctl = 0,
+						atl = 0;
+					return loads.map((load) => {
+						if (load === null) {
+							ctl = atl = 0;
+							return { load, ctl: null, atl: null, tsb: null };
+						}
+						ctl += (load - ctl) / 42;
+						atl += (load - atl) / 7;
+						return { load, ctl, atl, tsb: ctl - atl };
+					});
+				}
+				function setupCanvas(cv) {
+					const dpr = window.devicePixelRatio || 1;
+					const w = cv.clientWidth,
+						h = Number(cv.dataset.h || (cv.dataset.h = cv.getAttribute('height')));
+					cv.width = w * dpr;
+					cv.height = h * dpr;
+					cv.style.height = h + 'px';
+					const ctx = cv.getContext('2d');
+					ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+					return { ctx, w, h };
+				}
+				function drawPmc() {
+					const loads = scenario(scn);
+					if ($('pmc-gap').checked) loads[60] = null;
+					const s = pmcSeries(loads);
+					const { ctx, w, h } = setupCanvas($('pmc-chart'));
+					const pad = { l: 40, r: 10, t: 10, b: 24 };
+					const pw = w - pad.l - pad.r,
+						ph = h - pad.t - pad.b;
+					const max = 160,
+						min = -60;
+					const x = (i) => pad.l + (i / (DAYS - 1)) * pw;
+					const y = (v) => pad.t + ((max - v) / (max - min)) * ph;
+					ctx.clearRect(0, 0, w, h);
+					ctx.font = '12px system-ui, sans-serif';
+					// grid
+					ctx.strokeStyle = css('--line');
+					ctx.fillStyle = css('--muted');
+					ctx.lineWidth = 1;
+					for (let v = min; v <= max; v += 20) {
+						ctx.beginPath();
+						ctx.moveTo(pad.l, y(v));
+						ctx.lineTo(w - pad.r, y(v));
+						ctx.stroke();
+						ctx.fillText(String(v), 4, y(v) + 4);
+					}
+					for (let wk = 0; wk <= 16; wk += 4) ctx.fillText('wk ' + wk, Math.min(x(Math.min(wk * 7, DAYS - 1)) - 12, w - pad.r - 34), h - 6);
+					// bands for TSB
+					const bands = [
+						[5, 60, '--ok'],
+						[-30, -10, '--warn'],
+						[-60, -30, '--bad']
+					];
+					for (const [lo, hi, c] of bands) {
+						ctx.globalAlpha = 0.07;
+						ctx.fillStyle = css(c);
+						ctx.fillRect(pad.l, y(Math.min(hi, max)), pw, y(lo) - y(Math.min(hi, max)));
+					}
+					ctx.globalAlpha = 1;
+					// load bars
+					ctx.fillStyle = css('--line');
+					s.forEach((p, i) => {
+						if (p.load) ctx.fillRect(x(i) - 1.5, y(Math.min(p.load, max)), 3, y(0) - y(Math.min(p.load, max)));
+					});
+					// tsb area
+					ctx.fillStyle = css('--tsb');
+					ctx.globalAlpha = 0.35;
+					s.forEach((p, i) => {
+						if (p.tsb === null) return;
+						const top = y(Math.max(p.tsb, 0)),
+							bot = y(Math.min(p.tsb, 0));
+						ctx.fillRect(x(i) - pw / DAYS / 2, top, pw / DAYS + 0.5, bot - top);
+					});
+					ctx.globalAlpha = 1;
+					const line = (key, color, dash) => {
+						ctx.strokeStyle = css(color);
+						ctx.lineWidth = 2.5;
+						ctx.setLineDash(dash);
+						ctx.beginPath();
+						let pen = false;
+						s.forEach((p, i) => {
+							if (p[key] === null) {
+								pen = false;
+								return;
+							}
+							pen ? ctx.lineTo(x(i), y(p[key])) : ctx.moveTo(x(i), y(p[key]));
+							pen = true;
+						});
+						ctx.stroke();
+						ctx.setLineDash([]);
+					};
+					line('ctl', '--ctl', []);
+					line('atl', '--atl', [6, 4]);
+					if ($('pmc-gap').checked) {
+						ctx.fillStyle = css('--text');
+						ctx.fillText('unknown day', x(60) + 4, y(150));
+						ctx.strokeStyle = css('--text');
+						ctx.setLineDash([2, 3]);
+						ctx.beginPath();
+						ctx.moveTo(x(60), y(max));
+						ctx.lineTo(x(60), y(min));
+						ctx.stroke();
+						ctx.setLineDash([]);
+					}
+					const last = s[s.length - 1];
+					const word =
+						last.tsb === null
+							? '--'
+							: last.tsb > 5
+								? 'fresh'
+								: last.tsb >= -10
+									? 'neutral'
+									: last.tsb >= -30
+										? 'building fitness'
+										: 'carrying heavy fatigue';
+					$('pmc-read').textContent =
+						`At the end: fitness ${fmt(last.ctl)}, fatigue ${fmt(last.atl)}, form ${fmt(last.tsb)} (${word}).`;
+				}
+				document.querySelectorAll('[data-scn]').forEach((b) =>
+					b.addEventListener('click', () => {
+						scn = b.dataset.scn;
+						document.querySelectorAll('[data-scn]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+						drawPmc();
+					})
+				);
+				$('pmc-gap').addEventListener('change', drawPmc);
+
+				/* ---------- 3 · thresholds ---------- */
+				function ftp() {
+					const w = num('f-w');
+					$('f-out').textContent = w ? Math.round(w * Number($('f-test').value)) + ' W' : '--';
+				}
+				['f-test', 'f-w'].forEach((id) => $(id).addEventListener('input', ftp));
+				ftp();
+				const pace = (s) => {
+					const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(s);
+					return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+				};
+				const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+				function cs() {
+					const pts = [
+						[300, pace($('c5').value)],
+						[600, pace($('c10').value)],
+						[1200, pace($('c20').value)]
+					]
+						.filter(([, p]) => p)
+						.map(([t, p]) => ({ t, d: (t * 1000) / p }));
+					const out = $('c-out');
+					if (pts.length < 2) {
+						out.innerHTML = '<span class="na">Needs at least two of the three efforts.</span>';
+						return;
+					}
+					const mt = pts.reduce((a, p) => a + p.t, 0) / pts.length;
+					const md = pts.reduce((a, p) => a + p.d, 0) / pts.length;
+					const slope =
+						pts.reduce((a, p) => a + (p.t - mt) * (p.d - md), 0) / pts.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+					const dp = md - slope * mt;
+					if (!(slope > 0) || dp < 50) {
+						out.innerHTML = `<span class="bad">D′ ${Math.round(dp)} m is below 50 m. The efforts are too similar to show a hard effort. Try the 30-minute test.</span>`;
+						return;
+					}
+					if (dp > 600) {
+						out.innerHTML = `<span class="bad">D′ ${Math.round(dp)} m is above 600 m, which is not plausible. Most likely a GPS error.</span>`;
+						return;
+					}
+					const p = Math.ceil(1000 / slope);
+					out.innerHTML = `Critical speed ${slope.toFixed(2)} m/s, D′ ${Math.round(dp)} m → threshold pace <b class="big" style="font-size:26px">${mmss(p)} /km</b>`;
+				}
+				['c5', 'c10', 'c20'].forEach((id) => $(id).addEventListener('input', cs));
+				cs();
+
+				/* ---------- 4 · evidence ---------- */
+				function evidence() {
+					const ok = $('ev-fresh').checked && $('ev-vol').checked && $('ev-cal').checked;
+					$('ev-badge').innerHTML = ok
+						? '<span class="pill ok">Supported</span>'
+						: '<span class="pill warn">Not supported</span>';
+					const rows = ok
+						? [
+								['Sessions', 'Easy and hard allowed (build/peak)'],
+								['First week', 'Your measured weekly minutes'],
+								['Ramp', '5% per week'],
+								['Planned TSS', 'Known, from your history'],
+								['Confidence', 'Medium (never high)']
+							]
+						: [
+								['Sessions', 'Easy only'],
+								['First week', 'At most 90 minutes'],
+								['Ramp', '2.5% per week'],
+								['Planned TSS', '-- (unknown) for this sport'],
+								['Confidence', 'Low'],
+								['Audit', 'missing-evidence rule recorded']
+							];
+					$('ev-kv').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+				}
+				['ev-fresh', 'ev-vol', 'ev-cal'].forEach((id) => $(id).addEventListener('change', evidence));
+				evidence();
+
+				/* ---------- 5 · season simulator (mirrors phase-policy.ts + season-planner.ts) ---------- */
+				const TEMPLATES = {
+					linear: [
+						['base', 0.45],
+						['threshold', 0.35],
+						['race', 0.2]
+					],
+					block: [
+						['aerobic', 0.3],
+						['threshold', 0.3],
+						['vo2max', 0.25],
+						['race', 0.15]
+					],
+					'reverse-linear': [
+						['vo2max', 0.45],
+						['aerobic', 0.35],
+						['race', 0.2]
+					],
+					polarized: [
+						['aerobic', 0.4],
+						['base', 0.35],
+						['threshold', 0.25]
+					],
+					pyramidal: [
+						['base', 0.35],
+						['aerobic', 0.3],
+						['threshold', 0.2],
+						['race', 0.15]
+					]
+				};
+				const TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] };
+				const focusPhase = (f) => (f === 'base' || f === 'aerobic' ? 'base' : f === 'race' ? 'peak' : 'build');
+				const PH = {
+					base: ['--base', 'B', 'Base'],
+					build: ['--build', 'U', 'Build'],
+					peak: ['--peak', 'P', 'Peak'],
+					recovery: ['--recovery', 'R', 'Recovery'],
+					taper: ['--taper', 'T', 'Taper']
+				};
+				function taperDays(total, pri) {
+					return Math.max(1, Math.min({ A: 14, B: 7, C: 3 }[pri], Math.round(total / 4)));
+				}
+				function phaseOn(total, off, per, pri) {
+					const td = taperDays(total, pri);
+					if (total - off <= td) return 'taper';
+					if (total < 21) return 'base';
+					const week = Math.floor(off / 7);
+					if (week % 4 === 3 && total - week * 7 - 13 > td) return 'recovery';
+					const fraction = off / (total - td);
+					let b = 0;
+					for (const [f, share] of TEMPLATES[per]) {
+						b += share;
+						if (fraction < b) return focusPhase(f);
+					}
+					return 'peak';
+				}
+				function season() {
+					const per = $('s-per').value,
+						pri = $('s-pri').value,
+						weeks = Number($('s-wk').value);
+					$('s-wk-v').textContent = weeks;
+					const tier = TIERS[$('s-tier').value];
+					const sup = $('s-sup').checked;
+					const measured = num('s-start') ?? 0;
+					const limit = num('s-lim') ?? 0,
+						avail = num('s-av') ?? 0;
+					const total = weeks * 7;
+					const capacity = Math.min(limit, tier[1], avail);
+					const start = sup && measured > 0 ? measured : 90;
+					const ramp = sup && measured > 0 ? 0.05 : 0.025;
+					const td = taperDays(total, pri);
+					const taperStart = total - td;
+					const taperWeekCount = Math.ceil((total - Math.floor(taperStart / 7) * 7) / 7);
+					let normal = Math.min(capacity, start);
+					const targets = [];
+					const rows = [];
+					let taperIndex = 0;
+					for (let off = 0; off < total; off += 7) {
+						const days = Math.min(7, total - off);
+						const phases = Array.from({ length: days }, (_, i) => phaseOn(total, off + i, per, pri));
+						const taperCount = phases.filter((p) => p === 'taper').length;
+						const phase = taperCount ? 'taper' : phaseOn(total, off, per, pri);
+						const envelope = Math.max(normal, ...targets.slice(-4));
+						let factor = targets.length ? 1 + ramp : 1;
+						let note = targets.length ? `+${ramp * 100}% ramp` : 'starting point';
+						if (phase === 'recovery') {
+							factor = 0.7;
+							note = 'recovery 70%';
+						} else if (taperCount) {
+							taperIndex += 1;
+							const tf = 0.55 ** (taperIndex / taperWeekCount);
+							factor = (days - taperCount + taperCount * tf) / 7;
+							note = `taper ${Math.round(tf * 100)}%`;
+						}
+						let target = Math.floor(
+							Math.min(capacity, (avail * days) / 7, (taperCount ? normal : envelope) * factor)
+						);
+						if (target === capacity && phase !== 'recovery' && !taperCount && targets.length) note = 'at ceiling';
+						targets.push(target);
+						if (!taperCount && phase !== 'recovery') normal = target;
+						rows.push({ week: off / 7 + 1, phase, target, note, phases });
+					}
+					const top = Math.max(capacity, ...targets, 1) * 1.08;
+					const bars = $('s-bars');
+					bars.innerHTML = rows
+						.map(
+							(r) =>
+								`<div class="bar" style="height:${(r.target / top) * 100}%;background:var(${PH[r.phase][0]})" title="Week ${r.week}: ${r.target} min, ${PH[r.phase][2]}"><span>${weeks <= 18 ? r.target : ''}</span></div>`
+						)
+						.join('');
+					const cap = document.createElement('div');
+					cap.className = 'capline';
+					cap.style.bottom = (capacity / top) * 100 + '%';
+					cap.innerHTML = `<em>ceiling ${capacity}</em>`;
+					bars.appendChild(cap);
+					$('s-wl').innerHTML = rows.map((r) => `<span>${weeks <= 20 || r.week % 2 ? r.week : ''}</span>`).join('');
+					$('s-strip').innerHTML = rows
+						.flatMap((r) => r.phases)
+						.reduce((acc, p) => {
+							const lastSeg = acc[acc.length - 1];
+							if (lastSeg && lastSeg.p === p) lastSeg.n++;
+							else acc.push({ p, n: 1 });
+							return acc;
+						}, [])
+						.map(
+							(seg) =>
+								`<div style="flex:${seg.n};background:var(${PH[seg.p][0]})">${seg.n >= 5 ? PH[seg.p][1] : ''}</div>`
+						)
+						.join('');
+					const warn = capacity < tier[0] ? ` The ceiling is below the tier minimum (${tier[0]}), and the plan says so.` : '';
+					const noHist = !(sup && measured > 0) ? ' Without supported evidence: starts at 90 min with a 2.5% ramp and easy sessions only.' : '';
+					$('s-sum').textContent =
+						`${weeks} weeks, ${td}-day taper, ceiling ${capacity} min/week (the lowest of your limit, the tier maximum and your available days). Peak target ${Math.max(...targets)} min.${warn}${noHist}${total < 21 ? ' Under 21 days, so the plan stays in base until the taper.' : ''}`;
+					$('s-table').innerHTML =
+						'<thead><tr><th>Week</th><th>Phase</th><th>Target min</th><th>Why</th></tr></thead><tbody>' +
+						rows.map((r) => `<tr><td>${r.week}</td><td>${PH[r.phase][2]}</td><td>${r.target}</td><td>${r.note}</td></tr>`).join('') +
+						'</tbody>';
+				}
+				['s-per', 's-pri', 's-wk', 's-tier', 's-start', 's-lim', 's-av', 's-sup'].forEach((id) =>
+					$(id).addEventListener('input', season)
+				);
+				season();
+
+				// template bars
+				$('tpl').innerHTML = Object.entries(TEMPLATES)
+					.map(
+						([name, parts]) =>
+							`<div style="margin-top:10px"><div style="font-weight:700;font-size:15px">${name}</div><div class="strip" style="margin-top:4px">${parts
+								.map(([f, s]) => {
+									const p = focusPhase(f);
+									return `<div style="flex:${s};background:var(${PH[p][0]})">${f} ${Math.round(s * 100)}%</div>`;
+								})
+								.join('')}</div></div>`
+					)
+					.join('');
+
+				/* ---------- 6 · spike cap ---------- */
+				function spike() {
+					const l = num('sp-l'),
+						a = num('sp-a'),
+						r = num('sp-r');
+					if (a === null || r === null) {
+						$('sp-out').textContent = '--';
+						$('sp-why').textContent = '';
+						return;
+					}
+					const ref = l === null ? 60 : Math.max(10, l);
+					const spikeCap = Math.floor(ref * 1.1);
+					const cap = Math.min(a, Math.floor(r), spikeCap);
+					$('sp-out').textContent = cap + ' min';
+					$('sp-why').textContent =
+						cap === spikeCap
+							? `· set by the spike cap (110% of ${ref}${l === null ? ', the 60-minute reference' : ''})`
+							: cap === a
+								? '· set by your availability'
+								: '· set by the week budget left';
+				}
+				['sp-l', 'sp-a', 'sp-r'].forEach((id) => $(id).addEventListener('input', spike));
+				spike();
+
+				/* ---------- 8 · guardrail checker ---------- */
+				const list = (id) => {
+					const v = $(id).value.trim();
+					if (!v) return null;
+					const xs = v.split(',').map((s) => (s.trim() === '' ? null : Number(s)));
+					return xs.some((x) => x === null || !Number.isFinite(x)) ? null : xs;
+				};
+				function guard() {
+					const res = [];
+					const add = (state, name, text) => res.push({ state, name, text });
+					const yA = num('g-yact'),
+						yR = num('g-yref');
+					if (yA === null || yR === null) add('na', 'Yesterday', 'Unavailable: yesterday\'s load or plan is unknown.');
+					else if (yA / yR > 1.5) add('fire', 'Yesterday', `${yA} is ${(yA / yR).toFixed(2)}× the reference (more than 1.5×). Today stays easy.`);
+					else add('ok', 'Yesterday', `${(yA / yR).toFixed(2)}× the reference, within 1.5×.`);
+
+					const hz = num('g-hz');
+					if (hz === null) add('na', 'High intensity', 'Unavailable: no measured time above threshold.');
+					else if (hz >= 25) add('fire', 'High intensity', `${hz} min above 105% in 48 h (25 or more). Today stays easy.`);
+					else add('ok', 'High intensity', `${hz} min, under 25.`);
+
+					const z12 = num('g-z12'),
+						z4 = num('g-z4'),
+						t12 = num('g-tz12'),
+						t4 = num('g-tz4');
+					if ([z12, z4, t12, t4].includes(null)) add('na', 'Polarization', 'Unavailable: needs measured zones and targets you set for the plan.');
+					else if (z4 > t4 + 8 || z12 < t12 - 10)
+						add('fire', 'Polarization', `Z4+ ${z4}% vs target ${t4}% (+8 allowed), Z1–Z2 ${z12}% vs ${t12}% (−10 allowed). The next 2 hard sessions get easier.`);
+					else add('ok', 'Polarization', 'Within tolerance.');
+
+					const reasons = [];
+					const wA = num('g-wact'),
+						wP = num('g-wplan');
+					if (wA === null || wP === null) add('na', 'Weekly spike', 'Unavailable: last week\'s actual or planned TSS is unknown.');
+					else if (wA / wP > 1.5) {
+						reasons.push('weekly spike');
+						add('fire', 'Weekly spike', `${(wA / wP).toFixed(2)}× planned (more than 1.5×).`);
+					} else add('ok', 'Weekly spike', `${(wA / wP).toFixed(2)}× planned, within 1.5×.`);
+
+					const d14 = list('g-14');
+					if (!d14 || d14.length !== 14) add('na', 'Monotony & strain', 'Unavailable: needs 14 complete days of load.');
+					else {
+						const mean = d14.reduce((a, b) => a + b, 0) / 14;
+						const sd = Math.sqrt(d14.reduce((a, b) => a + (b - mean) ** 2, 0) / 14);
+						if (mean === 0) add('na', 'Monotony & strain', 'Unavailable: monotony has no value when every day is zero.');
+						else {
+							const mono = sd === 0 ? Infinity : mean / sd;
+							const weekly = d14.reduce((a, b) => a + b, 0) / 2;
+							if (mono > 2) {
+								reasons.push('monotony');
+								add('fire', 'Monotony', `Mean ${mean.toFixed(0)} ÷ SD ${sd.toFixed(1)} = ${sd === 0 ? '∞' : mono.toFixed(2)} (more than 2.0). The days are too alike.`);
+							} else add('ok', 'Monotony', `${mono.toFixed(2)}, 2.0 or less.`);
+							if (sd > 0) {
+								const strain = weekly * mono;
+								if (strain > 2000) {
+									reasons.push('strain');
+									add('fire', 'Strain', `${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)} (more than 2000).`);
+								} else add('ok', 'Strain', `${Math.round(strain)}, 2000 or less.`);
+							}
+						}
+					}
+					if (reasons.length)
+						add('fire', '→ Next week', `Because of ${reasons.join(', ')}: −15% TSS budget and one hard session fewer. Applied once, however many of these fire.`);
+
+					const so = num('g-so'),
+						sl = num('g-sl'),
+						fa = num('g-fa'),
+						st = num('g-st');
+					if (so === null) add('na', 'Soreness', 'Unavailable: no soreness reported today.');
+					else if (so >= 6) add('fire', 'Soreness', `${so} (6 or more). No hard work today.`);
+					else add('ok', 'Soreness', `${so}, under 6.`);
+					if ([so, sl, fa, st].includes(null)) add('na', 'Hooper', 'Unavailable: needs all four of today\'s wellness answers.');
+					else {
+						const h = so + sl + fa + st;
+						if (h >= 18) add('fire', 'Hooper', `Total ${h} (18 or more). No hard work today.`);
+						else add('ok', 'Hooper', `Total ${h}, under 18.`);
+					}
+					const rpe = list('g-rpe');
+					if (!rpe || !rpe.length) add('na', 'Session-RPE', 'Unavailable: every recording in the 3 days needs an RPE.');
+					else {
+						const m = rpe.reduce((a, b) => a + b, 0) / rpe.length;
+						if (m >= 7) add('fire', 'Session-RPE', `Average ${m.toFixed(1)} (7 or more). Today uses an existing easy workout.`);
+						else add('ok', 'Session-RPE', `Average ${m.toFixed(1)}, under 7.`);
+					}
+					const label = { fire: ['bad', 'Fires'], ok: ['ok', 'OK'], na: ['na', 'Unavailable'] };
+					$('g-out').innerHTML = res
+						.map(
+							(r) =>
+								`<li><span><span class="pill ${label[r.state][0]}">${label[r.state][1]}</span></span><span><b>${r.name}.</b> ${r.text}</span></li>`
+						)
+						.join('');
+				}
+				document.querySelectorAll('#guardrails input').forEach((el) => el.addEventListener('input', guard));
+				guard();
+
+				/* ---------- 9 · replan illustration ---------- */
+				function replan() {
+					const m = Number($('rp-m').value);
+					$('rp-mv').textContent = m;
+					const old = [400, 420, 441, 309, 463, 486, 510, 357];
+					const cap = 600;
+					const out = [];
+					let normal = m;
+					const prior = [];
+					old.forEach((_, i) => {
+						const recovery = i === 3 || i === 7;
+						const env = Math.max(normal, ...prior.slice(-4));
+						const t = Math.floor(Math.min(cap, env * (recovery ? 0.7 : 1.05)));
+						out.push(t);
+						prior.push(t);
+						if (!recovery) normal = t;
+					});
+					const { ctx, w, h } = setupCanvas($('rp'));
+					const pad = { l: 40, r: 10, t: 10, b: 24 };
+					const pw = w - pad.l - pad.r,
+						ph = h - pad.t - pad.b;
+					const top = 700;
+					const y = (v) => pad.t + ph - (v / top) * ph;
+					const bw = pw / old.length;
+					ctx.clearRect(0, 0, w, h);
+					ctx.font = '12px system-ui, sans-serif';
+					ctx.strokeStyle = css('--line');
+					ctx.fillStyle = css('--muted');
+					for (let v = 0; v <= top; v += 100) {
+						ctx.beginPath();
+						ctx.moveTo(pad.l, y(v));
+						ctx.lineTo(w - pad.r, y(v));
+						ctx.stroke();
+						ctx.fillText(String(v), 4, y(v) + 4);
+					}
+					out.forEach((v, i) => {
+						ctx.fillStyle = css('--accent');
+						ctx.fillRect(pad.l + i * bw + bw * 0.18, y(v), bw * 0.64, y(0) - y(v));
+						ctx.fillStyle = css('--muted');
+						ctx.fillText('wk ' + (i + 1), pad.l + i * bw + bw * 0.3, h - 6);
+						ctx.fillStyle = css('--text');
+						ctx.fillText(String(v), pad.l + i * bw + bw * 0.32, y(v) - 4);
+					});
+					ctx.strokeStyle = css('--muted');
+					ctx.lineWidth = 2;
+					ctx.setLineDash([6, 4]);
+					ctx.beginPath();
+					old.forEach((v, i) => {
+						const xx = pad.l + i * bw + bw / 2;
+						i ? ctx.lineTo(xx, y(v)) : ctx.moveTo(xx, y(v));
+					});
+					ctx.stroke();
+					ctx.setLineDash([]);
+				}
+				$('rp-m').addEventListener('input', replan);
+
+				const redraw = () => {
+					drawPmc();
+					replan();
+				};
+				redraw();
+				let t;
+				window.addEventListener('resize', () => {
+					clearTimeout(t);
+					t = setTimeout(redraw, 150);
+				});
+				window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', redraw);
+			})();
+		</script>
+	</body>
+</html>

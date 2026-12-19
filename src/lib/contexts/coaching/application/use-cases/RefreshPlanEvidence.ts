@@ -16,6 +16,7 @@ import '../../domain/events';
 /** What prompted the reread: a saved review, a threshold change or newly analyzed activities. */
 export type EvidenceRefreshTrigger = Readonly<{ id: ID; explanation: string }>;
 
+/** The plan revision after the refresh, and the audit entry when the evidence changed. */
 export type RefreshPlanEvidenceResult = Readonly<{
 	planRevision: number;
 	/** Null when the saved evidence already matched Analysis and nothing was written. */

@@ -10,6 +10,10 @@ import type {
 } from '../../domain/ports';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
+/**
+ * The localStorage keys of the Intervals.icu connection, uploads, import progress and
+ * planned workouts. Outside backups; erase clears them.
+ */
 export const CONNECTION_KEY = 'tmw.intervals.connection';
 export const UPLOADS_KEY = 'tmw.intervals.uploads';
 export const IMPORT_KEY = 'tmw.intervals.import';

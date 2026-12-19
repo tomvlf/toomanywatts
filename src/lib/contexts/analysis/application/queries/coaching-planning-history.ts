@@ -11,6 +11,7 @@ import type { RecordingRepository, ThresholdHistoryRepository } from '../../doma
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
 import type { CoachingPlanningHistoryDto, Recording } from '../dto';
 
+/** The public query behind Coaching's PlanningHistoryReader ACL: one dated snapshot per sport. */
 export type ReadCoachingPlanningHistory = () => Promise<
 	Result<readonly CoachingPlanningHistoryDto[]>
 >;

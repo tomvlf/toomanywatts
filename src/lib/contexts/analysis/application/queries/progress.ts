@@ -66,6 +66,33 @@ export const readProgress =
 		}
 	};
 
+/**
+ * One chart over every sport that scores load: each day's load from every sport and load method
+ * added up, because fatigue from a ride carries into the next run. Load methods are local
+ * estimates on one 100-points-per-threshold-hour scale but not identical, so the result names
+ * the sports and methods it added. Unscored activities follow the per-sport rules: a missing
+ * score makes its day unknown, an activity without a load method is left out. Sports this
+ * build does not know are left out rather than scored under another sport's rules.
+ */
+export const readCombinedProgress =
+	(repo: RecordingRepository, registry?: SportRegistry) => async () => {
+		try {
+			const scored = (await repo.list()).filter((record) => {
+				if (record.simulated) return false;
+				const sport = getSport(sportId(record.sport), registry);
+				if (!sport.ok || !sport.value.metrics.includes('load')) return false;
+				const method = record.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
+				return method !== 'none';
+			});
+			const sports = [...new Set(scored.map((record) => sportId(record.sport)))].sort();
+			const methods = [...new Set(scored.map((record) => record.loadMethod ?? 'powerTSS'))].sort();
+			const days = managementChart(scored);
+			return ok({ sports, methods, pmc: days.length ? [{ method: 'all sports', days }] : [] });
+		} catch (error) {
+			return err(`Cannot read progress: ${String(error)}`);
+		}
+	};
+
 /** Resolve a detail-page link, distinguishing a missing local activity from unreadable storage. */
 export const readActivity = (repo: RecordingRepository) => async (id: string) => {
 	try {
@@ -87,29 +114,56 @@ export type FormDto = Readonly<{
 	tsb: number | null;
 }>;
 
+/** One load method's chart series, as readProgress returns it. */
+export type PmcSeries = Readonly<{
+	method: string;
+	days: readonly Readonly<{
+		day: number;
+		ctl: number | null;
+		atl: number | null;
+		tsb: number | null;
+	}>[];
+}>;
+
 /**
- * Read the newest point of the sport's load series for the Coach and Home tiles. With several
- * load methods the one measured most recently wins; no history, or a sport without load, is null.
+ * The newest point across a sport's load series. With several load methods the one measured
+ * most recently wins; no series with a day is null.
  */
-export const readForm =
+export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto | null {
+	let latest: FormDto | null = null;
+	for (const series of pmc) {
+		const last = series.days[series.days.length - 1];
+		if (!last) continue;
+		const day = new Date(last.day * 86_400_000).toISOString().slice(0, 10);
+		if (!latest || day > latest.day)
+			latest = { sport, method: series.method, day, ctl: last.ctl, atl: last.atl, tsb: last.tsb };
+	}
+	return latest;
+}
+
+/** The newest all-sports fitness, fatigue and form, with the sports and load methods it added up. */
+export type CombinedFormDto = Readonly<{
+	/** UTC day of the estimate: the series stops at the last measured day. */
+	day: string;
+	ctl: number | null;
+	atl: number | null;
+	tsb: number | null;
+	sports: readonly SportId[];
+	methods: readonly string[];
+}>;
+
+/**
+ * Read the newest point of the all-sports load series for the Coach summary and Home: fatigue
+ * from a ride carries into the next run. No scored activity in any sport is null.
+ */
+export const readCombinedForm =
 	(repo: RecordingRepository, registry?: SportRegistry) =>
-	async (id: SportId): Promise<Result<FormDto | null>> => {
-		const progress = await readProgress(repo, registry)(id);
+	async (): Promise<Result<CombinedFormDto | null>> => {
+		const progress = await readCombinedProgress(repo, registry)();
 		if (!progress.ok) return progress;
-		let latest: FormDto | null = null;
-		for (const series of progress.value.pmc) {
-			const last = series.days[series.days.length - 1];
-			if (!last) continue;
-			const day = new Date(last.day * 86_400_000).toISOString().slice(0, 10);
-			if (!latest || day > latest.day)
-				latest = {
-					sport: id,
-					method: series.method,
-					day,
-					ctl: last.ctl,
-					atl: last.atl,
-					tsb: last.tsb
-				};
-		}
-		return ok(latest);
+		const { sports, methods, pmc } = progress.value;
+		const latest = latestForm('all', pmc);
+		if (!latest) return ok(null);
+		const { day, ctl, atl, tsb } = latest;
+		return ok({ day, ctl, atl, tsb, sports, methods });
 	};

@@ -16,6 +16,7 @@ export const BAILOUT_RESISTANCE = 10;
 /** The starting resistance when the rider turns ERG off; they adjust it from there. */
 export const MANUAL_RESISTANCE = 20;
 
+/** The cadence bailout, updated once per cadence reading by `trackCadence`. */
 export type Bailout = Readonly<{
 	active: boolean;
 	/** Seconds in a row on the side that would change the state. */
@@ -24,6 +25,7 @@ export type Bailout = Readonly<{
 	sensed: boolean;
 }>;
 
+/** The bailout before any cadence reading: off, and not yet sensed. */
 export const NO_BAILOUT: Bailout = { active: false, streak: 0, sensed: false };
 
 /** Update the bailout from one cadence reading covering `seconds` of riding. */
@@ -38,6 +40,7 @@ export function trackCadence(state: Bailout, cadence: number | null, seconds: nu
 		: { active: state.active, streak, sensed: true };
 }
 
+/** What riding asks the trainer to hold: watts in ERG, or a resistance percent. */
 export type TrainerCommand = Readonly<{ mode: 'erg' | 'resistance'; value: number }>;
 
 /**
@@ -51,9 +54,13 @@ export function desiredCommand(view: RunView, bailout: Bailout): TrainerCommand 
 	return view.target.watts === null ? null : { mode: 'erg', value: view.target.watts };
 }
 
+/** The last command the trainer accepted, and when (ms). */
 export type Sent = Readonly<{ command: TrainerCommand; at: number }>;
 
-/** Ramps move a little every second; only send a change of at least MIN_DELTA_W or every RESEND_MS. */
+/**
+ * Ramps move a little every second: an ERG change of at least MIN_DELTA_W goes at once, a
+ * smaller one once RESEND_MS has passed. An unchanged command is never sent again.
+ */
 export const MIN_DELTA_W = 5;
 export const RESEND_MS = 5000;
 /** A refused command is retried no faster than the command channel's own reply timeout. */

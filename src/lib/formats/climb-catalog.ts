@@ -31,6 +31,7 @@ const entry = z.object({
 	licence: z.enum(CLIMB_CATALOG_LICENSES)
 });
 
+/** The schema of a climb catalog source file; it also refuses duplicate IDs. */
 export const climbCatalogEntriesSchema = z.array(entry).superRefine((entries, context) => {
 	const seen = new Set<string>();
 	for (const [index, item] of entries.entries()) {
@@ -44,6 +45,7 @@ export const climbCatalogEntriesSchema = z.array(entry).superRefine((entries, co
 	}
 });
 
+/** One climb in the shipped catalog, as the schema accepts it. */
 export type ClimbCatalogEntry = z.infer<typeof entry>;
 
 /** Validate source entries before a build writes a shipped pack or exposes a name. */
@@ -56,6 +58,7 @@ export function parseClimbCatalogEntries(value: unknown):
 		: { ok: false, error: result.error.issues.map((issue) => issue.message).join('; ') };
 }
 
+/** A box in degrees around a set of climbs. */
 export type ClimbCatalogBBox = Readonly<{
 	south: number;
 	west: number;
@@ -63,6 +66,7 @@ export type ClimbCatalogBBox = Readonly<{
 	east: number;
 }>;
 
+/** The catalog index: its version and the per-country packs. */
 export type ClimbCatalogManifest = Readonly<{
 	format: 1;
 	version: string;

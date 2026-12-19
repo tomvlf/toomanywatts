@@ -47,6 +47,7 @@ export const encodeTargetPower = (watts: number) =>
 export const encodeTrackResistance = (grade: number) =>
 	frame([0x33, ...Array(4).fill(RESERVED), ...u16le(Math.round((grade + 200) * 100)), RESERVED]);
 
+/** The readings one FE-C data page carries; a field the page does not include is absent. */
 export type FecReadings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
 /** Page 16 (general FE data) and page 25 (trainer data); other pages carry nothing we display. */
 export function decodePage(page: Uint8Array): FecReadings | undefined {

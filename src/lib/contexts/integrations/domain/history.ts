@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { localActivityId } from './model';
 
 /** A calendar day as Intervals.icu takes it: `YYYY-MM-DD` in the athlete's local time. */
@@ -13,6 +14,7 @@ export const RECHECK_DAYS = 7;
 const DAY_MS = 86_400_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Whether a string is a real calendar day as `YYYY-MM-DD`. */
 export const isDay = (value: string): value is Day =>
 	DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
@@ -64,6 +66,22 @@ const SPORTS: Readonly<Record<string, SportId>> = {
 	TrailRun: 'run'
 };
 
+/** Intervals.icu types that name a kind of ride or run; plain Ride and Run name none. */
+const KINDS: Readonly<Record<string, ActivityKind>> = {
+	VirtualRide: 'indoor',
+	VirtualRun: 'indoor',
+	GravelRide: 'gravel',
+	MountainBikeRide: 'mtb',
+	EBikeRide: 'ebike',
+	EMountainBikeRide: 'ebike',
+	TrailRun: 'trail'
+};
+
+/** The kind an Intervals.icu activity type names, if any. */
+export const remoteKind = (type: string | null): ActivityKind | undefined =>
+	type ? KINDS[type] : undefined;
+
+/** Whether to download one listed activity, or why not. */
 export type ImportDecision =
 	Readonly<{ kind: 'download' }> | Readonly<{ kind: 'skip'; reason: string }>;
 

@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { devices } from '$lib/composition';
-	import { afterRefusal, anyPickerReason } from './permission-copy';
+	import { afterRefusal, anyPickerReason, pickerCancelled } from './permission-copy';
 
 	/**
 	 * The one Connect button: opens a single browser picker for every supported device (only from
 	 * this click), and the app detects the type. Failures keep the browser's words plus a next step.
 	 */
-	let { onchange = () => {}, pace = false }: { onchange?: () => void; pace?: boolean } = $props();
+	let { onchange = () => {} }: { onchange?: () => void } = $props();
 	const id = $props.id();
 	let busy = $state(false);
 	let message = $state('');
@@ -23,6 +23,7 @@
 		message = 'Waiting for the browser’s device list...';
 		const result = await (await devices()).connectAny();
 		if (result.ok) message = `Connected ${result.value.device?.name ?? 'the device'}.`;
+		else if (pickerCancelled(result.error)) message = '';
 		else {
 			message = result.error;
 			help = afterRefusal(result.error);
@@ -37,7 +38,7 @@
 		Connect a device
 	</button>
 	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
-	<p id="{id}-reason" class="reason">{anyPickerReason(pace, bluetoothAvailable)}</p>
+	<p id="{id}-reason" class="reason">{anyPickerReason(bluetoothAvailable)}</p>
 	<p role="status">{message}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 </div>

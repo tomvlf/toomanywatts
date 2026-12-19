@@ -6,6 +6,7 @@ import type { RideSessionRepository } from '../../domain/ports';
 import '../../domain/events';
 import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 
+/** A complete ride session, as the cockpit hands it over to be saved. */
 export type SaveSessionInput = RideSession;
 
 /**
@@ -44,6 +45,15 @@ export const SaveSession =
 				return err('Workout targets must be watts or empty.');
 		}
 
+		const course = session.course;
+		if (course !== undefined) {
+			if (course.kind !== 'route' && course.kind !== 'climb')
+				return err('A course is a route or a climb.');
+			if (!course.id.trim()) return err('Course ID must not be empty.');
+			if (session.mode !== 'indoor') return err('Only indoor sessions follow a course.');
+			if (workout !== undefined) return err('A course cannot run beside a workout.');
+		}
+
 		let saved: Result<void>;
 		try {
 			saved = await repository.save({ ...session, sport: sport.value.id });
@@ -59,7 +69,8 @@ export const SaveSession =
 			...(session.planId === undefined ? {} : { planId: session.planId }),
 			...(session.plannedSessionId === undefined
 				? {}
-				: { plannedSessionId: session.plannedSessionId })
+				: { plannedSessionId: session.plannedSessionId }),
+			...(course === undefined ? {} : { course: { kind: course.kind, id: course.id } })
 		});
 		return ok(undefined);
 	};

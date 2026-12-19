@@ -13,6 +13,7 @@ import type {
 
 /** Training zone Z1..Z7, counted from the sport's zone floors; unzoned seconds stay null. */
 export type Zone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** The part of a workout a step belongs to. */
 export type ProfilePhase = 'warmup' | 'main' | 'cooldown';
 /** Display axis of the sampled series, resolved from the prescribed targets and known thresholds. */
 export type ProfileAxis = 'watts' | 'percent' | 'pace' | 'hr';
@@ -56,6 +57,7 @@ export type ProfileSegment = Readonly<{
 /** Zone band edges in axis units; the top band's `to` is open-ended (null). */
 export type ProfileBand = Readonly<{ zone: Zone; from: number; to: number | null }>;
 
+/** A workout as a chart draws it: second-by-second targets, segments and zone bands. */
 export type WorkoutProfile = Readonly<{
 	axis: ProfileAxis;
 	seconds: number;

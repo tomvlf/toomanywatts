@@ -23,14 +23,16 @@
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
-	import type { FormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
+	import { getSport } from '$lib/shared-kernel/sports';
 	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
 	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import {
 		coachSentence,
 		goalCountdown
 	} from '$lib/contexts/coaching/application/queries/coach-summary';
-	import { application, send } from '$lib/composition';
+	import { application, bus, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -45,23 +47,20 @@
 	let history: readonly PlanningEvidence[] | null = null;
 	let historyError = '';
 	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
-	let form: FormDto | null = null;
+	// Form adds every sport's load up: fatigue from a ride carries into the next run.
+	let form: CombinedFormDto | null = null;
 	let week: PlanCalendarWeek | null = null;
 	let weekError = '';
-	/** The plan's main sport: today's session, else the most scheduled weekday sport. */
-	function planSport(value: CoachOverviewDto): string {
-		if (value.decision.session?.sport) return value.decision.session.sport;
-		const counts = new Map<string, number>();
-		for (const day of value.plan.availability)
-			counts.set(day.sport ?? 'ride', (counts.get(day.sport ?? 'ride') ?? 0) + 1);
-		return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'ride';
-	}
+	const sportLabel = (id: string) => {
+		const found = getSport(id);
+		return found.ok ? found.value.label : id;
+	};
 	async function loadSummary(value: CoachOverviewDto | null) {
 		if (!value) return;
 		try {
 			const app = await application();
 			const [read, calendar] = await Promise.all([
-				app.form(planSport(value)),
+				app.combinedForm(),
 				app.planCalendar(value.decision.date, value.decision.date)
 			]);
 			form = read.ok ? read.value : null;
@@ -104,25 +103,50 @@
 	onMount(() => {
 		// The local read may finish after navigation; ignore its outcome once this view is gone.
 		let active = true;
-		void application()
-			.then((app) => app.coachOverview())
-			.then((result) => {
-				if (!active) return;
-				if (!result.ok) {
-					errorMessage = result.error;
-					state = 'error';
-				} else if (!result.value) {
-					state = 'empty';
-				} else {
-					overview = result.value;
-					state = 'ready';
-				}
-			})
-			.catch((error: unknown) => {
+		// One read at a time; a change during a read asks for one more, so the last read wins.
+		let reading = false;
+		let again = false;
+		const readOverview = async () => {
+			if (reading) {
+				again = true;
+				return;
+			}
+			reading = true;
+			try {
+				do {
+					again = false;
+					const result = await (await application()).coachOverview();
+					if (!active || again) continue;
+					if (!result.ok) {
+						errorMessage = result.error;
+						state = 'error';
+					} else if (!result.value) {
+						state = 'empty';
+					} else {
+						overview = result.value;
+						state = 'ready';
+					}
+				} while (active && again);
+			} catch (error: unknown) {
 				if (!active) return;
 				errorMessage = String(error);
 				state = 'error';
-			});
+			} finally {
+				reading = false;
+			}
+		};
+		void readOverview();
+		// A session saved just before opening Coach is still being reviewed in the background:
+		// show the revised plan once that review, its checks or its replan are committed.
+		const planChanged = () => {
+			if (active && state !== 'error') void readOverview();
+		};
+		const unsubscribe = [
+			bus.on('SessionReviewed', planChanged),
+			bus.on('PlanAdapted', planChanged),
+			bus.on('PlanEvidenceRefreshed', planChanged),
+			bus.on('PlanReplanned', planChanged)
+		];
 		void application()
 			.then((app) => app.readAthleteInputs())
 			.then((result) => {
@@ -145,6 +169,7 @@
 			});
 		return () => {
 			active = false;
+			for (const stop of unsubscribe) stop();
 		};
 	});
 
@@ -169,6 +194,14 @@
 		saveInput((app) => app.checkInWellness(answers));
 	const saveCoverage = (since: string | null) =>
 		saveInput((app) => app.declareRecordingCoverage(since));
+
+	/**
+	 * Preview the season these options would generate, with the history this page read; an
+	 * unreadable history previews as none, as the form already says.
+	 */
+	async function previewPlan(input: GeneratePlanInput) {
+		return (await application()).previewPlan(input, history ?? []);
+	}
 
 	/**
 	 * Create the plan and then display its saved overview. If only the refresh
@@ -247,13 +280,17 @@
 				read.
 			</p>
 		{/if}
-		<CreatePlan create={createPlan} {history} />
+		<CreatePlan create={createPlan} preview={previewPlan} {history} />
 	</section>
 {:else if overview}
 	<section class="summary" aria-labelledby="summary-heading">
 		<h2 id="summary-heading" class="visually-hidden">Where you stand</h2>
 		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
-		<FormTiles {form} />
+		<FormTiles
+			{form}
+			source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
+		/>
+		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
 		<p class="goal">
 			Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal.date},
 			priority {overview.plan.goal.priority}).

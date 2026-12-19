@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import type { SportId } from '$lib/shared-kernel/sports';
 import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { DatedThreshold } from './thresholds';
 
+/** The current time, injected so tests can fix it. */
 export type Clock = ClockPort;
 
 /** One file for Intervals.icu, with the name and external ID it should carry. */
@@ -85,9 +88,20 @@ export type FileImport = Readonly<{
 	reasons: readonly string[];
 }>;
 
-/** The local activity import (Outdoor's), fed one file at a time. */
+/**
+ * The local activity import (Outdoor's), fed one file at a time. The files of one history
+ * import form one run: the local import announces it once, so background analysis and the
+ * FTP estimate wait for the whole run instead of restarting after every file.
+ */
 export interface ActivityImporter {
-	importFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Result<FileImport>>;
+	/** The source's activity name and kind win over what the file itself says. */
+	importFile(
+		name: string,
+		bytes: Uint8Array<ArrayBuffer>,
+		details?: Readonly<{ title?: string; kind?: ActivityKind }>
+	): Promise<Result<FileImport>>;
+	/** End the run the imported files belong to; nothing happens without one. */
+	finish(): Promise<void>;
 }
 
 /** The link and its key in this browser only: never in IndexedDB or backups. */
@@ -110,12 +124,15 @@ export interface UploadSourceReader {
 
 /** Encode off the main thread: a long ride is too much work for one ride-time task. */
 export interface FitEncoder {
+	/** The sports the FIT file can carry; an upload of any other one is refused up front. */
+	readonly sports: readonly SportId[];
 	encode(activity: FitActivity): Promise<Result<Uint8Array<ArrayBuffer>>>;
 }
 
 /** True while a ride runs: integrations sends nothing then. */
 export type RideInProgress = () => boolean;
 
+/** In-memory planned-workout store for tests. */
 export function memoryPlannedStore(initial: PlannedCalendar | null = null): PlannedStore {
 	let stored = initial;
 	return {
@@ -144,6 +161,7 @@ export function memoryRideThresholds(
 	return { thresholds, entries };
 }
 
+/** In-memory import progress store for tests. */
 export function memoryImportState(initial: ImportState | null = null): ImportStateStore {
 	let stored = initial;
 	return {
@@ -158,10 +176,18 @@ export function memoryImportState(initial: ImportState | null = null): ImportSta
 /** Count every file as one imported activity, or as a duplicate when its name was seen. */
 export function memoryActivityImporter() {
 	const names: string[] = [];
+	/** Each finish() that ended a run, with the files that run imported. */
+	const runs: string[][] = [];
+	let run: string[] | null = null;
 	const importer: ActivityImporter = {
+		async finish() {
+			if (run) runs.push(run);
+			run = null;
+		},
 		async importFile(name) {
 			const duplicate = names.includes(name);
 			names.push(name);
+			(run ??= []).push(name);
 			return ok({
 				imported: duplicate ? 0 : 1,
 				duplicates: duplicate ? 1 : 0,
@@ -171,9 +197,10 @@ export function memoryActivityImporter() {
 			});
 		}
 	};
-	return { importer, names };
+	return { importer, names, runs };
 }
 
+/** In-memory connection store for tests. */
 export function memoryConnectionStore(initial: StoredConnection | null = null): ConnectionStore {
 	let stored = initial;
 	return {
@@ -206,16 +233,18 @@ export function memoryUploadLedger(initial: readonly UploadRecord[] = []): Uploa
 	};
 }
 
+/** In-memory upload sources for tests. */
 export const memoryUploadSources = (sources: readonly UploadSource[]): UploadSourceReader => ({
 	get: async (id) => ok(sources.find((source) => source.id === id) ?? null)
 });
 
 /** Encode to the sample count as one byte per sample, enough to check what was sent. */
 export const fakeFitEncoder: FitEncoder = {
+	sports: ['ride', 'run'],
 	encode: async (activity) =>
 		activity.samples.length
 			? ok(new Uint8Array(activity.samples.length))
-			: err('FIT export needs a ride/run, a start time and 1 to 200000 samples.')
+			: err('FIT export needs a known sport, a start time and 1 to 200000 samples.')
 };
 
 /** Answer with fixed results and record every call, without any network. */

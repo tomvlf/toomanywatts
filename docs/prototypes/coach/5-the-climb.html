@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Coach prototype 5: The climb</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				--sky: #133b4f;
+				--sky2: #1d5570;
+				--paper: #ffffff;
+				--ink: #17232b;
+				--muted: #4c5a63;
+				--rock: #e9ecee;
+				--g0: #3d7bbf;
+				--g1: #3c9a4b;
+				--g2: #e2b92a;
+				--g3: #e5772a;
+				--g4: #c22f2b;
+				--sign: #1f4fa8;
+				--stone: #f4f2ee;
+				--cap: #f2c618;
+				--focus: #f2c618;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--sky);
+				color: var(--ink);
+				font:
+					16px/1.45 Overpass,
+					system-ui,
+					sans-serif;
+			}
+			a {
+				color: var(--sign);
+			}
+			:focus-visible {
+				outline: 3px solid var(--focus);
+				outline-offset: 2px;
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				cursor: pointer;
+			}
+			.navstrip {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem 1.5rem;
+				justify-content: space-between;
+				padding: 0.6rem 1.25rem;
+				background: #0c2735;
+				color: #dfe9ef;
+				font-size: 0.9rem;
+			}
+			.navstrip a {
+				color: var(--cap);
+			}
+			.navstrip .pn {
+				display: flex;
+				gap: 1rem;
+			}
+			.intro {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 2rem 1.25rem 1rem;
+				color: #fff;
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr);
+				gap: 2rem;
+				align-items: center;
+			}
+			.intro h1 {
+				font: 900 3.4rem/1 Overpass;
+				margin: 0;
+			}
+			.intro p {
+				margin: 0;
+				max-width: 66ch;
+				color: #d6e4ec;
+			}
+			@media (max-width: 700px) {
+				.intro {
+					grid-template-columns: 1fr;
+				}
+			}
+			.stage {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 1rem 1.25rem 3rem;
+				display: grid;
+				gap: 1.5rem;
+				grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+				align-items: start;
+			}
+			.phone {
+				max-width: 400px;
+				width: 100%;
+				justify-self: center;
+				background: var(--paper);
+				border-radius: 26px;
+				overflow: hidden;
+				box-shadow: 0 30px 60px -30px rgb(0 0 0/0.7);
+			}
+			.hero {
+				background: linear-gradient(var(--sky) 0%, var(--sky2) 100%);
+				color: #fff;
+				padding: 1rem 1rem 0;
+				position: relative;
+			}
+			.hero .top {
+				display: flex;
+				justify-content: space-between;
+				align-items: flex-start;
+				gap: 0.75rem;
+			}
+			.borne {
+				width: 96px;
+				flex: none;
+			}
+			.hero h2 {
+				font: 900 1.55rem/1.05 Overpass;
+				margin: 0.2rem 0 0.3rem;
+			}
+			.hero .sub {
+				font-size: 0.9rem;
+				color: #cfe0ea;
+			}
+			.prof svg {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.screen {
+				padding: 1rem;
+				display: grid;
+				gap: 0.9rem;
+			}
+			.sign {
+				background: var(--sign);
+				color: #fff;
+				border-radius: 12px;
+				padding: 0.8rem 0.9rem;
+				box-shadow:
+					inset 0 0 0 3px #fff,
+					0 0 0 2px var(--sign);
+			}
+			.sign .k {
+				font-weight: 600;
+				font-size: 0.85rem;
+				color: #d7e3fa;
+			}
+			.sign .w {
+				font: 900 1.45rem/1.1 Overpass;
+				margin: 0.15rem 0;
+			}
+			.sign .n {
+				display: flex;
+				gap: 1rem;
+				font-weight: 600;
+			}
+			.btn {
+				min-height: 50px;
+				border: 0;
+				border-radius: 10px;
+				background: var(--cap);
+				color: var(--ink);
+				font: 800 1.05rem Overpass;
+				padding: 0.5rem 1rem;
+				width: 100%;
+				margin-top: 0.6rem;
+			}
+			.btn.dark {
+				background: var(--ink);
+				color: #fff;
+			}
+			h3 {
+				font: 800 1.05rem Overpass;
+				margin: 0;
+			}
+			.report {
+				list-style: none;
+				margin: 0.4rem 0 0;
+				padding: 0;
+				display: grid;
+				gap: 0.4rem;
+			}
+			.report li {
+				display: grid;
+				grid-template-columns: 28px 1fr;
+				gap: 0.5rem;
+				align-items: start;
+				font-size: 0.88rem;
+			}
+			.report svg {
+				width: 26px;
+				height: 26px;
+			}
+			.report b {
+				font-weight: 800;
+			}
+			.stages {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 3px;
+				margin-top: 0.4rem;
+			}
+			.st {
+				display: grid;
+				gap: 2px;
+				justify-items: center;
+				font-size: 0.72rem;
+				color: var(--muted);
+				padding: 0.25rem 0;
+				border-radius: 6px;
+			}
+			.st svg {
+				width: 30px;
+				height: 22px;
+			}
+			.st b {
+				color: var(--ink);
+				font-size: 0.85rem;
+			}
+			.st.today {
+				background: var(--cap);
+				color: var(--ink);
+			}
+			.legs {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.4rem;
+			}
+			.legs label {
+				display: grid;
+				gap: 0.1rem;
+				font-size: 0.8rem;
+				font-weight: 600;
+			}
+			.legs select {
+				font: inherit;
+				font-size: 16px;
+				min-height: 44px;
+				border: 2px solid var(--ink);
+				border-radius: 8px;
+				background: #fff;
+				color: var(--ink);
+				padding: 0 0.4rem;
+			}
+			.fine {
+				font-size: 0.8rem;
+				color: var(--muted);
+				margin: 0;
+			}
+			/* setup */
+			.shapes {
+				display: grid;
+				grid-template-columns: repeat(5, 1fr);
+				gap: 4px;
+			}
+			.shapes button {
+				border: 2px solid var(--rock);
+				border-radius: 10px;
+				background: #fff;
+				padding: 0.3rem 0.1rem;
+				display: grid;
+				justify-items: center;
+				gap: 0.1rem;
+				font-size: 0.66rem;
+				font-weight: 600;
+				min-height: 60px;
+			}
+			.shapes button[aria-pressed='true'] {
+				border-color: var(--ink);
+				background: var(--stone);
+			}
+			.shapes svg {
+				width: 100%;
+				height: 26px;
+			}
+			.seg {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 4px;
+			}
+			.seg button {
+				min-height: 48px;
+				border: 2px solid var(--rock);
+				border-radius: 10px;
+				background: #fff;
+				font-weight: 700;
+				font-size: 0.88rem;
+				line-height: 1.1;
+				padding: 0.2rem;
+			}
+			.seg button small {
+				display: block;
+				font-weight: 400;
+				font-size: 0.72rem;
+				color: var(--muted);
+			}
+			.seg button[aria-pressed='true'] {
+				border-color: var(--ink);
+				background: var(--stone);
+			}
+			.days {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 3px;
+			}
+			.days button {
+				min-height: 64px;
+				border: 2px solid var(--rock);
+				border-radius: 10px;
+				background: #fff;
+				font-size: 0.75rem;
+				font-weight: 700;
+				display: grid;
+				place-items: center;
+				padding: 0.15rem 0;
+				line-height: 1.1;
+			}
+			.days button[data-on='true'] {
+				border-color: var(--ink);
+			}
+			.days button[data-on='false'] {
+				color: var(--muted);
+				background: repeating-linear-gradient(135deg, #fff 0 5px, var(--rock) 5px 7px);
+			}
+			.days button span {
+				font-weight: 400;
+			}
+			.lab {
+				font-weight: 800;
+				font-size: 0.9rem;
+				margin: 0 0 0.3rem;
+			}
+			.flag {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				justify-content: space-between;
+			}
+			input[type='date'] {
+				font: inherit;
+				font-size: 16px;
+				min-height: 44px;
+				border: 2px solid var(--ink);
+				border-radius: 8px;
+				padding: 0 0.4rem;
+				background: #fff;
+				color: var(--ink);
+			}
+			input[type='range'] {
+				width: 100%;
+				accent-color: var(--ink);
+				min-height: 30px;
+			}
+			.notes {
+				display: grid;
+				gap: 1rem;
+				color: #e3edf2;
+			}
+			.notes h2 {
+				font: 900 1.35rem Overpass;
+				margin: 0;
+				color: #fff;
+			}
+			.notes ul {
+				margin: 0.3rem 0 0;
+				padding-inline-start: 1.1rem;
+			}
+			.notes li {
+				margin: 0.25rem 0;
+			}
+			.notes .key {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.3rem;
+				margin-top: 0.4rem;
+			}
+			.notes .key span {
+				font-size: 0.78rem;
+				font-weight: 700;
+				padding: 0.1rem 0.45rem;
+				border-radius: 4px;
+				color: #fff;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				* {
+					transition: none !important;
+					animation: none !important;
+				}
+			}
+			.rider {
+				animation: ride 1.4s ease-out both;
+			}
+			@keyframes ride {
+				from {
+					transform: translate(-30px, 20px);
+					opacity: 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+			<symbol id="s-clear" viewBox="0 0 26 26">
+				<circle cx="13" cy="13" r="11.5" fill="#fff" stroke="#3c9a4b" stroke-width="3" />
+				<path
+					d="M8 13.5l3.2 3.2L18 9.5"
+					fill="none"
+					stroke="#17232b"
+					stroke-width="2.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</symbol>
+			<symbol id="s-unknown" viewBox="0 0 26 26">
+				<rect
+					x="2"
+					y="2"
+					width="22"
+					height="22"
+					rx="3"
+					fill="#fff"
+					stroke="#4c5a63"
+					stroke-width="2.5"
+					stroke-dasharray="4 2.5"
+				/>
+				<text
+					x="13"
+					y="18.5"
+					text-anchor="middle"
+					font-family="Overpass"
+					font-weight="900"
+					font-size="14"
+					fill="#17232b"
+				>
+					?
+				</text>
+			</symbol>
+			<symbol id="s-fired" viewBox="0 0 26 26">
+				<path
+					d="M13 2.5L24.5 23h-23z"
+					fill="#fff"
+					stroke="#c22f2b"
+					stroke-width="3"
+					stroke-linejoin="round"
+				/>
+				<path d="M13 9v7" stroke="#17232b" stroke-width="2.4" stroke-linecap="round" />
+				<circle cx="13" cy="19.5" r="1.4" fill="#17232b" />
+			</symbol>
+			<symbol id="h-ride" viewBox="0 0 30 22">
+				<path
+					d="M2 20 C10 20 10 4 15 4 S20 20 28 20"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.4"
+					stroke-linecap="round"
+				/>
+			</symbol>
+			<symbol id="h-run" viewBox="0 0 30 22">
+				<path
+					d="M2 20 L10 12 L16 15 L28 6"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</symbol>
+			<symbol id="h-rest" viewBox="0 0 30 22">
+				<path
+					d="M2 16 H28"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.4"
+					stroke-linecap="round"
+					stroke-dasharray="3 4"
+				/>
+			</symbol>
+		</svg>
+		<nav class="navstrip" id="nav" aria-label="Prototypes"></nav>
+		<header class="intro">
+			<h1>The climb</h1>
+			<p>
+				Too Many Watts already knows climbs, so the season becomes one: a pass profile where height
+				is planned weekly time and each week is coloured by how steeply the load rises, the way
+				climb signs colour gradient. Easier weeks are short descents. The taper rolls down into the
+				goal. A kilometre stone tells you where you are. Setup means shaping the mountain.
+			</p>
+		</header>
+		<main class="stage">
+			<section class="phone" aria-label="Coach view">
+				<div class="hero">
+					<div class="top">
+						<div>
+							<div class="sub">Saturday 19 December</div>
+							<h2>Week 3 of 20 on the road to the Spring gran fondo</h2>
+							<div class="sub">Base phase · this week +9% on last week</div>
+						</div>
+						<svg
+							class="borne"
+							id="borne"
+							viewBox="0 0 96 120"
+							role="img"
+							aria-label="Kilometre stone: 120 days to the goal, week 3 of 20, plus 9 percent on last week"
+						></svg>
+					</div>
+					<div class="prof">
+						<svg
+							id="prof"
+							viewBox="0 0 360 150"
+							role="img"
+							aria-label="Season profile: weekly planned time rising through base, build and peak with easier weeks 4, 8 and 12, then the taper down to 18 April. You are in week 3."
+						></svg>
+					</div>
+				</div>
+				<div class="screen">
+					<div class="sign">
+						<div class="k">Today · planned hard ride</div>
+						<div class="w">Sweet spot 3 × 12 min</div>
+						<div class="n"><span>75 min</span><span>TSS 82</span><span>Z4 36 min</span></div>
+						<button class="btn">Ride this session</button>
+					</div>
+					<section aria-labelledby="rr">
+						<h3 id="rr">Road report: 5 clear, 1 cannot be checked</h3>
+						<ul class="report" id="report"></ul>
+					</section>
+					<section aria-labelledby="sw">
+						<h3 id="sw">This week’s stages</h3>
+						<div class="stages" id="stages"></div>
+					</section>
+					<details>
+						<summary style="min-height: 44px; display: flex; align-items: center; font-weight: 800">
+							How are the legs? Checked in 07:02
+						</summary>
+						<div class="legs" id="legs"></div>
+					</details>
+					<p class="fine">
+						Form −13, building fitness. Fitness 48, fatigue 61, every sport counted. Rule-based, not
+						medical advice. <a href="#">Plan settings</a> · <a href="#">Decision log</a> ·
+						<a href="#">AI advisor</a>
+					</p>
+				</div>
+			</section>
+
+			<section class="phone" aria-label="Plan setup">
+				<div class="hero">
+					<div class="sub">New plan</div>
+					<h2>Shape your mountain</h2>
+					<div class="prof">
+						<svg id="pre" viewBox="0 0 360 150" role="img" aria-label="Season preview"></svg>
+					</div>
+				</div>
+				<div class="screen">
+					<div class="flag">
+						<label class="lab" for="g-date">Finish: Spring gran fondo</label
+						><input type="date" id="g-date" value="2027-04-18" />
+					</div>
+					<div>
+						<p class="lab" id="pl">Profile</p>
+						<div class="shapes" id="shapes" role="group" aria-labelledby="pl"></div>
+						<p class="fine" id="per-h"></p>
+					</div>
+					<div>
+						<p class="lab" id="hl">How high</p>
+						<div class="seg" id="tier" role="group" aria-labelledby="hl"></div>
+					</div>
+					<div>
+						<p class="lab" id="dl">Descent into the goal</p>
+						<div class="seg" id="prio" role="group" aria-labelledby="dl"></div>
+					</div>
+					<div>
+						<p class="lab" id="al">
+							Days you can ride or run <span class="fine">tap: ride, run, off</span>
+						</p>
+						<div class="days" id="days" role="group" aria-labelledby="al"></div>
+					</div>
+					<label class="lab" style="display: grid"
+						>Sunday’s long ride: <output id="sun-o"></output
+						><input type="range" id="sun" min="60" max="300" step="15" value="180"
+					/></label>
+					<p class="fine" id="sum" aria-live="polite"></p>
+					<button class="btn dark">Create plan</button>
+				</div>
+			</section>
+
+			<aside class="notes" aria-label="Design notes">
+				<section>
+					<h2>What changes</h2>
+					<ul>
+						<li>
+							The season is drawn once, large, as something riders already read. Rising load is
+							uphill, easier weeks dip, the taper is the run-in.
+						</li>
+						<li>
+							Colour means one thing: how much this week’s load rises on the last normal week.
+							Easier weeks are blue descents, so the return after one is not painted as a spike.
+							Steep ramps also print their percentage.
+						</li>
+						<div class="key">
+							<span style="background: var(--g0)">easier</span
+							><span style="background: var(--g1)">0–5%</span
+							><span style="background: var(--g2); color: var(--ink)">5–10%</span
+							><span style="background: var(--g3); color: var(--ink)">10–15%</span
+							><span style="background: var(--g4)">over 15%</span>
+						</div>
+						<li>
+							Guardrails become a road report. Each state has its own sign shape: round for clear,
+							dashed square for unknown, triangle for fired, so colour is never the only cue.
+						</li>
+						<li>
+							Setup picks a profile from five drawn shapes instead of five words in a dropdown.
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Custom graphics</h2>
+					<ul>
+						<li>
+							The kilometre stone, after the markers on French passes, shows days left and this
+							week’s ramp.
+						</li>
+						<li>Stage icons: hairpin for a ride, rising line for a run, dashes for rest.</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Trade-offs</h2>
+					<ul>
+						<li>
+							The metaphor bends at the end: the goal sits in the valley after the taper, not on the
+							summit. The copy says so.
+						</li>
+						<li>Runners may not read climb colours; the percentages stay printed.</li>
+					</ul>
+				</section>
+			</aside>
+		</main>
+		<script src="data.js"></script>
+		<script>
+			{
+				const C = window.COACH,
+					$ = (id) => document.getElementById(id);
+				C.nav(5, $('nav'));
+				const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+				const grade = (p) =>
+					p < 0 ? '--g0' : p < 5 ? '--g1' : p < 10 ? '--g2' : p < 15 ? '--g3' : '--g4';
+				// Draw a profile from weekly minutes; segment i runs from week i-1's height to week i's.
+				function profile(
+					svg,
+					mins,
+					{ current = null, labels = true, phases = null, recovery = [] } = {}
+				) {
+					const W = 360,
+						H = 150,
+						base = H - 20,
+						top = Math.max(...mins),
+						n = mins.length;
+					const x = (i) => 10 + (i / n) * (W - 40),
+						y = (m) => base - (m / top) * (base - 30);
+					let s = `<defs><pattern id="snow${svg.id}" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#ffffff55"/></pattern></defs>`;
+					s += `<path d="M0 ${base + 6} L${W} ${base + 6} L${W} ${H} L0 ${H}Z" fill="#0c2735"/>`;
+					// Ramp against the last normal week, so the rebound after an easier week is not a spike.
+					let prev = mins[0] * 0.75,
+						ref = mins[0] * 0.92;
+					for (let i = 0; i < n; i++) {
+						const rec = recovery[i];
+						const pct = rec ? -1 : ((mins[i] - ref) / ref) * 100;
+						if (!rec) ref = mins[i];
+						const x0 = x(i),
+							x1 = x(i + 1),
+							y0 = y(prev),
+							y1 = y(mins[i]);
+						s += `<path d="M${x0} ${y0} L${x1} ${y1} L${x1} ${base + 6} L${x0} ${base + 6}Z" fill="${css(grade(pct))}" stroke="#0c2735" stroke-width=".8"/>`;
+						if (labels && !rec && pct >= 9.5)
+							s += `<text x="${(x0 + x1) / 2}" y="${Math.min(y0, y1) - 4}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">${pct > 0 ? '+' : '−'}${Math.round(Math.abs(pct))}%</text>`;
+						prev = mins[i];
+					}
+					// Run-in to the goal
+					const xe = x(n),
+						ye = y(mins[n - 1]);
+					s += `<path d="M${xe} ${ye} L${W - 10} ${base} L${W - 10} ${base + 6} L${xe} ${base + 6}Z" fill="${css('--g0')}" stroke="#0c2735" stroke-width=".8"/>`;
+					s += `<g transform="translate(${W - 14} ${base - 26})"><path d="M4 26V0" stroke="#fff" stroke-width="2"/><path d="M4 1h12v4h-4v4h4v4H4" fill="#fff"/><path d="M8 1h4v4H8zM4 5h4v4H4zM12 5h4v4h-4zM8 9h4v4H8z" fill="#0c2735"/></g>`;
+					if (phases)
+						for (const p of phases)
+							s += `<text x="${x(p.at) + 2}" y="${H - 5}" font-size="10" font-weight="700" fill="#cfe0ea">${p.label}</text>`;
+					if (current) {
+						const cx = (x(current - 1) + x(current)) / 2,
+							cy = (y(mins[current - 2] ?? mins[0] * 0.75) + y(mins[current - 1])) / 2;
+						s += `<g class="rider"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 26}" stroke="${css('--cap')}" stroke-width="2"/><g transform="translate(${cx - 11} ${cy - 46})"><rect width="22" height="16" rx="3" fill="${css('--cap')}"/><text x="11" y="12" text-anchor="middle" font-size="9.5" font-weight="900" fill="#17232b">You</text></g><circle cx="${cx}" cy="${cy}" r="4" fill="${css('--cap')}" stroke="#0c2735" stroke-width="1.5"/></g>`;
+					}
+					svg.innerHTML = s;
+				}
+				profile(
+					$('prof'),
+					C.weeks.map((w) => w.planned),
+					{
+						current: C.currentWeek,
+						recovery: C.weeks.map((w) => w.recovery),
+						phases: [
+							{ at: 0, label: 'Base' },
+							{ at: 8, label: 'Build' },
+							{ at: 15, label: 'Peak' },
+							{ at: 18, label: 'Taper' }
+						]
+					}
+				);
+				// Kilometre stone
+				$('borne').innerHTML =
+					`<path d="M8 118V40a40 40 0 0 1 80 0v78z" fill="${css('--stone')}" stroke="#0c2735" stroke-width="2"/><path d="M8 40a40 40 0 0 1 80 0z" fill="${css('--cap')}" stroke="#0c2735" stroke-width="2"/><text x="48" y="32" text-anchor="middle" font-family="Overpass" font-weight="900" font-size="13" fill="#17232b">GF 2027</text><text x="48" y="66" text-anchor="middle" font-family="Overpass" font-weight="900" font-size="26" fill="#17232b">120</text><text x="48" y="78" text-anchor="middle" font-family="Overpass" font-weight="700" font-size="10" fill="#17232b">days</text><line x1="18" x2="78" y1="86" y2="86" stroke="#17232b"/><text x="48" y="100" text-anchor="middle" font-family="Overpass" font-weight="800" font-size="11" fill="#17232b">wk 3/20</text><text x="48" y="113" text-anchor="middle" font-family="Overpass" font-weight="800" font-size="11" fill="#17232b">+9%</text>`;
+				$('report').innerHTML = C.guardrails
+					.map(
+						(g) =>
+							`<li><svg aria-hidden="true"><use href="#s-${g.state}"/></svg><span><b>${g.name}</b>${g.state === 'unknown' ? ' (cannot be checked)' : ''}: ${g.text}</span></li>`
+					)
+					.join('');
+				$('stages').innerHTML = C.week
+					.map(
+						(d) =>
+							`<div class="st ${d.today ? 'today' : ''}"><span>${d.d}</span><svg aria-hidden="true"><use href="#h-${d.sport ? d.sport.toLowerCase() : 'rest'}"/></svg><b>${d.plan ? (d.done ?? d.plan) + '′' : '--'}</b><span>${d.done != null ? 'done' : d.sport ? d.kind : 'rest'}</span></div>`
+					)
+					.join('');
+				$('legs').innerHTML = C.questions
+					.map(
+						(q) =>
+							`<label>${q.label}<select id="l-${q.key}">${[1, 2, 3, 4, 5, 6, 7].map((v) => `<option value="${v}" ${C.wellness[q.key] === v ? 'selected' : ''}>${v}${v === 1 ? ' ' + q.low.toLowerCase() : v === 7 ? ' ' + q.high.toLowerCase() : ''}</option>`).join('')}</select></label>`
+					)
+					.join('');
+
+				// Setup
+				const S = {
+					per: 'linear',
+					tier: 'medium',
+					prio: 'A',
+					avail: C.availability.map((a) => ({ ...a }))
+				};
+				const mini = (id) => {
+					const w = C.shape({
+						weeks: 14,
+						limit: 600,
+						available: 600,
+						tierMax: 600,
+						periodization: id,
+						taperDays: 14
+					});
+					const top = Math.max(...w.map((p) => p.minutes));
+					return `<svg viewBox="0 0 60 26" aria-hidden="true"><path d="M0 26 ${w.map((p, i) => `L${(i / (w.length - 1)) * 60} ${26 - (p.minutes / top) * 22}`).join(' ')} L60 26Z" fill="#17232b"/></svg>`;
+				};
+				const seg = (el, items, key, lab) => {
+					el.innerHTML = items
+						.map(
+							(x) =>
+								`<button type="button" data-v="${x.id}" aria-pressed="${S[key] === x.id}">${lab(x)}</button>`
+						)
+						.join('');
+					el.onclick = (e) => {
+						const b = e.target.closest('button');
+						if (!b) return;
+						S[key] = b.dataset.v;
+						[...el.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+						draw();
+					};
+				};
+				seg(
+					$('shapes'),
+					C.periodizations,
+					'per',
+					(p) => `${mini(p.id)}${p.label.replace('Reverse-linear', 'Reverse')}`
+				);
+				seg(
+					$('tier'),
+					C.tiers,
+					'tier',
+					(t) => `${t.label}<small>up to ${t.max / 60} h a week</small>`
+				);
+				seg(
+					$('prio'),
+					C.priorities,
+					'prio',
+					(p) => `${p.id} · ${p.taper} days<small>${p.note.toLowerCase()}</small>`
+				);
+				const cycle = { Ride: 'Run', Run: 'off', off: 'Ride' };
+				const days = () => {
+					$('days').innerHTML = S.avail
+						.map((a, i) => {
+							const st = a.min ? a.sport : 'off';
+							return `<button type="button" data-i="${i}" data-on="${!!a.min}" aria-label="${a.d}: ${st === 'off' ? 'unavailable' : `${st}, ${a.min} minutes`}">${a.d}<svg style="width:26px;height:18px" aria-hidden="true"><use href="#h-${st === 'off' ? 'rest' : st.toLowerCase()}"/></svg><span>${a.min ? a.min + '′' : 'off'}</span></button>`;
+						})
+						.join('');
+				};
+				$('days').onclick = (e) => {
+					const b = e.target.closest('button');
+					if (!b) return;
+					const a = S.avail[b.dataset.i];
+					const next = cycle[a.min ? a.sport : 'off'];
+					if (next === 'off') a.min = null;
+					else {
+						a.sport = next;
+						a.min = a.min ?? 60;
+					}
+					days();
+					draw();
+				};
+				$('sun').oninput = () => {
+					S.avail[6].min = Number($('sun').value);
+					days();
+					draw();
+				};
+				function draw() {
+					$('per-h').textContent = C.periodizations.find((p) => p.id === S.per).note;
+					$('sun-o').textContent = S.avail[6].min ? C.hm(S.avail[6].min) : 'off';
+					const tierMax = C.tiers.find((t) => t.id === S.tier).max,
+						taper = C.priorities.find((p) => p.id === S.prio).taper;
+					const avail = S.avail.reduce((a, d) => a + (d.min ?? 0), 0);
+					const weeks = C.weeksBetween('2026-11-30', $('g-date').value || '2027-04-18');
+					const w = C.shape({
+						weeks,
+						limit: tierMax,
+						available: avail,
+						tierMax,
+						periodization: S.per,
+						taperDays: taper
+					});
+					const first = (ph) => w.findIndex((p) => p.phase === ph);
+					profile(
+						$('pre'),
+						w.map((p) => p.minutes),
+						{
+							labels: true,
+							recovery: w.map((p) => p.recovery || p.phase === 'taper'),
+							phases: ['base', 'build', 'peak', 'taper']
+								.map((ph) => ({ at: first(ph), label: ph[0].toUpperCase() + ph.slice(1) }))
+								.filter((p) => p.at >= 0)
+						}
+					);
+					const top = Math.max(...w.map((p) => p.minutes));
+					$('sum').textContent =
+						`${weeks} weeks, topping out at ${C.hm(top)} a week, then a ${taper}-day run-in. Your days hold ${C.hm(avail)}${avail > tierMax ? `; the ${S.tier} tier caps it at ${C.hm(tierMax)}` : ''}. A sketch of the planner’s preview.`;
+				}
+				$('g-date').oninput = draw;
+				days();
+				draw();
+			}
+		</script>
+	</body>
+</html>

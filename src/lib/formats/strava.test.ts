@@ -4,7 +4,13 @@ import { gzipSync, strFromU8, strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { registerSports, SPORTS } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
-import { decodeStravaFile, openStravaZip, parseActivitiesCsv, readStravaZip } from './strava';
+import {
+	decodeStravaFile,
+	MAX_NAME_LENGTH,
+	openStravaZip,
+	parseActivitiesCsv,
+	readStravaZip
+} from './strava';
 import { zipEntries } from './zip';
 
 /** Narrow a Result to its error message; a passing result is a failed test. */
@@ -53,6 +59,45 @@ describe('activities.csv manifest', () => {
 				{ ok: true, sport: 'run', filename: 'activities/2.fit.gz' }
 			]
 		});
+	});
+
+	it('keeps the activity title, null when the cell is empty, cut when too long', () => {
+		const long = 'x'.repeat(MAX_NAME_LENGTH + 10);
+		const result = parseActivitiesCsv(
+			'"Activity ID","Activity Date","Activity Name","Activity Type","Filename"\n' +
+				'"1","Sep 4, 2024, 3:45:12 PM","Toertje van West-Vlaanderen","Ride","activities/1.fit.gz"\n' +
+				'"2","Sep 5, 2024, 3:45:12 PM","","Ride","activities/2.fit.gz"\n' +
+				`"3","Sep 6, 2024, 3:45:12 PM","${long}","Ride","activities/3.fit.gz"\n`
+		);
+		expect(result.ok && result.value.map((row) => row.ok && row.name)).toEqual([
+			'Toertje van West-Vlaanderen',
+			null,
+			'x'.repeat(MAX_NAME_LENGTH)
+		]);
+	});
+
+	it('reads the kind of ride or run from the localized type, none for a plain one', () => {
+		const result = parseActivitiesCsv(
+			'Activity Date,Activity Type,Filename\n' +
+				'"Sep 4, 2024",Mountain Bike Ride,activities/1.fit.gz\n' +
+				'"Sep 5, 2024",Virtuele fietsrit,activities/2.fit.gz\n' +
+				'"Sep 6, 2024",Ride,activities/3.fit.gz\n' +
+				'"Sep 7, 2024",Trail Run,activities/4.fit.gz\n'
+		);
+		expect(result.ok && result.value.map((row) => row.ok && row.kind)).toEqual([
+			'mtb',
+			'indoor',
+			null,
+			'trail'
+		]);
+	});
+
+	it('finds the title column of a Dutch export', () => {
+		const result = parseActivitiesCsv(
+			'Activiteits-ID,Datum van activiteit,Naam activiteit,Activiteitstype,Bestandsnaam\n' +
+				'1,"4 sep 2024, 15:45:12",Zone 2,Fietsrit,activities/1.fit.gz\n'
+		);
+		expect(result).toMatchObject({ ok: true, value: [{ name: 'Zone 2', sport: 'ride' }] });
 	});
 
 	it('keeps unmapped types as file-deferred rows and skips only missing files', () => {
@@ -228,10 +273,7 @@ describe('Strava bulk export archive', () => {
 		const result = readStravaZip(
 			archive(
 				new Map([
-					[
-						'activities.csv',
-						csv('Activity Type,Filename\nRun,activities/9.tcx.gz\n')
-					],
+					['activities.csv', csv('Activity Type,Filename\nRun,activities/9.tcx.gz\n')],
 					['activities/9.tcx.gz', gzipSync(tcx)]
 				])
 			)

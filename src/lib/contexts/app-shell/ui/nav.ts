@@ -21,7 +21,6 @@ export const NAV_GROUPS = [
 		label: 'Analyse',
 		items: [
 			{ href: '/activities', label: 'Activities', icon: 'activities', tab: true },
-			{ href: '/progress', label: 'Progress', icon: 'progress', tab: false },
 			{ href: '/athlete', label: 'Athlete', icon: 'athlete', tab: false },
 			{ href: '/climbs', label: 'Climbs', icon: 'climbs', tab: false },
 			{ href: '/heatmap', label: 'Heatmap', icon: 'heatmap', tab: false }
@@ -35,7 +34,9 @@ export const NAV_FOOTER = [
 	{ href: '/privacy', label: 'Privacy', icon: 'privacy', tab: false }
 ] as const;
 
+/** One navigation link. */
 export type NavItem = (typeof NAV_GROUPS)[number]['items'][number] | (typeof NAV_FOOTER)[number];
+/** The icon names navigation links use. */
 export type NavIcon = NavItem['icon'];
 
 /** Links that do not fit the phone tab bar, in sidebar order. */

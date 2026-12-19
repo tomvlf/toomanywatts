@@ -119,7 +119,7 @@ constraint 4).
 minimal taps. They have touch targets of at least 48 px, text of at least 16 px in `rem` so system
 font scaling applies, and colours from the chosen scheme, AA in every scheme, so the rider picks a dark or
 light scheme for the light they ride in. Each state has one
-bold primary action. There is no gamification.
+bold primary action.
 
 **Why.** The rider is sweating, gloved, breathing hard, on a trainer in a dark pain cave or mounted
 on handlebars outdoors. Touch precision is poor and attention is elsewhere. The guidance is "One
@@ -150,8 +150,6 @@ advance exercises or change training targets to save taps."
   60 rpm or more. It is a safety release, not a training decision: the cockpit always says when it
   is active, it never changes the saved prescription, and without a cadence reading it stays off
   and says so.
-- Add avatars, badges, streak flames, XP or stickers. Some riders enjoy gamified platforms, and TMW
-  deliberately is not one.
 - Take the wake lock or high-accuracy GPS without explicit opt-in.
 
 ## 5. Permissions in context
@@ -216,15 +214,14 @@ color-only encoding creeps in.
 - Animate chart transitions when `prefers-reduced-motion` is set, or animate live charts at all.
 - Announce every sample through `aria-live`.
 
-## 7. Non-gamified, data-first tone
+## 7. Data-first tone
 
 **Rule.** Every screen speaks in metrics and plain sentences. Completion is acknowledged plainly with
 the numbers. Advice says where it comes from. Privacy state is visible wherever data is stored or
 could leave the device.
 
-**Why.** TMW's users chose it for training data, not a game. Platforms such as Rouvy deliberately
-forgo "the more gamified elements" for riders who want the work itself. Trust also depends on
-knowing what stays local: TMW's promise is that training, GPS and chat stay on the device unless
+**Why.** TMW's users chose it for their training data, so the numbers come first. Trust also
+depends on knowing what stays local: TMW's promise is that training, GPS and chat stay on the device unless
 the user chooses an upload or an explicit AI request.
 
 **Do**
@@ -237,10 +234,13 @@ the user chooses an upload or an explicit AI request.
   disclosure before an upload or LLM request with exactly what will be sent.
 - Write errors as cause plus next step: "Could not read the file: no timestamps. Export it again
   with timestamps."
+- Feel free to add icons, emoji and other visual touches (a sport icon beside an activity title, for
+  example), but treat them as a low priority. An icon may stand in for a word only when it has an
+  accessible name and a tooltip with that word; otherwise keep the text.
 
 **Don't**
 
-- Use exclamation marks, emoji, streak pressure or guilt copy ("Don't lose your streak").
+- Use exclamation marks, streak pressure or guilt copy ("Don't lose your streak").
 - Rank users against others or invent social comparison.
 - Phrase advice as diagnosis or certainty.
 - Describe local storage as "saved" in a way that implies a cloud account.
@@ -253,7 +253,7 @@ the user chooses an upload or an explicit AI request.
 | riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
-| analysis               | `/climbs`, `/heatmap`, `/activity/[id]`, `/progress`                  | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| analysis               | `/climbs`, `/heatmap`, `/activity/[id]`, `/athlete`                   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
 | ai-chat                | `/chat`, advisor panels                                               | 7 (read-only advisor label), 3 (unavailable offline, stated), 5-style disclosure before any request                                    |
 | app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
@@ -275,7 +275,7 @@ does not apply.
 - [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, scheme tokens only, one primary action, no motion
 - [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful
 - [ ] 6 Charts: ≥3:1 graphics / ≥4.5:1 text, not color alone, data table, keyboard legend and readout, reduced motion
-- [ ] 7 Tone: metrics over stickers, plain completion copy, local-only and disclosure states visible
+- [ ] 7 Tone: metrics first, plain completion copy, local-only and disclosure states visible
 - [ ] AGENTS.md constraints still met: no ride task over 50 ms, no server or telemetry
 ```
 

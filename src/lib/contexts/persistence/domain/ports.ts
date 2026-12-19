@@ -11,17 +11,37 @@ import type {
 	StorageEstimate
 } from './model';
 export type { ClockPort as Clock } from '$lib/shared-kernel/types';
+/**
+ * The workout library's store in the shared `tmw` database, lent to the Workouts context
+ * (`workouts.idb.ts`) so it never opens IndexedDB itself. Built by `workoutStore()` in
+ * `infrastructure/database.ts`; tests use the in-memory fake in `memory.ts`.
+ */
 export interface DatabasePort<T> extends Reader<T> {
 	/** Seed missing workout IDs without overwriting existing local versions. */
 	appendMissing(rows: readonly T[]): Promise<void>;
 }
+/**
+ * One plain record store lent to another context: saved devices (`devices.saved`) and outdoor
+ * tracks and routes. Persistence owns the database; the owning context owns the row shape and
+ * wraps this in its own repository. Built by `recordStore(key)` in `infrastructure/database.ts`.
+ */
 export interface RecordStorePort<T extends { id: string }> extends Reader<T> {
+	/**
+	 * At most `limit` rows whose ID sorts after `after` (from the first when null), in ID
+	 * order. A long read takes small pages, so no single task deserializes every row.
+	 */
+	listAfter(after: string | null, limit: number): Promise<T[]>;
 	/** Insert or replace the supplied device records, leaving unrelated IDs alone. */
 	putAll(rows: readonly T[]): Promise<void>;
 	/** Forget a device; an already-absent ID is not an error. */
 	remove(id: string): Promise<void>;
 }
 
+/**
+ * The browser's storage estimate and eviction protection (`navigator.storage`), for the storage
+ * panel in Settings (`GetStorageQuota`) and the once-per-launch request
+ * (`EnsurePersistentStorage`). Production: `infrastructure/quota.ts`.
+ */
 export interface StorageQuotaPort {
 	/** Report origin-wide usage and capacity rather than guaranteed free space. */
 	estimate(): Promise<Result<StorageEstimate>>;
@@ -31,12 +51,22 @@ export interface StorageQuotaPort {
 	persist(): Promise<Result<boolean>>;
 }
 
-/** The last persistent-storage request, kept outside IndexedDB backups and cleared by erase. */
+/**
+ * The last persistent-storage request, kept outside IndexedDB backups and cleared by erase.
+ * `EnsurePersistentStorage` writes it; `GetStorageQuota` reads it so Settings offers a retry
+ * only after a refusal.
+ * Production: `repositories/persist-request.local.ts` (localStorage `tmw.storage.persist`).
+ */
 export interface PersistRequestLog {
 	read(): Result<PersistRequest | null>;
 	write(request: PersistRequest): Result<void>;
 }
 
+/**
+ * Whole-database backup files for `ExportBackup` and `ImportBackup`. Production:
+ * `infrastructure/backup.ts`, which compresses, checks and decodes in the backup worker, off the
+ * main thread. Credentials and local-only stores are left out.
+ */
 export interface BackupStore {
 	/** Save a consistent local export and report whether a file handle was obtained. */
 	exportBackup(exportedAt: string): Promise<Result<BackupExport>>;
@@ -44,11 +74,20 @@ export interface BackupStore {
 	importBackup(at: string): Promise<Result<RestoreReceipt>>;
 }
 
+/**
+ * Read-only view of which migration files this device has applied and when. Only the upgrade
+ * in `infrastructure/db.ts` writes the log; `migrationLog()` there implements this port.
+ */
 export interface MigrationLog {
 	/** Read local upgrade history, including legacy entries with unknown dates. */
 	list(): Promise<Result<MigrationRecord[]>>;
 }
 
+/**
+ * On-device recovery copies (`persistence.snapshots`) for the create, list, delete and restore
+ * use cases. The upgrade also takes one before a migration that changes rows. Only the newest
+ * 50 are kept. Production: `infrastructure/snapshots.ts`.
+ */
 export interface SnapshotStore {
 	/** Capture the current aggregates and return metadata for the retained copy. */
 	create(at: string, reason: Snapshot['reason']): Promise<Result<SnapshotInfo>>;
@@ -60,6 +99,10 @@ export interface SnapshotStore {
 	restore(id: string, at: string): Promise<Result<RestoreReceipt>>;
 }
 
+/**
+ * Delete everything the app stored on this device, for `EraseAllData` after the typed
+ * confirmation. No recovery copy is made. Production: `infrastructure/erase.ts`.
+ */
 export interface EraseStore {
 	/** Clear local app data after confirmation; a failure can indicate partial cleanup. */
 	eraseAll(): Promise<Result<EraseReceipt>>;

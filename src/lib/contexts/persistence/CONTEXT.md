@@ -32,11 +32,13 @@ paths instead of by the whole-ride segment they lay on.
 
 **Erase**: requires `ERASE` and deletes all origin-local app data. It makes no recovery copy: one could not survive the erase, and failing to build one must never block it. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
 
-Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. At each launch while storage is not persistent, the app calls `navigator.storage.persist()` once (Chromium grants or refuses silently, without a prompt) and keeps the outcome and date under the `tmw.storage.persist` localStorage key, outside backups and cleared by erase. Settings shows that outcome and offers **Request persistent storage** only while storage is not persistent. A denial is reported without changing the estimate into a success.
+Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. At each launch while storage is not persistent, `EnsurePersistentStorage` calls `navigator.storage.persist()` once (Chromium grants or refuses silently, without a prompt) and keeps the outcome and date under the `tmw.storage.persist` localStorage key, outside backups and cleared by erase. Settings shows that outcome and offers **Request persistent storage** only while storage is not persistent. A denial is reported without changing the estimate into a success.
 
 - Events: SnapshotCreated
-- Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData
-- Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, RecordStorePort, SnapshotStore, StorageQuotaPort
+- Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData, EnsurePersistentStorage
+- Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, PersistRequestLog, RecordStorePort, SnapshotStore, StorageQuotaPort
+
+A RecordStorePort (devices, tracks, routes) also reads in pages (`listAfter`: rows after an ID, in ID order, one read transaction each), so a long read never deserializes every row in one task. Outdoor's TrackStartReader walks the tracks' `identity` index with a key cursor, so start times come without reading a row.
 
 Persistence provides typed readers for recordings, tracks, routes, and conversations, an idempotent IndexedDB repository for saved ride sessions (indexed by recording ID since `riding-002`, so a recording finds its session by one row), and a coaching repository for plans and audit entries. Plan creation, adaptation and reviewed session completion update the plan and audit in one transaction; decision and review audit writes are idempotent. Plans are indexed by generation time to retrieve the newest plan, and audit entries are indexed by plan ID and returned in stable time order. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
 

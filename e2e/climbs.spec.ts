@@ -90,6 +90,21 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 		'rgb(47, 191, 58)'
 	);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+	// Each drawer field narrows the list as it is edited, and its chip clears it again.
+	await page.getByRole('button', { name: 'Customize' }).click();
+	const drawer = page.getByRole('dialog', { name: 'Customize list' });
+	await drawer.getByLabel('Minimum distance (km)').fill('5');
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('button', { name: 'Customize (1)' })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Min: 5 km ×' }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Customize' }).click();
+	await drawer.getByRole('searchbox', { name: 'Name' }).fill('nothing like this');
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(0);
+	await page.getByRole('button', { name: /^Name: nothing like this/ }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(1);
 	await page.getByRole('link', { name: 'Climb 1' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.getByLabel('Climb summary')).toContainText(/Distance\s*4\.9 km/);

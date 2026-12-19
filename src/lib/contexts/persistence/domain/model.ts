@@ -21,7 +21,9 @@ export const aggregateStores = [
 	'riding.sessions',
 	'workouts.items'
 ] as const;
+/** A store that holds training data and so belongs in backups and snapshots. */
 export type AggregateStore = (typeof aggregateStores)[number];
+/** The recovery snapshot store and the migration log store, which backups treat apart. */
 export const snapshotsStore = 'persistence.snapshots';
 export const migrationsStore = 'persistence.migrations';
 /**
@@ -53,6 +55,7 @@ export const backupSizeLimit = 1024 * 1024 * 1024;
 /** A pre-restore checkpoint takes one of these slots, even with a full imported history. */
 export const snapshotLimit = 50;
 
+/** One applied migration file in the migration log. */
 export interface MigrationRecord {
 	/** Stable migration filename, independent of the bundler's module path. */
 	name: string;
@@ -70,10 +73,13 @@ export interface Snapshot {
 	reason: 'manual' | 'restore' | 'erase' | 'migration';
 }
 
+/** A snapshot without its bytes, with its size: what the recovery picker lists. */
 export type SnapshotInfo = Omit<Snapshot, 'bytes'> & { sizeBytes: number };
 
+/** Any value JSON can hold: what a backup row may contain. */
 export type JsonValue =
 	null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+/** One stored record in a backup file, keyed by its ID. */
 export type BackupRow = { id: string; [key: string]: JsonValue };
 /** JSON representation: snapshot bytes cross the file boundary as base64 strings. */
 export type BackupStores = Record<AggregateStore, BackupRow[]> & {
@@ -81,6 +87,7 @@ export type BackupStores = Record<AggregateStore, BackupRow[]> & {
 	[migrationsStore]: MigrationRecord[];
 };
 
+/** The backup file format, version 3: every store in one consistent read, with a checksum. */
 export interface BackupV3 {
 	version: 3;
 	exportedAt: string;
@@ -91,6 +98,7 @@ export interface BackupV3 {
 	checksum: string;
 }
 
+/** What an export reports: how many records, how big, and where. */
 export interface BackupExport {
 	/** Includes metadata and history rows as well as live data. */
 	records: number;
@@ -105,6 +113,7 @@ export type RestoreData = {
 	snapshots: Snapshot[];
 };
 
+/** What a restore reports: rows written, history kept and the checkpoint of the old data. */
 export interface RestoreReceipt {
 	/** Number of aggregate rows written, excluding recovery copies. */
 	records: number;
@@ -113,6 +122,7 @@ export interface RestoreReceipt {
 	checkpointId: string;
 }
 
+/** What an erase reports: how many records it deleted. */
 export type EraseReceipt = { records: number };
 
 /** Approximate origin-wide byte counts; null means the browser omitted the measurement. */
@@ -127,6 +137,7 @@ export interface PersistRequest {
 	at: number;
 }
 
+/** What the storage panel in Settings shows. */
 export interface StorageQuota extends StorageEstimate {
 	persistent: boolean;
 	/** Null until the app has asked the browser at least once on this device. */

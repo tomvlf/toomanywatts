@@ -140,6 +140,11 @@
 				? ''
 				: `, ${formatWhen(record.recordedAt)}`}{record.simulated ? ' (simulated)' : ''}
 		</h1>
+		{#await import('$lib/activity').then((mod) => mod.readRideCourse(record.id)) then course}
+			{#if course.ok && course.value}<p class="course">
+					Indoor on {record.name ?? (course.value.kind === 'route' ? 'a route' : 'a climb')}
+				</p>{:else if !course.ok}<p role="alert">{course.error}</p>{/if}
+		{/await}
 		<!-- DESIGN.md rule 7: say where the activity lives, plainly, where it is shown. -->
 		<p class="local">Saved on this device only. Nothing leaves it unless you choose an upload.</p>
 		{#if detail.older || detail.newer}
@@ -259,8 +264,8 @@
 			{#if record.trackId}
 				<a href={resolve('/tracks/[id]', { id: record.trackId })}>View GPS track</a>
 			{/if}
-			<a href={resolve('/progress')} onclick={() => (selectedSport.id = sportId(record.sport))}>
-				View progress
+			<a href={resolve('/athlete')} onclick={() => (selectedSport.id = sportId(record.sport))}>
+				View fitness and form
 			</a>
 		</nav>
 	{:else}

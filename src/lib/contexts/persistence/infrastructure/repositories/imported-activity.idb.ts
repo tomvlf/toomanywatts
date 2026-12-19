@@ -65,6 +65,41 @@ export function importedActivityStore(
 				return storageError('Reading stored activities', error);
 			}
 		},
+		async completeEarlier(details) {
+			if (!details.length) return ok(0);
+			const found = new Map(
+				details.map((entry) => [`${entry.startedAt}:${sportId(entry.sport)}`, entry])
+			);
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						// One pass over the summary rows; samples and tracks are never read.
+						const tx = db.transaction('analysis.recordings', 'readwrite');
+						let changed = 0;
+						let cursor = await tx.store.openCursor();
+						while (cursor) {
+							const row = cursor.value;
+							const entry =
+								typeof row.recordedAt === 'number'
+									? found.get(`${row.recordedAt}:${sportId(row.sport ?? 'ride')}`)
+									: undefined;
+							// Only what is missing is filled in; a stored title or kind is kept.
+							const name = row.name ?? entry?.name;
+							const kind = row.kind ?? entry?.kind;
+							if (name !== row.name || kind !== row.kind) {
+								await cursor.update({ ...row, ...(name && { name }), ...(kind && { kind }) });
+								changed++;
+							}
+							cursor = await cursor.continue();
+						}
+						await tx.done;
+						return ok(changed);
+					})
+				);
+			} catch (error) {
+				return storageError('Adding activity titles and kinds', error);
+			}
+		},
 		async saveAll(bundles) {
 			if (!bundles.length) return ok(undefined);
 			try {

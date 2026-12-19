@@ -22,7 +22,7 @@ async function seedRecordings(page: Page, rows: readonly Record<string, unknown>
 /** Local noon of a calendar day, so the browser's time zone cannot move it. */
 const noon = (day: string) => `new Date('${day}T12:00:00').getTime()`;
 
-test('list, week, month and year views with keyboard day selection', async ({ page }) => {
+test('list, month and year views with keyboard day selection', async ({ page }) => {
 	test.setTimeout(60000);
 	const metric = (name: string) =>
 		page.getByRole('group', { name: 'Heatmap metric' }).getByRole('button', { name });
@@ -44,16 +44,22 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await page.reload();
 
 	// List: every activity, sortable, linking to its detail page; simulated is labelled.
-	await expect(page.getByRole('heading', { name: 'All activities, newest first' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'All activities' })).toBeAttached();
+	await expect(page.getByRole('status').filter({ hasText: 'activities' })).toHaveText(
+		'4 activities'
+	);
 	await expect(page.locator('tbody tr')).toHaveCount(4);
 	await expect(page.locator('tbody tr').first()).toContainText('Simulated');
-	await expect(page.getByText('1 without load.')).toBeVisible();
-	await expect(page.getByText('1 simulated, not counted.')).toBeVisible();
 	await expect(page.getByRole('definition')).toHaveCount(0);
 
-	// Week: Wednesday holds two activities, one without load; the day sum is partial and says so.
-	await page.goto('/activities?view=week&day=2026-03-04&metric=load');
-	await expect(page.getByRole('heading', { name: /^Week 10/ })).toBeVisible();
+	// The retired week view falls back to the list.
+	await page.goto('/activities?view=week&day=2026-03-04');
+	await expect(page.getByRole('heading', { name: 'All activities' })).toBeAttached();
+	await expect(view('Week')).toHaveCount(0);
+
+	// Year: Wednesday holds two activities, one without load; the day sum is partial and says so.
+	await page.goto('/activities?view=year&day=2026-03-04&metric=load');
+	await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
 	const wednesday = page.locator('[data-day="2026-03-04"]');
 	await expect(wednesday).toHaveAttribute('data-level', '3');
 	await expect(wednesday).toHaveAccessibleName(
@@ -61,22 +67,37 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	);
 	await expect(page.locator('[data-day="2026-03-03"]')).toHaveAttribute('data-level', '0');
 
-	// Time metric and keyboard: Right arrow selects Thursday, which only has a simulation.
+	// Time metric and keyboard: Down arrow selects Thursday, which only has a simulation.
 	await metric('Time').click();
 	await expect(wednesday).toHaveAttribute('data-level', '4');
 	await wednesday.focus();
-	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('[data-day="2026-03-05"]')).toBeFocused();
 	await expect(page.locator('[data-day="2026-03-05"]')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page).toHaveURL(/day=2026-03-05/);
 
-	// Month: the March grid and a working "Next month".
+	// Month: the year as month rows; the selected month opens split by kind, simulation left out.
 	await view('Month').click();
-	await expect(page.getByRole('heading', { name: /March 2026/ })).toBeVisible();
-	await expect(page.locator('[data-day="2026-03-02"]')).toHaveAttribute('data-level', '3');
-	await page.getByRole('button', { name: 'Next month' }).click();
-	await expect(page.getByRole('heading', { name: /April 2026/ })).toBeVisible();
-	await expect(page.getByText('No activities in this period.')).toBeVisible();
+	await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
+	const monthRows = page.getByRole('region', { name: 'Months of 2026' });
+	const march = monthRows.getByRole('row', { name: /March/ }).first();
+	await expect(march).toContainText('3 activities');
+	await expect(march).toContainText('2/31');
+	const byKind = monthRows.getByRole('button', { name: 'March by kind' });
+	await expect(byKind).toHaveAttribute('aria-expanded', 'true');
+	const kinds = monthRows.getByRole('table', { name: /March by kind/ });
+	await expect(kinds.getByRole('row', { name: /^Ride/ })).toContainText('2');
+	await expect(kinds.getByRole('row', { name: /^Run/ })).toContainText('1');
+	await byKind.click();
+	await expect(kinds).toHaveCount(0);
+	await page.getByRole('button', { name: 'Previous year' }).click();
+	await expect(page.getByText('No activities in 2025.')).toBeVisible();
+	await page.getByRole('button', { name: 'Next year' }).click();
+
+	// The month name opens the list filtered to that month.
+	await monthRows.getByRole('button', { name: 'March', exact: true }).click();
+	await expect(page.getByRole('button', { name: /^From / })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(4);
 
 	// Year: 365 day cells, unmeasured load shows as its own level, month table links back.
 	await view('Year').click();
@@ -87,13 +108,14 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	const months = page.getByRole('region', { name: 'Totals per month' });
 	await expect(months.getByRole('row', { name: /March/ })).toContainText('3');
 	await months.getByRole('button', { name: 'March' }).click();
-	await expect(page.getByRole('heading', { name: /March 2026/ })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Months of 2026' })).toBeVisible();
+	await view('Year').click();
 
 	// Sport filter lives in the drawer and shows as a removable chip.
 	await page.getByRole('button', { name: 'Customize' }).click();
 	await page.getByRole('dialog').getByLabel('Sport').selectOption('run');
 	await page.getByRole('button', { name: 'Done' }).click();
-	await expect(page.getByRole('button', { name: 'Sport: Run ×' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Sport: Run/ })).toBeVisible();
 	await metric('Load').click();
 	await expect(page.locator('[data-day="2026-03-04"]')).toHaveAttribute('data-level', 'unknown');
 	await expect(page.locator('[data-day="2026-03-02"]')).toHaveAttribute('data-level', '0');
@@ -106,7 +128,143 @@ test('list, week, month and year views with keyboard day selection', async ({ pa
 	await page.screenshot({ path: 'test-results/activities-month-360.png', fullPage: true });
 });
 
-test('activities without load say why and link to the Settings thresholds', async ({ page }) => {
+test('the list searches, filters, picks columns and totals what it shows', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const [may16, may21] = (await page.evaluate(
+		`[${noon('2026-05-16')}, ${noon('2026-05-21')}]`
+	)) as number[];
+	const summary = (distanceM: number, elevationGainM: number | null, movingSeconds: number) => ({
+		distanceM,
+		elevationGainM,
+		movingSeconds,
+		avgSpeedKmh: (distanceM / movingSeconds) * 3.6,
+		avgHr: 140,
+		avgPower: null,
+		workKj: null,
+		source: 'track'
+	});
+	await seedRecordings(page, [
+		{
+			id: 'long',
+			name: 'Toertje van West-Vlaanderen',
+			kind: 'gravel',
+			sport: 'ride',
+			recordedAt: may16,
+			durationMinutes: 900,
+			tss: 300,
+			summary: summary(346_000, 1097, 48_740),
+			performance: { tss: 300, loadMethod: 'powerTSS', powerCurve: [{ seconds: 5, value: 666 }] }
+		},
+		{
+			id: 'commute',
+			name: 'Commute',
+			kind: 'indoor',
+			sport: 'ride',
+			recordedAt: may21,
+			durationMinutes: 20,
+			tss: null,
+			summary: summary(5_210, null, 1201)
+		}
+	]);
+	await page.reload();
+
+	// Every activity with its title, measured columns, `--` for what was not measured.
+	const table = page.getByRole('region', { name: 'Activities' });
+	const long = table.getByRole('row', { name: /Toertje/ });
+	await expect(long.getByRole('link', { name: 'Toertje van West-Vlaanderen' })).toHaveAttribute(
+		'href',
+		/\/activity\/long$/
+	);
+	await expect(long).toContainText('346');
+	await expect(long).toContainText('13:32:20');
+	await expect(long).toContainText('666');
+	await expect(table.getByRole('row', { name: /Commute/ })).toContainText('--');
+	// Each title has an icon for its kind of sport, named for assistive technology.
+	await expect(long.getByRole('img', { name: 'Gravel ride' })).toBeVisible();
+	await expect(table.getByRole('row', { name: /Commute/ }).getByRole('img')).toHaveAccessibleName(
+		'Indoor ride'
+	);
+	// Totals add measured values only and say how many had one.
+	const total = table.locator('tfoot');
+	await expect(total).toContainText('351');
+	await expect(total).toContainText('1 of 2');
+
+	// Sorting by distance, ascending on the second press, exposed through aria-sort.
+	const distance = table.getByRole('columnheader', { name: /Distance/ });
+	await distance.getByRole('button').click();
+	await expect(distance).toHaveAttribute('aria-sort', 'descending');
+	await distance.getByRole('button').click();
+	await expect(distance).toHaveAttribute('aria-sort', 'ascending');
+	await expect(table.locator('tbody tr').first()).toContainText('Commute');
+
+	// Search lives in the Customize drawer, narrows the list and shows as a removable chip.
+	await page.getByRole('button', { name: 'Customize', exact: true }).click();
+	await page.getByRole('dialog').getByRole('searchbox', { name: 'Search' }).fill('toertje');
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('button', { name: /^Search: toertje/ })).toBeVisible();
+	await expect(table.locator('tbody tr')).toHaveCount(1);
+	await expect(page.getByRole('status').filter({ hasText: 'activit' })).toHaveText(
+		'1 activity of 2'
+	);
+
+	// Drawer: a distance filter that matches nothing says so and clears in one step.
+	await page.getByRole('button', { name: 'Customize (1)' }).click();
+	const drawer = page.getByRole('dialog');
+	await drawer.getByLabel('Min. distance (km)').fill('400');
+	await drawer.getByLabel('Min. distance (km)').blur();
+	// Hide a column; date and title cannot be hidden.
+	await drawer.getByRole('checkbox', { name: 'Best 5-second power per kg' }).uncheck();
+	await drawer.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('button', { name: /^At least 400 km/ })).toBeVisible();
+	await expect(page.getByText('No activities match the active filters.')).toBeVisible();
+	await page.getByRole('button', { name: 'Clear all filters' }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(page.getByRole('columnheader', { name: /per kg/ })).toHaveCount(0);
+	await expect(page).toHaveURL(/cols=/);
+
+	// The wide table scrolls inside its region; the 360 px page never scrolls sideways.
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.screenshot({ path: 'test-results/activities-list-1440.png', fullPage: true });
+});
+
+test('each kind of ride and run has its own named icon', async ({ page }) => {
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const kinds = [
+		['ride', null, 'Ride'],
+		['ride', 'road', 'Road ride'],
+		['ride', 'mtb', 'Mountain bike ride'],
+		['ride', 'gravel', 'Gravel ride'],
+		['ride', 'ebike', 'E-bike ride'],
+		['ride', 'indoor', 'Indoor ride'],
+		['run', null, 'Run'],
+		['run', 'trail', 'Trail run'],
+		['run', 'indoor', 'Indoor run'],
+		['rowing', null, 'rowing']
+	] as const;
+	await seedRecordings(
+		page,
+		kinds.map(([sport, kind], index) => ({
+			id: `k${index}`,
+			sport,
+			...(kind && { kind }),
+			recordedAt: Date.parse('2026-05-01T08:00:00Z') - index * 86_400_000
+		}))
+	);
+	await page.reload();
+	const table = page.getByRole('region', { name: 'Activities', exact: true });
+	for (const [, , label] of kinds)
+		await expect(table.getByRole('img', { name: label, exact: true })).toHaveCount(1);
+	await table.screenshot({ path: 'test-results/activities-kinds.png' });
+});
+
+test('activities without load show -- for load, without an explanation note', async ({ page }) => {
 	await page.goto('/activities');
 	await expect(page.getByText('No activities yet.')).toBeVisible();
 	const marker = { version: 1, analyzedAt: 0, thresholdSource: 'none', thresholdEntryIds: [] };
@@ -131,14 +289,12 @@ test('activities without load say why and link to the Settings thresholds', asyn
 		}
 	]);
 	await page.reload();
-	await expect(page.getByText('2 without load.')).toBeVisible();
-	await expect(page.getByText(/1 with no FTP or threshold on their date/)).toBeVisible();
-	await expect(
-		page.getByText('1 with no recorded samples, such as a GPS-only file.')
-	).toBeVisible();
-	await page.getByRole('link', { name: 'add an earlier threshold on Athlete' }).click();
-	await expect(page).toHaveURL(/\/athlete$/);
-	await expect(page.getByRole('heading', { name: 'Training thresholds' })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(page.getByText(/without load|threshold on their date|recorded samples/)).toHaveCount(
+		0
+	);
+	await expect(page.getByText(/Saved on this device only/)).toHaveCount(0);
+	for (const row of await page.locator('tbody tr').all()) await expect(row).toContainText('--');
 });
 
 test('the year heatmap fits the width from phone to desktop, with nearest-day taps and day steps', async ({

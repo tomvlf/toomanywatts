@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	FixResult,
@@ -38,9 +39,10 @@ export type {
 	TrackStatus
 } from '../domain/model';
 export type { GpxImport } from '../domain/ports';
-export type { ImportSource, ImportSummary } from './use-cases/ImportStravaArchive';
+export type { ImportSession, ImportSource, ImportSummary } from './use-cases/ImportStravaArchive';
 export type { TrackBatch, TrackRequest } from '../domain/tracking';
 export type { SegmentRollup } from '../domain/services/rollup';
+export type { ProfilePoint, RouteProfile } from '../domain/services/route-profile';
 
 /** Live UI snapshot of one running session; nothing here is stored. */
 export type LiveTrack = Readonly<{
@@ -135,16 +137,63 @@ export interface ImportedActivityStore {
 	 * all of them or, on any failure, none. One bundle is a batch of one.
 	 */
 	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<void>>;
+	/**
+	 * Give stored activities the title and kind an import found for the same (startedAt,
+	 * sport) identity, where they have none; stored values are kept. Resolves to how many
+	 * activities changed.
+	 */
+	completeEarlier(details: readonly EarlierDetails[]): Promise<Result<number>>;
 }
+
+/** The title and kind an import found for an activity already stored. */
+export type EarlierDetails = Readonly<{
+	startedAt: number;
+	sport: SportId;
+	name?: string;
+	kind?: ActivityKind;
+}>;
 
 /** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
 export function memoryImportedActivityStore(
 	existing: readonly { startedAt: number; sport: SportId }[] = []
-): ImportedActivityStore & { readonly saved: readonly ImportedBundle[] } {
+): ImportedActivityStore & {
+	readonly saved: readonly ImportedBundle[];
+	/** Details given to the `existing` activities, which have no stored row to change. */
+	readonly completed: readonly EarlierDetails[];
+} {
 	const saved: ImportedBundle[] = [];
+	const completed: EarlierDetails[] = [];
 	const ids = new Set<string>();
+	const key = (startedAt: number, sport: SportId) => `${startedAt}:${sportId(sport)}`;
 	return {
 		saved,
+		completed,
+		async completeEarlier(details) {
+			const found = new Map(details.map((entry) => [key(entry.startedAt, entry.sport), entry]));
+			let count = 0;
+			saved.forEach((bundle, index) => {
+				const { recording } = bundle;
+				if (typeof recording.recordedAt !== 'number') return;
+				const entry = found.get(key(recording.recordedAt, recording.sport ?? 'ride'));
+				const name = recording.name ?? entry?.name;
+				const kind = recording.kind ?? entry?.kind;
+				if (name === recording.name && kind === recording.kind) return;
+				saved[index] = {
+					...bundle,
+					recording: { ...recording, ...(name && { name }), ...(kind && { kind }) }
+				};
+				count++;
+			});
+			for (const row of existing) {
+				const entry = found.get(key(row.startedAt, row.sport));
+				const done = (other: EarlierDetails) =>
+					key(other.startedAt, other.sport) === key(row.startedAt, row.sport);
+				if (!entry || completed.some(done)) continue;
+				completed.push(entry);
+				count++;
+			}
+			return ok(count);
+		},
 		async identities() {
 			// An undated recording has no import identity; none is invented for it.
 			const stored = saved.flatMap(({ recording: { recordedAt, sport } }) =>

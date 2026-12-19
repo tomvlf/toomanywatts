@@ -3,6 +3,7 @@ import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kerne
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
 
+/** The categories the workout library is grouped and loaded by, in display order. */
 export const INDEX_CATEGORIES = [
 	'recovery',
 	'endurance',
@@ -13,11 +14,15 @@ export const INDEX_CATEGORIES = [
 	'anaerobic',
 	'test'
 ] as const;
+/** One library category. */
 export type IndexCategory = (typeof INDEX_CATEGORIES)[number];
+/** How hard a library workout is, from its calibration. */
 export type Difficulty = 'easy' | 'moderate' | 'hard';
+/** What a library workout mainly trains, from its calibration. */
 export type Emphasis =
 	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
 
+/** One workout as the index build reads it, before calibration. */
 export type IndexSource = Readonly<{
 	id: string;
 	category: string;
@@ -36,6 +41,7 @@ export type Calibration = Readonly<{
 	emphasis: Emphasis | null;
 }>;
 
+/** One workout in the library list: its summary and calibration, without the full SWF. */
 export type IndexEntry = Readonly<
 	{
 		id: string;
@@ -47,6 +53,7 @@ export type IndexEntry = Readonly<
 	} & Calibration
 >;
 
+/** The built library: the list of entries, and the full workouts per category. */
 export type WorkoutIndex = Readonly<{
 	entries: readonly IndexEntry[];
 	/** Full SWF documents grouped by category and keyed by ID, loaded only when opened. */

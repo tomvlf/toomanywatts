@@ -14,6 +14,10 @@ import { bleGateway, type BleProfile } from './ble-gateway';
 import { commandChannel } from './command-channel';
 import { notify, type BleApi } from './web-bluetooth';
 
+/**
+ * FE-C over Bluetooth (Tacx and others): ERG, resistance and slope, with one ANT message
+ * written per command and no reply awaited.
+ */
 export const fecProfile: BleProfile = {
 	protocol: 'fec-ble',
 	kind: 'trainer',

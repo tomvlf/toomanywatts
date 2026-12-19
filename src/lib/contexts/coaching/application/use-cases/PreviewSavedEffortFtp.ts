@@ -5,6 +5,10 @@ import { estimateFtpFromMean, type SteadyFtpMethod } from '../../domain/services
 
 export type { SteadyFtpMethod };
 
+/**
+ * Preview an FTP from a saved ride's stored 8- or 20-minute best, read-only: it changes no
+ * FTP, target or plan. The athlete chooses the method; it is never guessed.
+ */
 export function PreviewSavedEffortFtp(efforts: SavedPowerEffortsDto, method: SteadyFtpMethod) {
 	if (method !== 'eight-minute' && method !== 'twenty-minute')
 		return err('Choose an 8- or 20-minute test effort.');

@@ -105,6 +105,86 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await expect(page).toHaveTitle('Applied');
 });
 
+test('a refused update says to close the cockpit and never reloads the tab later', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		// The waiting version refuses, as it does while a cockpit tab is open.
+		const worker = Object.assign(new EventTarget(), {
+			state: 'installed',
+			postMessage: () =>
+				navigator.serviceWorker.dispatchEvent(
+					new MessageEvent('message', { data: { type: 'UPDATE_REFUSED' } })
+				)
+		});
+		Object.defineProperty(navigator.serviceWorker, 'register', {
+			value: async () => Object.assign(new EventTarget(), { waiting: worker })
+		});
+	});
+	await page.goto('/workouts');
+	await page.evaluate(() => ((window as Window & { stayed?: boolean }).stayed = true));
+	await page.getByRole('button', { name: 'Apply update' }).click();
+	await expect(page.getByText('Close the ride cockpit to update.')).toBeVisible();
+	await expect(page.getByText(/Offline support unavailable/)).toHaveCount(0);
+	// Another tab applying the update later must not reload this one under the athlete.
+	await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+	await page.waitForTimeout(500);
+	expect(await page.evaluate(() => (window as Window & { stayed?: boolean }).stayed)).toBe(true);
+});
+
+test('the service worker refuses to update while a cockpit tab is open, and says so', async ({
+	page,
+	context
+}) => {
+	await page.goto('/workouts');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	const cockpit = await context.newPage();
+	await cockpit.goto('/player');
+	await expect(cockpit.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	// Ask the worker to take over, as Apply update asks a waiting version.
+	await page.evaluate(() =>
+		navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' })
+	);
+	await expect(page.getByText('Close the ride cockpit to update.')).toBeVisible();
+	await expect(page.getByText(/Offline support unavailable/)).toHaveCount(0);
+});
+
+test('a tab left on an older version asks for a reload and loads its next page whole', async ({
+	page
+}) => {
+	// Note when the shell starts listening for a new controller, so the takeover below is heard.
+	await page.addInitScript(() => {
+		const container = navigator.serviceWorker;
+		const add = container.addEventListener.bind(container);
+		container.addEventListener = (...args: Parameters<typeof add>) => {
+			if (args[0] === 'controllerchange')
+				(window as Window & { listening?: boolean }).listening = true;
+			add(...args);
+		};
+	});
+	await page.goto('/workouts');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	// The first install taking control is not an update.
+	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+	// A tab opened under the worker, then another tab's update takes over.
+	await page.reload();
+	await page.waitForFunction(
+		() =>
+			navigator.serviceWorker.controller?.state === 'activated' &&
+			(window as Window & { listening?: boolean }).listening === true
+	);
+	await page.evaluate(() => {
+		(window as Window & { older?: boolean }).older = true;
+		navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+	});
+	await expect(page.getByText(/Reload to finish the update/)).toBeVisible();
+	// Its route code may be gone from the device, so the next page loads whole.
+	await page.getByRole('link', { name: 'Calendar' }).first().click();
+	await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
+	expect(await page.evaluate(() => (window as Window & { older?: boolean }).older)).toBeUndefined();
+	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+});
+
 test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');

@@ -7,12 +7,24 @@ const item = (id: string, recordedAt: number | null) => ({
 	id,
 	sport: 'ride',
 	sportLabel: 'Ride',
+	kind: null,
+	kindLabel: 'Ride',
 	recordedAt,
 	durationMinutes: 30,
 	tss: null,
 	loadMethod: null,
 	loadGap: null,
-	simulated: false
+	simulated: false,
+	name: null,
+	distanceM: null,
+	movingSeconds: null,
+	elevationGainM: null,
+	avgSpeedKmh: null,
+	avgHr: null,
+	avgPower: null,
+	workKj: null,
+	best5sWatts: null,
+	best5sWattsPerKg: null
 });
 
 it('maps dated activities to calendar days and leaves undated ones out', async () => {

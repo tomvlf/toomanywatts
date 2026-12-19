@@ -35,6 +35,7 @@ export type {
 	NamedClimbCatalogEntry
 } from './terrain/namedCatalog';
 
+/** Read access to the saved activities. Production: the training reader in persistence. */
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
@@ -212,6 +213,10 @@ export type NamedClimbMatchCompute = (
 	catalog: readonly NamedClimbCatalogEntry[]
 ) => Promise<Result<readonly NamedClimbAttempt[]>>;
 
+/**
+ * The named-climb catalog: the climbs near a track, or the whole list. Production: the
+ * climbs JSON fetched on demand (`named-climb-catalog.http.ts`) plus the athlete-named climbs.
+ */
 export interface NamedClimbCatalogPort {
 	forTrack(box: NamedClimbCatalogBBox): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
 	list(): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
@@ -315,11 +320,19 @@ export function memorySegmentRepository(rows: readonly StoredSegment[] = []): Se
 	};
 }
 
+/**
+ * The daily wellness check-ins, one per UTC date. Production: `athlete-inputs.idb.ts` in
+ * persistence.
+ */
 export interface WellnessRepository extends Reader<WellnessCheckIn> {
 	/** Insert or replace the check-in for its UTC date. */
 	save(checkIn: WellnessCheckIn): Promise<Result<void>>;
 }
 
+/**
+ * The athlete's statement that every session from a date on is recorded here. Production:
+ * `athlete-inputs.idb.ts` in persistence.
+ */
 export interface RecordingCoverageRepository {
 	/** Null means the athlete has not declared complete recording coverage. */
 	get(): Promise<Result<RecordingCoverage | null>>;
@@ -328,6 +341,7 @@ export interface RecordingCoverageRepository {
 	clear(): Promise<Result<void>>;
 }
 
+/** Store how hard a saved session felt (session RPE). Production: `athlete-inputs.idb.ts`. */
 export interface SessionEffortWriter {
 	/** Set or clear session RPE on a saved recording; false means no such recording exists. */
 	rate(recordingId: ID, sessionRpe: number | null): Promise<Result<boolean>>;
@@ -350,6 +364,7 @@ export interface AnalysisJobRepository {
 	apply(changes: JobChanges): Promise<Result<void>>;
 }
 
+/** Where the analysis queue stores results. Production: `analysis-jobs.idb.ts` in persistence. */
 export interface RecordingAnalysisWriter {
 	/**
 	 * Store one recording's analysis and its finished job in one transaction, so a

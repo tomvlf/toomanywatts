@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { StartOutdoorTracking } from './application/use-cases/StartOutdoorTracking';
 import { ImportGpxRoute } from './application/use-cases/ImportGpxRoute';
-import { ImportStravaArchive } from './application/use-cases/ImportStravaArchive';
+import {
+	ImportStravaArchive,
+	OpenImportSession
+} from './application/use-cases/ImportStravaArchive';
 import { PlanRoute } from './application/use-cases/PlanRoute';
 import { ListTracks } from './application/use-cases/ListTracks';
 import { GetTrack } from './application/use-cases/GetTrack';
-import { ListRoutes, GetRoute } from './application/queries/routes';
+import { ListRoutes, GetRoute, GetRouteProfile } from './application/queries/routes';
 import type { OutdoorDeps } from './application/dto';
 
 export { register } from './infrastructure/module';
@@ -31,12 +34,20 @@ export function outdoor(deps: OutdoorDeps) {
 			bus: deps.bus,
 			newId: deps.newId
 		}),
+		openImportSession: OpenImportSession({
+			importer: deps.strava,
+			store: deps.store,
+			bus: deps.bus,
+			newId: deps.newId
+		}),
 		planRoute: PlanRoute({ tracks: deps.tracks, routes: deps.routes, bus: deps.bus }),
 		listTracks: ListTracks(deps.tracks),
 		getTrack: GetTrack(deps.tracks),
 		listRoutes: ListRoutes(deps.routes),
-		getRoute: GetRoute(deps.routes)
+		getRoute: GetRoute(deps.routes),
+		getRouteProfile: GetRouteProfile(deps.routes)
 	};
 }
 
+/** The outdoor operations composition exposes to the UI. */
 export type OutdoorApp = ReturnType<typeof outdoor>;

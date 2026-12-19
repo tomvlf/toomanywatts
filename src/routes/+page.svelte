@@ -5,7 +5,8 @@
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import HomeDashboard from '$lib/contexts/app-shell/ui/home/HomeDashboard.svelte';
-	import type { FormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
+	import { getSport } from '$lib/shared-kernel/sports';
 	import {
 		localDay,
 		weekStreak
@@ -21,7 +22,8 @@
 	 * the goal, from the same plan calendar as Coach and Calendar. Workouts live in Library.
 	 */
 	type Loaded = {
-		form: FormDto | null;
+		/** Every sport's load added up: fatigue from a ride carries into the next run. */
+		form: HomeForm | null;
 		week: PlanCalendarWeek | null;
 		next: (PlanCalendarSession & { date: string }) | null;
 		nextTitle: string | null;
@@ -29,6 +31,11 @@
 		today: string;
 		streak: number | null;
 		planId: string | null;
+	};
+	type HomeForm = { ctl: number | null; atl: number | null; tsb: number | null; source: string };
+	const sportLabel = (id: string) => {
+		const found = getSport(id);
+		return found.ok ? found.value.label : id;
 	};
 	let data = $state<Loaded | null>(null);
 	let error = $state('');
@@ -56,9 +63,8 @@
 							)
 						)
 						.find((session) => session.date >= today && session.status === 'planned') ?? null;
-				const sport = next?.sport ?? 'ride';
 				const [form, title] = await Promise.all([
-					app.form(sport),
+					app.combinedForm(),
 					next ? app.get(next.workoutId) : Promise.resolve(null)
 				]);
 				const counted = activities.ok
@@ -68,7 +74,13 @@
 					: null;
 				if (!active) return;
 				data = {
-					form: form.ok ? form.value : null,
+					form:
+						form.ok && form.value
+							? {
+									...form.value,
+									source: combinedSource(form.value.sports, form.value.methods, sportLabel)
+								}
+							: null,
 					week: plan.weeks[0] ?? null,
 					next,
 					nextTitle: title?.ok ? title.value.name : null,

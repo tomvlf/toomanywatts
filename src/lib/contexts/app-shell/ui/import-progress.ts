@@ -14,6 +14,7 @@ export type PhaseProgress = Readonly<{
 	startedAt: number;
 }>;
 
+/** What the import progress bar shows, already in words. */
 export type ProgressView = Readonly<{
 	/** Heading for the bar, e.g. "Step 1 of 2: Reading activity files". */
 	label: string;

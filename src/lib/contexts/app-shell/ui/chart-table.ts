@@ -12,6 +12,7 @@ export type ChartSort = Readonly<{ column: number; descending: boolean }>;
 /** Canvas chart data may hold typed arrays, so columns are read as array-likes. */
 export type ChartColumns = readonly ArrayLike<number | null | undefined>[];
 
+/** Turn chart columns into table rows, so every chart has a readable table beside it. */
 export function chartRows(data: ChartColumns): ChartRow[] {
 	const [xs = [], ...series] = data;
 	return Array.from(xs).flatMap((x, index) =>
@@ -49,4 +50,5 @@ export function formatX(x: number, time: boolean): string {
 	return `${Math.round(x)} s`;
 }
 
+/** One table cell: one decimal, or `--` when not measured. */
 export const formatCell = (value: number | null) => (value === null ? '--' : value.toFixed(1));

@@ -50,6 +50,11 @@ const tiles = 'https://tile.openstreetmap.org';
 const intervals = 'https://intervals.icu';
 const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; img-src 'self' ${tiles}; connect-src 'self' ${tiles} ${intervals}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 writeFileSync('build/.csp.conf', `add_header Content-Security-Policy "${csp}" always;\n`);
+writeFileSync(
+	'build/_headers',
+	`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: bluetooth=(self), serial=(self), geolocation=(self)\n\n/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n`
+);
+writeFileSync('build/.assetsignore', '.csp.conf\n');
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))
 	.reduce((sum, file) => sum + gzipSync(readFileSync(`build/${file}`)).length, 0);

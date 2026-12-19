@@ -8,7 +8,14 @@ Route: name, sport and segments of nullable altitude/time points, imported via t
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).
 Tracks and routes are stored polyline-encoded with measured sidecars; every earlier row
-generation decodes transparently and corrupt rows never block storage. Start one tracking
+generation decodes transparently and corrupt rows never block storage. TrackLinesReader
+serves map overviews (the analysis heatmap): every track's stored polylines and fix count,
+read four rows per page and never decoded, so the consumer decodes off the main thread; a
+legacy decoded row is encoded on read. TrackStartReader serves every track's start time from
+the `identity` index keys alone, never a row (named-climb pass dates); a track missing from
+the index has no entry and is read whole by the caller. TrackCensusReader tells empty states
+whether any saved track exists and whether one carries altitude, from the same four-row pages
+without decoding a point, stopping at the first saved track with altitude. Start one tracking
 accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
 teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing
@@ -33,7 +40,12 @@ before its queue resumes. Strava localizes the
 archive by athlete locale, so the manifest resolves structurally: known header aliases first,
 then language-independent value shapes and the wide GDPR generation's fixed column order;
 localized type labels map through an alias table, and the machine activity file's own sport
-wins over the manifest label. The import use case detects duplicates by (startedAt, sport),
+wins over the manifest label. An activity keeps its title from the manifest's name column,
+else a GPX name, else the source's (an Intervals.icu activity name); a duplicate stored
+without a title takes the title found (re-importing an archive names older imports), and a
+titled one is never renamed. The kind (road, mtb, gravel, ebike, indoor, trail) comes the
+same way from the manifest type, else the FIT sub-sport, else the source's type, and only fills a
+missing kind. The import use case detects duplicates by (startedAt, sport),
 read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
 from track points; a track without a start time or sport has no import identity. Imports
 stream with backpressure so memory stays flat on low-power phones: the archive is transferred
@@ -49,12 +61,21 @@ always, else at most every 200 ms), surfaced as ImportDecoding until the first b
 stored; then ImportStarted (manifest rows) and ImportProgress count the stored entries. If
 decoding stops mid-archive, stored batches stay, ImportFinished still follows (the analysis
 queue resumes on it) and the error says how many were stored; a re-import skips them.
+OpenImportSession groups several sources (the Intervals.icu history, file by file) into one
+run: one ImportStarted, cumulative ImportProgress, duplicates checked across its files, and
+one ImportFinished with every effort on close. ImportStravaArchive is a run of one source.
+
+GetRouteProfile resamples a stored route onto a 10 m grid for an indoor course ride: distance
+counts every point and the gap between segments, altitude is interpolated along the distance
+between measured points (held before the first and after the last), smoothed over a centred 50 m
+window, and grade is the centred slope in percent. A route with fewer than two measured altitudes
+is refused; flat ground is never assumed.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
-- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
-- Ports: LocationGateway TrackProcessor TrackRepository RouteRepository RouteImporter StravaImporter ImportedActivityStore
-- UI: track detail with totals (routes have no pages yet; their use cases stay for a later
-  navigation feature), and the
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
+- Ports: LocationGateway TrackProcessor TrackRepository TrackLinesReader TrackStartReader RouteRepository RouteImporter StravaImporter ImportedActivityStore
+- UI: track detail with totals; `GpxRouteImport` on the player start form stores a chosen GPX
+  file as a route for indoor course rides (routes have no pages of their own yet), and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit
   holds/resumes GPS without persisting a paused row and saves the track atomically with its
   recording through the persistence rules.

@@ -2,6 +2,7 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import type { PersistRequestLog } from '../../domain/ports';
 
+/** The localStorage key that holds the last persistent-storage request. */
 export const PERSIST_REQUEST_KEY = 'tmw.storage.persist';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 

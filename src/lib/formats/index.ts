@@ -43,6 +43,7 @@ export {
 } from './strava';
 export { FORMAT_LIMITS } from './limits';
 
+/** Every codec of this folder in one frozen object. */
 export const Formats = Object.freeze({
 	parseZwo,
 	parseSwf,

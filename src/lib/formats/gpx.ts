@@ -6,6 +6,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { FORMAT_LIMITS } from './limits';
 import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 
+/** One GPS point: degrees, metres and Unix milliseconds; altitude and time null when absent. */
 export interface RoutePoint {
 	lat: number;
 	lng: number;
@@ -72,6 +73,14 @@ function time(value: string | null): number | null {
 	return xmlTime(value);
 }
 
+/**
+ * Read a GPX file with exactly one track or route into a RouteDraft: points per segment,
+ * the name, and the sport when the file's `<type>` names cycling or running. The outdoor
+ * context's GPX codec worker and the Strava import both call this. Every point is checked
+ * before conversion, and a file the converter would shorten is refused, so an import never
+ * silently drops points. DOCTYPE and ENTITY declarations are refused outright (no XML
+ * entity tricks).
+ */
 export function parseGpx(xml: string): Result<RouteDraft> {
 	if (
 		xml.length > FORMAT_LIMITS.inputBytes ||

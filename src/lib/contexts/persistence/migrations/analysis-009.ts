@@ -3,6 +3,8 @@ import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { Schema } from '../infrastructure/db';
 
 export const version = 21;
+/** Clears only derived climbs, segments and terrain jobs; the queue rebuilds them. */
+export const derivedOnly = true;
 
 /**
  * Regroup climbs. Until December 2026 a climb was linked to the recurring segment its

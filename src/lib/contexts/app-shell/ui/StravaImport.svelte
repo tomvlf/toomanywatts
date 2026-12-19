@@ -164,7 +164,7 @@
 			</ul>
 		{/if}
 		{#if summary.imported}
-			<a href={resolve('/progress')}>View imported activities</a>
+			<a href={resolve('/activities')}>View imported activities</a>
 		{:else}
 			<p>No new activities were stored.</p>
 		{/if}

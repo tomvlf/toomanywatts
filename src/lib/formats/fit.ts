@@ -2,6 +2,8 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
+import { FIT_SPORT_CODES } from './fit-sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { collectBytes, FORMAT_LIMITS } from './limits';
 
@@ -17,23 +19,63 @@ export interface ActivitySample {
 	alt: number | null;
 }
 
+/** One lap as the device marked it; null when the file has no valid time for it. */
 export interface ActivityLap {
 	startedAt: number | null;
 	endedAt: number | null;
 }
 
+/**
+ * One recorded activity in a device-neutral shape instead of raw FIT messages. The Strava
+ * import hands it to the outdoor context, which stores it; encodeFit writes it back out.
+ * Sport is null unless the file says cycling or running.
+ */
 export interface ParsedActivity {
 	sport: SportId | null;
+	/** The session's sub-sport as a display kind; null when generic or unrecognized. */
+	kind?: ActivityKind | null;
 	startedAt: number | null;
 	samples: ActivitySample[];
 	laps: ActivityLap[];
 }
+
+/** FIT sub-sports that name a kind of ride or run; every other one stays null. */
+const SUB_SPORT_KINDS: Readonly<Record<string, ActivityKind>> = {
+	road: 'road',
+	street: 'road',
+	mountain: 'mtb',
+	downhill: 'mtb',
+	mountain_enduro: 'mtb',
+	mountain_downhill: 'mtb',
+	enduro: 'mtb',
+	gravel_cycling: 'gravel',
+	cyclocross: 'gravel',
+	mixed_surface: 'gravel',
+	e_bike_fitness: 'ebike',
+	e_bike_mountain: 'ebike',
+	e_bike_enduro: 'ebike',
+	indoor_cycling: 'indoor',
+	spin: 'indoor',
+	virtual_activity: 'indoor',
+	treadmill: 'indoor',
+	indoor_running: 'indoor',
+	trail: 'trail'
+};
+
+/** The display kind a FIT session's sub-sport names; null for generic or unknown ones. */
+export const subSportKind = (subSport: unknown): ActivityKind | null =>
+	typeof subSport === 'string' ? (SUB_SPORT_KINDS[subSport] ?? null) : null;
 
 const finite = (value: number | undefined): number | null =>
 	value !== undefined && Number.isFinite(value) ? value : null;
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
+/**
+ * Turn the decoder's output into a ParsedActivity, or refuse the whole file. A file with
+ * several sessions, no records, an impossible reading or time running backwards is an error,
+ * not a partial import, so no ride is stored with silently wrong data.
+ */
 function normalize(data: ParsedFit): Result<ParsedActivity> {
 	if ((data.sessions?.length ?? 0) > 1)
 		return err('Multi-session FIT activities must be imported separately.');
@@ -68,6 +110,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	}
 	return ok({
 		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,
+		kind: subSportKind(session?.sub_sport),
 		startedAt: timestamp(session?.start_time),
 		samples,
 		laps: (data.laps ?? []).map((lap) => ({
@@ -77,6 +120,13 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	});
 }
 
+/**
+ * Read a FIT activity file (Garmin, Wahoo, Zwift and most head units) into a ParsedActivity.
+ * Bytes parse synchronously; a stream is first collected within the 256 MiB input limit.
+ * Strict decoding: a damaged file is an error, never a guessed ride. Absent readings stay
+ * null. The Strava import (`decodeStravaFile` in strava.ts) calls this for `.fit` and
+ * `.fit.gz` entries inside the outdoor context's codec worker, so the main thread never decodes.
+ */
 export function parseFit(bytes: Uint8Array): Result<ParsedActivity>;
 export function parseFit(input: ReadableStream<Uint8Array>): Promise<Result<ParsedActivity>>;
 export function parseFit(
@@ -141,13 +191,13 @@ function measurement(
 export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 	try {
 		if (
-			!['ride', 'run'].includes(activity.sport ?? '') ||
+			!Object.hasOwn(FIT_SPORT_CODES, activity.sport ?? '') ||
 			activity.startedAt === null ||
 			!activity.samples.length ||
 			activity.samples.length > FORMAT_LIMITS.points ||
 			activity.laps.length > FORMAT_LIMITS.points
 		)
-			return err('FIT export needs a ride/run, a start time and 1 to 200000 samples.');
+			return err('FIT export needs a known sport, a start time and 1 to 200000 samples.');
 		const encoder = new FitEncoder();
 		encoder.writeMessage(0, [
 			field(0, FitBaseType.Enum, 4, 1),
@@ -182,7 +232,7 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 		encoder.writeMessage(18, [
 			timeField(2, activity.startedAt),
 			timeField(253, previous),
-			field(5, FitBaseType.Enum, activity.sport === 'ride' ? 2 : 1, 1)
+			field(5, FitBaseType.Enum, FIT_SPORT_CODES[activity.sport!], 1)
 		]);
 		encoder.writeMessage(34, [timeField(253, previous), field(1, FitBaseType.Uint16, 1, 2)]);
 		const bytes = encoder.close();

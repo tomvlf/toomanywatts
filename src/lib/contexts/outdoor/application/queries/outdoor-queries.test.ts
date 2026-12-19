@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { memoryRouteRepository } from '../../domain/ports';
 import type { Route } from '../../domain/model';
-import { ListRoutes, GetRoute } from './routes';
+import { ListRoutes, GetRoute, GetRouteProfile } from './routes';
 import { readTrackTotals } from './track-totals';
 import {
 	displayPath,
@@ -23,6 +23,18 @@ it('lists and looks up stored routes', async () => {
 	expect(await ListRoutes(routes)()).toEqual([route]);
 	expect(await GetRoute(routes)('route')).toEqual(route);
 	expect(await GetRoute(routes)('absent')).toBeUndefined();
+});
+
+it('reports a missing route and a route without elevation instead of a flat profile', async () => {
+	const routes = memoryRouteRepository([route]);
+	expect(await GetRouteProfile(routes)('absent')).toEqual({
+		ok: false,
+		error: 'This route is no longer stored.'
+	});
+	expect(await GetRouteProfile(routes)('route')).toEqual({
+		ok: false,
+		error: 'This route has no elevation to ride.'
+	});
 });
 
 it('sums measured totals per segment without bridging gaps', () => {

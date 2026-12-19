@@ -37,6 +37,11 @@ export const ConnectDevice =
 			board.set(protocol, { sample });
 			bus.emit('SensorSample', { id: device.id, protocol, sample });
 		});
+		// A controller's presses go out as events; what they do is riding's decision.
+		const stopButtons =
+			gateway.onButton?.(({ button, value }) =>
+				bus.emit('ControllerButton', { id: device.id, protocol, button, value })
+			) ?? (() => {});
 		const keeper = reconnector({
 			gateway,
 			deviceId,
@@ -71,6 +76,7 @@ export const ConnectDevice =
 		board.track(protocol, () => {
 			stopNotices();
 			stopSamples();
+			stopButtons();
 			stopDrops();
 			keeper.close();
 		});

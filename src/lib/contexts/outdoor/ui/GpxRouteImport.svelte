@@ -1,0 +1,76 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { Result } from '$lib/shared-kernel/types';
+
+	type ImportedRoute = Readonly<{ id: string; name: string | null }>;
+
+	let {
+		importRoute,
+		onimported
+	}: {
+		/** Bound import use case; the page owns composition and the outdoor app. */
+		importRoute: (xml: string) => Promise<Result<ImportedRoute>>;
+		/** Called after the route is stored, so the page can offer it at once. */
+		onimported?: (route: ImportedRoute) => void;
+	} = $props();
+
+	/** The codec's input limit, checked before the file is read into memory. */
+	const MAX_BYTES = 268_435_456;
+
+	/** End a codec message with a full stop so the next step reads as its own sentence. */
+	const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+	let busy = $state(false);
+	let error = $state('');
+	let stored = $state<ImportedRoute | null>(null);
+
+	/** Read one chosen GPX file and store it as a route; nothing leaves the device. */
+	async function pick(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		input.value = '';
+		error = '';
+		stored = null;
+		if (file.size > MAX_BYTES) {
+			error = 'That file is larger than 256 MiB. Choose a smaller GPX file.';
+			return;
+		}
+		busy = true;
+		try {
+			const result = await importRoute(await file.text());
+			if (result.ok) {
+				stored = result.value;
+				onimported?.(result.value);
+			} else
+				error = `Could not import the route: ${sentence(result.error)} Choose another GPX file.`;
+		} catch (cause) {
+			error = `Cannot read that file: ${String(cause)}`;
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<div class="gpx-import">
+	<label>
+		Import a GPX route
+		<input type="file" accept=".gpx,application/gpx+xml" disabled={busy} onchange={pick} />
+	</label>
+	{#if busy}<p role="status">Reading the route…</p>{/if}
+	{#if stored}<p role="status">
+			Route {stored.name ? `“${stored.name}”` : '(unnamed)'} stored on this device only.
+		</p>{/if}
+	{#if error}<p role="alert">{error}</p>{/if}
+</div>
+
+<style>
+	.gpx-import {
+		display: grid;
+		gap: 0.25rem;
+	}
+	input[type='file'] {
+		min-height: 3rem;
+		font-size: 1rem;
+	}
+</style>

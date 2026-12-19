@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import type { CatalogEntry, Workout } from './model';
+/** Read access to the athlete's workouts. */
 export type WorkoutReader = Reader<Workout>;
+/** The athlete's workouts. Production: the store Persistence lends (`workouts.items`). */
 export interface WorkoutRepository extends WorkoutReader {
 	/** Seed and create by immutable ID. Callers that need proof of insertion must read back. */
 	appendMissing(rows: readonly Workout[]): Promise<void>;

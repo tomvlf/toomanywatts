@@ -26,7 +26,9 @@
 		goalCountdown
 	} from '$lib/contexts/coaching/application/queries/coach-summary';
 	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
-	import type { FormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
+	import { getSport } from '$lib/shared-kernel/sports';
 
 	/**
 	 * The plan's week or month: planned sessions with their status and workout, done activities
@@ -49,7 +51,9 @@
 	let weekStart = $state(validWeek ? mondayOf(askedWeek) : thisWeek());
 	/** The shown period as one key, so a late read for another period is dropped. */
 	const period = $derived(view === 'week' ? `week:${weekStart}` : `month:${month}`);
-	let form = $state<FormDto | null>(null);
+	let form = $state<CombinedFormDto | null>(null);
+	let formLoading = $state(true);
+	let formError = $state('');
 	let calendar = $state<Result<PlanCalendarDto> | null>(null);
 	let launchError = $state('');
 	// A plain cache, not state: it is filled while the weeks render, and its promises are
@@ -98,27 +102,32 @@
 
 	async function load(key: string) {
 		calendar = null;
+		form = null;
+		formError = '';
+		formLoading = true;
 		const [from, to] = range(key);
 		try {
 			const app = await application();
 			const result = await app.planCalendar(from, to);
 			if (key !== period) return;
 			calendar = result;
-			// Form follows the period's main planned sport, ride without sessions; a failed read
-			// shows `--` and never blocks the calendar.
-			const counts: Record<string, number> = {};
-			if (result.ok)
-				for (const week of result.value.weeks)
-					for (const day of week.days)
-						for (const session of day.sessions)
-							counts[session.sport] = (counts[session.sport] ?? 0) + 1;
-			const sport = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'ride';
-			const read = await app.form(sport).catch(() => null);
-			if (key === period) form = read?.ok ? read.value : null;
+			const read = await app.combinedForm();
+			if (key !== period) return;
+			if (read.ok) form = read.value;
+			else formError = read.error;
 		} catch (error) {
-			if (key === period) calendar = { ok: false, error: String(error) };
+			if (key === period) {
+				if (calendar === null) calendar = { ok: false, error: String(error) };
+				else formError = String(error);
+			}
+		} finally {
+			if (key === period) formLoading = false;
 		}
 	}
+	const sportLabel = (id: string) => {
+		const sport = getSport(id);
+		return sport.ok ? sport.value.label : id;
+	};
 	$effect(() => {
 		void load(period);
 	});
@@ -228,8 +237,14 @@
 	{@const plan = calendar.value}
 	<section class="banner" aria-label="Where you stand">
 		<p class="sentence">
-			{#if form?.tsb != null}
+			{#if formLoading}
+				Reading form.
+			{:else if formError}
+				Form unavailable.
+			{:else if form?.tsb != null}
 				Form {Math.round(form.tsb)}: {formWord(form.tsb)}.
+			{:else if form}
+				Form unknown: the latest load is incomplete.
 			{:else}
 				Form unknown: no load history yet.
 			{/if}
@@ -238,7 +253,14 @@
 					.priority}).
 			{/if}
 		</p>
-		<FormTiles {form} />
+		{#if formError}
+			<p role="status">Couldn't read form: {formError}. Reopen the calendar to try again.</p>
+		{:else if !formLoading}
+			<FormTiles
+				{form}
+				source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
+			/>
+		{/if}
 	</section>
 {/if}
 

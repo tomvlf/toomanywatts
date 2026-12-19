@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
 /** A location at time `at` (ms); altitude, accuracy and speed can be unavailable independently. */
@@ -76,6 +77,10 @@ export type ImportedSample = Readonly<{
 export type ImportedActivity = Readonly<{
 	/** Archive file name, for honest progress and failure reporting. */
 	filename: string;
+	/** The athlete's title from the manifest, a GPX name or the source; absent if none. */
+	name?: string;
+	/** Mountain bike, gravel, indoor and the like, from the manifest, file or source. */
+	kind?: ActivityKind;
 	sport: SportId;
 	startedAt: number;
 	/** Last timestamp of the activity; the caller derives the duration without a scan. */

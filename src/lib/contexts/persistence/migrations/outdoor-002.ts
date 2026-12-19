@@ -3,6 +3,8 @@ import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { Schema } from '../infrastructure/db';
 
 export const version = 19;
+/** Only an index on stored tracks; no existing row changes. */
+export const additive = true;
 
 /**
  * Index each saved track by its import identity, so duplicate checks read index keys

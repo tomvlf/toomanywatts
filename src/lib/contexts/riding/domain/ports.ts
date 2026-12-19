@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ID, Result } from '$lib/shared-kernel/types';
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { CourseProfile, CourseSource } from './course-ride';
 import type { RideSession } from './model';
 
 export type { ClockPort } from '$lib/shared-kernel/types';
 
+/**
+ * Where saved ride sessions go, write-once. Production: the IndexedDB repository in
+ * persistence (`riding.sessions`).
+ */
 export interface RideSessionRepository {
 	/** Save once; an identical retry succeeds, but conflicting data for an ID fails. */
 	save(session: RideSession): Promise<Result<void>>;
@@ -24,6 +29,16 @@ export interface RideSessionReader {
 export interface CockpitChoiceStore {
 	read(): Result<boolean | null>;
 	write(on: boolean): Result<void>;
+}
+
+/**
+ * The rider's bike weight in kg for virtual shifting and the simulator, kept on this device
+ * next to the cockpit choices: outside backups, cleared by the local erase. Never set reads
+ * as null.
+ */
+export interface BikeWeightStore {
+	read(): Result<number | null>;
+	write(kg: number): Result<void>;
 }
 
 /** A held screen wake lock; release is idempotent. */
@@ -82,4 +97,21 @@ export interface RideCheckpointStore<Sample = unknown, Point = unknown> {
 export interface LiveRides {
 	claim(sessionId: ID): () => void;
 	live(): Promise<Result<ReadonlySet<ID>>>;
+}
+
+/** Loads a course profile from where it is stored: a GPX route or one of the athlete's climbs. */
+export interface CourseProfiles {
+	load(source: CourseSource): Promise<Result<CourseProfile>>;
+}
+
+/** In-memory CourseProfiles for use-case tests: unknown sources are refused, never invented. */
+export function memoryCourseProfiles(profiles: readonly CourseProfile[]): CourseProfiles {
+	return {
+		async load(source) {
+			const found = profiles.find(
+				(profile) => profile.source.kind === source.kind && profile.source.id === source.id
+			);
+			return found ? ok(found) : err('This course is no longer stored.');
+		}
+	};
 }

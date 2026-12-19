@@ -7,6 +7,14 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
  * next reconciliation analyzes all history again with the improved code.
  */
 export const ANALYSIS_VERSION = 1;
+/**
+ * Version of the stored performance analysis alone, at least ANALYSIS_VERSION. Raising it
+ * reruns every recording but leaves terrain alone. 2: stored measured summary.
+ */
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 2);
+/** The version a finished job of this kind must carry to count as current. */
+export const jobVersion = (kind: 'performance' | 'terrain') =>
+	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;
 /** A job that failed this many times stops retrying until the athlete asks again. */
 export const MAX_ATTEMPTS = 3;
 /** Named-analysis release; bump when matching logic or shipped catalog data changes. */
@@ -29,7 +37,7 @@ export type AnalysisJob = Readonly<{
 	/** Recording ID for performance, track ID for terrain. */
 	targetId: ID;
 	state: 'pending' | 'done' | 'failed';
-	/** The ANALYSIS_VERSION that produced a done job; 0 before any run. */
+	/** The version that produced a done job (PERFORMANCE_VERSION for performance); 0 before any run. */
 	version: number;
 	attempts: number;
 	lastError: string | null;
@@ -54,6 +62,7 @@ export type AnalysisSources = Readonly<{
 /** Rows to write and job IDs to delete, applied in one transaction. */
 export type JobChanges = Readonly<{ upsert: readonly AnalysisJob[]; remove: readonly ID[] }>;
 
+/** The stored job ID for one kind of analysis on one target: `<kind>:<targetId>`. */
 export const jobId = (kind: AnalysisKind, targetId: ID) => `${kind}:${targetId}`;
 
 /** A job that waits for its first run, or for a rerun after a change. */
@@ -85,7 +94,7 @@ export function finishedPerformanceJob(
 		kind: 'performance',
 		targetId,
 		state: 'done',
-		version: ANALYSIS_VERSION,
+		version: PERFORMANCE_VERSION,
 		attempts: 0,
 		lastError: null,
 		updatedAt: now,
@@ -97,7 +106,7 @@ export function finishedPerformanceJob(
 
 /**
  * Bring the jobs in line with what is stored: every recording and track gets a job,
- * finished jobs from an older ANALYSIS_VERSION run again, and jobs whose recording
+ * finished jobs from an older ANALYSIS_VERSION (PERFORMANCE_VERSION) run again, and jobs whose recording
  * or track is gone are dropped. Failed jobs stay failed until retried explicitly.
  */
 export function reconcileJobs(
@@ -118,7 +127,7 @@ export function reconcileJobs(
 				job.state === 'done' &&
 				(kind === 'named'
 					? job.catalogVersion !== NAMED_CLIMB_CATALOG_VERSION
-					: job.version < ANALYSIS_VERSION)
+					: job.version < jobVersion(kind))
 			)
 				upsert.push({ ...job, state: 'pending', attempts: 0, lastError: null, updatedAt: now });
 		}
@@ -216,6 +225,7 @@ export type AnalysisStatus = Readonly<{
 	failed: readonly Pick<AnalysisJob, 'kind' | 'targetId' | 'lastError'>[];
 }>;
 
+/** Count pending jobs and list failed ones, for the analysis status the app shows. */
 export function summarizeJobs(jobs: readonly AnalysisJob[]): AnalysisStatus {
 	return {
 		pending: jobs.filter((job) => job.state === 'pending').length,

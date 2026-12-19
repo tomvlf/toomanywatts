@@ -3,9 +3,11 @@ import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
 	Connection,
+	ControllerPress,
 	DeviceCapabilities,
 	DeviceInfo,
 	DeviceKind,
+	HapticPattern,
 	Protocol,
 	SavedDevice,
 	SensorSample
@@ -25,6 +27,7 @@ export interface DeviceClock extends ClockPort {
 	/** Schedule one callback after a delay in milliseconds and return its cancellation handle. */
 	after(ms: number, run: () => void): () => void;
 }
+/** Narrow the browser picker to one kind of device or a name prefix; the user still chooses. */
 export type ScanFilter = Readonly<{ kind?: DeviceKind; namePrefix?: string }>;
 /** One live connection per gateway instance; every protocol implements this same port. */
 export interface DeviceGateway {
@@ -41,6 +44,10 @@ export interface DeviceGateway {
 	onDisconnect(listener: (reason: string) => void): () => void;
 	/** Reports trouble that leaves the link up, such as a refused Start; null clears it. Absent when a gateway has none. */
 	onNotice?(listener: (message: string | null) => void): () => void;
+	/** Button presses from a controller, across reconnects; absent on gateways without buttons. */
+	onButton?(listener: (press: ControllerPress) => void): () => void;
+	/** Ask a controller to vibrate; absent on gateways without haptics, an error when refused. */
+	haptic?(pattern: HapticPattern): Promise<Result<void>>;
 	/** Request constant cycling power in watts; unsupported or rejected commands return errors. */
 	setErgTarget(watts: number): Promise<Result<void>>;
 	/** Request a percentage of resistance, independent of the trainer's native scale. */
@@ -80,6 +87,10 @@ export const memoryDetector = (
 };
 /** Find the session's shared gateway, or undefined for an unregistered protocol. */
 export type GatewayLookup = (protocol: Protocol) => DeviceGateway | undefined;
+/**
+ * The devices remembered on this device (`devices.saved`), so a ride can reopen them without
+ * the picker. Production: the IndexedDB repository over the store Persistence lends.
+ */
 export interface DeviceRegistry {
 	/** Load local history independently of the browser's permission list. */
 	list(): Promise<SavedDevice[]>;

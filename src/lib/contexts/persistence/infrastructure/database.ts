@@ -46,6 +46,16 @@ export function recordStore<T extends { id: string }>(
 		remove: (id) => withStorageWrite(() => withTrainingDB((db) => db.delete(key, id))),
 		/** Return persisted device rows without querying hardware or requesting permissions. */
 		list: () => withTrainingDB((db) => db.getAll(key) as Promise<T[]>),
+		/** One page in primary-key order, each in its own read transaction. */
+		listAfter: (after, limit) =>
+			withTrainingDB(
+				(db) =>
+					db.getAll(
+						key,
+						after === null ? undefined : IDBKeyRange.lowerBound(after, true),
+						limit
+					) as Promise<T[]>
+			),
 		/** Look up one saved device, returning undefined when it is no longer remembered. */
 		get: (id) => withTrainingDB((db) => db.get(key, id) as Promise<T | undefined>)
 	};

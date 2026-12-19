@@ -17,9 +17,12 @@ export const COLOR_SCHEME_CHOICES = [
 	'graphite',
 	'plum'
 ] as const;
+/** A colour scheme the athlete can pick, or `system`. */
 export type ColorSchemeChoice = (typeof COLOR_SCHEME_CHOICES)[number];
+/** A colour scheme the app actually draws with. */
 export type ColorScheme = Exclude<ColorSchemeChoice, 'system'>;
 
+/** Follow the device preference until the athlete picks a scheme. */
 export const DEFAULT_COLOR_SCHEME: ColorSchemeChoice = 'system';
 /** What "system" draws with for a light and for a dark device preference. */
 export const SYSTEM_COLOR_SCHEMES = { light: 'sage', dark: 'slate' } as const satisfies Record<
@@ -28,9 +31,11 @@ export const SYSTEM_COLOR_SCHEMES = { light: 'sage', dark: 'slate' } as const sa
 >;
 const LIGHT_SCHEMES: readonly ColorScheme[] = ['brand', 'sage', 'paper'];
 
+/** Whether a stored value is a known scheme choice. */
 export const isColorSchemeChoice = (value: unknown): value is ColorSchemeChoice =>
 	typeof value === 'string' && (COLOR_SCHEME_CHOICES as readonly string[]).includes(value);
 
+/** Whether a scheme has a dark background. */
 export const isDarkScheme = (scheme: ColorScheme) => !LIGHT_SCHEMES.includes(scheme);
 
 /** The palette to draw with, given the device preference for "system". */

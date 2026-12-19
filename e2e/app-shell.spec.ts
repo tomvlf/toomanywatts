@@ -25,7 +25,12 @@ async function importTrack(page: Page) {
 	});
 	await expect(page.getByText('1 imported')).toBeVisible();
 	await page.getByRole('link', { name: 'View imported activities' }).click();
-	await page.getByRole('link', { name: /2026/ }).click();
+	await expect(page).toHaveURL(/\/activities/);
+	await page
+		.getByRole('region', { name: 'Activities', exact: true })
+		.getByRole('link')
+		.first()
+		.click();
 	await page.getByRole('link', { name: 'View GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
@@ -185,7 +190,6 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Coach',
 		'Calendar',
 		'Activities',
-		'Progress',
 		'Athlete',
 		'Climbs',
 		'Heatmap',
@@ -212,7 +216,6 @@ test('phones get five tabs and a More sheet that closes on Escape', async ({ pag
 	const sheet = page.getByRole('dialog', { name: 'More' });
 	await expect(sheet.getByRole('link')).toHaveText([
 		'Calendar',
-		'Progress',
 		'Athlete',
 		'Climbs',
 		'Heatmap',
@@ -274,4 +277,54 @@ test('each scheme draws one background motif, and the ride screen draws none', a
 	await expect(page.locator('.backdrop svg.streaks')).toBeVisible();
 	await page.goto('/player');
 	await expect(page.locator('.backdrop')).toHaveCount(0);
+});
+
+test('Home shows form from every sport’s load added up', async ({ page }) => {
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/');
+	const card = page.getByRole('region', { name: 'Form' });
+	await expect(card).toContainText('No load history yet.');
+	// The empty state names no sport: the next activity can be a ride, a run or any other.
+	await expect(card.getByRole('link', { name: 'Record an activity' })).toHaveAttribute(
+		'href',
+		'/player'
+	);
+	// A ride on 10 December and a run the next day: one series across both sports.
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		recordings.put({
+			id: 'ride-10',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			recordedAt: Date.UTC(2026, 11, 10, 10),
+			durationMinutes: 150,
+			tss: 100
+		});
+		recordings.put({
+			id: 'run-11',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: Date.UTC(2026, 11, 11, 7),
+			durationMinutes: 45,
+			tss: 50
+		});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await expect(card).toContainText('-16TSB');
+	await expect(card).toContainText(
+		'Fitness 4 · fatigue 19, estimated from Ride and Run load (powerTSS and rTSS).'
+	);
 });

@@ -36,6 +36,7 @@ export interface LibraryCredit {
 	readonly url: string;
 }
 
+/** Everything the About page credits: the app, its data sources, ported code and libraries. */
 export interface Credits {
 	readonly app: Readonly<{ name: string; license: string; url: string }>;
 	readonly data: readonly DataCredit[];
@@ -43,4 +44,5 @@ export interface Credits {
 	readonly libraries: readonly LibraryCredit[];
 }
 
+/** The credits, as `credits.json` lists them. */
 export const CREDITS: Credits = credits;

@@ -16,7 +16,11 @@ the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrate
 speed intensity with Minetti running cost relative to level (grade -45% to +45%); hrTSS
 uses squared HR relative to explicitly supplied threshold HR. Require 80% usable windows
 or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
-PMC is per sport and method, starting a new 42/7-day estimate after unknown days.
+PMC is per sport and method, starting a new 42/7-day estimate after unknown days. An
+all-sports PMC (readCombinedProgress) adds every load-scoring sport and method per day under
+the same rules and names the sports and methods it added; it is a rougher estimate. Athlete
+offers it beside the per-sport series; the Coach summary and Home read its newest point
+(readCombinedForm), because fatigue carries across sports.
 
 - Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
   smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
@@ -41,6 +45,12 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   a fresh analysis builds. Until those jobs finish the ledger is partial. A backup or snapshot taken
   before v20 restores its loose ledger with done jobs: neither carries a schema marker
   the restore could use to rebuild.
+- Activity summary: performance analysis also stores `Recording.summary` (distance,
+  moving time, ascent, average speed, HR and power, work) beside the performance, so the
+  activity list never reads samples. Readings are time-weighted, never bridged across a
+  gap over 5 s; distance, moving time and ascent come from the linked GPS track when it
+  covered any, else from speed and grade. Unmeasured values stay null. PERFORMANCE_VERSION
+  (2) reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
@@ -114,6 +124,10 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
+- `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
+  ride, from its foot to its top, resampled on the shared 10 m grid (`shared-kernel/elevation-profile`).
+  Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
+  measured altitudes are missing; catalog climbs carry no altitude and are never offered.
 - The `/climbs` overview uses only application projections for list and map data. Its
   search/category/distance controls live in one modal customize drawer; the map uses
   lazy Leaflet markers capped at 200, while the adjacent table sorts the full filtered
@@ -129,7 +143,9 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
   Query projections borrow catalog names onto detected climbs only for at least 50% overlap
   and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
-  data is an unavailable-offline state, never an empty successful catalog.
+  data is an unavailable-offline state, never an empty successful catalog. A pass is dated
+  from Outdoor's TrackStartReader in one read, never by decoding its track; an unknown date
+  is null, shown as `--` and listed after every dated pass.
 - Catalog release 2 corrects the Muur geometry/length mismatch: the upper Muur and
   Kapelmuur (355 m) and the full Brugstraat approach (1,253 m) are separate, explicitly
   labelled variants with OSM-derived road lengths. A full pass can match both variants;
@@ -303,14 +319,18 @@ PMC is per sport and method, starting a new 42/7-day estimate after unknown days
   Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
   13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
   tile reads only its own bucket and one ring around it. Each GPS segment is its own
-  polyline and a non-finite fix ends one, so gaps are never drawn. The terrain worker
-  builds it from streamed batches and transfers its buffers back; the fix cap is the
+  polyline and a non-finite fix ends one, so gaps are never drawn. The heatmap worker
+  (`heatmap-lines.codec.worker.ts`) receives the stored polylines in batches of about
+  10,000 fixes, decodes them there (a track with a corrupt line is skipped whole), builds
+  the index and transfers its buffers back; the fix cap is the
   same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
   is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
-- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks
-  once and rebuilds each GPS sport's line index whose input changed. It runs after an
+- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
+  stored lines once through Outdoor's TrackLinesReader, in small pages and without
+  decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
+  counts and rebuilds each GPS sport's line index whose input changed. It runs after an
   import finishes and after a saved track, once at startup when the cache is empty,
   never during a ride or an import (held until they end), one run at a time, and
   announces HeatmapRefreshed so an open page rereads. The page reads through

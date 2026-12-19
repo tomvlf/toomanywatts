@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { elapsed, stepKey, stepSize, stepTarget } from './cockpit';
+import { elapsed, shiftKey, stepKey, stepSize, stepTarget } from './cockpit';
 
 describe('elapsed', () => {
 	it('formats minutes and seconds below an hour', () => {
@@ -39,7 +39,8 @@ describe('stepTarget', () => {
 		expect(stepTarget('speed', 10, 1)).toBe(10.5);
 	});
 	it('refuses to invent a starting target', () => {
-		expect(stepTarget('erg', undefined, 1)).toBeNull();
+		// An emptied number field binds null.
+		expect(stepTarget('erg', null, 1)).toBeNull();
 		expect(stepTarget('erg', NaN, 1)).toBeNull();
 	});
 	it('exposes the step size for the visible label', () => {
@@ -72,6 +73,23 @@ describe('stepKey', () => {
 		expect(key('+', { target: { tagName: 'SELECT' } })).toBeNull();
 		expect(key('+', { target: { tagName: 'TEXTAREA' } })).toBeNull();
 		expect(key('+', { target: { tagName: 'BUTTON' } })).toBe(1);
+	});
+});
+
+describe('shiftKey', () => {
+	const key = (key: string, extra: Partial<Parameters<typeof shiftKey>[0]> = {}) =>
+		shiftKey({ key, altKey: false, ctrlKey: false, metaKey: false, target: null, ...extra });
+
+	it('shifts up on ArrowUp and down on ArrowDown, leaving − and + to difficulty', () => {
+		expect(key('ArrowUp')).toBe(1);
+		expect(key('ArrowDown')).toBe(-1);
+		expect(key('+')).toBeNull();
+		expect(key('-')).toBeNull();
+	});
+	it('never shifts with a modifier or while the rider is in a field', () => {
+		expect(key('ArrowUp', { altKey: true })).toBeNull();
+		expect(key('ArrowDown', { target: { tagName: 'SELECT' } })).toBeNull();
+		expect(key('ArrowUp', { target: { tagName: 'INPUT' } })).toBeNull();
 	});
 });
 
@@ -122,5 +140,19 @@ describe('gap and zone', () => {
 			zoneOfPercent(151),
 			zoneOfPercent(null)
 		]).toEqual([2, 5, 7, null]);
+	});
+	it('places live power on seven equal zone segments, capped at 200% FTP', async () => {
+		const { powerZone, zoneBarPosition } = await import('./cockpit');
+		expect(powerZone(200, 250)).toBe(3);
+		expect(powerZone(200, null)).toBeNull();
+		expect(zoneBarPosition(0, 200)).toBe(0);
+		// 55% FTP is the floor of Z2, the start of the second segment.
+		expect(zoneBarPosition(110, 200)).toBeCloseTo(1 / 7);
+		// Halfway through Z3 (76-91%): 83.5% FTP.
+		expect(zoneBarPosition(167, 200)).toBeCloseTo(2.5 / 7);
+		expect(zoneBarPosition(600, 200)).toBe(1);
+		expect(zoneBarPosition(null, 200)).toBeNull();
+		expect(zoneBarPosition(200, null)).toBeNull();
+		expect(zoneBarPosition(-5, 200)).toBeNull();
 	});
 });

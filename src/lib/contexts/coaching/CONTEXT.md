@@ -130,6 +130,23 @@ No workout steps or foreign aggregates are stored in a plan.
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
 
+### Implemented use case: PreviewPlan
+
+- Read-only twin of GeneratePlan for the create form: the same catalog snapshot, clock
+  reading and planner (in the planning worker in the browser), with the page's saved
+  history applied through `withPlanningEvidence`. Nothing is stored and no event is
+  published; planner and catalog errors are returned unchanged.
+- Projects the plan onto `PlanPreviewDto`: per week its phase, target and scheduled
+  minutes, hard minutes and sessions, and available days left empty; plus the weekly
+  ceiling (`weeklyCeiling`, shared with the planner), tier, confidence, ramp, taper days
+  and the plan-level rules worth stating (volume-feasibility, missing-evidence,
+  short-lead-time, estimated-threshold) in the planner's own words.
+- The form recomputes it 300 ms after the options settle and drops a slower, older
+  answer. `SeasonPreview` draws the weeks as phase-colored bars: dashed outline for the
+  target, filled whole-workout minutes, hatched hard minutes, the ceiling and tier as
+  references (named off the chart when far above the bars), a phase ribbon, a range-input
+  week picker with a readout, and a sortable table of the same values.
+
 ### Implemented use case: GetTodaysSession
 
 - Uses the injected clock's UTC calendar date to select only a session already
@@ -228,7 +245,9 @@ No workout steps or foreign aggregates are stored in a plan.
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).
 - `coach-summary.ts` holds the coach page's one-sentence status, the TSB band words (above
   +5 fresh, -10 to +5 neutral, -30 to -10 building fitness, below heavy fatigue: estimates,
-  not readiness) and the goal countdown.
+  not readiness) and the goal countdown. The page feeds it Analysis's all-sports form
+  (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
+  shown only; no planning or adaptation rule reads CTL, ATL or TSB.
 - Without a plan, `/coach` creates one in three steps (goal, days, volume); every step is
   validated before the next and no planning rule changed. Missed sessions, the whole plan
   with its audit, the ramp test and the AI advisor sit behind disclosures.
@@ -362,7 +381,8 @@ No workout steps or foreign aggregates are stored in a plan.
   fit or change the planner's limits.
 - This is a read-only calculation: no writes, events, clock or network.
 - Saved cycling activities offer a read-only FTP preview for an explicitly
-  selected 8- or 20-minute test. Coaching uses Analysis's stored continuous
+  selected 8- or 20-minute test (`PreviewSavedEffortFtp`, shown by
+  `ui/SavedEffortFtpPreview.svelte`). Coaching uses Analysis's stored continuous
   power average, not sensor samples. Older rides may lack the 8-minute
   summary; no shorter interval is substituted. Simulations and non-cycling
   activities are excluded. The preview cannot verify that the effort was

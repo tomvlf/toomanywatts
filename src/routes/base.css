@@ -162,9 +162,10 @@ main.wrap {
 main.wrap:has(.workout-detail-page) {
 	width: min(94%, 1400px);
 }
-/* Dense climb charts and tables need the reference analyzer's wider workspace. */
+/* Dense climb charts and tables, and the activity table, need a wider workspace. */
 main.wrap:has(.climbs-page),
-main.wrap:has(.climbs-detail-page) {
+main.wrap:has(.climbs-detail-page),
+main.wrap:has(.activities-page) {
 	width: min(94%, 1400px);
 }
 h1 {

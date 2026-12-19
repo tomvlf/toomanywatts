@@ -10,6 +10,24 @@ export function elapsed(seconds: number): string {
 	return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
+/** Each trainer control as the cockpit names it, with its unit. */
+export const CONTROL_LABELS: Record<IndoorControl, string> = {
+	erg: 'ERG (W)',
+	resistance: 'Resistance (%)',
+	slope: 'Slope (%)',
+	speed: 'Speed (km/h)',
+	incline: 'Incline (%)'
+};
+
+/** The unit of each trainer control's target. */
+export const CONTROL_UNITS: Record<IndoorControl, string> = {
+	erg: 'W',
+	resistance: '%',
+	slope: '%',
+	speed: 'km/h',
+	incline: '%'
+};
+
 /**
  * One tap of the cockpit's minus/plus buttons. Steps are the smallest change a rider
  * usually wants mid-interval; floors only stop impossible negative targets. Device limits
@@ -23,15 +41,16 @@ const steps: Record<IndoorControl, { step: number; min?: number; max?: number }>
 	incline: { step: 0.5 }
 };
 
+/** One step up (+1) or down (-1) on a target. */
 export type StepDirection = 1 | -1;
 
 /** The next target after one step, or null when there is no target to step from. */
 export function stepTarget(
 	control: IndoorControl,
-	target: number | undefined,
+	target: number | null,
 	direction: StepDirection
 ): number | null {
-	if (target === undefined || !Number.isFinite(target)) return null;
+	if (target === null || !Number.isFinite(target)) return null;
 	const { step, min = -Infinity, max = Infinity } = steps[control];
 	// Round to the step's precision so repeated half steps never drift to 2.4999999.
 	const next = Math.round((target + direction * step) * 10) / 10;
@@ -45,20 +64,40 @@ export const stepSize = (control: IndoorControl) => steps[control].step;
  * Map a key press to a target step. Plain -, + and = only: arrows and space keep their
  * scrolling and activation meaning, and typing in a field or holding a modifier never steps.
  */
-export function stepKey(event: {
+export function stepKey(event: KeyEvent): StepDirection | null {
+	if (!plainKey(event)) return null;
+	if (event.key === '-') return -1;
+	if (event.key === '+' || event.key === '=') return 1;
+	return null;
+}
+
+/**
+ * Map a key press to a gear shift during a shifting ride (decision D11): ArrowUp shifts to a
+ * harder gear, ArrowDown to an easier one. Fields and modifiers keep their own meaning, and
+ * − and + stay on course difficulty.
+ */
+export function shiftKey(event: KeyEvent): StepDirection | null {
+	if (!plainKey(event)) return null;
+	if (event.key === 'ArrowUp') return 1;
+	if (event.key === 'ArrowDown') return -1;
+	return null;
+}
+
+type KeyEvent = {
 	key: string;
 	altKey: boolean;
 	ctrlKey: boolean;
 	metaKey: boolean;
 	target: unknown;
-}): StepDirection | null {
-	if (event.altKey || event.ctrlKey || event.metaKey) return null;
+};
+
+/** A key press with no modifier, outside any text field or select. */
+function plainKey(event: KeyEvent): boolean {
+	if (event.altKey || event.ctrlKey || event.metaKey) return false;
 	const tag = (event.target as { tagName?: unknown } | null)?.tagName;
-	if (typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return null;
-	if (event.key === '-') return -1;
-	if (event.key === '+' || event.key === '=') return 1;
-	return null;
+	return !(typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag));
 }
+
 
 /** Ride totals the cockpit adds up from live readings; null until a reading was measured. */
 export type RideTotals = Readonly<{
@@ -66,6 +105,7 @@ export type RideTotals = Readonly<{
 	energyJ: number | null;
 	distanceM: number | null;
 }>;
+/** Ride totals before the first reading: no time yet, energy and distance unknown (`--`). */
 export const NO_TOTALS: RideTotals = { seconds: 0, energyJ: null, distanceM: null };
 /** A longer jump (a stalled tab, a resumed timer) adds nothing rather than a guessed stretch. */
 const MAX_STEP_SECONDS = 5;
@@ -96,10 +136,13 @@ export function accumulate(
 	return next;
 }
 
+/** Energy in kJ for the cockpit; `--` when nothing was measured. */
 export const kilojoules = (joules: number | null) =>
 	joules == null ? '--' : `${Math.round(joules / 1000)} kJ`;
+/** Distance in km, two decimals under 10 km; `--` when not measured. */
 export const kilometres = (metres: number | null) =>
 	metres == null ? '--' : `${(metres / 1000).toFixed(metres < 10_000 ? 2 : 1)} km`;
+/** Speed in km/h from m/s; `--` when not measured. */
 export const speedLabel = (speedMps: number | null | undefined) =>
 	speedMps == null ? '--' : `${(speedMps * 3.6).toFixed(1)} km/h`;
 
@@ -162,6 +205,31 @@ export function zoneOfPercent(
 	const floors = unit === 'watts' ? RIDE_FLOORS : RUN_FLOORS;
 	const above = floors.filter((floor) => percent >= floor).length;
 	return Math.min(above + 1, unit === 'watts' ? 7 : 6);
+}
+
+/** Zone 1-7 of live power against FTP; null without power or FTP. */
+export function powerZone(power: number | null | undefined, ftp: number | null): number | null {
+	if (power == null || ftp == null || !(ftp > 0)) return null;
+	return zoneOfPercent((power / ftp) * 100);
+}
+
+/** The top of the zone bar's last segment: Z7 has no ceiling, so the bar stops at 200% FTP. */
+const BAR_CEILING = 200;
+
+/**
+ * Where live power sits on the cockpit's zone bar of seven equal segments, Z1 to Z7, from 0 to
+ * 1: the zone picks the segment, the share of the zone's range the place within it. Null
+ * without power or FTP, so the bar shows no marker rather than a guessed one.
+ */
+export function zoneBarPosition(power: number | null | undefined, ftp: number | null): number | null {
+	if (power == null || !Number.isFinite(power) || power < 0) return null;
+	const zone = powerZone(power, ftp);
+	if (zone == null) return null;
+	const edges = [0, ...RIDE_FLOORS, BAR_CEILING];
+	const percent = (power / ftp!) * 100;
+	const floor = edges[zone - 1]!;
+	const within = Math.min(1, (percent - floor) / (edges[zone]! - floor));
+	return (zone - 1 + within) / 7;
 }
 
 /** "Z4 Threshold" for live power against FTP; null without power or FTP. */

@@ -4,7 +4,14 @@ import { getSport, sportId, type SportDescriptor, type SportId } from '$lib/shar
 import type { ThresholdHistoryRepository } from '../../domain/ports';
 import type { Thresholds } from '../../domain/model';
 import { resolveThresholds } from '../../domain/thresholds';
-import { heartRateZones, paceZones, powerZones, type TrainingZone } from '../../domain/zones';
+import {
+	heartRateZones,
+	paceZones,
+	powerZones,
+	zoneTables,
+	type TrainingZone,
+	type ZoneKind
+} from '../../domain/zones';
 
 /** Zones from one threshold, with the threshold they were derived from. */
 export type ZoneSet = Readonly<{ threshold: number; zones: readonly TrainingZone[] }>;
@@ -12,10 +19,12 @@ export type ZoneSet = Readonly<{ threshold: number; zones: readonly TrainingZone
 /**
  * One sport's zones from the thresholds in effect now. A sport without a threshold heart
  * rate has no heart rate zones; power zones exist only for watts sports with an FTP and
- * pace zones only for pace sports with a threshold pace.
+ * pace zones only for pace sports with a threshold pace. `tables` says which zone tables
+ * exist for the sport at all, so a page can tell "no threshold yet" from "no table".
  */
 export type SportZones = Readonly<{
 	sport: SportId;
+	tables: Readonly<Record<ZoneKind, boolean>>;
 	heartRate: ZoneSet | null;
 	power: ZoneSet | null;
 	pace: ZoneSet | null;
@@ -33,9 +42,10 @@ export function zonesFor(descriptor: SportDescriptor, thresholds: Thresholds): S
 	};
 	return {
 		sport: descriptor.id,
+		tables: zoneTables(descriptor.id),
 		heartRate: set(hr, (value) => heartRateZones(descriptor.id, value)),
-		power: set(ftp, powerZones),
-		pace: set(pace, paceZones)
+		power: set(ftp, (value) => powerZones(descriptor.id, value)),
+		pace: set(pace, (value) => paceZones(descriptor.id, value))
 	};
 }
 

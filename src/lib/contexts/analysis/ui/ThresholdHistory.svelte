@@ -3,7 +3,7 @@
 	import type { ID, Result } from '$lib/shared-kernel/types';
 	import { getSport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { bus } from '$lib/composition';
 	import type {
 		EstimatedPaceInput,
@@ -52,6 +52,14 @@
 	let weight = $state('');
 	let entries = $state.raw<ThresholdEntry[] | null>(null);
 	let loadError = $state('');
+	/**
+	 * The table and the form fold away under the chart. They open by themselves when there is
+	 * nothing to list yet, so a first entry is never hidden, and when a suggestion fills the form.
+	 */
+	let editing = $state(false);
+	$effect(() => {
+		if (entries !== null && !entries.length) editing = true;
+	});
 	let busy = $state(false);
 	let confirming = $state<ID | null>(null);
 	let errorMessage = $state('');
@@ -164,7 +172,8 @@
 
 	/**
 	 * Put a suggestion in the form for review: its date and value, plus the heart rate of
-	 * an entry already on that date, so saving does not silently drop it.
+	 * an entry already on that date, so saving does not silently drop it. Called from the
+	 * summary's "use" button on Athlete; it unfolds the form section and focuses the value.
 	 */
 	export function fill(suggestion: ThresholdSuggestion) {
 		errorMessage = successMessage = '';
@@ -173,8 +182,12 @@
 		const sameDay = entries?.find((entry) => entry.effectiveFrom === suggestion.effectiveFrom);
 		hr = sameDay?.hr != null ? String(sameDay.hr) : '';
 		weight = sameDay?.weightKg != null ? String(sameDay.weightKg) : '';
-		form?.scrollIntoView({ block: 'start', behavior: 'auto' });
-		form?.querySelector<HTMLInputElement>('input[name="primary"]')?.focus();
+		editing = true;
+		// A field in a closed section cannot take focus: let the section open first.
+		void tick().then(() => {
+			form?.scrollIntoView({ block: 'start', behavior: 'auto' });
+			form?.querySelector<HTMLInputElement>('input[name="primary"]')?.focus();
+		});
 	}
 
 	// Sorting the table never changes the chart, which always runs oldest to newest.
@@ -255,7 +268,16 @@
 		<p role="status">No {label} thresholds yet. {label} activities get no load score.</p>
 	{:else}
 		<ThresholdHistoryChart {entries} {pace} {label} today={Date.parse(`${today}T00:00:00Z`)} />
-		<table>
+	{/if}
+
+	<details class="edit" bind:open={editing}>
+		<summary>
+			{entries?.length
+				? `Show and add ${label} thresholds (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'})`
+				: `Add ${label} thresholds`}
+		</summary>
+		{#if entries?.length}
+			<table>
 			<caption>
 				{label} thresholds{sortKey === 'from'
 					? descending
@@ -321,7 +343,7 @@
 				{/each}
 			</tbody>
 		</table>
-	{/if}
+		{/if}
 
 	{#if estimatePace && recordPace && pace && entries !== null}
 		{#key sport}
@@ -411,6 +433,7 @@
 		{/if}
 		<button type="submit" disabled={busy || !from}>{busy ? 'Saving...' : 'Save thresholds'}</button>
 	</form>
+	</details>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
 </section>
@@ -427,6 +450,22 @@
 	.thresholds h3 {
 		font-size: 1.1rem;
 		margin-top: 1.5rem;
+	}
+	/* The list and the form, one tap away under the chart. */
+	.edit {
+		margin-top: 1rem;
+	}
+	.edit summary {
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		font-weight: 650;
+		color: var(--action);
+		cursor: pointer;
+	}
+	.edit summary:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 3px;
 	}
 	input {
 		min-height: 48px;

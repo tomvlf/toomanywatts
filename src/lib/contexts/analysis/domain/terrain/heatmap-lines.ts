@@ -6,7 +6,7 @@ import { MAX_HEATMAP_POINTS } from './heatmap';
 /**
  * Line heatmap index: every saved track as simplified polylines in Web Mercator, per zoom
  * band, bucketed on a tile grid so a tile renderer reads only the buckets around it.
- * Pure and structured-clonable, so the terrain worker builds it and the cache stores it.
+ * Pure and structured-clonable, so the heatmap worker builds it and the cache stores it.
  *
  * Sizes come from the step 8.1 prototype (plans/pending/december-backlog.md, decision
  * log): 256 px tiles, 1 px Douglas-Peucker tolerance at each band's deepest zoom, and a
@@ -53,6 +53,7 @@ export type LineBucket = Readonly<{
 	runs: Uint32Array;
 }>;
 
+/** One zoom band of the line heatmap: its buckets of line points. */
 export type LineBand = LineBandSpec &
 	Readonly<{
 		buckets: readonly LineBucket[];
@@ -62,6 +63,7 @@ export type LineBand = LineBandSpec &
 		capped: boolean;
 	}>;
 
+/** The cached line heatmap for one sport: every band, and whether caps left lines out. */
 export type HeatmapLineIndex = Readonly<{
 	sport: SportId;
 	bands: readonly LineBand[];
@@ -185,17 +187,34 @@ export type HeatmapLineBuilder = {
 	finish(): Result<HeatmapLineIndex>;
 };
 
-/** Start a line index for one sport. Sports without GPS have no heatmap. */
+/**
+ * The heatmap key that draws every sport's tracks in one index, the same `all` the
+ * Activities filter uses. Its cache entry sits beside the per-sport ones.
+ */
+export const ALL_SPORTS = 'all';
+
+/** Whether a sport has a heatmap: known to the registry and recording GPS. */
+export function isHeatmapSport(sport: SportId, registry?: SportRegistry): boolean {
+	const found = getSport(sport, registry);
+	return found.ok && found.value.outdoorSensors.includes('gps');
+}
+
+/**
+ * Start a line index for one sport, or for every sport under `ALL_SPORTS`. Sports without
+ * GPS have no heatmap.
+ */
 export function createHeatmapLineBuilder(input: {
 	sport: SportId;
 	registry?: SportRegistry;
 	bands?: readonly LineBandSpec[];
 	maxBandPoints?: number;
 }): Result<HeatmapLineBuilder> {
-	const found = getSport(input.sport, input.registry);
-	if (!found.ok) return found;
-	if (!found.value.outdoorSensors.includes('gps')) {
-		return err('This sport does not support GPS.');
+	if (input.sport !== ALL_SPORTS) {
+		const found = getSport(input.sport, input.registry);
+		if (!found.ok) return found;
+		if (!found.value.outdoorSensors.includes('gps')) {
+			return err('This sport does not support GPS.');
+		}
 	}
 	const budget = input.maxBandPoints ?? MAX_LINE_POINTS_PER_BAND;
 	const bands: BandDraft[] = (input.bands ?? HEATMAP_LINE_BANDS).map((spec) => ({
@@ -338,13 +357,13 @@ export function heatmapLineTransfers(index: HeatmapLineIndex): ArrayBuffer[] {
 }
 
 /**
- * Messages that build one line index in the terrain worker. `coords` are lat,lng pairs
- * and `starts` the point indices where a new polyline begins; `lines-end` gets the one
- * reply, a Result whose buffers are transferred.
+ * Messages that build one line index in the heatmap worker. Each `tracks` entry is one
+ * track's GPS segments as stored encoded polylines, decoded in the worker, each its own
+ * polyline; `lines-end` gets the one reply, a Result whose buffers are transferred.
  */
 export type HeatmapLinesRequest =
 	| Readonly<{ kind: 'lines-begin'; sport: SportId }>
-	| Readonly<{ kind: 'lines-add'; coords: Float64Array; starts: readonly number[] }>
+	| Readonly<{ kind: 'lines-add'; tracks: readonly (readonly string[])[] }>
 	| Readonly<{ kind: 'lines-end' }>;
 
 /** One cached line index; `builtAt` is the caller's clock reading. */

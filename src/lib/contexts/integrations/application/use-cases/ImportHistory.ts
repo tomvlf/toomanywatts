@@ -6,6 +6,7 @@ import {
 	decide,
 	isDay,
 	localDay,
+	remoteKind,
 	resumeFrom,
 	windowFrom,
 	type Day,
@@ -56,6 +57,7 @@ const failure = (message: string): Stop => ({ why: 'failure', message });
  * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
  * The run stops at the first request failure (offline, refused key, rate limit), when a
  * ride starts or when the athlete stops it; activities it could not store are listed.
+ * All files of a run are one local import, finished however the run ends.
  */
 export const ImportHistory =
 	(deps: {
@@ -114,56 +116,67 @@ export const ImportHistory =
 						}
 					: null;
 
-		for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
-			const pause = interrupted();
-			if (pause) return finish(pause);
-			const listed = await deps.gateway.activities(connection, window.oldest, window.newest);
-			if (!listed.ok) return finish(failure(listed.error));
-			// Oldest first, so a stopped run has imported a contiguous stretch of history.
-			const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
-			let done = 0;
-			const report = () =>
-				input.onProgress?.({
-					oldest: window!.oldest,
-					newest: window!.newest,
-					done,
-					total: rows.length,
-					imported: totals.imported
-				});
-			report();
-			for (const row of rows) {
-				if (seen.has(row.id)) {
-					done++;
-					continue;
-				}
+		const importWindows = async (): Promise<Result<HistoryImport>> => {
+			for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
 				const pause = interrupted();
 				if (pause) return finish(pause);
-				const label = `${row.name ?? 'Activity'} (${row.startLocal.slice(0, 10)})`;
-				const decision = decide(row);
-				if (decision.kind === 'skip') {
-					totals.skipped++;
-					reasons.push(`${label}: ${decision.reason}`);
-				} else {
-					const file = await deps.gateway.fitFile(connection, row.id);
-					if (!file.ok) return finish(failure(file.error));
-					const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value);
-					if (!stored.ok) return finish(failure(stored.error));
-					totals.imported += stored.value.imported;
-					totals.duplicates += stored.value.duplicates;
-					totals.skipped += stored.value.skipped - stored.value.duplicates;
-					totals.failed += stored.value.failed;
-					for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+				const listed = await deps.gateway.activities(connection, window.oldest, window.newest);
+				if (!listed.ok) return finish(failure(listed.error));
+				// Oldest first, so a stopped run has imported a contiguous stretch of history.
+				const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
+				let done = 0;
+				const report = () =>
+					input.onProgress?.({
+						oldest: window!.oldest,
+						newest: window!.newest,
+						done,
+						total: rows.length,
+						imported: totals.imported
+					});
+				report();
+				for (const row of rows) {
+					if (seen.has(row.id)) {
+						done++;
+						continue;
+					}
+					const pause = interrupted();
+					if (pause) return finish(pause);
+					const label = `${row.name ?? 'Activity'} (${row.startLocal.slice(0, 10)})`;
+					const decision = decide(row);
+					if (decision.kind === 'skip') {
+						totals.skipped++;
+						reasons.push(`${label}: ${decision.reason}`);
+					} else {
+						const file = await deps.gateway.fitFile(connection, row.id);
+						if (!file.ok) return finish(failure(file.error));
+						const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
+							title: row.name ?? undefined,
+							kind: remoteKind(row.type)
+						});
+						if (!stored.ok) return finish(failure(stored.error));
+						totals.imported += stored.value.imported;
+						totals.duplicates += stored.value.duplicates;
+						totals.skipped += stored.value.skipped - stored.value.duplicates;
+						totals.failed += stored.value.failed;
+						for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+					}
+					seen.add(row.id);
+					done++;
+					const kept = save();
+					if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
+					report();
 				}
-				seen.add(row.id);
-				done++;
+				state = { ...state, next: addDays(window.newest, 1) };
 				const kept = save();
 				if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
-				report();
+				through = window.newest;
 			}
-			state = { ...state, next: addDays(window.newest, 1) };
-			const kept = save();
-			if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
-			through = window.newest;
+			return finish(null);
+		};
+		try {
+			return await importWindows();
+		} finally {
+			// One run for the whole history: analysis and the FTP estimate start once, now.
+			await deps.importer.finish();
 		}
-		return finish(null);
 	};

@@ -15,6 +15,7 @@ export type {
  * both ends are ceilings and honesty floors in the planner, not quotas.
  */
 export { VOLUME_TIERS } from '../domain/services/season-planner';
+export type { PlanPreviewDto, PlanPreviewWeek } from './use-cases/PreviewPlan';
 
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{

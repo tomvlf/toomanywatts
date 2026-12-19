@@ -36,6 +36,7 @@ export const ATHLETE_CLIMB_NAME_MAX = 60;
  */
 export const ATHLETE_CHECKPOINT_SPACING_M = 25;
 
+/** The named-climb ID of a climb the athlete named, from its group: `athlete:<groupId>`. */
 export const athleteClimbId = (groupId: ID): ID => `athlete:${groupId}`;
 /** Whether a named-climb ID is one the athlete gave, not a catalog entry. */
 export const isAthleteClimbId = (id: ID): boolean => id.startsWith('athlete:');

@@ -91,6 +91,14 @@ async function seedWeek(page: Page) {
 		});
 		const recordings = tx.objectStore('analysis.recordings');
 		recordings.put({
+			id: 'cal-run',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: Date.UTC(2026, 11, 13, 10),
+			durationMinutes: 30,
+			tss: 35
+		});
+		recordings.put({
 			id: 'cal-ride',
 			sport: 'ride',
 			loadMethod: 'powerTSS',
@@ -139,7 +147,12 @@ test('the week view shows each day against the plan and the week column sums it'
 	await expect(
 		page.getByText('Goal: Winter fondo in 4 days (2026-12-20, priority A).')
 	).toBeVisible();
+	await expect(
+		page.getByText(/Estimated from Ride and Run load \(powerTSS and rTSS\)/)
+	).toBeVisible();
+	await expect(page.getByText(/Form unknown: the latest load is incomplete/)).toBeVisible();
 	const legend = page.getByRole('list', { name: 'Session status' });
+
 	await expect(legend).toContainText('Done');
 	await expect(legend).toContainText('Missed');
 
@@ -171,6 +184,38 @@ test('the week view shows each day against the plan and the week column sums it'
 	await expect(page).toHaveURL(/week=2026-12-21/);
 	await page.getByRole('button', { name: 'This week' }).click();
 	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+});
+
+test('form combines load across sports', async ({ page }) => {
+	await openSeeded(page);
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const store = tx.objectStore('analysis.recordings');
+		const request = store.get('cal-extra');
+		request.onsuccess = () =>
+			store.put({ ...request.result, recordedAt: Date.UTC(2026, 11, 12, 10) });
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await expect(page.getByText(/Form -9:/)).toBeVisible();
+	await expect(page.locator('dl[aria-label="Fitness, fatigue and form"] dd')).toHaveText([
+		'2',
+		'11',
+		'-9'
+	]);
+	await expect(
+		page.getByText(/Estimated from Ride and Run load \(powerTSS and rTSS\)/)
+	).toBeVisible();
 });
 
 test('the month view lists its weeks compactly and keeps the period when switching', async ({

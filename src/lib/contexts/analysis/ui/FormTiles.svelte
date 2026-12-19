@@ -4,9 +4,11 @@
 
 	/**
 	 * Fitness (CTL), fatigue (ATL) and form (TSB) as three tiles with the day they describe.
-	 * Estimates from saved load, not readiness; unknown values show `--`.
+	 * Estimates from saved load, not readiness; unknown values show `--`. `source` names what
+	 * the estimate came from, the load method unless given.
 	 */
-	let { form }: { form: FormDto | null } = $props();
+	type Reading = Pick<FormDto, 'day' | 'ctl' | 'atl' | 'tsb'> & { method?: string };
+	let { form, source }: { form: Reading | null; source?: string } = $props();
 	const value = (number: number | null | undefined) =>
 		number == null ? '--' : String(Math.round(number));
 	const date = (day: string) =>
@@ -33,7 +35,8 @@
 	</div>
 </dl>
 <p class="as-of">
-	{#if form}Estimated from {form.method} up to {date(form.day)}.{:else}No load history yet.{/if}
+	{#if form}Estimated from {source ?? form.method} up to {date(form.day)}.{:else}No load history
+		yet.{/if}
 </p>
 
 <style>

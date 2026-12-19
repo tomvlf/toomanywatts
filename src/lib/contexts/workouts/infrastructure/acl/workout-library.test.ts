@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
+import { registerSports } from '$lib/shared-kernel/sports';
 import { decodeIndex, decodeLibraryWorkout } from './workout-library';
 
 const row = {
@@ -53,4 +54,38 @@ it('refuses a chunk document whose sport disagrees with the index', () => {
 		]
 	});
 	expect(result.ok).toBe(false);
+});
+
+it('accepts a sport registered later with its own load method, and only that method', () => {
+	const registry = registerSports({
+		id: 'row',
+		label: 'Row',
+		indoorControl: [],
+		outdoorSensors: ['hr'],
+		metrics: ['load'],
+		load: 'hrTSS',
+		autoPauseSpeed: 0.5,
+		unit: 'pace'
+	});
+	if (!registry.ok) throw Error(registry.error);
+	const rowing = { ...row, id: 'library:row-30', sport: 'row', loadMethod: 'hrTSS' };
+	expect(decodeIndex([row, rowing], registry.value)).toMatchObject({
+		ok: true,
+		value: [{ sport: 'ride' }, { sport: 'row', loadMethod: 'hrTSS' }]
+	});
+	expect(decodeIndex([{ ...rowing, loadMethod: 'powerTSS' }], registry.value).ok).toBe(false);
+	// Without the registration the row is not read under another sport's rules.
+	expect(decodeIndex([rowing]).ok).toBe(false);
+});
+
+it('refuses a chunk document in a sport the library format does not map', () => {
+	const [entry] = (decodeIndex([row]) as { ok: true; value: never[] }).value;
+	expect(
+		decodeLibraryWorkout(entry, {
+			version: '0.4.0',
+			sport: 'swimming',
+			title: 'Swim',
+			content: []
+		}).ok
+	).toBe(false);
 });

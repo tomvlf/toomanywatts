@@ -109,11 +109,9 @@ self.addEventListener('message', (event) => {
 		event.waitUntil(
 			(async () => {
 				const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+				// An update never takes over a ride; the asking tab says to close the cockpit.
 				if (tabs.some((tab) => new URL(tab.url).pathname.startsWith('/player'))) {
-					event.source?.postMessage({
-						type: 'CACHE_ERROR',
-						message: 'Close the ride cockpit before updating.'
-					});
+					event.source?.postMessage({ type: 'UPDATE_REFUSED' });
 					return;
 				}
 				await self.skipWaiting();

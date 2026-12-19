@@ -239,6 +239,10 @@ export function unzipEntries(bytes: Uint8Array): Result<Map<string, Uint8Array>>
 	return ok(result);
 }
 
+/**
+ * unzipEntries for a stream: collect it within the 256 MiB input limit, then inflate every
+ * entry. Prefer openZip for large archives, which inflates one entry at a time.
+ */
 export async function readZip(
 	input: ReadableStream<Uint8Array>
 ): Promise<Result<Map<string, Uint8Array>>> {
@@ -267,6 +271,10 @@ export function zipEntries(entries: ReadonlyMap<string, Uint8Array>): Uint8Array
 	return bytes;
 }
 
+/**
+ * zipEntries for entries produced one by one, such as rows read from storage. Duplicate or
+ * unsafe names and the export size limits are an error Result, not an exception.
+ */
 export async function writeZip(
 	entries: AsyncIterable<readonly [string, Uint8Array]>
 ): Promise<Result<Uint8Array>> {

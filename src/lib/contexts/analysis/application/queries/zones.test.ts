@@ -51,6 +51,7 @@ it('has no zones before the first threshold and rejects an unknown sport', async
 	const early = await readCurrentZones(repo, fixedClock(day('2025-12-01')))('ride');
 	expect(early.ok && early.value).toEqual({
 		sport: 'ride',
+		tables: { heartRate: true, pace: false, power: true },
 		heartRate: null,
 		power: null,
 		pace: null

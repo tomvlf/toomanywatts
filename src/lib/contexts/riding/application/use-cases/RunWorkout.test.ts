@@ -15,7 +15,7 @@ const target = (percent: number) => ({ watts: null, percent, pace: null, hr: nul
 
 function rig(
 	plan: WorkoutPlan,
-	reply: (command: TrainerCommand) => Result<void> = () => ok(undefined)
+	reply: (command: TrainerCommand) => Result<void> | Promise<Result<void>> = () => ok(undefined)
 ) {
 	let now = 0;
 	const sent: TrainerCommand[] = [];
@@ -180,6 +180,26 @@ describe('RunWorkout', () => {
 		expect(controller.erg(true).ok).toBe(true);
 		await flush();
 		expect(sent.at(-1)).toEqual({ mode: 'erg', value: 200 });
+	});
+
+	it('queues the hand-off behind a command the trainer is still answering', async () => {
+		// Like the trainer's command channel, every reply waits for the one before it.
+		let answer!: () => void;
+		const first = new Promise<Result<void>>((resolve) => (answer = () => resolve(ok(undefined))));
+		const { controller, sent, ride, last } = rig(twoSteps, (command) =>
+			command.mode === 'erg' ? first : first.then(() => ok(undefined))
+		);
+		await flush();
+		expect(controller.erg(false).ok).toBe(true);
+		// Sent at once: a target the rider sets next must reach the trainer after this one.
+		expect(sent).toEqual([
+			{ mode: 'erg', value: 100 },
+			{ mode: 'resistance', value: 20 }
+		]);
+		answer();
+		await ride(5);
+		expect(sent).toHaveLength(2);
+		expect(last().trainer).toEqual({ sent: { mode: 'resistance', value: 20 }, error: null });
 	});
 
 	it('refuses ERG without watts and runs on percent targets', async () => {

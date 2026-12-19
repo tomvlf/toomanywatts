@@ -2,24 +2,36 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
-	import { formatLoad, formatMinutes } from './heat';
+	import SportIcon from './SportIcon.svelte';
+	import {
+		DEFAULT_COLUMNS,
+		activityTitle,
+		columnTotals,
+		formatCell,
+		sortActivities,
+		visibleColumns,
+		type Column,
+		type ColumnKey
+	} from './activity-list';
 
 	/**
-	 * Sortable activity table: date links to the detail page, missing values show `--` and
-	 * sort last in either direction. Rows render in pages of 100 so a long history stays cheap.
+	 * Sortable activity table: the title links to the detail page, missing values show `--`
+	 * and sort last in either direction, and a totals row sums every measured value of all
+	 * rows, shown or not. Rows render in pages of 100 so a long history stays cheap.
 	 */
-	let { items, label }: { items: readonly ActivityListItemDto[]; label: string } = $props();
+	let {
+		items,
+		label,
+		columns = DEFAULT_COLUMNS
+	}: {
+		items: readonly ActivityListItemDto[];
+		label: string;
+		columns?: readonly ColumnKey[];
+	} = $props();
 
-	const columns = [
-		{ key: 'date', label: 'Date' },
-		{ key: 'sport', label: 'Sport' },
-		{ key: 'time', label: 'Time' },
-		{ key: 'load', label: 'Load' }
-	] as const;
-	type SortKey = (typeof columns)[number]['key'];
 	const PAGE = 100;
 
-	let sortKey = $state<SortKey>('date');
+	let sortKey = $state<ColumnKey>('date');
 	let descending = $state(true);
 	let shown = $state(PAGE);
 
@@ -28,57 +40,39 @@
 		shown = PAGE;
 	});
 
-	/** Typed sort value; null stays null so it can sort last. */
-	function value(item: ActivityListItemDto, key: SortKey): string | number | null {
-		switch (key) {
-			case 'date':
-				return item.recordedAt;
-			case 'sport':
-				return item.sportLabel;
-			case 'time':
-				return item.durationMinutes;
-			case 'load':
-				return item.tss;
-		}
-	}
-
-	const rows = $derived(
-		[...items].sort((a, b) => {
-			const left = value(a, sortKey),
-				right = value(b, sortKey);
-			if (left === right) return 0;
-			if (left == null) return 1;
-			if (right == null) return -1;
-			const order =
-				typeof left === 'string'
-					? left.localeCompare(String(right))
-					: left > Number(right)
-						? 1
-						: -1;
-			return descending ? -order : order;
-		})
-	);
+	const visible = $derived(visibleColumns(columns));
+	const rows = $derived(sortActivities(items, sortKey, descending));
+	const totals = $derived(columnTotals(items));
+	const hasTotals = $derived(visible.some((column) => column.total));
 
 	/** A new column starts with the largest or latest value; repeating reverses it. */
-	function sort(key: SortKey) {
+	function sort(key: ColumnKey) {
 		if (key === sortKey) descending = !descending;
 		else {
 			sortKey = key;
-			descending = key !== 'sport';
+			descending = key !== 'title';
 		}
 	}
 
-	const date = (time: number | null) =>
-		time == null
-			? 'Undated activity'
-			: new Date(time).toLocaleString(undefined, {
-					weekday: 'short',
-					day: 'numeric',
-					month: 'short',
-					year: 'numeric',
-					hour: '2-digit',
-					minute: '2-digit'
-				});
+	const shortDate = (time: number) =>
+		new Date(time).toLocaleDateString(undefined, {
+			day: '2-digit',
+			month: '2-digit',
+			year: '2-digit'
+		});
+	const longDate = (time: number) =>
+		new Date(time).toLocaleString(undefined, {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	const numeric = (column: Column, item: ActivityListItemDto) => {
+		const value = column.value(item);
+		return formatCell(column.key, typeof value === 'number' ? value : null);
+	};
 </script>
 
 {#if items.length}
@@ -87,10 +81,10 @@
 			<caption class="visually-hidden">{label}</caption>
 			<thead>
 				<tr>
-					{#each columns as column (column.key)}
+					{#each visible as column (column.key)}
 						<th
 							scope="col"
-							class:num={column.key === 'time' || column.key === 'load'}
+							class:num={column.numeric}
 							aria-sort={sortKey === column.key
 								? descending
 									? 'descending'
@@ -98,9 +92,12 @@
 								: undefined}
 						>
 							<button type="button" onclick={() => sort(column.key)}>
-								{column.label}
-								<span aria-hidden="true">
-									{sortKey === column.key ? (descending ? '▼' : '▲') : ''}
+								<span aria-hidden={column.label !== column.long}>{column.label}</span>
+								{#if column.label !== column.long}
+									<span class="visually-hidden">{column.long}</span>
+								{/if}
+								<span class="arrow" aria-hidden="true">
+									{sortKey === column.key ? (descending ? '▼' : '▲') : '↕'}
 								</span>
 							</button>
 						</th>
@@ -110,21 +107,65 @@
 			<tbody>
 				{#each rows.slice(0, shown) as item (item.id)}
 					<tr>
-						<td>
-							<a href={resolve('/activity/[id]', { id: item.id })}>{date(item.recordedAt)}</a>
-							{#if item.simulated}<span class="tag">Simulated</span>{/if}
-						</td>
-						<td>{item.sportLabel}</td>
-						<td class="num">{formatMinutes(item.durationMinutes)}</td>
-						<td class="num">
-							{formatLoad(
-								item.tss
-							)}{#if item.tss != null && item.loadMethod && item.loadMethod !== 'none'}
-								<small> {item.loadMethod}</small>{/if}
-						</td>
+						{#each visible as column (column.key)}
+							{#if column.key === 'date'}
+								<td class="date">
+									{#if item.recordedAt === null}
+										Undated
+									{:else}
+										<time
+											datetime={new Date(item.recordedAt).toISOString()}
+											aria-label={longDate(item.recordedAt)}
+										>
+											{shortDate(item.recordedAt)}
+										</time>
+									{/if}
+								</td>
+							{:else if column.key === 'title'}
+								<td class="title">
+									<div class="titled">
+										<span class="icon">
+											<SportIcon sport={item.sport} kind={item.kind} label={item.kindLabel} />
+										</span>
+										<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
+										{#if item.simulated}<span class="tag">Simulated</span>{/if}
+									</div>
+								</td>
+							{:else}
+								{@const cell = numeric(column, item)}
+								<td class="num">
+									{cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
+									{#if column.key === 'load' && item.tss != null && item.loadMethod && item.loadMethod !== 'none'}
+										<small class="method">{item.loadMethod}</small>
+									{/if}
+								</td>
+							{/if}
+						{/each}
 					</tr>
 				{/each}
 			</tbody>
+			{#if hasTotals}
+				<tfoot>
+					<tr>
+						{#each visible as column, index (column.key)}
+							{#if index === 0}
+								<th scope="row">Total</th>
+							{:else if column.total}
+								{@const total = totals[column.key]}
+								{@const cell = formatCell(column.key, total?.sum ?? null, true)}
+								<td class="num">
+									{cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
+									{#if total && total.counted > 0 && total.counted < items.length}
+										<small class="partial">{total.counted} of {items.length}</small>
+									{/if}
+								</td>
+							{:else}
+								<td></td>
+							{/if}
+						{/each}
+					</tr>
+				</tfoot>
+			{/if}
 		</table>
 	</div>
 	{#if rows.length > shown}
@@ -137,8 +178,12 @@
 {/if}
 
 <style>
+	/* Positioned, so the visually hidden labels stay inside the scroller, not the page. */
 	.scroll {
+		position: relative;
 		overflow-x: auto;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
 	}
 	table {
 		width: 100%;
@@ -148,21 +193,79 @@
 	th,
 	td {
 		text-align: left;
-		padding: 0.35rem 0.5rem;
+		padding: 0.6rem 0.75rem;
 		border-bottom: 1px solid var(--color-border);
+		white-space: nowrap;
+	}
+	thead th {
+		background: var(--color-surface-sunken);
+		font-size: 0.8rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
 	}
 	th button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 		background: none;
-		color: inherit;
+		color: var(--color-text-strong);
 		border: 0;
-		padding: 0.4rem 0;
+		padding: 0;
 		min-height: 44px;
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
 	}
 	.num {
 		text-align: right;
 	}
+	.num button {
+		justify-content: end;
+	}
+	.arrow {
+		color: var(--color-muted);
+		font-size: 0.75rem;
+	}
+	tbody tr:hover {
+		background: var(--color-surface-sunken);
+	}
+	.date {
+		color: var(--color-muted);
+	}
+	.title {
+		white-space: normal;
+		min-width: 16rem;
+	}
+	/* The icon stays on the first line; only a long title wraps, inside its own box. */
+	.titled {
+		display: flex;
+		align-items: center;
+	}
+	.titled a {
+		min-width: 0;
+	}
+	.title a {
+		font-weight: 600;
+	}
+	.icon {
+		flex: none;
+		display: inline-flex;
+		margin-right: 0.5rem;
+		color: var(--action);
+	}
 	small {
 		color: var(--color-muted);
+		font-size: 0.75em;
+	}
+	.method,
+	.partial {
+		display: block;
+	}
+	tfoot th,
+	tfoot td {
+		border-bottom: 0;
+		font-weight: 600;
+		background: var(--color-surface-sunken);
 	}
 	.tag {
 		margin-left: 0.4rem;

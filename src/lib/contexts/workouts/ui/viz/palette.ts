@@ -16,6 +16,7 @@ const ZONE_RGB = [
 	[143, 59, 176] // Z7 neuromuscular
 ] as const;
 
+/** The colour of one training zone. */
 export const zoneColor = (zone: Zone) => {
 	const [r, g, b] = ZONE_RGB[zone - 1]!;
 	return `rgb(${r}, ${g}, ${b})`;
@@ -27,6 +28,7 @@ export const zoneFill = (zone: Zone) => {
 	return `rgba(${r}, ${g}, ${b}, 0.16)`;
 };
 
+/** The zone names the chart legend shows. */
 export const zoneLabels: readonly (readonly [Zone, string])[] = [
 	[1, 'Z1 recovery'],
 	[2, 'Z2 endurance'],

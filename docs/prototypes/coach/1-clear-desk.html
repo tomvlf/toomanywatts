@@ -1,0 +1,1238 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Coach prototype 1: Clear desk</title>
+		<style>
+			:root {
+				--bg: #f4f7fa;
+				--surface: #fff;
+				--sunken: #eef3fa;
+				--text: #102952;
+				--strong: #1b2a41;
+				--muted: #435977;
+				--border: #d6e0eb;
+				--rule: #b2c4da;
+				--control: #637392;
+				--action: #154fbf;
+				--action-soft: #dbe6fb;
+				--action-strong: #0f3b8f;
+				--ok: #127a68;
+				--ok-soft: #d9f2ea;
+				--warn: #b35c00;
+				--warn-soft: #fff6ea;
+				--focus: #aa4200;
+				--sidebar: #071827;
+				--z1: #8a9bb3;
+				--z2: #2f86d4;
+				--z3: #45a86b;
+				--z4: #d4a72c;
+				--z5: #e07a2f;
+				--z6: #cf4436;
+				--z7: #8f3bb0;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--text);
+				font:
+					16px/1.5 system-ui,
+					-apple-system,
+					'Segoe UI',
+					Roboto,
+					sans-serif;
+			}
+			a {
+				color: var(--action);
+			}
+			:focus-visible {
+				outline: 3px solid var(--focus);
+				outline-offset: 2px;
+			}
+			button {
+				font: inherit;
+				cursor: pointer;
+			}
+			.navstrip {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem 1.5rem;
+				justify-content: space-between;
+				padding: 0.6rem 1.25rem;
+				background: var(--sidebar);
+				color: #eef4fa;
+				font-size: 0.9rem;
+			}
+			.navstrip a {
+				color: #ffb366;
+			}
+			.navstrip .pn {
+				display: flex;
+				gap: 1rem;
+			}
+			.intro {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 1.5rem 1.25rem 0.5rem;
+			}
+			.intro h1 {
+				margin: 0;
+				font-size: 2rem;
+				line-height: 1.1;
+				color: var(--strong);
+			}
+			.intro p {
+				max-width: 68ch;
+				color: var(--muted);
+				margin: 0.4rem 0 0;
+			}
+			.stage {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 1rem 1.25rem 3rem;
+				display: grid;
+				gap: 1.5rem;
+				grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+				align-items: start;
+			}
+			.phone {
+				background: var(--bg);
+				border: 1px solid var(--rule);
+				border-radius: 28px;
+				overflow: hidden;
+				box-shadow: 0 18px 40px -24px rgb(27 42 65/0.45);
+				max-width: 400px;
+				width: 100%;
+				justify-self: center;
+			}
+			.phone > .cap {
+				background: var(--sidebar);
+				color: #afbecb;
+				font-size: 0.8rem;
+				padding: 0.45rem 1rem;
+				display: flex;
+				justify-content: space-between;
+			}
+			.screen {
+				padding: 1rem;
+				display: grid;
+				gap: 1rem;
+			}
+			h2,
+			h3 {
+				color: var(--strong);
+				margin: 0;
+			}
+			h2 {
+				font-size: 1.5rem;
+			}
+			h3 {
+				font-size: 1.05rem;
+			}
+			.goal {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem;
+				align-items: center;
+				color: var(--muted);
+				font-size: 0.92rem;
+			}
+			.chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.3rem;
+				border: 1px solid var(--border);
+				background: var(--surface);
+				border-radius: 999px;
+				padding: 0.15rem 0.6rem;
+				font-size: 0.85rem;
+				color: var(--text);
+			}
+			.chip b {
+				font-variant-numeric: tabular-nums;
+			}
+			.card {
+				background: var(--surface);
+				border: 1px solid var(--border);
+				border-radius: 14px;
+				padding: 1rem;
+			}
+			.today {
+				border-inline-start: 5px solid var(--action);
+			}
+			.today .when {
+				color: var(--muted);
+				font-size: 0.9rem;
+			}
+			.today .what {
+				font-size: 1.35rem;
+				font-weight: 700;
+				color: var(--strong);
+				margin: 0.15rem 0;
+			}
+			.today .nums {
+				display: flex;
+				gap: 1rem;
+				font-variant-numeric: tabular-nums;
+				color: var(--muted);
+			}
+			.today .nums b {
+				color: var(--strong);
+				font-size: 1.1rem;
+			}
+			.profile {
+				display: flex;
+				align-items: flex-end;
+				gap: 2px;
+				height: 56px;
+				margin: 0.75rem 0;
+			}
+			.profile span {
+				display: block;
+				border-radius: 2px 2px 0 0;
+				border: 1px solid var(--control);
+			}
+			.actions {
+				display: flex;
+				gap: 0.5rem;
+				flex-wrap: wrap;
+			}
+			.btn {
+				min-height: 48px;
+				padding: 0.6rem 1.1rem;
+				border-radius: 10px;
+				border: 1px solid var(--action);
+				background: var(--action);
+				color: #fff;
+				font-weight: 650;
+			}
+			.btn.quiet {
+				background: var(--surface);
+				color: var(--action);
+			}
+			.btn.small {
+				min-height: 40px;
+				padding: 0.35rem 0.8rem;
+				font-size: 0.92rem;
+			}
+			details.why {
+				margin-top: 0.75rem;
+				border-top: 1px solid var(--border);
+				padding-top: 0.5rem;
+			}
+			details.why summary {
+				min-height: 44px;
+				display: flex;
+				align-items: center;
+				font-weight: 650;
+				cursor: pointer;
+			}
+			.rules {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				gap: 0.5rem;
+			}
+			.rules li {
+				font-size: 0.92rem;
+			}
+			.rules code {
+				font-size: 0.8rem;
+				color: var(--muted);
+			}
+			.conf {
+				font-size: 0.88rem;
+				color: var(--muted);
+				margin: 0.5rem 0 0;
+			}
+			.checks {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.3rem;
+				margin: 0.5rem 0;
+			}
+			.checks .chip.ok {
+				border-color: var(--ok);
+				color: var(--ok);
+			}
+			.checks .chip.unk {
+				border-style: dashed;
+			}
+			.checkin {
+				display: flex;
+				justify-content: space-between;
+				gap: 0.75rem;
+				align-items: center;
+			}
+			.checkin p {
+				margin: 0;
+				font-size: 0.92rem;
+			}
+			.checkin .sub {
+				color: var(--muted);
+				font-size: 0.85rem;
+			}
+			.scale {
+				display: grid;
+				gap: 0.6rem;
+				margin-top: 0.75rem;
+			}
+			.scale[hidden] {
+				display: none;
+			}
+			.scale fieldset {
+				border: 0;
+				padding: 0;
+				margin: 0;
+			}
+			.scale legend {
+				font-size: 0.9rem;
+				font-weight: 600;
+			}
+			.pts {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 3px;
+				margin-top: 0.25rem;
+			}
+			.pts label {
+				position: relative;
+			}
+			.pts input {
+				position: absolute;
+				opacity: 0;
+			}
+			.pts span {
+				display: grid;
+				place-items: center;
+				height: 40px;
+				border: 1px solid var(--control);
+				border-radius: 8px;
+				background: var(--surface);
+				font-variant-numeric: tabular-nums;
+			}
+			.pts input:checked + span {
+				background: var(--action);
+				color: #fff;
+				border-color: var(--action);
+			}
+			.pts input:focus-visible + span {
+				outline: 3px solid var(--focus);
+				outline-offset: 1px;
+			}
+			.ends {
+				display: flex;
+				justify-content: space-between;
+				font-size: 0.78rem;
+				color: var(--muted);
+			}
+			.week {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 4px;
+				margin-top: 0.5rem;
+			}
+			.day {
+				display: grid;
+				gap: 3px;
+				text-align: center;
+				font-size: 0.78rem;
+				color: var(--muted);
+			}
+			.day .bar {
+				height: 70px;
+				display: flex;
+				align-items: flex-end;
+				justify-content: center;
+				border-radius: 6px;
+				background: var(--sunken);
+			}
+			.day .bar i {
+				display: block;
+				width: 70%;
+				border: 1.5px solid var(--action);
+				border-radius: 4px 4px 0 0;
+				position: relative;
+			}
+			.day .bar i.done {
+				background: var(--action);
+			}
+			.day .bar i.hard {
+				border-color: var(--z5);
+			}
+			.day .bar i.done.hard {
+				background: var(--z5);
+			}
+			.day.today .lab {
+				color: var(--action);
+				font-weight: 700;
+			}
+			.day.today .bar {
+				outline: 2px solid var(--action);
+				outline-offset: 1px;
+			}
+			.day b {
+				color: var(--strong);
+				font-variant-numeric: tabular-nums;
+			}
+			.legend {
+				display: flex;
+				gap: 1rem;
+				font-size: 0.8rem;
+				color: var(--muted);
+				margin-top: 0.4rem;
+			}
+			.legend i {
+				display: inline-block;
+				width: 0.8rem;
+				height: 0.8rem;
+				border: 1.5px solid var(--action);
+				vertical-align: -2px;
+				margin-inline-end: 0.25rem;
+			}
+			.legend i.f {
+				background: var(--action);
+			}
+			.tiles {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 0.5rem;
+			}
+			.tile {
+				background: var(--surface);
+				border: 1px solid var(--border);
+				border-radius: 12px;
+				padding: 0.6rem;
+			}
+			.tile .k {
+				font-size: 0.78rem;
+				color: var(--muted);
+			}
+			.tile .v {
+				font-size: 1.5rem;
+				font-weight: 700;
+				color: var(--strong);
+				font-variant-numeric: tabular-nums;
+			}
+			.tile .w {
+				font-size: 0.78rem;
+			}
+			.tabs {
+				display: flex;
+				border-bottom: 1px solid var(--rule);
+				gap: 0.25rem;
+				position: sticky;
+				top: 0;
+				background: var(--bg);
+				z-index: 1;
+			}
+			.tabs button {
+				flex: 1;
+				min-height: 44px;
+				border: 0;
+				background: none;
+				color: var(--muted);
+				font-weight: 600;
+				border-bottom: 3px solid transparent;
+			}
+			.tabs button[aria-selected='true'] {
+				color: var(--action);
+				border-color: var(--action);
+			}
+			.panel[hidden] {
+				display: none;
+			}
+			.phases {
+				display: flex;
+				height: 34px;
+				border-radius: 8px;
+				overflow: hidden;
+				border: 1px solid var(--control);
+			}
+			.phases div {
+				display: grid;
+				place-items: center;
+				font-size: 0.78rem;
+				font-weight: 600;
+				color: var(--strong);
+			}
+			.ph-base {
+				background: #dbe6fb;
+			}
+			.ph-build {
+				background: #d9f2ea;
+			}
+			.ph-peak {
+				background: #fdf0d2;
+			}
+			.ph-taper {
+				background: #efe3f6;
+			}
+			.season {
+				display: flex;
+				align-items: flex-end;
+				gap: 2px;
+				height: 90px;
+				margin-top: 0.5rem;
+			}
+			.season span {
+				flex: 1;
+				background: var(--action-soft);
+				border: 1px solid var(--action);
+				border-radius: 2px 2px 0 0;
+				position: relative;
+			}
+			.season span.cur {
+				background: var(--action);
+			}
+			.season span.rec {
+				border-style: dashed;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 0.88rem;
+				font-variant-numeric: tabular-nums;
+			}
+			th,
+			td {
+				text-align: start;
+				padding: 0.35rem 0.25rem;
+				border-bottom: 1px solid var(--border);
+			}
+			th {
+				color: var(--muted);
+				font-weight: 600;
+			}
+			.audit {
+				list-style: none;
+				padding: 0;
+				margin: 0;
+				display: grid;
+				gap: 0.6rem;
+			}
+			.audit li {
+				font-size: 0.9rem;
+				border-inline-start: 3px solid var(--rule);
+				padding-inline-start: 0.6rem;
+			}
+			.audit time {
+				display: block;
+				color: var(--muted);
+				font-size: 0.8rem;
+			}
+			.foot {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 0.5rem;
+				border-top: 1px solid var(--rule);
+				padding-top: 0.75rem;
+				font-size: 0.88rem;
+			}
+			.disclaimer {
+				font-size: 0.82rem;
+				color: var(--muted);
+				margin: 0;
+			}
+			dialog {
+				border: 0;
+				border-radius: 16px 16px 0 0;
+				padding: 0;
+				width: min(400px, 100%);
+				margin: auto auto 0;
+				background: var(--surface);
+				color: var(--text);
+			}
+			dialog::backdrop {
+				background: rgb(7 24 39/0.5);
+			}
+			dialog .in {
+				padding: 1rem;
+				display: grid;
+				gap: 0.6rem;
+			}
+			dialog dl {
+				display: grid;
+				grid-template-columns: auto 1fr;
+				gap: 0.3rem 0.8rem;
+				margin: 0;
+				font-size: 0.92rem;
+			}
+			dialog dt {
+				color: var(--muted);
+			}
+			/* setup */
+			.step {
+				display: grid;
+				gap: 0.6rem;
+			}
+			.step h3 {
+				display: flex;
+				gap: 0.5rem;
+				align-items: baseline;
+			}
+			.step h3 small {
+				color: var(--muted);
+				font-weight: 500;
+			}
+			label.f {
+				display: grid;
+				gap: 0.2rem;
+				font-size: 0.9rem;
+				font-weight: 600;
+			}
+			input[type='text'],
+			input[type='date'] {
+				font: inherit;
+				font-size: 16px;
+				min-height: 44px;
+				padding: 0.4rem 0.6rem;
+				border: 1px solid var(--control);
+				border-radius: 8px;
+				background: var(--surface);
+				color: var(--text);
+			}
+			.seg {
+				display: flex;
+				border: 1px solid var(--control);
+				border-radius: 10px;
+				overflow: hidden;
+			}
+			.seg button {
+				flex: 1;
+				min-height: 44px;
+				border: 0;
+				background: var(--surface);
+				color: var(--text);
+				font-size: 0.9rem;
+				padding: 0.2rem 0.4rem;
+			}
+			.seg button + button {
+				border-inline-start: 1px solid var(--control);
+			}
+			.seg.grid3 {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+			}
+			.seg.grid3 button {
+				border: 0;
+				border-inline-start: 1px solid var(--control);
+				border-top: 1px solid var(--control);
+				margin: -1px 0 0 -1px;
+			}
+			.seg button[aria-pressed='true'] {
+				background: var(--action);
+				color: #fff;
+				font-weight: 650;
+			}
+			.hint {
+				font-size: 0.82rem;
+				color: var(--muted);
+				margin: 0;
+			}
+			.avail {
+				display: grid;
+				gap: 0.35rem;
+			}
+			.arow {
+				display: grid;
+				grid-template-columns: 3rem 1fr auto;
+				gap: 0.5rem;
+				align-items: center;
+			}
+			.arow .dn {
+				font-weight: 650;
+			}
+			.stepper {
+				display: flex;
+				align-items: center;
+				border: 1px solid var(--control);
+				border-radius: 10px;
+				overflow: hidden;
+				background: var(--surface);
+			}
+			.stepper button {
+				width: 40px;
+				min-height: 40px;
+				border: 0;
+				background: var(--sunken);
+				color: var(--strong);
+				font-size: 1.1rem;
+			}
+			.stepper output {
+				flex: 1;
+				text-align: center;
+				font-variant-numeric: tabular-nums;
+				font-size: 0.92rem;
+			}
+			.sp {
+				min-height: 40px;
+				min-width: 3.4rem;
+				border: 1px solid var(--control);
+				border-radius: 10px;
+				background: var(--surface);
+				color: var(--text);
+				font-size: 0.85rem;
+			}
+			.arow.off .stepper output {
+				color: var(--muted);
+			}
+			input[type='range'] {
+				width: 100%;
+				accent-color: var(--action);
+				min-height: 32px;
+			}
+			.know {
+				background: var(--sunken);
+				border-radius: 12px;
+				padding: 0.75rem;
+				font-size: 0.88rem;
+				display: grid;
+				gap: 0.35rem;
+			}
+			.know p {
+				margin: 0;
+			}
+			.badge {
+				font-size: 0.75rem;
+				padding: 0.05rem 0.45rem;
+				border-radius: 999px;
+				border: 1px solid;
+			}
+			.badge.ok {
+				color: var(--ok);
+				border-color: var(--ok);
+				background: var(--ok-soft);
+			}
+			.badge.warn {
+				color: var(--warn);
+				border-color: var(--warn);
+				background: var(--warn-soft);
+			}
+			.dock {
+				position: sticky;
+				bottom: 0;
+				background: var(--surface);
+				border-top: 1px solid var(--rule);
+				padding: 0.75rem 1rem;
+				display: grid;
+				gap: 0.5rem;
+			}
+			.dock .mini {
+				display: flex;
+				align-items: flex-end;
+				gap: 1px;
+				height: 44px;
+			}
+			.dock .mini span {
+				flex: 1;
+				background: var(--action);
+				border-radius: 1px 1px 0 0;
+				opacity: 0.85;
+			}
+			.dock .mini span.t {
+				background: #8f3bb0;
+			}
+			.dock .sum {
+				font-size: 0.88rem;
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+			.dock .sum b {
+				color: var(--strong);
+			}
+			.notes {
+				display: grid;
+				gap: 1rem;
+				font-size: 0.95rem;
+			}
+			.notes h2 {
+				font-size: 1.2rem;
+			}
+			.notes ul {
+				margin: 0.3rem 0 0;
+				padding-inline-start: 1.1rem;
+			}
+			.notes li {
+				margin: 0.25rem 0;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				* {
+					transition: none !important;
+					animation: none !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<nav class="navstrip" id="nav" aria-label="Prototypes"></nav>
+		<header class="intro">
+			<h1>Clear desk</h1>
+			<p>
+				The safest step: same tokens, same components, a fixed reading order. Today’s session comes
+				first, then how you feel, the week and your form. The plan and the audit trail move to tabs;
+				settings go into one drawer.
+			</p>
+		</header>
+		<main class="stage">
+			<section class="phone" aria-label="Coach view">
+				<div class="cap"><span>Coach</span><span>Offline ready · on this device</span></div>
+				<div class="screen">
+					<div>
+						<h2>Coach</h2>
+						<div class="goal">
+							<span class="chip">Spring gran fondo · <b>120 days</b> · A goal</span
+							><span class="chip">Base · week <b>3</b> of 20</span>
+						</div>
+					</div>
+					<div class="tabs" role="tablist" aria-label="Coach sections">
+						<button role="tab" aria-selected="true" aria-controls="p-today" id="t-today">
+							Today
+						</button>
+						<button role="tab" aria-selected="false" aria-controls="p-plan" id="t-plan">
+							Plan
+						</button>
+						<button role="tab" aria-selected="false" aria-controls="p-hist" id="t-hist">
+							History
+						</button>
+					</div>
+					<div
+						class="panel"
+						id="p-today"
+						role="tabpanel"
+						aria-labelledby="t-today"
+						style="display: grid; gap: 1rem"
+					>
+						<article class="card today" aria-labelledby="td-h">
+							<div class="when">
+								<time datetime="2026-12-19">Saturday 19 December</time> · planned hard session
+							</div>
+							<h3 class="what" id="td-h">Ride · Sweet spot 3 × 12 min</h3>
+							<div class="nums">
+								<span><b>75</b> min</span><span>TSS <b>82</b></span
+								><span>Z4 <b>36</b> min</span>
+							</div>
+							<div
+								class="profile"
+								id="prof"
+								role="img"
+								aria-label="Workout profile: warm-up, three 12-minute sweet spot blocks in zone 4, cool-down"
+							></div>
+							<div class="actions">
+								<button class="btn">Ride this session</button
+								><button class="btn quiet">Open workout</button>
+							</div>
+							<details class="why">
+								<summary>Why this session</summary>
+								<ul class="rules" id="rules"></ul>
+								<div class="checks" id="checks" aria-label="Guardrail checks"></div>
+								<p class="conf">
+									Confidence: medium. <span id="cw"></span> <a href="#">How the coach decides</a>
+								</p>
+							</details>
+						</article>
+						<section class="card" aria-labelledby="ci-h">
+							<div class="checkin">
+								<div>
+									<h3 id="ci-h">Check-in</h3>
+									<p class="sub">Today 07:02 · sleep 5, tired 3, stress 2, sore 3 (of 7)</p>
+								</div>
+								<button
+									class="btn quiet small"
+									id="ci-b"
+									aria-expanded="false"
+									aria-controls="ci-f"
+								>
+									Change
+								</button>
+							</div>
+							<form class="scale" id="ci-f" hidden></form>
+						</section>
+						<section aria-labelledby="wk-h">
+							<h3 id="wk-h">This week: 165 of 435 min done</h3>
+							<div class="week" id="week"></div>
+							<div class="legend">
+								<span><i></i>planned</span><span><i class="f"></i>done</span
+								><span><i style="border-color: var(--z5)"></i>hard</span>
+							</div>
+						</section>
+						<section aria-labelledby="fm-h">
+							<h3 id="fm-h">Form: building fitness</h3>
+							<div class="tiles" style="margin-top: 0.5rem">
+								<div class="tile">
+									<div class="k">Fitness (CTL)</div>
+									<div class="v">48</div>
+									<div class="w">+3 in 2 weeks</div>
+								</div>
+								<div class="tile">
+									<div class="k">Fatigue (ATL)</div>
+									<div class="v">61</div>
+									<div class="w">+9 in 2 weeks</div>
+								</div>
+								<div class="tile">
+									<div class="k">Form (TSB)</div>
+									<div class="v">−13</div>
+									<div class="w">building fitness</div>
+								</div>
+							</div>
+							<p class="hint" style="margin-top: 0.4rem">
+								Every sport counted, estimated from load saved up to today 06:10.
+								<a href="#">Trend on Athlete</a>
+							</p>
+						</section>
+					</div>
+					<div class="panel" id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+						<h3>20 weeks to 18 April</h3>
+						<div class="phases" id="phases" style="margin-top: 0.5rem"></div>
+						<div
+							class="season"
+							id="season"
+							role="img"
+							aria-label="Planned minutes per week, rising from 300 to 420, recovery weeks 4, 8 and 12, taper in weeks 19 and 20"
+						></div>
+						<table style="margin-top: 0.75rem">
+							<thead>
+								<tr>
+									<th scope="col">Week</th>
+									<th scope="col">Phase</th>
+									<th scope="col">Planned</th>
+									<th scope="col">Done</th>
+								</tr>
+							</thead>
+							<tbody id="wt"></tbody>
+						</table>
+					</div>
+					<div class="panel" id="p-hist" role="tabpanel" aria-labelledby="t-hist" hidden>
+						<h3>Missed sessions</h3>
+						<p class="hint">
+							None to confirm. Past days with no recording appear here; the coach never adds make-up
+							work.
+						</p>
+						<h3>Decision history</h3>
+						<ul class="audit" id="audit"></ul>
+					</div>
+					<div class="foot">
+						<button class="btn quiet small" id="drawer-b">Plan settings</button>
+						<a href="#">Ask the AI advisor (read-only)</a>
+					</div>
+					<p class="disclaimer">Rule-based and deterministic. Not medical advice.</p>
+				</div>
+			</section>
+
+			<section class="phone" aria-label="Plan setup">
+				<div class="cap">
+					<span>New plan</span><span>Nothing is saved until you create it</span>
+				</div>
+				<div class="screen">
+					<h2>New plan</h2>
+					<section class="step" aria-labelledby="s1">
+						<h3 id="s1">1 <span>Goal</span></h3>
+						<label class="f"
+							>Goal name<input type="text" id="g-name" value="Spring gran fondo"
+						/></label>
+						<label class="f">Goal date<input type="date" id="g-date" value="2027-04-18" /></label>
+						<div>
+							<div class="f" id="pr-l">Priority</div>
+							<div class="seg" id="prio" role="group" aria-labelledby="pr-l"></div>
+							<p class="hint" id="prio-h"></p>
+						</div>
+					</section>
+					<section class="step" aria-labelledby="s2">
+						<h3 id="s2">2 <span>Your week</span> <small>tap − to make a day unavailable</small></h3>
+						<div class="avail" id="avail"></div>
+					</section>
+					<section class="step" aria-labelledby="s3">
+						<h3 id="s3">3 <span>Season shape</span></h3>
+						<div>
+							<div class="f" id="ti-l">Volume tier</div>
+							<div class="seg" id="tier" role="group" aria-labelledby="ti-l"></div>
+						</div>
+						<div>
+							<div class="f" id="pe-l">Periodization</div>
+							<div class="seg grid3" id="per" role="group" aria-labelledby="pe-l"></div>
+							<p class="hint" id="per-h"></p>
+						</div>
+						<label class="f"
+							>Weekly limit: <output id="lim-o"></output
+							><input type="range" id="lim" min="60" max="600" step="15" value="420"
+						/></label>
+					</section>
+					<section class="know" aria-labelledby="kn">
+						<h3 id="kn">What the coach knows about you</h3>
+						<p>
+							Ride <span class="badge ok">sufficient</span> FTP 262 W (ramp test 2 Nov) · 380
+							min/week · longest 2 h 10
+						</p>
+						<p>
+							Run <span class="badge warn">limited</span> 4 weeks of history · easy runs only until
+							6 weeks
+						</p>
+					</section>
+				</div>
+				<div class="dock">
+					<div class="mini" id="mini" aria-hidden="true"></div>
+					<div class="sum" id="sum" aria-live="polite"></div>
+					<button class="btn">Create plan</button>
+				</div>
+			</section>
+
+			<aside class="notes" aria-label="Design notes">
+				<section>
+					<h2>What changes</h2>
+					<ul>
+						<li>
+							One reading order on every visit: today, check-in, week, form. Today was fourth on the
+							page.
+						</li>
+						<li>
+							Five <code>details</code> accordions become three tabs and one settings drawer (DESIGN
+							rule 2).
+						</li>
+						<li>
+							“Why” keeps every rule, and adds the guardrail results as chips: five clear, one
+							unknown.
+						</li>
+						<li>
+							The check-in shrinks to one line once answered; “Change” opens the 4 × 7 scale in
+							place.
+						</li>
+						<li>
+							The AI advisor leaves the page and becomes a link to Chat, so the coach page stays
+							deterministic.
+						</li>
+						<li>
+							Setup is one scroll with a docked live preview instead of three hidden steps and
+							dropdowns.
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Borrowed from</h2>
+					<ul>
+						<li>
+							TrainerRoad’s Plan Builder: goal, then week, then shape, with a live season preview.
+						</li>
+						<li>
+							Garmin daily suggested workout: one card with the workout profile and one start
+							button.
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Trade-offs</h2>
+					<ul>
+						<li>
+							Cheapest to build: existing components re-ordered, plus a drawer like the catalog’s.
+						</li>
+						<li>
+							Still looks like a settings page; nothing makes the season or the rules memorable.
+						</li>
+					</ul>
+				</section>
+			</aside>
+		</main>
+		<dialog id="drawer" aria-labelledby="dr-h">
+			<div class="in">
+				<h3 id="dr-h">Plan settings</h3>
+				<dl>
+					<dt>Goal</dt>
+					<dd>Spring gran fondo, 18 Apr 2027, A</dd>
+					<dt>Days</dt>
+					<dd>Tue, Wed (run), Thu, Sat, Sun</dd>
+					<dt>Tier</dt>
+					<dd>Medium, limit 420 min/week</dd>
+					<dt>Shape</dt>
+					<dd>Linear</dd>
+					<dt>Recordings</dt>
+					<dd>Complete since 30 Nov</dd>
+				</dl>
+				<button class="btn quiet">Edit availability</button>
+				<button class="btn quiet">Ramp test: last 262 W, 2 Nov</button>
+				<button class="btn quiet">Start a new plan</button>
+				<button class="btn" id="dr-x">Close</button>
+			</div>
+		</dialog>
+		<script src="data.js"></script>
+		<script>
+			{
+				const C = window.COACH,
+					$ = (id) => document.getElementById(id);
+				C.nav(1, $('nav'));
+				const zc = (z) => `var(--z${z})`;
+				const total = C.session.steps.reduce((a, s) => a + s.min, 0);
+				$('prof').innerHTML = C.session.steps
+					.map(
+						(s) =>
+							`<span style="flex:${s.min / total};height:${20 + s.zone * 18}%;background:${zc(s.zone)}" title="${s.label} ${s.min} min Z${s.zone}"></span>`
+					)
+					.join('');
+				$('rules').innerHTML = C.rules
+					.map((r) => `<li>${r.text} <code>${r.id}</code></li>`)
+					.join('');
+				$('checks').innerHTML = C.guardrails
+					.map(
+						(g) =>
+							`<span class="chip ${g.state === 'clear' ? 'ok' : 'unk'}" title="${g.text}">${g.state === 'clear' ? '✓' : '?'} ${g.name}</span>`
+					)
+					.join('');
+				$('cw').textContent = C.confidenceWhy;
+				const max = 130;
+				$('week').innerHTML = C.week
+					.map((d) => {
+						const h = d.plan ? Math.round((d.plan / max) * 100) : 0;
+						const cls = `${d.done ? 'done' : ''} ${d.kind === 'hard' ? 'hard' : ''}`;
+						return `<div class="day ${d.today ? 'today' : ''}"><span class="lab">${d.d}</span><div class="bar">${d.plan ? `<i class="${cls}" style="height:${h}%"></i>` : ''}</div><b>${d.plan ? (d.done ?? d.plan) : '--'}</b><span>${d.sport ?? 'rest'}</span></div>`;
+					})
+					.join('');
+				// check-in
+				$('ci-f').innerHTML =
+					C.questions
+						.map(
+							(q) =>
+								`<fieldset><legend>${q.label}</legend><div class="pts">${[1, 2, 3, 4, 5, 6, 7].map((v) => `<label><input type="radio" id="ci-${q.key}-${v}" name="${q.key}" value="${v}" ${C.wellness[q.key] === v ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div><div class="ends"><span>${q.low}</span><span>${q.high}</span></div></fieldset>`
+						)
+						.join('') + '<button class="btn small" type="submit">Save check-in</button>';
+				$('ci-b').onclick = () => {
+					const f = $('ci-f');
+					f.hidden = !f.hidden;
+					$('ci-b').setAttribute('aria-expanded', String(!f.hidden));
+				};
+				$('ci-f').onsubmit = (e) => {
+					e.preventDefault();
+					$('ci-f').hidden = true;
+					$('ci-b').setAttribute('aria-expanded', 'false');
+				};
+				// tabs
+				const tabs = [...document.querySelectorAll('[role=tab]')];
+				tabs.forEach(
+					(t) =>
+						(t.onclick = () => {
+							tabs.forEach((x) => {
+								x.setAttribute('aria-selected', String(x === t));
+								$(x.getAttribute('aria-controls')).hidden = x !== t;
+							});
+							$('p-today').style.display = t.id === 't-today' ? 'grid' : 'none';
+						})
+				);
+				// plan tab
+				const counts = { base: 8, build: 7, peak: 3, taper: 2 };
+				$('phases').innerHTML = C.phases
+					.map((p) => `<div class="ph-${p.id}" style="flex:${counts[p.id]}">${p.label}</div>`)
+					.join('');
+				$('season').innerHTML = C.weeks
+					.map(
+						(w) =>
+							`<span class="${w.n === C.currentWeek ? 'cur' : ''} ${w.recovery ? 'rec' : ''}" style="height:${(w.planned / 420) * 100}%" title="Week ${w.n}: ${w.planned} min"></span>`
+					)
+					.join('');
+				$('wt').innerHTML = C.weeks
+					.map(
+						(w) =>
+							`<tr><td>${w.n} · ${w.start}</td><td>${w.phase}${w.recovery ? ', easier' : ''}</td><td>${w.planned}</td><td>${w.done ?? '--'}</td></tr>`
+					)
+					.join('');
+				$('audit').innerHTML = C.audit
+					.map((a) => `<li><time>${a.date}</time>${a.text}</li>`)
+					.join('');
+				$('drawer-b').onclick = () => $('drawer').showModal();
+				$('dr-x').onclick = () => $('drawer').close();
+
+				// setup
+				const S = {
+					prio: 'A',
+					tier: 'medium',
+					per: 'linear',
+					lim: 420,
+					avail: C.availability.map((a) => ({ ...a }))
+				};
+				const seg = (el, items, key, after) => {
+					el.innerHTML = items
+						.map(
+							(i) =>
+								`<button type="button" aria-pressed="${S[key] === i.id}" data-v="${i.id}">${i.label}</button>`
+						)
+						.join('');
+					el.onclick = (e) => {
+						const b = e.target.closest('button');
+						if (!b) return;
+						S[key] = b.dataset.v;
+						[...el.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+						after?.();
+						draw();
+					};
+				};
+				seg($('prio'), C.priorities, 'prio', () => {});
+				seg($('tier'), C.tiers, 'tier');
+				seg($('per'), C.periodizations, 'per');
+				const renderAvail = () => {
+					$('avail').innerHTML = S.avail
+						.map(
+							(a, i) =>
+								`<div class="arow ${a.min ? '' : 'off'}"><span class="dn">${a.d}</span><div class="stepper"><button type="button" data-i="${i}" data-s="-15" aria-label="${a.d}: 15 minutes less">−</button><output>${a.min ? C.hm(a.min) : 'unavailable'}</output><button type="button" data-i="${i}" data-s="15" aria-label="${a.d}: 15 minutes more">+</button></div><button type="button" class="sp" data-i="${i}" data-sp="1" aria-label="${a.d} sport: ${a.sport}">${a.sport}</button></div>`
+						)
+						.join('');
+				};
+				$('avail').onclick = (e) => {
+					const b = e.target.closest('button');
+					if (!b) return;
+					const a = S.avail[b.dataset.i];
+					if (b.dataset.sp) a.sport = a.sport === 'Ride' ? 'Run' : 'Ride';
+					else {
+						const n = (a.min ?? 0) + Number(b.dataset.s);
+						a.min = n <= 0 ? null : Math.min(360, n);
+					}
+					renderAvail();
+					draw();
+				};
+				$('lim').oninput = () => {
+					S.lim = Number($('lim').value);
+					draw();
+				};
+				function draw() {
+					const p = C.priorities.find((x) => x.id === S.prio);
+					$('prio-h').textContent = `${p.note}: ${p.taper}-day taper.`;
+					$('per-h').textContent = C.periodizations.find((x) => x.id === S.per).note;
+					const tierMax = C.tiers.find((t) => t.id === S.tier).max;
+					$('lim').max = tierMax;
+					if (S.lim > tierMax) {
+						S.lim = tierMax;
+						$('lim').value = tierMax;
+					}
+					$('lim-o').textContent = `${C.hm(S.lim)} a week`;
+					const available = S.avail.reduce((a, d) => a + (d.min ?? 0), 0);
+					const weeks = C.weeksBetween('2026-11-30', $('g-date').value || '2027-04-18');
+					const w = C.shape({
+						weeks,
+						limit: S.lim,
+						available,
+						tierMax,
+						periodization: S.per,
+						taperDays: p.taper
+					});
+					const top = Math.max(...w.map((x) => x.minutes));
+					$('mini').innerHTML = w
+						.map(
+							(x) =>
+								`<span class="${x.phase === 'taper' ? 't' : ''}" style="height:${(x.minutes / top) * 100}%"></span>`
+						)
+						.join('');
+					const avg = Math.round(w.reduce((a, x) => a + x.minutes, 0) / w.length);
+					const gap =
+						S.lim > available ? ` · <b>${S.lim - available} min</b> more than your days hold` : '';
+					$('sum').innerHTML =
+						`<b>${weeks} weeks</b> · average <b>${C.hm(avg)}</b> · peak <b>${C.hm(top)}</b> · ${available} min available${gap} <br>Illustration of the planner’s preview.`;
+				}
+				$('g-date').oninput = draw;
+				renderAvail();
+				draw();
+			}
+		</script>
+	</body>
+</html>
