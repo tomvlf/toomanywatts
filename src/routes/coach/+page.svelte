@@ -32,7 +32,7 @@
 		coachSentence,
 		goalCountdown
 	} from '$lib/contexts/coaching/application/queries/coach-summary';
-	import { application, send } from '$lib/composition';
+	import { application, bus, send } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -103,25 +103,50 @@
 	onMount(() => {
 		// The local read may finish after navigation; ignore its outcome once this view is gone.
 		let active = true;
-		void application()
-			.then((app) => app.coachOverview())
-			.then((result) => {
-				if (!active) return;
-				if (!result.ok) {
-					errorMessage = result.error;
-					state = 'error';
-				} else if (!result.value) {
-					state = 'empty';
-				} else {
-					overview = result.value;
-					state = 'ready';
-				}
-			})
-			.catch((error: unknown) => {
+		// One read at a time; a change during a read asks for one more, so the last read wins.
+		let reading = false;
+		let again = false;
+		const readOverview = async () => {
+			if (reading) {
+				again = true;
+				return;
+			}
+			reading = true;
+			try {
+				do {
+					again = false;
+					const result = await (await application()).coachOverview();
+					if (!active || again) continue;
+					if (!result.ok) {
+						errorMessage = result.error;
+						state = 'error';
+					} else if (!result.value) {
+						state = 'empty';
+					} else {
+						overview = result.value;
+						state = 'ready';
+					}
+				} while (active && again);
+			} catch (error: unknown) {
 				if (!active) return;
 				errorMessage = String(error);
 				state = 'error';
-			});
+			} finally {
+				reading = false;
+			}
+		};
+		void readOverview();
+		// A session saved just before opening Coach is still being reviewed in the background:
+		// show the revised plan once that review, its checks or its replan are committed.
+		const planChanged = () => {
+			if (active && state !== 'error') void readOverview();
+		};
+		const unsubscribe = [
+			bus.on('SessionReviewed', planChanged),
+			bus.on('PlanAdapted', planChanged),
+			bus.on('PlanEvidenceRefreshed', planChanged),
+			bus.on('PlanReplanned', planChanged)
+		];
 		void application()
 			.then((app) => app.readAthleteInputs())
 			.then((result) => {
@@ -144,6 +169,7 @@
 			});
 		return () => {
 			active = false;
+			for (const stop of unsubscribe) stop();
 		};
 	});
 
