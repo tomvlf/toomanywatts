@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
+import { registerSports } from '$lib/shared-kernel/sports';
 import { MemoryRecordingRepository } from '../../domain/memory';
 import {
 	latestForm,
@@ -132,4 +133,49 @@ it('reads the newest all-sports form with what it added up, or null without scor
 	});
 	vi.spyOn(repo, 'list').mockRejectedValue(Error('closed'));
 	expect((await readCombinedForm(repo)()).ok).toBe(false);
+});
+
+it('counts a sport registered later in the all-sports series when it scores load', async () => {
+	const registry = registerSports(
+		{
+			id: 'row',
+			label: 'Row',
+			indoorControl: [],
+			outdoorSensors: ['hr'],
+			metrics: ['load'],
+			load: 'hrTSS',
+			autoPauseSpeed: 0.5,
+			unit: 'pace'
+		},
+		{
+			id: 'walk',
+			label: 'Walk',
+			indoorControl: [],
+			outdoorSensors: ['gps'],
+			metrics: [],
+			load: 'none',
+			autoPauseSpeed: 0.3,
+			unit: 'pace'
+		}
+	);
+	if (!registry.ok) throw Error(registry.error);
+	const repo = new MemoryRecordingRepository([
+		{ id: 'a', tss: 42, recordedAt: 0 },
+		{ id: 'b', sport: 'row', tss: 42, loadMethod: 'hrTSS', recordedAt: 0 },
+		// A sport without load adds nothing and never makes the day unknown.
+		{ id: 'c', sport: 'walk', tss: null, loadMethod: 'hrTSS', recordedAt: 0 }
+	]);
+	expect(await readCombinedForm(repo, registry.value)()).toEqual({
+		ok: true,
+		value: {
+			day: '1970-01-01',
+			ctl: 2,
+			atl: 12,
+			tsb: -10,
+			sports: ['ride', 'row'],
+			methods: ['hrTSS', 'powerTSS']
+		}
+	});
+	// Without the registration the row is not scored under another sport's rules.
+	expect(await readCombinedForm(repo)()).toMatchObject({ value: { sports: ['ride'], ctl: 1 } });
 });
