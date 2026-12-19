@@ -18,6 +18,7 @@ import {
 import {
 	estimateFromBestHr,
 	estimateHrAtFtp,
+	estimateHrAtPace,
 	type HrEstimate,
 	type HrHistory
 } from '../../domain/hr-estimate';
@@ -111,6 +112,8 @@ export const readPaceEstimates =
 export type HrEstimates = Readonly<{
 	/** Heart rate at the FTP in effect; null for sports without power. */
 	atFtp: Result<HrEstimate> | null;
+	/** Heart rate at the threshold pace in effect; null for sports without pace. */
+	atPace: Result<HrEstimate> | null;
 	bestTwenty: Result<HrEstimate>;
 }>;
 
@@ -140,26 +143,34 @@ export const readHrEstimates =
 				!row.simulated &&
 				sportId(row.sport ?? 'ride') === key &&
 				typeof row.recordedAt === 'number' &&
-				(row.performance?.hrCurve?.length || row.performance?.hrPower?.length)
+				(row.performance?.hrCurve?.length ||
+					row.performance?.hrPower?.length ||
+					row.performance?.hrSpeed?.length)
 					? [
 							{
 								recordingId: row.id,
 								at: row.recordedAt,
 								hrCurve: row.performance.hrCurve,
-								hrPower: row.performance.hrPower
+								hrPower: row.performance.hrPower,
+								hrSpeed: row.performance.hrSpeed
 							}
 						]
 					: []
 			);
+			const inEffect = resolveThresholds(entries, key, now).thresholds;
 			let atFtp: Result<HrEstimate> | null = null;
-			if (descriptor.value.unit === 'watts') {
-				const ftp = resolveThresholds(entries, key, now).thresholds.ftp;
+			let atPace: Result<HrEstimate> | null = null;
+			if (descriptor.value.unit === 'watts')
 				atFtp =
-					ftp === undefined
+					inEffect.ftp === undefined
 						? err('Heart rate at FTP needs an FTP.')
-						: estimateHrAtFtp(items, ftp, now);
-			}
-			return ok({ atFtp, bestTwenty: estimateFromBestHr(items, now) });
+						: estimateHrAtFtp(items, inEffect.ftp, now);
+			else
+				atPace =
+					inEffect.paceSeconds === undefined
+						? err('Heart rate at threshold pace needs a threshold pace.')
+						: estimateHrAtPace(items, inEffect.paceSeconds, now);
+			return ok({ atFtp, atPace, bestTwenty: estimateFromBestHr(items, now) });
 		} catch (error) {
 			return err(`Cannot read your activities: ${String(error)}`);
 		}

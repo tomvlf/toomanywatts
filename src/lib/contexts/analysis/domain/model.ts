@@ -28,6 +28,8 @@ export type PerformanceInput = {
 export type Effort = { seconds: number; value: number };
 /** One steady stretch: its mean power and the mean heart rate after the lag. */
 export type HrPowerPoint = { watts: number; hr: number };
+/** One steady stretch: its mean hill-adjusted speed in m/s and the mean heart rate after the lag. */
+export type HrSpeedPoint = { mps: number; hr: number };
 /** Optional fields let consumers distinguish an unsupported metric from an inconclusive one. */
 export type Performance = {
 	powerCurve?: Effort[];
@@ -36,6 +38,8 @@ export type Performance = {
 	hrCurve?: Effort[];
 	/** Steady 5-minute stretches with power and heart rate, for estimating heart rate at FTP. */
 	hrPower?: HrPowerPoint[];
+	/** Steady 5-minute stretches of hill-adjusted speed and heart rate, for pace sports. */
+	hrSpeed?: HrSpeedPoint[];
 	bestEfforts?: Effort[];
 	distanceEfforts?: { metres: number; seconds: number }[];
 	decoupling?: number | null;

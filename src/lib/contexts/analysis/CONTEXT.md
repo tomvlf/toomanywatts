@@ -396,13 +396,18 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   at least 50 W; at most 48 per recording). Heart rate at FTP (watts sports with an FTP
   in effect now) reads a least-squares line of HR on power at that FTP over the last 90
   days; it needs 8 stretches reaching 75% of FTP and spanning 20% of it, a rising line
-  and r² of at least 0.3, and is dated from its oldest ride. Best 20 minutes is 95% of
+  and r² of at least 0.3, and is dated from its oldest ride. Pace sports store steady
+  stretches of hill-adjusted speed (`hrSpeed`, the rTSS grade cost; seconds without grade
+  are skipped, never taken as level; 30-second means within 20% for GPS noise, faster than
+  12:00/km), and heart rate at threshold pace reads the same line at the threshold speed
+  in effect now, under the same requirements. Best 20 minutes is 95% of
   the highest 20-minute HR of the last 90 days (Friel's field test), dated on that
   activity; it reads low without a real all-out effort. Both round down to whole bpm
   (a too-high threshold understates hrTSS) and must fall in 100-210 bpm.
   RecordEstimatedHr saves the chosen one marked `hrOrigin: 'estimate'`; a typed HR on
   that date is never replaced, other values and their origins on the date stay, and
-  ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the new fields.
+  ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the HR curve and
+  power stretches, 4 the speed stretches.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
