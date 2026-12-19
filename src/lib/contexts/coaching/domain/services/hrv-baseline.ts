@@ -2,6 +2,8 @@
 import type { MorningHrv } from '../model';
 import { addDays } from './dates';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /** Days in the personal baseline (Plews et al. 2013, doi:10.1007/s40279-013-0071-8). */
 export const HRV_BASELINE_DAYS = 60;
 /** Readings the baseline needs before its spread means anything. */
@@ -13,6 +15,7 @@ export const HRV_FRESH_DAYS = 3;
 /** The smallest worthwhile change: half a standard deviation of the baseline. */
 export const HRV_SWC = 0.5;
 
+/** Unavailable with a reason, or the comparison and whether today counts as low. */
 export type HrvBaseline =
 	| Readonly<{ status: 'unavailable'; reason: string }>
 	| Readonly<{

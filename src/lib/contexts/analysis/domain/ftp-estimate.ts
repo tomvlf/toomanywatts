@@ -3,6 +3,8 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { thresholdEntryId, utcMidnight, type ThresholdEntry } from './thresholds';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /**
  * FTP as 95% of the best 20-minute mean power: the field estimate from Allen & Coggan,
  * Training and Racing with a Power Meter (3rd ed., 2019). It is an estimate from riding,

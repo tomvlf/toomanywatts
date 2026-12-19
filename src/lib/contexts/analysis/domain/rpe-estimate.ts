@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /** Minutes above 105% of threshold that make a session at least "very hard" (CR-10 7). */
 export const HIGH_ZONE_MINUTES = 10;
 

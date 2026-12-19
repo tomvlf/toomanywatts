@@ -2,6 +2,8 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Effort } from './model';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /**
  * Running threshold pace estimated from saved runs, for the athlete to review before
  * anything is saved. Two sources only:
