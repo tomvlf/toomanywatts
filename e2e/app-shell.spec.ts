@@ -286,6 +286,11 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 	await page.goto('/');
 	const card = page.getByRole('region', { name: 'Form' });
 	await expect(card).toContainText('No load history yet.');
+	// The empty state names no sport: the next activity can be a ride, a run or any other.
+	await expect(card.getByRole('link', { name: 'Record an activity' })).toHaveAttribute(
+		'href',
+		'/player'
+	);
 	// A ride on 10 December and a run the next day: one series across both sports.
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
