@@ -19,13 +19,20 @@ For a different static host, deploy the contents of `build/`, serve `/privacy` f
 
 The Cloudflare deployment serves the existing static SPA as assets only: it has no Worker script, database or bindings. The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf` from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html` and unmatched paths from `index.html` (the same shell as `200.html`).
 
-The GitHub Actions workflow in `.github/workflows/deploy-cloudflare.yml` deploys the `main` branch after its `CI` workflow succeeds. To deploy manually, run **Deploy to Cloudflare** from the Actions tab with `main` selected. The workflow builds and validates the static assets before uploading them to the existing `toomanywatts` Worker; it does not deploy previews.
+Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf/toomanywatts`. Pushes to `main` automatically build and deploy the static site without waiting for GitHub CI. Preview builds are disabled. Configure the connection in **Workers & Pages** > **toomanywatts** > **Settings** > **Builds**:
 
-Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository Actions secrets. Scope the API token to the Cloudflare account and permissions needed to deploy this Worker. Keep Cloudflare Git Builds disconnected to prevent duplicate deployments. Do not set `TMW_BASE`: this deployment uses the origin root. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
+| Setting           | Value                                      |
+| ----------------- | ------------------------------------------ |
+| Production branch | `main`                                     |
+| Root directory    | `/`                                        |
+| Build variable    | `NODE_VERSION=22`                          |
+| Build command     | `npm run build && npm run test:cloudflare` |
+| Deploy command    | `npx cf deploy build`                      |
+| Preview builds    | Disabled                                   |
+
+Cloudflare manages the build token; no Cloudflare credentials are needed in GitHub Actions. Keep the **Deploy to Cloudflare** GitHub workflow disabled to avoid duplicate deployments. Do not set `TMW_BASE`: this deployment uses the origin root. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
 
 Serve the Worker through custom domains with Network Error Logging disabled in each Cloudflare zone. Keep `workersDev` and `previewUrls` disabled: the `workers.dev` zone can add network-error reporting headers outside the app's control. The generated `NEL: {"max_age":0}` header clears any earlier policy when a browser next visits the custom domain. The zone setting applies to every hostname in that zone; check it and the response headers after deployment.
-
-Protect `main` with the `green` PR check and required reviews described below. A push to `main` deploys only after the GitHub CI run succeeds. Manual dispatch is limited to `main` and runs the build and Cloudflare validation before deploying.
 
 Before deploying, validate the built assets locally with `npm run build && npm run test:cloudflare && npx cf deploy ./build --dry-run`. After deployment, check the deployed HTTPS origin, `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
 
@@ -47,7 +54,7 @@ Stop on verification failure. Review Dependabot's weekly action, npm and contain
 
 ## Repository administration
 
-On `main`, require PRs, one approving review, code-owner approval, the `green` aggregate CI status and no force pushes. Add a second authorized human owner before owner-authored platform PRs. CODEOWNERS alone does not enable GitHub branch protection. Protect release tags and restrict manual publication to trusted maintainers.
+CODEOWNERS alone does not enable GitHub branch protection. Cloudflare deploys `main` pushes independently of GitHub CI, so a failed or pending CI run does not prevent deployment. Protect release tags and restrict manual publication to trusted maintainers.
 
 CI gates on lint, architecture and actionlint. It runs coverage floors, build, context-sharded Playwright, downloaded-dist offline tests and Docker/Trivy checks for PRs and main. No fork PR receives publication credentials.
 
