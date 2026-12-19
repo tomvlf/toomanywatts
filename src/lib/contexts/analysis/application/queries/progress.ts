@@ -66,6 +66,33 @@ export const readProgress =
 		}
 	};
 
+/**
+ * One chart over every sport that scores load: each day's load from every sport and load method
+ * added up, because fatigue from a ride carries into the next run. Load methods are local
+ * estimates on one 100-points-per-threshold-hour scale but not identical, so the result names
+ * the sports and methods it added. Unscored activities follow the per-sport rules: a missing
+ * score makes its day unknown, an activity without a load method is left out. Sports this
+ * build does not know are left out rather than scored under another sport's rules.
+ */
+export const readCombinedProgress =
+	(repo: RecordingRepository, registry?: SportRegistry) => async () => {
+		try {
+			const scored = (await repo.list()).filter((record) => {
+				if (record.simulated) return false;
+				const sport = getSport(sportId(record.sport), registry);
+				if (!sport.ok || !sport.value.metrics.includes('load')) return false;
+				const method = record.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
+				return method !== 'none';
+			});
+			const sports = [...new Set(scored.map((record) => sportId(record.sport)))].sort();
+			const methods = [...new Set(scored.map((record) => record.loadMethod ?? 'powerTSS'))].sort();
+			const days = managementChart(scored);
+			return ok({ sports, methods, pmc: days.length ? [{ method: 'all sports', days }] : [] });
+		} catch (error) {
+			return err(`Cannot read progress: ${String(error)}`);
+		}
+	};
+
 /** Resolve a detail-page link, distinguishing a missing local activity from unreadable storage. */
 export const readActivity = (repo: RecordingRepository) => async (id: string) => {
 	try {

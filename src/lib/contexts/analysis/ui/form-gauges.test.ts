@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { formGauges, gaugeArc, gaugePoint, pmcWindow } from './form-gauges';
+import { combinedSource, formGauges, gaugeArc, gaugePoint, pmcWindow } from './form-gauges';
 
 const day = (n: number, ctl: number | null, atl: number | null = ctl, tsb: number | null = 0) => ({
 	day: n,
@@ -105,5 +105,15 @@ describe('gauge geometry', () => {
 	it('uses the large arc flag only past 180 degrees', () => {
 		expect(gaugeArc(0, 0.5)).toBe('M 21.72 78.28 A 40 40 0 0 1 50 10');
 		expect(gaugeArc(0, 1)).toContain(' 0 1 1 ');
+	});
+});
+
+describe('combinedSource', () => {
+	const label = (id: string) => id[0].toUpperCase() + id.slice(1);
+	it('names every sport and load method the all-sports chart added up', () => {
+		expect(combinedSource(['ride'], ['powerTSS'], label)).toBe('Ride load (powerTSS)');
+		expect(combinedSource(['ride', 'run'], ['hrTSS', 'powerTSS', 'rTSS'], label)).toBe(
+			'Ride and Run load (hrTSS, powerTSS and rTSS)'
+		);
 	});
 });
