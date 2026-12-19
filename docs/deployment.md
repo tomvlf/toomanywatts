@@ -32,6 +32,8 @@ For an existing Git-connected Worker, disconnect the repository under **Settings
 
 Workers Builds installs dependencies from the lockfile. Do not set `TMW_BASE`: this deployment uses the origin root. Cloudflare supplies its own build token; do not put Cloudflare or app credentials in the repository. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
 
+Serve the Worker through custom domains with Network Error Logging disabled in each Cloudflare zone. Keep `workersDev` and `previewUrls` disabled: the `workers.dev` zone can add network-error reporting headers outside the app's control. The generated `NEL: {"max_age":0}` header clears any earlier policy when a browser next visits the custom domain. The zone setting applies to every hostname in that zone; check it and the response headers after deployment.
+
 After saving these settings, check that a build of the merged commit starts; trigger one if needed.
 
 Protect `main` with the `green` PR check and required reviews described below. Workers Builds deploys on a `main` push independently of the GitHub CI run for that push; it does not wait for that run. Direct pushes or bypassing branch protection can deploy unverified changes. Preview builds are disabled to avoid deploying unreviewed branches.

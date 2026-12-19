@@ -52,7 +52,7 @@ const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; img-src 
 writeFileSync('build/.csp.conf', `add_header Content-Security-Policy "${csp}" always;\n`);
 writeFileSync(
 	'build/_headers',
-	`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: bluetooth=(self), serial=(self), geolocation=(self)\n\n/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n`
+	`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: bluetooth=(self), serial=(self), geolocation=(self)\n  NEL: {"max_age":0}\n\n/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n`
 );
 writeFileSync('build/.assetsignore', '.csp.conf\n');
 const bytes = readdirSync('build', { recursive: true })

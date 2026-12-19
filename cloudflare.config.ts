@@ -6,6 +6,8 @@ export default defineConfig({
 		name: 'toomanywatts',
 		compatibilityDate: '2026-12-19',
 		assets: { notFoundHandling: 'single-page-application' },
+		workersDev: false,
+		previewUrls: false,
 		observability: { enabled: false }
 	}
 });
