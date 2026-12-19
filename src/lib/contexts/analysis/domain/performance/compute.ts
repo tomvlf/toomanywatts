@@ -10,7 +10,7 @@ import type {
 } from '../model';
 import { adjustedSpeed, load } from './load';
 import { sampleSummary } from '../activity-summary';
-import { hrReadings, steadyHrPower } from '../hr-estimate';
+import { hrReadings, steadyHrPower, steadyHrSpeed } from '../hr-estimate';
 
 /**
  * Produce rolling intensity means for a duration in seconds. Both arrays share indices:
@@ -225,6 +225,10 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		if (sport.unit === 'watts') {
 			const hrPower = steadyHrPower(samples);
 			if (hrPower.length) performance.hrPower = hrPower;
+		}
+		if (pace) {
+			const hrSpeed = steadyHrSpeed(samples, adjustedSpeed);
+			if (hrSpeed.length) performance.hrSpeed = hrSpeed;
 		}
 	}
 	performance.summary = sampleSummary(samples);

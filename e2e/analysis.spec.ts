@@ -577,6 +577,76 @@ test('Athlete estimates threshold heart rate from rides and saves it only when c
 	);
 });
 
+test('Athlete estimates run threshold heart rate at threshold pace', async ({ page }) => {
+	await page.clock.setFixedTime(new Date('2026-12-19T12:00:00Z'));
+	await page.goto('/athlete');
+	await page.getByRole('radio', { name: 'Run' }).check();
+	const section = page.getByRole('region', { name: 'Training thresholds' });
+	await expect(section.getByText('No thresholds.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		// Heart rate = 40 + 30 × hill-adjusted m/s, so 160 bpm at 4:10/km (4 m/s).
+		const run = (speeds: number[]) => ({
+			tss: null,
+			loadMethod: 'none',
+			hrSpeed: speeds.map((mps) => ({ mps, hr: 40 + 30 * mps }))
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(['analysis.recordings', 'analysis.thresholds'], 'readwrite');
+			tx.objectStore('analysis.thresholds').put({
+				id: 'run:2026-10-01',
+				sport: 'run',
+				effectiveFrom: Date.parse('2026-10-01T00:00:00Z'),
+				ftp: null,
+				paceSeconds: 250,
+				hr: null,
+				enteredAt: 0
+			});
+			const store = tx.objectStore('analysis.recordings');
+			store.put({
+				id: 'easy',
+				sport: 'run',
+				recordedAt: Date.parse('2026-12-01T07:00:00Z'),
+				durationMinutes: 60,
+				performance: run([2.8, 3, 3.2, 3.4])
+			});
+			store.put({
+				id: 'tempo',
+				sport: 'run',
+				recordedAt: Date.parse('2026-12-10T07:00:00Z'),
+				durationMinutes: 50,
+				performance: run([3, 3.3, 3.6, 3.8])
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await page.getByRole('radio', { name: 'Run' }).check();
+	// The section stays open from the empty Ride view; open it only if it is closed.
+	const summary = section.getByText('History (1)');
+	await expect(summary).toBeVisible();
+	if (!(await section.locator('details').evaluate((node) => (node as HTMLDetailsElement).open)))
+		await summary.click();
+
+	const tool = section.getByRole('group', { name: 'Estimate threshold heart rate' });
+	await tool.getByRole('button', { name: 'Estimate', exact: true }).click();
+	await expect(tool.getByText(/160 bpm · 4:10 min\/km · 8 stretches/)).toBeVisible();
+	await expect(tool.getByText('No 20 continuous minutes of heart rate in the last 90 days.')).toBeVisible();
+
+	await tool.getByRole('button', { name: 'Save 160 bpm' }).click();
+	await expect(tool.getByRole('status').last()).toContainText('Saved Run 160 bpm · 2026-12-01');
+	const history = section.getByRole('table', { name: 'Run thresholds, newest first' });
+	await expect(history.getByRole('row', { name: /2026-12-01/ })).toContainText(
+		'160 bpm (estimated)'
+	);
+});
+
 test('Athlete flags a stale FTP, suggests one from recent rides and previews it before saving', async ({
 	page
 }) => {

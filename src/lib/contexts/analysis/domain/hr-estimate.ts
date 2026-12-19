@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { Effort, HrPowerPoint, Observation } from './model';
+import type { Effort, HrPowerPoint, HrSpeedPoint, Observation } from './model';
 
 /**
  * Threshold heart rate estimated from saved activities, for the athlete to review before
@@ -10,6 +10,9 @@ import type { Effort, HrPowerPoint, Observation } from './model';
  *   power through the steady 5-minute stretches of the last 90 days, read at the FTP in
  *   effect. Below threshold heart rate rises roughly linearly with power, so ordinary
  *   rides with some tempo work are enough; no all-out effort is needed.
+ * - Heart rate at threshold pace (pace sports with a threshold pace): the same line on
+ *   hill-adjusted speed (the Minetti grade cost rTSS uses), read at threshold speed.
+ *   Seconds without grade are skipped, never taken as level.
  * - Best 20 minutes: 95% of the highest 20-minute mean heart rate of the last 90 days,
  *   Joe Friel's 20-minute field test (The Cyclist's Training Bible). It is only right
  *   when one of those activities was a real all-out effort; otherwise it reads low.
@@ -32,9 +35,13 @@ export const STEADY_SECONDS = 300;
 export const HR_LAG_SECONDS = 120;
 /** Each 30-second mean must stay within this share of the stretch's mean power. */
 export const STEADY_TOLERANCE = 0.15;
+/** GPS speed is noisier than power, so a run's stretch may vary a little more. */
+export const STEADY_SPEED_TOLERANCE = 0.2;
 /** Stretches below this power are coasting or soft-pedalling, not a steady effort. */
 export const MIN_STEADY_WATTS = 50;
-/** The fit needs this many stretches, spanning this share of FTP, reaching this share of FTP. */
+/** Stretches slower than 12:00/km (the slowest plausible threshold pace) are walking. */
+export const MIN_STEADY_MPS = 1000 / 720;
+/** The fit needs this many stretches, spanning this share of the threshold, reaching this share of it. */
 export const MIN_POINTS = 8;
 export const MIN_POWER_SPAN = 0.2;
 export const MIN_TOP_SHARE = 0.75;
@@ -51,36 +58,40 @@ const reading = (hr: number | null) =>
 /** One plausible heart rate reading per observation; anything else is null. */
 export const hrReadings = (samples: readonly Observation[]) => samples.map((s) => reading(s.hr));
 
+/** One steady stretch of any intensity: its mean and the mean heart rate after the lag. */
+type Stretch = { value: number; hr: number };
+
 /**
- * Disjoint steady 5-minute stretches with both power and heart rate in every second:
- * the mean power of the whole stretch against the mean heart rate of its last 3 minutes,
- * after heart rate has caught up. Each 30-second mean must stay within 15% of the
- * stretch's mean power. A stretch that fails restarts the search on the next second.
+ * Disjoint steady 5-minute stretches with an intensity reading and heart rate in every
+ * second: the mean intensity of the whole stretch against the mean heart rate of its last
+ * 3 minutes, after heart rate has caught up. Each 30-second mean must stay within
+ * `tolerance` of the stretch's mean. A stretch that fails restarts on the next second.
  */
-export function steadyHrPower(samples: readonly Observation[]): HrPowerPoint[] {
-	const points: HrPowerPoint[] = [];
+function steadyStretches(
+	samples: readonly Observation[],
+	read: (sample: Observation) => number | null,
+	tolerance: number,
+	minimum: number
+): Stretch[] {
+	const points: Stretch[] = [];
 	const hr = hrReadings(samples);
+	const values = samples.map(read);
 	let start = 0;
 	for (let i = 0; i < samples.length; i++) {
-		const broken =
-			samples[i].power === null ||
-			hr[i] === null ||
-			(i > start && samples[i].at - samples[i - 1].at !== 1000);
-		if (broken) {
-			start = samples[i].power === null || hr[i] === null ? i + 1 : i;
+		const missing = values[i] === null || hr[i] === null;
+		if (missing || (i > start && samples[i].at - samples[i - 1].at !== 1000)) {
+			start = missing ? i + 1 : i;
 			continue;
 		}
 		if (i - start + 1 < STEADY_SECONDS) continue;
-		const watts: number[] = [];
 		let total = 0;
-		for (let j = start; j <= i; j++) total += samples[j].power!;
+		for (let j = start; j <= i; j++) total += values[j]!;
 		const mean = total / STEADY_SECONDS;
-		let steady = mean >= MIN_STEADY_WATTS;
+		let steady = mean >= minimum;
 		for (let chunk = start; steady && chunk <= i; chunk += 30) {
 			let sum = 0;
-			for (let j = chunk; j < chunk + 30; j++) sum += samples[j].power!;
-			watts.push(sum / 30);
-			if (Math.abs(sum / 30 - mean) > mean * STEADY_TOLERANCE) steady = false;
+			for (let j = chunk; j < chunk + 30; j++) sum += values[j]!;
+			if (Math.abs(sum / 30 - mean) > mean * tolerance) steady = false;
 		}
 		if (!steady) {
 			start++;
@@ -88,15 +99,32 @@ export function steadyHrPower(samples: readonly Observation[]): HrPowerPoint[] {
 		}
 		let beats = 0;
 		for (let j = start + HR_LAG_SECONDS; j <= i; j++) beats += hr[j]!;
-		points.push({
-			watts: Math.round(mean * 10) / 10,
-			hr: Math.round((beats / (STEADY_SECONDS - HR_LAG_SECONDS)) * 10) / 10
-		});
+		points.push({ value: mean, hr: Math.round((beats / (STEADY_SECONDS - HR_LAG_SECONDS)) * 10) / 10 });
 		if (points.length >= MAX_POINTS_PER_RECORDING) break;
 		start = i + 1;
 	}
 	return points;
 }
+
+/** Steady 5-minute power stretches (within 15%, at least 50 W) against heart rate. */
+export const steadyHrPower = (samples: readonly Observation[]): HrPowerPoint[] =>
+	steadyStretches(samples, (s) => s.power, STEADY_TOLERANCE, MIN_STEADY_WATTS).map((p) => ({
+		watts: Math.round(p.value * 10) / 10,
+		hr: p.hr
+	}));
+
+/**
+ * Steady 5-minute hill-adjusted speed stretches (within 20%, faster than 12:00/km)
+ * against heart rate. `adjusted` is the grade-cost speed rTSS uses; null without grade.
+ */
+export const steadyHrSpeed = (
+	samples: readonly Observation[],
+	adjusted: (sample: Observation) => number | null
+): HrSpeedPoint[] =>
+	steadyStretches(samples, adjusted, STEADY_SPEED_TOLERANCE, MIN_STEADY_MPS).map((p) => ({
+		mps: Math.round(p.value * 100) / 100,
+		hr: p.hr
+	}));
 
 /** One dated activity and what its analysis stored about heart rate. */
 export type HrHistory = Readonly<{
@@ -104,19 +132,23 @@ export type HrHistory = Readonly<{
 	at: number;
 	hrCurve?: readonly Effort[];
 	hrPower?: readonly HrPowerPoint[];
+	hrSpeed?: readonly HrSpeedPoint[];
 }>;
 
 /** A threshold heart rate suggestion, where it came from and from which date it would apply. */
 export type HrEstimate = Readonly<{
-	source: 'hr-at-ftp' | 'best-20-minutes';
+	source: 'hr-at-ftp' | 'hr-at-threshold-pace' | 'best-20-minutes';
 	/** Whole bpm. */
 	hr: number;
 	/** UTC midnight from which the estimate would apply: its oldest basis activity. */
 	effectiveFrom: number;
 	/** The activities it rests on. */
 	recordingIds: readonly ID[];
-	/** Hr at FTP only: the FTP read at, steady stretches used and fit quality. */
+	/** Heart rate at FTP only: the FTP it was read at. */
 	ftp: number | null;
+	/** Heart rate at threshold pace only: the pace in s/km it was read at. */
+	paceSeconds: number | null;
+	/** Both line fits: steady stretches used and fit quality. */
 	points: number | null;
 	r2: number | null;
 	/** Best 20 minutes only: the mean heart rate of that effort. */
@@ -129,10 +161,75 @@ const recent = (items: readonly HrHistory[], now: number) => {
 	return items.filter((item) => Number.isFinite(item.at) && item.at >= from && item.at <= now);
 };
 
+type Fit = Readonly<{ hr: number; points: number; r2: number; used: readonly HrHistory[] }>;
+
+/**
+ * Heart rate at `threshold` on a least-squares line of heart rate on intensity through
+ * the steady stretches of the last 90 days. `words` name the estimate in its reasons.
+ */
+function fitAt(
+	items: readonly HrHistory[],
+	stretches: (item: HrHistory) => readonly Stretch[],
+	threshold: number,
+	now: number,
+	words: Readonly<{ what: string; tooEasy: (top: number) => string }>
+): Result<Fit> {
+	const used = recent(items, now).filter((item) => stretches(item).length);
+	const points = used.flatMap(stretches);
+	if (points.length < MIN_POINTS)
+		return err(
+			`${words.what[0].toUpperCase()}${words.what.slice(1)} needs ${MIN_POINTS} steady 5-minute stretches with heart rate in the last ${HR_ESTIMATE_SPAN_DAYS} days; found ${points.length}.`
+		);
+	const values = points.map((p) => p.value);
+	const top = Math.max(...values);
+	if (top < threshold * MIN_TOP_SHARE)
+		return err(`${words.tooEasy(top)} Add a few steady tempo or threshold blocks.`);
+	if (top - Math.min(...values) < threshold * MIN_POWER_SPAN)
+		return err(
+			`Your steady stretches are all at about the same effort, so ${words.what} cannot be read from them.`
+		);
+	const n = points.length;
+	const meanX = values.reduce((a, b) => a + b, 0) / n;
+	const meanH = points.reduce((sum, p) => sum + p.hr, 0) / n;
+	let sxy = 0,
+		sxx = 0,
+		syy = 0;
+	for (const p of points) {
+		sxy += (p.value - meanX) * (p.hr - meanH);
+		sxx += (p.value - meanX) ** 2;
+		syy += (p.hr - meanH) ** 2;
+	}
+	const slope = sxy / sxx;
+	const r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+	if (!(slope > 0) || r2 < MIN_R2)
+		return err(
+			`Heart rate does not follow your effort closely enough (r² ${r2.toFixed(2)}, at least ${MIN_R2} needed); a sensor problem or very different conditions are likely.`
+		);
+	const hr = Math.floor(meanH + slope * (threshold - meanX));
+	if (hr < HR_RANGE.min || hr > HR_RANGE.max)
+		return err(`The estimated ${hr} bpm is outside the plausible range.`);
+	return ok({ hr, points: n, r2: Math.round(r2 * 100) / 100, used });
+}
+
+const fitted = (
+	fit: Fit,
+	source: HrEstimate['source'],
+	read: Pick<HrEstimate, 'ftp' | 'paceSeconds'>
+): HrEstimate => ({
+	source,
+	hr: fit.hr,
+	effectiveFrom: utcMidnight(Math.min(...fit.used.map((item) => item.at))),
+	recordingIds: fit.used.map((item) => item.recordingId),
+	...read,
+	points: fit.points,
+	r2: fit.r2,
+	bestHr: null
+});
+
 /**
  * Threshold heart rate as the heart rate at `ftp` on a least-squares line through the
- * steady stretches of the last 90 days. Returns the reason instead of a value when there
- * are too few stretches, they do not reach near FTP, or heart rate does not follow power.
+ * steady power stretches of the last 90 days. Returns the reason instead of a value when
+ * there are too few stretches, they do not reach near FTP, or heart rate does not follow.
  */
 export function estimateHrAtFtp(
 	items: readonly HrHistory[],
@@ -140,50 +237,52 @@ export function estimateHrAtFtp(
 	now: number
 ): Result<HrEstimate> {
 	if (!Number.isFinite(ftp) || ftp <= 0) return err('Heart rate at FTP needs an FTP.');
-	const used = recent(items, now).filter((item) => item.hrPower?.length);
-	const points = used.flatMap((item) => item.hrPower!);
-	if (points.length < MIN_POINTS)
-		return err(
-			`Heart rate at FTP needs ${MIN_POINTS} steady 5-minute stretches with power and heart rate in the last ${HR_ESTIMATE_SPAN_DAYS} days; found ${points.length}.`
-		);
-	const watts = points.map((p) => p.watts);
-	const top = Math.max(...watts);
-	if (top < ftp * MIN_TOP_SHARE)
-		return err(
-			`Your steadiest stretches reach ${Math.round(top)} W, under ${Math.round(MIN_TOP_SHARE * 100)}% of your ${ftp} W FTP. Add a few steady tempo or threshold blocks.`
-		);
-	if (top - Math.min(...watts) < ftp * MIN_POWER_SPAN)
-		return err('Your steady stretches are all at about the same power, so heart rate at FTP cannot be read from them.');
-	const n = points.length;
-	const meanW = watts.reduce((a, b) => a + b, 0) / n;
-	const meanH = points.reduce((sum, p) => sum + p.hr, 0) / n;
-	let sxy = 0,
-		sxx = 0,
-		syy = 0;
-	for (const p of points) {
-		sxy += (p.watts - meanW) * (p.hr - meanH);
-		sxx += (p.watts - meanW) ** 2;
-		syy += (p.hr - meanH) ** 2;
-	}
-	const slope = sxy / sxx;
-	const r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
-	if (!(slope > 0) || r2 < MIN_R2)
-		return err(
-			`Heart rate does not follow power closely enough in your rides (r² ${r2.toFixed(2)}, at least ${MIN_R2} needed); a sensor problem or very different conditions are likely.`
-		);
-	const hr = Math.floor(meanH + slope * (ftp - meanW));
-	if (hr < HR_RANGE.min || hr > HR_RANGE.max)
-		return err(`The estimated ${hr} bpm is outside the plausible range.`);
-	return ok({
-		source: 'hr-at-ftp',
-		hr,
-		effectiveFrom: utcMidnight(Math.min(...used.map((item) => item.at))),
-		recordingIds: used.map((item) => item.recordingId),
+	const fit = fitAt(
+		items,
+		(item) => (item.hrPower ?? []).map((p) => ({ value: p.watts, hr: p.hr })),
 		ftp,
-		points: n,
-		r2: Math.round(r2 * 100) / 100,
-		bestHr: null
-	});
+		now,
+		{
+			what: 'heart rate at FTP',
+			tooEasy: (top) =>
+				`Your steadiest stretches reach ${Math.round(top)} W, under ${Math.round(MIN_TOP_SHARE * 100)}% of your ${ftp} W FTP.`
+		}
+	);
+	return fit.ok ? ok(fitted(fit.value, 'hr-at-ftp', { ftp, paceSeconds: null })) : fit;
+}
+
+const pace = (mps: number) => {
+	const seconds = Math.round(1000 / mps);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}/km`;
+};
+
+/**
+ * Threshold heart rate as the heart rate at threshold speed on a least-squares line
+ * through the steady hill-adjusted speed stretches of the last 90 days, with the same
+ * requirements as heart rate at FTP.
+ */
+export function estimateHrAtPace(
+	items: readonly HrHistory[],
+	paceSeconds: number,
+	now: number
+): Result<HrEstimate> {
+	if (!Number.isFinite(paceSeconds) || paceSeconds <= 0)
+		return err('Heart rate at threshold pace needs a threshold pace.');
+	const speed = 1000 / paceSeconds;
+	const fit = fitAt(
+		items,
+		(item) => (item.hrSpeed ?? []).map((p) => ({ value: p.mps, hr: p.hr })),
+		speed,
+		now,
+		{
+			what: 'heart rate at threshold pace',
+			tooEasy: () =>
+				`None of your steady stretches is faster than ${pace(speed * MIN_TOP_SHARE)} hill-adjusted, ${Math.round(MIN_TOP_SHARE * 100)}% of threshold speed.`
+		}
+	);
+	return fit.ok
+		? ok(fitted(fit.value, 'hr-at-threshold-pace', { ftp: null, paceSeconds }))
+		: fit;
 }
 
 /** 95% of the best 20-minute mean heart rate of the last 90 days, dated on that activity. */
@@ -207,6 +306,7 @@ export function estimateFromBestHr(items: readonly HrHistory[], now: number): Re
 		effectiveFrom: utcMidnight(best.item.at),
 		recordingIds: [best.item.recordingId],
 		ftp: null,
+		paceSeconds: null,
 		points: null,
 		r2: null,
 		bestHr: Math.round(best.hr)

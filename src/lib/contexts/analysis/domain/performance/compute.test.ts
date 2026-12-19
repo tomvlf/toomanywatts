@@ -181,6 +181,10 @@ it('stores the best heart rate and steady power/heart rate stretches for thresho
 	const runResult = computePerformance(run);
 	expect(runResult.ok && runResult.value.hrCurve?.length).toBe(4);
 	expect(runResult).not.toHaveProperty('value.hrPower');
+	// Level running at 4 m/s, steady throughout: twelve 5-minute stretches.
+	expect(runResult.ok && runResult.value.hrSpeed).toHaveLength(12);
+	expect(runResult.ok && runResult.value.hrSpeed?.[0]).toEqual({ mps: 4, hr: 150 });
+	expect(result.value).not.toHaveProperty('hrSpeed');
 	// Implausible readings never make a curve.
 	const broken = computePerformance({ ...ride, samples: ride.samples.map((s) => ({ ...s, hr: 250 })) });
 	expect(broken).not.toHaveProperty('value.hrCurve');

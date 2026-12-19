@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
+	import { formatPace } from '$lib/shared-kernel/units';
 	import type {
 		EstimatedHrInput,
 		EstimatedHrOutcome,
@@ -80,6 +81,21 @@
 				</button>
 			{:else}
 				<p role="status">{estimates.atFtp.error}</p>
+			{/if}
+		{/if}
+
+		{#if estimates.atPace}
+			<h4>Heart rate at threshold pace</h4>
+			{#if estimates.atPace.ok}
+				{@const item = estimates.atPace.value}
+				<p>
+					{item.hr} bpm · {formatPace(item.paceSeconds)} · {item.points} stretches · r² {item.r2}
+				</p>
+				<button type="button" disabled={busy} onclick={() => keep(item)}>
+					Save {item.hr} bpm
+				</button>
+			{:else}
+				<p role="status">{estimates.atPace.error}</p>
 			{/if}
 		{/if}
 

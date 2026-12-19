@@ -147,13 +147,18 @@ it('estimates threshold heart rate at FTP for rides and from the best 20 minutes
 		ok: true,
 		value: {
 			atFtp: { ok: true, value: { hr: 172, ftp: 280, recordingIds: ['a', 'b'] } },
+			atPace: null,
 			bestTwenty: { ok: true, value: { hr: 167, recordingIds: ['b'] } }
 		}
 	});
 	const runs = await readHrEstimates(recordings, history, fixedClock(now))('run');
 	expect(runs).toMatchObject({
 		ok: true,
-		value: { atFtp: null, bestTwenty: { ok: true, value: { hr: 171 } } }
+		value: {
+			atFtp: null,
+			atPace: { ok: false, error: expect.stringContaining('needs a threshold pace') },
+			bestTwenty: { ok: true, value: { hr: 171 } }
+		}
 	});
 	const noFtp = await readHrEstimates(
 		recordings,
@@ -161,4 +166,34 @@ it('estimates threshold heart rate at FTP for rides and from the best 20 minutes
 		fixedClock(now)
 	)('ride');
 	expect(noFtp).toMatchObject({ ok: true, value: { atFtp: { ok: false } } });
+});
+
+it('estimates run threshold heart rate at the threshold pace in effect', async () => {
+	const now = day('2026-12-19');
+	const run = (id: string, date: string, speeds: number[]): Recording => ({
+		id,
+		sport: 'run',
+		recordedAt: day(date),
+		performance: {
+			tss: null,
+			loadMethod: 'none',
+			hrSpeed: speeds.map((mps) => ({ mps, hr: 40 + 30 * mps }))
+		}
+	});
+	const recordings = memoryReader<Recording>([
+		run('a', '2026-12-01', [2.8, 3, 3.2, 3.4]),
+		run('b', '2026-12-10', [3, 3.3, 3.6, 3.8]),
+		{ ...run('ride', '2026-12-11', [5, 5, 5, 5]), sport: 'ride' }
+	]);
+	const history = new MemoryThresholdHistoryRepository([
+		{ ...entry('run', '2026-10-01', null, null), paceSeconds: 250 }
+	]);
+	const result = await readHrEstimates(recordings, history, fixedClock(now))('run');
+	expect(result).toMatchObject({
+		ok: true,
+		value: {
+			atPace: { ok: true, value: { hr: 160, paceSeconds: 250, recordingIds: ['a', 'b'] } },
+			bestTwenty: { ok: false }
+		}
+	});
 });
