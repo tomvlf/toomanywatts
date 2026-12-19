@@ -2,11 +2,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
+	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import type { Difficulty, WorkoutCatalogDto } from '../application/dto';
 
 	// Render a page at a time: hundreds of rows at once is slow on low-power phones.
 	const PAGE = 30;
-	let sport = $state<'ride' | 'run'>('ride');
+	let sport = $state<SportId>('ride');
 	let difficulty = $state<Difficulty | ''>('');
 	let maxDuration = $state('');
 	let shown = $state(PAGE);
@@ -63,8 +64,9 @@
 		<label>
 			Sport
 			<select bind:value={sport}>
-				<option value="ride">Ride</option>
-				<option value="run">Run</option>
+				{#each Object.values(SPORTS) as option (option.id)}
+					<option value={option.id}>{option.label}</option>
+				{/each}
 			</select>
 		</label>
 		<label>
