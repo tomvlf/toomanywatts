@@ -91,12 +91,6 @@ export type ClimbAttemptDto = Readonly<{
 	vamMPerHour: number | null;
 }>;
 
-/** Map points are capped because one marker and tooltip cost grows on low-power phones. */
-export type ClimbMapPointsDto = Readonly<{
-	points: readonly ClimbSummaryDto[];
-	capped: boolean;
-}>;
-
 /**
  * What the climb overview reads; tracks, named attempts and own climbs add names and dates
  * when supplied.
@@ -412,20 +406,13 @@ export const getClimbs =
 		}
 	};
 
-/** At most 200 map markers, because each marker and tooltip costs on low-power phones. */
-function capMapPoints(summaries: readonly ClimbSummaryDto[], maxPoints = 200): ClimbMapPointsDto {
-	const cap = Math.max(1, Math.min(maxPoints, 200));
-	return { points: summaries.slice(0, cap), capped: summaries.length > cap };
-}
-
 /**
- * The climbs page in one read: the filtered, sorted table, the map markers for those rows
+ * The climbs page in one read: the filtered, sorted rows the table and the map both show,
  * and what the saved tracks hold. Tracks are only consulted without any stored climb,
  * because a climb already shows that a saved track has altitude.
  */
 export type ClimbOverviewDto = Readonly<{
 	climbs: readonly ClimbSummaryDto[];
-	map: ClimbMapPointsDto;
 	/** Stored climbs before any filter. */
 	total: number;
 	tracks: TrackCensus;
@@ -433,7 +420,7 @@ export type ClimbOverviewDto = Readonly<{
 
 /** What the climbs page reads: the climb list's stores and the saved tracks' census. */
 export type ClimbOverviewDependencies = ClimbListDependencies &
-	Readonly<{ census: TrackCensusReader; maxPoints?: number }>;
+	Readonly<{ census: TrackCensusReader }>;
 
 /** Read the climbs page's table, map and empty state from one read of the stored climbs. */
 export const getClimbOverview =
@@ -453,7 +440,6 @@ export const getClimbOverview =
 			const climbs = listClimbs(read, filter, sort);
 			return ok({
 				climbs,
-				map: capMapPoints(climbs, deps.maxPoints),
 				total: read.rows.length,
 				tracks
 			});

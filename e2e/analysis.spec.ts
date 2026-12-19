@@ -246,7 +246,10 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 	await expect(overview).toContainText(/Total gain\s*296 m/);
 	await expect(overview).toContainText(/Longest\s*4\.9 km/);
 	await expect(overview).toContainText(/Hardest category\s*Cat 3/);
-	await expect(page.locator('.tmw-climb-marker')).toHaveCount(1);
+	await expect(page.getByRole('img', { name: /Map of the detected climbs/ })).toHaveAttribute(
+		'data-markers',
+		'1'
+	);
 	// The detail page carries the rest of the known answer.
 	await rows.getByRole('link', { name: 'Climb 1' }).click();
 	await expect(page.getByLabel('Climb summary')).toContainText(/FIETS\s*1\.8/);

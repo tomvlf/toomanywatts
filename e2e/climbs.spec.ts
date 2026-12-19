@@ -83,12 +83,16 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(row).toContainText('296 m');
 	await expect(row).toContainText('6.0%');
 	await expect(row).toContainText('Cat 3');
-	await expect(page.locator('.tmw-climb-marker')).toHaveCount(1);
-	// The category colour is set through the CSSOM, which the CSP allows (Cat 3 is green).
-	await expect(page.locator('.tmw-climb-marker span')).toHaveCSS(
-		'background-color',
-		'rgb(47, 191, 58)'
-	);
+	// Every climb is drawn on the map's one canvas; none is a DOM marker.
+	const climbMap = page.getByRole('img', { name: /Map of the detected climbs/ });
+	await expect(climbMap).toHaveAttribute('data-markers', '1');
+	await expect(climbMap.locator('canvas')).toHaveCount(1);
+	await expect(climbMap.locator('.leaflet-marker-icon')).toHaveCount(0);
+	// The one climb sits at the fitted map's centre; hovering it shows its tooltip.
+	await climbMap.scrollIntoViewIfNeeded();
+	const box = (await climbMap.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await expect(page.locator('.leaflet-tooltip')).toContainText('Climb 1 · Cat 3');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	// Each drawer field narrows the list as it is edited, and its chip clears it again.
 	await page.getByRole('button', { name: 'Customize' }).click();

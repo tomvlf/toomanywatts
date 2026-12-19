@@ -121,7 +121,7 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
 - Climb pages consume read-only projections only: `GetClimbs` applies local search,
   category and distance filters plus sorting; `GetClimb` resolves the profile, and the detail
   map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR for each
-  recurring ride; `GetClimbMapPoints` returns a capped marker set. Missing samples and
+  recurring ride; `GetClimbOverview` returns the filtered rows the table and map share. Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
 - `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
@@ -129,9 +129,10 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
   measured altitudes are missing; catalog climbs carry no altitude and are never offered.
 - The `/climbs` overview uses only application projections for list and map data. Its
-  search/category/distance controls live in one modal customize drawer; the map uses
-  lazy Leaflet markers capped at 200, while the adjacent table sorts the full filtered
-  result locally. Category markers and grade bands carry named text; OSM is opt-in,
+  search/category/distance controls live in one modal customize drawer; the map draws
+  every filtered climb as lazy Leaflet circle markers on one shared canvas (no marker cap,
+  48 px pointer targets through the hit tolerance), and the adjacent table, the keyboard
+  path to each climb, sorts the same result locally. Category markers and grade bands carry named text; OSM is opt-in,
   and the blank grid remains usable offline.
 - A climb detail combines the stored elevation profile and selected climb bracket,
   exact FIETS/category/steepest-window stats and a lazy Leaflet map of the climb alone.
@@ -390,7 +391,7 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
-  GetClimbAttempts GetClimbMapPoints RecordWellnessCheckIn DeclareRecordingCoverage
+  GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort GetHeatmapLines ShowHeatmapLines RebuildHeatmapLines RefreshHeatmaps RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
