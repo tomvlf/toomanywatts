@@ -1,7 +1,8 @@
 # Coach automation: deduce what the coach needs from saved activities
 
 Ticket: requested in session 2026-12-19 ("plan all 1-7"). Status: **draft, waiting for the first
-gate (questions Q1-Q12 below).**
+gate (Q1-Q7 and Q9-Q12; Q8 answered).** Owner decision 2026-12-19: giving an Intervals.icu API
+key is consent to sync with Intervals.icu in any way, in the background (Phase 0).
 
 Researched 2026-12-19 on `main` @ `d413005` (threshold heart rate estimates for rides and runs
 already merged: `hrCurve`, `hrPower`, `hrSpeed` stored per activity, PERFORMANCE_VERSION 4).
@@ -25,6 +26,46 @@ Each step is one branch (`<ctx>/<task>` in its own `../tmw-<task>` worktree), me
 Every automatic change the coach makes carries a stable rule ID and its reason in the audit, like
 the existing rules. Each step that changes a coach rule also updates `docs/coach-explained.html`
 and the coaching CONTEXT.md.
+
+### Phase 0: background Intervals.icu sync (owner decision, replaces Q8)
+
+Verified when: with a key saved, new Intervals.icu activities, wellness, planned workouts,
+thresholds and weight arrive without a tap, new local activities upload by themselves, and
+nothing is sent during a ride or without a key.
+
+#### Step 0.1: Platform rule change (Size: XS)
+
+- Acceptance criteria:
+  - AGENTS.md rule 3 and the integrations CONTEXT say: a saved Intervals.icu key is consent to
+    sync with Intervals.icu in both directions in the background; still never during a ride,
+    still only to `https://intervals.icu`, still nothing without a key. Disconnect or Erase stops
+    it.
+  - The Connect screen states this once, before the key is saved (AGENTS rule 3 disclosure).
+- Verification command: `npm run test:agentic`, `npm run lint`
+- Files likely touched: `AGENTS.md` (CODEOWNERS: its own branch, owner approval),
+  `integrations/CONTEXT.md`, the Connect UI.
+- Test seams: agentic rule tests.
+- Blocked by: none
+
+#### Step 0.2: Background sync runner (Size: M)
+
+- Acceptance criteria:
+  - With a key, one sync runs when the app becomes idle after start, when the device comes back
+    online, and at most once an hour while open: import new activities (the existing resumable
+    ImportHistory, last 7 days rechecked), refresh planned workouts, thresholds and weight, and
+    wellness (Step 4.1), then upload new local rides and runs not yet in the UploadLedger.
+  - Holds while a ride runs (RideInProgress) and while an import runs; never on a ride page;
+    yields between files like the analysis queue (no main-thread task over 50 ms).
+  - Failures (offline, refused key, rate limit) are reported once in the Intervals.icu panel and
+    retried at the next trigger, never shown as success; a refused key stops syncing until
+    reconnected.
+- Verification command: `CTX=integrations npm run test:unit:ctx`, an integrations e2e with a
+  mocked Intervals.icu origin
+- Files likely touched: `integrations/application/use-cases/SyncIntervals.ts` (new),
+  `UploadActivity.ts` (upload many), `ImportHistory.ts` (background mode),
+  `integrations/module.ts`, `composition.ts`, the Intervals.icu panel (last sync, last error).
+- Test seams: the runner over fake gateway, ledger, clock and ride-in-progress; one e2e.
+- Blocked by: 0.1
 
 ### Phase 1: the plan follows your training (items 1, 2)
 
@@ -150,7 +191,8 @@ HRV guardrail fires or reports unavailable in the road report.
 #### Step 4.1: Fetch wellness from Intervals.icu (Size: S)
 
 - Acceptance criteria:
-  - On your tap only (Q8), `GET /athlete/{id}/wellness` for the last 60 days; the ACL keeps
+  - Run by the background sync (Step 0.2) and on Refresh: `GET /athlete/{id}/wellness` for the
+    last 60 days (after the first run, from the newest stored day); the ACL keeps
     `restingHR` (30-120), `hrv` as rMSSD ms (5-300), `sleepSecs` (0-86 400) and `sleepScore`
     (0-100), dropping out-of-range values to null. Subjective fields are not read (Q9).
   - Failures (offline, refused key, rate limit) are reported, never retried silently.
@@ -158,7 +200,7 @@ HRV guardrail fires or reports unavailable in the road report.
 - Files likely touched: `intervals-json.ts`, `intervals.http.ts`, `integrations/domain/ports.ts`,
   `ImportWellness.ts` (new), the Calendar/Settings refresh UI, `integrations/CONTEXT.md`.
 - Test seams: ACL parse tests on a recorded reply; the use case over a fake gateway.
-- Blocked by: none
+- Blocked by: 0.2
 
 #### Step 4.2: Store morning readings (Size: M)
 
@@ -193,8 +235,8 @@ HRV guardrail fires or reports unavailable in the road report.
 | -------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Who links an activity to a session     | Coaching keeps the match in its own review/audit; Analysis recordings are not written    | Cross-context rule: reference foreign data by ID only                                                   |
 | Day used for matching                  | The activity's local day, as the Calendar already shows it                               | The athlete sees the same pairing the coach uses                                                        |
-| Order                                  | 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)                          | Biggest gap first; the migration and the new guardrail last                                              |
-| Pending gate answers                   | Q1-Q12                                                                                   |                                                                                                         |
+| Order                                  | 0.1 -> 0.2 -> 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)             | Biggest gap first; the migration and the new guardrail last                                              |
+| Intervals.icu consent (Q8)             | A saved key is consent to background sync both ways; never during a ride                 |                                                                                                         |
 
 ## Not yet specified
 
@@ -207,7 +249,7 @@ HRV guardrail fires or reports unavailable in the road report.
 
 - Always: rule ID and reason in the audit for every automatic change; missing data stays null and
   reported unavailable; one branch per step; prepush before merging; minimal UI text.
-- Never: background Intervals.icu requests; saving a pace or HR threshold without a tap; deriving
+- Never: Intervals.icu requests during a ride or without a saved key; saving a pace or HR threshold without a tap; deriving
   the Hooper check-in; make-up load for misses; changing plan phases from decoupling or drift;
   pushing without the owner asking.
 
@@ -215,6 +257,8 @@ HRV guardrail fires or reports unavailable in the road report.
 
 | Step | Status  |
 | ---- | ------- |
+| 0.1  | pending |
+| 0.2  | pending |
 | 1.1  | pending |
 | 1.2  | pending |
 | 2.1  | pending |
