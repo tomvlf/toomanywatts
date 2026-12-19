@@ -1,25 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { PlanPreviewDto, PlanPreviewWeek } from '../application/dto';
-	import {
-		PHASES,
-		PHASE_ORDER,
-		axisLabelEvery,
-		hoursMinutes,
-		minuteAxis,
-		percentOf,
-		phaseRuns,
-		tierBand,
-		weekRange,
-		wholeMinutes
-	} from './season-chart';
+	import { climbWeeks } from '../application/queries/season-climb';
+	import SeasonClimb from './SeasonClimb.svelte';
+	import { PHASES, hoursMinutes, weekRange, wholeMinutes } from './season-chart';
 
 	/**
 	 * The season the coach would generate from the form's options, drawn before anything is
-	 * saved: one bar per week in its phase color, with the minutes of whole workouts that fit
-	 * filled in, the week's target as a dashed outline and hard minutes hatched on top. The
-	 * ceiling and the volume tier are reference lines. A range input picks the week the readout
-	 * explains, so keyboard, touch and pointer reach every week at any season length.
+	 * saved as the same climb the coach page shows: whole-workout minutes per week, graded by
+	 * ramp. A range input picks the week the readout explains (target, hard minutes, empty
+	 * days) and moves the climb's marker, so keyboard, touch and pointer reach every week.
 	 */
 	let {
 		preview,
@@ -34,46 +24,23 @@
 	} = $props();
 
 	let chosen = $state<number | null>(null);
-	let plot = $state<HTMLDivElement>();
 	const weeks = $derived(preview?.weeks ?? []);
 	// The athlete's pick while it exists in this season; else the peak week, else the first.
 	const selected = $derived(
 		chosen !== null && chosen <= weeks.length ? chosen : (preview?.peak?.week ?? 1)
 	);
 	const week = $derived<PlanPreviewWeek | undefined>(weeks[selected - 1]);
-	const axis = $derived(preview ? minuteAxis(preview) : { max: 1, ticks: [] });
-	const band = $derived(preview ? tierBand(preview, axis.max) : null);
-	const ceilingOnChart = $derived(!!preview && preview.ceilingMinutes <= axis.max);
-	const tierLabel = $derived(
-		preview
-			? `${preview.tier.name[0].toUpperCase()}${preview.tier.name.slice(1)} tier ${preview.tier.min}–${preview.tier.max}`
-			: ''
+	const climb = $derived(
+		climbWeeks(
+			weeks.map((item) => ({
+				number: item.number,
+				startDate: item.startDate,
+				endDate: item.endDate,
+				phase: item.phase,
+				minutes: item.scheduledMinutes
+			}))
+		)
 	);
-	// References far above the bars are named at the top edge instead of drawn.
-	const above = $derived.by(() => {
-		if (!preview) return '';
-		const parts = [];
-		if (!ceilingOnChart) parts.push(`ceiling ${preview.ceilingMinutes}`);
-		if (!band) parts.push(`${preview.tier.name} tier ${preview.tier.min}–${preview.tier.max}`);
-		return parts.length ? `${parts.join(', ')} min` : '';
-	});
-	const runs = $derived(phaseRuns(weeks));
-	const every = $derived(axisLabelEvery(weeks.length));
-	// A short final week is drawn narrower: its width follows its days.
-	const columns = $derived(weeks.map((item) => `minmax(0, ${item.days}fr)`).join(' '));
-	const phasesShown = $derived(PHASE_ORDER.filter((phase) => weeks.some((w) => w.phase === phase)));
-	/** Key weeks keep their label on every screen; the rest give way on narrow ones. */
-	const isKey = (item: PlanPreviewWeek) =>
-		item.number === selected || item.number === preview?.peak?.week;
-	const showValue = (item: PlanPreviewWeek) => every === 1 || isKey(item);
-	/** Week numbers: every nth on wide screens, every third of those on narrow ones. */
-	const weekLabel = (item: PlanPreviewWeek) =>
-		item.number % every === 0 || item.number === 1 || item.number === weeks.length;
-	const majorWeek = (item: PlanPreviewWeek) =>
-		item.number === 1 ||
-		item.number === weeks.length ||
-		item.number === selected ||
-		item.number % (every * 3) === 0;
 
 	const takeaway = $derived.by(() => {
 		if (!preview) return '';
@@ -83,23 +50,6 @@
 			: 'no week fits a whole workout';
 		return `${weeks.length} weeks to ${goal}: ${peak}, then a ${preview.taperDays}-day taper.`;
 	});
-
-	/** Pick the week under the pointer; the range input stays the keyboard route. */
-	function pick(event: MouseEvent) {
-		if (!plot || !weeks.length) return;
-		const rect = plot.getBoundingClientRect();
-		const fraction = (event.clientX - rect.left) / rect.width;
-		const total = weeks.reduce((sum, item) => sum + item.days, 0);
-		let edge = 0;
-		for (const item of weeks) {
-			edge += item.days / total;
-			if (fraction < edge) {
-				chosen = item.number;
-				return;
-			}
-		}
-		chosen = weeks.length;
-	}
 
 	type SortKey =
 		'number' | 'phase' | 'targetMinutes' | 'scheduledMinutes' | 'hardMinutes' | 'sessions';
@@ -169,90 +119,15 @@
 			</div>
 		</dl>
 
-		<figure class:updating>
-			<figcaption class="visually-hidden">
-				Weekly minutes the coach would plan, by phase. {takeaway} The table below holds every value.
-			</figcaption>
-			{#if above}<p class="above">↑ Off the chart: {above}</p>{/if}
-			<div class="chart" aria-hidden="true">
-				<div class="ticks">
-					{#each axis.ticks as tick (tick)}
-						<span style:bottom="{percentOf(tick, axis.max)}%">{tick}</span>
-					{/each}
-				</div>
-				<!-- Pointer convenience only: the range input below is the accessible picker. -->
-				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="plot" bind:this={plot} onclick={pick}>
-					{#each axis.ticks as tick (tick)}
-						<span class="grid" style:bottom="{percentOf(tick, axis.max)}%"></span>
-					{/each}
-					{#if band}
-						<div
-							class="tier"
-							style:bottom="{band.from}%"
-							style:height="{Math.max(0, band.to - band.from)}%"
-						>
-							<span>{tierLabel}</span>
-						</div>
-					{/if}
-					{#if ceilingOnChart}
-						<div class="ceiling" style:bottom="{percentOf(preview.ceilingMinutes, axis.max)}%">
-							<span>ceiling {preview.ceilingMinutes}</span>
-						</div>
-					{/if}
-					<div class="bars" style:grid-template-columns={columns}>
-						{#each weeks as item, index (item.number)}
-							{@const top = Math.max(item.targetMinutes, item.scheduledMinutes)}
-							<div
-								class="week"
-								class:selected={item.number === selected}
-								style:--phase={PHASES[item.phase].color}
-								style:--i={index}
-							>
-								<span class="target" style:height="{percentOf(item.targetMinutes, axis.max)}%"
-								></span>
-								<span class="fill" style:height="{percentOf(item.scheduledMinutes, axis.max)}%">
-									{#if item.hardMinutes}
-										<span
-											class="hard"
-											style:height="{(item.hardMinutes / item.scheduledMinutes) * 100}%"
-										></span>
-									{/if}
-								</span>
-								{#if showValue(item)}
-									<span
-										class="value"
-										class:minor={!isKey(item)}
-										style:bottom="{percentOf(top, axis.max)}%"
-									>
-										{wholeMinutes(item.scheduledMinutes)}
-									</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				</div>
-				<div class="weeks" style:grid-template-columns={columns}>
-					{#each weeks as item (item.number)}
-						<span class:selected={item.number === selected} class:minor={!majorWeek(item)}>
-							{weekLabel(item) || item.number === selected ? item.number : ''}
-						</span>
-					{/each}
-				</div>
-				<div class="ribbon" style:grid-template-columns={columns}>
-					{#each runs as run (run.from)}
-						<span
-							style:grid-column="{run.from} / {run.to + 1}"
-							style:--phase={PHASES[run.phase].color}
-							title={PHASES[run.phase].name}
-						>
-							<b>{run.to - run.from >= 2 ? PHASES[run.phase].name : PHASES[run.phase].letter}</b>
-						</span>
-					{/each}
-					<span class="flag" title="Goal day">🏁</span>
-				</div>
-			</div>
-		</figure>
+		<div class="climb" class:updating>
+			<SeasonClimb
+				weeks={climb}
+				current={selected - 1}
+				marker={`Wk ${selected}`}
+				goalLabel={goalName.trim() || 'your goal'}
+				table={false}
+			/>
+		</div>
 
 		<label class="picker">
 			<span>Week <b>{selected}</b> of {weeks.length}</span>
@@ -293,17 +168,6 @@
 				<p class="why">{PHASES[week.phase].why}</p>
 			</div>
 		{/if}
-
-		<ul class="legend" aria-label="Chart key">
-			{#each phasesShown as phase (phase)}
-				<li style:--phase={PHASES[phase].color}>
-					<span class="swatch"></span><b>{PHASES[phase].letter}</b>
-					{PHASES[phase].name}
-				</li>
-			{/each}
-			<li><span class="swatch hatched"></span>Hard minutes</li>
-			<li><span class="swatch outline"></span>Week target</li>
-		</ul>
 
 		{#if preview.notes.length}
 			<ul class="notes">
@@ -400,187 +264,9 @@
 	.season .training-stats dd {
 		font-size: clamp(1.1rem, 3.2vw, 1.6rem);
 	}
-	/* Narrow plots keep only the key values and every third week number. */
-	@container (max-width: 40rem) {
-		.value.minor,
-		.weeks .minor {
-			visibility: hidden;
-		}
-	}
-	figure {
-		margin: 0;
-		transition: opacity 200ms ease;
-	}
-	figure.updating {
-		opacity: 0.6;
-	}
-	.chart {
-		display: grid;
-		grid-template-columns: 2.75rem minmax(0, 1fr);
-		grid-template-areas: 'ticks plot' '. weeks' '. ribbon';
-		row-gap: 0.25rem;
-	}
-	.ticks {
-		grid-area: ticks;
-		position: relative;
-		font-size: 0.75rem;
-		color: var(--color-chart-ink);
-		font-variant-numeric: tabular-nums;
-	}
-	.ticks span {
-		position: absolute;
-		right: 0.4rem;
-		transform: translateY(50%);
-	}
-	.plot {
-		grid-area: plot;
-		position: relative;
-		height: clamp(11rem, 38vw, 16rem);
-		border-bottom: 2px solid var(--color-chart-ink);
-		cursor: pointer;
-	}
-	.grid {
-		position: absolute;
-		inset-inline: 0;
-		border-top: 1px solid var(--color-border);
-	}
-	.tier {
-		position: absolute;
-		inset-inline: 0;
-		background: var(--color-neutral-soft);
-		border-top: 1px solid var(--color-border-strong);
-	}
-	.tier span,
-	.ceiling span {
-		position: absolute;
-		right: 0.25rem;
-		font-size: 0.75rem;
-		color: var(--color-muted);
-		white-space: nowrap;
-	}
-	.tier span {
-		top: 0.15rem;
-		left: 0.25rem;
-		right: auto;
-	}
-	.above {
-		justify-self: end;
-		width: fit-content;
-		margin: 0 0 0.5rem auto;
-		padding: 0.1rem 0.5rem;
-		border-radius: 999px;
-		border: 1px dashed var(--color-control-border);
-		background: var(--color-surface);
-		font-size: 0.75rem;
-		color: var(--color-text);
-	}
-	.ceiling {
-		position: absolute;
-		inset-inline: 0;
-		border-top: 2px dashed var(--color-text);
-		z-index: 2;
-	}
-	.ceiling span {
-		bottom: 0.15rem;
-		background: var(--color-surface);
-		padding-inline: 0.2rem;
-		color: var(--color-text);
-	}
-	.bars {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		column-gap: clamp(1px, 0.6vw, 6px);
-		z-index: 1;
-	}
-	.week {
-		position: relative;
-		height: 100%;
-		border-radius: 0.25rem 0.25rem 0 0;
-	}
-	.week.selected {
-		background: linear-gradient(to top, var(--color-action-soft), transparent 85%);
-	}
-	.week.selected .fill {
-		box-shadow: 0 0 0 2px var(--color-text);
-	}
-	.target,
-	.fill {
-		position: absolute;
-		inset-inline: 0;
-		bottom: 0;
-		border-radius: 0.3rem 0.3rem 0 0;
-		transition: height 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
-		transition-delay: calc(var(--i) * 14ms);
-	}
-	.target {
-		border: 2px dashed var(--phase);
-		border-bottom: 0;
-	}
-	.fill {
-		inset-inline: 2px;
-		background: var(--phase);
-		overflow: hidden;
-	}
-	.hard {
-		position: absolute;
-		inset-inline: 0;
-		top: 0;
-		background: repeating-linear-gradient(-45deg, var(--color-surface) 0 3px, transparent 3px 7px);
-		border-bottom: 2px solid var(--color-surface);
-	}
-	.value {
-		position: absolute;
-		left: 50%;
-		transform: translate(-50%, -0.2rem);
-		font-size: 0.75rem;
-		font-variant-numeric: tabular-nums;
-		color: var(--color-text);
-		white-space: nowrap;
-		transition: bottom 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
-	}
-	.week.selected .value {
-		font-weight: 700;
-	}
-	.weeks {
-		grid-area: weeks;
-		display: grid;
-		column-gap: clamp(1px, 0.6vw, 6px);
-		font-size: 0.75rem;
-		color: var(--color-chart-ink);
-		text-align: center;
-		font-variant-numeric: tabular-nums;
-	}
-	.weeks .selected {
-		color: var(--color-text);
-		font-weight: 700;
-	}
-	.ribbon {
-		grid-area: ribbon;
-		position: relative;
-		display: grid;
-		column-gap: 2px;
-	}
-	.ribbon > span:not(.flag) {
-		display: grid;
-		gap: 0.15rem;
-		min-width: 0;
-		font-size: 0.75rem;
-		text-align: center;
-		overflow: hidden;
-		white-space: nowrap;
-	}
-	.ribbon > span:not(.flag)::before {
-		content: '';
-		height: 0.5rem;
-		border-radius: 999px;
-		background: var(--phase);
-	}
-	.flag {
-		position: absolute;
-		right: -0.6rem;
-		top: -0.45rem;
-		font-size: 1rem;
+	/* Shown while the planner recomputes, so a stale shape is never mistaken for the new one. */
+	.climb.updating {
+		opacity: 0.55;
 	}
 	.picker {
 		display: grid;
@@ -619,35 +305,6 @@
 	}
 	.why {
 		color: var(--color-muted);
-	}
-	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem 1rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		font-size: 0.875rem;
-	}
-	.legend li {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-	}
-	.swatch {
-		width: 0.9rem;
-		height: 0.9rem;
-		border-radius: 0.2rem;
-		background: var(--phase);
-	}
-	.swatch.hatched {
-		background:
-			repeating-linear-gradient(-45deg, var(--color-surface) 0 2px, transparent 2px 5px),
-			var(--color-chart-ink);
-	}
-	.swatch.outline {
-		background: none;
-		border: 2px dashed var(--color-chart-ink);
 	}
 	.notes {
 		margin: 0;
@@ -699,13 +356,5 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		figure,
-		.target,
-		.fill,
-		.value {
-			transition: none;
-		}
 	}
 </style>

@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import type { AppliedRule, AuditEntry } from '../../domain/model';
+import { ROAD_CHECKS, roadReport } from './road-report';
+
+const rule = (id: string): AppliedRule => ({ id, explanation: `${id} explained` });
+
+const adapted = (at: number, applied: string[], unavailable: string[] = []): AuditEntry => ({
+	kind: 'plan-adapted',
+	id: `audit-${at}`,
+	planId: 'plan-1',
+	at,
+	explanation: 'Reviewed.',
+	confidence: 'medium',
+	appliedRules: applied.map(rule),
+	unavailableRules: unavailable.map(rule),
+	fromRevision: 1,
+	toRevision: 1,
+	missedSessionIds: [],
+	changedSessionIds: []
+});
+
+it('claims nothing before the first guardrail run', () => {
+	const created: AuditEntry = {
+		kind: 'plan-generated',
+		id: 'created',
+		planId: 'plan-1',
+		at: 1,
+		explanation: 'Created.',
+		confidence: 'low',
+		appliedRules: []
+	};
+	expect(roadReport([created])).toEqual({ checkedAt: null, checks: [] });
+});
+
+it('reports every check from the newest run: fired, unavailable, otherwise clear', () => {
+	const report = roadReport([
+		adapted(10, ['guardrail-soreness']),
+		adapted(
+			20,
+			['guardrail-training-strain', 'ramp-rate'],
+			['guardrail-polarization-unavailable', 'guardrail-hooper-unavailable']
+		)
+	]);
+	expect(report.checkedAt).toBe(20);
+	expect(report.checks.map((check) => [check.id, check.state])).toEqual([
+		['yesterday', 'clear'],
+		['high-zone', 'clear'],
+		['polarization', 'unavailable'],
+		['spike', 'clear'],
+		['monotony', 'fired'],
+		['soreness', 'clear'],
+		['hooper', 'unavailable'],
+		['session-rpe', 'clear']
+	]);
+	expect(report.checks[4]!.rule).toEqual(rule('guardrail-training-strain'));
+	expect(report.checks[0]!.rule).toBeNull();
+});
+
+it('prefers fired over unavailable when a check has both', () => {
+	const report = roadReport([
+		adapted(5, ['guardrail-yesterday-hard'], ['guardrail-yesterday-hard-unavailable'])
+	]);
+	expect(report.checks[0]!.state).toBe('fired');
+});
+
+it('ignores evidence refreshes and replans, which run no guardrails', () => {
+	const report = roadReport([
+		adapted(10, ['guardrail-high-zone-time']),
+		adapted(30, ['evidence-refreshed']),
+		adapted(40, ['plan-replanned', 'replan-start'])
+	]);
+	expect(report.checkedAt).toBe(10);
+	expect(report.checks.find((check) => check.id === 'high-zone')!.state).toBe('fired');
+});
+
+it('lists eight checks with distinct ids', () => {
+	expect(new Set(ROAD_CHECKS.map((check) => check.id)).size).toBe(8);
+});

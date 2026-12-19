@@ -12,6 +12,8 @@
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 	import SeasonPreview from './SeasonPreview.svelte';
+	import { PHASES } from './season-chart';
+	import { seasonShapes } from '../application/queries/season-shapes';
 
 	let {
 		create,
@@ -39,10 +41,10 @@
 		{ label: 'Sunday', weekday: 0 }
 	];
 	const tierOptions = [
-		{ value: 'low', label: 'Low (up to 360 min/week)' },
-		{ value: 'medium', label: 'Medium (up to 600 min/week)' },
-		{ value: 'high', label: 'High (up to 900 min/week)' }
-	] as const satisfies readonly { value: GeneratePlanInput['volumeTier']; label: string }[];
+		{ value: 'low', short: 'Low' },
+		{ value: 'medium', short: 'Medium' },
+		{ value: 'high', short: 'High' }
+	] as const satisfies readonly { value: GeneratePlanInput['volumeTier']; short: string }[];
 	const periodizationOptions = [
 		{ value: 'linear', label: 'Linear' },
 		{ value: 'block', label: 'Block' },
@@ -54,13 +56,24 @@
 		label: string;
 	}[];
 	const priorityOptions = [
-		{ value: 'A', label: 'A — biggest goal (14-day taper)' },
-		{ value: 'B', label: 'B — important goal (7-day taper)' },
-		{ value: 'C', label: 'C — training ride (3-day taper)' }
+		{ value: 'A', short: 'Biggest goal' },
+		{ value: 'B', short: 'Important goal' },
+		{ value: 'C', short: 'Training ride' }
 	] as const satisfies readonly {
 		value: GeneratePlanInput['goal']['priority'];
-		label: string;
+		short: string;
 	}[];
+	// The planner's taper by priority, capped at a quarter of a short season.
+	const TAPER = { A: 14, B: 7, C: 3 } as const;
+	// How each periodization splits the weeks before the taper, from the planner's templates.
+	const SHAPES = Object.fromEntries(seasonShapes().map((shape) => [shape.id, shape]));
+	const FOCUS = {
+		base: 'base',
+		aerobic: 'aerobic',
+		threshold: 'threshold',
+		vo2max: 'VO2max',
+		race: 'race-specific'
+	} as const;
 	let saving = $state(false);
 	let error = $state('');
 	let goalName = $state('');
@@ -298,34 +311,56 @@
 	</fieldset>
 	<fieldset disabled={saving} hidden={step !== 3}>
 		<legend>Season shape</legend>
-		<label>
-			Goal priority
-			<select name="goalPriority" bind:value={priority}>
-				{#each priorityOptions as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-		</label>
-		<label>
-			Volume tier
-			<select name="volumeTier" bind:value={volumeTier}>
-				{#each tierOptions as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-		</label>
-		<label>
-			Periodization
-			<select
-				name="periodization"
-				bind:value={periodization}
-				onchange={() => (periodizationChosen = true)}
-			>
-				{#each periodizationOptions as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-		</label>
+		<fieldset class="cards priority">
+			<legend>Goal priority</legend>
+			{#each priorityOptions as option (option.value)}
+				<label class="card">
+					<input type="radio" name="goalPriority" value={option.value} bind:group={priority} />
+					<span class="title">{option.value} · {TAPER[option.value]}-day taper</span>
+					<span class="sub">{option.short}</span>
+				</label>
+			{/each}
+		</fieldset>
+		<fieldset class="cards tier">
+			<legend>Volume tier</legend>
+			{#each tierOptions as option (option.value)}
+				<label class="card">
+					<input type="radio" name="volumeTier" value={option.value} bind:group={volumeTier} />
+					<span class="title">{option.short}</span>
+					<span class="sub">up to {VOLUME_TIERS[option.value][1]} min a week</span>
+				</label>
+			{/each}
+		</fieldset>
+		<fieldset class="cards shapes">
+			<legend>Periodization</legend>
+			<p class="hint">
+				How the weeks before the taper are split. Volume follows the same ramp and limits for every
+				shape.
+			</p>
+			{#each periodizationOptions as option (option.value)}
+				{@const shape = SHAPES[option.value]}
+				<label class="card">
+					<input
+						type="radio"
+						name="periodization"
+						value={option.value}
+						bind:group={periodization}
+						onchange={() => (periodizationChosen = true)}
+					/>
+					<span class="title">{option.label}</span>
+					<span class="strip" aria-hidden="true">
+						{#each shape.stages as stage, index (index)}
+							<span style:flex={stage.share} style:--phase={PHASES[stage.phase].color}></span>
+						{/each}
+					</span>
+					<span class="sub">
+						{shape.stages
+							.map((stage) => `${Math.round(stage.share * 100)}% ${FOCUS[stage.focus]}`)
+							.join(', ')}
+					</span>
+				</label>
+			{/each}
+		</fieldset>
 		<label>
 			Weekly training limit (minutes)
 			<input
@@ -463,6 +498,80 @@
 	}
 	[role='alert'] {
 		overflow-wrap: anywhere;
+	}
+	/* Choices as cards: the whole card is the radio's label, checked and focus shown on it. */
+	fieldset.cards {
+		grid-column: 1 / -1;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	fieldset.cards legend {
+		font-weight: 650;
+		margin-bottom: 0.35rem;
+		padding: 0;
+	}
+	fieldset.shapes {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	}
+	.hint {
+		color: var(--color-muted);
+		font-size: 0.9rem;
+	}
+	.card {
+		position: relative;
+		align-content: start;
+		gap: 0.3rem;
+		min-height: 3rem;
+		padding: 0.6rem 0.75rem;
+		border: 1.5px solid var(--color-control-border);
+		border-radius: 10px;
+		background: var(--color-surface);
+		cursor: pointer;
+	}
+	.card input {
+		position: absolute;
+		opacity: 0;
+		inset: 0;
+		margin: 0;
+		cursor: pointer;
+	}
+	.card:has(input:checked) {
+		border-color: var(--action);
+		box-shadow: inset 0 0 0 2px var(--action);
+		background: var(--color-action-soft);
+	}
+	.card:has(input:checked) .title,
+	.card:has(input:checked) .sub {
+		color: var(--color-action-strong);
+	}
+	.card:has(input:focus-visible) {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	.card:has(input:disabled) {
+		cursor: not-allowed;
+		opacity: 0.7;
+	}
+	.title {
+		font-weight: 700;
+	}
+	.sub {
+		font-size: 0.85rem;
+		color: var(--color-muted);
+	}
+	/* The template's stages, as long as their share of the weeks before the taper. */
+	.strip {
+		display: flex;
+		gap: 2px;
+		height: 1.4rem;
+	}
+	.strip span {
+		min-width: 0;
+		border-radius: 3px;
+		background: var(--phase);
 	}
 	@media (max-width: 420px) {
 		fieldset {

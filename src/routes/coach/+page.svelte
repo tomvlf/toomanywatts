@@ -3,7 +3,6 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import ChatPanel from '$lib/contexts/ai-chat/ui/ChatPanel.svelte';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
 	import type {
 		AdaptAfterMissedSessionsInput,
@@ -11,6 +10,11 @@
 	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import type { PlanningEvidence } from '$lib/contexts/coaching/application/dto';
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
+	import KilometreStone from '$lib/contexts/coaching/ui/KilometreStone.svelte';
+	import RoadReport from '$lib/contexts/coaching/ui/RoadReport.svelte';
+	import SeasonClimb from '$lib/contexts/coaching/ui/SeasonClimb.svelte';
+	import { seasonClimb } from '$lib/contexts/coaching/application/queries/season-climb';
+	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
@@ -32,7 +36,7 @@
 		coachSentence,
 		goalCountdown
 	} from '$lib/contexts/coaching/application/queries/coach-summary';
-	import { application, bus, send } from '$lib/composition';
+	import { application, bus } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -51,6 +55,24 @@
 	let form: CombinedFormDto | null = null;
 	let week: PlanCalendarWeek | null = null;
 	let weekError = '';
+	// The season as a climb and the guardrails as a road report, both read from the overview.
+	$: climb = overview ? seasonClimb(overview.plan, overview.decision.date) : null;
+	$: report = overview ? roadReport(overview.audit) : null;
+	$: here = climb && climb.current !== null ? climb.weeks[climb.current]! : null;
+	$: climbHeading = !climb
+		? ''
+		: here
+			? `Week ${here.number} of ${climb.weeks.length}, ${here.phase} phase`
+			: climb.daysToStart > 0
+				? `The climb starts in ${climb.daysToStart} ${climb.daysToStart === 1 ? 'day' : 'days'}`
+				: 'The plan’s weeks are behind you';
+	$: stoneRamp = !here
+		? null
+		: here.easier
+			? 'easier'
+			: here.rampPercent === null
+				? null
+				: `${here.rampPercent >= 0 ? '+' : '−'}${Math.abs(here.rampPercent)}%`;
 	const sportLabel = (id: string) => {
 		const found = getSport(id);
 		return found.ok ? found.value.label : id;
@@ -263,8 +285,10 @@
 
 <section class="page-heading" aria-labelledby="page-title">
 	<h1 id="page-title">Coach</h1>
-	<p>Deterministic training guidance, grounded in your saved plan and local evidence.</p>
-	<p class="limit">Coaching is not medical advice.</p>
+	<p>
+		Rule-based training guidance from your saved plan and the activities on this device. Not medical
+		advice.
+	</p>
 </section>
 
 {#if state === 'loading'}
@@ -282,20 +306,38 @@
 		{/if}
 		<CreatePlan create={createPlan} preview={previewPlan} {history} />
 	</section>
-{:else if overview}
-	<section class="summary" aria-labelledby="summary-heading">
-		<h2 id="summary-heading" class="visually-hidden">Where you stand</h2>
-		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
-		<FormTiles
-			{form}
-			source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
+{:else if overview && climb}
+	<section class="road-ahead" aria-labelledby="climb-heading">
+		<div class="climb-head">
+			<div>
+				<h2 id="climb-heading">{climbHeading}</h2>
+				<p class="goal">
+					Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal
+						.date}, priority {overview.plan.goal.priority}).
+				</p>
+			</div>
+			<KilometreStone
+				days={climb.daysToGoal}
+				week={here?.number ?? null}
+				weeks={climb.weeks.length}
+				ramp={stoneRamp}
+				cap={`${overview.plan.goal.priority} goal`}
+			/>
+		</div>
+		<SeasonClimb
+			weeks={climb.weeks}
+			current={climb.current}
+			goalLabel={`${overview.plan.goal.name} on ${overview.plan.goal.date}`}
 		/>
-		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
-		<p class="goal">
-			Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal.date},
-			priority {overview.plan.goal.priority}).
-		</p>
 	</section>
+	<CoachToday decision={overview.decision} {openSession} {workout} />
+	{#if launchError}<p role="alert">{launchError}</p>{/if}
+	{#if report}<RoadReport {report} />{/if}
+	{#if inputs}
+		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
+	{:else if inputsError}
+		<p role="alert">Couldn't load your check-in. {inputsError}</p>
+	{/if}
 	<section aria-labelledby="week-heading">
 		<h2 id="week-heading">This week</h2>
 		{#if week}
@@ -307,13 +349,16 @@
 		{/if}
 		<p><a href={resolve('/calendar')}>Open the calendar</a></p>
 	</section>
-	<CoachToday decision={overview.decision} {openSession} {workout} />
-	{#if launchError}<p role="alert">{launchError}</p>{/if}
-	{#if inputs}
-		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
-	{:else if inputsError}
-		<p role="alert">Couldn't load your check-in. {inputsError}</p>
-	{/if}
+	<section class="summary" aria-labelledby="summary-heading">
+		<h2 id="summary-heading">Where you stand</h2>
+		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
+		<FormTiles
+			{form}
+			source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
+		/>
+		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
+	</section>
+	<h2 class="tools-heading">Plan tools</h2>
 	<details class="more">
 		<summary>Missed sessions and replanning</summary>
 		<ConfirmMissedSessions
@@ -341,23 +386,17 @@
 	<RampTestPreview />
 </details>
 
-<details class="more advisor">
-	<summary>Optional AI advisor</summary>
-	<p>
-		The AI advisor is separate from the deterministic coach. It can discuss your question but cannot
-		change plans, targets, or workouts.
-	</p>
-	<ChatPanel {send} />
-</details>
+<p class="advisor">
+	<a href={resolve('/chat')}>Ask the AI advisor</a>: a separate, read-only opinion. It cannot change
+	plans, targets or workouts.
+</p>
 
 <style>
 	.page-heading {
 		max-width: 62ch;
 	}
 	.page-heading p {
-		margin: 0.4rem 0;
-	}
-	.limit {
+		margin: 0.3rem 0 0;
 		color: var(--color-muted);
 		font-size: 0.95rem;
 	}
@@ -369,19 +408,40 @@
 	.empty h2 {
 		font-size: clamp(1.35rem, 3.5vw, 1.8rem);
 	}
-	.advisor p {
-		max-width: 65ch;
+	.road-ahead {
+		margin-top: 1.25rem;
+		padding: 1rem clamp(0.75rem, 3vw, 1.5rem) 0.75rem;
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: 16px;
 	}
-	.sentence {
-		font-size: 1.15rem;
-		font-weight: 600;
-		margin: 1rem 0 0.25rem;
+	.climb-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+	}
+	.climb-head h2 {
+		font-size: clamp(1.35rem, 4vw, 1.9rem);
+		line-height: 1.1;
+		margin: 0.15rem 0 0.35rem;
+		max-width: 24ch;
 	}
 	.goal {
 		font-weight: 600;
+		margin: 0;
+	}
+	.sentence {
+		font-size: 1.1rem;
+		font-weight: 600;
+		margin: 0.5rem 0 0.25rem;
+	}
+	.tools-heading {
+		margin: 2rem 0 0;
+		font-size: 1.15rem;
 	}
 	.more {
-		margin-top: 1rem;
+		margin-top: 0.75rem;
 		padding-top: 0.75rem;
 		border-top: 1px solid var(--color-rule);
 	}
@@ -392,12 +452,10 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
+	.advisor {
+		margin-top: 1.5rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-rule);
+		max-width: 65ch;
 	}
 </style>
