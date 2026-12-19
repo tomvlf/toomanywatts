@@ -2,7 +2,7 @@
 import type { GeneratePlanInput, Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
 
-type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
+export type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
 /** Shares partition the pre-taper calendar, not workout minutes or measured intensity zones. */
 type Template = readonly Readonly<{ focus: Focus; share: number }>[];
 
@@ -37,6 +37,11 @@ export const PERIODIZATION_TEMPLATES: Readonly<Record<Periodization, Template>> 
 	]
 };
 
+/** The plan phase a template stage becomes: base and aerobic are base, race is peak. */
+export function phaseOfFocus(focus: Focus): Exclude<Phase, 'taper' | 'recovery'> {
+	return focus === 'base' || focus === 'aerobic' ? 'base' : focus === 'race' ? 'peak' : 'build';
+}
+
 /** Limit the priority-based taper to a rounded quarter of the validated horizon, with a one-day floor. */
 export function taperDays(input: GeneratePlanInput): number {
 	const configured = { A: 14, B: 7, C: 3 }[input.goal.priority];
@@ -66,11 +71,7 @@ export function phaseOnDate(input: GeneratePlanInput, date: string): Phase {
 	for (const stage of PERIODIZATION_TEMPLATES[input.periodization]) {
 		boundary += stage.share;
 		if (fraction < boundary) {
-			return stage.focus === 'base' || stage.focus === 'aerobic'
-				? 'base'
-				: stage.focus === 'race'
-					? 'peak'
-					: 'build';
+			return phaseOfFocus(stage.focus);
 		}
 	}
 	return 'peak';

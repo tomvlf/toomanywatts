@@ -142,10 +142,14 @@ No workout steps or foreign aggregates are stored in a plan.
   and the plan-level rules worth stating (volume-feasibility, missing-evidence,
   short-lead-time, estimated-threshold) in the planner's own words.
 - The form recomputes it 300 ms after the options settle and drops a slower, older
-  answer. `SeasonPreview` draws the weeks as phase-colored bars: dashed outline for the
-  target, filled whole-workout minutes, hatched hard minutes, the ceiling and tier as
-  references (named off the chart when far above the bars), a phase ribbon, a range-input
-  week picker with a readout, and a sortable table of the same values.
+  answer. `SeasonPreview` draws the scheduled minutes as the same climb profile as the
+  Coach page (`climbWeeks`), marks the picked week, and keeps the stats, a range-input week
+  picker with a readout of target, scheduled and hard minutes, and a sortable table of
+  the same values.
+- Step 3 offers goal priority, volume tier and periodization as radio cards. Each
+  periodization card shows its stages as a strip sized by share of the pre-taper weeks
+  (`seasonShapes`, read from `PERIODIZATION_TEMPLATES`); the strip states the phase split
+  only, because the templates do not shape volume.
 
 ### Implemented use case: GetTodaysSession
 

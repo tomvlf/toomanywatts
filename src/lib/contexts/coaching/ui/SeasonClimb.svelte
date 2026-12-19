@@ -11,7 +11,9 @@
 		weeks,
 		current = null,
 		goalLabel,
-		tableLabel = 'Every week of the climb as a table'
+		tableLabel = 'Every week of the climb as a table',
+		marker = 'You',
+		table = true
 	}: {
 		weeks: readonly ClimbWeek[];
 		/** Index of the week holding today, marked "You"; null for none. */
@@ -19,9 +21,14 @@
 		/** Goal name and date, read with the flag. */
 		goalLabel: string;
 		tableLabel?: string;
+		/** Text on the marker over `current`, such as "You" or "Wk 3". */
+		marker?: string;
+		/** Whether to add the sortable table; off where the caller shows its own. */
+		table?: boolean;
 	} = $props();
 
 	const uid = $props.id();
+	const markerWidth = $derived(Math.max(32, marker.length * 7.5 + 10));
 	let width = $state(360);
 	const H = 170;
 	const TOP = 40;
@@ -92,7 +99,7 @@
 	);
 	const summary = $derived(
 		weeks.length
-			? `${plural(weeks.length, 'week')}, highest ${hm(peak!.minutes)} in week ${peak!.number}, ${plural(weeks.filter((week) => week.easier).length, 'easier week')}, ending at ${goalLabel}.${current !== null ? ` You are in week ${current + 1}.` : ''}`
+			? `${plural(weeks.length, 'week')}, highest ${hm(peak!.minutes)} in week ${peak!.number}, ${plural(weeks.filter((week) => week.easier).length, 'easier week')}, ending at ${goalLabel}.${current === null ? '' : marker === 'You' ? ` You are in week ${current + 1}.` : ` Week ${current + 1} is marked.`}`
 			: 'No weeks to draw.'
 	);
 
@@ -144,7 +151,7 @@
 		{#each geometry.stretches as stretch (stretch.week.number)}
 			<path
 				d={stretch.d}
-				class={stretch.week.easier ? 'stretch easy' : `stretch g${stretch.week.grade}`}
+				class="stretch {stretch.week.easier ? 'easy' : `g${stretch.week.grade}`}"
 				fill={stretch.week.easier ? `url(#${uid}-easy)` : undefined}
 			/>
 			{#if !stretch.week.easier && stretch.week.grade >= 4 && stretch.wide}
@@ -178,55 +185,63 @@
 					y1={geometry.you.y}
 					y2={geometry.you.y - 26}
 				/>
-				<rect x={geometry.you.x - 16} y={geometry.you.y - 44} width="32" height="18" rx="3" />
-				<text x={geometry.you.x} y={geometry.you.y - 31}>You</text>
+				<rect
+					x={geometry.you.x - markerWidth / 2}
+					y={geometry.you.y - 44}
+					width={markerWidth}
+					height="18"
+					rx="3"
+				/>
+				<text x={geometry.you.x} y={geometry.you.y - 31}>{marker}</text>
 				<circle cx={geometry.you.x} cy={geometry.you.y} r="4.5" />
 			</g>
 		{/if}
 	</svg>
 	<figcaption>
 		<span class="key" aria-hidden="true">
-			{#each [2, 3, 4, 5, 6] as grade (grade)}<i class={`g${grade}`}></i>{/each}
+			{#each [2, 3, 4, 5, 6] as grade (grade)}<i class="g{grade}"></i>{/each}
 		</span>
 		Colour is how much a week rises over the last full-load week, as on climb profiles: green up to 2.5%,
 		olive up to 5%, orange and red above the planner’s usual ramp. Hatched stretches are easier weeks
 		and the taper.
 	</figcaption>
 </figure>
-<details>
-	<summary>{tableLabel}</summary>
-	<table>
-		<caption class="visually-hidden">{summary}</caption>
-		<thead>
-			<tr>
-				<th scope="col" aria-sort={ariaSort('number')}>
-					<button type="button" onclick={() => by('number')}>Week</button>
-				</th>
-				<th scope="col">Starts</th>
-				<th scope="col">Phase</th>
-				<th scope="col" aria-sort={ariaSort('minutes')}>
-					<button type="button" onclick={() => by('minutes')}>Scheduled</button>
-				</th>
-				<th scope="col" aria-sort={ariaSort('rampPercent')}>
-					<button type="button" onclick={() => by('rampPercent')}>Ramp</button>
-				</th>
-				<th scope="col">Grade</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each rows as week (week.number)}
-				<tr aria-current={current !== null && week.number === current + 1 ? 'date' : undefined}>
-					<td>{week.number}</td>
-					<td>{week.startDate}</td>
-					<td>{phaseName(week.phase)}</td>
-					<td>{hm(week.minutes)}</td>
-					<td>{ramp(week)}</td>
-					<td>{week.easier ? 'easier' : GRADE_WORDS[week.grade]}</td>
+{#if table}
+	<details>
+		<summary>{tableLabel}</summary>
+		<table>
+			<caption class="visually-hidden">{summary}</caption>
+			<thead>
+				<tr>
+					<th scope="col" aria-sort={ariaSort('number')}>
+						<button type="button" onclick={() => by('number')}>Week</button>
+					</th>
+					<th scope="col">Starts</th>
+					<th scope="col">Phase</th>
+					<th scope="col" aria-sort={ariaSort('minutes')}>
+						<button type="button" onclick={() => by('minutes')}>Scheduled</button>
+					</th>
+					<th scope="col" aria-sort={ariaSort('rampPercent')}>
+						<button type="button" onclick={() => by('rampPercent')}>Ramp</button>
+					</th>
+					<th scope="col">Grade</th>
 				</tr>
-			{/each}
-		</tbody>
-	</table>
-</details>
+			</thead>
+			<tbody>
+				{#each rows as week (week.number)}
+					<tr aria-current={current !== null && week.number === current + 1 ? 'date' : undefined}>
+						<td>{week.number}</td>
+						<td>{week.startDate}</td>
+						<td>{phaseName(week.phase)}</td>
+						<td>{hm(week.minutes)}</td>
+						<td>{ramp(week)}</td>
+						<td>{week.easier ? 'easier' : GRADE_WORDS[week.grade]}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</details>
+{/if}
 
 <style>
 	.climb {

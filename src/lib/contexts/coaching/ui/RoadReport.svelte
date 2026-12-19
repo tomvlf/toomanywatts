@@ -58,7 +58,7 @@
 		{/if}
 		<ul>
 			{#each report.checks as check (check.id)}
-				<li class={check.state}>
+				<li class="road-check {check.state}">
 					<svg viewBox="0 0 26 26" aria-hidden="true">
 						{#if check.state === 'clear'}
 							<circle cx="13" cy="13" r="11" class="ring" />

@@ -465,9 +465,9 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	await page.getByLabel('Thursday', { exact: true }).fill('250');
 	await nextStep(page, 3);
 	// Priority sets the taper, so it sits with the other season-shape options.
-	await page.getByLabel('Goal priority').selectOption('A');
-	await page.getByLabel('Volume tier').selectOption('medium');
-	await page.getByLabel('Periodization').selectOption('block');
+	await page.getByRole('radio', { name: /^A · / }).check();
+	await page.getByRole('radio', { name: /^Medium/ }).check();
+	await page.getByRole('radio', { name: /^Block/ }).check();
 	await page.getByLabel('Weekly training limit (minutes)').fill('500');
 	await expect(page.getByText(/500 minutes available per week/)).toBeVisible();
 	await expect(page.getByText(/below the medium tier/)).toHaveCount(0);
@@ -876,17 +876,17 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 		)
 	).toBeVisible();
 	await expect(page.getByText(/Your saved rides/)).toHaveCount(0);
-	await expect(page.getByLabel('Periodization')).toHaveValue('pyramidal');
+	await expect(page.getByRole('radio', { name: /^Pyramidal/ })).toBeChecked();
 	await expect(page.getByText(/Periodization is set to pyramidal for running/)).toBeVisible();
-	await page.getByLabel('Periodization').selectOption('polarized');
+	await page.getByRole('radio', { name: /^Polarized/ }).check();
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Tuesday sport').selectOption('ride');
 	await page.getByLabel('Tuesday sport').selectOption('run');
 	await nextStep(page, 3);
 	// An explicit choice is kept when the day sports change.
-	await expect(page.getByLabel('Periodization')).toHaveValue('polarized');
+	await expect(page.getByRole('radio', { name: /^Polarized/ })).toBeChecked();
 	await expect(page.getByText(/Periodization is set to pyramidal/)).toHaveCount(0);
-	await page.getByLabel('Periodization').selectOption('pyramidal');
+	await page.getByRole('radio', { name: /^Pyramidal/ }).check();
 
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await showPlan(page);
@@ -1068,7 +1068,7 @@ test('previews the season live from the plan options without saving a plan', asy
 	await expect(season).toContainText('11 weeks to Preview fondo');
 	await expect(season).toContainText('7-day taper');
 	await nextStep(page, 3);
-	await page.getByLabel('Goal priority').selectOption('A');
+	await page.getByRole('radio', { name: /^A · / }).check();
 	await expect(season).toContainText('14-day taper');
 	// Without saved history the planner starts conservatively, and the preview says so.
 	await expect(
