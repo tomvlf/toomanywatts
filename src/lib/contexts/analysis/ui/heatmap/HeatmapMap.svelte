@@ -4,11 +4,7 @@
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { routeLinesLayer } from './route-lines-layer';
-	import {
-		type HeatColours,
-		type HeatmapTileRenderer,
-		type Rgb
-	} from '../../application/dto';
+	import { type HeatColours, type HeatmapTileRenderer, type Rgb } from '../../application/dto';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
@@ -80,17 +76,21 @@
 			const kit = await import('leaflet');
 			if (!container.isConnected) return;
 			leaflet = kit;
-			const view = kit.map(container, { attributionControl: false, zoomControl: true, maxZoom: 18 });
+			const view = kit.map(container, {
+				attributionControl: false,
+				zoomControl: true,
+				maxZoom: 18
+			});
 			map = view;
 			renderer = open(colours());
 			if (!renderer) return;
 			const draw = renderer;
 			lines = routeLinesLayer(kit, draw);
 			lines.addTo(view);
-			view.fitBounds(
-				kit.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]),
-				{ padding: [12, 12], maxZoom: 15 }
-			);
+			view.fitBounds(kit.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]), {
+				padding: [12, 12],
+				maxZoom: 15
+			});
 			// A new scheme recolours the lines: later tiles use the new colours, and redraw
 			// asks for every visible tile again.
 			stopScheme = onColorSchemeChange(() => {

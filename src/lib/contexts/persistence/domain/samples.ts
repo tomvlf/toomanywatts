@@ -29,7 +29,8 @@ export function splitInlineSamples(data: RestoreData['data']): RestoreData['data
 	const stored = new Set(samples.map((row) => row.id));
 	const summaries = recordings.map((row) => {
 		const split = splitRecording(row);
-		if (split.samples && !stored.has(row.id)) samples.push(split.samples as (typeof samples)[number]);
+		if (split.samples && !stored.has(row.id))
+			samples.push(split.samples as (typeof samples)[number]);
 		return split.recording as (typeof recordings)[number];
 	});
 	return { ...data, 'analysis.recordings': summaries, 'analysis.samples': samples };

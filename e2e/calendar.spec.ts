@@ -132,7 +132,7 @@ async function openSeeded(page: Page) {
 	await page.goto('/calendar');
 	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
 	// The database exists once the calendar has read it.
-	await expect(page.getByText('No saved plan: the calendar shows your activities.')).toBeVisible();
+	await expect(page.getByText(/No plan/)).toBeVisible();
 	await seedWeek(page);
 	await page.reload();
 }
@@ -144,13 +144,8 @@ test('the week view shows each day against the plan and the week column sums it'
 	await openSeeded(page);
 
 	await expect(page.getByText('14 Dec – 20 Dec 2026')).toBeVisible();
-	await expect(
-		page.getByText('Goal: Winter fondo in 4 days (2026-12-20, priority A).')
-	).toBeVisible();
-	await expect(
-		page.getByText(/Estimated from Ride and Run load \(powerTSS and rTSS\)/)
-	).toBeVisible();
-	await expect(page.getByText(/Form unknown: the latest load is incomplete/)).toBeVisible();
+	await expect(page.getByText('· Winter fondo in 4 days')).toBeVisible();
+	await expect(page.getByText(/Form --/)).toBeVisible();
 	const legend = page.getByRole('list', { name: 'Session status' });
 
 	await expect(legend).toContainText('Done');
@@ -207,15 +202,12 @@ test('form combines load across sports', async ({ page }) => {
 		db.close();
 	});
 	await page.reload();
-	await expect(page.getByText(/Form -9:/)).toBeVisible();
+	await expect(page.getByText(/Form -9 ·/)).toBeVisible();
 	await expect(page.locator('dl[aria-label="Fitness, fatigue and form"] dd')).toHaveText([
 		'2',
 		'11',
 		'-9'
 	]);
-	await expect(
-		page.getByText(/Estimated from Ride and Run load \(powerTSS and rTSS\)/)
-	).toBeVisible();
 });
 
 test('the month view lists its weeks compactly and keeps the period when switching', async ({

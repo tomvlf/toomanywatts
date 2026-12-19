@@ -57,7 +57,6 @@
 
 <section aria-labelledby="splits-heading">
 	<h2 id="splits-heading">Splits</h2>
-	<p>Every {formatSpan(length)} of the session clock, with the averages the sensors recorded.</p>
 	<div class="table-wrap">
 		<table>
 			<caption class="sr-only">Splits of {formatSpan(length)}, sortable by every column</caption>
@@ -118,9 +117,6 @@
 		min-height: 44px;
 		cursor: pointer;
 		text-decoration: underline dotted;
-	}
-	p {
-		max-width: 62ch;
 	}
 	.sr-only {
 		position: absolute;

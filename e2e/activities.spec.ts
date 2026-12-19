@@ -218,7 +218,7 @@ test('the list searches, filters, picks columns and totals what it shows', async
 	await drawer.getByRole('checkbox', { name: 'Best 5-second power per kg' }).uncheck();
 	await drawer.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByRole('button', { name: /^At least 400 km/ })).toBeVisible();
-	await expect(page.getByText('No activities match the active filters.')).toBeVisible();
+	await expect(page.getByText('No matches.')).toBeVisible();
 	await page.getByRole('button', { name: 'Clear all filters' }).click();
 	await expect(page.locator('tbody tr')).toHaveCount(2);
 	await expect(page.getByRole('columnheader', { name: /per kg/ })).toHaveCount(0);

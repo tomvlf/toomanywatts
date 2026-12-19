@@ -40,15 +40,10 @@
 
 <section class="thresholds" aria-labelledby="intervals-thresholds-heading">
 	<h3 id="intervals-thresholds-heading">FTP and weight</h3>
-	<p>
-		Copies your cycling FTP (as of today) and your latest body weight from the last 90 days (as of
-		the day you weighed) into your dated thresholds on Athlete. Values you already have are left as
-		they are.
-	</p>
 	<button type="button" onclick={run} disabled={busy || !online}>
-		{busy ? 'Reading Intervals.icu...' : 'Update FTP and weight'}
+		{busy ? 'Loading…' : 'Update'}
 	</button>
-	{#if !online}<p>Updating needs a connection.</p>{/if}
+	{#if !online}<p>Offline</p>{/if}
 	<p role="status">
 		{#if outcome}{line('FTP', 'W', outcome.ftp)} {line('Weight', 'kg', outcome.weight)}{/if}
 	</p>

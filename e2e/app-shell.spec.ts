@@ -18,13 +18,13 @@ async function importTrack(page: Page) {
 		<trkpt lat="51.102" lon="3.702"><ele>11</ele><time>2026-01-01T10:02:00Z</time></trkpt>
 	</trkseg></trk>
 </gpx>`;
-	await page.getByLabel('Strava export or activity file').setInputFiles({
+	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'tiles.gpx',
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx, 'utf8')
 	});
 	await expect(page.getByText('1 imported')).toBeVisible();
-	await page.getByRole('link', { name: 'View imported activities' }).click();
+	await page.getByRole('link', { name: 'View', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await page
 		.getByRole('region', { name: 'Activities', exact: true })
@@ -61,10 +61,10 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	// The disclosure names the host before the switch is used.
 	await page.goto('/settings');
 	await expect(page.getByText('tile.openstreetmap.org')).toBeVisible();
-	const toggle = page.getByLabel('Show OpenStreetMap tiles under maps');
+	const toggle = page.getByLabel('OpenStreetMap tiles');
 	await expect(toggle).not.toBeChecked();
 	await toggle.check();
-	await expect(page.getByText('OpenStreetMap tiles are on.')).toBeVisible();
+	await expect(page.getByText('Tiles on')).toBeVisible();
 
 	// Opted in: tiles load with an origin-only referrer and the licence credit shows.
 	await page.goto(trackUrl);
@@ -93,8 +93,8 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 
 	// Opting out again stops every tile request.
 	await page.goto('/settings');
-	await page.getByLabel('Show OpenStreetMap tiles under maps').uncheck();
-	await expect(page.getByText('Maps use the offline grid.')).toBeVisible();
+	await page.getByLabel('OpenStreetMap tiles').uncheck();
+	await expect(page.getByText('Tiles off')).toBeVisible();
 	const before = requested.length;
 	await page.goto(trackUrl);
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
@@ -108,12 +108,11 @@ test('going offline says so in text, with what still works, and clears when back
 }) => {
 	await page.goto('/library');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	const status = page.getByRole('main').getByText(/^\s*Offline\. Training, history/);
+	const status = page.getByRole('main').getByText(/^\s*Offline\s*$/);
 	await expect(status).toHaveCount(0);
 	await context.setOffline(true);
 	expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 	await expect(status).toBeVisible();
-	await expect(status).toContainText('keep working on this device');
 	await context.setOffline(false);
 	await expect(status).toHaveCount(0);
 });
@@ -176,7 +175,7 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	// Indoor still works without location.
 	await page.getByLabel('Location').selectOption('indoor');
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 });
 

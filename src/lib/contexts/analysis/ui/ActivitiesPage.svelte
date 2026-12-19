@@ -315,7 +315,6 @@
 			{/if}
 			<fieldset>
 				<legend>Table columns</legend>
-				<p class="hint">Date and title are always shown.</p>
 				<div class="checks">
 					{#each COLUMNS.filter((column) => !column.fixed) as column (column.key)}
 						<label class="check">
@@ -349,7 +348,7 @@
 		{/if}
 
 		{#if !items.length}
-			<p>No activities yet. Record or import one to see it here.</p>
+			<p>No activities yet.</p>
 		{:else if view === 'list'}
 			<section aria-labelledby="activities-list-heading">
 				<h2 id="activities-list-heading" class="visually-hidden">
@@ -365,7 +364,7 @@
 					<ActivityTable items={listItems} label="Activities" {columns} />
 				{:else}
 					<p>
-						No activities match the active filters.
+						No matches.
 						<button
 							type="button"
 							class="link"
@@ -662,11 +661,6 @@
 	label.check input {
 		width: 1.25rem;
 		height: 1.25rem;
-	}
-	.hint {
-		margin: 0;
-		color: var(--color-muted);
-		font-size: 0.9rem;
 	}
 	.count {
 		margin: 0.5rem 0;

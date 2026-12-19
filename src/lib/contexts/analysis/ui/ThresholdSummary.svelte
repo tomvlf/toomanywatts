@@ -87,72 +87,28 @@
 <section class="summary" aria-labelledby="summary-heading">
 	<h2 id="summary-heading" class="visually-hidden">{label} thresholds today</h2>
 	{#if !result}
-		<p role="status">Reading {label} thresholds...</p>
+		<p role="status">Loading…</p>
 	{:else if !result.ok}
-		<p role="alert">Couldn’t read the {label} thresholds. {result.error}</p>
+		<p role="alert">{result.error}</p>
 	{:else}
 		{@const view = result.value}
 		{@const field = view.unit === 'watts' ? 'ftp' : 'paceSeconds'}
 		{@const current = view.primary}
 		{@const suggestion = view.suggestion}
-		{@const source =
-			view.unit === 'watts'
-				? 'your best 20 minutes of the last 90 days (95% of its power)'
-				: 'critical speed from your best 5-, 10- and 20-minute paces of the last 90 days'}
 		<dl class="strip">
 			{@render stat(field, current)}
 			{#if view.usesHr}{@render stat('hr', view.hr)}{/if}
 			<div class="stat">
-				<dt>Recent efforts support</dt>
+				<dt>Estimate</dt>
 				<dd class="value">{suggestion ? show(field, suggestion.value) : '--'}</dd>
-				<dd>
-					{suggestion
-						? `From ${isoDate(suggestion.effectiveFrom)}`
-						: 'No estimate from the last 90 days'}
-				</dd>
+				{#if suggestion}<dd>From {isoDate(suggestion.effectiveFrom)}</dd>{/if}
 			</div>
 		</dl>
 
 		<div class="review" role="status">
-			{#if !current && suggestion}
-				<p>
-					No {label}
-					{name(field)} yet. {source[0]!.toUpperCase() + source.slice(1)} supports
-					{show(field, suggestion.value)}.
-				</p>
-			{:else if !current}
-				<p>
-					No {label}
-					{name(field)} yet, so {label} activities get no load score. Enter one below
-					{view.unit === 'watts'
-						? 'or ride a hard 20 minutes and an estimate appears here.'
-						: 'or run hard for 5 to 20 minutes and an estimate appears here.'}
-				</p>
-			{:else if suggestion && suggestion.comparison !== 'similar'}
-				<p>
-					{source[0]!.toUpperCase() + source.slice(1)} supports {show(field, suggestion.value)},
-					{suggestion.comparison === 'stronger' ? 'more than' : 'less than'} your {name(field)} of
-					{show(field, current.value)}.
-					{#if suggestion.comparison === 'weaker'}
-						A lower estimate is never saved by itself: one easy stretch says little about lost
-						fitness. Use it only if it matches how you feel.
-					{/if}
-				</p>
-			{:else if current.stale}
-				<p>
-					Your {name(field)} was set {days(current.ageDays)} ago.
-					{suggestion
-						? `Recent efforts support about the same (${show(field, suggestion.value)}).`
-						: 'No recent effort was hard enough to check it; a test would.'}
-				</p>
-			{:else if view.hr?.stale}
-				<p>
-					Your threshold heart rate was set {days(view.hr.ageDays)} ago. A threshold test checks it.
-				</p>
-			{/if}
 			{#if suggestion && (!current || suggestion.comparison !== 'similar')}
 				<button type="button" onclick={() => use(suggestion)}>
-					Use {show(field, suggestion.value)} from {isoDate(suggestion.effectiveFrom)}
+					Use {show(field, suggestion.value)}
 				</button>
 			{/if}
 		</div>
@@ -203,10 +159,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 1rem;
-	}
-	.review p {
-		margin: 0;
-		max-width: 46rem;
 	}
 	button {
 		min-height: 48px;

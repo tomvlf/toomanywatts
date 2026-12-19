@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type {
-	NamedClimbCatalogEntry,
-	NamedClimbMatchCompute
-} from '../domain/ports';
+import type { NamedClimbCatalogEntry, NamedClimbMatchCompute } from '../domain/ports';
 import type { TerrainPoint } from '../domain/terrain/climbs';
 import type { NamedClimbAttempt } from '../domain/terrain/namedClimbs';
 import type { NamedClimbCatalogSync } from '../domain/terrain/namedClimbs';
@@ -18,10 +15,12 @@ const spawnNamedWorker = (): WorkerLike =>
 	new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), { type: 'module' });
 
 /** Keep named-catalog geometry in the terrain worker and post one match request at a time. */
-export function namedClimbsInWorker(deps: {
-	spawn?: () => WorkerLike;
-	idleMs?: number;
-} = {}): NamedClimbMatchCompute {
+export function namedClimbsInWorker(
+	deps: {
+		spawn?: () => WorkerLike;
+		idleMs?: number;
+	} = {}
+): NamedClimbMatchCompute {
 	const worker = keptWorker<readonly NamedClimbAttempt[]>({
 		spawn: deps.spawn ?? spawnNamedWorker,
 		idleMs: deps.idleMs ?? NAMED_IDLE_MS,
@@ -38,7 +37,11 @@ export function namedClimbsInWorker(deps: {
 		const current = new Set(catalog.map((entry) => entry.id));
 		const remove = [...held.keys()].filter((id) => !current.has(id));
 		if (remove.length) {
-			const sent = worker.send({ kind: 'named-sync', add: [], remove } satisfies NamedClimbCatalogSync);
+			const sent = worker.send({
+				kind: 'named-sync',
+				add: [],
+				remove
+			} satisfies NamedClimbCatalogSync);
 			if (!sent.ok) return sent;
 			for (const id of remove) held.delete(id);
 		}

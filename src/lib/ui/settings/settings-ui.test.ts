@@ -65,7 +65,7 @@ it('omits the description paragraph when a section has none', () => {
 	expect(body.querySelectorAll('section > p')).toHaveLength(0);
 });
 
-it('sets the danger zone apart and says that every action asks for a typed word', () => {
+it('sets the danger zone apart under a worded heading', () => {
 	const body = render(DangerZone, { children: html('<form><button>Erase</button></form>') });
 	const section = body.querySelector('section')!;
 	expect(section.id).toBe('danger');
@@ -73,9 +73,6 @@ it('sets the danger zone apart and says that every action asks for a typed word'
 	expect(document.getElementById(section.getAttribute('aria-labelledby')!)?.textContent).toBe(
 		'Danger zone'
 	);
-	// The meaning is in words, not only in the red border.
-	expect(section.textContent).toMatch(/can be undone/);
-	expect(section.textContent).toMatch(/type the word/);
 	// Never hidden: the action renders on load, not behind a disclosure.
 	expect(section.querySelector('button')?.textContent).toBe('Erase');
 	expect(section.querySelector('details')).toBeNull();

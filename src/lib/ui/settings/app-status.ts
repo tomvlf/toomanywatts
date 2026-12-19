@@ -35,13 +35,13 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 				id: 'install',
 				label: 'Installed',
 				value: 'Yes',
-				detail: 'Opens in its own window from your home screen or app list.'
+				detail: ''
 			}
 		: {
 				id: 'install',
 				label: 'Installed',
-				value: 'No, running in a browser tab',
-				detail: 'When the browser offers it, Install app appears at the top of the page.'
+				value: 'No',
+				detail: 'Use Install app at the top when offered.'
 			};
 	const worker = probe.serviceWorker;
 	if (!worker)
@@ -50,8 +50,8 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 			{
 				id: 'offline',
 				label: 'Works offline',
-				value: 'Not available in this browser',
-				detail: 'Pages need a connection to load.'
+				value: 'Not available',
+				detail: ''
 			}
 		];
 	const offline: AppStatusRow = worker.controller
@@ -59,14 +59,13 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 				id: 'offline',
 				label: 'Works offline',
 				value: 'Ready',
-				detail:
-					'Training, history and analysis work without a connection. Uploads, AI chat and new map tiles wait for one.'
+				detail: ''
 			}
 		: {
 				id: 'offline',
 				label: 'Works offline',
 				value: 'Not ready yet',
-				detail: 'Reload once while online to keep a copy of the app on this device.'
+				detail: 'Reload once while online.'
 			};
 	const registration = await worker.getRegistration().then(
 		(found) => ({ found }),
@@ -78,20 +77,20 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 					id: 'update',
 					label: 'Update',
 					value: null,
-					detail: 'The browser did not report whether an update is waiting.'
+					detail: ''
 				}
 			: registration.found?.waiting
 				? {
 						id: 'update',
 						label: 'Update',
 						value: 'Ready to apply',
-						detail: 'Use Apply update at the top of the page. It is never applied during a ride.'
+						detail: 'Use Apply update at the top (never during a ride).'
 					}
 				: {
 						id: 'update',
 						label: 'Update',
 						value: 'None waiting',
-						detail: 'The browser looks for a new version when the app opens.'
+						detail: ''
 					};
 	return [install, offline, update];
 }

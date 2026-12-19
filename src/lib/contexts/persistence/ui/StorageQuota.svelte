@@ -46,22 +46,18 @@
 </script>
 
 <section aria-labelledby="storage-quota-heading">
-	<h2 id="storage-quota-heading">Device storage</h2>
+	<h2 id="storage-quota-heading">Storage</h2>
 	<div role="status">
 		{#if pending}
-			<p>
-				{pending === 'request' ? 'Requesting persistent storage...' : 'Checking device storage...'}
-			</p>
+			<p>Loading…</p>
 		{:else if quota}
-			<p>Estimated storage used: {bytes(quota.usageBytes)} of {bytes(quota.quotaBytes)}.</p>
+			<p>{bytes(quota.usageBytes)} / {bytes(quota.quotaBytes)}</p>
 			{#if quota.persistent}
-				<p>Persistent storage is enabled.</p>
+				<p>Persistent</p>
 			{:else if quota.lastRequest && !quota.lastRequest.granted}
-				<p>
-					The browser did not grant persistent storage (asked {day.format(quota.lastRequest.at)}).
-				</p>
+				<p>Not persistent (denied {day.format(quota.lastRequest.at)})</p>
 			{:else}
-				<p>Persistent storage is not enabled.</p>
+				<p>Not persistent</p>
 			{/if}
 		{/if}
 	</div>
@@ -69,12 +65,8 @@
 		<p role="alert">{error}</p>
 	{/if}
 	{#if quota && !quota.persistent}
-		<p>
-			Persistent storage reduces the chance that the browser clears local data. Installing the app
-			makes the browser more likely to grant it.
-		</p>
 		<button type="button" onclick={() => refresh(true)} disabled={pending !== null}>
-			Request persistent storage
+			Make persistent
 		</button>
 	{/if}
 </section>

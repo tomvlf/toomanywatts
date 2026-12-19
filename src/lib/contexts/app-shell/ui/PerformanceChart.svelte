@@ -50,7 +50,9 @@
 		const xSpan = Math.max(1, maxX - minX);
 		const series = data.slice(1);
 		const measured = series.flatMap((column) =>
-			Array.from(column).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+			Array.from(column).filter(
+				(value): value is number => typeof value === 'number' && Number.isFinite(value)
+			)
 		);
 		const [minY, maxY] = extent(measured) ?? [0, 1];
 		const ySpan = Math.max(1, maxY - minY);
@@ -118,11 +120,7 @@
 	});
 </script>
 
-<canvas
-	bind:this={canvas}
-	class="chart"
-	aria-label={table ?? 'Performance chart'}
-></canvas>
+<canvas bind:this={canvas} class="chart" aria-label={table ?? 'Performance chart'}></canvas>
 {#if table}<ChartTable {data} {labels} {time} caption={table} />{/if}
 
 <style>

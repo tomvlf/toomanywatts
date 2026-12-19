@@ -127,8 +127,8 @@
 	{#if checkingPlan}
 		<p role="status">Checking your planned session...</p>
 	{:else if planError}
-		<p role="alert">Couldn't start the planned session. {planError}</p>
-		<a href={resolve('/coach')}>Return to Coach</a>
+		<p role="alert">{planError}</p>
+		<a href={resolve('/coach')}>Coach</a>
 	{:else if !session.active}
 		<InterruptedRides
 			rides={unsaved.listed}

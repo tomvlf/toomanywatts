@@ -12,10 +12,7 @@
 	 * lazily; opt-in OSM tiles share the app's policy while the offline grid keeps the
 	 * climb visible without any tile success assumption.
 	 */
-	let {
-		detail,
-		tiles = null
-	}: { detail: ClimbDetailDto; tiles?: TileLayerDto | null } = $props();
+	let { detail, tiles = null }: { detail: ClimbDetailDto; tiles?: TileLayerDto | null } = $props();
 
 	let container: HTMLDivElement;
 	let map = $state<import('leaflet').Map | undefined>();
@@ -49,7 +46,9 @@
 		void scheme;
 		climbLayers.forEach((layer) => layer.remove());
 		climbLayers = [];
-		const climbPath = detail.climb.polyline.map((point) => [point.lat, point.lng] as [number, number]);
+		const climbPath = detail.climb.polyline.map(
+			(point) => [point.lat, point.lng] as [number, number]
+		);
 		const start = climbPath[0];
 		const top = climbPath.at(-1);
 		if (!start || !top) return;
@@ -99,7 +98,12 @@
 <section aria-labelledby="climb-map-heading">
 	<h2 id="climb-map-heading">Map</h2>
 	<div class="frame">
-		<div class="map" bind:this={container} role="img" aria-label="Map of the climb, its start and its top"></div>
+		<div
+			class="map"
+			bind:this={container}
+			role="img"
+			aria-label="Map of the climb, its start and its top"
+		></div>
 		<p class="attribution" hidden={!tiles}>
 			<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
 				{tiles?.attribution}
@@ -108,7 +112,7 @@
 			</span>
 		</p>
 	</div>
-	<p class="legend">Hollow dot: start. Filled dot: top.</p>
+	<p class="legend">○ start · ● top</p>
 </section>
 
 <style>

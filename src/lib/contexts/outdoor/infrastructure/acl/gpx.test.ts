@@ -131,7 +131,11 @@ it('binds the one-shot import to the RouteImporter port for the composition root
 				queueMicrotask(() =>
 					this.onmessage?.(
 						new MessageEvent('message', {
-							data: ok({ name: 'Loop', sport: 'ride', segments: [[{ lat: 1, lng: 2, alt: null, time: null }]] })
+							data: ok({
+								name: 'Loop',
+								sport: 'ride',
+								segments: [[{ lat: 1, lng: 2, alt: null, time: null }]]
+							})
 						})
 					)
 				);
@@ -143,7 +147,11 @@ it('binds the one-shot import to the RouteImporter port for the composition root
 		expect(posted).toEqual([{ xml: '<gpx/>' }]);
 		expect(result).toEqual({
 			ok: true,
-			value: { name: 'Loop', sport: 'ride', segments: [[{ lat: 1, lng: 2, alt: null, time: null }]] }
+			value: {
+				name: 'Loop',
+				sport: 'ride',
+				segments: [[{ lat: 1, lng: 2, alt: null, time: null }]]
+			}
 		});
 		expect(terminate).toHaveBeenCalled();
 	} finally {

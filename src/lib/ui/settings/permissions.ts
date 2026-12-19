@@ -36,7 +36,7 @@ async function bluetooth(probe: PermissionProbe): Promise<PermissionRow> {
 			...row,
 			state: 'unsupported',
 			value: 'Not available in this browser',
-			detail: `This browser cannot reach Bluetooth trainers or sensors. Use ${BROWSERS}. The simulator works here.`
+			detail: `Use ${BROWSERS}. The simulator works here.`
 		};
 	const available = await probe.bluetooth.getAvailability?.().catch(() => true);
 	if (available === false)
@@ -44,15 +44,13 @@ async function bluetooth(probe: PermissionProbe): Promise<PermissionRow> {
 			...row,
 			state: 'off',
 			value: 'No Bluetooth adapter found',
-			detail:
-				'Turn Bluetooth on or plug in an adapter, then press Connect. The simulator still works.'
+			detail: 'Turn Bluetooth on. The simulator still works.'
 		};
 	return {
 		...row,
 		state: 'ask',
 		value: 'Asked each time you connect',
-		detail:
-			'When you press Connect, the browser lists nearby devices and you pick one. Readings stay on this device.'
+		detail: ''
 	};
 }
 
@@ -64,7 +62,7 @@ async function location(probe: PermissionProbe): Promise<PermissionRow> {
 			...row,
 			state: 'unsupported',
 			value: 'Not available in this browser',
-			detail: 'Outdoor rides cannot record a track here. Indoor rides still work.'
+			detail: 'Indoor rides still work.'
 		};
 	const state = await probe.permissions
 		?.query({ name: 'geolocation' })
@@ -75,29 +73,27 @@ async function location(probe: PermissionProbe): Promise<PermissionRow> {
 			...row,
 			state: 'granted',
 			value: 'Allowed',
-			detail:
-				'Used only during an outdoor ride or when Routes finds your position, and stored on this device only.'
+			detail: ''
 		};
 	if (state === 'denied')
 		return {
 			...row,
 			state: 'denied',
 			value: 'Blocked for this site',
-			detail:
-				'Allow location in the browser’s site settings to record outdoor tracks. Indoor rides still work.'
+			detail: 'Allow it in site settings. Indoor rides still work.'
 		};
 	if (state === 'prompt')
 		return {
 			...row,
 			state: 'ask',
 			value: 'Not asked yet',
-			detail: 'The browser asks the first time an outdoor ride or Routes needs your position.'
+			detail: ''
 		};
 	return {
 		...row,
 		state: 'unknown',
 		value: 'Not reported by this browser',
-		detail: 'The browser asks the first time an outdoor ride or Routes needs your position.'
+		detail: ''
 	};
 }
 

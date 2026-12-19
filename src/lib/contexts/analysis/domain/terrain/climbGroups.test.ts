@@ -40,7 +40,11 @@ const ELSEWHERE = { lat: 51.05, lng: 4.05 };
 
 describe('resampleByDistance', () => {
 	it('spaces points evenly along an unevenly sampled path', () => {
-		const path = [HOME, { lat: HOME.lat + 5 * DEG, lng: HOME.lng }, { lat: HOME.lat + 100 * DEG, lng: HOME.lng }];
+		const path = [
+			HOME,
+			{ lat: HOME.lat + 5 * DEG, lng: HOME.lng },
+			{ lat: HOME.lat + 100 * DEG, lng: HOME.lng }
+		];
 		const resampled = resampleByDistance(path, 20);
 		expect(resampled).toHaveLength(6);
 		for (let i = 1; i < resampled.length; i++)

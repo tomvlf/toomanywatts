@@ -148,7 +148,11 @@ export type ClimbIndex = Readonly<{
  */
 export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): ClimbIndex {
 	const held = new Map<ID, Prepared>();
-	const prepare = (polyline: readonly LatLng[], trackId: ID | null, group: ID | number): Prepared => {
+	const prepare = (
+		polyline: readonly LatLng[],
+		trackId: ID | null,
+		group: ID | number
+	): Prepared => {
 		const path = resampleByDistance(polyline, options.stepM);
 		return { trackId, group, path, box: boxOf(path) };
 	};

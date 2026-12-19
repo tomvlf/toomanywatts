@@ -117,8 +117,7 @@
 	<h2 id="devices-title">Devices</h2>
 	<ConnectAnyButton onchange={async () => (saved = await (await devices()).status.saved())} />
 	<details class="advanced">
-		<summary>Advanced: choose the type</summary>
-		<p>For troubleshooting, or for the simulator and devices the app cannot recognise.</p>
+		<summary>Choose type</summary>
 		<div class="row">
 			<label>
 				Device type
@@ -129,7 +128,7 @@
 				</select>
 			</label>
 			<button onclick={connect} disabled={busy} aria-describedby="picker-reason">
-				Connect this type
+				Connect type
 			</button>
 		</div>
 		<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
@@ -145,10 +144,7 @@
 			{#if row.error}<p role="alert">{row.error}</p>{/if}
 			{#if row.notice}<p role="status">{row.notice}</p>{/if}
 			{#if row.protocol === 'obc'}
-				<p class="reason">
-					Buttons only, no readings: during a ride they shift gears, change difficulty, skip a step
-					or pause.
-				</p>
+				<p class="reason">Buttons only</p>
 			{:else}<dl>
 					<dt>Power</dt>
 					<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
@@ -190,18 +186,18 @@
 			<button onclick={apply} disabled={busy || value === undefined}>Apply</button>
 		</div>
 	{:else if rows.some((row) => row.state === 'connected' && row.device?.kind === 'trainer')}
-		<p>Telemetry only. No supported control range is available.</p>
+		<p>Telemetry only</p>
 	{/if}
 	<p role="status">{message}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 
 	{#if saved.length}
-		<h3>Known devices</h3>
+		<h3>Known</h3>
 		<ul>
 			{#each saved as device (device.id)}
 				{@const retired = retiredProtocolNotice(device.protocol)}
 				<li>
-					{device.name} <small>{names[device.protocol] ?? 'Unsupported type'}</small>
+					{device.name} <small>{names[device.protocol] ?? '--'}</small>
 					{#if retired}<p class="help">{retired}</p>{/if}
 					<button onclick={() => forget(device.id)}>Forget</button>
 				</li>

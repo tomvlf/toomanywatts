@@ -81,10 +81,6 @@
 </script>
 
 <h1>Workouts</h1>
-<p class="intro">
-	Training stress is calibrated at your threshold, so the same workout scores the same for everyone.
-	Open a workout to see its full target profile.
-</p>
 <div class="toolbar">
 	<p class="summary">{describeFilters(filters)}</p>
 	<button
@@ -145,13 +141,10 @@
 {#if result === null}
 	<p role="status">Loading workouts...</p>
 {:else if !result.ok}
-	<p role="alert">Couldn't load the workout list. {result.error}</p>
+	<p role="alert">{result.error}</p>
 {:else}
 	{#if !result.value.library.available}
-		<p role="status" class="offline">
-			Calibrated workouts aren't on this device yet. Connect to the internet once to load them;
-			workouts saved here still work offline.
-		</p>
+		<p role="status" class="offline">Offline · library not downloaded yet</p>
 	{/if}
 	<p class="count" aria-live="polite">
 		{result.value.items.length}
@@ -183,7 +176,7 @@
 								<WorkoutTile profile={profile.value} label="{item.title} blocks" />
 							{:else}
 								<span class="unavailable" role="img" aria-label="Profile unavailable">
-									<span>Profile not on this device yet</span>
+									<span>--</span>
 								</span>
 							{/if}
 						{/await}
@@ -193,13 +186,10 @@
 		{:else}
 			<li class="empty">
 				{#if active}
-					No workouts match. Try a longer duration or any difficulty.
+					No matches.
 				{:else}
-					<strong>No {sportName(filters.sport)} workouts here yet.</strong>
-					Build one in the <a href={resolve('/editor')}>workout editor</a>{result.value.library
-						.available
-						? '.'
-						: ', or connect once to load the calibrated library.'}
+					No {sportName(filters.sport)} workouts ·
+					<a href={resolve('/editor')}>Create one</a>
 				{/if}
 			</li>
 		{/each}
@@ -210,9 +200,6 @@
 {/if}
 
 <style>
-	.intro {
-		color: var(--color-muted);
-	}
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -363,10 +350,6 @@
 	}
 	.empty {
 		padding: 1rem 0;
-	}
-	.empty strong {
-		display: block;
-		margin-bottom: 0.25rem;
 	}
 	.more {
 		margin-top: 1rem;

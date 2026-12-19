@@ -36,11 +36,13 @@ function expand(step: FlatSwfStep, quantity: string): WorkoutStep[] | string {
 	const target = relative(step.intensity, quantity);
 	if (!target) return `Library steps need a ${quantity} target relative to threshold.`;
 	if (step.intensity.type !== 'ramp')
-		return [{
-			minutes: step.seconds / 60,
-			percent: target(0.5),
-			...(step.cadence != null && step.cadence > 0 ? { cadence: step.cadence } : {})
-		}];
+		return [
+			{
+				minutes: step.seconds / 60,
+				percent: target(0.5),
+				...(step.cadence != null && step.cadence > 0 ? { cadence: step.cadence } : {})
+			}
+		];
 	const parts = Math.max(1, Math.ceil(step.seconds / RAMP_STEP_SECONDS));
 	const seconds = step.seconds / parts;
 	return Array.from({ length: parts }, (_, index) => ({

@@ -11,15 +11,15 @@ import type {
 } from '../../domain/terrain/namedCatalog';
 
 /** Parse a generated pack through the shared pure format, then expose only domain rows. */
-export function parseNamedClimbPack(value: unknown):
-	Result<readonly NamedClimbCatalogEntry[]> {
+export function parseNamedClimbPack(value: unknown): Result<readonly NamedClimbCatalogEntry[]> {
 	const parsed = parseClimbCatalogEntries(value);
 	return parsed.ok ? ok(parsed.value) : err(parsed.error);
 }
 
 /** Validate the generated manifest and translate it to domain types. */
-export function parseNamedClimbManifest(value: unknown):
-	{ ok: true; value: NamedClimbCatalogManifest } | { ok: false; error: string } {
+export function parseNamedClimbManifest(
+	value: unknown
+): { ok: true; value: NamedClimbCatalogManifest } | { ok: false; error: string } {
 	if (!value || typeof value !== 'object') return { ok: false, error: 'manifest is not an object' };
 	const manifest = value as Partial<ClimbCatalogManifest>;
 	if (manifest.format !== 1 || typeof manifest.version !== 'string') {

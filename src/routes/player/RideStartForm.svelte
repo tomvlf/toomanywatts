@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { sportId, type SportDescriptor } from '$lib/shared-kernel/sports';
 	import { ok, type Result } from '$lib/shared-kernel/types';
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
@@ -198,21 +197,9 @@
 </script>
 
 {#if prescription}
-	<p>
-		Planned session: {prescription.minutes} minutes ({workoutName || prescription.workoutId}).
-	</p>
+	<p>{workoutName || prescription.workoutId} · {prescription.minutes} min</p>
 {/if}
-{#if workoutId}
-	<p>
-		{workoutName ? `${workoutName}: the` : 'The'} cockpit runs each step and sets the trainer in ERG mode.
-		{pace
-			? ''
-			: 'Enter your FTP below for watt targets; without it, targets stay in % FTP and you set the resistance.'}
-	</p>
-	{#if mode === 'outdoor'}<p>
-			Outdoors the cockpit records the ride without running the steps.
-		</p>{/if}
-{/if}
+{#if workoutId && workoutName && !prescription}<p>{workoutName}</p>{/if}
 <form onsubmit={start}>
 	<fieldset disabled={session.busy}>
 		<div class="training-fields">
@@ -235,21 +222,12 @@
 				</label>{/if}
 		</div>
 		{#if simulate}
-			<p>Simulated readings will be saved as a simulated activity.</p>
+			<p>Saved as simulated</p>
 		{:else}
 			<ConnectAnyButton />
-			<p>
-				Connected devices also show in <a href={resolve('/settings')}>Settings</a>, where you can
-				choose a type by hand.
-			</p>
 		{/if}
 		<details class="thresholds">
-			<summary>Optional load thresholds</summary>
-			<p>Use measured values for this sport. Leave unknown thresholds blank.</p>
-			{#if choices.prefilled}<p>
-					Filled in from your thresholds on <a href={resolve('/athlete')}>Athlete</a>. Changes here
-					apply to this session only.
-				</p>{/if}
+			<summary>Thresholds</summary>
 			<div class="training-fields">
 				<label>
 					{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
@@ -282,10 +260,6 @@
 					</select>
 				</label>
 			</div>
-			<p class="hint">
-				A course sets the trainer's slope from its profile as your trainer's speed moves you along.
-				Only climbs you rode have an elevation profile to follow.
-			</p>
 			{#if choices.coursesError}<p role="alert">{choices.coursesError}</p>{/if}
 			<GpxRouteImport
 				{importRoute}
@@ -301,10 +275,6 @@
 				/>
 				Virtual shifting
 			</label>
-			<p class="hint">
-				Your trainer holds the power your cadence and gear would take on the road, on the course's
-				grade or on the flat. Weight is your body weight plus the bike from Settings.
-			</p>
 			{#if choices.shiftingOn && choices.weightNeeded}
 				<label>
 					Body weight (kg)
@@ -315,7 +285,6 @@
 						placeholder="kg"
 					/>
 				</label>
-				<p class="hint">Saved on this device as today's entry on Athlete.</p>
 			{/if}
 		{/if}
 		{#if workoutId && mode === 'indoor'}
@@ -328,7 +297,7 @@
 						if (!saved.ok) session.error = saved.error;
 					}}
 				/>
-				Beep 3 seconds before each step change
+				Beep before step change
 			</label>
 		{/if}
 		<label class="check">
@@ -340,16 +309,13 @@
 					if (!saved.ok) session.error = saved.error;
 				}}
 			/>
-			Keep the screen on during the ride (uses more battery)
+			Keep screen on
 		</label>
-		{#if mode === 'outdoor'}<p>
-				Starting requests location access and stores the track on this device.
-			</p>{/if}
 		{#if mode === 'outdoor' && !gpsAvailable}<p role="alert">
 				{GPS_UNAVAILABLE}
 			</p>{/if}
 		<button disabled={session.busy || (mode === 'outdoor' && !gpsAvailable)}>
-			{mode === 'outdoor' ? 'Start with GPS' : 'Start session'}
+			{mode === 'outdoor' ? 'Start with GPS' : 'Start'}
 		</button>
 	</fieldset>
 </form>
@@ -377,8 +343,5 @@
 	.check input {
 		min-height: 1.5rem;
 		min-width: 1.5rem;
-	}
-	.hint {
-		color: var(--color-muted);
 	}
 </style>

@@ -207,12 +207,10 @@
 </script>
 
 <figure class="chart">
-	<figcaption>How your {label} {pace ? 'threshold pace' : 'FTP'} has changed</figcaption>
+	<figcaption>{pace ? 'Threshold pace' : 'FTP'}</figcaption>
 	{#if points.length < 2}
 		<p>
-			{points.length
-				? `One entry so far (${describe(points[0]!)}). The chart appears from the second entry.`
-				: 'No entries yet.'}
+			{points.length ? describe(points[0]!) : '--'}
 		</p>
 	{:else}
 		<canvas

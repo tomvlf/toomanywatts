@@ -5,7 +5,7 @@ test('browse and reopen a saved workout on mobile', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'Browse workouts' }).click();
 	await page.getByRole('link', { name: /Tempo repeats/ }).click();
-	await expect(page.getByText('Run / 35 min')).toBeVisible();
+	await expect(page.getByText('Run · 35 min')).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Tempo repeats' })).toBeVisible();
 	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
@@ -40,7 +40,7 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 	await expect(page).toHaveURL(/\/workout\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: 'Lakeside loops' })).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Run / 13 min')).toBeVisible();
+	await expect(page.getByText('Run · 13 min')).toBeVisible();
 	await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
 		/10 min.*4:30–5:00 min\/km/,
 		/3 min.*115–130 bpm/
@@ -162,7 +162,7 @@ test('cached workouts still render when the library chunks are unreachable', asy
 	await expect(page.getByRole('region', { name: 'Workout structure' })).toContainText(/Z\d \w/);
 
 	await page.goto('/workouts');
-	await expect(page.getByText("Calibrated workouts aren't on this device yet")).toBeVisible();
+	await expect(page.getByText('library not downloaded yet')).toBeVisible();
 	await expect(page.locator('.count')).toContainText(/workouts? match/);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

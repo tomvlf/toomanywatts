@@ -76,40 +76,28 @@
 		if (action === 'missed') {
 			selectedSessionIds = [];
 			confirmed = false;
-			successMessage = 'Plan adapted. See the decision and plan history for the reasons.';
+			successMessage = 'Plan adapted.';
 		} else {
 			const { fromRevision, toRevision } = result.value.audit;
-			successMessage =
-				fromRevision === toRevision
-					? 'Review saved. No plan changes. See the history for details.'
-					: 'Plan updated. See the decision and plan history for the reasons.';
+			successMessage = fromRevision === toRevision ? 'No plan changes.' : 'Plan updated.';
 		}
 	}
 </script>
 
 <section class="adaptation" aria-labelledby="review-heading">
-	<h2 id="review-heading">Review training load</h2>
-	<p>
-		Check your saved training. Coach may reduce or withhold hard sessions but won’t mark anything
-		missed.
-	</p>
+	<h2 id="review-heading">Review load</h2>
 	<button type="button" disabled={saving !== null} onclick={() => runAdaptation('review', [])}>
-		{saving === 'review' ? 'Reviewing training load...' : 'Review training load'}
+		{saving === 'review' ? 'Reviewing…' : 'Review'}
 	</button>
 
-	<h2>Confirm missed sessions</h2>
-	<p>
-		Choose only sessions you know you missed. Missing recordings are not treated as proof. Sessions
-		with a saved recording review are not listed.
-	</p>
-	<p>Incomplete local data can leave some guardrails unavailable; the audit explains which.</p>
+	<h2>Missed sessions</h2>
 
 	{#if eligibleSessions.length === 0}
-		<p>No past planned sessions are ready to confirm.</p>
+		<p>--</p>
 	{:else}
 		<form onsubmit={submit}>
 			<fieldset>
-				<legend>Past planned sessions</legend>
+				<legend>Past sessions</legend>
 				<ul>
 					{#each eligibleSessions as session (session.id)}
 						<li>
@@ -122,10 +110,10 @@
 								/>
 								<span>
 									<strong>
-										{session.date}: {sportLabel(session.sport)}
-										{session.intensity} session
+										{session.date} · {sportLabel(session.sport)}
+										{session.intensity}
 									</strong>
-									<small>{session.minutes} min · workout {session.workoutId}</small>
+									<small>{session.minutes} min</small>
 								</span>
 							</label>
 						</li>
@@ -135,14 +123,14 @@
 
 			<label class="confirmation">
 				<input type="checkbox" bind:checked={confirmed} />
-				<span>I confirm these sessions were missed.</span>
+				<span>I missed these</span>
 			</label>
 
 			<button
 				type="submit"
 				disabled={saving !== null || !confirmed || selectedSessionIds.length === 0}
 			>
-				{saving === 'missed' ? 'Updating plan...' : 'Adapt plan'}
+				{saving === 'missed' ? 'Updating…' : 'Adapt plan'}
 			</button>
 		</form>
 	{/if}

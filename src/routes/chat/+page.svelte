@@ -7,7 +7,5 @@
 </script>
 
 <h1>Chat</h1>
-{#if page.url.hash.startsWith('#workoutId=')}<p>
-		Workout selected. Attachments are not enabled yet.
-	</p>{/if}
+{#if page.url.hash.startsWith('#workoutId=')}<p>Attachments not available yet</p>{/if}
 <ChatPanel {send} />

@@ -22,7 +22,12 @@ function tileAt(lat: number, lng: number, z: number) {
 	const [x, y] = mercator(lat, lng);
 	const px = x * 256 * 2 ** z;
 	const py = y * 256 * 2 ** z;
-	return { x: Math.floor(px / 256), y: Math.floor(py / 256), px: Math.floor(px % 256), py: Math.floor(py % 256) };
+	return {
+		x: Math.floor(px / 256),
+		y: Math.floor(py / 256),
+		px: Math.floor(px % 256),
+		py: Math.floor(py % 256)
+	};
 }
 
 function prepared(lines: number[][]) {
@@ -48,7 +53,12 @@ describe('lineTileDensity', () => {
 	it('counts one pass per ride, so a road ridden three times counts three', () => {
 		const at = tileAt(50.85, 4.36, 14);
 		const once = lineTileDensity(prepared([street(50.85)]), 14, at.x, at.y);
-		const thrice = lineTileDensity(prepared([street(50.85), street(50.85), street(50.85)]), 14, at.x, at.y);
+		const thrice = lineTileDensity(
+			prepared([street(50.85), street(50.85), street(50.85)]),
+			14,
+			at.x,
+			at.y
+		);
 		const pixel = at.py * 256 + at.px;
 		expect(once[pixel]).toBe(1);
 		expect(thrice[pixel]).toBe(3);
@@ -67,7 +77,9 @@ describe('lineTileDensity', () => {
 	});
 
 	it('draws nothing from an empty index', () => {
-		expect(lineTileDensity(prepareLineIndex({ bands: [] }), 10, 0, 0).every((v) => v === 0)).toBe(true);
+		expect(lineTileDensity(prepareLineIndex({ bands: [] }), 10, 0, 0).every((v) => v === 0)).toBe(
+			true
+		);
 	});
 });
 
@@ -92,5 +104,7 @@ describe('densityToRgba', () => {
 
 it('renders one tile as RGBA bytes of the tile size', () => {
 	const at = tileAt(50.85, 4.36, 14);
-	expect(renderLineTile(prepared([street(50.85)]), 14, at.x, at.y, COLOURS)).toHaveLength(256 * 256 * 4);
+	expect(renderLineTile(prepared([street(50.85)]), 14, at.x, at.y, COLOURS)).toHaveLength(
+		256 * 256 * 4
+	);
 });

@@ -68,7 +68,7 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	test.setTimeout(90000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/climbs');
-	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	await seedClimbRides(page, [
 		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
 	]);
@@ -137,7 +137,7 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.locator('path.tmw-climb-start')).toHaveCount(1);
 	await expect(page.locator('path.tmw-climb-top')).toHaveCount(1);
 	await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(3);
-	await expect(page.getByText('Seen once — ride it again to build history.')).toBeVisible();
+	await expect(page.getByText('Ridden once')).toBeVisible();
 
 	await seedClimbRides(page, [
 		{ id: 'climb-ride-b', recordingId: 'recording-b', startAt: 1_700_100_000_000, power: 220 }

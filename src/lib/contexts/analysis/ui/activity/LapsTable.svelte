@@ -80,15 +80,9 @@
 <section aria-labelledby="laps-heading">
 	<h2 id="laps-heading">How the workout went</h2>
 	<p>
-		{name ?? 'A workout no longer on this device'}: {lapsTakeaway(laps, stats, steps)}
+		{name ?? '--'}: {lapsTakeaway(laps, stats, steps)}
 	</p>
-	{#if problem}<p class="muted">The prescribed steps are unavailable: {problem}</p>{/if}
-	{#if stats === null}
-		<p class="muted">
-			This ride was saved before the app kept which step each second belonged to, so the step
-			averages show --.
-		</p>
-	{/if}
+	{#if problem}<p class="muted">{problem}</p>{/if}
 	<div class="table-wrap">
 		<table>
 			<caption class="sr-only">
@@ -132,16 +126,10 @@
 	</div>
 	{#if previous}
 		<p class="muted">
-			Last time is the average power of the same step on your previous ride of this workout,
-			<a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>.
-			{#if previous.error}It shows -- because its samples could not be read: {previous.error}
-			{:else if previous.stats === null}It shows -- because that ride was saved before the app kept
-				which step each second belonged to.{/if}
+			Last time: <a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>
+			{#if previous.error}· {previous.error}{/if}
 		</p>
 	{/if}
-	<p class="muted">
-		Target is the mean prescribed power over the seconds ridden, with any intensity change you made.
-	</p>
 </section>
 
 <style>

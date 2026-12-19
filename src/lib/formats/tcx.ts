@@ -20,9 +20,7 @@ function sensor(point: Element, container: string, value: string): number | null
 function power(point: Element): number | null | undefined {
 	for (const extension of xmlChildren(point, 'Extensions')) {
 		for (const tpx of xmlChildren(extension, 'TPX')) {
-			const watts = measured(
-				xmlChildren(tpx, 'Watts')[0] ?? xmlChildren(tpx, 'PowerInWatts')[0]
-			);
+			const watts = measured(xmlChildren(tpx, 'Watts')[0] ?? xmlChildren(tpx, 'PowerInWatts')[0]);
 			if (watts !== undefined) return watts;
 		}
 	}
@@ -48,17 +46,14 @@ export function parseTcx(xml: string): Result<RouteDraft> {
 		/<!DOCTYPE|<!ENTITY/i.test(xml)
 	)
 		return err('TCX exceeds 256 MiB or contains unsupported XML declarations.');
-	const source = xml
-		.replace(/^\uFEFF/, '')
-		.replace(/^[ \t\r\n]+(?=<\?xml\b)/, '');
+	const source = xml.replace(/^\uFEFF/, '').replace(/^[ \t\r\n]+(?=<\?xml\b)/, '');
 	try {
 		const document = new DOMParser({ onError: onErrorStopParsing }).parseFromString(
 			source,
 			'application/xml'
 		);
 		const root = document.documentElement;
-		if (!root || root.localName !== 'TrainingCenterDatabase')
-			return err('Invalid TCX document.');
+		if (!root || root.localName !== 'TrainingCenterDatabase') return err('Invalid TCX document.');
 		const containers = xmlChildren(root, 'Activities');
 		if (containers.length !== 1) return err('TCX must contain exactly one activities section.');
 		const activities = xmlChildren(containers[0], 'Activity');
@@ -85,9 +80,7 @@ export function parseTcx(xml: string): Result<RouteDraft> {
 				const lat = xmlNumber(xmlText(position, 'LatitudeDegrees'));
 				const lng = xmlNumber(xmlText(position, 'LongitudeDegrees'));
 				const altitudeElements = xmlChildren(point, 'AltitudeMeters');
-				const alt = altitudeElements.length
-					? xmlNumber(altitudeElements[0].textContent)
-					: null;
+				const alt = altitudeElements.length ? xmlNumber(altitudeElements[0].textContent) : null;
 				const at = xmlTime(xmlText(point, 'Time'));
 				if (
 					lat === null ||

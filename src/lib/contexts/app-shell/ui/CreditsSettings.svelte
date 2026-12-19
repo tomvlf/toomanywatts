@@ -22,18 +22,17 @@
 
 <div class="credits">
 	<p>
-		{credits.app.name} is open source under the
 		<a
 			href="https://www.apache.org/licenses/LICENSE-2.0"
 			target="_blank"
 			rel="external noopener noreferrer"
 		>
-			Apache License 2.0
-		</a>. Read
-		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">its source code</a>
-		or the
-		<a href={asset('licenses.txt')} target="_blank" rel="noopener"> full license texts </a>
-		of everything below, which also open offline.
+			Apache 2.0
+		</a>
+		·
+		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">Source</a>
+		·
+		<a href={asset('licenses.txt')} target="_blank" rel="noopener">Licenses</a>
 	</p>
 
 	<section aria-labelledby="credits-data-heading">
@@ -45,7 +44,6 @@
 
 	<section aria-labelledby="credits-ported-heading">
 		<h3 id="credits-ported-heading">Adapted code</h3>
-		<p>Logic rewritten from these projects keeps their license.</p>
 		<ul>
 			{#each credits.ported as entry (entry.name)}{@render credit(entry)}{/each}
 		</ul>
@@ -54,7 +52,7 @@
 	<section aria-labelledby="credits-libraries-heading">
 		<h3 id="credits-libraries-heading">Libraries</h3>
 		<details>
-			<summary>{credits.libraries.length} open-source packages ship inside the app</summary>
+			<summary>{credits.libraries.length} packages</summary>
 			<ul class="libraries">
 				{#each credits.libraries as library (library.name)}
 					<li>

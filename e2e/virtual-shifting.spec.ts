@@ -10,13 +10,13 @@ test('asks once for a body weight, then shifts a free ride on the simulator', as
 	const weight = page.getByLabel('Body weight (kg)');
 	await expect(weight).toBeVisible();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(
 		page.getByText('Enter your body weight in kg to shift virtual gears, or turn shifting off.')
 	).toBeVisible();
 
 	await weight.fill('72');
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	// Shifting holds the trainer in ERG, so the manual target gives way.
 	await expect(page.getByRole('button', { name: 'Discard session' })).toBeVisible();
 	await expect(page.getByLabel('Control')).toHaveCount(0);
@@ -106,15 +106,15 @@ test('a connected OpenBikeControl controller shifts gears and buzzes once per sh
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await thresholds.getByLabel('Body weight (kg)').fill('72');
-	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(thresholds.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
 	await page.getByRole('button', { name: 'Connect a device' }).click();
 	await expect(page.getByText('Shifter')).toBeVisible();
 	await page.getByLabel('Virtual shifting').check();
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 
 	const gear = page.getByRole('region', { name: 'Gear' });
 	await expect(gear.getByText('12/24')).toBeVisible();

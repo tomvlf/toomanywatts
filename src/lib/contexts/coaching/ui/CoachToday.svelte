@@ -23,46 +23,45 @@
 <section class="today" aria-labelledby="today-heading">
 	<div class="sign">
 		<p class="today-date"><time datetime={decision.date}>{decision.date}</time></p>
-		<h2 id="today-heading">Today's recommendation</h2>
+		<h2 id="today-heading">Today</h2>
 		{#if decision.session}
 			<h3>
-				{sportLabel(decision.session.sport)} · {decision.session.intensity === 'hard'
-					? 'Planned hard session'
-					: 'Planned easy session'}
+				{sportLabel(decision.session.sport)} · {decision.session.intensity}
 			</h3>
 			<p class="prescription">
-				{decision.session.minutes} minutes
+				{decision.session.minutes} min
 				<span>
 					{loadLabel(decision.session.loadMethod)}: {decision.session.estimatedTss ?? '--'}
 				</span>
 			</p>
 			<p class="workout-reference">
 				<a href={resolve('/workout/[id]', { id: decision.session.workoutId })}>
-					{current?.title ?? 'Open the prescribed workout'}
+					{current?.title ?? 'Workout'}
 				</a>
 				{#if current?.error}
-					<small role="status">Workout details unavailable: {current.error}</small>
+					<small role="status">{current.error}</small>
 				{/if}
 			</p>
 			<button onclick={() => decision.session && openSession(decision.planId, decision.session.id)}>
-				Record planned session
+				Start
 			</button>
 		{:else}
-			<h3>No workout scheduled</h3>
-			<p class="rest">A rest day is part of the plan; no make-up work is added.</p>
+			<h3>Rest</h3>
 		{/if}
 	</div>
 	<p class="confidence">Confidence: {decision.confidence}</p>
 
-	<h3 class="why-heading">Why</h3>
-	<ul class="rules">
-		{#each decision.appliedRules as rule (rule.id)}
-			<li>
-				<strong>{rule.id}</strong>
-				<p>{rule.explanation}</p>
-			</li>
-		{/each}
-	</ul>
+	<details class="why">
+		<summary class="why-heading">Why</summary>
+		<ul class="rules">
+			{#each decision.appliedRules as rule (rule.id)}
+				<li>
+					<strong>{rule.id}</strong>
+					<p>{rule.explanation}</p>
+				</li>
+			{/each}
+		</ul>
+	</details>
 </section>
 
 <style>
@@ -100,8 +99,7 @@
 		outline-offset: 3px;
 	}
 	.today-date,
-	.workout-reference,
-	.rest {
+	.workout-reference {
 		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
 	}

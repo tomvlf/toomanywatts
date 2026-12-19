@@ -14,7 +14,10 @@ export function RateSessionEffort(
 	bus: EventBus
 ) {
 	return async (id: ID, sessionRpe: number | null): Promise<Result<number | null>> => {
-		if (sessionRpe !== null && !(Number.isInteger(sessionRpe) && sessionRpe >= 0 && sessionRpe <= 10))
+		if (
+			sessionRpe !== null &&
+			!(Number.isInteger(sessionRpe) && sessionRpe >= 0 && sessionRpe <= 10)
+		)
 			return err('Session effort must be a whole number from 0 to 10.');
 		let recording;
 		try {

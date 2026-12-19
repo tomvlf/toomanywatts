@@ -62,7 +62,7 @@ it('reads -- without cadence and says when the bailout eased off', () => {
 	document.body.innerHTML = '';
 	const { host } = show({ bailout: { active: true, streak: 0, sensed: true } });
 	expect(host.querySelector('.target')?.textContent).toBe('Target Light resistance');
-	expect(host.textContent).toContain('Pedal at 60 rpm or more to return to ERG.');
+	expect(host.textContent).toContain('Pedal ≥ 60 rpm to resume ERG');
 });
 
 it('disables the shift past either end and says the table ended', () => {
@@ -78,6 +78,6 @@ it('disables the shift past either end and says the table ended', () => {
 it('reports a refused target', () => {
 	const { host } = show({ trainer: { sent: null, error: 'Not permitted' } });
 	expect(host.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-		'The trainer refused the shifting target: Not permitted'
+		'Shifting refused: Not permitted'
 	);
 });

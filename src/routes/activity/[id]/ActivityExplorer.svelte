@@ -147,7 +147,7 @@
 						disabled={only}
 						onchange={(event) => (hidden = toggle(hidden, channel, !event.currentTarget.checked))}
 					/>
-					{CHANNELS[channel].label}{only ? ' (the chart keeps one line)' : ''}
+					{CHANNELS[channel].label}
 				</label>
 			{/each}
 		</fieldset>
@@ -190,12 +190,12 @@
 {/if}
 {#if views.size && distribution}
 	{#await distribution}
-		<p role="status">Counting the seconds per power bin...</p>
+		<p role="status">Loading…</p>
 	{:then result}
 		{#if !result.ok}
-			<p role="alert">Couldn’t compute the extra views: {result.error}</p>
+			<p role="alert">{result.error}</p>
 		{:else if !result.value}
-			<p>No power was recorded, so there is no distribution.</p>
+			<p>No power</p>
 		{:else}
 			{#if views.has('distribution')}
 				<PowerDistribution bins={result.value.bins} width={result.value.width} />
@@ -214,10 +214,10 @@
 	<section aria-labelledby="map-heading">
 		<h2 id="map-heading">Where</h2>
 		{#if trackMissing}
-			<p>The GPS track of this activity is no longer on this device.</p>
+			<p>No GPS track</p>
 		{:else if track}
 			{#await import('$lib/contexts/app-shell/ui/MapPane.svelte') then { default: MapPane }}
-				<MapPane {path} {position} {tiles} label="Map of the activity; the dot follows the chart" />
+				<MapPane {path} {position} {tiles} label="Map" />
 			{:catch error}
 				<p role="alert">Couldn’t load the map: {String(error)}</p>
 			{/await}

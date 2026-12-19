@@ -5,10 +5,7 @@
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import type { Result } from '$lib/shared-kernel/types';
-	import type {
-		WorkoutCatalogItemDto,
-		WorkoutDto
-	} from '../application/dto';
+	import type { WorkoutCatalogItemDto, WorkoutDto } from '../application/dto';
 	import type { WorkoutProfileDto, Zone } from '../application/queries/workout-profile';
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
 	import { formatClock, formatValue } from './viz/profile-chart';
@@ -62,8 +59,7 @@
 				: null;
 			const thresholds = await app.readCurrentThresholds(opened.value.sport);
 			if (!active) return;
-			const ftp =
-				thresholds.ok ? thresholds.value.thresholds.ftp ?? null : null;
+			const ftp = thresholds.ok ? (thresholds.value.thresholds.ftp ?? null) : null;
 			const sampled = await workoutProfile(id, ftp);
 			if (active) profile = sampled;
 		})();
@@ -79,25 +75,23 @@
 
 	/** Count display stages from the profile segments, not from raw workout internals. */
 	function intervalCount(sampled: WorkoutProfileDto): number {
-		return sampled.segments.filter((segment) => segment.phase === 'main').length ||
-			sampled.segments.length;
+		return (
+			sampled.segments.filter((segment) => segment.phase === 'main').length ||
+			sampled.segments.length
+		);
 	}
 
 	/** Show a known target range only where the profile gives measured values. */
 	function targetRange(sampled: WorkoutProfileDto): string {
 		const values = sampled.segments.flatMap((segment) =>
-			[segment.fromValue, segment.toValue].filter(
-				(value): value is number => value != null
-			)
+			[segment.fromValue, segment.toValue].filter((value): value is number => value != null)
 		);
 		if (!values.length) return '--';
 		const low = Math.min(...values);
 		const high = Math.max(...values);
 		if (sampled.axis === 'watts') return `${Math.round(low)}–${Math.round(high)} W`;
-		if (sampled.axis === 'percent')
-			return `${Math.round(low)}–${Math.round(high)}% FTP`;
-		if (sampled.axis === 'pace')
-			return `${formatClock(low)}–${formatClock(high)} min/km`;
+		if (sampled.axis === 'percent') return `${Math.round(low)}–${Math.round(high)}% FTP`;
+		if (sampled.axis === 'pace') return `${formatClock(low)}–${formatClock(high)} min/km`;
 		return `${Math.round(low)}–${Math.round(high)} bpm`;
 	}
 
@@ -246,9 +240,7 @@
 				</p>
 				<h2>{opened.name}</h2>
 				<p class="status">
-					{opened.sportLabel} / {Math.round(opened.minutes)} min · {entry
-						? 'Ready from the calibrated workout library.'
-						: 'Ready from your local workout library.'}
+					{opened.sportLabel} · {Math.round(opened.minutes)} min
 				</p>
 			</div>
 
@@ -273,10 +265,22 @@
 				</dl>
 			{:else}
 				<dl class="metrics">
-					<div><dt>Duration</dt><dd>{Math.round(opened.minutes)} min</dd></div>
-					<div><dt>Intervals</dt><dd>--</dd></div>
-					<div><dt>Target range</dt><dd>--</dd></div>
-					<div><dt>Cadence</dt><dd>{opened.sport === 'ride' ? 'Self-selected' : 'Effort'}</dd></div>
+					<div>
+						<dt>Duration</dt>
+						<dd>{Math.round(opened.minutes)} min</dd>
+					</div>
+					<div>
+						<dt>Intervals</dt>
+						<dd>--</dd>
+					</div>
+					<div>
+						<dt>Target range</dt>
+						<dd>--</dd>
+					</div>
+					<div>
+						<dt>Cadence</dt>
+						<dd>{opened.sport === 'ride' ? 'Self-selected' : 'Effort'}</dd>
+					</div>
 				</dl>
 			{/if}
 
@@ -292,7 +296,9 @@
 					<p class="eyebrow">Session shape</p>
 					<h2 id="profile-heading">{opened.sport === 'ride' ? 'Power profile' : 'Pace profile'}</h2>
 				</div>
-				<span>{opened.sport === 'ride' ? 'FTP-relative targets' : 'Pace / effort prescription'}</span>
+				<span>
+					{opened.sport === 'ride' ? 'FTP-relative targets' : 'Pace / effort prescription'}
+				</span>
 			</div>
 			{#if profile === null}
 				<p role="status">Sampling the target profile...</p>
@@ -303,7 +309,7 @@
 					height={190}
 				/>
 			{:else}
-				<p role="alert">The target profile is unavailable. {profile.error}</p>
+				<p role="alert">{profile.error}</p>
 			{/if}
 		</section>
 
@@ -383,7 +389,9 @@
 										{formatClock(row.duration)}
 									</strong>
 									<span>
-										{row.from}{row.cadence != null ? ` · ${row.cadence} rpm` : ''}{zoneName(row.zone)
+										{row.from}{row.cadence != null ? ` · ${row.cadence} rpm` : ''}{zoneName(
+											row.zone
+										)
 											? ` · ${zoneName(row.zone)}`
 											: ''}
 									</span>

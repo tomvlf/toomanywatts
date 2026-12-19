@@ -145,8 +145,7 @@
 					Indoor on {record.name ?? (course.value.kind === 'route' ? 'a route' : 'a climb')}
 				</p>{:else if !course.ok}<p role="alert">{course.error}</p>{/if}
 		{/await}
-		<!-- DESIGN.md rule 7: say where the activity lives, plainly, where it is shown. -->
-		<p class="local">Saved on this device only. Nothing leaves it unless you choose an upload.</p>
+		<p class="local">On this device only</p>
 		{#if detail.older || detail.newer}
 			<nav class="walk" aria-label="Other activities">
 				{#if detail.older}
@@ -170,10 +169,7 @@
 							it in <a href={resolve('/settings')}>Settings</a>.
 						</p>
 					{:else if job.ok && job.value?.state !== 'done'}
-						<p role="status">
-							Analysis pending. Metrics without a value show -- until the background analysis
-							reaches this activity.
-						</p>
+						<p role="status">Analyzing…</p>
 					{/if}
 				{/await}
 			{/if}
@@ -195,7 +191,7 @@
 					{:else if timeline && !timeline.ok}
 						<p role="alert">Couldn’t draw the activity: {timeline.error}</p>
 					{:else}
-						<p>This activity has no stored samples, so there is no chart or split table.</p>
+						<p>No samples</p>
 					{/if}
 					{#if measured?.ok}
 						<MeasuredStats measured={measured.value} {watts} />
@@ -212,7 +208,7 @@
 							problem={workout.problem}
 							previous={previous && { ...previous, when: formatDay(previous.recordedAt) }}
 						/>
-						{#if lapError}<p role="alert">Couldn’t compute the step averages: {lapError}</p>{/if}
+						{#if lapError}<p role="alert">{lapError}</p>{/if}
 						{#if earlier?.ok}
 							<EarlierRides
 								rides={earlier.value.rides}
@@ -220,7 +216,7 @@
 								limit={EARLIER_RIDES}
 							/>
 						{:else if earlier}
-							<p role="alert">Couldn’t read the earlier rides of this workout: {earlier.error}</p>
+							<p role="alert">{earlier.error}</p>
 						{/if}
 					{:else if splits?.ok && splits.value.rows.length}
 						<SplitsTable length={splits.value.length} rows={splits.value.rows} power={watts} />

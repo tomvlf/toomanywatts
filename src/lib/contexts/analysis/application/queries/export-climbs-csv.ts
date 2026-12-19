@@ -37,10 +37,7 @@ function cell(value: number | string | null): string {
 }
 
 /** One climb as a CSV row, in the order of `columns`. */
-function row(
-	climb: StoredClimb,
-	name: string
-): string {
+function row(climb: StoredClimb, name: string): string {
 	const values = [
 		climb.id,
 		name,
@@ -70,32 +67,32 @@ function row(
 
 /** Export every stored climb as CSV text for a local file download. */
 export const exportClimbsCsv =
-	(
-		climbs: Parameters<typeof readClimbs>[0],
-		namedAttempts?: NamedClimbAttemptRepository
-	) => async (): Promise<Result<string>> => {
+	(climbs: Parameters<typeof readClimbs>[0], namedAttempts?: NamedClimbAttemptRepository) =>
+	async (): Promise<Result<string>> => {
 		const found = await readClimbs(climbs)();
 		if (!found.ok) return err(`Cannot export climbs: ${found.error}`);
 		const attempts = namedAttempts ? await namedAttempts.list() : [];
 		const local = found.value.filter((item) => item.trackId);
-		return ok([
-			columns.join(','),
-			...found.value.map((climb) => {
-				const named = attempts.find((attempt) => {
-					if (attempt.trackId !== climb.trackId) return false;
-					const overlap =
-						Math.min(climb.endIdx, attempt.endIdx) -
-						Math.max(climb.startIdx, attempt.startIdx) +
-						1;
-					const length = attempt.endIdx - attempt.startIdx + 1;
-					return overlap >= Math.ceil(length * 0.5);
-				});
-				const position = local
-					.filter((item) => item.trackId === climb.trackId)
-					.sort((a, b) => a.startIdx - b.startIdx)
-					.findIndex((item) => item.id === climb.id);
-				const fallback = `Climb ${position >= 0 ? position + 1 : 1}`;
-				return row(climb, named?.name ?? fallback);
-			})
-		].join('\r\n'));
+		return ok(
+			[
+				columns.join(','),
+				...found.value.map((climb) => {
+					const named = attempts.find((attempt) => {
+						if (attempt.trackId !== climb.trackId) return false;
+						const overlap =
+							Math.min(climb.endIdx, attempt.endIdx) -
+							Math.max(climb.startIdx, attempt.startIdx) +
+							1;
+						const length = attempt.endIdx - attempt.startIdx + 1;
+						return overlap >= Math.ceil(length * 0.5);
+					});
+					const position = local
+						.filter((item) => item.trackId === climb.trackId)
+						.sort((a, b) => a.startIdx - b.startIdx)
+						.findIndex((item) => item.id === climb.id);
+					const fallback = `Climb ${position >= 0 ? position + 1 : 1}`;
+					return row(climb, named?.name ?? fallback);
+				})
+			].join('\r\n')
+		);
 	};

@@ -65,7 +65,7 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   outside the table; `wheelSpeed(cadence, gear)` uses a 2.1 m wheel and gives null without cadence.
 - Virtual shifting (`domain/shifting.ts`, `RideShifting`): on a free indoor ride or a course,
   never beside a workout, the trainer holds in ERG `powerAt(wheelSpeed(cadence, gear), grade,
-  body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the course's scaled
+body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the course's scaled
   `target` on a course; the course then sends no slope (`RideCourse(..., controlTrainer = false)`)
   and still moves on the trainer's speed. Without cadence the last target holds and reads `--`;
   the cadence bailout drops to the light resistance as in a workout. A shift is sent at once;

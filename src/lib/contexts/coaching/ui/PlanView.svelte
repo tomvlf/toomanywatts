@@ -48,21 +48,19 @@
 <section class="plan" aria-labelledby="plan-heading">
 	<div class="plan-heading">
 		<div>
-			<p class="eyebrow">Training plan</p>
 			<h2 id="plan-heading">{plan.goal.name}</h2>
 		</div>
 		<p class="goal-date">
-			Goal date <time datetime={plan.goal.date}>{plan.goal.date}</time>
+			<time datetime={plan.goal.date}>{plan.goal.date}</time>
 		</p>
 	</div>
 
 	{#if replanned && isReplan(replanned)}
 		<p class="replanned" role="status">
-			Plan recalculated on <time datetime={new Date(replanned.at).toISOString()}>
+			Replanned <time datetime={new Date(replanned.at).toISOString()}>
 				{new Date(replanned.at).toISOString().slice(0, 10)}
 			</time>
-			from your recent training: {changeSummary(replanned.changes?.length ?? 0)}.
-			<a href="#audit-heading">See what changed and why</a>
+			· <a href="#audit-heading">{changeSummary(replanned.changes?.length ?? 0)}</a>
 		</p>
 	{/if}
 
@@ -71,18 +69,18 @@
 			<header class="week-heading">
 				<h3>{week.startDate} - {week.endDate}</h3>
 				<p>{week.phase}</p>
-				<p>{week.scheduledMinutes} of {week.targetMinutes} minutes</p>
+				<p>{week.scheduledMinutes}/{week.targetMinutes} min</p>
 				{#if week.sportLoads?.length}
 					<div>
 						{#each week.sportLoads as load (load.sport)}
 							<p>
 								{sportLabel(load.sport)} · {loadLabel(load.loadMethod)}
-								{load.scheduledTss ?? '--'} of {load.targetTss ?? '--'}
+								{load.scheduledTss ?? '--'}/{load.targetTss ?? '--'}
 							</p>
 						{/each}
 					</div>
 				{:else}
-					<p>Training stress {week.scheduledTss ?? '--'} of {week.targetTss ?? '--'}</p>
+					<p>TSS {week.scheduledTss ?? '--'}/{week.targetTss ?? '--'}</p>
 				{/if}
 			</header>
 			{#if week.sessions.length}
@@ -92,7 +90,7 @@
 							<time datetime={session.date}>{session.date}</time>
 							<span class="session-label">
 								<strong>
-									{sportLabel(session.sport)} · {session.intensity} session, {session.status}
+									{sportLabel(session.sport)} · {session.intensity} · {session.status}
 								</strong>
 								<small>
 									<a href={resolve('/workout/[id]', { id: session.workoutId })}>
@@ -109,21 +107,17 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="no-sessions">No sessions are scheduled for this week.</p>
+				<p class="no-sessions">--</p>
 			{/if}
 		</section>
 	{:else}
-		<p class="no-sessions">This plan has no scheduled weeks.</p>
+		<p class="no-sessions">--</p>
 	{/each}
 </section>
 
 <section class="audit" aria-labelledby="audit-heading">
-	<h2 id="audit-heading">Decision and plan history</h2>
-	<p>Each entry records the rules and evidence behind a coaching decision.</p>
+	<h2 id="audit-heading">History</h2>
 	{#if audit.length}
-		{#if audit.length > recentAudit.length}
-			<p>Showing the {recentAudit.length} most recent entries.</p>
-		{/if}
 		<ol>
 			{#each recentAudit as entry (entry.id)}
 				<li>
@@ -169,7 +163,7 @@
 			{/each}
 		</ol>
 	{:else}
-		<p>No decision history is available for this plan yet.</p>
+		<p>--</p>
 	{/if}
 </section>
 
@@ -203,10 +197,6 @@
 	.audit .changes li {
 		padding: 0.15rem 0;
 		border-top: 0;
-	}
-	.eyebrow {
-		margin: 0 0 0.25rem;
-		color: var(--color-muted);
 	}
 	.plan-heading h2,
 	.audit h2 {

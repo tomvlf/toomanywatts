@@ -20,7 +20,7 @@ test('imports a GPX route on the start form and keeps it on this device', async 
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx)
 	});
-	await expect(page.getByText('Route “Kemmel loop” stored on this device only.')).toBeVisible();
+	await expect(page.getByText('Saved “Kemmel loop”')).toBeVisible();
 
 	await page.getByLabel('Import a GPX route').setInputFiles({
 		name: 'broken.gpx',
@@ -47,8 +47,8 @@ test('rides an imported route on the simulator and changes difficulty from the c
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await thresholds.getByLabel('Body weight (kg)').fill('72');
-	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(thresholds.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
 	await page.getByLabel('Import a GPX route').setInputFiles({
@@ -56,11 +56,11 @@ test('rides an imported route on the simulator and changes difficulty from the c
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx)
 	});
-	await expect(page.getByText('Route “Kemmel loop” stored on this device only.')).toBeVisible();
+	await expect(page.getByText('Saved “Kemmel loop”')).toBeVisible();
 	// The imported route is chosen at once.
 	await expect(page.getByLabel('Course')).toHaveValue(/^route:/);
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 
 	const card = page.getByRole('region', { name: 'Course' });
 	await expect(card).toBeVisible();
@@ -87,8 +87,8 @@ test('saves a course ride under the course name, as an indoor activity', async (
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await thresholds.getByLabel('Body weight (kg)').fill('72');
-	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(thresholds.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
 	await page.getByLabel('Import a GPX route').setInputFiles({
@@ -98,7 +98,7 @@ test('saves a course ride under the course name, as an indoor activity', async (
 	});
 	await expect(page.getByLabel('Course')).toHaveValue(/^route:/);
 	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start session' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Course' })).toBeVisible();
 	const finish = page.getByRole('button', { name: 'Finish and save' });
 	await expect(finish).toBeEnabled({ timeout: 10_000 });

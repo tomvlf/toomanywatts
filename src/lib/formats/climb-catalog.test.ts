@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	catalogBBox,
-	catalogBoxesIntersect,
-	parseClimbCatalogEntries
-} from './climb-catalog';
+import { catalogBBox, catalogBoxesIntersect, parseClimbCatalogEntries } from './climb-catalog';
 
 const entry = {
 	id: 'osm:muur',

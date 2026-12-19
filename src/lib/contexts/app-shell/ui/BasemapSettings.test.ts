@@ -53,20 +53,20 @@ it('starts off, discloses the tile host before opting in, and saves the choice',
 	const store = memoryBasemapStore();
 	const toggle = render(store);
 	expect(toggle.checked).toBe(false);
-	expect(document.querySelector('[role=status]')?.textContent).toBe('Maps use the offline grid.');
+	expect(document.querySelector('[role=status]')?.textContent).toBe('Tiles off');
 	const disclosure = document.getElementById(toggle.getAttribute('aria-describedby')!);
 	expect(disclosure?.textContent).toContain('tile.openstreetmap.org');
 	expect(disclosure?.textContent).toMatch(/IP\s+address/);
-	expect(disclosure?.textContent).toMatch(/kept on this device/);
+	expect(disclosure?.textContent).toMatch(/cached on this device/);
 
 	await click(toggle);
 	expect(store.saved).toBe('openstreetmap');
-	expect(document.querySelector('[role=status]')?.textContent).toBe('OpenStreetMap tiles are on.');
+	expect(document.querySelector('[role=status]')?.textContent).toBe('Tiles on');
 
 	await click(toggle);
 	expect(store.saved).toBe('none');
 	expect(toggle.checked).toBe(false);
-	expect(document.querySelector('[role=status]')?.textContent).toBe('Maps use the offline grid.');
+	expect(document.querySelector('[role=status]')?.textContent).toBe('Tiles off');
 });
 
 it('shows a stored opt-in as checked', () => {
@@ -91,7 +91,7 @@ it('shows tiles as off when the opt-out saved but the cache could not be deleted
 	const toggle = render(store, memoryTileCache([], 'cache storage is unavailable'));
 	await click(toggle);
 	expect(toggle.checked).toBe(false);
-	expect(document.querySelector('[role=status]')?.textContent).toBe('Maps use the offline grid.');
+	expect(document.querySelector('[role=status]')?.textContent).toBe('Tiles off');
 	expect(document.querySelector('[role=alert]')?.textContent).toContain('could not be deleted');
 });
 
@@ -109,5 +109,5 @@ it('reverts the switch when saving fails, never showing an unsaved setting', asy
 	await click(toggle);
 	expect(toggle.checked).toBe(false);
 	expect(document.querySelector('[role=alert]')?.textContent).toBe('quota exceeded');
-	expect(document.querySelector('[role=status]')?.textContent).toBe('Maps use the offline grid.');
+	expect(document.querySelector('[role=status]')?.textContent).toBe('Tiles off');
 });

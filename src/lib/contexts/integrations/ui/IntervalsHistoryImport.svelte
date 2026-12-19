@@ -74,23 +74,18 @@
 	}
 
 	const counts = (run: HistoryImport) =>
-		`${run.imported} imported, ${run.duplicates} already here, ${run.skipped} skipped, ${run.failed} failed.`;
+		`${run.imported} imported, ${run.duplicates} already here, ${run.skipped} skipped, ${run.failed} failed`;
 </script>
 
 <section class="history" aria-labelledby="intervals-history-heading">
 	<h3 id="intervals-history-heading">Import history</h3>
 	<p>
-		Copies your rides and runs from Intervals.icu into this browser, 31 days at a time, oldest
-		first. Activities already here are not stored twice, and rides recorded in this app are left
-		out. Keep this page open while it runs; if it stops, the next run continues where it left off.
-	</p>
-	<p>
 		{#if status?.through}
-			Imported from {formatDay(status.from)} through {formatDay(status.through)}.
+			{formatDay(status.from)} – {formatDay(status.through)}
 		{:else if status}
-			Import from {formatDay(status.from)} started; no full month is in yet.
+			From {formatDay(status.from)}…
 		{:else}
-			Nothing imported from Intervals.icu yet.
+			--
 		{/if}
 	</p>
 	<div class="controls">
@@ -102,30 +97,29 @@
 			<button type="button" onclick={() => running?.abort()}>Stop</button>
 		{:else}
 			<button type="button" onclick={start} disabled={!online || !from}>
-				{status ? 'Continue import' : 'Import history'}
+				{status ? 'Continue' : 'Import'}
 			</button>
 		{/if}
 	</div>
-	{#if !online && !running}<p>Importing needs a connection.</p>{/if}
+	{#if !online && !running}<p>Offline</p>{/if}
 	<p role="status" aria-live="polite">
 		{#if running && progress}
-			{formatDay(progress.oldest)} to {formatDay(progress.newest)}: {progress.done} of {progress.total}
-			activities checked. {progress.imported} imported so far.
+			{formatDay(progress.oldest)} – {formatDay(progress.newest)} · {progress.done}/{progress.total} ·
+			{progress.imported} imported
 		{:else if running}
-			Asking Intervals.icu for your activities...
+			Loading…
 		{:else if outcome}
 			{counts(outcome)}
-			{#if outcome.complete}Your history is up to date.{:else if outcome.stopped?.why !== 'failure'}{outcome
+			{#if outcome.complete}· Up to date{:else if outcome.stopped?.why !== 'failure'}{outcome
 					.stopped?.message}{/if}
 		{/if}
 	</p>
 	<p role="alert">
-		{#if outcome?.stopped?.why === 'failure'}The import stopped: {outcome.stopped.message} It continues
-			from there next time.{/if}{error}
+		{#if outcome?.stopped?.why === 'failure'}Stopped: {outcome.stopped.message}{/if}{error}
 	</p>
 	{#if outcome?.reasons.length}
 		<details>
-			<summary>Why {outcome.reasons.length} activities were not imported</summary>
+			<summary>{outcome.reasons.length} skipped</summary>
 			<ul>
 				{#each outcome.reasons as reason, index (index)}<li>{reason}</li>{/each}
 			</ul>

@@ -103,7 +103,6 @@
 	{#if session.showDevices && !simulate}
 		<div class="devices" id="cockpit-devices">
 			<ConnectAnyButton />
-			<p class="hint">A device that drops out reconnects by itself; add another one here.</p>
 		</div>
 	{/if}
 	{#if session.workoutNotice}<p class="hint">{session.workoutNotice}</p>{/if}
@@ -177,7 +176,7 @@
 			}}
 		>
 			<p class="hint">
-				{target === null ? 'Apply a first value, then step it here.' : `${size} per tap or − + key`}
+				{target === null ? '--' : `±${size}`}
 			</p>
 		</TargetCard>
 	{/snippet}
@@ -313,8 +312,8 @@
 			<div class="confirm" role="group" aria-label="Confirm discard">
 				<p>
 					{session.leavingTo
-						? 'Leaving the cockpit discards this recording. Nothing has been saved. Save it first to keep it.'
-						: 'Discard this recording? Nothing has been saved.'}
+						? 'Leave and discard this unsaved ride?'
+						: 'Discard this unsaved ride?'}
 				</p>
 				<button class="danger" onclick={() => session.discard()}>
 					{session.leavingTo ? 'Discard and leave' : 'Yes, discard'}

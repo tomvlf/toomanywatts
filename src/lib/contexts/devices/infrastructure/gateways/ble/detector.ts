@@ -12,7 +12,10 @@ import { UNSUPPORTED, browserBluetooth, type BleApi, type BleServer } from './we
  */
 export function bleDetector(
 	gateways: readonly BleGateway[],
-	{ clock, bluetooth = browserBluetooth }: { clock: DeviceClock; bluetooth?: () => BleApi | undefined }
+	{
+		clock,
+		bluetooth = browserBluetooth
+	}: { clock: DeviceClock; bluetooth?: () => BleApi | undefined }
 ): DeviceDetector {
 	const unique = (values: readonly string[]) => [...new Set(values.map((v) => v.toLowerCase()))];
 	const services = unique(gateways.flatMap((gateway) => gateway.profile.services));

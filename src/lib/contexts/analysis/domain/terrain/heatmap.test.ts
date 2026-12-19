@@ -4,8 +4,18 @@ import { heatmapCacheId, heatmapInputHash } from './heatmap';
 
 describe('heatmapInputHash', () => {
 	it('hashes the sorted id and point-count pairs, independent of read order', () => {
-		expect(heatmapInputHash([{ id: 'a', points: 2 }, { id: 'b', points: 3 }])).toBe('d615e331');
-		expect(heatmapInputHash([{ id: 'b', points: 3 }, { id: 'a', points: 2 }])).toBe('d615e331');
+		expect(
+			heatmapInputHash([
+				{ id: 'a', points: 2 },
+				{ id: 'b', points: 3 }
+			])
+		).toBe('d615e331');
+		expect(
+			heatmapInputHash([
+				{ id: 'b', points: 3 },
+				{ id: 'a', points: 2 }
+			])
+		).toBe('d615e331');
 	});
 
 	it('changes when a track is added or a track grows', () => {

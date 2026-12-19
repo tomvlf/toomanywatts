@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type { ActivityDetailDto, UsedThreshold } from '../../application/queries/activity-detail';
 	import { formatDay, formatWhen } from './when';
@@ -33,21 +32,13 @@
 </script>
 
 <details class="notes">
-	<summary>How this was calculated</summary>
+	<summary>Details</summary>
 	{#if detail.notesError}
 		<p role="alert">{detail.notesError}</p>
 	{:else if notes}
 		{#if notes.analysis}
 			<p>
-				Analyzed on this device on {formatWhen(notes.analysis.analyzedAt)} (analysis version {notes
-					.analysis.version}).
-				{#if notes.analysis.thresholdSource === 'session'}
-					Thresholds were typed on the start form of this session.
-				{:else if notes.analysis.thresholdSource === 'history'}
-					Thresholds come from your Athlete history in effect on this date.
-				{:else}
-					No threshold was in effect on this date, so values that need one show --.
-				{/if}
+				{formatWhen(notes.analysis.analyzedAt)} · v{notes.analysis.version}
 			</p>
 			<dl>
 				{#if !pace}
@@ -73,21 +64,11 @@
 				{/if}
 			</dl>
 			{#if notes.missingEntries}
-				<p>
-					{notes.missingEntries}
-					{notes.missingEntries === 1 ? 'history entry' : 'history entries'} used then
-					{notes.missingEntries === 1 ? 'has' : 'have'} since been removed; it is analyzed again with
-					the current history.
-				</p>
+				<p>Thresholds changed · reanalyzing</p>
 			{/if}
 		{:else}
-			<p>Not analyzed yet. The background analysis reads it when the app is idle.</p>
+			<p>Not analyzed yet.</p>
 		{/if}
-		<p class="muted">
-			Load is a local estimate of 100 points per hour at threshold, not a vendor score. Change
-			thresholds on the <a href={resolve('/athlete')}>Athlete page</a>; recalculate everything in
-			<a href={resolve('/settings')}>Settings</a>.
-		</p>
 	{/if}
 </details>
 
@@ -120,8 +101,5 @@
 	}
 	p {
 		max-width: 62ch;
-	}
-	.muted {
-		color: var(--color-muted);
 	}
 </style>

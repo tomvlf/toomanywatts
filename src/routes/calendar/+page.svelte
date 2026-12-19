@@ -238,23 +238,20 @@
 	<section class="banner" aria-label="Where you stand">
 		<p class="sentence">
 			{#if formLoading}
-				Reading form.
+				…
 			{:else if formError}
-				Form unavailable.
+				Form --
 			{:else if form?.tsb != null}
-				Form {Math.round(form.tsb)}: {formWord(form.tsb)}.
-			{:else if form}
-				Form unknown: the latest load is incomplete.
+				Form {Math.round(form.tsb)} · {formWord(form.tsb)}
 			{:else}
-				Form unknown: no load history yet.
+				Form --
 			{/if}
 			{#if plan.goal}
-				Goal: {goalCountdown(plan.goal, plan.today)} ({plan.goal.date}, priority {plan.goal
-					.priority}).
+				· {goalCountdown(plan.goal, plan.today)}
 			{/if}
 		</p>
 		{#if formError}
-			<p role="status">Couldn't read form: {formError}. Reopen the calendar to try again.</p>
+			<p role="status">{formError}</p>
 		{:else if !formLoading}
 			<FormTiles
 				{form}
@@ -303,16 +300,14 @@
 {/if}
 
 {#if calendar === null}
-	<p role="status">Reading your plan and activities...</p>
+	<p role="status">Loading…</p>
 {:else if !calendar.ok}
-	<p role="alert">Couldn't read the calendar. {calendar.error}</p>
+	<p role="alert">{calendar.error}</p>
 {:else}
 	{@const plan = calendar.value}
 	{#if !plan.planId}
 		<p>
-			No saved plan: the calendar shows your activities. <a href={resolve('/coach')}>
-				Create a plan in Coach
-			</a> to see planned sessions here.
+			No plan · <a href={resolve('/coach')}>Create one</a>
 		</p>
 	{/if}
 	{#each plan.weeks as week (week.start)}

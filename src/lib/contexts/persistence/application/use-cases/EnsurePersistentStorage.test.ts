@@ -18,7 +18,11 @@ it('asks once at launch while storage is not persistent and remembers the grant'
 
 it('remembers a refusal with its date', async () => {
 	const log = memoryPersistRequestLog();
-	const ensure = EnsurePersistentStorage(memoryStorageQuota(estimate, { grant: false }), log, clock);
+	const ensure = EnsurePersistentStorage(
+		memoryStorageQuota(estimate, { grant: false }),
+		log,
+		clock
+	);
 	expect(await ensure()).toEqual(ok(false));
 	expect(log.read()).toEqual(ok({ granted: false, at: clock.now() }));
 });

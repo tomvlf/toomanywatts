@@ -64,7 +64,7 @@ async function start(name: string) {
 
 it('shows both phases of an archive with count, speed and time left', async () => {
 	const { component, emit, text, bar, finish } = await start('export.zip');
-	expect(text('#import-step')).toBe('Unpacking the archive...');
+	expect(text('#import-step')).toBe('Unpacking…');
 	expect(bar()).toBeNull();
 
 	emit.emit('ImportDecoding', { done: 0, total: 400 });
@@ -73,7 +73,7 @@ it('shows both phases of an archive with count, speed and time left', async () =
 	expect(bar()?.max).toBe(400);
 	expect(bar()?.value).toBe(0);
 	expect(text('.import-stats')).toContain('0 of 400 activities');
-	expect(text('.import-stats')).toContain('Measuring speed...');
+	expect(text('.import-stats')).toContain('…');
 
 	vi.advanceTimersByTime(2_000);
 	emit.emit('ImportDecoding', { done: 100, total: 400 });
@@ -121,7 +121,7 @@ it('shows a completed phase at once, without waiting for the redraw interval', a
 
 it('labels a single file without steps and stops listening once it ends', async () => {
 	const { component, emit, text, bar, finish } = await start('ride.fit');
-	expect(text('#import-step')).toBe('Reading the file...');
+	expect(text('#import-step')).toBe('Reading…');
 	emit.emit('ImportStarted', { total: 1 });
 	flushSync();
 	expect(text('#import-step')).toBe('Saving activities');

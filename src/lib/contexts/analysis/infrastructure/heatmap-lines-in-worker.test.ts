@@ -89,7 +89,9 @@ it('bounds every batch by fixes and never splits a track', async () => {
 	const tracks = [track('a', half), track('b', half), track('c', half)];
 	const result = await buildHeatmapLinesInWorker({ sport: 'ride', tracks });
 	if (!result.ok) throw Error(result.error);
-	const batches = posted.flatMap((message) => (message.kind === 'lines-add' ? [message.tracks] : []));
+	const batches = posted.flatMap((message) =>
+		message.kind === 'lines-add' ? [message.tracks] : []
+	);
 	expect(batches).toEqual([[tracks[0].segments, tracks[1].segments], [tracks[2].segments]]);
 	expect(result.value.fixes).toBe(half * 3);
 });
@@ -101,7 +103,8 @@ it('reports a crashed worker instead of hanging', async () => {
 		onmessageerror = null;
 		terminate() {}
 		postMessage(message: HeatmapLinesRequest) {
-			if (message.kind === 'lines-end') queueMicrotask(() => this.onerror?.(new Event('error') as ErrorEvent));
+			if (message.kind === 'lines-end')
+				queueMicrotask(() => this.onerror?.(new Event('error') as ErrorEvent));
 		}
 	}
 	vi.stubGlobal('Worker', Crashing);

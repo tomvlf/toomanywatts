@@ -97,7 +97,7 @@ test('summary, time in zones, calculation notes and walking to the next activity
 	await expect(rows.first()).toContainText('Z5+ VO2max and above');
 
 	// Calculation notes name the FTP used and its dated source.
-	await page.getByText('How this was calculated').click();
+	await page.getByText('Details').click();
 	await expect(page.getByText('250 W (Athlete history from 1 Dec 2026)')).toBeVisible();
 	await expect(page.getByText(/powerTSS: power against FTP/)).toBeVisible();
 
@@ -241,7 +241,6 @@ test('a ride that followed a workout lists each step with its measured averages'
 	// A ride saved before steps were kept still lists its laps, with averages as --.
 	await page.goto('/activity/older-ride');
 	const older = page.getByRole('region', { name: 'How the workout went' });
-	await expect(older).toContainText('saved before the app kept which step each second belonged to');
 	await expect(older.locator('tbody tr')).toHaveCount(3);
 	await expect(older.locator('tbody tr').nth(1).getByRole('cell').nth(2)).toHaveText('--');
 	// The first ride of a workout has nothing earlier to compare with.
@@ -315,7 +314,7 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	// Enter at two points selects a span; the worker summarizes it.
 	await chart.press('Home');
 	await chart.press('Enter');
-	await expect(timeline).toContainText('Span starts at 0:00');
+	await expect(timeline).toContainText('From 0:00…');
 	await chart.press('Shift+ArrowRight');
 	await chart.press('Shift+ArrowRight');
 	await chart.press('Enter');
@@ -324,11 +323,10 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await expect(span).toContainText('Recorded 0:37');
 	await expect(span).toContainText('Average power 150 W');
 	await expect(span).toContainText('Normalized power 150 W');
-	await timeline.getByRole('button', { name: 'Clear selection' }).click();
+	await timeline.getByRole('button', { name: 'Clear', exact: true }).click();
 	await expect(span).toHaveCount(0);
 
 	const splits = page.getByRole('region', { name: 'Splits' });
-	await expect(splits).toContainText('Every 1 min of the session clock');
 	const rows = splits.locator('tbody tr');
 	await expect(rows).toHaveCount(3);
 	await expect(rows.nth(0)).toContainText('0:00–1:00');
@@ -360,7 +358,7 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await expect(zones.locator('tbody tr').nth(6)).toContainText('0:00');
 
 	await page.goto('/activity/summary-only');
-	await expect(page.getByText('This activity has no stored samples')).toBeVisible();
+	await expect(page.getByText('No samples', { exact: true })).toBeVisible();
 	await expect(page.getByRole('slider')).toHaveCount(0);
 });
 
@@ -448,9 +446,7 @@ test('the customize drawer hides chart lines and adds the power views', async ({
 	await expect(drawer).toBeVisible();
 	await drawer.getByRole('checkbox', { name: 'Heart rate', exact: true }).uncheck();
 	// The chart keeps at least one line.
-	await expect(
-		drawer.getByRole('checkbox', { name: 'Power (the chart keeps one line)' })
-	).toBeDisabled();
+	await expect(drawer.getByRole('checkbox', { name: 'Power', exact: true })).toBeDisabled();
 	await drawer.getByRole('checkbox', { name: 'Power distribution' }).check();
 	await drawer.getByRole('checkbox', { name: 'Heart rate against power' }).check();
 	await drawer.getByRole('button', { name: 'Done' }).click();

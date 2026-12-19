@@ -60,7 +60,7 @@ it('lists Bluetooth and location state in words under a labelled heading', async
 	]);
 	const section = document.querySelector('section')!;
 	expect(document.getElementById(section.getAttribute('aria-labelledby')!)?.textContent).toBe(
-		'Browser permissions'
+		'Permissions'
 	);
 });
 

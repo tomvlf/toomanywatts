@@ -81,7 +81,11 @@ it('groups a ride’s climbs against the climbs synced earlier, skipping its own
 	});
 	const points = terrain.map((p, i) => ({ ...p, at: i * 1000 }));
 	const polyline = terrain.slice(30, 181).map(({ lat, lng }) => ({ lat, lng }));
-	post({ kind: 'climb-sync', add: [{ id: 'old', trackId: 'earlier', groupId: 'g', polyline }], remove: [] });
+	post({
+		kind: 'climb-sync',
+		add: [{ id: 'old', trackId: 'earlier', groupId: 'g', polyline }],
+		remove: []
+	});
 	expect(scope.postMessage).not.toHaveBeenCalled();
 	post({ kind: 'analyze', points, trackId: 'new' });
 	post({ kind: 'analyze', points, trackId: 'earlier' });

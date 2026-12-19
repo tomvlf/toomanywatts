@@ -36,13 +36,14 @@
 <div class="named-climbs-page">
 	<a href={resolve('/climbs')}>All climbs</a>
 	<h1>Named climbs</h1>
-	<p>Catalog climbs matched locally from saved rides. No ride data is uploaded.</p>
 	{#if result === null}
-		<p role="status">Loading named climbs...</p>
+		<p role="status">Loading…</p>
 	{:else if !result.ok}
 		<p role="alert">{result.error}</p>
-		{#if result.error.toLowerCase().includes('offline') || result.error.toLowerCase().includes('unavailable')}
-			<p role="status">Catalog unavailable offline. Connect once, then load this page again.</p>
+		{#if result.error.toLowerCase().includes('offline') || result.error
+				.toLowerCase()
+				.includes('unavailable')}
+			<p role="status">Offline · catalog not downloaded yet</p>
 		{/if}
 	{:else}
 		<ul>
@@ -50,13 +51,19 @@
 				<li>
 					<a href={resolve('/named-climbs/[id]', { id: climb.id })}>
 						<strong>{climb.name}</strong>
-						{#if climb.own}<span>Named by you</span>{:else if climb.variant}<span
-								>{climb.variant}</span
-							>{/if}
+						{#if climb.own}<span>Named by you</span>{:else if climb.variant}<span>
+								{climb.variant}
+							</span>{/if}
 					</a>
 					<dl>
-						<div><dt>Ridden</dt><dd>{climb.timesRidden}</dd></div>
-						<div><dt>Best</dt><dd>{clock(climb.bestTimeMs)}</dd></div>
+						<div>
+							<dt>Ridden</dt>
+							<dd>{climb.timesRidden}</dd>
+						</div>
+						<div>
+							<dt>Best</dt>
+							<dd>{clock(climb.bestTimeMs)}</dd>
+						</div>
 						<div>
 							<dt>{climb.own ? 'Distance' : 'Published distance'}</dt>
 							<dd>{(climb.lengthM / 1000).toFixed(1)} km</dd>

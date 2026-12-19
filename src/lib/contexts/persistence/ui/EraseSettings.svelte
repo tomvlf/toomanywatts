@@ -28,13 +28,10 @@
 
 <section aria-labelledby="erase-heading">
 	<h2 id="erase-heading">Erase local data</h2>
-	<p id="erase-warning">
-		Permanently remove local training data, settings, API keys, and recovery snapshots. Save a
-		backup first if you want to keep a copy.
-	</p>
+	<p id="erase-warning">Deletes everything on this device.</p>
 	<form onsubmit={erase}>
 		<label>
-			Type {eraseToken} to erase all local data
+			Type {eraseToken} to confirm
 			<input
 				bind:value={confirmation}
 				aria-describedby="erase-warning"
@@ -43,7 +40,7 @@
 				disabled={busy}
 			/>
 		</label>
-		<button type="submit" disabled={busy}>Erase all local data</button>
+		<button type="submit" disabled={busy}>Erase</button>
 	</form>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}

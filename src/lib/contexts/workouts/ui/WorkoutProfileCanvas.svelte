@@ -5,10 +5,7 @@
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
 	import type { ActualSeries, ChartVisibility } from './viz/chart-config';
 	import { cursorHover } from './viz/chart-config';
-	import {
-		axisRange,
-		targetSeries
-	} from './viz/profile-chart';
+	import { axisRange, targetSeries } from './viz/profile-chart';
 	import { keyboardTime } from './viz/profile-table';
 	import { segmentFill, softPhaseOpacity } from './viz/palette';
 
@@ -103,14 +100,8 @@
 				const barRight = x1 - gap / 2;
 				const fromValue = segment.fromValue;
 				const toValue = segment.toValue;
-				const fromY =
-					fromValue == null
-						? top + plotHeight
-						: y(fromValue);
-				const toY =
-					toValue == null
-						? top + plotHeight
-						: y(toValue);
+				const fromY = fromValue == null ? top + plotHeight : y(fromValue);
+				const toY = toValue == null ? top + plotHeight : y(toValue);
 				const highY = Math.min(fromY, toY);
 				const barTop = highY;
 				const barBottom = top + plotHeight;
@@ -335,45 +326,38 @@
 					{Math.round(
 						profile.segments
 							.filter((segment) => segment.cadence != null)
-							.reduce((total, segment) => total + (segment.cadence ?? 0) * (segment.end - segment.start), 0) /
-						Math.max(
-							1,
-							profile.segments
-								.filter((segment) => segment.cadence != null)
-								.reduce((total, segment) => total + segment.end - segment.start, 0)
-						)
+							.reduce(
+								(total, segment) => total + (segment.cadence ?? 0) * (segment.end - segment.start),
+								0
+							) /
+							Math.max(
+								1,
+								profile.segments
+									.filter((segment) => segment.cadence != null)
+									.reduce((total, segment) => total + segment.end - segment.start, 0)
+							)
 					)} rpm
 				</strong>
 			</span>
 		</div>
-		<canvas
-			bind:this={cadenceCanvas}
-			class="cadence-canvas"
-			aria-label="Cadence over time"
+		<canvas bind:this={cadenceCanvas} class="cadence-canvas" aria-label="Cadence over time"
 		></canvas>
 	</div>
 {/if}
-<p class="keys">Arrow keys move between steps; Home and End go to the ends.</p>
 
 <style>
-	.canvas { display: block; width: 100%; }
-	.chart { border-radius: 4px; }
-	.keys {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		margin: 0;
+	.canvas {
+		display: block;
+		width: 100%;
 	}
-	.chart:focus-visible ~ .keys {
-		position: static;
-		width: auto;
-		height: auto;
-		overflow: visible;
-		clip: auto;
+	.chart {
+		border-radius: 4px;
 	}
-	.hover { min-height: 1.4em; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
+	.hover {
+		min-height: 1.4em;
+		margin: 0.25rem 0;
+		font-variant-numeric: tabular-nums;
+	}
 	.cadence-chart {
 		margin-top: 0.75rem;
 		padding-top: 0.75rem;

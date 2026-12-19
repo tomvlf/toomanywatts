@@ -54,9 +54,9 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		});
 	});
 	await page.goto('/settings');
-	await page.getByText('Advanced: choose the type').click();
+	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption('rscs');
-	await page.getByRole('button', { name: 'Connect this type' }).click();
+	await page.getByRole('button', { name: 'Connect type' }).click();
 	await expect(page.getByRole('article', { name: 'Test footpod' }).getByRole('status')).toHaveText(
 		'Connected'
 	);
@@ -65,7 +65,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByLabel('Sport').selectOption('run');
 	await page.getByLabel('Location').selectOption('outdoor');
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	await page.getByLabel('Threshold pace').fill('4:10');
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	const main = page.locator('main');
@@ -119,7 +119,6 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	// Today's three gauges on top; the chart over time follows the thresholds.
 	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
 	await expect(gauges.getByRole('definition').first()).toHaveText(/\d+\.\d/);
-	await expect(gauges).toContainText('Run load (rTSS), to');
 	await expect(gauges.locator('canvas')).toHaveCount(0);
 	await expect(gauges).not.toContainText(/power|FTP|\bW\b/i);
 	const form = page.getByRole('region', { name: /PMC/ });
@@ -132,7 +131,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await form.getByRole('radio', { name: 'All', exact: true }).check();
 	await expect(form.locator('canvas')).toHaveCount(1);
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
-	await form.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	await form.getByText(/^Table \(\d+\)/).click();
 	const pmc = form.getByRole('table', { name: /by day, Run load \(rTSS\)/ });
 	await expect(pmc.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
 		'aria-sort',
@@ -153,7 +152,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
 	// The heatmap opens on every sport, so this run shows without choosing it.
 	await expect(page.getByLabel('Sport')).toHaveValue('all');
-	await expect(page.getByText(/\d+ GPS points from your saved tracks\./)).toBeVisible();
+	await expect(page.getByText(/^\s*\d+ points/)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();
 });
 
@@ -222,7 +221,7 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 }) => {
 	await page.goto('/climbs');
 	// The app creates its database during its first data load; wait for that to finish.
-	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	await seedTracks(page, [
 		{ id: 'climb-ride', sport: 'ride', points: climbingRide(1_700_000_000_000) }
 	]);
@@ -268,7 +267,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	});
 	await page.goto('/climbs');
 	// The app creates its database during its first data load; wait for that to finish.
-	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	await seedTracks(page, [
 		{ id: 'ride-a', sport: 'ride', points: climbingRide(1_700_000_000_000) },
 		{ id: 'ride-b', sport: 'ride', points: climbingRide(1_700_100_000_000) }
@@ -292,7 +291,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 
 	await page.goto('/settings');
 	const downloaded = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Export all climbs as CSV' }).click();
+	await page.getByRole('button', { name: 'Export CSV' }).click();
 	const download = await downloaded;
 	expect(download.suggestedFilename()).toBe('climbs.csv');
 	const csv = await readFile(await download.path(), 'utf-8');
@@ -324,7 +323,7 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/heatmap');
 	// Honest empty state: no saved track has ever been fabricated into a map.
-	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
 	await seedTracks(page, [
 		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
@@ -332,19 +331,17 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 	]);
 	// Rebuild on the default, every sport.
 	await page.getByRole('button', { name: 'Rebuild' }).click();
-	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
-	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
+	await expect(page.getByText('400 points')).toBeVisible();
 	await expect(page.locator('.map canvas').first()).toBeVisible();
 	await expect(page.getByText('Fewer activities')).toBeVisible();
 	// Both tracks are rides, so rides alone draw the same points.
 	await page.getByLabel('Sport').selectOption('ride');
-	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
+	await expect(page.getByText('400 points')).toBeVisible();
 	// A sport without saved tracks stays empty, never a fake map.
 	await page.getByLabel('Sport').selectOption('run');
-	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	// Back on every sport, the index is served from the local cache.
 	await page.getByLabel('Sport').selectOption('all');
-	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });
 
 test('dated thresholds entered on Athlete prefill the cockpit and can be removed', async ({
@@ -352,13 +349,13 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 }) => {
 	await page.goto('/athlete');
 	const section = page.getByRole('region', { name: 'Training thresholds' });
-	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+	await expect(section.getByText('No thresholds.')).toBeVisible();
 	await section.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await section.getByLabel('FTP (W)').fill('250');
 	await section.getByLabel('Threshold heart rate (bpm)').fill('170');
 	await section.getByLabel('Body weight (kg)').fill('72,5');
-	await section.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(section.getByText('Saved Ride thresholds from 2026-01-05.')).toBeVisible();
+	await section.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(section.getByText('Saved · 2026-01-05')).toBeVisible();
 	const table = section.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('250 W');
 	await expect(table.getByRole('row', { name: /2026-01-05/ })).toContainText('170 bpm');
@@ -371,26 +368,25 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await page.getByRole('radio', { name: 'Run' }).check();
 	await expect(section.getByLabel('FTP (W)')).toHaveCount(0);
 	await section.getByLabel('Threshold pace (m:ss/km)').fill('4:30');
-	await section.getByRole('button', { name: 'Save thresholds' }).click();
+	await section.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(section.getByRole('table', { name: 'Run thresholds, newest first' })).toContainText(
 		'4:30 min/km'
 	);
 
 	await page.goto('/player');
-	await page.getByText('Optional load thresholds').click();
+	await page.getByText('Thresholds', { exact: true }).click();
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
-	await expect(page.getByText(/Filled in from your thresholds on/)).toBeVisible();
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');
 	// With entries saved, the list and the form fold away under the chart.
 	await expect(section.getByRole('table')).toBeHidden();
-	await section.getByText('Show and add Ride thresholds (1 entry)').click();
+	await section.getByText('History (1)').click();
 	await section.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
 	await section.getByRole('button', { name: 'Remove 2026-01-05' }).click();
-	await expect(section.getByText('No Ride thresholds yet.')).toBeVisible();
+	await expect(section.getByText('No thresholds.')).toBeVisible();
 	await page.goto('/player');
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
@@ -419,9 +415,9 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	if (!fit.ok) throw new Error(fit.error);
 	await page.goto('/athlete');
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
-	await expect(thresholds.getByText('No Ride thresholds yet.')).toBeVisible();
+	await expect(thresholds.getByText('No thresholds.')).toBeVisible();
 	await page.goto('/settings');
-	await page.getByLabel('Strava export or activity file').setInputFiles({
+	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'steady.fit',
 		mimeType: 'application/octet-stream',
 		buffer: Buffer.from(fit.value)
@@ -429,12 +425,12 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	await expect(
 		page.getByText(/FTP estimated from your rides: 1 entry updated, current FTP 238 W/)
 	).toBeVisible();
-	await expect(page.getByText('All stored activities are analyzed.')).toBeVisible({
+	await expect(page.getByText('Done', { exact: true })).toBeVisible({
 		timeout: 20000
 	});
 	// 95% of the 250 W 20-minute best, dated the first of the ride's month.
 	await page.goto('/athlete');
-	await thresholds.getByText(/^Show and add Ride thresholds/).click();
+	await thresholds.getByText(/^History \(/).click();
 	const history = thresholds.getByRole('table', { name: 'Ride thresholds, newest first' });
 	await expect(history.getByRole('row', { name: /2025-03-01/ })).toContainText('238 W (estimated)');
 	await page.goto('/activities');
@@ -449,7 +445,7 @@ test('Athlete estimates threshold pace from runs and saves it only when chosen',
 	await page.goto('/athlete');
 	const section = page.getByRole('region', { name: 'Training thresholds' });
 	await page.getByRole('radio', { name: 'Run' }).check();
-	await expect(section.getByText('No Run thresholds yet.')).toBeVisible();
+	await expect(section.getByText('No thresholds.')).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -490,17 +486,15 @@ test('Athlete estimates threshold pace from runs and saves it only when chosen',
 	await page.reload();
 	await page.getByRole('radio', { name: 'Run' }).check();
 
-	await section.getByRole('button', { name: 'Find pace estimates' }).click();
-	await expect(section.getByText(/4:10 min\/km \(D′ 200 m\)/)).toBeVisible();
-	await expect(section.getByLabel('Run you did as a 30-minute test')).toContainText(
-		'2026-12-08: best 30 min 4:06 min/km'
-	);
+	await section.getByRole('button', { name: 'Estimate', exact: true }).click();
+	await expect(section.getByText(/4:10 min\/km · D′ 200 m/)).toBeVisible();
+	await expect(section.getByLabel('Test run')).toContainText('2026-12-08 · 4:06 min/km');
 	// Estimates are not history until the athlete saves one.
-	await expect(section.getByText('No Run thresholds yet.')).toBeVisible();
+	await expect(section.getByText('No thresholds.')).toBeVisible();
 
-	await section.getByRole('button', { name: 'Save 4:10 min/km from 2026-12-01' }).click();
+	await section.getByRole('button', { name: 'Save 4:10 min/km' }).click();
 	await expect(section.getByRole('status').last()).toContainText(
-		'Saved an estimated Run threshold pace of 4:10 min/km from 2026-12-01.'
+		'Saved Run 4:10 min/km · 2026-12-01'
 	);
 	const history = section.getByRole('table', { name: 'Run thresholds, newest first' });
 	await expect(history.getByRole('row', { name: /2026-12-01/ })).toContainText(
@@ -513,9 +507,7 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/athlete');
-	await expect(
-		page.getByText('No Ride FTP yet, so Ride activities get no load score.', { exact: false })
-	).toBeVisible();
+	await expect(page.getByText('No FTP.')).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -556,24 +548,20 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 	await expect(summary).toContainText('Since 2026-06-01');
 	await expect(summary).toContainText('Set 194 days ago');
 	// 95% of the 260 W 20-minute best, lower than the FTP in effect: never saved by itself.
-	await expect(summary).toContainText('supports 247 W, less than your FTP of 280 W');
-	await summary.getByRole('button', { name: 'Use 247 W from 2026-11-02' }).click();
+	await expect(summary).toContainText('247 W');
+	await summary.getByRole('button', { name: 'Use 247 W' }).click();
 
 	const section = page.getByRole('region', { name: 'Training thresholds' });
 	await expect(section.getByLabel('From', { exact: true })).toHaveValue('2026-11-02');
 	await expect(section.getByLabel('FTP (W)')).toHaveValue('247');
-	await expect(section.getByText('It applies from 2026-11-02 on.')).toBeVisible();
-	await expect(
-		section.getByText('Load for 1 Ride activity is recalculated in the background.')
-	).toBeVisible();
-	await expect(section.getByText('Today’s power zones move from 280 W to 247 W.')).toBeVisible();
+	await expect(section.getByText('2026-11-02 →', { exact: true })).toBeVisible();
+	await expect(section.getByText('Recalculates 1 Ride activity')).toBeVisible();
+	await expect(section.getByText('Zones 280 W → 247 W')).toBeVisible();
 	// Nothing is saved until the athlete saves.
 	await expect(summary).toContainText('280 W');
 
-	await section.getByRole('button', { name: 'Save thresholds' }).click();
-	await expect(section.getByRole('status').last()).toContainText(
-		'Saved Ride thresholds from 2026-11-02.'
-	);
+	await section.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(section.getByRole('status').last()).toContainText('Saved · 2026-11-02');
 	await expect(summary).toContainText('Since 2026-11-02');
 	await expect(summary.getByRole('button', { name: /^Use / })).toHaveCount(0);
 	await expect(
@@ -591,15 +579,15 @@ test('an imported activity is analyzed in the background and its page reads the 
 }) => {
 	await page.goto('/settings');
 	const fit = await readFile('src/lib/formats/__fixtures__/ride.fit');
-	await page.getByLabel('Strava export or activity file').setInputFiles({
+	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'morning_ride.fit',
 		mimeType: 'application/octet-stream',
 		buffer: fit
 	});
 	await expect(page.getByText('1 imported')).toBeVisible();
-	const status = page.getByRole('region', { name: 'Activity analysis' });
-	await expect(status.getByText('All stored activities are analyzed.')).toBeVisible();
-	await page.getByRole('link', { name: 'View imported activities' }).click();
+	const status = page.getByRole('region', { name: 'Analysis', exact: true });
+	await expect(status.getByText('Done', { exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'View', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await page
 		.getByRole('region', { name: 'Activities', exact: true })
@@ -617,14 +605,14 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 }) => {
 	await page.goto('/athlete');
 	const zones = page.getByRole('region', { name: 'Training zones' });
-	await expect(zones.getByText('No Ride threshold heart rate yet.')).toBeVisible();
-	await expect(zones.getByText('No Ride FTP yet.')).toBeVisible();
+	await expect(zones.getByText('No threshold heart rate.')).toBeVisible();
+	await expect(zones.getByText('No FTP.')).toBeVisible();
 
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await thresholds.getByLabel('FTP (W)').fill('250');
 	await thresholds.getByLabel('Threshold heart rate (bpm)').fill('170');
-	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
 	const power = zones.getByRole('table', { name: 'Ride power zones, FTP 250 W' });
 	await expect(power.getByRole('row', { name: /Z4 Lactate threshold/ })).toContainText('228–264 W');
 	await expect(power.getByRole('row', { name: /Z7 Neuromuscular power/ })).toContainText(
@@ -637,10 +625,10 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await expect(ride.getByRole('row', { name: /Z5a Super-threshold/ })).toContainText('170–174 bpm');
 
 	await page.getByRole('radio', { name: 'Run' }).check();
-	await expect(zones.getByText('No Run threshold pace yet.')).toBeVisible();
+	await expect(zones.getByText('No threshold pace.')).toBeVisible();
 	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await thresholds.getByLabel('Threshold pace (m:ss/km)').fill('4:30');
-	await thresholds.getByRole('button', { name: 'Save thresholds' }).click();
+	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
 	const run = zones.getByRole('table', { name: 'Run pace zones, threshold pace 4:30 min/km' });
 	await expect(run.getByRole('row', { name: /Z1 Recovery/ })).toContainText(
 		'slower than 5:48 min/km'
@@ -648,7 +636,7 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await expect(run.getByRole('row', { name: /Z4 Sub-threshold/ })).toContainText(
 		'4:46–4:30 min/km'
 	);
-	await expect(zones.getByText('No Run threshold heart rate yet.')).toBeVisible();
+	await expect(zones.getByText('No threshold heart rate.')).toBeVisible();
 });
 
 test('Athlete fitness, fatigue and form count every sport’s load on each sport', async ({
@@ -681,8 +669,7 @@ test('Athlete fitness, fatigue and form count every sport’s load on each sport
 		]
 	);
 	await page.reload();
-	// Rides only: one sport, so the caption names it without "added up".
-	await expect(gauges).toContainText('Ride load (powerTSS), to');
+	await expect(gauges).toContainText('not medical advice');
 	await expect(page.getByRole('radio', { name: 'This sport' })).toHaveCount(0);
 	const ctl = await gauges.getByRole('definition').first().textContent();
 	expect(ctl).toMatch(/\d/);
@@ -690,9 +677,9 @@ test('Athlete fitness, fatigue and form count every sport’s load on each sport
 	await page.getByRole('radio', { name: 'Run' }).check();
 	await expect(gauges.getByRole('definition').first()).toHaveText(ctl!);
 	const chart = page.getByRole('region', { name: /PMC/ });
-	await chart.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	await chart.getByText(/^Table \(\d+\)/).click();
 	await expect(chart.getByRole('table', { name: /by day, Ride load/ })).toBeVisible();
 	// Thresholds stay per sport.
-	await expect(page.getByRole('region', { name: 'Training thresholds' })).toContainText('Run');
+	await expect(page.getByRole('region', { name: 'Training zones' })).toContainText('pace');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

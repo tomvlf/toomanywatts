@@ -168,9 +168,7 @@ function namedFor(
 		attempts.find((attempt) => {
 			if (attempt.trackId !== climb.trackId) return false;
 			const overlap =
-				Math.min(climb.endIdx, attempt.endIdx) -
-				Math.max(climb.startIdx, attempt.startIdx) +
-				1;
+				Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
 			const attemptLength = attempt.endIdx - attempt.startIdx + 1;
 			return overlap >= Math.ceil(attemptLength * 0.5);
 		}) ?? null
@@ -330,73 +328,73 @@ function listClimbs(
 	filter: ClimbListFilter,
 	sort: ClimbSort
 ): ClimbSummaryDto[] {
-		const groups = groupClimbs(climbRows);
-		const names = naming(climbRows, namedAttempts, athleteClimbs);
-		const search = filter.search?.trim().toLocaleLowerCase();
-		const minDistanceM = finiteFilterValue(filter.minDistanceM);
-		const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
-		const searched = climbRows
-			.map((climb) => summarizeClimb(climb, groups, names))
-			.filter((climb) => {
-				if (!search) return true;
-				return (
-					climb.name.toLocaleLowerCase().includes(search) ||
-					climb.aliases.some((alias) => alias.toLocaleLowerCase().includes(search))
-				);
-			})
-			.filter((climb) => {
-				if (filter.named === undefined) return true;
-				return climb.named === filter.named;
-			})
-			.filter((climb) => {
-				if (filter.category === undefined || filter.category === 'all') return true;
-				if (filter.category === null) return climb.category == null;
-				return climb.category === filter.category;
-			})
-			.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
-			.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
-		const summaries: ClimbSummaryDto[] = searched.map(withoutAliases);
-		const direction = sort.direction === 'asc' ? 1 : -1;
-		summaries.sort((a, b) => {
-			let left: string | number | null;
-			let right: string | number | null;
-			switch (sort.key) {
-				case 'name':
-					left = a.name;
-					right = b.name;
-					break;
-				case 'category':
-					left = categoryRank(a.category);
-					right = categoryRank(b.category);
-					break;
-				case 'distance':
-					left = a.distanceM;
-					right = b.distanceM;
-					break;
-				case 'gain':
-					left = a.gainM;
-					right = b.gainM;
-					break;
-				case 'avgGrade':
-					left = a.avgGrade;
-					right = b.avgGrade;
-					break;
-				case 'timesClimbed':
-					left = a.timesClimbed;
-					right = b.timesClimbed;
-					break;
-				case 'bestTime':
-					left = a.bestTimeMs;
-					right = b.bestTimeMs;
-					break;
-			}
-			if (left === right) return 0;
-			if (left == null) return 1;
-			if (right == null) return -1;
-			if (typeof left === 'string' && typeof right === 'string')
-				return left.localeCompare(right) * direction;
-			return ((left as number) > (right as number) ? 1 : -1) * direction;
-		});
+	const groups = groupClimbs(climbRows);
+	const names = naming(climbRows, namedAttempts, athleteClimbs);
+	const search = filter.search?.trim().toLocaleLowerCase();
+	const minDistanceM = finiteFilterValue(filter.minDistanceM);
+	const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
+	const searched = climbRows
+		.map((climb) => summarizeClimb(climb, groups, names))
+		.filter((climb) => {
+			if (!search) return true;
+			return (
+				climb.name.toLocaleLowerCase().includes(search) ||
+				climb.aliases.some((alias) => alias.toLocaleLowerCase().includes(search))
+			);
+		})
+		.filter((climb) => {
+			if (filter.named === undefined) return true;
+			return climb.named === filter.named;
+		})
+		.filter((climb) => {
+			if (filter.category === undefined || filter.category === 'all') return true;
+			if (filter.category === null) return climb.category == null;
+			return climb.category === filter.category;
+		})
+		.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
+		.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
+	const summaries: ClimbSummaryDto[] = searched.map(withoutAliases);
+	const direction = sort.direction === 'asc' ? 1 : -1;
+	summaries.sort((a, b) => {
+		let left: string | number | null;
+		let right: string | number | null;
+		switch (sort.key) {
+			case 'name':
+				left = a.name;
+				right = b.name;
+				break;
+			case 'category':
+				left = categoryRank(a.category);
+				right = categoryRank(b.category);
+				break;
+			case 'distance':
+				left = a.distanceM;
+				right = b.distanceM;
+				break;
+			case 'gain':
+				left = a.gainM;
+				right = b.gainM;
+				break;
+			case 'avgGrade':
+				left = a.avgGrade;
+				right = b.avgGrade;
+				break;
+			case 'timesClimbed':
+				left = a.timesClimbed;
+				right = b.timesClimbed;
+				break;
+			case 'bestTime':
+				left = a.bestTimeMs;
+				right = b.bestTimeMs;
+				break;
+		}
+		if (left === right) return 0;
+		if (left == null) return 1;
+		if (right == null) return -1;
+		if (typeof left === 'string' && typeof right === 'string')
+			return left.localeCompare(right) * direction;
+		return ((left as number) > (right as number) ? 1 : -1) * direction;
+	});
 	return summaries;
 }
 
@@ -582,7 +580,13 @@ export const getClimbAttempts =
 			}
 			// Newest first; an undated attempt after every dated one.
 			attempts.sort((a, b) =>
-				a.dateMs === b.dateMs ? 0 : a.dateMs === null ? 1 : b.dateMs === null ? -1 : b.dateMs - a.dateMs
+				a.dateMs === b.dateMs
+					? 0
+					: a.dateMs === null
+						? 1
+						: b.dateMs === null
+							? -1
+							: b.dateMs - a.dateMs
 			);
 			return ok(attempts);
 		} catch (error) {

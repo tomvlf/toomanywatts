@@ -246,7 +246,10 @@ export function createHeatmapLineBuilder(input: {
 			const ay = ly[i - 1];
 			const bx = lx[i];
 			const by = ly[i];
-			const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / maxPiece));
+			const pieces = Math.max(
+				1,
+				Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / maxPiece)
+			);
 			for (let p = 0; p < pieces; p++) {
 				const sx = ax + ((bx - ax) * p) / pieces;
 				const sy = ay + ((by - ay) * p) / pieces;

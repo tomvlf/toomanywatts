@@ -12,7 +12,6 @@
 	 */
 	let {
 		points,
-		pointSeconds,
 		bins
 	}: {
 		points: readonly PowerHrPoint[];
@@ -116,9 +115,6 @@
 		<p class="legend" aria-label="Chart marks">
 			<span><span class="mark early"></span> First half</span>
 			<span><span class="mark late"></span> Second half</span>
-			<span class="muted">
-				Each mark averages {pointSeconds === 1 ? '1 second' : `${pointSeconds} seconds`} with both readings.
-			</span>
 		</p>
 		<figure>
 			<canvas bind:this={canvas} style="height: {HEIGHT}px" aria-hidden="true"></canvas>
@@ -151,7 +147,7 @@
 			</table>
 		</div>
 	{:else}
-		<p>No second has both power and heart rate, so there is nothing to compare.</p>
+		<p>--</p>
 	{/if}
 </section>
 
@@ -185,9 +181,6 @@
 	}
 	.mark.late {
 		background: var(--color-series-5);
-	}
-	.muted {
-		color: var(--color-muted);
 	}
 	.table-wrap {
 		overflow-x: auto;

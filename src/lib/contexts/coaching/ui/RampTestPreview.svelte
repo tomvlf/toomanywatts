@@ -10,11 +10,7 @@
 </script>
 
 <details>
-	<summary>Preview a cycling ramp test</summary>
-	<p>
-		See how targets would rise from your known FTP. This does not run the test or control your
-		trainer.
-	</p>
+	<summary>Ramp test preview</summary>
 	<form
 		oninput={() => (preview = undefined)}
 		onsubmit={(event) => {
@@ -24,18 +20,18 @@
 		}}
 	>
 		<label>
-			Test type
+			Type
 			<select bind:value={variant}>
 				<option value="ramp">Ramp</option>
 				<option value="ramp-lite">Ramp lite</option>
 			</select>
 		</label>
-		<label>Known FTP (W) <input type="number" min="1" required bind:value={ftp} /></label>
-		<label>Maximum target (W) <input type="number" min="1" required bind:value={ceiling} /></label>
-		<button type="submit">Preview ramp steps</button>
+		<label>FTP (W) <input type="number" min="1" required bind:value={ftp} /></label>
+		<label>Max (W) <input type="number" min="1" required bind:value={ceiling} /></label>
+		<button type="submit">Preview</button>
 	</form>
 	{#if preview?.ok && preview.value}
-		<p role="status">{preview.value.length} steps in the preview. No settings or plans changed.</p>
+		<p role="status">{preview.value.length} steps</p>
 		<ol aria-label="Ramp steps">
 			{#each preview.value as step (step)}
 				<li>

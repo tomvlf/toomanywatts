@@ -54,12 +54,7 @@
 
 <section aria-labelledby="color-scheme-heading">
 	<h2 id="color-scheme-heading">Color scheme</h2>
-	<p id="color-scheme-help">
-		Applies straight away and stays on this device; it is not part of backups. Match device uses
-		Sage light or Slate night to follow your phone or computer. The ride screen keeps its dark
-		workout colors in every scheme.
-	</p>
-	<fieldset aria-labelledby="color-scheme-heading" aria-describedby="color-scheme-help">
+	<fieldset aria-labelledby="color-scheme-heading">
 		{#each OPTIONS as [value, label] (value)}
 			<label class="option">
 				<span class="preview" aria-hidden="true">

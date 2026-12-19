@@ -5,7 +5,6 @@ test('named-climb catalog shows unridden states and a detail page', async ({ pag
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/named-climbs');
 	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
-	await expect(page.getByText(/Catalog climbs matched locally/)).toBeVisible();
 	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
 	await page.getByRole('link', { name: /Muur van Geraardsbergen Upper/ }).click();
 	await expect(page.getByRole('heading', { name: 'Muur van Geraardsbergen' })).toBeVisible();
@@ -57,7 +56,7 @@ test('names a local climb, matches it on every ride and removes the name', async
 	test.setTimeout(120000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/climbs');
-	await expect(page.getByText('No saved tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	await seedHillRides(page, [
 		{ id: 'hill-ride-a', startAt: 1_700_000_000_000 },
 		{ id: 'hill-ride-b', startAt: 1_700_100_000_000 }

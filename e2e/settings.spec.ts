@@ -53,14 +53,12 @@ test('saves a changed setting on its own, with no page-wide Save, and keeps it a
 	await page.goto('/settings');
 	await expect(page.getByRole('button', { name: /^save( changes| settings)?$/i })).toHaveCount(0);
 	const data = card(page, 'Data & privacy');
-	const tiles = data.getByLabel('Show OpenStreetMap tiles under maps');
+	const tiles = data.getByLabel('OpenStreetMap tiles');
 	await expect(tiles).not.toBeChecked();
 	await tiles.check();
-	await expect(data.getByText('OpenStreetMap tiles are on.')).toBeVisible();
+	await expect(data.getByText('Tiles on')).toBeVisible();
 	await page.reload();
-	await expect(
-		card(page, 'Data & privacy').getByLabel('Show OpenStreetMap tiles under maps')
-	).toBeChecked();
+	await expect(card(page, 'Data & privacy').getByLabel('OpenStreetMap tiles')).toBeChecked();
 });
 
 test('keeps the bike weight on this device and refuses one outside 3 to 30 kg', async ({
@@ -71,7 +69,7 @@ test('keeps the bike weight on this device and refuses one outside 3 to 30 kg', 
 	const field = bike.getByLabel('Bike weight (kg)');
 	await expect(field).toHaveValue('9');
 	await field.fill('45');
-	await bike.getByRole('button', { name: 'Save bike weight' }).click();
+	await bike.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(bike.getByRole('alert')).toHaveText('Enter a bike weight from 3 to 30 kg.');
 	await field.fill('7,8');
 	await field.press('Enter');
@@ -84,13 +82,12 @@ test('keeps the bike weight on this device and refuses one outside 3 to 30 kg', 
 test('the danger zone erases only after the exact typed word', async ({ page }) => {
 	await page.goto('/settings');
 	// A preference set beforehand, so the erase has something visible to remove.
-	await page.getByLabel('Show OpenStreetMap tiles under maps').check();
-	await expect(page.getByText('OpenStreetMap tiles are on.')).toBeVisible();
+	await page.getByLabel('OpenStreetMap tiles').check();
+	await expect(page.getByText('Tiles on')).toBeVisible();
 
 	const zone = card(page, 'Danger zone');
-	await expect(zone).toContainText('Nothing here can be undone');
-	const erase = zone.getByRole('button', { name: 'Erase all local data' });
-	const word = zone.getByLabel('Type ERASE to erase all local data');
+	const erase = zone.getByRole('button', { name: 'Erase', exact: true });
+	const word = zone.getByLabel('Type ERASE to confirm');
 
 	// One click is never enough, and the word is case-sensitive.
 	await erase.click();
@@ -98,7 +95,7 @@ test('the danger zone erases only after the exact typed word', async ({ page }) 
 	await word.fill('erase');
 	await erase.click();
 	await expect(zone.getByRole('alert')).toContainText('Type ERASE');
-	await expect(page.getByLabel('Show OpenStreetMap tiles under maps')).toBeChecked();
+	await expect(page.getByLabel('OpenStreetMap tiles')).toBeChecked();
 
 	await word.fill('ERASE');
 	const reloaded = page.waitForEvent('framenavigated', {
@@ -107,7 +104,7 @@ test('the danger zone erases only after the exact typed word', async ({ page }) 
 	await erase.click();
 	await reloaded;
 	await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-	await expect(page.getByLabel('Show OpenStreetMap tiles under maps')).not.toBeChecked();
+	await expect(page.getByLabel('OpenStreetMap tiles')).not.toBeChecked();
 });
 
 test('shows a blocked location and missing Bluetooth honestly, without prompting', async ({
@@ -130,15 +127,15 @@ test('shows a blocked location and missing Bluetooth honestly, without prompting
 		});
 	});
 	await page.goto('/settings');
-	const permissions = page.getByRole('region', { name: 'Browser permissions' });
+	const permissions = page.getByRole('region', { name: 'Permissions', exact: true });
 	await expect(permissions).toContainText(/Location\s*Blocked for this site/);
 	await expect(permissions).toContainText('site settings');
 	await expect(permissions).toContainText('Indoor rides still work');
 	await expect(permissions).toContainText(/Bluetooth\s*Not available in this browser/);
 	await expect(permissions).toContainText('The simulator works here');
 	// The simulator stays usable: a refusal is not a dead end.
-	await page.getByText('Advanced: choose the type').click();
-	await expect(page.getByRole('button', { name: 'Connect this type' })).toBeEnabled();
+	await page.getByText('Choose type').click();
+	await expect(page.getByRole('button', { name: 'Connect type' })).toBeEnabled();
 	expect(await page.evaluate(() => (window as unknown as { prompts: number }).prompts)).toBe(0);
 });
 
@@ -161,7 +158,7 @@ test('shows allowed location and per-connect Bluetooth, and re-reads on return t
 		});
 	});
 	await page.goto('/settings');
-	const permissions = page.getByRole('region', { name: 'Browser permissions' });
+	const permissions = page.getByRole('region', { name: 'Permissions', exact: true });
 	await expect(permissions).toContainText(/Bluetooth\s*Asked each time you connect/);
 	await expect(permissions).toContainText(/Location\s*Not asked yet/);
 
@@ -170,14 +167,13 @@ test('shows allowed location and per-connect Bluetooth, and re-reads on return t
 		document.dispatchEvent(new Event('visibilitychange'));
 	});
 	await expect(permissions).toContainText(/Location\s*Allowed/);
-	await expect(permissions).toContainText('stored on this device only');
 });
 
 test('Recalculate queues stored activities again and reports what it started', async ({ page }) => {
 	await page.goto('/settings');
-	const analysis = page.getByRole('region', { name: 'Activity analysis' });
+	const analysis = page.getByRole('region', { name: 'Analysis', exact: true });
 	// The status reads storage, so the database exists before it is seeded.
-	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+	await expect(analysis.getByText('Done', { exact: true })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -198,7 +194,7 @@ test('Recalculate queues stored activities again and reports what it started', a
 		db.close();
 	});
 	await page.reload();
-	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+	await expect(analysis.getByText('Done', { exact: true })).toBeVisible();
 
 	const section = page.getByRole('region', { name: 'Recalculate' });
 	await expect(page.getByRole('link', { name: 'Recalculate' })).toHaveAttribute(
@@ -214,7 +210,7 @@ test('Recalculate queues stored activities again and reports what it started', a
 	await expect(section.getByRole('status')).toHaveText(
 		'Recalculating load and power for 1 activity in the background; progress shows under Activity analysis. The heatmap is rebuilt the next time you open it.'
 	);
-	await expect(analysis.getByText('All stored activities are analyzed.')).toBeVisible();
+	await expect(analysis.getByText('Done', { exact: true })).toBeVisible();
 });
 
 test('credits the app license, map data and libraries, with the full texts one link away', async ({
@@ -223,7 +219,7 @@ test('credits the app license, map data and libraries, with the full texts one l
 }) => {
 	await page.goto('/settings');
 	const credits = card(page, 'Licenses & credits');
-	await expect(credits).toContainText('Apache License 2.0');
+	await expect(credits).toContainText('Apache 2.0');
 	await expect(credits.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
 		'href',
 		'https://www.openstreetmap.org/copyright'
@@ -232,12 +228,14 @@ test('credits the app license, map data and libraries, with the full texts one l
 	await expect(credits).toContainText('Domestique');
 
 	// The library list is folded; it opens from the keyboard.
-	const libraries = credits.getByText(/open-source packages ship inside the app/);
+	const libraries = credits.getByText(/^\d+ packages$/);
 	await libraries.focus();
 	await libraries.press('Enter');
 	await expect(credits.getByRole('link', { name: 'leaflet', exact: true })).toBeVisible();
 
-	const href = await credits.getByRole('link', { name: 'full license texts' }).getAttribute('href');
+	const href = await credits
+		.getByRole('link', { name: 'Licenses', exact: true })
+		.getAttribute('href');
 	const texts = await request.get(new URL(href ?? '', page.url()).href);
 	expect(texts.ok()).toBe(true);
 	const body = await texts.text();

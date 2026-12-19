@@ -12,7 +12,7 @@
 {#if messages.length}
 	<div class="failures" role="alert">
 		<p>
-			<strong>Some background work did not finish.</strong> Your saved activities and plan are kept.
+			<strong>Background work failed.</strong>
 		</p>
 		<ul>
 			{#each messages as message (message)}<li>{message}</li>{/each}

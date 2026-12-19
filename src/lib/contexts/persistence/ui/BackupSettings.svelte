@@ -62,17 +62,12 @@
 
 <section aria-labelledby="backup-heading">
 	<h2 id="backup-heading">Backups</h2>
-	<p>
-		Save a copy of your local data. Backups may contain private training, location, and chat data.
-	</p>
 	<button type="button" onclick={save} disabled={busy}>Export backup</button>
-	<h3>Restore a backup</h3>
-	<p id="backup-warning">
-		Restoring replaces local data and snapshot history. API keys are not restored.
-	</p>
+	<h3>Restore</h3>
+	<p id="backup-warning">Replaces all local data.</p>
 	<form onsubmit={restore}>
 		<label>
-			Type {restoreToken} to restore a backup
+			Type {restoreToken} to confirm
 			<input
 				bind:value={confirmation}
 				aria-describedby="backup-warning"
@@ -81,7 +76,7 @@
 				disabled={busy}
 			/>
 		</label>
-		<button type="submit" disabled={busy}>Choose backup and restore</button>
+		<button type="submit" disabled={busy}>Choose file</button>
 	</form>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}

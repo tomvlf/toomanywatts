@@ -117,11 +117,8 @@
 </script>
 
 <section aria-labelledby="snapshots-heading">
-	<h2 id="snapshots-heading">Recovery snapshots</h2>
-	<p>Keep an on-device recovery copy. Only the 10 most recent snapshots are retained.</p>
-	<button bind:this={createButton} type="button" onclick={create} disabled={busy}>
-		Create snapshot
-	</button>
+	<h2 id="snapshots-heading">Snapshots</h2>
+	<button bind:this={createButton} type="button" onclick={create} disabled={busy}> Create </button>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if snapshots?.length}
@@ -129,30 +126,30 @@
 			{#each snapshots as snapshot (snapshot.id)}
 				<li>
 					<time datetime={snapshot.at}>{date.format(new Date(snapshot.at))}</time> —
-					{snapshot.reason}, {snapshot.sizeBytes.toLocaleString()} bytes
+					{snapshot.reason}
 					<div class="actions">
 						<button type="button" onclick={() => select(snapshot)} disabled={busy}>
-							Restore snapshot
+							Restore
 						</button>
 						<button type="button" onclick={() => remove(snapshot.id)} disabled={busy}>
-							Delete snapshot
+							Delete
 						</button>
 					</div>
 				</li>
 			{/each}
 		</ul>
 	{:else if snapshots}
-		<p>No recovery snapshots yet.</p>
+		<p>--</p>
 	{/if}
 	{#if selected}
 		<form onsubmit={restore}>
-			<h3>Restore this snapshot</h3>
+			<h3>Restore</h3>
 			<p id="snapshot-warning">
-				Replace the current data with the recovery snapshot from
-				<time datetime={selected.at}>{date.format(new Date(selected.at))}</time>.
+				Replaces all data with
+				<time datetime={selected.at}>{date.format(new Date(selected.at))}</time>
 			</p>
 			<label>
-				Type {restoreToken} to restore a snapshot
+				Type {restoreToken} to confirm
 				<input
 					bind:this={confirmInput}
 					bind:value={confirmation}
@@ -163,8 +160,8 @@
 				/>
 			</label>
 			<div class="actions">
-				<button type="submit" disabled={busy}>Restore selected snapshot</button>
-				<button type="button" onclick={cancel} disabled={busy}>Cancel restore</button>
+				<button type="submit" disabled={busy}>Restore now</button>
+				<button type="button" onclick={cancel} disabled={busy}>Cancel</button>
 			</div>
 		</form>
 	{/if}

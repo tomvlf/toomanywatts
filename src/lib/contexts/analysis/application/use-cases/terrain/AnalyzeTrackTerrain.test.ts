@@ -155,8 +155,22 @@ describe('AnalyzeTrackTerrain', () => {
 		const climbs = memoryClimbRepository();
 		const segments = memorySegmentRepository();
 		const tracks = new Map([
-			['one-hill', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }), 'one-hill', 1_000)],
-			['two-hills', trackOf(trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }), 'two-hills', 86_400_000)]
+			[
+				'one-hill',
+				trackOf(
+					trackAlongLatitude({ spacingM: 10, count: 601, elevation: hill(500) }),
+					'one-hill',
+					1_000
+				)
+			],
+			[
+				'two-hills',
+				trackOf(
+					trackAlongLatitude({ spacingM: 10, count: 601, elevation: twoHills }),
+					'two-hills',
+					86_400_000
+				)
+			]
 		]);
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async (id) => tracks.get(id),

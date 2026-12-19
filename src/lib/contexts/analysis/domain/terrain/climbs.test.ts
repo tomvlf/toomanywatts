@@ -59,12 +59,7 @@ describe('detectClimbs', () => {
 				trackAlongLatitude({
 					spacingM: 10,
 					count: 191,
-					elevation: (d) =>
-						d <= 300
-							? 50
-							: d <= 1300
-								? 50 + 0.00006 * (d - 300) ** 2
-								: 110
+					elevation: (d) => (d <= 300 ? 50 : d <= 1300 ? 50 + 0.00006 * (d - 300) ** 2 : 110)
 				})
 			)
 		);

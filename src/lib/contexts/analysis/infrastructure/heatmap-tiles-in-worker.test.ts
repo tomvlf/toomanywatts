@@ -79,7 +79,8 @@ it('ends open requests with null when the worker fails', async () => {
 		onmessageerror = null;
 		terminate() {}
 		postMessage(message: HeatmapTileRequest) {
-			if (message.kind === 'tile') queueMicrotask(() => this.onerror?.(new Event('error') as ErrorEvent));
+			if (message.kind === 'tile')
+				queueMicrotask(() => this.onerror?.(new Event('error') as ErrorEvent));
 		}
 	}
 	vi.stubGlobal('Worker', Failing);

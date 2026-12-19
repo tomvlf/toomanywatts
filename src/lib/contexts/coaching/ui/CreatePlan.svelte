@@ -142,7 +142,6 @@
 				})
 			: null
 	);
-	const recentGap = $derived(capacity?.ok ? capacity.value.volume.recentVolumeGapMinutes : null);
 
 	/**
 	 * The plan request for these options. The evidence is the no-history placeholder for the
@@ -276,15 +275,8 @@
 			Goal date (UTC) <input name="goalDate" type="date" required bind:value={goalDate} />
 		</label>
 	</fieldset>
-	<fieldset disabled={saving} hidden={step !== 2} aria-describedby="available-hint">
-		<legend>Available minutes by day</legend>
-		<p id="available-hint">Leave unavailable days blank.</p>
-		<p>
-			Choose a ride or a run for each available day. Without verified training history in a sport,
-			the coach schedules only easy sessions in it and leaves days empty when no whole workout fits.
-			No session is planned more than 10% longer than your longest one in that sport over the last
-			30 days.
-		</p>
+	<fieldset disabled={saving} hidden={step !== 2}>
+		<legend>Minutes per day</legend>
 		{#each days as day (day.weekday)}
 			<div class="day">
 				<label>
@@ -333,10 +325,6 @@
 		</fieldset>
 		<fieldset class="cards shapes">
 			<legend>Periodization</legend>
-			<p class="hint">
-				How the weeks before the taper are split. Volume follows the same ramp and limits for every
-				shape.
-			</p>
 			{#each periodizationOptions as option (option.value)}
 				{@const shape = SHAPES[option.value]}
 				<label class="card">
@@ -362,7 +350,7 @@
 			{/each}
 		</fieldset>
 		<label>
-			Weekly training limit (minutes)
+			Weekly limit (min)
 			<input
 				name="weeklyMinutes"
 				type="number"
@@ -372,63 +360,33 @@
 				required
 			/>
 		</label>
-		<p>
-			The tier and your weekly limit are ceilings, not quotas; days without a fitting whole workout
-			stay empty.
-		</p>
 	</fieldset>
 	{#if preview && step > 1}
 		<SeasonPreview preview={season} updating={seasonUpdating} error={seasonError} {goalName} />
 	{/if}
 	<div aria-live="polite" hidden={step !== 3}>
-		{#if runOnly && !periodizationChosen}
-			<p>
-				Periodization is set to pyramidal for running: mostly easy runs with some threshold work.
-				Choose another to change it.
-			</p>
-		{/if}
 		{#if capacity?.ok}
-			<p>
-				{availableMinutes} minutes available per week.
-				{#if capacity.value.volume.calendarGapMinutes > 0}
-					Your training limit is {capacity.value.volume.calendarGapMinutes} minutes higher.
-				{:else}
-					Your training limit fits the time you entered.
-				{/if}
-			</p>
-			{#each sportHistory as item (item.value)}
-				{#if item.evidence?.recentWeeklyMinutes == null}
-					<p>Recent {item.noun} are unknown, so the coach plans them conservatively.</p>
-				{:else}
-					<p>
-						Your saved {item.noun} average {item.evidence.recentWeeklyMinutes} minutes per week over the
-						last four weeks; longest in 30 days: {item.evidence.longestSessionMinutes ?? '--'} minutes.
-					</p>
-				{/if}
-			{/each}
-			{#if recentMinutes === null}
-				<p>Recent training volume is unknown. Calendar fit does not show what you can sustain.</p>
-			{:else if recentGap !== null && recentGap > 0}
-				<p>
-					Your training limit is {recentGap} minutes above your recent weekly average; calendar fit does
-					not show what you can sustain.
-				</p>
-			{:else}
-				<p>
-					Your recent weekly average is at or above your training limit. This does not establish
-					readiness or goal feasibility.
-				</p>
-			{/if}
+			<dl class="capacity">
+				<div>
+					<dt>Available</dt>
+					<dd>{availableMinutes} min/wk</dd>
+				</div>
+				{#each sportHistory as item (item.value)}
+					<div>
+						<dt>Recent {item.noun}</dt>
+						<dd>
+							{item.evidence?.recentWeeklyMinutes == null
+								? '--'
+								: `${item.evidence.recentWeeklyMinutes} min/wk`}
+						</dd>
+					</div>
+				{/each}
+			</dl>
 			{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
-				<p>
-					Your weekly limit is below the {volumeTier} tier's {tierFloor}-minute minimum; the plan
-					will not promise the goal is achievable.
-				</p>
+				<p>Below the {volumeTier} minimum ({tierFloor} min)</p>
 			{/if}
 		{:else if capacity}
-			<p role="alert">Couldn't compare weekly time. {capacity.error}</p>
-		{:else}
-			<p>Enter valid minutes to compare your weekly limit with your available time.</p>
+			<p role="alert">{capacity.error}</p>
 		{/if}
 	</div>
 	<div class="actions">
@@ -439,7 +397,7 @@
 			<button type="button" onclick={next}>Next</button>
 		{:else}
 			<button type="submit" disabled={saving}>
-				{saving ? 'Creating plan...' : 'Create plan'}
+				{saving ? 'Creating…' : 'Create plan'}
 			</button>
 		{/if}
 	</div>
@@ -461,10 +419,6 @@
 		gap: 0.75rem;
 		margin: 1rem 0;
 		border: 1px solid var(--color-rule);
-	}
-	fieldset p {
-		grid-column: 1 / -1;
-		margin: 0;
 	}
 	label {
 		display: grid;
@@ -515,10 +469,6 @@
 	}
 	fieldset.shapes {
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-	}
-	.hint {
-		color: var(--color-muted);
-		font-size: 0.9rem;
 	}
 	.card {
 		position: relative;

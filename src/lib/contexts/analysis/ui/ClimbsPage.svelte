@@ -43,9 +43,10 @@
 		const hardest = climbs
 			.map((climb) => climb.category)
 			.filter((category): category is Exclude<typeof category, null> => category != null)
-			.sort((a, b) =>
-				['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4'].indexOf(a) -
-				['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4'].indexOf(b)
+			.sort(
+				(a, b) =>
+					['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4'].indexOf(a) -
+					['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4'].indexOf(b)
 			)[0];
 		return { longest, gain, hardest: hardest ?? null };
 	});
@@ -106,151 +107,159 @@
 </script>
 
 <div class="climbs-page">
-<h1>Climbs</h1>
+	<h1>Climbs</h1>
 
-{#snippet chipList()}
-	<ul class="chips" aria-label="Active climb filters">
-		{#if filters.search}
-			<li><button type="button" onclick={() => (filters.search = '')}>Name: {filters.search} ×</button></li>
-		{/if}
-		{#if filters.category !== 'all'}
-			<li>
-				<button type="button" onclick={() => (filters.category = 'all')}>
-					Category: {filters.category} ×
-				</button>
-			</li>
-		{/if}
-		{#if distanceKm(filters.minDistance) != null}
-			<li>
-				<button type="button" onclick={() => (filters.minDistance = '')}>
-					Min: {filters.minDistance} km ×
-				</button>
-			</li>
-		{/if}
-		{#if distanceKm(filters.maxDistance) != null}
-			<li>
-				<button type="button" onclick={() => (filters.maxDistance = '')}>
-					Max: {filters.maxDistance} km ×
-				</button>
-			</li>
-		{/if}
-		{#if filters.named !== 'all'}
-			<li>
-				<button type="button" onclick={() => (filters.named = 'all')}>
-					{filters.named === 'yes' ? 'Named' : 'Unnamed'} ×
-				</button>
-			</li>
-		{/if}
-	</ul>
-{/snippet}
-
-<dialog class="drawer" aria-labelledby="climb-drawer-heading" closedby="any" bind:this={drawer}>
-	<form method="dialog" class="filters">
-		<h2 id="climb-drawer-heading">Customize list</h2>
-		<label>
-			Name
-			<input type="search" bind:value={filters.search} placeholder="Search climbs" />
-		</label>
-		<label>
-			Category
-			<select bind:value={filters.category}>
-				<option value="all">Any category</option>
-				<option value="HC">HC</option>
-				<option value="Cat 1">Cat 1</option>
-				<option value="Cat 2">Cat 2</option>
-				<option value="Cat 3">Cat 3</option>
-				<option value="Cat 4">Cat 4</option>
-				<option value="none">Uncategorized</option>
-			</select>
-		</label>
-		<label>
-			Minimum distance (km)
-			<input type="number" min="0" step="0.1" bind:value={filters.minDistance} />
-		</label>
-		<label>
-			Maximum distance (km)
-			<input type="number" min="0" step="0.1" bind:value={filters.maxDistance} />
-		</label>
-		<label>
-			Named catalog
-			<select bind:value={filters.named}>
-				<option value="all">Any climb</option>
-				<option value="yes">Named</option>
-				<option value="no">Unnamed</option>
-			</select>
-		</label>
-		<div class="actions">
-			{#if active}
-				<button type="button" onclick={() => (filters = { ...defaultClimbFilters })}>Clear filters</button>
+	{#snippet chipList()}
+		<ul class="chips" aria-label="Active climb filters">
+			{#if filters.search}
+				<li>
+					<button type="button" onclick={() => (filters.search = '')}>
+						Name: {filters.search} ×
+					</button>
+				</li>
 			{/if}
-			<button>Done</button>
-		</div>
-	</form>
-</dialog>
-
-{#if status}<p role="status">{status}</p>{/if}
-{#if pendingAnalysis && !status}
-	<p role="status">
-		Analyzing {pendingAnalysis}
-		{pendingAnalysis === 1 ? 'activity' : 'activities'} in the background. Climbs appear when it finishes.
-	</p>
-{/if}
-{#if error}<p role="alert">{error}</p>{/if}
-
-{#if loaded}
-	{#if tracks === 'none'}
-		<p>No saved tracks yet. Record an outdoor ride to see its climbs here.</p>
-	{:else}
-		<div class="overview">
-			<dl class="training-stats" aria-label="Detected climbs overview">
-				<div>
-					<dt>Climbs</dt>
-					<dd>{climbs.length}</dd>
-				</div>
-				<div>
-					<dt>Total gain</dt>
-					<dd>{metres(stats.gain)}</dd>
-				</div>
-				<div>
-					<dt>Longest</dt>
-					<dd>{stats.longest === null ? '--' : km(stats.longest)}</dd>
-				</div>
-				<div>
-					<dt>Hardest category</dt>
-					<dd>{stats.hardest ?? '--'}</dd>
-				</div>
-			</dl>
-			<button type="button" class="customize" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
-				Customize{active ? ` (${active})` : ''}
-			</button>
-		</div>
-		{#if active}{@render chipList()}{/if}
-
-		<section class="climb-map" aria-labelledby="climb-map-heading">
-			<h2 id="climb-map-heading">Where the climbs are</h2>
-			{#if mapPoints.length}
-				<ClimbsMap climbs={mapPoints} {tiles} />
-				{#if mapCapped}<p role="status">Map capped at 200 climbs; the table remains complete.</p>{/if}
-			{:else if tracks === 'unmeasured'}
-				<p role="note">Saved tracks have no measured altitude. Climbs need track elevation; none is invented.</p>
-			{:else}
-				<p role="note">
-					{active
-						? 'No climbs match the active filters.'
-						: 'No climbs detected: none rose 30 m over 300 m at 3% or more.'}
-				</p>
+			{#if filters.category !== 'all'}
+				<li>
+					<button type="button" onclick={() => (filters.category = 'all')}>
+						Category: {filters.category} ×
+					</button>
+				</li>
 			{/if}
-		</section>
+			{#if distanceKm(filters.minDistance) != null}
+				<li>
+					<button type="button" onclick={() => (filters.minDistance = '')}>
+						Min: {filters.minDistance} km ×
+					</button>
+				</li>
+			{/if}
+			{#if distanceKm(filters.maxDistance) != null}
+				<li>
+					<button type="button" onclick={() => (filters.maxDistance = '')}>
+						Max: {filters.maxDistance} km ×
+					</button>
+				</li>
+			{/if}
+			{#if filters.named !== 'all'}
+				<li>
+					<button type="button" onclick={() => (filters.named = 'all')}>
+						{filters.named === 'yes' ? 'Named' : 'Unnamed'} ×
+					</button>
+				</li>
+			{/if}
+		</ul>
+	{/snippet}
 
-		<section aria-labelledby="climb-table-heading">
-			<h2 id="climb-table-heading">Climb results</h2>
-			<ClimbsTable climbs={climbs} />
-		</section>
-		{#if climbs.some((climb) => climb.named)}
-			<p class="attribution">Climb data © OpenStreetMap contributors (ODbL)</p>
+	<dialog class="drawer" aria-labelledby="climb-drawer-heading" closedby="any" bind:this={drawer}>
+		<form method="dialog" class="filters">
+			<h2 id="climb-drawer-heading">Customize list</h2>
+			<label>
+				Name
+				<input type="search" bind:value={filters.search} placeholder="Search climbs" />
+			</label>
+			<label>
+				Category
+				<select bind:value={filters.category}>
+					<option value="all">Any category</option>
+					<option value="HC">HC</option>
+					<option value="Cat 1">Cat 1</option>
+					<option value="Cat 2">Cat 2</option>
+					<option value="Cat 3">Cat 3</option>
+					<option value="Cat 4">Cat 4</option>
+					<option value="none">Uncategorized</option>
+				</select>
+			</label>
+			<label>
+				Minimum distance (km)
+				<input type="number" min="0" step="0.1" bind:value={filters.minDistance} />
+			</label>
+			<label>
+				Maximum distance (km)
+				<input type="number" min="0" step="0.1" bind:value={filters.maxDistance} />
+			</label>
+			<label>
+				Named catalog
+				<select bind:value={filters.named}>
+					<option value="all">Any climb</option>
+					<option value="yes">Named</option>
+					<option value="no">Unnamed</option>
+				</select>
+			</label>
+			<div class="actions">
+				{#if active}
+					<button type="button" onclick={() => (filters = { ...defaultClimbFilters })}>
+						Clear filters
+					</button>
+				{/if}
+				<button>Done</button>
+			</div>
+		</form>
+	</dialog>
+
+	{#if status}<p role="status">{status}</p>{/if}
+	{#if pendingAnalysis && !status}
+		<p role="status">
+			Analyzing {pendingAnalysis}…
+		</p>
+	{/if}
+	{#if error}<p role="alert">{error}</p>{/if}
+
+	{#if loaded}
+		{#if tracks === 'none'}
+			<p>No tracks yet.</p>
+		{:else}
+			<div class="overview">
+				<dl class="training-stats" aria-label="Detected climbs overview">
+					<div>
+						<dt>Climbs</dt>
+						<dd>{climbs.length}</dd>
+					</div>
+					<div>
+						<dt>Total gain</dt>
+						<dd>{metres(stats.gain)}</dd>
+					</div>
+					<div>
+						<dt>Longest</dt>
+						<dd>{stats.longest === null ? '--' : km(stats.longest)}</dd>
+					</div>
+					<div>
+						<dt>Hardest category</dt>
+						<dd>{stats.hardest ?? '--'}</dd>
+					</div>
+				</dl>
+				<button
+					type="button"
+					class="customize"
+					aria-haspopup="dialog"
+					onclick={() => drawer?.showModal()}
+				>
+					Customize{active ? ` (${active})` : ''}
+				</button>
+			</div>
+			{#if active}{@render chipList()}{/if}
+
+			<section class="climb-map" aria-labelledby="climb-map-heading">
+				<h2 id="climb-map-heading">Where the climbs are</h2>
+				{#if mapPoints.length}
+					<ClimbsMap climbs={mapPoints} {tiles} />
+					{#if mapCapped}<p role="status">Map: first 200</p>{/if}
+				{:else if tracks === 'unmeasured'}
+					<p role="note">No elevation data.</p>
+				{:else}
+					<p role="note">
+						{active ? 'No matches.' : 'No climbs.'}
+					</p>
+				{/if}
+			</section>
+
+			<section aria-labelledby="climb-table-heading">
+				<h2 id="climb-table-heading">Climb results</h2>
+				<ClimbsTable {climbs} />
+			</section>
+			{#if climbs.some((climb) => climb.named)}
+				<p class="attribution">© OpenStreetMap contributors (ODbL)</p>
+			{/if}
 		{/if}
 	{/if}
-{/if}
 </div>
 
 <style>

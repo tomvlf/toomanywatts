@@ -79,15 +79,9 @@
 			</table>
 		</div>
 	{:else if analyzed}
-		<p>
-			--. Time in power zones needs measured power and an FTP in effect on this date. Add one on the <a
-				href={resolve('/athlete')}
-			>
-				Athlete page
-			</a>; this activity is then analyzed again.
-		</p>
+		<p>-- · <a href={resolve('/athlete')}>Set FTP</a></p>
 	{:else}
-		<p>--. Shown once the background analysis reaches this activity.</p>
+		<p>--</p>
 	{/if}
 </section>
 

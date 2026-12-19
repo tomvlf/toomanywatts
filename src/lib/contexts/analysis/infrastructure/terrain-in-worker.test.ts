@@ -163,7 +163,10 @@ const storedClimb = (id: string, trackId: string, groupId?: string): StoredClimb
 
 it('sends stored climbs once, then only new ones, and resends a re-analyzed track’s', async () => {
 	const segments = memorySegmentRepository();
-	const climbs = memoryClimbRepository([storedClimb('a:0-59', 'a', 'g'), storedClimb('b:0-59', 'b')]);
+	const climbs = memoryClimbRepository([
+		storedClimb('a:0-59', 'a', 'g'),
+		storedClimb('b:0-59', 'b')
+	]);
 	const { spawn, spawned } = terrainWorkers();
 	const compute = terrainInWorker({ segments, climbs, spawn });
 	await compute({ kind: 'analyze', points, trackId: 'a' });
@@ -194,7 +197,10 @@ it('rebuilds the worker from stored group IDs after a bridge merges climbs', asy
 		storedClimb('a:0-59', 'a', 'group-a'),
 		storedClimb('b:0-59', 'b', 'group-b')
 	]);
-	const workers: { worker: WorkerLike; messages: (AnalyzeRequest | KnownSegmentSync | KnownClimbSync)[] }[] = [];
+	const workers: {
+		worker: WorkerLike;
+		messages: (AnalyzeRequest | KnownSegmentSync | KnownClimbSync)[];
+	}[] = [];
 	const spawn = () => {
 		const messages: (AnalyzeRequest | KnownSegmentSync | KnownClimbSync)[] = [];
 		const generation = workers.length;
@@ -227,9 +233,10 @@ it('rebuilds the worker from stored group IDs after a bridge merges climbs', asy
 	const first = await compute({ kind: 'analyze', points });
 	expect(first.ok && first.value.climbGroupMerges).toEqual([{ from: 'group-b', to: 'group-a' }]);
 	expect(workers[0].worker.terminate).toHaveBeenCalledOnce();
-	expect(
-		await climbs.replaceForTrack('bridge', [], [{ from: 'group-b', to: 'group-a' }])
-	).toEqual({ ok: true, value: undefined });
+	expect(await climbs.replaceForTrack('bridge', [], [{ from: 'group-b', to: 'group-a' }])).toEqual({
+		ok: true,
+		value: undefined
+	});
 
 	await compute({ kind: 'analyze', points });
 	const synced = workers[1].messages.find(

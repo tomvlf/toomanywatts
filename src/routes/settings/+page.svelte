@@ -75,49 +75,23 @@
 <div class="layout">
 	<SettingsNav {sections} />
 	<div class="sections">
-		<SettingSection
-			id="devices"
-			title="Devices and permissions"
-			description="Pair trainers and sensors. Readings stay on this device."
-		>
+		<SettingSection id="devices" title="Devices and permissions">
 			<DevicePicker />
 			<PermissionStatus />
 		</SettingSection>
 
-		<SettingSection
-			id="bike"
-			title="Bike"
-			description="Used for virtual shifting and the simulator. It stays on this device, outside backups."
-		>
+		<SettingSection id="bike" title="Bike">
 			<BikeSetting read={bikeWeight()} choose={chooseBikeWeight()} />
 		</SettingSection>
 
-		<SettingSection
-			id="ai"
-			title="AI assistant"
-			description="A read-only advisor. It never creates or changes plans, targets or workouts."
-		>
+		<SettingSection id="ai" title="AI assistant">
 			<div>
-				<SettingRow
-					label="Provider"
-					value="None in this version"
-					detail="The assistant cannot reach an AI service yet, so it sends nothing anywhere."
-				/>
+				<SettingRow label="Provider" value="None" />
 			</div>
-			<p>
-				An API key, once supported, stays in this browser only: it is left out of backups, deleted
-				by Erase and sent only to its provider. Before each request the assistant shows exactly what
-				will be sent: your question, the conversation you select and at most one workout, plan or
-				activity you attach. Chat needs a connection.
-			</p>
-			<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
+			<p class="links"><a href={resolve('/chat')}>Chat</a></p>
 		</SettingSection>
 
-		<SettingSection
-			id="intervals"
-			title="Intervals.icu"
-			description="Optional link to your Intervals.icu account, with your own API key. Off until you connect it."
-		>
+		<SettingSection id="intervals" title="Intervals.icu">
 			<IntervalsSettings
 				readConnection={async () => (await integrations()).connection()}
 				connect={async (key) => (await integrations()).connect(key)}
@@ -128,11 +102,7 @@
 			/>
 		</SettingSection>
 
-		<SettingSection
-			id="activities"
-			title="Activities"
-			description="Bring in past activities and follow their analysis. Both run on this device."
-		>
+		<SettingSection id="activities" title="Activities">
 			<StravaImport {importActivities} />
 			<AnalysisQueueStatus
 				status={async () => (await application()).analysisStatus()}
@@ -140,21 +110,13 @@
 			/>
 		</SettingSection>
 
-		<SettingSection
-			id="recalculate"
-			title="Recalculate"
-			description="Run the analysis again on every stored activity, on this device."
-		>
+		<SettingSection id="recalculate" title="Recalculate">
 			<RecalculateAnalysis
 				recalculate={async (choice) => (await application()).recalculateAnalysis(choice)}
 			/>
 		</SettingSection>
 
-		<SettingSection
-			id="data"
-			title="Data & privacy"
-			description="Training, tracks and settings are stored on this device only, with no account and no cloud copy. A backup is a file you keep. Map tiles are the one option here that contacts another server, and only after you turn them on."
-		>
+		<SettingSection id="data" title="Data & privacy">
 			<StorageQuota getQuota={storageQuota()} />
 			<BackupSettings
 				exportBackup={exportBackup()}
@@ -181,11 +143,7 @@
 			<AppStatus />
 		</SettingSection>
 
-		<SettingSection
-			id="licenses"
-			title="Licenses & credits"
-			description="The open-source work, map data and workouts this app builds on, and the license each keeps."
-		>
+		<SettingSection id="licenses" title="Licenses & credits">
 			<CreditsSettings credits={credits()} />
 		</SettingSection>
 
