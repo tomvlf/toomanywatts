@@ -39,7 +39,7 @@
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { sportId, type SportId } from '$lib/shared-kernel/sports';
 	import { sportLabel } from '$lib/contexts/coaching/application/dto';
-	import type { ThresholdOverview } from '$lib/contexts/analysis/application/dto';
+	import type { AerobicSignals, ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -63,6 +63,11 @@
 	let weekError = '';
 	/** Threshold estimates more than 2% away from the saved value, per planned sport. */
 	let moved: { sport: SportId; text: string }[] = [];
+	/** Heart rate at effort and decoupling per planned sport; shown only, never planned on. */
+	let aerobic: { sport: SportId; signals: AerobicSignals }[] = [];
+	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
+	const longDuration = (minutes: number) =>
+		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
 	const estimateText = (view: ThresholdOverview) => {
 		const parts: string[] = [];
 		const differs = (comparison: string | null | undefined) =>
@@ -113,7 +118,15 @@
 					...value.plan.weeks.flatMap((w) => w.sessions.map((session) => sportId(session.sport)))
 				])
 			];
-			const views = await Promise.all(sports.map((sport) => app.readThresholdOverview(sport)));
+			const [views, signals] = await Promise.all([
+				Promise.all(sports.map((sport) => app.readThresholdOverview(sport))),
+				Promise.all(sports.map((sport) => app.readAerobicSignals(sport)))
+			]);
+			aerobic = signals.flatMap((read, i) =>
+				read.ok && (read.value.offsets.length || read.value.decoupling)
+					? [{ sport: sports[i], signals: read.value }]
+					: []
+			);
 			moved = views.flatMap((view) => {
 				const text = view.ok ? estimateText(view.value) : null;
 				return view.ok && text ? [{ sport: view.value.sport, text }] : [];
@@ -408,6 +421,30 @@
 		<h2 id="summary-heading">Where you stand</h2>
 		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
 		<FormTiles {form} />
+		{#if aerobic.length}
+			<dl class="aerobic">
+				{#each aerobic as { sport, signals } (sport)}
+					{#if signals.offsets.length}
+						<div>
+							<dt>{sportLabel(sport)} heart rate vs usual</dt>
+							<dd class="value">{signed(signals.offsets[0].bpm)}</dd>
+							{#if signals.raised}<dd>Last 3 at least 5 bpm above</dd>{/if}
+						</div>
+					{/if}
+					{#if signals.decoupling}
+						<div>
+							<dt>{sportLabel(sport)} decoupling</dt>
+							<dd class="value">{signals.decoupling.percent}%</dd>
+							<dd>
+								{new Date(signals.decoupling.at).toISOString().slice(0, 10)} · {longDuration(
+									signals.decoupling.durationMinutes
+								)} · {signals.decoupling.underMark ? 'under 5%' : '5% or more'}
+							</dd>
+						</div>
+					{/if}
+				{/each}
+			</dl>
+		{/if}
 		{#each moved as item (item.sport)}
 			<p class="estimates">
 				<a href={resolve('/athlete')} on:click={() => (selectedSport.id = item.sport)}>
@@ -456,6 +493,29 @@
 <p class="advisor"><a href={resolve('/chat')}>AI advisor</a> (read-only)</p>
 
 <style>
+	.aerobic {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		gap: 0.75rem;
+		margin: 0.75rem 0 0;
+	}
+	.aerobic div {
+		padding: 0.75rem 1rem;
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: 8px;
+	}
+	.aerobic dt {
+		font-weight: 650;
+		color: var(--color-muted);
+	}
+	.aerobic dd {
+		margin: 0;
+	}
+	.aerobic .value {
+		font-size: 1.4rem;
+		font-weight: 700;
+	}
 	.page-heading {
 		max-width: 62ch;
 	}

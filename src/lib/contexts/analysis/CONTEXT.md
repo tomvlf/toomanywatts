@@ -415,6 +415,13 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   keeping that date's other values; nothing is saved until the athlete saves. Coach links
   to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
   the saved value by more than 2%.
+- Aerobic signals (`readAerobicSignals`, information only): per heart rate sport, the
+  last three activities with at least three steady stretches are compared with the line
+  of heart rate on effort through every other activity's stretches of the last 90 days
+  (the threshold estimate's fit, never extrapolated): mean bpm above or below usual, and
+  `raised` when all three are 5 bpm or more above. The newest session of 90 minutes or
+  more shows its stored decoupling against Friel's 5%. No planning or guardrail rule reads
+  either: heat, caffeine, illness or a sensor move heart rate as much as fatigue does.
 - An unrated activity's effort rating opens on a guess (`guessSessionRpe`, in the
   activity detail as `rpeGuess`): intensity factor sqrt(TSS / (hours x 100)) mapped onto
   CR-10 after Coggan's levels (under 0.56 is 1, 0.76 is 3, 0.91 is 4, 1.06 is 6, 1.21 is
