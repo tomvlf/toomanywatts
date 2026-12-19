@@ -110,7 +110,7 @@
 			</p>
 		{:else}
 			<p>No load history yet.</p>
-			<p><a href={resolve('/player')}>Record a ride</a></p>
+			<p><a href={resolve('/player')}>Record an activity</a></p>
 		{/if}
 	</section>
 
