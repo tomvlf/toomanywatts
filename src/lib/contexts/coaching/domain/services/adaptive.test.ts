@@ -62,6 +62,67 @@ function seedPlan(overrides: Partial<GeneratePlanInput> = {}): Plan {
 }
 
 describe('adaptive reconciliation and guardrails', () => {
+	it('marks inferred misses only for open, covered, finished sessions, and a confirmation clears the mark', () => {
+		const plan = seedPlan();
+		const on = (p: Plan, date: string) =>
+			p.weeks.flatMap((week) => week.sessions).find((session) => session.date === date)!;
+		const covered: AdaptationEvidence = {
+			...noEvidence,
+			recordingsComplete: true,
+			recordingsCompleteFrom: Date.parse('2026-01-03T00:00:00Z')
+		};
+		const run = (ids: string[], evidence = covered, confirmed: string[] = [], base = plan) =>
+			adaptPlan({
+				plan: base,
+				at,
+				confirmedMissedSessionIds: confirmed,
+				inferredMissedSessionIds: ids,
+				evidence,
+				workouts
+			});
+		const tuesday = on(plan, '2026-01-06').id;
+		const result = run([tuesday]);
+		if (!result.ok) throw Error(result.error);
+		expect(on(result.value.plan, '2026-01-06')).toMatchObject({
+			status: 'missed',
+			missedBy: 'coverage'
+		});
+		expect(result.value.missedSessionIds).toEqual([tuesday]);
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('coverage-inferred-miss');
+		const confirmed = run([], covered, [tuesday], result.value.plan);
+		if (!confirmed.ok) throw Error(confirmed.error);
+		expect(on(confirmed.value.plan, '2026-01-06')).not.toHaveProperty('missedBy');
+		expect(confirmed.value.changedSessionIds).toContain(tuesday);
+		// Refusals: unknown, today or later, before the coverage start, not planned, duplicated.
+		expect(run(['nope']).ok).toBe(false);
+		expect(run([on(plan, '2026-01-08').id]).ok).toBe(false);
+		expect(run([on(plan, '2026-01-01').id]).ok).toBe(false);
+		expect(run([tuesday], noEvidence).ok).toBe(false);
+		expect(run([tuesday], covered, [], result.value.plan).ok).toBe(false);
+		expect(run([tuesday, tuesday]).ok).toBe(false);
+		expect(run([tuesday], covered, [tuesday]).ok).toBe(false);
+		const linked = run([tuesday], {
+			...covered,
+			recordings: [
+				{
+					id: 'r',
+					sport: 'ride',
+					recordedAt: Date.parse('2026-01-06T10:00:00Z'),
+					plannedSessionId: tuesday,
+					loadMethod: 'powerTSS',
+					durationMinutes: 60,
+					tss: 40,
+					zoneMinutesTotal: null,
+					z1z2Minutes: null,
+					z4plusMinutes: null,
+					z5plusMinutes: null,
+					sessionRpe: null
+				}
+			]
+		});
+		expect(linked).toEqual({ ok: false, error: `Session ${tuesday} has a linked recording.` });
+	});
+
 	it('marks only explicitly confirmed missed sessions and records unavailable evidence instead of assuming zero', () => {
 		const plan = seedPlan();
 		const missed = plan.weeks

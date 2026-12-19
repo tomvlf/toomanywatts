@@ -8,6 +8,8 @@ import type {
 	SessionReview,
 	SessionReviewAuditEntry
 } from '../model';
+import type { ID } from '$lib/shared-kernel/types';
+import { isOpen } from './session-match';
 import { durationDeviation } from './session-duration';
 import { comparable, method } from './sport-load';
 
@@ -82,7 +84,13 @@ export function buildSessionReview(
 		recording.durationMinutes
 	);
 	if (deviation) appliedRules.push(deviation);
-	const completesSession = plannedSession.status === 'planned';
+	const completesSession = isOpen(plannedSession);
+	if (plannedSession.missedBy === 'coverage')
+		appliedRules.push({
+			id: 'inferred-miss-completed',
+			explanation:
+				'This activity arrived after the coach had marked the session missed for lack of one, so the session is completed instead.'
+		});
 	if (completesSession) {
 		appliedRules.push({
 			id: match === 'linked' ? 'linked-session-completed' : 'matched-session-completed',
@@ -122,13 +130,7 @@ export function buildSessionReview(
 						? {
 								...week,
 								sessions: week.sessions.map((session) =>
-									session === plannedSession
-										? {
-												...session,
-												status: 'completed' as const,
-												completedBy: { recordingId: recording.id, match }
-											}
-										: session
+									session === plannedSession ? complete(session, recording.id, match) : session
 								)
 							}
 						: week
@@ -136,4 +138,14 @@ export function buildSessionReview(
 			}
 		: plan;
 	return { review, audit: { ...review, kind: 'session-reviewed' }, plan: updated };
+}
+
+function complete(
+	session: PlannedSession,
+	recordingId: ID,
+	match: 'linked' | 'same-day'
+): PlannedSession {
+	const done = { ...session, status: 'completed' as const, completedBy: { recordingId, match } };
+	delete (done as { missedBy?: string }).missedBy;
+	return done;
 }

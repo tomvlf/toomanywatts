@@ -355,9 +355,26 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 - All runs go through the coaching automation queue, so matching, guardrails and
   replans never compete for the same plan revision.
 
+### Implemented use case: InferMissedSessions
+
+- Runs on app start (once idle), after background analysis (after matching) and when
+  the athlete declares recording coverage, through the coaching automation queue.
+- A still-planned session without a saved review is missed when its local day and the
+  following day have ended (`MISS_GRACE_DAYS` = 2) and its day is on or after the first
+  whole local day of the coverage statement. Without a statement nothing changes.
+- The marking runs through `AdaptAfterMissedSessions` as `inferredMissedSessionIds`, rule
+  `coverage-inferred-miss`, so guardrails, the audit and the no-make-up rule apply. The
+  session keeps `missedBy: 'coverage'`. Replays are keyed on the plan revision and IDs.
+- An activity that arrives later still completes an inferred miss (matching treats it as
+  open; rule `inferred-miss-completed`). A miss the athlete confirmed stays missed, and
+  confirming an inferred miss makes it a confirmed one. Withdrawing the coverage
+  statement does not reopen inferred misses.
+
 ### Implemented use case: AdaptAfterMissedSessions
 
-- Accepts only explicitly confirmed missed-session IDs; absence of a recording
+- Absence of an activity counts as a miss only under the athlete's recording-coverage
+  statement (see InferMissedSessions below). Otherwise it accepts only explicitly
+  confirmed missed-session IDs; absence of a recording
   is never taken as proof that a session was missed. Linked recordings update
   planned sessions to completed, and confirmed misses remain visible in the
   plan without make-up load.
@@ -452,9 +469,9 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 
 ### Deferred integration
 
-Adaptation is registered in production composition. Missed sessions still
-require explicit user confirmation; no absence of a recording is treated as
-proof of a miss. Recording coverage comes from the athlete's opt-in statement
+Adaptation is registered in production composition. Without a recording-coverage
+statement, missed sessions require explicit user confirmation and no absence of a
+recording is treated as proof of a miss. Recording coverage comes from the athlete's opt-in statement
 in Analysis; each guardrail window is evaluated only if it starts on or after
 the declared date (`recordingsCompleteFrom`), otherwise it is audited as
 unavailable. Wellness is complete when the local check-ins are readable.

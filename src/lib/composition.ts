@@ -119,6 +119,7 @@ import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terra
 import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
 import { MatchActivitiesToPlan } from './contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import { UnlinkSessionMatch } from './contexts/coaching/application/use-cases/UnlinkSessionMatch';
+import { InferMissedSessions } from './contexts/coaching/application/use-cases/InferMissedSessions';
 import { ScheduleHeatmapRefresh } from './contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
 import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
@@ -426,6 +427,17 @@ async function compose() {
 		container.clock,
 		bus
 	);
+	// Under the coverage statement, a session with no activity by the end of the next day is missed.
+	const inferMisses = InferMissedSessions(
+		bindings.planRepository,
+		adaptationEvidenceReader,
+		adapt,
+		container.clock,
+		localDay
+	);
+	const inferLatest = () =>
+		coaching.onLatest('Missed-session check failed', (planId) => inferMisses(planId));
+	bus.on('RecordingCoverageDeclared', () => void inferLatest());
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
 	bindings.reviewSession(
 		bindings.planRepository,
@@ -773,6 +785,7 @@ async function compose() {
 		if (recordings) {
 			// Pair new activities with their sessions first, so the checks below see them done.
 			void coaching.onLatest('Session matching failed', (planId) => matchActivities(planId));
+			void inferLatest();
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
 			const at = container.clock.now();
 			void refreshLatestEvidence(
@@ -802,6 +815,8 @@ async function compose() {
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
 	whenIdle(startup, 5000);
+	// Days pass while the app is closed: check for missed sessions once it is idle.
+	whenIdle(() => void inferLatest(), 5000);
 	startIntervalsSync();
 	return {
 		list: ListWorkouts(bindings.repo),

@@ -3,6 +3,13 @@ import type { ID } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { DoneActivity, Plan, PlannedSession } from '../model';
 
+/**
+ * A session an activity can still complete: planned, or missed only because no activity had
+ * arrived under the coverage statement. A miss the athlete confirmed stays missed.
+ */
+export const isOpen = (session: PlannedSession) =>
+	session.status === 'planned' || (session.status === 'missed' && session.missedBy === 'coverage');
+
 /** One planned session and the activity the coach pairs with it. */
 export type SessionPair = Readonly<{ session: PlannedSession; activityId: ID }>;
 
@@ -22,7 +29,7 @@ export function pairSessions(
 	const rejected = new Set(
 		(plan.rejectedMatches ?? []).map((pair) => `${pair.plannedSessionId}\u0000${pair.recordingId}`)
 	);
-	const open = plan.weeks.flatMap((week) => week.sessions).filter((s) => s.status === 'planned');
+	const open = plan.weeks.flatMap((week) => week.sessions).filter(isOpen);
 	const candidates: { session: PlannedSession; activity: DoneActivity; gap: number }[] = [];
 	for (const session of open)
 		for (const activity of activities)

@@ -9,7 +9,7 @@ import type {
 	PlanRepository,
 	RecordingReader
 } from '../../domain/ports';
-import { pairSessions } from '../../domain/services/session-match';
+import { isOpen, pairSessions } from '../../domain/services/session-match';
 import { buildSessionReview } from '../../domain/services/session-review';
 import '../../domain/events';
 
@@ -75,7 +75,7 @@ export function MatchActivitiesToPlan(
 			const session = plan.weeks
 				.flatMap((week) => week.sessions)
 				.find((item) => item.id === pair.session.id);
-			if (!session || session.status !== 'planned') continue;
+			if (!session || !isOpen(session)) continue;
 			const built = buildSessionReview(plan, session, recording, at, 'same-day');
 			const written = await repo.recordSessionReview(built.audit, built.plan, plan.revision);
 			if (!written.ok) return err(`Cannot record session review: ${written.error}`);
