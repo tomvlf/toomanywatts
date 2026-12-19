@@ -60,6 +60,7 @@
 {#snippet table(
 	sport: SportDescriptor,
 	set: ZoneSet | null,
+	available: boolean,
 	kind: string,
 	column: string,
 	threshold: string,
@@ -92,6 +93,11 @@
 			</table>
 			<ZoneRibbon {set} pace={kind === 'pace'} />
 		</div>
+	{:else if !available}
+		<p>
+			There is no {kind} zone table for {sport.label} yet, so no {kind} zones are shown rather than borrowing
+			another sport’s.
+		</p>
 	{:else}
 		<p>No {sport.label} {threshold} yet. Add one below to see {kind} zones.</p>
 	{/if}
@@ -111,6 +117,7 @@
 				{@render table(
 					descriptor,
 					result.value.power,
+					result.value.tables.power,
 					'power',
 					'Power',
 					'FTP',
@@ -122,6 +129,7 @@
 				{@render table(
 					descriptor,
 					result.value.pace,
+					result.value.tables.pace,
 					'pace',
 					'Pace',
 					'threshold pace',
@@ -133,6 +141,7 @@
 				{@render table(
 					descriptor,
 					result.value.heartRate,
+					result.value.tables.heartRate,
 					'heart rate',
 					'Heart rate',
 					'threshold heart rate',

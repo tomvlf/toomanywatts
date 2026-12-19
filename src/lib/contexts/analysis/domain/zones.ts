@@ -34,7 +34,7 @@ const NAMES = [
  * Lower bounds of zones 2 to 5c as a share of threshold heart rate. Friel's cycling table
  * starts zone 2 lower than his running table; from zone 4 up they are the same.
  */
-const HR_BOUNDS: Readonly<Record<'ride' | 'run', readonly number[]>> = {
+const HR_BOUNDS: Readonly<Partial<Record<SportId, readonly number[]>>> = {
 	ride: [0.81, 0.9, 0.94, 1.0, 1.03, 1.06],
 	run: [0.85, 0.9, 0.95, 1.0, 1.03, 1.06]
 };
@@ -45,6 +45,8 @@ const HR_BOUNDS: Readonly<Record<'ride' | 'run', readonly number[]>> = {
  * threshold pace itself so that, like heart rate, zone 5a starts at threshold.
  */
 const PACE_BOUNDS = [1.29, 1.14, 1.06, 1.0, 0.97, 0.9];
+/** Friel's pace table is a running table. */
+const PACE_SPORTS: readonly SportId[] = ['run'];
 
 const POWER_NAMES = [
 	['1', 'Active recovery'],
@@ -62,19 +64,36 @@ const POWER_NAMES = [
  * the athlete's watts agree.
  */
 const POWER_FLOORS = [55, 76, 91, 106, 121, 151];
+/** Coggan's levels were set for cycling power. */
+const POWER_SPORTS: readonly SportId[] = ['ride'];
+
+/** A kind of training zone the app can derive from a threshold. */
+export type ZoneKind = 'heartRate' | 'pace' | 'power';
+
+/**
+ * Which zone tables exist for a sport. A sport registered later has none until a table
+ * written for it is added here: borrowing another sport's table would show zones nobody
+ * set for that sport.
+ */
+export function zoneTables(sport: SportId): Readonly<Record<ZoneKind, boolean>> {
+	return {
+		heartRate: Object.hasOwn(HR_BOUNDS, sport),
+		pace: PACE_SPORTS.includes(sport),
+		power: POWER_SPORTS.includes(sport)
+	};
+}
 
 const valid = (value: number) => Number.isFinite(value) && value > 0;
 
 /**
  * Heart rate zones in whole bpm from a threshold heart rate. Each bound is rounded once and
- * the next zone starts one beat above, so zones neither overlap nor leave gaps. Sports
- * without their own table use the running one; an unusable threshold has no zones.
+ * the next zone starts one beat above, so zones neither overlap nor leave gaps. A sport
+ * without its own table, or an unusable threshold, has no zones.
  */
 export function heartRateZones(sport: SportId, thresholdHr: number): TrainingZone[] | null {
-	if (!valid(thresholdHr)) return null;
-	const bounds = HR_BOUNDS[sport === 'ride' ? 'ride' : 'run'].map((share) =>
-		Math.round(share * thresholdHr)
-	);
+	const table = Object.hasOwn(HR_BOUNDS, sport) ? HR_BOUNDS[sport] : undefined;
+	if (!table || !valid(thresholdHr)) return null;
+	const bounds = table.map((share) => Math.round(share * thresholdHr));
 	return NAMES.map(([id, name], index) => ({
 		id,
 		name,
@@ -86,10 +105,10 @@ export function heartRateZones(sport: SportId, thresholdHr: number): TrainingZon
 /**
  * Pace zones in whole seconds per km from a threshold pace. Slower is a larger number, so
  * `low` is the slowest pace of a zone and `high` its fastest; neighbouring zones share the
- * rounded boundary pace, which belongs to the faster zone.
+ * rounded boundary pace, which belongs to the faster zone. Only running has a pace table.
  */
-export function paceZones(thresholdSeconds: number): TrainingZone[] | null {
-	if (!valid(thresholdSeconds)) return null;
+export function paceZones(sport: SportId, thresholdSeconds: number): TrainingZone[] | null {
+	if (!PACE_SPORTS.includes(sport) || !valid(thresholdSeconds)) return null;
 	const bounds = PACE_BOUNDS.map((share) => Math.round(share * thresholdSeconds));
 	return NAMES.map(([id, name], index) => ({
 		id,
@@ -101,10 +120,11 @@ export function paceZones(thresholdSeconds: number): TrainingZone[] | null {
 
 /**
  * Power zones in whole watts from FTP. Each floor is rounded once (integer percent, so no
- * float drift) and the zone below ends one watt under it, with no overlap or gap.
+ * float drift) and the zone below ends one watt under it, with no overlap or gap. Only
+ * cycling has a power table.
  */
-export function powerZones(ftp: number): TrainingZone[] | null {
-	if (!valid(ftp)) return null;
+export function powerZones(sport: SportId, ftp: number): TrainingZone[] | null {
+	if (!POWER_SPORTS.includes(sport) || !valid(ftp)) return null;
 	const floors = POWER_FLOORS.map((percent) => Math.round((percent * ftp) / 100));
 	return POWER_NAMES.map(([id, name], index) => ({
 		id,
