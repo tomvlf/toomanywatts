@@ -53,6 +53,28 @@ it('combines the stored summary, power bands, calculation notes and neighbours',
 	expect(result.value.notesError).toBeNull();
 	expect(result.value.older?.id).toBe('older');
 	expect(result.value.newer?.id).toBe('newer');
+	// IF = sqrt(47.83 / (61.25 / 60 x 100)) = 0.68: endurance, CR-10 3; 5 Z5+ minutes add nothing.
+	expect(result.value.rpeGuess).toBe(3);
+});
+
+it('guesses at least 7 after ten measured minutes above 105% of threshold, and nothing without load', async () => {
+	const recordings = new MemoryRecordingRepository([
+		{
+			id: 'hard',
+			sport: 'run',
+			recordedAt: day,
+			durationMinutes: 60,
+			performance: {
+				tss: 49,
+				loadMethod: 'rTSS',
+				measuredHighZone: { seconds: 600, firstAt: day, lastAt: day + 600_000 }
+			}
+		},
+		{ id: 'unknown', sport: 'run', recordedAt: day, durationMinutes: 60 }
+	]);
+	const read = readActivityDetail(recordings, new MemoryThresholdHistoryRepository());
+	expect(await read('hard')).toMatchObject({ ok: true, value: { rpeGuess: 7 } });
+	expect(await read('unknown')).toMatchObject({ ok: true, value: { rpeGuess: null } });
 });
 
 it('keeps unknown values null and an unknown sport by its stored ID', async () => {

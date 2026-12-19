@@ -551,6 +551,44 @@ test('previews FTP only for an explicitly selected test effort on a saved ride',
 	await expect(page.getByRole('region', { name: 'How hard was this session?' })).toHaveCount(0);
 });
 
+test('the effort rating opens on a guess from intensity and saves it only on Save', async ({
+	page
+}) => {
+	await page.goto('/activity/tempo-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		// One hour at 72 TSS: intensity factor 0.85, tempo, so 4 on CR-10.
+		tx.objectStore('analysis.recordings').put({
+			id: 'tempo-ride',
+			sport: 'ride',
+			recordedAt: Date.UTC(2026, 11, 10, 7),
+			durationMinutes: 60,
+			tss: 72
+		});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const rating = page.getByRole('region', { name: 'How hard was this session?' });
+	await expect(rating.getByRole('radio', { name: '4, Somewhat hard' })).toBeChecked();
+	await expect(rating.getByText('Saved: --')).toBeVisible();
+	await page.reload();
+	await expect(rating.getByText('Saved: --')).toBeVisible();
+	await rating.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(rating.getByText('Saved.')).toBeVisible();
+	await page.reload();
+	await expect(rating.getByText('Saved: 4')).toBeVisible();
+});
+
 test('records the recommended session and shows completion with its review after reload', async ({
 	page
 }) => {

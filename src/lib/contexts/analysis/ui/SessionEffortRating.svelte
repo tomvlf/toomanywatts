@@ -4,10 +4,13 @@
 
 	let {
 		current,
+		guess = null,
 		save
 	}: {
 		/** Saved CR-10 rating; null or undefined when the athlete hasn't rated the session. */
 		current: number | null | undefined;
+		/** Preselected for an unrated session; saved only when the athlete presses Save. */
+		guess?: number | null;
 		save: (sessionRpe: number | null) => Promise<Result<unknown>>;
 	} = $props();
 
@@ -24,7 +27,7 @@
 	};
 	const scale = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-	let rating = $state<number | null>((() => current ?? null)());
+	let rating = $state<number | null>((() => current ?? guess ?? null)());
 	let saved = $state<number | null>((() => current ?? null)());
 	let saving = $state(false);
 	let errorMessage = $state('');
