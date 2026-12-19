@@ -3,6 +3,7 @@ import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
+import type { MorningReading } from './morning';
 import { lapStats } from './activity-streams/laps';
 import { rangeSummary, splits, timeline } from './activity-streams/timeline';
 import { distribution } from './activity-streams/distribution';
@@ -16,6 +17,7 @@ import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
+	MorningReadingRepository,
 	ThresholdHistoryRepository,
 	WellnessRepository
 } from './ports';
@@ -81,6 +83,28 @@ export class MemoryWellnessRepository implements WellnessRepository {
 
 	async save(checkIn: WellnessCheckIn): Promise<Result<void>> {
 		this.checkIns.set(checkIn.id, structuredClone(checkIn));
+		return ok(undefined);
+	}
+}
+
+/** In-memory fake of the morning readings store for tests. */
+export class MemoryMorningReadingRepository implements MorningReadingRepository {
+	private readings = new Map<ID, MorningReading>();
+
+	constructor(readings: readonly MorningReading[] = []) {
+		for (const reading of readings) this.readings.set(reading.id, structuredClone(reading));
+	}
+
+	async get(id: ID) {
+		return structuredClone(this.readings.get(id));
+	}
+
+	async list() {
+		return structuredClone([...this.readings.values()]);
+	}
+
+	async saveAll(readings: readonly MorningReading[]): Promise<Result<void>> {
+		for (const reading of readings) this.readings.set(reading.id, structuredClone(reading));
 		return ok(undefined);
 	}
 }

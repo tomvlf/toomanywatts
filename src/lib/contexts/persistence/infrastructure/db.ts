@@ -10,6 +10,7 @@ import type { Workout } from '../../workouts/application/dto';
 import type { PlanDto, AuditEntry } from '../../coaching/application/dto';
 import type { ChatRepository } from '../../ai-chat/domain/ports';
 import type {
+	MorningReadingRepository,
 	RecordingCoverageRepository,
 	RecordingRepository,
 	ThresholdHistoryRepository,
@@ -67,6 +68,7 @@ export interface Schema extends DBSchema {
 	};
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
 	'analysis.wellness': RepositoryRow<WellnessRepository>;
+	'analysis.morning': RepositoryRow<MorningReadingRepository>;
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
 	'analysis.segments': Row<StoredSegment>;

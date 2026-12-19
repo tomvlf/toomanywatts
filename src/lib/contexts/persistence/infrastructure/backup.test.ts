@@ -147,6 +147,23 @@ it('restores an older file without the later athlete-input stores as empty, but 
 	];
 	await expect(decode()).rejects.toThrow(/invalid records in analysis.wellness/);
 	delete stores['analysis.wellness'];
+	// Morning readings round-trip, are empty when a file predates them, and are validated.
+	delete stores['analysis.morning'];
+	expect((await decode()).data['analysis.morning']).toEqual([]);
+	const morning = {
+		id: '2026-01-01',
+		source: 'intervals.icu',
+		at: 1,
+		restingHr: 48,
+		hrv: 62,
+		sleepSeconds: 27_000,
+		sleepScore: 80
+	};
+	stores['analysis.morning'] = [morning];
+	expect((await decode()).data['analysis.morning']).toEqual([morning]);
+	stores['analysis.morning'] = [{ ...morning, id: 'yesterday' }];
+	await expect(decode()).rejects.toThrow(/invalid records in analysis.morning/);
+	delete stores['analysis.morning'];
 	delete stores['analysis.thresholds'];
 	expect((await decode()).data['analysis.thresholds']).toEqual([]);
 	const entry = {

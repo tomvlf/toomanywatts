@@ -415,6 +415,13 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   keeping that date's other values; nothing is saved until the athlete saves. Coach links
   to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
   the saved value by more than 2%.
+- Morning readings (`RecordMorningReadings`, store `analysis.morning`, migration
+  analysis-014, v29): one reading per local day from a connected service (Intervals.icu),
+  with resting HR (30-120), HRV as rMSSD ms (5-300), sleep seconds (0-86 400) and the
+  service's sleep score (0-100). Out-of-range values become null; a day with nothing in
+  range is not stored; an unchanged day is not rewritten. Changed days are written in one
+  batch and announced by MorningReadingsRecorded. Backed up, restored and erased like the
+  check-ins. The Hooper check-in stays separate and is entered only here.
 - Aerobic signals (`readAerobicSignals`, information only): per heart rate sport, the
   last three activities with at least three steady stretches are compared with the line
   of heart rate on effort through every other activity's stretches of the last 90 days

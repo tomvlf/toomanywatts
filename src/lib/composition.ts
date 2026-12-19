@@ -2,6 +2,7 @@
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
 import { onUpgradeBlocked } from './contexts/persistence/infrastructure/db';
 import type {
+	MorningReadingRepository,
 	RecordingCoverageRepository,
 	RecordingRepository,
 	SessionEffortWriter,
@@ -28,6 +29,10 @@ import {
 	RecordWellnessCheckIn,
 	type WellnessAnswers
 } from './contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
+import {
+	RecordMorningReadings,
+	type MorningReadingInput
+} from './contexts/analysis/application/use-cases/monitoring/RecordMorningReadings';
 import { DeclareRecordingCoverage } from './contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
 import {
 	RecordThresholdEntry,
@@ -209,6 +214,8 @@ export type AthleteInputRepositories = Readonly<{
 	effort: SessionEffortWriter;
 	/** Dated threshold calibrations entered on Athlete. */
 	thresholds: ThresholdHistoryRepository;
+	/** Overnight readings per local day from a connected service. */
+	morning: MorningReadingRepository;
 }>;
 /** Background analysis storage behind Analysis ports, supplied by Persistence. */
 export type AnalysisJobRepositories = Readonly<{
@@ -602,8 +609,9 @@ async function compose() {
 		await heatmapRefresh.settled();
 		return showHeatmapLines(sport);
 	};
-	const { wellness, coverage, effort, thresholds } = bindings.athleteInputs;
+	const { wellness, coverage, effort, thresholds, morning } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
+	const recordMorning = RecordMorningReadings(morning, container.clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
@@ -981,6 +989,8 @@ async function compose() {
 				);
 			return saved;
 		},
+		/** Store overnight readings from a connected service; changed days announce themselves. */
+		recordMorningReadings: (inputs: readonly MorningReadingInput[]) => recordMorning(inputs),
 		rateSessionEffort: async (id: ID, sessionRpe: number | null) => {
 			const saved = await rateEffort(id, sessionRpe);
 			if (saved.ok)
