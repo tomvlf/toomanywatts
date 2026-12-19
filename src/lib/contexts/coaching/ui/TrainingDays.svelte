@@ -72,7 +72,7 @@
 	{/each}
 </ol>
 <p class="total" aria-live="polite">
-	{count ? `${total} min a week on ${count} ${count === 1 ? 'day' : 'days'}` : 'No days yet'}
+	{count ? `Up to ${total} min a week on ${count} ${count === 1 ? 'day' : 'days'}` : 'No days yet'}
 </p>
 
 <style>

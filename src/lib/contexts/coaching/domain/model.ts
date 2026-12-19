@@ -59,9 +59,13 @@ export type GeneratePlanInput = Readonly<{
 	goal: GoalEvent;
 	startDate: string;
 	availability: readonly Availability[];
-	weeklyMinutes: number;
-	volumeTier: VolumeTier;
+	/** Optional lower weekly ceiling; without it the days' total is the ceiling. */
+	weeklyMinutes?: number;
+	/** Legacy self-rated volume band; new plans leave it out and are capped by their days. */
+	volumeTier?: VolumeTier;
 	periodization: Periodization;
+	/** The plan this one replaces after a goal or day change; the old plan stays saved. */
+	replaces?: ID;
 	evidence: PlanningEvidence;
 	sportEvidence?: readonly PlanningEvidence[];
 	polarizationTargets?: PolarizationTargets | null;
@@ -121,9 +125,13 @@ export type Plan = Readonly<{
 	/** Starting phase, not a live indication of the rider's current phase. */
 	phase: Phase;
 	periodization: Periodization;
-	volumeTier: VolumeTier;
-	/** Requested weekly ceiling; absent on plans generated before replanning existed. */
+	/** Legacy self-rated volume band; absent on plans capped only by their days. */
+	volumeTier?: VolumeTier;
+	/** Requested weekly ceiling; absent when the days' total is the ceiling, and on plans
+	 * generated before replanning existed (those have a volume tier). */
 	weeklyMinutes?: number;
+	/** The plan this one replaced; absent on a first plan. */
+	replaces?: ID;
 	availability: readonly Availability[];
 	polarizationTargets: PolarizationTargets | null;
 	evidence: PlanningEvidence;

@@ -188,6 +188,41 @@ it('uses the highest weekly target as the limit of a plan saved before limits we
 	expect(result.value.audit?.appliedRules.map((rule) => rule.id)).toContain('legacy-weekly-limit');
 });
 
+it('replans a plan capped only by its days from those days, with no legacy stand-in', async () => {
+	const { repo, plan } = await seed();
+	const daysOnly: Plan = { ...plan, revision: 2 };
+	delete (daysOnly as { weeklyMinutes?: number }).weeklyMinutes;
+	delete (daysOnly as { volumeTier?: string }).volumeTier;
+	await repo.saveAdapted(
+		daysOnly,
+		{
+			id: 'days-only',
+			planId: 'plan',
+			at: 0,
+			kind: 'plan-adapted',
+			fromRevision: 1,
+			toRevision: 2,
+			missedSessionIds: [],
+			changedSessionIds: [],
+			explanation: '',
+			confidence: 'medium',
+			appliedRules: [],
+			unavailableRules: []
+		},
+		1
+	);
+	const result = await replan(repo, '2026-01-21', [
+		{ ...generatedEvidence, asOf: '2026-01-20', recentWeeklyMinutes: 900 }
+	]);
+	if (!result.ok) throw Error(result.error);
+	const ids = result.value.audit?.appliedRules.map((rule) => rule.id) ?? [];
+	expect(ids).not.toContain('legacy-weekly-limit');
+	const days = plan.availability.reduce((sum, day) => sum + day.minutes, 0);
+	const saved = (await repo.get('plan')) as { ok: true; value: Plan };
+	expect(saved.value).not.toHaveProperty('volumeTier');
+	expect(saved.value.weeks.every((week) => week.targetMinutes <= days)).toBe(true);
+});
+
 it('reports storage and history failures without writing', async () => {
 	const { repo } = await seed();
 	const failing = await ReplanFutureWeeks(

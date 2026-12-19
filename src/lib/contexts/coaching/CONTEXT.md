@@ -39,14 +39,13 @@ No workout steps or foreign aggregates are stored in a plan.
   an in-memory fake. Browser composition binds the local repository and
   Workouts catalog and creates a one-shot worker only when generation is requested.
 - When no plan is saved, `/coach` accepts a goal, UTC start and goal
-  dates, a weekly limit in minutes and daily availability with a ride or run
-  choice per day (ride by default), plus explicit
-  goal priority (A/B/C), volume tier (low/medium/high) and periodization
-  (linear, block, reverse-linear, polarized, pyramidal) choices with
-  conservative defaults. Periodization defaults to linear, or to pyramidal
-  when every chosen day is a run (most common in distance runners), and the
-  form says so; an explicit choice is kept. The weekly limit is capped by the selected tier's
-  ceiling, and the form states when it falls below the tier's minimum.
+  dates and daily availability with a ride or run choice per day (ride by
+  default), plus goal priority (A/B/C, collapsed and B unless changed) and
+  periodization (linear, block, reverse-linear, polarized, pyramidal).
+  Each day's minutes are a maximum, so their total is the weekly ceiling: new
+  plans store no volume tier and no weekly limit. Periodization defaults to
+  linear, or to pyramidal when every chosen day is a run (most common in
+  distance runners); an explicit choice is kept.
   The form's evidence is a no-history placeholder for the first chosen sport:
   composition reads the athlete's current saved history through the public
   Analysis query when the request is submitted and replaces it, adding one
@@ -80,9 +79,11 @@ No workout steps or foreign aggregates are stored in a plan.
   and null for mixed plans. The minute budget, hard-session count and
   spacing are shared across sports. Duration exposure and TSS ceilings
   use only the corresponding sport's history.
-- Volume tiers: low 240-360, medium 420-600, high 660-900 minutes per week.
-  Requested volume, availability and the tier maximum are ceilings, not quotas.
-  Below-tier volume is explained honestly; achieving the event is not promised.
+- The weekly ceiling is the sum of the days' minutes, a ceiling, not a quota.
+  Legacy plans also carry a volume tier (low 240-360, medium 420-600, high
+  660-900 minutes per week) and a requested limit; both can only lower the
+  ceiling, and below-tier volume is still explained. Achieving the event is never
+  promised.
 - History sufficiency is explicit input from the read-only Analysis
   planning-history query, not inferred from a single summary value. Each
   recorded sport and load method gets a snapshot dated at its newest
@@ -138,7 +139,7 @@ No workout steps or foreign aggregates are stored in a plan.
   published; planner and catalog errors are returned unchanged.
 - Projects the plan onto `PlanPreviewDto`: per week its phase, target and scheduled
   minutes, hard minutes and sessions, and available days left empty; plus the weekly
-  ceiling (`weeklyCeiling`, shared with the planner), tier, confidence, ramp, taper days
+  ceiling (`weeklyCeiling`, shared with the planner), legacy tier or null, confidence, ramp, taper days
   and the plan-level rules worth stating (volume-feasibility, missing-evidence,
   short-lead-time, estimated-threshold) in the planner's own words.
 - The form recomputes it 300 ms after the options settle and drops a slower, older
@@ -149,8 +150,8 @@ No workout steps or foreign aggregates are stored in a plan.
 - Setup is one screen: the climb preview on top (beside the options when the form is at
   least 56rem wide), then Goal, Training days and Season shape. Training days are seven
   rows of minutes (empty is a day off) with the sport as pills and a bar per day on one
-  scale. Goal priority, volume tier and periodization are radio cards; each tier card draws
-  a mountain whose height follows its weekly ceiling. Each
+  scale, and the total reads as "Up to N min a week". Goal priority is a collapsed
+  section of radio cards (B unless opened and changed); periodization is radio cards. Each
   periodization card shows its stages as a strip sized by share of the pre-taper weeks
   (`seasonShapes`, read from `PERIODIZATION_TEMPLATES`); the strip states the phase split
   only, because the templates do not shape volume.
@@ -205,14 +206,14 @@ No workout steps or foreign aggregates are stored in a plan.
   saved, so replanning never undoes a reduction. Week IDs, session IDs and
   microcycle alignment are unchanged.
 - The pure season planner runs in continuation mode with the plan's own goal,
-  start date, availability, tier, periodization, polarization targets and
-  stored weekly limit, plus current evidence reread from Analysis. Plans saved
-  before the limit was stored use their highest weekly target and say so
-  (`legacy-weekly-limit`). The browser runs it in the planning worker.
+  start date, availability, periodization, polarization targets and any stored
+  tier and weekly limit, plus current evidence reread from Analysis. Legacy plans
+  saved with a tier but before the limit was stored use their highest weekly
+  target and say so (`legacy-weekly-limit`); plans capped by their days need none. The browser runs it in the planning worker.
 - The first recalculated week grows from the athlete's measured recent weekly
   minutes, not from saved targets: less training lowers what follows, more
-  training raises it, both within the 5% (or 2.5%) ramp, the tier, availability,
-  weekly limit, session spike cap and hard-session spacing. A kept hard session
+  training raises it, both within the 5% (or 2.5%) ramp, availability (and a
+  legacy tier and limit), session spike cap and hard-session spacing. A kept hard session
   counts for spacing and the weekly hard count; a missed one does not, and
   missed work is never made up. Only completed past sessions count as exposure
   for the spike cap. Saved taper weeks only keep or lower their minutes and
@@ -256,6 +257,13 @@ No workout steps or foreign aggregates are stored in a plan.
   not readiness) and the goal countdown. The page feeds it Analysis's all-sports form
   (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
   shown only; no planning or adaptation rule reads CTL, ATL or TSB.
+- Plan tools offer "Change goal or days": the same form, built only while open,
+  starts from the saved plan's goal, days, priority and periodization with a start
+  date of tomorrow. Saving generates a new plan with `replaces` set (rule
+  `replaces-plan`); the coach shows the newest plan, and the earlier plan and its
+  audit stay saved. It runs from the athlete's request, so unlike `ReplanFutureWeeks`
+  it does not need fresh measured volume: missing history plans conservatively, as
+  for a first plan.
 - Without a plan, `/coach` creates one from a single screen; the browser validates the
   required fields on Create plan and no planning rule changed.
 

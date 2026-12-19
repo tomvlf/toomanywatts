@@ -163,17 +163,21 @@ export const ReplanFutureWeeks =
 				`No fresh measured weekly minutes for ${unmeasured.join(', ')}; the saved plan is kept rather than replanned from missing data.`
 			);
 
-		// Plans saved before replanning existed did not store the requested limit; their
-		// highest weekly target is the most the athlete has been asked for.
-		const legacyLimit = plan.weeklyMinutes === undefined;
+		// Plans saved before replanning existed stored a tier but no requested limit; their
+		// highest weekly target is the most the athlete has been asked for. Plans capped
+		// only by their days store neither and need no stand-in.
+		const legacyLimit = plan.weeklyMinutes === undefined && plan.volumeTier !== undefined;
+		const weeklyMinutes = legacyLimit
+			? Math.max(1, ...plan.weeks.map((week) => week.targetMinutes))
+			: plan.weeklyMinutes;
 		const input: GeneratePlanInput = {
 			id: plan.id,
 			goal: plan.goal,
 			startDate: plan.startDate,
 			availability: plan.availability,
-			weeklyMinutes:
-				plan.weeklyMinutes ?? Math.max(1, ...plan.weeks.map((week) => week.targetMinutes)),
-			volumeTier: plan.volumeTier,
+			...(weeklyMinutes !== undefined && { weeklyMinutes }),
+			...(plan.volumeTier !== undefined && { volumeTier: plan.volumeTier }),
+			...(plan.replaces !== undefined && { replaces: plan.replaces }),
 			periodization: plan.periodization,
 			evidence,
 			...(sportEvidence && { sportEvidence }),
