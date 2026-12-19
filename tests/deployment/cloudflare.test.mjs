@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import config from '../../cloudflare.config.ts';
 
 /** @param {string} file */
 const read = (file) => readFileSync(`build/${file}`, 'utf8');
@@ -36,4 +37,10 @@ test('Cloudflare gets security and immutable-cache headers without exposing ngin
 		/^\/_app\/immutable\/\*\n {2}Cache-Control: public, max-age=31536000, immutable$/m
 	);
 	assert.match(read('.assetsignore'), /^\.csp\.conf$/m);
+});
+
+test('Cloudflare deployment disables preview endpoints and clears old NEL policies', () => {
+	assert.equal(config.worker.workersDev, false);
+	assert.equal(config.worker.previewUrls, false);
+	assert.match(read('_headers'), /^ {2}NEL: \{"max_age":0\}$/m);
 });
