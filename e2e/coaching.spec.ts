@@ -224,6 +224,15 @@ test('reviews measured training load without confirming a missed session', async
 	const review = page.getByRole('region', { name: 'Review training load' });
 	await review.getByRole('button', { name: 'Review training load' }).click();
 	await expect(review.getByRole('status')).toContainText('Plan updated.');
+	// The guardrail run fills the road report: one sign per check, unknown never shown as clear.
+	await expect(page.getByRole('heading', { name: /^Road report: \d+ clear/ })).toBeVisible();
+	await expect(page.getByText('cannot be checked', { exact: true }).first()).toBeVisible();
+	// The season is drawn as a climb with today's week marked, and its table holds the same weeks.
+	await expect(
+		page.getByRole('img', { name: /^1 week, highest .* You are in week 1\.$/ })
+	).toBeVisible();
+	await page.getByText('Every week of the climb as a table').click();
+	await expect(page.locator('tr[aria-current="date"]')).toHaveCount(1);
 	// A calibrated easy library ride fits the same minutes, so the hard session is replaced.
 	await expect(page.getByRole('heading', { name: 'Ride · Planned easy session' })).toBeVisible();
 	await expect(page.getByText('Ride · hard session, planned')).toHaveCount(0);

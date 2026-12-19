@@ -249,8 +249,27 @@ No workout steps or foreign aggregates are stored in a plan.
   (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
   shown only; no planning or adaptation rule reads CTL, ATL or TSB.
 - Without a plan, `/coach` creates one in three steps (goal, days, volume); every step is
-  validated before the next and no planning rule changed. Missed sessions, the whole plan
-  with its audit, the ramp test and the AI advisor sit behind disclosures.
+  validated before the next and no planning rule changed.
+
+### Implemented queries: season climb and road report
+
+- `/coach` reads as a climb, in this order: the season profile with a kilometre stone,
+  today's session as a road sign, the road report, the check-in, this week, where you
+  stand, then the plan tools (missed sessions and replanning, whole plan and audit, ramp
+  test). The AI advisor is a link to Chat, not a panel on the coach page.
+- `application/queries/season-climb.ts` draws each week at its scheduled minutes and grades
+  it by its ramp against the last full-load week on the climb grade bands
+  (`--color-grade-1..6`), with the planner's 2.5% and 5% ramp ceilings as band edges.
+  Recovery, taper and lighter weeks are hatched descents and never the reference, so the
+  return after a recovery week is not drawn as a spike. A display read model only: no
+  planning rule reads it and it claims nothing about safe progression.
+- `application/queries/road-report.ts` lists the eight checks the adaptation evaluates on
+  every run (yesterday's load, 48-hour high-zone time, polarization, weekly load spike,
+  monotony and strain, soreness, Hooper score, session RPE) with their state from the
+  newest guardrail run: fired, unavailable, otherwise clear. Evidence refreshes and
+  replans save adaptation entries without running guardrails and are skipped. Before any
+  run nothing is claimed. Each state has its own sign shape and word, so unknown never
+  looks like clear.
 
 ### Implemented use case: GetCoachOverview
 
