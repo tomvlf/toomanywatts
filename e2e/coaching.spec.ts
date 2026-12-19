@@ -384,6 +384,10 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await seedRidingHistory(page);
 	await page.reload();
 
+	// Four Saturday rides in the last eight full weeks: the form starts with Saturday on.
+	await expect(page.getByLabel('Saturday', { exact: true })).toHaveValue('150');
+	await expect(page.getByLabel('Monday', { exact: true })).toHaveValue('');
+	await page.getByLabel('Saturday', { exact: true }).fill('');
 	await page.getByLabel('Goal name').fill('History fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');

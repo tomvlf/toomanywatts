@@ -100,6 +100,7 @@ import {
 	readActivityCalendar
 } from './contexts/analysis/application/queries/activity-calendar';
 import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-calendar';
+import { SuggestAvailability } from './contexts/coaching/application/queries/suggest-availability';
 import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
 import {
 	readActivityDetail,
@@ -864,6 +865,12 @@ async function compose() {
 		previewPlan: (input: GeneratePlanInput, history: readonly PlanningEvidence[]) =>
 			preview(withPlanningEvidence(input, history)),
 		readPlanningEvidence: () => planningHistory.get(),
+		/** Usual training days from the last eight full weeks, for a first plan's form. */
+		suggestAvailability: SuggestAvailability(
+			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+			container.clock,
+			localDay
+		),
 		/** Reopen a session the coach paired with an activity by day; the pair is never made again. */
 		unlinkSessionMatch: (planId: ID, plannedSessionId: ID) =>
 			coaching.serialize(() => unlinkMatch(planId, plannedSessionId)),
