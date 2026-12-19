@@ -260,6 +260,8 @@
 		Zones come from the thresholds in effect today, after Joe Friel’s seven-zone tables for heart
 		rate and pace and Andrew Coggan’s seven power levels. They describe your thresholds; they are
 		not a target and not medical advice. The colours match the zone bands of the workout profiles.
+		The tables were written for cycling and running; a sport without its own table shows no zones
+		rather than borrowing another sport’s.
 	</p>
 	<h2>Load</h2>
 	<p>

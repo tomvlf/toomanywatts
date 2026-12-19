@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { heartRateZones, paceZones, powerZones } from './zones';
+import { heartRateZones, paceZones, powerZones, zoneTables } from './zones';
 
 const bounds = (zones: ReturnType<typeof paceZones>) =>
 	zones?.map((zone) => [zone.id, zone.low, zone.high]);
@@ -33,7 +33,7 @@ describe('heart rate zones', () => {
 
 describe('pace zones', () => {
 	it('follow Friel’s run pace table from a 4:30 min/km threshold, slowest first', () => {
-		expect(bounds(paceZones(270))).toEqual([
+		expect(bounds(paceZones('run', 270))).toEqual([
 			['1', null, 348],
 			['2', 348, 308],
 			['3', 308, 286],
@@ -45,14 +45,14 @@ describe('pace zones', () => {
 	});
 
 	it('give no zones for a missing or impossible threshold pace', () => {
-		expect(paceZones(-1)).toBeNull();
-		expect(paceZones(Number.POSITIVE_INFINITY)).toBeNull();
+		expect(paceZones('run', -1)).toBeNull();
+		expect(paceZones('run', Number.POSITIVE_INFINITY)).toBeNull();
 	});
 });
 
 describe('power zones', () => {
 	it('follow Coggan’s levels from a 250 W FTP, in whole watts without gaps', () => {
-		expect(bounds(powerZones(250))).toEqual([
+		expect(bounds(powerZones('ride', 250))).toEqual([
 			['1', null, 137],
 			['2', 138, 189],
 			['3', 190, 227],
@@ -61,11 +61,27 @@ describe('power zones', () => {
 			['6', 303, 377],
 			['7', 378, null]
 		]);
-		expect(powerZones(250)?.[3].name).toBe('Lactate threshold');
+		expect(powerZones('ride', 250)?.[3].name).toBe('Lactate threshold');
 	});
 
 	it('give no zones for a missing or impossible FTP', () => {
-		expect(powerZones(0)).toBeNull();
-		expect(powerZones(Number.NaN)).toBeNull();
+		expect(powerZones('ride', 0)).toBeNull();
+		expect(powerZones('ride', Number.NaN)).toBeNull();
+	});
+});
+
+describe('zone tables', () => {
+	it('exist only for the sports they were written for', () => {
+		expect(zoneTables('ride')).toEqual({ heartRate: true, pace: false, power: true });
+		expect(zoneTables('run')).toEqual({ heartRate: true, pace: true, power: false });
+	});
+
+	it('give a sport registered later no zones instead of another sport’s table', () => {
+		expect(zoneTables('row')).toEqual({ heartRate: false, pace: false, power: false });
+		expect(heartRateZones('row', 170)).toBeNull();
+		expect(paceZones('row', 120)).toBeNull();
+		expect(powerZones('row', 250)).toBeNull();
+		// Built-in names on the object prototype are not tables.
+		expect(heartRateZones('constructor', 170)).toBeNull();
 	});
 });
