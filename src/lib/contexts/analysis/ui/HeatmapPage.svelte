@@ -14,7 +14,8 @@
 	 * The route heatmap page: every saved track of one sport, or of every sport, as thin
 	 * lines, stronger where more of them share a road. The line index is prepared in the background after imports
 	 * and saved rides, so this page normally only reads it; tiles draw in a worker. The
-	 * sport picker lives in the route; the page receives the selection as a prop.
+	 * sport picker lives in the route, below the map; the page receives the selection as a
+	 * prop. Rebuilding the index is under Settings, Recalculate.
 	 */
 	let { sport, tiles = null }: { sport: string; tiles?: TileLayerDto | null } = $props();
 
@@ -54,13 +55,6 @@
 		return null;
 	}
 
-	/** Drop the derived index and build it again; no confirmation needed for derived data. */
-	async function rebuild() {
-		if (status) return;
-		status = 'Rebuilding the heatmap...';
-		await load((app) => app.rebuildHeatmapLines(sport));
-	}
-
 	// A background refresh finished (an import or a new ride): show the new lines.
 	onMount(() =>
 		bus.on('HeatmapRefreshed', () => {
@@ -77,18 +71,12 @@
 </script>
 
 <h1>Heatmap</h1>
-<div class="training-fields">
-	<button type="button" onclick={rebuild} disabled={status !== ''}>Rebuild</button>
-</div>
 {#if status}<p role="status">{status}</p>{/if}
 {#if error}<p role="alert">{error}</p>{/if}
 {#if result}
 	{#if !result.bounds}
 		<p>No tracks yet.</p>
 	{:else}
-		<p>
-			{result.index.fixes.toLocaleString()} points{result.index.capped ? ' (capped)' : ''}
-		</p>
 		{#key shown}
 			<HeatmapMap {open} bounds={result.bounds} {tiles} label="Heatmap" />
 		{/key}

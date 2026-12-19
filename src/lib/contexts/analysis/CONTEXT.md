@@ -438,7 +438,7 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmapLines ShowHeatmapLines RebuildHeatmapLines RefreshHeatmaps RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
+  RateSessionEffort GetHeatmapLines ShowHeatmapLines RefreshHeatmaps RecordThresholdEntry RemoveThresholdEntry RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams

@@ -122,7 +122,6 @@ import { exportClimbsCsv } from './contexts/analysis/application/queries/export-
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
 	GetHeatmapLines,
-	RebuildHeatmapLines,
 	ShowHeatmapLines
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
 import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
@@ -592,10 +591,6 @@ async function compose() {
 		cache: terrain.heatmapLines,
 		build: buildHeatmapLines
 	});
-	const rebuildHeatmapLines = RebuildHeatmapLines({
-		cache: terrain.heatmapLines,
-		build: buildHeatmapLines
-	});
 	const refreshHeatmapCaches = RefreshHeatmaps({
 		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
@@ -931,7 +926,6 @@ async function compose() {
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmapLines,
-		rebuildHeatmapLines,
 		/** Draw heatmap tiles of one index in a worker; the index's buffers move there. */
 		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */

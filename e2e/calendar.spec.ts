@@ -127,23 +127,28 @@ async function seedWeek(page: Page) {
 	});
 }
 
-async function openSeeded(page: Page) {
+/** Open the calendar on the seeded plan; it opens on the month, `week` switches to Week. */
+async function openSeeded(page: Page, view: 'month' | 'week' = 'month') {
 	await page.addInitScript((now) => {
 		Date.now = () => now;
 	}, NOW);
 	await page.goto('/calendar');
-	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
 	// The database exists once the calendar has read it.
 	await expect(page.getByText(/No plan/)).toBeVisible();
 	await seedWeek(page);
 	await page.reload();
+	if (view === 'week') {
+		await page.getByRole('button', { name: 'Week', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+	}
 }
 
 test('the week view shows each day against the plan and the week column sums it', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await openSeeded(page);
+	await openSeeded(page, 'week');
 
 	await expect(page.getByText('14 Dec – 20 Dec 2026')).toBeVisible();
 	const legend = page.getByRole('list', { name: 'Session status' });
@@ -183,7 +188,7 @@ test('the week view shows each day against the plan and the week column sums it'
 
 test('a session the coach paired by day can be unlinked and reopens', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await openSeeded(page);
+	await openSeeded(page, 'week');
 	const monday = page.locator('.days > li').nth(0);
 	await expect(monday).toContainText('Done · Ride easy');
 	await monday.getByRole('button', { name: 'Unlink' }).click();
@@ -199,7 +204,7 @@ test('the month view is one grid of weeks and keeps the period when switching', 
 	page
 }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await openSeeded(page);
+	await openSeeded(page, 'week');
 	await page.getByRole('button', { name: 'Month', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute(
@@ -236,7 +241,10 @@ test('the month view is one grid of weeks and keeps the period when switching', 
 test('a phone month shows dots, and a day opens its week', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await openSeeded(page);
-	await page.getByRole('button', { name: 'Month', exact: true }).click();
+	// The calendar opens on the month; the switch reads Week, then Month.
+	const views = page.getByRole('group', { name: 'View' }).getByRole('button');
+	await expect(views).toHaveText(['Week', 'Month']);
+	await expect(views.nth(1)).toHaveAttribute('aria-pressed', 'true');
 	const grid = page.getByRole('table', { name: 'December 2026' });
 	await expect(grid.locator('td.today .dot')).toHaveCount(1);
 	await expect(grid.locator('td.today .dots')).toContainText('Planned Ride');
@@ -253,7 +261,7 @@ test('a phone month shows dots, and a day opens its week', async ({ page }) => {
 
 test('a phone lists only the days with something on them', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
-	await openSeeded(page);
+	await openSeeded(page, 'week');
 	await expect(page.getByText('Wed 16 Dec')).toBeVisible();
 	await expect(page.locator('.days > li').nth(6)).toBeVisible();
 	await expect(page.getByRole('complementary', { name: 'Week 51 totals' })).toBeVisible();

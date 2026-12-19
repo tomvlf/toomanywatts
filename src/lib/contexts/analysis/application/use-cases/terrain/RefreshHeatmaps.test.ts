@@ -7,7 +7,6 @@ import { memoryHeatmapLineRepository } from '../../../domain/ports';
 import { ALL_SPORTS, buildHeatmapLineIndex } from '../../../domain/terrain/heatmap-lines';
 import {
 	GetHeatmapLines,
-	RebuildHeatmapLines,
 	ShowHeatmapLines,
 	type HeatmapLinesCompute
 } from './GetHeatmapLines';
@@ -54,7 +53,6 @@ function setup(initial: TrackLines[]) {
 	return {
 		refresh: RefreshHeatmaps({ readTracks, cache, compute, clock }),
 		show: ShowHeatmapLines({ cache, build }),
-		rebuild: RebuildHeatmapLines({ cache, build }),
 		cache,
 		reads: () => reads,
 		builds: () => builds,
@@ -142,13 +140,5 @@ describe('ShowHeatmapLines', () => {
 			ok: true,
 			value: { cached: false, bounds: null, index: { fixes: 0 } }
 		});
-	});
-
-	it('rebuild drops the cache and builds again', async () => {
-		const s = setup([track('a', 20)]);
-		await s.refresh();
-		expect(await s.rebuild('ride')).toMatchObject({ ok: true, value: { cached: false } });
-		// The refresh built rides and all sports; the rebuild only the chosen one.
-		expect(s.builds()).toBe(3);
 	});
 });

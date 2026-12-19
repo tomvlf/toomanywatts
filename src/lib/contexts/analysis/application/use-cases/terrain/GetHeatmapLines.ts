@@ -107,18 +107,3 @@ export function ShowHeatmapLines(deps: {
 		return ok({ sport, index, bounds: lineIndexBounds(index), cached: true });
 	};
 }
-
-/**
- * Drop every cached line index and build this sport's again. Derived data, so no
- * confirmation is needed; other sports rebuild in the background refresh.
- */
-export function RebuildHeatmapLines(deps: {
-	cache: HeatmapLineRepository;
-	build: ReturnType<typeof GetHeatmapLines>;
-}) {
-	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
-		const cleared = await deps.cache.clear();
-		if (!cleared.ok) return cleared;
-		return deps.build(sport);
-	};
-}

@@ -28,7 +28,7 @@
 	/**
 	 * The plan's week or month: planned sessions with their status and workout, done activities
 	 * and a planned-against-done week column, from the same read model as Coach and Home.
-	 * The week view is the default; `?month=YYYY-MM` opens a month, `?week=YYYY-MM-DD` a week.
+	 * The month view is the default; `?month=YYYY-MM` opens a month, `?week=YYYY-MM-DD` a week.
 	 */
 	const pad = (n: number) => String(n).padStart(2, '0');
 	const thisMonth = () => {
@@ -41,7 +41,7 @@
 	const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth);
 	const validWeek =
 		/^\d{4}-\d{2}-\d{2}$/.test(askedWeek) && !Number.isNaN(Date.parse(`${askedWeek}T00:00:00Z`));
-	let view = $state<'week' | 'month'>(validMonth && !validWeek ? 'month' : 'week');
+	let view = $state<'week' | 'month'>(validWeek && !validMonth ? 'week' : 'month');
 	let month = $state(validMonth ? askedMonth : thisMonth());
 	let weekStart = $state(validWeek ? mondayOf(askedWeek) : thisWeek());
 	/** The shown period as one key, so a late read for another period is dropped. */
@@ -249,11 +249,11 @@
 </header>
 <div class="tools">
 	<div class="views" role="group" aria-label="View">
-		<button type="button" aria-pressed={view === 'month'} onclick={() => switchTo('month')}>
-			Month
-		</button>
 		<button type="button" aria-pressed={view === 'week'} onclick={() => switchTo('week')}>
 			Week
+		</button>
+		<button type="button" aria-pressed={view === 'month'} onclick={() => switchTo('month')}>
+			Month
 		</button>
 	</div>
 	<ul class="legend" aria-label="Session status">

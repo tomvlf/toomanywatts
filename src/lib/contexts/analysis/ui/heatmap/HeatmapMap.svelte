@@ -74,7 +74,8 @@
 		let lines: import('leaflet').GridLayer | undefined;
 		void (async () => {
 			const kit = await import('leaflet');
-			if (!container.isConnected) return;
+			// The map may unmount (a sport switch) before Leaflet loads; the binding is then null.
+			if (!container?.isConnected) return;
 			leaflet = kit;
 			const view = kit.map(container, {
 				attributionControl: false,
