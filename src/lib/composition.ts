@@ -85,6 +85,7 @@ import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/wo
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import {
 	readActivity,
+	readCombinedProgress,
 	readForm,
 	readProgress
 } from './contexts/analysis/application/queries/progress';
@@ -766,6 +767,8 @@ async function compose() {
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository),
+		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
+		combinedProgress: readCombinedProgress(bindings.recordingRepository),
 		/** Latest fitness, fatigue and form of one sport for the Coach and Home tiles. */
 		form: readForm(bindings.recordingRepository),
 		activity: readActivity(bindings.recordingRepository),

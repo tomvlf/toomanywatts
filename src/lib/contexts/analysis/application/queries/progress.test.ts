@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository } from '../../domain/memory';
-import { latestForm, readActivity, readForm, readProgress } from './progress';
+import { latestForm, readActivity, readCombinedProgress, readForm, readProgress } from './progress';
 it('separates sport history and load methods without assuming missing days are rest', async () => {
 	const repo = new MemoryRecordingRepository([
 		{ id: 'a', tss: 100, recordedAt: 0 },
@@ -74,4 +74,52 @@ it('takes the stats strip from the newest day across methods and skips empty ser
 		])
 	).toEqual({ sport: 'ride', method: 'powerTSS', day: '1970-01-02', ...point });
 	expect(latestForm('ride', [{ method: 'hrTSS', days: [] }])).toBeNull();
+});
+
+it('adds up every sport and load method per day for the combined chart', async () => {
+	const day = 86_400_000;
+	const repo = new MemoryRecordingRepository([
+		{ id: 'a', tss: 42, recordedAt: 0 },
+		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 },
+		{ id: 'c', sport: 'run', tss: 42, loadMethod: 'hrTSS', recordedAt: day },
+		{ id: 'd', sport: 'run', tss: 500, loadMethod: 'rTSS', recordedAt: day, simulated: true },
+		{ id: 'e', sport: 'run', tss: null, loadMethod: 'none', recordedAt: day },
+		{ id: 'f', sport: 'swim', tss: 500, loadMethod: 'hrTSS', recordedAt: day }
+	]);
+	const combined = await readCombinedProgress(repo)();
+	expect(combined).toEqual({
+		ok: true,
+		value: {
+			sports: ['ride', 'run'],
+			methods: ['hrTSS', 'powerTSS', 'rTSS'],
+			pmc: [
+				{
+					method: 'all sports',
+					days: [
+						{ day: 0, ctl: 2, atl: 12, tsb: -10 },
+						{ day: 1, ctl: 2 + 40 / 42, atl: 12 + 30 / 7, tsb: 2 + 40 / 42 - (12 + 30 / 7) }
+					]
+				}
+			]
+		}
+	});
+});
+
+it('makes a day with an unscored activity unknown in the combined chart and reports errors', async () => {
+	const repo = new MemoryRecordingRepository([
+		{ id: 'a', tss: 42, recordedAt: 0 },
+		{ id: 'b', sport: 'run', tss: null, loadMethod: 'rTSS', recordedAt: 0 }
+	]);
+	expect(await readCombinedProgress(repo)()).toMatchObject({
+		value: { pmc: [{ days: [{ ctl: null, atl: null, tsb: null }] }] }
+	});
+	expect(await readCombinedProgress(new MemoryRecordingRepository([]))()).toEqual({
+		ok: true,
+		value: { sports: [], methods: [], pmc: [] }
+	});
+	vi.spyOn(repo, 'list').mockRejectedValue(Error('closed'));
+	expect(await readCombinedProgress(repo)()).toMatchObject({
+		ok: false,
+		error: expect.stringContaining('closed')
+	});
 });
