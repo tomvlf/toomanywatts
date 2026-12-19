@@ -1,0 +1,130 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { Result } from '$lib/shared-kernel/types';
+	import type { SportId } from '$lib/shared-kernel/sports';
+	import type {
+		EstimatedHrInput,
+		EstimatedHrOutcome,
+		HrEstimate,
+		HrEstimates
+	} from '../application/dto';
+
+	let {
+		sport,
+		label,
+		estimate,
+		record,
+		saved
+	}: {
+		sport: SportId;
+		label: string;
+		/** Read the estimates; nothing is saved by reading. */
+		estimate: (sport: SportId) => Promise<Result<HrEstimates>>;
+		record: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
+		/** Reload the history after a save. */
+		saved: () => Promise<void>;
+	} = $props();
+
+	/** Null until the athlete asks; estimates are shown, never saved unasked. */
+	let estimates = $state.raw<HrEstimates | null>(null);
+	let reading = $state(false);
+	let busy = $state(false);
+	let errorMessage = $state('');
+	let successMessage = $state('');
+
+	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+	async function find() {
+		if (reading || busy) return;
+		errorMessage = successMessage = '';
+		reading = true;
+		const result = await estimate(sport);
+		reading = false;
+		if (result.ok) estimates = result.value;
+		else errorMessage = result.error;
+	}
+
+	async function keep(item: HrEstimate) {
+		if (busy) return;
+		busy = true;
+		errorMessage = successMessage = '';
+		const result = await record({ sport, effectiveFrom: item.effectiveFrom, hr: item.hr });
+		busy = false;
+		if (!result.ok) {
+			errorMessage = result.error;
+			return;
+		}
+		const date = isoDate(item.effectiveFrom);
+		successMessage = result.value.saved
+			? `Saved ${label} ${item.hr} bpm · ${date}`
+			: `Kept your ${date} value`;
+		estimates = null;
+		await saved();
+	}
+</script>
+
+<div class="estimates" role="group" aria-labelledby="hr-estimate-heading">
+	<h3 id="hr-estimate-heading">Estimate threshold heart rate</h3>
+	{#if estimates === null}
+		<button type="button" class="secondary" disabled={reading || busy} onclick={find}>
+			{reading ? 'Loading…' : 'Estimate'}
+		</button>
+	{:else}
+		{#if estimates.atFtp}
+			<h4>Heart rate at FTP</h4>
+			{#if estimates.atFtp.ok}
+				{@const item = estimates.atFtp.value}
+				<p>{item.hr} bpm · {item.ftp} W · {item.points} stretches · r² {item.r2}</p>
+				<button type="button" disabled={busy} onclick={() => keep(item)}>
+					Save {item.hr} bpm
+				</button>
+			{:else}
+				<p role="status">{estimates.atFtp.error}</p>
+			{/if}
+		{/if}
+
+		<h4>Best 20 minutes</h4>
+		{#if estimates.bestTwenty.ok}
+			{@const item = estimates.bestTwenty.value}
+			<p>{item.hr} bpm · 95% of {item.bestHr} bpm · {isoDate(item.effectiveFrom)}</p>
+			<button type="button" disabled={busy} onclick={() => keep(item)}>
+				Save {item.hr} bpm
+			</button>
+		{:else}
+			<p role="status">{estimates.bestTwenty.error}</p>
+		{/if}
+		<div class="row-actions">
+			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>
+				Discard
+			</button>
+		</div>
+	{/if}
+	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
+	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
+</div>
+
+<style>
+	h4 {
+		margin: 1.25rem 0 0.5rem;
+		font-size: 1rem;
+	}
+	button {
+		min-height: 48px;
+		padding: 0.65rem 1rem;
+	}
+	.secondary {
+		background: var(--color-surface);
+		color: var(--action);
+		border-color: var(--action);
+	}
+	.row-actions {
+		margin-top: 1rem;
+	}
+	.feedback {
+		font-weight: 600;
+	}
+	:focus-visible {
+		outline: 3px solid var(--action);
+		outline-offset: 3px;
+	}
+</style>

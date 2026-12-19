@@ -43,7 +43,12 @@ import {
 	type EstimatedPaceInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedPace';
 import {
+	RecordEstimatedHr,
+	type EstimatedHrInput
+} from './contexts/analysis/application/use-cases/thresholds/RecordEstimatedHr';
+import {
 	readBodyWeight,
+	readHrEstimates,
 	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
@@ -576,6 +581,7 @@ async function compose() {
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
 	const recordEstimatedPace = RecordEstimatedPace(thresholds, container.clock, bus);
+	const recordEstimatedHr = RecordEstimatedHr(thresholds, container.clock, bus);
 	const ftpEstimation = {
 		recordings: bindings.recordingRepository,
 		thresholds,
@@ -889,6 +895,10 @@ async function compose() {
 		readPaceEstimates: readPaceEstimates(bindings.recordingRepository, container.clock),
 		/** Save the pace estimate the athlete reviewed; a typed pace on that date is kept. */
 		recordEstimatedPace: (input: EstimatedPaceInput) => recordEstimatedPace(input),
+		/** Threshold heart rate at FTP or from the best 20 minutes; nothing saved. */
+		readHrEstimates: readHrEstimates(bindings.recordingRepository, thresholds, container.clock),
+		/** Save the heart rate estimate the athlete reviewed; a typed one on that date is kept. */
+		recordEstimatedHr: (input: EstimatedHrInput) => recordEstimatedHr(input),
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {

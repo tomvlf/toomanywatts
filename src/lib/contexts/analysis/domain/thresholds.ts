@@ -40,6 +40,11 @@ export type ThresholdEntry = Readonly<{
 	 * speed or a chosen 30-minute test); absent for typed values.
 	 */
 	paceOrigin?: 'estimate';
+	/**
+	 * Set when the athlete saved a threshold heart rate estimated from their activities
+	 * (heart rate at FTP or 95% of the best 20 minutes); absent for typed values.
+	 */
+	hrOrigin?: 'estimate';
 }>;
 
 /** The body weight in effect at one moment from the newest weighed entry of any sport; null if none. */

@@ -10,6 +10,7 @@ import type {
 } from '../model';
 import { adjustedSpeed, load } from './load';
 import { sampleSummary } from '../activity-summary';
+import { hrReadings, steadyHrPower } from '../hr-estimate';
 
 /**
  * Produce rolling intensity means for a duration in seconds. Both arrays share indices:
@@ -211,6 +212,20 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		performance.eddington = minutes.length
 			? minutes.sort((a, b) => b - a).filter((v, i) => v >= i + 1).length
 			: null;
+	}
+	// Heart rate for threshold HR estimates, from plausible readings only.
+	if (sport.outdoorSensors.includes('hr')) {
+		const hr = hrReadings(samples);
+		const hrCurve = [600, 1200, 1800, 3600].flatMap((seconds) => {
+			if (seconds > samples.length) return [];
+			const best = windows(samples, hr, seconds).reduce((a, b) => Math.max(a, b), -Infinity);
+			return best > 0 ? [{ seconds, value: Math.round(best * 10) / 10 }] : [];
+		});
+		if (hrCurve.length) performance.hrCurve = hrCurve;
+		if (sport.unit === 'watts') {
+			const hrPower = steadyHrPower(samples);
+			if (hrPower.length) performance.hrPower = hrPower;
+		}
 	}
 	performance.summary = sampleSummary(samples);
 	return ok(performance);

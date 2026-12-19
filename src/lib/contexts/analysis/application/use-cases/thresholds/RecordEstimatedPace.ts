@@ -63,8 +63,10 @@ export function RecordEstimatedPace(
 			ftp: existing?.ftp ?? null,
 			paceSeconds,
 			hr: existing?.hr ?? null,
+			...(existing?.weightKg != null && { weightKg: existing.weightKg }),
 			enteredAt: now,
 			...(existing?.ftpOrigin && { ftpOrigin: existing.ftpOrigin }),
+			...(existing?.hrOrigin && { hrOrigin: existing.hrOrigin }),
 			paceOrigin: 'estimate'
 		});
 		if (!saved.ok) return saved;

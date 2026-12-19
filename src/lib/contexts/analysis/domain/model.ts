@@ -26,10 +26,16 @@ export type PerformanceInput = {
 };
 /** Best mean output for a duration, expressed as watts or seconds/km for display. */
 export type Effort = { seconds: number; value: number };
+/** One steady stretch: its mean power and the mean heart rate after the lag. */
+export type HrPowerPoint = { watts: number; hr: number };
 /** Optional fields let consumers distinguish an unsupported metric from an inconclusive one. */
 export type Performance = {
 	powerCurve?: Effort[];
 	paceCurve?: Effort[];
+	/** Best mean heart rate in bpm for 10, 20, 30 and 60 minutes, plausible readings only. */
+	hrCurve?: Effort[];
+	/** Steady 5-minute stretches with power and heart rate, for estimating heart rate at FTP. */
+	hrPower?: HrPowerPoint[];
 	bestEfforts?: Effort[];
 	distanceEfforts?: { metres: number; seconds: number }[];
 	decoupling?: number | null;

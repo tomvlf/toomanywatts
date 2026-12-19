@@ -10,8 +10,9 @@ export const ANALYSIS_VERSION = 1;
 /**
  * Version of the stored performance analysis alone, at least ANALYSIS_VERSION. Raising it
  * reruns every recording but leaves terrain alone. 2: stored measured summary.
+ * 3: stored heart rate curve and steady power/heart rate stretches.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 2);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 3);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;

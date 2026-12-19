@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
-import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import {
+	getSport,
+	sportId,
+	SPORTS,
+	type SportId,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import {
 	estimateCriticalSpeed,
@@ -9,6 +15,12 @@ import {
 	type PaceEstimate,
 	type RunPaceCurve
 } from '../../domain/pace-estimate';
+import {
+	estimateFromBestHr,
+	estimateHrAtFtp,
+	type HrEstimate,
+	type HrHistory
+} from '../../domain/hr-estimate';
 import {
 	bodyWeightAt,
 	resolveThresholds,
@@ -90,6 +102,64 @@ export const readPaceEstimates =
 					return estimate.ok ? [estimate.value] : [];
 				});
 			return ok({ criticalSpeed: estimateCriticalSpeed(runs, now), tests });
+		} catch (error) {
+			return err(`Cannot read your activities: ${String(error)}`);
+		}
+	};
+
+/** What Athlete can offer for one heart rate sport: each estimate, or why there is none. */
+export type HrEstimates = Readonly<{
+	/** Heart rate at the FTP in effect; null for sports without power. */
+	atFtp: Result<HrEstimate> | null;
+	bestTwenty: Result<HrEstimate>;
+}>;
+
+/**
+ * Threshold heart rate estimates from the heart rate the background analysis stored.
+ * Reads recording summaries and the FTP in effect now, never samples; simulations and
+ * undated recordings never count. Nothing is saved here; the athlete reviews first.
+ */
+export const readHrEstimates =
+	(
+		recordings: RecordingRepository,
+		thresholds: ThresholdHistoryRepository,
+		clock: ClockPort,
+		registry: SportRegistry = SPORTS
+	) =>
+	async (sport: SportId): Promise<Result<HrEstimates>> => {
+		const descriptor = getSport(sportId(sport), registry);
+		if (!descriptor.ok) return descriptor;
+		if (!descriptor.value.outdoorSensors.includes('hr'))
+			return err(`${descriptor.value.label} does not use heart rate.`);
+		const key = descriptor.value.id;
+		const now = clock.now();
+		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
+		try {
+			const [rows, entries] = await Promise.all([recordings.list(), thresholds.list()]);
+			const items: HrHistory[] = rows.flatMap((row) =>
+				!row.simulated &&
+				sportId(row.sport ?? 'ride') === key &&
+				typeof row.recordedAt === 'number' &&
+				(row.performance?.hrCurve?.length || row.performance?.hrPower?.length)
+					? [
+							{
+								recordingId: row.id,
+								at: row.recordedAt,
+								hrCurve: row.performance.hrCurve,
+								hrPower: row.performance.hrPower
+							}
+						]
+					: []
+			);
+			let atFtp: Result<HrEstimate> | null = null;
+			if (descriptor.value.unit === 'watts') {
+				const ftp = resolveThresholds(entries, key, now).thresholds.ftp;
+				atFtp =
+					ftp === undefined
+						? err('Heart rate at FTP needs an FTP.')
+						: estimateHrAtFtp(items, ftp, now);
+			}
+			return ok({ atFtp, bestTwenty: estimateFromBestHr(items, now) });
 		} catch (error) {
 			return err(`Cannot read your activities: ${String(error)}`);
 		}

@@ -145,7 +145,7 @@ export function calculationNotes(
 				? entry?.ftpOrigin === 'estimate'
 				: field === 'paceSeconds'
 					? entry?.paceOrigin === 'estimate'
-					: false;
+					: entry?.hrOrigin === 'estimate';
 		return { value, effectiveFrom: entry?.effectiveFrom ?? null, estimated };
 	};
 	return {

@@ -6,6 +6,7 @@ import { memoryReader } from '$lib/shared-kernel/types';
 import type { Recording } from '../../domain/model';
 import {
 	readBodyWeight,
+	readHrEstimates,
 	readPaceEstimates,
 	readThresholdHistory,
 	readThresholdsInEffect
@@ -114,4 +115,50 @@ it('reads the latest body weight in effect across sports, or null', async () => 
 	expect(await readBodyWeight(weights)(day('2026-06-01'))).toEqual({ ok: true, value: 72 });
 	expect(await readBodyWeight(weights)(day('2026-12-01'))).toEqual({ ok: true, value: 70 });
 	expect(await readBodyWeight(weights)(day('2025-12-01'))).toEqual({ ok: true, value: null });
+});
+
+it('estimates threshold heart rate at FTP for rides and from the best 20 minutes for every HR sport', async () => {
+	const now = day('2026-12-19');
+	const ride = (id: string, date: string, watts: number[], best: number): Recording => ({
+		id,
+		sport: 'ride',
+		recordedAt: day(date),
+		performance: {
+			tss: null,
+			loadMethod: 'none',
+			hrCurve: [{ seconds: 1200, value: best }],
+			hrPower: watts.map((w) => ({ watts: w, hr: 60 + 0.4 * w }))
+		}
+	});
+	const recordings = memoryReader<Recording>([
+		ride('a', '2026-12-01', [150, 180, 210, 240], 170),
+		ride('b', '2026-12-10', [160, 190, 220, 250], 176),
+		{ ...ride('sim', '2026-12-11', [300, 300, 300, 300], 200), simulated: true },
+		{
+			id: 'run',
+			sport: 'run',
+			recordedAt: day('2026-12-12'),
+			performance: { tss: null, loadMethod: 'none', hrCurve: [{ seconds: 1200, value: 180 }] }
+		}
+	]);
+	const history = new MemoryThresholdHistoryRepository([entry('ride', '2026-10-01', 280, null)]);
+	const rides = await readHrEstimates(recordings, history, fixedClock(now))('ride');
+	expect(rides).toMatchObject({
+		ok: true,
+		value: {
+			atFtp: { ok: true, value: { hr: 172, ftp: 280, recordingIds: ['a', 'b'] } },
+			bestTwenty: { ok: true, value: { hr: 167, recordingIds: ['b'] } }
+		}
+	});
+	const runs = await readHrEstimates(recordings, history, fixedClock(now))('run');
+	expect(runs).toMatchObject({
+		ok: true,
+		value: { atFtp: null, bestTwenty: { ok: true, value: { hr: 171 } } }
+	});
+	const noFtp = await readHrEstimates(
+		recordings,
+		new MemoryThresholdHistoryRepository(),
+		fixedClock(now)
+	)('ride');
+	expect(noFtp).toMatchObject({ ok: true, value: { atFtp: { ok: false } } });
 });

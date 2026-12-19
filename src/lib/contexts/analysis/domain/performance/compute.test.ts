@@ -163,3 +163,25 @@ it('stores the same 20-minute best that an import computes with the shared helpe
 		)
 	).toBe(stored);
 });
+
+it('stores the best heart rate and steady power/heart rate stretches for threshold HR estimates', () => {
+	const ride = {
+		sport: 'ride',
+		thresholds: {},
+		samples: samples.slice(0, 1200).map((s) => ({ ...s, power: 200, hr: 150 }))
+	};
+	const result = computePerformance(ride);
+	if (!result.ok) throw Error(result.error);
+	expect(result.value.hrCurve).toEqual([
+		{ seconds: 600, value: 150 },
+		{ seconds: 1200, value: 150 }
+	]);
+	expect(result.value.hrPower).toHaveLength(4);
+	// Runs keep the heart rate curve but have no power to pair it with.
+	const runResult = computePerformance(run);
+	expect(runResult.ok && runResult.value.hrCurve?.length).toBe(4);
+	expect(runResult).not.toHaveProperty('value.hrPower');
+	// Implausible readings never make a curve.
+	const broken = computePerformance({ ...ride, samples: ride.samples.map((s) => ({ ...s, hr: 250 })) });
+	expect(broken).not.toHaveProperty('value.hrCurve');
+});
