@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository } from '../../domain/memory';
-import { latestForm, readActivity, readCombinedProgress, readForm, readProgress } from './progress';
+import {
+	latestForm,
+	readActivity,
+	readCombinedForm,
+	readCombinedProgress,
+	readForm,
+	readProgress
+} from './progress';
 it('separates sport history and load methods without assuming missing days are rest', async () => {
 	const repo = new MemoryRecordingRepository([
 		{ id: 'a', tss: 100, recordedAt: 0 },
@@ -122,4 +129,28 @@ it('makes a day with an unscored activity unknown in the combined chart and repo
 		ok: false,
 		error: expect.stringContaining('closed')
 	});
+});
+
+it('reads the newest all-sports form with what it added up, or null without scored load', async () => {
+	const repo = new MemoryRecordingRepository([
+		{ id: 'a', tss: 42, recordedAt: 0 },
+		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 }
+	]);
+	expect(await readCombinedForm(repo)()).toEqual({
+		ok: true,
+		value: {
+			day: '1970-01-01',
+			ctl: 2,
+			atl: 12,
+			tsb: -10,
+			sports: ['ride', 'run'],
+			methods: ['powerTSS', 'rTSS']
+		}
+	});
+	expect(await readCombinedForm(new MemoryRecordingRepository([]))()).toEqual({
+		ok: true,
+		value: null
+	});
+	vi.spyOn(repo, 'list').mockRejectedValue(Error('closed'));
+	expect((await readCombinedForm(repo)()).ok).toBe(false);
 });

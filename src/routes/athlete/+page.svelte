@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { application, selectedSport } from '$lib/composition';
 	import PerformanceChart from '$lib/contexts/app-shell/ui/PerformanceChart.svelte';
@@ -42,6 +43,11 @@
 	 * fatigue from a ride carries into the next run. Thresholds and zones stay per sport.
 	 */
 	let scope = $state<'sport' | 'all'>('sport');
+	// Coach links here with `?load=all`: it shows the all-sports numbers. Read after load,
+	// because the prerendered page has no query string.
+	onMount(() => {
+		if (new URLSearchParams(location.search).get('load') === 'all') scope = 'all';
+	});
 	const label = (id: SportId) => {
 		const found = getSport(id);
 		return found.ok ? found.value.label : id;

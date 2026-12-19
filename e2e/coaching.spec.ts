@@ -170,7 +170,9 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 	});
 
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 
 	await seedPlans(page);
 	await page.reload();
@@ -211,7 +213,9 @@ test('reviews measured training load without confirming a missed session', async
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedPlans(page, true);
 	await page.reload();
 	await showPlan(page);
@@ -242,7 +246,9 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.clock.setFixedTime(new Date('2026-12-12T07:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
 	await showPlan(page);
@@ -385,7 +391,9 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedRidingHistory(page);
 	await page.reload();
 
@@ -436,7 +444,9 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 
 	await page.getByLabel('Goal name').fill('Priority fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
@@ -479,7 +489,9 @@ test('previews bounded ramp steps without requiring a plan or saving settings', 
 	page
 }) => {
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await expand(page, 'Ramp test');
 	await page.getByText('Preview a cycling ramp test', { exact: true }).click();
 	await page.getByLabel('Known FTP (W)').fill('250');
@@ -573,7 +585,9 @@ test('records the recommended session and shows completion with its review after
 	page
 }) => {
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedPlans(page);
 	await page.reload();
 
@@ -611,7 +625,9 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
 	await showPlan(page);
@@ -688,7 +704,9 @@ test("today's card prescribes a calibrated library workout and opens it", async 
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedPlans(page, false, false, 'library:z2_steady_68pct_45min');
 	await page.reload();
 
@@ -734,7 +752,9 @@ test('a saved session recalculates the weeks after today from measured training'
 }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedRidingHistory(page);
 	await page.reload();
 
@@ -796,7 +816,9 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const request = indexedDB.open('tmw');
@@ -906,7 +928,9 @@ async function seedRuns(page: Page, runs: readonly (readonly [string, number, nu
 test('a recorded planned run is reviewed and recalculates the running plan', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
 	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'Create your plan in three steps' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
 	await seedRuns(
 		page,
 		[
@@ -961,4 +985,53 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await expect(page.getByText('Run · easy session, completed')).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'Plan recalculated on' })).toBeVisible();
 	await expect(page.getByText(/Ride · /)).toHaveCount(0);
+});
+
+test('Coach shows fatigue from every sport and links to the all-sports view on Athlete', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(
+		page.getByRole('heading', { name: 'Create your plan in three steps' })
+	).toBeVisible();
+	await seedPlans(page);
+	// Rides on 8 and 10 December, then a run on the 11th: the run day follows the ride day.
+	await seedExtraRides(page);
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		tx.objectStore('analysis.recordings').put({
+			id: 'run-11',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: Date.UTC(2026, 11, 11, 7),
+			durationMinutes: 45,
+			tss: 50
+		});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const summary = page.getByRole('region', { name: 'Where you stand' });
+	await expect(summary).toContainText('Estimated from Ride and Run load (powerTSS and rTSS) up to');
+	// 100 on the 10th and 50 on the 11th: fatigue 100/7 + (50 - 100/7)/7, so the ride counts.
+	const tiles = summary.getByRole('definition');
+	await expect(tiles.nth(1)).toHaveText('19');
+	await expect(summary).toContainText(/Your form is building fitness \(TSB -16\)/);
+	await summary.getByRole('link', { name: 'See how they changed on Athlete' }).click();
+	await expect(page).toHaveURL(/\/athlete\?load=all$/);
+	await expect(page.getByRole('radio', { name: 'All sports' })).toBeChecked();
+	await expect(
+		page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true })
+	).toContainText('Estimated from Ride and Run load (powerTSS and rTSS) up to');
 });

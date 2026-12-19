@@ -221,7 +221,9 @@ No workout steps or foreign aggregates are stored in a plan.
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).
 - `coach-summary.ts` holds the coach page's one-sentence status, the TSB band words (above
   +5 fresh, -10 to +5 neutral, -30 to -10 building fitness, below heavy fatigue: estimates,
-  not readiness) and the goal countdown.
+  not readiness) and the goal countdown. The page feeds it Analysis's all-sports form
+  (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
+  shown only; no planning or adaptation rule reads CTL, ATL or TSB.
 - Without a plan, `/coach` creates one in three steps (goal, days, volume); every step is
   validated before the next and no planning rule changed. Missed sessions, the whole plan
   with its audit, the ramp test and the AI advisor sit behind disclosures.

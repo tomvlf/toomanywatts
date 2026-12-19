@@ -17,9 +17,10 @@ speed intensity with Minetti running cost relative to level (grade -45% to +45%)
 uses squared HR relative to explicitly supplied threshold HR. Require 80% usable windows
 or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
 PMC is per sport and method, starting a new 42/7-day estimate after unknown days. An
-all-sports PMC (readCombinedProgress, Athlete only) adds every load-scoring sport and method
-per day under the same rules and names the sports and methods it added; it is a rougher
-estimate, and Coach and Home keep the per-sport series.
+all-sports PMC (readCombinedProgress) adds every load-scoring sport and method per day under
+the same rules and names the sports and methods it added; it is a rougher estimate. Athlete
+offers it beside the per-sport series; the Coach summary reads its newest point
+(readCombinedForm), because fatigue carries across sports. Home keeps the per-sport series.
 
 - Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
   smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
