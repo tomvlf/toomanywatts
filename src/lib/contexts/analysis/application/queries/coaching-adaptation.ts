@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
+	MorningReadingRepository,
 	RecordingCoverageRepository,
 	RecordingRepository,
 	WellnessRepository
 } from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';
+import { localDay } from './activity-calendar';
+
+/** Local days of morning readings sent with the evidence: the HRV baseline. */
+export const MORNING_EVIDENCE_DAYS = 60;
 
 /** Recording coverage follows the athlete's declaration; wellness is entered only here. */
 export type ReadCoachingAdaptationEvidence = (
@@ -20,6 +25,8 @@ export type ReadCoachingAdaptationEvidence = (
 export type AthleteInputSources = Readonly<{
 	wellness: WellnessRepository;
 	coverage: RecordingCoverageRepository;
+	/** Overnight HRV and resting HR; absent in older wiring. */
+	morning?: MorningReadingRepository;
 }>;
 
 /**
@@ -77,17 +84,33 @@ export const readCoachingAdaptationEvidence =
 					stress,
 					soreness
 				}));
+			const morningDay = localDay(through);
+			const morning = inputs.morning
+				? await morningEvidence(inputs.morning, morningDay)
+				: undefined;
 			return ok({
 				recordings,
 				wellness,
 				recordingsComplete: since !== null && since <= from,
 				recordingsCompleteFrom: since,
-				wellnessComplete: true
+				wellnessComplete: true,
+				...(morning && { morning, morningDay })
 			});
 		} catch (error) {
 			return err(`Cannot read adaptation evidence from Analysis: ${describeError(error)}`);
 		}
 	};
+
+/** The readings of the 60 local days ending at `day`, oldest first. */
+async function morningEvidence(repository: MorningReadingRepository, day: string) {
+	const start = new Date(`${day}T00:00:00Z`);
+	start.setUTCDate(start.getUTCDate() - (MORNING_EVIDENCE_DAYS - 1));
+	const first = start.toISOString().slice(0, 10);
+	return (await repository.list())
+		.filter((reading) => reading.id >= first && reading.id <= day)
+		.sort((a, b) => a.id.localeCompare(b.id))
+		.map(({ id, hrv, restingHr }) => ({ day: id, hrv, restingHr }));
+}
 
 /** Allow sparse legacy rows but block invalid magnitudes before they affect a plan decision. */
 function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['list']>>[number]) {

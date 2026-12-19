@@ -11,6 +11,7 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp } from './dates';
+import { hrvBaseline } from './hrv-baseline';
 import { durationDeviation } from './session-duration';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
@@ -132,6 +133,8 @@ function validate(input: AdaptivePlanInput): string | null {
 		)
 			return 'Adaptation wellness evidence contains invalid or future measurements.';
 	}
+	const invalidMorning = validateMorning(input);
+	if (invalidMorning) return invalidMorning;
 	if (new Set(input.confirmedMissedSessionIds).size !== input.confirmedMissedSessionIds.length)
 		return 'Confirmed missed session IDs must be unique.';
 	const inferred = input.inferredMissedSessionIds ?? [];
@@ -195,6 +198,40 @@ function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): P
 		...(week.sportLoads && { sportLoads }),
 		scheduledTss: sportLoads.length === 1 ? sportLoads[0].scheduledTss : null
 	};
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Morning readings must be real days up to the evidence's own day, with plausible values. */
+function validateMorning(input: AdaptivePlanInput): string | null {
+	const { morning, morningDay } = input.evidence;
+	if (morning === undefined && morningDay === undefined) return null;
+	const today = new Date(input.at).toISOString().slice(0, 10);
+	if (
+		typeof morningDay !== 'string' ||
+		!DAY_PATTERN.test(morningDay) ||
+		dateTimestamp(morningDay) === null ||
+		morningDay < addDays(today, -1) ||
+		morningDay > addDays(today, 1)
+	)
+		return 'Morning evidence needs the local day it ends on, within a day of today.';
+	const days = new Set<string>();
+	for (const item of morning ?? []) {
+		if (
+			!item ||
+			typeof item.day !== 'string' ||
+			!DAY_PATTERN.test(item.day) ||
+			dateTimestamp(item.day) === null ||
+			item.day > morningDay ||
+			days.has(item.day) ||
+			(item.hrv !== null && !(Number.isFinite(item.hrv) && item.hrv > 0 && item.hrv <= 300)) ||
+			(item.restingHr !== null &&
+				!(Number.isFinite(item.restingHr) && item.restingHr >= 20 && item.restingHr <= 150))
+		)
+			return 'Morning evidence contains an invalid, repeated or future reading.';
+		days.add(item.day);
+	}
+	return null;
 }
 
 /**
@@ -778,6 +815,20 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			1,
 			'guardrail-hooper-load',
 			'The measured sleep, fatigue, stress and soreness score totals at least 18; avoid hard work today.'
+		);
+	}
+
+	// HRV-guided training: the 7-day ln rMSSD mean against the athlete's own 60 days.
+	// Resting heart rate travels with the readings but no rule acts on it.
+	const hrv = hrvBaseline(evidence.morning ?? [], evidence.morningDay ?? today);
+	if (hrv.status === 'unavailable') {
+		unavailable('guardrail-hrv-unavailable', hrv.reason);
+	} else if (hrv.status === 'low') {
+		reduceSessions(
+			flatSessions().filter((session) => session.date === today),
+			1,
+			'guardrail-hrv-below-baseline',
+			`The 7-day mean ln rMSSD (${hrv.recent.toFixed(2)}) is more than half a standard deviation below the ${hrv.readings}-reading 60-day mean (${hrv.mean.toFixed(2)} ± ${hrv.sd.toFixed(2)}); replace hard work today with an existing easy session.`
 		);
 	}
 

@@ -250,6 +250,19 @@ export type AdaptationEvidence = Readonly<{
 	 */
 	recordingsCompleteFrom?: number | null;
 	wellnessComplete: boolean;
+	/** Morning readings by local day for the 60 days ending at `morningDay`. */
+	morning?: readonly MorningHrv[];
+	/** The local day of the window's end, which the morning readings are counted to. */
+	morningDay?: string;
+}>;
+
+/** One morning's overnight values from a device; null when not measured. */
+export type MorningHrv = Readonly<{
+	/** Local day, YYYY-MM-DD. */
+	day: string;
+	/** rMSSD in ms. */
+	hrv: number | null;
+	restingHr: number | null;
 }>;
 
 type AuditEntryBase = Readonly<{

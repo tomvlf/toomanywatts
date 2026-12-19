@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import {
+	MemoryMorningReadingRepository,
 	MemoryRecordingCoverageRepository,
 	MemoryRecordingRepository,
 	MemoryWellnessRepository
@@ -138,4 +139,40 @@ it('reports declared coverage and every wellness check-in inside the window', as
 	);
 	vi.spyOn(coverage, 'get').mockResolvedValue(err('Reading recording coverage failed.'));
 	expect(await query(start, end)).toEqual(err('Reading recording coverage failed.'));
+});
+
+it('sends the morning readings of the 60 local days ending at the window end', async () => {
+	const reading = (id: string, hrv: number | null) => ({
+		id,
+		source: 'intervals.icu' as const,
+		at: start,
+		restingHr: 48,
+		hrv,
+		sleepSeconds: 25_000,
+		sleepScore: 80
+	});
+	// Local noon keeps the day the same in every time zone.
+	const through = new Date(2026, 2, 1, 12).getTime();
+	const morning = new MemoryMorningReadingRepository([
+		reading('2026-03-02', 70),
+		reading('2026-03-01', 60),
+		reading('2026-01-01', 50),
+		reading('2026-01-02', null),
+		reading('2025-12-31', 40)
+	]);
+	const query = readCoachingAdaptationEvidence(new MemoryRecordingRepository(), {
+		wellness: new MemoryWellnessRepository(),
+		coverage: new MemoryRecordingCoverageRepository(),
+		morning
+	});
+	expect(await query(through - 86_400_000, through)).toMatchObject(
+		ok({
+			morningDay: '2026-03-01',
+			morning: [
+				{ day: '2026-01-01', hrv: 50, restingHr: 48 },
+				{ day: '2026-01-02', hrv: null, restingHr: 48 },
+				{ day: '2026-03-01', hrv: 60, restingHr: 48 }
+			]
+		})
+	);
 });

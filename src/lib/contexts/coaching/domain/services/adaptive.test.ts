@@ -211,6 +211,69 @@ describe('adaptive reconciliation and guardrails', () => {
 		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-soreness');
 	});
 
+	it("replaces today's hard work when HRV is below the athlete's own baseline", () => {
+		const plan = seedPlan();
+		// 53 normal mornings, then a week clearly lower.
+		const morning = Array.from({ length: 60 }, (_, index) => {
+			const day = new Date(Date.parse('2026-01-08T00:00:00Z') - (59 - index) * 86_400_000)
+				.toISOString()
+				.slice(0, 10);
+			return { day, hrv: index >= 53 ? 40 : 60 + (index % 5), restingHr: 50 };
+		});
+		const evidence: AdaptationEvidence = { ...noEvidence, morning, morningDay: '2026-01-08' };
+		const result = adaptPlan({ plan, at, confirmedMissedSessionIds: [], evidence, workouts });
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const today = result.value.plan.weeks
+			.flatMap((week) => week.sessions)
+			.find((session) => session.date === '2026-01-08');
+		expect(today).toMatchObject({ status: 'planned', intensity: 'easy' });
+		expect(result.value.appliedRules.map((item) => item.id)).toContain(
+			'guardrail-hrv-below-baseline'
+		);
+		expect(result.value.unavailableRules.map((item) => item.id)).not.toContain(
+			'guardrail-hrv-unavailable'
+		);
+	});
+
+	it('reports HRV unavailable without morning readings and rejects invalid ones', () => {
+		const plan = seedPlan();
+		const none = adaptPlan({
+			plan,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: noEvidence,
+			workouts
+		});
+		expect(none.ok && none.value.unavailableRules.map((item) => item.id)).toContain(
+			'guardrail-hrv-unavailable'
+		);
+		const bad = (morning: AdaptationEvidence['morning'], morningDay = '2026-01-08') =>
+			adaptPlan({
+				plan,
+				at,
+				confirmedMissedSessionIds: [],
+				evidence: { ...noEvidence, morning, morningDay },
+				workouts
+			});
+		expect(bad([], '2026-02-01')).toEqual({
+			ok: false,
+			error: 'Morning evidence needs the local day it ends on, within a day of today.'
+		});
+		expect(bad([{ day: '2026-01-09', hrv: 50, restingHr: 50 }])).toEqual({
+			ok: false,
+			error: 'Morning evidence contains an invalid, repeated or future reading.'
+		});
+		expect(bad([{ day: '2026-01-07', hrv: -1, restingHr: null }]).ok).toBe(false);
+		expect(bad([{ day: '2026-01-07', hrv: null, restingHr: 300 }]).ok).toBe(false);
+		expect(
+			bad([
+				{ day: '2026-01-07', hrv: 50, restingHr: null },
+				{ day: '2026-01-07', hrv: 51, restingHr: null }
+			]).ok
+		).toBe(false);
+	});
+
 	it.each([
 		[1500, 0, 'ride', false, true],
 		[1499, 0, 'ride', false, false],
