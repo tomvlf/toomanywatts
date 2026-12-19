@@ -561,6 +561,14 @@ test('Athlete estimates threshold heart rate from rides and saves it only when c
 	});
 	await page.reload();
 	const history = section.getByRole('table', { name: 'Ride thresholds, newest first' });
+	// The strip offers heart rate at FTP first; Use only fills the form.
+	const summary = page.getByRole('region', { name: 'Ride thresholds today' });
+	await expect(summary.getByText('Heart rate estimate')).toBeVisible();
+	await summary.getByRole('button', { name: 'Use 172 bpm' }).click();
+	await expect(section.getByLabel('Threshold heart rate (bpm)')).toHaveValue('172');
+	await expect(section.getByLabel('Threshold heart rate (bpm)')).toBeFocused();
+	await expect(history.getByRole('row', { name: /2026-12-01/ })).toHaveCount(0);
+	await page.reload();
 	await section.getByText(/^History/).click();
 
 	const tool = section.getByRole('group', { name: 'Estimate threshold heart rate' });
@@ -637,7 +645,9 @@ test('Athlete estimates run threshold heart rate at threshold pace', async ({ pa
 	const tool = section.getByRole('group', { name: 'Estimate threshold heart rate' });
 	await tool.getByRole('button', { name: 'Estimate', exact: true }).click();
 	await expect(tool.getByText(/160 bpm · 4:10 min\/km · 8 stretches/)).toBeVisible();
-	await expect(tool.getByText('No 20 continuous minutes of heart rate in the last 90 days.')).toBeVisible();
+	await expect(
+		tool.getByText('No 20 continuous minutes of heart rate in the last 90 days.')
+	).toBeVisible();
 
 	await tool.getByRole('button', { name: 'Save 160 bpm' }).click();
 	await expect(tool.getByRole('status').last()).toContainText('Saved Run 160 bpm · 2026-12-01');

@@ -184,18 +184,22 @@
 	 * an entry already on that date, so saving does not silently drop it. Called from the
 	 * summary's "use" button on Athlete; it unfolds the form section and focuses the value.
 	 */
-	export function fill(suggestion: ThresholdSuggestion) {
+	export function fill(suggestion: ThresholdSuggestion, field: 'primary' | 'hr' = 'primary') {
 		errorMessage = successMessage = '';
 		from = isoDate(suggestion.effectiveFrom);
-		primary = pace ? formatPace(suggestion.value).replace(' min/km', '') : String(suggestion.value);
 		const sameDay = entries?.find((entry) => entry.effectiveFrom === suggestion.effectiveFrom);
-		hr = sameDay?.hr != null ? String(sameDay.hr) : '';
+		const kept = sameDay?.[pace ? 'paceSeconds' : 'ftp'];
+		const shown = (value: number) =>
+			pace ? formatPace(value).replace(' min/km', '') : String(value);
+		// The other values of that day's entry stay, so saving changes only the suggested one.
+		primary = field === 'primary' ? shown(suggestion.value) : kept != null ? shown(kept) : '';
+		hr = field === 'hr' ? String(suggestion.value) : sameDay?.hr != null ? String(sameDay.hr) : '';
 		weight = sameDay?.weightKg != null ? String(sameDay.weightKg) : '';
 		editing = true;
 		// A field in a closed section cannot take focus: let the section open first.
 		void tick().then(() => {
 			form?.scrollIntoView({ block: 'start', behavior: 'auto' });
-			form?.querySelector<HTMLInputElement>('input[name="primary"]')?.focus();
+			form?.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
 		});
 	}
 
@@ -402,7 +406,7 @@
 				{#if usesHr}
 					<label>
 						Threshold heart rate (bpm)
-						<input bind:value={hr} inputmode="numeric" placeholder="bpm" />
+						<input name="hr" bind:value={hr} inputmode="numeric" placeholder="bpm" />
 					</label>
 				{/if}
 				<label>

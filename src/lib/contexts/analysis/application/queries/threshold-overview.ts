@@ -24,6 +24,7 @@ import {
 	type ThresholdEntryInput
 } from '../use-cases/thresholds/RecordThresholdEntry';
 import { zonesFor, type SportZones } from './zones';
+import { hrEstimatesFrom } from './thresholds';
 
 const dayMs = 86_400_000;
 /** The same plausible range a typed FTP must meet. */
@@ -43,6 +44,11 @@ export type ThresholdOverview = Readonly<{
 	primary: ThresholdFact | null;
 	hr: ThresholdFact | null;
 	suggestion: ThresholdSuggestion | null;
+	/**
+	 * Threshold heart rate the last 90 days support: heart rate at FTP or at threshold pace
+	 * when it can be read, otherwise 95% of the best 20 minutes. Null for sports without HR.
+	 */
+	hrSuggestion: ThresholdSuggestion | null;
 }>;
 
 const inSport = (row: Recording, sport: SportId) =>
@@ -86,6 +92,19 @@ function paceEstimate(
 		: null;
 }
 
+/** The first heart rate estimate that holds: at FTP or threshold pace, then the best 20 minutes. */
+function hrEstimate(
+	rows: readonly Recording[],
+	entries: readonly ThresholdEntry[],
+	sport: SportId,
+	unit: 'watts' | 'pace',
+	now: number
+): ThresholdEstimate | null {
+	const { atFtp, atPace, bestTwenty } = hrEstimatesFrom(rows, entries, sport, unit, now);
+	const found = [atFtp, atPace, bestTwenty].find((item) => item?.ok);
+	return found?.ok ? { value: found.value.hr, basisFrom: found.value.effectiveFrom } : null;
+}
+
 /** The Athlete page's view of one sport's thresholds today. Reads summaries, never samples. */
 export const readThresholdOverview =
 	(
@@ -110,14 +129,18 @@ export const readThresholdOverview =
 		const usesHr = descriptor.value.outdoorSensors.includes('hr');
 		const primary = thresholdFact(entries, id, unit === 'watts' ? 'ftp' : 'paceSeconds', now);
 		const estimate = unit === 'watts' ? ftpEstimate(rows, id, now) : paceEstimate(rows, id, now);
+		const hr = usesHr ? thresholdFact(entries, id, 'hr', now) : null;
 		return ok({
 			sport: id,
 			unit,
 			usesHr,
 			asOf: now,
 			primary,
-			hr: usesHr ? thresholdFact(entries, id, 'hr', now) : null,
-			suggestion: suggestThreshold(primary, estimate, now)
+			hr,
+			suggestion: suggestThreshold(primary, estimate, now),
+			hrSuggestion: usesHr
+				? suggestThreshold(hr, hrEstimate(rows, entries, id, unit, now), now)
+				: null
 		});
 	};
 

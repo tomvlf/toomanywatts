@@ -408,6 +408,13 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   that date is never replaced, other values and their origins on the date stay, and
   ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the HR curve and
   power stretches, 4 the speed stretches.
+- The threshold overview (`readThresholdOverview`, the Athlete stats strip) also carries
+  `hrSuggestion`: heart rate at FTP or at threshold pace when it can be read, otherwise
+  the best-20 estimate, compared with the saved threshold HR as higher, lower or similar
+  (within 2%), never as stronger or weaker. "Use" only fills the form's heart rate field,
+  keeping that date's other values; nothing is saved until the athlete saves. Coach links
+  to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
+  the saved value by more than 2%.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb

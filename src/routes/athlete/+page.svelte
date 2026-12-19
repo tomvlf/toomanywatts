@@ -89,7 +89,8 @@
 		recordHr: async (input: EstimatedHrInput) => (await application()).recordEstimatedHr(input)
 	};
 
-	const use = (suggestion: ThresholdSuggestion) => history?.fill(suggestion);
+	const use = (suggestion: ThresholdSuggestion, field: 'primary' | 'hr') =>
+		history?.fill(suggestion, field);
 </script>
 
 <header class="head">
