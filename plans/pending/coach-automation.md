@@ -1,7 +1,7 @@
 # Coach automation: deduce what the coach needs from saved activities
 
-Ticket: requested in session 2026-12-19 ("plan all 1-7"). Status: **draft, waiting for the first
-gate (Q1-Q7 and Q9-Q12; Q8 answered).** Owner decision 2026-12-19: giving an Intervals.icu API
+Ticket: requested in session 2026-12-19 ("plan all 1-7"). Status: **approved 2026-12-19 ("all yes": every
+recommendation Q1-Q12 accepted, Q8 replaced by Phase 0). Executing.** Owner decision 2026-12-19: giving an Intervals.icu API
 key is consent to sync with Intervals.icu in any way, in the background (Phase 0).
 
 Researched 2026-12-19 on `main` @ `d413005` (threshold heart rate estimates for rides and runs
