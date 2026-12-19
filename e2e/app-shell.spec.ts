@@ -278,3 +278,48 @@ test('each scheme draws one background motif, and the ride screen draws none', a
 	await page.goto('/player');
 	await expect(page.locator('.backdrop')).toHaveCount(0);
 });
+
+test('Home shows form from every sport’s load added up', async ({ page }) => {
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/');
+	const card = page.getByRole('region', { name: 'Form' });
+	await expect(card).toContainText('No load history yet.');
+	// A ride on 10 December and a run the next day: one series across both sports.
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const recordings = tx.objectStore('analysis.recordings');
+		recordings.put({
+			id: 'ride-10',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			recordedAt: Date.UTC(2026, 11, 10, 10),
+			durationMinutes: 150,
+			tss: 100
+		});
+		recordings.put({
+			id: 'run-11',
+			sport: 'run',
+			loadMethod: 'rTSS',
+			recordedAt: Date.UTC(2026, 11, 11, 7),
+			durationMinutes: 45,
+			tss: 50
+		});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await expect(card).toContainText('-16TSB');
+	await expect(card).toContainText(
+		'Fitness 4 · fatigue 19, estimated from Ride and Run load (powerTSS and rTSS).'
+	);
+});
