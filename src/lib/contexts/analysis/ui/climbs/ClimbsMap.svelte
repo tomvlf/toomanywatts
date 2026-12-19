@@ -4,26 +4,37 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ClimbSummaryDto } from '../../application/dto';
+	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { categoryColor, metres, percent } from './palette';
-	import { markerDot, tooltipText } from './map-nodes';
+	import { tooltipText } from './map-nodes';
 	import 'leaflet/dist/leaflet.css';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
-	 * Overview Leaflet map: lazy, category-colored 48 px marker targets for capped
-	 * climb points. It sends tile traffic only for the opt-in OSM setting and keeps
-	 * markers useful on the blank offline grid when every tile is unavailable.
+	 * Overview Leaflet map of every filtered climb. All markers share one canvas, so the
+	 * cost of a redraw barely grows with the climb count and no marker cap is needed on
+	 * low-power phones. The canvas hit tolerance keeps a 48 px pointer target around each
+	 * 24 px dot. Canvas markers take no keyboard focus: the table lists every climb, and the
+	 * map is the visual overview. It sends tile traffic only for the opt-in OSM setting and
+	 * keeps markers visible on the blank offline grid when every tile is unavailable.
 	 */
 	let {
 		climbs,
 		tiles = null,
-		label = 'Map of the detected climbs'
+		label = 'Map of the detected climbs; the table below lists every climb'
 	}: { climbs: ClimbSummaryDto[]; tiles?: TileLayerDto | null; label?: string } = $props();
+
+	/** Dot radius and stroke in px; radius + stroke / 2 + tolerance reaches 24 px. */
+	const RADIUS = 10;
+	const STROKE = 3;
+	const TOLERANCE = 14;
 
 	let container: HTMLDivElement;
 	let map = $state<import('leaflet').Map | undefined>();
 	let leaflet = $state<typeof import('leaflet') | undefined>();
-	let markers: import('leaflet').Marker[] = [];
+	let markers: import('leaflet').LayerGroup | undefined;
+	let drawn = $state(0);
+	let scheme = $state(0);
 	let tileLayer: import('leaflet').TileLayer | undefined;
 	let tilesFailed = $state(false);
 
@@ -45,36 +56,35 @@
 			: undefined;
 	});
 
-	/** Redraw capped marker targets whenever the filtered overview changes. */
+	/** Redraw every marker on the shared canvas when the filtered climbs or the scheme change. */
 	$effect(() => {
 		if (!map || !leaflet) return;
-		markers.forEach((marker) => marker.remove());
-		markers = [];
+		void scheme;
+		markers?.remove();
+		const { surface } = cssColors(document.documentElement, { surface: '--color-surface' });
+		const layers: import('leaflet').CircleMarker[] = [];
 		const bounds: [number, number][] = [];
-		for (const climb of climbs.slice(0, 200)) {
+		for (const climb of climbs) {
 			if (climb.lat == null || climb.lng == null) continue;
-			const color = categoryColor(climb.category);
-			const marker = leaflet
-				.marker([climb.lat, climb.lng], {
-					icon: leaflet.divIcon({
-						className: 'tmw-climb-marker',
-						html: markerDot(color),
-						iconSize: [48, 48],
-						iconAnchor: [24, 24]
-					}),
-					keyboard: true,
-					title: `${climb.name}, ${climb.category ?? 'Uncategorized'}`
-				})
-				.bindTooltip(
-					tooltipText(
-						`${climb.name} · ${climb.category ?? 'Uncategorized'} · ${metres(climb.distanceM)} · ${percent(climb.avgGrade)}`
-					)
-				)
-				.on('click', () => void goto(resolve('/climbs/[id]', { id: climb.id })))
-				.addTo(map);
-			markers.push(marker);
+			const text = `${climb.name} · ${climb.category ?? 'Uncategorized'} · ${metres(climb.distanceM)} · ${percent(climb.avgGrade)}`;
+			layers.push(
+				leaflet
+					.circleMarker([climb.lat, climb.lng], {
+						radius: RADIUS,
+						weight: STROKE,
+						color: surface,
+						opacity: 1,
+						fillColor: categoryColor(climb.category),
+						fillOpacity: 1
+					})
+					// Built on first hover, so thousands of climbs create no tooltip nodes up front.
+					.bindTooltip(() => tooltipText(text))
+					.on('click', () => void goto(resolve('/climbs/[id]', { id: climb.id })))
+			);
 			bounds.push([climb.lat, climb.lng]);
 		}
+		markers = leaflet.layerGroup(layers).addTo(map);
+		drawn = layers.length;
 		if (bounds.length) map.fitBounds(leaflet.latLngBounds(bounds), { padding: [18, 18] });
 	});
 
@@ -82,14 +92,25 @@
 		void (async () => {
 			leaflet = await import('leaflet');
 			if (!container.isConnected) return;
-			map = leaflet.map(container, { attributionControl: false, zoomControl: true });
+			map = leaflet.map(container, {
+				attributionControl: false,
+				zoomControl: true,
+				// Without a tile layer nothing bounds the zoom, and fitting one climb would
+				// zoom until the projection overflows and no marker draws.
+				maxZoom: 18,
+				renderer: leaflet.canvas({ tolerance: TOLERANCE })
+			});
 		})();
-		return () => map?.remove();
+		const stopWatching = onColorSchemeChange(() => (scheme += 1));
+		return () => {
+			stopWatching();
+			map?.remove();
+		};
 	});
 </script>
 
 <div class="frame">
-	<div class="map" bind:this={container} role="img" aria-label={label}></div>
+	<div class="map" bind:this={container} role="img" aria-label={label} data-markers={drawn}></div>
 	<p class="attribution" hidden={!tiles}>
 		<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
 			{tiles?.attribution}
@@ -127,18 +148,5 @@
 			linear-gradient(var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
 			linear-gradient(90deg, var(--color-border) 1px, transparent 1px) 0 0 / 2rem 2rem,
 			var(--color-bg);
-	}
-	:global(.tmw-climb-marker) {
-		border: 0;
-		background: transparent;
-	}
-	:global(.tmw-climb-marker span) {
-		display: block;
-		width: 24px;
-		height: 24px;
-		margin: 12px;
-		border: 3px solid var(--color-surface);
-		border-radius: 50%;
-		box-shadow: 0 1px 4px var(--color-shadow);
 	}
 </style>

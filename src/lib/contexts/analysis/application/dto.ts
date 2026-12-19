@@ -46,7 +46,6 @@ export type {
 	ClimbDetailDto,
 	ClimbListFilter,
 	ClimbNameSource,
-	ClimbMapPointsDto,
 	ClimbOverviewDto,
 	ClimbSort,
 	ClimbSortKey,

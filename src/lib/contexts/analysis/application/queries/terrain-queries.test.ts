@@ -87,7 +87,9 @@ it('exports climbs as CSV text with a header row and empty cells for missing win
 	expect(header).toContain('trackId,');
 	expect(header).toContain('name,');
 	expect(header).toContain('steepest100GradePercent');
-	expect(row!.startsWith('a,Climb 1,track-1,0,50,0,500,500,30,0,6,8.5,200,300,,,,,,,0.18,')).toBe(true);
+	expect(row!.startsWith('a,Climb 1,track-1,0,50,0,500,500,30,0,6,8.5,200,300,,,,,,,0.18,')).toBe(
+		true
+	);
 	// No climbs at all still yields an honest header-only file.
 	const empty = await exportClimbsCsv(memoryClimbRepository())();
 	expect(empty.ok && empty.value.split('\r\n')).toHaveLength(1);
@@ -201,7 +203,7 @@ it('counts each climb by its own ascents, not by how often its route was ridden'
 	expect(counts.get('h2-5')).toBe(70);
 });
 
-it('returns climb detail context and capped overview map points', async () => {
+it('returns climb detail context and the overview rows', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
 		// The fixture track has three fixes: the climb spans all of them.
@@ -224,9 +226,8 @@ it('returns climb detail context and capped overview map points', async () => {
 	expect(detail.ok && detail.value?.profile?.runs).toHaveLength(1);
 	expect(detail.ok && detail.value?.profile?.bands.length).toBeGreaterThan(0);
 	expect(detail.ok && detail.value && 'surroundingTracks' in detail.value).toBe(false);
-	const overview = await getClimbOverview({ climbs, census: memoryTrackCensus(), maxPoints: 1 })();
-	expect(overview.ok && overview.value.map.points).toHaveLength(1);
-	expect(overview.ok && overview.value.map.capped).toBe(false);
+	const overview = await getClimbOverview({ climbs, census: memoryTrackCensus() })();
+	expect(overview.ok && overview.value.climbs).toHaveLength(1);
 });
 
 /** A census that fails the test when read: climbs alone must answer the page. */
@@ -245,38 +246,30 @@ describe('climb overview', () => {
 		];
 		const overview = await getClimbOverview({
 			climbs: memoryClimbRepository(rows),
-			census: unreadCensus,
-			maxPoints: 2
+			census: unreadCensus
 		})({ minDistanceM: 500 });
 		expect(overview).toEqual(
 			ok(
 				expect.objectContaining({
 					total: 3,
-					tracks: 'measured',
-					map: { points: expect.any(Array), capped: false }
+					tracks: 'measured'
 				})
 			)
 		);
 		if (!overview.ok) return;
-		// The map shows the rows the table shows, longest first, within the marker cap.
+		// The table and the map show the same filtered rows, longest first.
 		expect(overview.value.climbs.map((row) => row.id)).toEqual(['long', 'mid']);
-		expect(overview.value.map.points.map((row) => row.id)).toEqual(['long', 'mid']);
 		expect(overview.value.climbs.find((row) => row.id === 'long')?.name).toBe('Climb 2');
 	});
 
-	it('caps the map markers but never the table', async () => {
-		const rows = Array.from({ length: 5 }, (_, index) => climb(`c${index}`, 'track-1'));
+	it('returns every filtered climb, without a cap', async () => {
+		const rows = Array.from({ length: 250 }, (_, index) => climb(`c${index}`, 'track-1'));
 		const overview = await getClimbOverview({
 			climbs: memoryClimbRepository(rows),
-			census: unreadCensus,
-			maxPoints: 2
+			census: unreadCensus
 		})();
-		expect(overview.ok && overview.value.climbs).toHaveLength(5);
-		expect(overview.ok && overview.value.map).toEqual({
-			points: expect.any(Array),
-			capped: true
-		});
-		expect(overview.ok && overview.value.map.points).toHaveLength(2);
+		expect(overview.ok && overview.value.climbs).toHaveLength(250);
+		expect(overview.ok && 'map' in overview.value).toBe(false);
 	});
 
 	it.each([
@@ -288,9 +281,7 @@ describe('climb overview', () => {
 			climbs: memoryClimbRepository(),
 			census: memoryTrackCensus(tracks)
 		})();
-		expect(overview).toEqual(
-			ok({ climbs: [], map: { points: [], capped: false }, total: 0, tracks: expected })
-		);
+		expect(overview).toEqual(ok({ climbs: [], total: 0, tracks: expected }));
 	});
 
 	it('reports a failed census instead of claiming no tracks', async () => {

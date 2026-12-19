@@ -30,8 +30,6 @@
 	/** Set by the first successful read: a failed one shows its error, never an empty list. */
 	let loaded = $state(false);
 	let climbs = $state<ClimbSummaryDto[]>([]);
-	let mapPoints = $state<ClimbSummaryDto[]>([]);
-	let mapCapped = $state(false);
 	let error = $state('');
 	let status = $state('Loading climbs...');
 	let pendingAnalysis = $state(0);
@@ -68,8 +66,6 @@
 			}
 			error = '';
 			climbs = [...overview.value.climbs];
-			mapPoints = [...overview.value.map.points];
-			mapCapped = overview.value.map.capped;
 			tracks = overview.value.tracks;
 			loaded = true;
 		} catch (cause) {
@@ -228,9 +224,8 @@
 
 		<section class="climb-map" aria-labelledby="climb-map-heading">
 			<h2 id="climb-map-heading">Where the climbs are</h2>
-			{#if mapPoints.length}
-				<ClimbsMap climbs={mapPoints} {tiles} />
-				{#if mapCapped}<p role="status">Map capped at 200 climbs; the table remains complete.</p>{/if}
+			{#if climbs.length}
+				<ClimbsMap {climbs} {tiles} />
 			{:else if tracks === 'unmeasured'}
 				<p role="note">Saved tracks have no measured altitude. Climbs need track elevation; none is invented.</p>
 			{:else}
