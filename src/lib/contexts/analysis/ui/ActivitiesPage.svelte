@@ -683,6 +683,57 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
+	/* Desktop: the view switch, year stepper and Customize share one row (with the title
+	   from 1100 px); the toolbar's children join the page grid. */
+	@media (min-width: 720px) {
+		.activities-page {
+			display: grid;
+			grid-template-columns: auto 1fr auto;
+			grid-template-areas: 'title title title' 'views period customize';
+			gap: 0 1.5rem;
+			align-items: center;
+		}
+		.activities-page > * {
+			grid-column: 1 / -1;
+		}
+		.activities-page > h1 {
+			grid-area: title;
+		}
+		.activities-page > .toolbar {
+			display: contents;
+		}
+		.toolbar > .views {
+			grid-area: views;
+		}
+		.toolbar > .customize {
+			grid-area: customize;
+		}
+		.activities-page > .period {
+			grid-area: period;
+			margin: 0;
+			max-width: 24rem;
+			justify-self: center;
+			width: 100%;
+		}
+		.activities-page > .chips {
+			margin-top: 1rem;
+		}
+	}
+	@media (min-width: 1100px) {
+		.activities-page {
+			grid-template-columns: auto auto 1fr auto;
+			grid-template-areas: 'title views period customize';
+		}
+		.activities-page > h1 {
+			margin: 0;
+		}
+	}
+	@media (min-width: 720px) and (pointer: fine) {
+		.toolbar button,
+		.period button {
+			min-height: 2.5rem;
+		}
+	}
 	@media (min-width: 720px) {
 		.drawer {
 			width: 22rem;
