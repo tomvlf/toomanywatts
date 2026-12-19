@@ -85,7 +85,12 @@
 		{:else if updating}
 			<p class="note" role="status">Loading…</p>
 		{:else}
-			<p class="note">--</p>
+			<svg class="outline" viewBox="0 0 320 90" aria-hidden="true" focusable="false">
+				<path
+					d="M0 88 L40 74 L70 78 L110 56 L140 62 L180 36 L205 44 L240 14 L262 30 L290 52 L320 88"
+				/>
+			</svg>
+			<p class="note">Add a goal date and a training day to draw the climb.</p>
 		{/if}
 	{:else}
 		<p class="takeaway">{takeaway}</p>
@@ -218,6 +223,17 @@
 	}
 	p {
 		margin: 0;
+	}
+	/* A placeholder ridge until the planner has something to draw; it carries no data. */
+	.outline {
+		width: 100%;
+		height: auto;
+		max-height: 6rem;
+		fill: none;
+		stroke: var(--color-rule);
+		stroke-width: 2;
+		stroke-dasharray: 6 5;
+		stroke-linejoin: round;
 	}
 	.takeaway {
 		font-weight: 600;

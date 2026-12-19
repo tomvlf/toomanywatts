@@ -146,7 +146,11 @@ No workout steps or foreign aggregates are stored in a plan.
   Coach page (`climbWeeks`), marks the picked week, and keeps the stats, a range-input week
   picker with a readout of target, scheduled and hard minutes, and a sortable table of
   the same values.
-- Step 3 offers goal priority, volume tier and periodization as radio cards. Each
+- Setup is one screen: the climb preview on top (beside the options when the form is at
+  least 56rem wide), then Goal, Training days and Season shape. Training days are seven
+  rows of minutes (empty is a day off) with the sport as pills and a bar per day on one
+  scale. Goal priority, volume tier and periodization are radio cards; each tier card draws
+  a mountain whose height follows its weekly ceiling. Each
   periodization card shows its stages as a strip sized by share of the pre-taper weeks
   (`seasonShapes`, read from `PERIODIZATION_TEMPLATES`); the strip states the phase split
   only, because the templates do not shape volume.
@@ -252,8 +256,8 @@ No workout steps or foreign aggregates are stored in a plan.
   not readiness) and the goal countdown. The page feeds it Analysis's all-sports form
   (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
   shown only; no planning or adaptation rule reads CTL, ATL or TSB.
-- Without a plan, `/coach` creates one in three steps (goal, days, volume); every step is
-  validated before the next and no planning rule changed.
+- Without a plan, `/coach` creates one from a single screen; the browser validates the
+  required fields on Create plan and no planning rule changed.
 
 ### Implemented queries: season climb and road report
 
