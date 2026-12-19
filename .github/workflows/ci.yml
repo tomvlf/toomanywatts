@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm}
       - run: npm ci --ignore-scripts
       - run: npm run lint && npm run test:agentic
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm}
       - run: npm ci && npm run test:unit -- --coverage
   build:
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm}
       - run: npm ci && npm run build
       - uses: actions/upload-artifact@v7
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm}
       - run: npm ci && npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e -- "e2e/$CTX.spec.ts"
@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: {node-version: 22, cache: npm}
       - run: npm ci && npx playwright install --with-deps chromium --only-shell
       - uses: actions/download-artifact@v8
