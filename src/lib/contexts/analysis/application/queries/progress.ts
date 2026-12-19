@@ -152,3 +152,30 @@ export const readForm =
 		if (!progress.ok) return progress;
 		return ok(latestForm(id, progress.value.pmc));
 	};
+
+/** The newest all-sports fitness, fatigue and form, with the sports and load methods it added up. */
+export type CombinedFormDto = Readonly<{
+	/** UTC day of the estimate: the series stops at the last measured day. */
+	day: string;
+	ctl: number | null;
+	atl: number | null;
+	tsb: number | null;
+	sports: readonly SportId[];
+	methods: readonly string[];
+}>;
+
+/**
+ * Read the newest point of the all-sports load series for the Coach summary: fatigue from a
+ * ride carries into the next run. No scored activity in any sport is null.
+ */
+export const readCombinedForm =
+	(repo: RecordingRepository, registry?: SportRegistry) =>
+	async (): Promise<Result<CombinedFormDto | null>> => {
+		const progress = await readCombinedProgress(repo, registry)();
+		if (!progress.ok) return progress;
+		const { sports, methods, pmc } = progress.value;
+		const latest = latestForm('all', pmc);
+		if (!latest) return ok(null);
+		const { day, ctl, atl, tsb } = latest;
+		return ok({ day, ctl, atl, tsb, sports, methods });
+	};
