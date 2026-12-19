@@ -984,6 +984,54 @@ test('Coach shows fatigue from every sport and links to it on Athlete', async ({
 	).toContainText('not medical advice');
 });
 
+test('Coach links to Athlete when a threshold estimate moved, without saving it', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+	await seedPlans(page);
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction(['analysis.recordings', 'analysis.thresholds'], 'readwrite');
+		tx.objectStore('analysis.thresholds').put({
+			id: 'ride:2026-10-01',
+			sport: 'ride',
+			effectiveFrom: Date.UTC(2026, 9, 1),
+			ftp: 280,
+			paceSeconds: null,
+			hr: null,
+			enteredAt: 0
+		});
+		// 95% of a 260 W 20-minute best is 247 W, more than 2% under the saved 280 W.
+		tx.objectStore('analysis.recordings').put({
+			id: 'best-20',
+			sport: 'ride',
+			recordedAt: Date.UTC(2026, 11, 2, 7),
+			durationMinutes: 60,
+			performance: { tss: null, loadMethod: 'none', powerCurve: [{ seconds: 1200, value: 260 }] }
+		});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const summary = page.getByRole('region', { name: 'Where you stand' });
+	const link = summary.getByRole('link', { name: 'New estimate: Ride FTP 247 W' });
+	await expect(link).toBeVisible();
+	await link.click();
+	await expect(page).toHaveURL(/\/athlete$/);
+	await expect(page.getByRole('region', { name: 'Ride thresholds today' })).toContainText('280 W');
+});
+
 /**
  * The create form draws the season its options would generate, from the planner in its
  * worker, updates it as the options change and saves nothing until Create plan.

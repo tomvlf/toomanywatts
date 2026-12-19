@@ -35,7 +35,11 @@
 		coachSentence,
 		goalCountdown
 	} from '$lib/contexts/coaching/application/queries/coach-summary';
-	import { application, bus } from '$lib/composition';
+	import { application, bus, selectedSport } from '$lib/composition';
+	import { formatPace } from '$lib/shared-kernel/units';
+	import { sportId, type SportId } from '$lib/shared-kernel/sports';
+	import { sportLabel } from '$lib/contexts/coaching/application/dto';
+	import type { ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -57,6 +61,22 @@
 	let form: CombinedFormDto | null = null;
 	let week: PlanCalendarWeek | null = null;
 	let weekError = '';
+	/** Threshold estimates more than 2% away from the saved value, per planned sport. */
+	let moved: { sport: SportId; text: string }[] = [];
+	const estimateText = (view: ThresholdOverview) => {
+		const parts: string[] = [];
+		const differs = (comparison: string | null | undefined) =>
+			!!comparison && comparison !== 'similar';
+		if (view.suggestion && differs(view.suggestion.comparison))
+			parts.push(
+				view.unit === 'pace'
+					? `threshold pace ${formatPace(view.suggestion.value)}`
+					: `FTP ${view.suggestion.value} W`
+			);
+		if (view.hrSuggestion && differs(view.hrSuggestion.comparison))
+			parts.push(`threshold heart rate ${view.hrSuggestion.value} bpm`);
+		return parts.length ? `${sportLabel(view.sport)} ${parts.join(', ')}` : null;
+	};
 	// The season as a climb and the guardrails as a road report, both read from the overview.
 	$: climb = overview ? seasonClimb(overview.plan, overview.decision.date) : null;
 	$: report = overview ? roadReport(overview.audit) : null;
@@ -86,6 +106,18 @@
 			form = read.ok ? read.value : null;
 			if (calendar.ok) week = calendar.value.weeks[0] ?? null;
 			else weekError = calendar.error;
+			// The plan's sports: its days and its sessions, whichever names them.
+			const sports = [
+				...new Set([
+					...value.plan.availability.map((day) => sportId(day.sport)),
+					...value.plan.weeks.flatMap((w) => w.sessions.map((session) => sportId(session.sport)))
+				])
+			];
+			const views = await Promise.all(sports.map((sport) => app.readThresholdOverview(sport)));
+			moved = views.flatMap((view) => {
+				const text = view.ok ? estimateText(view.value) : null;
+				return view.ok && text ? [{ sport: view.value.sport, text }] : [];
+			});
 		} catch (error) {
 			weekError = String(error);
 		}
@@ -376,6 +408,13 @@
 		<h2 id="summary-heading">Where you stand</h2>
 		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
 		<FormTiles {form} />
+		{#each moved as item (item.sport)}
+			<p class="estimates">
+				<a href={resolve('/athlete')} on:click={() => (selectedSport.id = item.sport)}>
+					New estimate: {item.text}
+				</a>
+			</p>
+		{/each}
 	</section>
 	<h2 class="tools-heading">Plan tools</h2>
 	<!-- Built only while open, so the page does not run the planner for a closed form. -->

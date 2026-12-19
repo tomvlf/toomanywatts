@@ -70,6 +70,33 @@ it('shows the thresholds in effect and what the last 90 days of rides support', 
 	});
 });
 
+it('suggests threshold heart rate from the best 20 minutes and calls it higher or lower', async () => {
+	const withHr = (id: string, at: string, bpm: number) =>
+		ride(id, at, null, {
+			performance: { tss: null, loadMethod: 'hrTSS', hrCurve: [{ seconds: 1200, value: bpm }] }
+		});
+	const recordings = new MemoryRecordingRepository([withHr('a', '2026-11-10T08:00:00Z', 180)]);
+	const read = (hr: number) =>
+		readThresholdOverview(
+			new MemoryThresholdHistoryRepository([entry('ride', '2026-06-01', { hr })]),
+			recordings,
+			clock
+		)('ride');
+	// 95% of 180 bpm is 171: no FTP, so heart rate at FTP cannot be read and the best 20 minutes is used.
+	expect(await read(160)).toMatchObject({
+		ok: true,
+		value: { hrSuggestion: { value: 171, comparison: 'higher' } }
+	});
+	expect(await read(180)).toMatchObject({
+		ok: true,
+		value: { hrSuggestion: { comparison: 'lower' } }
+	});
+	expect(await read(170)).toMatchObject({
+		ok: true,
+		value: { hrSuggestion: { comparison: 'similar' } }
+	});
+});
+
 it('has no suggestion without a 20-minute effort and no facts without entries', async () => {
 	const result = await readThresholdOverview(
 		new MemoryThresholdHistoryRepository(),

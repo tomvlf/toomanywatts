@@ -89,8 +89,11 @@ export type ThresholdSuggestion = Readonly<{
 	value: number;
 	/** UTC midnight to save it from. */
 	effectiveFrom: number;
-	/** How it compares with the current threshold in fitness terms; null without one. */
-	comparison: 'stronger' | 'weaker' | 'similar' | null;
+	/**
+	 * How it compares with the current threshold: in fitness terms for FTP and pace, as
+	 * higher or lower for heart rate, which says nothing about fitness. Null without one.
+	 */
+	comparison: 'stronger' | 'weaker' | 'higher' | 'lower' | 'similar' | null;
 }>;
 
 /**
@@ -113,7 +116,15 @@ export function suggestThreshold(
 	const change = (estimate.value - current.value) / current.value;
 	const faster = current.field === 'paceSeconds' ? -change : change;
 	const comparison =
-		Math.abs(change) < ESTIMATE_MIN_CHANGE ? 'similar' : faster > 0 ? 'stronger' : 'weaker';
+		Math.abs(change) < ESTIMATE_MIN_CHANGE
+			? 'similar'
+			: current.field === 'hr'
+				? change > 0
+					? 'higher'
+					: 'lower'
+				: faster > 0
+					? 'stronger'
+					: 'weaker';
 	return {
 		value: estimate.value,
 		effectiveFrom: basis > current.since ? Math.min(basis, today) : today,

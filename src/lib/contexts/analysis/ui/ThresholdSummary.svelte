@@ -20,7 +20,7 @@
 		sport: SportId;
 		overview: (sport: SportId) => Promise<Result<ThresholdOverview>>;
 		/** Put a suggestion in the thresholds form for the athlete to review and save. */
-		use: (suggestion: ThresholdSuggestion) => void;
+		use: (suggestion: ThresholdSuggestion, field: 'primary' | 'hr') => void;
 	} = $props();
 
 	let result = $state.raw<Result<ThresholdOverview> | null>(null);
@@ -95,6 +95,7 @@
 		{@const field = view.unit === 'watts' ? 'ftp' : 'paceSeconds'}
 		{@const current = view.primary}
 		{@const suggestion = view.suggestion}
+		{@const hrSuggestion = view.hrSuggestion}
 		<dl class="strip">
 			{@render stat(field, current)}
 			{#if view.usesHr}{@render stat('hr', view.hr)}{/if}
@@ -103,12 +104,24 @@
 				<dd class="value">{suggestion ? show(field, suggestion.value) : '--'}</dd>
 				{#if suggestion}<dd>From {isoDate(suggestion.effectiveFrom)}</dd>{/if}
 			</div>
+			{#if view.usesHr}
+				<div class="stat">
+					<dt>Heart rate estimate</dt>
+					<dd class="value">{hrSuggestion ? show('hr', hrSuggestion.value) : '--'}</dd>
+					{#if hrSuggestion}<dd>From {isoDate(hrSuggestion.effectiveFrom)}</dd>{/if}
+				</div>
+			{/if}
 		</dl>
 
 		<div class="review" role="status">
 			{#if suggestion && (!current || suggestion.comparison !== 'similar')}
-				<button type="button" onclick={() => use(suggestion)}>
+				<button type="button" onclick={() => use(suggestion, 'primary')}>
 					Use {show(field, suggestion.value)}
+				</button>
+			{/if}
+			{#if hrSuggestion && (!view.hr || hrSuggestion.comparison !== 'similar')}
+				<button type="button" onclick={() => use(hrSuggestion, 'hr')}>
+					Use {show('hr', hrSuggestion.value)}
 				</button>
 			{/if}
 		</div>

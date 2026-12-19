@@ -7,6 +7,7 @@ import {
 	type SportId,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
+import type { Recording } from '../../domain/model';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import {
 	estimateCriticalSpeed,
@@ -139,39 +140,54 @@ export const readHrEstimates =
 		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
 		try {
 			const [rows, entries] = await Promise.all([recordings.list(), thresholds.list()]);
-			const items: HrHistory[] = rows.flatMap((row) =>
-				!row.simulated &&
-				sportId(row.sport ?? 'ride') === key &&
-				typeof row.recordedAt === 'number' &&
-				(row.performance?.hrCurve?.length ||
-					row.performance?.hrPower?.length ||
-					row.performance?.hrSpeed?.length)
-					? [
-							{
-								recordingId: row.id,
-								at: row.recordedAt,
-								hrCurve: row.performance.hrCurve,
-								hrPower: row.performance.hrPower,
-								hrSpeed: row.performance.hrSpeed
-							}
-						]
-					: []
-			);
-			const inEffect = resolveThresholds(entries, key, now).thresholds;
-			let atFtp: Result<HrEstimate> | null = null;
-			let atPace: Result<HrEstimate> | null = null;
-			if (descriptor.value.unit === 'watts')
-				atFtp =
-					inEffect.ftp === undefined
-						? err('Heart rate at FTP needs an FTP.')
-						: estimateHrAtFtp(items, inEffect.ftp, now);
-			else
-				atPace =
-					inEffect.paceSeconds === undefined
-						? err('Heart rate at threshold pace needs a threshold pace.')
-						: estimateHrAtPace(items, inEffect.paceSeconds, now);
-			return ok({ atFtp, atPace, bestTwenty: estimateFromBestHr(items, now) });
+			return ok(hrEstimatesFrom(rows, entries, key, descriptor.value.unit, now));
 		} catch (error) {
 			return err(`Cannot read your activities: ${String(error)}`);
 		}
 	};
+
+/**
+ * Every threshold heart rate estimate of one heart rate sport from saved summaries and the
+ * thresholds in effect at `now`: heart rate at FTP for watts sports, at threshold pace for
+ * pace sports, and 95% of the best 20 minutes. Pure; shared with the threshold overview.
+ */
+export function hrEstimatesFrom(
+	rows: readonly Recording[],
+	entries: readonly ThresholdEntry[],
+	key: SportId,
+	unit: 'watts' | 'pace',
+	now: number
+): HrEstimates {
+	const items: HrHistory[] = rows.flatMap((row) =>
+		!row.simulated &&
+		sportId(row.sport ?? 'ride') === key &&
+		typeof row.recordedAt === 'number' &&
+		(row.performance?.hrCurve?.length ||
+			row.performance?.hrPower?.length ||
+			row.performance?.hrSpeed?.length)
+			? [
+					{
+						recordingId: row.id,
+						at: row.recordedAt,
+						hrCurve: row.performance.hrCurve,
+						hrPower: row.performance.hrPower,
+						hrSpeed: row.performance.hrSpeed
+					}
+				]
+			: []
+	);
+	const inEffect = resolveThresholds(entries, key, now).thresholds;
+	let atFtp: Result<HrEstimate> | null = null;
+	let atPace: Result<HrEstimate> | null = null;
+	if (unit === 'watts')
+		atFtp =
+			inEffect.ftp === undefined
+				? err('Heart rate at FTP needs an FTP.')
+				: estimateHrAtFtp(items, inEffect.ftp, now);
+	else
+		atPace =
+			inEffect.paceSeconds === undefined
+				? err('Heart rate at threshold pace needs a threshold pace.')
+				: estimateHrAtPace(items, inEffect.paceSeconds, now);
+	return { atFtp, atPace, bestTwenty: estimateFromBestHr(items, now) };
+}

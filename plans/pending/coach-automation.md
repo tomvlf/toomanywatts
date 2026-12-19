@@ -262,7 +262,7 @@ HRV guardrail fires or reports unavailable in the road report.
 | 1.1  | done: MatchActivitiesToPlan after analysis and PlanGenerated; Unlink in the week view only                            |
 | 1.2  | done: InferMissedSessions on start, after analysis and on coverage; inferred misses keep missedBy, no extra UI marker |
 | 2.1  | done: SuggestAvailability prefills a first plan; sport counted once per day                                           |
-| 2.2  | pending                                                                                                               |
+| 2.2  | done: hrSuggestion on the overview; Coach shows one link row per planned sport that moved                             |
 | 2.3  | pending                                                                                                               |
 | 3.1  | pending                                                                                                               |
 | 4.1  | pending                                                                                                               |
