@@ -3,6 +3,7 @@ import { GetCoachOverview } from './application/use-cases/GetCoachOverview';
 import { ReviewSession } from './application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './application/use-cases/AdaptAfterMissedSessions';
 import { GeneratePlan } from './application/use-cases/GeneratePlan';
+import { PreviewPlan } from './application/use-cases/PreviewPlan';
 import { RefreshPlanEvidence } from './application/use-cases/RefreshPlanEvidence';
 import { ReplanFutureWeeks } from './application/use-cases/ReplanFutureWeeks';
 
@@ -15,6 +16,8 @@ type CoachRegistrar = Readonly<{
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command for the coach page. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	/** Supply the read-only preview of the season a plan request would generate. */
+	bindPreviewPlan(factory: typeof PreviewPlan): void;
 	/** Supply the command that rereads planning history into a saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the weeks after today. */
@@ -27,6 +30,7 @@ export function register(container: CoachRegistrar): void {
 	container.bindReviewSession(ReviewSession);
 	container.bindAdaptAfterMissedSessions(AdaptAfterMissedSessions);
 	container.bindGeneratePlan(GeneratePlan);
+	container.bindPreviewPlan(PreviewPlan);
 	container.bindRefreshPlanEvidence(RefreshPlanEvidence);
 	container.bindReplanFutureWeeks(ReplanFutureWeeks);
 }

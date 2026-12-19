@@ -1,15 +1,24 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
-	import { VOLUME_TIERS, type GeneratePlanInput, type PlanningEvidence } from '../application/dto';
+	import {
+		VOLUME_TIERS,
+		type GeneratePlanInput,
+		type PlanningEvidence,
+		type PlanPreviewDto
+	} from '../application/dto';
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
+	import SeasonPreview from './SeasonPreview.svelte';
 
 	let {
 		create,
+		preview = null,
 		history = null
 	}: {
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
+		/** The season these options would generate, from the same planner; nothing is saved. */
+		preview?: ((input: GeneratePlanInput) => Promise<Result<PlanPreviewDto>>) | null;
 		/** Every sport's saved history for this page; composition re-reads it when generating. */
 		history: readonly PlanningEvidence[] | null;
 	} = $props();
@@ -60,6 +69,9 @@
 	}[];
 	let saving = $state(false);
 	let error = $state('');
+	let goalName = $state('');
+	let startDate = $state('');
+	let goalDate = $state('');
 	let weeklyMinutes = $state<number | null | undefined>(90);
 	let volumeTier = $state<GeneratePlanInput['volumeTier']>('low');
 	let periodization = $state<GeneratePlanInput['periodization']>('linear');
@@ -126,15 +138,75 @@
 	const recentGap = $derived(capacity?.ok ? capacity.value.volume.recentVolumeGapMinutes : null);
 
 	/**
-	 * Translate the athlete's dates, minute ceilings and per-day sports into a plan
-	 * request. Blank days are unavailable, and the evidence below is the no-history
-	 * placeholder for the first chosen sport: composition replaces it, and adds one
-	 * entry per other sport, with current saved history when the request is
-	 * submitted; a sport with no saved history stays missing. The goal and dates
-	 * identify the plan without randomness.
+	 * The plan request for these options. The evidence is the no-history placeholder for the
+	 * first chosen sport: composition replaces it with saved history, one entry per sport.
+	 * The goal and dates identify the plan without randomness.
 	 */
+	function request(name: string, start: string, goal: string, minutes: number): GeneratePlanInput {
+		const id = `${chosenSports.map((item) => item.value).join('+')}:${start}:${goal}:${encodeURIComponent(name)}`;
+		const primary = chosenSports[0]!;
+		return {
+			id,
+			goal: { id: `${id}-goal`, name, date: goal, priority },
+			startDate: start,
+			availability,
+			weeklyMinutes: minutes,
+			volumeTier,
+			periodization,
+			evidence: {
+				sport: primary.value,
+				loadMethod: primary.method,
+				asOf: null,
+				sufficiency: 'missing',
+				ftpWatts: null,
+				recentWeeklyMinutes: null,
+				recentWeeklyTss: null,
+				longestSessionMinutes: null
+			}
+		};
+	}
+
+	// The preview needs dates, a day and a valid weekly limit; the goal name is optional there.
+	const previewRequest = $derived(
+		capacity?.ok && startDate && goalDate && chosenSports.length
+			? request(goalName.trim() || 'Goal', startDate, goalDate, weeklyMinutes as number)
+			: null
+	);
+	let season = $state<PlanPreviewDto | null>(null);
+	let seasonError = $state('');
+	let seasonUpdating = $state(false);
+	let previews = 0;
+	// Recompute shortly after the options settle; an older, slower answer never wins.
+	$effect(() => {
+		const input = previewRequest;
+		const run = preview;
+		const ticket = ++previews;
+		if (!input || !run) {
+			season = null;
+			seasonError = '';
+			seasonUpdating = false;
+			return;
+		}
+		seasonUpdating = true;
+		const timer = setTimeout(async () => {
+			try {
+				const result = await run(input);
+				if (ticket !== previews) return;
+				if (result.ok) {
+					season = result.value;
+					seasonError = '';
+				} else seasonError = result.error;
+			} catch (cause) {
+				if (ticket === previews) seasonError = String(cause);
+			} finally {
+				if (ticket === previews) seasonUpdating = false;
+			}
+		}, 300);
+		return () => clearTimeout(timer);
+	});
+
 	/** Three short steps instead of one long form; a step must be valid before the next. */
-	const STEPS = ['Goal', 'Days you can train', 'Volume'] as const;
+	const STEPS = ['Goal', 'Days you can train', 'Season shape'] as const;
 	let step = $state(1);
 	let form: HTMLFormElement | undefined = $state();
 	function next() {
@@ -158,8 +230,7 @@
 		event.preventDefault();
 		if (saving) return;
 		const data = new FormData(event.currentTarget);
-		const goalName = String(data.get('goalName')).trim();
-		if (!goalName || !availability.length) {
+		if (!goalName.trim() || !availability.length) {
 			error = 'Enter a goal name and available minutes for at least one day.';
 			return;
 		}
@@ -167,29 +238,14 @@
 		saving = true;
 		error = '';
 		try {
-			const startDate = String(data.get('startDate'));
-			const goalDate = String(data.get('goalDate'));
-			const id = `${chosenSports.map((item) => item.value).join('+')}:${startDate}:${goalDate}:${encodeURIComponent(goalName)}`;
-			const primary = chosenSports[0]!;
-			const result = await create({
-				id,
-				goal: { id: `${id}-goal`, name: goalName, date: goalDate, priority },
-				startDate,
-				availability,
-				weeklyMinutes: Number(data.get('weeklyMinutes')),
-				volumeTier,
-				periodization,
-				evidence: {
-					sport: primary.value,
-					loadMethod: primary.method,
-					asOf: null,
-					sufficiency: 'missing',
-					ftpWatts: null,
-					recentWeeklyMinutes: null,
-					recentWeeklyTss: null,
-					longestSessionMinutes: null
-				}
-			});
+			const result = await create(
+				request(
+					goalName.trim(),
+					String(data.get('startDate')),
+					String(data.get('goalDate')),
+					Number(data.get('weeklyMinutes'))
+				)
+			);
 			if (!result.ok) error = result.error;
 		} catch (cause) {
 			error = `Couldn't finish creating the plan. Refresh the page before trying again. ${String(cause)}`;
@@ -203,16 +259,14 @@
 	<p class="progress" aria-live="polite">Step {step} of 3: {STEPS[step - 1]}</p>
 	<fieldset disabled={saving} hidden={step !== 1}>
 		<legend>Goal</legend>
-		<label>Goal name <input name="goalName" required maxlength="100" /></label>
-		<label>Start date (UTC) <input name="startDate" type="date" required /></label>
-		<label>Goal date (UTC) <input name="goalDate" type="date" required /></label>
 		<label>
-			Goal priority
-			<select name="goalPriority" bind:value={priority}>
-				{#each priorityOptions as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+			Goal name <input name="goalName" required maxlength="100" bind:value={goalName} />
+		</label>
+		<label>
+			Start date (UTC) <input name="startDate" type="date" required bind:value={startDate} />
+		</label>
+		<label>
+			Goal date (UTC) <input name="goalDate" type="date" required bind:value={goalDate} />
 		</label>
 	</fieldset>
 	<fieldset disabled={saving} hidden={step !== 2} aria-describedby="available-hint">
@@ -249,7 +303,15 @@
 		{/each}
 	</fieldset>
 	<fieldset disabled={saving} hidden={step !== 3}>
-		<legend>Volume</legend>
+		<legend>Season shape</legend>
+		<label>
+			Goal priority
+			<select name="goalPriority" bind:value={priority}>
+				{#each priorityOptions as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+		</label>
 		<label>
 			Volume tier
 			<select name="volumeTier" bind:value={volumeTier}>
@@ -286,6 +348,9 @@
 			stay empty.
 		</p>
 	</fieldset>
+	{#if preview && step > 1}
+		<SeasonPreview preview={season} updating={seasonUpdating} error={seasonError} {goalName} />
+	{/if}
 	<div aria-live="polite" hidden={step !== 3}>
 		{#if runOnly && !periodizationChosen}
 			<p>
@@ -354,6 +419,11 @@
 
 <style>
 	form {
+		max-width: 48rem;
+	}
+	fieldset,
+	.actions,
+	div[aria-live] {
 		max-width: 36rem;
 	}
 	fieldset {
