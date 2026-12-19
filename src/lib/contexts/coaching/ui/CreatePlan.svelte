@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
+	import type { SportId } from '$lib/shared-kernel/sports';
+	import { planSportOptions } from './plan-sports';
 	import { VOLUME_TIERS, type GeneratePlanInput, type PlanningEvidence } from '../application/dto';
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
@@ -14,16 +16,8 @@
 		history: readonly PlanningEvidence[] | null;
 	} = $props();
 
-	type PlanSport = 'ride' | 'run';
-	const sportOptions = [
-		{ value: 'ride', label: 'Ride', noun: 'rides', method: 'powerTSS' },
-		{ value: 'run', label: 'Run', noun: 'runs', method: 'rTSS' }
-	] as const satisfies readonly {
-		value: PlanSport;
-		label: string;
-		noun: string;
-		method: 'powerTSS' | 'rTSS';
-	}[];
+	// Offered from the sport registry: a sport added later appears with no change here.
+	const sportOptions = planSportOptions();
 
 	// Sunday is index zero in the planner's UTC calendar, even when displayed last.
 	const days = [
@@ -68,8 +62,8 @@
 	let periodizationChosen = $state(false);
 	let priority = $state<GeneratePlanInput['goal']['priority']>('B');
 	let dailyMinutes = $state<Partial<Record<number, number | null>>>({});
-	let dailySport = $state<Record<number, PlanSport>>(
-		Object.fromEntries(days.map(({ weekday }) => [weekday, 'ride']))
+	let dailySport = $state<Record<number, SportId>>(
+		Object.fromEntries(days.map(({ weekday }) => [weekday, sportOptions[0]?.value ?? 'ride']))
 	);
 	// The requested weekly limit never exceeds the selected tier's ceiling.
 	const weeklyCeiling = $derived(VOLUME_TIERS[volumeTier][1]);
