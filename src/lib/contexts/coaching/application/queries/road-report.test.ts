@@ -51,6 +51,7 @@ it('reports every check from the newest run: fired, unavailable, otherwise clear
 		['monotony', 'fired'],
 		['soreness', 'clear'],
 		['hooper', 'unavailable'],
+		['hrv', 'clear'],
 		['session-rpe', 'clear']
 	]);
 	expect(report.checks[4]!.rule).toEqual(rule('guardrail-training-strain'));
@@ -74,6 +75,6 @@ it('ignores evidence refreshes and replans, which run no guardrails', () => {
 	expect(report.checks.find((check) => check.id === 'high-zone')!.state).toBe('fired');
 });
 
-it('lists eight checks with distinct ids', () => {
-	expect(new Set(ROAD_CHECKS.map((check) => check.id)).size).toBe(8);
+it('lists nine checks with distinct ids', () => {
+	expect(new Set(ROAD_CHECKS.map((check) => check.id)).size).toBe(9);
 });

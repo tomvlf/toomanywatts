@@ -34,7 +34,10 @@ export type {
 } from './use-cases/thresholds/RecordEstimatedPace';
 export type { PaceEstimate } from '../domain/pace-estimate';
 export type { PaceEstimates, HrEstimates } from './queries/thresholds';
-export type { EstimatedHrInput, EstimatedHrOutcome } from './use-cases/thresholds/RecordEstimatedHr';
+export type {
+	EstimatedHrInput,
+	EstimatedHrOutcome
+} from './use-cases/thresholds/RecordEstimatedHr';
 export type { HrEstimate } from '../domain/hr-estimate';
 export type { SportZones, ZoneSet } from './queries/zones';
 export type { ThresholdOverview, ThresholdPreview } from './queries/threshold-overview';
@@ -143,6 +146,18 @@ export type CoachingAdaptationEvidenceDto = Readonly<{
 	recordingsCompleteFrom?: number | null;
 	/** True only when the query can account for every wellness check-in in the requested interval. */
 	wellnessComplete: boolean;
+	/** Morning readings for the 60 local days ending at `morningDay`, oldest first. */
+	morning?: readonly CoachingMorningDto[];
+	/** The local day of the interval's end. */
+	morningDay?: string;
+}>;
+
+/** One morning's overnight values; null when the device did not measure them. */
+export type CoachingMorningDto = Readonly<{
+	day: string;
+	/** rMSSD, ms. */
+	hrv: number | null;
+	restingHr: number | null;
 }>;
 
 /**

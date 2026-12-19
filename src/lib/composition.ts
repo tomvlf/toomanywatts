@@ -816,6 +816,13 @@ async function compose() {
 			);
 		}
 	});
+	// New overnight readings can move the HRV check, so the plan is checked again.
+	bus.on('MorningReadingsRecorded', ({ days, at }) => {
+		void recheck(
+			`morning:${days.join(',')}:${at}`,
+			`Coach checked the plan after morning readings for ${days.length === 1 ? days[0] : `${days.length} days`}.`
+		);
+	});
 	// Existing history and anything left from a closed tab start once the app is idle.
 	// Once the queue settles, an empty heatmap cache (first run after an update, or after a
 	// recalculation dropped it) is prepared in the background instead of on the page.

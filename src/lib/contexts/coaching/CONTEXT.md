@@ -296,9 +296,9 @@ No workout steps or foreign aggregates are stored in a plan.
   Recovery, taper and lighter weeks are hatched descents and never the reference, so the
   return after a recovery week is not drawn as a spike. A display read model only: no
   planning rule reads it and it claims nothing about safe progression.
-- `application/queries/road-report.ts` lists the eight checks the adaptation evaluates on
+- `application/queries/road-report.ts` lists the nine checks the adaptation evaluates on
   every run (yesterday's load, 48-hour high-zone time, polarization, weekly load spike,
-  monotony and strain, soreness, Hooper score, session RPE) with their state from the
+  monotony and strain, soreness, Hooper score, HRV, session RPE) with their state from the
   newest guardrail run: fired, unavailable, otherwise clear. Evidence refreshes and
   replans save adaptation entries without running guardrails and are skipped. Before any
   run nothing is claimed. Each state has its own sign shape and word, so unknown never
@@ -402,6 +402,14 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
   TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
   and unavailable rules are both persisted in the adaptation audit.
+- HRV check (`domain/services/hrv-baseline.ts`, rule `guardrail-hrv-below-baseline`):
+  the 7-day mean of ln rMSSD below the 60-day mean minus half its standard deviation
+  replaces today's hard session with an existing easy one. Morning readings arrive with
+  the evidence by local day, counted to `morningDay` (the window end's local day). It
+  needs 14 readings in the 60 days, 3 in the last 7 and one in the last 3 days;
+  otherwise `guardrail-hrv-unavailable`. A missing HRV value is skipped. Resting heart
+  rate travels with the readings but no rule acts on it. New morning readings recheck
+  the newest plan.
 - With incomplete history, the 48-hour check can still keep a planned hard
   session easy when non-overlapping saved summaries show at least 25 minutes
   above 105% of threshold: entered FTP on rides, hill-adjusted threshold speed

@@ -256,16 +256,16 @@ HRV guardrail fires or reports unavailable in the road report.
 
 ## Progress
 
-| Step | Status                                                                                                                |
-| ---- | --------------------------------------------------------------------------------------------------------------------- |
-| 0.1  | done (6aaec50)                                                                                                        |
-| 0.2  | done: SyncIntervals; holds on rideInProgress and a running import (no separate ride-page check)                       |
-| 1.1  | done: MatchActivitiesToPlan after analysis and PlanGenerated; Unlink in the week view only                            |
-| 1.2  | done: InferMissedSessions on start, after analysis and on coverage; inferred misses keep missedBy, no extra UI marker |
-| 2.1  | done: SuggestAvailability prefills a first plan; sport counted once per day                                           |
-| 2.2  | done: hrSuggestion on the overview; Coach shows one link row per planned sport that moved                             |
-| 2.3  | done: guessSessionRpe in the activity detail; preselected, saved only on Save                                         |
-| 3.1  | done: readAerobicSignals; the last 3 compared against a baseline without them (not each against all others)           |
-| 4.1  | done: ImportWellness as a SyncIntervals step (background and on connect; no separate Refresh button)                  |
-| 4.2  | done before 4.1: analysis.morning (analysis-014, v29), RecordMorningReadings; 4.1 writes into it                      |
-| 4.3  | pending                                                                                                               |
+| Step | Status                                                                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.1  | done (6aaec50)                                                                                                                       |
+| 0.2  | done: SyncIntervals; holds on rideInProgress and a running import (no separate ride-page check)                                      |
+| 1.1  | done: MatchActivitiesToPlan after analysis and PlanGenerated; Unlink in the week view only                                           |
+| 1.2  | done: InferMissedSessions on start, after analysis and on coverage; inferred misses keep missedBy, no extra UI marker                |
+| 2.1  | done: SuggestAvailability prefills a first plan; sport counted once per day                                                          |
+| 2.2  | done: hrSuggestion on the overview; Coach shows one link row per planned sport that moved                                            |
+| 2.3  | done: guessSessionRpe in the activity detail; preselected, saved only on Save                                                        |
+| 3.1  | done: readAerobicSignals; the last 3 compared against a baseline without them (not each against all others)                          |
+| 4.1  | done: ImportWellness as a SyncIntervals step (background and on connect; no separate Refresh button)                                 |
+| 4.2  | done before 4.1: analysis.morning (analysis-014, v29), RecordMorningReadings; 4.1 writes into it                                     |
+| 4.3  | done: rule `guardrail-hrv-below-baseline`; adaptation also rechecks on new morning readings; needs 3 readings in the last 7 days too |

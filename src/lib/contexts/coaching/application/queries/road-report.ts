@@ -73,6 +73,12 @@ export const ROAD_CHECKS: readonly Readonly<{
 		unavailable: ['guardrail-hooper-unavailable']
 	},
 	{
+		id: 'hrv',
+		name: 'HRV, 7 days',
+		fired: ['guardrail-hrv-below-baseline'],
+		unavailable: ['guardrail-hrv-unavailable']
+	},
+	{
 		id: 'session-rpe',
 		name: 'Session effort, 3 days',
 		fired: ['guardrail-high-session-rpe'],
