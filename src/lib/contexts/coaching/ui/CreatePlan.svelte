@@ -24,7 +24,8 @@
 		create,
 		preview = null,
 		history = null,
-		current = null
+		current = null,
+		suggested = []
 	}: {
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
 		/** The season these options would generate, from the same planner; nothing is saved. */
@@ -33,6 +34,8 @@
 		history: readonly PlanningEvidence[] | null;
 		/** Set to change a saved plan: the form starts from it and the new plan replaces it. */
 		current?: CurrentPlan | null;
+		/** Training days read from recent history; a first plan's form starts from them. */
+		suggested?: GeneratePlanInput['availability'];
 	} = $props();
 
 	// Offered from the sport registry: a sport added later appears with no change here.
@@ -87,6 +90,7 @@
 	// starts tomorrow, so today's session, done or not, stays with the saved plan.
 	// Read once: the page rebuilds the form when the saved plan changes.
 	const saved = untrack(() => current);
+	const startDays = untrack(() => saved?.availability ?? suggested);
 	const isoDay = (offset: number) =>
 		new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 	const fallbackSport = sportOptions[0]?.value ?? 'ride';
@@ -103,13 +107,13 @@
 	// An important goal unless the athlete says otherwise.
 	let priority = $state<GeneratePlanInput['goal']['priority']>(saved?.goal.priority ?? 'B');
 	let dailyMinutes = $state<Partial<Record<number, number | null>>>(
-		Object.fromEntries((saved?.availability ?? []).map((day) => [day.weekday, day.minutes]))
+		Object.fromEntries(startDays.map((day) => [day.weekday, day.minutes]))
 	);
 	let dailySport = $state<Record<number, SportId>>(
 		Object.fromEntries(
 			days.map(({ weekday }) => [
 				weekday,
-				saved?.availability.find((day) => day.weekday === weekday)?.sport ?? fallbackSport
+				startDays.find((day) => day.weekday === weekday)?.sport ?? fallbackSport
 			])
 		)
 	);

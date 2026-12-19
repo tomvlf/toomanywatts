@@ -131,6 +131,17 @@ No workout steps or foreign aggregates are stored in a plan.
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
 
+### Implemented query: SuggestAvailability
+
+- A first plan's form starts from the athlete's usual training days, read from saved
+  activities in the last eight full Monday-to-Sunday weeks before today (local day).
+  A weekday is on when it was trained in at least three of them; its sport is the
+  plannable sport done on most of those days; its minutes are the 75th percentile
+  (nearest rank) of those days' minutes, rounded up to 15. Fewer than four weeks with
+  any activity suggest nothing. Simulated activities and unknown durations do not count.
+- Only a prefill: nothing is saved until the athlete creates the plan, and changing a
+  saved plan still starts from the saved plan's days.
+
 ### Implemented use case: PreviewPlan
 
 - Read-only twin of GeneratePlan for the create form: the same catalog snapshot, clock

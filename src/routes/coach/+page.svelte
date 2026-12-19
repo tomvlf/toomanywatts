@@ -17,6 +17,7 @@
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
+	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import RampTestPreview from '$lib/contexts/coaching/ui/RampTestPreview.svelte';
 	import RecordingCoverage from '$lib/contexts/analysis/ui/RecordingCoverage.svelte';
@@ -48,6 +49,9 @@
 	// Saved history prefill's the create form's advisory preview; generation re-reads it at submit.
 	let history: readonly PlanningEvidence[] | null = null;
 	let historyError = '';
+	// Undefined until read, so the first plan's form starts from your usual days.
+	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
+	let suggestionError = '';
 	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
 	// Form adds every sport's load up: fatigue from a ride carries into the next run.
 	let form: CombinedFormDto | null = null;
@@ -172,6 +176,18 @@
 			})
 			.catch((error: unknown) => {
 				if (active) inputsError = String(error);
+			});
+		void application()
+			.then((app) => app.suggestAvailability(planSportOptions().map((option) => option.value)))
+			.then((result) => {
+				if (!active) return;
+				suggestedDays = result.ok ? result.value : [];
+				if (!result.ok) suggestionError = result.error;
+			})
+			.catch((error: unknown) => {
+				if (!active) return;
+				suggestedDays = [];
+				suggestionError = String(error);
 			});
 		void application()
 			.then((app) => app.readPlanningEvidence())
@@ -305,7 +321,14 @@
 		{#if historyError}
 			<p role="alert">{historyError}</p>
 		{/if}
-		<CreatePlan create={createPlan} preview={previewPlan} {history} />
+		{#if suggestionError}
+			<p role="alert">{suggestionError}</p>
+		{/if}
+		{#if suggestedDays}
+			<CreatePlan create={createPlan} preview={previewPlan} {history} suggested={suggestedDays} />
+		{:else}
+			<p role="status">Loading…</p>
+		{/if}
 	</section>
 {:else if overview && climb}
 	<section class="road-ahead" aria-labelledby="climb-heading">
