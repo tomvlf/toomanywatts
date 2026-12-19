@@ -151,8 +151,8 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page).toHaveURL(/\/athlete$/);
 	await page.goto('/heatmap');
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
-	// The heatmap opens on rides; this track is a run.
-	await page.getByLabel('Sport').selectOption('run');
+	// The heatmap opens on every sport, so this run shows without choosing it.
+	await expect(page.getByLabel('Sport')).toHaveValue('all');
 	await expect(page.getByText(/\d+ GPS points from your saved tracks\./)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();
 });
@@ -330,16 +330,20 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
 		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
 	]);
+	// Rebuild on the default, every sport.
 	await page.getByRole('button', { name: 'Rebuild' }).click();
 	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
 	await expect(page.locator('.map canvas').first()).toBeVisible();
 	await expect(page.getByText('Fewer activities')).toBeVisible();
+	// Both tracks are rides, so rides alone draw the same points.
+	await page.getByLabel('Sport').selectOption('ride');
+	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
 	// A sport without saved tracks stays empty, never a fake map.
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
-	// Back on the ride, the index is served from the local cache.
-	await page.getByLabel('Sport').selectOption('ride');
+	// Back on every sport, the index is served from the local cache.
+	await page.getByLabel('Sport').selectOption('all');
 	await expect(page.getByText('Read from the local cache.')).toBeVisible();
 });
 

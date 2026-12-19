@@ -12,8 +12,8 @@
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
-	 * The route heatmap page: every saved ride of one sport as thin lines, stronger where
-	 * more rides share a road. The line index is prepared in the background after imports
+	 * The route heatmap page: every saved track of one sport, or of every sport, as thin
+	 * lines, stronger where more of them share a road. The line index is prepared in the background after imports
 	 * and saved rides, so this page normally only reads it; tiles draw in a worker. The
 	 * sport picker lives in the route; the page receives the selection as a prop.
 	 */
@@ -98,7 +98,12 @@
 			</p>
 		{/if}
 		{#key shown}
-			<HeatmapMap {open} bounds={result.bounds} {tiles} label="Route heatmap of your saved tracks" />
+			<HeatmapMap
+				{open}
+				bounds={result.bounds}
+				{tiles}
+				label="Route heatmap of your saved tracks"
+			/>
 		{/key}
 	{/if}
 {/if}
