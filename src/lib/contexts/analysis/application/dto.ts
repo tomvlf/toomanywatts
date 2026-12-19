@@ -12,6 +12,8 @@ export type {
 } from '../domain/terrain/heatmap';
 /** The heatmap's fix cap; the UI reads it here, not from the domain. */
 export { MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
+/** The heatmap key for every sport's tracks in one map. */
+export { ALL_SPORTS } from '../domain/terrain/heatmap-lines';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';

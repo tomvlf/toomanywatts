@@ -6,6 +6,8 @@ import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapLineRepository } from '../../../domain/ports';
 import { heatmapInputHash } from '../../../domain/terrain/heatmap';
 import {
+	ALL_SPORTS,
+	isHeatmapSport,
 	HEATMAP_LINES_VERSION,
 	heatmapLinesCacheId,
 	lineIndexBounds,
@@ -23,7 +25,8 @@ export type HeatmapLinesCompute = (input: {
 }) => Promise<Result<HeatmapLineIndex>>;
 
 /**
- * Read one sport's line heatmap index. Saved tracks are hashed by id and stored fix count
+ * Read one sport's line heatmap index, or every GPS sport's under `ALL_SPORTS` (sports
+ * the registry does not know are left out). Saved tracks are hashed by id and stored fix count
  * like the heat cells, so an unchanged input is served from the device-local cache
  * without decoding a line or starting the worker. No tracks is an honest empty index, and
  * a capped build says so.
@@ -37,7 +40,9 @@ export function GetHeatmapLines(deps: {
 	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
 		let tracks: readonly TrackLines[];
 		try {
-			tracks = (await deps.readTracks()).filter((track) => sportId(track.sport) === sport);
+			tracks = (await deps.readTracks()).filter((track) =>
+				sport === ALL_SPORTS ? isHeatmapSport(sportId(track.sport)) : sportId(track.sport) === sport
+			);
 		} catch (error) {
 			return err(`Cannot read the saved tracks: ${String(error)}`);
 		}
