@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
+import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
 /** What one step aims at: watts, a pace range or a heart-rate range. */
 export type StepTarget =
@@ -93,7 +93,8 @@ export type CatalogEntry = Readonly<{
 	if: number | null;
 	difficulty: Difficulty | null;
 	emphasis: Emphasis | null;
-	loadMethod: 'powerTSS' | 'rTSS';
+	/** The sport's own registry load method; a sport without load has no library rows. */
+	loadMethod: Exclude<LoadStrategy, 'none'>;
 	zones: readonly number[];
 	tags: readonly string[];
 }>;

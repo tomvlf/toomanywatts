@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { getSport, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
+import { getSport, SPORTS, type LoadStrategy, type SportRegistry } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
 import type { Difficulty, Emphasis, Workout, WorkoutStep } from '../domain/model';
 import { validateStep } from '../domain/services/targets';
@@ -33,7 +33,7 @@ export type WorkoutCatalogItemDto = Readonly<{
 	estimatedTss: number | null;
 	/** Intensity factor at threshold; null for uncalibrated local workouts. */
 	if?: number | null;
-	loadMethod: 'powerTSS' | 'rTSS' | null;
+	loadMethod: Exclude<LoadStrategy, 'none'> | null;
 	difficulty: Difficulty | null;
 	emphasis: Emphasis | null;
 	source: 'local' | 'library';

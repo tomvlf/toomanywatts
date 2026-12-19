@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { Difficulty } from '../application/dto';
 
 /**
@@ -6,7 +7,7 @@ import type { Difficulty } from '../application/dto';
  * strings, empty meaning "any". Sport is always chosen; the rest narrow the list.
  */
 export interface CatalogFilterState {
-	sport: 'ride' | 'run';
+	sport: SportId;
 	difficulty: '' | Difficulty;
 	maxDuration: '' | `${number}`;
 }
@@ -18,7 +19,11 @@ export const defaultCatalogFilters: CatalogFilterState = {
 	maxDuration: ''
 };
 
-const sportLabels = { ride: 'Rides', run: 'Runs' } as const;
+/** The plural a summary names a sport by, e.g. "Rides"; an unknown ID is shown as is. */
+const sportPlural = (sport: SportId, registry?: SportRegistry) => {
+	const found = getSport(sport, registry);
+	return found.ok ? `${found.value.label}s` : sport;
+};
 
 const difficultyLabels: Record<Difficulty, string> = {
 	easy: 'Easy',
@@ -38,8 +43,8 @@ export function formatDurationCap(minutes: number): string {
 }
 
 /** One-line summary for the drawer's opener, e.g. "Rides · Hard · up to 60 min". */
-export function describeFilters(state: CatalogFilterState): string {
-	const parts: string[] = [sportLabels[state.sport]];
+export function describeFilters(state: CatalogFilterState, registry?: SportRegistry): string {
+	const parts: string[] = [sportPlural(state.sport, registry)];
 	if (state.difficulty) parts.push(difficultyLabels[state.difficulty]);
 	if (state.maxDuration) parts.push(`up to ${formatDurationCap(Number(state.maxDuration))}`);
 	return parts.join(' · ');
@@ -47,7 +52,7 @@ export function describeFilters(state: CatalogFilterState): string {
 
 /** The `ListCatalog` filter for these settings; unset filters are left out, never zeroed. */
 export function toCatalogFilter(state: CatalogFilterState): {
-	sport: 'ride' | 'run';
+	sport: SportId;
 	difficulty?: Difficulty;
 	maxDuration?: number;
 } {
