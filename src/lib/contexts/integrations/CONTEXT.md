@@ -11,8 +11,11 @@ removes it and keeps imported history.
 ExternalId: `toomanywatts:<local activity id>`. Uploads carry it, so a repeat upload updates the
 remote activity instead of duplicating it, and an import skips activities that started here.
 
-Every request is one the athlete chose (connect, upload a ride, import history, refresh planned
-workouts and thresholds). Nothing runs during a ride. Failures (offline, refused key, rate limit,
+Saving a key is the athlete's consent to sync with Intervals.icu both ways in the background
+(owner decision 2026-12-19; the Connect form says so before the key is saved). Besides the
+athlete's own actions (connect, upload a ride, import history, refresh planned workouts and
+thresholds), SyncIntervals runs the same operations by itself. Without a key nothing is sent;
+Disconnect or Erase stops it. Nothing runs during a ride. Failures (offline, refused key, rate limit,
 malformed reply) are reported, never retried silently or shown as success. Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
 
@@ -51,8 +54,8 @@ already in effect is not saved again; an existing entry on that day keeps its pa
 
 ## Do not
 
-Never bypass [the platform constraints](../../../../AGENTS.md). No servers, telemetry, background
-sync, uploads nobody chose or any request during a ride. Never send the key to another origin,
+Never bypass [the platform constraints](../../../../AGENTS.md). No servers or telemetry, no request
+without a saved key or during a ride, and no upload of an activity that was not recorded here. Never send the key to another origin,
 put it in a backup or show it back in full. Planned workouts from Intervals.icu are read-only:
 never push plans or change the coach's plan from them. Null readings show `--`, never fake success.
 

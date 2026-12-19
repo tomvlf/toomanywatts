@@ -94,6 +94,7 @@
 <div class="intervals">
 	<p id="intervals-disclosure">
 		Key stays in this browser, sent only to <strong>intervals.icu</strong>, never backed up.
+		Connected, the app syncs activities, plans, thresholds and wellness both ways in the background.
 	</p>
 	{#if !loaded}
 		<p>Loading…</p>
