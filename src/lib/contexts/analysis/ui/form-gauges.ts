@@ -34,6 +34,22 @@ export function pmcWindow(
 		.filter((entry) => entry.days.length > 0);
 }
 
+/** Join names as a sentence list: "A", "A and B", "A, B and C". */
+const sentenceList = (names: readonly string[]) =>
+	names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/**
+ * Say what the all-sports chart added up, so a sum of differently measured loads is never
+ * presented as one sport's load: "Ride and Run load (powerTSS and rTSS)".
+ */
+export function combinedSource(
+	sports: readonly string[],
+	methods: readonly string[],
+	label: (sport: string) => string
+): string {
+	return `${sentenceList(sports.map(label))} load (${sentenceList(methods)})`;
+}
+
 /** A stretch of a gauge's scale, 0 to 1, drawn in one zone colour (1 to 7). */
 export type GaugeBand = Readonly<{ from: number; to: number; zone: number }>;
 

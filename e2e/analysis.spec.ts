@@ -129,7 +129,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(form.locator('canvas')).toHaveCount(1);
 	// The chart opens on 3 months; a range is one tap.
 	await expect(form.getByRole('radio', { name: '3 mo' })).toBeChecked();
-	await form.getByRole('radio', { name: 'All' }).check();
+	await form.getByRole('radio', { name: 'All', exact: true }).check();
 	await expect(form.locator('canvas')).toHaveCount(1);
 	// The PMC's data as a sortable table, one disclosure down; newest day first.
 	await form.getByText(/Show the data as a table \(\d+ rows?\)/).click();
@@ -645,4 +645,58 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 		'4:46–4:30 min/km'
 	);
 	await expect(zones.getByText('No Run threshold heart rate yet.')).toBeVisible();
+});
+
+test('Athlete adds every sport’s load up for all-sports fitness, fatigue and form', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/athlete');
+	const gauges = page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true });
+	await expect(gauges).toContainText('No ride activities yet.');
+	// Rides only, with their stored load scores.
+	const now = Date.now();
+	await page.evaluate(
+		async (rows) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('analysis.recordings', 'readwrite');
+				for (const row of rows) tx.objectStore('analysis.recordings').put(row);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		[
+			{ id: 'r1', sport: 'ride', recordedAt: now - 2 * 86_400_000, durationMinutes: 60, tss: 60 },
+			{ id: 'r2', sport: 'ride', recordedAt: now - 86_400_000, durationMinutes: 90, tss: 90 }
+		]
+	);
+	await page.reload();
+	await page.getByRole('radio', { name: 'Run' }).check();
+	await expect(gauges).toContainText('No run activities yet.');
+	await expect(gauges.getByRole('radio', { name: 'This sport' })).toBeChecked();
+	await expect(page.getByRole('region', { name: /PMC/ })).toHaveCount(0);
+
+	// All sports: the rides' load counts for the run tab too, and the page names what it added.
+	await gauges.getByRole('radio', { name: 'All sports' }).check();
+	await expect(gauges).toContainText('Estimated from Ride load (powerTSS) up to');
+	await expect(gauges.getByRole('definition').first()).toHaveText(/\d/);
+	const chart = page.getByRole('region', { name: /PMC/ });
+	await expect(chart.getByRole('heading', { name: /all sports/ })).toBeVisible();
+	await expect(chart).toContainText('estimates from Ride load (powerTSS) added up per day');
+	await chart.getByText(/Show the data as a table \(\d+ rows?\)/).click();
+	await expect(chart.getByRole('table', { name: /All sports fitness/ })).toBeVisible();
+	// Thresholds stay per sport.
+	await expect(page.getByRole('region', { name: 'Training thresholds' })).toContainText('Run');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+	// Back to this sport only: the chart follows the one switch.
+	await gauges.getByRole('radio', { name: 'This sport' }).check();
+	await expect(gauges).toContainText('No run activities yet.');
+	await expect(chart).toHaveCount(0);
 });
