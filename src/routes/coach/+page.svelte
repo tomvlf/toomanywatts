@@ -290,7 +290,7 @@
 			{form}
 			source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
 		/>
-		<p><a href="{resolve('/athlete')}?load=all">See how they changed on Athlete</a></p>
+		<p><a href={resolve('/athlete')}>See how they changed on Athlete</a></p>
 		<p class="goal">
 			Goal: {goalCountdown(overview.plan.goal, overview.decision.date)} ({overview.plan.goal.date},
 			priority {overview.plan.goal.priority}).

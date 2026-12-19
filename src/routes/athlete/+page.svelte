@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { application, selectedSport } from '$lib/composition';
 	import PerformanceChart from '$lib/contexts/app-shell/ui/PerformanceChart.svelte';
@@ -26,75 +25,46 @@
 
 	const sports = Object.values(SPORTS);
 	/**
-	 * One sport drives the whole page: the form, the strip, the zones and the history. It starts
-	 * on the sport handed over by an activity page, like the other analysis pages.
+	 * The sport drives the thresholds strip, the zones and the history; fitness, fatigue and form
+	 * count every sport. It starts on the sport handed over by an activity page.
 	 */
 	let sport = $state<SportId>(selectedSport.id);
 	/** The chart's range; the gauges always show the newest day. */
 	let range = $state<PmcRange>('3m');
 	const today = Math.floor(Date.now() / 86_400_000);
 	const rangeName = (id: PmcRange) => PMC_RANGES.find((option) => option.id === id)!.name;
-	/** Ask Analysis for the sport's load series on each sport selection, not on a range change. */
-	async function progress(id: SportId) {
-		return (await application()).progress(id);
-	}
-	/**
-	 * Fitness, fatigue and form for the chosen sport only, or for every sport's load added up:
-	 * fatigue from a ride carries into the next run. Thresholds and zones stay per sport.
-	 */
-	let scope = $state<'sport' | 'all'>('sport');
-	// Coach links here with `?load=all`: it shows the all-sports numbers. Read after load,
-	// because the prerendered page has no query string.
-	onMount(() => {
-		if (new URLSearchParams(location.search).get('load') === 'all') scope = 'all';
-	});
 	const label = (id: SportId) => {
 		const found = getSport(id);
 		return found.ok ? found.value.label : id;
 	};
-	/** What the gauges and the chart show: a message instead when there is no series. */
+	/**
+	 * Fitness, fatigue and form belong to the athlete, not to one sport: every sport's load is
+	 * added up, because fatigue from a ride carries into the next run. Only thresholds and
+	 * zones follow the sport switch. The caption names what was added, so a sum of differently
+	 * measured loads never passes for one sport's load.
+	 */
 	type FormView =
 		| { ok: false; error: string }
 		| { ok: true; message: string }
-		| { ok: true; series: PmcSeries[]; source: (method: string) => string };
-	async function formView(id: SportId, all: boolean): Promise<FormView> {
-		if (all) {
-			const result = await (await application()).combinedProgress();
-			if (!result.ok) return result;
-			const { sports, methods, pmc } = result.value;
-			if (!pmc.length)
-				return {
-					ok: true,
-					message:
-						'No activity has a load score yet. Load needs a threshold in effect on the activity’s date: set your thresholds below.'
-				};
-			return { ok: true, series: pmc, source: () => combinedSource(sports, methods, label) };
-		}
-		const result = await progress(id);
+		| { ok: true; series: PmcSeries[]; source: string; several: boolean };
+	async function formView(): Promise<FormView> {
+		const result = await (await application()).combinedProgress();
 		if (!result.ok) return result;
-		const chosen = getSport(id);
-		if (!chosen.ok) return chosen;
-		if (!chosen.value.metrics.includes('load'))
+		const { sports, methods, pmc } = result.value;
+		if (!pmc.length)
 			return {
 				ok: true,
-				message: `${chosen.value.label} activities have no training load, so there is no trend to show.`
+				message: 'No load yet. Set a threshold below, then record or import an activity.'
 			};
-		if (!result.value.records.length)
-			return {
-				ok: true,
-				message: `No ${chosen.value.label.toLowerCase()} activities yet. Record or import one to see a trend, or choose All sports.`
-			};
-		const series = result.value.pmc.filter((entry) => entry.days.length);
-		if (!series.length)
-			return {
-				ok: true,
-				message:
-					'None of these activities has a load score yet. Load needs a threshold in effect on the activity’s date: set your thresholds below.'
-			};
-		return { ok: true, series, source: (method) => method };
+		return {
+			ok: true,
+			series: pmc,
+			source: combinedSource(sports, methods, label),
+			several: sports.length > 1
+		};
 	}
-	/** One read per sport or scope, shared by the gauges and the chart. */
-	let load = $derived(formView(sport, scope === 'all'));
+	/** One read for the gauges and the chart; switching sport does not change it. */
+	const load = formView();
 	const dayLabel = (day: string) =>
 		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
 			day: 'numeric',
@@ -132,48 +102,26 @@
 		{/each}
 	</fieldset>
 </header>
-<p class="lede">
-	Your fitness, fatigue and form, your thresholds today, the training zones they give and how they
-	changed. The coach works from the load they produce.
-</p>
 
 <!-- Today first: the three gauges. The chart over time follows the thresholds below. -->
 <section class="form" aria-labelledby="form-heading">
-	<div class="form-head">
-		<h2 id="form-heading">Fitness, fatigue and form</h2>
-		{@render scopeSwitch()}
-	</div>
+	<h2 id="form-heading">Fitness, fatigue and form</h2>
 	{#await load}<p role="status">Reading your load history...</p>
 	{:then view}
 		{#if !view.ok}<p role="alert">{view.error}</p>
 		{:else if 'message' in view}<p>{view.message}</p>
 		{:else}
 			{@const latest = latestForm(sport, view.series)}
-			{@const current = view.series.find((entry) => entry.method === latest?.method)}
-			{#if current && latest}
-				<FormGauges {...formGauges(current.days)} />
+			{#if latest}
+				<FormGauges {...formGauges(view.series[0]!.days)} />
 				<p class="as-of">
-					Estimated from {view.source(latest.method)} up to {dayLabel(latest.day)}. Estimates, not
+					{view.source}{view.several ? ', added up' : ''}, to {dayLabel(latest.day)}. Estimates, not
 					medical advice.
 				</p>
 			{/if}
 		{/if}
 	{:catch error}<p role="alert">{String(error)}</p>{/await}
 </section>
-
-{#snippet scopeSwitch()}
-	<fieldset class="switch scope">
-		<legend class="visually-hidden">Which load</legend>
-		<label>
-			<input type="radio" name="form-scope" value="sport" bind:group={scope} />
-			<span>This sport</span>
-		</label>
-		<label>
-			<input type="radio" name="form-scope" value="all" bind:group={scope} />
-			<span>All sports</span>
-		</label>
-	</fieldset>
-{/snippet}
 
 <ThresholdSummary
 	{sport}
@@ -190,9 +138,7 @@
 		{#if view.series.length}
 			<section class="form" aria-labelledby="pmc-heading">
 				<div class="form-head">
-					<h2 id="pmc-heading">
-						Fitness, fatigue and form over time (PMC){scope === 'all' ? ', all sports' : ''}
-					</h2>
+					<h2 id="pmc-heading">Over time (PMC)</h2>
 					<fieldset class="switch range">
 						<legend class="visually-hidden">Time range</legend>
 						{#each PMC_RANGES as option (option.id)}
@@ -203,23 +149,15 @@
 						{/each}
 					</fieldset>
 				</div>
-				<p class="as-of">
-					Fitness (CTL), fatigue (ATL) and form (TSB) are estimates{scope === 'all'
-						? ` from ${view.source('')} added up per day`
-						: ''}. Missing days restart the series.
-				</p>
 				{#if !shown.length}
 					<p>No load in the last {rangeName(range)}. Choose a longer range.</p>
 				{:else}
 					{#each shown as entry (entry.method)}
 						{@const days = entry.days}
-						{#if shown.length > 1}<h3>{entry.method}</h3>{/if}
 						<PerformanceChart
 							time
 							labels={['CTL', 'ATL', 'TSB']}
-							table="{scope === 'all'
-								? 'All sports'
-								: entry.method} fitness (CTL), fatigue (ATL) and form (TSB) by day"
+							table="Fitness (CTL), fatigue (ATL) and form (TSB) by day, {view.source}"
 							data={[
 								days.map((d) => d.day * 86400),
 								days.map((d) => d.ctl),
@@ -249,11 +187,11 @@
 		are estimates from your load, not a readiness score and not medical advice.
 	</p>
 	<p>
-		“This sport” shows the chosen sport, one series per load method. “All sports” adds up each day’s
-		load from every sport and method, because fatigue from a ride carries into the next run. The
-		methods share one scale (100 an hour at threshold) but measure differently, so the sum is a
-		rougher estimate and the page names what it added. An activity without a load score leaves its
-		day unknown in both.
+		They add up each day’s load from every sport, because fatigue from a ride carries into the next
+		run; the Ride and Run switch changes only thresholds and zones. The load methods share one scale
+		(100 an hour at threshold) but measure differently, so a sum over several is a rougher estimate
+		and the page names what it added. An activity without a load score leaves its day unknown, and
+		missing days restart the series.
 	</p>
 	<h2>Zones</h2>
 	<p>
@@ -339,9 +277,6 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: -5px;
 	}
-	.lede {
-		max-width: 46rem;
-	}
 	/* One card each for today's gauges (top) and the PMC over time (under the thresholds). */
 	.form {
 		margin-block: 1rem 1.5rem;
@@ -358,18 +293,20 @@
 		gap: 0.5rem 1rem;
 		margin-bottom: 0.75rem;
 	}
-	.form-head h2 {
+	.form h2 {
 		margin: 0;
 		font-size: 1.15rem;
 	}
-	/* Five short ranges and the two load scopes fit a phone: narrower pills than the sport switch. */
-	.range span,
-	.scope span {
+	/* Five short ranges fit a phone: narrower pills than the sport switch. */
+	.range span {
 		min-width: 0;
 		padding: 0 0.85rem;
 	}
+	#form-heading {
+		margin-bottom: 0.75rem;
+	}
 	.as-of {
-		margin: 0.5rem 0 0.75rem;
+		margin: 0.5rem 0 0;
 		font-size: 0.9rem;
 		color: var(--color-muted);
 	}
