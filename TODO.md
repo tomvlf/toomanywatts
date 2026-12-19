@@ -5,7 +5,7 @@ branch that finishes it.
 
 Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [named climbs](plans/pending/named-climbs.md) (NC),
-[code review 2026-12-18](plans/pending/code-review-2026-12-18.md) (CR).
+[code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done).
 
 ## December backlog
 

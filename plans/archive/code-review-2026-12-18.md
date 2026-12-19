@@ -1,7 +1,8 @@
 # Code review 2026-12-18: findings and fix plan
 
 Ticket: none. Steps are tracked in `TODO.md` (section "Code review 2026-12-18", prefix CR).
-Status: **approved by the owner on 2026-12-18**, with D1 to D5 as proposed (see "Decision log").
+Status: **done on 2026-12-19** (see "Execution record"). Approved by the owner on 2026-12-18,
+with D1 to D5 as proposed (see "Decision log").
 
 Reviewed on `riding/context-use-cases` @ `a6d8530`. It differs from `main` only in
 `riding/CONTEXT.md`, so every finding applies to `main` too. This review follows the
@@ -547,3 +548,52 @@ D12 during step 4.2b, D13 during step 4.3.
 | 2. Main-thread work      | done                                          |
 | 3. App shell and updates | done (3.1b merged by the owner on 2026-12-19) |
 | 4. Structure             | done                                          |
+
+## Execution record (2026-12-19)
+
+Shipped, each as its own branch merged with `--no-ff` into `main`:
+
+| Step | Merge            | What                                                                                 |
+| ---- | ---------------- | ------------------------------------------------------------------------------------ |
+| 1.1  | 463bd8a          | ERG off hands the trainer to the rider even mid-command (B1, D6)                     |
+| 1.2  | f260608          | An emptied number field counts as absent (B3, B4)                                    |
+| 1.3  | 56a7ac1          | The cockpit reports every read failure (B7, N1)                                      |
+| 2.1  | –                | Measured, nothing committed: two tasks of 3,467 ms and 816 ms (see B2)               |
+| 2.2  | 40179d3          | The heatmap decodes tracks in a codec worker, read page by page (B2, D7)             |
+| 2.3  | 87c6b54          | Named-climb pass dates from the `identity` index, without decoding tracks (B8, D8)   |
+| 3.1a | 410b1c6          | The shell says that a ride cockpit holds an update back (B5, D9)                     |
+| 3.1b | b86653e          | The service worker posts `UPDATE_REFUSED`; merged by the owner (B5, CODEOWNERS path) |
+| 3.2  | 5e28f6a          | Other tabs learn that an update replaced their version (B6, D3, D10)                 |
+| 3.3  | d4febff          | One `whenIdle` helper starts the analysis queue without idle callbacks (N2)          |
+| 4.1  | 3d33fd6          | One trainer channel for workout, course and shifting (S4)                            |
+| 4.2a | 4b27a1a          | The ride session moves out of the cockpit page (S1, D11)                             |
+| 4.2b | 7bc5f61          | The cockpit page splits into its start form and live cockpit (S1, D12)               |
+| 4.3  | ce99e13          | `activity.ts` splits by reason to change (S2, D13)                                   |
+| 4.4  | 12dced8, adf8381 | `ScheduleHeatmapRefresh` and `CoachingAutomation` out of `composition.ts` (S3, N3)   |
+
+Deviations from the plan:
+
+- D6 to D13 (see "Decision log") were decided during the steps they name.
+- D10 goes beyond D3: a tab replaced by an update turns its next in-app navigation into a full
+  page load, so an offline click no longer lands on "500 Internal Error".
+- D4 said the `composition.ts` edits (3.3, 4.4) would each come as a PR for the owner to review.
+  Under the owner's later instruction to merge and push, both were merged locally instead.
+- D13: the boundary test's composition-root list names `ride-capture.ts`, `ride-facades.ts` and
+  `activity-queries.ts` in place of `activity.ts`.
+- 2.2: the first run after a build had two tasks of 760 ms and 662 ms that did not recur in four
+  later runs (see B2, "Measured after the fix").
+- 3.2: a flaky test was fixed by waiting until the layout listens before dispatching
+  `controllerchange`.
+- 4.4: the shared clock is `{ now: () => Date.now() }`. A `{ now: Date.now }` built at import
+  ignored `vi.spyOn(Date, 'now')` in `composition.test.ts`.
+- 4.4 was finished on a second machine from a handover; the work-in-progress scheduler
+  (12dced8) was pushed before its gate, at the owner's request.
+
+Verification: every step passed `npm run check:prepush`. On the first machine Docker was never
+running, so those gates skipped the container check. The last gate (step 4.4) ran it: unit 327
+files, 1,771 passed and 2 skipped; agentic 37 passed; PWA e2e 12 passed; the container image
+built (podman; no Trivy installed, so no image scan). One full e2e run saw `analysis.spec.ts`
+"GPS and a paired footpod" fail once under load; it then passed three times.
+
+Open: none from this review. The carried-over 2026-12-15 items stay in
+[their todo](../../docs/reviews/2026-12-15-todo.md).
