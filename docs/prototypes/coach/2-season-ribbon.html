@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Coach prototype 2: Season ribbon</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				--bg: #ffffff;
+				--ink: #16202c;
+				--muted: #4d5b6b;
+				--line: #d5dce4;
+				--field: #0b5563;
+				--field-ink: #ffffff;
+				--base: #5b97d1;
+				--build: #2b8a67;
+				--peak: #d9622b;
+				--taper: #8a5cc2;
+				--accent: #d81b60;
+				--soft: #f1f5f8;
+				--focus: #d81b60;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--soft);
+				color: var(--ink);
+				font:
+					16px/1.5 Barlow,
+					system-ui,
+					sans-serif;
+			}
+			.cond {
+				font-family: 'Barlow Semi Condensed', Barlow, sans-serif;
+			}
+			a {
+				color: var(--field);
+			}
+			:focus-visible {
+				outline: 3px solid var(--focus);
+				outline-offset: 2px;
+			}
+			button {
+				font: inherit;
+				cursor: pointer;
+				color: inherit;
+			}
+			.navstrip {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem 1.5rem;
+				justify-content: space-between;
+				padding: 0.6rem 1.25rem;
+				background: var(--ink);
+				color: #fff;
+				font-size: 0.9rem;
+			}
+			.navstrip a {
+				color: #9fe0ea;
+			}
+			.navstrip .pn {
+				display: flex;
+				gap: 1rem;
+			}
+			.intro {
+				background: var(--field);
+				color: var(--field-ink);
+			}
+			.intro div {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 1.75rem 1.25rem;
+			}
+			.intro h1 {
+				font:
+					800 3rem/1 'Barlow Semi Condensed',
+					sans-serif;
+				margin: 0;
+			}
+			.intro p {
+				max-width: 66ch;
+				margin: 0.5rem 0 0;
+				color: #e2f1f3;
+			}
+			.stage {
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 1.5rem 1.25rem 3rem;
+				display: grid;
+				gap: 1.5rem;
+				grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+				align-items: start;
+			}
+			.phone {
+				background: var(--bg);
+				border-radius: 26px;
+				overflow: hidden;
+				box-shadow:
+					0 0 0 1px var(--line),
+					0 20px 40px -26px rgb(11 85 99/0.6);
+				max-width: 400px;
+				width: 100%;
+				justify-self: center;
+			}
+			.top {
+				background: var(--field);
+				color: #fff;
+				padding: 1rem 1rem 0.9rem;
+			}
+			.top .row {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 0.5rem;
+			}
+			.top h2 {
+				font: 700 1.7rem/1.05 'Barlow Semi Condensed';
+				margin: 0;
+			}
+			.top .cd {
+				font: 600 1rem 'Barlow Semi Condensed';
+				color: #cfeef2;
+			}
+			.top .cd b {
+				font-size: 1.6rem;
+				color: #fff;
+			}
+			.ribbon {
+				overflow-x: auto;
+				scroll-snap-type: x proximity;
+				padding: 0.75rem 1rem 0.5rem;
+				background: var(--bg);
+				border-bottom: 1px solid var(--line);
+			}
+			.rib {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: 30px;
+				gap: 4px;
+				align-items: end;
+				width: max-content;
+			}
+			.wk {
+				display: grid;
+				grid-template-rows: 110px 8px auto;
+				gap: 3px;
+				border: 0;
+				background: none;
+				padding: 0;
+				scroll-snap-align: center;
+				border-radius: 6px;
+			}
+			.wk .col {
+				position: relative;
+				display: flex;
+				align-items: flex-end;
+				height: 110px;
+			}
+			.wk .pl {
+				position: absolute;
+				inset: auto 0 0 0;
+				border: 2px solid var(--c);
+				border-radius: 4px 4px 0 0;
+				background: color-mix(in srgb, var(--c) 18%, white);
+			}
+			.wk .pl.rec {
+				background: repeating-linear-gradient(
+					135deg,
+					color-mix(in srgb, var(--c) 22%, white) 0 4px,
+					white 4px 7px
+				);
+			}
+			.wk .dn {
+				position: absolute;
+				inset: auto 0 0 0;
+				background: var(--c);
+				border-radius: 2px 2px 0 0;
+			}
+			.wk .ph {
+				background: var(--c);
+				border-radius: 2px;
+			}
+			.wk .n {
+				font: 600 0.78rem 'Barlow Semi Condensed';
+				color: var(--muted);
+				text-align: center;
+			}
+			.wk[aria-pressed='true'] .n {
+				color: #fff;
+				background: var(--ink);
+				border-radius: 4px;
+			}
+			.wk.now .col::after {
+				content: 'You';
+				position: absolute;
+				top: -2px;
+				left: 50%;
+				transform: translateX(-50%);
+				font: 700 0.7rem 'Barlow Semi Condensed';
+				color: #fff;
+				background: var(--accent);
+				padding: 0 0.3rem;
+				border-radius: 3px;
+			}
+			.goalcol {
+				display: grid;
+				grid-template-rows: 110px 8px auto;
+				gap: 3px;
+				place-items: end center;
+			}
+			.phl {
+				display: flex;
+				gap: 0.75rem;
+				flex-wrap: wrap;
+				padding: 0.4rem 1rem 0.6rem;
+				font-size: 0.8rem;
+				color: var(--muted);
+			}
+			.phl i {
+				display: inline-block;
+				width: 0.7rem;
+				height: 0.7rem;
+				border-radius: 2px;
+				margin-inline-end: 0.25rem;
+				vertical-align: -1px;
+			}
+			.screen {
+				padding: 1rem;
+				display: grid;
+				gap: 0.9rem;
+			}
+			h3 {
+				font: 700 1.2rem/1.15 'Barlow Semi Condensed';
+				margin: 0;
+			}
+			.wkhead {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 0.5rem;
+			}
+			.wkhead span {
+				font-size: 0.88rem;
+				color: var(--muted);
+			}
+			.agenda {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+			}
+			.agenda li {
+				display: grid;
+				grid-template-columns: 2.6rem 34px 1fr auto;
+				gap: 0.6rem;
+				align-items: center;
+				padding: 0.55rem 0;
+				border-bottom: 1px solid var(--line);
+			}
+			.agenda .dt {
+				font: 700 1.15rem/1 'Barlow Semi Condensed';
+				text-align: center;
+			}
+			.agenda .dt small {
+				display: block;
+				font: 600 0.72rem Barlow;
+				color: var(--muted);
+			}
+			.agenda svg {
+				width: 30px;
+				height: 30px;
+			}
+			.agenda .t {
+				font-weight: 600;
+			}
+			.agenda .t small {
+				display: block;
+				font-weight: 400;
+				color: var(--muted);
+				font-size: 0.85rem;
+			}
+			.agenda .st {
+				font: 600 0.95rem 'Barlow Semi Condensed';
+				text-align: end;
+				font-variant-numeric: tabular-nums;
+			}
+			.agenda .st.ok {
+				color: var(--build);
+			}
+			.agenda li.today {
+				background: color-mix(in srgb, var(--accent) 7%, white);
+				border-inline-start: 4px solid var(--accent);
+				padding-inline-start: 0.4rem;
+				margin-inline-start: -0.4rem;
+				border-radius: 4px;
+			}
+			.expand {
+				grid-column: 1/-1;
+				display: grid;
+				gap: 0.6rem;
+				padding: 0.3rem 0 0.2rem;
+			}
+			.prof {
+				display: flex;
+				align-items: flex-end;
+				gap: 2px;
+				height: 48px;
+			}
+			.prof span {
+				border-radius: 2px 2px 0 0;
+			}
+			.btn {
+				min-height: 48px;
+				border: 0;
+				border-radius: 10px;
+				background: var(--accent);
+				color: #fff;
+				font: 700 1.05rem 'Barlow Semi Condensed';
+				padding: 0.5rem 1rem;
+			}
+			.btn.q {
+				background: var(--bg);
+				color: var(--ink);
+				box-shadow: inset 0 0 0 2px var(--ink);
+			}
+			.why {
+				font-size: 0.9rem;
+				color: var(--ink);
+				margin: 0;
+			}
+			.why a {
+				font-weight: 600;
+			}
+			.formstrip {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 1px;
+				background: var(--line);
+				border-radius: 10px;
+				overflow: hidden;
+			}
+			.formstrip div {
+				background: var(--soft);
+				padding: 0.5rem 0.6rem;
+			}
+			.formstrip b {
+				display: block;
+				font: 700 1.5rem/1 'Barlow Semi Condensed';
+				font-variant-numeric: tabular-nums;
+			}
+			.formstrip span {
+				font-size: 0.78rem;
+				color: var(--muted);
+			}
+			.mini {
+				font-size: 0.82rem;
+				color: var(--muted);
+				margin: 0;
+			}
+			.feel {
+				display: flex;
+				gap: 0.5rem;
+				align-items: center;
+				justify-content: space-between;
+				background: var(--soft);
+				border-radius: 10px;
+				padding: 0.5rem 0.75rem;
+				font-size: 0.9rem;
+			}
+			/* setup */
+			.paint {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 6px;
+				align-items: end;
+			}
+			.pday {
+				display: grid;
+				gap: 4px;
+				justify-items: center;
+			}
+			.sportb {
+				width: 44px;
+				height: 44px;
+				border-radius: 50%;
+				border: 2px solid var(--line);
+				background: var(--bg);
+				display: grid;
+				place-items: center;
+				padding: 0;
+			}
+			.sportb svg {
+				width: 28px;
+				height: 28px;
+			}
+			.sportb[data-s='Run'] {
+				border-color: var(--peak);
+			}
+			.sportb[data-s='Ride'] {
+				border-color: var(--field);
+			}
+			.track {
+				position: relative;
+				width: 100%;
+				height: 170px;
+				background: repeating-linear-gradient(
+					to top,
+					var(--soft) 0 calc(100% / 6 - 1px),
+					var(--line) calc(100% / 6 - 1px) calc(100% / 6)
+				);
+				border-radius: 6px;
+				touch-action: none;
+				cursor: ns-resize;
+			}
+			.track .fill {
+				position: absolute;
+				inset: auto 3px 0 3px;
+				background: var(--field);
+				border-radius: 4px 4px 0 0;
+			}
+			.track .fill.run {
+				background: var(--peak);
+			}
+			.track .fill::before {
+				content: '';
+				position: absolute;
+				top: -4px;
+				left: 20%;
+				right: 20%;
+				height: 6px;
+				border-radius: 3px;
+				background: var(--ink);
+			}
+			.pday .v {
+				font: 700 0.9rem 'Barlow Semi Condensed';
+				font-variant-numeric: tabular-nums;
+			}
+			.pday .d {
+				font-size: 0.78rem;
+				color: var(--muted);
+			}
+			.scale {
+				display: flex;
+				justify-content: space-between;
+				font-size: 0.72rem;
+				color: var(--muted);
+			}
+			.chips {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.35rem;
+			}
+			.chips button {
+				min-height: 40px;
+				padding: 0.2rem 0.8rem;
+				border-radius: 999px;
+				border: 1.5px solid var(--ink);
+				background: var(--bg);
+				font-weight: 600;
+				font-size: 0.9rem;
+			}
+			.chips button[aria-pressed='true'] {
+				background: var(--ink);
+				color: #fff;
+			}
+			label.f {
+				display: grid;
+				gap: 0.2rem;
+				font-weight: 600;
+				font-size: 0.9rem;
+			}
+			input[type='text'],
+			input[type='date'] {
+				font: inherit;
+				font-size: 16px;
+				min-height: 44px;
+				padding: 0.3rem 0.6rem;
+				border: 1.5px solid var(--ink);
+				border-radius: 8px;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.two {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.6rem;
+			}
+			.pre .rib {
+				grid-auto-columns: minmax(10px, 1fr);
+				width: 100%;
+			}
+			.pre .wk {
+				grid-template-rows: 80px 6px;
+			}
+			.pre .wk .col {
+				height: 80px;
+			}
+			.sum {
+				font-size: 0.88rem;
+				color: var(--muted);
+			}
+			.sum b {
+				color: var(--ink);
+				font-family: 'Barlow Semi Condensed';
+				font-size: 1.05rem;
+			}
+			.hint {
+				font-size: 0.82rem;
+				color: var(--muted);
+				margin: 0;
+			}
+			.notes {
+				display: grid;
+				gap: 1rem;
+			}
+			.notes h2 {
+				font: 700 1.4rem 'Barlow Semi Condensed';
+				margin: 0;
+			}
+			.notes ul {
+				margin: 0.3rem 0 0;
+				padding-inline-start: 1.1rem;
+			}
+			.notes li {
+				margin: 0.25rem 0;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				* {
+					transition: none !important;
+					scroll-behavior: auto !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+			<symbol id="i-ride" viewBox="0 0 32 32">
+				<g
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<circle cx="8" cy="21" r="5.5" />
+					<circle cx="24" cy="21" r="5.5" />
+					<path d="M8 21l5-9h8l3 9M13 12l-2-3h-3M21 12l-1.5-4h3.5M16 21l5-9" />
+				</g>
+			</symbol>
+			<symbol id="i-run" viewBox="0 0 32 32">
+				<g
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M4 22c4 0 6-1 8-4l2-4 3 3c2 2 5 3 9 3 2 0 2 4 0 4H6c-2 0-3-2-2-2z" />
+					<path d="M14 14l2-3M17 17l2-2M20 18.5l1.5-2" />
+				</g>
+			</symbol>
+			<symbol id="i-rest" viewBox="0 0 32 32">
+				<path
+					d="M21 6a10 10 0 1 0 5 15A8 8 0 0 1 21 6z"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.2"
+					stroke-linejoin="round"
+				/>
+			</symbol>
+			<symbol id="i-flag" viewBox="0 0 32 32">
+				<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+					<path d="M8 29V4" />
+					<path d="M8 5h16l-4 5 4 5H8" />
+				</g>
+			</symbol>
+		</svg>
+		<nav class="navstrip" id="nav" aria-label="Prototypes"></nav>
+		<header class="intro">
+			<div>
+				<h1>Season ribbon</h1>
+				<p>
+					The calendar leads. Every week of the season sits in one strip you can scroll with your
+					thumb: bar height is planned time, the solid part is what you rode or ran, the colour
+					below is the phase. Tap a week to see its days. Setup is the same strip, drawn live while
+					you paint your week.
+				</p>
+			</div>
+		</header>
+		<main class="stage">
+			<section class="phone" aria-label="Coach view">
+				<div class="top">
+					<div class="row">
+						<h2>Base · week 3</h2>
+						<span class="cd"><b>120</b> days to go</span>
+					</div>
+					<div class="row" style="font-size: 0.9rem; color: #cfeef2">
+						<span>Spring gran fondo · A goal</span><span>18 Apr</span>
+					</div>
+				</div>
+				<div class="ribbon" id="ribbon" aria-label="Season, 20 weeks"></div>
+				<div class="phl" id="phl"></div>
+				<div class="screen">
+					<div class="wkhead">
+						<h3 id="wk-title">Week 3 · 14–20 Dec</h3>
+						<span id="wk-sum"></span>
+					</div>
+					<ul class="agenda" id="agenda"></ul>
+					<div class="feel">
+						<span>Check-in today 07:02: slept 5/7, tired 3/7</span
+						><button class="btn q" style="min-height: 40px; font-size: 0.95rem">Change</button>
+					</div>
+					<div class="formstrip" role="group" aria-label="Fitness, fatigue and form">
+						<div><b>48</b><span>Fitness</span></div>
+						<div><b>61</b><span>Fatigue</span></div>
+						<div><b>−13</b><span>Form · building</span></div>
+					</div>
+					<p class="mini">
+						Rule-based coach, every sport counted. Not medical advice.
+						<a href="#">Plan settings</a> · <a href="#">Decision history</a> ·
+						<a href="#">AI advisor (read-only)</a>
+					</p>
+				</div>
+			</section>
+
+			<section class="phone" aria-label="Plan setup">
+				<div class="top">
+					<div class="row">
+						<h2>Draw your week</h2>
+						<span class="cd">Step 2 of 3</span>
+					</div>
+					<div style="font-size: 0.9rem; color: #cfeef2">
+						Drag each day up or down. Tap the icon to switch ride and run.
+					</div>
+				</div>
+				<div class="screen">
+					<div class="two">
+						<label class="f">Goal<input type="text" id="g-name" value="Spring gran fondo" /></label>
+						<label class="f">Date<input type="date" id="g-date" value="2027-04-18" /></label>
+					</div>
+					<div class="paint" id="paint"></div>
+					<div class="scale"><span>0</span><span>Each line 30 min · up to 3 h</span></div>
+					<div>
+						<div
+							class="f"
+							id="tl"
+							style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem"
+						>
+							How much a week
+						</div>
+						<div class="chips" id="tier" role="group" aria-labelledby="tl"></div>
+					</div>
+					<div>
+						<div id="pl" style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem">
+							Season shape
+						</div>
+						<div class="chips" id="per" role="group" aria-labelledby="pl"></div>
+						<p class="hint" id="per-h"></p>
+					</div>
+					<div class="pre">
+						<h3 style="font-size: 1rem">Your season, as the planner would shape it</h3>
+						<div class="rib" id="pre" role="img" aria-label="Season preview"></div>
+					</div>
+					<p class="sum" id="sum" aria-live="polite"></p>
+					<button class="btn">Create this plan</button>
+				</div>
+			</section>
+
+			<aside class="notes" aria-label="Design notes">
+				<section>
+					<h2>What changes</h2>
+					<ul>
+						<li>
+							The season stops being a table at the bottom of an accordion. It becomes the page’s
+							spine, like TrainingPeaks’ annual plan bars and Intervals.icu’s fitness chart.
+						</li>
+						<li>
+							“This week” and “Today” merge into one agenda. Today expands in place; past days show
+							planned against done.
+						</li>
+						<li>
+							Missed sessions show inside the agenda (“no recording, confirm?”) instead of a
+							separate form.
+						</li>
+						<li>
+							Setup: availability is a bar chart you drag, the same picture as the plan it creates.
+							Arrow keys move each bar by 15 min.
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Custom graphics</h2>
+					<ul>
+						<li>
+							Line icons for ride, run, rest and goal, at 2.2 px stroke so they survive a small
+							phone.
+						</li>
+						<li>Recovery weeks are hatched, so phases never rely on colour alone.</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Trade-offs</h2>
+					<ul>
+						<li>
+							The ribbon needs a scrolling canvas or a lot of DOM nodes for 40-week plans; it stays
+							light at 20.
+						</li>
+						<li>
+							“Why” is a single line with a link; the audit stays one tap away rather than visible.
+						</li>
+					</ul>
+				</section>
+			</aside>
+		</main>
+		<script src="data.js"></script>
+		<script>
+			{
+				const C = window.COACH,
+					$ = (id) => document.getElementById(id);
+				C.nav(2, $('nav'));
+				const col = (p) => `var(--${p})`;
+				const icon = (s) =>
+					`<svg aria-hidden="true"><use href="#i-${s ? s.toLowerCase() : 'rest'}"/></svg>`;
+				let sel = C.currentWeek;
+				const ribbon = (el, weeks, max, interactive) => {
+					el.innerHTML = `<div class="rib">${weeks
+						.map((w) => {
+							const ph = `<div class="col"><span class="pl ${w.recovery ? 'rec' : ''}" style="height:${(w.planned / max) * 100}%"></span>${w.done != null ? `<span class="dn" style="height:${(w.done / max) * 100}%"></span>` : ''}</div><span class="ph"></span>`;
+							const label = `Week ${w.n}, ${w.phase}${w.recovery ? ', recovery' : ''}: ${w.planned} min planned${w.done != null ? `, ${w.done} done` : ''}`;
+							return interactive
+								? `<button class="wk ${w.n === C.currentWeek ? 'now' : ''}" style="--c:${col(w.phase)}" aria-pressed="${w.n === sel}" data-n="${w.n}" aria-label="${label}">${ph}<span class="n">${w.n}</span></button>`
+								: `<div class="wk" style="--c:${col(w.phase)}" title="${label}">${ph}</div>`;
+						})
+						.join(
+							''
+						)}${interactive ? `<div class="goalcol"><svg style="width:26px;height:26px;color:var(--accent)" aria-label="Goal, 18 April"><use href="#i-flag"/></svg><span></span><span class="n" style="font:600 .78rem Barlow Semi Condensed">18 Apr</span></div>` : ''}</div>`;
+				};
+				const drawRibbon = () => ribbon($('ribbon'), C.weeks, 440, true);
+				$('ribbon').onclick = (e) => {
+					const b = e.target.closest('.wk');
+					if (!b) return;
+					sel = Number(b.dataset.n);
+					drawRibbon();
+					agenda();
+				};
+				$('phl').innerHTML =
+					C.phases
+						.map((p) => `<span><i style="background:${col(p.id)}"></i>${p.label} ${p.weeks}</span>`)
+						.join('') +
+					'<span><i style="background:repeating-linear-gradient(135deg,#999 0 2px,#fff 2px 4px)"></i>Easier week</span>';
+				const total = C.session.steps.reduce((a, s) => a + s.min, 0);
+				const zc = ['', '#8a9bb3', '#2f86d4', '#45a86b', '#d4a72c', '#e07a2f'];
+				function agenda() {
+					const w = C.weeks[sel - 1];
+					$('wk-title').textContent = `Week ${w.n} · from ${w.start}`;
+					$('wk-sum').textContent = `${w.done ?? 0} of ${w.planned} min · ${w.phase}`;
+					if (sel !== C.currentWeek) {
+						$('agenda').innerHTML =
+							`<li><span></span><span></span><span class="t">${sel < C.currentWeek ? `Done: ${w.done} of ${w.planned} min.` : `${w.planned} min planned, ${w.hard} hard ${w.hard === 1 ? 'session' : 'sessions'}${w.recovery ? ', an easier week' : ''}.`}<small>${sel < C.currentWeek ? 'Reviewed. Open a day for planned against done.' : 'Sessions are placed a week ahead; this outline can still change after reviews.'}</small></span><span></span></li>`;
+						return;
+					}
+					$('agenda').innerHTML = C.week
+						.map((d) => {
+							const status = d.today
+								? 'today'
+								: d.done != null
+									? `<span class="st ok">✓ ${d.done}′</span>`
+									: d.plan
+										? `<span class="st">${d.plan}′</span>`
+										: '<span class="st" style="color:var(--muted)">--</span>';
+							const title = d.sport ? `${d.sport} · ${d.kind}` : 'Rest';
+							const sub = d.today
+								? 'Sweet spot 3 × 12 min · TSS 82'
+								: d.done != null
+									? `planned ${d.plan} min · TSS ${d.tss}`
+									: d.plan
+										? `TSS ${d.tss} planned`
+										: 'no session';
+							const exp = d.today
+								? `<div class="expand"><div class="prof" role="img" aria-label="Workout profile: three zone 4 blocks">${C.session.steps.map((s) => `<span style="flex:${s.min / total};height:${22 + s.zone * 18}%;background:${zc[s.zone]}"></span>`).join('')}</div><div style="display:flex;gap:.5rem"><button class="btn" style="flex:1">Ride this session · 75 min</button><button class="btn q">Workout</button></div><p class="why">Kept hard: Thursday was 48 h ago and all five guardrails with data are clear; polarization is unknown (no run zones). Confidence medium. <a href="#">See the six checks</a></p></div>`
+								: '';
+							return `<li class="${d.today ? 'today' : ''}"><span class="dt">${d.date}<small>${d.d}</small></span>${icon(d.sport)}<span class="t">${title}<small>${sub}</small></span>${d.today ? '<span class="st" style="color:var(--accent)">Today</span>' : status}${exp}</li>`;
+						})
+						.join('');
+				}
+				drawRibbon();
+				agenda();
+				requestAnimationFrame(() => {
+					const now = $('ribbon').querySelector('.now');
+					if (now) $('ribbon').scrollLeft = now.offsetLeft - 60;
+				});
+
+				// Setup
+				const S = {
+					tier: 'medium',
+					per: 'linear',
+					avail: C.availability.map((a) => ({ ...a, min: a.min ?? 0 }))
+				};
+				const MAXM = 180;
+				function paint() {
+					$('paint').innerHTML = S.avail
+						.map(
+							(a, i) =>
+								`<div class="pday"><button class="sportb" data-s="${a.sport}" data-i="${i}" aria-label="${a.d}: ${a.sport}. Switch sport">${icon(a.min ? a.sport : null)}</button><div class="track" role="slider" tabindex="0" aria-label="${a.d} minutes" aria-valuemin="0" aria-valuemax="${MAXM}" aria-valuenow="${a.min}" aria-valuetext="${a.min ? C.hm(a.min) : 'unavailable'}" data-i="${i}"><span class="fill ${a.sport === 'Run' ? 'run' : ''}" style="height:${(a.min / MAXM) * 100}%"></span></div><span class="v">${a.min ? a.min : '--'}</span><span class="d">${a.d}</span></div>`
+						)
+						.join('');
+				}
+				const setMin = (i, m) => {
+					S.avail[i].min = Math.max(0, Math.min(MAXM, Math.round(m / 15) * 15));
+					paint();
+					preview();
+					const t = $('paint').querySelector(`.track[data-i="${i}"]`);
+					return t;
+				};
+				$('paint').addEventListener('click', (e) => {
+					const b = e.target.closest('.sportb');
+					if (!b) return;
+					const a = S.avail[b.dataset.i];
+					a.sport = a.sport === 'Ride' ? 'Run' : 'Ride';
+					if (!a.min) a.min = 45;
+					paint();
+					preview();
+				});
+				let drag = null;
+				const fromY = (t, y) => {
+					const r = t.getBoundingClientRect();
+					return ((r.bottom - y) / r.height) * MAXM;
+				};
+				$('paint').addEventListener('pointerdown', (e) => {
+					const t = e.target.closest('.track');
+					if (!t) return;
+					drag = Number(t.dataset.i);
+					setMin(drag, fromY(t, e.clientY));
+				});
+				addEventListener('pointermove', (e) => {
+					if (drag == null) return;
+					const t = $('paint').querySelector(`.track[data-i="${drag}"]`);
+					setMin(drag, fromY(t, e.clientY));
+				});
+				addEventListener('pointerup', () => (drag = null));
+				$('paint').addEventListener('keydown', (e) => {
+					const t = e.target.closest('.track');
+					if (!t) return;
+					const i = Number(t.dataset.i);
+					const d = { ArrowUp: 15, ArrowRight: 15, ArrowDown: -15, ArrowLeft: -15 }[e.key];
+					if (d == null) return;
+					e.preventDefault();
+					setMin(i, S.avail[i].min + d).focus();
+				});
+				const chips = (el, items, key, after) => {
+					el.innerHTML = items
+						.map(
+							(x) =>
+								`<button type="button" aria-pressed="${S[key] === x.id}" data-v="${x.id}">${x.label}${x.max ? ` · up to ${x.max / 60} h` : ''}</button>`
+						)
+						.join('');
+					el.onclick = (e) => {
+						const b = e.target.closest('button');
+						if (!b) return;
+						S[key] = b.dataset.v;
+						chips(el, items, key, after);
+						preview();
+					};
+				};
+				chips($('tier'), C.tiers, 'tier');
+				chips($('per'), C.periodizations, 'per');
+				function preview() {
+					$('per-h').textContent = C.periodizations.find((x) => x.id === S.per).note;
+					const tierMax = C.tiers.find((t) => t.id === S.tier).max;
+					const available = S.avail.reduce((a, d) => a + d.min, 0);
+					const weeks = C.weeksBetween('2026-11-30', $('g-date').value || '2027-04-18');
+					const w = C.shape({
+						weeks,
+						limit: tierMax,
+						available,
+						tierMax,
+						periodization: S.per,
+						taperDays: 14
+					});
+					const top = Math.max(60, ...w.map((x) => x.minutes));
+					ribbon(
+						$('pre'),
+						w.map((x) => ({ ...x, planned: x.minutes, done: null })),
+						top,
+						false
+					);
+					const days = S.avail.filter((a) => a.min).length;
+					$('sum').innerHTML =
+						`<b>${weeks} weeks</b>, <b>${days} days</b> a week, up to <b>${C.hm(Math.min(available, tierMax))}</b> a week. ${available > tierMax ? `Your days hold ${C.hm(available)}; the ${S.tier} tier caps it.` : ''} Shape is an illustration of the planner’s preview.`;
+				}
+				$('g-date').oninput = preview;
+				paint();
+				preview();
+			}
+		</script>
+	</body>
+</html>
