@@ -247,8 +247,13 @@ No workout steps or foreign aggregates are stored in a plan.
   status-coloured session cards (status always in words, a dot and edge as a second cue) and
   a week column with time and load progress bars, session counts and a decorative
   day-by-day load strip whose numbers are all in the text. `/calendar` defaults to the week
-  (`?week=YYYY-MM-DD`), offers a compact month (`?month=YYYY-MM`), a status legend and a
+  (`?week=YYYY-MM-DD`), offers a month (`?month=YYYY-MM`), a status legend and a
   form banner (Analysis's form tiles, the TSB band word and the goal countdown).
+- `ui/PlanMonth.svelte` draws the month as one calendar table: weekday columns, a row per
+  week with a W-number, time and load column, small status chips (status in words for
+  assistive technology, a ✓ ✕ – mark beside the colour), neighbouring months' days dimmed.
+  Below 700 px of room a day shows coloured dots and its number opens that week. The page
+  adds Intervals.icu's read-only planned workouts to each day through the `extra` snippet.
 - Compliance is the session status the coach already keeps (completed, missed, withheld);
   the calendar adds no rule. Activities come only through the `DoneActivityReader` port,
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).

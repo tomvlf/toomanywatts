@@ -9,10 +9,12 @@
 	import type { PlannedView } from '$lib/contexts/integrations/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type {
+		PlanCalendarDay,
 		PlanCalendarDto,
 		PlanCalendarSession
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
+	import PlanMonth from '$lib/contexts/coaching/ui/PlanMonth.svelte';
 	import WorkoutTile from '$lib/contexts/workouts/ui/WorkoutTile.svelte';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
@@ -124,7 +126,7 @@
 			if (key === period) formLoading = false;
 		}
 	}
-	const sportLabel = (id: string) => {
+	const getSportLabel = (id: string) => {
 		const sport = getSport(id);
 		return sport.ok ? sport.value.label : id;
 	};
@@ -179,6 +181,12 @@
 	const plannedIn = (start: string) => {
 		const end = weekEnd(start);
 		return (planned?.workouts ?? []).filter((row) => row.day >= start && row.day <= end);
+	};
+	const plannedOn = (day: string) => (planned?.workouts ?? []).filter((row) => row.day === day);
+	const hours = (seconds: number | null) => {
+		if (seconds === null) return '--';
+		const total = Math.round(seconds / 60);
+		return `${Math.floor(total / 60)}:${pad(total % 60)} h`;
 	};
 
 	function show(next: 'week' | 'month', value: string) {
@@ -255,7 +263,7 @@
 		{:else if !formLoading}
 			<FormTiles
 				{form}
-				source={form ? combinedSource(form.sports, form.methods, sportLabel) : undefined}
+				source={form ? combinedSource(form.sports, form.methods, getSportLabel) : undefined}
 			/>
 		{/if}
 	</section>
@@ -310,36 +318,59 @@
 			No plan · <a href={resolve('/coach')}>Create one</a>
 		</p>
 	{/if}
-	{#each plan.weeks as week (week.start)}
-		<PlanWeek
-			{week}
-			heading={weekHeading(week.start)}
-			compact={view === 'month'}
-			hideHeading={view === 'week'}
-		>
-			{#snippet session(planned: PlanCalendarSession, day)}
-				{#await workout(planned.workoutId) then found}
-					<p class="workout">
-						<a href={resolve('/workout/[id]', { id: planned.workoutId })}>
-							{found.title ?? 'Open the workout'}
-						</a>
-					</p>
-					{#if found.profile && view === 'week'}
-						<WorkoutTile
-							profile={found.profile}
-							label="{found.title ?? 'Workout'} blocks"
-							width={140}
-							height={28}
-						/>
-					{/if}
+	{#if view === 'month'}
+		<PlanMonth weeks={plan.weeks} {month} caption={title} onweek={(start) => show('week', start)}>
+			{#snippet label(planned: PlanCalendarSession)}
+				{#await workout(planned.workoutId)}
+					{getSportLabel(planned.sport)}
+				{:then found}
+					<a href={resolve('/workout/[id]', { id: planned.workoutId })}>
+						{found.title ?? getSportLabel(planned.sport)}
+					</a>
 				{/await}
-				{#if day.today && planned.status === 'planned' && plan.planId}
-					<button type="button" onclick={() => ride(plan.planId!, planned.id)}>Ride this</button>
+			{/snippet}
+			{#snippet extra(day: PlanCalendarDay)}
+				{#if connected}
+					{#each plannedOn(day.date) as row (row.id)}
+						<li class="chip intervals">
+							<span class="visually-hidden">Planned in Intervals.icu:</span>
+							<span class="intervals-name">{row.name}</span>
+							<span class="intervals-meta">
+								{hours(row.movingSeconds)} · <span class="visually-hidden">load</span>
+								{row.load === null ? '--' : Math.round(row.load)}
+							</span>
+						</li>
+					{/each}
 				{/if}
 			{/snippet}
-		</PlanWeek>
-		{#if connected}<IntervalsPlannedWeek workouts={plannedIn(week.start)} />{/if}
-	{/each}
+		</PlanMonth>
+	{:else}
+		{#each plan.weeks as week (week.start)}
+			<PlanWeek {week} heading={weekHeading(week.start)} hideHeading>
+				{#snippet session(planned: PlanCalendarSession, day)}
+					{#await workout(planned.workoutId) then found}
+						<p class="workout">
+							<a href={resolve('/workout/[id]', { id: planned.workoutId })}>
+								{found.title ?? 'Open the workout'}
+							</a>
+						</p>
+						{#if found.profile}
+							<WorkoutTile
+								profile={found.profile}
+								label="{found.title ?? 'Workout'} blocks"
+								width={140}
+								height={28}
+							/>
+						{/if}
+					{/await}
+					{#if day.today && planned.status === 'planned' && plan.planId}
+						<button type="button" onclick={() => ride(plan.planId!, planned.id)}>Ride this</button>
+					{/if}
+				{/snippet}
+			</PlanWeek>
+			{#if connected}<IntervalsPlannedWeek workouts={plannedIn(week.start)} />{/if}
+		{/each}
+	{/if}
 {/if}
 
 <style>
@@ -457,5 +488,20 @@
 	}
 	.workout {
 		margin: 0.2rem 0;
+	}
+	.chip.intervals {
+		border-left-style: dashed;
+		border-left-color: var(--color-border-strong);
+	}
+	.intervals-name {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 600;
+	}
+	.intervals-meta {
+		display: block;
+		color: var(--color-muted);
 	}
 </style>

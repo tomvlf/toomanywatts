@@ -210,7 +210,7 @@ test('form combines load across sports', async ({ page }) => {
 	]);
 });
 
-test('the month view lists its weeks compactly and keeps the period when switching', async ({
+test('the month view is one grid of weeks and keeps the period when switching', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
@@ -222,14 +222,48 @@ test('the month view lists its weeks compactly and keeps the period when switchi
 		'true'
 	);
 	await expect(page).toHaveURL(/month=2026-12/);
-	await expect(page.getByRole('heading', { name: /^Week \d+:/ })).toHaveCount(5);
-	await expect(page.getByRole('complementary', { name: 'Week 51 totals' })).toContainText(
-		'95 / 240 min'
+	const grid = page.getByRole('table', { name: 'December 2026' });
+	await expect(grid.locator('tbody tr')).toHaveCount(5);
+	await expect(grid.getByRole('columnheader')).toHaveText([
+		'Mon',
+		'Tue',
+		'Wed',
+		'Thu',
+		'Fri',
+		'Sat',
+		'Sun',
+		'Week'
+	]);
+	await expect(page.getByRole('group', { name: 'Week 51 totals' })).toContainText('95 / 240 min');
+	const today = grid.locator('td.today');
+	await expect(today.getByRole('link', { name: 'Wednesday 16 December' })).toHaveAttribute(
+		'aria-current',
+		'date'
 	);
+	await expect(today.locator('.chip')).toContainText('30 min · load --');
+	await expect(grid.locator('td.outside')).toHaveCount(4);
 	if (process.env.CALENDAR_SHOTS)
 		await page.screenshot({ path: `${process.env.CALENDAR_SHOTS}/month.png`, fullPage: true });
 	await page.getByRole('button', { name: 'Week', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+});
+
+test('a phone month shows dots, and a day opens its week', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await openSeeded(page);
+	await page.getByRole('button', { name: 'Month', exact: true }).click();
+	const grid = page.getByRole('table', { name: 'December 2026' });
+	await expect(grid.locator('td.today .dot')).toHaveCount(1);
+	await expect(grid.locator('td.today .dots')).toContainText('Planned Ride');
+	await expect(grid.locator('td.today .chips')).toBeHidden();
+	if (process.env.CALENDAR_SHOTS)
+		await page.screenshot({
+			path: `${process.env.CALENDAR_SHOTS}/phone-month.png`,
+			fullPage: true
+		});
+	await grid.getByRole('link', { name: 'Friday 18 December' }).click();
+	await expect(page.getByRole('heading', { name: 'Week 51', exact: true })).toBeVisible();
+	await expect(page).toHaveURL(/week=2026-12-14/);
 });
 
 test('a phone lists only the days with something on them', async ({ page }) => {
