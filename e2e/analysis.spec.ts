@@ -152,7 +152,6 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
 	// The heatmap opens on every sport, so this run shows without choosing it.
 	await expect(page.getByLabel('Sport')).toHaveValue('all');
-	await expect(page.getByText(/^\s*\d+ points/)).toBeVisible();
 	await expect(page.locator('.map')).toBeVisible();
 });
 
@@ -327,19 +326,34 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 	await page.goto('/heatmap');
 	// Honest empty state: no saved track has ever been fabricated into a map.
 	await expect(page.getByText('No tracks yet.')).toBeVisible();
-	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
+	// Seeded straight into storage, so no import event refreshed the cache: the heatmap
+	// recalculation in Settings drops it, and the next visit builds it again.
 	await seedTracks(page, [
 		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
 		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
 	]);
-	// Rebuild on the default, every sport.
-	await page.getByRole('button', { name: 'Rebuild' }).click();
-	await expect(page.getByText('400 points')).toBeVisible();
-	await expect(page.locator('.map canvas').first()).toBeVisible();
+	// The heatmap page itself has no rebuild control.
+	await expect(page.getByRole('button', { name: 'Rebuild' })).toHaveCount(0);
+	await page.goto('/settings');
+	const recalculate = page.getByRole('region', { name: 'Recalculate' });
+	await recalculate.getByLabel('Load and power').uncheck();
+	await recalculate.getByLabel('Heatmap').check();
+	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
+	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
+	await page.goto('/heatmap');
+	// Title, then the map, then the sport picker.
+	const heading = page.getByRole('heading', { name: 'Heatmap' });
+	const map = page.locator('.map');
+	const picker = page.getByLabel('Sport');
+	await expect(map.locator('canvas').first()).toBeVisible();
+	const top = async (element: typeof map) => (await element.boundingBox())!.y;
+	expect(await top(heading)).toBeLessThan(await top(map));
+	expect(await top(map)).toBeLessThan(await top(picker));
+	await expect(page.getByText(/\d+ points/)).toHaveCount(0);
 	await expect(page.getByText('Fewer activities')).toBeVisible();
-	// Both tracks are rides, so rides alone draw the same points.
-	await page.getByLabel('Sport').selectOption('ride');
-	await expect(page.getByText('400 points')).toBeVisible();
+	// Both tracks are rides, so rides alone draw a map too.
+	await picker.selectOption('ride');
+	await expect(map.locator('canvas').first()).toBeVisible();
 	// A sport without saved tracks stays empty, never a fake map.
 	await page.getByLabel('Sport').selectOption('run');
 	await expect(page.getByText('No tracks yet.')).toBeVisible();

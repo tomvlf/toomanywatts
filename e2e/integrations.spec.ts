@@ -315,6 +315,8 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	await synced(sent);
 	const before = sent.length;
 	await page.goto('/calendar');
+	// The week view lists Intervals.icu's planned workouts as their own region.
+	await page.getByRole('button', { name: 'Week', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'Planned in Intervals.icu' })).toContainText(
 		'Sweet spot 3x12'
 	);

@@ -224,16 +224,22 @@ test('the heatmap keeps serving its cached route lines offline', async ({ page, 
 		}
 		db.close();
 	});
-	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
-	await page.reload();
-	await page.getByRole('button', { name: 'Rebuild' }).click();
-	await expect(page.getByText('400 points')).toBeVisible();
+	// Seeded straight into storage, so no import event refreshed the cache: the heatmap
+	// recalculation in Settings drops it, and the next visit builds it again.
+	await page.goto('/settings');
+	const recalculate = page.getByRole('region', { name: 'Recalculate' });
+	await recalculate.getByLabel('Load and power').uncheck();
+	await recalculate.getByLabel('Heatmap').check();
+	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
+	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
+	await page.goto('/heatmap');
+	await expect(page.locator('.map canvas').first()).toBeVisible();
 	// Fully offline, the page reloads from the precached app and the local line cache;
 	// the worker never needs to run again for an unchanged track set.
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByText('400 points')).toBeVisible();
 	await expect(page.locator('.map canvas').first()).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toHaveCount(0);
 });
 
 test('the calibrated library works offline without having been opened online', async ({
