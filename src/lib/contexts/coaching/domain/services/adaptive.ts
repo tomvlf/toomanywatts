@@ -15,6 +15,8 @@ import { hrvBaseline } from './hrv-baseline';
 import { durationDeviation } from './session-duration';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
+// Every rule and number here has its source and label in docs/coach-evidence.md.
+
 /** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
 export type AdaptivePlanInput = Readonly<{
 	plan: Plan;

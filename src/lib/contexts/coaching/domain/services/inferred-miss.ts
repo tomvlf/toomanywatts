@@ -3,6 +3,8 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { Plan } from '../model';
 import { addDays } from './dates';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /** Days after a session's own day before an absent activity counts: late imports get one. */
 export const MISS_GRACE_DAYS = 2;
 

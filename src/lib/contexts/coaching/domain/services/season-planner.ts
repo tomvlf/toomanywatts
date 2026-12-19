@@ -15,6 +15,8 @@ import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
 import { PERIODIZATION_TEMPLATES, phaseOnDate, taperDays } from './phase-policy';
 import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './sport-load';
 
+// Every rule and number here has its source and label in docs/coach-evidence.md.
+
 // Weekly minutes: falling below the first value calls for an explanation;
 // the second is a ceiling even if the calendar could hold more.
 /** Weekly minute ranges per tier; both ends are ceilings and floors for honesty notes, not quotas. */

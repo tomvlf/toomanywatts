@@ -13,9 +13,13 @@ import type { Effort, HrPowerPoint, HrSpeedPoint, Observation } from './model';
  * - Heart rate at threshold pace (pace sports with a threshold pace): the same line on
  *   hill-adjusted speed (the Minetti grade cost rTSS uses), read at threshold speed.
  *   Seconds without grade are skipped, never taken as level.
- * - Best 20 minutes: 95% of the highest 20-minute mean heart rate of the last 90 days,
- *   Joe Friel's 20-minute field test (The Cyclist's Training Bible). It is only right
- *   when one of those activities was a real all-out effort; otherwise it reads low.
+ * - Best 20 minutes: 95% of the highest 20-minute mean heart rate of the last 90 days.
+ *   Derived from Joe Friel's test, which averages the last 20 minutes of a 30-minute solo
+ *   all-out effort with no factor; the 0.95 keeps this a few beats lower, the safe side. It
+ *   is only right when one of those activities was a real all-out effort; otherwise it
+ *   reads low.
+ *
+ * Every number below has its source and label in docs/coach-evidence.md.
  *
  * Values are rounded down to a whole bpm: a threshold that is too high would understate
  * hrTSS, which is the unsafe direction for load limits.
@@ -25,13 +29,14 @@ export const HR_ESTIMATE_SPAN_DAYS = 90;
 export const HR_RANGE = { min: 100, max: 210 } as const;
 /** A reading outside this range is a sensor error, never a heart rate. */
 export const HR_READING_RANGE = { min: 30, max: 240 } as const;
-/** Friel: threshold heart rate is about 95% of a 20-minute all-out mean. */
+/** A cautious factor on the best 20-minute mean; Friel's own test applies none. */
 export const TWENTY_MINUTE_HR_FACTOR = 0.95;
 /** The best-effort duration the fallback rests on. */
 export const BEST_HR_SECONDS = 1200;
 
 /** Length of one steady stretch, and the lead-in skipped because heart rate lags power. */
 export const STEADY_SECONDS = 300;
+/** Heart rate needs this long to settle after a change of effort; skipped at a stretch's start. */
 export const HR_LAG_SECONDS = 120;
 /** Each 30-second mean must stay within this share of the stretch's mean power. */
 export const STEADY_TOLERANCE = 0.15;
@@ -41,9 +46,11 @@ export const STEADY_SPEED_TOLERANCE = 0.2;
 export const MIN_STEADY_WATTS = 50;
 /** Stretches slower than 12:00/km (the slowest plausible threshold pace) are walking. */
 export const MIN_STEADY_MPS = 1000 / 720;
-/** The fit needs this many stretches, spanning this share of the threshold, reaching this share of it. */
+/** Stretches the fit needs at least. */
 export const MIN_POINTS = 8;
+/** The stretches must span at least this share of the threshold. */
 export const MIN_POWER_SPAN = 0.2;
+/** Some stretch must reach this share of the threshold, so the line is read near its data. */
 export const MIN_TOP_SHARE = 0.75;
 /** Below this r² heart rate does not follow power closely enough to read a threshold. */
 export const MIN_R2 = 0.3;

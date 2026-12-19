@@ -401,8 +401,10 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   are skipped, never taken as level; 30-second means within 20% for GPS noise, faster than
   12:00/km), and heart rate at threshold pace reads the same line at the threshold speed
   in effect now, under the same requirements. Best 20 minutes is 95% of
-  the highest 20-minute HR of the last 90 days (Friel's field test), dated on that
-  activity; it reads low without a real all-out effort. Both round down to whole bpm
+  the highest 20-minute HR of the last 90 days, dated on that activity: derived from
+  Friel's test (the last 20 minutes of a 30-minute all-out effort, no factor), a few beats
+  lower on purpose; it reads low without a real all-out effort. Sources and labels of
+  every estimate: `docs/coach-evidence.md`. Both round down to whole bpm
   (a too-high threshold understates hrTSS) and must fall in 100-210 bpm.
   RecordEstimatedHr saves the chosen one marked `hrOrigin: 'estimate'`; a typed HR on
   that date is never replaced, other values and their origins on the date stay, and

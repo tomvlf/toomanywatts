@@ -9,6 +9,7 @@ import type { AppliedRule, AuditEntry, PlanAdaptedAuditEntry } from '../../domai
 
 export type RoadCheckState = 'clear' | 'unavailable' | 'fired';
 
+/** One check with its state from the newest guardrail run. */
 export type RoadCheck = Readonly<{
 	id: string;
 	name: string;
@@ -17,6 +18,7 @@ export type RoadCheck = Readonly<{
 	rule: AppliedRule | null;
 }>;
 
+/** Every check and when they were evaluated. */
 export type RoadReport = Readonly<{
 	/** Epoch ms of the guardrail run the states come from; null when none ran yet. */
 	checkedAt: number | null;

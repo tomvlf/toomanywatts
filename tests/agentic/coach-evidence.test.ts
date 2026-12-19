@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { files } from './files';
+
+// docs/coach-evidence.md is the coach's bibliography (AGENTS.md rule 8): every rule id and
+// method constant has a row with its source and one of these labels.
+const doc = readFileSync('docs/coach-evidence.md', 'utf8');
+const LABELS = new Set(['published', 'rule of thumb', 'product choice', 'record']);
+
+const section = (heading: string) => {
+	const start = doc.indexOf(`\n## ${heading}\n`);
+	expect(start, `docs/coach-evidence.md has a "## ${heading}" section`).toBeGreaterThan(-1);
+	const end = doc.indexOf('\n## ', start + 1);
+	return doc.slice(start, end === -1 ? undefined : end);
+};
+/** Table rows whose first cell is one backticked name, with their cells. */
+const rows = (text: string) =>
+	Array.from(text.matchAll(/^\| `([^`]+)` +\|(.*)\|\s*$/gm), (match) => ({
+		name: match[1]!,
+		cells: match[2]!.split('|').map((cell) => cell.trim())
+	}));
+
+const coaching = files.filter(
+	({ file }) =>
+		file.startsWith('src/lib/contexts/coaching/') &&
+		!file.includes('/ui/') &&
+		!file.includes('__fixtures__')
+);
+/** Every id the coach can write into an audit: the shapes AppliedRules are built in. */
+function ruleIds(): Set<string> {
+	const id = `['\`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*)['\`]`;
+	const shapes = [
+		new RegExp(`\\b(?:rule|unavailable|keepTodayEasy)\\(\\s*${id}`, 'g'),
+		new RegExp(`\\breduceSessions\\([^;]*?,\\s*\\d+,\\s*${id}`, 'g'),
+		new RegExp(`\\breplaceHardSession\\(\\s*[^,]+,\\s*${id}`, 'g'),
+		// `id: 'a'` or `id: test ? 'a' : 'b'`, before its explanation; the test's own literals are skipped.
+		/\bid:\s*(?:[^,\n]*\?\s*)?(['`][a-z][a-z0-9-]*['`](?:\s*:\s*['`][a-z][a-z0-9-]*['`])?),\s*explanation\b/g
+	];
+	const found = new Set<string>();
+	for (const { source: code } of coaching)
+		for (const shape of shapes)
+			for (const match of code.matchAll(shape))
+				for (const literal of match[1]!.matchAll(/['`]([a-z][a-z0-9-]*)['`]|^([a-z][a-z0-9-]*)$/g))
+					found.add(literal[1] ?? literal[2]!);
+	return found;
+}
+
+const METHOD_FILES = [
+	'src/lib/contexts/analysis/domain/ftp-estimate.ts',
+	'src/lib/contexts/analysis/domain/threshold-review.ts',
+	'src/lib/contexts/analysis/domain/pace-estimate.ts',
+	'src/lib/contexts/analysis/domain/hr-estimate.ts',
+	'src/lib/contexts/analysis/domain/rpe-estimate.ts',
+	'src/lib/contexts/analysis/domain/aerobic-signals.ts',
+	'src/lib/contexts/analysis/domain/morning.ts',
+	'src/lib/contexts/coaching/domain/services/hrv-baseline.ts',
+	'src/lib/contexts/coaching/domain/services/inferred-miss.ts',
+	'src/lib/contexts/coaching/domain/services/availability-suggestion.ts',
+	'src/lib/contexts/coaching/domain/services/season-planner.ts',
+	'src/lib/contexts/coaching/domain/services/phase-policy.ts'
+];
+const constants = () =>
+	new Set(
+		METHOD_FILES.flatMap((file) =>
+			Array.from(
+				readFileSync(file, 'utf8').matchAll(/^export const ([A-Z][A-Z0-9_]+)\b/gm),
+				(match) => match[1]!
+			)
+		)
+	);
+
+it('finds the coach rules it checks', () => {
+	const ids = ruleIds();
+	for (const known of [
+		'guardrail-hrv-below-baseline',
+		'guardrail-yesterday-hard',
+		'matched-session-completed',
+		'session-spike-cap',
+		'coverage-inferred-miss'
+	])
+		expect(ids).toContain(known);
+	expect(ids.size).toBeGreaterThanOrEqual(70);
+});
+
+it('documents every coach rule, and only rules the code has', () => {
+	const documented = rows(section('Coach rules')).map((row) => row.name);
+	const ids = ruleIds();
+	expect([...ids].filter((id) => !documented.includes(id)).sort()).toEqual([]);
+	expect(documented.filter((id) => !ids.has(id)).sort()).toEqual([]);
+	expect(documented.length).toBe(new Set(documented).size);
+});
+
+it('documents every method constant, and only constants the code has', () => {
+	const documented = rows(section('Numbers')).map((row) => row.name);
+	const names = constants();
+	expect([...names].filter((name) => !documented.includes(name)).sort()).toEqual([]);
+	expect(documented.filter((name) => !names.has(name)).sort()).toEqual([]);
+});
+
+it('labels every row and cites only listed references', () => {
+	for (const { name, cells } of rows(doc))
+		expect(LABELS.has(cells.at(-1)!), `${name} has a known label`).toBe(true);
+	const listed = new Set(
+		Array.from(section('References').matchAll(/^- \*\*\[([^\]]+)\]\*\*/gm), (m) => m[1]!)
+	);
+	const body = doc.slice(0, doc.indexOf('\n## References\n'));
+	const cited = new Set(Array.from(body.matchAll(/\[([A-Z][a-z]+ \d{4})\]/g), (m) => m[1]!));
+	expect([...cited].filter((key) => !listed.has(key)).sort()).toEqual([]);
+	expect([...listed].filter((key) => !cited.has(key)).sort()).toEqual([]);
+	for (const entry of section('References').split('\n- ').slice(1))
+		expect(entry, 'each reference has a DOI, PMID, ISBN or URL').toMatch(
+			/doi:10\.|PMID \d+|ISBN [\d-]+|https:\/\//
+		);
+});

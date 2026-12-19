@@ -518,6 +518,11 @@ checks it can never confirm a miss.
   the integration PR. Source versions, adaptations and licenses are recorded
   in [THIRD-PARTY.md](./THIRD-PARTY.md).
 
+Evidence: `docs/coach-evidence.md` gives every rule id and method number its source and a
+label (published, rule of thumb, product choice or record);
+`tests/agentic/coach-evidence.test.ts` fails when a rule or number has no row. Add the row with
+the rule.
+
 Science background: Bosquet et al. (2007), taper meta-analysis,
 doi:10.1249/mss.0b013e31806010e0; Meeusen et al. (2013), overtraining consensus,
 doi:10.1249/MSS.0b013e318279a10a. No fixed weekly increase is universally safe.

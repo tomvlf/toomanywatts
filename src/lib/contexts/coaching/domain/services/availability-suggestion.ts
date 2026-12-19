@@ -3,9 +3,13 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { Availability, DoneActivity } from '../model';
 import { addDays, weekday } from './dates';
 
-/** Full Monday-to-Sunday weeks read, the weeks a weekday needs, and the history needed at all. */
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
+/** Full Monday-to-Sunday weeks read. */
 export const SUGGESTION_WEEKS = 8;
+/** Weeks a weekday must have training in before it is suggested. */
 export const DAY_ON_WEEKS = 3;
+/** Weeks with any activity needed before anything is suggested. */
 export const MIN_HISTORY_WEEKS = 4;
 
 /**

@@ -2,13 +2,17 @@
 import type { ID } from '$lib/shared-kernel/types';
 import { fitLine, HR_ESTIMATE_SPAN_DAYS, MIN_POINTS, MIN_R2 } from './hr-estimate';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
 /** Steady stretches an activity needs before its heart rate is compared with your usual. */
 export const MIN_OWN_STRETCHES = 3;
 /** Beats per minute above the usual line that count as raised, on each of the last activities. */
 export const RAISED_BPM = 5;
+/** How many of the newest activities must all be raised: one activity is not a trend. */
 export const RAISED_ACTIVITIES = 3;
-/** Sessions this long show their decoupling; Friel's 5% marks a base that holds. */
+/** Sessions at least this long show their decoupling. */
 export const LONG_MINUTES = 90;
+/** Decoupling under this percentage marks an aerobic base that holds (Friel). */
 export const DECOUPLING_MARK = 5;
 
 const dayMs = 86_400_000;
