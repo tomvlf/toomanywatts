@@ -216,6 +216,13 @@ No workout steps or foreign aggregates are stored in a plan.
   the newest plan's sessions, the goal event and the saved activities on whole Monday-to-Sunday
   weeks, with planned and done minutes and load per week (known sums plus a count of items
   without a value, never a zero-filled total; simulated activities are listed, not counted).
+  Each day carries the same planned and done totals, and each week its ISO 8601 number.
+- `ui/PlanWeek.svelte` draws one week as day columns headed by done-against-planned time,
+  status-coloured session cards (status always in words, a dot and edge as a second cue) and
+  a week column with time and load progress bars, session counts and a decorative
+  day-by-day load strip whose numbers are all in the text. `/calendar` defaults to the week
+  (`?week=YYYY-MM-DD`), offers a compact month (`?month=YYYY-MM`), a status legend and a
+  form banner (Analysis's form tiles, the TSB band word and the goal countdown).
 - Compliance is the session status the coach already keeps (completed, missed, withheld);
   the calendar adds no rule. Activities come only through the `DoneActivityReader` port,
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).

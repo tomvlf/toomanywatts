@@ -23,6 +23,10 @@ export type PlanCalendarDay = Readonly<{
 	sessions: readonly PlanCalendarSession[];
 	activities: readonly DoneActivity[];
 	goal: GoalEvent | null;
+	/** Planned sessions' time and load on this day. */
+	planned: CalendarTotals;
+	/** Done activities' time and load on this day, simulated ones excluded. */
+	done: CalendarTotals;
 }>;
 
 /**
@@ -39,6 +43,8 @@ export type CalendarTotals = Readonly<{
 
 export type PlanCalendarWeek = Readonly<{
 	start: string;
+	/** ISO 8601 week number of the Monday-to-Sunday week. */
+	week: number;
 	end: string;
 	days: readonly PlanCalendarDay[];
 	planned: CalendarTotals;
@@ -65,6 +71,12 @@ export const shiftDay = (day: string, days: number) => toDay(parseDay(day) + day
 /** Monday of the day's week (UTC calendar arithmetic, host time zone independent). */
 export const mondayOf = (day: string) =>
 	shiftDay(day, -((new Date(parseDay(day)).getUTCDay() + 6) % 7));
+/** ISO 8601 week number: the week holding the year's first Thursday is week 1. */
+export function isoWeek(day: string): number {
+	const thursday = shiftDay(mondayOf(day), 3);
+	const january = Date.parse(`${thursday.slice(0, 4)}-01-01T00:00:00Z`);
+	return Math.floor((parseDay(thursday) - january) / DAY_MS / 7) + 1;
+}
 const isDay = (value: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value));
 
@@ -81,6 +93,15 @@ function totals(items: readonly { minutes: number | null; tss: number | null }[]
 	}
 	return { count: items.length, minutes, minutesMissing, tss, tssMissing };
 }
+
+const plannedTotals = (items: readonly PlanCalendarSession[]) =>
+	totals(items.map((s) => ({ minutes: s.minutes, tss: s.estimatedTss })));
+const doneTotals = (items: readonly DoneActivity[]) =>
+	totals(
+		items
+			.filter((activity) => !activity.simulated)
+			.map((a) => ({ minutes: a.durationMinutes, tss: a.tss }))
+	);
 
 const toSession = (session: PlannedSession): PlanCalendarSession => ({
 	id: session.id,
@@ -113,22 +134,26 @@ export function buildPlanCalendar(
 	for (let start = mondayOf(from); start <= to; start = shiftDay(start, 7)) {
 		const days = Array.from({ length: 7 }, (_, index): PlanCalendarDay => {
 			const date = shiftDay(start, index);
+			const daySessions = sessions.get(date) ?? [];
+			const dayActivities = done.get(date) ?? [];
 			return {
 				date,
 				today: date === today,
-				sessions: sessions.get(date) ?? [],
-				activities: done.get(date) ?? [],
-				goal: plan && plan.goal.date === date ? plan.goal : null
+				sessions: daySessions,
+				activities: dayActivities,
+				goal: plan && plan.goal.date === date ? plan.goal : null,
+				planned: plannedTotals(daySessions),
+				done: doneTotals(dayActivities)
 			};
 		});
 		const planned = days.flatMap((day) => day.sessions);
-		const counted = days.flatMap((day) => day.activities).filter((activity) => !activity.simulated);
 		weeks.push({
 			start,
+			week: isoWeek(start),
 			end: shiftDay(start, 6),
 			days,
-			planned: totals(planned.map((s) => ({ minutes: s.minutes, tss: s.estimatedTss }))),
-			done: totals(counted.map((a) => ({ minutes: a.durationMinutes, tss: a.tss }))),
+			planned: plannedTotals(planned),
+			done: doneTotals(days.flatMap((day) => day.activities)),
 			completed: planned.filter((s) => s.status === 'completed').length,
 			missed: planned.filter((s) => s.status === 'missed').length,
 			withheld: planned.filter((s) => s.status === 'withheld').length
