@@ -12,6 +12,7 @@
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 	import SeasonPreview from './SeasonPreview.svelte';
+	import TrainingDays from './TrainingDays.svelte';
 	import { PHASES } from './season-chart';
 	import { seasonShapes } from '../application/queries/season-shapes';
 
@@ -77,7 +78,8 @@
 	let saving = $state(false);
 	let error = $state('');
 	let goalName = $state('');
-	let startDate = $state('');
+	// Today in the planner's UTC calendar; the athlete can move it.
+	let startDate = $state(new Date(Date.now()).toISOString().slice(0, 10));
 	let goalDate = $state('');
 	let weeklyMinutes = $state<number | null | undefined>(90);
 	let volumeTier = $state<GeneratePlanInput['volumeTier']>('low');
@@ -211,27 +213,6 @@
 		return () => clearTimeout(timer);
 	});
 
-	/** Three short steps instead of one long form; a step must be valid before the next. */
-	const STEPS = ['Goal', 'Days you can train', 'Season shape'] as const;
-	let step = $state(1);
-	let form: HTMLFormElement | undefined = $state();
-	function next() {
-		const fieldset = form?.querySelectorAll('fieldset')[step - 1];
-		for (const element of fieldset?.elements ?? []) {
-			const field = element as HTMLInputElement;
-			if (field.checkValidity && !field.checkValidity()) {
-				field.reportValidity();
-				return;
-			}
-		}
-		if (step === 2 && !availability.length) {
-			error = 'Enter available minutes for at least one day.';
-			return;
-		}
-		error = '';
-		step += 1;
-	}
-
 	async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }): Promise<void> {
 		event.preventDefault();
 		if (saving) return;
@@ -261,201 +242,238 @@
 	}
 </script>
 
-<form onsubmit={submit} bind:this={form}>
-	<p class="progress" aria-live="polite">Step {step} of 3: {STEPS[step - 1]}</p>
-	<fieldset disabled={saving} hidden={step !== 1}>
-		<legend>Goal</legend>
-		<label>
-			Goal name <input name="goalName" required maxlength="100" bind:value={goalName} />
-		</label>
-		<label>
-			Start date (UTC) <input name="startDate" type="date" required bind:value={startDate} />
-		</label>
-		<label>
-			Goal date (UTC) <input name="goalDate" type="date" required bind:value={goalDate} />
-		</label>
-	</fieldset>
-	<fieldset disabled={saving} hidden={step !== 2}>
-		<legend>Minutes per day</legend>
-		{#each days as day (day.weekday)}
-			<div class="day">
-				<label>
-					{day.label}
+<form onsubmit={submit}>
+	<div class="layout">
+		{#if preview}
+			<div class="preview">
+				<SeasonPreview preview={season} updating={seasonUpdating} error={seasonError} {goalName} />
+			</div>
+		{/if}
+		<div class="controls">
+			<fieldset class="block" disabled={saving}>
+				<legend>Goal</legend>
+				<div class="fields">
+					<label class="wide">
+						Goal name <input name="goalName" required maxlength="100" bind:value={goalName} />
+					</label>
+					<label>
+						Start date (UTC) <input name="startDate" type="date" required bind:value={startDate} />
+					</label>
+					<label>
+						Goal date (UTC) <input name="goalDate" type="date" required bind:value={goalDate} />
+					</label>
+				</div>
+				<fieldset class="cards priority">
+					<legend>Goal priority</legend>
+					{#each priorityOptions as option (option.value)}
+						<label class="card">
+							<input type="radio" name="goalPriority" value={option.value} bind:group={priority} />
+							<span class="title">{option.value} · {TAPER[option.value]}-day taper</span>
+							<span class="sub">{option.short}</span>
+						</label>
+					{/each}
+				</fieldset>
+			</fieldset>
+
+			<fieldset class="block" disabled={saving}>
+				<legend>Training days</legend>
+				<TrainingDays
+					{days}
+					sports={sportOptions}
+					bind:minutes={dailyMinutes}
+					bind:sport={dailySport}
+					disabled={saving}
+				/>
+			</fieldset>
+
+			<fieldset class="block" disabled={saving}>
+				<legend>Season shape</legend>
+				<fieldset class="cards tier">
+					<legend>Volume tier</legend>
+					{#each tierOptions as option (option.value)}
+						{@const peak = 6 + (18 * VOLUME_TIERS[option.value][1]) / VOLUME_TIERS.high[1]}
+						<label class="card">
+							<input type="radio" name="volumeTier" value={option.value} bind:group={volumeTier} />
+							<svg class="peak" viewBox="0 0 48 26" aria-hidden="true" focusable="false">
+								<path d={`M0 26 L18 ${26 - peak * 0.7} L26 ${26 - peak} L48 26 Z`} />
+							</svg>
+							<span class="title">{option.short}</span>
+							<span class="sub">up to {VOLUME_TIERS[option.value][1]} min a week</span>
+						</label>
+					{/each}
+				</fieldset>
+				<fieldset class="cards shapes">
+					<legend>Periodization</legend>
+					{#each periodizationOptions as option (option.value)}
+						{@const shape = SHAPES[option.value]}
+						<label class="card">
+							<input
+								type="radio"
+								name="periodization"
+								value={option.value}
+								bind:group={periodization}
+								onchange={() => (periodizationChosen = true)}
+							/>
+							<span class="title">{option.label}</span>
+							<span class="strip" aria-hidden="true">
+								{#each shape.stages as stage, index (index)}
+									<span style:flex={stage.share} style:--phase={PHASES[stage.phase].color}></span>
+								{/each}
+							</span>
+							<span class="sub">
+								{shape.stages
+									.map((stage) => `${Math.round(stage.share * 100)}% ${FOCUS[stage.focus]}`)
+									.join(', ')}
+							</span>
+						</label>
+					{/each}
+				</fieldset>
+				<label class="limit">
+					Weekly limit (min)
 					<input
-						name={`day-${day.weekday}`}
+						name="weeklyMinutes"
 						type="number"
 						min="1"
-						max="1440"
-						bind:value={dailyMinutes[day.weekday]}
+						max={weeklyCeiling}
+						bind:value={weeklyMinutes}
+						required
 					/>
 				</label>
-				<select
-					name={`sport-${day.weekday}`}
-					aria-label={`${day.label} sport`}
-					bind:value={dailySport[day.weekday]}
-				>
-					{#each sportOptions as option (option.value)}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</select>
-			</div>
-		{/each}
-	</fieldset>
-	<fieldset disabled={saving} hidden={step !== 3}>
-		<legend>Season shape</legend>
-		<fieldset class="cards priority">
-			<legend>Goal priority</legend>
-			{#each priorityOptions as option (option.value)}
-				<label class="card">
-					<input type="radio" name="goalPriority" value={option.value} bind:group={priority} />
-					<span class="title">{option.value} · {TAPER[option.value]}-day taper</span>
-					<span class="sub">{option.short}</span>
-				</label>
-			{/each}
-		</fieldset>
-		<fieldset class="cards tier">
-			<legend>Volume tier</legend>
-			{#each tierOptions as option (option.value)}
-				<label class="card">
-					<input type="radio" name="volumeTier" value={option.value} bind:group={volumeTier} />
-					<span class="title">{option.short}</span>
-					<span class="sub">up to {VOLUME_TIERS[option.value][1]} min a week</span>
-				</label>
-			{/each}
-		</fieldset>
-		<fieldset class="cards shapes">
-			<legend>Periodization</legend>
-			{#each periodizationOptions as option (option.value)}
-				{@const shape = SHAPES[option.value]}
-				<label class="card">
-					<input
-						type="radio"
-						name="periodization"
-						value={option.value}
-						bind:group={periodization}
-						onchange={() => (periodizationChosen = true)}
-					/>
-					<span class="title">{option.label}</span>
-					<span class="strip" aria-hidden="true">
-						{#each shape.stages as stage, index (index)}
-							<span style:flex={stage.share} style:--phase={PHASES[stage.phase].color}></span>
+			</fieldset>
+
+			<div aria-live="polite">
+				{#if capacity?.ok && availability.length}
+					<dl class="capacity">
+						<div>
+							<dt>Available</dt>
+							<dd>{availableMinutes} min/wk</dd>
+						</div>
+						{#each sportHistory as item (item.value)}
+							<div>
+								<dt>Recent {item.noun}</dt>
+								<dd>
+									{item.evidence?.recentWeeklyMinutes == null
+										? '--'
+										: `${item.evidence.recentWeeklyMinutes} min/wk`}
+								</dd>
+							</div>
 						{/each}
-					</span>
-					<span class="sub">
-						{shape.stages
-							.map((stage) => `${Math.round(stage.share * 100)}% ${FOCUS[stage.focus]}`)
-							.join(', ')}
-					</span>
-				</label>
-			{/each}
-		</fieldset>
-		<label>
-			Weekly limit (min)
-			<input
-				name="weeklyMinutes"
-				type="number"
-				min="1"
-				max={weeklyCeiling}
-				bind:value={weeklyMinutes}
-				required
-			/>
-		</label>
-	</fieldset>
-	{#if preview && step > 1}
-		<SeasonPreview preview={season} updating={seasonUpdating} error={seasonError} {goalName} />
-	{/if}
-	<div aria-live="polite" hidden={step !== 3}>
-		{#if capacity?.ok}
-			<dl class="capacity">
-				<div>
-					<dt>Available</dt>
-					<dd>{availableMinutes} min/wk</dd>
-				</div>
-				{#each sportHistory as item (item.value)}
-					<div>
-						<dt>Recent {item.noun}</dt>
-						<dd>
-							{item.evidence?.recentWeeklyMinutes == null
-								? '--'
-								: `${item.evidence.recentWeeklyMinutes} min/wk`}
-						</dd>
-					</div>
-				{/each}
-			</dl>
-			{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
-				<p>Below the {volumeTier} minimum ({tierFloor} min)</p>
-			{/if}
-		{:else if capacity}
-			<p role="alert">{capacity.error}</p>
-		{/if}
+					</dl>
+					{#if typeof weeklyMinutes === 'number' && weeklyMinutes < tierFloor}
+						<p>Below the {volumeTier} minimum ({tierFloor} min)</p>
+					{/if}
+				{:else if capacity && !capacity.ok}
+					<p role="alert">{capacity.error}</p>
+				{/if}
+			</div>
+			<div class="actions">
+				<button type="submit" disabled={saving}>
+					{saving ? 'Creating…' : 'Create plan'}
+				</button>
+			</div>
+			{#if error}<p role="alert">{error}</p>{/if}
+		</div>
 	</div>
-	<div class="actions">
-		{#if step > 1}<button type="button" onclick={() => (step -= 1)} disabled={saving}>
-				Back
-			</button>{/if}
-		{#if step < 3}
-			<button type="button" onclick={next}>Next</button>
-		{:else}
-			<button type="submit" disabled={saving}>
-				{saving ? 'Creating…' : 'Create plan'}
-			</button>
-		{/if}
-	</div>
-	{#if error}<p role="alert">{error}</p>{/if}
 </form>
 
 <style>
+	/* One screen: the climb on top (beside the options on a wide screen), options below. */
 	form {
-		max-width: 48rem;
+		container-type: inline-size;
 	}
-	fieldset,
-	.actions,
-	div[aria-live] {
-		max-width: 36rem;
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+	}
+	.controls {
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+	}
+	@container (min-width: 56rem) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+		.preview {
+			grid-column: 2;
+			grid-row: 1;
+			position: sticky;
+			top: 1rem;
+		}
+		.controls {
+			grid-column: 1;
+			grid-row: 1;
+		}
+	}
+	.preview :global(.season) {
+		margin: 0;
 	}
 	fieldset {
+		min-width: 0;
+		margin: 0;
+	}
+	.block {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.75rem;
-		margin: 1rem 0;
+		gap: 0.9rem;
+		padding: 0.9rem 1rem 1rem;
 		border: 1px solid var(--color-rule);
+		border-radius: 0.75rem;
+	}
+	.block > legend {
+		padding: 0 0.35rem;
+		font-weight: 700;
+		font-size: 1.05rem;
+	}
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+		gap: 0.75rem;
+	}
+	.fields .wide {
+		grid-column: 1 / -1;
 	}
 	label {
 		display: grid;
 		gap: 0.25rem;
 	}
-	input,
-	select {
+	input {
 		min-width: 0;
-		min-height: 2rem;
+		min-height: 2.5rem;
 		font: inherit;
 	}
-	.day {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: end;
-		gap: 0.5rem;
+	.limit {
+		max-width: 14rem;
 	}
 	button {
 		min-height: 3rem;
-	}
-	fieldset[hidden],
-	div[hidden] {
-		display: none;
 	}
 	.actions {
 		display: flex;
 		gap: 0.75rem;
 	}
-	.progress {
-		font-weight: 600;
+	.capacity {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		margin: 0;
+	}
+	.capacity dt {
+		font-size: 0.85rem;
+		color: var(--color-muted);
+	}
+	.capacity dd {
+		margin: 0;
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
 	}
 	[role='alert'] {
 		overflow-wrap: anywhere;
 	}
 	/* Choices as cards: the whole card is the radio's label, checked and focus shown on it. */
 	fieldset.cards {
-		grid-column: 1 / -1;
+		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 		gap: 0.5rem;
 		margin: 0;
@@ -523,9 +541,15 @@
 		border-radius: 3px;
 		background: var(--phase);
 	}
-	@media (max-width: 420px) {
-		fieldset {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	/* Each tier as a mountain whose height follows its weekly ceiling. */
+	.peak {
+		width: 3rem;
+		height: 1.6rem;
+		fill: currentColor;
+		opacity: 0.55;
+	}
+	.card:has(input:checked) .peak {
+		opacity: 1;
+		color: var(--color-action-strong);
 	}
 </style>

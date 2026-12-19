@@ -156,11 +156,6 @@ async function showPlan(page: Page) {
 }
 
 /** Move the three-step plan form forward with the visible Next button. */
-async function nextStep(page: Page, step: 2 | 3) {
-	await page.getByRole('button', { name: 'Next' }).click();
-	await expect(page.getByText(new RegExp(`^Step ${step} of 3`))).toBeVisible();
-}
-
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
 test("shows today's guidance and adapts only an explicitly confirmed missed session", async ({
 	page
@@ -300,17 +295,11 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByLabel('Goal name').fill('Winter fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('45');
-	await nextStep(page, 3);
 	await expect(page.locator('.capacity')).toContainText(/Available\s*45 min\/wk/);
-	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Wednesday', { exact: true }).fill('45');
-	await nextStep(page, 3);
 	await expect(page.locator('.capacity')).toContainText(/Available\s*90 min\/wk/);
-	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByLabel('Wednesday', { exact: true }).clear();
-	await nextStep(page, 3);
 	await expect(page.locator('.capacity')).toContainText(/Available\s*45 min\/wk/);
 	// Before the calibrated library ever loaded, only built-ins exist and none fits 45 minutes.
 	await page.route('**/workouts/index.json.gz', (route) => route.abort());
@@ -393,10 +382,8 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await page.getByLabel('Goal name').fill('History fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('120');
 	await page.getByLabel('Thursday', { exact: true }).fill('120');
-	await nextStep(page, 3);
 	await page.getByLabel('Weekly limit (min)').fill('240');
 	await expect(page.locator('.capacity')).toContainText(/Available\s*240 min\/wk/);
 	await expect(page.locator('.capacity')).toContainText(/Recent rides\s*150 min\/wk/);
@@ -433,10 +420,8 @@ test('creates a plan with the selected volume tier, periodization and goal prior
 	await page.getByLabel('Goal name').fill('Priority fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
-	await nextStep(page, 2);
 	await page.getByLabel('Monday', { exact: true }).fill('250');
 	await page.getByLabel('Thursday', { exact: true }).fill('250');
-	await nextStep(page, 3);
 	// Priority sets the taper, so it sits with the other season-shape options.
 	await page.getByRole('radio', { name: /^A · / }).check();
 	await page.getByRole('radio', { name: /^Medium/ }).check();
@@ -733,11 +718,9 @@ test('a saved session recalculates the weeks after today from measured training'
 	await page.getByLabel('Goal name').fill('Adaptive fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
 	await page.getByLabel('Goal date (UTC)').fill('2027-02-28');
-	await nextStep(page, 2);
 	await page.getByLabel('Saturday', { exact: true }).fill('120');
 	await page.getByLabel('Monday', { exact: true }).fill('120');
 	await page.getByLabel('Wednesday', { exact: true }).fill('120');
-	await nextStep(page, 3);
 	await page.getByLabel('Weekly limit (min)').fill('360');
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await showPlan(page);
@@ -823,21 +806,26 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	await page.getByLabel('Goal name').fill('Spring half');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
-	await nextStep(page, 2);
 	for (const day of ['Tuesday', 'Saturday']) {
 		await page.getByLabel(day, { exact: true }).fill(day === 'Saturday' ? '120' : '60');
-		await page.getByLabel(`${day} sport`).selectOption('run');
+		await page
+			.getByRole('group', { name: `${day} sport` })
+			.getByRole('radio', { name: 'Run' })
+			.check();
 	}
-	await nextStep(page, 3);
 	await page.getByLabel('Weekly limit (min)').fill('240');
 	await expect(page.locator('.capacity')).toContainText(/Recent runs\s*61 min\/wk/);
 	await expect(page.locator('.capacity')).not.toContainText('Recent rides');
 	await expect(page.getByRole('radio', { name: /^Pyramidal/ })).toBeChecked();
 	await page.getByRole('radio', { name: /^Polarized/ }).check();
-	await page.getByRole('button', { name: 'Back' }).click();
-	await page.getByLabel('Tuesday sport').selectOption('ride');
-	await page.getByLabel('Tuesday sport').selectOption('run');
-	await nextStep(page, 3);
+	await page
+		.getByRole('group', { name: 'Tuesday sport' })
+		.getByRole('radio', { name: 'Ride' })
+		.check();
+	await page
+		.getByRole('group', { name: 'Tuesday sport' })
+		.getByRole('radio', { name: 'Run' })
+		.check();
 	// An explicit choice is kept when the day sports change.
 	await expect(page.getByRole('radio', { name: /^Polarized/ })).toBeChecked();
 	await expect(page.getByText(/Periodization is set to pyramidal/)).toHaveCount(0);
@@ -914,12 +902,13 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await page.getByLabel('Goal name').fill('Run loop');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-12');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-14');
-	await nextStep(page, 2);
 	for (const day of ['Saturday', 'Tuesday', 'Thursday']) {
 		await page.getByLabel(day, { exact: true }).fill('60');
-		await page.getByLabel(`${day} sport`).selectOption('run');
+		await page
+			.getByRole('group', { name: `${day} sport` })
+			.getByRole('radio', { name: 'Run' })
+			.check();
 	}
-	await nextStep(page, 3);
 	await page.getByLabel('Weekly limit (min)').fill('240');
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await showPlan(page);
@@ -1007,7 +996,6 @@ test('previews the season live from the plan options without saving a plan', asy
 	await page.getByLabel('Goal name').fill('Preview fondo');
 	await page.getByLabel('Start date (UTC)').fill('2026-12-14');
 	await page.getByLabel('Goal date (UTC)').fill('2027-03-01');
-	await nextStep(page, 2);
 	const season = page.getByRole('region', { name: 'Season' });
 	const planned = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
@@ -1018,7 +1006,6 @@ test('previews the season live from the plan options without saving a plan', asy
 	await planned;
 	await expect(season).toContainText('11 weeks to Preview fondo');
 	await expect(season).toContainText('7-day taper');
-	await nextStep(page, 3);
 	await page.getByRole('radio', { name: /^A · / }).check();
 	await expect(season).toContainText('14-day taper');
 	// Without saved history the planner starts conservatively, and the preview says so.
