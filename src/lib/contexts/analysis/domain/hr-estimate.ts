@@ -99,7 +99,10 @@ function steadyStretches(
 		}
 		let beats = 0;
 		for (let j = start + HR_LAG_SECONDS; j <= i; j++) beats += hr[j]!;
-		points.push({ value: mean, hr: Math.round((beats / (STEADY_SECONDS - HR_LAG_SECONDS)) * 10) / 10 });
+		points.push({
+			value: mean,
+			hr: Math.round((beats / (STEADY_SECONDS - HR_LAG_SECONDS)) * 10) / 10
+		});
 		if (points.length >= MAX_POINTS_PER_RECORDING) break;
 		start = i + 1;
 	}
@@ -164,6 +167,27 @@ const recent = (items: readonly HrHistory[], now: number) => {
 type Fit = Readonly<{ hr: number; points: number; r2: number; used: readonly HrHistory[] }>;
 
 /**
+ * Least-squares line of heart rate on intensity: its slope, r² and the heart rate it puts at
+ * any intensity. Needs at least two distinct intensities; otherwise the slope is NaN.
+ */
+export function fitLine(points: readonly Readonly<{ value: number; hr: number }>[]) {
+	const n = points.length;
+	const meanX = points.reduce((sum, p) => sum + p.value, 0) / n;
+	const meanH = points.reduce((sum, p) => sum + p.hr, 0) / n;
+	let sxy = 0,
+		sxx = 0,
+		syy = 0;
+	for (const p of points) {
+		sxy += (p.value - meanX) * (p.hr - meanH);
+		sxx += (p.value - meanX) ** 2;
+		syy += (p.hr - meanH) ** 2;
+	}
+	const slope = sxy / sxx;
+	const r2 = syy > 0 && sxx > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+	return { slope, r2, at: (value: number) => meanH + slope * (value - meanX) };
+}
+
+/**
  * Heart rate at `threshold` on a least-squares line of heart rate on intensity through
  * the steady stretches of the last 90 days. `words` name the estimate in its reasons.
  */
@@ -189,23 +213,12 @@ function fitAt(
 			`Your steady stretches are all at about the same effort, so ${words.what} cannot be read from them.`
 		);
 	const n = points.length;
-	const meanX = values.reduce((a, b) => a + b, 0) / n;
-	const meanH = points.reduce((sum, p) => sum + p.hr, 0) / n;
-	let sxy = 0,
-		sxx = 0,
-		syy = 0;
-	for (const p of points) {
-		sxy += (p.value - meanX) * (p.hr - meanH);
-		sxx += (p.value - meanX) ** 2;
-		syy += (p.hr - meanH) ** 2;
-	}
-	const slope = sxy / sxx;
-	const r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+	const { slope, r2, at } = fitLine(points);
 	if (!(slope > 0) || r2 < MIN_R2)
 		return err(
 			`Heart rate does not follow your effort closely enough (r² ${r2.toFixed(2)}, at least ${MIN_R2} needed); a sensor problem or very different conditions are likely.`
 		);
-	const hr = Math.floor(meanH + slope * (threshold - meanX));
+	const hr = Math.floor(at(threshold));
 	if (hr < HR_RANGE.min || hr > HR_RANGE.max)
 		return err(`The estimated ${hr} bpm is outside the plausible range.`);
 	return ok({ hr, points: n, r2: Math.round(r2 * 100) / 100, used });
@@ -280,9 +293,7 @@ export function estimateHrAtPace(
 				`None of your steady stretches is faster than ${pace(speed * MIN_TOP_SHARE)} hill-adjusted, ${Math.round(MIN_TOP_SHARE * 100)}% of threshold speed.`
 		}
 	);
-	return fit.ok
-		? ok(fitted(fit.value, 'hr-at-threshold-pace', { ftp: null, paceSeconds }))
-		: fit;
+	return fit.ok ? ok(fitted(fit.value, 'hr-at-threshold-pace', { ftp: null, paceSeconds })) : fit;
 }
 
 /** 95% of the best 20-minute mean heart rate of the last 90 days, dated on that activity. */
@@ -294,9 +305,7 @@ export function estimateFromBestHr(items: readonly HrHistory[], now: number): Re
 			best = { item, hr: value };
 	}
 	if (!best)
-		return err(
-			`No 20 continuous minutes of heart rate in the last ${HR_ESTIMATE_SPAN_DAYS} days.`
-		);
+		return err(`No 20 continuous minutes of heart rate in the last ${HR_ESTIMATE_SPAN_DAYS} days.`);
 	const hr = Math.floor(best.hr * TWENTY_MINUTE_HR_FACTOR);
 	if (hr < HR_RANGE.min || hr > HR_RANGE.max)
 		return err(`95% of your best 20 minutes, ${hr} bpm, is outside the plausible range.`);

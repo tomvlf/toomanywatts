@@ -514,6 +514,10 @@ Science background: Bosquet et al. (2007), taper meta-analysis,
 doi:10.1249/mss.0b013e31806010e0; Meeusen et al. (2013), overtraining consensus,
 doi:10.1249/MSS.0b013e318279a10a. No fixed weekly increase is universally safe.
 
+Coach shows heart rate against your usual and long-session decoupling from Analysis
+(`readAerobicSignals`) for information only. No planning rule, guardrail or phase change
+reads them.
+
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.

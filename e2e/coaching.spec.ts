@@ -1022,6 +1022,57 @@ test('Coach shows fatigue from every sport and links to it on Athlete', async ({
 	).toContainText('not medical advice');
 });
 
+test('Coach shows heart rate against your usual and long-ride decoupling, for information', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+	await seedPlans(page);
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('analysis.recordings', 'readwrite');
+		const store = tx.objectStore('analysis.recordings');
+		// Usual heart rate = 60 + 0.4 x watts; the last three rides run 6 bpm above it.
+		const ride = (id: string, day: number, offset: number, minutes = 60, decoupling = 2) =>
+			store.put({
+				id,
+				sport: 'ride',
+				recordedAt: Date.UTC(2026, 10, day, 7),
+				durationMinutes: minutes,
+				performance: {
+					tss: null,
+					loadMethod: 'none',
+					decoupling,
+					hrPower: [150, 180, 210, 240].map((w) => ({ watts: w, hr: 60 + 0.4 * w + offset }))
+				}
+			});
+		ride('usual-1', 1, 0);
+		ride('usual-2', 8, 0);
+		ride('warm-1', 28, 6);
+		ride('warm-2', 29, 6);
+		ride('warm-3', 30, 6, 120, 3.4);
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const summary = page.getByRole('region', { name: 'Where you stand' });
+	await expect(summary.getByText('Ride heart rate vs usual')).toBeVisible();
+	await expect(summary.getByText('+6 bpm')).toBeVisible();
+	await expect(summary.getByText('Last 3 at least 5 bpm above')).toBeVisible();
+	await expect(summary.getByText('Ride decoupling')).toBeVisible();
+	await expect(summary.getByText('2026-11-30 · 2 h 00 · under 5%')).toBeVisible();
+});
+
 test('Coach links to Athlete when a threshold estimate moved, without saving it', async ({
 	page
 }) => {

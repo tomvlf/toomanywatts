@@ -231,12 +231,13 @@ HRV guardrail fires or reports unavailable in the road report.
 
 ## Decision log
 
-| Decision                           | Chosen option                                                                         | Why                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Who links an activity to a session | Coaching keeps the match in its own review/audit; Analysis recordings are not written | Cross-context rule: reference foreign data by ID only       |
-| Day used for matching              | The activity's local day, as the Calendar already shows it                            | The athlete sees the same pairing the coach uses            |
-| Order                              | 0.1 -> 0.2 -> 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)       | Biggest gap first; the migration and the new guardrail last |
-| Intervals.icu consent (Q8)         | A saved key is consent to background sync both ways; never during a ride              |                                                             |
+| Decision                           | Chosen option                                                                         | Why                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Who links an activity to a session | Coaching keeps the match in its own review/audit; Analysis recordings are not written | Cross-context rule: reference foreign data by ID only                                              |
+| Day used for matching              | The activity's local day, as the Calendar already shows it                            | The athlete sees the same pairing the coach uses                                                   |
+| Order                              | 0.1 -> 0.2 -> 1.1 -> 1.2 -> 2.1 -> 2.2 -> 2.3 -> 3.1 -> 4.1 -> 4.2 -> 4.3 (Q12)       | Biggest gap first; the migration and the new guardrail last                                        |
+| Intervals.icu consent (Q8)         | A saved key is consent to background sync both ways; never during a ride              |                                                                                                    |
+| "bpm vs usual" baseline (3.1)      | The line through the 90 days without the last three compared activities               | Fitting each without only itself let a run of raised days lift its own baseline (found in testing) |
 
 ## Not yet specified
 
@@ -264,7 +265,7 @@ HRV guardrail fires or reports unavailable in the road report.
 | 2.1  | done: SuggestAvailability prefills a first plan; sport counted once per day                                           |
 | 2.2  | done: hrSuggestion on the overview; Coach shows one link row per planned sport that moved                             |
 | 2.3  | done: guessSessionRpe in the activity detail; preselected, saved only on Save                                         |
-| 3.1  | pending                                                                                                               |
+| 3.1  | done: readAerobicSignals; the last 3 compared against a baseline without them (not each against all others)           |
 | 4.1  | pending                                                                                                               |
 | 4.2  | pending                                                                                                               |
 | 4.3  | pending                                                                                                               |

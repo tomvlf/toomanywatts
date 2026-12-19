@@ -54,6 +54,7 @@ import {
 	readThresholdsInEffect
 } from './contexts/analysis/application/queries/thresholds';
 import { readCurrentZones } from './contexts/analysis/application/queries/zones';
+import { readAerobicSignals } from './contexts/analysis/application/queries/aerobic-signals';
 import {
 	previewThresholdEntry,
 	readThresholdOverview
@@ -931,6 +932,8 @@ async function compose() {
 			bindings.recordingRepository,
 			container.clock
 		),
+		/** Heart rate at effort against your usual and long-session decoupling; information only. */
+		readAerobicSignals: readAerobicSignals(bindings.recordingRepository, container.clock),
 		/** What saving an entry would replace, rescore and change in today's zones. */
 		previewThresholdEntry: previewThresholdEntry(
 			thresholds,
