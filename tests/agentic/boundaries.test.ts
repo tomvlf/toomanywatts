@@ -2,8 +2,16 @@
 import { expect, it } from 'vitest';
 import { files, root } from './files';
 
-/** Bind infrastructure to use cases: the only files outside a context that may import it. */
-const compositionRoot = ['src/lib/composition.ts', 'src/lib/activity.ts'];
+/**
+ * Bind infrastructure to use cases: the only files outside a context that may import it. The
+ * cockpit's bindings are split by reason to change and re-exported from `src/lib/activity.ts`.
+ */
+const compositionRoot = [
+	'src/lib/composition.ts',
+	'src/lib/ride-capture.ts',
+	'src/lib/ride-facades.ts',
+	'src/lib/activity-queries.ts'
+];
 
 it('keeps routes and shared UI off context infrastructure and domain', () => {
 	// Routes are UI: they reach a context's bindings through its module or the composition
