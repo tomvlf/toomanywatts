@@ -33,7 +33,6 @@
 	import {
 		HEAT_COLORS,
 		METRICS,
-		describeTotals,
 		formatLoad,
 		formatMinutes,
 		legend,
@@ -80,11 +79,6 @@
 	const filtered = $derived(sport === 'all' ? items : items.filter((item) => item.sport === sport));
 	const days = $derived(dailyTotals(filtered, localDay));
 	const year = $derived(Number(selected.slice(0, 4)));
-	const inRange = (item: ActivityListItemDto, from: CalendarDay, to: CalendarDay) => {
-		if (item.recordedAt == null) return false;
-		const day = localDay(item.recordedAt);
-		return day >= from && day <= to;
-	};
 	const listItems = $derived(filterActivities(filtered, filters, localDay));
 	const listFilterCount = $derived(activeFilterCount(filters));
 	const customized = $derived((sport !== 'all' ? 1 : 0) + listFilterCount);
@@ -113,7 +107,6 @@
 		return active;
 	});
 	const months = $derived(view === 'month' ? yearSummary(filtered, year, today, localDay) : null);
-	const dayItems = $derived(filtered.filter((item) => inRange(item, selected, selected)));
 	const monthRows = $derived(
 		Array.from({ length: 12 }, (_, index) => {
 			const first = `${year}-${String(index + 1).padStart(2, '0')}-01`;
@@ -417,21 +410,6 @@
 				</ul>
 			</section>
 
-			<section aria-labelledby="activities-day-heading">
-				<h2 id="activities-day-heading">{longDate(selected)}</h2>
-				<!-- Year cells are too small to aim at on a phone: step the selected day instead. -->
-				<div class="day-steps">
-					<button type="button" onclick={() => pick(addDays(selected, -1))}>Previous day</button>
-					<button type="button" onclick={() => pick(addDays(selected, 1))}>Next day</button>
-				</div>
-				<p>{describeTotals(days.get(selected))}.</p>
-				{#if dayItems.length}<ActivityTable
-						items={dayItems}
-						label="Activities on {longDate(selected)}"
-						{columns}
-					/>{/if}
-			</section>
-
 			<section aria-labelledby="activities-months-heading">
 				<h2 id="activities-months-heading">Months of {year}</h2>
 				<div class="scroll" role="region" aria-label="Totals per month">
@@ -475,16 +453,6 @@
 </div>
 
 <style>
-	.day-steps {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-bottom: 0.5rem;
-	}
-	.day-steps button {
-		min-height: 48px;
-		min-width: 48px;
-	}
 	.toolbar,
 	.chart-head,
 	.period {

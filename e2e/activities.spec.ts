@@ -297,7 +297,7 @@ test('activities without load show -- for load, without an explanation note', as
 	for (const row of await page.locator('tbody tr').all()) await expect(row).toContainText('--');
 });
 
-test('the year heatmap fits the width from phone to desktop, with nearest-day taps and day steps', async ({
+test('the year heatmap fits the width from phone to desktop, with nearest-day taps', async ({
 	page
 }) => {
 	await page.goto('/activities');
@@ -337,16 +337,4 @@ test('the year heatmap fits the width from phone to desktop, with nearest-day ta
 	});
 	await page.mouse.click(box.x + box.width / 2, box.y + box.height + Math.max(0.2, gap / 3));
 	await expect(cell).toHaveAttribute('aria-pressed', 'true');
-
-	// Previous and next day are 48 px targets that move the selection.
-	const next = page.getByRole('button', { name: 'Next day' });
-	expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-	await next.click();
-	await expect(page.locator('[data-day="2026-06-11"]')).toHaveAttribute('aria-pressed', 'true');
-	await page.getByRole('button', { name: 'Previous day' }).click();
-	await page.getByRole('button', { name: 'Previous day' }).click();
-	await expect(page.locator('[data-day="2026-06-09"]')).toHaveAttribute('aria-pressed', 'true');
-	await expect(
-		page.getByRole('heading', { level: 2, name: /9 June 2026|June 9, 2026/ })
-	).toBeVisible();
 });
