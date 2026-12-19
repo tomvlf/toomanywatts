@@ -187,17 +187,34 @@ export type HeatmapLineBuilder = {
 	finish(): Result<HeatmapLineIndex>;
 };
 
-/** Start a line index for one sport. Sports without GPS have no heatmap. */
+/**
+ * The heatmap key that draws every sport's tracks in one index, the same `all` the
+ * Activities filter uses. Its cache entry sits beside the per-sport ones.
+ */
+export const ALL_SPORTS = 'all';
+
+/** Whether a sport has a heatmap: known to the registry and recording GPS. */
+export function isHeatmapSport(sport: SportId, registry?: SportRegistry): boolean {
+	const found = getSport(sport, registry);
+	return found.ok && found.value.outdoorSensors.includes('gps');
+}
+
+/**
+ * Start a line index for one sport, or for every sport under `ALL_SPORTS`. Sports without
+ * GPS have no heatmap.
+ */
 export function createHeatmapLineBuilder(input: {
 	sport: SportId;
 	registry?: SportRegistry;
 	bands?: readonly LineBandSpec[];
 	maxBandPoints?: number;
 }): Result<HeatmapLineBuilder> {
-	const found = getSport(input.sport, input.registry);
-	if (!found.ok) return found;
-	if (!found.value.outdoorSensors.includes('gps')) {
-		return err('This sport does not support GPS.');
+	if (input.sport !== ALL_SPORTS) {
+		const found = getSport(input.sport, input.registry);
+		if (!found.ok) return found;
+		if (!found.value.outdoorSensors.includes('gps')) {
+			return err('This sport does not support GPS.');
+		}
 	}
 	const budget = input.maxBandPoints ?? MAX_LINE_POINTS_PER_BAND;
 	const bands: BandDraft[] = (input.bands ?? HEATMAP_LINE_BANDS).map((spec) => ({

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
-import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapLineRepository } from '../../../domain/ports';
+import { ALL_SPORTS, isHeatmapSport } from '../../../domain/terrain/heatmap-lines';
 import { GetHeatmapLines, type HeatmapLinesCompute } from './GetHeatmapLines';
 
 /** What one refresh did: GPS sports seen and line indexes it had to build. */
@@ -11,7 +12,8 @@ export type HeatmapRefresh = Readonly<{ sports: number; built: number }>;
 /**
  * Bring every sport's heatmap up to date in the background, so the page only reads.
  * The stored lines are read once, undecoded; each GPS sport's line index is rebuilt when
- * its input changed and left alone when it did not.
+ * its input changed and left alone when it did not. The all-sports index is kept current
+ * the same way whenever any GPS sport has tracks.
  */
 export function RefreshHeatmaps(deps: {
 	readTracks: () => Promise<readonly TrackLines[]>;
@@ -27,10 +29,7 @@ export function RefreshHeatmaps(deps: {
 			return err(`Cannot read the saved tracks: ${String(error)}`);
 		}
 		const sports = [...new Set(tracks.map((track) => sportId(track.sport)))].filter(
-			(sport): sport is SportId => {
-				const found = getSport(sport);
-				return found.ok && found.value.outdoorSensors.includes('gps');
-			}
+			(sport): sport is SportId => isHeatmapSport(sport)
 		);
 		const lines = GetHeatmapLines({
 			readTracks: async () => tracks,
@@ -39,7 +38,7 @@ export function RefreshHeatmaps(deps: {
 			clock: deps.clock
 		});
 		let built = 0;
-		for (const sport of sports) {
+		for (const sport of sports.length ? [...sports, ALL_SPORTS] : []) {
 			const result = await lines(sport);
 			if (!result.ok) return result;
 			if (!result.value.cached) built++;
