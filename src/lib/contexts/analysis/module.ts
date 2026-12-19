@@ -5,7 +5,7 @@ import { readRecordingForCoaching } from './application/queries/recording-review
 import {
 	getClimb,
 	getClimbAttempts,
-	getClimbMapPoints,
+	getClimbOverview,
 	getClimbs,
 	readClimbs
 } from './application/queries/climbs';
@@ -26,7 +26,7 @@ export type AnalysisTerrainQueries = Readonly<{
 	getClimb: typeof getClimb;
 	getClimbRideProfile: typeof getClimbRideProfile;
 	getClimbAttempts: typeof getClimbAttempts;
-	getClimbMapPoints: typeof getClimbMapPoints;
+	getClimbOverview: typeof getClimbOverview;
 	readSegments: typeof readSegments;
 	readSegmentHistory: typeof readSegmentHistory;
 	getNamedClimbs: typeof getNamedClimbs;
@@ -52,7 +52,7 @@ export function register(container: AnalysisRegistrar): void {
 		getClimb,
 		getClimbRideProfile,
 		getClimbAttempts,
-		getClimbMapPoints,
+		getClimbOverview,
 		readSegments,
 		readSegmentHistory,
 		getNamedClimbs,

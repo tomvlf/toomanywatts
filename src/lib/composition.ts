@@ -126,6 +126,7 @@ import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import { defaultSport } from './shared-kernel/sports';
 import {
+	trackCensusReader,
 	trackLinesReader,
 	trackRepository
 } from './contexts/outdoor/infrastructure/repositories/tracks.idb';
@@ -504,10 +505,12 @@ async function compose() {
 		recordings: bindings.recordingRepository,
 		samples: bindings.analysisJobs.samples
 	});
-	const getClimbMapPoints = bindings.analysisTerrainQueries.getClimbMapPoints({
+	// The climbs page reads the climbs once; the tracks only when there is no climb at all.
+	const getClimbOverview = bindings.analysisTerrainQueries.getClimbOverview({
 		climbs: terrain.climbs,
 		namedAttempts: terrain.namedAttempts,
-		athleteClimbs: terrain.athleteClimbs
+		athleteClimbs: terrain.athleteClimbs,
+		census: trackCensusReader(recordStore('outdoor.tracks'))
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
@@ -826,7 +829,7 @@ async function compose() {
 		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
 		getClimbRideProfile,
 		getClimbAttempts,
-		getClimbMapPoints,
+		getClimbOverview,
 		readSegments,
 		readSegmentHistory,
 		getNamedClimbs,
