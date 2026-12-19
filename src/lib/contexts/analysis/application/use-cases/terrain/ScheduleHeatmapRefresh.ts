@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import type { HeatmapRefresh } from './RefreshHeatmaps';
+import '../../../domain/events';
+
+/** Why a heatmap refresh waits: it never competes with a ride or an import. */
+export type HeatmapPauseReason = 'ride' | 'import';
+
+/** When the background heatmap refresh runs; composition asks, and pauses it around rides. */
+export type HeatmapRefreshScheduler = Readonly<{
+	/** Refresh now, after the one running (once, however often asked), or after every pause. */
+	request(): void;
+	pause(reason: HeatmapPauseReason): void;
+	/** Lift one pause; a refresh asked for meanwhile runs once every pause is lifted. */
+	resume(reason: HeatmapPauseReason): void;
+	/** Settles when the refresh running now does, so a page read waits instead of building too. */
+	settled(): Promise<void>;
+}>;
+
+/**
+ * Run `refresh` one at a time and never while paused. A built index is announced with
+ * `HeatmapRefreshed`; a failure is reported and the next request tries again.
+ */
+export function ScheduleHeatmapRefresh(deps: {
+	refresh: () => Promise<Result<HeatmapRefresh>>;
+	bus: EventBus;
+	report: (message: string) => void;
+}): HeatmapRefreshScheduler {
+	let running: Promise<void> | null = null;
+	let again = false;
+	const pauses = new Set<HeatmapPauseReason>();
+	let waiting = false;
+	const fail = (reason: string) => deps.report(`Cannot prepare the heatmap: ${reason}`);
+	const request = (): void => {
+		if (pauses.size) {
+			waiting = true;
+			return;
+		}
+		if (running) {
+			again = true;
+			return;
+		}
+		running = deps
+			.refresh()
+			.then((refreshed) => {
+				if (!refreshed.ok) fail(refreshed.error);
+				else if (refreshed.value.built)
+					deps.bus.emit('HeatmapRefreshed', { built: refreshed.value.built });
+			})
+			.catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)))
+			.finally(() => {
+				running = null;
+				if (again) {
+					again = false;
+					request();
+				}
+			});
+	};
+	return {
+		request,
+		pause(reason) {
+			pauses.add(reason);
+		},
+		resume(reason) {
+			pauses.delete(reason);
+			if (!pauses.size && waiting) {
+				waiting = false;
+				request();
+			}
+		},
+		async settled() {
+			await running;
+		}
+	};
+}
