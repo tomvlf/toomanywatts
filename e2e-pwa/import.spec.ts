@@ -8,7 +8,7 @@ test('imports a Strava archive fully offline from the precached shell', async ({
 	await page.context().setOffline(true);
 	try {
 		const zip = await readFile('src/lib/formats/__fixtures__/strava-export.zip');
-		await page.getByLabel('Strava export or activity file').setInputFiles({
+		await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 			name: 'export.zip',
 			mimeType: 'application/zip',
 			buffer: zip

@@ -52,12 +52,15 @@ test('installable shell stays private and usable offline', async ({ page, contex
 	await context.setOffline(true);
 	await page.reload();
 	await page.getByRole('link', { name: /Cadence ladder/ }).click();
-	await expect(page.getByText('Ride / 30 min')).toBeVisible();
+	await expect(page.getByText('Ride · 30 min')).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Ride / 30 min')).toBeVisible();
+	await expect(page.getByText('Ride · 30 min')).toBeVisible();
 	expect(outside).toEqual([]);
 });
-test('named-climb packs stay available after they were fetched online', async ({ page, context }) => {
+test('named-climb packs stay available after they were fetched online', async ({
+	page,
+	context
+}) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	await page.goto('/named-climbs');
@@ -165,7 +168,7 @@ test('a tab left on an older version asks for a reload and loads its next page w
 	await page.goto('/workouts');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	// The first install taking control is not an update.
-	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 	// A tab opened under the worker, then another tab's update takes over.
 	await page.reload();
 	await page.waitForFunction(
@@ -177,19 +180,19 @@ test('a tab left on an older version asks for a reload and loads its next page w
 		(window as Window & { older?: boolean }).older = true;
 		navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
 	});
-	await expect(page.getByText(/Reload to finish the update/)).toBeVisible();
+	await expect(page.getByText(/Updated in another tab/)).toBeVisible();
 	// Its route code may be gone from the device, so the next page loads whole.
 	await page.getByRole('link', { name: 'Calendar' }).first().click();
 	await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
 	expect(await page.evaluate(() => (window as Window & { older?: boolean }).older)).toBeUndefined();
-	await expect(page.getByText(/Reload to finish the update/)).toHaveCount(0);
+	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 });
 
 test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	// Honest empty state before any track exists.
-	await expect(page.getByText('No GPS tracks yet.')).toBeVisible();
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
 	// Seed two scripted rides straight into the shared local database as legacy rows.
 	await page.evaluate(async () => {
 		const ride = (lng: number) =>
@@ -224,14 +227,12 @@ test('the heatmap keeps serving its cached route lines offline', async ({ page, 
 	// Seeded straight into storage, so no import event refreshed the cache: Rebuild does.
 	await page.reload();
 	await page.getByRole('button', { name: 'Rebuild' }).click();
-	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
-	await expect(page.getByText('Computed from your saved tracks.')).toBeVisible();
+	await expect(page.getByText('400 points')).toBeVisible();
 	// Fully offline, the page reloads from the precached app and the local line cache;
 	// the worker never needs to run again for an unchanged track set.
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByText('400 GPS points from your saved tracks.')).toBeVisible();
-	await expect(page.getByText('Read from the local cache.')).toBeVisible();
+	await expect(page.getByText('400 points')).toBeVisible();
 	await expect(page.locator('.map canvas').first()).toBeVisible();
 });
 
