@@ -7,6 +7,7 @@ import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { DatedThreshold } from './thresholds';
+import type { SyncStatus } from './sync';
 
 /** The current time, injected so tests can fix it. */
 export type Clock = ClockPort;
@@ -127,6 +128,47 @@ export interface FitEncoder {
 	/** The sports the FIT file can carry; an upload of any other one is refused up front. */
 	readonly sports: readonly SportId[];
 	encode(activity: FitActivity): Promise<Result<Uint8Array<ArrayBuffer>>>;
+}
+
+/** The last background sync beside the link in localStorage; outside backups. */
+export interface SyncStatusStore {
+	read(): Result<SyncStatus | null>;
+	write(status: SyncStatus): Result<void>;
+}
+
+/**
+ * Activities recorded in this app (the cockpit saved them), not imported, not simulated,
+ * started at or after `since`, oldest first. Imports never go back to Intervals.icu.
+ */
+export interface UploadCandidates {
+	list(since: number): Promise<Result<readonly ID[]>>;
+}
+
+/** Fixed upload candidates for tests: each ID with its start time. */
+export function memoryUploadCandidates(
+	rows: readonly Readonly<{ id: ID; at: number }>[] = []
+): UploadCandidates {
+	return {
+		list: async (since) =>
+			ok(
+				[...rows]
+					.filter((row) => row.at >= since)
+					.sort((a, b) => a.at - b.at)
+					.map((row) => row.id)
+			)
+	};
+}
+
+/** In-memory sync status for tests. */
+export function memorySyncStatus(initial: SyncStatus | null = null): SyncStatusStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		write(status) {
+			stored = status;
+			return ok(undefined);
+		}
+	};
 }
 
 /** True while a ride runs: integrations sends nothing then. */

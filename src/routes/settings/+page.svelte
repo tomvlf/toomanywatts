@@ -99,6 +99,7 @@
 				readImportStatus={async () => (await integrations()).importStatus()}
 				importHistory={async (input) => (await integrations()).importHistory(input)}
 				importThresholds={async () => (await integrations()).importThresholds()}
+				readSyncStatus={async () => (await integrations()).syncStatus()}
 			/>
 		</SettingSection>
 

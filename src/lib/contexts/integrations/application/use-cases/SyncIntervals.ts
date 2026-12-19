@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
+import { localDay } from '../../domain/history';
+import {
+	firstSyncDay,
+	KEY_REFUSED,
+	syncDue,
+	type SyncOutcome,
+	type SyncStatus
+} from '../../domain/sync';
+import type {
+	Clock,
+	ConnectionStore,
+	ImportStateStore,
+	RideInProgress,
+	SyncStatusStore,
+	UploadCandidates,
+	UploadLedger
+} from '../../domain/ports';
+import type { HistoryImport } from './ImportHistory';
+import '../../domain/events';
+
+/** The athlete-facing operations one sync runs, in order; each reports its own failure. */
+export type SyncOperations = Readonly<{
+	importHistory: (input: { from: string }) => Promise<Result<HistoryImport>>;
+	refreshPlanned: () => Promise<Result<Readonly<{ workouts: readonly unknown[] }>>>;
+	importThresholds: () => Promise<Result<unknown>>;
+	/** Optional extra steps (wellness), run after thresholds and before uploads. */
+	more?: readonly (() => Promise<Result<unknown>>)[];
+	upload: (activityId: ID) => Promise<Result<unknown>>;
+}>;
+
+/**
+ * Sync with Intervals.icu in the background, as a saved key allows (AGENTS.md rule 3): import
+ * new activities (resuming the history import, or the last week the first time), refresh the
+ * planned workouts, thresholds and weight, then upload every activity recorded here since the
+ * key was saved that this athlete does not have yet. One run at a time; never during a ride,
+ * and a ride that starts stops the run before its next request. The first failure ends the
+ * run and is kept for the Settings panel; a refused key stops syncing until the athlete
+ * connects again. Without a key, or when the last run is under an hour old, nothing happens
+ * (`ok(null)`); `force` skips the hour.
+ */
+export function SyncIntervals(
+	deps: {
+		store: ConnectionStore;
+		state: ImportStateStore;
+		status: SyncStatusStore;
+		ledger: UploadLedger;
+		candidates: UploadCandidates;
+		bus: EventBus;
+		clock: Clock;
+		riding: RideInProgress;
+	},
+	ops: SyncOperations
+) {
+	let running: Promise<Result<SyncOutcome | null>> | null = null;
+
+	async function run(force: boolean): Promise<Result<SyncOutcome | null>> {
+		if (deps.riding()) return ok(null);
+		const linked = deps.store.read();
+		if (!linked.ok) return linked;
+		const connection = linked.value;
+		if (!connection) return ok(null);
+		const previous = deps.status.read();
+		if (!previous.ok) return previous;
+		const now = deps.clock.now();
+		if (!syncDue(previous.value, connection.athleteId, connection.connectedAt, now, force))
+			return ok(null);
+		const own = previous.value?.athleteId === connection.athleteId ? previous.value : null;
+		const started: SyncStatus = {
+			athleteId: connection.athleteId,
+			lastRunAt: now,
+			lastOkAt: own?.lastOkAt ?? null,
+			lastError: null,
+			refused: false
+		};
+		const kept = deps.status.write(started);
+		if (!kept.ok) return kept;
+		const fail = (message: string): Result<SyncOutcome | null> => {
+			deps.status.write({ ...started, lastError: message, refused: message === KEY_REFUSED });
+			return err(message);
+		};
+		const pausedForRide = () => deps.riding();
+
+		const state = deps.state.read();
+		if (!state.ok) return fail(state.error);
+		const from =
+			state.value?.athleteId === connection.athleteId
+				? state.value.from
+				: firstSyncDay(localDay(now));
+		const imported = await ops.importHistory({ from });
+		if (!imported.ok) return fail(imported.error);
+		if (imported.value.stopped?.why === 'failure') return fail(imported.value.stopped.message);
+		if (pausedForRide()) return ok(null);
+
+		const planned = await ops.refreshPlanned();
+		if (!planned.ok) return fail(planned.error);
+		const thresholds = await ops.importThresholds();
+		if (!thresholds.ok) return fail(thresholds.error);
+		for (const step of ops.more ?? []) {
+			if (pausedForRide()) return ok(null);
+			const done = await step();
+			if (!done.ok) return fail(done.error);
+		}
+
+		const listed = await deps.candidates.list(connection.connectedAt);
+		if (!listed.ok) return fail(listed.error);
+		const ledger = deps.ledger.list();
+		if (!ledger.ok) return fail(ledger.error);
+		const sent = new Set(
+			ledger.value
+				.filter((row) => row.athleteId === connection.athleteId)
+				.map((row) => row.activityId)
+		);
+		let uploaded = 0;
+		for (const id of listed.value) {
+			if (sent.has(id)) continue;
+			if (pausedForRide()) return ok(null);
+			const done = await ops.upload(id);
+			if (!done.ok) return fail(done.error);
+			uploaded++;
+		}
+
+		const outcome: SyncOutcome = {
+			imported: imported.value.imported,
+			uploaded,
+			plannedWorkouts: planned.value.workouts.length
+		};
+		deps.status.write({ ...started, lastOkAt: deps.clock.now() });
+		deps.bus.emit('IntervalsSynced', outcome);
+		return ok(outcome);
+	}
+
+	return (input: { force?: boolean } = {}): Promise<Result<SyncOutcome | null>> => {
+		if (running) return running;
+		running = run(input.force === true)
+			.catch((cause: unknown) => err(`Intervals.icu sync failed: ${String(cause)}`))
+			.finally(() => (running = null));
+		return running;
+	};
+}

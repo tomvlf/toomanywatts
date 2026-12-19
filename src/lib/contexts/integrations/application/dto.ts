@@ -7,3 +7,4 @@ export type { PlannedView, PlannedWorkout } from './queries/planned';
 export type { ThresholdImport } from './use-cases/ImportThresholds';
 export type { ThresholdChange } from '../domain/thresholds';
 export type { PlannedCalendar } from '../domain/planned';
+export type { SyncOutcome, SyncStatus } from '../domain/sync';

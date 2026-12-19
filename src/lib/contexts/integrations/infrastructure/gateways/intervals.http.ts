@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { KEY_REFUSED } from '../../domain/sync';
 import { err, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection } from '../../domain/model';
 import type { IntervalsGateway } from '../../domain/ports';
@@ -33,7 +34,7 @@ const authorization = (key: string) => `Basic ${btoa(`API_KEY:${key}`)}`;
 /** Say what went wrong in the athlete's terms; the key never appears in a message. */
 export function failure(response: Pick<Response, 'status' | 'headers'>): string {
 	if (response.status === 401 || response.status === 403)
-		return 'Intervals.icu refused the API key. Check it in Settings there, then connect again.';
+		return KEY_REFUSED;
 	if (response.status === 429) {
 		const wait = Number(response.headers.get('Retry-After'));
 		return Number.isFinite(wait) && wait > 0

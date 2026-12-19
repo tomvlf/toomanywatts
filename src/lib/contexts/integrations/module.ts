@@ -10,9 +10,12 @@ import type {
 	FitEncoder,
 	IntervalsGateway,
 	RideInProgress,
+	SyncStatusStore,
+	UploadCandidates,
 	UploadLedger,
 	UploadSourceReader
 } from './domain/ports';
+import { SyncIntervals } from './application/use-cases/SyncIntervals';
 import { ConnectIntervals, DisconnectIntervals } from './application/use-cases/ConnectIntervals';
 import { UploadActivity } from './application/use-cases/UploadActivity';
 import { readIntervalsConnection, readUploadStatus } from './application/queries/connection';
@@ -38,21 +41,30 @@ export type IntegrationsDeps = Readonly<{
 	bus: EventBus;
 	clock: Clock;
 	riding: RideInProgress;
+	status: SyncStatusStore;
+	candidates: UploadCandidates;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */
 export function integrations(deps: IntegrationsDeps) {
+	const importHistory = ImportHistory(deps);
+	const refreshPlanned = RefreshPlannedWorkouts(deps);
+	const importThresholds = ImportThresholds(deps);
+	const upload = UploadActivity(deps);
 	return {
 		connect: ConnectIntervals(deps),
 		disconnect: DisconnectIntervals(deps),
 		connection: readIntervalsConnection(deps.store),
 		uploadStatus: readUploadStatus(deps.store, deps.ledger),
-		upload: UploadActivity(deps),
-		importHistory: ImportHistory(deps),
+		upload,
+		importHistory,
 		importStatus: readImportStatus(deps.store, deps.state),
-		refreshPlanned: RefreshPlannedWorkouts(deps),
+		refreshPlanned,
 		planned: readPlannedWorkouts(deps.store, deps.planned),
-		importThresholds: ImportThresholds(deps)
+		importThresholds,
+		/** Background sync; composition decides when, the use case decides whether. */
+		sync: SyncIntervals(deps, { importHistory, refreshPlanned, importThresholds, upload }),
+		syncStatus: () => deps.status.read()
 	};
 }
 

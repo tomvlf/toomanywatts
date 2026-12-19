@@ -6,6 +6,7 @@
 		ImportProgress,
 		ImportStatus,
 		IntervalsConnection,
+		SyncStatus,
 		ThresholdImport
 	} from '../application/dto';
 	import IntervalsHistoryImport from './IntervalsHistoryImport.svelte';
@@ -22,7 +23,8 @@
 		disconnect,
 		readImportStatus,
 		importHistory,
-		importThresholds
+		importThresholds,
+		readSyncStatus
 	}: {
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
 		connect: (key: string) => Promise<Result<IntervalsConnection>>;
@@ -34,7 +36,11 @@
 			onProgress: (progress: ImportProgress) => void;
 		}) => Promise<Result<HistoryImport>>;
 		importThresholds: () => Promise<Result<ThresholdImport>>;
+		/** The last background sync; absent hides the row. */
+		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
 	} = $props();
+
+	let sync = $state<SyncStatus | null>(null);
 
 	let connection = $state<IntervalsConnection | null>(null);
 	let loaded = $state(false);
@@ -49,6 +55,9 @@
 			if (read.ok) connection = read.value;
 			else error = read.error;
 			loaded = true;
+		});
+		readSyncStatus?.().then((read) => {
+			if (read.ok) sync = read.value;
 		});
 		const update = () => (online = navigator.onLine);
 		addEventListener('online', update);
@@ -87,6 +96,13 @@
 		status = 'Disconnected. The key is gone from this browser; your activities stay.';
 	}
 
+	const formatTime = (at: number) =>
+		new Date(at).toLocaleString(undefined, {
+			day: 'numeric',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
 	const formatDate = (at: number) =>
 		new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
@@ -106,7 +122,12 @@
 			<dd>…{connection.keyHint}</dd>
 			<dt>Connected</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
+			{#if readSyncStatus}
+				<dt>Synced</dt>
+				<dd>{sync?.lastOkAt ? formatTime(sync.lastOkAt) : '--'}</dd>
+			{/if}
 		</dl>
+		{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
