@@ -55,6 +55,30 @@ writeFileSync(
 	`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: bluetooth=(self), serial=(self), geolocation=(self)\n  NEL: {"max_age":0}\n\n/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n`
 );
 writeFileSync('build/.assetsignore', '.csp.conf\n');
+
+// Defense-in-depth: embed the CSP as a meta tag too, so a static host that
+// ignores _headers/.csp.conf still enforces a baseline policy. The CSP spec
+// ignores frame-ancestors, base-uri, form-action, report-uri and sandbox when
+// delivered via meta, so those directives stay header-only.
+const metaCsp = csp
+	.split(';')
+	.map((directive) => directive.trim())
+	.filter(
+		(directive) =>
+			directive && !/^(frame-ancestors|base-uri|form-action|report-uri|sandbox)\b/.test(directive)
+	)
+	.join('; ');
+for (const page of ['200', 'privacy', 'index']) {
+	const path = `build/${page}.html`;
+	writeFileSync(
+		path,
+		readFileSync(path, 'utf8').replace(
+			/<head>/,
+			`<head>\n\t<meta http-equiv="Content-Security-Policy" content="${metaCsp}">`
+		)
+	);
+}
+
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))
 	.reduce((sum, file) => sum + gzipSync(readFileSync(`build/${file}`)).length, 0);

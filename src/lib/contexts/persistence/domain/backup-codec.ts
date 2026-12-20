@@ -53,3 +53,26 @@ export function isCredentialField(key: string) {
 		['authorization', 'accesstoken', 'refreshtoken', 'bearertoken', 'byok'].includes(compact)
 	);
 }
+
+/**
+ * Heuristic: a string value that looks like a secret regardless of its field name.
+ * High Shannon entropy plus sufficient length, excluding recognised safe formats
+ * (UUIDs, ISO timestamps). Complements isCredentialField so a credential stored
+ * under an unexpected field name is still caught on export and refused on import.
+ */
+export function looksLikeSecret(value: unknown): boolean {
+	if (typeof value !== 'string' || value.length < 20) return false;
+	// Skip recognised safe formats: UUIDs and ISO 8601 timestamps are high-entropy
+	// by construction but carry no credential material.
+	if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return false;
+	if (/^\d{4}-\d{2}-\d{2}T\d{2}:/.test(value)) return false;
+	// Shannon entropy over character frequencies; > 4.5 bits/char is suspicious.
+	const freq = new Map<string, number>();
+	for (const ch of value) freq.set(ch, (freq.get(ch) ?? 0) + 1);
+	let entropy = 0;
+	for (const count of freq.values()) {
+		const p = count / value.length;
+		entropy -= p * Math.log2(p);
+	}
+	return entropy > 4.5;
+}

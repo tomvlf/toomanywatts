@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: {node-version: 22, cache: npm}
       - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint && npm run test:agentic
       - run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
