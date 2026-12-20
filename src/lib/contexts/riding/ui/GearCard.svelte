@@ -32,11 +32,11 @@
 		<p class="value" aria-live="polite">{snapshot.label}</p>
 	</div>
 	<div class="shift">
-		<button class="secondary" aria-label="Shift down" disabled={lowest} onclick={() => onshift(-1)}>
+		<button class="round" aria-label="Shift down" disabled={lowest} onclick={() => onshift(-1)}>
 			−
 		</button>
 		<p class="target">Target {target}</p>
-		<button class="secondary" aria-label="Shift up" disabled={highest} onclick={() => onshift(1)}>
+		<button class="round" aria-label="Shift up" disabled={highest} onclick={() => onshift(1)}>
 			+
 		</button>
 	</div>
@@ -54,6 +54,10 @@
 		display: grid;
 		gap: 0.5rem;
 	}
+	.gear p {
+		margin: 0;
+		max-width: none;
+	}
 	.head {
 		display: flex;
 		justify-content: space-between;
@@ -61,23 +65,51 @@
 		gap: 1rem;
 	}
 	.label {
-		font-weight: 600;
+		font-size: 1rem;
+		font-weight: 650;
+		color: var(--color-muted);
 	}
 	.value {
-		font-size: 2rem;
+		font-family: var(--cockpit-figures);
+		font-size: 2.25rem;
+		font-weight: 800;
+		line-height: 1;
 		font-variant-numeric: tabular-nums;
+		color: var(--color-text-strong);
 	}
 	.shift {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: 1rem;
 	}
-	.shift button {
-		min-width: 3rem;
-		min-height: 3rem;
-		font-size: 1.25rem;
+	.round {
+		flex: none;
+		width: 3.5rem;
+		height: 3.5rem;
+		padding: 0;
+		border-radius: 999px;
+		border: 1px solid var(--color-control-border);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		font-size: 1.75rem;
+		line-height: 1;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.round:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.target {
+		font-size: 1rem;
 		font-variant-numeric: tabular-nums;
+		color: var(--color-text);
+	}
+	.note {
+		font-size: 1rem;
+		color: var(--color-muted);
 	}
 </style>

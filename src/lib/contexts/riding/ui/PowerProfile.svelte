@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { zoneOfPercent } from './cockpit';
+	import { elapsed, zoneOfPercent } from './cockpit';
 	import type { RunStep } from '../application/use-cases/RunWorkout';
 
 	/**
-	 * The workout's power profile as a row of zone-coloured bars with a dashed marker where
-	 * the rider is now. Heights follow each step's intensity; a step without a target leaves
-	 * a gap rather than a guessed bar. Colours come from the active scheme's zone tokens.
+	 * The workout's power profile as a row of zone-coloured bars with a marker where the rider
+	 * is now. Heights follow each step's intensity; a step without a target leaves a gap rather
+	 * than a guessed bar. Colours come from the active scheme's zone tokens; the text alternative
+	 * is the aria-label summary (DESIGN.md rule 6).
 	 */
 	let {
 		steps,
@@ -69,32 +70,19 @@
 		return Math.min(1, (before + here) / total);
 	});
 
-	/** Time-axis labels at whole minutes, at most five. */
-	let ticks = $derived.by(() => {
-		if (!(total > 0)) return [];
-		const minutes = total / 60;
-		const every = [1, 2, 5, 10, 15, 20, 30, 60].find((s) => minutes / s <= 4) ?? 60;
-		const result: { at: number; label: string }[] = [];
-		for (let m = 0; m * 60 < total; m += every)
-			result.push({ at: (m * 60) / total, label: `${m}:00` });
-		result.push({ at: 1, label: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}` });
-		return result;
-	});
+	/** The chart's text alternative: its shape and where the rider is in it. */
+	let summary = $derived(
+		total
+			? `Workout profile: ${steps.length} steps over ${elapsed(total)}. Now in step ${index + 1}.`
+			: 'Workout profile.'
+	);
 </script>
 
-<div class="power-profile">
-	<div class="profile-header">
-		<div class="profile-title-section">
-			<span class="profile-kicker">Session Shape</span>
-			<span class="profile-title">Power profile</span>
-		</div>
-		<span class="profile-note">FTP-relative targets</span>
-	</div>
-
-	<div class="chart-container">
+<div class="power-profile" role="img" aria-label={summary}>
+	<div class="chart">
 		{#each bars as bar (bar.index)}
 			<div
-				class="profile-bar"
+				class="bar"
 				class:done={bar.done}
 				class:current={bar.current}
 				class:empty={bar.height === 0}
@@ -106,119 +94,49 @@
 		{/each}
 		<div class="position-marker" style:left="{position * 100}%"></div>
 	</div>
-
-	<div class="time-axis">
-		{#each ticks as tick (tick.at)}
-			<span style:left="{tick.at * 100}%">{tick.label}</span>
-		{/each}
-	</div>
 </div>
 
 <style>
 	.power-profile {
 		width: 100%;
-		background: var(--color-surface-sunken);
-		border-radius: 1rem;
-		padding: 1rem;
+		padding-block: 0.25rem;
 	}
-
-	.profile-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		margin-bottom: 0.75rem;
-	}
-
-	.profile-title-section {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.profile-kicker {
-		font-size: 0.6rem;
-		text-transform: uppercase;
-		letter-spacing: 0.15em;
-		color: var(--color-muted);
-	}
-
-	.profile-title {
-		font-size: 1.125rem;
-		font-weight: 700;
-		color: var(--color-text-strong);
-	}
-
-	.profile-note {
-		font-size: 0.65rem;
-		color: var(--color-muted);
-	}
-
-	.chart-container {
+	.chart {
 		position: relative;
-		height: 80px;
-		margin-bottom: 1.25rem;
+		height: 4.5rem;
 	}
-
-	.profile-bar {
+	.bar {
 		position: absolute;
 		bottom: 0;
-		border-radius: 3px 3px 0 0;
+		border-radius: 2px 2px 0 0;
 		background: var(--zone);
-		transition: opacity 0.2s ease;
 	}
-
-	.profile-bar.done {
-		opacity: 0.4;
+	.bar.done {
+		opacity: 0.35;
 	}
-
-	.profile-bar.current {
+	.bar.current {
 		outline: 2px solid var(--color-text);
-		outline-offset: 1px;
+		outline-offset: 2px;
 	}
-
-	.profile-bar.empty {
+	.bar.empty {
 		background: var(--color-border);
 		height: 4px !important;
 	}
-
 	.position-marker {
 		position: absolute;
-		top: -8px;
+		top: -0.25rem;
 		bottom: 0;
 		width: 0;
-		border-left: 2px dashed var(--color-text);
-		opacity: 0.6;
+		border-left: 2px solid var(--action);
 	}
-
 	.position-marker::before {
 		content: '';
 		position: absolute;
-		top: -4px;
-		left: -4px;
-		width: 8px;
-		height: 8px;
-		background: var(--color-text);
+		top: -0.25rem;
+		left: -0.3125rem;
+		width: 0.625rem;
+		height: 0.625rem;
+		background: var(--action);
 		border-radius: 50%;
-	}
-
-	.time-axis {
-		position: relative;
-		height: 1rem;
-		font-size: 0.6rem;
-		color: var(--color-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.time-axis span {
-		position: absolute;
-		transform: translateX(-50%);
-		white-space: nowrap;
-	}
-
-	.time-axis span:first-child {
-		transform: translateX(0);
-	}
-
-	.time-axis span:last-child {
-		transform: translateX(-100%);
 	}
 </style>

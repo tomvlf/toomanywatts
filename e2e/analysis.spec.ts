@@ -63,9 +63,9 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await page.getByRole('link', { name: 'Train', exact: true }).click();
 	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
-	await page.getByLabel('Sport').selectOption('run');
-	await page.getByLabel('Location').selectOption('outdoor');
-	await page.getByText('Thresholds', { exact: true }).click();
+	await page.getByRole('radio', { name: 'Run' }).click();
+	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
+	await page.getByText('More options').click();
 	await page.getByLabel('Threshold pace').fill('4:10');
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	const main = page.locator('main');
@@ -391,10 +391,10 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	);
 
 	await page.goto('/player');
-	await page.getByText('Thresholds', { exact: true }).click();
+	await page.getByText('More options').click();
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
-	await page.getByLabel('Sport').selectOption('run');
+	await page.getByRole('radio', { name: 'Run' }).click();
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');

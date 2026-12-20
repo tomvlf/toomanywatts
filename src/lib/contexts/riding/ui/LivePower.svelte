@@ -4,10 +4,11 @@
 	import type { Gap } from './cockpit';
 
 	/**
-	 * The cockpit's hero card: the big live number (power, or pace on foot) with its zone, the
-	 * target between minus and plus, the zone bar and the ride figures. Null shows `--` and
-	 * "Waiting for power"; the zone, the gap and the bar's marker appear only with a measurement.
-	 * Not a live region: the cockpit's status line announces state changes, never every reading.
+	 * The cockpit's hero: the big live number (power, or pace on foot) with its unit, the zone
+	 * in words beside a swatch, the target between minus and plus, the zone bar and the ride
+	 * figures. Null shows `--` and "Waiting for power"; the zone, the gap and the bar's marker
+	 * appear only with a measurement. Not a live region: the cockpit's status line announces
+	 * state changes, never every reading.
 	 */
 	let {
 		label,
@@ -23,7 +24,7 @@
 		children
 	}: {
 		label: string;
-		/** Shown beside the label and read after the number, e.g. "W" or "min/km". */
+		/** Shown beside the number and read after it, e.g. "W" or "min/km". */
 		unit: string;
 		/** The number alone, `--` when unmeasured. */
 		value: string;
@@ -49,17 +50,21 @@
 
 <div class="hero">
 	<div class="head">
-		<p class="label">{label} · {unit}</p>
-		{#if zone}<p class="zone" style:--zone="var(--color-zone-{zone.number})">{zone.label}</p>{/if}
+		<p class="label">{label}</p>
+		{#if zone}
+			<p class="zone" style:--zone="var(--color-zone-{zone.number})">
+				<span class="swatch" aria-hidden="true"></span>{zone.label}
+			</p>
+		{/if}
 	</div>
 	<p class="value">
-		{value}{#if value !== '--'}<span class="visually-hidden">{` ${unit}`}</span>{/if}
+		{value}{#if value !== '--'}<span class="unit">{` ${unit}`}</span>{/if}
 	</p>
 	{#if waiting}
 		<p class="note">{waiting}</p>
 	{:else if gap}
 		<p class="note" data-state={gap.state}>
-			{STATE[gap.state]} · {gap.label}{#if extra}<span class="extra">{` · ${extra}`}</span>{/if}
+			{STATE[gap.state]}, {gap.label}{#if extra}<span class="extra">, {extra}</span>{/if}
 		</p>
 	{:else if extra}
 		<p class="note">{extra}</p>
@@ -80,14 +85,12 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.4rem;
-		padding: 0.6rem clamp(0.875rem, 3.5vw, 1.25rem);
-		border: 1px solid var(--color-border);
-		border-radius: 1.25rem;
-		background: var(--color-surface);
+		gap: 0.5rem;
+		padding-block: 0.75rem;
 	}
 	.hero p {
 		margin: 0;
+		max-width: none;
 	}
 	.head {
 		display: flex;
@@ -98,9 +101,7 @@
 	}
 	.label {
 		font-size: 1rem;
-		font-weight: 700;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
+		font-weight: 650;
 		color: var(--color-muted);
 	}
 	/* The zone in words; its hue is a swatch beside the words, never the only cue. */
@@ -108,13 +109,12 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.15rem 0.8rem;
-		border: 2px solid var(--zone);
-		border-radius: 999px;
-		font-weight: 750;
+		font-size: 1rem;
+		font-weight: 650;
+		color: var(--color-text);
 	}
-	.zone::before {
-		content: '';
+	.swatch {
+		flex: none;
 		width: 0.75rem;
 		height: 0.75rem;
 		border-radius: 999px;
@@ -123,17 +123,23 @@
 	.value {
 		font-family: var(--cockpit-figures);
 		/* Shrinks with a short screen too, so the cockpit fits one phone view. */
-		font-size: clamp(3.5rem, min(30vw, 10dvh), 11rem);
+		font-size: clamp(4rem, min(24vw, 12dvh), 9rem);
 		font-weight: 800;
 		line-height: 0.95;
-		letter-spacing: -0.02em;
-		text-align: center;
+		letter-spacing: -0.01em;
 		font-variant-numeric: tabular-nums;
-		padding-block: clamp(0rem, 0.5dvh, 1rem);
+		color: var(--color-text-strong);
+		padding-block: clamp(0rem, 0.5dvh, 0.75rem);
+	}
+	.unit {
+		font-family: system-ui, sans-serif;
+		font-size: 1.25rem;
+		font-weight: 600;
+		color: var(--color-muted);
 	}
 	.note {
-		text-align: center;
-		font-weight: 700;
+		font-size: 1rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		color: var(--color-muted);
 	}
@@ -149,7 +155,7 @@
 		position: relative;
 		display: grid;
 		grid-template-columns: repeat(7, 1fr);
-		height: 0.6rem;
+		height: 0.5rem;
 		margin-block: 0.25rem;
 		border-radius: 999px;
 		overflow: visible;
@@ -165,20 +171,12 @@
 	}
 	.bar i {
 		position: absolute;
-		top: -0.4rem;
-		bottom: -0.4rem;
-		width: 0.4rem;
-		margin-left: -0.2rem;
+		top: -0.35rem;
+		bottom: -0.35rem;
+		width: 0.35rem;
+		margin-left: -0.175rem;
 		border-radius: 999px;
 		background: var(--color-text);
-		outline: 2px solid var(--color-surface);
-	}
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
+		outline: 2px solid var(--color-bg);
 	}
 </style>

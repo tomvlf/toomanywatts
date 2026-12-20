@@ -4,19 +4,20 @@ import { expect, test } from '@playwright/test';
 test('asks once for a body weight, then shifts a free ride on the simulator', async ({ page }) => {
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await page.getByText('More options').click();
 	const shifting = page.getByLabel('Virtual shifting');
 	await shifting.check();
 	// Nothing was ever weighed on this device, so the form asks before any device work.
 	const weight = page.getByLabel('Body weight (kg)');
 	await expect(weight).toBeVisible();
-	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	await expect(
 		page.getByText('Enter your body weight in kg to shift virtual gears, or turn shifting off.')
 	).toBeVisible();
 
 	await weight.fill('72');
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	// Shifting holds the trainer in ERG, so the manual target gives way.
 	await expect(page.getByRole('button', { name: 'Discard session' })).toBeVisible();
 	await expect(page.getByLabel('Control')).toHaveCount(0);
@@ -40,14 +41,16 @@ test('asks once for a body weight, then shifts a free ride on the simulator', as
 
 	// The weight was saved as today's entry, so the form no longer asks.
 	await page.goto('/player');
+	await page.getByText('More options').click();
 	await page.getByLabel('Virtual shifting').check();
 	await expect(page.getByLabel('Body weight (kg)')).toHaveCount(0);
 });
 
 test('offers shifting only for a free indoor ride with ERG', async ({ page }) => {
 	await page.goto('/player');
+	await page.getByText('More options').click();
 	await expect(page.getByLabel('Virtual shifting')).toBeVisible();
-	await page.getByLabel('Sport').selectOption('run');
+	await page.getByRole('radio', { name: 'Run' }).click();
 	await expect(page.getByLabel('Virtual shifting')).toHaveCount(0);
 });
 
@@ -112,9 +115,10 @@ test('a connected OpenBikeControl controller shifts gears and buzzes once per sh
 	await page.goto('/player');
 	await page.getByRole('button', { name: 'Connect a device' }).click();
 	await expect(page.getByText('Shifter')).toBeVisible();
+	await page.getByText('More options').click();
 	await page.getByLabel('Virtual shifting').check();
-	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 
 	const gear = page.getByRole('region', { name: 'Gear' });
 	await expect(gear.getByText('12/24')).toBeVisible();

@@ -15,6 +15,7 @@ ${Array.from(
 test('imports a GPX route on the start form and keeps it on this device', async ({ page }) => {
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	await page.getByText('More options').click();
 	await page.getByLabel('Import a GPX route').setInputFiles({
 		name: 'kemmel.gpx',
 		mimeType: 'application/gpx+xml',
@@ -34,8 +35,9 @@ test('imports a GPX route on the start form and keeps it on this device', async 
 
 test('offers the GPX import only where a course can be ridden', async ({ page }) => {
 	await page.goto('/player');
+	await page.getByText('More options').click();
 	await expect(page.getByLabel('Import a GPX route')).toBeVisible();
-	await page.getByLabel('Sport').selectOption('run');
+	await page.getByRole('radio', { name: 'Run' }).click();
 	await expect(page.getByLabel('Import a GPX route')).toHaveCount(0);
 });
 
@@ -51,6 +53,7 @@ test('rides an imported route on the simulator and changes difficulty from the c
 	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
+	await page.getByText('More options').click();
 	await page.getByLabel('Import a GPX route').setInputFiles({
 		name: 'kemmel.gpx',
 		mimeType: 'application/gpx+xml',
@@ -59,8 +62,8 @@ test('rides an imported route on the simulator and changes difficulty from the c
 	await expect(page.getByText('Saved “Kemmel loop”')).toBeVisible();
 	// The imported route is chosen at once.
 	await expect(page.getByLabel('Course')).toHaveValue(/^route:/);
-	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 
 	const card = page.getByRole('region', { name: 'Course' });
 	await expect(card).toBeVisible();
@@ -91,14 +94,15 @@ test('saves a course ride under the course name, as an indoor activity', async (
 	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
+	await page.getByText('More options').click();
 	await page.getByLabel('Import a GPX route').setInputFiles({
 		name: 'kemmel.gpx',
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx)
 	});
 	await expect(page.getByLabel('Course')).toHaveValue(/^route:/);
-	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	await expect(page.getByRole('region', { name: 'Course' })).toBeVisible();
 	const finish = page.getByRole('button', { name: 'Finish and save' });
 	await expect(finish).toBeEnabled({ timeout: 10_000 });

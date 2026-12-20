@@ -5,7 +5,7 @@ test.use({ permissions: ['geolocation'], geolocation: { latitude: 51.1, longitud
 test('records, holds, resumes and saves a GPS track, kept offline', async ({ page }) => {
 	test.setTimeout(90000);
 	await page.goto('/player');
-	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	// Moving geolocation updates grow the processed fix counter and the live map line.
 	for (let i = 1; i <= 7; i++) {
@@ -43,7 +43,7 @@ test('records, holds, resumes and saves a GPS track, kept offline', async ({ pag
 test('auto-pauses after five stationary seconds and resumes on movement', async ({ page }) => {
 	test.setTimeout(120000);
 	await page.goto('/player');
-	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	// Move a little so the tracker anchors, then stand still past the 5 s dwell.
 	for (let i = 1; i <= 7; i++) {
