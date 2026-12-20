@@ -600,9 +600,10 @@ test('records the recommended session and shows completion with its review after
 
 	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await expect(page.getByText('easy-30 · 30 min')).toBeVisible();
+	await expect(page.getByText('easy-30', { exact: true })).toBeVisible();
+	await expect(page.getByText('30 min planned')).toBeVisible();
 	await expect(page.getByLabel('Sensor source')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
@@ -659,7 +660,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(today.getByText('guardrail-soreness', { exact: true })).toBeVisible();
 	await today.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
 	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
 	await expect(ride).toContainText(/Elapsed\s*0:00/);
@@ -775,7 +776,7 @@ test('a saved session recalculates the weeks after today from measured training'
 	const today = page.getByRole('region', { name: 'Today', exact: true });
 	await today.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
 	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
@@ -963,7 +964,7 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	const today = page.getByRole('region', { name: 'Today', exact: true });
 	await today.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	const live = page.getByRole('region', { name: /^Live / });
 	await expect(live.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));

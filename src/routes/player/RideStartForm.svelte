@@ -200,95 +200,91 @@
 </script>
 
 {#if prescription}
-	<p class="session-info">{workoutName || prescription.workoutId} · {prescription.minutes} min</p>
+	<div class="session-banner">
+		<p class="session-name">{workoutName || prescription.workoutId}</p>
+		<p class="session-meta">{prescription.minutes} min planned</p>
+	</div>
+{:else if workoutId && workoutName}
+	<div class="session-banner">
+		<p class="session-name">{workoutName}</p>
+	</div>
 {/if}
-{#if workoutId && workoutName && !prescription}<p class="session-info">{workoutName}</p>{/if}
-<form onsubmit={start}>
+<form class="start-form" onsubmit={start}>
 	<fieldset disabled={session.busy}>
-		<!-- Card 1: Sport & Mode -->
-		<div class="card">
-			{#if !link}
-				<div class="card-section">
-					<span class="card-label" id="sport-label">Sport</span>
-					<div class="toggle-group" role="radiogroup" aria-labelledby="sport-label">
-						{#each sportOptions as option (option.id)}
-							<button
-								type="button"
-								class="toggle-btn"
-								class:active={sport === option.id}
-								role="radio"
-								aria-checked={sport === option.id}
-								onclick={() => (sport = option.id)}
-							>
+		{#if !link}
+			<div class="group">
+				<p class="group-label" id="sport-label">Sport</p>
+				<div class="segmented" role="radiogroup" aria-labelledby="sport-label">
+					{#each sportOptions as option (option.id)}
+						<button
+							type="button"
+							class="segment"
+							role="radio"
+							aria-checked={sport === option.id}
+							onclick={() => (sport = option.id)}
+						>
+							<span class="segment-icon" aria-hidden="true">
 								<SportIcon sport={option.id} kind={null} label={option.label} />
-								<span>{option.label}</span>
-							</button>
-						{/each}
-					</div>
+							</span>
+							<span>{option.label}</span>
+						</button>
+					{/each}
 				</div>
-			{/if}
-			<div class="card-section">
-				<span class="card-label" id="mode-label">Mode</span>
-				<div class="toggle-group" role="radiogroup" aria-labelledby="mode-label">
+			</div>
+		{/if}
+		<div class="group-row">
+			<div class="group">
+				<p class="group-label" id="mode-label">Mode</p>
+				<div class="segmented" role="radiogroup" aria-labelledby="mode-label">
 					<button
 						type="button"
-						class="toggle-btn"
-						class:active={mode === 'indoor'}
+						class="segment"
 						role="radio"
 						aria-checked={mode === 'indoor'}
 						onclick={() => (mode = 'indoor')}
 					>
-						<span class="toggle-icon">🏠</span>
+						<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<path d="M4 11.5L12 5l8 6.5M6.5 10V20h11V10M10 20v-5.5h4V20" />
+						</svg>
 						<span>Indoor</span>
 					</button>
 					{#if descriptor.outdoorSensors.includes('gps')}
 						<button
 							type="button"
-							class="toggle-btn"
-							class:active={mode === 'outdoor'}
+							class="segment"
 							role="radio"
 							aria-checked={mode === 'outdoor'}
 							onclick={() => (mode = 'outdoor')}
 						>
-							<span class="toggle-icon">🗺️</span>
+							<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+								<path d="M12 21s-6.5-5.7-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.3 12 21 12 21z" />
+								<circle cx="12" cy="10.5" r="2.3" />
+							</svg>
 							<span>Outdoor GPS</span>
 						</button>
 					{/if}
 				</div>
 			</div>
-		</div>
-
-		<!-- Card 2: Connection -->
-		<div class="card">
-			{#if simulate}
-				<p class="simulated-note">Saved as simulated</p>
-			{:else}
-				<ConnectAnyButton />
-			{/if}
 			{#if !link}
-				<div class="card-section" style="margin-top: 1rem;">
-					<span class="card-label" id="source-label">Sensor source</span>
-					<div class="radio-group" role="radiogroup" aria-labelledby="source-label">
+				<div class="group">
+					<p class="group-label" id="source-label">Sensor source</p>
+					<div class="segmented row" role="radiogroup" aria-labelledby="source-label">
 						<button
 							type="button"
-							class="radio-btn"
-							class:active={!simulate}
+							class="segment"
 							role="radio"
 							aria-checked={!simulate}
 							onclick={() => (simulate = false)}
 						>
-							<span class="radio-dot"></span>
 							<span>Devices</span>
 						</button>
 						<button
 							type="button"
-							class="radio-btn"
-							class:active={simulate}
+							class="segment"
 							role="radio"
 							aria-checked={simulate}
 							onclick={() => (simulate = true)}
 						>
-							<span class="radio-dot"></span>
 							<span>Simulator</span>
 						</button>
 					</div>
@@ -296,30 +292,35 @@
 			{/if}
 		</div>
 
-		<!-- Card 3: More options (collapsible) -->
-		<details class="collapsible">
-			<summary>
-				<span>⚙️ More options</span>
-			</summary>
-			<div class="collapsible-content">
-				<details class="thresholds">
-					<summary>Thresholds</summary>
-					<div class="training-fields">
-						<label>
-							{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
+		<div class="group connect">
+			{#if simulate}
+				<p class="simulated-note">Saved as simulated</p>
+			{:else}
+				<ConnectAnyButton />
+			{/if}
+		</div>
+
+		<details class="options">
+			<summary>More options</summary>
+			<div class="options-body">
+				<div class="group">
+					<p class="group-label" id="thresholds-label">Thresholds</p>
+					<div class="fields" role="group" aria-labelledby="thresholds-label">
+						<label class="field">
+							<span class="field-label">{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}</span>
 							<input bind:value={choices.threshold} placeholder={pace ? 'm:ss' : 'Watts'} />
 						</label>
-						<label>
-							Threshold heart rate (bpm)
+						<label class="field">
+							<span class="field-label">Threshold heart rate (bpm)</span>
 							<input type="number" min="1" bind:value={choices.hr} />
 						</label>
 					</div>
-				</details>
+				</div>
 				{#if courseOffered}
 					{@const courses = choices.courses}
-					<div class="training-fields">
-						<label>
-							Course
+					<div class="group">
+						<label class="field">
+							<span class="field-label">Course</span>
 							<select bind:value={choices.courseChoice}>
 								<option value="">Free ride</option>
 								{#if courses.some((c) => c.source.kind === 'route')}<optgroup label="Routes">
@@ -336,33 +337,35 @@
 								</optgroup>{/if}
 							</select>
 						</label>
+						{#if choices.coursesError}<p role="alert" class="error-message">{choices.coursesError}</p>{/if}
+						<GpxRouteImport
+							{importRoute}
+							onimported={(route) => choices.refreshCourses(`route:${route.id}`)}
+						/>
 					</div>
-					{#if choices.coursesError}<p role="alert">{choices.coursesError}</p>{/if}
-					<GpxRouteImport
-						{importRoute}
-						onimported={(route) => choices.refreshCourses(`route:${route.id}`)}
-					/>
 				{/if}
 				{#if shiftingOffered}
-					<label class="check">
-						<input
-							type="checkbox"
-							bind:checked={choices.shiftingOn}
-							onchange={() => void choices.checkWeight()}
-						/>
-						Virtual shifting
-					</label>
-					{#if choices.shiftingOn && choices.weightNeeded}
-						<label>
-							Body weight (kg)
+					<div class="group">
+						<label class="check">
 							<input
-								bind:value={choices.bodyWeight}
-								inputmode="decimal"
-								autocomplete="off"
-								placeholder="kg"
+								type="checkbox"
+								bind:checked={choices.shiftingOn}
+								onchange={() => void choices.checkWeight()}
 							/>
+							<span>Virtual shifting</span>
 						</label>
-					{/if}
+						{#if choices.shiftingOn && choices.weightNeeded}
+							<label class="field">
+								<span class="field-label">Body weight (kg)</span>
+								<input
+									bind:value={choices.bodyWeight}
+									inputmode="decimal"
+									autocomplete="off"
+									placeholder="kg"
+								/>
+							</label>
+						{/if}
+					</div>
 				{/if}
 				{#if workoutId && mode === 'indoor'}
 					<label class="check">
@@ -374,7 +377,7 @@
 								if (!saved.ok) session.error = saved.error;
 							}}
 						/>
-						Beep before step change
+						<span>Beep before step change</span>
 					</label>
 				{/if}
 				<label class="check">
@@ -386,7 +389,7 @@
 							if (!saved.ok) session.error = saved.error;
 						}}
 					/>
-					Keep screen on
+					<span>Keep screen on</span>
 				</label>
 			</div>
 		</details>
@@ -395,14 +398,12 @@
 				{GPS_UNAVAILABLE}
 			</p>{/if}
 
-		<!-- Primary CTA -->
 		<button
 			class="start-btn"
 			disabled={session.busy || (mode === 'outdoor' && !gpsAvailable)}
 			type="submit"
 		>
-			<span class="start-icon">🚀</span>
-			<span>{mode === 'outdoor' ? 'Start with GPS' : 'Start Ride'}</span>
+			{mode === 'outdoor' ? 'Start with GPS' : 'Start ride'}
 		</button>
 	</fieldset>
 </form>
@@ -413,336 +414,258 @@
 		min-width: 0;
 		padding: 0;
 		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
 	}
 
-	.session-info {
-		margin: 0 0 1rem;
-		padding: 0.75rem 1rem;
-		background: var(--color-surface-sunken);
+	.start-form,
+	.session-banner {
+		max-width: 46rem;
+	}
+
+	/* The planned session or opened workout the start belongs to. */
+	.session-banner {
+		margin-bottom: 1.5rem;
+		padding: 0.875rem 1rem;
+		background: var(--color-action-soft);
+		border-left: 3px solid var(--action);
 		border-radius: 0.5rem;
-		font-weight: 600;
+	}
+	.session-banner p {
+		margin: 0;
+		max-width: none;
+	}
+	.session-name {
+		font-weight: 700;
+		color: var(--color-text-strong);
+	}
+	.session-meta {
+		color: var(--color-muted);
+	}
+
+	/* One labeled group per choice; hairlines and spacing, not boxed cards. */
+	.group {
+		display: grid;
+		gap: 0.625rem;
+		min-width: 0;
+	}
+	.group-row {
+		display: grid;
+		gap: 1.5rem;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (min-width: 40rem) {
+		.group-row {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.group-label {
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 650;
 		color: var(--color-text);
 	}
 
-	/* Card component */
-	.card {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 1rem;
-		padding: 1.25rem;
-		margin-bottom: 1rem;
-	}
-
-	.card-section {
-		margin-bottom: 1rem;
-	}
-
-	.card-section:last-child {
-		margin-bottom: 0;
-	}
-
-	.card-label {
-		display: block;
-		font-size: 0.8125rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--color-muted);
-		margin-bottom: 0.75rem;
-	}
-
-	/* Toggle button group */
-	.toggle-group {
+	/* Segmented choice: a sunken track with the selected option raised on it. */
+	.segmented {
 		display: flex;
-		gap: 0.5rem;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		background: var(--color-surface-sunken);
+		border: 1px solid var(--color-border-soft);
+		border-radius: 0.875rem;
 	}
-
-	.toggle-btn {
+	.segment {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 0.25rem;
-		padding: 1rem 0.5rem;
-		min-height: 72px;
-		background: var(--color-surface-sunken);
-		border: 2px solid transparent;
-		border-radius: 0.75rem;
-		cursor: pointer;
-		transition: all 0.15s ease;
-		font-size: 0.875rem;
-		font-weight: 500;
+		gap: 0.375rem;
+		min-height: 4rem;
+		padding: 0.5rem;
+		background: transparent;
+		border: 0;
+		border-radius: 0.625rem;
 		color: var(--color-muted);
-	}
-
-	.toggle-btn:hover {
-		background: var(--color-action-soft);
-	}
-
-	.toggle-btn.active {
-		background: var(--color-action-soft);
-		border-color: var(--action);
-		color: var(--color-text-strong);
-	}
-
-	.toggle-btn :global(svg) {
-		width: 24px;
-		height: 24px;
-	}
-
-	.toggle-icon {
-		font-size: 1.5rem;
-		line-height: 1;
-	}
-
-	/* Radio toggle for sensor source */
-	.radio-group {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.radio-btn {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		min-height: 48px;
-		background: var(--color-surface-sunken);
-		border: 2px solid transparent;
-		border-radius: 0.5rem;
+		font-size: 1rem;
+		font-weight: 600;
 		cursor: pointer;
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: var(--color-muted);
-		transition: all 0.15s ease;
 	}
-
-	.radio-btn:hover {
-		background: var(--color-action-soft);
+	.segmented.row .segment {
+		flex-direction: row;
+		min-height: 3rem;
 	}
-
-	.radio-btn.active {
-		background: var(--color-action-soft);
-		border-color: var(--action);
+	.segment:hover {
+		color: var(--color-text);
+	}
+	.segment[aria-checked='true'] {
+		background: var(--color-surface);
 		color: var(--color-text-strong);
+		box-shadow: 0 1px 2px var(--color-shadow-soft);
+	}
+	.segment-icon {
+		width: 1.5rem;
+		height: 1.5rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.segment-icon :global(svg) {
+		width: 1.5rem;
+		height: 1.5rem;
 	}
 
-	.radio-dot {
-		width: 20px;
-		height: 20px;
-		border-radius: 50%;
-		border: 2px solid var(--color-control-border);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
+	/* The connect button stays secondary next to the start action. */
+	.connect :global(.connect-any) {
+		display: grid;
+		gap: 0.5rem;
+		justify-items: start;
 	}
-
-	.radio-btn.active .radio-dot {
-		border-color: var(--action);
+	.connect :global(.connect-any button) {
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.625rem;
+		font-weight: 650;
+		padding-inline: 1.25rem;
 	}
-
-	.radio-btn.active .radio-dot::after {
-		content: '';
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--action);
+	.connect :global(.connect-any button:hover) {
+		background: var(--color-action-soft);
+	}
+	.connect :global(.connect-any p) {
+		margin: 0;
 	}
 
 	.simulated-note {
 		margin: 0;
-		padding: 0.75rem;
+		justify-self: start;
+		padding: 0.5rem 0.875rem;
 		background: var(--color-warn-soft);
-		border-radius: 0.5rem;
+		border-radius: 0.625rem;
 		color: var(--color-warn-text);
-		font-size: 0.875rem;
+		font-size: 1rem;
+		font-weight: 600;
 	}
 
-	/* Collapsible card */
-	.collapsible {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 1rem;
-		margin-bottom: 1rem;
-		overflow: hidden;
+	/* One disclosure for everything optional; no nested disclosures. */
+	.options {
+		border-top: 1px solid var(--color-border);
 	}
-
-	.collapsible > summary {
+	.options > summary {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 1rem 1.25rem;
+		gap: 1rem;
+		min-height: 3.5rem;
 		cursor: pointer;
-		font-weight: 600;
-		color: var(--color-text);
 		list-style: none;
-		min-height: 48px;
+		font-size: 1rem;
+		font-weight: 650;
+		color: var(--color-text);
 	}
-
-	.collapsible > summary::-webkit-details-marker {
+	.options > summary::-webkit-details-marker {
 		display: none;
 	}
-
-	.collapsible > summary::after {
-		content: '▼';
-		font-size: 0.75rem;
-		color: var(--color-muted);
-		transition: transform 0.2s ease;
+	.options > summary::after {
+		content: '';
+		flex: none;
+		width: 0.55rem;
+		height: 0.55rem;
+		margin-right: 0.35rem;
+		border-right: 2px solid var(--color-muted);
+		border-bottom: 2px solid var(--color-muted);
+		transform: rotate(45deg);
+		transition: transform 0.15s ease;
+	}
+	.options[open] > summary::after {
+		transform: rotate(225deg);
+	}
+	.options-body {
+		display: grid;
+		gap: 1.25rem;
+		padding-block: 0.25rem 0.5rem;
 	}
 
-	.collapsible[open] > summary::after {
-		transform: rotate(180deg);
-	}
-
-	.collapsible-content {
-		padding: 0 1.25rem 1.25rem;
-		border-top: 1px solid var(--color-border-soft);
-	}
-
-	/* Nested thresholds details */
-	.thresholds {
-		margin-bottom: 1rem;
-	}
-
-	.thresholds summary {
-		/* Keep display: list-item so the open/closed marker stays visible. */
-		padding-block: 0.75rem;
-		cursor: pointer;
-		font-weight: 600;
-		list-style: default;
-	}
-
-	.training-fields {
+	.fields {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: end;
 		gap: 1rem;
-		margin: 1rem 0;
 	}
-
-	.training-fields label {
+	.field {
 		display: grid;
-		gap: 0.25rem;
-		font-weight: 600;
+		gap: 0.375rem;
 		flex: 1 1 12rem;
 		min-width: 0;
 	}
-
-	.training-fields input,
-	.training-fields select {
-		width: 100%;
-		padding: 0.75rem;
-		min-height: 48px;
+	.field-label {
 		font-size: 1rem;
-		border: 1px solid var(--color-control-border);
-		border-radius: 0.5rem;
-		background: var(--color-surface);
+		font-weight: 600;
 		color: var(--color-text);
 	}
-
-	.training-fields input:focus,
-	.training-fields select:focus {
-		outline: 3px solid var(--color-focus);
-		outline-offset: 2px;
+	.field input,
+	.field select {
+		width: 100%;
+		min-height: 3rem;
+		padding: 0.625rem 0.75rem;
+		font-size: 1rem;
+		color: var(--color-text);
+		background: var(--color-surface);
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.625rem;
+		box-sizing: border-box;
 	}
 
 	.check {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.75rem;
 		min-height: 3rem;
-		padding: 0.5rem 0;
-		font-size: 0.9375rem;
+		font-size: 1rem;
 		color: var(--color-text);
+		cursor: pointer;
 	}
-
 	.check input {
-		min-height: 1.5rem;
-		min-width: 1.5rem;
+		flex: none;
+		width: 1.375rem;
+		height: 1.375rem;
+		margin: 0;
 		accent-color: var(--action);
 	}
 
 	.error-message {
-		margin: 0 0 1rem;
+		margin: 0;
+		max-width: none;
 		padding: 0.75rem 1rem;
 		background: var(--color-warn-soft);
 		border: 1px solid var(--color-warn-border);
-		border-radius: 0.5rem;
+		border-radius: 0.625rem;
 		color: var(--color-warn-text);
+		font-size: 1rem;
 	}
 
-	/* Primary CTA */
+	/* The one bold action on the page. */
 	.start-btn {
 		width: 100%;
-		padding: 1.25rem;
-		min-height: 64px;
-		font-size: 1.25rem;
-		font-weight: 700;
+		min-height: 4rem;
+		padding: 0.75rem 1.5rem;
 		background: var(--action);
 		color: var(--color-on-action);
-		border: none;
-		border-radius: 1rem;
+		border: 0;
+		border-radius: 0.875rem;
+		font-size: 1.25rem;
+		font-weight: 750;
+		letter-spacing: -0.01em;
 		cursor: pointer;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		transition: all 0.15s ease;
-		box-shadow: 0 2px 8px var(--color-shadow-soft);
 	}
-
 	.start-btn:hover:not(:disabled) {
 		background: var(--color-action-strong);
-		box-shadow: 0 4px 12px var(--color-shadow);
 	}
-
-	.start-btn:active:not(:disabled) {
-		transform: scale(0.98);
-	}
-
 	.start-btn:disabled {
 		opacity: 0.55;
 		cursor: not-allowed;
-	}
-
-	.start-icon {
-		font-size: 1.5rem;
-		line-height: 1;
-	}
-
-	/* Mobile adjustments */
-	@media (max-width: 480px) {
-		.card {
-			padding: 1rem;
-			border-radius: 0.75rem;
-		}
-
-		.toggle-btn {
-			min-height: 64px;
-			padding: 0.75rem 0.25rem;
-		}
-
-		.toggle-icon {
-			font-size: 1.25rem;
-		}
-
-		.start-btn {
-			min-height: 56px;
-			font-size: 1.125rem;
-		}
-	}
-
-	/* Reduced motion */
-	@media (prefers-reduced-motion: reduce) {
-		.toggle-btn,
-		.radio-btn,
-		.start-btn,
-		.collapsible > summary::after {
-			transition: none;
-		}
 	}
 </style>

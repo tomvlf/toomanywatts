@@ -140,7 +140,7 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	await expect(page.getByText(/Indoor rides still work/i)).toBeVisible();
 
 	await page.goto('/player');
-	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await expect(page.getByRole('alert').filter({ hasText: 'GPS is unavailable' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeDisabled();
 });
@@ -160,7 +160,7 @@ test('a refused GPS permission explains how to retry and that indoor still works
 		});
 	});
 	await page.goto('/player');
-	await page.getByLabel('Location').selectOption('outdoor');
+	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await page.getByRole('button', { name: 'Start with GPS' }).click();
 	// The refusal arrives after the ride started. It ends the ride before anything is kept
 	// and returns to the start form with the browser's words and the way forward.
@@ -173,9 +173,9 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeEnabled();
 	// Indoor still works without location.
-	await page.getByLabel('Location').selectOption('indoor');
-	await page.getByLabel('Sensor source').selectOption({ label: 'Simulator' });
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.getByRole('radio', { name: 'Indoor' }).click();
+	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('button', { name: 'Start ride' }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 });
 

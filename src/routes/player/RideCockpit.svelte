@@ -160,7 +160,8 @@
 		{@const size = `${stepSize(control)} ${CONTROL_UNITS[control]}`}
 		{@const target = session.target}
 		<TargetCard
-			label={`Target · ${CONTROL_UNITS[control]}`}
+			label="Target"
+			unit={CONTROL_UNITS[control]}
 			value={target === null ? '--' : String(target)}
 			less={{
 				label: `−${size}`,
@@ -200,7 +201,8 @@
 		>
 			{#snippet finish()}
 				<button
-					class="finish quiet"
+					class="finish"
+					class:quiet={!session.snapshot?.view.done}
 					disabled={busy || !live.seconds}
 					onclick={() => session.save()}
 				>
@@ -266,7 +268,7 @@
 	{/if}
 	{#if mode === 'outdoor' && !stopped}
 		<div class="panel">
-			<div class="training-fields">
+			<div class="control-row">
 				<button class="secondary" disabled={busy || session.gpsHeld} onclick={() => session.hold()}>
 					Pause GPS
 				</button>
@@ -293,7 +295,7 @@
 							</option>{/each}
 					</select>
 				</label>
-				<label>Target<input type="number" step="any" bind:value={session.target} /></label>
+				<label class="target-field">Target<input type="number" step="any" bind:value={session.target} /></label>
 				<button
 					class="secondary"
 					disabled={busy || !session.command || session.target === null}
@@ -307,7 +309,7 @@
 			{#if session.status}<p role="status">{session.status}</p>{/if}
 		</div>
 	{/if}
-	<div class="ride-actions" class:dock={!session.workoutShown}>
+	<div class="ride-actions">
 		{#if session.confirmDiscard}
 			<div class="confirm" role="group" aria-label="Confirm discard">
 				<p>
@@ -338,14 +340,15 @@
 			</button>
 		{/if}
 	</div>
-	{#if session.error}<p role="alert">{session.error}</p>{/if}
+	{#if session.error}<p role="alert" class="error">{session.error}</p>{/if}
 	{#if session.error && mode === 'outdoor' && gpsHelp(session.error, true)}<p class="help">
 			{gpsHelp(session.error, true)}
 		</p>{/if}
 </section>
 
 <style>
-	/* Workout-time screen (DESIGN.md rule 4): the chosen scheme's colours, AA in every scheme. */
+	/* Workout-time screen (DESIGN.md rule 4): the chosen scheme's colours, AA in every scheme,
+	   one continuous instrument divided by hairlines, ghost buttons with one filled primary. */
 	.ride {
 		/* Condensed figures where the phone has them (Roboto Condensed on Android); no download. */
 		--cockpit-figures:
@@ -353,30 +356,39 @@
 			sans-serif;
 		display: flex;
 		flex-direction: column;
-		gap: 0.4rem;
 		color: var(--color-text);
 		margin-block: 0 1rem;
 	}
-	.ride button,
-	.ride select,
-	.ride input {
+	.ride p {
+		margin: 0;
+		max-width: none;
+	}
+	/* Ghost buttons by default; the state's one primary action is filled. */
+	.ride button {
 		min-height: 3rem;
 		min-width: 3rem;
+		padding-inline: 1rem;
 		font-size: 1.125rem;
-	}
-	.ride button {
-		border-radius: 999px;
-		background: var(--action);
-		color: var(--color-on-action);
+		font-weight: 650;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		cursor: pointer;
 	}
 	.ride button:disabled {
 		opacity: 0.55;
 		cursor: not-allowed;
 	}
-	.ride .secondary {
+	.ride .finish {
+		background: var(--action);
+		border-color: transparent;
+		color: var(--color-on-action);
+	}
+	.ride .finish.quiet {
 		background: var(--color-surface-sunken);
-		color: var(--color-text);
 		border-color: var(--color-control-border);
+		color: var(--color-text);
 	}
 	.ride .danger {
 		background: var(--color-surface);
@@ -385,71 +397,92 @@
 	}
 	.ride select,
 	.ride input {
+		min-height: 3rem;
+		font-size: 1.125rem;
 		background: var(--color-surface);
 		color: var(--color-text);
-		border-color: var(--color-control-border);
-	}
-	.ride p {
-		margin: 0;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.625rem;
 	}
 	/* One row: the status and tags wrap among themselves, the buttons stay beside them. */
 	.ride-top {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+		padding-block: 0.25rem 0.75rem;
 	}
 	.ride-meta {
 		flex: 1;
 		min-width: 0;
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 0.75rem;
-	}
-	/* Control, value and Apply side by side, so the trainer controls take one row. */
-	.control-row {
-		display: grid;
-		grid-template-columns: minmax(7rem, 1fr) minmax(0, 4.5rem) auto;
-		align-items: end;
-		gap: 0.5rem;
-	}
-	.control-row label {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.control-row button {
-		padding-inline: 0.9rem;
+		align-items: center;
+		gap: 0.375rem 0.75rem;
 	}
 	.ride-top .state {
 		font-size: 1rem;
 		font-weight: 750;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		color: var(--color-text-strong);
+	}
+	.tag {
+		font-size: 1rem;
+		color: var(--color-muted);
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		padding: 0.125rem 0.625rem;
+		white-space: nowrap;
 	}
 	.top-actions {
 		display: flex;
 		gap: 0.5rem;
 		margin-left: auto;
 	}
-	.top-actions button {
-		padding-inline: 1.1rem;
-	}
+	/* Sections divide by hairlines, not boxed cards. */
 	.devices,
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.75rem clamp(0.875rem, 3.5vw, 1.25rem);
-		border: 1px solid var(--color-border);
-		border-radius: 1.25rem;
-		background: var(--color-surface);
+		gap: 0.75rem;
+		padding-block: 0.75rem;
+		border-top: 1px solid var(--color-border);
 	}
-	.tag,
-	.hint,
-	.ride dt,
-	.unit {
+	.devices :global(.connect-any button) {
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.75rem;
+		font-weight: 650;
+	}
+	.hint {
+		font-size: 1rem;
 		color: var(--color-muted);
+		padding-block: 0.25rem;
+	}
+	/* Control, value and Apply wrap beside each other, so the trainer controls take one row. */
+	.control-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.75rem;
+	}
+	.control-row label {
+		display: grid;
+		gap: 0.375rem;
+		flex: 1 1 8rem;
+		min-width: 0;
+		font-size: 1rem;
+		font-weight: 650;
+	}
+	.control-row .target-field {
+		flex: 0 1 6rem;
+	}
+	.control-row input,
+	.control-row select {
+		width: 100%;
+		min-width: 0;
+	}
+	.control-row button {
+		flex: 0 0 auto;
 	}
 	/* Ride figures: three columns split by rules, the number large and its unit beside it. */
 	.ride-stats {
@@ -457,7 +490,7 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.5rem 0;
 		margin: 0;
-		padding-top: 0.5rem;
+		padding-top: 0.75rem;
 		border-top: 1px solid var(--color-border);
 		font-variant-numeric: tabular-nums;
 	}
@@ -477,55 +510,69 @@
 		border-left: 0;
 	}
 	.ride-stats dt {
-		font-weight: 700;
+		font-size: 1rem;
+		font-weight: 650;
+		color: var(--color-muted);
 		white-space: nowrap;
 	}
 	.ride-stats dd {
 		margin: 0;
 		font-family: var(--cockpit-figures);
-		font-size: clamp(1.5rem, min(7vw, 4dvh), 2.5rem);
-		font-style: italic;
+		font-size: clamp(1.375rem, 6vw, 2.25rem);
 		font-weight: 800;
 		line-height: 1.1;
-		overflow-wrap: anywhere;
+		color: var(--color-text-strong);
+		white-space: nowrap;
 	}
 	.ride-stats .unit {
 		font-family: system-ui, sans-serif;
 		font-size: 1rem;
-		font-style: normal;
-		font-weight: 500;
+		font-weight: 600;
+		color: var(--color-muted);
 	}
+	/* Phone-first: the actions stack full-width; side by side once there is room. */
 	.ride-actions,
 	.confirm {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
+		flex-direction: column;
+		gap: 0.75rem;
+		border-top: 1px solid var(--color-border);
+		padding-top: 0.75rem;
 	}
-	/* Without a workout, Finish and Discard sit in the same dock the workout uses. */
-	.ride-actions.dock {
-		padding: 0.5rem;
-		border: 1px solid var(--color-border);
-		border-radius: 2rem;
-		background: var(--color-surface);
-	}
-	.ride-actions > button {
-		flex: 1 1 8rem;
+	.confirm p {
+		font-size: 1rem;
+		font-weight: 700;
 	}
 	.ride .finish {
-		flex: 3 1 12rem;
 		min-height: 3.5rem;
 		font-size: 1.25rem;
 		font-weight: 750;
 	}
-	/* In the workout dock Pause is the bold action; Finish stays a step quieter. */
-	.ride .finish.quiet {
-		font-size: 1rem;
-		background: var(--color-surface-sunken);
-		color: var(--color-text);
-		border: 1px solid var(--color-control-border);
+	@media (min-width: 30rem) {
+		.ride-actions,
+		.confirm {
+			flex-direction: row;
+			flex-wrap: wrap;
+		}
+		.ride-actions > button,
+		.confirm button {
+			flex: 1 1 8rem;
+		}
+		.ride-actions .finish {
+			flex: 3 1 12rem;
+		}
+		.confirm p {
+			flex: 1 1 100%;
+		}
 	}
-	.confirm p {
-		flex: 1 1 100%;
-		font-weight: 700;
+	.error {
+		font-size: 1rem;
+		color: var(--color-danger);
+		padding-top: 0.5rem;
+	}
+	.help {
+		font-size: 1rem;
+		color: var(--color-muted);
+		padding-top: 0.25rem;
 	}
 </style>

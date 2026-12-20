@@ -98,17 +98,12 @@
 			: `${distanceText(snapshot.distanceM)} of ${distanceText(snapshot.lengthM)}`}
 	</p>
 	<div class="difficulty">
-		<button
-			class="secondary"
-			aria-label="Easier"
-			disabled={snapshot.difficulty <= 0}
-			onclick={oneasier}
-		>
+		<button class="round" aria-label="Easier" disabled={snapshot.difficulty <= 0} onclick={oneasier}>
 			−
 		</button>
 		<p>Difficulty {snapshot.difficulty} %</p>
 		<button
-			class="secondary"
+			class="round"
 			aria-label="Harder"
 			disabled={snapshot.difficulty >= 100}
 			onclick={onharder}
@@ -126,6 +121,10 @@
 		display: grid;
 		gap: 0.5rem;
 	}
+	.course p {
+		margin: 0;
+		max-width: none;
+	}
 	.head {
 		display: flex;
 		justify-content: space-between;
@@ -133,28 +132,61 @@
 		gap: 1rem;
 	}
 	.name {
-		font-weight: 600;
+		font-size: 1rem;
+		font-weight: 650;
+		color: var(--color-text);
 		overflow-wrap: anywhere;
 	}
 	.grade {
-		font-size: 2rem;
+		font-family: var(--cockpit-figures);
+		font-size: 2.25rem;
+		font-weight: 800;
+		line-height: 1;
 		font-variant-numeric: tabular-nums;
+		color: var(--color-text-strong);
+		white-space: nowrap;
 	}
 	canvas {
 		width: 100%;
 		height: 6rem;
 	}
 	.readout {
+		font-size: 1rem;
 		font-variant-numeric: tabular-nums;
+		color: var(--color-muted);
 	}
 	.difficulty {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: 1rem;
 	}
-	.difficulty button {
-		min-width: 3rem;
-		min-height: 3rem;
-		font-size: 1.25rem;
+	.difficulty p {
+		font-size: 1rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.round {
+		flex: none;
+		width: 3.5rem;
+		height: 3.5rem;
+		padding: 0;
+		border-radius: 999px;
+		border: 1px solid var(--color-control-border);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+		font-size: 1.75rem;
+		line-height: 1;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.round:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+	.note {
+		font-size: 1rem;
+		color: var(--color-muted);
 	}
 </style>
