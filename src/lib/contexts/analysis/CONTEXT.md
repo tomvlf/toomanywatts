@@ -284,8 +284,8 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   entered only in this app, so a successful read of `analysis.wellness` is
   complete. No absence is interpreted as zero.
 - Plan generation reads a per-sport, per-load-method training-history snapshot:
-  dated at the newest recording, weekly-averaged minutes and TSS over the four
-  weeks ending there, the longest session of the 30 days ending there, the
+  dated today, weekly-averaged minutes and TSS over the four weeks ending today
+  (no activity in them is zero, rest), the longest session of the 30 days ending today, the
   newest entered FTP, the threshold pace in effect on that date (Athlete
   history first, else the newest session-typed pace; `thresholdPaceSource`
   says entered, estimated or session) and an explicit sufficiency assessment

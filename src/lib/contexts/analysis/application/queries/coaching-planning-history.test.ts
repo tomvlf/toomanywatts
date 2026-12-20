@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { err, ok } from '$lib/shared-kernel/types';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import type { Recording } from '../dto';
 import { readCoachingPlanningHistory } from './coaching-planning-history';
 
-/** Deterministic fixture dates inside the four-week window ending at the newest ride. */
+/** Deterministic fixture dates inside the four-week window ending today, 5 December. */
 const november = (day: number, hour = 10) => Date.UTC(2026, 10, day, hour);
 const december = (day: number, hour = 10) => Date.UTC(2026, 11, day, hour);
+const clock = fixedClock(december(5, 18));
 
 it('reports no history when only simulations or undated recordings exist', async () => {
 	const query = readCoachingPlanningHistory(
 		new MemoryRecordingRepository([
 			{ id: 'simulated', sport: 'ride', recordedAt: november(20), simulated: true },
 			{ id: 'undated', sport: 'ride' }
-		])
+		]),
+		clock
 	);
 	expect(await query()).toEqual(ok([]));
 });
 
-it('sums a supported cycling history over the four weeks ending at the newest ride', async () => {
+it('sums a supported cycling history over the four weeks ending today', async () => {
 	const rides: readonly Recording[] = [
 		{
 			id: 'week-one',
@@ -55,7 +57,7 @@ it('sums a supported cycling history over the four weeks ending at the newest ri
 		// Older than the window: dated, but outside the newest ride's four weeks.
 		{ id: 'old', sport: 'ride', recordedAt: november(1), durationMinutes: 300, tss: 200 }
 	];
-	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(rides))();
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(rides), clock)();
 	expect(result).toEqual(
 		ok([
 			{
@@ -78,7 +80,8 @@ it('keeps history missing when no dated ride carries a duration', async () => {
 	const result = await readCoachingPlanningHistory(
 		new MemoryRecordingRepository([
 			{ id: 'untimed', sport: 'ride', recordedAt: december(5), tss: 50, thresholds: { ftp: 250 } }
-		])
+		]),
+		clock
 	)();
 	expect(result).toEqual(
 		ok([
@@ -102,7 +105,8 @@ it('limits history without a usable FTP calibration for the power method', async
 	const result = await readCoachingPlanningHistory(
 		new MemoryRecordingRepository([
 			{ id: 'uncalibrated', sport: 'ride', recordedAt: december(5), durationMinutes: 60, tss: 40 }
-		])
+		]),
+		clock
 	)();
 	expect(result).toEqual(
 		ok([
@@ -150,7 +154,7 @@ it('separates load methods and reports other sports with their own snapshot', as
 			loadMethod: 'rTSS'
 		}
 	];
-	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(rides))();
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(rides), clock)();
 	expect(result).toEqual(
 		ok([
 			{
@@ -198,12 +202,13 @@ it('rejects invalid magnitudes before they can affect a plan', async () => {
 	const result = await readCoachingPlanningHistory(
 		new MemoryRecordingRepository([
 			{ id: 'negative', sport: 'ride', recordedAt: december(5), durationMinutes: -30 }
-		])
+		]),
+		clock
 	)();
 	expect(result).toEqual(err('Recording negative contains invalid planning measurements.'));
 });
 
-it('takes the longest session from the 30 days ending at the newest recording', async () => {
+it('takes the longest session from the 30 days ending today', async () => {
 	const runs: readonly Recording[] = [
 		{ id: 'newest', sport: 'run', recordedAt: december(5), durationMinutes: 40 },
 		// Inside 30 days, outside the four-week volume window: longest only.
@@ -211,7 +216,7 @@ it('takes the longest session from the 30 days ending at the newest recording', 
 		// Day 31 back: neither volume nor longest.
 		{ id: 'older', sport: 'run', recordedAt: november(5), durationMinutes: 150 }
 	];
-	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(runs))();
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository(runs), clock)();
 	expect(result).toMatchObject(
 		ok([{ sport: 'run', recentWeeklyMinutes: 10, longestSessionMinutes: 100 }])
 	);
@@ -257,6 +262,7 @@ it('supports rTSS history once a threshold pace is in effect and reports where i
 	const read = (entries: ReturnType<typeof entry>[]) =>
 		readCoachingPlanningHistory(
 			new MemoryRecordingRepository(runs),
+			clock,
 			undefined,
 			new MemoryThresholdHistoryRepository(entries)
 		)();
@@ -306,7 +312,8 @@ it('falls back to the newest session-typed pace when Settings has none', async (
 				durationMinutes: 40,
 				thresholds: { paceSeconds: 255 }
 			}
-		])
+		]),
+		clock
 	)();
 	expect(result).toMatchObject(
 		ok([
@@ -316,6 +323,45 @@ it('falls back to the newest session-typed pace when Settings has none', async (
 				calibrated: true,
 				thresholdPaceSeconds: 255,
 				thresholdPaceSource: 'session'
+			}
+		])
+	);
+});
+
+it('lowers recent volume through a break instead of freezing it at the last ride', async () => {
+	const rides: readonly Recording[] = [
+		{
+			id: 'last',
+			sport: 'ride',
+			recordedAt: december(5),
+			durationMinutes: 120,
+			tss: 80,
+			thresholds: { ftp: 250 }
+		}
+	];
+	const read = (day: number) =>
+		readCoachingPlanningHistory(
+			new MemoryRecordingRepository(rides),
+			fixedClock(Date.UTC(2026, 11, day, 12))
+		)();
+	// A week later the ride is still in the window, the snapshot is dated today.
+	expect(await read(12)).toMatchObject(
+		ok([{ asOf: '2026-12-12', recentWeeklyMinutes: 30, sufficiency: 'supported' }])
+	);
+	// A month later the windows hold only rest: zero, not unknown, and the sport stays.
+	expect(await read(5 + 31)).toEqual(
+		ok([
+			{
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				asOf: '2027-01-05',
+				sufficiency: 'limited',
+				ftpWatts: 250,
+				recentWeeklyMinutes: 0,
+				recentWeeklyTss: 0,
+				thresholdPaceSeconds: null,
+				thresholdPaceSource: null,
+				longestSessionMinutes: null
 			}
 		])
 	);

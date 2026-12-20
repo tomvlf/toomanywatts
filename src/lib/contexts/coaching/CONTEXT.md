@@ -86,14 +86,15 @@ No workout steps or foreign aggregates are stored in a plan.
   promised.
 - History sufficiency is explicit input from the read-only Analysis
   planning-history query, not inferred from a single summary value. Each
-  recorded sport and load method gets a snapshot dated at its newest
-  recording: weekly-averaged minutes and TSS over the four weeks ending
-  there, the longest session of the 30 days ending there, the newest calibration FTP actually used on a
+  recorded sport and load method gets a snapshot dated today: weekly-averaged
+  minutes and TSS over the four weeks ending today (days without an activity are
+  rest, so a break lowers them), the longest session of the 30 days ending today, the newest calibration FTP actually used on a
   saved ride, and Analysis's own sufficiency assessment. Missing values stay
   null; simulations and undated recordings never contribute. The coach still
   checks that the snapshot is no more than seven days old, with its own
   clock, at generation and for daily advice. `RefreshPlanEvidence` keeps the
-  saved snapshot current after the plan is generated. Supported history must have
+  saved snapshot current after the plan is generated. A replan after four weeks
+  without any activity restarts from the 90-minute ceiling (`restart-after-break`). Supported history must have
   positive recent volume, calibration (FTP for powerTSS; a threshold pace,
   reported by Analysis as `calibrated`, for rTSS) and a fresh
   snapshot for each scheduled sport.

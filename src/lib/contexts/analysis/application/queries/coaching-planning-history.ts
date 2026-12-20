@@ -6,7 +6,7 @@ import {
 	type LoadStrategy,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
 import type { CoachingPlanningHistoryDto, Recording } from '../dto';
@@ -16,7 +16,7 @@ export type ReadCoachingPlanningHistory = () => Promise<
 	Result<readonly CoachingPlanningHistoryDto[]>
 >;
 
-/** Four weeks of dated recordings end the snapshot at the newest ride, without a clock. */
+/** Four weeks of dated recordings, ending today. */
 const WINDOW_DAYS = 28;
 /** Single-session spikes are judged against the longest session of the prior 30 days. */
 const LONGEST_WINDOW_DAYS = 30;
@@ -28,12 +28,17 @@ const DAY_MS = 86_400_000;
  * null instead of zero. Sufficiency is this adapter's explicit assessment: positive
  * recent volume plus a usable calibration for the group's load method: an FTP for
  * powerTSS, or for rTSS a threshold pace in effect on the snapshot date (from the
- * Settings history, else the newest session-typed pace). How fresh the snapshot must
- * be stays the consumer's decision, made with its own clock.
+ * Settings history, else the newest session-typed pace).
+ *
+ * The windows end today, not at the newest recording: a day without an activity is rest,
+ * so a break lowers recent volume instead of freezing it at the last ride's level, and the
+ * snapshot is dated today. A sport keeps its snapshot through a break, with zero minutes
+ * once the window holds none of its activities.
  */
 export const readCoachingPlanningHistory =
 	(
 		repository: RecordingRepository,
+		clock: ClockPort,
 		registry?: SportRegistry,
 		thresholdHistory?: ThresholdHistoryRepository
 	): ReadCoachingPlanningHistory =>
@@ -47,29 +52,30 @@ export const readCoachingPlanningHistory =
 				if (!validMeasurements(recording))
 					return err(`Recording ${recording.id} contains invalid planning measurements.`);
 			}
-			const sports = new Map<string, { asOf: number; recordings: Recording[] }>();
+			const now = clock.now();
+			const asOfDate = new Date(now).toISOString().slice(0, 10);
+			const windowStart = Date.parse(`${asOfDate}T00:00:00Z`) - (WINDOW_DAYS - 1) * DAY_MS;
+			const longestStart = Date.parse(`${asOfDate}T00:00:00Z`) - (LONGEST_WINDOW_DAYS - 1) * DAY_MS;
+			const sports = new Map<string, { newest: Recording; recordings: Recording[] }>();
 			for (const recording of records) {
 				const sport = sportId(recording.sport);
 				const group = sports.get(sport);
 				if (group) {
 					group.recordings.push(recording);
-					if (recording.recordedAt! > group.asOf) group.asOf = recording.recordedAt!;
-				} else sports.set(sport, { asOf: recording.recordedAt!, recordings: [recording] });
+					if (recording.recordedAt! > group.newest.recordedAt!) group.newest = recording;
+				} else sports.set(sport, { newest: recording, recordings: [recording] });
 			}
 			const history: CoachingPlanningHistoryDto[] = [];
 			for (const [sport, group] of sports) {
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
-				// The window ends at the newest recording so the snapshot needs no clock.
-				const asOfDate = new Date(group.asOf).toISOString().slice(0, 10);
-				const windowStart = Date.parse(`${asOfDate}T00:00:00Z`) - (WINDOW_DAYS - 1) * DAY_MS;
 				const recent = group.recordings.filter((recording) => recording.recordedAt! >= windowStart);
 				const durations = recent.flatMap((recording) =>
 					recording.durationMinutes == null ? [] : [recording.durationMinutes]
 				);
-				const minutes = sumPerWeek(durations);
-				const longestStart =
-					Date.parse(`${asOfDate}T00:00:00Z`) - (LONGEST_WINDOW_DAYS - 1) * DAY_MS;
+				// No activity in the window is four weeks of rest; activities without a
+				// duration leave the volume unknown.
+				const minutes = recent.length ? sumPerWeek(durations) : 0;
 				const longestDurations = group.recordings.flatMap((recording) =>
 					recording.recordedAt! >= longestStart && recording.durationMinutes != null
 						? [recording.durationMinutes]
@@ -86,7 +92,7 @@ export const readCoachingPlanningHistory =
 						ftpSource = recording;
 				}
 				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
-				const pace = paceInEffect(entries, group.recordings, sport, group.asOf);
+				const pace = paceInEffect(entries, group.recordings, sport, now);
 				// Only the legacy power-based history has a known default method.
 				const method = (recording: Recording): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
@@ -97,7 +103,9 @@ export const readCoachingPlanningHistory =
 					values.push(recording.tss);
 					tssByMethod.set(method(recording), values);
 				}
-				for (const loadMethod of [...new Set(recent.map(method))].sort()) {
+				// Through a break the newest activity's method keeps the sport in the history.
+				const methods = recent.length ? recent.map(method) : [method(group.newest)];
+				for (const loadMethod of [...new Set(methods)].sort()) {
 					const sufficiency = sufficiencyOf(loadMethod, minutes, ftpWatts, pace.seconds);
 					history.push({
 						sport,
@@ -110,7 +118,7 @@ export const readCoachingPlanningHistory =
 						thresholdPaceSeconds: pace.seconds,
 						thresholdPaceSource: pace.source,
 						recentWeeklyMinutes: minutes,
-						recentWeeklyTss: sumPerWeek(tssByMethod.get(loadMethod) ?? []),
+						recentWeeklyTss: recent.length ? sumPerWeek(tssByMethod.get(loadMethod) ?? []) : 0,
 						longestSessionMinutes: longest
 					});
 				}
