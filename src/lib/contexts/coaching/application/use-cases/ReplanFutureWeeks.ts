@@ -18,7 +18,7 @@ import type {
 	WorkoutCatalog
 } from '../../domain/ports';
 import type { buildSeasonPlan } from '../../domain/services/season-planner';
-import { addDays, daysBetween } from '../../domain/services/dates';
+import { addDays, dateTimestamp, daysBetween } from '../../domain/services/dates';
 import { evidenceFor, method } from '../../domain/services/sport-load';
 import { planningEvidenceFor } from '../queries/planning-history';
 import '../../domain/events';
@@ -156,7 +156,13 @@ export const ReplanFutureWeeks =
 		const sports = [...new Set(plan.availability.map((day) => sportId(day.sport)))];
 		const unmeasured = sports.filter((sport) => {
 			const item = evidenceFor(sources, sport);
-			return !item?.asOf || item.recentWeeklyMinutes === null || daysBetween(item.asOf, today) > 7;
+			// Same freshness rule as supportedOn: a valid date, not in the future, at
+			// most seven days old. An unparseable date must not slip through as fresh
+			// (NaN comparisons are always false).
+			if (!item?.asOf || dateTimestamp(item.asOf) === null || item.recentWeeklyMinutes === null)
+				return true;
+			const age = daysBetween(item.asOf, today);
+			return age < 0 || age > 7;
 		});
 		if (unmeasured.length)
 			return unchanged(

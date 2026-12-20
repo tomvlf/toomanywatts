@@ -146,7 +146,11 @@ it('keeps the plan without fresh measured volume instead of assuming rest', asyn
 	for (const history of [
 		[],
 		[{ ...generatedEvidence, asOf: '2026-01-10' }],
-		[{ ...generatedEvidence, asOf: '2026-01-20', recentWeeklyMinutes: null }]
+		[{ ...generatedEvidence, asOf: '2026-01-20', recentWeeklyMinutes: null }],
+		// An unparseable date must not slip through as fresh (NaN comparisons are
+		// always false), and neither must a future-dated one.
+		[{ ...generatedEvidence, asOf: 'not-a-date' }],
+		[{ ...generatedEvidence, asOf: '2026-01-22' }]
 	]) {
 		const result = await replan(repo, '2026-01-21', history);
 		expect(result).toMatchObject({
