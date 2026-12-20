@@ -126,6 +126,8 @@ export type CoachingAdaptationRecordingDto = Readonly<{
 /** One daily wellness check-in as Coaching's guardrails read it. */
 export type CoachingWellnessCheckInDto = Readonly<{
 	at: number;
+	/** The athlete's local calendar day of the check-in. */
+	day: string;
 	/** Hooper 1-7 scale; null when not reported. */
 	sleep: number | null;
 	fatigue: number | null;
@@ -146,6 +148,8 @@ export type CoachingAdaptationEvidenceDto = Readonly<{
 	recordingsCompleteFrom?: number | null;
 	/** True only when the query can account for every wellness check-in in the requested interval. */
 	wellnessComplete: boolean;
+	/** The athlete's local calendar day of the interval's end. */
+	localDay: string;
 	/** Morning readings for the 60 local days ending at `morningDay`, oldest first. */
 	morning?: readonly CoachingMorningDto[];
 	/** The local day of the interval's end. */

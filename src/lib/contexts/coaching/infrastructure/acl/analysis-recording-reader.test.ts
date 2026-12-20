@@ -48,7 +48,8 @@ it('carries the sport, measured load and actual fallback method through both Ana
 			],
 			wellness: [],
 			recordingsComplete: false,
-			wellnessComplete: false
+			wellnessComplete: false,
+			localDay: '1970-01-01'
 		})
 	);
 	expect(await review.get(recording.id)).toMatchObject({ ok: true, value: recording });

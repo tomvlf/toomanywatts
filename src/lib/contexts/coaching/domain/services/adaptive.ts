@@ -131,11 +131,33 @@ function validate(input: AdaptivePlanInput): string | null {
 			!Number.isFinite(checkIn.at) ||
 			!Number.isFinite(new Date(checkIn.at).getTime()) ||
 			checkIn.at > input.at ||
+			(checkIn.day !== undefined &&
+				(typeof checkIn.day !== 'string' ||
+					!DAY_PATTERN.test(checkIn.day) ||
+					dateTimestamp(checkIn.day) === null)) ||
 			[checkIn.sleep, checkIn.fatigue, checkIn.stress, checkIn.soreness].some(
 				(value) => value !== null && (!Number.isInteger(value) || value < 1 || value > 7)
 			)
 		)
 			return 'Adaptation wellness evidence contains invalid or future measurements.';
+	}
+	if (
+		input.evidence.localDay !== undefined &&
+		(typeof input.evidence.localDay !== 'string' ||
+			!DAY_PATTERN.test(input.evidence.localDay) ||
+			dateTimestamp(input.evidence.localDay) === null)
+	)
+		return 'Adaptation evidence needs a valid local day for the window end.';
+	for (const week of input.plan.weeks) {
+		if (
+			dateTimestamp(week.startDate) === null ||
+			dateTimestamp(week.endDate) === null ||
+			week.startDate > week.endDate
+		)
+			return 'Adaptation plan weeks need valid ascending UTC dates.';
+		for (const session of week.sessions)
+			if (dateTimestamp(session.date) === null)
+				return `Adaptation session ${session.id} has an invalid date.`;
 	}
 	const invalidMorning = validateMorning(input);
 	if (invalidMorning) return invalidMorning;
@@ -191,16 +213,21 @@ function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): P
 	const scheduled = sessions.filter(
 		(session) => session.status === 'planned' || session.status === 'completed'
 	);
+	// An aggregate that was unknown stays unknown while the week holds no sessions
+	// to measure: an empty week is missing information, not a measured zero.
+	const keepUnknown = (original: number | null, recomputed: number | null): number | null =>
+		original === null && recomputed === 0 && sessions.length === 0 ? null : recomputed;
 	const sportLoads = weekLoads(week).map((source) => ({
 		...source,
-		scheduledTss: plannedLoad(source, scheduled)
+		scheduledTss: keepUnknown(source.scheduledTss, plannedLoad(source, scheduled))
 	}));
 	return {
 		...week,
 		sessions,
 		scheduledMinutes: total(scheduled.map((session) => session.minutes)),
 		...(week.sportLoads && { sportLoads }),
-		scheduledTss: sportLoads.length === 1 ? sportLoads[0].scheduledTss : null
+		scheduledTss:
+			sportLoads.length === 1 ? keepUnknown(week.scheduledTss, sportLoads[0]!.scheduledTss) : null
 	};
 }
 
@@ -484,7 +511,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	if (yesterdayCovered && daily.breaches.length) {
 		keepTodayEasy(
 			'guardrail-yesterday-hard',
-			`Yesterday’s ${daily.breaches.join(', ')} exceeded 1.5 times the greater of planned daily load and the phase daily average; keep today easy.`
+			`Yesterday’s ${daily.breaches.join(', ')} exceeded 1.5 times the greater of planned daily load and one seventh of the containing week's TSS target; keep today easy.`
 		);
 	}
 
@@ -496,24 +523,43 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			// Analysis measures rides against FTP and runs against hill-adjusted threshold speed.
 			return zone && zone.firstAt >= last48Start && zone.lastAt <= at ? [zone] : [];
 		})
-		.sort((a, b) => a.lastAt - b.lastAt || b.seconds - a.seconds);
-	// Count only spans fully inside the 48 hours; overlapping recordings could duplicate observations.
+		// Each span contributes its measured seconds from its start; overlapping spans
+		// (duplicate imports of one effort) merge into their union, so shared time is
+		// counted once and partially overlapping spans are never undercounted.
+		// validHighZone bounds the window below by the span's own seconds, so the
+		// interval never reaches past the measured window by more than one sample.
+		.map((zone) => ({
+			start: zone.firstAt,
+			end: zone.firstAt + zone.seconds * 1000
+		}))
+		.sort((a, b) => a.start - b.start || a.end - b.end);
 	let measuredSeconds = 0;
-	let longestSpanSeconds = 0;
-	let lastMeasuredAt = -Infinity;
+	let openStart = 0;
+	let openEnd = 0;
+	let open = false;
 	for (const span of measuredSpans) {
-		longestSpanSeconds = Math.max(longestSpanSeconds, span.seconds);
-		if (span.firstAt - lastMeasuredAt < 1000) continue;
-		measuredSeconds += span.seconds;
-		lastMeasuredAt = span.lastAt;
+		if (!open || span.start > openEnd) {
+			if (open) measuredSeconds += (openEnd - openStart) / 1000;
+			openStart = span.start;
+			openEnd = span.end;
+			open = true;
+		} else if (span.end > openEnd) {
+			openEnd = span.end;
+		}
 	}
-	measuredSeconds = Math.max(measuredSeconds, longestSpanSeconds);
+	if (open) measuredSeconds += (openEnd - openStart) / 1000;
 	// Primary metric: time above 105% of threshold from measured high-zone spans.
 	// Fallback: Z5+ minutes from zone distribution, used only when no measured spans exist.
 	// These measure different things (105% of FTP vs HR/power zone 5), so they are not
 	// independent checks — one primary metric with a documented fallback.
 	const hasMeasuredSpans = measuredSpans.length > 0;
 	const coverageComplete = coveredFrom(last48Start);
+	// Clearing the check needs zone data for every recording in the window, not
+	// just the ones that happen to carry a span: an unmeasured recording could
+	// hide additional high-zone time.
+	const zoneDataComplete = recordingWindow(last48Start, at).every(
+		(item) => item.measuredHighZone != null || item.z5plusMinutes !== null
+	);
 	const z5Plus =
 		!hasMeasuredSpans && coverageComplete
 			? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
@@ -529,10 +575,10 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			'guardrail-high-zone-time-unavailable',
 			'Known high-zone time did not establish a breach. Complete 48-hour coverage and zone measurements are needed to clear the check.'
 		);
-	} else if (!hasMeasuredSpans && z5Plus === null) {
+	} else if (!zoneDataComplete) {
 		unavailable(
 			'guardrail-high-zone-time-unavailable',
-			'Known high-zone time did not establish a breach. Complete 48-hour coverage and zone measurements are needed to clear the check.'
+			'Known high-zone time did not establish a breach. Every recording in the 48-hour window needs zone measurements (above-threshold spans or zone minutes) to clear the check.'
 		);
 	} else if (!hasMeasuredSpans && z5Plus !== null && z5Plus >= 25) {
 		keepTodayEasy(
@@ -540,8 +586,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			`Recorded Z5-Z7 time in the rolling 48-hour period is ${z5Plus} minutes (at least 25); keep today's planned session easy. This is a fallback when no above-threshold spans were measured.`
 		);
 	}
-	// When hasMeasuredSpans is true, coverage is complete, and the threshold is not met,
-	// the check passes silently: the data was sufficient and showed no breach.
+	// Otherwise the data was sufficient and showed no breach: the check passes silently.
 	// Pool measured zone minutes over seven completed days. A ratio of totals
 	// weights long sessions correctly and keeps Z3 in the denominator.
 	const sevenDayStart = todayStart - 7 * DAY;
@@ -678,15 +723,19 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	}
 
 	if (weeklyScaleReasons.length) {
-		// Skip the current partial week. Do not search past the next planned
-		// microcycle merely to find a later week with a known budget.
+		// Skip the current partial week. Reduce the first upcoming microcycle that has
+		// planned sessions and a known TSS budget; a week without a budget cannot be
+		// scaled, so look past it rather than declaring the reduction unavailable while
+		// a later week could still absorb it.
 		const nextWeek = weeks.find(
 			(week) =>
-				week.startDate > today && week.sessions.some((session) => session.status === 'planned')
+				week.startDate > today &&
+				week.sessions.some((session) => session.status === 'planned') &&
+				weekLoads(week).some((load) => load.targetTss !== null)
 		);
 		const reasonText = weeklyScaleReasons.map((item) => item.explanation).join(' ');
 		appliedRules.push(...weeklyScaleReasons);
-		if (nextWeek && weekLoads(nextWeek).some((item) => item.targetTss !== null)) {
+		if (nextWeek) {
 			// One trigger scales every known sport target, without summing unlike methods.
 			const sportLoads = weekLoads(nextWeek).map((item) => ({
 				...item,
@@ -798,13 +847,20 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 
 	// Evaluate both wellness checks from the same latest check-in. Soreness
 	// alone can be usable even if another missing item prevents a Hooper score.
+	// A check-in counts for today by the athlete's local day when the evidence
+	// reader supplies one (a morning check-in east of UTC still gates today's
+	// session); without local days the plan's UTC calendar day decides.
+	const sameDay = (checkIn: AdaptationEvidence['wellness'][number]): boolean =>
+		evidence.localDay !== undefined && checkIn.day !== undefined
+			? checkIn.day === evidence.localDay
+			: onDate(checkIn.at, today);
 	const todayCheckIn = evidence.wellness
-		.filter((item) => onDate(item.at, today))
+		.filter(sameDay)
 		.sort((a, b) => b.at - a.at)[0];
-	if (!evidence.wellnessComplete || !todayCheckIn || todayCheckIn.soreness === null) {
+	if (!todayCheckIn || todayCheckIn.soreness === null) {
 		unavailable(
 			'guardrail-soreness-unavailable',
-			'A same-day measured soreness value and complete wellness coverage are required.'
+			"A same-day measured soreness value is required."
 		);
 	} else if (todayCheckIn.soreness >= 6) {
 		reduceSessions(
@@ -815,7 +871,6 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 	}
 	if (
-		!evidence.wellnessComplete ||
 		!todayCheckIn ||
 		[todayCheckIn.sleep, todayCheckIn.fatigue, todayCheckIn.stress, todayCheckIn.soreness].some(
 			(value) => value === null
@@ -823,7 +878,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	) {
 		unavailable(
 			'guardrail-hooper-unavailable',
-			'The same-day sleep, fatigue, stress and soreness values plus complete wellness coverage are required.'
+			'The same-day sleep, fatigue, stress and soreness values are required.'
 		);
 	} else if (
 		todayCheckIn.sleep! + todayCheckIn.fatigue! + todayCheckIn.stress! + todayCheckIn.soreness! >=
@@ -847,7 +902,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			flatSessions().filter((session) => session.date === today),
 			1,
 			'guardrail-hrv-below-baseline',
-			`The 7-day mean ln rMSSD (${hrv.recent.toFixed(2)}) is more than half a standard deviation below the ${hrv.readings}-reading 60-day mean (${hrv.mean.toFixed(2)} ± ${hrv.sd.toFixed(2)}); replace hard work today with an existing easy session.`
+			`The 7-day mean ln rMSSD (${hrv.recent.toFixed(2)}) is more than half a robust standard deviation below the ${hrv.readings}-reading 60-day median (${hrv.median.toFixed(2)} ± ${hrv.robustSd.toFixed(2)}, MAD-based); replace hard work today with an existing easy session.`
 		);
 	}
 
@@ -888,22 +943,29 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 
 	// Check adjacent hard dates across sport and week boundaries after all
 	// reductions. Resolve a spacing conflict at the later slot, never by moving it.
-	const futureHard = flatSessions()
-		.filter(
-			(session) =>
-				session.date >= today && session.status === 'planned' && session.intensity === 'hard'
-		)
-		.sort((a, b) => a.date.localeCompare(b.date));
-	for (let index = 1; index < futureHard.length; index += 1) {
-		const prior = futureHard[index - 1]!;
-		const current = futureHard[index]!;
-		if (dateTimestamp(current.date)! - dateTimestamp(prior.date)! < 2 * DAY) {
-			replaceHardSession(
-				current.id,
+	// Re-read the working schedule after every downgrade: a session already eased
+	// no longer constrains the spacing of the hard sessions that follow it.
+	for (;;) {
+		const futureHard = flatSessions()
+			.filter(
+				(session) =>
+					session.date >= today && session.status === 'planned' && session.intensity === 'hard'
+			)
+			.sort((a, b) => a.date.localeCompare(b.date));
+		const conflict = futureHard.find(
+			(session, index) =>
+				index > 0 &&
+				dateTimestamp(session.date)! - dateTimestamp(futureHard[index - 1]!.date)! < 2 * DAY
+		);
+		if (!conflict) break;
+		if (
+			!replaceHardSession(
+				conflict.id,
 				'guardrail-hard-spacing',
 				'Preserve at least two calendar days between remaining planned hard sessions.'
-			);
-		}
+			)
+		)
+			break;
 	}
 	if (plan.weeks.some((week) => week.phase === 'taper' && week.endDate >= today))
 		appliedRules.push(

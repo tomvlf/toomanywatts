@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { AdaptationEvidence, GeneratePlanInput, Plan, WorkoutReference } from '../model';
+import type { AdaptationEvidence, GeneratePlanInput, Plan, PlannedSession, WorkoutReference } from '../model';
 import { buildSeasonPlan } from './season-planner';
 import { adaptPlan } from './adaptive';
 
@@ -751,5 +751,305 @@ describe('adaptive reconciliation and guardrails', () => {
 			ok: false,
 			error: expect.stringContaining('both recorded and confirmed missed')
 		});
+	});
+});
+
+describe('adaptive regression tests (coach plan review)', () => {
+	const hardOn = (date: string): PlannedSession => ({
+		id: `hard-${date}`,
+		date,
+		status: 'planned',
+		phase: 'build',
+		workoutId: 'hard-30',
+		sport: 'ride',
+		loadMethod: 'powerTSS',
+		minutes: 30,
+		intensity: 'hard',
+		estimatedTss: 35,
+		appliedRules: []
+	});
+	/** A plan whose only sessions are hard sessions on the given dates. */
+	const withHardDays = (dates: string[]): Plan => {
+		const base = seedPlan();
+		return {
+			...base,
+			weeks: base.weeks.map((week) => ({
+				...week,
+				sessions: dates
+					.filter((date) => date >= week.startDate && date <= week.endDate)
+					.map(hardOn)
+			}))
+		};
+	};
+	const sessionOn = (plan: Plan, date: string) =>
+		plan.weeks.flatMap((week) => week.sessions).find((session) => session.date === date);
+
+	it('keeps every second hard day in a consecutive chain instead of only the first', () => {
+		// Regression: the spacing loop compared against a stale snapshot, so a chain
+		// of consecutive hard days kept only day 1. Re-reading the working schedule
+		// after each downgrade keeps days 1 and 3 (a legal two-day gap).
+		const plan = withHardDays(['2026-01-08', '2026-01-09', '2026-01-10']);
+		const result = adaptPlan({
+			plan,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: noEvidence,
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(sessionOn(result.value.plan, '2026-01-08')?.intensity).toBe('hard');
+		expect(sessionOn(result.value.plan, '2026-01-09')?.intensity).toBe('easy');
+		expect(sessionOn(result.value.plan, '2026-01-10')?.intensity).toBe('hard');
+		expect(
+			result.value.appliedRules.filter((item) => item.id === 'guardrail-hard-spacing')
+		).toHaveLength(1);
+	});
+
+	it('counts partially overlapping high-zone spans as their union', () => {
+		// Regression: dedup skipped any span starting near a counted span's end, so two
+		// 15-minute spans overlapping by 5 minutes counted 15 instead of the 25-minute
+		// union and the breach passed silently.
+		const firstAt = at - 20 * 60 * 60 * 1000;
+		const span = (start: number, id: string) => ({
+			id,
+			sport: 'ride',
+			recordedAt: start,
+			plannedSessionId: null,
+			durationMinutes: null,
+			tss: null,
+			zoneMinutesTotal: null,
+			z1z2Minutes: null,
+			z4plusMinutes: null,
+			z5plusMinutes: null,
+			sessionRpe: null,
+			measuredHighZone: { seconds: 900, firstAt: start, lastAt: start + 899 * 1000 }
+		});
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [span(firstAt, 'a'), span(firstAt + 600 * 1000, 'b')]
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-high-zone-time');
+		expect(sessionOn(result.value.plan, '2026-01-08')?.intensity).toBe('easy');
+	});
+
+	it('does not clear the high-zone check while a recording in the window lacks zone data', () => {
+		const firstAt = at - 20 * 60 * 60 * 1000;
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [
+					{
+						id: 'spanned',
+						sport: 'ride',
+						recordedAt: firstAt,
+						plannedSessionId: null,
+						durationMinutes: null,
+						tss: null,
+						zoneMinutesTotal: null,
+						z1z2Minutes: null,
+						z4plusMinutes: null,
+						z5plusMinutes: null,
+						sessionRpe: null,
+						measuredHighZone: { seconds: 600, firstAt, lastAt: firstAt + 599 * 1000 }
+					},
+					{
+						id: 'zoneless',
+						sport: 'ride',
+						recordedAt: firstAt + 3600 * 1000,
+						plannedSessionId: null,
+						durationMinutes: 30,
+						tss: null,
+						zoneMinutesTotal: null,
+						z1z2Minutes: null,
+						z4plusMinutes: null,
+						z5plusMinutes: null,
+						sessionRpe: null
+					}
+				]
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.unavailableRules.map((item) => item.id)).toContain(
+			'guardrail-high-zone-time-unavailable'
+		);
+		expect(result.value.appliedRules.map((item) => item.id)).not.toContain('guardrail-high-zone-time');
+	});
+
+	it('reduces a later week with a known budget when the next week has none', () => {
+		// Regression: only the first upcoming week was examined, so a budget-less week
+		// made the reduction "unavailable" although a later week could absorb it.
+		const plan = seedPlan();
+		const skipped = plan.weeks.find((week) => week.startDate === '2026-01-15')!;
+		const later = plan.weeks.find((week) => week.startDate === '2026-01-22')!;
+		expect(later.targetTss).not.toBeNull();
+		if (later.targetTss === null) return;
+		const budgetLess: Plan = {
+			...plan,
+			weeks: plan.weeks.map((week) =>
+				week.id === skipped.id
+					? {
+							...week,
+							targetTss: null,
+							sportLoads: week.sportLoads?.map((load) => ({ ...load, targetTss: null }))
+						}
+					: week
+			)
+		};
+		const result = adaptPlan({
+			plan: budgetLess,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				recordings: [
+					{
+						id: 'high-load-ride',
+						recordedAt: Date.parse('2026-01-07T08:00:00Z'),
+						plannedSessionId: null,
+						durationMinutes: 120,
+						tss: 250,
+						zoneMinutesTotal: null,
+						z1z2Minutes: null,
+						z4plusMinutes: null,
+						z5plusMinutes: null,
+						sessionRpe: null
+					}
+				],
+				wellness: [],
+				recordingsComplete: true,
+				wellnessComplete: false
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.appliedRules.map((item) => item.id)).toContain(
+			'guardrail-weekly-load-reduction'
+		);
+		expect(result.value.appliedRules.map((item) => item.id)).not.toContain(
+			'guardrail-weekly-load-reduction-unavailable'
+		);
+		expect(result.value.plan.weeks.find((week) => week.id === later.id)?.targetTss).toBe(
+			Math.floor(later.targetTss * 0.85)
+		);
+		expect(result.value.plan.weeks.find((week) => week.id === skipped.id)?.targetTss).toBeNull();
+	});
+
+	it('acts on a same-day soreness answer without complete wellness coverage', () => {
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				...noEvidence,
+				wellness: [
+					{ at, sleep: null, fatigue: null, stress: null, soreness: 6 }
+				]
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-soreness');
+		expect(sessionOn(result.value.plan, '2026-01-08')?.intensity).toBe('easy');
+	});
+
+	it('matches a wellness check-in by local day when the evidence supplies one', () => {
+		// The check-in's UTC day is yesterday, but its local day is today: a morning
+		// check-in east of UTC must still gate today's session.
+		const result = adaptPlan({
+			plan: seedPlan(),
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				...noEvidence,
+				localDay: '2026-01-08',
+				wellness: [
+					{
+						at: Date.parse('2026-01-07T20:00:00Z'),
+						day: '2026-01-08',
+						sleep: null,
+						fatigue: null,
+						stress: null,
+						soreness: 6
+					}
+				]
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-soreness');
+	});
+
+	it('keeps an empty legacy week’s unknown load unknown instead of zero-filling it', () => {
+		// A clean generated plan (no hand-edited sessions), so any revision bump would
+		// come from the zero-fill itself.
+		const generated = buildSeasonPlan(input, workouts, generatedAt);
+		if (!generated.ok) throw Error(generated.error);
+		const empty = generated.value.weeks.find((week) => week.startDate === '2026-01-15')!;
+		const legacy: Plan = {
+			...generated.value,
+			weeks: generated.value.weeks.map((week) =>
+				week.id === empty.id
+					? {
+							...week,
+							sessions: [],
+							sportLoads: undefined,
+							targetTss: null,
+							scheduledTss: null,
+							scheduledMinutes: 0
+						}
+					: week
+			)
+		};
+		const result = adaptPlan({
+			plan: legacy,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: noEvidence,
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const week = result.value.plan.weeks.find((item) => item.id === empty.id)!;
+		expect(week.scheduledTss).toBeNull();
+		expect(result.value.plan.revision).toBe(legacy.revision);
+	});
+
+	it('rejects a plan session with an invalid date instead of coercing it', () => {
+		const plan = seedPlan();
+		const broken: Plan = {
+			...plan,
+			weeks: plan.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session, index) =>
+					index === 0 ? { ...session, date: 'not-a-date' } : session
+				)
+			}))
+		};
+		const result = adaptPlan({
+			plan: broken,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: noEvidence,
+			workouts
+		});
+		expect(result).toMatchObject({ ok: false, error: expect.stringContaining('invalid date') });
 	});
 });

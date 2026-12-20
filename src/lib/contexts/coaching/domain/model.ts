@@ -233,6 +233,8 @@ export type AdaptationRecording = LoadSource &
 /** Same-observation Hooper items on a 1–7 scale; missing items prevent a composite score. */
 export type WellnessCheckIn = Readonly<{
 	at: number;
+	/** The athlete's local calendar day of the check-in, when the evidence reader supplies it. */
+	day?: string;
 	sleep: number | null;
 	fatigue: number | null;
 	stress: number | null;
@@ -250,6 +252,8 @@ export type AdaptationEvidence = Readonly<{
 	 */
 	recordingsCompleteFrom?: number | null;
 	wellnessComplete: boolean;
+	/** The athlete's local calendar day of the window's end, when the reader supplies it. */
+	localDay?: string;
 	/** Morning readings by local day for the 60 days ending at `morningDay`. */
 	morning?: readonly MorningHrv[];
 	/** The local day of the window's end, which the morning readings are counted to. */

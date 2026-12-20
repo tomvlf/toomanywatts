@@ -12,7 +12,7 @@ export const HRV_MIN_READINGS = 14;
 export const HRV_MIN_RECENT = 3;
 /** The newest reading must be at most this many days old. */
 export const HRV_FRESH_DAYS = 3;
-/** The smallest worthwhile change: half a standard deviation of the baseline. */
+/** The smallest worthwhile change: half a robust (MAD-based) standard deviation of the baseline. */
 export const HRV_SWC = 0.5;
 
 /** Unavailable with a reason, or the comparison and whether today counts as low. */
@@ -23,14 +23,14 @@ export type HrvBaseline =
 			/** 7-day mean of ln rMSSD. */
 			recent: number;
 			/** 60-day median of ln rMSSD (robust to outliers). */
-			mean: number;
+			median: number;
 			/** Robust spread: 1.4826 × median absolute deviation of ln rMSSD. */
-			sd: number;
+			robustSd: number;
 			readings: number;
 	  }>;
 
 /** Median of a non-empty array. */
-function median(values: readonly number[]): number {
+function medianOf(values: readonly number[]): number {
 	const sorted = [...values].sort((a, b) => a - b);
 	const mid = Math.floor(sorted.length / 2);
 	return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
@@ -41,10 +41,10 @@ function median(values: readonly number[]): number {
  * The constant 1.4826 makes MAD consistent with SD for normally distributed data.
  * Unlike mean/SD, a single outlier does not inflate the spread and mask a real drop.
  */
-function robustSd(values: readonly number[]): number {
-	const med = median(values);
+function robustSdOf(values: readonly number[]): number {
+	const med = medianOf(values);
 	const deviations = values.map((v) => Math.abs(v - med));
-	return 1.4826 * median(deviations);
+	return 1.4826 * medianOf(deviations);
 }
 
 /**
@@ -79,17 +79,17 @@ export function hrvBaseline(morning: readonly MorningHrv[], today: string): HrvB
 		};
 	const values = readings.map((item) => item.ln);
 	// Robust baseline: median and MAD-based spread, not mean and SD.
-	const mean = median(values);
-	const sd = robustSd(values);
+	const median = medianOf(values);
+	const robustSd = robustSdOf(values);
 	const recent = average(recentValues);
 	// When all readings are identical, MAD is zero; fall back to a tiny epsilon
 	// so any deviation still registers as low rather than dividing by zero.
-	const effectiveSd = sd > 0 ? sd : 0.001;
+	const effectiveSd = robustSd > 0 ? robustSd : 0.001;
 	return {
-		status: recent < mean - HRV_SWC * effectiveSd ? 'low' : 'normal',
+		status: recent < median - HRV_SWC * effectiveSd ? 'low' : 'normal',
 		recent,
-		mean,
-		sd,
+		median,
+		robustSd,
 		readings: values.length
 	};
 }

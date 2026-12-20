@@ -21,12 +21,12 @@ describe('hrvBaseline', () => {
 		expect(result).toMatchObject({ status: 'normal', readings: 60 });
 	});
 
-	it('is low when the 7-day mean drops more than half a standard deviation', () => {
+	it('is low when the 7-day mean drops more than half a robust standard deviation', () => {
 		const result = hrvBaseline(mornings([...steady(53), 45, 45, 45, 45, 45, 45, 45]), today);
 		expect(result.status).toBe('low');
 		if (result.status !== 'low') return;
 		expect(result.recent).toBeCloseTo(Math.log(45), 6);
-		expect(result.recent).toBeLessThan(result.mean - 0.5 * result.sd);
+		expect(result.recent).toBeLessThan(result.median - 0.5 * result.robustSd);
 	});
 
 	it('stays normal for a single low morning', () => {

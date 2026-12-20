@@ -69,7 +69,13 @@ export const readCoachingAdaptationEvidence =
 			// Without the athlete's declaration local history is not exhaustive. Empty arrays
 			// must not authorize a conclusion that all training was missed or that wellness was normal.
 			if (!inputs)
-				return ok({ recordings, wellness: [], recordingsComplete: false, wellnessComplete: false });
+				return ok({
+					recordings,
+					wellness: [],
+					recordingsComplete: false,
+					wellnessComplete: false,
+					localDay: localDay(through)
+				});
 			const coverage = await inputs.coverage.get();
 			if (!coverage.ok) return coverage;
 			const since = coverage.value?.since ?? null;
@@ -79,6 +85,7 @@ export const readCoachingAdaptationEvidence =
 				.sort((a, b) => a.at - b.at)
 				.map(({ at, sleep, fatigue, stress, soreness }) => ({
 					at,
+					day: localDay(at),
 					sleep,
 					fatigue,
 					stress,
@@ -94,6 +101,7 @@ export const readCoachingAdaptationEvidence =
 				recordingsComplete: since !== null && since <= from,
 				recordingsCompleteFrom: since,
 				wellnessComplete: true,
+				localDay: morningDay,
 				...(morning && { morning, morningDay })
 			});
 		} catch (error) {

@@ -8,6 +8,7 @@ import {
 	MemoryWellnessRepository
 } from '../../domain/memory';
 import { readCoachingAdaptationEvidence } from './coaching-adaptation';
+import { localDay } from './activity-calendar';
 
 const start = Date.UTC(2026, 0, 1);
 const end = start + 7 * 86_400_000;
@@ -72,7 +73,8 @@ it('returns inclusive local recording evidence with null measurements and explic
 			],
 			wellness: [],
 			recordingsComplete: false,
-			wellnessComplete: false
+			wellnessComplete: false,
+			localDay: localDay(end)
 		})
 	);
 });
@@ -124,12 +126,13 @@ it('reports declared coverage and every wellness check-in inside the window', as
 		ok({
 			recordings: [],
 			wellness: [
-				{ at: start + day, sleep: 3, fatigue: null, stress: 3, soreness: 2 },
-				{ at: start + 2 * day, sleep: 3, fatigue: null, stress: 3, soreness: 6 }
+				{ at: start + day, day: localDay(start + day), sleep: 3, fatigue: null, stress: 3, soreness: 2 },
+				{ at: start + 2 * day, day: localDay(start + 2 * day), sleep: 3, fatigue: null, stress: 3, soreness: 6 }
 			],
 			recordingsComplete: false,
 			recordingsCompleteFrom: since,
-			wellnessComplete: true
+			wellnessComplete: true,
+			localDay: localDay(end)
 		})
 	);
 	expect(await query(since, end)).toMatchObject(ok({ recordingsComplete: true }));
