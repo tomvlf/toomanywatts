@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-color-scheme="sage">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cockpit Redesign — 10 Prototypes</title>
+    <style>
+        :root, [data-color-scheme='sage'] {
+            color-scheme: light;
+            --color-bg: #eef1ec;
+            --color-surface: #f9fbf8;
+            --color-surface-sunken: #e7ece5;
+            --color-text: #25301f;
+            --color-text-strong: #1b2416;
+            --color-muted: #4f5d4c;
+            --color-border: #d5ddd2;
+            --action: #476645;
+            --color-action-soft: #e1eadc;
+            --color-action-strong: #2f4a2d;
+            --color-on-action: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+            line-height: 1.55;
+            color: var(--color-text);
+            background: var(--color-bg);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        h1 { font-size: 2.5rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--color-text-strong); }
+        .subtitle { color: var(--color-muted); margin-bottom: 2rem; font-size: 1.125rem; }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 2rem 0 1rem;
+            color: var(--color-text-strong);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .card:hover {
+            border-color: var(--action);
+            box-shadow: 0 4px 12px rgba(71, 102, 69, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .card-number {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--action);
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .card-inspired { font-size: 0.75rem; color: var(--color-muted); margin-bottom: 0.5rem; font-style: italic; }
+        .card-description { color: var(--color-muted); font-size: 0.875rem; flex: 1; }
+
+        .card-meta { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .badge-risk-low { background: #d9f2ea; color: #127a68; }
+        .badge-risk-medium { background: #fff6ea; color: #b35c00; }
+        .badge-risk-high { background: #fdf0d2; color: #8a5a00; }
+        .badge-risk-very-high { background: #f8d7da; color: #b3261e; }
+        .badge-effort { background: var(--color-surface-sunken); color: var(--color-text); }
+
+        .open-link { margin-top: 1rem; color: var(--action); font-weight: 600; font-size: 0.875rem; }
+
+        .recommended { border: 2px solid var(--action); }
+        .recommended::after {
+            content: 'Recommended';
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: var(--action);
+            color: var(--color-on-action);
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Cockpit Redesign — 10 Prototypes</h1>
+        <p class="subtitle">Ten design directions for the rider cockpit, from conservative to immersive. Each inspired by real cycling apps. Open any prototype to see the interactive mockup.</p>
+
+        <h2 class="section-title">Original Proposals</h2>
+        <div class="grid">
+            <a href="prototype-1-conservative.html" class="card">
+                <div class="card-number">1</div>
+                <div class="card-title">Conservative Reorder</div>
+                <div class="card-description">Reorder existing elements, enlarge key stats, collapse manual controls.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-low">Low Risk</span>
+                    <span class="badge badge-effort">Low Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-2-card-based.html" class="card">
+                <div class="card-number">2</div>
+                <div class="card-title">Card-Based Refresh</div>
+                <div class="card-description">Group information into visual cards with clear hierarchy.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-low">Low Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-3-dashboard.html" class="card recommended">
+                <div class="card-number">3</div>
+                <div class="card-title">Dashboard Layout</div>
+                <div class="card-description">Professional dashboard with hero metrics, progress bar, stats grid.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-medium">Medium Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-4-minimalist.html" class="card">
+                <div class="card-number">4</div>
+                <div class="card-title">Minimalist Ride Mode</div>
+                <div class="card-description">Only essentials visible. Swipe up for secondary metrics.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-high">High Risk</span>
+                    <span class="badge badge-effort">High Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-5-immersive.html" class="card">
+                <div class="card-number">5</div>
+                <div class="card-title">Immersive HUD</div>
+                <div class="card-description">Full-screen game-like experience with power gauge and overlays.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-very-high">Very High Risk</span>
+                    <span class="badge badge-effort">Very High Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+        </div>
+
+        <h2 class="section-title">Competitive Analysis Proposals</h2>
+        <div class="grid">
+            <a href="prototype-6-multi-screen.html" class="card">
+                <div class="card-number">6</div>
+                <div class="card-title">Multi-Screen Swipe</div>
+                <div class="card-inspired">Inspired by Garmin Edge & Strava</div>
+                <div class="card-description">Swipeable data screens like a cycling computer. Power, HR, Map screens.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-medium">Medium Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-7-trainerroad.html" class="card">
+                <div class="card-number">7</div>
+                <div class="card-title">TrainerRoad-Style</div>
+                <div class="card-inspired">Inspired by TrainerRoad</div>
+                <div class="card-description">Classic training layout: huge power, profile graph, countdown, step controls.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-low">Low Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-8-zwift-hud.html" class="card">
+                <div class="card-number">8</div>
+                <div class="card-title">Zwift-Style Customizable</div>
+                <div class="card-inspired">Inspired by Zwift HUD</div>
+                <div class="card-description">User-configurable metric grid. Drag, resize, and arrange data fields.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-medium">Medium Risk</span>
+                    <span class="badge badge-effort">High Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-9-sufferfest.html" class="card">
+                <div class="card-number">9</div>
+                <div class="card-title">Sufferfest-Style Guided</div>
+                <div class="card-inspired">Inspired by The Sufferfest</div>
+                <div class="card-description">Motivational coach instructions, power ring, suffer score gamification.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-medium">Medium Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+
+            <a href="prototype-10-map-first.html" class="card">
+                <div class="card-number">10</div>
+                <div class="card-title">Map-First Outdoor</div>
+                <div class="card-inspired">Inspired by Rouvy & Garmin</div>
+                <div class="card-description">Full-screen map with metric overlays. Elevation profile for indoor.</div>
+                <div class="card-meta">
+                    <span class="badge badge-risk-medium">Medium Risk</span>
+                    <span class="badge badge-effort">Medium Effort</span>
+                </div>
+                <div class="open-link">Open prototype →</div>
+            </a>
+        </div>
+
+        <div style="margin-top: 3rem; padding: 1.5rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 1rem;">
+            <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Recommendations</h2>
+            <ul style="color: var(--color-muted); line-height: 1.8;">
+                <li><strong>Best overall</strong>: Proposal 3 (Dashboard) or Proposal 7 (TrainerRoad-style)</li>
+                <li><strong>For outdoor riding</strong>: Proposal 10 (Map-First) or Proposal 6 (Multi-Screen)</li>
+                <li><strong>For power users</strong>: Proposal 8 (Zwift Customizable)</li>
+                <li><strong>For motivation</strong>: Proposal 9 (Sufferfest Guided)</li>
+                <li><strong>Quick win</strong>: Proposal 2 (Card-Based) or Proposal 1 (Conservative)</li>
+            </ul>
+            <p style="margin-top: 1rem; color: var(--color-muted); font-size: 0.875rem;">
+                See <code>README.md</code> and <code>COMPARISON.md</code> for detailed analysis of all 10 proposals.
+            </p>
+        </div>
+    </div>
+</body>
+</html>

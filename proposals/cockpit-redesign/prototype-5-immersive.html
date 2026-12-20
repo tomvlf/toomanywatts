@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" data-color-scheme="sage">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proposal 5: Immersive HUD — Structured Workout</title>
+    <style>
+        :root, [data-color-scheme='sage'] {
+            color-scheme: light;
+            --color-bg: #eef1ec;
+            --color-surface: #f9fbf8;
+            --color-surface-sunken: #e7ece5;
+            --color-text: #25301f;
+            --color-text-strong: #1b2416;
+            --color-muted: #4f5d4c;
+            --color-border: #d5ddd2;
+            --color-control-border: #6f7d6b;
+            --action: #476645;
+            --color-action-soft: #e1eadc;
+            --color-on-action: #ffffff;
+            --color-danger: #b3261e;
+            --color-zone-1: #8a9bb3;
+            --color-zone-2: #2f86d4;
+            --color-zone-3: #45a86b;
+            --color-zone-4: #d4a72c;
+            --color-zone-5: #e07a2f;
+            --color-zone-6: #cf4436;
+            --color-zone-7: #8f3bb0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+            line-height: 1.55;
+            color: var(--color-text);
+            background: #1a1a1a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 1rem;
+            overflow: hidden;
+        }
+
+        .phone {
+            width: 100%;
+            max-width: 400px;
+            height: calc(100vh - 2rem);
+            position: relative;
+            background: #0d0d0d;
+            border-radius: 2rem;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .prototype-label {
+            position: absolute;
+            top: 0.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.25rem 1rem;
+            background: rgba(71, 102, 69, 0.8);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.75rem;
+            border-radius: 999px;
+            z-index: 100;
+        }
+
+        /* Status bar */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3rem 1.5rem 0.5rem;
+            color: #ffffff;
+        }
+
+        .status {
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #45a86b;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .workout-name {
+            font-size: 0.875rem;
+            color: rgba(255,255,255,0.6);
+            margin-top: 0.25rem;
+        }
+
+        .menu-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 1.25rem;
+        }
+
+        /* Main content */
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem 1rem;
+            position: relative;
+        }
+
+        /* Power gauge - smaller when workout is active */
+        .gauge-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin-bottom: 1rem;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-bg {
+            fill: none;
+            stroke: rgba(255,255,255,0.1);
+            stroke-width: 16;
+        }
+
+        .gauge-progress {
+            fill: none;
+            stroke: var(--color-zone-4);
+            stroke-width: 16;
+            stroke-linecap: round;
+            stroke-dasharray: 654;
+            stroke-dashoffset: 327;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+
+        .gauge-target {
+            fill: none;
+            stroke: #ffffff;
+            stroke-width: 3;
+            stroke-dasharray: 654;
+            stroke-dashoffset: 280;
+        }
+
+        .gauge-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #ffffff;
+        }
+
+        .gauge-value {
+            font-size: 3.5rem;
+            font-weight: 800;
+            font-style: italic;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .gauge-unit {
+            font-size: 1.25rem;
+            font-style: normal;
+            font-weight: 500;
+            color: rgba(255,255,255,0.6);
+        }
+
+        .gauge-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: rgba(255,255,255,0.6);
+            margin-top: 0.25rem;
+        }
+
+        /* Target overlay - compact */
+        .target-overlay {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 0.75rem;
+            padding: 0.5rem 1rem;
+            color: #ffffff;
+            text-align: center;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .target-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255,255,255,0.6);
+        }
+
+        .target-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .target-detail {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.6);
+        }
+
+        .target-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .target-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+            color: #ffffff;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        /* Workout timeline - the key structured workout element */
+        .workout-timeline {
+            width: 100%;
+            margin-bottom: 0.75rem;
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+            padding: 0 0.5rem;
+        }
+
+        .step-info {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .phase-badge {
+            padding: 0.15rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .phase-warmup { background: rgba(138, 155, 179, 0.3); color: #8a9bb3; }
+        .phase-main { background: rgba(212, 167, 44, 0.3); color: #d4a72c; }
+        .phase-cooldown { background: rgba(69, 168, 107, 0.3); color: #45a86b; }
+
+        .timeline-bar {
+            display: flex;
+            height: 40px;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background: rgba(255,255,255,0.1);
+            position: relative;
+        }
+
+        .timeline-step {
+            height: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: rgba(255,255,255,0.8);
+            border-right: 1px solid rgba(0,0,0,0.3);
+        }
+
+        .timeline-step:last-child { border-right: none; }
+        .timeline-step.done { opacity: 0.4; }
+        .timeline-step.current {
+            outline: 2px solid #ffffff;
+            outline-offset: -2px;
+        }
+
+        .timeline-step.warmup { background: var(--color-zone-1); }
+        .timeline-step.main { background: var(--color-zone-4); }
+        .timeline-step.cooldown { background: var(--color-zone-3); }
+        .timeline-step.rest { background: rgba(255,255,255,0.15); }
+
+        .timeline-marker {
+            position: absolute;
+            top: -4px;
+            bottom: -4px;
+            width: 3px;
+            background: #ffffff;
+            border-radius: 2px;
+            box-shadow: 0 0 8px rgba(255,255,255,0.5);
+        }
+
+        .timeline-axis {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.65rem;
+            color: rgba(255,255,255,0.4);
+            margin-top: 0.25rem;
+            padding: 0 0.5rem;
+        }
+
+        /* Countdown - large and prominent */
+        .countdown-section {
+            text-align: center;
+            color: #ffffff;
+            margin-bottom: 0.75rem;
+        }
+
+        .countdown-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255,255,255,0.6);
+        }
+
+        .countdown {
+            font-size: 3.5rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+
+        .countdown.soon {
+            color: #cf4436;
+        }
+
+        .next-step {
+            font-size: 0.875rem;
+            color: rgba(255,255,255,0.6);
+            margin-top: 0.25rem;
+        }
+
+        /* Step controls */
+        .step-controls {
+            display: flex;
+            gap: 0.5rem;
+            width: 100%;
+            margin-bottom: 0.75rem;
+        }
+
+        .step-btn {
+            flex: 1;
+            padding: 0.75rem;
+            min-height: 48px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 0.5rem;
+            background: rgba(255,255,255,0.1);
+            color: #ffffff;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .step-btn.erg {
+            background: rgba(212, 167, 44, 0.3);
+            border-color: var(--color-zone-4);
+        }
+
+        .step-btn.erg.on {
+            background: var(--color-zone-4);
+            color: #0d0d0d;
+        }
+
+        /* Stats ticker */
+        .ticker {
+            position: absolute;
+            bottom: 100px;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            padding: 0.5rem;
+            display: flex;
+            justify-content: space-around;
+            color: #ffffff;
+        }
+
+        .ticker-item {
+            text-align: center;
+        }
+
+        .ticker-label {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.5);
+        }
+
+        .ticker-value {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        /* Bottom dock */
+        .dock {
+            padding: 0.75rem 1.5rem 1.5rem;
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .dock-btn {
+            flex: 1;
+            padding: 1rem;
+            min-height: 56px;
+            border: none;
+            border-radius: 999px;
+            font-size: 1.125rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+        }
+
+        .btn-pause {
+            background: #ffffff;
+            color: #0d0d0d;
+        }
+
+        .btn-finish {
+            flex: 0 0 auto;
+            width: auto;
+            padding: 1rem 1.5rem;
+            background: rgba(255,255,255,0.2);
+            color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.3);
+            font-size: 1rem;
+        }
+
+        .btn-menu {
+            flex: 0 0 auto;
+            width: 56px;
+            background: rgba(255,255,255,0.2);
+            color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="phone">
+        <div class="prototype-label">Proposal 5: Immersive HUD — Structured Workout</div>
+
+        <!-- Status bar -->
+        <div class="status-bar">
+            <div>
+                <div class="status">
+                    <span class="status-dot"></span>
+                    Recording
+                </div>
+                <div class="workout-name">Sweet Spot Base · 45 min</div>
+            </div>
+            <button class="menu-btn">≡</button>
+        </div>
+
+        <!-- Main content -->
+        <div class="content">
+            <!-- Power gauge (smaller for workout) -->
+            <div class="gauge-container">
+                <svg class="gauge-svg" viewBox="0 0 240 240">
+                    <circle class="gauge-bg" cx="120" cy="120" r="104" />
+                    <circle class="gauge-progress" cx="120" cy="120" r="104" />
+                    <circle class="gauge-target" cx="120" cy="120" r="104" />
+                </svg>
+                <div class="gauge-center">
+                    <div class="gauge-value">250</div>
+                    <div class="gauge-unit">W</div>
+                    <div class="gauge-label">Power</div>
+                </div>
+            </div>
+
+            <!-- Target overlay -->
+            <div class="target-overlay">
+                <div>
+                    <div class="target-label">Target</div>
+                    <div class="target-value">260 W</div>
+                    <div class="target-detail">102% FTP · Intensity 100%</div>
+                </div>
+                <div class="target-controls">
+                    <button class="target-btn">−</button>
+                    <button class="target-btn">+</button>
+                </div>
+            </div>
+
+            <!-- Workout timeline -->
+            <div class="workout-timeline">
+                <div class="timeline-header">
+                    <span class="step-info">Step 3 of 8</span>
+                    <span class="phase-badge phase-main">Main Set</span>
+                </div>
+                <div class="timeline-bar">
+                    <div class="timeline-step warmup done" style="width: 15%;">WU</div>
+                    <div class="timeline-step main done" style="width: 20%;">S1</div>
+                    <div class="timeline-step main current" style="width: 20%;">
+                        S2
+                        <div class="timeline-marker" style="left: 50%;"></div>
+                    </div>
+                    <div class="timeline-step main" style="width: 15%;">S3</div>
+                    <div class="timeline-step rest" style="width: 10%;">R</div>
+                    <div class="timeline-step main" style="width: 15%;">S4</div>
+                    <div class="timeline-step cooldown" style="width: 5%;">CD</div>
+                </div>
+                <div class="timeline-axis">
+                    <span>0:00</span>
+                    <span>12:30</span>
+                    <span>45:00</span>
+                </div>
+            </div>
+
+            <!-- Countdown -->
+            <div class="countdown-section">
+                <div class="countdown-label">Time left in step</div>
+                <div class="countdown soon">2:45</div>
+                <div class="next-step">Next: 280W · 90rpm · 5:00</div>
+            </div>
+
+            <!-- Step controls -->
+            <div class="step-controls">
+                <button class="step-btn">← Back</button>
+                <button class="step-btn">Skip →</button>
+                <button class="step-btn">+1 min</button>
+                <button class="step-btn erg on">ERG</button>
+            </div>
+        </div>
+
+        <!-- Stats ticker -->
+        <div class="ticker">
+            <div class="ticker-item">
+                <div class="ticker-label">Cadence</div>
+                <div class="ticker-value">90</div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-label">HR</div>
+                <div class="ticker-value">145</div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-label">Elapsed</div>
+                <div class="ticker-value">12:30</div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-label">Total</div>
+                <div class="ticker-value">32:30</div>
+            </div>
+        </div>
+
+        <!-- Bottom dock -->
+        <div class="dock">
+            <button class="dock-btn btn-menu">⋮</button>
+            <button class="dock-btn btn-pause">⏸ Pause</button>
+            <button class="dock-btn btn-finish">Finish</button>
+        </div>
+    </div>
+</body>
+</html>

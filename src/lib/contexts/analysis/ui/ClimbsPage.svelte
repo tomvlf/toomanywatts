@@ -30,6 +30,8 @@
 	/** Set by the first successful read: a failed one shows its error, never an empty list. */
 	let loaded = $state(false);
 	let climbs = $state<ClimbSummaryDto[]>([]);
+	/** Summed gain of every ascent of the listed groups; the list itself shows groups. */
+	let totalGainM = $state(0);
 	let error = $state('');
 	let status = $state('Loading climbs...');
 	let pendingAnalysis = $state(0);
@@ -37,7 +39,7 @@
 	const active = $derived(activeFilterCount(filters));
 	const stats = $derived.by(() => {
 		const longest = climbs.length ? Math.max(...climbs.map((climb) => climb.distanceM)) : null;
-		const gain = climbs.reduce((sum, climb) => sum + climb.gainM, 0);
+		const gain = totalGainM;
 		const hardest = climbs
 			.map((climb) => climb.category)
 			.filter((category): category is Exclude<typeof category, null> => category != null)
@@ -67,6 +69,7 @@
 			}
 			error = '';
 			climbs = [...overview.value.climbs];
+			totalGainM = overview.value.totalGainM;
 			tracks = overview.value.tracks;
 			loaded = true;
 		} catch (cause) {

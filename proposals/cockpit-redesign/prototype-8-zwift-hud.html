@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" data-color-scheme="sage">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proposal 8: Zwift-Style Customizable HUD</title>
+    <style>
+        :root, [data-color-scheme='sage'] {
+            color-scheme: light;
+            --color-bg: #eef1ec;
+            --color-surface: #f9fbf8;
+            --color-surface-sunken: #e7ece5;
+            --color-text: #25301f;
+            --color-text-strong: #1b2416;
+            --color-muted: #4f5d4c;
+            --color-border: #d5ddd2;
+            --color-control-border: #6f7d6b;
+            --action: #476645;
+            --color-action-soft: #e1eadc;
+            --color-on-action: #ffffff;
+            --color-danger: #b3261e;
+            --color-zone-4: #d4a72c;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+            line-height: 1.55;
+            color: var(--color-text);
+            background: var(--color-bg);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .phone { width: 100%; max-width: 400px; display: flex; flex-direction: column; height: calc(100vh - 2rem); }
+
+        .prototype-label {
+            text-align: center;
+            padding: 0.5rem;
+            background: var(--color-action-soft);
+            color: var(--color-action-strong);
+            font-weight: 600;
+            font-size: 0.875rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            background: var(--color-surface);
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .status { font-weight: 700; text-transform: uppercase; font-size: 0.75rem; }
+        .workout-name { font-size: 0.75rem; color: var(--color-muted); }
+
+        .settings-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid var(--color-control-border);
+            background: var(--color-surface-sunken);
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 0.5rem; }
+
+        /* Customizable metric grid */
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+        }
+
+        .metric-card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            text-align: center;
+            cursor: grab;
+        }
+
+        .metric-card.large { grid-column: span 2; }
+        .metric-card.xlarge { grid-column: span 3; }
+
+        .metric-label {
+            font-size: 0.65rem;
+            color: var(--color-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .metric-card.large .metric-value { font-size: 2rem; }
+        .metric-card.xlarge .metric-value { font-size: 3rem; font-style: italic; }
+
+        .metric-unit {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--color-muted);
+        }
+
+        /* Workout bar */
+        .workout-bar {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 1rem;
+            padding: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .workout-info { display: flex; flex-direction: column; }
+        .step-info { font-weight: 700; font-size: 0.875rem; }
+        .countdown { font-size: 1.5rem; font-weight: 800; color: var(--color-danger); }
+        .target-info { font-size: 0.75rem; color: var(--color-muted); }
+
+        .workout-actions { display: flex; gap: 0.5rem; }
+
+        .wa-btn {
+            padding: 0.5rem 0.75rem;
+            min-height: 40px;
+            border: 1px solid var(--color-control-border);
+            border-radius: 0.5rem;
+            background: var(--color-surface-sunken);
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .wa-btn.erg { background: var(--color-zone-4); color: #fff; border-color: var(--color-zone-4); }
+
+        /* Edit mode overlay */
+        .edit-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .edit-overlay.active { display: flex; }
+
+        .edit-panel {
+            background: var(--color-surface);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            width: 90%;
+            max-width: 320px;
+        }
+
+        .edit-title { font-weight: 700; margin-bottom: 1rem; text-align: center; }
+
+        .palette {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .palette-item {
+            padding: 0.75rem;
+            border: 1px solid var(--color-control-border);
+            border-radius: 0.5rem;
+            background: var(--color-surface-sunken);
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .edit-actions { display: flex; gap: 0.5rem; }
+
+        .edit-btn {
+            flex: 1;
+            padding: 0.75rem;
+            min-height: 48px;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .edit-btn.save { background: var(--action); color: var(--color-on-action); }
+        .edit-btn.cancel { background: var(--color-surface-sunken); color: var(--color-text); border: 1px solid var(--color-control-border); }
+
+        /* Dock */
+        .dock {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 999px;
+            flex-shrink: 0;
+            margin-top: 0.5rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 0.875rem;
+            min-height: 52px;
+            border: none;
+            border-radius: 999px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-primary { background: var(--action); color: var(--color-on-action); }
+        .btn-secondary { background: var(--color-surface-sunken); color: var(--color-text); border: 1px solid var(--color-control-border); }
+    </style>
+</head>
+<body>
+    <div class="phone">
+        <div class="prototype-label">Proposal 8: Zwift-Style Customizable HUD</div>
+
+        <div class="topbar">
+            <div>
+                <div class="status">● Recording</div>
+                <div class="workout-name">Sweet Spot Base</div>
+            </div>
+            <button class="settings-btn" onclick="document.getElementById('editOverlay').classList.add('active')">⚙</button>
+        </div>
+
+        <div class="content">
+            <!-- Customizable metric grid -->
+            <div class="metric-grid">
+                <div class="metric-card xlarge">
+                    <div class="metric-label">Power</div>
+                    <div class="metric-value">250<span class="metric-unit">W</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Target</div>
+                    <div class="metric-value">260<span class="metric-unit">W</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Cadence</div>
+                    <div class="metric-value">90<span class="metric-unit">rpm</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Heart Rate</div>
+                    <div class="metric-value">145<span class="metric-unit">bpm</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Elapsed</div>
+                    <div class="metric-value">12:30</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Distance</div>
+                    <div class="metric-value">15.2<span class="metric-unit">km</span></div>
+                </div>
+            </div>
+
+            <!-- Workout bar -->
+            <div class="workout-bar">
+                <div class="workout-info">
+                    <span class="step-info">Step 3 of 8</span>
+                    <span class="countdown">2:45 left</span>
+                    <span class="target-info">Next: 280W · 5:00</span>
+                </div>
+                <div class="workout-actions">
+                    <button class="wa-btn">Skip</button>
+                    <button class="wa-btn erg">ERG</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dock">
+            <button class="btn btn-primary">⏸ Pause</button>
+            <button class="btn btn-secondary">Finish</button>
+        </div>
+
+        <!-- Edit mode overlay -->
+        <div class="edit-overlay" id="editOverlay">
+            <div class="edit-panel">
+                <div class="edit-title">Customize HUD</div>
+                <div class="palette">
+                    <div class="palette-item">Power</div>
+                    <div class="palette-item">Cadence</div>
+                    <div class="palette-item">HR</div>
+                    <div class="palette-item">Speed</div>
+                    <div class="palette-item">Distance</div>
+                    <div class="palette-item">Time</div>
+                    <div class="palette-item">Energy</div>
+                    <div class="palette-item">Target</div>
+                    <div class="palette-item">Zone</div>
+                </div>
+                <div class="edit-actions">
+                    <button class="edit-btn cancel" onclick="document.getElementById('editOverlay').classList.remove('active')">Cancel</button>
+                    <button class="edit-btn save" onclick="document.getElementById('editOverlay').classList.remove('active')">Save Layout</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

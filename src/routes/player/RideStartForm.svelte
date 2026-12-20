@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { sportId, type SportDescriptor } from '$lib/shared-kernel/sports';
+	import { SPORTS, sportId, type SportDescriptor } from '$lib/shared-kernel/sports';
 	import { ok, type Result } from '$lib/shared-kernel/types';
 	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
-	import SportPicker from '$lib/contexts/app-shell/ui/SportPicker.svelte';
+	import SportIcon from '$lib/contexts/analysis/ui/activities/SportIcon.svelte';
 	import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
 	import type { RideRequest, RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
@@ -194,128 +194,215 @@
 			resistance: descriptor.indoorControl.includes('resistance')
 		};
 	}
+
+	/** Sport options for the toggle group. */
+	const sportOptions = Object.values(SPORTS);
 </script>
 
 {#if prescription}
-	<p>{workoutName || prescription.workoutId} · {prescription.minutes} min</p>
+	<p class="session-info">{workoutName || prescription.workoutId} · {prescription.minutes} min</p>
 {/if}
-{#if workoutId && workoutName && !prescription}<p>{workoutName}</p>{/if}
+{#if workoutId && workoutName && !prescription}<p class="session-info">{workoutName}</p>{/if}
 <form onsubmit={start}>
 	<fieldset disabled={session.busy}>
-		<div class="training-fields">
-			{#if !link}<SportPicker bind:value={sport} />{/if}
-			<label>
-				Location
-				<select bind:value={mode}>
-					<option value="indoor">Indoor</option>
-					{#if descriptor.outdoorSensors.includes('gps')}<option value="outdoor">
-							Outdoor GPS
-						</option>{/if}
-				</select>
-			</label>
-			{#if !link}<label>
-					Sensor source
-					<select bind:value={simulate}>
-						<option value={false}>Connected devices</option>
-						<option value={true}>Simulator</option>
-					</select>
-				</label>{/if}
+		<!-- Card 1: Sport & Mode -->
+		<div class="card">
+			{#if !link}
+				<div class="card-section">
+					<span class="card-label" id="sport-label">Sport</span>
+					<div class="toggle-group" role="radiogroup" aria-labelledby="sport-label">
+						{#each sportOptions as option (option.id)}
+							<button
+								type="button"
+								class="toggle-btn"
+								class:active={sport === option.id}
+								role="radio"
+								aria-checked={sport === option.id}
+								onclick={() => (sport = option.id)}
+							>
+								<SportIcon sport={option.id} kind={null} label={option.label} />
+								<span>{option.label}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			<div class="card-section">
+				<span class="card-label" id="mode-label">Mode</span>
+				<div class="toggle-group" role="radiogroup" aria-labelledby="mode-label">
+					<button
+						type="button"
+						class="toggle-btn"
+						class:active={mode === 'indoor'}
+						role="radio"
+						aria-checked={mode === 'indoor'}
+						onclick={() => (mode = 'indoor')}
+					>
+						<span class="toggle-icon">🏠</span>
+						<span>Indoor</span>
+					</button>
+					{#if descriptor.outdoorSensors.includes('gps')}
+						<button
+							type="button"
+							class="toggle-btn"
+							class:active={mode === 'outdoor'}
+							role="radio"
+							aria-checked={mode === 'outdoor'}
+							onclick={() => (mode = 'outdoor')}
+						>
+							<span class="toggle-icon">🗺️</span>
+							<span>Outdoor GPS</span>
+						</button>
+					{/if}
+				</div>
+			</div>
 		</div>
-		{#if simulate}
-			<p>Saved as simulated</p>
-		{:else}
-			<ConnectAnyButton />
-		{/if}
-		<details class="thresholds">
-			<summary>Thresholds</summary>
-			<div class="training-fields">
-				<label>
-					{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
-					<input bind:value={choices.threshold} placeholder={pace ? 'm:ss' : 'Watts'} />
-				</label>
-				<label>
-					Threshold heart rate (bpm)<input type="number" min="1" bind:value={choices.hr} />
+
+		<!-- Card 2: Connection -->
+		<div class="card">
+			{#if simulate}
+				<p class="simulated-note">Saved as simulated</p>
+			{:else}
+				<ConnectAnyButton />
+			{/if}
+			{#if !link}
+				<div class="card-section" style="margin-top: 1rem;">
+					<span class="card-label" id="source-label">Sensor source</span>
+					<div class="radio-group" role="radiogroup" aria-labelledby="source-label">
+						<button
+							type="button"
+							class="radio-btn"
+							class:active={!simulate}
+							role="radio"
+							aria-checked={!simulate}
+							onclick={() => (simulate = false)}
+						>
+							<span class="radio-dot"></span>
+							<span>Devices</span>
+						</button>
+						<button
+							type="button"
+							class="radio-btn"
+							class:active={simulate}
+							role="radio"
+							aria-checked={simulate}
+							onclick={() => (simulate = true)}
+						>
+							<span class="radio-dot"></span>
+							<span>Simulator</span>
+						</button>
+					</div>
+				</div>
+			{/if}
+		</div>
+
+		<!-- Card 3: More options (collapsible) -->
+		<details class="collapsible">
+			<summary>
+				<span>⚙️ More options</span>
+			</summary>
+			<div class="collapsible-content">
+				<details class="thresholds">
+					<summary>Thresholds</summary>
+					<div class="training-fields">
+						<label>
+							{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}
+							<input bind:value={choices.threshold} placeholder={pace ? 'm:ss' : 'Watts'} />
+						</label>
+						<label>
+							Threshold heart rate (bpm)
+							<input type="number" min="1" bind:value={choices.hr} />
+						</label>
+					</div>
+				</details>
+				{#if courseOffered}
+					{@const courses = choices.courses}
+					<div class="training-fields">
+						<label>
+							Course
+							<select bind:value={choices.courseChoice}>
+								<option value="">Free ride</option>
+								{#if courses.some((c) => c.source.kind === 'route')}<optgroup label="Routes">
+									{#each courses.filter((c) => c.source.kind === 'route') as c (c.source.id)}
+										<option value={`route:${c.source.id}`}>{c.name}</option>
+									{/each}
+								</optgroup>{/if}
+								{#if courses.some((c) => c.source.kind === 'climb')}<optgroup label="Your climbs">
+									{#each courses.filter((c) => c.source.kind === 'climb') as c (c.source.id)}
+										<option value={`climb:${c.source.id}`}>
+											{c.name}{c.lengthM === null ? '' : ` · ${(c.lengthM / 1000).toFixed(1)} km`}
+										</option>
+									{/each}
+								</optgroup>{/if}
+							</select>
+						</label>
+					</div>
+					{#if choices.coursesError}<p role="alert">{choices.coursesError}</p>{/if}
+					<GpxRouteImport
+						{importRoute}
+						onimported={(route) => choices.refreshCourses(`route:${route.id}`)}
+					/>
+				{/if}
+				{#if shiftingOffered}
+					<label class="check">
+						<input
+							type="checkbox"
+							bind:checked={choices.shiftingOn}
+							onchange={() => void choices.checkWeight()}
+						/>
+						Virtual shifting
+					</label>
+					{#if choices.shiftingOn && choices.weightNeeded}
+						<label>
+							Body weight (kg)
+							<input
+								bind:value={choices.bodyWeight}
+								inputmode="decimal"
+								autocomplete="off"
+								placeholder="kg"
+							/>
+						</label>
+					{/if}
+				{/if}
+				{#if workoutId && mode === 'indoor'}
+					<label class="check">
+						<input
+							type="checkbox"
+							bind:checked={choices.beep}
+							onchange={() => {
+								const saved = chooseCountdownBeep()(choices.beep);
+								if (!saved.ok) session.error = saved.error;
+							}}
+						/>
+						Beep before step change
+					</label>
+				{/if}
+				<label class="check">
+					<input
+						type="checkbox"
+						bind:checked={choices.keepAwake}
+						onchange={() => {
+							const saved = chooseKeepScreenOn()(choices.keepAwake);
+							if (!saved.ok) session.error = saved.error;
+						}}
+					/>
+					Keep screen on
 				</label>
 			</div>
 		</details>
-		{#if courseOffered}
-			{@const courses = choices.courses}
-			<div class="training-fields">
-				<label>
-					Course
-					<select bind:value={choices.courseChoice}>
-						<option value="">Free ride</option>
-						{#if courses.some((c) => c.source.kind === 'route')}<optgroup label="Routes">
-								{#each courses.filter((c) => c.source.kind === 'route') as c (c.source.id)}
-									<option value={`route:${c.source.id}`}>{c.name}</option>
-								{/each}
-							</optgroup>{/if}
-						{#if courses.some((c) => c.source.kind === 'climb')}<optgroup label="Your climbs">
-								{#each courses.filter((c) => c.source.kind === 'climb') as c (c.source.id)}
-									<option value={`climb:${c.source.id}`}>
-										{c.name}{c.lengthM === null ? '' : ` · ${(c.lengthM / 1000).toFixed(1)} km`}
-									</option>
-								{/each}
-							</optgroup>{/if}
-					</select>
-				</label>
-			</div>
-			{#if choices.coursesError}<p role="alert">{choices.coursesError}</p>{/if}
-			<GpxRouteImport
-				{importRoute}
-				onimported={(route) => choices.refreshCourses(`route:${route.id}`)}
-			/>
-		{/if}
-		{#if shiftingOffered}
-			<label class="check">
-				<input
-					type="checkbox"
-					bind:checked={choices.shiftingOn}
-					onchange={() => void choices.checkWeight()}
-				/>
-				Virtual shifting
-			</label>
-			{#if choices.shiftingOn && choices.weightNeeded}
-				<label>
-					Body weight (kg)
-					<input
-						bind:value={choices.bodyWeight}
-						inputmode="decimal"
-						autocomplete="off"
-						placeholder="kg"
-					/>
-				</label>
-			{/if}
-		{/if}
-		{#if workoutId && mode === 'indoor'}
-			<label class="check">
-				<input
-					type="checkbox"
-					bind:checked={choices.beep}
-					onchange={() => {
-						const saved = chooseCountdownBeep()(choices.beep);
-						if (!saved.ok) session.error = saved.error;
-					}}
-				/>
-				Beep before step change
-			</label>
-		{/if}
-		<label class="check">
-			<input
-				type="checkbox"
-				bind:checked={choices.keepAwake}
-				onchange={() => {
-					const saved = chooseKeepScreenOn()(choices.keepAwake);
-					if (!saved.ok) session.error = saved.error;
-				}}
-			/>
-			Keep screen on
-		</label>
-		{#if mode === 'outdoor' && !gpsAvailable}<p role="alert">
+
+		{#if mode === 'outdoor' && !gpsAvailable}<p role="alert" class="error-message">
 				{GPS_UNAVAILABLE}
 			</p>{/if}
-		<button disabled={session.busy || (mode === 'outdoor' && !gpsAvailable)}>
-			{mode === 'outdoor' ? 'Start with GPS' : 'Start'}
+
+		<!-- Primary CTA -->
+		<button
+			class="start-btn"
+			disabled={session.busy || (mode === 'outdoor' && !gpsAvailable)}
+			type="submit"
+		>
+			<span class="start-icon">🚀</span>
+			<span>{mode === 'outdoor' ? 'Start with GPS' : 'Start Ride'}</span>
 		</button>
 	</fieldset>
 </form>
@@ -327,20 +414,335 @@
 		padding: 0;
 		margin: 0;
 	}
+
+	.session-info {
+		margin: 0 0 1rem;
+		padding: 0.75rem 1rem;
+		background: var(--color-surface-sunken);
+		border-radius: 0.5rem;
+		font-weight: 600;
+		color: var(--color-text);
+	}
+
+	/* Card component */
+	.card {
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: 1rem;
+		padding: 1.25rem;
+		margin-bottom: 1rem;
+	}
+
+	.card-section {
+		margin-bottom: 1rem;
+	}
+
+	.card-section:last-child {
+		margin-bottom: 0;
+	}
+
+	.card-label {
+		display: block;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--color-muted);
+		margin-bottom: 0.75rem;
+	}
+
+	/* Toggle button group */
+	.toggle-group {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.toggle-btn {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.25rem;
+		padding: 1rem 0.5rem;
+		min-height: 72px;
+		background: var(--color-surface-sunken);
+		border: 2px solid transparent;
+		border-radius: 0.75rem;
+		cursor: pointer;
+		transition: all 0.15s ease;
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--color-muted);
+	}
+
+	.toggle-btn:hover {
+		background: var(--color-action-soft);
+	}
+
+	.toggle-btn.active {
+		background: var(--color-action-soft);
+		border-color: var(--action);
+		color: var(--color-text-strong);
+	}
+
+	.toggle-btn :global(svg) {
+		width: 24px;
+		height: 24px;
+	}
+
+	.toggle-icon {
+		font-size: 1.5rem;
+		line-height: 1;
+	}
+
+	/* Radio toggle for sensor source */
+	.radio-group {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.radio-btn {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 0.75rem 1rem;
+		min-height: 48px;
+		background: var(--color-surface-sunken);
+		border: 2px solid transparent;
+		border-radius: 0.5rem;
+		cursor: pointer;
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--color-muted);
+		transition: all 0.15s ease;
+	}
+
+	.radio-btn:hover {
+		background: var(--color-action-soft);
+	}
+
+	.radio-btn.active {
+		background: var(--color-action-soft);
+		border-color: var(--action);
+		color: var(--color-text-strong);
+	}
+
+	.radio-dot {
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		border: 2px solid var(--color-control-border);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.radio-btn.active .radio-dot {
+		border-color: var(--action);
+	}
+
+	.radio-btn.active .radio-dot::after {
+		content: '';
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--action);
+	}
+
+	.simulated-note {
+		margin: 0;
+		padding: 0.75rem;
+		background: var(--color-warn-soft);
+		border-radius: 0.5rem;
+		color: var(--color-warn-text);
+		font-size: 0.875rem;
+	}
+
+	/* Collapsible card */
+	.collapsible {
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: 1rem;
+		margin-bottom: 1rem;
+		overflow: hidden;
+	}
+
+	.collapsible > summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 1rem 1.25rem;
+		cursor: pointer;
+		font-weight: 600;
+		color: var(--color-text);
+		list-style: none;
+		min-height: 48px;
+	}
+
+	.collapsible > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.collapsible > summary::after {
+		content: '▼';
+		font-size: 0.75rem;
+		color: var(--color-muted);
+		transition: transform 0.2s ease;
+	}
+
+	.collapsible[open] > summary::after {
+		transform: rotate(180deg);
+	}
+
+	.collapsible-content {
+		padding: 0 1.25rem 1.25rem;
+		border-top: 1px solid var(--color-border-soft);
+	}
+
+	/* Nested thresholds details */
+	.thresholds {
+		margin-bottom: 1rem;
+	}
+
 	.thresholds summary {
 		/* Keep display: list-item so the open/closed marker stays visible. */
 		padding-block: 0.75rem;
 		cursor: pointer;
 		font-weight: 600;
+		list-style: default;
 	}
+
+	.training-fields {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 1rem;
+		margin: 1rem 0;
+	}
+
+	.training-fields label {
+		display: grid;
+		gap: 0.25rem;
+		font-weight: 600;
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+
+	.training-fields input,
+	.training-fields select {
+		width: 100%;
+		padding: 0.75rem;
+		min-height: 48px;
+		font-size: 1rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+	}
+
+	.training-fields input:focus,
+	.training-fields select:focus {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+
 	.check {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		min-height: 3rem;
+		padding: 0.5rem 0;
+		font-size: 0.9375rem;
+		color: var(--color-text);
 	}
+
 	.check input {
 		min-height: 1.5rem;
 		min-width: 1.5rem;
+		accent-color: var(--action);
+	}
+
+	.error-message {
+		margin: 0 0 1rem;
+		padding: 0.75rem 1rem;
+		background: var(--color-warn-soft);
+		border: 1px solid var(--color-warn-border);
+		border-radius: 0.5rem;
+		color: var(--color-warn-text);
+	}
+
+	/* Primary CTA */
+	.start-btn {
+		width: 100%;
+		padding: 1.25rem;
+		min-height: 64px;
+		font-size: 1.25rem;
+		font-weight: 700;
+		background: var(--action);
+		color: var(--color-on-action);
+		border: none;
+		border-radius: 1rem;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		transition: all 0.15s ease;
+		box-shadow: 0 2px 8px var(--color-shadow-soft);
+	}
+
+	.start-btn:hover:not(:disabled) {
+		background: var(--color-action-strong);
+		box-shadow: 0 4px 12px var(--color-shadow);
+	}
+
+	.start-btn:active:not(:disabled) {
+		transform: scale(0.98);
+	}
+
+	.start-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.start-icon {
+		font-size: 1.5rem;
+		line-height: 1;
+	}
+
+	/* Mobile adjustments */
+	@media (max-width: 480px) {
+		.card {
+			padding: 1rem;
+			border-radius: 0.75rem;
+		}
+
+		.toggle-btn {
+			min-height: 64px;
+			padding: 0.75rem 0.25rem;
+		}
+
+		.toggle-icon {
+			font-size: 1.25rem;
+		}
+
+		.start-btn {
+			min-height: 56px;
+			font-size: 1.125rem;
+		}
+	}
+
+	/* Reduced motion */
+	@media (prefers-reduced-motion: reduce) {
+		.toggle-btn,
+		.radio-btn,
+		.start-btn,
+		.collapsible > summary::after {
+			transition: none;
+		}
 	}
 </style>

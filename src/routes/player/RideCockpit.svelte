@@ -18,7 +18,7 @@
 		speedLabel,
 		stepSize
 	} from '$lib/contexts/riding/ui/cockpit';
-	import WorkoutPanel from '$lib/contexts/riding/ui/WorkoutPanel.svelte';
+	import SufferfestWorkout from '$lib/contexts/riding/ui/SufferfestWorkout.svelte';
 	import LivePower from '$lib/contexts/riding/ui/LivePower.svelte';
 	import TargetCard from '$lib/contexts/riding/ui/TargetCard.svelte';
 	import CourseCard from '$lib/contexts/riding/ui/CourseCard.svelte';
@@ -182,7 +182,7 @@
 	{/snippet}
 
 	{#if session.workoutShown && session.workout && session.snapshot}
-		<WorkoutPanel
+		<SufferfestWorkout
 			controller={session.workout}
 			snapshot={session.snapshot}
 			steps={session.steps}
@@ -207,7 +207,7 @@
 					Finish and save
 				</button>
 			{/snippet}
-		</WorkoutPanel>
+		</SufferfestWorkout>
 		<div class="panel">{@render more()}</div>
 	{:else}
 		{@const power = live.sample?.power ?? null}

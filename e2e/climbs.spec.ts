@@ -155,6 +155,8 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	).toHaveCount(2);
 	await expect(page.getByRole('region', { name: 'Attempts' }).locator('canvas')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveCount(0);
+	// The detail says whose stats it shows once the group holds more than one ascent.
+	await expect(page.getByRole('note')).toContainText('One of 2 stored ascents');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
 	await page.context().setOffline(true);
@@ -167,6 +169,17 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 		page.getByRole('img', { name: 'Map of the climb, its start and its top' })
 	).toBeVisible();
 	await page.context().setOffline(false);
+
+	// The second ride up the same hill grouped with the first: one overview entry, not two.
+	await page.goto('/climbs');
+	await expect(page.locator('tbody tr')).toHaveCount(1, { timeout: 30000 });
+	const overviewRow = page.locator('tbody tr');
+	await expect(overviewRow).toContainText('Climb 1');
+	await expect(overviewRow.locator('td').nth(5)).toHaveText('2');
+	await expect(page.getByRole('img', { name: /Map of the detected climbs/ })).toHaveAttribute(
+		'data-markers',
+		'1'
+	);
 });
 
 test('climb route lazy chunks stay under the 200 KB gzip slice check', async ({ page }) => {

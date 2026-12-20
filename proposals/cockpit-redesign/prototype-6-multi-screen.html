@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-color-scheme="sage">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proposal 6: Multi-Screen Swipe</title>
+    <style>
+        :root, [data-color-scheme='sage'] {
+            color-scheme: light;
+            --color-bg: #eef1ec;
+            --color-surface: #f9fbf8;
+            --color-surface-sunken: #e7ece5;
+            --color-text: #25301f;
+            --color-text-strong: #1b2416;
+            --color-muted: #4f5d4c;
+            --color-border: #d5ddd2;
+            --color-control-border: #6f7d6b;
+            --action: #476645;
+            --color-action-soft: #e1eadc;
+            --color-on-action: #ffffff;
+            --color-danger: #b3261e;
+            --color-zone-4: #d4a72c;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+            line-height: 1.55;
+            color: var(--color-text);
+            background: var(--color-bg);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 1rem;
+            overflow: hidden;
+        }
+
+        .phone {
+            width: 100%;
+            max-width: 400px;
+            height: calc(100vh - 2rem);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .prototype-label {
+            text-align: center;
+            padding: 0.5rem;
+            background: var(--color-action-soft);
+            color: var(--color-action-strong);
+            font-weight: 600;
+            font-size: 0.875rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            background: var(--color-surface);
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .status { font-weight: 700; text-transform: uppercase; font-size: 0.75rem; }
+        .workout-name { font-size: 0.75rem; color: var(--color-muted); }
+
+        /* Swipeable screens container */
+        .screens-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+
+        .screen.active { transform: translateX(0); opacity: 1; }
+        .screen.left { transform: translateX(-100%); opacity: 0; }
+        .screen.right { transform: translateX(100%); opacity: 0; }
+
+        .screen-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--color-muted);
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .big-value {
+            font-size: 5rem;
+            font-weight: 800;
+            font-style: italic;
+            text-align: center;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .big-unit {
+            font-size: 1.5rem;
+            font-style: normal;
+            font-weight: 500;
+            color: var(--color-muted);
+        }
+
+        .sub-value {
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-top: 0.5rem;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--color-border);
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--color-muted);
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        /* Map placeholder */
+        .map-placeholder {
+            flex: 1;
+            background: var(--color-surface-sunken);
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--color-muted);
+            margin-bottom: 1rem;
+        }
+
+        /* Screen indicators */
+        .screen-indicators {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--color-border);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .indicator.active {
+            background: var(--action);
+            transform: scale(1.3);
+        }
+
+        /* Bottom dock */
+        .dock {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 1rem;
+            min-height: 56px;
+            border: none;
+            border-radius: 999px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-primary { background: var(--action); color: var(--color-on-action); }
+        .btn-secondary { background: var(--color-surface-sunken); color: var(--color-text); border: 1px solid var(--color-control-border); }
+
+        .swipe-hint {
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--color-muted);
+            padding: 0.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone">
+        <div class="prototype-label">Proposal 6: Multi-Screen Swipe (Garmin/Strava Style)</div>
+
+        <div class="status-bar">
+            <div>
+                <div class="status">● Recording</div>
+                <div class="workout-name">Sweet Spot Base · Step 3 of 8</div>
+            </div>
+        </div>
+
+        <div class="screens-container" id="screensContainer">
+            <!-- Screen 1: Power -->
+            <div class="screen active" data-screen="0">
+                <div class="screen-title">Power</div>
+                <div class="big-value">250<span class="big-unit">W</span></div>
+                <div class="sub-value">Target: 260 W · Z4</div>
+                <div class="stat-row">
+                    <div class="stat">
+                        <div class="stat-label">Cadence</div>
+                        <div class="stat-value">90</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Elapsed</div>
+                        <div class="stat-value">12:30</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Left</div>
+                        <div class="stat-value">2:45</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Screen 2: Heart Rate -->
+            <div class="screen right" data-screen="1">
+                <div class="screen-title">Heart Rate</div>
+                <div class="big-value">145<span class="big-unit">bpm</span></div>
+                <div class="sub-value">Zone 4 · Threshold</div>
+                <div class="stat-row">
+                    <div class="stat">
+                        <div class="stat-label">Distance</div>
+                        <div class="stat-value">15.2</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Speed</div>
+                        <div class="stat-value">32</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Energy</div>
+                        <div class="stat-value">245</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Screen 3: Map -->
+            <div class="screen right" data-screen="2">
+                <div class="screen-title">Map</div>
+                <div class="map-placeholder">🗺️ Map View<br><small>Route & position</small></div>
+                <div class="stat-row">
+                    <div class="stat">
+                        <div class="stat-label">Distance</div>
+                        <div class="stat-value">15.2 km</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Speed</div>
+                        <div class="stat-value">32 km/h</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">GPS</div>
+                        <div class="stat-value">45</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="screen-indicators">
+            <span class="indicator active" data-index="0"></span>
+            <span class="indicator" data-index="1"></span>
+            <span class="indicator" data-index="2"></span>
+        </div>
+
+        <div class="swipe-hint">← Swipe for more screens →</div>
+
+        <div class="dock">
+            <button class="btn btn-primary">⏸ Pause</button>
+            <button class="btn btn-secondary">Finish</button>
+        </div>
+    </div>
+
+    <script>
+        const screens = document.querySelectorAll('.screen');
+        const indicators = document.querySelectorAll('.indicator');
+        let currentScreen = 0;
+        let touchStartX = 0;
+
+        function goToScreen(index) {
+            currentScreen = index;
+            screens.forEach((screen, i) => {
+                screen.classList.remove('active', 'left', 'right');
+                if (i === index) screen.classList.add('active');
+                else if (i < index) screen.classList.add('left');
+                else screen.classList.add('right');
+            });
+            indicators.forEach((ind, i) => {
+                ind.classList.toggle('active', i === index);
+            });
+        }
+
+        indicators.forEach(ind => {
+            ind.addEventListener('click', () => goToScreen(parseInt(ind.dataset.index)));
+        });
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0].clientX;
+            const deltaX = touchStartX - touchEndX;
+
+            if (deltaX > 50 && currentScreen < screens.length - 1) {
+                goToScreen(currentScreen + 1);
+            } else if (deltaX < -50 && currentScreen > 0) {
+                goToScreen(currentScreen - 1);
+            }
+        });
+    </script>
+</body>
+</html>
