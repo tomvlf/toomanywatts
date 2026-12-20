@@ -23,6 +23,13 @@ page.on('pageerror', (error) => console.log('PAGEERROR', error.message));
 const shot = (name, fullPage = false) =>
 	page.screenshot({ path: `${out}${phase}-${name}.png`, fullPage });
 
+// Viewport shots start at the top: the Start tap leaves the form's scroll position behind.
+const shotTop = async (name) => {
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await page.waitForTimeout(150);
+	await shot(name);
+};
+
 // 1. Start form, phone.
 await page.goto('/player');
 await page.getByRole('heading', { name: 'Ride cockpit' }).waitFor();
@@ -47,7 +54,7 @@ await page.getByRole('radio', { name: 'Simulator' }).click();
 await page.getByRole('button', { name: /Start/ }).click();
 await page.getByRole('region', { name: 'Live ride' }).waitFor();
 await page.waitForTimeout(2500);
-await shot('cockpit-free-mobile');
+await shotTop('cockpit-free-mobile');
 
 // 5. Workout cockpit on the simulator (the seeded cadence workout).
 await page.goto('/workouts/cadence');
@@ -59,12 +66,12 @@ await page.getByRole('radio', { name: 'Simulator' }).click();
 await page.getByRole('button', { name: /Start/ }).click();
 await page.getByRole('region', { name: 'Workout' }).waitFor();
 await page.waitForTimeout(2500);
-await shot('cockpit-workout-mobile');
+await shotTop('cockpit-workout-mobile');
 
 // 6. The same cockpit in a dark scheme (slate), set straight on the root attribute.
 await page.evaluate(() => (document.documentElement.dataset.colorScheme = 'slate'));
 await page.waitForTimeout(300);
-await shot('cockpit-workout-slate');
+await shotTop('cockpit-workout-slate');
 
 await browser.close();
 console.log('done', phase);

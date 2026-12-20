@@ -146,3 +146,44 @@ waiting note, target card, slim zone bar, stats. No centered hero number with a 
   Final re-run after the last markup change: `e2e/riding.spec.ts` 12/12 passed.
 - Before/after screenshots: `screenshots/before-*.png` (6) and `screenshots/after-*.png` (6),
   captured with `probe.mjs` against the HTTPS dev server.
+
+## Restoration: ring, profile card and time axis kept
+
+Review feedback on the first pass: the workout screen had lost its layout. The power ring, the
+profile card and its time axis are restored, restyled in the same design language rather than
+removed. Free ride (`LivePower`) never had a ring and is unchanged.
+
+- **Power ring** (`SufferfestWorkout`): the SVG gauge is back — track, action-colour progress
+  (live value against 0–150% of the current target) and the thin target marker on the track.
+  Restyled: no transition (rule 4 keeps motion out of ride screens), non-italic condensed
+  tabular figures, unit and "Power"/"Pace" label at 1 rem sentence case, zone as words plus a
+  swatch instead of the small bordered pill. The ring is `aria-hidden`; the same value is text.
+- **Profile card** (`PowerProfile`): the sunken card container, the "Power profile" title and
+  the whole-minute time axis are back (axis labels at 1 rem per rule 4, edge-aligned so the
+  first and last never clip). Kept from the first pass: the action-colour position marker, no
+  bar transitions, and the `role="img"` aria-label summary on the chart. Dropped as minimal-text
+  cleanup (rule 7): the "Session Shape" kicker and the "FTP-relative targets" note.
+- **Countdown card**: the boxed step countdown with the next step beside it is back, with the
+  first pass's strings kept (`Step 1 of 6, main set`, `Next: 130 W, 5 min`) so the e2e
+  assertions are unchanged. Target, step average and the 48 px intensity steppers sit in one
+  row below it.
+- Still dropped from the old screen, deliberately: the redundant status line
+  ("0:02 · 100 W · Z1 · Avg 100 W" — every value in it is shown elsewhere) and the sub-1 rem
+  ALL-CAPS micro-labels. Also fixed a double hairline above the stats row (the slot wrapper and
+  the stats list both drew a border).
+- Screenshots: `screenshots/restored-*.png` (mobile + desktop, sage + slate), captured with
+  `probe.mjs restored` and `probe-desktop.mjs restored`; both probes now scroll to the top
+  before viewport shots.
+
+### Verification (restoration)
+
+- `npm run lint`: 0 errors, 0 warnings. `npm run test:agentic`: 43/43.
+- `CTX=riding npm run test:unit:ctx`: 221 passed.
+- e2e player specs: 70 passed, 1 skipped, 1 failed — the failure is the same pre-existing
+  `analysis.spec.ts:257` climb-dedup test confirmed at clean HEAD before this work; no new
+  failures. `e2e/riding.spec.ts` workout assertions (step label, target, next, intensity, ERG,
+  pause/resume) all pass unchanged.
+- Known observation, not changed here: starting a ride is an in-place form submit with no
+  scroll reset, so the cockpit inherits the start form's scroll position (a rider tapping Start
+  low on the form lands mid-cockpit). Pre-existing behavior; a `scrollTo(0, 0)` on start would
+  fix it if wanted.
