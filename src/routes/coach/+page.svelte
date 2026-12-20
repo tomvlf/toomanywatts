@@ -347,10 +347,6 @@
 	}
 </script>
 
-<svelte:head>
-	<title>Coach | Too Many Watts</title>
-</svelte:head>
-
 <section class="page-heading" aria-labelledby="page-title">
 	<h1 id="page-title">Coach</h1>
 	<p>Rule-based · not medical advice</p>

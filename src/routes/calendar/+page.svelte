@@ -224,10 +224,6 @@
 	}
 </script>
 
-<svelte:head>
-	<title>Calendar | Too Many Watts</title>
-</svelte:head>
-
 <h1 class="visually-hidden">Calendar</h1>
 
 <header class="head">

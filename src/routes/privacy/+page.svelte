@@ -1,6 +1,4 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<svelte:head><title>Privacy · Too Many Watts</title></svelte:head>
-
 <h1>Privacy</h1>
 <p class="updated">Last updated 18 December 2026</p>
 
