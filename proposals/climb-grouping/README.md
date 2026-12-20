@@ -119,3 +119,44 @@ Do **A** now: it removes the reported duplicates without touching calibrated mat
 and it is a pure read-path change. Then collect real rides where one climb produced
 two groups and calibrate **B** against them; skip **C** unless B's calibration shows
 trim variance is the dominant cause.
+
+---
+
+## Implementation record (branch `analysis/climb-group-dedup`)
+
+**A — implemented** (commit `7236702`): `listClimbs` collapses stored rows into one
+entry per group. The representative ascent (median length, ties by ID) supplies
+distance/gain/grade/category/path; times climbed and best time come from the whole
+group; the name resolves from any member's catalog pass, then the athlete's name, then
+the representative's made-up name. `ClimbSummaryDto` exposes `groupId`;
+`ClimbOverviewDto` gains `totalGainM` (every listed ascent's gain, preserving the
+strip's total-metres-climbed meaning) and `total` now counts distinct groups. The
+detail page notes when its stats belong to one of several stored ascents. The CSV
+export deliberately stays per ascent. Verified by updated projection tests, new
+group-collapse tests, an e2e regression (two rides up one hill → one overview row, one
+map marker, times climbed 2) and the full `check:prepush`.
+
+**B — implemented in its share-based form** (this branch's second commit): the matching
+rule is now two-clause — the shorter path must lie ≥80% covered inside the longer one,
+and the longer path must either also reach 80% (the mutual rule, unchanged) or reach
+**75% while the two paths share an end within 30 m** (`CLIMB_MATCH.minLongOverlap`).
+The shared-end condition gates only the sub-80% band, so today's matches are untouched
+and a strict interior overlap (no shared end) still never matches — the containment
+invariant probe 4 measures is preserved. New matches are exactly the reported failure
+mode: a lead-in or run-out one ride's detection kept, up to about a quarter of the
+longer path. Probe 3 now shows a 250 m lead-in merging through the band where it
+previously split, and a 400 m lead-in still splitting below the floor. Domain tests
+cover the band, the endpoint gate, the floor and an A/B check that the band (not the
+mutual rule) does the merging. The 75% floor is a starting default, not a calibration
+on real rides; it widens the accepted partial-ascent band from 80% to 75% coverage
+with a shared end. Existing rows keep their old `groupId`s until a terrain
+re-analysis (Settings > Recalculate); bridging merges propagate meanwhile.
+
+**B's grade-aware half — not implemented, needs a decision**: distinguishing a flat
+lead-in from a partial ascent beyond the 25% band needs elevation-derived data (net
+rise) inside the terrain worker, which collides with the tested invariant in
+`terrain-in-worker.test.ts` that "only geometry and group cross, never times or stats".
+Extending the worker sync with a derived net rise would change that invariant and its
+test; it should happen only with explicit sign-off and calibration on real rides
+(`namedClimbs.archive.test.ts` pattern). Probe 3's 400 m case measures where the
+share-only rule stops.

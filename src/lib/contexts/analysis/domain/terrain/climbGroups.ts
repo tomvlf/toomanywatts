@@ -8,21 +8,34 @@ import { matchSegments } from './matchSegments';
 export type ClimbMatchOptions = Readonly<{
 	/** Maximum point-to-path distance in metres for a point to count as covered. */
 	thresholdM: number;
-	/** Minimum covered share, required in both directions. */
+	/** Minimum covered share of the shorter path, and mutually of the longer one. */
 	minOverlap: number;
+	/**
+	 * Minimum covered share of the longer path when the two paths share an end within
+	 * `thresholdM`: a lead-in or run-out one ride's detection kept may leave the longer
+	 * path this far below `minOverlap`. Below it, or without a shared end, no match.
+	 */
+	minLongOverlap: number;
 	/** Spacing in metres the stored paths are resampled to before matching. */
 	stepM: number;
 }>;
 
 /**
- * Two detected climbs are the same climb when each covers at least 80% of the other
- * within 30 m. Detection trims each ride's climb a little differently, so 90% (the
+ * Two detected climbs are the same climb when the shorter path lies at least `minOverlap`
+ * covered inside the longer one within `thresholdM`, and the longer path either also
+ * reaches `minOverlap` (the mutual rule) or reaches `minLongOverlap` while the two paths
+ * share an end. Detection trims each ride's climb a little differently, so 90% (the
  * segment rule) would split one hill into several; the mutual test keeps a short climb
- * apart from a longer climb that contains it, and a crossing or parallel road apart.
+ * apart from a longer climb that contains it, and a crossing or parallel road apart. The
+ * loosened band with a shared end absorbs a lead-in or run-out one ride's detection kept
+ * and another trimmed away (up to about a quarter of the longer path); a strict interior
+ * overlap shares no end and still never matches. The band's floor is a starting default,
+ * not a calibration on real rides.
  */
 export const CLIMB_MATCH: ClimbMatchOptions = Object.freeze({
 	thresholdM: 30,
 	minOverlap: 0.8,
+	minLongOverlap: 0.75,
 	stepM: 20
 });
 
@@ -112,18 +125,53 @@ function boxesNear(a: Box, b: Box, reachM: number): boolean {
 	);
 }
 
-/** Smaller of the two coverages when both reach `minOverlap`, else null. */
-function mutualCoverage(
+/** Any pair of path ends within `reachM`: a shared foot or top, else false. */
+function sharedEndpoint(a: readonly LatLng[], b: readonly LatLng[], reachM: number): boolean {
+	if (a.length < 2 || b.length < 2) return false;
+	for (const x of [a[0], a[a.length - 1]])
+		for (const y of [b[0], b[b.length - 1]]) if (haversineMetres(x, y) <= reachM) return true;
+	return false;
+}
+
+/**
+ * Share of `segment`'s points within `thresholdM` of `candidate`'s path, or null below
+ * `minOverlap`: matchSegments drops the segment as soon as it can no longer reach the
+ * share, which keeps the common no-match case cheap and the returned share exact.
+ */
+function coveredShare(
+	candidate: readonly LatLng[],
+	segment: readonly LatLng[],
+	options: ClimbMatchOptions,
+	minOverlap: number
+): number | null {
+	const match = matchSegments(candidate, [{ id: 'segment', points: segment }], {
+		thresholdM: options.thresholdM,
+		minOverlap
+	})[0];
+	return match ? match.coverage : null;
+}
+
+/**
+ * Whether two climb paths are the same climb, and the smaller coverage when they are.
+ * The shorter path (fewer resampled points) must lie at least `minOverlap` covered inside
+ * the longer one. The longer path must then either also reach `minOverlap` — the mutual
+ * rule — or reach `minLongOverlap` while the paths share an end within `thresholdM`: one
+ * ride's detection kept a lead-in or run-out the other trimmed away. A strict interior
+ * overlap shares no end and never matches, so a short climb stays apart from a longer
+ * climb that contains it.
+ */
+function climbCoverage(
 	a: readonly LatLng[],
 	b: readonly LatLng[],
 	options: ClimbMatchOptions
 ): number | null {
-	const thresholds = { thresholdM: options.thresholdM, minOverlap: options.minOverlap };
-	const forward = matchSegments(a, [{ id: 'b', points: b }], thresholds)[0];
-	if (!forward) return null;
-	const backward = matchSegments(b, [{ id: 'a', points: a }], thresholds)[0];
-	if (!backward) return null;
-	return Math.min(forward.coverage, backward.coverage);
+	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+	const covShort = coveredShare(long, short, options, options.minOverlap);
+	if (covShort == null) return null;
+	const covLong = coveredShare(short, long, options, options.minLongOverlap);
+	if (covLong == null) return null;
+	if (covLong >= options.minOverlap) return Math.min(covShort, covLong);
+	return sharedEndpoint(short, long, options.thresholdM) ? covLong : null;
 }
 
 type Prepared = Readonly<{ trackId: ID | null; group: ID | number; path: LatLng[]; box: Box }>;
@@ -209,7 +257,7 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 				const matches = new Set<GroupKey>();
 				const consider = (other: Prepared) => {
 					if (!boxesNear(self.box, other.box, options.thresholdM)) return;
-					const coverage = mutualCoverage(self.path, other.path, options);
+					const coverage = climbCoverage(self.path, other.path, options);
 					if (coverage != null) matches.add(other.group);
 				};
 				for (const other of held.values()) if (other.trackId !== trackId) consider(other);
