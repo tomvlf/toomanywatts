@@ -22,15 +22,36 @@ export type HrvBaseline =
 			status: 'normal' | 'low';
 			/** 7-day mean of ln rMSSD. */
 			recent: number;
-			/** 60-day mean and sample standard deviation of ln rMSSD. */
+			/** 60-day median of ln rMSSD (robust to outliers). */
 			mean: number;
+			/** Robust spread: 1.4826 × median absolute deviation of ln rMSSD. */
 			sd: number;
 			readings: number;
 	  }>;
 
+/** Median of a non-empty array. */
+function median(values: readonly number[]): number {
+	const sorted = [...values].sort((a, b) => a - b);
+	const mid = Math.floor(sorted.length / 2);
+	return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * Robust estimate of standard deviation using the median absolute deviation (MAD).
+ * The constant 1.4826 makes MAD consistent with SD for normally distributed data.
+ * Unlike mean/SD, a single outlier does not inflate the spread and mask a real drop.
+ */
+function robustSd(values: readonly number[]): number {
+	const med = median(values);
+	const deviations = values.map((v) => Math.abs(v - med));
+	return 1.4826 * median(deviations);
+}
+
 /**
  * Compare the 7-day mean of ln rMSSD with the athlete's own 60 days ending today.
- * Low means below the baseline mean by more than half its standard deviation.
+ * Low means below the baseline median by more than half its robust spread (MAD-based).
+ * Uses median and MAD instead of mean and SD so a single outlier reading (sensor error,
+ * illness, alcohol) cannot inflate the baseline spread and mask a genuine HRV drop.
  * Days are local day strings; a missing HRV value is skipped, never filled in.
  */
 export function hrvBaseline(morning: readonly MorningHrv[], today: string): HrvBaseline {
@@ -57,13 +78,15 @@ export function hrvBaseline(morning: readonly MorningHrv[], today: string): HrvB
 			reason: `HRV needs ${HRV_MIN_RECENT} readings in the last 7 days; ${recentValues.length} found.`
 		};
 	const values = readings.map((item) => item.ln);
-	const mean = average(values);
-	const sd = Math.sqrt(
-		values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1)
-	);
+	// Robust baseline: median and MAD-based spread, not mean and SD.
+	const mean = median(values);
+	const sd = robustSd(values);
 	const recent = average(recentValues);
+	// When all readings are identical, MAD is zero; fall back to a tiny epsilon
+	// so any deviation still registers as low rather than dividing by zero.
+	const effectiveSd = sd > 0 ? sd : 0.001;
 	return {
-		status: recent < mean - HRV_SWC * sd ? 'low' : 'normal',
+		status: recent < mean - HRV_SWC * effectiveSd ? 'low' : 'normal',
 		recent,
 		mean,
 		sd,

@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { FormDto } from '../application/queries/progress';
+	import { leftOutNote } from './form-gauges';
 
 	/**
 	 * Fitness (CTL), fatigue (ATL) and form (TSB) as three tiles with the day they describe.
 	 * Estimates from saved load, not readiness; unknown values show `--`. `source` names what
-	 * the estimate came from, the load method unless given.
+	 * the estimate came from, the load method unless given. When activities were left out for
+	 * having no load score, a note says so.
 	 */
-	type Reading = Pick<FormDto, 'day' | 'ctl' | 'atl' | 'tsb'> & { method?: string };
+	type Reading = Pick<FormDto, 'day' | 'ctl' | 'atl' | 'tsb' | 'leftOut'> & { method?: string };
 	let { form }: { form: Reading | null; source?: string } = $props();
 	const value = (number: number | null | undefined) =>
 		number == null ? '--' : String(Math.round(number));
@@ -35,7 +37,11 @@
 	</div>
 </dl>
 <p class="as-of">
-	{#if form}{date(form.day)}{:else}--{/if}
+	{#if form}
+		{[date(form.day), leftOutNote(form.leftOut)].filter(Boolean).join(' · ')}
+	{:else}
+		--
+	{/if}
 </p>
 
 <style>

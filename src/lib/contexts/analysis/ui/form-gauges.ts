@@ -50,6 +50,17 @@ export function combinedSource(
 	return `${sentenceList(sports.map(label))} load (${sentenceList(methods)})`;
 }
 
+/**
+ * Say that the estimate leaves out activities without a load score, so it reads low by an
+ * unknown amount: "without 1 activity that has no load". Empty when none were left out.
+ */
+export function leftOutNote(count: number | undefined): string {
+	if (!count || count <= 0) return '';
+	return count === 1
+		? 'without 1 activity that has no load'
+		: `without ${count} activities that have no load`;
+}
+
 /** A stretch of a gauge's scale, 0 to 1, drawn in one zone colour (1 to 7). */
 export type GaugeBand = Readonly<{ from: number; to: number; zone: number }>;
 

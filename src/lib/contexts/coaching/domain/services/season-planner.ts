@@ -254,27 +254,45 @@ export function buildSeasonPlan(
 	const supported = profiles.every((item) => item.calibrated);
 	// Replanning starts from measured recent volume whenever every sport has a fresh
 	// measurement, calibrated or not: time trained is observed, not estimated.
-	const measuredMinutes = profiles.every(
+	const allFresh = profiles.every(
 		(item) =>
 			item.evidence?.asOf &&
 			item.evidence.recentWeeklyMinutes !== null &&
 			daysBetween(item.evidence.asOf, today) <= 7
-	)
-		? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
-		: null;
+	);
 	// Missing data is not evidence of rest: without a fresh measurement for every
 	// scheduled sport, keep the saved plan rather than replan from a guess.
-	if (continuation && measuredMinutes === null)
+	if (continuation && !allFresh)
 		return err(
 			'Replanning needs fresh measured weekly minutes (at most seven days old) for every scheduled sport.'
 		);
-	// Four weeks without any activity measure zero minutes; a ramp from zero never grows, so
-	// the plan restarts from the conservative ceiling instead.
-	const restart = continuation !== undefined && measuredMinutes === 0;
+	/**
+	 * Minimum weekly minutes a sport starts from when replanning. A ramp from zero or
+	 * near-zero never reaches useful volume in reasonable time, so each sport has a
+	 * floor. A sport at or below this floor after a break restarts from the conservative
+	 * ceiling instead of ramping from a trivially small base.
+	 */
+	const MIN_STARTING_MINUTES = 30;
+	const RESTART_CEILING_MINUTES = 90;
+	// Per-sport starting minutes: each sport independently gets a floor, so one sport's
+	// break does not mask another sport's active training (and vice versa).
+	const perSportMinutes = profiles.map((item) => {
+		const measured = item.evidence?.recentWeeklyMinutes ?? 0;
+		if (!continuation) return { sport: item.sport, minutes: measured, restarting: false };
+		if (measured <= 0) {
+			// Four weeks without any activity: restart from the conservative ceiling.
+			return { sport: item.sport, minutes: RESTART_CEILING_MINUTES, restarting: true };
+		}
+		if (measured < MIN_STARTING_MINUTES) {
+			// Very low but non-zero: floor at the minimum to avoid unusably slow ramps.
+			return { sport: item.sport, minutes: MIN_STARTING_MINUTES, restarting: true };
+		}
+		return { sport: item.sport, minutes: measured, restarting: false };
+	});
+	const restartingSports = perSportMinutes.filter((p) => p.restarting).map((p) => p.sport);
+	const restart = continuation !== undefined && restartingSports.length > 0;
 	const startingMinutes = continuation
-		? restart
-			? 90
-			: measuredMinutes!
+		? perSportMinutes.reduce((sum, p) => sum + p.minutes, 0)
 		: supported
 			? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
 			: 90;
@@ -320,7 +338,7 @@ export function buildSeasonPlan(
 		rules.push(
 			rule(
 				'restart-after-break',
-				'No activity in the last four weeks: replanning restarts from the conservative 90-minute starting ceiling.'
+				`${restartingSports.join(' and ')}: no or very low activity in the last four weeks; replanning restarts from a conservative floor (${RESTART_CEILING_MINUTES} min for zero activity, ${MIN_STARTING_MINUTES} min minimum for very low volume).`
 			)
 		);
 	if (!supported)
@@ -722,7 +740,7 @@ export function buildSeasonPlan(
 		rules.push(
 			rule(
 				'replan-start',
-				`Sessions before ${from} are kept as saved. Later weeks are recalculated from measured recent volume (${measuredMinutes} min/week), within the same ramp, session, spacing and taper limits. Missed work is not made up.`
+				`Sessions before ${from} are kept as saved. Later weeks are recalculated from measured recent volume (${startingMinutes} min/week), within the same ramp, session, spacing and taper limits. Missed work is not made up.`
 			)
 		);
 	return ok({

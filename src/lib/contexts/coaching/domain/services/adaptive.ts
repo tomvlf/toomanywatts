@@ -42,12 +42,14 @@ export type AdaptivePlanResult = Readonly<{
 
 const DAY = 86_400_000;
 /**
- * Foster (1998) strain = weekly load x monotony. No universal threshold exists
- * in the source; this limit only adds protection beyond the monotony rule for
- * weekly loads above 1000, where high volume needs less monotony to concentrate
- * risk. An engineering heuristic, not a validated overreaching threshold.
+ * Foster (1998) strain = weekly load x monotony. The 14-day window is treated as
+ * two weeks, so weekly load is the 14-day total divided by 2. This produces strain
+ * values roughly half of a 7-day Foster strain for the same training pattern, so the
+ * limit is set to 1000 (half of the commonly cited 2000) to compensate. No universal
+ * threshold exists in the source; this is an engineering heuristic, not a validated
+ * overreaching threshold.
  */
-const FOSTER_STRAIN_LIMIT = 2000;
+const FOSTER_STRAIN_LIMIT = 1000;
 /** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 /** Sum known values only; callers verify measurements cover the required period before aggregation. */
@@ -506,25 +508,40 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		lastMeasuredAt = span.lastAt;
 	}
 	measuredSeconds = Math.max(measuredSeconds, longestSpanSeconds);
-	const z5Plus = coveredFrom(last48Start)
-		? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
-		: null;
+	// Primary metric: time above 105% of threshold from measured high-zone spans.
+	// Fallback: Z5+ minutes from zone distribution, used only when no measured spans exist.
+	// These measure different things (105% of FTP vs HR/power zone 5), so they are not
+	// independent checks — one primary metric with a documented fallback.
+	const hasMeasuredSpans = measuredSpans.length > 0;
+	const coverageComplete = coveredFrom(last48Start);
+	const z5Plus =
+		!hasMeasuredSpans && coverageComplete
+			? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
+			: null;
 	if (measuredSeconds >= 25 * 60) {
 		keepTodayEasy(
 			'guardrail-high-zone-time',
 			`Saved sessions show at least ${Math.floor(measuredSeconds / 60)} minutes above 105% of threshold (FTP on rides, hill-adjusted threshold speed on runs) in the last 48 hours. That meets the 25-minute limit; keep today's planned session easy.`
 		);
-	} else if (z5Plus === null) {
+	} else if (!coverageComplete) {
+		// Incomplete coverage: cannot rule out additional high-zone time in the unobserved period.
 		unavailable(
 			'guardrail-high-zone-time-unavailable',
 			'Known high-zone time did not establish a breach. Complete 48-hour coverage and zone measurements are needed to clear the check.'
 		);
-	} else if (z5Plus >= 25) {
+	} else if (!hasMeasuredSpans && z5Plus === null) {
+		unavailable(
+			'guardrail-high-zone-time-unavailable',
+			'Known high-zone time did not establish a breach. Complete 48-hour coverage and zone measurements are needed to clear the check.'
+		);
+	} else if (!hasMeasuredSpans && z5Plus !== null && z5Plus >= 25) {
 		keepTodayEasy(
 			'guardrail-high-zone-time',
-			`Recorded Z5-Z7 time in the rolling 48-hour period is ${z5Plus} minutes (at least 25); keep today's planned session easy.`
+			`Recorded Z5-Z7 time in the rolling 48-hour period is ${z5Plus} minutes (at least 25); keep today's planned session easy. This is a fallback when no above-threshold spans were measured.`
 		);
 	}
+	// When hasMeasuredSpans is true, coverage is complete, and the threshold is not met,
+	// the check passes silently: the data was sufficient and showed no breach.
 	// Pool measured zone minutes over seven completed days. A ratio of totals
 	// weights long sessions correctly and keeps Z3 in the denominator.
 	const sevenDayStart = todayStart - 7 * DAY;
