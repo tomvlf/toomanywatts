@@ -1,45 +1,55 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository } from '../../domain/ports';
 import type { Recording } from '../dto';
 
+const DAY_MS = 86_400_000;
+
 /**
  * Build a chronological performance management chart for one sport and load method.
  * Group by UTC day so a change in the viewer's time zone does not change the totals.
+ *
+ * A day without an activity is a rest day with zero load, as in Banister's model and every
+ * PMC: fitness and fatigue decay through it, and the series runs on to today so a break shows
+ * as recovery, not as frozen fatigue. Only a day whose activity has no load score is unknown:
+ * it is null and the estimate restarts after it, because its real load cannot be known.
  */
-function managementChart(records: Recording[]) {
+function managementChart(records: Recording[], today: number) {
 	const days = new Map<number, number | null>();
 	for (const record of records) {
 		if (record.recordedAt == null) continue;
-		const day = Math.floor(record.recordedAt / 86_400_000);
+		const day = Math.floor(record.recordedAt / DAY_MS);
 		// Undefined starts a new day; null marks an incomplete day that later scores cannot fix.
 		const prior = days.get(day);
 		days.set(day, prior === null || record.tss == null ? null : (prior ?? 0) + record.tss);
 	}
+	if (!days.size) return [];
+	const measured = [...days.keys()];
+	const first = Math.min(...measured);
+	const last = Math.max(today, ...measured);
 	let ctl = 0,
-		atl = 0,
-		last: number | undefined;
-	return Array.from(days)
-		.sort(([a], [b]) => a - b)
-		.map(([day, load]) => {
-			// A missing day is not evidence of rest. Restart the estimate rather than decaying it.
-			if (last !== undefined && day !== last + 1) ctl = atl = 0;
-			last = day;
-			if (load === null) {
-				ctl = atl = 0;
-				return { day, ctl: null, atl: null, tsb: null };
-			}
-			// Chronic (fitness) and acute (fatigue) estimates respond over 42 and 7 days.
-			ctl += (load - ctl) / 42;
-			atl += (load - atl) / 7;
-			return { day, ctl, atl, tsb: ctl - atl };
-		});
+		atl = 0;
+	const chart: { day: number; ctl: number | null; atl: number | null; tsb: number | null }[] = [];
+	for (let day = first; day <= last; day++) {
+		const load = days.has(day) ? days.get(day)! : 0;
+		if (load === null) {
+			ctl = atl = 0;
+			chart.push({ day, ctl: null, atl: null, tsb: null });
+			continue;
+		}
+		// Chronic (fitness) and acute (fatigue) estimates respond over 42 and 7 days.
+		ctl += (load - ctl) / 42;
+		atl += (load - atl) / 7;
+		chart.push({ day, ctl, atl, tsb: ctl - atl });
+	}
+	return chart;
 }
 
 /** Return newest-first activity history and separate, comparable chart series for Progress. */
 export const readProgress =
-	(repo: RecordingRepository, registry?: SportRegistry) => async (id: SportId) => {
+	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) =>
+	async (id: SportId) => {
 		const sport = getSport(id, registry);
 		if (!sport.ok) return sport;
 		try {
@@ -57,7 +67,10 @@ export const readProgress =
 						.filter((m) => m !== 'none')
 						.map((method) => ({
 							method,
-							days: managementChart(history.filter((r) => source(r) === method))
+							days: managementChart(
+								history.filter((r) => source(r) === method),
+								Math.floor(clock.now() / DAY_MS)
+							)
 						}))
 				: [];
 			return ok({ records, pmc });
@@ -75,7 +88,7 @@ export const readProgress =
  * build does not know are left out rather than scored under another sport's rules.
  */
 export const readCombinedProgress =
-	(repo: RecordingRepository, registry?: SportRegistry) => async () => {
+	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) => async () => {
 		try {
 			const scored = (await repo.list()).filter((record) => {
 				if (record.simulated) return false;
@@ -86,7 +99,7 @@ export const readCombinedProgress =
 			});
 			const sports = [...new Set(scored.map((record) => sportId(record.sport)))].sort();
 			const methods = [...new Set(scored.map((record) => record.loadMethod ?? 'powerTSS'))].sort();
-			const days = managementChart(scored);
+			const days = managementChart(scored, Math.floor(clock.now() / DAY_MS));
 			return ok({ sports, methods, pmc: days.length ? [{ method: 'all sports', days }] : [] });
 		} catch (error) {
 			return err(`Cannot read progress: ${String(error)}`);
@@ -107,7 +120,7 @@ export const readActivity = (repo: RecordingRepository) => async (id: string) =>
 export type FormDto = Readonly<{
 	sport: SportId;
 	method: string;
-	/** UTC day of the estimate: the series stops at the last measured day. */
+	/** UTC day of the estimate: today, or the last activity's day if that is later. */
 	day: string;
 	ctl: number | null;
 	atl: number | null;
@@ -143,7 +156,7 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 
 /** The newest all-sports fitness, fatigue and form, with the sports and load methods it added up. */
 export type CombinedFormDto = Readonly<{
-	/** UTC day of the estimate: the series stops at the last measured day. */
+	/** UTC day of the estimate: today, or the last activity's day if that is later. */
 	day: string;
 	ctl: number | null;
 	atl: number | null;
@@ -157,9 +170,9 @@ export type CombinedFormDto = Readonly<{
  * from a ride carries into the next run. No scored activity in any sport is null.
  */
 export const readCombinedForm =
-	(repo: RecordingRepository, registry?: SportRegistry) =>
+	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) =>
 	async (): Promise<Result<CombinedFormDto | null>> => {
-		const progress = await readCombinedProgress(repo, registry)();
+		const progress = await readCombinedProgress(repo, clock, registry)();
 		if (!progress.ok) return progress;
 		const { sports, methods, pmc } = progress.value;
 		const latest = latestForm('all', pmc);

@@ -1011,10 +1011,11 @@ test('Coach shows fatigue from every sport and links to it on Athlete', async ({
 	await page.reload();
 	const summary = page.getByRole('region', { name: 'Where you stand' });
 	await expect(summary).toContainText(/\d/);
-	// 100 on the 10th and 50 on the 11th: fatigue 100/7 + (50 - 100/7)/7, so the ride counts.
+	// 100 on the 8th and 10th, 50 on the 11th, rest on the 9th and today: fatigue 24, so the ride
+	// counts and the rest days decay it instead of restarting it.
 	const tiles = summary.getByRole('definition');
-	await expect(tiles.nth(1)).toHaveText('19');
-	await expect(summary).toContainText(/Your form is building fitness \(TSB -16\)/);
+	await expect(tiles.nth(1)).toHaveText('24');
+	await expect(summary).toContainText(/\(TSB -19\)/);
 	await page.goto('/athlete');
 	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(

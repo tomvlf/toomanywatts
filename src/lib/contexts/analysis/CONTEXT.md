@@ -16,7 +16,9 @@ the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrate
 speed intensity with Minetti running cost relative to level (grade -45% to +45%); hrTSS
 uses squared HR relative to explicitly supplied threshold HR. Require 80% usable windows
 or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
-PMC is per sport and method, starting a new 42/7-day estimate after unknown days. An
+PMC is per sport and method and runs to today: a day without an activity is rest (zero load),
+so fitness and fatigue decay through breaks. A day with an unscored activity is unknown and
+starts a new 42/7-day estimate. An
 all-sports PMC (readCombinedProgress) adds every load-scoring sport and method per day under
 the same rules and names the sports and methods it added; it is a rougher estimate. Athlete
 offers it beside the per-sport series; the Coach summary and Home read its newest point

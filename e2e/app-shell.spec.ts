@@ -322,8 +322,9 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		db.close();
 	});
 	await page.reload();
-	await expect(card).toContainText('-16TSB');
+	// Today, the 12th, has no activity: a rest day that lets fatigue come down.
+	await expect(card).toContainText('-13TSB');
 	await expect(card).toContainText(
-		'Fitness 4 · fatigue 19, estimated from Ride and Run load (powerTSS and rTSS).'
+		'Fitness 3 · fatigue 17, estimated from Ride and Run load (powerTSS and rTSS).'
 	);
 });

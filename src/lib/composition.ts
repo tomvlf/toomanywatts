@@ -839,11 +839,11 @@ async function compose() {
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
-		progress: readProgress(bindings.recordingRepository),
+		progress: readProgress(bindings.recordingRepository, container.clock),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
-		combinedProgress: readCombinedProgress(bindings.recordingRepository),
+		combinedProgress: readCombinedProgress(bindings.recordingRepository, container.clock),
 		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
-		combinedForm: readCombinedForm(bindings.recordingRepository),
+		combinedForm: readCombinedForm(bindings.recordingRepository, container.clock),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
