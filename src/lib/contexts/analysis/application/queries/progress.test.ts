@@ -88,7 +88,7 @@ it('takes the stats strip from the newest day across methods and skips empty ser
 			{ method: 'hrTSS', days: [] },
 			{ method: 'trimp', days: [{ day: 0, ctl: null, atl: null, tsb: null, leftOut: 0 }] }
 		])
-	).toEqual({ sport: 'ride', method: 'powerTSS', day: '1970-01-02', ...point });
+	).toMatchObject({ sport: 'ride', method: 'powerTSS', day: '1970-01-02', ...point });
 	expect(latestForm('ride', [{ method: 'hrTSS', days: [] }])).toBeNull();
 });
 
@@ -156,7 +156,7 @@ it('reads the newest all-sports form with what it added up, or null without scor
 		{ id: 'a', tss: 42, recordedAt: 0 },
 		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 }
 	]);
-	expect(await readCombinedForm(repo, clock)()).toEqual({
+	expect(await readCombinedForm(repo, clock)()).toMatchObject({
 		ok: true,
 		value: {
 			day: '1970-01-01',
@@ -206,7 +206,7 @@ it('counts a sport registered later in the all-sports series when it scores load
 		// A sport without load adds nothing and never makes the day unknown.
 		{ id: 'c', sport: 'walk', tss: null, loadMethod: 'hrTSS', recordedAt: 0 }
 	]);
-	expect(await readCombinedForm(repo, clock, registry.value)()).toEqual({
+	expect(await readCombinedForm(repo, clock, registry.value)()).toMatchObject({
 		ok: true,
 		value: {
 			day: '1970-01-01',

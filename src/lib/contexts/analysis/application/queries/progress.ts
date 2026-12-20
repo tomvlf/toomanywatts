@@ -6,20 +6,101 @@ import type { Recording } from '../dto';
 
 const DAY_MS = 86_400_000;
 
+/** Details of an activity left out of the PMC for having no load score. */
+export type LeftOutActivity = Readonly<{
+	id: string;
+	day: number;
+	sport: string;
+}>;
+
 /** One day of a chart series. */
 export type PmcPoint = Readonly<{
 	day: number;
 	ctl: number | null;
 	atl: number | null;
 	tsb: number | null;
-	/** Activities without a load score in the 42 days up to this one, left out. */
+	/** Activities without a load score in the chronic window, left out. */
 	leftOut?: number;
+	/** Details of left-out activities in the chronic window (id, day, sport). */
+	leftOutDetails?: readonly LeftOutActivity[];
 }>;
 
-/** Chronic (fitness) estimate responds over 42 days. */
-const CHRONIC_DAYS = 42;
-/** Acute (fatigue) estimate responds over 7 days. */
-const ACUTE_DAYS = 7;
+/** Default chronic (fitness) time constant in days (Banister model, Allen 2019). */
+const DEFAULT_CHRONIC_DAYS = 42;
+/** Default acute (fatigue) time constant in days (Banister model, Allen 2019). */
+const DEFAULT_ACUTE_DAYS = 7;
+/** Bounds for individualized constants: research suggests 35-50 chronic, 5-10 acute. */
+const CHRONIC_MIN = 35;
+const CHRONIC_MAX = 50;
+const ACUTE_MIN = 5;
+const ACUTE_MAX = 10;
+
+/**
+ * Estimate individualized PMC time constants from training history.
+ *
+ * Athletes with a long, consistent training history adapt faster: their fitness
+ * signal is clearer, so shorter time constants track changes more responsively.
+ * New or erratic trainers need longer constants to smooth out noise.
+ *
+ * Returns constants clamped to research-supported bounds. Falls back to defaults
+ * when history is too short to estimate from (< 8 weeks).
+ */
+export function estimateTimeConstants(records: readonly Recording[]): {
+	chronicDays: number;
+	acuteDays: number;
+} {
+	const dated = records.filter(
+		(r) => r.recordedAt != null && !r.simulated && r.tss != null && r.tss >= 0
+	);
+	if (dated.length < 3) {
+		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
+	}
+
+	const days = dated.map((r) => Math.floor(r.recordedAt! / DAY_MS));
+	const first = Math.min(...days);
+	const last = Math.max(...days);
+	const spanDays = last - first + 1;
+
+	// Need at least 8 weeks of history to estimate.
+	if (spanDays < 56) {
+		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
+	}
+
+	// Compute weekly loads to assess consistency.
+	const weeklyLoads = new Map<number, number>();
+	for (const r of dated) {
+		const week = Math.floor(r.recordedAt! / (7 * DAY_MS));
+		weeklyLoads.set(week, (weeklyLoads.get(week) ?? 0) + r.tss!);
+	}
+	const weeks = [...weeklyLoads.values()];
+	if (weeks.length < 4) {
+		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
+	}
+
+	// Coefficient of variation of weekly load: lower = more consistent.
+	const mean = weeks.reduce((a, b) => a + b, 0) / weeks.length;
+	if (mean <= 0) {
+		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
+	}
+	const variance = weeks.reduce((s, w) => s + (w - mean) ** 2, 0) / weeks.length;
+	const cv = Math.sqrt(variance) / mean;
+
+	// Training age factor: longer history → shorter constants (faster adaptation).
+	// Span of 1 year maps to 0 (full adjustment), 8 weeks maps to 1 (no adjustment).
+	const trainingAge = Math.min(1, Math.max(0, 1 - (spanDays - 56) / (365 - 56)));
+
+	// Consistency factor: lower CV → shorter constants.
+	// CV of 0.3 (very consistent) maps to 0, CV of 1.5 (erratic) maps to 1.
+	const consistency = Math.min(1, Math.max(0, (cv - 0.3) / 1.2));
+
+	// Combined adjustment: 0 = shortest constants, 1 = longest.
+	const adjustment = (trainingAge + consistency) / 2;
+
+	const chronicDays = Math.round(CHRONIC_MIN + adjustment * (CHRONIC_MAX - CHRONIC_MIN));
+	const acuteDays = Math.round(ACUTE_MIN + adjustment * (ACUTE_MAX - ACUTE_MIN));
+
+	return { chronicDays, acuteDays };
+}
 
 /**
  * Build a chronological performance management chart for one sport and load method.
@@ -29,27 +110,34 @@ const ACUTE_DAYS = 7;
  * PMC: fitness and fatigue decay through it, and the series runs on to today so a break shows
  * as recovery, not as frozen fatigue. An activity without a load score is left out rather
  * than scored as zero or guessed, and the estimate carries on: restarting it would drop all
- * earlier load too. Each point counts the activities left out of its last 42 days, so the
+ * earlier load too. Each point counts the activities left out of its chronic window, so the
  * reading can say it is low by an unknown amount.
  *
  * Negative TSS values are rejected as invalid; they indicate a data error upstream.
+ *
+ * Time constants default to 42/7 days but can be individualized per athlete.
  */
-function managementChart(records: Recording[], today: number): PmcPoint[] {
+function managementChart(
+	records: Recording[],
+	today: number,
+	chronicDays = DEFAULT_CHRONIC_DAYS,
+	acuteDays = DEFAULT_ACUTE_DAYS
+): PmcPoint[] {
 	const loads = new Map<number, number>();
-	const unscored: number[] = [];
+	const unscored: LeftOutActivity[] = [];
 	for (const record of records) {
 		if (record.recordedAt == null) continue;
 		// Reject negative TSS as a data error; it must not produce negative fitness.
 		if (record.tss != null && record.tss < 0) continue;
 		const day = Math.floor(record.recordedAt / DAY_MS);
 		if (record.tss == null) {
-			unscored.push(day);
+			unscored.push({ id: record.id, day, sport: record.sport ?? 'unknown' });
 		} else {
 			loads.set(day, (loads.get(day) ?? 0) + record.tss);
 		}
 	}
 	if (!loads.size && !unscored.length) return [];
-	const allDays = [...loads.keys(), ...unscored];
+	const allDays = [...loads.keys(), ...unscored.map((u) => u.day)];
 	const first = Math.min(...allDays);
 	const last = Math.max(today, ...allDays);
 	let ctl = 0,
@@ -57,12 +145,18 @@ function managementChart(records: Recording[], today: number): PmcPoint[] {
 	const chart: PmcPoint[] = [];
 	for (let day = first; day <= last; day++) {
 		const load = loads.get(day) ?? 0;
-		// Chronic (fitness) and acute (fatigue) estimates respond over 42 and 7 days.
-		ctl += (load - ctl) / CHRONIC_DAYS;
-		atl += (load - atl) / ACUTE_DAYS;
-		// Count activities left out in the last 42 days (the chronic window).
-		const leftOut = unscored.filter((at) => at <= day && at > day - CHRONIC_DAYS).length;
-		chart.push({ day, ctl, atl, tsb: ctl - atl, leftOut });
+		ctl += (load - ctl) / chronicDays;
+		atl += (load - atl) / acuteDays;
+		// Count and detail activities left out in the chronic window.
+		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - chronicDays);
+		chart.push({
+			day,
+			ctl,
+			atl,
+			tsb: ctl - atl,
+			leftOut: windowLeftOut.length,
+			leftOutDetails: windowLeftOut.length > 0 ? windowLeftOut : undefined
+		});
 	}
 	return chart;
 }
@@ -83,14 +177,20 @@ export const readProgress =
 			const source = (r: Recording) =>
 				r.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 			const methods = new Set(history.map(source));
+			// Estimate individualized time constants from the sport's history.
+			const { chronicDays, acuteDays } = estimateTimeConstants(history);
 			const pmc = sport.value.metrics.includes('load')
 				? Array.from(methods)
 						.filter((m) => m !== 'none')
 						.map((method) => ({
 							method,
+							chronicDays,
+							acuteDays,
 							days: managementChart(
 								history.filter((r) => source(r) === method),
-								Math.floor(clock.now() / DAY_MS)
+								Math.floor(clock.now() / DAY_MS),
+								chronicDays,
+								acuteDays
 							)
 						}))
 				: [];
@@ -177,8 +277,19 @@ export const readCombinedProgress =
 
 			sports.sort();
 			methods.sort();
-			const days = managementChart(scored, Math.floor(clock.now() / DAY_MS));
-			return ok({ sports, methods, pmc: days.length ? [{ method: 'all sports', days }] : [] });
+			// Estimate individualized time constants from all scored history.
+			const { chronicDays, acuteDays } = estimateTimeConstants(scored);
+			const days = managementChart(
+				scored,
+				Math.floor(clock.now() / DAY_MS),
+				chronicDays,
+				acuteDays
+			);
+			return ok({
+				sports,
+				methods,
+				pmc: days.length ? [{ method: 'all sports', chronicDays, acuteDays, days }] : []
+			});
 		} catch (error) {
 			return err(`Cannot read progress: ${String(error)}`);
 		}
@@ -194,6 +305,26 @@ export const readActivity = (repo: RecordingRepository) => async (id: string) =>
 	}
 };
 
+/** Confidence level for a PMC estimate based on data quantity and quality. */
+export type PmcConfidence = 'low' | 'medium' | 'high';
+
+/**
+ * Assess confidence in a PMC estimate from the underlying data.
+ * High: 8+ weeks of history, few gaps, consistent recording.
+ * Medium: 4-8 weeks, or some gaps.
+ * Low: < 4 weeks, many gaps, or many unscored activities.
+ */
+export function assessConfidence(days: readonly PmcPoint[], totalDays: number): PmcConfidence {
+	if (days.length === 0) return 'low';
+	const scoredDays = days.filter((d) => d.ctl !== null).length;
+	const coverage = scoredDays / Math.max(1, totalDays);
+	const avgLeftOut = days.reduce((s, d) => s + (d.leftOut ?? 0), 0) / Math.max(1, days.length);
+
+	if (totalDays >= 56 && coverage >= 0.8 && avgLeftOut < 0.5) return 'high';
+	if (totalDays >= 28 && coverage >= 0.5 && avgLeftOut < 2) return 'medium';
+	return 'low';
+}
+
 /** The latest fitness, fatigue and form estimate of one sport's load series; null fields are unknown. */
 export type FormDto = Readonly<{
 	sport: SportId;
@@ -203,14 +334,24 @@ export type FormDto = Readonly<{
 	ctl: number | null;
 	atl: number | null;
 	tsb: number | null;
-	/** Activities without a load score in the last 42 days, left out of the estimate. */
+	/** Activities without a load score in the chronic window, left out of the estimate. */
 	leftOut?: number;
+	/** Confidence in this estimate based on data quantity and quality. */
+	confidence?: PmcConfidence;
+	/** Individualized chronic time constant in days. */
+	chronicDays?: number;
+	/** Individualized acute time constant in days. */
+	acuteDays?: number;
 }>;
 
 /** One load method's chart series, as readProgress returns it. */
 export type PmcSeries = Readonly<{
 	method: string;
 	days: readonly PmcPoint[];
+	/** Individualized chronic time constant used for this series. */
+	chronicDays?: number;
+	/** Individualized acute time constant used for this series. */
+	acuteDays?: number;
 }>;
 
 /**
@@ -223,7 +364,8 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 		const last = series.days[series.days.length - 1];
 		if (!last) continue;
 		const day = new Date(last.day * DAY_MS).toISOString().slice(0, 10);
-		if (!latest || day > latest.day)
+		if (!latest || day > latest.day) {
+			const totalDays = series.days.length;
 			latest = {
 				sport,
 				method: series.method,
@@ -231,8 +373,12 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 				ctl: last.ctl,
 				atl: last.atl,
 				tsb: last.tsb,
-				leftOut: last.leftOut ?? 0
+				leftOut: last.leftOut ?? 0,
+				confidence: assessConfidence(series.days, totalDays),
+				chronicDays: series.chronicDays,
+				acuteDays: series.acuteDays
 			};
+		}
 	}
 	return latest;
 }
@@ -244,8 +390,14 @@ export type CombinedFormDto = Readonly<{
 	ctl: number | null;
 	atl: number | null;
 	tsb: number | null;
-	/** Activities without a load score in the last 42 days, left out of the estimate. */
+	/** Activities without a load score in the chronic window, left out of the estimate. */
 	leftOut?: number;
+	/** Confidence in this estimate based on data quantity and quality. */
+	confidence?: PmcConfidence;
+	/** Individualized chronic time constant in days. */
+	chronicDays?: number;
+	/** Individualized acute time constant in days. */
+	acuteDays?: number;
 	sports: readonly SportId[];
 	methods: readonly string[];
 }>;
@@ -263,6 +415,55 @@ export const readCombinedForm =
 		const { sports, methods, pmc } = progress.value;
 		const latest = latestForm('all', pmc);
 		if (!latest) return ok(null);
-		const { day, ctl, atl, tsb, leftOut } = latest;
-		return ok({ day, ctl, atl, tsb, leftOut: leftOut ?? 0, sports, methods });
+		const { day, ctl, atl, tsb, leftOut, confidence, chronicDays, acuteDays } = latest;
+		return ok({
+			day,
+			ctl,
+			atl,
+			tsb,
+			leftOut: leftOut ?? 0,
+			confidence,
+			chronicDays,
+			acuteDays,
+			sports,
+			methods
+		});
 	};
+
+/**
+ * Acute:Chronic Workload Ratio (ACWR) from a PMC series.
+ *
+ * ACWR = acute load (7-day avg) / chronic load (28-day avg).
+ * Commonly used thresholds: 0.8-1.3 "sweet spot", >1.5 "danger zone".
+ *
+ * WARNING: ACWR has significant methodological criticism [Impellizzeri 2020]
+ * and is NOT validated as an injury predictor. This is provided as an
+ * experimental reference only, clearly labeled as such. The coach does not
+ * use ACWR for any decisions.
+ */
+export function computeAcwr(days: readonly PmcPoint[]): {
+	acwr: number | null;
+	zone: 'low' | 'sweet-spot' | 'high' | 'danger' | 'unknown';
+} {
+	if (days.length < 28) return { acwr: null, zone: 'unknown' };
+
+	const recent = days.slice(-28);
+	const acuteWindow = recent.slice(-7);
+	const chronicWindow = recent;
+
+	const acuteLoad =
+		acuteWindow.reduce((s, d) => s + (d.atl ?? 0), 0) / Math.max(1, acuteWindow.length);
+	const chronicLoad =
+		chronicWindow.reduce((s, d) => s + (d.ctl ?? 0), 0) / Math.max(1, chronicWindow.length);
+
+	if (chronicLoad <= 0) return { acwr: null, zone: 'unknown' };
+
+	const acwr = acuteLoad / chronicLoad;
+	let zone: 'low' | 'sweet-spot' | 'high' | 'danger';
+	if (acwr < 0.8) zone = 'low';
+	else if (acwr <= 1.3) zone = 'sweet-spot';
+	else if (acwr <= 1.5) zone = 'high';
+	else zone = 'danger';
+
+	return { acwr, zone };
+}

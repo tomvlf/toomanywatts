@@ -136,21 +136,33 @@ export function weeklyCeiling(
 	);
 }
 
-/** At most 10% longer than the reference session (Frandsen et al., BJSM 2025). */
-export const SESSION_SPIKE_LIMIT = 1.1;
+/**
+ * Per-sport session spike limits: at most this much longer than the reference session.
+ * Running has direct evidence [Frandsen 2025]. Other sports default to the same 1.1
+ * conservative limit since evidence for higher limits is lacking.
+ */
+export const SESSION_SPIKE_LIMITS: Readonly<Record<string, number>> = {
+	run: 1.1, // Direct evidence: 10% longer associated with overuse injuries
+	default: 1.1 // Conservative default for all other sports (same as running)
+};
+
+/** Get the session spike limit for a sport, falling back to the conservative default. */
+export function sessionSpikeLimit(sport: string): number {
+	return SESSION_SPIKE_LIMITS[sport] ?? SESSION_SPIKE_LIMITS.default!;
+}
 
 /** Explain the per-session cap honestly: minutes proxy distance, and the evidence is from running. */
 export function sessionSpikeReason(sport: string, reference: number, measured: boolean): string {
+	const limit = sessionSpikeLimit(sport);
+	const totalPct = Math.round(limit * 100);
 	const source = measured
 		? `the longest ${sport === 'run' ? 'run' : 'session in this sport'} of the prior 30 days or a planned session (${reference} min)`
 		: `a ${reference}-minute planning reference, because no recent session duration is measured`;
-	return (
-		`Session duration is at most 110% of ${source}. In runners, single sessions more than 10% longer than the 30-day longest run were associated with more overuse injuries (Frandsen et al. 2025); minutes stand in for distance` +
-		(sport === 'run'
-			? ''
-			: ', and this sport applies the running finding as a conservative heuristic') +
-		'. A guardrail, not an injury prediction.'
-	);
+	const evidence =
+		sport === 'run'
+			? 'In runners, single sessions more than 10% longer than the 30-day longest run were associated with more overuse injuries (Frandsen et al. 2025); minutes stand in for distance'
+			: 'No direct evidence for this sport; applies the running finding as a conservative heuristic based on [Frandsen 2025]';
+	return `Session duration is at most ${totalPct}% of ${source}. ${evidence}. A guardrail, not an injury prediction.`;
 }
 
 const EMPHASES: readonly TrainingEmphasis[] = [
@@ -296,6 +308,9 @@ export function buildSeasonPlan(
 		: supported
 			? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
 			: 90;
+	// Ramp rate: fixed conservative values. Dynamic rates based on training age
+	// would require history span data not available in the evidence snapshot.
+	// The evidence.asOf date reflects snapshot freshness, not athlete experience.
 	const rampRate = supported ? 0.05 : 0.025;
 	const total = daysBetween(input.startDate, input.goal.date);
 	const tier = input.volumeTier ? VOLUME_TIERS[input.volumeTier] : null;
@@ -399,6 +414,32 @@ export function buildSeasonPlan(
 	);
 	let taperIndex = 0;
 
+	// Individualized taper target based on estimated pre-taper fatigue.
+	// Higher fatigue (more TSS per minute recently) → deeper taper (lower target).
+	// Lower fatigue → shallower taper (higher target). Bounds: 45% to 65%.
+	// Based on [Bosquet 2007]: optimal taper volume reduction depends on initial fatigue.
+	// When no TSS data is available, falls back to the previous fixed 55% target.
+	const avgTssPerMinute =
+		profiles.reduce((sum, item) => {
+			const tss = item.evidence?.recentWeeklyTss ?? 0;
+			const mins = item.evidence?.recentWeeklyMinutes ?? 0;
+			return sum + (mins > 0 ? tss / mins : 0);
+		}, 0) / Math.max(1, profiles.length);
+	const hasLoadData = profiles.some(
+		(item) =>
+			(item.evidence?.recentWeeklyTss ?? 0) > 0 && (item.evidence?.recentWeeklyMinutes ?? 0) > 0
+	);
+	let taperTarget: number;
+	if (!hasLoadData) {
+		// No load data: use previous fixed 55% target for backward compatibility.
+		taperTarget = 0.55;
+	} else {
+		// Normalize: 0.5 TSS/min is moderate, 1.0 is high intensity.
+		// Map to taper target: high fatigue (1.0+) → 0.45, low fatigue (0.3-) → 0.65.
+		const fatigueNorm = Math.min(1, Math.max(0, (avgTssPerMinute - 0.3) / 0.7));
+		taperTarget = 0.65 - fatigueNorm * 0.2; // 0.65 (fresh) to 0.45 (fatigued)
+	}
+
 	for (let offset = 0; offset < total; offset += 7) {
 		const startDate = addDays(input.startDate, offset);
 		const endDate = addDays(input.startDate, Math.min(offset + 6, total - 1));
@@ -449,14 +490,15 @@ export function buildSeasonPlan(
 			);
 		} else if (taperCount) {
 			taperIndex += 1;
-			// A geometric progression reaches 55% on the final taper week. Give
-			// non-taper days full weight and days beyond the horizon no share.
-			const taperFactor = 0.55 ** (taperIndex / taperWeekCount);
+			// A geometric progression reaches the individualized target on the final
+			// taper week. Give non-taper days full weight and days beyond the horizon
+			// no share. Target ranges from 45% (high fatigue) to 65% (fresh).
+			const taperFactor = taperTarget ** (taperIndex / taperWeekCount);
 			factor = (dates.length - taperCount + taperCount * taperFactor) / 7;
 			weekRules.push(
 				rule(
 					'taper-integrity',
-					'Reduce volume progressively toward 55% of the last normal scheduled week; do not make up missed work or stack a routine recovery week before taper.'
+					`Reduce volume progressively toward ${Math.round(taperTarget * 100)}% of the last normal scheduled week (individualized from estimated fatigue); do not make up missed work or stack a routine recovery week before taper.`
 				)
 			);
 		}
@@ -585,7 +627,7 @@ export function buildSeasonPlan(
 				(lastHard === null || daysBetween(lastHard, slot.date) >= 2);
 			// Share remaining time across unvisited slots; a later slot can use
 			// slack only within its own availability and the session spike cap.
-			const spikeCap = Math.floor(longestReference * SESSION_SPIKE_LIMIT);
+			const spikeCap = Math.floor(longestReference * sessionSpikeLimit(slot.sport));
 			const minutesCap = Math.min(
 				slot.minutes,
 				Math.floor(remaining / (slots.length - index)),

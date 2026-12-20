@@ -61,6 +61,96 @@ export function leftOutNote(count: number | undefined): string {
 		: `without ${count} activities that have no load`;
 }
 
+/** Training status classification based on fitness, fatigue and their trends. */
+export type TrainingStatus =
+	| 'detrained'
+	| 'rebuilding'
+	| 'maintaining'
+	| 'building'
+	| 'peaking'
+	| 'overreaching'
+	| 'recovering';
+
+/**
+ * Classify the athlete's current training status from PMC values and trends.
+ * Based on the relationship between fitness (CTL), fatigue (ATL) and form (TSB),
+ * plus the direction of fitness change over the past week.
+ *
+ * This is a heuristic summary, not a medical assessment.
+ */
+export function classifyTrainingStatus(
+	ctl: number | null,
+	atl: number | null,
+	tsb: number | null,
+	ctlWeekAgo: number | null
+): { status: TrainingStatus; label: string; description: string } | null {
+	if (ctl === null || atl === null || tsb === null) return null;
+
+	const ramp = ctlWeekAgo !== null ? ctl - ctlWeekAgo : 0;
+	const fatigueRatio = ctl > 0 ? atl / ctl : 0;
+
+	// Detrained: very low fitness
+	if (ctl < 10) {
+		return {
+			status: 'detrained',
+			label: 'Detrained',
+			description: 'Fitness is very low. Start with easy, consistent training to rebuild.'
+		};
+	}
+
+	// Overreaching: very high fatigue relative to fitness, negative form
+	if (fatigueRatio > 1.5 && tsb < -20) {
+		return {
+			status: 'overreaching',
+			label: 'Overreaching',
+			description: 'Fatigue is very high relative to fitness. Prioritize recovery.'
+		};
+	}
+
+	// Recovering: fatigue dropping fast, form improving
+	if (fatigueRatio < 0.8 && tsb > 10 && ramp < 0) {
+		return {
+			status: 'recovering',
+			label: 'Recovering',
+			description: 'Fatigue is clearing and form is improving. Fitness is maintained.'
+		};
+	}
+
+	// Peaking: high fitness, low fatigue, positive form
+	if (ctl >= 40 && fatigueRatio < 0.8 && tsb > 5) {
+		return {
+			status: 'peaking',
+			label: 'Peaking',
+			description: 'High fitness with low fatigue. Good condition for performance.'
+		};
+	}
+
+	// Building: fitness rising steadily
+	if (ramp > 1) {
+		return {
+			status: 'building',
+			label: 'Building',
+			description: 'Fitness is increasing. Training load is being absorbed well.'
+		};
+	}
+
+	// Rebuilding: fitness rising from a low base
+	if (ramp > 0 && ctl < 30) {
+		return {
+			status: 'rebuilding',
+			label: 'Rebuilding',
+			description: 'Fitness is returning after a break. Keep the ramp gradual.'
+		};
+	}
+
+	// Default: maintaining
+	return {
+		status: 'maintaining',
+		label: 'Maintaining',
+		description: 'Fitness is stable. Current training load is being sustained.'
+	};
+}
+
 /** A stretch of a gauge's scale, 0 to 1, drawn in one zone colour (1 to 7). */
 export type GaugeBand = Readonly<{ from: number; to: number; zone: number }>;
 
