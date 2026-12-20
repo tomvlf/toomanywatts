@@ -105,11 +105,53 @@ it('labels every row and cites only listed references', () => {
 		Array.from(section('References').matchAll(/^- \*\*\[([^\]]+)\]\*\*/gm), (m) => m[1]!)
 	);
 	const body = doc.slice(0, doc.indexOf('\n## References\n'));
-	const cited = new Set(Array.from(body.matchAll(/\[([A-Z][a-z]+ \d{4})\]/g), (m) => m[1]!));
+	const cited = new Set(Array.from(body.matchAll(/\[([A-Z][a-z]+ \d{4}[a-z]?)\]/g), (m) => m[1]!));
 	expect([...cited].filter((key) => !listed.has(key)).sort()).toEqual([]);
 	expect([...listed].filter((key) => !cited.has(key)).sort()).toEqual([]);
 	for (const entry of section('References').split('\n- ').slice(1))
 		expect(entry, 'each reference has a DOI, PMID, ISBN or URL').toMatch(
 			/doi:10\.|PMID \d+|ISBN [\d-]+|https:\/\//
 		);
+});
+
+it('keeps rule wording and documented numbers in step with the code', () => {
+	const all = rows(doc);
+	const row = (name: string) => {
+		const found = all.find((r) => r.name === name);
+		expect(found, `docs/coach-evidence.md has a row for ${name}`).toBeDefined();
+		return found!;
+	};
+	const wording: Array<[string, string[]]> = [
+		['taper-integrity', ['40-59%', 'acute:chronic']],
+		['ramp-rate', ['5%', '2.5%']],
+		['session-spike-cap', ['110%', '30 days']],
+		['recovery-week', ['70%']],
+		['guardrail-yesterday-hard', ['1.5', "week's TSS target"]],
+		['guardrail-high-zone-time', ['25 minutes', '105%']],
+		['guardrail-training-monotony', ['2.0']],
+		['guardrail-soreness', ['6 or more']],
+		['guardrail-hooper-load', ['18 or more']],
+		['guardrail-hrv-below-baseline', ['0.5', '60-day']],
+		['polarization-cap', ['z4+']]
+	];
+	for (const [name, fragments] of wording) {
+		const text = row(name).cells.join(' ');
+		for (const fragment of fragments)
+			expect(text, `${name} mentions "${fragment}"`).toContain(fragment);
+	}
+	// Simple numeric constants: the documented value must equal the exported one.
+	const numeric: Array<[string, string]> = [
+		['MISS_GRACE_DAYS', 'src/lib/contexts/coaching/domain/services/inferred-miss.ts'],
+		['HRV_SWC', 'src/lib/contexts/coaching/domain/services/hrv-baseline.ts'],
+		['TWENTY_MINUTE_FACTOR', 'src/lib/contexts/analysis/domain/ftp-estimate.ts']
+	];
+	for (const [name, file] of numeric) {
+		const match = readFileSync(file, 'utf8').match(
+			new RegExp(`export const ${name} = ([\\d.]+)`)
+		);
+		expect(match, `${name} is exported from ${file}`).not.toBeNull();
+		expect(row(name).cells[0], `${name} documented value`).toBe(match![1]!);
+	}
+	expect(row('SESSION_SPIKE_LIMITS').cells[0]).toContain('1.1');
+	expect(row('TAPER_REDUCTION_BAND').cells[0]).toBe('0.41-0.60');
 });
