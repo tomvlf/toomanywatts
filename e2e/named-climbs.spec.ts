@@ -6,6 +6,8 @@ test('named-climb catalog shows unridden states and a detail page', async ({ pag
 	await page.goto('/named-climbs');
 	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
 	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
+	// The catalog pages 30 rows at a time; filter to reach a climb deep in the alphabet.
+	await page.getByLabel('Filter by name').fill('Muur');
 	await page.getByRole('link', { name: /Muur van Geraardsbergen Upper/ }).click();
 	await expect(page.getByRole('heading', { name: 'Muur van Geraardsbergen' })).toBeVisible();
 	await expect(page.getByText('Not ridden yet')).toBeVisible();
@@ -80,6 +82,7 @@ test('names a local climb, matches it on every ride and removes the name', async
 	await page.goto('/climbs');
 	await expect(page.getByRole('link', { name: 'Testberg' })).toHaveCount(2);
 	await page.goto('/named-climbs');
+	await page.getByLabel('Filter by name').fill('Testberg');
 	const listed = page.getByRole('listitem').filter({ hasText: 'Testberg' });
 	await expect(listed).toContainText(/Ridden\s*2/, { timeout: 30000 });
 

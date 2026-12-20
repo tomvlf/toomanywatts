@@ -77,9 +77,8 @@
 		margin-block: 1.5rem;
 	}
 	summary {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
+		/* Keep display: list-item so the open/closed marker stays visible. */
+		padding-block: 0.6rem;
 		cursor: pointer;
 		font-weight: 650;
 		color: var(--action);

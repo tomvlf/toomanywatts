@@ -28,7 +28,7 @@
 
 <h2>Ask</h2>
 <p>Read-only · sends only your question and selected sports</p>
-<form onsubmit={ask}>
+<form class="training-fields" onsubmit={ask}>
 	<label>
 		Sport
 		<select bind:value={sport}>
@@ -43,3 +43,10 @@
 	<button disabled={busy}>Ask</button>
 </form>
 <p role="status">{response}</p>
+
+<style>
+	form button {
+		flex: 0 0 auto;
+		min-height: 44px;
+	}
+</style>
