@@ -16,6 +16,8 @@ export type LeftOutActivity = Readonly<{
 /** One day of a chart series. */
 export type PmcPoint = Readonly<{
 	day: number;
+	/** Raw daily load (sum of TSS for the day). Zero for rest days. Always set by managementChart. */
+	load?: number;
 	ctl: number | null;
 	atl: number | null;
 	tsb: number | null;
@@ -151,6 +153,7 @@ function managementChart(
 		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - chronicDays);
 		chart.push({
 			day,
+			load,
 			ctl,
 			atl,
 			tsb: ctl - atl,
@@ -431,10 +434,13 @@ export const readCombinedForm =
 	};
 
 /**
- * Acute:Chronic Workload Ratio (ACWR) from a PMC series.
+ * Acute:Chronic Workload Ratio (ACWR) from raw daily load.
  *
- * ACWR = acute load (7-day avg) / chronic load (28-day avg).
+ * ACWR = acute load (7-day rolling avg of daily TSS) / chronic load (28-day rolling avg).
  * Commonly used thresholds: 0.8-1.3 "sweet spot", >1.5 "danger zone".
+ *
+ * Uses raw daily load (not EMA-smoothed CTL/ATL), matching the standard definition
+ * used in the sports science literature (Gabbett 2016, impellizzeri 2020).
  *
  * WARNING: ACWR has significant methodological criticism [Impellizzeri 2020]
  * and is NOT validated as an injury predictor. This is provided as an
@@ -449,12 +455,10 @@ export function computeAcwr(days: readonly PmcPoint[]): {
 
 	const recent = days.slice(-28);
 	const acuteWindow = recent.slice(-7);
-	const chronicWindow = recent;
 
-	const acuteLoad =
-		acuteWindow.reduce((s, d) => s + (d.atl ?? 0), 0) / Math.max(1, acuteWindow.length);
-	const chronicLoad =
-		chronicWindow.reduce((s, d) => s + (d.ctl ?? 0), 0) / Math.max(1, chronicWindow.length);
+	// Standard ACWR: rolling averages of RAW daily load, not EMA values.
+	const acuteLoad = acuteWindow.reduce((s, d) => s + (d.load ?? 0), 0) / acuteWindow.length;
+	const chronicLoad = recent.reduce((s, d) => s + (d.load ?? 0), 0) / recent.length;
 
 	if (chronicLoad <= 0) return { acwr: null, zone: 'unknown' };
 
