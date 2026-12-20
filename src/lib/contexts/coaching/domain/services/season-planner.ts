@@ -268,8 +268,13 @@ export function buildSeasonPlan(
 		return err(
 			'Replanning needs fresh measured weekly minutes (at most seven days old) for every scheduled sport.'
 		);
+	// Four weeks without any activity measure zero minutes; a ramp from zero never grows, so
+	// the plan restarts from the conservative ceiling instead.
+	const restart = continuation !== undefined && measuredMinutes === 0;
 	const startingMinutes = continuation
-		? measuredMinutes!
+		? restart
+			? 90
+			: measuredMinutes!
 		: supported
 			? profiles.reduce((sum, item) => sum + item.evidence!.recentWeeklyMinutes!, 0)
 			: 90;
@@ -309,6 +314,13 @@ export function buildSeasonPlan(
 			rule(
 				'volume-feasibility',
 				`Available/requested volume is below the ${input.volumeTier} tier minimum (${tier[0]} minutes). The plan does not promise the goal is achievable.`
+			)
+		);
+	if (restart)
+		rules.push(
+			rule(
+				'restart-after-break',
+				'No activity in the last four weeks: replanning restarts from the conservative 90-minute starting ceiling.'
 			)
 		);
 	if (!supported)

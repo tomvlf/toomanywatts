@@ -955,9 +955,10 @@
 				</h2>
 				<p class="sub">
 					Before it plans anything, the coach reads a summary of each sport you train. This is the
-					<em>evidence snapshot</em>. It holds weekly minutes and TSS averaged over the last 4
-					weeks, your longest session in the last 30 days, and the threshold you used. Three
-					questions decide how bold the plan can be.
+					<em>evidence snapshot</em>. It holds weekly minutes and TSS averaged over the 4 weeks up
+					to today (a day without an activity counts as rest, so a break lowers them), your longest
+					session in the last 30 days, and the threshold you used. Three questions decide how bold
+					the plan can be.
 				</p>
 				<div class="grid g2">
 					<div class="card">
@@ -1444,7 +1445,7 @@
 				<p class="sub">
 					After the guardrails, the coach recalculates every week from tomorrow (UTC) with the same
 					season planner. It starts from your <em>measured</em> weekly minutes, not from the old
-					targets.
+					targets. After 4 weeks without any activity that is zero, so it restarts from 90 minutes.
 				</p>
 				<div class="grid g2">
 					<div class="card">

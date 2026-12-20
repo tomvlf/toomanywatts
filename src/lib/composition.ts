@@ -391,6 +391,7 @@ async function compose() {
 	const planningHistory = analysisPlanningHistoryReader(
 		bindings.analysisRecordingQueries.readCoachingPlanningHistory(
 			bindings.recordingRepository,
+			container.clock,
 			undefined,
 			// Settings thresholds calibrate pace sports; a cycling FTP never does.
 			bindings.athleteInputs.thresholds

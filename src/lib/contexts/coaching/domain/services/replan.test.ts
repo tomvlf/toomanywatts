@@ -213,3 +213,18 @@ it('refuses to replan without a fresh measured volume rather than assume rest', 
 			error: expect.stringContaining('fresh measured weekly minutes')
 		});
 });
+
+it('restarts from the conservative ceiling after four weeks without any activity', () => {
+	const plan = generate();
+	const result = replan(
+		plan,
+		'2026-01-21',
+		evidence({ asOf: '2026-01-21', sufficiency: 'limited', recentWeeklyMinutes: 0 })
+	);
+	if (!result.ok) throw Error(result.error);
+	expect(result.value.appliedRules.map((rule) => rule.id)).toContain('restart-after-break');
+	// A ramp from zero would leave every remaining week empty.
+	const next = weekFrom(result.value, '2026-01-26');
+	expect(next.targetMinutes).toBeGreaterThan(0);
+	expect(next.targetMinutes).toBeLessThanOrEqual(Math.floor(90 * 1.025));
+});

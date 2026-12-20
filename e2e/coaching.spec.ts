@@ -394,7 +394,8 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await page.getByLabel('Monday', { exact: true }).fill('120');
 	await page.getByLabel('Thursday', { exact: true }).fill('120');
 	await expect(page.locator('.capacity')).toContainText(/Most per week\s*240 min/);
-	await expect(page.locator('.capacity')).toContainText(/Recent rides\s*150 min\/wk/);
+	// The four weeks up to today hold three of the rides and a week of rest: 450 / 4.
+	await expect(page.locator('.capacity')).toContainText(/Recent rides\s*113 min\/wk/);
 
 	const worker = page.waitForEvent('worker', (item) =>
 		item.url().includes('season-planner.worker')
@@ -404,7 +405,7 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'History fondo' })).toBeVisible();
 	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
-	await expect(page.getByText(/\d+\/150 min/)).toBeVisible();
+	await expect(page.getByText(/\d+\/113 min/)).toBeVisible();
 	// Calibrated history projects a known TSS budget; without it both values stay `--`.
 	await expect(page.getByText(/Ride · powerTSS\s*[\d.]+\/[\d.]+/).first()).toBeVisible();
 	// Supported evidence permits hard sessions in the build phase.
