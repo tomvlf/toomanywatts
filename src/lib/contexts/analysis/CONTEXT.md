@@ -100,11 +100,18 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
   without a weight, simulated speed stays null. Weight never changes load.
 - Climbs are counted by their own path, never by a segment: a segment is a whole
   uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
-  Each new climb joins all stored or earlier same-ride groups it matches, where both
-  paths, resampled every 20 m, cover at least 80% of each other within 30 m; a climb
-  bridging stored groups merges them. Otherwise it starts its own group. The mutual test
-  keeps a short climb apart from a longer one that contains it; 80% allows for each
-  ride's climb being trimmed a little differently. "Times climbed" is the number of
+  Each new climb joins all stored or earlier same-ride groups it matches: the shorter
+  path, resampled every 20 m, must lie at least 80% covered inside the longer one within
+  30 m, and the longer path must either also reach 80% (the mutual rule) or reach 75%
+  while the two paths share an end within 30 m — a lead-in or run-out one ride's
+  detection kept and another trimmed away, up to about a quarter of the longer path.
+  A climb bridging stored groups merges them. Otherwise it starts its own group. The
+  mutual rule and the shared-end condition keep a short climb apart from a longer one
+  that contains it (a strict interior overlap shares no end and never matches), and a
+  crossing or parallel road apart; 80% allows for each ride's climb being trimmed a
+  little differently. The 75% floor is a starting default, not a calibration on real
+  rides, and it widens the accepted partial-ascent band from 80% to 75% coverage with a
+  shared end. "Times climbed" is the number of
   ascents in the group
   (hill repeats in one ride each count) and the best time is the fastest ascent's own
   first-to-last-fix time. Before December 2026 climbs carried their ride's segment
@@ -123,7 +130,10 @@ offers it beside the per-sport series; the Coach summary and Home read its newes
 - Climb pages consume read-only projections only: `GetClimbs` applies local search,
   category and distance filters plus sorting; `GetClimb` resolves the profile, and the detail
   map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR for each
-  recurring ride; `GetClimbOverview` returns the filtered rows the table and map share. Missing samples and
+  recurring ride; `GetClimbOverview` returns one entry per climb group, filtered and
+  sorted, that the table and map share (a hill ridden on many rides is listed once, with
+  the group's times climbed and best time beside the representative ascent's stats).
+  Missing samples and
   unmeasured fields stay null and never become zero. The overview/detail projections do
   not query a climb catalog, elevation service or remote provider.
 - `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own

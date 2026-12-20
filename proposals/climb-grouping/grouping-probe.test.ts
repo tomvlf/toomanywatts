@@ -7,12 +7,16 @@
  *   npx vitest run --config proposals/climb-grouping/vitest.probe.config.ts
  *
  * Probe 1 reproduces the overview list projection: three stored ascents of ONE climb
- * group come back as three list entries, each carrying the group's count and best time.
- * Probes 2-4 measure the cross-ride grouping rule (CLIMB_MATCH: 80% mutual coverage
- * within 30 m) against synthetic Berendries-like geometry (a ~800 m road with gentle
- * curves; not the athlete's actual data): small trim differences group together, a long
- * flat lead-in on the approach road splits the group, and a short climb inside a longer
- * one correctly stays apart (the trade-off any loosening must respect).
+ * group came back as three list entries, each carrying the group's count and best time
+ * (phase A fixed this: the overview now collapses to one entry per group; the probe
+ * asserts the fixed behavior).
+ * Probes 2-4 measure the cross-ride grouping rule (CLIMB_MATCH: the shorter path at
+ * least 80% covered inside the longer one, and the longer path either also 80% — the
+ * mutual rule — or 75% with a shared end within 30 m) against synthetic Berendries-like
+ * geometry (a ~800 m road with gentle curves; not the athlete's actual data): small trim
+ * differences group together, lead-ins merge through the mutual rule or the loosened
+ * band while a lead-in below the floor splits, and a short climb inside a longer one
+ * correctly stays apart (the trade-off any loosening must respect).
  */
 import { describe, expect, it } from 'vitest';
 import { getClimbs } from '$lib/contexts/analysis/application/queries/climbs';
@@ -107,8 +111,9 @@ const row = (id: string, trackId: string, groupId: string, lengthM: number, gain
 });
 
 describe('probe 1: overview list projection', () => {
-	it('returns one entry per stored ascent even when all share one group', async () => {
+	it('lists one entry per group (phase A fix; originally reproduced three entries)', async () => {
 		// The reported situation: three rides up the same hill, correctly grouped.
+		// Before phase A this returned three entries, each with timesClimbed 3.
 		const rows = [
 			row('t1:0-80', 't1', 'g1', 800, 63, 7.5),
 			row('t2:0-80', 't2', 'g1', 800, 59, 7.4),
@@ -127,9 +132,11 @@ describe('probe 1: overview list projection', () => {
 				bestTimeMs: entry.bestTimeMs
 			}))
 		);
-		// Three entries for one physical climb; each already shows the group aggregates.
-		expect(result.value).toHaveLength(3);
-		expect(result.value.map((entry) => entry.timesClimbed)).toEqual([3, 3, 3]);
+		// One entry for the one physical climb, carrying the group aggregates and the
+		// representative ascent's (median length, here t1) measured stats.
+		expect(result.value).toHaveLength(1);
+		expect(result.value[0].timesClimbed).toBe(3);
+		expect(result.value[0].groupId).toBe('g1');
 	});
 });
 
@@ -154,8 +161,8 @@ describe('probe 2: small trim differences group together', () => {
 	});
 });
 
-describe('probe 3: a long flat lead-in splits the group', () => {
-	it('keeps a 160 m lead-in (20% extra) in the group', () => {
+describe('probe 3: lead-ins against the two-clause rule (mutual 80%, or 75% + shared end)', () => {
+	it('keeps a 160 m lead-in in the group through the mutual rule', () => {
 		const index = createClimbIndex();
 		index.add({ id: 'A', trackId: 't1', polyline: slice(climbRoad, 0, 800) });
 		const withLeadIn = approachRoad(160);
@@ -164,14 +171,24 @@ describe('probe 3: a long flat lead-in splits the group', () => {
 		expect(grouping.groups[0]).toEqual({ group: 'A' });
 	});
 
-	it('splits a 300 m lead-in (37% extra) into its own group', () => {
+	it('merges a 250 m lead-in through the loosened band: shared top, ~79% covered', () => {
+		// Below the 80% mutual share, above the 75% floor, tops within 30 m. Before the
+		// band existed this split into its own group (see probe-output.txt history).
 		const index = createClimbIndex();
 		index.add({ id: 'A', trackId: 't1', polyline: slice(climbRoad, 0, 800) });
-		const withLeadIn = approachRoad(300);
+		const withLeadIn = approachRoad(250);
 		const grouping = index.group([withLeadIn], 't2');
-		console.log('ascent with 300 m lead-in (1100 m total) grouping:', grouping.groups);
-		// The climb itself is fully covered, but only ~73% of the longer path lies
-		// near the stored climb, below the 80% mutual threshold: a new group.
+		console.log('ascent with 250 m lead-in (1050 m total) grouping:', grouping.groups);
+		expect(grouping.groups[0]).toEqual({ group: 'A' });
+	});
+
+	it('splits a 400 m lead-in below the 75% floor even with a shared top', () => {
+		const index = createClimbIndex();
+		index.add({ id: 'A', trackId: 't1', polyline: slice(climbRoad, 0, 800) });
+		const withLeadIn = approachRoad(400);
+		const grouping = index.group([withLeadIn], 't2');
+		console.log('ascent with 400 m lead-in (1200 m total) grouping:', grouping.groups);
+		// Only ~70% of the longer path lies near the stored climb: below the floor.
 		expect(grouping.groups[0]).toBeNull();
 	});
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { createClimbIndex, resampleByDistance, type KnownClimb } from './climbGroups';
+import { CLIMB_MATCH, createClimbIndex, resampleByDistance, type KnownClimb } from './climbGroups';
 import { haversineMetres } from './geo';
 
 /** Metres of latitude per degree, close enough for building test paths. */
@@ -160,5 +160,56 @@ describe('assignClimbGroups', () => {
 			[{ id: 'a', polyline: north(HOME, 500) }]
 		);
 		expect(groups.get('b')).toBe('b');
+	});
+
+	it('groups a lead-in one detection kept when the paths share the top', () => {
+		// The fresh ascent starts 250 m below the stored foot and ends at the same top:
+		// the longer path is ~79% covered, inside the loosened band, and the tops coincide.
+		const groups = assignClimbGroups(
+			[{ id: 'b', polyline: north({ lat: HOME.lat - 250 * DEG, lng: HOME.lng }, 1050) }],
+			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
+		);
+		expect(groups.get('b')).toBe('g');
+	});
+
+	it('groups a run-out one detection kept when the paths share the foot', () => {
+		// The fresh ascent starts at the same foot and runs 250 m past the stored top.
+		const groups = assignClimbGroups(
+			[{ id: 'b', polyline: north(HOME, 1050) }],
+			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
+		);
+		expect(groups.get('b')).toBe('g');
+	});
+
+	it('keeps an ascent extended at both ends apart: no shared end, no match', () => {
+		// ~79% covered like the lead-in case, but the fresh path starts below the foot
+		// and ends past the top, so no pair of ends is within 30 m.
+		const groups = assignClimbGroups(
+			[{ id: 'b', polyline: north({ lat: HOME.lat - 150 * DEG, lng: HOME.lng }, 1100) }],
+			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
+		);
+		expect(groups.get('b')).toBe('b');
+	});
+
+	it('keeps a lead-in beyond the loosened floor apart even with a shared top', () => {
+		// 400 m of lead-in leaves the longer path ~70% covered, below the 75% floor.
+		const groups = assignClimbGroups(
+			[{ id: 'b', polyline: north({ lat: HOME.lat - 400 * DEG, lng: HOME.lng }, 1200) }],
+			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
+		);
+		expect(groups.get('b')).toBe('b');
+	});
+
+	it('merges the lead-in through the loosened band, not the mutual rule', () => {
+		const leadIn = north({ lat: HOME.lat - 250 * DEG, lng: HOME.lng }, 1050);
+		const stored = north(HOME, 800);
+		// With the floor raised to the mutual share the rule reduces to the old mutual
+		// test, and the same lead-in stays apart: the band is what merges it.
+		const strict = createClimbIndex({ ...CLIMB_MATCH, minLongOverlap: CLIMB_MATCH.minOverlap });
+		strict.add({ id: 'a', trackId: 'stored', groupId: 'g', polyline: stored });
+		expect(strict.group([leadIn], 'fresh').groups).toEqual([null]);
+		const loose = createClimbIndex();
+		loose.add({ id: 'a', trackId: 'stored', groupId: 'g', polyline: stored });
+		expect(loose.group([leadIn], 'fresh').groups).toEqual([{ group: 'g' }]);
 	});
 });
