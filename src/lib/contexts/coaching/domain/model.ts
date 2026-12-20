@@ -36,6 +36,13 @@ export type PlanningEvidence = LoadSource &
 		recentWeeklyMinutes: number | null;
 		recentWeeklyTss: number | null;
 		longestSessionMinutes: number | null;
+		/**
+		 * Acute (7-day) and chronic (42-day) weighted load for this sport and method,
+		 * ending at `asOf` — the PMC fatigue/fitness pair the taper individualization
+		 * reads. Optional: plans saved before these existed carry neither.
+		 */
+		acuteTss?: number | null;
+		chronicTss?: number | null;
 	}>;
 
 /** Main physiological target of a calibrated catalog workout; Coaching's own vocabulary. */

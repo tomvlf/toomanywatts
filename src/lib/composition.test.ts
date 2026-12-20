@@ -182,7 +182,9 @@ it('persists built-ins and records their schema migration', async () => {
 				thresholdPaceSource: null,
 				recentWeeklyMinutes: 8,
 				recentWeeklyTss: 10,
-				longestSessionMinutes: 30
+				longestSessionMinutes: 30,
+				acuteTss: 4,
+				chronicTss: 1
 			}
 		]
 	});

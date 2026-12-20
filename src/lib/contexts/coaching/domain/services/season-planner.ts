@@ -8,6 +8,7 @@ import type {
 	PlannedSession,
 	Phase,
 	PlanWeek,
+	PlanningEvidence,
 	TrainingEmphasis,
 	WorkoutReference
 } from '../model';
@@ -21,6 +22,19 @@ import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './spo
 // the second is a ceiling even if the calendar could hold more.
 /** Weekly minute ranges per tier; both ends are ceilings and floors for honesty notes, not quotas. */
 export const VOLUME_TIERS = { low: [240, 360], medium: [420, 600], high: [660, 900] } as const;
+/**
+ * Taper volume reduction band from the Bosquet 2007 meta-analysis (41-60%): the
+ * individualized target always stays inside it. The mapping from estimated fatigue
+ * to a point inside the band is this app's product choice, not a published formula.
+ */
+export const TAPER_REDUCTION_BAND = { min: 0.41, max: 0.6 } as const;
+/** Acute:chronic load ratio at or below which the taper uses the band's smallest reduction. */
+export const TAPER_FATIGUE_FRESH = 0.8;
+/** Acute:chronic load ratio at or above which the taper uses the band's largest reduction. */
+export const TAPER_FATIGUE_FATIGUED = 1.6;
+/** Taper target when no sport has a usable load history: a 45% reduction, inside the band. */
+export const TAPER_TARGET_DEFAULT = 0.55;
+
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 /** Require usable durations and FTP values wherever the caller supplies them. */
@@ -87,6 +101,8 @@ function validate(
 			!measured(evidence.recentWeeklyMinutes) ||
 			!measured(evidence.recentWeeklyTss) ||
 			!measured(evidence.longestSessionMinutes) ||
+			!measured(evidence.acuteTss ?? null) ||
+			!measured(evidence.chronicTss ?? null) ||
 			(evidence.ftpWatts !== null && !positive(evidence.ftpWatts))
 		)
 			return 'Evidence must use null for missing values and finite, non-negative measurements.';
@@ -414,31 +430,39 @@ export function buildSeasonPlan(
 	);
 	let taperIndex = 0;
 
-	// Individualized taper target based on estimated pre-taper fatigue.
-	// Higher fatigue (more TSS per minute recently) → deeper taper (lower target).
-	// Lower fatigue → shallower taper (higher target). Bounds: 45% to 65%.
-	// Based on [Bosquet 2007]: optimal taper volume reduction depends on initial fatigue.
-	// When no TSS data is available, falls back to the previous fixed 55% target.
-	const avgTssPerMinute =
-		profiles.reduce((sum, item) => {
-			const tss = item.evidence?.recentWeeklyTss ?? 0;
-			const mins = item.evidence?.recentWeeklyMinutes ?? 0;
-			return sum + (mins > 0 ? tss / mins : 0);
-		}, 0) / Math.max(1, profiles.length);
-	const hasLoadData = profiles.some(
-		(item) =>
-			(item.evidence?.recentWeeklyTss ?? 0) > 0 && (item.evidence?.recentWeeklyMinutes ?? 0) > 0
-	);
-	let taperTarget: number;
-	if (!hasLoadData) {
-		// No load data: use previous fixed 55% target for backward compatibility.
-		taperTarget = 0.55;
-	} else {
-		// Normalize: 0.5 TSS/min is moderate, 1.0 is high intensity.
-		// Map to taper target: high fatigue (1.0+) → 0.45, low fatigue (0.3-) → 0.65.
-		const fatigueNorm = Math.min(1, Math.max(0, (avgTssPerMinute - 0.3) / 0.7));
-		taperTarget = 0.65 - fatigueNorm * 0.2; // 0.65 (fresh) to 0.45 (fatigued)
-	}
+	// Individualized taper target from estimated pre-taper fatigue: each sport's acute
+	// (7-day) load against its chronic (42-day) load — the performance-management
+	// chart's fatigue/fitness pair. The ratio is dimensionless and computed within one
+	// load method, so sports never mix load systems, and a sport with missing or stale
+	// data is left out instead of counting as fresh. The most fatigued sport sets the
+	// target (the conservative direction); with no usable ratio the fixed default applies.
+	const fatigueRatio = (item: { evidence: PlanningEvidence | undefined }): number | null => {
+		const evidence = item.evidence;
+		if (!evidence?.asOf || dateTimestamp(evidence.asOf) === null) return null;
+		const age = daysBetween(evidence.asOf, today);
+		if (age < 0 || age > 7) return null;
+		const acute = evidence.acuteTss;
+		const chronic = evidence.chronicTss;
+		if (acute == null || chronic == null || chronic <= 0 || acute < 0) return null;
+		return acute / chronic;
+	};
+	const ratios = profiles.map(fatigueRatio).filter((ratio): ratio is number => ratio !== null);
+	const fatigueNorm = ratios.length
+		? Math.min(
+				1,
+				Math.max(
+					0,
+					(Math.max(...ratios) - TAPER_FATIGUE_FRESH) /
+						(TAPER_FATIGUE_FATIGUED - TAPER_FATIGUE_FRESH)
+				)
+			)
+		: null;
+	const taperTarget =
+		fatigueNorm === null
+			? TAPER_TARGET_DEFAULT
+			: 1 -
+				(TAPER_REDUCTION_BAND.min +
+					fatigueNorm * (TAPER_REDUCTION_BAND.max - TAPER_REDUCTION_BAND.min));
 
 	for (let offset = 0; offset < total; offset += 7) {
 		const startDate = addDays(input.startDate, offset);
@@ -492,13 +516,14 @@ export function buildSeasonPlan(
 			taperIndex += 1;
 			// A geometric progression reaches the individualized target on the final
 			// taper week. Give non-taper days full weight and days beyond the horizon
-			// no share. Target ranges from 45% (high fatigue) to 65% (fresh).
+			// no share. Target ranges from 40% (most fatigued) to 59% (freshest),
+			// always inside the 41-60% reduction band.
 			const taperFactor = taperTarget ** (taperIndex / taperWeekCount);
 			factor = (dates.length - taperCount + taperCount * taperFactor) / 7;
 			weekRules.push(
 				rule(
 					'taper-integrity',
-					`Reduce volume progressively toward ${Math.round(taperTarget * 100)}% of the last normal scheduled week (individualized from estimated fatigue); do not make up missed work or stack a routine recovery week before taper.`
+					`Reduce volume progressively toward ${Math.round(taperTarget * 100)}% of the last normal scheduled week (individualized from the acute:chronic load ratio, inside the 41-60% reduction band of Bosquet 2007; the mapping from ratio to target is ours); do not make up missed work or stack a routine recovery week before taper.`
 				)
 			);
 		}
@@ -527,12 +552,42 @@ export function buildSeasonPlan(
 				)
 			);
 		}
+		// Hard work is capped toward the declared polarization targets: hard minutes may
+		// not exceed the z4+ share of the week's target. Hard minutes overstate
+		// above-threshold time (warm-up and recoveries count), so the cap is
+		// conservative. Taper keeps its own one-hard-session limit instead: taper
+		// maintains intensity while cutting volume, so the distribution target does
+		// not apply there.
+		const hardMinuteCap =
+			input.polarizationTargets && !taperCount
+				? Math.floor((targetMinutes * input.polarizationTargets.z4plusPercent) / 100)
+				: Infinity;
+		if (hardMinuteCap !== Infinity)
+			weekRules.push(
+				rule(
+					'polarization-cap',
+					`Hard work is capped at ${hardMinuteCap} minutes this week (${input.polarizationTargets!.z4plusPercent}% of the ${targetMinutes}-minute target) to steer the plan toward the declared polarization targets; hard minutes overstate above-threshold time, so the cap is conservative.`
+				)
+			);
 		// Catalog fit can leave target minutes unused. Cap scheduling against the
-		// highest recent fitted week as well, so unused capacity cannot accumulate.
+		// highest recent fitted week as well, so unused capacity cannot accumulate —
+		// but allow one smallest-workout step of catch-up per week, so a catalog whose
+		// sizes are spaced more than the ramp rate apart cannot deadlock growth (the
+		// target envelope still bounds every week).
 		const priorWeeks = rampWeeks.slice(-4);
 		const priorMinutes = priorWeeks.map((week) => week.scheduledMinutes);
+		const priorMaxMinutes = priorWeeks.length ? Math.max(...priorMinutes) : 0;
+		const minWorkoutMinutes = workouts.length
+			? Math.min(...workouts.map((workout) => workout.minutes))
+			: 0;
 		let remaining = priorWeeks.length
-			? Math.min(targetMinutes, Math.floor(Math.max(...priorMinutes) * (1 + rampRate)))
+			? Math.min(
+					targetMinutes,
+					Math.max(
+						Math.floor(priorMaxMinutes * (1 + rampRate)),
+						priorMaxMinutes + minWorkoutMinutes
+					)
+				)
 			: targetMinutes;
 		// Mirror the target and fitted ceilings independently for each load system.
 		const budgets = profiles.map((profile) => {
@@ -564,10 +619,28 @@ export function buildSeasonPlan(
 			const priorTss = prior.flatMap((load) =>
 				load.scheduledTss === null ? [] : [load.scheduledTss]
 			);
-			// Apply the extra scheduled-load cap only with a complete comparison period.
+			// Apply the extra scheduled-load cap only with a complete comparison period,
+			// with the same one-step catch-up as minutes so coarse TSS steps cannot
+			// deadlock load growth either.
+			const comparableSteps = workouts
+				.filter(
+					(workout) =>
+						sportId(workout.sport) === sport &&
+						comparable(profile, workout) &&
+						workout.estimatedTss !== null
+				)
+				.map((workout) => workout.estimatedTss!);
+			const minTssStep = comparableSteps.length ? Math.min(...comparableSteps) : 0;
+			const priorMaxTss = priorTss.length ? Math.max(...priorTss) : 0;
 			const remainingTss =
 				targetTss !== null && priorTss.length === priorWeeks.length && priorWeeks.length
-					? Math.min(targetTss, Math.floor(Math.max(...priorTss) * (1 + rampRate)))
+					? Math.min(
+							targetTss,
+							Math.max(
+								Math.floor(priorMaxTss * (1 + rampRate)),
+								priorMaxTss + minTssStep
+							)
+						)
 					: targetTss;
 			return { ...profile, targetTss, remainingTss };
 		});
@@ -589,30 +662,44 @@ export function buildSeasonPlan(
 				budget.remainingTss = Math.max(0, budget.remainingTss - (keptTss ?? 0));
 		}
 		let hardCount = kept.filter((item) => item.intensity === 'hard' && counts(item)).length;
+		let hardMinutes = kept
+			.filter((item) => item.intensity === 'hard' && counts(item))
+			.reduce((sum, item) => sum + item.minutes, 0);
 		const sessions: PlannedSession[] = [...kept];
 		// Freeze exposure at week start so a long selection cannot justify a
-		// second increase later in the same week. When replanning, only completed
-		// past sessions are exposure; an unconfirmed past prescription proves nothing.
+		// second increase later in the same week. Missed and withheld work never
+		// counts as exposure. When replanning, only completed past sessions are
+		// exposure; an unconfirmed past prescription proves nothing. The 30-day
+		// window itself is judged per slot below, against the slot's own date.
 		const recentPlannedSessions = [...weeks.flatMap((week) => week.sessions), ...kept].filter(
 			(session) =>
-				daysBetween(session.date, startDate) <= 30 &&
+				counts(session) &&
 				(from === undefined || session.status === 'completed' || session.date >= from)
 		);
 		for (const [index, slot] of slots.entries()) {
 			const budget = budgets.find((item) => item.sport === slot.sport)!;
 			const { evidence, remainingTss } = budget;
 			// Duration is measured, not calibrated: a fresh longest session bounds every sport,
-			// whatever the load method's sufficiency.
+			// whatever the load method's sufficiency. Staleness is judged against the slot's
+			// own date on both sides: evidence dated after the slot, or more than 30 days
+			// before it, proves nothing about it.
+			const evidenceAge = evidence?.asOf ? daysBetween(evidence.asOf, slot.date) : null;
 			const measuredLongest =
-				evidence?.asOf && daysBetween(evidence.asOf, startDate) <= 30
-					? evidence.longestSessionMinutes
+				evidenceAge !== null && evidenceAge >= 0 && evidenceAge <= 30
+					? evidence!.longestSessionMinutes
 					: null;
 			// Missing recent exposure uses a 60-minute planning reference, not a
 			// fabricated measurement. Known short sessions have a 10-minute floor.
+			// The reference counts measured sessions and planned sessions of prior
+			// weeks — the plan's own progression vehicle, named as such in the audit
+			// text — within 30 days before this slot, never missed or withheld work.
 			const longestReference = Math.max(
 				measuredLongest === null ? 60 : Math.max(10, measuredLongest),
 				...recentPlannedSessions
-					.filter((session) => session.sport === slot.sport)
+					.filter((session) => {
+						const age = daysBetween(session.date, slot.date);
+						return sportId(session.sport) === slot.sport && age >= 0 && age <= 30;
+					})
 					.map((session) => session.minutes)
 			);
 			const sessionPhase = phaseOnDate(input, slot.date);
@@ -639,7 +726,10 @@ export function buildSeasonPlan(
 				(workout) =>
 					sportId(workout.sport) === slot.sport &&
 					workout.minutes <= minutesCap &&
-					(workout.intensity === 'easy' || (hardAllowed && comparable(budget, workout))) &&
+					(workout.intensity === 'easy' ||
+						(hardAllowed &&
+							hardMinutes + workout.minutes <= hardMinuteCap &&
+							comparable(budget, workout))) &&
 					(remainingTss === null ||
 						(comparable(budget, workout) &&
 							workout.estimatedTss !== null &&
@@ -710,6 +800,7 @@ export function buildSeasonPlan(
 				);
 			if (selected.intensity === 'hard') {
 				hardCount += 1;
+				hardMinutes += selected.minutes;
 				lastHard = slot.date;
 				lastHardEmphasis = selected.emphasis ?? null;
 				sessionRules.push(

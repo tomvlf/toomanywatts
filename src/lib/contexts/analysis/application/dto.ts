@@ -187,4 +187,12 @@ export type CoachingPlanningHistoryDto = Readonly<{
 	recentWeeklyTss: number | null;
 	/** Longest dated session in the 30 days ending at `asOf`; null when none has a duration. */
 	longestSessionMinutes: number | null;
+	/**
+	 * Acute (7-day) and chronic (42-day) exponentially weighted load for this sport and
+	 * method, ending at `asOf` — the performance-management chart's fatigue and fitness.
+	 * Null when the method has no scored recordings; days without activity count as zero
+	 * load, and unscored recordings are left out rather than zero-filled.
+	 */
+	acuteTss: number | null;
+	chronicTss: number | null;
 }>;

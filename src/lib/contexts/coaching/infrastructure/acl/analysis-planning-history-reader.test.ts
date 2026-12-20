@@ -16,7 +16,9 @@ it('passes Analysis snapshots through as coaching evidence', async () => {
 				recentWeeklyTss: 95,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 180
+				longestSessionMinutes: 180,
+				acuteTss: 22,
+				chronicTss: 9
 			}
 		])
 	);
@@ -32,7 +34,9 @@ it('passes Analysis snapshots through as coaching evidence', async () => {
 				recentWeeklyTss: 95,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 180
+				longestSessionMinutes: 180,
+				acuteTss: 22,
+				chronicTss: 9
 			}
 		])
 	);

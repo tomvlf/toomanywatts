@@ -70,7 +70,9 @@ it('sums a supported cycling history over the four weeks ending today', async ()
 				recentWeeklyTss: 95,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 180
+				longestSessionMinutes: 180,
+				acuteTss: 22,
+				chronicTss: 9
 			}
 		])
 	);
@@ -95,7 +97,9 @@ it('keeps history missing when no dated ride carries a duration', async () => {
 				recentWeeklyTss: 13,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: null
+				longestSessionMinutes: null,
+				acuteTss: 7,
+				chronicTss: 1
 			}
 		])
 	);
@@ -120,7 +124,9 @@ it('limits history without a usable FTP calibration for the power method', async
 				recentWeeklyTss: 10,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 60
+				longestSessionMinutes: 60,
+				acuteTss: 6,
+				chronicTss: 1
 			}
 		])
 	);
@@ -167,7 +173,9 @@ it('separates load methods and reports other sports with their own snapshot', as
 				recentWeeklyTss: 13,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 120
+				longestSessionMinutes: 120,
+				acuteTss: 6,
+				chronicTss: 1
 			},
 			{
 				sport: 'ride',
@@ -179,7 +187,9 @@ it('separates load methods and reports other sports with their own snapshot', as
 				recentWeeklyTss: 20,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 120
+				longestSessionMinutes: 120,
+				acuteTss: 11,
+				chronicTss: 2
 			},
 			{
 				sport: 'run',
@@ -192,7 +202,9 @@ it('separates load methods and reports other sports with their own snapshot', as
 				recentWeeklyTss: 15,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: 45
+				longestSessionMinutes: 45,
+				acuteTss: 9,
+				chronicTss: 1
 			}
 		])
 	);
@@ -361,7 +373,11 @@ it('lowers recent volume through a break instead of freezing it at the last ride
 				recentWeeklyTss: 0,
 				thresholdPaceSeconds: null,
 				thresholdPaceSource: null,
-				longestSessionMinutes: null
+				longestSessionMinutes: null,
+				// A month of rest: the acute average has decayed to zero, the chronic
+				// average keeps a residual — rested, not detrained-to-zero.
+				acuteTss: 0,
+				chronicTss: 1
 			}
 		])
 	);

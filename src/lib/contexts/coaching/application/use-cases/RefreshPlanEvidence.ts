@@ -34,7 +34,9 @@ const FIELDS = [
 	'thresholdPaceSource',
 	'recentWeeklyMinutes',
 	'recentWeeklyTss',
-	'longestSessionMinutes'
+	'longestSessionMinutes',
+	'acuteTss',
+	'chronicTss'
 ] as const satisfies readonly (keyof PlanningEvidence)[];
 
 const same = (a: PlanningEvidence, b: PlanningEvidence) =>

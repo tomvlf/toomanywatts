@@ -247,20 +247,39 @@ describe('deterministic planner input matrix', () => {
 						}
 						if (index && week.phase !== 'recovery' && week.phase !== 'taper') {
 							const prior = actual.weeks.slice(Math.max(0, index - 4), index);
+							const priorMaxMinutes = Math.max(...prior.map((week) => week.scheduledMinutes));
+							const priorMaxTss = Math.max(...prior.map((week) => week.scheduledTss ?? 0));
+							// The scheduled caps allow one smallest-workout step of catch-up per
+							// week on top of the ramp rate, bounded by the week's own target.
+							const minMinutes = Math.min(...catalog.map((workout) => workout.minutes));
+							const minTss = Math.min(
+								...catalog.map((workout) => workout.estimatedTss ?? Infinity)
+							);
 							expect(week.targetMinutes).toBeLessThanOrEqual(
 								Math.floor(Math.max(...prior.map((week) => week.targetMinutes)) * 1.05)
 							);
 							expect(week.scheduledMinutes).toBeLessThanOrEqual(
-								Math.floor(Math.max(...prior.map((week) => week.scheduledMinutes)) * 1.05)
+								Math.min(
+									week.targetMinutes,
+									Math.max(Math.floor(priorMaxMinutes * 1.05), priorMaxMinutes + minMinutes)
+								)
 							);
 							if (week.targetTss !== null)
 								expect(week.targetTss).toBeLessThanOrEqual(
 									Math.floor(Math.max(...prior.map((week) => week.targetTss ?? 0)) * 1.05)
 								);
-							if (week.scheduledTss !== null)
+							if (week.scheduledTss !== null) {
+								// The TSS cap applies only with a complete comparison period.
+								const complete = prior.every((item) => item.scheduledTss !== null);
 								expect(week.scheduledTss).toBeLessThanOrEqual(
-									Math.floor(Math.max(...prior.map((week) => week.scheduledTss ?? 0)) * 1.05)
+									complete
+										? Math.min(
+												week.targetTss ?? Infinity,
+												Math.max(Math.floor(priorMaxTss * 1.05), priorMaxTss + minTss)
+											)
+										: (week.targetTss ?? Infinity)
 								);
+							}
 						}
 					}
 				}
@@ -302,5 +321,156 @@ describe('plans capped by their training days', () => {
 		);
 		const self = buildSeasonPlan({ ...input, replaces: input.id }, catalog, at);
 		expect(self.ok).toBe(false);
+	});
+});
+
+describe('coach plan review fixes', () => {
+	/** The taper target percentage the planner wrote into its own audit rule. */
+	const taperPct = (p: Plan): number => {
+		const rule = p.weeks
+			.flatMap((week) => week.appliedRules)
+			.find((item) => item.id === 'taper-integrity');
+		const match = rule?.explanation.match(/toward (\d+)%/);
+		if (!match) throw Error('no taper-integrity rule found');
+		return Number(match[1]);
+	};
+
+	it('individualizes the taper from the acute:chronic load ratio inside the Bosquet band', () => {
+		const withLoad = (acuteTss: number | null, chronicTss: number | null, asOf = '2026-01-01') =>
+			plan({ evidence: { ...input.evidence, asOf, acuteTss, chronicTss } });
+		// Ratio 2.0 (fatigued) -> largest reduction in the 41-60% band -> 40% target.
+		expect(taperPct(withLoad(200, 100))).toBe(40);
+		// Ratio 0.5 (fresh) -> smallest reduction -> 59% target.
+		expect(taperPct(withLoad(50, 100))).toBe(59);
+		// Ratio 1.2 -> halfway through the mapping -> 50% target.
+		expect(taperPct(withLoad(120, 100))).toBe(50);
+		// No load history -> the fixed 55% default.
+		expect(taperPct(withLoad(null, null))).toBe(55);
+		// Stale evidence (older than 7 days) -> the ratio is ignored -> 55%.
+		expect(taperPct(withLoad(200, 100, '2025-12-01'))).toBe(55);
+	});
+
+	it('lets the most fatigued sport set the taper without diluting missing data or mixing methods', () => {
+		const twoSports = (runAcute: number | null, runChronic: number | null) =>
+			plan({
+				availability: [
+					{ weekday: 0, minutes: 90, sport: 'ride' },
+					{ weekday: 2, minutes: 75, sport: 'ride' },
+					{ weekday: 4, minutes: 75, sport: 'run' },
+					{ weekday: 6, minutes: 180, sport: 'ride' }
+				],
+				evidence: { ...input.evidence, acuteTss: 50, chronicTss: 100 },
+				sportEvidence: [
+					{
+						sport: 'run',
+						loadMethod: 'rTSS',
+						calibrated: true,
+						asOf: '2026-01-01',
+						sufficiency: 'supported',
+						ftpWatts: null,
+						recentWeeklyMinutes: 60,
+						recentWeeklyTss: 40,
+						longestSessionMinutes: 30,
+						acuteTss: runAcute,
+						chronicTss: runChronic
+					}
+				]
+			});
+		// The run's ratio 2.0 (rTSS) sets the target although the ride (powerTSS) is
+		// fresh: ratios stay within their own load method and the maximum wins.
+		expect(taperPct(twoSports(200, 100))).toBe(40);
+		// A sport with missing load data is left out, not counted as fresh: the
+		// ride's own fresh ratio still gives 59%, never an average diluted toward 55%.
+		expect(taperPct(twoSports(null, null))).toBe(59);
+	});
+
+	it('grows scheduled volume past coarse catalog steps instead of deadlocking', () => {
+		const coarse: readonly WorkoutReference[] = [
+			{ id: 'e60', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+			{ id: 'e66', minutes: 66, intensity: 'easy', estimatedTss: 44 },
+			{ id: 'e73', minutes: 73, intensity: 'easy', estimatedTss: 49 }
+		];
+		const p = plan(
+			{
+				goal: { ...input.goal, date: '2026-03-01', priority: 'B' },
+				availability: [{ weekday: 6, minutes: 200 }],
+				weeklyMinutes: 200,
+				evidence: {
+					...input.evidence,
+					recentWeeklyMinutes: 60,
+					recentWeeklyTss: 40,
+					longestSessionMinutes: 60
+				}
+			},
+			coarse
+		);
+		const normal = p.weeks.filter((week) => week.phase !== 'recovery' && week.phase !== 'taper');
+		const scheduled = normal.map((week) => week.scheduledMinutes);
+		// Before the catch-up step this stayed flat at 60 forever: the 5% scheduled
+		// cap (63) never reached the catalog's next size (66).
+		expect(scheduled[0]).toBe(60);
+		expect(scheduled.at(-1)).toBeGreaterThan(60);
+		// Growth stays bounded by the weekly target envelope.
+		for (const week of normal) expect(week.scheduledMinutes).toBeLessThanOrEqual(week.targetMinutes);
+	});
+
+	it('caps hard minutes toward declared polarization targets, and leaves taper its own limit', () => {
+		const goal = { ...input.goal, date: '2026-04-15', priority: 'A' as const };
+		const withTargets = plan({
+			goal,
+			polarizationTargets: { z1z2Percent: 80, z4plusPercent: 15 }
+		});
+		const buildWeeks = withTargets.weeks.filter((week) => week.phase === 'build');
+		expect(buildWeeks.length).toBeGreaterThan(0);
+		for (const week of buildWeeks) {
+			const hardMinutes = week.sessions
+				.filter((session) => session.intensity === 'hard')
+				.reduce((sum, session) => sum + session.minutes, 0);
+			expect(hardMinutes).toBeLessThanOrEqual(Math.floor(week.targetMinutes * 0.15));
+			expect(week.appliedRules.map((item) => item.id)).toContain('polarization-cap');
+		}
+		const taperWeeks = withTargets.weeks.filter((week) => week.phase === 'taper');
+		expect(taperWeeks.length).toBeGreaterThan(0);
+		for (const week of taperWeeks)
+			expect(week.appliedRules.map((item) => item.id)).not.toContain('polarization-cap');
+		// Without declared targets the cap does not apply.
+		const without = plan({ goal });
+		expect(
+			without.weeks.flatMap((week) => week.appliedRules).some((item) => item.id === 'polarization-cap')
+		).toBe(false);
+	});
+
+	it('judges longest-session evidence staleness per slot, not per plan start', () => {
+		const longCatalog: readonly WorkoutReference[] = [
+			...catalog,
+			{ id: 'endurance-90', minutes: 90, intensity: 'easy', estimatedTss: 60 }
+		];
+		const p = plan(
+			{
+				goal: { ...input.goal, date: '2026-06-01', priority: 'A' },
+				evidence: {
+					...input.evidence,
+					longestSessionMinutes: 200,
+					recentWeeklyMinutes: 340,
+					recentWeeklyTss: 200
+				}
+			},
+			longCatalog
+		);
+		// An early slot, within 30 days of the evidence date: the measured 200 minutes
+		// bound the spike cap.
+		const early = p.weeks[0].sessions.find((session) => session.date === '2026-01-03')!;
+		expect(
+			early.appliedRules.find((item) => item.id === 'session-spike-cap')?.explanation
+		).toContain('(200 min)');
+		// A slot more than 30 days after the evidence date: the measurement no longer
+		// applies and the planning reference is used instead.
+		const lateWeek = p.weeks.find(
+			(week) => daysBetween('2026-01-01', week.startDate) > 30 && week.sessions.length > 0
+		)!;
+		const late = lateWeek.sessions[0]!;
+		expect(
+			late.appliedRules.find((item) => item.id === 'session-spike-cap')?.explanation
+		).toContain('planning reference');
 	});
 });

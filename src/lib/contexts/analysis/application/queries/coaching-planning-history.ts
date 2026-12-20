@@ -20,6 +20,11 @@ export type ReadCoachingPlanningHistory = () => Promise<
 const WINDOW_DAYS = 28;
 /** Single-session spikes are judged against the longest session of the prior 30 days. */
 const LONGEST_WINDOW_DAYS = 30;
+/** PMC time constants (Banister impulse response, Allen 2019 defaults), as in progress. */
+const CHRONIC_DAYS = 42;
+const ACUTE_DAYS = 7;
+/** Load averages look back at most this far; older load has decayed away. */
+const LOAD_AVERAGE_DAYS = 365;
 const DAY_MS = 86_400_000;
 
 /**
@@ -107,6 +112,36 @@ export const readCoachingPlanningHistory =
 				const methods = recent.length ? recent.map(method) : [method(group.newest)];
 				for (const loadMethod of [...new Set(methods)].sort()) {
 					const sufficiency = sufficiencyOf(loadMethod, minutes, ftpWatts, pace.seconds);
+					// PMC load averages for this method over the whole dated history, ending
+					// today: days without a scored recording count as zero load, unscored
+					// recordings are left out, and the averages never mix load methods.
+					const daily = new Map<string, number>();
+					for (const recording of group.recordings) {
+						if (recording.tss == null || method(recording) !== loadMethod) continue;
+						const day = new Date(recording.recordedAt!).toISOString().slice(0, 10);
+						daily.set(day, (daily.get(day) ?? 0) + recording.tss);
+					}
+					let acuteTss: number | null = null;
+					let chronicTss: number | null = null;
+					if (daily.size) {
+						const first = [...daily.keys()].sort()[0]!;
+						const asOfTs = Date.parse(`${asOfDate}T00:00:00Z`);
+						const start = Math.max(
+							Date.parse(`${first}T00:00:00Z`),
+							asOfTs - (LOAD_AVERAGE_DAYS - 1) * DAY_MS
+						);
+						if (start <= asOfTs) {
+							let ctl = 0;
+							let atl = 0;
+							for (let t = start; t <= asOfTs; t += DAY_MS) {
+								const load = daily.get(new Date(t).toISOString().slice(0, 10)) ?? 0;
+								ctl += (load - ctl) / CHRONIC_DAYS;
+								atl += (load - atl) / ACUTE_DAYS;
+							}
+							acuteTss = Math.round(atl);
+							chronicTss = Math.round(ctl);
+						}
+					}
 					history.push({
 						sport,
 						loadMethod,
@@ -119,7 +154,9 @@ export const readCoachingPlanningHistory =
 						thresholdPaceSource: pace.source,
 						recentWeeklyMinutes: minutes,
 						recentWeeklyTss: recent.length ? sumPerWeek(tssByMethod.get(loadMethod) ?? []) : 0,
-						longestSessionMinutes: longest
+						longestSessionMinutes: longest,
+						acuteTss,
+						chronicTss
 					});
 				}
 			}
