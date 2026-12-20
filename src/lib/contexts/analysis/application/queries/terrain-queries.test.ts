@@ -175,13 +175,15 @@ it('filters, sorts and summarizes climbs with recurring and untimed null states'
 	const sorted = await query({}, { key: 'avgGrade', direction: 'desc' });
 	expect(sorted.ok && sorted.value.map((row) => [row.id, row.avgGrade])).toEqual([
 		['b', 10],
-		['a', 5],
 		['a2', 5]
 	]);
 	const summary = await query();
-	expect(summary.ok && summary.value.find((row) => row.id === 'a')?.timesClimbed).toBe(2);
-	expect(summary.ok && summary.value.find((row) => row.id === 'a')?.bestTimeMs).toBe(300_000);
-	expect(summary.ok && summary.value.find((row) => row.id === 'a2')?.timesClimbed).toBe(2);
+	// One entry per group: the two ascents of hill 'a' collapse into their representative.
+	expect(summary.ok && summary.value).toHaveLength(2);
+	const hillA = summary.ok ? summary.value.find((row) => row.groupId === 'a') : undefined;
+	expect(hillA?.id).toBe('a2');
+	expect(hillA?.timesClimbed).toBe(2);
+	expect(hillA?.bestTimeMs).toBe(300_000);
 	expect(summary.ok && summary.value.find((row) => row.id === 'b')?.timesClimbed).toBe(1);
 	expect(summary.ok && summary.value.find((row) => row.id === 'b')?.bestTimeMs).toBeNull();
 });
@@ -198,9 +200,13 @@ it('counts each climb by its own ascents, not by how often its route was ridden'
 		}))
 	];
 	const result = await getClimbs({ climbs: memoryClimbRepository(rows) })();
-	const counts = new Map(result.ok ? result.value.map((row) => [row.id, row.timesClimbed]) : []);
+	// Two groups collapse to two entries, each counted by its own ascents.
+	expect(result.ok && result.value).toHaveLength(2);
+	const counts = new Map(
+		result.ok ? result.value.map((row) => [row.groupId, row.timesClimbed]) : []
+	);
 	expect(counts.get('h1-1')).toBe(3);
-	expect(counts.get('h2-5')).toBe(70);
+	expect(counts.get('h2-0')).toBe(70);
 });
 
 it('returns climb detail context and the overview rows', async () => {
@@ -252,6 +258,7 @@ describe('climb overview', () => {
 			ok(
 				expect.objectContaining({
 					total: 3,
+					totalGainM: 60,
 					tracks: 'measured'
 				})
 			)
@@ -269,6 +276,7 @@ describe('climb overview', () => {
 			census: unreadCensus
 		})();
 		expect(overview.ok && overview.value.climbs).toHaveLength(250);
+		expect(overview.ok && overview.value.totalGainM).toBe(250 * 30);
 		expect(overview.ok && 'map' in overview.value).toBe(false);
 	});
 
@@ -281,7 +289,7 @@ describe('climb overview', () => {
 			climbs: memoryClimbRepository(),
 			census: memoryTrackCensus(tracks)
 		})();
-		expect(overview).toEqual(ok({ climbs: [], total: 0, tracks: expected }));
+		expect(overview).toEqual(ok({ climbs: [], total: 0, totalGainM: 0, tracks: expected }));
 	});
 
 	it('reports a failed census instead of claiming no tracks', async () => {
@@ -290,6 +298,71 @@ describe('climb overview', () => {
 			census: { census: async () => err('Cannot read the saved tracks: blocked') }
 		})();
 		expect(overview).toEqual(err('Cannot read the saved tracks: blocked'));
+	});
+});
+
+describe('climb group collapse', () => {
+	const ascent = (
+		id: string,
+		trackId: string,
+		groupId: string,
+		lengthM: number,
+		gain: number,
+		elapsedMs: number | null
+	): StoredClimb => ({ ...climb(id, trackId), groupId, lengthM, gain, elapsedMs });
+
+	it('lists one entry per group with the group aggregates and the representative stats', async () => {
+		// The reported situation: three rides up the same hill, correctly grouped.
+		const rows = [
+			ascent('t1:0-50', 't1', 'g1', 800, 63, 180_000),
+			ascent('t2:0-50', 't2', 'g1', 800, 59, 200_000),
+			ascent('t3:0-50', 't3', 'g1', 700, 60, null)
+		];
+		const result = await getClimbs({ climbs: memoryClimbRepository(rows) })();
+		expect(result.ok && result.value).toHaveLength(1);
+		const entry = result.ok ? result.value[0] : undefined;
+		// Median length 800 m; the tie between t1 and t2 breaks by ID.
+		expect(entry?.id).toBe('t1:0-50');
+		expect(entry?.groupId).toBe('g1');
+		expect(entry?.distanceM).toBe(800);
+		expect(entry?.gainM).toBe(63);
+		expect(entry?.timesClimbed).toBe(3);
+		expect(entry?.bestTimeMs).toBe(180_000);
+	});
+
+	it('picks the same representative whatever order the rows are stored in', async () => {
+		const rows = [
+			ascent('t1:0-50', 't1', 'g1', 800, 63, 180_000),
+			ascent('t2:0-50', 't2', 'g1', 800, 59, 200_000),
+			ascent('t3:0-50', 't3', 'g1', 700, 60, null)
+		];
+		const forward = await getClimbs({ climbs: memoryClimbRepository(rows) })();
+		const backward = await getClimbs({ climbs: memoryClimbRepository([...rows].reverse()) })();
+		expect(forward.ok && forward.value[0]?.id).toBe('t1:0-50');
+		expect(backward.ok && backward.value[0]?.id).toBe('t1:0-50');
+	});
+
+	it('counts groups in total and sums every listed ascent gain in totalGainM', async () => {
+		const rows = [
+			ascent('t1:0-50', 't1', 'g1', 800, 63, 180_000),
+			ascent('t2:0-50', 't2', 'g1', 700, 59, null),
+			ascent('t3:0-50', 't3', 'g2', 1200, 120, 300_000)
+		];
+		const overview = await getClimbOverview({
+			climbs: memoryClimbRepository(rows),
+			census: unreadCensus
+		})();
+		expect(overview).toEqual(
+			ok(expect.objectContaining({ total: 2, totalGainM: 63 + 59 + 120 }))
+		);
+		// The distance filter drops group g1 (representative 700 m), not just one ascent.
+		const filtered = await getClimbOverview({
+			climbs: memoryClimbRepository(rows),
+			census: unreadCensus
+		})({ minDistanceM: 1000 });
+		expect(filtered).toEqual(ok(expect.objectContaining({ total: 2, totalGainM: 120 })));
+		if (!filtered.ok) return;
+		expect(filtered.value.climbs.map((row) => row.groupId)).toEqual(['g2']);
 	});
 });
 
@@ -408,7 +481,7 @@ describe('athlete-named climbs', () => {
 		coverage: 1
 	});
 
-	it('shows the name on every climb of the group at once, and finds it by search', async () => {
+	it('shows the group name on its single overview entry, and finds it by search', async () => {
 		const list = getClimbs({
 			climbs: memoryClimbRepository(rows),
 			athleteClimbs: memoryAthleteClimbRepository([own])
@@ -419,12 +492,33 @@ describe('athlete-named climbs', () => {
 			all.value.map(({ id, name, nameSource, named }) => ({ id, name, nameSource, named }))
 		).toEqual([
 			{ id: 't3:0-50', name: 'Climb 1', nameSource: 'auto', named: false },
-			{ id: 't1:0-50', name: 'Kerkhofstraat', nameSource: 'athlete', named: true },
-			{ id: 't2:0-50', name: 'Kerkhofstraat', nameSource: 'athlete', named: true }
+			{ id: 't1:0-50', name: 'Kerkhofstraat', nameSource: 'athlete', named: true }
 		]);
 		expect(all.value[0]).not.toHaveProperty('aliases');
 		const found = await list({ search: 'kerkhof' });
-		expect(found.ok && found.value.map(({ id }) => id).sort()).toEqual(['t1:0-50', 't2:0-50']);
+		expect(found.ok && found.value.map(({ id }) => id)).toEqual(['t1:0-50']);
+	});
+
+	it('names the group entry from a catalog pass on any of its ascents', async () => {
+		// The representative ascent has no catalog pass; its sibling in the group does.
+		const list = getClimbs({
+			climbs: memoryClimbRepository([
+				grouped('t1:0-50', 't1', 'g'),
+				grouped('t2:0-50', 't2', 'g')
+			]),
+			namedAttempts: memoryNamedClimbAttemptRepository([
+				attempt('t2', 'osm:berendries', 'Berendries')
+			])
+		});
+		const result = await list();
+		expect(result.ok && result.value).toHaveLength(1);
+		const entry = result.ok ? result.value[0] : undefined;
+		// Equal lengths: the lower ID represents the group, but the catalog name wins.
+		expect(entry?.id).toBe('t1:0-50');
+		expect(entry?.groupId).toBe('g');
+		expect(entry?.name).toBe('Berendries');
+		expect(entry?.nameSource).toBe('catalog');
+		expect(entry?.named).toBe(true);
 	});
 
 	it('lets a catalog pass win, and uses the current name of an athlete-named pass', async () => {

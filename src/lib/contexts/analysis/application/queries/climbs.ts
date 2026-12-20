@@ -43,10 +43,12 @@ export type ClimbSortKey =
 /** Sort the climb overview by one column, ascending unless asked otherwise. */
 export type ClimbSort = Readonly<{ key: ClimbSortKey; direction?: 'asc' | 'desc' }>;
 
-/** One climb row for the overview table and map marker projections. */
+/** One climb group's row for the overview table and map marker projections. */
 export type ClimbSummaryDto = Readonly<{
 	id: ID;
 	trackId: ID;
+	/** The group this entry represents; the overview lists one entry per group. */
+	groupId: ID;
 	name: string;
 	category: ClimbCategory;
 	distanceM: number;
@@ -255,40 +257,74 @@ function bestTime(members: readonly StoredClimb[]): number | null {
 	return extent(timed)?.[0] ?? null;
 }
 
-/** Build a marker/table summary without exposing repositories or raw point streams to UI code. */
-function summarizeClimb(
-	climb: StoredClimb,
-	groups: ReadonlyMap<ID, readonly StoredClimb[]>,
+/** The ascent that represents a group in the overview: median length, ties broken by ID. */
+function representative(members: readonly StoredClimb[]): StoredClimb {
+	const ordered = [...members].sort((a, b) => a.lengthM - b.lengthM || (a.id < b.id ? -1 : 1));
+	return ordered[Math.floor((ordered.length - 1) / 2)];
+}
+
+/**
+ * A group's displayed name: a catalog pass over any of its ascents first, then the
+ * athlete's name for the group or one of its passes, then the representative's made-up
+ * "Climb N". Members are tried in ID order, so the choice stays stable across reads.
+ */
+function resolveGroupName(
+	members: readonly StoredClimb[],
+	names: Naming,
+	own: StoredClimb
+): ReturnType<typeof resolveName> {
+	const ordered = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
+	for (const member of ordered) {
+		const resolved = resolveName(member, names);
+		if (resolved.nameSource === 'catalog') return resolved;
+	}
+	for (const member of ordered) {
+		const resolved = resolveName(member, names);
+		if (resolved.nameSource === 'athlete') return resolved;
+	}
+	return resolveName(own, names);
+}
+
+/**
+ * One overview entry per climb group: the representative ascent's measured stats next to
+ * the group's ascent count and best time, so a hill ridden many times is listed once.
+ * `gainSumM` sums every ascent's gain for the overview's total-gain strip.
+ */
+function summarizeGroup(
+	members: readonly StoredClimb[],
 	names: Naming
-): ClimbSummaryDto & { aliases: readonly string[] } {
-	const members = groups.get(groupOf(climb)) ?? [climb];
-	const first = climb.polyline[0];
-	const resolved = resolveName(climb, names);
+): ClimbSummaryDto & { aliases: readonly string[]; gainSumM: number } {
+	const own = representative(members);
+	const first = own.polyline[0];
+	const resolved = resolveGroupName(members, names, own);
 	return {
-		id: climb.id,
-		trackId: climb.trackId,
+		id: own.id,
+		trackId: own.trackId,
+		groupId: groupOf(own),
 		name: resolved.name,
 		named: resolved.nameSource !== 'auto',
 		nameSource: resolved.nameSource,
 		namedVariant: resolved.namedVariant,
 		aliases: resolved.aliases,
-		category: climb.category,
-		distanceM: climb.lengthM,
-		gainM: climb.gain,
-		avgGrade: climb.avgGrade,
+		category: own.category,
+		distanceM: own.lengthM,
+		gainM: own.gain,
+		avgGrade: own.avgGrade,
 		timesClimbed: members.length,
 		bestTimeMs: bestTime(members),
 		lat: first?.lat ?? null,
 		lng: first?.lng ?? null,
-		polyline: climb.polyline
+		polyline: own.polyline,
+		gainSumM: members.reduce((sum, member) => sum + member.gain, 0)
 	};
 }
 
-/** The DTO without the search-only aliases. */
-function withoutAliases({
+/** The public DTO, without the search-only aliases and the summed gain. */
+function toDto({
 	aliases: _aliases,
+	gainSumM: _gainSumM,
 	...summary
-}: ClimbSummaryDto & { aliases: readonly string[] }): ClimbSummaryDto {
+}: ClimbSummaryDto & { aliases: readonly string[]; gainSumM: number }): ClimbSummaryDto {
 	return summary;
 }
 
@@ -321,14 +357,15 @@ function listClimbs(
 	{ rows: climbRows, namedAttempts, athleteClimbs }: ClimbRead,
 	filter: ClimbListFilter,
 	sort: ClimbSort
-): ClimbSummaryDto[] {
+): { climbs: ClimbSummaryDto[]; total: number; totalGainM: number } {
 	const groups = groupClimbs(climbRows);
 	const names = naming(climbRows, namedAttempts, athleteClimbs);
 	const search = filter.search?.trim().toLocaleLowerCase();
 	const minDistanceM = finiteFilterValue(filter.minDistanceM);
 	const maxDistanceM = finiteFilterValue(filter.maxDistanceM);
-	const searched = climbRows
-		.map((climb) => summarizeClimb(climb, groups, names))
+	// One entry per group: the same hill ridden on many rides is listed once.
+	const entries = [...groups.values()].map((members) => summarizeGroup(members, names));
+	const searched = entries
 		.filter((climb) => {
 			if (!search) return true;
 			return (
@@ -347,7 +384,7 @@ function listClimbs(
 		})
 		.filter((climb) => minDistanceM == null || climb.distanceM >= minDistanceM)
 		.filter((climb) => maxDistanceM == null || climb.distanceM <= maxDistanceM);
-	const summaries: ClimbSummaryDto[] = searched.map(withoutAliases);
+	const summaries: ClimbSummaryDto[] = searched.map(toDto);
 	const direction = sort.direction === 'asc' ? 1 : -1;
 	summaries.sort((a, b) => {
 		let left: string | number | null;
@@ -389,10 +426,14 @@ function listClimbs(
 			return left.localeCompare(right) * direction;
 		return ((left as number) > (right as number) ? 1 : -1) * direction;
 	});
-	return summaries;
+	return {
+		climbs: summaries,
+		total: groups.size,
+		totalGainM: searched.reduce((sum, climb) => sum + climb.gainSumM, 0)
+	};
 }
 
-/** Filter and sort every local climb; null numeric values always sort last. */
+/** Filter and sort every local climb group; null numeric values always sort last. */
 export const getClimbs =
 	(deps: ClimbListDependencies) =>
 	async (
@@ -400,21 +441,24 @@ export const getClimbs =
 		sort: ClimbSort = { key: 'distance', direction: 'desc' }
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
-			return ok(listClimbs(await readClimbList(deps), filter, sort));
+			return ok(listClimbs(await readClimbList(deps), filter, sort).climbs);
 		} catch (error) {
 			return err(`Cannot read climb list: ${String(error)}`);
 		}
 	};
 
 /**
- * The climbs page in one read: the filtered, sorted rows the table and the map both show,
- * and what the saved tracks hold. Tracks are only consulted without any stored climb,
- * because a climb already shows that a saved track has altitude.
+ * The climbs page in one read: the filtered, sorted group entries the table and the map
+ * both show, the listed groups' summed gain, and what the saved tracks hold. Tracks are
+ * only consulted without any stored climb, because a climb already shows that a saved
+ * track has altitude.
  */
 export type ClimbOverviewDto = Readonly<{
 	climbs: readonly ClimbSummaryDto[];
-	/** Stored climbs before any filter. */
+	/** Distinct climb groups before any filter. */
 	total: number;
+	/** Summed gain of every stored ascent of the listed groups, filters applied. */
+	totalGainM: number;
 	tracks: TrackCensus;
 }>;
 
@@ -437,10 +481,11 @@ export const getClimbOverview =
 				if (!census.ok) return census;
 				tracks = census.value;
 			}
-			const climbs = listClimbs(read, filter, sort);
+			const { climbs, total, totalGainM } = listClimbs(read, filter, sort);
 			return ok({
 				climbs,
-				total: read.rows.length,
+				total,
+				totalGainM,
 				tracks
 			});
 		} catch (error) {
