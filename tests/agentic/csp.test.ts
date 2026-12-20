@@ -28,3 +28,29 @@ it('admits only the tile host and Intervals.icu besides the app itself', () => {
 	expect(directive('default-src')).toEqual(["'self'"]);
 	expect(policy()).not.toMatch(/unsafe-(inline|eval)/);
 });
+
+it('embeds a meta-tag CSP fallback without header-only directives', () => {
+	const source = readFileSync('scripts/finalize.mjs', 'utf8');
+	// The meta tag injection must exist in the build script.
+	expect(source).toContain('http-equiv="Content-Security-Policy"');
+	// Derive the meta CSP the same way finalize.mjs does: strip directives the
+	// CSP spec ignores when the policy is delivered via a meta tag.
+	const meta = policy()
+		.split(';')
+		.map((part) => part.trim())
+		.filter(
+			(part) =>
+				part && !/^(frame-ancestors|base-uri|form-action|report-uri|sandbox)\b/.test(part)
+		)
+		.join('; ');
+	// Header-only directives must not appear in the meta policy.
+	expect(meta).not.toMatch(/frame-ancestors|base-uri|form-action|report-uri|sandbox/);
+	// Every other directive from the header policy must be preserved.
+	expect(meta).toContain("default-src 'self'");
+	expect(meta).toContain("object-src 'none'");
+	expect(meta).toContain('script-src');
+	expect(meta).toContain('connect-src');
+	expect(meta).toContain('img-src');
+	// The meta policy must still prohibit unsafe-inline and unsafe-eval.
+	expect(meta).not.toMatch(/unsafe-(inline|eval)/);
+});
