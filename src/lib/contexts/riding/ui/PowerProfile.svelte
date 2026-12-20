@@ -4,10 +4,11 @@
 	import type { RunStep } from '../application/use-cases/RunWorkout';
 
 	/**
-	 * The workout's power profile as a row of zone-coloured bars with a marker where the rider
-	 * is now. Heights follow each step's intensity; a step without a target leaves a gap rather
-	 * than a guessed bar. Colours come from the active scheme's zone tokens; the text alternative
-	 * is the aria-label summary (DESIGN.md rule 6).
+	 * The workout's power profile as a card: its title, a row of zone-coloured bars with a
+	 * marker where the rider is now, and a time axis. Heights follow each step's intensity; a
+	 * step without a target leaves a gap rather than a guessed bar. Colours come from the
+	 * active scheme's zone tokens; the chart's text alternative is the aria-label summary
+	 * (DESIGN.md rule 6). No motion, per DESIGN.md rule 4.
 	 */
 	let {
 		steps,
@@ -36,7 +37,9 @@
 	let top = $derived(
 		Math.max(
 			0,
-			...steps.flatMap((step) => [intensity(step.from), intensity(step.to)]).filter((v): v is number => v !== null)
+			...steps
+				.flatMap((step) => [intensity(step.from), intensity(step.to)])
+				.filter((v): v is number => v !== null)
 		)
 	);
 
@@ -70,6 +73,21 @@
 		return Math.min(1, (before + here) / total);
 	});
 
+	/** Time-axis labels at whole minutes, at most five. */
+	let ticks = $derived.by(() => {
+		if (!(total > 0)) return [];
+		const minutes = total / 60;
+		const every = [1, 2, 5, 10, 15, 20, 30, 60].find((s) => minutes / s <= 4) ?? 60;
+		const result: { at: number; label: string }[] = [];
+		for (let m = 0; m * 60 < total; m += every)
+			result.push({ at: (m * 60) / total, label: `${m}:00` });
+		result.push({
+			at: 1,
+			label: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+		});
+		return result;
+	});
+
 	/** The chart's text alternative: its shape and where the rider is in it. */
 	let summary = $derived(
 		total
@@ -78,8 +96,9 @@
 	);
 </script>
 
-<div class="power-profile" role="img" aria-label={summary}>
-	<div class="chart">
+<div class="power-profile">
+	<p class="profile-title">Power profile</p>
+	<div class="chart" role="img" aria-label={summary}>
 		{#each bars as bar (bar.index)}
 			<div
 				class="bar"
@@ -94,16 +113,32 @@
 		{/each}
 		<div class="position-marker" style:left="{position * 100}%"></div>
 	</div>
+	{#if ticks.length > 0}
+		<div class="time-axis" aria-hidden="true">
+			{#each ticks as tick (tick.at)}
+				<span style:left="{tick.at * 100}%">{tick.label}</span>
+			{/each}
+		</div>
+	{/if}
 </div>
 
 <style>
 	.power-profile {
 		width: 100%;
-		padding-block: 0.25rem;
+		background: var(--color-surface-sunken);
+		border-radius: 1rem;
+		padding: 0.75rem 1rem 0.5rem;
+	}
+	.profile-title {
+		margin: 0 0 0.5rem;
+		font-size: 1.125rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+		color: var(--color-text-strong);
 	}
 	.chart {
 		position: relative;
-		height: 4.5rem;
+		height: 5rem;
 	}
 	.bar {
 		position: absolute;
@@ -138,5 +173,25 @@
 		height: 0.625rem;
 		background: var(--action);
 		border-radius: 50%;
+	}
+	/* Whole-minute labels, edge-aligned so the first and last never clip. */
+	.time-axis {
+		position: relative;
+		height: 1.5rem;
+		margin-top: 0.25rem;
+		font-size: 1rem;
+		color: var(--color-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.time-axis span {
+		position: absolute;
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+	.time-axis span:first-child {
+		transform: translateX(0);
+	}
+	.time-axis span:last-child {
+		transform: translateX(-100%);
 	}
 </style>
