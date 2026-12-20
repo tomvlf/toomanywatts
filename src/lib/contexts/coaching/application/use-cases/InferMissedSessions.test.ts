@@ -37,16 +37,19 @@ const input: GeneratePlanInput = {
 const catalog = memoryWorkoutCatalog([
 	{ id: 'endurance', minutes: 30, intensity: 'easy', estimatedTss: null }
 ]);
-const localDay = (at: number) => new Date(at).toISOString().slice(0, 10);
-const coverage = (since: string | null): AdaptationEvidence => ({
+const coverage = (since: number | null): AdaptationEvidence => ({
 	recordings: [],
 	wellness: [],
 	recordingsComplete: since !== null,
-	recordingsCompleteFrom: since === null ? null : Date.parse(`${since}T00:00:00Z`),
+	recordingsCompleteFrom: since,
 	wellnessComplete: true
 });
 
-async function setup(since: string | null, now = '2026-01-04T10:00:00Z') {
+async function setup(
+	since: number | null,
+	now = '2026-01-04T10:00:00Z',
+	extra: Partial<AdaptationEvidence> = {}
+) {
 	const repo = new MemoryPlanRepository();
 	const generated = await GeneratePlan(
 		repo,
@@ -56,10 +59,10 @@ async function setup(since: string | null, now = '2026-01-04T10:00:00Z') {
 	)(input);
 	if (!generated.ok) throw Error(generated.error);
 	const clock = fixedClock(Date.parse(now));
-	const evidence = memoryAdaptationEvidenceReader(coverage(since));
+	const evidence = memoryAdaptationEvidenceReader({ ...coverage(since), ...extra });
 	const bus = new EventBus();
 	const adapt = AdaptAfterMissedSessions(repo, evidence, catalog, clock, bus);
-	const infer = InferMissedSessions(repo, evidence, adapt, clock, localDay);
+	const infer = InferMissedSessions(repo, evidence, adapt, clock);
 	return { repo, adapt, infer, clock, bus };
 }
 const sessions = async (repo: MemoryPlanRepository): Promise<Plan['weeks'][number]['sessions']> => {
@@ -75,7 +78,7 @@ it('changes nothing without a coverage statement', async () => {
 });
 
 it('marks a covered session missed once the day after it has ended, once', async () => {
-	const { repo, infer } = await setup('2026-01-01');
+	const { repo, infer } = await setup(Date.parse('2026-01-01T00:00:00Z'));
 	const result = await infer('plan');
 	if (!result.ok || !result.value) throw Error('expected an adaptation');
 	expect(result.value.audit.appliedRules.map((rule) => rule.id)).toContain(
@@ -89,7 +92,7 @@ it('marks a covered session missed once the day after it has ended, once', async
 });
 
 it('leaves sessions before the coverage start alone', async () => {
-	const { repo, infer } = await setup('2026-01-02', '2026-01-10T10:00:00Z');
+	const { repo, infer } = await setup(Date.parse('2026-01-02T00:00:00Z'), '2026-01-10T10:00:00Z');
 	const result = await infer('plan');
 	if (!result.ok || !result.value) throw Error('expected an adaptation');
 	const [thursday, saturday] = await sessions(repo);
@@ -98,7 +101,7 @@ it('leaves sessions before the coverage start alone', async () => {
 });
 
 it('lets a later activity complete an inferred miss, never a confirmed one', async () => {
-	const { repo, adapt, infer, clock, bus } = await setup('2026-01-01', '2026-01-06T10:00:00Z');
+	const { repo, adapt, infer, clock, bus } = await setup(Date.parse('2026-01-01T00:00:00Z'), '2026-01-06T10:00:00Z');
 	const [thursday, saturday] = await sessions(repo);
 	// The athlete confirms Saturday; the coach infers Thursday.
 	const confirmed = await adapt({ planId: 'plan', missedSessionIds: [saturday.id] });
@@ -142,14 +145,8 @@ it('lets a later activity complete an inferred miss, never a confirmed one', asy
 });
 
 it('reports unreadable plans and coverage instead of inferring', async () => {
-	const { repo, adapt, clock } = await setup('2026-01-01');
-	const broken = InferMissedSessions(
-		repo,
-		{ get: async () => err('disk') },
-		adapt,
-		clock,
-		localDay
-	);
+	const { repo, adapt, clock } = await setup(Date.parse('2026-01-01T00:00:00Z'));
+	const broken = InferMissedSessions(repo, { get: async () => err('disk') }, adapt, clock);
 	expect(await broken('plan')).toEqual({
 		ok: false,
 		error: 'Cannot read your recording coverage: disk'
@@ -159,8 +156,70 @@ it('reports unreadable plans and coverage instead of inferring', async () => {
 		repo,
 		{ get: async () => err('x') },
 		adapt,
-		fixedClock(NaN),
-		localDay
+		fixedClock(NaN)
 	);
 	expect((await badClock('plan')).ok).toBe(false);
+});
+
+it('infers from the first whole UTC day of a mid-day coverage statement', async () => {
+	// Regression: the use case computed covered days in the local frame while adaptPlan
+	// validated in UTC, so for non-UTC athletes the whole run errored out with
+	// "before your recordings are complete". Both now use the plan's UTC calendar.
+	const { repo, infer } = await setup(
+		Date.parse('2026-01-01T12:00:00Z'),
+		'2026-01-06T10:00:00Z'
+	);
+	const result = await infer('plan');
+	if (!result.ok || !result.value) throw Error('expected an adaptation');
+	const [thursday, saturday] = await sessions(repo);
+	// The statement was made mid-day on the 1st, so coverage starts on the 2nd (UTC).
+	expect(thursday.status).toBe('planned');
+	expect(saturday).toMatchObject({ status: 'missed', missedBy: 'coverage' });
+});
+
+it('does not infer a miss when an activity of the sport exists in the grace window', async () => {
+	// Regression: inference never checked for activities, so an unlinked same-sport
+	// recording on the session's own day still ended in a false miss.
+	const { repo, infer } = await setup(
+		Date.parse('2026-01-01T00:00:00Z'),
+		'2026-01-06T10:00:00Z',
+		{
+			recordings: [
+				{
+					id: 'late-ride',
+					sport: 'ride',
+					recordedAt: Date.parse('2026-01-01T18:00:00Z'),
+					plannedSessionId: null,
+					durationMinutes: 60,
+					tss: 40,
+					zoneMinutesTotal: null,
+					z1z2Minutes: null,
+					z4plusMinutes: null,
+					z5plusMinutes: null,
+					sessionRpe: null
+				}
+			]
+		}
+	);
+	const result = await infer('plan');
+	if (!result.ok || !result.value) throw Error('expected an adaptation');
+	const [thursday, saturday] = await sessions(repo);
+	// Thursday's own day has a ride: not missed. Saturday has none: missed.
+	expect(thursday.status).toBe('planned');
+	expect(saturday).toMatchObject({ status: 'missed', missedBy: 'coverage' });
+	expect(result.value.audit.missedSessionIds).toEqual([saturday.id]);
+});
+
+it('rejects a non-finite coverage start instead of inferring from a garbage day', async () => {
+	const { repo, adapt, clock } = await setup(Date.parse('2026-01-01T00:00:00Z'));
+	const broken = InferMissedSessions(
+		repo,
+		memoryAdaptationEvidenceReader({ ...coverage(NaN) }),
+		adapt,
+		clock
+	);
+	expect(await broken('plan')).toEqual({
+		ok: false,
+		error: 'The recording coverage start is not a valid time.'
+	});
 });

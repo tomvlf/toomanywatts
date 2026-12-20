@@ -1052,4 +1052,61 @@ describe('adaptive regression tests (coach plan review)', () => {
 		});
 		expect(result).toMatchObject({ ok: false, error: expect.stringContaining('invalid date') });
 	});
+
+	it('rejects an inferred miss still inside its grace period', () => {
+		const plan = seedPlan();
+		const tuesday = sessionOn(plan, '2026-01-06')!;
+		const result = adaptPlan({
+			plan,
+			at: Date.parse('2026-01-07T10:00:00Z'),
+			confirmedMissedSessionIds: [],
+			inferredMissedSessionIds: [tuesday.id],
+			evidence: {
+				...noEvidence,
+				recordingsComplete: true,
+				recordingsCompleteFrom: Date.parse('2026-01-03T00:00:00Z')
+			},
+			workouts
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('grace period')
+		});
+	});
+
+	it('rejects an inferred miss when an activity of its sport exists in the grace window', () => {
+		const plan = seedPlan();
+		const tuesday = sessionOn(plan, '2026-01-06')!;
+		const result = adaptPlan({
+			plan,
+			at,
+			confirmedMissedSessionIds: [],
+			inferredMissedSessionIds: [tuesday.id],
+			evidence: {
+				...noEvidence,
+				recordingsComplete: true,
+				recordingsCompleteFrom: Date.parse('2026-01-03T00:00:00Z'),
+				recordings: [
+					{
+						id: 'grace-ride',
+						sport: 'ride',
+						recordedAt: Date.parse('2026-01-07T10:00:00Z'),
+						plannedSessionId: null,
+						durationMinutes: 45,
+						tss: 30,
+						zoneMinutesTotal: null,
+						z1z2Minutes: null,
+						z4plusMinutes: null,
+						z5plusMinutes: null,
+						sessionRpe: null
+					}
+				]
+			},
+			workouts
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('activity of its sport')
+		});
+	});
 });

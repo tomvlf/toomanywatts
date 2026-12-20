@@ -9,6 +9,7 @@ import type {
 	WorkoutCatalog
 } from '../../domain/ports';
 import { adaptPlan } from '../../domain/services/adaptive';
+import { dateTimestamp } from '../../domain/services/dates';
 import '../../domain/events';
 
 const DAY = 86_400_000;
@@ -99,7 +100,17 @@ export const AdaptAfterMissedSessions =
 			);
 
 		// Monotony needs fourteen complete UTC days; today's checks also need the partial day.
-		const evidence = await evidenceReader.get(Date.parse(`${date}T00:00:00Z`) - 14 * DAY, at);
+		// Inferred misses are re-validated against their grace windows, which can reach
+		// further back, so the read extends to the oldest inferred session.
+		let evidenceFrom = Date.parse(`${date}T00:00:00Z`) - 14 * DAY;
+		for (const id of input.inferredMissedSessionIds ?? []) {
+			const session = planResult.value.weeks
+				.flatMap((week) => week.sessions)
+				.find((item) => item.id === id);
+			const start = session ? dateTimestamp(session.date) : null;
+			if (start !== null && start < evidenceFrom) evidenceFrom = start;
+		}
+		const evidence = await evidenceReader.get(evidenceFrom, at);
 		if (!evidence.ok) return err(`Cannot read adaptation evidence: ${evidence.error}`);
 		const workouts = await catalog.list();
 		if (!workouts.ok)

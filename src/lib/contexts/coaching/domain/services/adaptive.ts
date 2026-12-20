@@ -12,6 +12,7 @@ import type {
 } from '../model';
 import { addDays, dateTimestamp } from './dates';
 import { hrvBaseline } from './hrv-baseline';
+import { MISS_GRACE_DAYS } from './inferred-miss';
 import { durationDeviation } from './session-duration';
 import { comparable, loadSpikes, plannedLoad, weekLoads } from './sport-load';
 
@@ -323,6 +324,22 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 			start < evidence.recordingsCompleteFrom
 		)
 			return err(`Session ${id} is before your recordings are complete.`);
+		// The caller's inference is re-checked here, not trusted: the grace days must
+		// have ended, and no activity of the session's sport may exist in them. The
+		// evidence window must cover the grace window (AdaptAfterMissedSessions reads
+		// back to the oldest inferred session for exactly this reason).
+		if (addDays(session.date, MISS_GRACE_DAYS) > today)
+			return err(`Session ${id} is still inside its grace period.`);
+		const graceEnd = dateTimestamp(addDays(session.date, MISS_GRACE_DAYS - 1))! + DAY - 1;
+		if (
+			evidence.recordings.some(
+				(recording) =>
+					sportId(recording.sport) === sportId(session.sport) &&
+					recording.recordedAt >= start &&
+					recording.recordedAt <= graceEnd
+			)
+		)
+			return err(`Session ${id} has an activity of its sport before its grace period ended.`);
 	}
 	const markedMissed = new Set(missedSessionIds);
 	const inferredMissed = new Set(inferredIds);

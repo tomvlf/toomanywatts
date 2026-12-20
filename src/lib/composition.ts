@@ -445,8 +445,7 @@ async function compose() {
 		bindings.planRepository,
 		adaptationEvidenceReader,
 		adapt,
-		container.clock,
-		localDay
+		container.clock
 	);
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', (planId) => inferMisses(planId));
