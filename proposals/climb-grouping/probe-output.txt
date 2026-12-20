@@ -1,0 +1,48 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/var/home/tom/Visual Studio/tmw/toomanywatts[39m
+
+[90mstdout[2m | proposals/climb-grouping/grouping-probe.test.ts[2m > [22m[2mprobe 1: overview list projection[2m > [22m[2mreturns one entry per stored ascent even when all share one group
+[22m[39mlist entries: [
+  {
+    id: [32m't1:0-80'[39m,
+    distanceM: [33m800[39m,
+    gainM: [33m63[39m,
+    timesClimbed: [33m3[39m,
+    bestTimeMs: [33m180000[39m
+  },
+  {
+    id: [32m't2:0-80'[39m,
+    distanceM: [33m800[39m,
+    gainM: [33m59[39m,
+    timesClimbed: [33m3[39m,
+    bestTimeMs: [33m180000[39m
+  },
+  {
+    id: [32m't3:0-70'[39m,
+    distanceM: [33m700[39m,
+    gainM: [33m60[39m,
+    timesClimbed: [33m3[39m,
+    bestTimeMs: [33m180000[39m
+  }
+]
+
+[90mstdout[2m | proposals/climb-grouping/grouping-probe.test.ts[2m > [22m[2mprobe 2: small trim differences group together[2m > [22m[2mgroups ascents trimmed within ~60 m of each other
+[22m[39mascent B (40-780 m) grouping: [ { group: [32m'A'[39m } ]
+ascent C (20-740 m) grouping: [ { group: [32m'A'[39m } ]
+
+[90mstdout[2m | proposals/climb-grouping/grouping-probe.test.ts[2m > [22m[2mprobe 3: a long flat lead-in splits the group[2m > [22m[2mkeeps a 160 m lead-in (20% extra) in the group
+[22m[39mascent with 160 m lead-in (960 m total) grouping: [ { group: [32m'A'[39m } ]
+
+[90mstdout[2m | proposals/climb-grouping/grouping-probe.test.ts[2m > [22m[2mprobe 3: a long flat lead-in splits the group[2m > [22m[2msplits a 300 m lead-in (37% extra) into its own group
+[22m[39mascent with 300 m lead-in (1100 m total) grouping: [ [1mnull[22m ]
+
+[90mstdout[2m | proposals/climb-grouping/grouping-probe.test.ts[2m > [22m[2mprobe 4: the mutual test keeps a short climb out of a longer one[2m > [22m[2mdoes not merge a 300 m climb into the 2000 m climb that contains it
+[22m[39m300 m climb inside a 2000 m climb grouping: [ [1mnull[22m ]
+
+ [32m✓[39m proposals/climb-grouping/grouping-probe.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 11:15:28
+[2m   Duration [22m 131ms[2m (transform 39%, import 36%, tests 19%, worker 6%)[22m
+

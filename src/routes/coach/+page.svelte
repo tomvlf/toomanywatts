@@ -566,9 +566,8 @@
 		border-top: 1px solid var(--color-rule);
 	}
 	.more summary {
-		min-height: 44px;
-		display: flex;
-		align-items: center;
+		/* Keep display: list-item so the open/closed marker stays visible. */
+		padding-block: 0.6rem;
 		font-weight: 600;
 		cursor: pointer;
 	}
