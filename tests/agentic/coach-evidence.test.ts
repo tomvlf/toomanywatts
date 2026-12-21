@@ -58,7 +58,8 @@ const METHOD_FILES = [
 	'src/lib/contexts/coaching/domain/services/inferred-miss.ts',
 	'src/lib/contexts/coaching/domain/services/availability-suggestion.ts',
 	'src/lib/contexts/coaching/domain/services/season-planner.ts',
-	'src/lib/contexts/coaching/domain/services/phase-policy.ts'
+	'src/lib/contexts/coaching/domain/services/phase-policy.ts',
+	'src/lib/contexts/coaching/domain/services/goal-templates.ts'
 ];
 const constants = () =>
 	new Set(
@@ -132,7 +133,10 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['guardrail-soreness', ['6 or more']],
 		['guardrail-hooper-load', ['18 or more']],
 		['guardrail-hrv-below-baseline', ['0.5', '60-day']],
-		['polarization-cap', ['z4+']]
+		['polarization-cap', ['z4+']],
+		['goal-template-match', ['versioned', 'goal-template-unavailable']],
+		['goal-assessment', ['required', 'demonstrated', 'projected']],
+		['goal-warning-only', ['never', 'revision']]
 	];
 	for (const [name, fragments] of wording) {
 		const text = row(name).cells.join(' ');
@@ -143,7 +147,14 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 	const numeric: Array<[string, string]> = [
 		['MISS_GRACE_DAYS', 'src/lib/contexts/coaching/domain/services/inferred-miss.ts'],
 		['HRV_SWC', 'src/lib/contexts/coaching/domain/services/hrv-baseline.ts'],
-		['TWENTY_MINUTE_FACTOR', 'src/lib/contexts/analysis/domain/ftp-estimate.ts']
+		['TWENTY_MINUTE_FACTOR', 'src/lib/contexts/analysis/domain/ftp-estimate.ts'],
+		['GOAL_HISTORY_DAYS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GRAN_FONDO_WEEKLY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GRAN_FONDO_LONGEST_SESSION_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GRAN_FONDO_ELEVATION_M', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GRAN_FONDO_INTENSITY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GRAN_FONDO_GOAL_SPECIFIC_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		['GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts']
 	];
 	for (const [name, file] of numeric) {
 		const match = readFileSync(file, 'utf8').match(
