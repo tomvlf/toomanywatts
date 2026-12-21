@@ -5,6 +5,7 @@ branch that finishes it.
 
 Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [named climbs](plans/pending/named-climbs.md) (NC),
+[goal-based coaching](plans/pending/goal-based-coaching.md) (GB),
 [code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done).
 
 ## December backlog
@@ -60,6 +61,32 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | NC 4.1–4.3 | Projections, UI, docs                                  | NC 3.x               | done   |
 | NC 5.1     | Offline packs                                          | –                    | done   |
 | NC 6.1     | "Name this climb"                                      | NC 4.x               | done   |
+
+## Goal-based coaching
+
+| Step   | Task                                                                | Blocked by                | Status |
+| ------ | ------------------------------------------------------------------- | ------------------------- | ------ |
+| GB 0.0 | Goal-based coaching plan and TODO entry                             | –                         | done   |
+| GB 0.1 | Decision record and versioned goal-template/evidence contract       | owner: template constants | open   |
+| GB 0.2 | Extract pure guardrail evaluators without changing legacy behaviour | –                         | open   |
+| GB 0.3 | Form/composition seams and characterization tests                   | –                         | open   |
+| GB 1.1 | Goal domain contracts, DTOs, ports and in-memory fakes              | GB 0.1                    | open   |
+| GB 1.2 | Shared UTC/local calendar core with DST coverage                    | –                         | open   |
+| GB 2.1 | Analysis rolling 56-day local goal-history query                    | GB 1.1, GB 1.2            | open   |
+| GB 2.2 | Coaching goal-history ACL, port, fake and registration              | GB 2.1                    | open   |
+| GB 3.1 | Pure Required/Demonstrated/Projected goal assessment                | GB 1.1, GB 2.2            | open   |
+| GB 3.2 | Versioned goal trajectory, templates and checkpoints                | GB 0.1, GB 3.1            | open   |
+| GB 3.3 | Read-only goal assessment preview and UI                            | GB 0.3, GB 3.2            | open   |
+| GB 4.1 | Local slots, session prescription and deterministic goal planner    | GB 3.2                    | open   |
+| GB 4.2 | Goal generation, planning worker and atomic audit                   | GB 4.1                    | open   |
+| GB 4.3 | Mode selection, days-only UI and replacement-plan flow              | GB 0.3, GB 3.3, GB 4.2    | open   |
+| GB 5.1 | Workout metadata and scalable calibrated variants                   | GB 1.1                    | open   |
+| GB 5.2 | Goal workout-catalog ACL and planner integration                    | GB 4.2, GB 5.1            | open   |
+| GB 6.1 | Warning-only evaluation, standalone audit and non-blocking UI       | GB 0.2, GB 4.2            | open   |
+| GB 6.2 | Goal replanning and automation-queue integration                    | GB 2.2, GB 4.2, GB 6.1    | open   |
+| GB 6.3 | AI command contract and saved-mode dispatch                         | GB 4.3, GB 6.2            | open   |
+| GB 7.1 | Backup/restore, offline PWA, E2E and documentation                  | GB 4.3, GB 5.2, GB 6.3    | open   |
+| GB 7.2 | Full verification and staged rollout with legacy default            | GB 7.1                    | open   |
 
 ## Code review 2026-12-18
 
