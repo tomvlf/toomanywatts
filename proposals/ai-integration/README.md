@@ -216,12 +216,12 @@ Mistral tool_call → ai-chat tool runtime (infrastructure/acl)
   message (default 3); exceeding either ends the turn with an explicit message.
 - Every outgoing request (including tool results) counts toward the 16,384-byte cap.
 - **AI is blocked during rides (decided)**: the gateway refuses to start any request
-  while a ride session is active, mirroring the Intervals.icu ride rule. Riding
-  publishes a small public `RideActivePort` (`isActive(): boolean`, implemented from
-  the live `StartSession`/`SaveSession` cockpit lifecycle; a new public query if none
-  exists yet), and composition binds it into the ai-chat gateway. The refusal is
-  yielded as `err('AI is unavailable during a ride.')` **before any network request**,
-  and the chat UI shows the same message. No AI entry point exists on ride screens.
+  while a ride session is active, mirroring the Intervals.icu ride rule. Implemented
+  on the existing signal: `src/lib/ride-capture.ts` emits `RideStarted`/`RideEnded`,
+  composition turns them into its `rideInProgress` flag (the same flag the Intervals
+  sync uses), and the provider gateway takes `riding: () => rideInProgress` as a dep.
+  The refusal is yielded as `err('AI is unavailable during a ride.')` **before any
+  network request**, and no ride screen offers an AI entry point.
 - No background/automatic AI calls: every request is user-initiated from the chat UI.
 
 ## 6. UI plan
@@ -247,7 +247,7 @@ committing each phase; stop on failure.
 | Phase | Scope | Key files | Tests |
 | --- | --- | --- | --- |
 | 0 | Constraint amendments | `AGENTS.md`, `ai-chat/CONTEXT.md`, `coaching/CONTEXT.md`, `.github/agents/routes/ai-chat.json` (add keywords: mistral, provider, tool, plan-edit) | `npm run test:agentic`, `npm run lint` |
-| 1 | Mistral provider plumbing | `ai-chat/domain/model.ts` (origin constant, settings), `domain/ports.ts` (`AiKeyStore`, `RideActivePort`), `infrastructure/gateways/mistral.ts` (incl. ride-active refusal before any fetch), `infrastructure/repositories/ai-key.local.ts`, Riding public `RideActivePort` query, `scripts/finalize.mjs`, `tests/agentic/csp.test.ts`, composition binding, settings UI | `CTX=ai-chat npm run test:unit:ctx` (gateway with scripted fetch: streaming, SSE parse, tool-call deltas, 401/429/5xx/offline/timeout, ride-active refusal), `CTX=riding npm run test:unit:ctx` (new query), csp agentic test, lint |
+| 1 | Mistral provider plumbing — **implemented** (branch `ai/mistral-integration`) | `ai-chat/domain/model.ts` (origin constant, settings, key parsing), `domain/ports.ts` (`AiKeyStore` + memory fake, `RideInProgress`, `AiModelCatalog`), `domain/events.ts` (`AiConnected`/`AiDisconnected`), `application/use-cases/ConnectAiProvider.ts` (connect/disconnect/choose-model), `application/queries/connection.ts`, `application/dto.ts`, `infrastructure/gateways/mistral.ts` (SSE streaming, error mapping, model catalog), `infrastructure/gateways/provider.ts` (ride refusal, no-key stub fallback, lazy Mistral transport), `infrastructure/repositories/ai-key.local.ts`, `module.ts` (`aiChat(deps)` app surface), `ui/AiSettings.svelte`, `src/routes/settings/+page.svelte`, composition (`send` via provider gateway, lazy `ai` app), `scripts/finalize.mjs`, `tests/agentic/csp.test.ts` | `CTX=ai-chat` unit tests (34 tests: gateway SSE/errors/hardening, provider ride refusal, key store, connect/disconnect/choose-model, query), csp agentic test, lint, related |
 | 2 | Inspect tools + disclosure | consolidate prompt builders, real ACL serializer (conversation + one attachment via queries/DTOs), tool schemas (read-only), disclosure + attachment picker UI, cap enforcement on full request | unit: prompt builder cap incl. tool results, serializer; e2e chat spec with Playwright route interception mocking `api.mistral.ai` (never the real API) |
 | 3 | Write tools + audit | coaching `AiPlanCommands` port + `RevisePlan` use case, `EventMap` `PlanRevised`, audit entries with source, tool runtime with round/write caps, `/coach` audit labels; migration `coaching-005.ts` only if a new audit index is needed (coordinated PR; never edit applied migrations) | `CTX=coaching npm run test:unit:ctx`, `CTX=ai-chat npm run test:unit:ctx`, agentic (evidence rows for any new rule ids), e2e: AI revision flow with mocked API |
 | 4 | Polish | sanitized markdown subset (optional), tool-activity display, error-state copy review | e2e chat + coach specs, `npm run check` |

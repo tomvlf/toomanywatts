@@ -45,10 +45,12 @@ for (const page of ['200', 'privacy']) {
 writeFileSync(workerPath, worker);
 // img-src admits the one opt-in tile host from the app-shell basemap provider list. connect-src
 // admits the same host for the service worker's tile cache, plus Intervals.icu for the athlete's
-// chosen uploads and imports. tests/agentic/csp.test.ts keeps both lists in step with the code.
+// chosen uploads and imports, plus api.mistral.ai for explicit AI requests.
+// tests/agentic/csp.test.ts keeps both lists in step with the code.
 const tiles = 'https://tile.openstreetmap.org';
 const intervals = 'https://intervals.icu';
-const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; img-src 'self' ${tiles}; connect-src 'self' ${tiles} ${intervals}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+const mistral = 'https://api.mistral.ai';
+const csp = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; img-src 'self' ${tiles}; connect-src 'self' ${tiles} ${intervals} ${mistral}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 writeFileSync('build/.csp.conf', `add_header Content-Security-Policy "${csp}" always;\n`);
 writeFileSync(
 	'build/_headers',

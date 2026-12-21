@@ -91,7 +91,9 @@ import type { WorkoutLibrary, WorkoutRepository } from './contexts/workouts/doma
 import { EventBus } from './shared-kernel/events';
 import { CheckLocation } from './contexts/outdoor/application/use-cases/CheckLocation';
 import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
-import { gateway } from './contexts/ai-chat/infrastructure/gateways/llm-gateway';
+import { providerGateway } from './contexts/ai-chat/infrastructure/gateways/provider';
+import { localAiKeyStore } from './contexts/ai-chat/infrastructure/repositories/ai-key.local';
+import type { AiChatApp } from './contexts/ai-chat/module';
 import { SendMessage } from './contexts/ai-chat/application/use-cases/SendMessage';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
@@ -163,8 +165,6 @@ import { err, ok, type ID } from './shared-kernel/types';
 export const selectedSport = { id: defaultSport };
 /** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
-/** Expose advisory text streaming without giving the chat panel any repository writes. */
-export const send = SendMessage(gateway);
 import type { ClockPort } from './shared-kernel/types';
 /** Registration surface for context modules. Pages consume bound operations, not this container. */
 export interface Container {
@@ -1036,6 +1036,34 @@ export const devices = loadOnce<DevicesApp>(() =>
 let rideInProgress = false;
 bus.on('RideStarted', () => (rideInProgress = true));
 bus.on('RideEnded', () => (rideInProgress = false));
+/**
+ * Advisory text streaming without giving the chat panel any repository writes. The gateway
+ * refuses every request during a ride, before any network I/O, and reports when no key is
+ * saved; the Mistral transport loads only on the first real request.
+ */
+export const send = SendMessage(
+	providerGateway({
+		fetch: (url, init) => globalThis.fetch(url, init),
+		online: () => globalThis.navigator?.onLine !== false,
+		riding: () => rideInProgress,
+		store: localAiKeyStore()
+	})
+);
+/** AI advisor settings, loaded only by the pages that offer them. */
+export const ai = loadOnce<AiChatApp>(() =>
+	Promise.all([
+		import('./contexts/ai-chat/module'),
+		import('./contexts/ai-chat/infrastructure/gateways/mistral')
+	]).then(([mod, mistral]) =>
+		mod.aiChat({
+			store: localAiKeyStore(),
+			catalog: mistral.mistralModelCatalog(),
+			clock,
+			riding: () => rideInProgress,
+			bus
+		})
+	)
+);
 /** Intervals.icu: loaded only by the pages that offer it, so no other page pulls in its code. */
 export const integrations = loadOnce<IntegrationsApp>(() =>
 	Promise.all([
