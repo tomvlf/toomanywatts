@@ -67,9 +67,9 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | Step   | Task                                                                | Blocked by                | Status |
 | ------ | ------------------------------------------------------------------- | ------------------------- | ------ |
 | GB 0.0 | Goal-based coaching plan and TODO entry                             | –                         | done   |
-| GB 0.1 | Decision record and versioned goal-template/evidence contract       | owner: template constants | open   |
-| GB 0.2 | Extract pure guardrail evaluators without changing legacy behaviour | –                         | open   |
-| GB 0.3 | Form/composition seams and characterization tests                   | –                         | open   |
+| GB 0.1 | Decision record and versioned goal-template/evidence contract       | ~~owner: template constants~~ | done   |
+| GB 0.2 | Extract pure guardrail evaluators without changing legacy behaviour | –                         | done   |
+| GB 0.3 | Form/composition seams and characterization tests                   | –                         | done   |
 | GB 1.1 | Goal domain contracts, DTOs, ports and in-memory fakes              | GB 0.1                    | open   |
 | GB 1.2 | Shared UTC/local calendar core with DST coverage                    | –                         | open   |
 | GB 2.1 | Analysis rolling 56-day local goal-history query                    | GB 1.1, GB 1.2            | open   |

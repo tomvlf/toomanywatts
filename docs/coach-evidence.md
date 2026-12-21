@@ -134,6 +134,23 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `plan-replanned`           | The weeks after today were recalculated                       | Explanation only | record |
 | `ai-revision`              | The AI advisor substituted planned sessions through its bound command port; the audit entry names the model and tool call | AGENTS.md constraint 8; the deterministic coach still checks the result | record |
 
+### Goal-based coaching (`goal-templates.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-season-planner.ts`)
+
+Goal-based coaching is opt-in beside legacy coaching. The athlete picks a structured goal,
+a start date, a goal date and recurring weekdays — no minutes are entered. The coach proposes
+session role, duration, intensity and workout for every selected local weekday. Goal guardrails
+are warning-only: they never block, mutate, replace, withhold or replan a goal plan and never
+advance its revision.
+
+| Rule                        | What it does                                                                                       | Basis                                    | Label          |
+| --------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------- |
+| `goal-template-match`       | Matches the athlete's structured goal to a versioned goal template                                  | Owner-approved templates; no match returns `goal-template-unavailable` | product choice |
+| `goal-template-unavailable` | No approved template matches the goal; no constants are invented                                   | Missing template is not approximated     | record         |
+| `goal-assessment`           | Compares required, demonstrated and projected capacity; reports gaps without a success probability | Required comes from the template; demonstrated from 56-day history; projected from the trajectory | product choice |
+| `goal-trajectory`           | Interpolates from demonstrated toward required capacity over the remaining horizon at checkpoints  | Linear interpolation between checkpoints; checkpoint positions are ours | product choice |
+| `goal-session-prescription` | Assigns deterministic session roles (long, endurance, specificity, intensity, recovery) per selected local weekday | Role ordering is ours; durations derive from trajectory and demonstrated capacity | product choice |
+| `goal-warning-only`         | Guardrail breaches produce warnings; they never mutate the plan or advance its revision            | AGENTS.md constraint 8; athlete stays in control | product choice |
+
 ## Estimates and signals (Analysis)
 
 These feed the coach or the Athlete page. Nothing here changes a plan by itself.
@@ -207,6 +224,15 @@ Every exported constant in the estimate and coach method files.
 | `TAPER_TARGET_DEFAULT`        | 0.55 | `season-planner.ts`          | Taper target with no usable load history: a 45% reduction, inside the [Bosquet 2007] band | product choice |
 | `VOLUME_TIERS`             | 240-900 min a week     | `season-planner.ts`          | Legacy plan tiers                                                                                                                                      | product choice |
 | `PERIODIZATION_TEMPLATES`  | five phase templates   | `phase-policy.ts`            | [Issurin 2010], [Seiler 2010]; phase lengths ours                                                                                                      | rule of thumb  |
+| `GOAL_HISTORY_DAYS`        | 56                     | `goal-templates.ts`          | Rolling local-day window for goal assessment, separate from the 28-day planning history; length is ours                                               | product choice |
+| `GOAL_TRAJECTORY_CHECKPOINTS` | 0.5, 0.85           | `goal-templates.ts`          | Fractions of the remaining horizon where capacity checkpoints are evaluated; positions are ours                                                        | product choice |
+| `GRAN_FONDO_WEEKLY_MINUTES` | 240                   | `goal-templates.ts`          | Required weekly minutes for a recreational gran fondo (~120 km, ~1500 m); owner-approved 2026-12-21                                                     | product choice |
+| `GRAN_FONDO_LONGEST_SESSION_MINUTES` | 180         | `goal-templates.ts`          | Required longest session to complete ~120 km; owner-approved 2026-12-21                                                                                | product choice |
+| `GRAN_FONDO_ELEVATION_M`   | 1500                   | `goal-templates.ts`          | Required elevation in the longest weekly session, goal-specific; owner-approved 2026-12-21                                                             | product choice |
+| `GRAN_FONDO_INTENSITY_MINUTES` | 45                 | `goal-templates.ts`          | Required weekly intensity minutes (3×15 min tempo); owner-approved 2026-12-21                                                                          | product choice |
+| `GRAN_FONDO_GOAL_SPECIFIC_MINUTES` | 120            | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain (climbing at race pace); owner-approved 2026-12-21                                                     | product choice |
+| `GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS` | 4              | `goal-templates.ts`          | Below this many active weeks in the 56-day window, confidence is 'low'; threshold is ours                                                              | product choice |
+| `GOAL_RULE_IDS`             | 6 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
 
 ## Known gaps
 
@@ -229,6 +255,9 @@ Every exported constant in the estimate and coach method files.
   did not prescribe it as a baseline window.
 - Plan logic works in UTC day frames while wellness and HRV evidence can be local-day matched; a
   fully local-day plan calendar is out of scope.
+- Goal-based template constants (Gran Fondo weekly minutes, longest session, elevation, intensity,
+  goal-specific minutes) are owner-approved product choices with no validation study behind their
+  exact values. The 56-day history window and trajectory checkpoint positions (0.5, 0.85) are ours.
 
 ## References
 

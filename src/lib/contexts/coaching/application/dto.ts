@@ -18,6 +18,14 @@ export { VOLUME_TIERS } from '../domain/services/season-planner';
 export type { PlanPreviewDto, PlanPreviewWeek } from './use-cases/PreviewPlan';
 export { resetToken } from '../domain/confirmation';
 
+/**
+ * The athlete explicitly chooses legacy or goal-based coaching before creating
+ * a plan (GB 0.3 / GB 4.3). Legacy remains the rollout default; goal-based is
+ * opt-in. Plans without a stored mode are interpreted as 'legacy'.
+ * Defined in the domain model; re-exported here for the UI layer.
+ */
+export type { PlanningMode } from '../domain/goal-model';
+
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{
 	plan: Plan;

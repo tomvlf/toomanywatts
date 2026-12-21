@@ -502,7 +502,7 @@ The feature is done only when:
 
 | Phase                                        | Status      |
 | -------------------------------------------- | ----------- |
-| 0 Decisions and preparatory refactors        | not started |
+| 0 Decisions and preparatory refactors        | done 2026-12-21 |
 | 1 Contracts and calendar                     | not started |
 | 2 Rolling 56-day history                     | not started |
 | 3 Goal assessment and trajectory             | not started |
