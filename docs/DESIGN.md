@@ -241,8 +241,8 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 
 - Write "Workout complete · 1:02:14 · 48 TSS · IF 0.81" rather than "Crushed it! +50 XP".
 - Label coach output as deterministic and rule-based ("Based on your last 6 weeks of load"), with a
-  link to the rule, and state it is not medical advice. Label AI output as an advisor's read-only
-  opinion.
+  link to the rule, and state it is not medical advice. Label AI output as an advisor's
+  opinion, and any plan change it made as AI-authored in the audit.
 - Mark local-only data where it is created or shown ("Stored on this device only"), and show the
   disclosure before an upload or LLM request with exactly what will be sent.
 - Write errors as cause plus next step: "Could not read the file: no timestamps. Export it again
@@ -268,7 +268,7 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
 | analysis               | `/climbs`, `/heatmap`, `/activity/[id]`, `/athlete`                   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
-| ai-chat                | `/chat`, advisor panels                                               | 7 (read-only advisor label), 3 (unavailable offline, stated), 5-style disclosure before any request                                    |
+| ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                    |
 | app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
 
 New screens follow these rules from the start. When a PR touches an existing screen that breaks

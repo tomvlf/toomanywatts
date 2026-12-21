@@ -19,7 +19,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
-| Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules.                                                                           |
+| Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules. AI-authored revisions also record source, model, tool call id and any guardrail rule ids the change overrides. |
 | Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                 |
 | Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                       |
 | Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                 |
@@ -32,7 +32,9 @@ No workout steps or foreign aggregates are stored in a plan.
   generation. All calendar arithmetic is UTC and independent of host timezone.
 - `GeneratePlan` returns Result. Invalid input, unavailable storage/catalog,
   duplicate plan IDs and no fitting easy workout are explicit errors. Existing
-  plans are never overwritten. `PlanGenerated` is emitted only after the plan
+  plans are never overwritten in place: every change — by the deterministic
+  planner, the athlete or the AI advisor — appends a versioned revision saved
+  atomically with its audit entry. `PlanGenerated` is emitted only after the plan
   and audit are saved together.
 - `PlanRepository` creates the plan and audit atomically and rejects competing
   creates. Its in-memory fake isolates stored data; `WorkoutCatalog` also has
@@ -534,7 +536,7 @@ reads them.
 
 ## Do not
 
-Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
+Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI writes only through bound, audited command ports; no AI request during a ride; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
 Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
