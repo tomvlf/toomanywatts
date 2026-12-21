@@ -19,6 +19,7 @@
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
+	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
 	import RampTestPreview from '$lib/contexts/coaching/ui/RampTestPreview.svelte';
 	import RecordingCoverage from '$lib/contexts/analysis/ui/RecordingCoverage.svelte';
 	import WellnessCheckIn from '$lib/contexts/analysis/ui/WellnessCheckIn.svelte';
@@ -45,6 +46,8 @@
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
 	let overview: CoachOverviewDto | null = null;
+	let overviewVersion = 0;
+	let resetMessage = '';
 	let errorMessage = '';
 	let launchError = '';
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
@@ -108,6 +111,7 @@
 				app.combinedForm(),
 				app.planCalendar(value.decision.date, value.decision.date)
 			]);
+			if (overview?.plan.id !== value.plan.id) return;
 			form = read.ok ? read.value : null;
 			if (calendar.ok) week = calendar.value.weeks[0] ?? null;
 			else weekError = calendar.error;
@@ -122,6 +126,7 @@
 				Promise.all(sports.map((sport) => app.readThresholdOverview(sport))),
 				Promise.all(sports.map((sport) => app.readAerobicSignals(sport)))
 			]);
+			if (overview?.plan.id !== value.plan.id) return;
 			aerobic = signals.flatMap((read, i) =>
 				read.ok && (read.value.offsets.length || read.value.decoupling)
 					? [{ sport: sports[i], signals: read.value }]
@@ -132,7 +137,7 @@
 				return view.ok && text ? [{ sport: view.value.sport, text }] : [];
 			});
 		} catch (error) {
-			weekError = String(error);
+			if (overview?.plan.id === value.plan.id) weekError = String(error);
 		}
 	}
 	$: void loadSummary(overview);
@@ -180,8 +185,9 @@
 			try {
 				do {
 					again = false;
+					const version = overviewVersion;
 					const result = await (await application()).coachOverview();
-					if (!active || again) continue;
+					if (!active || again || version !== overviewVersion) continue;
 					if (!result.ok) {
 						errorMessage = result.error;
 						state = 'error';
@@ -193,7 +199,7 @@
 					}
 				} while (active && again);
 			} catch (error: unknown) {
-				if (!active) return;
+				if (!active || state === 'empty') return;
 				errorMessage = String(error);
 				state = 'error';
 			} finally {
@@ -292,13 +298,40 @@
 			const refreshed = await app.coachOverview();
 			if (!refreshed.ok || !refreshed.value)
 				throw new Error(refreshed.ok ? 'The saved plan was not found.' : refreshed.error);
+			overviewVersion += 1;
 			overview = refreshed.value;
+			resetMessage = '';
 			state = 'ready';
 		} catch (cause) {
 			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
 			state = 'error';
 		}
 		return ok(undefined);
+	}
+
+	async function resetPlan(confirmation: string): Promise<Result<number>> {
+		try {
+			const result = await (await application()).resetCoachingPlan(confirmation);
+			if (!result.ok) return result;
+			overviewVersion += 1;
+			overview = null;
+			workout = null;
+			week = null;
+			weekError = '';
+			form = null;
+			aerobic = [];
+			moved = [];
+			changing = false;
+			launchError = '';
+			errorMessage = '';
+			resetMessage = `Removed ${result.value} coaching plan${result.value === 1 ? '' : 's'} and the saved history. Activities, thresholds and settings were kept.`;
+			state = 'empty';
+			return result;
+		} catch (error) {
+			return err(
+				`Couldn't reset the coaching plan. ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
 	}
 
 	/** The change form is open; it closes once a replacement plan is saved. */
@@ -359,6 +392,7 @@
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
 		<h2 id="empty-heading">New plan</h2>
+		{#if resetMessage}<p role="status">{resetMessage}</p>{/if}
 		{#if historyError}
 			<p role="alert">{historyError}</p>
 		{/if}
@@ -478,6 +512,10 @@
 	<details class="more">
 		<summary>Full plan</summary>
 		<PlanView plan={overview.plan} audit={overview.audit} />
+	</details>
+	<details class="more">
+		<summary>Reset coaching plan</summary>
+		<ResetPlan {resetPlan} />
 	</details>
 {/if}
 

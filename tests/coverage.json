@@ -9,7 +9,7 @@
 		"lines": 100
 	},
 	"src/lib/contexts/coaching/**/*.ts": {
-		"lines": 94
+		"lines": 96
 	},
 	"src/lib/contexts/devices/**/*.ts": {
 		"lines": 98
@@ -24,7 +24,7 @@
 		"lines": 90
 	},
 	"src/lib/contexts/persistence/**/*.ts": {
-		"lines": 82
+		"lines": 84
 	},
 	"src/lib/contexts/integrations/**/*.ts": {
 		"lines": 100

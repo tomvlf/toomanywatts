@@ -294,7 +294,7 @@ replayed tool call. Composition serializes it with the automatic coaching writes
 
 - `/coach` reads as a climb, in this order: the season profile with a kilometre stone,
   today's session as a road sign, the road report, the check-in, this week, where you
-  stand, then the plan tools (missed sessions and replanning, whole plan and audit, ramp
+  stand, then the plan tools (missed sessions and replanning, whole plan and audit, reset, ramp
   test). The AI advisor is a link to Chat, not a panel on the coach page.
 - `application/queries/season-climb.ts` draws each week at its scheduled minutes and grades
   it by its ramp against the last full-load week on the climb grade bands
@@ -320,6 +320,19 @@ replayed tool call. Composition serializes it with the automatic coaching writes
   saved audit trail. The overview query is read-only; `/coach` displays the
   newest plan, today's applied rules, and recent audit entries. Plan changes
   use the separate explicit missed-session adaptation action.
+
+### Implemented use case: ResetCoachingPlan
+
+- Requires the exact typed token `RESET` in both the confirmation form and the use case. The
+  warning names the deleted data and the data that stays.
+- Deletes every saved plan, including replaced plans, and every coaching audit entry in one
+  IndexedDB transaction, then returns the number of plans removed. Deleting only the newest plan
+  would incorrectly reveal an older replacement.
+- Activities, recordings, thresholds, athlete inputs, workouts and settings are outside this
+  reset and remain untouched. `PlanReset` is emitted only after the transaction commits.
+- Composition serializes reset with plan generation and automatic coaching writes. After success,
+  `/coach` reports the removed count, ignores stale plan reads and shows the same New plan form as
+  a first run; a failed reset leaves the saved plan visible and reports the error.
 
 ### Implemented use case: ReviewSession
 

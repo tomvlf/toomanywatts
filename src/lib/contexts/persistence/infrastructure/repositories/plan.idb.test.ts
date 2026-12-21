@@ -186,3 +186,27 @@ it('returns the newest plan and resolves generation-time ties by descending ID',
 
 	expect(await repo.getLatest()).toEqual(ok(secondTie));
 });
+
+it('deletes every plan and audit and reports the number of plans removed', async () => {
+	const repo = planRepository();
+	const other = { ...plan, id: 'other', generatedAt: 2 };
+	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
+	await repo.saveGenerated(other, generatedAudit('other-generated', other.id));
+	await repo.recordDecision({
+		id: 'decision',
+		planId: plan.id,
+		at: 3,
+		kind: 'coach-decision-made',
+		confidence: 'low',
+		explanation: 'Rest day.',
+		appliedRules: []
+	});
+
+	expect(await repo.deleteAll()).toEqual(ok(2));
+	expect(await repo.getLatest()).toEqual(ok(null));
+	expect(await repo.get(plan.id)).toEqual(ok(null));
+	expect(await repo.get(other.id)).toEqual(ok(null));
+	expect(await repo.listAudit(plan.id)).toEqual(ok([]));
+	expect(await repo.listAudit(other.id)).toEqual(ok([]));
+	expect(await repo.deleteAll()).toEqual(ok(0));
+});

@@ -6,6 +6,7 @@ import { GeneratePlan } from './application/use-cases/GeneratePlan';
 import { PreviewPlan } from './application/use-cases/PreviewPlan';
 import { RefreshPlanEvidence } from './application/use-cases/RefreshPlanEvidence';
 import { ReplanFutureWeeks } from './application/use-cases/ReplanFutureWeeks';
+import { ResetCoachingPlan } from './application/use-cases/ResetCoachingPlan';
 
 type CoachRegistrar = Readonly<{
 	/** Supply the coach page's read model factory for dependency binding. */
@@ -22,6 +23,7 @@ type CoachRegistrar = Readonly<{
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the weeks after today. */
 	bindReplanFutureWeeks(factory: typeof ReplanFutureWeeks): void;
+	bindResetCoachingPlan(factory: typeof ResetCoachingPlan): void;
 }>;
 
 /** Expose coach application factories to composition without starting side effects here. */
@@ -33,4 +35,5 @@ export function register(container: CoachRegistrar): void {
 	container.bindPreviewPlan(PreviewPlan);
 	container.bindRefreshPlanEvidence(RefreshPlanEvidence);
 	container.bindReplanFutureWeeks(ReplanFutureWeeks);
+	container.bindResetCoachingPlan(ResetCoachingPlan);
 }
