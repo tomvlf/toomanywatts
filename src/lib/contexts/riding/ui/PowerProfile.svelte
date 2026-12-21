@@ -125,7 +125,7 @@
 <style>
 	.power-profile {
 		width: 100%;
-		background: var(--color-surface-sunken);
+		border: 1px solid var(--color-border);
 		border-radius: 1rem;
 		padding: 0.75rem 1rem 0.5rem;
 	}

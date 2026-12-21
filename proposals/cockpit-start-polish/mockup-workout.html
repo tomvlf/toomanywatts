@@ -1,0 +1,285 @@
+<!doctype html>
+<!--
+  Mockup: workout cockpit "dark instrument" direction (proposals/cockpit-start-polish).
+  Static HTML linked against the app's real token CSS — every color is a var(--token),
+  so the picked scheme drives the look. Preview: open with ?scheme=slate (dark) or
+  ?scheme=sage (light default). Sample data is hardcoded; no app logic here.
+  Constraints kept from docs/DESIGN.md rule 4: >=1rem text, >=48px targets, no motion,
+  one filled primary action. Left out vs the reference image: the "Session Shape" kicker
+  and "FTP-relative targets" note (rule 7 minimal text), and a "SUFFER"-style score
+  (TMW does not compute one).
+
+  v2 (review tweaks): bigger ring, ring progress colored by the current power zone
+  (falls back to the accent without a zone), status line removed, and the secondary
+  controls (intensity, Back/Skip/+1min/ERG) moved into one "More controls" disclosure.
+  Finish and save stays visible (rule 2 forbids hiding save). Note: a disclosure during
+  an interval sits against rule 4's "no menu during an interval" — flagged for review.
+  v3 (review tweaks): the whole top row is dropped — no "Recording / Simulated /
+  On this device only" tags (per reviewer: no privacy/status text wanted anywhere)
+  and no App toggle. The screen starts directly with the workout name and clock.
+  Preview: ?scheme=slate|sage, &controls=open to expand the disclosure.
+-->
+<html lang="en" data-color-scheme="slate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout cockpit mockup</title>
+<link rel="stylesheet" href="../../src/routes/base.css">
+<link rel="stylesheet" href="../../src/routes/schemes.css">
+<script>
+	const params = new URLSearchParams(location.search);
+	document.documentElement.dataset.colorScheme = params.get('scheme') || 'slate';
+	if (params.get('controls') === 'open')
+		document.addEventListener('DOMContentLoaded', () => {
+			document.getElementById('controls').open = true;
+		});
+</script>
+<style>
+	:root {
+		--cockpit-figures: 'Barlow Condensed', 'Roboto Condensed', sans-serif-condensed,
+			'Arial Narrow', system-ui, sans-serif;
+	}
+	* { box-sizing: border-box; }
+	body {
+		margin: 0;
+		background: var(--color-bg);
+		color: var(--color-text);
+		font-family: system-ui, sans-serif;
+	}
+	.phone {
+		max-width: 26rem;
+		margin: 0 auto;
+		padding: 0.75rem 1rem 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+	p, h1, h2 { margin: 0; }
+
+	button {
+		font: inherit; color: var(--color-text); cursor: pointer;
+		min-height: 3rem; padding: 0.5rem 1rem;
+		border: 1px solid var(--color-control-border); border-radius: 0.75rem;
+		background: var(--color-surface-sunken);
+		font-size: 1rem; font-weight: 650;
+	}
+
+	/* Head: name and clock */
+	.head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+	.head h1 { font-size: 1.25rem; font-weight: 750; letter-spacing: -0.02em; color: var(--color-text-strong); }
+	.clock { font-size: 1rem; color: var(--color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+	/* Ring hero: bigger, progress colored by the current zone */
+	.ring-row { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+	.ring { position: relative; width: min(15rem, 64vw); aspect-ratio: 1; }
+	.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+	.ring .track { fill: none; stroke: var(--color-border); stroke-width: 10; }
+	.ring .progress {
+		fill: none; stroke: var(--color-zone-2); stroke-width: 10;
+		stroke-linecap: round; stroke-dasharray: 440; stroke-dashoffset: 275.3;
+	}
+	.ring .target {
+		fill: none; stroke: var(--color-text); stroke-width: 2;
+		stroke-dasharray: 440; stroke-dashoffset: 146.7; opacity: 0.4;
+	}
+	.ring .center {
+		position: absolute; inset: 0; display: flex; flex-direction: column;
+		align-items: center; justify-content: center; gap: 0.2rem; text-align: center;
+	}
+	.ring .value {
+		font-family: var(--cockpit-figures); font-size: 3.75rem; font-weight: 800;
+		line-height: 1; color: var(--color-text-strong); font-variant-numeric: tabular-nums;
+	}
+	.ring .value .unit { font-family: system-ui, sans-serif; font-size: 1rem; font-weight: 600; color: var(--color-muted); }
+	.ring .label { font-size: 1rem; font-weight: 650; color: var(--color-muted); }
+	.zone { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 650; }
+	.zone .swatch { width: 0.75rem; height: 0.75rem; border-radius: 999px; background: var(--color-zone-2); }
+
+	/* Profile: subtle outline, not a filled card */
+	.profile {
+		border: 1px solid var(--color-border); border-radius: 1rem;
+		padding: 0.75rem 1rem 0.5rem;
+	}
+	.profile h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text-strong); margin-bottom: 0.5rem; }
+	.chart { position: relative; height: 5rem; }
+	.bar { position: absolute; bottom: 0; border-radius: 2px 2px 0 0; background: var(--zone); }
+	.bar.done { opacity: 0.35; }
+	.bar.current { outline: 2px solid var(--color-text); outline-offset: 2px; }
+	.marker { position: absolute; top: -0.25rem; bottom: 0; width: 0; border-left: 2px solid var(--action); }
+	.marker::before {
+		content: ''; position: absolute; top: -0.25rem; left: -0.3125rem;
+		width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--action);
+	}
+	.axis { position: relative; height: 1.5rem; margin-top: 0.25rem; font-size: 1rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+	.axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+	.axis span:first-child { transform: translateX(0); }
+	.axis span:last-child { transform: translateX(-100%); }
+
+	/* Time left + next: no box */
+	.timeleft { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+	.timeleft .label, .next .label { font-size: 1rem; font-weight: 650; color: var(--color-muted); }
+	.countdown {
+		font-family: var(--cockpit-figures); font-size: 3rem; font-weight: 800; line-height: 1;
+		color: var(--color-text-strong); font-variant-numeric: tabular-nums;
+	}
+	.countdown.soon { color: var(--color-danger); }
+	.next { text-align: right; }
+	.next .value { font-size: 1.25rem; font-weight: 750; color: var(--color-text-strong); font-variant-numeric: tabular-nums; }
+	.next .detail { font-size: 1rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+
+	/* Stats: quiet, hairline separated */
+	.stats { border-top: 1px solid var(--color-border); padding-top: 0.75rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem 0; }
+	.stats div { padding-inline: 0.75rem; border-left: 1px solid var(--color-border); }
+	.stats div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+	.stats dt { font-size: 1rem; font-weight: 650; color: var(--color-muted); }
+	.stats dd {
+		margin: 0; font-family: var(--cockpit-figures); font-size: 1.5rem; font-weight: 800;
+		color: var(--color-text-strong); font-variant-numeric: tabular-nums; white-space: nowrap;
+	}
+	.stats dd .unit { font-family: system-ui, sans-serif; font-size: 1rem; font-weight: 600; color: var(--color-muted); }
+	.stats.more { border-top: 0; padding-top: 0; }
+	.stats.more dd { font-size: 1.25rem; }
+
+	/* Secondary controls live in one disclosure, below the visible actions */
+	.more-controls summary {
+		list-style: none; cursor: pointer; min-height: 3rem;
+		display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+		border: 1px solid var(--color-border); border-radius: 0.75rem;
+		color: var(--color-muted); font-size: 1rem; font-weight: 650;
+	}
+	.more-controls summary::-webkit-details-marker { display: none; }
+	.more-controls summary::after { content: '▾'; }
+	.more-controls[open] summary::after { content: '▴'; }
+	.more-controls .panel { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.75rem; }
+
+	/* Intensity + step controls: quiet */
+	.intensity { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+	.stepper {
+		width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border-radius: 999px;
+		font-size: 1.5rem; display: flex; align-items: center; justify-content: center;
+	}
+	.intensity .value { font-size: 1rem; font-weight: 650; min-width: 8rem; text-align: center; font-variant-numeric: tabular-nums; }
+	.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+	.steps button { padding-inline: 0.25rem; white-space: nowrap; }
+	.steps .erg.on { background: var(--color-action-soft); border-color: var(--action); color: var(--color-action-strong); }
+
+	/* One primary, thumb zone; the rest quiet */
+	.primary {
+		min-height: 3.75rem; width: 100%; border: 0; border-radius: 0.875rem;
+		background: var(--action); color: var(--color-on-action);
+		font-size: 1.25rem; font-weight: 750;
+	}
+	.secondary { display: flex; gap: 0.75rem; }
+	.secondary button { flex: 1; }
+	.secondary .quiet { background: transparent; border-color: var(--color-border); color: var(--color-muted); }
+</style>
+</head>
+<body>
+<main class="phone">
+	<div class="head">
+		<h1>Cadence ladder</h1>
+		<span class="clock">6:15 / 51:00</span>
+	</div>
+
+	<div class="ring-row">
+		<div class="ring">
+			<svg viewBox="0 0 200 200" aria-hidden="true">
+				<circle class="track" cx="100" cy="100" r="70" />
+				<circle class="progress" cx="100" cy="100" r="70" />
+				<circle class="target" cx="100" cy="100" r="70" />
+			</svg>
+			<div class="center">
+				<p class="value">146<span class="unit"> W</span></p>
+				<p class="label">Power</p>
+			</div>
+		</div>
+		<p class="zone"><span class="swatch" aria-hidden="true"></span>Z2 Endurance</p>
+	</div>
+
+	<section class="profile" aria-label="Power profile">
+		<h2>Power profile</h2>
+		<div class="chart" role="img" aria-label="Workout profile: 24 steps over 51:00. Now in step 4.">
+			<!-- warmup -->
+			<div class="bar done" style="left:0%;width:4%;height:28%;--zone:var(--color-zone-2)"></div>
+			<div class="bar done" style="left:4%;width:4%;height:32%;--zone:var(--color-zone-2)"></div>
+			<div class="bar done" style="left:8%;width:4%;height:36%;--zone:var(--color-zone-2)"></div>
+			<!-- main set: alternating endurance / threshold intervals -->
+			<div class="bar current" style="left:12%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:16%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:20%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:24%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:28%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:32%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:36%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:40%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:44%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:48%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:52%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:56%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<div class="bar" style="left:60%;width:4%;height:55%;--zone:var(--color-zone-3)"></div>
+			<div class="bar" style="left:64%;width:4%;height:92%;--zone:var(--color-zone-6)"></div>
+			<!-- cooldown -->
+			<div class="bar" style="left:68%;width:8%;height:30%;--zone:var(--color-zone-2)"></div>
+			<div class="bar" style="left:76%;width:8%;height:26%;--zone:var(--color-zone-1)"></div>
+			<div class="bar" style="left:84%;width:8%;height:22%;--zone:var(--color-zone-1)"></div>
+			<div class="bar" style="left:92%;width:8%;height:18%;--zone:var(--color-zone-1)"></div>
+			<div class="marker" style="left:12.2%"></div>
+		</div>
+		<div class="axis" aria-hidden="true">
+			<span style="left:0%">0:00</span>
+			<span style="left:25%">12:45</span>
+			<span style="left:50%">25:29</span>
+			<span style="left:75%">38:14</span>
+			<span style="left:100%">50:57</span>
+		</div>
+	</section>
+
+	<div class="timeleft">
+		<div>
+			<p class="label">Time left</p>
+			<p class="countdown">2:15</p>
+		</div>
+		<div class="next">
+			<p class="label">Next</p>
+			<p class="value">260 W · 5:00</p>
+			<p class="detail">at 90 rpm</p>
+		</div>
+	</div>
+
+	<dl class="stats">
+		<div><dt>Cadence</dt><dd>90<span class="unit"> rpm</span></dd></div>
+		<div><dt>Heart rate</dt><dd>132<span class="unit"> bpm</span></dd></div>
+		<div><dt>Elapsed</dt><dd>6:15</dd></div>
+	</dl>
+	<dl class="stats more">
+		<div><dt>Distance</dt><dd>3.1<span class="unit"> km</span></dd></div>
+		<div><dt>Speed</dt><dd>30.2<span class="unit"> km/h</span></dd></div>
+		<div><dt>Energy</dt><dd>486<span class="unit"> kJ</span></dd></div>
+	</dl>
+
+	<button type="button" class="primary">Pause</button>
+
+	<div class="secondary">
+		<button type="button">Finish and save</button>
+		<button type="button" class="quiet">Discard session</button>
+	</div>
+
+	<details class="more-controls" id="controls">
+		<summary>More controls</summary>
+		<div class="panel">
+			<div class="intensity">
+				<button type="button" class="stepper" aria-label="Easier">−</button>
+				<span class="value">Intensity 100%</span>
+				<button type="button" class="stepper" aria-label="Harder">+</button>
+			</div>
+			<div class="steps">
+				<button type="button">Back</button>
+				<button type="button">Skip</button>
+				<button type="button">+1 min</button>
+				<button type="button" class="erg on" aria-pressed="true">ERG on</button>
+			</div>
+		</div>
+	</details>
+</main>
+</body>
+</html>

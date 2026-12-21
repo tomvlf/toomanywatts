@@ -1,7 +1,7 @@
 # Cockpit & start page polish — design plan
 
 Scope: the visual design of `src/routes/player/RideStartForm.svelte` (train start page) and the
-ride cockpit (`RideCockpit.svelte`, `SufferfestWorkout.svelte`, `LivePower.svelte`,
+ride cockpit (`RideCockpit.svelte`, `WorkoutCockpit.svelte`, `LivePower.svelte`,
 `PowerProfile.svelte`, `TargetCard.svelte`, `GearCard.svelte`, `CourseCard.svelte`).
 Function, state handling, accessible names and keyboard maps stay as they are; this is a
 restyle, not a re-architecture. Default scheme is Sage Light; every scheme must keep AA.
@@ -120,7 +120,7 @@ waiting note, target card, slim zone bar, stats. No centered hero number with a 
 - Cockpit: ghost-button default with exactly one filled primary per state (Pause while riding,
   Finish and save when done); hairline section dividers instead of boxed cards; control-row
   overflow fixed (`min-width: 0`); actions stack full-width below 30 rem.
-- `SufferfestWorkout`: ring and redundant status line dropped; two-field hero (Power | Step
+- `WorkoutCockpit`: ring and redundant status line dropped; two-field hero (Power | Step
   countdown) with a clean two-line step label ("Step 1 of 6," / "main set"); phase names
   lowercased; all text ≥ 1 rem; no transitions; dock stacks below 30 rem.
 - `LivePower`: huge left-aligned value, unit beside the value, zone as words + swatch, bar
@@ -153,7 +153,7 @@ Review feedback on the first pass: the workout screen had lost its layout. The p
 profile card and its time axis are restored, restyled in the same design language rather than
 removed. Free ride (`LivePower`) never had a ring and is unchanged.
 
-- **Power ring** (`SufferfestWorkout`): the SVG gauge is back — track, action-colour progress
+- **Power ring** (`WorkoutCockpit`): the SVG gauge is back — track, action-colour progress
   (live value against 0–150% of the current target) and the thin target marker on the track.
   Restyled: no transition (rule 4 keeps motion out of ride screens), non-italic condensed
   tabular figures, unit and "Power"/"Pace" label at 1 rem sentence case, zone as words plus a
@@ -187,3 +187,26 @@ removed. Free ride (`LivePower`) never had a ring and is unchanged.
   scroll reset, so the cockpit inherits the start form's scroll position (a rider tapping Start
   low on the form lands mid-cockpit). Pre-existing behavior; a `scrollTo(0, 0)` on start would
   fix it if wanted.
+
+### v3 mockup and implementation (dark instrument)
+
+Reviewer direction: clean and uncluttered, colour from the picked theme; a bigger zone-coloured
+ring; no status line; secondary controls behind one disclosure; no recording/privacy tags and no
+App button on the workout screen.
+
+- Mockup: `mockup-workout.html` (v3) with `probe-mockup.mjs`; screenshots
+  `screenshots/mockup-workout-*.png` (sage + slate, controls open and closed, desktop).
+- Implemented as `WorkoutCockpit.svelte` (the component was renamed to drop a third-party
+  trademark from the codebase) with `RideCockpit.svelte` hiding the top status row only while a
+  workout runs — free ride, outdoor and course rides keep it. Screenshots of the real cockpit
+  on the preview build: `screenshots/impl-*.png`, captured with `probe-cockpit.mjs`.
+- Layout: head (name + clock) → zone-coloured power ring with its zone label → outlined power
+  profile card → unboxed Time left / Target / Next row → two hairline stats rows (the second
+  quieter) → full-width Pause → Finish and save / Discard session pair → "More controls"
+  disclosure (intensity, Back, Skip, +1 min, ERG).
+- Dropped from the cockpit: the step label, the step average and the boxed countdown card. The
+  current target stays as a quiet line under the countdown (rule 4 still requires it), and the
+  next step reads `130 W · 5:00` with its cadence detail. E2E updated for the new strings and
+  for opening the disclosure before using the secondary controls.
+- `docs/DESIGN.md` rule 4 records the two reviewed exceptions: the single disclosure for
+  secondary step controls, and the top row hidden while a workout runs.
