@@ -74,8 +74,8 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | GB 1.2 | Shared UTC/local calendar core with DST coverage                    | –                         | done   |
 | GB 2.1 | Analysis rolling 56-day local goal-history query                    | GB 1.1, GB 1.2            | done   |
 | GB 2.2 | Coaching goal-history ACL, port, fake and registration              | GB 2.1                    | done   |
-| GB 3.1 | Pure Required/Demonstrated/Projected goal assessment                | GB 1.1, GB 2.2            | open   |
-| GB 3.2 | Versioned goal trajectory, templates and checkpoints                | GB 0.1, GB 3.1            | open   |
+| GB 3.1 | Pure Required/Demonstrated/Projected goal assessment                | GB 1.1, GB 2.2            | done   |
+| GB 3.2 | Versioned goal trajectory, templates and checkpoints                | GB 0.1, GB 3.1            | done   |
 | GB 3.3 | Read-only goal assessment preview and UI                            | GB 0.3, GB 3.2            | open   |
 | GB 4.1 | Local slots, session prescription and deterministic goal planner    | GB 3.2                    | open   |
 | GB 4.2 | Goal generation, planning worker and atomic audit                   | GB 4.1                    | open   |
