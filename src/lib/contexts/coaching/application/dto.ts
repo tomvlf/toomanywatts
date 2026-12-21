@@ -26,6 +26,21 @@ export { resetToken } from '../domain/confirmation';
  */
 export type { PlanningMode } from '../domain/goal-model';
 
+/** Goal-based coaching types, re-exported for the UI layer (GB 4.3). */
+export type {
+	GoalRequirements,
+	GoalAvailableDay,
+	GoalAssessment,
+	GoalGap,
+	GoalPlannedSession,
+	GoalSessionRole,
+	CapacityVector,
+	GuardrailWarning
+} from '../domain/goal-model';
+
+/** Goal plan preview result, re-exported for the UI layer. */
+export type { GoalPlanPreview, AssessGoalInput, PreviewGoalPlanInput } from './use-cases/GoalPlan';
+
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{
 	plan: Plan;

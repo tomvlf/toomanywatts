@@ -79,7 +79,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | GB 3.3 | Read-only goal assessment preview and UI                            | GB 0.3, GB 3.2            | done   |
 | GB 4.1 | Local slots, session prescription and deterministic goal planner    | GB 3.2                    | done   |
 | GB 4.2 | Goal generation, planning worker and atomic audit                   | GB 4.1                    | done   |
-| GB 4.3 | Mode selection, days-only UI and replacement-plan flow              | GB 0.3, GB 3.3, GB 4.2    | open   |
+| GB 4.3 | Mode selection, days-only UI and replacement-plan flow              | GB 0.3, GB 3.3, GB 4.2    | done   |
 | GB 5.1 | Workout metadata and scalable calibrated variants                   | GB 1.1                    | open   |
 | GB 5.2 | Goal workout-catalog ACL and planner integration                    | GB 4.2, GB 5.1            | open   |
 | GB 6.1 | Warning-only evaluation, standalone audit and non-blocking UI       | GB 0.2, GB 4.2            | open   |
