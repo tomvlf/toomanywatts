@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { formatPace, reading } from '$lib/shared-kernel/units';
+	import { formatPace } from '$lib/shared-kernel/units';
 	import type {
 		RunStep,
 		RunView,
@@ -11,7 +11,6 @@
 	import { elapsed, powerZone, powerZoneLabel } from './cockpit';
 	import {
 		countdownCue,
-		stepLength,
 		targetLabel,
 		workoutKey,
 		type WorkoutAction
@@ -19,10 +18,11 @@
 	import PowerProfile from './PowerProfile.svelte';
 
 	/**
-	 * The workout panel: the power ring against its target, the session's power profile card
-	 * with its time axis, the step countdown with the next step, target and intensity, and the
-	 * step controls. All colours come from the active scheme's tokens; no motion, per
-	 * DESIGN.md rule 4.
+	 * The workout panel: the power ring against its target, filled in the current zone's
+	 * colour, the session's power profile card with its time axis, the time left with the
+	 * current target and the next step, the ride figures, and one primary action with the
+	 * secondary step controls in a single disclosure below it. All colours come from the
+	 * active scheme's tokens; no motion, per DESIGN.md rule 4.
 	 */
 	let {
 		controller,
@@ -36,7 +36,8 @@
 		ftp = null,
 		name = '',
 		stats,
-		finish
+		finish,
+		discard
 	}: {
 		controller: WorkoutController;
 		snapshot: WorkoutSnapshot;
@@ -50,6 +51,7 @@
 		name?: string;
 		stats?: Snippet;
 		finish?: Snippet;
+		discard?: Snippet;
 	} = $props();
 
 	let pace = $derived(unit === 'pace');
@@ -77,22 +79,10 @@
 		return Math.min(1, power / view.target.watts / 1.5);
 	});
 
-	let message = $state('');
+	/** The ring's fill colour: the current power zone, else the scheme's accent. */
+	let ringStroke = $derived(zone !== null ? `var(--color-zone-${zone})` : 'var(--action)');
 
-	/** Average measured power over the current step. */
-	let average = $state({ index: -1, sum: 0, count: 0 });
-	let lastSeconds = -1;
-	$effect(() => {
-		const { index, elapsed: at } = view;
-		if (average.index !== index) average = { index, sum: 0, count: 0 };
-		const second = Math.floor(at);
-		if (second === lastSeconds || power === null || view.paused) return;
-		lastSeconds = second;
-		average = { index, sum: average.sum + power, count: average.count + 1 };
-	});
-	let stepAverage = $derived(
-		average.count ? reading(Math.round(average.sum / average.count), 'W') : '--'
-	);
+	let message = $state('');
 
 	/** Opt-in countdown beeps. */
 	let previous: RunView | null = null;
@@ -141,7 +131,6 @@
 		act(action);
 	}
 
-	const phaseLabel = { warmup: 'warm-up', main: 'main set', cooldown: 'cool-down' };
 	let notice = $derived(
 		view.done
 			? 'Workout complete. Keep riding or finish and save.'
@@ -176,6 +165,7 @@
 					cx="100"
 					cy="100"
 					r="70"
+					style:stroke={ringStroke}
 					style:stroke-dashoffset="{440 - 440 * ringFraction}"
 				></circle>
 				{#if !pace && view.target.watts !== null}
@@ -206,58 +196,26 @@
 	<!-- Power profile card with position marker and time axis -->
 	<PowerProfile {steps} index={view.index} inStep={view.inStep} unit={pace ? 'pace' : 'watts'} />
 
-	<!-- Countdown and next step -->
-	<div class="countdown-card">
-		<div class="countdown-info">
-			<p class="countdown-label">
-				<span class="nowrap">Step {view.index + 1} of {view.count}</span>, <span class="nowrap"
-					>{phaseLabel[view.phase]}</span
-				>
-			</p>
+	<!-- Time left in the step, the current target and the next step: one unboxed row. -->
+	<div class="timeleft">
+		<div class="timeleft-main">
+			<p class="timeleft-label">Time left</p>
 			<p class="countdown" class:soon={!view.done && view.remaining <= 10}>
 				{elapsed(view.remaining)}
 			</p>
-			<p class="detail">remaining</p>
-		</div>
-		{#if view.next}
-			<p class="next">
-				Next: <strong>{targetLabel(view.next.target, unit)}</strong>{#if view.next.cadence !== null}
-					at {view.next.cadence} rpm{/if}, {stepLength(view.next.seconds)}
-			</p>
-		{/if}
-	</div>
-
-	<!-- Target, step average and intensity -->
-	<div class="target-row">
-		<div class="target-facts">
 			<p class="detail">
 				Target {targetLabel(view.target, unit)}{#if !pace && view.target.watts !== null && view.target.percent !== null}, {view.target.percent}% FTP{/if}
 			</p>
-			{#if !pace && stepAverage !== '--'}
-				<p class="detail">Step average {stepAverage}</p>
-			{/if}
 		</div>
-		<div class="intensity">
-			<button
-				class="stepper"
-				disabled={view.bias <= 75 || view.done}
-				onclick={() => act('easier')}
-				aria-label="Easier"
-				aria-keyshortcuts="ArrowDown"
-			>
-				−
-			</button>
-			<span class="intensity-value">Intensity {view.bias}%</span>
-			<button
-				class="stepper"
-				disabled={view.bias >= 125 || view.done}
-				onclick={() => act('harder')}
-				aria-label="Harder"
-				aria-keyshortcuts="ArrowUp"
-			>
-				+
-			</button>
-		</div>
+		{#if view.next}
+			<div class="next">
+				<p class="timeleft-label">Next</p>
+				<p class="next-value">{targetLabel(view.next.target, unit)} · {elapsed(view.next.seconds)}</p>
+				{#if view.next.cadence !== null}
+					<p class="detail">at {view.next.cadence} rpm</p>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	<!-- Stats snippet from the page; its own list draws the hairline above. -->
@@ -267,50 +225,80 @@
 
 	{#if message}<p role="alert" class="error">{message}</p>{/if}
 
-	<!-- Step controls -->
-	{#if !view.done}
-		<div class="step-controls">
-			<button class="ghost" onclick={() => act('back')} aria-keyshortcuts="ArrowLeft">
-				Back
-			</button>
-			<button class="ghost" onclick={() => act('skip')} aria-keyshortcuts="ArrowRight">
-				Skip
-			</button>
-			<button class="ghost" onclick={() => act('extend')} aria-keyshortcuts="+">
-				+1 min
-			</button>
-			{#if !pace}
-				<button
-					class="ghost erg"
-					class:on={view.erg}
-					onclick={() => act('erg')}
-					aria-pressed={view.erg}
-					aria-keyshortcuts="E"
-				>
-					ERG {view.erg ? 'on' : 'off'}
-				</button>
-			{/if}
-		</div>
-	{/if}
-
-	<!-- Bottom dock: one bold primary action per state -->
+	<!-- Bottom dock: one bold primary action per state, then the quiet pair beside each other. -->
 	<div class="dock">
 		{#if !view.done}
 			<button class="dock-btn" onclick={() => act('pause')} aria-keyshortcuts="Space">
 				{view.paused ? 'Resume' : 'Pause'}
 			</button>
 		{/if}
-		{#if finish}
-			{@render finish()}
+		{#if finish || discard}
+			<div class="dock-secondary">
+				{#if finish}{@render finish()}{/if}
+				{#if discard}{@render discard()}{/if}
+			</div>
 		{/if}
 	</div>
+
+	<!-- Secondary step controls in one disclosure below the primary actions; every one also
+	     has a keyboard shortcut and a controller-button mapping (DESIGN.md rule 4). -->
+	{#if !view.done}
+		<details class="more-controls">
+			<summary>More controls</summary>
+			<div class="more-panel">
+				<div class="intensity">
+					<button
+						class="stepper"
+						disabled={view.bias <= 75 || view.done}
+						onclick={() => act('easier')}
+						aria-label="Easier"
+						aria-keyshortcuts="ArrowDown"
+					>
+						−
+					</button>
+					<span class="intensity-value">Intensity {view.bias}%</span>
+					<button
+						class="stepper"
+						disabled={view.bias >= 125 || view.done}
+						onclick={() => act('harder')}
+						aria-label="Harder"
+						aria-keyshortcuts="ArrowUp"
+					>
+						+
+					</button>
+				</div>
+				<div class="step-controls">
+					<button class="ghost" onclick={() => act('back')} aria-keyshortcuts="ArrowLeft">
+						Back
+					</button>
+					<button class="ghost" onclick={() => act('skip')} aria-keyshortcuts="ArrowRight">
+						Skip
+					</button>
+					<button class="ghost" onclick={() => act('extend')} aria-keyshortcuts="+">
+						+1 min
+					</button>
+					{#if !pace}
+						<button
+							class="ghost erg"
+							class:on={view.erg}
+							onclick={() => act('erg')}
+							aria-pressed={view.erg}
+							aria-keyshortcuts="E"
+						>
+							ERG {view.erg ? 'on' : 'off'}
+						</button>
+					{/if}
+				</div>
+			</div>
+		</details>
+	{/if}
 </section>
 
 <style>
 	.workout {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: 1.25rem;
 		color: var(--color-text);
 	}
 
@@ -349,17 +337,16 @@
 		color: var(--color-warn-text);
 	}
 
-	/* Power ring */
+	/* Power ring: the live value against the current target, filled in the zone's colour. */
 	.ring-row {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.5rem;
-		padding-block: 0.25rem;
+		gap: 0.75rem;
 	}
 	.ring-container {
 		position: relative;
-		width: clamp(8.75rem, 40vw, 10rem);
+		width: min(15rem, 64vw);
 		aspect-ratio: 1;
 	}
 	.ring-svg {
@@ -393,12 +380,12 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 0.15rem;
+		gap: 0.2rem;
 		text-align: center;
 	}
 	.ring-value {
 		font-family: var(--cockpit-figures);
-		font-size: clamp(2rem, 9vw, 2.75rem);
+		font-size: clamp(2.5rem, 15vw, 3.75rem);
 		font-weight: 800;
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
@@ -433,34 +420,26 @@
 		background: var(--zone);
 	}
 
-	/* Countdown card */
-	.countdown-card {
+	/* Time left, current target and next step: one unboxed row. */
+	.timeleft {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 1rem;
-		padding: 0.75rem 1rem;
+		align-items: flex-end;
+		gap: 1rem;
 	}
-	.countdown-info {
+	.timeleft-main {
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
 	}
-	.countdown-label {
+	.timeleft-label {
 		font-size: 1rem;
 		font-weight: 650;
 		color: var(--color-muted);
 	}
-	.nowrap {
-		white-space: nowrap;
-	}
 	.countdown {
 		font-family: var(--cockpit-figures);
-		font-size: clamp(2.25rem, 10vw, 3rem);
+		font-size: clamp(2.5rem, 12vw, 3rem);
 		font-weight: 800;
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
@@ -475,35 +454,24 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.next {
-		margin-left: auto;
-		text-align: right;
-		font-size: 1rem;
-		color: var(--color-muted);
-		font-variant-numeric: tabular-nums;
-	}
-	.next strong {
-		color: var(--color-text);
-		font-weight: 700;
-	}
-
-	/* Target row */
-	.target-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-	}
-	.target-facts {
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
+		text-align: right;
 	}
+	.next-value {
+		font-size: 1.25rem;
+		font-weight: 750;
+		color: var(--color-text-strong);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Intensity and step controls: quiet, inside the disclosure below the dock. */
 	.intensity {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		gap: 0.75rem;
-		margin-inline: auto;
 	}
 	.stepper {
 		flex: none;
@@ -543,8 +511,6 @@
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 0.5rem;
-		border-top: 1px solid var(--color-border);
-		padding-top: 0.75rem;
 	}
 	.ghost {
 		min-height: 3rem;
@@ -563,16 +529,15 @@
 		color: var(--color-action-strong);
 	}
 
-	/* Dock: stacked full-width on a phone, side by side once there is room. */
+	/* Dock: the state's one primary action full-width, then the quiet pair beside each other. */
 	.dock {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-		border-top: 1px solid var(--color-border);
-		padding-top: 0.75rem;
 	}
 	.dock-btn {
-		min-height: 3.5rem;
+		min-height: 3.75rem;
+		width: 100%;
 		padding: 0.75rem 1rem;
 		border: 0;
 		border-radius: 0.875rem;
@@ -586,19 +551,46 @@
 		opacity: 0.55;
 		cursor: not-allowed;
 	}
-	/* The finish button comes from the page's snippet; it shares the dock. */
-	.dock :global(.finish) {
-		min-height: 3.5rem;
+	.dock-secondary {
+		display: flex;
+		gap: 0.75rem;
 	}
-	@media (min-width: 30rem) {
-		.dock {
-			flex-direction: row;
-		}
-		.dock-btn {
-			flex: 2 1 0;
-		}
-		.dock :global(.finish) {
-			flex: 1 1 0;
-		}
+	/* The finish and discard buttons come from the page's snippets; they share one quiet row.
+	   The extra .dock keeps this ahead of the page's own button rules in the cascade. */
+	.dock .dock-secondary :global(button) {
+		flex: 1;
+		font-size: 1rem;
+		padding-inline: 0.75rem;
+	}
+
+	/* Secondary step controls in one disclosure below the primary actions. */
+	.more-controls summary {
+		list-style: none;
+		cursor: pointer;
+		min-height: 3rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		color: var(--color-muted);
+		font-size: 1rem;
+		font-weight: 650;
+	}
+	.more-controls summary::-webkit-details-marker {
+		display: none;
+	}
+	.more-controls summary::after {
+		content: '▾';
+	}
+	.more-controls[open] summary::after {
+		content: '▴';
+	}
+	.more-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding-top: 0.75rem;
 	}
 </style>

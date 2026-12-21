@@ -300,10 +300,13 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await page.getByRole('button', { name: 'Start ride' }).click();
 
 	const workout = page.getByRole('region', { name: 'Workout' });
-	await expect(workout.getByText('Step 1 of 6, main set')).toBeVisible();
+	// The secondary step controls live in one disclosure below the primary actions.
+	await workout.getByText('More controls').click();
+	await expect(workout.getByText('Time left')).toBeVisible();
 	// 50% of a 200 W FTP, sent to the trainer in ERG without a manual control.
 	await expect(workout.getByText('Target 100 W, 50% FTP', { exact: true })).toBeVisible();
-	await expect(workout.getByText(/^Next: 130 W/)).toBeVisible();
+	await expect(workout.getByText('Next', { exact: true })).toBeVisible();
+	await expect(workout.getByText(/^130 W · /)).toBeVisible();
 	await expect(workout.getByRole('button', { name: 'ERG on' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
@@ -315,7 +318,6 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await expect(workout.getByText('Intensity 101%')).toBeVisible();
 	await expect(workout.getByText(/^Target 101 W/)).toBeVisible();
 	await workout.getByRole('button', { name: 'Skip', exact: true }).click();
-	await expect(workout.getByText('Step 2 of 6, main set')).toBeVisible();
 	await expect(workout.getByText(/^Target 131 W/)).toBeVisible();
 	await workout.getByRole('button', { name: '+1 min' }).click();
 	await expect(workout.getByText(/^5:5\d$|^6:00$/)).toBeVisible();
@@ -375,6 +377,7 @@ test('keeps percent targets and leaves ERG off without an FTP', async ({ page })
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const workout = page.getByRole('region', { name: 'Workout' });
 	await expect(workout.getByText('Target 50% FTP', { exact: true })).toBeVisible();
+	await workout.getByText('More controls').click();
 	await expect(workout.getByRole('button', { name: 'ERG off' })).toBeVisible();
 	await workout.getByRole('button', { name: 'ERG off' }).click();
 	await expect(workout.getByRole('alert')).toHaveText('ERG needs your FTP for this workout.');

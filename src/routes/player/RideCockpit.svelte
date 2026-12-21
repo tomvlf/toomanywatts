@@ -18,7 +18,7 @@
 		speedLabel,
 		stepSize
 	} from '$lib/contexts/riding/ui/cockpit';
-	import SufferfestWorkout from '$lib/contexts/riding/ui/SufferfestWorkout.svelte';
+	import WorkoutCockpit from '$lib/contexts/riding/ui/WorkoutCockpit.svelte';
 	import LivePower from '$lib/contexts/riding/ui/LivePower.svelte';
 	import TargetCard from '$lib/contexts/riding/ui/TargetCard.svelte';
 	import CourseCard from '$lib/contexts/riding/ui/CourseCard.svelte';
@@ -64,46 +64,51 @@
 </script>
 
 <section class="ride" aria-label="Live ride">
-	<div class="ride-top">
-		<div class="ride-meta">
-			<!-- Announce state changes only; the clock below is not a live region. -->
-			<p class="state" role="status">
-				{stopped
-					? 'Stopped'
-					: session.gpsHeld
-						? 'GPS paused'
-						: live.paused
-							? 'Auto-paused'
-							: 'Recording'}
-			</p>
-			{#if simulate}<p class="tag">Simulated</p>{/if}
-			<p class="tag">On this device only</p>
-		</div>
-		<div class="top-actions">
-			<button
-				class="secondary"
-				aria-pressed={session.showApp}
-				onclick={() => (session.showApp = !session.showApp)}
-				title={session.showApp ? 'Hide the app navigation' : 'Show the app navigation'}
-			>
-				{session.showApp ? 'Focus' : 'App'}
-			</button>
-			{#if !simulate}
+	<!-- While a workout runs, the cockpit is the workout panel alone: no status row, tags,
+	     App or Devices buttons (the start form marks the simulated choice, and a stopped
+	     ride brings this row back with its failure state). -->
+	{#if !session.workoutShown}
+		<div class="ride-top">
+			<div class="ride-meta">
+				<!-- Announce state changes only; the clock below is not a live region. -->
+				<p class="state" role="status">
+					{stopped
+						? 'Stopped'
+						: session.gpsHeld
+							? 'GPS paused'
+							: live.paused
+								? 'Auto-paused'
+								: 'Recording'}
+				</p>
+				{#if simulate}<p class="tag">Simulated</p>{/if}
+				<p class="tag">On this device only</p>
+			</div>
+			<div class="top-actions">
 				<button
 					class="secondary"
-					aria-expanded={session.showDevices}
-					aria-controls="cockpit-devices"
-					onclick={() => (session.showDevices = !session.showDevices)}
+					aria-pressed={session.showApp}
+					onclick={() => (session.showApp = !session.showApp)}
+					title={session.showApp ? 'Hide the app navigation' : 'Show the app navigation'}
 				>
-					Devices
+					{session.showApp ? 'Focus' : 'App'}
 				</button>
-			{/if}
+				{#if !simulate}
+					<button
+						class="secondary"
+						aria-expanded={session.showDevices}
+						aria-controls="cockpit-devices"
+						onclick={() => (session.showDevices = !session.showDevices)}
+					>
+						Devices
+					</button>
+				{/if}
+			</div>
 		</div>
-	</div>
-	{#if session.showDevices && !simulate}
-		<div class="devices" id="cockpit-devices">
-			<ConnectAnyButton />
-		</div>
+		{#if session.showDevices && !simulate}
+			<div class="devices" id="cockpit-devices">
+				<ConnectAnyButton />
+			</div>
+		{/if}
 	{/if}
 	{#if session.workoutNotice}<p class="hint">{session.workoutNotice}</p>{/if}
 
@@ -132,7 +137,7 @@
 	{/snippet}
 	<!-- Figures a rider rarely needs mid-interval: below the workout, in the live card without one. -->
 	{#snippet more()}
-		<dl class="ride-stats">
+		<dl class="ride-stats more">
 			<div>
 				<dt>Distance</dt>
 				<dd>{@render figure(kilometres(session.totals.distanceM))}</dd>
@@ -154,6 +159,19 @@
 				</div>
 			{/if}
 		</dl>
+	{/snippet}
+	<!-- Both figure rows inside the workout's own flow; the second row stays quieter. -->
+	{#snippet workoutStats()}
+		<div class="workout-stats">
+			{@render stats()}
+			{@render more()}
+		</div>
+	{/snippet}
+	<!-- With a workout running, Discard sits beside Finish in the workout's dock. -->
+	{#snippet discard()}
+		<button class="secondary" disabled={busy} onclick={() => (session.confirmDiscard = true)}>
+			Discard session
+		</button>
 	{/snippet}
 	<!-- The manual target between − and +: one tap or key sends one step. -->
 	{#snippet manualTarget(control: IndoorControl)}
@@ -183,7 +201,7 @@
 	{/snippet}
 
 	{#if session.workoutShown && session.workout && session.snapshot}
-		<SufferfestWorkout
+		<WorkoutCockpit
 			controller={session.workout}
 			snapshot={session.snapshot}
 			steps={session.steps}
@@ -193,7 +211,8 @@
 			unit={descriptor.unit === 'pace' ? 'pace' : 'watts'}
 			name={workoutName}
 			audio={session.audio}
-			{stats}
+			stats={workoutStats}
+			{discard}
 			onerg={(on) => {
 				if (on) session.status = '';
 				else session.manualResistance();
@@ -209,8 +228,7 @@
 					Finish and save
 				</button>
 			{/snippet}
-		</SufferfestWorkout>
-		<div class="panel">{@render more()}</div>
+		</WorkoutCockpit>
 	{:else}
 		{@const power = live.sample?.power ?? null}
 		{@const zone = pace ? null : powerZone(power, session.ftp)}
@@ -325,7 +343,7 @@
 				</button>
 			</div>
 		{:else}
-			<!-- With a workout running, Finish sits in its control dock. -->
+			<!-- With a workout running, Finish and Discard sit in the workout's dock. -->
 			{#if !session.workoutShown}
 				<button
 					class="finish"
@@ -334,10 +352,10 @@
 				>
 					{stopped ? 'Retry save' : 'Finish and save'}
 				</button>
+				<button class="secondary" disabled={busy} onclick={() => (session.confirmDiscard = true)}>
+					Discard session
+				</button>
 			{/if}
-			<button class="secondary" disabled={busy} onclick={() => (session.confirmDiscard = true)}>
-				Discard session
-			</button>
 		{/if}
 	</div>
 	{#if session.error}<p role="alert" class="error">{session.error}</p>{/if}
@@ -530,6 +548,18 @@
 		font-weight: 600;
 		color: var(--color-muted);
 	}
+	/* The workout cockpit stacks both figure rows in its own flow; the second stays quieter. */
+	.workout-stats {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+	.workout-stats .ride-stats dd {
+		font-size: 1.5rem;
+	}
+	.workout-stats .ride-stats.more dd {
+		font-size: 1.25rem;
+	}
 	/* Phone-first: the actions stack full-width; side by side once there is room. */
 	.ride-actions,
 	.confirm {
@@ -543,7 +573,7 @@
 		font-size: 1rem;
 		font-weight: 700;
 	}
-	.ride .finish {
+	.ride-actions .finish {
 		min-height: 3.5rem;
 		font-size: 1.25rem;
 		font-weight: 750;

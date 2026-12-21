@@ -140,7 +140,13 @@ advance exercises or change training targets to save taps."
 
 **Don't**
 
-- Require scrolling, a menu or a modal during an interval.
+- Require scrolling, a menu or a modal during an interval. Two deliberate exceptions on the ride
+  cockpit, reviewed with the rider-facing design: the secondary step controls (back, skip, +1 min,
+  intensity, ERG) sit in a single "More controls" disclosure below the primary actions, and each
+  also has a keyboard shortcut and a controller-button mapping; and while a workout runs, the top
+  status row (recording state, simulated and local-only tags, App and Devices buttons) is hidden —
+  the start form marks the simulated choice and the saved activity keeps the local-only marking.
+  Start, pause/resume, finish, save, discard and failure reasons never hide.
 - Animate numbers, pulse backgrounds or add confetti. Respect `prefers-reduced-motion` everywhere and
   keep motion out of ride screens entirely.
 - Auto-advance, auto-skip or rewrite targets on the rider's behalf.
