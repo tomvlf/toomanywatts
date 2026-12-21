@@ -72,8 +72,8 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | GB 0.3 | Form/composition seams and characterization tests                   | –                         | done   |
 | GB 1.1 | Goal domain contracts, DTOs, ports and in-memory fakes              | GB 0.1                    | done   |
 | GB 1.2 | Shared UTC/local calendar core with DST coverage                    | –                         | done   |
-| GB 2.1 | Analysis rolling 56-day local goal-history query                    | GB 1.1, GB 1.2            | open   |
-| GB 2.2 | Coaching goal-history ACL, port, fake and registration              | GB 2.1                    | open   |
+| GB 2.1 | Analysis rolling 56-day local goal-history query                    | GB 1.1, GB 1.2            | done   |
+| GB 2.2 | Coaching goal-history ACL, port, fake and registration              | GB 2.1                    | done   |
 | GB 3.1 | Pure Required/Demonstrated/Projected goal assessment                | GB 1.1, GB 2.2            | open   |
 | GB 3.2 | Versioned goal trajectory, templates and checkpoints                | GB 0.1, GB 3.1            | open   |
 | GB 3.3 | Read-only goal assessment preview and UI                            | GB 0.3, GB 3.2            | open   |

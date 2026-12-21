@@ -504,7 +504,7 @@ The feature is done only when:
 | -------------------------------------------- | ----------- |
 | 0 Decisions and preparatory refactors        | done 2026-12-21 |
 | 1 Contracts and calendar                     | done 2026-12-21 |
-| 2 Rolling 56-day history                     | not started |
+| 2 Rolling 56-day history                     | done 2026-12-21 |
 | 3 Goal assessment and trajectory             | not started |
 | 4 Days-only goal planner                     | not started |
 | 5 Workout templates and specificity          | not started |
