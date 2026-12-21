@@ -10,6 +10,34 @@ een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prom
 |--------|--------|--------|--------|
 | 0–4 (domain + app) | `vibe/goal-based-coaching-phase0` | `37fb9ba`..`22f17ce` | gemerged op main |
 | 4.3 (UI) | `vibe/goal-based-coaching-ui` | `2a365c2` | gepusht, wacht op review |
+| 1 (wiring + save shape) | `vibe/goal-coaching-wiring` | `021abd2` | klaar, wacht op review |
+
+**Sessie 1 notities:** de branch bouwt voort op `vibe/goal-based-coaching-ui` (`755f15c`),
+niet op kale main — main heeft alleen de fase-0 stub-UI; de 4.3-dispatcher
+(`createGoal`/`previewGoal`-props) staat op de UI-branch. Zodra 4.3 gemerged is,
+merget deze branch schoon bovenop. Daarnaast is (na goedkeuring van de owner) de
+save shape gefixt: `GenerateGoalPlan` slaat de voorskreven sessies nu op in
+`plan.weeks` via de nieuwe `goal-plan-record.ts`-builder, getypeerd tegen
+`Plan`/`PlanGeneratedAuditEntry` (geen `as never` meer). `Plan` heeft optionele
+goal-velden (`planningMode`, `dateFrame`, `timeZone`, `goalRequirements`,
+`goalDays`, `goalAssessment`); afwezig = legacy. Template-matching staat in
+`goal-templates.ts` (sport + intent; onbekend → `goal-template-unavailable`).
+Verificatie: lint, 2123 unit tests, agentic evidence tests, en een eenmalige
+browsersessie die de flow bewees (mode-keuze → echte GoalForm → preview met
+echte 56-day history → save met `planningMode: 'goal-directed'` in IndexedDB).
+De 3 falende e2e-tests in `coaching.spec.ts` (ride-recording flows) falen
+identiek op de basis-commit — bestaand probleem, niet door deze wijziging.
+
+**Bekende beperkingen na sessie 1 (voor vervolgsessies):**
+- De workout-catalog is nog de lege `MemoryGoalWorkoutCatalog`; preview en save
+  rapporteren eerlijke lege slots tot sessie 3 de echte catalog-ACL landing.
+- `demonstratedFromHistory` kiest de eerst gesorteerde sport/methode-entry, niet
+  noodzakelijk de goalsport; bij gemengde historie kan de assessment dus een
+  andere sport vergelijken. De opgeslagen `evidence` is wél goalsport-specifiek.
+- `GenerateGoalPlan` emit nog geen `PlanGenerated`; de automatische legacy-flows
+  (refresh/guardrails/replan na reviews) dispatchen nog niet op plan-mode —
+  dat is sessie 5. Tot dan kan een legacy guardrail-check een goal-plan raken.
+- Goal-plannen draaien nog niet in een worker (sessie 2).
 
 **Op main aanwezig:** domain model, ports + fakes, UTC/local kalender (DST-veilig),
 Analysis 56-day goal-history query + Coaching ACL, goal assessment, trajectory,
