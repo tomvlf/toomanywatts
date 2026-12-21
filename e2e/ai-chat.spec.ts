@@ -67,6 +67,49 @@ test('a tool call runs locally and shows as an activity line before the answer',
 	await page.goto('/chat');
 	await page.getByLabel('Question').fill('How was my week?');
 	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.locator('.tool')).toContainText('get_planning_history');
+	await expect(page.locator('.tool')).toContainText('Read training history.');
 	await expect(page.getByRole('status')).toContainText('Steady week.');
+});
+
+test('a refused plan write is reported as a failed tool line, never as success', async ({ page }) => {
+	await page.route(
+		'**/gateways/provider.ts*',
+		mockGateway(
+			`let round = 0; export function providerGateway(){ return { async *stream(messages){ if (++round === 1) { yield {ok:true,value:{kind:'tool',call:{id:'c1',name:'revise_plan',arguments:'{"planId":"no-such-plan","expectedRevision":0,"changes":[{"sessionId":"s1","workoutId":"w1"}],"reason":"test"}'}}}; } else { yield {ok:true,value:{kind:'text',text:'I could not change that plan.'}}; } } }; }`
+		)
+	);
+	await page.goto('/chat');
+	await page.getByLabel('Question').fill('Make Tuesday harder.');
+	await page.getByRole('button', { name: 'Ask', exact: true }).click();
+	await expect(page.locator('.tool')).toContainText('Could not revise the plan.');
+	await expect(page.getByRole('status')).toContainText('I could not change that plan.');
+});
+
+test('a create_plan tool call runs through the real coaching command', async ({ page }) => {
+	const today = new Date();
+	const iso = (date: Date) => date.toISOString().slice(0, 10);
+	const goal = new Date(today.getTime() + 180 * 24 * 60 * 60 * 1000);
+	const args = JSON.stringify({
+		goal: { name: 'Spring gran fondo', date: iso(goal), priority: 'B' },
+		startDate: iso(today),
+		availability: [
+			{ weekday: 2, minutes: 90 },
+			{ weekday: 4, minutes: 90 },
+			{ weekday: 6, minutes: 120 }
+		],
+		periodization: 'linear',
+		reason: 'The athlete asked for a plan.'
+	});
+	await page.route(
+		'**/gateways/provider.ts*',
+		mockGateway(
+			`let round = 0; export function providerGateway(){ return { async *stream(messages){ if (++round === 1) { yield {ok:true,value:{kind:'tool',call:{id:'c1',name:'create_plan',arguments:${JSON.stringify(args)}}}}; } else { yield {ok:true,value:{kind:'text',text:'Your plan is ready.'}}; } } }; }`
+		)
+	);
+	await page.goto('/chat');
+	await page.getByLabel('Question').fill('Plan my spring.');
+	await page.getByRole('button', { name: 'Ask', exact: true }).click();
+	// The real GeneratePlan runs against the empty browser history: easy-only, low confidence.
+	await expect(page.locator('.tool')).toContainText('Created a plan.');
+	await expect(page.getByRole('status')).toContainText('Your plan is ready.');
 });

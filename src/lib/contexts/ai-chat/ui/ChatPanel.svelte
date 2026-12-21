@@ -21,6 +21,19 @@
 	let attachmentId = $state('');
 	/** Tool activity lines, newest last; the answer text stays separate from them. */
 	let activity = $state<{ name: string; ok: boolean }[]>([]);
+	/** Data-first labels for the tool activity lines; unknown tools fall back to their name. */
+	const toolLabel = (name: string, ok: boolean): string => {
+		const labels: Record<string, [string, string]> = {
+			get_plan_calendar: ['Read the plan calendar.', 'Could not read the plan calendar.'],
+			list_workouts: ['Read the workout catalog.', 'Could not read the workout catalog.'],
+			get_activity_summary: ['Read the activity.', 'Could not read the activity.'],
+			get_planning_history: ['Read training history.', 'Could not read training history.'],
+			create_plan: ['Created a plan.', 'Could not create the plan.'],
+			revise_plan: ['Revised the plan.', 'Could not revise the plan.']
+		};
+		const pair = labels[name];
+		return pair ? pair[ok ? 0 : 1] : ok ? `Ran ${name}.` : `${name} failed.`;
+	};
 	const attachment = (): AttachmentRef | undefined =>
 		attachmentKind === 'none' || !attachmentId.trim()
 			? undefined
@@ -53,7 +66,8 @@
 <h2>Ask</h2>
 <p id="chat-disclosure">
 	Sends your question, the sports you pick and one attached item to <strong>api.mistral.ai</strong>.
-	Nothing else leaves this device, and no request runs during a ride.
+	The advisor may read your plan, catalog and activity summaries, and change plans only through
+	audited tools when you ask. Nothing else leaves this device, and no request runs during a ride.
 </p>
 <form class="training-fields" onsubmit={askQuestion}>
 	<label>
@@ -85,7 +99,7 @@
 	<button disabled={busy}>Ask</button>
 </form>
 {#each activity as item, index (index)}
-	<p class="tool">{item.ok ? `Ran ${item.name}.` : `${item.name} failed.`}</p>
+	<p class="tool">{toolLabel(item.name, item.ok)}</p>
 {/each}
 <p role="status">{response}</p>
 <p role="alert" class="error">{error}</p>
