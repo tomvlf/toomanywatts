@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { memoryAiKeyStore, type AiKeyStore } from '../../domain/ports';
-import type { StoredAiConnection } from '../../domain/model';
+import type { ChatMessage, StoredAiConnection } from '../../domain/model';
 import { providerGateway, type ProviderDeps } from './provider';
 
 const connection: StoredAiConnection = {
@@ -12,6 +12,8 @@ const connection: StoredAiConnection = {
 	keyHint: 'ghij',
 	key: 'secret-key'
 };
+
+const messages: readonly ChatMessage[] = [{ role: 'user', content: 'Why?' }];
 
 function deps(store: AiKeyStore, riding: () => boolean, fetch?: ProviderDeps['fetch']) {
 	const calls: string[] = [];
@@ -30,7 +32,7 @@ function deps(store: AiKeyStore, riding: () => boolean, fetch?: ProviderDeps['fe
 
 async function collect(gateway: ReturnType<typeof providerGateway>) {
 	const parts = [];
-	for await (const part of gateway.stream('Why?')) parts.push(part);
+	for await (const part of gateway.stream(messages, [])) parts.push(part);
 	return parts;
 }
 
@@ -76,7 +78,7 @@ it('streams from Mistral once a key is saved', async () => {
 			{ status: 200 }
 		);
 	const { deps: d, calls } = deps(memoryAiKeyStore(connection), () => false, fetch);
-	expect(await collect(providerGateway(d))).toEqual([ok('hi')]);
+	expect(await collect(providerGateway(d))).toEqual([ok({ kind: 'text', text: 'hi' })]);
 	expect(calls).toHaveLength(1);
 	expect(calls[0]).toContain('https://api.mistral.ai');
 });

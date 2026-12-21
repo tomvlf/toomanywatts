@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
 
 /** Advisory messages carry text, not executable changes to plans or workout targets. */
 export type Message = Readonly<{ text: string; role: 'user' | 'assistant' }>;
@@ -41,3 +42,40 @@ export function parseAiKey(raw: string): Result<string> {
 
 /** The last four characters of an API key: enough to recognise it, never the key itself. */
 export const keyHint = (key: string): string => key.slice(-4);
+
+/** One tool invocation the model asked for; arguments stay a JSON string until validated. */
+export type ToolCall = Readonly<{ id: string; name: string; arguments: string }>;
+
+/** One message in the advisor exchange, in the shape the provider API expects. */
+export type ChatMessage = Readonly<{
+	role: 'system' | 'user' | 'assistant' | 'tool';
+	content: string;
+	/** Set on tool-result messages, naming the call they answer. */
+	toolCallId?: string;
+	/** Set on the assistant message that requested tool calls. */
+	toolCalls?: readonly ToolCall[];
+}>;
+
+/** A tool the model may call; `parameters` is a JSON Schema object. */
+export type ToolSchema = Readonly<{
+	name: string;
+	description: string;
+	parameters: unknown;
+	/** Write tools change local data; the runtime caps how many may run per question. */
+	write?: boolean;
+}>;
+
+/** One item of the advisor's answer: streamed text or a tool-activity marker. */
+export type AdvisorPart =
+	| Readonly<{ kind: 'text'; text: string }>
+	| Readonly<{ kind: 'tool'; name: string; ok: boolean }>;
+
+/** One explicitly attached item; never history by default. */
+export type AttachmentRef = Readonly<{ kind: 'workout' | 'plan' | 'activity'; id: ID }>;
+
+/** What one ask may carry besides the question. */
+export type AskOptions = Readonly<{
+	sports?: readonly SportId[];
+	attachment?: AttachmentRef;
+	history?: readonly ChatMessage[];
+}>;

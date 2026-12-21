@@ -8,8 +8,8 @@ The prompt includes only explicitly selected sports, with descriptor labels and 
 No sport is inferred from local history. The UTF-8 limit includes the context prefix.
 
 - Events: ConversationStarted MessageReceived AiConnected AiDisconnected
-- Use cases (including planned): StartConversation StartConversationAbout SendMessage ConnectAiProvider DisconnectAiProvider ChooseAiModel
-- Ports: ChatRepository LlmGateway AiKeyStore Clock RideInProgress
+- Use cases (including planned): StartConversation StartConversationAbout AskAdvisor ConnectAiProvider DisconnectAiProvider ChooseAiModel
+- Ports: ChatRepository ToolGateway AiKeyStore AiModelCatalog Clock RideInProgress ToolHandler InspectDeps AttachmentReader
 
 ## Do not
 

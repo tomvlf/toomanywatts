@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '$lib/shared-kernel/types';
-import type { AiKeyStore, LlmGateway, RideInProgress } from '../../domain/ports';
+import type { AiKeyStore, RideInProgress, ToolGateway } from '../../domain/ports';
 import type { MistralDeps } from './mistral';
 import { gateway as unconfigured } from './llm-gateway';
 
@@ -14,9 +14,9 @@ export type ProviderDeps = MistralDeps &
  * streams from Mistral. The Mistral transport loads only on the first real request, so
  * the app shell never pulls it in.
  */
-export function providerGateway(deps: ProviderDeps): LlmGateway {
+export function providerGateway(deps: ProviderDeps): ToolGateway {
 	return {
-		async *stream(prompt) {
+		async *stream(messages, tools) {
 			if (deps.riding()) {
 				yield err('AI is unavailable during a ride.');
 				return;
@@ -27,11 +27,11 @@ export function providerGateway(deps: ProviderDeps): LlmGateway {
 				return;
 			}
 			if (!stored.value) {
-				yield* unconfigured.stream(prompt);
+				yield* unconfigured.stream(messages, tools);
 				return;
 			}
-			const { mistralGateway } = await import('./mistral');
-			yield* mistralGateway(stored.value, deps).stream(prompt);
+			const { mistralToolGateway } = await import('./mistral');
+			yield* mistralToolGateway(stored.value, deps).stream(messages, tools);
 		}
 	};
 }

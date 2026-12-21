@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { MISTRAL_API, type StoredAiConnection } from '../../domain/model';
+import { MISTRAL_API, type ChatMessage, type StoredAiConnection, type ToolSchema } from '../../domain/model';
 import {
 	failure,
-	mistralGateway,
 	mistralModelCatalog,
+	mistralToolGateway,
+	REQUEST_CAP_BYTES,
 	request,
 	type MistralDeps
 } from './mistral';
@@ -17,6 +18,15 @@ const connection: StoredAiConnection = {
 	keyHint: 'ghij',
 	key: 'secret-key'
 };
+
+const messages: readonly ChatMessage[] = [{ role: 'user', content: 'Why?' }];
+const tools: readonly ToolSchema[] = [
+	{
+		name: 'get_plan_calendar',
+		description: 'Read the plan calendar.',
+		parameters: { type: 'object', properties: { from: { type: 'string' } } }
+	}
+];
 
 type Call = { url: string; init: RequestInit };
 /** A scripted fetch: records calls and replies with the given response or error. */
@@ -32,8 +42,8 @@ function scripted(reply: Response | Error, calls: Call[] = []): MistralDeps & { 
 	};
 }
 
-const chunk = (delta: Record<string, unknown>) =>
-	`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+const chunk = (delta: Record<string, unknown>, finish?: string) =>
+	`data: ${JSON.stringify({ choices: [{ delta, ...(finish ? { finish_reason: finish } : {}) }] })}\n\n`;
 
 /** An SSE response whose body arrives in the given encoded pieces. */
 function sseResponse(pieces: string[]): Response {
@@ -49,13 +59,17 @@ function sseResponse(pieces: string[]): Response {
 	);
 }
 
-async function collect(gateway: ReturnType<typeof mistralGateway>, prompt = 'Why?') {
+async function collect(
+	gateway: ReturnType<typeof mistralToolGateway>,
+	msgs: readonly ChatMessage[] = messages,
+	toolSchemas: readonly ToolSchema[] = []
+) {
 	const parts = [];
-	for await (const part of gateway.stream(prompt)) parts.push(part);
+	for await (const part of gateway.stream(msgs, toolSchemas)) parts.push(part);
 	return parts;
 }
 
-it('streams content deltas in order, skips role markers and stops at [DONE]', async () => {
+it('streams text deltas in order, skips empty chunks and stops at [DONE]', async () => {
 	const deps = scripted(
 		sseResponse([
 			chunk({ role: 'assistant' }),
@@ -65,20 +79,45 @@ it('streams content deltas in order, skips role markers and stops at [DONE]', as
 			chunk({ content: 'never' })
 		])
 	);
-	const parts = await collect(mistralGateway(connection, deps));
-	expect(parts).toEqual([ok('Hel'), ok('lo')]);
+	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
+		ok({ kind: 'text', text: 'Hel' }),
+		ok({ kind: 'text', text: 'lo' })
+	]);
 });
 
 it('splits lines across chunk boundaries', async () => {
 	const full = chunk({ content: 'abc' }) + 'data: [DONE]\n\n';
 	const mid = Math.floor(full.length / 2);
 	const deps = scripted(sseResponse([full.slice(0, mid), full.slice(mid)]));
-	expect(await collect(mistralGateway(connection, deps))).toEqual([ok('abc')]);
+	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
+		ok({ kind: 'text', text: 'abc' })
+	]);
 });
 
-it('sends one hardened POST to the Mistral origin with the key in the header', async () => {
+it('accumulates streamed tool-call fragments and flushes them at finish_reason', async () => {
+	const deps = scripted(
+		sseResponse([
+			chunk({ tool_calls: [{ index: 0, id: 'c1', function: { name: 'get_plan_calendar', arguments: '' } }] }),
+			chunk({ tool_calls: [{ index: 0, function: { arguments: '{"from":"2026-01-01",' } }] }),
+			chunk({ tool_calls: [{ index: 0, function: { arguments: '"to":"2026-01-07"}' } }] }),
+			chunk({}, 'tool_calls')
+		])
+	);
+	expect(await collect(mistralToolGateway(connection, deps, ), messages, tools)).toEqual([
+		ok({
+			kind: 'tool',
+			call: {
+				id: 'c1',
+				name: 'get_plan_calendar',
+				arguments: '{"from":"2026-01-01","to":"2026-01-07"}'
+			}
+		})
+	]);
+});
+
+it('sends one hardened POST with the key in the header and tools in the body', async () => {
 	const deps = scripted(sseResponse(['data: [DONE]\n\n']));
-	await collect(mistralGateway(connection, deps), 'My question');
+	await collect(mistralToolGateway(connection, deps), messages, tools);
 	expect(deps.calls).toHaveLength(1);
 	const { url, init } = deps.calls[0];
 	expect(url).toBe(`${MISTRAL_API}/chat/completions`);
@@ -90,24 +129,59 @@ it('sends one hardened POST to the Mistral origin with the key in the header', a
 	const headers = init.headers as Record<string, string>;
 	expect(headers.Authorization).toBe('Bearer secret-key');
 	expect(headers['Content-Type']).toBe('application/json');
-	expect(String(init.body)).toContain('mistral-large-latest');
-	expect(String(init.body)).toContain('My question');
+	const body = JSON.parse(String(init.body));
+	expect(body.model).toBe('mistral-large-latest');
+	expect(body.stream).toBe(true);
+	expect(body.messages).toEqual([{ role: 'user', content: 'Why?' }]);
+	expect(body.tools[0].function.name).toBe('get_plan_calendar');
+	expect(body.tool_choice).toBe('auto');
 	expect(url).not.toContain('secret-key');
+});
+
+it('maps tool results and assistant tool calls to the wire shape', async () => {
+	const deps = scripted(sseResponse(['data: [DONE]\n\n']));
+	const history: readonly ChatMessage[] = [
+		{ role: 'system', content: 'sys' },
+		{ role: 'user', content: 'q' },
+		{
+			role: 'assistant',
+			content: '',
+			toolCalls: [{ id: 'c1', name: 'get_plan_calendar', arguments: '{}' }]
+		},
+		{ role: 'tool', toolCallId: 'c1', content: '{"weeks":[]}' }
+	];
+	await collect(mistralToolGateway(connection, deps), history);
+	const body = JSON.parse(String(deps.calls[0].init.body));
+	expect(body.messages[2]).toEqual({
+		role: 'assistant',
+		content: null,
+		tool_calls: [
+			{ id: 'c1', type: 'function', function: { name: 'get_plan_calendar', arguments: '{}' } }
+		]
+	});
+	expect(body.messages[3]).toEqual({ role: 'tool', tool_call_id: 'c1', content: '{"weeks":[]}' });
+});
+
+it('refuses a request over the 16 KB cap before any network I/O', async () => {
+	const deps = scripted(sseResponse([]));
+	const huge: readonly ChatMessage[] = [{ role: 'user', content: 'é'.repeat(REQUEST_CAP_BYTES) }];
+	expect(await collect(mistralToolGateway(connection, deps), huge)).toEqual([
+		err('Request exceeds 16 KB. Shorten your question.')
+	]);
+	expect(deps.calls).toHaveLength(0);
 });
 
 it('maps refused keys, rate limits and server errors to athlete terms', async () => {
 	const refused = scripted(new Response('{}', { status: 401 }));
-	expect(await collect(mistralGateway(connection, refused))).toEqual([
+	expect(await collect(mistralToolGateway(connection, refused))).toEqual([
 		err('Mistral refused the API key.')
 	]);
-	const limited = scripted(
-		new Response('{}', { status: 429, headers: { 'Retry-After': '30' } })
-	);
-	expect(await collect(mistralGateway(connection, limited))).toEqual([
+	const limited = scripted(new Response('{}', { status: 429, headers: { 'Retry-After': '30' } }));
+	expect(await collect(mistralToolGateway(connection, limited))).toEqual([
 		err('Mistral asks to wait 30 s before the next request.')
 	]);
 	const broken = scripted(new Response('{}', { status: 500 }));
-	expect(await collect(mistralGateway(connection, broken))).toEqual([
+	expect(await collect(mistralToolGateway(connection, broken))).toEqual([
 		err('Mistral answered with an error (HTTP 500).')
 	]);
 	expect(failure(new Response('{}', { status: 403 }))).toBe('Mistral refused the API key.');
@@ -115,20 +189,27 @@ it('maps refused keys, rate limits and server errors to athlete terms', async ()
 
 it('reports offline and unreachable without a fake reply', async () => {
 	const offline = { ...scripted(sseResponse([])), online: () => false };
-	expect(await collect(mistralGateway(connection, offline))).toEqual([
+	expect(await collect(mistralToolGateway(connection, offline))).toEqual([
 		err('Mistral is unavailable offline.')
 	]);
 	expect(offline.calls).toHaveLength(0);
 	const down = scripted(new Error('network down'));
-	expect(await collect(mistralGateway(connection, down))).toEqual([
+	expect(await collect(mistralToolGateway(connection, down))).toEqual([
 		err('Cannot reach Mistral. Check the connection and try again.')
 	]);
 });
 
 it('reports an unreadable reply instead of treating it as empty', async () => {
 	const deps = scripted(sseResponse(['data: {not json}\n\n']));
-	expect(await collect(mistralGateway(connection, deps))).toEqual([
+	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
 		err('Mistral sent a reply this app cannot read.')
+	]);
+});
+
+it('reports a tool call missing its id or name', async () => {
+	const deps = scripted(sseResponse([chunk({ tool_calls: [{ index: 0, function: { arguments: '{}' } }] }), chunk({}, 'tool_calls')]));
+	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
+		err('Mistral sent a tool call this app cannot read.')
 	]);
 });
 
@@ -149,8 +230,8 @@ it('keeps the partial answer when the stream breaks mid-reply', async () => {
 		{ status: 200 }
 	);
 	const deps = scripted(response);
-	expect(await collect(mistralGateway(connection, deps))).toEqual([
-		ok('partial'),
+	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
+		ok({ kind: 'text', text: 'partial' }),
 		err('Mistral stopped mid-reply. The partial answer above is all that arrived.')
 	]);
 });
