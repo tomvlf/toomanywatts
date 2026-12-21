@@ -112,6 +112,8 @@ export type GoalSessionRole = 'long' | 'endurance' | 'specificity' | 'intensity'
 export type GoalPlannedSession = Readonly<{
 	id: ID;
 	date: string;
+	/** The sport of the slot's weekday, or the goal sport when the day names none. */
+	sport: SportId;
 	role: GoalSessionRole;
 	workoutId: ID;
 	minutes: number;

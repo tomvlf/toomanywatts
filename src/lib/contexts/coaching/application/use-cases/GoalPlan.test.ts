@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
+import type { GoalAvailableDay, GoalRequirements } from '../../domain/goal-model';
+import type { GoalHistoryEntry, GoalHistoryReader, GoalWorkoutReference } from '../../domain/goal-ports';
+import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
+import { MemoryPlanRepository } from '../../domain/memory';
+import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
+import { AssessGoal, GenerateGoalPlan, PreviewGoalPlan } from './GoalPlan';
+
+const UTC = 'UTC';
+// 2026-12-21T12:00:00Z, a Monday.
+const NOW = Date.UTC(2026, 11, 21, 12, 0, 0);
+const clock = fixedClock(NOW);
+
+const goal: GoalRequirements = {
+	sport: 'ride',
+	intent: 'complete',
+	targetDurationMinutes: 360,
+	targetDistanceM: 120000,
+	targetElevationM: 1500,
+	surface: 'road',
+	terrain: 'rolling'
+};
+
+const days: readonly GoalAvailableDay[] = [
+	{ weekday: 2, sport: 'ride' },
+	{ weekday: 4, sport: 'ride' },
+	{ weekday: 6, sport: 'ride' }
+];
+
+const rideHistory: readonly GoalHistoryEntry[] = [
+	{
+		sport: 'ride',
+		loadMethod: 'powerTSS',
+		activeWeeks: 6,
+		weeklyMinutes: 180,
+		weeklyTss: 100,
+		longestSessionMinutes: 150,
+		goalSpecificMinutes: null,
+		elevationM: 800,
+		intensityMinutes: 20
+	}
+];
+
+const workouts: readonly GoalWorkoutReference[] = [
+	{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40, surface: 'road', terrain: 'flat', elevationM: 100 },
+	{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60, surface: 'road', terrain: 'rolling', elevationM: 500 },
+	{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80, surface: 'road', terrain: 'rolling', elevationM: 800 },
+	{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120, surface: 'road', terrain: 'mountain', elevationM: 1500 },
+	{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70, surface: 'road', terrain: 'rolling', elevationM: 300 },
+	{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100, surface: 'road', terrain: 'rolling', elevationM: 500 },
+	{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15, surface: 'road', terrain: 'flat', elevationM: 50 }
+];
+
+const input = {
+	id: 'plan-1',
+	goalName: 'Gran Fondo Sportive',
+	goal,
+	startDate: '2026-12-21',
+	goalDate: '2027-03-15',
+	timeZone: UTC,
+	days,
+	template: GRAN_FONDO_TEMPLATE
+};
+
+function deps(history: GoalHistoryReader, catalog = new MemoryGoalWorkoutCatalog(workouts)) {
+	const plans = new MemoryPlanRepository();
+	return {
+		plans,
+		generate: GenerateGoalPlan({ history, catalog, plans, clock }),
+		preview: PreviewGoalPlan({ history, catalog, clock }),
+		assess: AssessGoal({ history, clock })
+	};
+}
+
+describe('GenerateGoalPlan', () => {
+	it('saves the plan with its sessions in weeks and a matching audit', async () => {
+		const { plans, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const created = await generate(input);
+		expect(created).toEqual(ok('plan-1'));
+
+		const saved = await plans.get('plan-1');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		const plan = saved.value;
+		expect(plan.planningMode).toBe('goal-directed');
+		expect(plan.timeZone).toBe(UTC);
+		expect(plan.goalRequirements).toEqual(goal);
+		expect(plan.weeks.length).toBeGreaterThan(0);
+		const sessions = plan.weeks.flatMap((week) => week.sessions);
+		expect(sessions.length).toBeGreaterThan(0);
+		for (const session of sessions) {
+			expect(session.status).toBe('planned');
+			expect(session.sport).toBe('ride');
+		}
+
+		const audit = await plans.listAudit('plan-1');
+		expect(audit.ok).toBe(true);
+		if (!audit.ok) throw new Error('audit was not saved');
+		expect(audit.value).toHaveLength(1);
+		const entry = audit.value[0]!;
+		expect(entry.kind).toBe('plan-generated');
+		expect(entry.planId).toBe('plan-1');
+	});
+
+	it('saves evidence from the goal sport only, missing when absent', async () => {
+		const runOnly: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'run',
+				loadMethod: 'rTSS',
+				activeWeeks: 4,
+				weeklyMinutes: 90,
+				weeklyTss: 60,
+				longestSessionMinutes: 60,
+				goalSpecificMinutes: null,
+				elevationM: null,
+				intensityMinutes: 10
+			}
+		];
+		const { plans, generate } = deps(new MemoryGoalHistoryReader(runOnly));
+		const created = await generate(input);
+		expect(created.ok).toBe(true);
+		const saved = await plans.get('plan-1');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		const plan = saved.value;
+		expect(plan.evidence.sport).toBe('ride');
+		expect(plan.evidence.sufficiency).toBe('missing');
+		expect(plan.evidence.recentWeeklyMinutes).toBeNull();
+		expect(plan.evidence.loadMethod).toBeUndefined();
+	});
+
+	it('stamps the goal sport history method on the evidence when present', async () => {
+		const { plans, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		await generate(input);
+		const saved = await plans.get('plan-1');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		const plan = saved.value;
+		expect(plan.evidence.loadMethod).toBe('powerTSS');
+		expect(plan.evidence.sufficiency).toBe('limited');
+		expect(plan.evidence.recentWeeklyMinutes).toBe(180);
+	});
+
+	it('refuses to overwrite an existing plan ID', async () => {
+		const { plans, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		expect((await generate(input)).ok).toBe(true);
+		const again = await generate(input);
+		expect(again.ok).toBe(false);
+		if (!again.ok) expect(again.error).toContain('already exists');
+		// The first save is untouched: one plan, one audit, revision 1.
+		const audit = await plans.listAudit('plan-1');
+		expect(audit.ok).toBe(true);
+		if (!audit.ok) throw new Error('audit was not saved');
+		expect(audit.value).toHaveLength(1);
+		const saved = await plans.get('plan-1');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		expect(saved.value.revision).toBe(1);
+	});
+
+	it('saves nothing when the history read fails', async () => {
+		const failing: GoalHistoryReader = {
+			get: () => Promise.resolve(err('storage unavailable'))
+		};
+		const { plans, generate } = deps(failing);
+		const created = await generate(input);
+		expect(created.ok).toBe(false);
+		if (!created.ok) expect(created.error).toContain('storage unavailable');
+		const latest = await plans.getLatest();
+		expect(latest.ok).toBe(true);
+		if (!latest.ok) throw new Error('latest read failed');
+		expect(latest.value).toBeNull();
+	});
+
+	it('saves nothing when the catalog read fails', async () => {
+		const failingCatalog = {
+			list: () => Promise.resolve(err('catalog unavailable'))
+		};
+		const plans = new MemoryPlanRepository();
+		const generate = GenerateGoalPlan({
+			history: new MemoryGoalHistoryReader(rideHistory),
+			catalog: failingCatalog,
+			plans,
+			clock
+		});
+		const created = await generate(input);
+		expect(created.ok).toBe(false);
+		const latest = await plans.getLatest();
+		expect(latest.ok).toBe(true);
+		if (!latest.ok) throw new Error('latest read failed');
+		expect(latest.value).toBeNull();
+	});
+});
+
+describe('PreviewGoalPlan', () => {
+	it('previews assessment and sessions without saving anything', async () => {
+		const { plans, preview } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const result = await preview({
+			goal,
+			template: GRAN_FONDO_TEMPLATE,
+			startDay: input.startDate,
+			goalDay: input.goalDate,
+			timeZone: UTC,
+			days
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.assessment.required.weeklyMinutes).toBe(240);
+			expect(result.value.sessions.length).toBeGreaterThan(0);
+		}
+		const latest = await plans.getLatest();
+		expect(latest.ok).toBe(true);
+		if (!latest.ok) throw new Error('latest read failed');
+		expect(latest.value).toBeNull();
+	});
+});
+
+describe('AssessGoal', () => {
+	it('assesses the goal against the 56-day history', async () => {
+		const { assess } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const result = await assess({
+			goal,
+			template: GRAN_FONDO_TEMPLATE,
+			startDay: input.startDate,
+			goalDay: input.goalDate,
+			timeZone: UTC,
+			days
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.required.weeklyMinutes).toBe(240);
+			expect(result.value.demonstrated.weeklyMinutes).toBe(180);
+			expect(result.value.confidence).toBe('medium');
+		}
+	});
+});

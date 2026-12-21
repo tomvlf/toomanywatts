@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+import type {
+	GoalAssessment,
+	GoalAvailableDay,
+	GoalRequirements,
+	PlanningMode
+} from './goal-model';
 
 /** The training phases a plan moves through towards its goal. */
 export type Phase = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
@@ -160,6 +166,18 @@ export type Plan = Readonly<{
 	appliedRules: readonly AppliedRule[];
 	/** Same-day pairs the athlete undid; the coach never pairs them again. */
 	rejectedMatches?: readonly Readonly<{ plannedSessionId: ID; recordingId: ID }>[];
+	/** Goal-based coaching (opt-in beside legacy); absent means a legacy plan. */
+	planningMode?: PlanningMode;
+	/** Goal-based plans schedule on the athlete's local days; legacy plans use UTC days. */
+	dateFrame?: 'local' | 'utc';
+	/** IANA timezone of a goal-based plan's local day frame. */
+	timeZone?: string;
+	/** The structured goal a goal-based plan was generated from. */
+	goalRequirements?: GoalRequirements;
+	/** Recurring weekdays of a goal-based plan; deliberately no minutes. */
+	goalDays?: readonly GoalAvailableDay[];
+	/** The assessment the goal-based plan was generated from, gaps included. */
+	goalAssessment?: GoalAssessment;
 }>;
 
 /** A null session is an explained recommendation to do no planned work, not a lookup failure. */

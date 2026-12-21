@@ -233,6 +233,8 @@ Every exported constant in the estimate and coach method files.
 | `GRAN_FONDO_GOAL_SPECIFIC_MINUTES` | 120            | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain (climbing at race pace); owner-approved 2026-12-21                                                     | product choice |
 | `GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS` | 4              | `goal-templates.ts`          | Below this many active weeks in the 56-day window, confidence is 'low'; threshold is ours                                                              | product choice |
 | `GOAL_RULE_IDS`             | 6 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
+| `GRAN_FONDO_TEMPLATE`       | see constants above  | `goal-templates.ts`          | The owner-approved Gran Fondo constants assembled as one versioned template (id 'gran-fondo', version 1); introduces no new numbers                        | record         |
+| `GOAL_TEMPLATES`            | 1 template           | `goal-templates.ts`          | Registry of approved templates, matched on sport and intent only; unmatched goals return `goal-template-unavailable` and no constants are invented         | record         |
 
 ## Known gaps
 
