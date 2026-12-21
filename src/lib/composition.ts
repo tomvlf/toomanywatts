@@ -100,6 +100,10 @@ import type { AskOptions, CreatePlanCommand, RevisePlanCommand } from './context
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
 import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
+import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
+import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
+import { MemoryGoalWorkoutCatalog } from './contexts/coaching/domain/goal-memory';
+import { composeGoalCoaching, type GoalPlanFormInput } from './composition/goal-coaching';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
@@ -504,6 +508,18 @@ async function compose() {
 	const reset = bindings.resetCoachingPlan(bindings.planRepository, bus);
 	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
 	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
+	// Goal-based coaching (opt-in beside legacy): real 56-day history through the
+	// Analysis ACL; the workout catalog is the in-memory fake until the Workouts
+	// goal-catalog ACL lands, so unmatched slots stay honestly empty.
+	const goalCoaching = composeGoalCoaching({
+		history: analysisGoalHistoryReader(
+			readGoalHistory(bindings.recordingRepository, container.clock)
+		),
+		catalog: new MemoryGoalWorkoutCatalog(),
+		plans: bindings.planRepository,
+		clock: container.clock,
+		newId: () => crypto.randomUUID()
+	});
 	/**
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
@@ -897,6 +913,13 @@ async function compose() {
 		 */
 		previewPlan: (input: GeneratePlanInput, history: readonly PlanningEvidence[]) =>
 			preview(withPlanningEvidence(input, history)),
+		/** Goal-based coaching (opt-in): read-only assessment against 56-day history. */
+		assessGoal: goalCoaching.assess,
+		/** Goal-based read-only preview; saves nothing and emits nothing. */
+		previewGoalPlan: (input: GoalPlanFormInput) => goalCoaching.previewGoal(input),
+		/** Goal-based plan creation, serialized with the other coaching writes. */
+		createGoalPlan: (input: GoalPlanFormInput) =>
+			coaching.serialize(() => goalCoaching.createGoal(input)),
 		readPlanningEvidence: () => planningHistory.get(),
 		/** Usual training days from the last eight full weeks, for a first plan's form. */
 		suggestAvailability: SuggestAvailability(

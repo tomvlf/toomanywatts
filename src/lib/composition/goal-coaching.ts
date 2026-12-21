@@ -13,6 +13,20 @@
  */
 
 import type { PlanningMode } from '../contexts/coaching/application/dto';
+import type { ID, ClockPort, Result } from '../shared-kernel/types';
+import type {
+	GoalAvailableDay,
+	GoalRequirements
+} from '../contexts/coaching/domain/goal-model';
+import type { GoalHistoryReader, GoalWorkoutCatalog } from '../contexts/coaching/domain/goal-ports';
+import type { PlanRepository } from '../contexts/coaching/domain/ports';
+import {
+	AssessGoal,
+	PreviewGoalPlan,
+	GenerateGoalPlan,
+	type GoalPlanPreview
+} from '../contexts/coaching/application/use-cases/GoalPlan';
+import { matchGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
 
 /** Registration surface for goal-based coaching modules. */
 export type GoalCoachingRegistration = {
@@ -48,4 +62,89 @@ export function hasGoalCoachingMode(mode: PlanningMode): boolean {
 /** Reset registrations. For tests only. */
 export function resetGoalCoachingForTests(): void {
 	registrations.length = 0;
+}
+
+/**
+ * The goal form's input, as the CreatePlan dispatcher passes it through.
+ * Structurally the same shape GoalForm.svelte builds; kept here so the
+ * composition root never imports a component.
+ */
+export type GoalPlanFormInput = Readonly<{
+	goalName: string;
+	goal: GoalRequirements;
+	startDate: string;
+	goalDate: string;
+	timeZone: string;
+	days: readonly GoalAvailableDay[];
+}>;
+
+/** The goal-based use cases and form-level commands, bound to real ports. */
+export type GoalCoaching = Readonly<{
+	assess: ReturnType<typeof AssessGoal>;
+	/** Read-only preview: assessment plus proposed sessions. Saves nothing. */
+	previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;
+	/** Generate and save a goal-based plan; returns the new plan ID. */
+	createGoal: (input: GoalPlanFormInput) => Promise<Result<ID>>;
+}>;
+
+/**
+ * Wire the goal-based use cases to their ports and register the module.
+ * One call from the composition root keeps the facade small. The workout
+ * catalog is the in-memory fake until the Workouts ACL lands (fase 5);
+ * unmatched goals fail with `goal-template-unavailable`, never invented
+ * constants.
+ */
+export function composeGoalCoaching(deps: {
+	history: GoalHistoryReader;
+	catalog: GoalWorkoutCatalog;
+	plans: PlanRepository;
+	clock: ClockPort;
+	newId: () => ID;
+}): GoalCoaching {
+	const assess = AssessGoal({ history: deps.history, clock: deps.clock });
+	const preview = PreviewGoalPlan({
+		history: deps.history,
+		catalog: deps.catalog,
+		clock: deps.clock
+	});
+	const generate = GenerateGoalPlan({
+		history: deps.history,
+		catalog: deps.catalog,
+		plans: deps.plans,
+		clock: deps.clock
+	});
+
+	registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
+
+	const template = (goal: GoalRequirements) => matchGoalTemplate(goal);
+
+	return {
+		assess,
+		async previewGoal(input) {
+			const matched = template(input.goal);
+			if (!matched.ok) return matched;
+			return preview({
+				goal: input.goal,
+				template: matched.value,
+				startDay: input.startDate,
+				goalDay: input.goalDate,
+				timeZone: input.timeZone,
+				days: input.days
+			});
+		},
+		async createGoal(input) {
+			const matched = template(input.goal);
+			if (!matched.ok) return matched;
+			return generate({
+				id: deps.newId(),
+				goal: input.goal,
+				goalName: input.goalName,
+				startDate: input.startDate,
+				goalDate: input.goalDate,
+				timeZone: input.timeZone,
+				days: input.days,
+				template: matched.value
+			});
+		}
+	};
 }

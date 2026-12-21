@@ -17,6 +17,7 @@
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
+	import type { GoalFormInput } from '$lib/contexts/coaching/ui/GoalForm.svelte';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
@@ -309,6 +310,34 @@
 		return ok(undefined);
 	}
 
+	/** Goal-based preview: read-only assessment and proposed sessions from composition. */
+	async function previewGoal(input: GoalFormInput) {
+		return (await application()).previewGoalPlan(input);
+	}
+
+	/**
+	 * Create the goal-based plan and then display its saved overview, exactly
+	 * like a legacy create; a refresh failure shows a load error, not a retry form.
+	 */
+	async function createGoal(input: GoalFormInput): Promise<Result<string>> {
+		const app = await application();
+		const created = await app.createGoalPlan(input);
+		if (!created.ok) return err(`Couldn't create a goal plan. ${created.error}`);
+		try {
+			const refreshed = await app.coachOverview();
+			if (!refreshed.ok || !refreshed.value)
+				throw new Error(refreshed.ok ? 'The saved plan was not found.' : refreshed.error);
+			overviewVersion += 1;
+			overview = refreshed.value;
+			resetMessage = '';
+			state = 'ready';
+		} catch (cause) {
+			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
+			state = 'error';
+		}
+		return created;
+	}
+
 	async function resetPlan(confirmation: string): Promise<Result<number>> {
 		try {
 			const result = await (await application()).resetCoachingPlan(confirmation);
@@ -400,7 +429,14 @@
 			<p role="alert">{suggestionError}</p>
 		{/if}
 		{#if suggestedDays}
-			<CreatePlan create={createPlan} preview={previewPlan} {history} suggested={suggestedDays} />
+			<CreatePlan
+				create={createPlan}
+				preview={previewPlan}
+				{history}
+				suggested={suggestedDays}
+				{createGoal}
+				{previewGoal}
+			/>
 		{:else}
 			<p role="status">Loading…</p>
 		{/if}
@@ -489,7 +525,14 @@
 		<summary>Change goal or days</summary>
 		{#if changing}
 			{#key overview.plan.id}
-				<CreatePlan create={replacePlan} preview={previewPlan} {history} current={overview.plan} />
+				<CreatePlan
+					create={replacePlan}
+					preview={previewPlan}
+					{history}
+					current={overview.plan}
+					{createGoal}
+					{previewGoal}
+				/>
 			{/key}
 		{/if}
 	</details>

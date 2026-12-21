@@ -11,6 +11,9 @@
  * Template version: 1 (2026-12-21)
  */
 
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { GoalRequirements, GoalTemplate } from '../goal-model';
+
 /** Rolling history window for goal assessment, in local calendar days. */
 export const GOAL_HISTORY_DAYS = 56;
 
@@ -28,6 +31,49 @@ export const GRAN_FONDO_LONGEST_SESSION_MINUTES = 180;
 export const GRAN_FONDO_ELEVATION_M = 1500;
 export const GRAN_FONDO_INTENSITY_MINUTES = 45;
 export const GRAN_FONDO_GOAL_SPECIFIC_MINUTES = 120;
+
+/**
+ * The approved Gran Fondo template as a versioned GoalTemplate.
+ * Road, complete intent; surface/terrain specificity is matched at workout
+ * level by the planner, not here.
+ */
+export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
+	id: 'gran-fondo',
+	version: 1,
+	name: 'Gran Fondo voltooien',
+	sport: 'ride',
+	intent: 'complete',
+	required: {
+		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
+		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,
+		goalSpecificMinutes: GRAN_FONDO_GOAL_SPECIFIC_MINUTES,
+		elevationM: GRAN_FONDO_ELEVATION_M,
+		intensityMinutes: GRAN_FONDO_INTENSITY_MINUTES,
+		loadByMethod: []
+	}
+};
+
+/** Every owner-approved goal template, in stable order. */
+export const GOAL_TEMPLATES: readonly GoalTemplate[] = [GRAN_FONDO_TEMPLATE];
+
+/**
+ * Match a structured goal to an approved template on sport and intent.
+ * Surface and terrain stay goal requirements for workout-level specificity
+ * matching; they never widen template matching on their own.
+ * Returns `goal-template-unavailable` when no approved template matches;
+ * no constants are invented for an unmatched goal.
+ */
+export function matchGoalTemplate(goal: GoalRequirements): Result<GoalTemplate> {
+	const template = GOAL_TEMPLATES.find(
+		(candidate) => candidate.sport === goal.sport && candidate.intent === goal.intent
+	);
+	if (!template) {
+		return err(
+			`goal-template-unavailable: no approved template matches a ${goal.sport} goal with intent '${goal.intent}'.`
+		);
+	}
+	return ok(template);
+}
 
 /** Minimum confidence threshold: below this many active weeks, confidence is 'low'. */
 export const GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS = 4;

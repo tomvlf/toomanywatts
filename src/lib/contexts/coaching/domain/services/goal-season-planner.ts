@@ -20,6 +20,7 @@ import type {
 	AppliedRule
 } from '../goal-model';
 import type { GoalWorkoutReference } from '../goal-ports';
+import { sportId } from '$lib/shared-kernel/sports';
 import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
 import { computeTrajectory, type TrajectoryWeekTarget } from './goal-trajectory';
 import { prescribeWeek, type GoalPrescription } from './goal-session-prescription';
@@ -88,6 +89,7 @@ export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
 				sessions.push({
 					id: `${startDay}-${prescription.slot.date}-${prescription.role}`,
 					date: prescription.slot.date,
+					sport: sportId(prescription.slot.sport ?? goal.sport),
 					role: prescription.role,
 					workoutId: workout.id,
 					minutes: workout.minutes,

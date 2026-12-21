@@ -10,6 +10,7 @@
  */
 
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	GoalAssessment,
 	GoalAvailableDay,
@@ -20,6 +21,7 @@ import type {
 } from '../../domain/goal-model';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
 import type { PlanRepository } from '../../domain/ports';
+import type { PlanningEvidence } from '../../domain/model';
 import {
 	assessGoal,
 	demonstratedFromHistory,
@@ -29,6 +31,7 @@ import { projectCapacity } from '../../domain/services/goal-trajectory';
 import { generateGoalPlan } from '../../domain/services/goal-season-planner';
 import type { GoalTemplate } from '../../domain/goal-model';
 import { epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
+import { buildGoalPlanRecord } from './goal-plan-record';
 
 /** Input for goal assessment. */
 export type AssessGoalInput = Readonly<{
@@ -153,7 +156,8 @@ export function PreviewGoalPlan(deps: {
 /**
  * Generate and save a goal-based plan atomically with its audit entry.
  * Uses the existing PlanRepository for atomic plan+audit writes.
- * Returns Result, never throws.
+ * The prescribed sessions are stored in the plan's weeks, so the saved plan
+ * shows what the preview showed. Returns Result, never throws.
  */
 export function GenerateGoalPlan(deps: {
 	history: GoalHistoryReader;
@@ -163,7 +167,15 @@ export function GenerateGoalPlan(deps: {
 }) {
 	return async (input: GenerateGoalPlanInput & { template: GoalTemplate }): Promise<Result<ID>> => {
 		try {
-			const today = epochToCalendarDay(deps.clock.now(), input.timeZone);
+			// Fail fast on reuse; saveGenerated must still reject a concurrent create.
+			const existing = await deps.plans.get(input.id);
+			if (!existing.ok) return err(`Cannot load plan: ${existing.error}`);
+			if (existing.value)
+				return err(`Plan ${input.id} already exists; generation will not overwrite it.`);
+
+			// One clock reading per generation, like legacy generation.
+			const now = deps.clock.now();
+			const today = epochToCalendarDay(now, input.timeZone);
 
 			const [historyResult, catalogResult] = await Promise.all([
 				deps.history.get(input.timeZone, today),
@@ -174,6 +186,22 @@ export function GenerateGoalPlan(deps: {
 
 			const required = requiredFromTemplate(input.template);
 			const demonstrated = demonstratedFromHistory(historyResult.value);
+			const activeWeeks = historyResult.value.reduce(
+				(max, e) => Math.max(max, e.activeWeeks),
+				0
+			);
+			const assessment = assessGoal(
+				required,
+				demonstrated,
+				projectCapacity(demonstrated, required, 1.0),
+				activeWeeks,
+				[
+					{
+						id: 'goal-template-match',
+						explanation: `Template '${input.template.name}' v${input.template.version} applied.`
+					}
+				]
+			);
 
 			const planResult = generateGoalPlan({
 				goal: input.goal,
@@ -186,56 +214,25 @@ export function GenerateGoalPlan(deps: {
 				workouts: catalogResult.value
 			});
 
-			// Build the plan record. Goal-based plans carry optional fields;
-			// plans without them are interpreted as legacy.
-			const now = deps.clock.now();
-			const plan = {
-				id: input.id,
-				goal: {
-					id: `${input.id}-goal`,
-					name: input.goalName,
-					date: input.goalDate,
-					priority: 'B' as const
-				},
-				startDate: input.startDate,
-				generatedAt: now,
-				revision: 1,
-				phase: 'base' as const,
-				periodization: 'linear' as const,
-				volumeTier: 'medium' as const,
-				availability: [],
-				polarizationTargets: null,
-				evidence: {
-					asOf: today,
-					sufficiency: 'limited' as const,
-					ftpWatts: null,
-					recentWeeklyMinutes: demonstrated.weeklyMinutes,
-					recentWeeklyTss: null,
-					longestSessionMinutes: demonstrated.longestSessionMinutes
-				},
-				confidence: 'low' as const,
-				weeks: [],
-				// Goal-based optional fields:
-				planningMode: 'goal-directed' as const,
-				dateFrame: 'local' as const,
-				timeZone: input.timeZone,
-				goalRequirements: input.goal,
-				...(input.replaces && { replaces: input.replaces })
+			// The saved evidence describes the goal sport's own history; another
+			// sport's history is never borrowed for it. Missing stays missing.
+			const goalEntry = historyResult.value.find(
+				(entry) => sportId(entry.sport) === sportId(input.goal.sport)
+			);
+			const evidence: PlanningEvidence = {
+				sport: input.goal.sport,
+				...(goalEntry ? { loadMethod: goalEntry.loadMethod } : {}),
+				asOf: today,
+				sufficiency: goalEntry ? 'limited' : 'missing',
+				ftpWatts: null,
+				recentWeeklyMinutes: goalEntry?.weeklyMinutes ?? null,
+				recentWeeklyTss: goalEntry?.weeklyTss ?? null,
+				longestSessionMinutes: goalEntry?.longestSessionMinutes ?? null
 			};
 
-			const audit = {
-				id: `${input.id}-audit-1`,
-				planId: input.id,
-				planRevision: 1,
-				at: new Date(now).toISOString(),
-				kind: 'plan-generated' as const,
-				appliedRules: planResult.appliedRules,
-				sessionCount: planResult.sessions.length,
-				emptySlotCount: planResult.emptySlots.length
-			};
-
-			const saveResult = await deps.plans.saveGenerated(plan as never, audit as never);
-			if (!saveResult.ok) return err(saveResult.error);
+			const { plan, audit } = buildGoalPlanRecord(input, planResult, assessment, evidence, now);
+			const saveResult = await deps.plans.saveGenerated(plan, audit);
+			if (!saveResult.ok) return err(`Cannot save plan and audit: ${saveResult.error}`);
 
 			return ok(input.id);
 		} catch (error) {
