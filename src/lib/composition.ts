@@ -79,6 +79,7 @@ import { RevisePlan, type RevisePlanInput } from './contexts/coaching/applicatio
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
+import type { ResetCoachingPlan } from './contexts/coaching/application/use-cases/ResetCoachingPlan';
 import type { GeneratePlanInput, PlanningEvidence } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
@@ -182,6 +183,7 @@ export interface Container {
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command without starting a worker at startup. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	bindResetCoachingPlan(factory: typeof ResetCoachingPlan): void;
 	bindPreviewPlan(factory: typeof PreviewPlan): void;
 	/** Supply the command that rereads planning history into the saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
@@ -272,6 +274,7 @@ async function compose() {
 		coachOverview?: typeof GetCoachOverview;
 		adaptAfterMissedSessions?: typeof AdaptAfterMissedSessions;
 		generatePlan?: typeof GeneratePlan;
+		resetCoachingPlan?: typeof ResetCoachingPlan;
 		previewPlan?: typeof PreviewPlan;
 		refreshPlanEvidence?: typeof RefreshPlanEvidence;
 		replanFutureWeeks?: typeof ReplanFutureWeeks;
@@ -312,6 +315,9 @@ async function compose() {
 		/** Bind generation after the catalog and atomic plan repository have registered. */
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
+		},
+		bindResetCoachingPlan(factory) {
+			bindings.resetCoachingPlan = factory;
 		},
 		/** Bind the read-only plan preview beside generation, on the same catalog and clock. */
 		bindPreviewPlan(factory) {
@@ -371,6 +377,7 @@ async function compose() {
 	if (!bindings.adaptAfterMissedSessions)
 		throw Error('Missing coaching missed-session adaptation use case');
 	if (!bindings.generatePlan) throw Error('Missing coaching plan generation use case');
+	if (!bindings.resetCoachingPlan) throw Error('Missing coaching plan reset use case');
 	if (!bindings.previewPlan) throw Error('Missing coaching plan preview use case');
 	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
 	if (!bindings.replanFutureWeeks) throw Error('Missing coaching replanning use case');
@@ -494,6 +501,7 @@ async function compose() {
 		undefined,
 		planInWorker
 	);
+	const reset = bindings.resetCoachingPlan(bindings.planRepository, bus);
 	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
 	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
 	/**
@@ -875,8 +883,9 @@ async function compose() {
 		generatePlan: async (input: GeneratePlanInput) => {
 			const history = await planningHistory.get();
 			if (!history.ok) return err(`Cannot read your saved training history. ${history.error}`);
-			return generate(withPlanningEvidence(input, history.value));
+			return coaching.serialize(() => generate(withPlanningEvidence(input, history.value)));
 		},
+		resetCoachingPlan: (confirmation: string) => coaching.serialize(() => reset(confirmation)),
 		/**
 		 * The AI advisor's revision command, serialized with the automatic coaching writes.
 		 * Every revision appends an audit entry naming the model and tool call.

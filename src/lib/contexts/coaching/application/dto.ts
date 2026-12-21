@@ -16,6 +16,7 @@ export type {
  */
 export { VOLUME_TIERS } from '../domain/services/season-planner';
 export type { PlanPreviewDto, PlanPreviewWeek } from './use-cases/PreviewPlan';
+export { resetToken } from '../domain/confirmation';
 
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{

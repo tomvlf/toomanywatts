@@ -89,6 +89,32 @@ export function planRepository(): PlanRepository {
 				return Promise.resolve(err('Adaptation audit does not match the plan revision.'));
 			return saveRevision(plan, audit, expectedRevision, 'adaptation');
 		},
+		async deleteAll() {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
+						const plans = tx.objectStore('coaching.plan');
+						const audits = tx.objectStore('coaching.audit');
+						const write = async (): Promise<Result<number>> => {
+							const deleted = await plans.count();
+							await Promise.all([plans.clear(), audits.clear()]);
+							return ok(deleted);
+						};
+						const [result] = await Promise.all([
+							write().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Resetting coaching plans', error);
+			}
+		},
 		/** Read one plan's history in chronological order with a stable tie-breaker. */
 		async listAudit(planId) {
 			try {

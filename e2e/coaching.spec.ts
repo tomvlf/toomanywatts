@@ -1208,3 +1208,64 @@ test('changes the goal and training days of a saved plan', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Spring fondo' })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+test('resets every coaching plan after exact typed confirmation and keeps activities', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(() => {
+		Date.now = () => Date.UTC(2026, 11, 12, 12);
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+	await seedPlans(page, true);
+	await page.reload();
+	await showPlan(page);
+	await expand(page, 'Reset coaching plan');
+
+	const reset = page.getByRole('region', { name: 'Reset coaching plan', exact: true });
+	const button = reset.getByRole('button', { name: 'Reset plan', exact: true });
+	const confirmation = reset.getByLabel('Type RESET to confirm');
+	await button.click();
+	await expect(reset.getByRole('alert')).toHaveText('Type RESET to reset the coaching plan.');
+	await confirmation.fill('reset');
+	await button.click();
+	await expect(reset.getByRole('alert')).toHaveText('Type RESET to reset the coaching plan.');
+	await expect(page.getByRole('heading', { name: 'latest fondo' })).toBeVisible();
+
+	await confirmation.fill('RESET');
+	await button.click();
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+	await expect(
+		page.getByText(
+			'Removed 2 coaching plans and the saved history. Activities, thresholds and settings were kept.',
+			{ exact: true }
+		)
+	).toBeVisible();
+
+	const counts = await page.evaluate(async () => {
+		const openRequest = indexedDB.open('tmw');
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			openRequest.onsuccess = () => resolve(openRequest.result);
+			openRequest.onerror = () => reject(openRequest.error);
+		});
+		const tx = db.transaction(['coaching.plan', 'coaching.audit', 'analysis.recordings']);
+		const count = (store: string) =>
+			new Promise<number>((resolve, reject) => {
+				const request = tx.objectStore(store).count();
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+		const [plans, audits, recordings] = await Promise.all([
+			count('coaching.plan'),
+			count('coaching.audit'),
+			count('analysis.recordings')
+		]);
+		db.close();
+		return { plans, audits, recordings };
+	});
+	expect(counts).toEqual({ plans: 0, audits: 0, recordings: 1 });
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});

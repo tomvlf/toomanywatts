@@ -4,6 +4,7 @@ declare module '$lib/shared-kernel/events' {
 	/** Post-save notifications carry IDs so subscribers can trace a change to its persisted reasoning. */
 	interface EventMap {
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
+		PlanReset: { plans: number };
 		PlanAdapted: { id: ID; planId: ID; revision: number; auditId: ID };
 		/** Saved evidence snapshots were reread from Analysis; sessions and targets are unchanged. */
 		PlanEvidenceRefreshed: { id: ID; planId: ID; revision: number; auditId: ID };

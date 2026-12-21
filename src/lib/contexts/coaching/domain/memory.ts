@@ -104,6 +104,13 @@ export class MemoryPlanRepository implements PlanRepository {
 		return this.saveRevision(plan, audit, expectedRevision, 'adaptation');
 	}
 
+	async deleteAll(): Promise<Result<number>> {
+		const deleted = this.plans.size;
+		this.plans.clear();
+		this.audit = [];
+		return ok(deleted);
+	}
+
 	/** Copy only this plan's entries, retaining insertion order for history display. */
 	async listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>> {
 		return ok(structuredClone(this.audit.filter((entry) => entry.planId === planId)));

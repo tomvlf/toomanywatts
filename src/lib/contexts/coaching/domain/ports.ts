@@ -51,6 +51,7 @@ export interface PlanRepository {
 	): Promise<Result<boolean>>;
 	/** Return this plan's history across revisions for overview display and adaptation replay. */
 	listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>>;
+	deleteAll(): Promise<Result<number>>;
 }
 
 /**
