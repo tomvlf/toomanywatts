@@ -2,7 +2,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { CreatePlanCommand, RevisePlanCommand, ToolSchema } from '../../domain/model';
 import type { AiCommandDeps, ToolHandler } from '../../domain/ports';
-import { serializeCapped } from './advisor-tools';
+import { serialize } from './advisor-tools';
 
 /**
  * The write tools the advisor may call once composition binds the Coaching commands.
@@ -199,7 +199,7 @@ export function writeHandlers(
 ): Readonly<Record<string, ToolHandler>> {
 	const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
 		const result = await read;
-		return result.ok ? ok(serializeCapped(result.value)) : result;
+		return result.ok ? ok(serialize(result.value)) : result;
 	};
 	return {
 		create_plan: async (args, call) => {

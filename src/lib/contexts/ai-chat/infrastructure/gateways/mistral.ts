@@ -6,9 +6,6 @@ import type { AiModelCatalog, GatewayEvent, ToolGateway } from '../../domain/por
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
 export const REQUEST_TIMEOUT_MS = 60_000;
 
-/** The complete UTF-8 request cap, tool schemas and results included (AGENTS.md constraint 3). */
-export const REQUEST_CAP_BYTES = 16_384;
-
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
 export type MistralDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
@@ -192,9 +189,9 @@ async function* readStream(response: Response): AsyncIterable<Result<GatewayEven
 
 /**
  * The Mistral streaming chat gateway with function calling. Every request goes to
- * `https://api.mistral.ai` with the athlete's key, none is made while offline, and the
- * complete request body is capped at 16,384 bytes. Verify wire shapes against the current
- * Mistral docs when changing this file.
+ * `https://api.mistral.ai` with the athlete's key and none is made while offline.
+ * Request size is bounded only by the provider's own limits. Verify wire shapes against
+ * the current Mistral docs when changing this file.
  */
 export function mistralToolGateway(
 	connection: StoredAiConnection,
@@ -221,10 +218,6 @@ export function mistralToolGateway(
 					: {})
 			};
 			const encoded = JSON.stringify(body);
-			if (new TextEncoder().encode(encoded).length > REQUEST_CAP_BYTES) {
-				yield err('Request exceeds 16 KB. Shorten your question.');
-				return;
-			}
 			const response = await request(deps, connection.key, '/chat/completions', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },

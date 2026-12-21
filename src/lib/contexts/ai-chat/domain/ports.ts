@@ -86,7 +86,7 @@ export type InspectDeps = Readonly<{
 	planningHistory(): Promise<Result<unknown>>;
 }>;
 
-/** Reads one explicitly attached item as capped text; the disclosure names what is sent. */
+/** Reads one explicitly attached item as JSON text; the disclosure names what is sent. */
 export type AttachmentReader = (ref: AttachmentRef) => Promise<Result<string>>;
 
 /** The local readers an attachment serialize needs, bound by composition. */

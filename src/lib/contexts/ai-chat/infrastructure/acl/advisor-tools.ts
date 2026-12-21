@@ -4,21 +4,9 @@ import { getSport, sportId, SPORTS } from '$lib/shared-kernel/sports';
 import type { AttachmentRef, ToolSchema } from '../../domain/model';
 import type { AttachmentDeps, AttachmentReader, InspectDeps, ToolHandler } from '../../domain/ports';
 
-/**
- * Tool results and attachments stay small: each one counts toward the 16 KB request cap,
- * so a single lookup can never push a request over it.
- */
-export const TOOL_RESULT_CAP_BYTES = 8_000;
-
-/** Serialize a DTO as JSON, truncated with a marker when it would exceed the cap. */
-export function serializeCapped(value: unknown, cap: number = TOOL_RESULT_CAP_BYTES): string {
-	const encoder = new TextEncoder();
-	let text = JSON.stringify(value) ?? 'null';
-	if (encoder.encode(text).length <= cap) return text;
-	// Cut proportionally first, then trim the remainder; the marker stays inside the cap.
-	text = text.slice(0, Math.max(0, Math.floor((text.length * (cap - 16)) / encoder.encode(text).length)));
-	while (encoder.encode(text).length > cap - 16) text = text.slice(0, -1);
-	return `${text}…[truncated]`;
+/** Serialize a DTO as JSON for the model; request size is bounded only by the provider. */
+export function serialize(value: unknown): string {
+	return JSON.stringify(value) ?? 'null';
 }
 
 /** Parse a tool call's JSON arguments and require the named string fields. */
@@ -81,11 +69,11 @@ export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	}
 ];
 
-/** Handlers for the inspect tools; every result is capped before it goes back to the model. */
+/** Handlers for the inspect tools; every result is serialized before it goes back to the model. */
 export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, ToolHandler>> {
 	const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
 		const result = await read;
-		return result.ok ? ok(serializeCapped(result.value)) : result;
+		return result.ok ? ok(serialize(result.value)) : result;
 	};
 	return {
 		get_plan_calendar: async (args) => {
@@ -118,14 +106,14 @@ function shiftIsoDay(day: string, days: number): string {
 }
 
 /**
- * Serialize one explicitly attached item as capped text. A plan attachment reads the
+ * Serialize one explicitly attached item as JSON text. A plan attachment reads the
  * calendar around today; anything unreadable is reported, never replaced with a guess.
  */
 export function readAttachment(deps: AttachmentDeps): AttachmentReader {
 	return async (ref: AttachmentRef): Promise<Result<string>> => {
 		const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
 			const result = await read;
-			return result.ok ? ok(serializeCapped(result.value)) : result;
+			return result.ok ? ok(serialize(result.value)) : result;
 		};
 		switch (ref.kind) {
 			case 'workout':

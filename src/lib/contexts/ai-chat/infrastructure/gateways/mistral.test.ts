@@ -6,7 +6,6 @@ import {
 	failure,
 	mistralModelCatalog,
 	mistralToolGateway,
-	REQUEST_CAP_BYTES,
 	request,
 	type MistralDeps
 } from './mistral';
@@ -160,15 +159,6 @@ it('maps tool results and assistant tool calls to the wire shape', async () => {
 		]
 	});
 	expect(body.messages[3]).toEqual({ role: 'tool', tool_call_id: 'c1', content: '{"weeks":[]}' });
-});
-
-it('refuses a request over the 16 KB cap before any network I/O', async () => {
-	const deps = scripted(sseResponse([]));
-	const huge: readonly ChatMessage[] = [{ role: 'user', content: 'é'.repeat(REQUEST_CAP_BYTES) }];
-	expect(await collect(mistralToolGateway(connection, deps), huge)).toEqual([
-		err('Request exceeds 16 KB. Shorten your question.')
-	]);
-	expect(deps.calls).toHaveLength(0);
 });
 
 it('maps refused keys, rate limits and server errors to athlete terms', async () => {

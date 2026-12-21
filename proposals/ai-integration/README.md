@@ -17,7 +17,7 @@ Any mockups or prototypes produced under this proposal use the **Sage Light** te
 | Access model | **Full write**: AI may inspect and create/change/override plans, targets, workouts |
 | Write path | AI tool calls → bound coaching command ports → atomic revision + audit entry |
 | Audit | Every AI write appends a plan revision with an audit entry marking source `ai` |
-| Transport | HTTPS only, SSE streaming, CSP `connect-src` admit list, 16,384-byte cap per request |
+| Transport | HTTPS only, SSE streaming, CSP `connect-src` admit list, no size cap (removed by decision, see [constraint-amendments.md](./constraint-amendments.md) §9) |
 | Offline | Reported unavailable; never simulated |
 | During a ride | **AI blocked** (decided): the gateway refuses before any network request |
 
@@ -29,8 +29,8 @@ Any mockups or prototypes produced under this proposal use the **Sage Light** te
 - `domain/ports.ts` — `LlmGateway.stream(prompt): AsyncIterable<Result<string>>`,
   `ChatRepository`, `Clock`, plus `scriptedGateway` fake.
 - `domain/events.ts` — `ConversationStarted`, `MessageReceived` in `EventMap`.
-- `application/use-cases/SendMessage.ts` — builds the prompt (sport labels prefix,
-  16,384-byte UTF-8 cap) and streams gateway chunks.
+- `application/use-cases/SendMessage.ts` — builds the prompt (sport labels prefix)
+  and streams gateway chunks.
 - `infrastructure/gateways/llm-gateway.ts` — **stub**: reports offline / too large /
   "No AI provider enabled" without any network request.
 - `infrastructure/acl/prompt-builder.ts` — stub serializer for selected messages + one
@@ -66,8 +66,10 @@ Unchanged and enforced by this plan:
   user-initiated LLM requests with a visible disclosure.
 - BYOK in browser storage only, excluded from backups, each key sent only to its
   approved origin (`https://api.mistral.ai`); every remote origin in CSP `connect-src`.
-- Cap 16,384 bytes per outgoing request (UTF-8, including context prefix and tool
-  results), streamed responses, sanitized markdown, unavailable offline reported.
+- No size cap on outgoing requests (the original 16,384-byte cap and the 8,000-byte
+  tool-result truncation were removed by decision, see
+  [constraint-amendments.md](./constraint-amendments.md) §9); streamed responses,
+  sanitized markdown, unavailable offline reported.
 - Missing sensor/GPS values stay null and display `--`; never fabricated.
 - Typed confirmation for local erase and backup restore (unchanged).
 - No ride main-thread task over 50 ms; no LLM request triggered by ride screens.
@@ -141,15 +143,16 @@ the current Mistral docs at implementation time; the plan assumes:
   update `tests/agentic/csp.test.ts` (it asserts the exact origin list) in the same
   PR. The origin constant lives in ai-chat's domain model like `INTERVALS_ORIGIN`.
 
-### 4.4 Disclosure, cap, sanitization, offline
+### 4.4 Disclosure, sanitization, offline
 
 - Before the first send in a conversation that includes an attachment, show the
   disclosure: exactly what leaves the device (selected conversation + the one
   attached workout/plan/activity + tool results derived from them), never history by
   default. The `#workoutId=` hash on `/chat` becomes a real attachment picker.
-- The 16,384-byte UTF-8 cap is enforced per outgoing HTTP request — including system
-  prompt, conversation, attachment serialization and tool results. `SendMessage`'s
-  existing check extends to the full request builder.
+- No size cap: the originally planned 16,384-byte UTF-8 cap per outgoing HTTP request
+  (system prompt, conversation, attachment serialization and tool results included)
+  was removed by decision before this section was implemented — see
+  [constraint-amendments.md](./constraint-amendments.md) §9.
 - Assistant text renders as plain text by default (current behavior). If markdown
   rendering is added, it must be a small dependency-free sanitizer (bold, lists,
   code) — no inline HTML, no `eval`, consistent with CSP.
@@ -215,7 +218,8 @@ Mistral tool_call → ai-chat tool runtime (infrastructure/acl)
 
 - Max tool-call rounds per user message (default 6) and max write tool calls per
   message (default 3); exceeding either ends the turn with an explicit message.
-- Every outgoing request (including tool results) counts toward the 16,384-byte cap.
+- No size cap on outgoing requests (removed by decision, §9 of
+  [constraint-amendments.md](./constraint-amendments.md)); rounds/writes caps above still apply.
 - **AI is blocked during rides (decided)**: the gateway refuses to start any request
   while a ride session is active, mirroring the Intervals.icu ride rule. Implemented
   on the existing signal: `src/lib/ride-capture.ts` emits `RideStarted`/`RideEnded`,
@@ -249,7 +253,7 @@ committing each phase; stop on failure.
 | --- | --- | --- | --- |
 | 0 | Constraint amendments | `AGENTS.md`, `ai-chat/CONTEXT.md`, `coaching/CONTEXT.md`, `.github/agents/routes/ai-chat.json` (add keywords: mistral, provider, tool, plan-edit) | `npm run test:agentic`, `npm run lint` |
 | 1 | Mistral provider plumbing — **implemented** (branch `ai/mistral-integration`) | `ai-chat/domain/model.ts` (origin constant, settings, key parsing), `domain/ports.ts` (`AiKeyStore` + memory fake, `RideInProgress`, `AiModelCatalog`), `domain/events.ts` (`AiConnected`/`AiDisconnected`), `application/use-cases/ConnectAiProvider.ts` (connect/disconnect/choose-model), `application/queries/connection.ts`, `application/dto.ts`, `infrastructure/gateways/mistral.ts` (SSE streaming, error mapping, model catalog), `infrastructure/gateways/provider.ts` (ride refusal, no-key stub fallback, lazy Mistral transport), `infrastructure/repositories/ai-key.local.ts`, `module.ts` (`aiChat(deps)` app surface), `ui/AiSettings.svelte`, `src/routes/settings/+page.svelte`, composition (`send` via provider gateway, lazy `ai` app), `scripts/finalize.mjs`, `tests/agentic/csp.test.ts` | `CTX=ai-chat` unit tests (34 tests: gateway SSE/errors/hardening, provider ride refusal, key store, connect/disconnect/choose-model, query), csp agentic test, lint, related |
-| 2 | Inspect tools + disclosure | consolidate prompt builders, real ACL serializer (conversation + one attachment via queries/DTOs), tool schemas (read-only), disclosure + attachment picker UI, cap enforcement on full request | unit: prompt builder cap incl. tool results, serializer; e2e chat spec with Playwright route interception mocking `api.mistral.ai` (never the real API) |
+| 2 | Inspect tools + disclosure — **implemented** (branch `ai/mistral-integration`) | consolidate prompt builders, real ACL serializer (conversation + one attachment via queries/DTOs), tool schemas (read-only), disclosure + attachment picker UI | unit: prompt builder, serializer; e2e chat spec with Playwright route interception mocking `api.mistral.ai` (never the real API) |
 | 3 | Write tools + audit — **implemented** (branch `ai/mistral-integration`) | coaching `RevisePlan` use case (swap planned sessions with catalog workouts; atomic revision + audit via `saveAdapted`; `source {kind:'ai', model, toolCallId}` on `PlanAdaptedAuditEntry`; `PlanRevised` event; idempotent replay; stale-revision refusal), exported `recalculateWeek`, ai-chat `write-tools.ts` (`create_plan`/`revise_plan` schemas + handlers), `AiCommandDeps` port, `ToolHandler(args, call)`, `MAX_WRITES` cap in `AskAdvisor`, `WRITE_SYSTEM_PROMPT`, composition binds `revisePlanByAi` through the serialized coaching queue and maps `create_plan` to `generatePlan` with fresh history, `/coach` labels AI revisions, `ai-revision` evidence row, no-ai-mutation test title updated (writes arrive as bound ports, not imports) | `CTX=coaching` + `CTX=ai-chat` unit tests (RevisePlan 6 tests, write-tools 5, AskAdvisor write-cap 3), agentic (coach-evidence row), lint, related, e2e ai-chat spec, full check:prepush |
 | 4 | Polish + e2e — **implemented** (branch `ai/mistral-integration`) | ChatPanel data-first tool labels (`Read the plan calendar.` / `Could not revise the plan.` …), write-aware disclosure copy, e2e flows: streaming, sport prefixes, attachment failure, inspect tool loop, refused `revise_plan` (reported as failed tool line, never success), real `create_plan` through GeneratePlan in the browser. Markdown rendering deliberately skipped: plain-text streaming satisfies the sanitize constraint | e2e ai-chat spec (6 tests), lint, full check:prepush |
 
@@ -263,7 +267,7 @@ improves; never lower them.
 | Key leaves only to approved origin | `Authorization` header to `https://api.mistral.ai` only; origin constant + CSP test keep them in step |
 | Key excluded from backups | `localStorage` `tmw.ai.*`, outside IndexedDB backup set; erase clears it |
 | Disclosure before sending | Explicit disclosure listing conversation + attachment + derived tool results; never history by default |
-| 16,384-byte cap | Enforced per outgoing request, UTF-8, prefix and tool results included |
+| Size caps | Removed by decision ([constraint-amendments.md](./constraint-amendments.md) §9); request size bounded only by provider limits |
 | Stream + sanitize | SSE incremental yield; plain-text default rendering, dependency-free sanitizer if markdown added |
 | Offline honesty | `err('Unavailable offline.')`; no simulated replies anywhere |
 | No telemetry / no server | All logic browser-side; only user-initiated requests leave |

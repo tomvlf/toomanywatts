@@ -5,6 +5,8 @@ decision touches. Phase 0 of [README.md](./README.md). Each file changes in its 
 coordinated PR per the repo's "one task, one branch, one context" rule.
 
 Also decided this session: **AI is blocked during rides** — see section 2.
+Later decided: **the 16,384-byte request cap and all ai-chat size caps are removed** —
+see section 9.
 
 ## 1. `AGENTS.md` — blocking constraint #8
 
@@ -111,3 +113,40 @@ Not wording amendments, but they must land in the same PR as the Mistral gateway
 `connect-src` gains `https://api.mistral.ai` (constant in ai-chat's domain model,
 mirroring `INTERVALS_ORIGIN`), and the agentic test's exact origin-list assertion is
 updated to include it.
+
+## 9. Size caps removed from ai-chat (decision after implementation)
+
+The athlete asked why the 16 KB limit exists and then decided to remove it for the AI
+chat — all of it: the 16,384-byte outgoing-request cap and the 8,000-byte per-tool-result
+/ attachment truncation that existed to serve it. Request size is now bounded only by the
+provider's own API limits and the model's context window. The disclosure before sending
+still names exactly what leaves the device; the data-minimization bound the cap provided
+is gone, accepted by the athlete.
+
+`AGENTS.md` — blocking constraint #3:
+
+Before:
+
+> … No AI request during a ride: the LLM gateway refuses before any network I/O while a
+>   ride session is active, and no ride screen offers an AI entry point. Cap at 16,384
+>   bytes, stream responses, sanitize markdown, report unavailable offline. …
+
+After:
+
+> … No AI request during a ride: the LLM gateway refuses before any network I/O while a
+>   ride session is active, and no ride screen offers an AI entry point. Stream responses,
+>   sanitize markdown, report unavailable offline. …
+
+Code and tests changed on branch `ai/remove-size-caps`:
+
+- `application/prompt.ts`: the UTF-8 length check and its error are gone; `buildPrompt`
+  always returns `ok`.
+- `infrastructure/gateways/mistral.ts`: `REQUEST_CAP_BYTES` and the pre-flight body check
+  are gone; the request goes straight to the network.
+- `infrastructure/acl/advisor-tools.ts`: `TOOL_RESULT_CAP_BYTES` and `serializeCapped`
+  replaced by a plain `serialize` (JSON.stringify); inspect handlers, `readAttachment`
+  and `write-tools.ts` send full results.
+- Tests updated: `prompt.test.ts`, `mistral.test.ts` (cap-refusal test removed),
+  `advisor-tools.test.ts` (truncation test replaced with a no-truncation test).
+- `src/lib/contexts/ai-chat/CONTEXT.md`: glossary line "The UTF-8 limit includes the
+  context prefix" removed; "capped explicit attachments" → "explicit attachments".
