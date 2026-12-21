@@ -79,3 +79,21 @@ export type AskOptions = Readonly<{
 	attachment?: AttachmentRef;
 	history?: readonly ChatMessage[];
 }>;
+
+/** The advisor's request to create a plan; composition maps it to Coaching's input. */
+export type CreatePlanCommand = Readonly<{
+	goal: Readonly<{ name: string; date: string; priority: 'A' | 'B' | 'C' }>;
+	startDate: string;
+	availability: readonly Readonly<{ weekday: number; minutes: number; sport?: string }>[];
+	periodization: 'linear' | 'block' | 'reverse-linear' | 'polarized' | 'pyramidal';
+	weeklyMinutes?: number;
+	reason: string;
+}>;
+
+/** The advisor's request to substitute planned sessions in an existing plan. */
+export type RevisePlanCommand = Readonly<{
+	planId: string;
+	expectedRevision: number;
+	changes: readonly Readonly<{ sessionId: string; workoutId: string }>[];
+	reason: string;
+}>;

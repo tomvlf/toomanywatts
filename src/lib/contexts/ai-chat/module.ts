@@ -2,6 +2,7 @@
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	AttachmentDeps,
+	AiCommandDeps,
 	AiKeyStore,
 	AiModelCatalog,
 	Clock,
@@ -14,9 +15,10 @@ import {
 	ConnectAiProvider,
 	DisconnectAiProvider
 } from './application/use-cases/ConnectAiProvider';
-import { AskAdvisor } from './application/use-cases/AskAdvisor';
+import { AskAdvisor, WRITE_SYSTEM_PROMPT } from './application/use-cases/AskAdvisor';
 import { readAiConnection } from './application/queries/connection';
 import { INSPECT_TOOL_SCHEMAS, inspectHandlers, readAttachment } from './infrastructure/acl/advisor-tools';
+import { WRITE_TOOL_SCHEMAS, writeHandlers } from './infrastructure/acl/write-tools';
 
 export { register } from './infrastructure/module';
 
@@ -48,20 +50,27 @@ export type AdvisorDeps = Readonly<{
 	riding: RideInProgress;
 	inspect: InspectDeps;
 	attachment: AttachmentDeps;
-	/** Write-enabled prompt once write tools are bound; defaults to read-only advice. */
-	systemPrompt?: string;
+	/** Write commands bound from Coaching; absent keeps the advisor read-only. */
+	commands?: AiCommandDeps;
+	/** The saved connection's model, for the audit source; absent reports 'unknown'. */
+	model?: () => string;
 }>;
 
 /** Compose the tool-enabled ask operation; tools execute locally through bound handlers. */
 export function advisor(deps: AdvisorDeps) {
+	const tools = deps.commands ? [...INSPECT_TOOL_SCHEMAS, ...WRITE_TOOL_SCHEMAS] : INSPECT_TOOL_SCHEMAS;
+	const handlers = {
+		...inspectHandlers(deps.inspect),
+		...(deps.commands ? writeHandlers({ ...deps.commands, model: deps.model ?? (() => 'unknown') }) : {})
+	};
 	return {
 		ask: AskAdvisor({
 			gateway: deps.gateway,
 			riding: deps.riding,
-			tools: INSPECT_TOOL_SCHEMAS,
-			handlers: inspectHandlers(deps.inspect),
+			tools,
+			handlers,
 			readAttachment: readAttachment(deps.attachment),
-			systemPrompt: deps.systemPrompt
+			systemPrompt: deps.commands ? WRITE_SYSTEM_PROMPT : undefined
 		})
 	};
 }

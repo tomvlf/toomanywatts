@@ -27,6 +27,11 @@ No workout steps or foreign aggregates are stored in a plan.
 
 ### Implemented use case: GeneratePlan
 
+`RevisePlan` is the AI advisor's bound write command: it substitutes planned sessions with
+catalog workouts, appends a revision atomically with an audit entry naming the model and
+tool call (`source`), refuses stale expected revisions, and returns the earlier audit on a
+replayed tool call. Composition serializes it with the automatic coaching writes.
+
 - Pure `phase-policy` and `season-planner` services; injected clock, catalog and
   repository; real shared EventBus. The clock is read once for a successful new
   generation. All calendar arithmetic is UTC and independent of host timezone.

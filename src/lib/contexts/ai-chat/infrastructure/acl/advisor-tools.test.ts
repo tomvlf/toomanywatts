@@ -8,7 +8,11 @@ import {
 	serializeCapped,
 	TOOL_RESULT_CAP_BYTES
 } from './advisor-tools';
-import type { AttachmentDeps, InspectDeps } from '../../domain/ports';
+import type { AttachmentDeps, InspectDeps, ToolHandler } from '../../domain/ports';
+
+/** Inspect handlers ignore the call; the runner satisfies the two-argument contract. */
+const run = (handler: ToolHandler, args: string) =>
+	handler(args, { id: 'c1', name: 'tool', arguments: args });
 
 const inspect: InspectDeps = {
 	planCalendar: async (from, to) => ok({ from, to, weeks: [] }),
@@ -36,23 +40,25 @@ it('serializes results as capped JSON and truncates with a marker', () => {
 
 it('runs each inspect handler and caps what goes back', async () => {
 	const handlers = inspectHandlers(inspect);
-	expect(await handlers.get_plan_calendar('{"from":"2026-01-01","to":"2026-01-07"}')).toEqual(
+	expect(await run(handlers.get_plan_calendar, '{"from":"2026-01-01","to":"2026-01-07"}')).toEqual(
 		ok('{"from":"2026-01-01","to":"2026-01-07","weeks":[]}')
 	);
-	expect(await handlers.list_workouts('{"sport":"ride"}')).toEqual(ok('{"sport":"ride","items":[]}'));
-	expect(await handlers.get_activity_summary('{"activityId":"a1"}')).toEqual(
+	expect(await run(handlers.list_workouts, '{"sport":"ride"}')).toEqual(
+		ok('{"sport":"ride","items":[]}')
+	);
+	expect(await run(handlers.get_activity_summary, '{"activityId":"a1"}')).toEqual(
 		ok('{"id":"a1","sport":"ride"}')
 	);
-	expect(await handlers.get_planning_history('{}')).toEqual(ok('[{"week":"2026-W01"}]'));
+	expect(await run(handlers.get_planning_history, '{}')).toEqual(ok('[{"week":"2026-W01"}]'));
 });
 
 it('validates arguments before calling any reader', async () => {
 	const handlers = inspectHandlers(inspect);
-	expect((await handlers.get_plan_calendar('not json')).ok).toBe(false);
-	expect((await handlers.get_plan_calendar('{"from":"2026-01-01"}')).ok).toBe(false);
-	expect((await handlers.list_workouts('{"sport":"teleport"}')).ok).toBe(false);
-	expect(await handlers.list_workouts('{"sport":"teleport"}')).toEqual(err('Unknown sport.'));
-	expect((await handlers.get_activity_summary('{}')).ok).toBe(false);
+	expect((await run(handlers.get_plan_calendar, 'not json')).ok).toBe(false);
+	expect((await run(handlers.get_plan_calendar, '{"from":"2026-01-01"}')).ok).toBe(false);
+	expect((await run(handlers.list_workouts, '{"sport":"teleport"}')).ok).toBe(false);
+	expect(await run(handlers.list_workouts, '{"sport":"teleport"}')).toEqual(err('Unknown sport.'));
+	expect((await run(handlers.get_activity_summary, '{}')).ok).toBe(false);
 });
 
 it('propagates a reader failure instead of guessing', async () => {
@@ -60,7 +66,7 @@ it('propagates a reader failure instead of guessing', async () => {
 		...inspect,
 		activityDetail: async () => err('Activity not found.')
 	};
-	expect(await inspectHandlers(failing).get_activity_summary('{"activityId":"a1"}')).toEqual(
+	expect(await run(inspectHandlers(failing).get_activity_summary, '{"activityId":"a1"}')).toEqual(
 		err('Activity not found.')
 	);
 });

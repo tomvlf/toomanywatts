@@ -9,6 +9,8 @@ declare module '$lib/shared-kernel/events' {
 		PlanEvidenceRefreshed: { id: ID; planId: ID; revision: number; auditId: ID };
 		/** Weeks after today were recalculated from measured history; earlier sessions are unchanged. */
 		PlanReplanned: { id: ID; planId: ID; revision: number; auditId: ID };
+		/** The AI advisor revised planned sessions through its bound command port; the audit names the model and tool call. */
+		PlanRevised: { id: ID; planId: ID; revision: number; auditId: ID; source: string };
 		CoachDecisionMade: { id: ID; planId: ID; revision: number; date: string; auditId: ID };
 		SessionReviewed: {
 			id: ID;

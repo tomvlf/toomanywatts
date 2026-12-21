@@ -75,6 +75,7 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import { RevisePlan, type RevisePlanInput } from './contexts/coaching/application/use-cases/RevisePlan';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
@@ -94,7 +95,7 @@ import { locationGateway } from './contexts/devices/infrastructure/gateways/loca
 import { providerGateway } from './contexts/ai-chat/infrastructure/gateways/provider';
 import { localAiKeyStore } from './contexts/ai-chat/infrastructure/repositories/ai-key.local';
 import type { AdvisorApp, AiChatApp } from './contexts/ai-chat/module';
-import type { AskOptions } from './contexts/ai-chat/domain/model';
+import type { AskOptions, CreatePlanCommand, RevisePlanCommand } from './contexts/ai-chat/domain/model';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
 import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
@@ -145,7 +146,7 @@ import {
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
-import { defaultSport } from './shared-kernel/sports';
+import { defaultSport, sportId } from './shared-kernel/sports';
 import {
 	trackCensusReader,
 	trackLinesReader,
@@ -416,6 +417,9 @@ async function compose() {
 		undefined,
 		planInWorker
 	);
+	// The AI advisor's bound write command: same repository, same audit contract, and the
+	// same serialized queue as the automatic coaching writes so revisions never race.
+	const revise = RevisePlan(bindings.planRepository, workoutCatalog, container.clock, bus);
 	// Automatic coaching writes share one queue, so an evidence refresh, a
 	// guardrail check and a replan never compete for the same plan revision.
 	const coaching = CoachingAutomation({
@@ -874,6 +878,11 @@ async function compose() {
 			return generate(withPlanningEvidence(input, history.value));
 		},
 		/**
+		 * The AI advisor's revision command, serialized with the automatic coaching writes.
+		 * Every revision appends an audit entry naming the model and tool call.
+		 */
+		revisePlanByAi: (input: RevisePlanInput) => coaching.serialize(() => revise(input)),
+		/**
 		 * Preview the season a plan request would generate, with the history the page
 		 * already read. Generation rereads it at submit, so a stale preview saves nothing.
 		 */
@@ -1068,6 +1077,50 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 				activityDetail: (id) => app.activityDetail(id),
 				planCalendar: (from, to) => app.planCalendar(from, to),
 				today: () => localDay(clock.now())
+			},
+			commands: {
+				/** Creation rereads fresh planning history, exactly like the athlete's own form. */
+				createPlan: (command: CreatePlanCommand, toolCallId: string) =>
+					app.generatePlan({
+						id: `ai-plan-${toolCallId}`,
+						goal: {
+							id: `ai-goal-${toolCallId}`,
+							name: command.goal.name,
+							date: command.goal.date,
+							priority: command.goal.priority
+						},
+						startDate: command.startDate,
+						availability: command.availability.map((day) => ({
+							weekday: day.weekday,
+							minutes: day.minutes,
+							...(day.sport ? { sport: sportId(day.sport) } : {})
+						})),
+						...(command.weeklyMinutes !== undefined
+							? { weeklyMinutes: command.weeklyMinutes }
+							: {}),
+						periodization: command.periodization,
+						// Replaced by fresh history inside generatePlan; a placeholder never wins.
+						evidence: {
+							asOf: null,
+							sufficiency: 'missing',
+							ftpWatts: null,
+							recentWeeklyMinutes: null,
+							recentWeeklyTss: null,
+							longestSessionMinutes: null
+						}
+					}),
+				revisePlan: (command: RevisePlanCommand, toolCallId: string, model: string) =>
+					app.revisePlanByAi({
+						planId: command.planId,
+						expectedRevision: command.expectedRevision,
+						changes: command.changes,
+						reason: command.reason,
+						source: { kind: 'ai', model, toolCallId }
+					})
+			},
+			model: () => {
+				const read = localAiKeyStore().read();
+				return read.ok && read.value ? read.value.model : 'unknown';
 			}
 		})
 	)

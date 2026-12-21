@@ -36,6 +36,8 @@
 			case 'session-reviewed':
 				return 'Session reviewed';
 			case 'plan-adapted':
+				// An AI revision names its model; the deterministic labels stay for coach writes.
+				if (entry.source?.kind === 'ai') return `Plan revised by AI (${entry.source.model})`;
 				// A history reread changes the saved evidence, never a session or target.
 				if (entry.appliedRules.some((rule) => rule.id === 'evidence-refreshed'))
 					return 'Training history updated';

@@ -5,6 +5,8 @@ import type { SportId } from '$lib/shared-kernel/sports';
 import type {
 	AttachmentRef,
 	ChatMessage,
+	CreatePlanCommand,
+	RevisePlanCommand,
 	StoredAiConnection,
 	ToolCall,
 	ToolSchema,
@@ -71,7 +73,7 @@ export interface AiModelCatalog {
 }
 
 /** Executes one tool call locally; arguments arrive as a JSON string and are validated here. */
-export type ToolHandler = (args: string) => Promise<Result<string>>;
+export type ToolHandler = (args: string, call: ToolCall) => Promise<Result<string>>;
 
 /**
  * The read-only local data the inspect tools may read, bound by composition from other
@@ -94,4 +96,17 @@ export type AttachmentDeps = Readonly<{
 	planCalendar(from: string, to: string): Promise<Result<unknown>>;
 	/** Today as an ISO day (YYYY-MM-DD), from the injected clock. */
 	today(): string;
+}>;
+
+/**
+ * The write commands composition binds from Coaching. Every write is audited there with
+ * the model and tool call; this context never touches a foreign repository directly.
+ */
+export type AiCommandDeps = Readonly<{
+	createPlan(command: CreatePlanCommand, toolCallId: string): Promise<Result<unknown>>;
+	revisePlan(
+		command: RevisePlanCommand,
+		toolCallId: string,
+		model: string
+	): Promise<Result<unknown>>;
 }>;

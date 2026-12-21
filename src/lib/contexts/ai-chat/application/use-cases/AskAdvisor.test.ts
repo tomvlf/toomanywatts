@@ -209,3 +209,70 @@ it('propagates a gateway failure mid-answer', async () => {
 		err('Mistral stopped mid-reply.')
 	]);
 });
+
+it('passes the tool call to the handler', async () => {
+	let round = 0;
+	const seen: { id: string }[] = [];
+	const gateway: Gateway = {
+		async *stream() {
+			if (++round === 1)
+				yield ok({ kind: 'tool', call: { id: 'c9', name: 'get_plan_calendar', arguments: '{}' } });
+			else yield ok({ kind: 'text', text: 'done' });
+		}
+	};
+	const { deps: d } = deps({
+		gateway,
+		handlers: {
+			get_plan_calendar: async (_args, call) => {
+				seen.push(call);
+				return ok('{}');
+			}
+		}
+	});
+	await collect(AskAdvisor(d));
+	expect(seen.map((call) => call.id)).toEqual(['c9']);
+});
+
+it('caps write tools per question and stops the turn', async () => {
+	const writeTools: readonly ToolSchema[] = [
+		{ name: 'revise_plan', description: 'Revise.', parameters: {}, write: true }
+	];
+	let round = 0;
+	const gateway: Gateway = {
+		async *stream() {
+			yield ok({
+				kind: 'tool',
+				call: { id: `c${++round}`, name: 'revise_plan', arguments: '{}' }
+			});
+		}
+	};
+	const { deps: d } = deps({
+		gateway,
+		tools: writeTools,
+		handlers: { revise_plan: async () => ok('{}') },
+		maxWrites: 2
+	});
+	const parts = await collect(AskAdvisor(d));
+	expect(parts.at(-1)).toEqual(
+		err('The advisor stopped: too many plan changes in one question.')
+	);
+	expect(parts.filter((p) => p.ok && p.value.kind === 'tool')).toHaveLength(2);
+});
+
+it('does not count read-only tools toward the write cap', async () => {
+	let round = 0;
+	const gateway: Gateway = {
+		async *stream() {
+			if (++round <= 3)
+				yield ok({ kind: 'tool', call: { id: `c${round}`, name: 'get_plan_calendar', arguments: '{}' } });
+			else yield ok({ kind: 'text', text: 'done' });
+		}
+	};
+	const { deps: d } = deps({
+		gateway,
+		handlers: { get_plan_calendar: async () => ok('{}') },
+		maxWrites: 1
+	});
+	const parts = await collect(AskAdvisor(d));
+	expect(parts.at(-1)).toEqual(ok({ kind: 'text', text: 'done' }));
+});
