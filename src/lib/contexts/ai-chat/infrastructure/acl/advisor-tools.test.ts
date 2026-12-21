@@ -5,8 +5,7 @@ import {
 	INSPECT_TOOL_SCHEMAS,
 	inspectHandlers,
 	readAttachment,
-	serializeCapped,
-	TOOL_RESULT_CAP_BYTES
+	serialize
 } from './advisor-tools';
 import type { AttachmentDeps, InspectDeps, ToolHandler } from '../../domain/ports';
 
@@ -31,14 +30,13 @@ it('names four read-only tools, none of them writes', () => {
 	expect(INSPECT_TOOL_SCHEMAS.every((tool) => !tool.write)).toBe(true);
 });
 
-it('serializes results as capped JSON and truncates with a marker', () => {
-	expect(serializeCapped({ a: 1 })).toBe('{"a":1}');
-	const big = serializeCapped({ text: 'x'.repeat(TOOL_RESULT_CAP_BYTES * 2) });
-	expect(new TextEncoder().encode(big).length).toBeLessThanOrEqual(TOOL_RESULT_CAP_BYTES);
-	expect(big.endsWith('…[truncated]')).toBe(true);
+it('serializes results as JSON without truncation', () => {
+	expect(serialize({ a: 1 })).toBe('{"a":1}');
+	const big = serialize({ text: 'x'.repeat(20_000) });
+	expect(big).toBe(`{"text":"${'x'.repeat(20_000)}"}`);
 });
 
-it('runs each inspect handler and caps what goes back', async () => {
+it('runs each inspect handler and serializes what goes back', async () => {
 	const handlers = inspectHandlers(inspect);
 	expect(await run(handlers.get_plan_calendar, '{"from":"2026-01-01","to":"2026-01-07"}')).toEqual(
 		ok('{"from":"2026-01-01","to":"2026-01-07","weeks":[]}')

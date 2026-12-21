@@ -55,7 +55,7 @@ type Deps = Readonly<{
 
 /**
  * Ask the advisor one question, running the tool loop locally: streamed text goes straight
- * to the panel, tool calls execute through the bound handlers and their capped results go
+ * to the panel, tool calls execute through the bound handlers and their results go
  * back to the model. Every request is user-initiated; a ride blocks it before any I/O.
  */
 export const AskAdvisor =
