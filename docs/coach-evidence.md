@@ -132,6 +132,7 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `automatic-evidence-check` | The checks ran after new evidence (activities, check-in, HRV) | Explanation only | record |
 | `evidence-refreshed`       | The plan's saved training history was reread                  | Explanation only | record |
 | `plan-replanned`           | The weeks after today were recalculated                       | Explanation only | record |
+| `ai-revision`              | The AI advisor substituted planned sessions through its bound command port; the audit entry names the model and tool call | AGENTS.md constraint 8; the deterministic coach still checks the result | record |
 
 ## Estimates and signals (Analysis)
 

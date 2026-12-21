@@ -4,7 +4,8 @@
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
 	import BikeSetting from '$lib/contexts/riding/ui/BikeSetting.svelte';
 	import { bikeWeight, chooseBikeWeight } from '$lib/contexts/riding/module';
-	import { application, bus, integrations, outdoor } from '$lib/composition';
+	import { application, ai, bus, integrations, outdoor } from '$lib/composition';
+	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
 	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -39,7 +40,6 @@
 	import AppStatus from '$lib/ui/settings/AppStatus.svelte';
 	import DangerZone from '$lib/ui/settings/DangerZone.svelte';
 	import PermissionStatus from '$lib/ui/settings/PermissionStatus.svelte';
-	import SettingRow from '$lib/ui/settings/SettingRow.svelte';
 	import SettingSection from '$lib/ui/settings/SettingSection.svelte';
 	import SettingsNav from '$lib/ui/settings/SettingsNav.svelte';
 
@@ -85,9 +85,12 @@
 		</SettingSection>
 
 		<SettingSection id="ai" title="AI assistant">
-			<div>
-				<SettingRow label="Provider" value="None" />
-			</div>
+			<AiSettings
+				readConnection={async () => (await ai()).connection()}
+				connect={async (key, model) => (await ai()).connect(key, model)}
+				chooseModel={async (model) => (await ai()).chooseModel(model)}
+				disconnect={async () => (await ai()).disconnect()}
+			/>
 			<p class="links"><a href={resolve('/chat')}>Chat</a></p>
 		</SettingSection>
 

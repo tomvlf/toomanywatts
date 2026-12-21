@@ -210,7 +210,7 @@ function sumRecordings(
  * sessions retain their prescribed values here; measured load belongs to
  * the evidence comparisons. Keep missed and withheld rows for history only.
  */
-function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): PlanWeek {
+export function recalculateWeek(week: PlanWeek, sessions: readonly PlannedSession[]): PlanWeek {
 	const scheduled = sessions.filter(
 		(session) => session.status === 'planned' || session.status === 'completed'
 	);

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { LlmGateway } from '../../domain/ports';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /**
- * Prepare the exact text supplied to the advisory gateway. Only caller-selected sports
- * add context; opening a workout or completing a session does not select history for chat.
+ * Prepare the exact question text supplied to the advisory gateway. Only caller-selected
+ * sports add context; opening a workout or completing a session does not select history
+ * for chat.
  */
 export function buildPrompt(
 	question: string,
@@ -27,11 +27,3 @@ export function buildPrompt(
 		? err('Request exceeds 16 KB. Shorten your question.')
 		: ok(prompt);
 }
-
-/** Stream either a local validation failure or gateway chunks. Invalid input never reaches the gateway. */
-export const SendMessage = (gateway: LlmGateway, registry: SportRegistry = SPORTS) =>
-	async function* (question: string, selected: readonly SportId[] = []) {
-		const prompt = buildPrompt(question, selected, registry);
-		if (!prompt.ok) yield prompt;
-		else yield* gateway.stream(prompt.value);
-	};

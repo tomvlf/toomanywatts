@@ -1,2 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-export {};
+export { DEFAULT_AI_MODEL } from '../domain/model';
+export type {
+	AiConnection,
+	AdvisorPart,
+	AskOptions,
+	AttachmentRef
+} from '../domain/model';

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { files, root } from './files';
-it('keeps chat read-only and provider access inside its gateway', () => {
+it('keeps provider access inside the gateway and chat imports inside its boundaries', () => {
+	// AI writes reach other contexts only as composition-bound command ports (AGENTS.md
+	// rule 3, amended for audited writes), never as imports, so the import rules below
+	// still hold with full write access.
 	const chat = `${root}/ai-chat/`;
 	const violations: string[] = [];
 	for (const { file, source, imports } of files) {

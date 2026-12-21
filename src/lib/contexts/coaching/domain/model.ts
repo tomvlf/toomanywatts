@@ -302,6 +302,11 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		unavailableRules: readonly AppliedRule[];
 		/** One line per changed session or weekly target, for replans. */
 		changes?: readonly string[];
+		/**
+		 * AI-authored revisions record who asked: the advisor's model and the tool call
+		 * that made the change. Absent on deterministic coach writes.
+		 */
+		source?: Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
 	}>;
 /** Every kind of entry in the coach audit log, the trail behind each coaching change. */
 export type AuditEntry =

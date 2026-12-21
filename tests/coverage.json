@@ -21,7 +21,7 @@
 		"lines": 95
 	},
 	"src/lib/contexts/ai-chat/**/*.ts": {
-		"lines": 75
+		"lines": 90
 	},
 	"src/lib/contexts/persistence/**/*.ts": {
 		"lines": 82

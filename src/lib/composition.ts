@@ -75,6 +75,7 @@ import type { GetCoachOverview } from './contexts/coaching/application/use-cases
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
+import { RevisePlan, type RevisePlanInput } from './contexts/coaching/application/use-cases/RevisePlan';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
@@ -91,8 +92,10 @@ import type { WorkoutLibrary, WorkoutRepository } from './contexts/workouts/doma
 import { EventBus } from './shared-kernel/events';
 import { CheckLocation } from './contexts/outdoor/application/use-cases/CheckLocation';
 import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
-import { gateway } from './contexts/ai-chat/infrastructure/gateways/llm-gateway';
-import { SendMessage } from './contexts/ai-chat/application/use-cases/SendMessage';
+import { providerGateway } from './contexts/ai-chat/infrastructure/gateways/provider';
+import { localAiKeyStore } from './contexts/ai-chat/infrastructure/repositories/ai-key.local';
+import type { AdvisorApp, AiChatApp } from './contexts/ai-chat/module';
+import type { AskOptions, CreatePlanCommand, RevisePlanCommand } from './contexts/ai-chat/domain/model';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
 import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
@@ -143,7 +146,7 @@ import {
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
-import { defaultSport } from './shared-kernel/sports';
+import { defaultSport, sportId } from './shared-kernel/sports';
 import {
 	trackCensusReader,
 	trackLinesReader,
@@ -163,8 +166,6 @@ import { err, ok, type ID } from './shared-kernel/types';
 export const selectedSport = { id: defaultSport };
 /** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
-/** Expose advisory text streaming without giving the chat panel any repository writes. */
-export const send = SendMessage(gateway);
 import type { ClockPort } from './shared-kernel/types';
 /** Registration surface for context modules. Pages consume bound operations, not this container. */
 export interface Container {
@@ -416,6 +417,9 @@ async function compose() {
 		undefined,
 		planInWorker
 	);
+	// The AI advisor's bound write command: same repository, same audit contract, and the
+	// same serialized queue as the automatic coaching writes so revisions never race.
+	const revise = RevisePlan(bindings.planRepository, workoutCatalog, container.clock, bus);
 	// Automatic coaching writes share one queue, so an evidence refresh, a
 	// guardrail check and a replan never compete for the same plan revision.
 	const coaching = CoachingAutomation({
@@ -874,6 +878,11 @@ async function compose() {
 			return generate(withPlanningEvidence(input, history.value));
 		},
 		/**
+		 * The AI advisor's revision command, serialized with the automatic coaching writes.
+		 * Every revision appends an audit entry naming the model and tool call.
+		 */
+		revisePlanByAi: (input: RevisePlanInput) => coaching.serialize(() => revise(input)),
+		/**
 		 * Preview the season a plan request would generate, with the history the page
 		 * already read. Generation rereads it at submit, so a stale preview saves nothing.
 		 */
@@ -1036,6 +1045,105 @@ export const devices = loadOnce<DevicesApp>(() =>
 let rideInProgress = false;
 bus.on('RideStarted', () => (rideInProgress = true));
 bus.on('RideEnded', () => (rideInProgress = false));
+/**
+ * Advisory text streaming without giving the chat panel any repository writes. The gateway
+ * refuses every request during a ride, before any network I/O, and reports when no key is
+ * saved; the Mistral transport loads only on the first real request.
+ */
+const advisorGateway = () =>
+	providerGateway({
+		fetch: (url, init) => globalThis.fetch(url, init),
+		online: () => globalThis.navigator?.onLine !== false,
+		riding: () => rideInProgress,
+		store: localAiKeyStore()
+	});
+/** The tool-enabled advisor, loaded only by the chat page; tools read through public queries. */
+export const advisor = loadOnce<AdvisorApp>(() =>
+	Promise.all([
+		import('./contexts/ai-chat/module'),
+		application()
+	]).then(([mod, app]) =>
+		mod.advisor({
+			gateway: advisorGateway(),
+			riding: () => rideInProgress,
+			inspect: {
+				planCalendar: (from, to) => app.planCalendar(from, to),
+				workoutCatalog: (sport) => app.listCatalog({ sport }),
+				activityDetail: (id) => app.activityDetail(id),
+				planningHistory: () => app.readPlanningEvidence()
+			},
+			attachment: {
+				getWorkout: (id) => app.get(id),
+				activityDetail: (id) => app.activityDetail(id),
+				planCalendar: (from, to) => app.planCalendar(from, to),
+				today: () => localDay(clock.now())
+			},
+			commands: {
+				/** Creation rereads fresh planning history, exactly like the athlete's own form. */
+				createPlan: (command: CreatePlanCommand, toolCallId: string) =>
+					app.generatePlan({
+						id: `ai-plan-${toolCallId}`,
+						goal: {
+							id: `ai-goal-${toolCallId}`,
+							name: command.goal.name,
+							date: command.goal.date,
+							priority: command.goal.priority
+						},
+						startDate: command.startDate,
+						availability: command.availability.map((day) => ({
+							weekday: day.weekday,
+							minutes: day.minutes,
+							...(day.sport ? { sport: sportId(day.sport) } : {})
+						})),
+						...(command.weeklyMinutes !== undefined
+							? { weeklyMinutes: command.weeklyMinutes }
+							: {}),
+						periodization: command.periodization,
+						// Replaced by fresh history inside generatePlan; a placeholder never wins.
+						evidence: {
+							asOf: null,
+							sufficiency: 'missing',
+							ftpWatts: null,
+							recentWeeklyMinutes: null,
+							recentWeeklyTss: null,
+							longestSessionMinutes: null
+						}
+					}),
+				revisePlan: (command: RevisePlanCommand, toolCallId: string, model: string) =>
+					app.revisePlanByAi({
+						planId: command.planId,
+						expectedRevision: command.expectedRevision,
+						changes: command.changes,
+						reason: command.reason,
+						source: { kind: 'ai', model, toolCallId }
+					})
+			},
+			model: () => {
+				const read = localAiKeyStore().read();
+				return read.ok && read.value ? read.value.model : 'unknown';
+			}
+		})
+	)
+);
+/** One explicit question to the advisor; every request is user-initiated from the chat UI. */
+export async function* ask(question: string, options: AskOptions = {}) {
+	yield* (await advisor()).ask(question, options);
+}
+/** AI advisor settings, loaded only by the pages that offer them. */
+export const ai = loadOnce<AiChatApp>(() =>
+	Promise.all([
+		import('./contexts/ai-chat/module'),
+		import('./contexts/ai-chat/infrastructure/gateways/mistral')
+	]).then(([mod, mistral]) =>
+		mod.aiChat({
+			store: localAiKeyStore(),
+			catalog: mistral.mistralModelCatalog(),
+			clock,
+			riding: () => rideInProgress,
+			bus
+		})
+	)
+);
 /** Intervals.icu: loaded only by the pages that offer it, so no other page pulls in its code. */
 export const integrations = loadOnce<IntegrationsApp>(() =>
 	Promise.all([
