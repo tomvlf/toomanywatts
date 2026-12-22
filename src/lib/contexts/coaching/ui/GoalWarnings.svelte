@@ -55,15 +55,23 @@
 				No guardrail warnings were recorded in this evaluation. This is not a safety approval.
 			</p>
 		{:else}
-			<ul>
-				{#each view.warnings as warning (warning.id)}
-					<li class="warning-item {warning.status}">
-						<strong>{warning.status === 'warning' ? 'Warning' : 'Data unavailable'}</strong>
-						<p>{warning.explanation}</p>
-						<code>{warning.ruleId}</code>
-					</li>
-				{/each}
-			</ul>
+			<details class="warning-details">
+				<summary>
+					<span class="closed-label">
+						Show {view.warnings.length} {view.warnings.length === 1 ? 'warning' : 'warnings'}
+					</span>
+					<span class="open-label">Hide warnings</span>
+				</summary>
+				<ul>
+					{#each view.warnings as warning (warning.id)}
+						<li class="warning-item {warning.status}">
+							<strong>{warning.status === 'warning' ? 'Warning' : 'Data unavailable'}</strong>
+							<p>{warning.explanation}</p>
+							<code>{warning.ruleId}</code>
+						</li>
+					{/each}
+				</ul>
+			</details>
 		{/if}
 	{:else}
 		<p class="note">--</p>
@@ -125,6 +133,37 @@
 	}
 	.none {
 		max-width: 70ch;
+	}
+	.warning-details {
+		margin-top: 0.75rem;
+	}
+	summary {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0.55rem 0.8rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 8px;
+		background: var(--color-surface);
+		color: var(--color-text-strong);
+		font-weight: 650;
+		cursor: pointer;
+	}
+	summary:hover {
+		background: var(--color-warn-tint);
+	}
+	summary:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	.open-label {
+		display: none;
+	}
+	.warning-details[open] .open-label {
+		display: inline;
+	}
+	.warning-details[open] .closed-label {
+		display: none;
 	}
 	ul {
 		list-style: none;
