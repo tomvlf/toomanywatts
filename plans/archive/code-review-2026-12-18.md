@@ -4,6 +4,11 @@ Ticket: none. Steps are tracked in `TODO.md` (section "Code review 2026-12-18", 
 Status: **done on 2026-12-19** (see "Execution record"). Approved by the owner on 2026-12-18,
 with D1 to D5 as proposed (see "Decision log").
 
+> **Removal note (2026-12-22):** the 2026-12-15 review files
+> `docs/reviews/2026-12-15-code-review.md` and `docs/reviews/2026-12-15-todo.md` were deleted
+> in the repo cleanup of 2026-12-22. The links to them below are kept as historical
+> references and no longer resolve.
+
 Reviewed on `riding/context-use-cases` @ `a6d8530`. It differs from `main` only in
 `riding/CONTEXT.md`, so every finding applies to `main` too. This review follows the
 [2026-12-15 review](../../docs/reviews/2026-12-15-code-review.md). Findings it already lists
