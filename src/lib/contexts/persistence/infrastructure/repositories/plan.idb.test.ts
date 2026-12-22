@@ -211,6 +211,49 @@ it('deletes every plan and audit and reports the number of plans removed', async
 	expect(await repo.deleteAll()).toEqual(ok(0));
 });
 
+it('accepts session reviews on goal-directed plans but still rejects legacy adaptation', async () => {
+	const repo = planRepository();
+	const goal = { ...plan, planningMode: 'goal-directed' as const };
+	await repo.saveGenerated(goal, generatedAudit('generated', goal.id));
+	const review = {
+		id: 'review',
+		planId: goal.id,
+		plannedSessionId: 'session',
+		recordingId: 'recording',
+		at: 2,
+		kind: 'session-reviewed' as const,
+		plannedMinutes: 30,
+		actualMinutes: null,
+		minutesDelta: null,
+		plannedTss: null,
+		actualTss: null,
+		tssDelta: null,
+		explanation: 'Duration is unavailable.',
+		confidence: 'low' as const,
+		appliedRules: []
+	};
+	const reviewed = { ...goal, revision: 2 };
+	expect(await repo.recordSessionReview(review, reviewed, 1)).toEqual(ok(true));
+	expect(await repo.get(goal.id)).toEqual(ok(reviewed));
+	const adaptation: Parameters<PlanRepository['saveAdapted']>[1] = {
+		id: 'legacy-write',
+		planId: goal.id,
+		at: 3,
+		kind: 'plan-adapted',
+		fromRevision: 2,
+		toRevision: 3,
+		missedSessionIds: [],
+		changedSessionIds: [],
+		unavailableRules: [],
+		confidence: 'low',
+		explanation: 'Must not write.',
+		appliedRules: []
+	};
+	expect(await repo.saveAdapted({ ...reviewed, revision: 3 }, adaptation, 2)).toEqual(
+		err('Goal-directed plans do not accept legacy revision writes.')
+	);
+});
+
 it('appends goal warnings without a plan write and rejects legacy revision writes', async () => {
 	const repo = planRepository();
 	const goal = { ...plan, planningMode: 'goal-directed' as const };

@@ -509,6 +509,19 @@ async function compose() {
 		(review) =>
 			coaching.serialize(async () => {
 				try {
+					const saved = await bindings.planRepository?.get(review.planId);
+					if (!saved?.ok || !saved.value) return;
+					if (saved.value.planningMode === 'goal-directed') {
+						// Goal plans recheck warnings after a review; legacy adaptation and
+						// replanning stay legacy-only until goal adaptation lands (phase C).
+						const warned = await runGoalWarnings({
+							planId: review.planId,
+							evaluationId: `review:${review.id}`,
+							explanation: `Coach rechecked goal guardrails after saved session review ${review.id}.`
+						});
+						if (!warned.ok) backgroundFailure(`Goal warning check failed: ${warned.error}`);
+						return;
+					}
 					// Reread history first so today's advice does not age out on generation-time evidence.
 					const refreshed = await refreshEvidence(review.planId, {
 						id: `review:${review.id}`,

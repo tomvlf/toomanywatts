@@ -151,7 +151,7 @@ it('reports unreadable plans and activities instead of matching nothing', async 
 	expect((await failing('missing')).ok).toBe(false);
 });
 
-it('keeps goal-directed plans out of legacy activity matching', async () => {
+it('matches activities to sessions on a goal-directed plan', async () => {
 	const { repo: legacyRepo, plan: legacy } = await setup([], []);
 	const audit = await legacyRepo.listAudit(legacy.id);
 	const generated = audit.ok
@@ -161,17 +161,28 @@ it('keeps goal-directed plans out of legacy activity matching', async () => {
 	const goal = { ...legacy, planningMode: 'goal-directed' as const };
 	const repo = new MemoryPlanRepository();
 	await repo.saveGenerated(goal, generated);
+	const session = goal.weeks.flatMap((week) => week.sessions)[0];
+	if (!session) throw Error('session missing');
 	const reviewed = vi.fn();
 	const bus = new EventBus();
 	bus.on('SessionReviewed', reviewed);
 	const match = MatchActivitiesToPlan(
 		repo,
-		memoryDoneActivityReader({ error: 'activity read must not run' }),
-		memoryRecordingReader([]),
+		memoryDoneActivityReader([activity('act', session.date, session.minutes)]),
+		memoryRecordingReader([summary('act', session.minutes)]),
 		clock,
 		bus
 	);
-	expect(await match(goal.id)).toEqual({ ok: true, value: [] });
-	expect(reviewed).not.toHaveBeenCalled();
-	expect(await repo.get(goal.id)).toEqual({ ok: true, value: goal });
+	const result = await match(goal.id);
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value).toHaveLength(1);
+	expect(reviewed).toHaveBeenCalled();
+	const saved = await repo.get(goal.id);
+	expect(saved.ok).toBe(true);
+	if (!saved.ok || !saved.value) throw Error('plan missing');
+	const savedSession = saved.value.weeks
+		.flatMap((week) => week.sessions)
+		.find((item) => item.id === session.id);
+	expect(savedSession?.completedBy?.recordingId).toBe('act');
 });

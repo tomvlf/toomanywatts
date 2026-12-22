@@ -36,8 +36,6 @@ async function reviewSavedSession(
 	if (!planResult.ok) return err(`Cannot load plan for saved session: ${planResult.error}`);
 	if (!planResult.value) return err(`Plan ${event.planId} was not found for the saved session.`);
 	const plan = planResult.value;
-	// Session 4: goal plans use warning evaluation, not legacy review/completion writes.
-	if (plan.planningMode === 'goal-directed') return ok(null);
 	const plannedSession = plan.weeks
 		.flatMap((week) => week.sessions)
 		.find((session) => session.id === event.plannedSessionId);

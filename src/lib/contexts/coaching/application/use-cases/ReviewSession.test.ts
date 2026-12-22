@@ -385,10 +385,10 @@ it('surfaces missing plans and invalid recording measurements without emitting a
 	expect(emitted).not.toHaveBeenCalled();
 });
 
-it('keeps goal-directed plans out of legacy session review writes', async () => {
-	const legacyRepo = new MemoryPlanRepository();
-	const legacy = await seedPlan(legacyRepo);
-	const audit = await legacyRepo.listAudit(legacy.id);
+it('reviews a saved session on a goal-directed plan with an audited completion', async () => {
+	const seedRepo = new MemoryPlanRepository();
+	const legacy = await seedPlan(seedRepo);
+	const audit = await seedRepo.listAudit(legacy.id);
 	const generated = audit.ok
 		? audit.value.find((entry) => entry.kind === 'plan-generated')
 		: undefined;
@@ -396,15 +396,26 @@ it('keeps goal-directed plans out of legacy session review writes', async () => 
 	const goal = { ...legacy, planningMode: 'goal-directed' as const };
 	const repo = new MemoryPlanRepository();
 	await repo.saveGenerated(goal, generated);
+	const plannedSession = goal.weeks
+		.flatMap((week) => week.sessions)
+		.find((item) => item.date === '2026-01-01');
+	if (!plannedSession) throw Error('Planned session missing');
 	const bus = new EventBus();
 	const errors = vi.fn();
-	const emitted = vi.fn();
 	const afterReview = vi.fn();
-	const writes = vi.spyOn(repo, 'recordSessionReview');
+	const emitted = vi.fn();
 	bus.on('SessionReviewed', emitted);
 	ReviewSession(
 		repo,
-		{ get: () => Promise.reject(new Error('recording read must not run')) },
+		memoryRecordingReader([
+			{
+				id: 'recording',
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				durationMinutes: plannedSession.minutes,
+				tss: null
+			}
+		]),
 		clock,
 		bus,
 		errors,
@@ -413,12 +424,17 @@ it('keeps goal-directed plans out of legacy session review writes', async () => 
 	bus.emit('SessionSaved', {
 		id: 'recording',
 		planId: goal.id,
-		plannedSessionId: 'session'
+		plannedSessionId: plannedSession.id
 	});
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	expect(writes).not.toHaveBeenCalled();
-	expect(afterReview).not.toHaveBeenCalled();
+	await vi.waitFor(() => expect(emitted).toHaveBeenCalled());
 	expect(errors).not.toHaveBeenCalled();
-	expect(emitted).not.toHaveBeenCalled();
-	expect(await repo.get(goal.id)).toEqual(ok(goal));
+	expect(afterReview).toHaveBeenCalled();
+	const saved = await repo.get(goal.id);
+	expect(saved.ok).toBe(true);
+	if (!saved.ok || !saved.value) throw Error('plan missing');
+	const session = saved.value.weeks
+		.flatMap((week) => week.sessions)
+		.find((item) => item.id === plannedSession.id);
+	expect(session?.completedBy?.recordingId).toBe('recording');
+	expect(saved.value.revision).toBe(goal.revision + 1);
 });

@@ -158,8 +158,10 @@ async function saveRevision(
 					if (!current) return err(`Plan ${plan.id} does not exist.`);
 					// A replay is not a conflict even when the original write advanced the revision.
 					if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
-					// Session 4 backstop: inspect the stored mode, not caller-supplied plan data.
-					if (current.planningMode === 'goal-directed')
+					// Session 5: goal plans accept session reviews; other legacy revision
+					// writes stay blocked until goal adaptation lands. Inspect the stored
+					// mode, not caller-supplied plan data.
+					if (current.planningMode === 'goal-directed' && audit.kind !== 'session-reviewed')
 						return err('Goal-directed plans do not accept legacy revision writes.');
 					if (current.revision !== expectedRevision)
 						return err(`Plan ${plan.id} changed before ${action} could be saved.`);
