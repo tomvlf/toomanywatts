@@ -80,6 +80,8 @@ export type GoalPlanFormInput = Readonly<{
 	goalDate: string;
 	timeZone: string;
 	days: readonly GoalAvailableDay[];
+	/** The plan this one replaces after a mode switch; the old plan stays saved. */
+	replaces?: ID;
 }>;
 
 /** The goal-based use cases and form-level commands, bound to real ports. */
@@ -153,7 +155,8 @@ export function composeGoalCoaching(deps: {
 				goalDate: input.goalDate,
 				timeZone: input.timeZone,
 				days: input.days,
-				template: matched.value
+				template: matched.value,
+				replaces: input.replaces
 			});
 		}
 	};

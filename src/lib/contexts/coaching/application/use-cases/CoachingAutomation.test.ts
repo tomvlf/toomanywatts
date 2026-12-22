@@ -14,25 +14,60 @@ function rig(latest: () => Promise<Result<Plan | null>>) {
 }
 
 const plan = { id: 'plan-1' } as Plan;
+const goalPlan = { ...plan, planningMode: 'goal-directed' as const };
 
 describe('CoachingAutomation', () => {
-	it('runs a step on the newest plan', async () => {
+	it('runs the legacy step on the newest legacy plan', async () => {
 		const { automation, reports } = rig(async () => ok(plan));
 		const seen: string[] = [];
-		await automation.onLatest('Coaching replan failed', async (planId) => {
-			seen.push(planId);
-			return ok(undefined);
+		await automation.onLatest('Coaching replan failed', {
+			legacy: async (planId) => {
+				seen.push(planId);
+				return ok(undefined);
+			}
 		});
 		expect(seen).toEqual(['plan-1']);
+		expect(reports).toEqual([]);
+	});
+
+	it('runs the goal step on the newest goal-directed plan', async () => {
+		const { automation, reports } = rig(async () => ok(goalPlan));
+		const seen: string[] = [];
+		await automation.onLatest('Goal warning check failed', {
+			legacy: async () => {
+				seen.push('wrong-mode');
+				return ok(undefined);
+			},
+			goal: async (planId) => {
+				seen.push(planId);
+				return ok(undefined);
+			}
+		});
+		expect(seen).toEqual(['plan-1']);
+		expect(reports).toEqual([]);
+	});
+
+	it('does nothing when the newest plan has no step for its mode', async () => {
+		const { automation, reports } = rig(async () => ok(goalPlan));
+		let ran = false;
+		await automation.onLatest('Missed-session check failed', {
+			legacy: async () => {
+				ran = true;
+				return ok(undefined);
+			}
+		});
+		expect(ran).toBe(false);
 		expect(reports).toEqual([]);
 	});
 
 	it('does nothing without a plan', async () => {
 		const { automation, reports } = rig(async () => ok(null));
 		let ran = false;
-		await automation.onLatest('Coaching replan failed', async () => {
-			ran = true;
-			return ok(undefined);
+		await automation.onLatest('Coaching replan failed', {
+			legacy: async () => {
+				ran = true;
+				return ok(undefined);
+			}
 		});
 		expect(ran).toBe(false);
 		expect(reports).toEqual([]);
@@ -40,18 +75,22 @@ describe('CoachingAutomation', () => {
 
 	it('reports a failed step, a failed read and a thrown step with its prefix, never rejecting', async () => {
 		const failing = rig(async () => ok(plan));
-		await failing.automation.onLatest('Coaching replan failed', async () => err('no volume'));
-		await failing.automation.onLatest('Automatic coaching check failed', async () => {
-			throw Error('boom');
+		await failing.automation.onLatest('Coaching replan failed', {
+			legacy: async () => err('no volume')
+		});
+		await failing.automation.onLatest('Automatic coaching check failed', {
+			legacy: async () => {
+				throw Error('boom');
+			}
 		});
 		expect(failing.reports).toEqual([
 			'Coaching replan failed: no volume',
 			'Automatic coaching check failed: boom'
 		]);
 		const unreadable = rig(async () => err('database closed'));
-		await unreadable.automation.onLatest('Coaching evidence refresh failed', async () =>
-			ok(undefined)
-		);
+		await unreadable.automation.onLatest('Coaching evidence refresh failed', {
+			legacy: async () => ok(undefined)
+		});
 		expect(unreadable.reports).toEqual(['Coaching evidence refresh failed: database closed']);
 	});
 
@@ -65,9 +104,11 @@ describe('CoachingAutomation', () => {
 			order.push('first done');
 			throw Error('first failed');
 		});
-		const second = automation.onLatest('Coaching replan failed', async () => {
-			order.push('second');
-			return ok(undefined);
+		const second = automation.onLatest('Coaching replan failed', {
+			legacy: async () => {
+				order.push('second');
+				return ok(undefined);
+			}
 		});
 		await Promise.resolve();
 		expect(order).toEqual(['first started']);
@@ -75,28 +116,5 @@ describe('CoachingAutomation', () => {
 		await expect(first).rejects.toThrow('first failed');
 		await second;
 		expect(order).toEqual(['first started', 'first done', 'second']);
-	});
-
-	it('keeps legacy steps and goal warning steps on separate modes', async () => {
-		const goal = { ...plan, planningMode: 'goal-directed' as const };
-		const goalRig = rig(async () => ok(goal));
-		const calls: string[] = [];
-		await goalRig.automation.onLatest('Legacy failed', async () => {
-			calls.push('legacy');
-			return ok(undefined);
-		});
-		await goalRig.automation.onLatestGoal('Warnings failed', async (planId) => {
-			calls.push(`goal:${planId}`);
-			return ok(undefined);
-		});
-		expect(calls).toEqual(['goal:plan-1']);
-		expect(goalRig.reports).toEqual([]);
-
-		const legacyRig = rig(async () => ok(plan));
-		await legacyRig.automation.onLatestGoal('Warnings failed', async () => {
-			calls.push('wrong-mode');
-			return ok(undefined);
-		});
-		expect(calls).toEqual(['goal:plan-1']);
 	});
 });

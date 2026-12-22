@@ -493,7 +493,9 @@ async function compose() {
 		container.clock
 	);
 	const inferLatest = () =>
-		coaching.onLatest('Missed-session check failed', (planId) => inferMisses(planId));
+		coaching.onLatest('Missed-session check failed', {
+			legacy: (planId) => inferMisses(planId)
+		});
 	bus.on('RecordingCoverageDeclared', () => void inferLatest());
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
 	bindings.reviewSession(
@@ -556,32 +558,27 @@ async function compose() {
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
 	 */
-	const recheck = async (evidenceId: ID, explanation: string) => {
-		await Promise.all([
-			coaching.onLatest('Automatic coaching check failed', (planId) =>
-				adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation })
-			),
-			coaching.onLatestGoal('Goal warning check failed', (planId) =>
-				runGoalWarnings({ planId, evaluationId: evidenceId, explanation })
-			)
-		]);
-	};
+	const recheck = async (evidenceId: ID, explanation: string) =>
+		coaching.onLatest('Automatic coaching check failed', {
+			legacy: (planId) => adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation }),
+			goal: (planId) => runGoalWarnings({ planId, evaluationId: evidenceId, explanation })
+		});
 	/**
 	 * Reread the newest plan's planning evidence from Analysis. Unchanged history
 	 * writes nothing; a failure is reported without blocking the trigger.
 	 */
 	const refreshLatestEvidence = (triggerId: ID, explanation: string) =>
-		coaching.onLatest('Coaching evidence refresh failed', (planId) =>
-			refreshEvidence(planId, { id: triggerId, explanation })
-		);
+		coaching.onLatest('Coaching evidence refresh failed', {
+			legacy: (planId) => refreshEvidence(planId, { id: triggerId, explanation })
+		});
 	/**
 	 * Recalculate the newest plan's weeks after today from current history. A skipped
 	 * replan (no fresh measured volume) is not an error; failures never block the trigger.
 	 */
 	const replanLatest = (triggerId: ID, explanation: string) =>
-		coaching.onLatest('Coaching replan failed', (planId) =>
-			replan(planId, { id: triggerId, explanation })
-		);
+		coaching.onLatest('Coaching replan failed', {
+			legacy: (planId) => replan(planId, { id: triggerId, explanation })
+		});
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(tracks);
@@ -859,7 +856,9 @@ async function compose() {
 				.catch(reportFailure('Cannot estimate FTP'));
 		if (recordings) {
 			// Pair new activities with their sessions first, so the checks below see them done.
-			void coaching.onLatest('Session matching failed', (planId) => matchActivities(planId));
+			void coaching.onLatest('Session matching failed', {
+				legacy: (planId) => matchActivities(planId)
+			});
 			void inferLatest();
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.
 			const at = container.clock.now();

@@ -179,6 +179,8 @@ export type Plan = Readonly<{
 	goalDays?: readonly GoalAvailableDay[];
 	/** The assessment the goal-based plan was generated from, gaps included. */
 	goalAssessment?: GoalAssessment;
+	/** The template the goal-based plan was generated from; the change-goal form preselects it. */
+	goalTemplateId?: string;
 }>;
 
 /** A null session is an explained recommendation to do no planned work, not a lookup failure. */

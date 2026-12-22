@@ -24,7 +24,8 @@
 	let {
 		preview,
 		create,
-		templates
+		templates,
+		current = null
 	}: {
 		/** Read-only preview: returns assessment + proposed sessions. Saves nothing. */
 		preview: (input: GoalFormInput) => Promise<Result<GoalPlanPreview>>;
@@ -32,7 +33,21 @@
 		create: (input: GoalFormInput) => Promise<Result<string>>;
 		/** Every owner-approved goal template, in stable order. */
 		templates: readonly GoalTemplate[];
+		/** A saved goal-directed plan to change; saving creates a replacement plan. */
+		current?: GoalFormCurrent | null;
 	} = $props();
+
+	/** A saved goal-directed plan the form starts from when changing it. */
+	export type GoalFormCurrent = Readonly<{
+		id: string;
+		goalName: string;
+		templateId: string;
+		startDate: string;
+		goalDate: string;
+		timeZone: string;
+		days: readonly GoalAvailableDay[];
+		goal: GoalRequirements;
+	}>;
 
 	/** Form input passed to the use cases. */
 	export type GoalFormInput = Readonly<{
@@ -43,6 +58,8 @@
 		goalDate: string;
 		timeZone: string;
 		days: readonly GoalAvailableDay[];
+		/** The plan this one replaces after a mode switch; the old plan stays saved. */
+		replaces?: string;
 	}>;
 
 	import { SvelteSet } from 'svelte/reactivity';
@@ -87,21 +104,41 @@
 	let goalDate = $state(isoDay(90));
 	let timeZone = $state(detectedZone);
 	let selectedDays = new SvelteSet<number>([2, 4, 6]);
+	let initialized = $state(false);
 
 	let previewResult = $state<GoalPlanPreview | null>(null);
 
 	const selectedTemplate = $derived(templates.find((t) => t.id === templateId) ?? null);
 
-	// The template list arrives asynchronously from composition; default to the
-	// first approved template once it does. The athlete can change it afterwards.
+	// Initialize once: from the saved plan when changing it, otherwise default to
+	// the first approved template once the asynchronous list arrives.
 	$effect(() => {
-		if (templateId === '' && templates.length > 0) templateId = templates[0]!.id;
+		if (initialized) return;
+		if (current) {
+			initialized = true;
+			goalName = current.goalName;
+			templateId = current.templateId || templates[0]?.id || '';
+			targetElevationM = current.goal.targetElevationM;
+			surface = current.goal.surface ?? 'road';
+			terrain = current.goal.terrain ?? 'rolling';
+			startDate = current.startDate;
+			goalDate = current.goalDate;
+			timeZone = current.timeZone;
+			selectedDays.clear();
+			for (const day of current.days) selectedDays.add(day.weekday);
+		} else if (templates.length > 0) {
+			initialized = true;
+			templateId = templates[0]!.id;
+		}
 	});
 
 	const selectedDayList = $derived(
 		days
 			.filter((d) => selectedDays.has(d.weekday))
-			.map((d) => ({ weekday: d.weekday, sport: selectedTemplate?.sport }))
+			.map((d) => ({
+				weekday: d.weekday,
+				sport: current?.days.find((c) => c.weekday === d.weekday)?.sport ?? selectedTemplate?.sport
+			}))
 	);
 
 	function toggleDay(weekday: number) {
@@ -123,7 +160,8 @@
 			startDate,
 			goalDate,
 			timeZone,
-			days: selectedDayList
+			days: selectedDayList,
+			...(current ? { replaces: current.id } : {})
 		};
 	}
 
@@ -263,6 +301,11 @@
 				</div>
 			</fieldset>
 
+			{#if current}
+				<p class="hint">
+					Saving creates a new goal plan that replaces this one; the old plan stays saved.
+				</p>
+			{/if}
 			<div class="actions">
 				<button type="button" onclick={runPreview} disabled={saving || previewing}>
 					{previewing ? 'Assessing…' : 'Preview assessment'}
