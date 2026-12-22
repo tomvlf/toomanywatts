@@ -273,7 +273,7 @@
 	}
 	.picker input {
 		width: 100%;
-		min-height: 2rem;
+		min-height: 2.75rem;
 		accent-color: var(--action);
 	}
 	.readout {

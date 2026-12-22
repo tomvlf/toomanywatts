@@ -70,7 +70,7 @@
 		cursor: wait;
 	}
 	:focus-visible {
-		outline: 3px solid var(--action);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 3px;
 	}
 </style>

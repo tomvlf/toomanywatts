@@ -51,7 +51,7 @@
 
 <style>
 	.stone {
-		width: 5.5rem;
+		width: 6.5rem;
 		height: auto;
 		flex: none;
 	}
@@ -74,16 +74,16 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.cap-text {
-		font-size: 13px;
+		font-size: 14px;
 		font-weight: 800;
 		fill: var(--color-brand-on-accent);
 	}
 	.big {
-		font-size: 26px;
+		font-size: 28px;
 		font-weight: 800;
 	}
 	.small {
-		font-size: 11px;
+		font-size: 12px;
 	}
 	.strong {
 		font-weight: 700;

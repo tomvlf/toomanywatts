@@ -124,7 +124,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		min-height: 2.5rem;
+		min-height: 2.75rem;
 		min-width: 2.75rem;
 		justify-content: center;
 		padding: 0 0.6rem;

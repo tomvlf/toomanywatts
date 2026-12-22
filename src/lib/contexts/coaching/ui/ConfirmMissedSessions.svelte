@@ -182,8 +182,8 @@
 	}
 	.session-option input,
 	.confirmation input {
-		width: 1.25rem;
-		height: 1.25rem;
+		width: 1.5rem;
+		height: 1.5rem;
 		flex: none;
 		accent-color: var(--color-ok);
 	}
@@ -200,7 +200,7 @@
 		padding: 0.65rem 1rem;
 	}
 	:focus-visible {
-		outline: 3px solid var(--action);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 3px;
 	}
 	.feedback {

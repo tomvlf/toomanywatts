@@ -83,16 +83,18 @@
 		color: var(--color-on-action);
 	}
 	.sign button {
-		margin-top: 0.75rem;
-		min-height: 48px;
-		padding: 0.55rem 1.2rem;
+		margin-top: 1rem;
+		min-height: 56px;
+		padding: 0.75rem 1.5rem;
 		border: 0;
-		border-radius: 10px;
+		border-radius: 12px;
 		background: var(--color-on-action);
 		color: var(--action);
 		font: inherit;
-		font-weight: 750;
+		font-size: 1.1rem;
+		font-weight: 800;
 		cursor: pointer;
+		box-shadow: 0 2px 8px var(--color-shadow);
 	}
 	.sign button:focus-visible {
 		outline: 3px solid var(--color-on-action);

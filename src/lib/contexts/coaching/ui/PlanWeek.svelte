@@ -329,7 +329,7 @@
 		font-weight: 400;
 	}
 	.done {
-		min-height: 24px;
+		min-height: 44px;
 		border-left-color: var(--color-ok);
 		text-decoration: none;
 		color: var(--color-text);

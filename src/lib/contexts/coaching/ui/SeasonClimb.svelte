@@ -74,8 +74,8 @@
 			const at = x(i) + 2;
 			const prior = phases.at(-1);
 			if (prior?.label === phaseName(week.phase)) return;
-			// Room for the previous label's text, about 7.5 px a character at this size.
-			if (!prior || at - prior.x > prior.label.length * 7.5 + 8)
+			// Room for the previous label's text: 9 px a character at 0.8rem, plus a 12 px gap.
+			if (!prior || at - prior.x > prior.label.length * 9 + 12)
 				phases.push({ x: at, label: phaseName(week.phase) });
 		});
 		const you =
