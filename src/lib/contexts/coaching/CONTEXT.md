@@ -18,6 +18,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
 | Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
+| Goal warning      | Warning-only guardrail outcome for a goal-directed plan. Its standalone audit never changes sessions, targets or the plan revision.                 |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules. AI-authored revisions also record source, model, tool call id and any guardrail rule ids the change overrides. |
 | Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                 |
@@ -476,6 +477,24 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   was not associated with running injuries (Frandsen et al. 2025) and
   acute:chronic workload ratios lack supporting evidence (Impellizzeri et al.
   2020). Saved audits keep the text they were written with.
+
+### Implemented use case: EvaluateGoalWarnings
+
+- Evaluates only a saved goal-directed plan, either the latest or an explicitly selected ID.
+  The pure domain service reuses the existing guardrail evaluators and Analysis evidence ACL;
+  it introduces no new thresholds. Breaches become `warning`, missing evidence stays
+  `unavailable`, and passing checks are not presented as safety approval.
+- Appends an idempotent `goal-warnings` audit through `recordGoalWarnings`. The repository
+  validates the stored plan mode and revision and writes no plan row, so sessions, targets and
+  `plan.revision` stay identical. The use case has no EventBus and never emits `PlanAdapted`;
+  composition emits `GoalWarningsEvaluated` only after a new standalone audit commits.
+- Until session 5 lands full mode dispatch, legacy automation selects legacy plans only and a
+  goal-only path evaluates warnings. Session review and activity matching skip goal plans, and
+  both repository adapters reject legacy revision writes against a stored goal-directed plan.
+  Legacy plans keep their existing adaptation path.
+- `/coach` shows a persistent, non-blocking warning banner with a keyboard-accessible manual
+  recheck. Evaluation failures are returned to the background reporter or banner and never undo
+  the wellness, coverage or activity save that triggered the check.
 
 ### Implemented use case: EstimateCapacity
 

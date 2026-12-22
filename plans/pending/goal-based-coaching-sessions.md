@@ -4,15 +4,35 @@ Vervolg op `plans/pending/goal-based-coaching.md`. Elke sessie hieronder is zelf
 een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prompt onder
 "Sessie N" te kopiëren naar een nieuwe agent-sessie.
 
-## Voortgang tot nu toe
+## Voortgang tot nu toe (2026-12-22)
 
-| Sessie | Branch | Commit | Status |
-|--------|--------|--------|--------|
-| 0–4 (domain + app) | `vibe/goal-based-coaching-phase0` | `37fb9ba`..`22f17ce` | gemerged op main |
-| 4.3 (UI) | `vibe/goal-based-coaching-ui` | `2a365c2` | gepusht, wacht op review |
-| 1 (wiring + save shape) | `vibe/goal-coaching-wiring` | `021abd2` | klaar, wacht op review |
-| 2 (planning worker) | `vibe/goal-coaching-worker` | `43857ca` | gemerged op main (`9d5ad79`) |
-| 3 (workout metadata + catalog ACL) | `vibe/goal-coaching-workouts` | `e5348f6` | gemerged op main (`eeb0da9`) |
+| Sessie | Branch | Blokkeert | Klaar wanneer | Status |
+|--------|--------|-----------|---------------|--------|
+| 1 — Composition wiring | `vibe/goal-coaching-wiring` | — | GoalForm toont echte data; save werkt | **Done:** gemerged op main (`5d521b5`); open correcties staan bij sessie 5 |
+| 2 — Planning worker | `vibe/goal-coaching-worker` | — | Generatie draait buiten de main thread | **Done:** gemerged (`9d5ad79`) en aanwezig op `origin/main` |
+| 3 — Workout metadata + ACL | `vibe/goal-coaching-workouts` | na 1 — voldaan | Planner matcht authored surface/terrain/elevation; bestaande workouts blijven bruikbaar | **Done lokaal:** gemerged (`eeb0da9`), nog niet gepusht; geen templatewaarden authored |
+| 4 — Warning-only guardrails | `vibe/goal-coaching-warnings` | na 1 — voldaan | Warnings zonder mutatie of revisie-verhoging; legacy-mutatie blijft uit goal-plannen | **Done lokaal:** implementation en targeted checks groen; nog niet gepusht/geïntegreerd |
+| 5 — Replanning + AI contract | `vibe/goal-coaching-replan-ai` | na 1 + 4 | Replan na activiteit; AI dispatcht op mode; history, `PlanGenerated` en specificity-matching zijn correct | **Open / volgende:** wacht op integratie van sessie 4 |
+| 6 — Persistence + E2E + rollout | `vibe/goal-coaching-persistence` | na alles | Backup round-trip, E2E en `check:prepush` groen | **Open:** wacht op sessie 5 en finale integratie |
+
+Eerder afgerond: de core van fasen 0–4 domain/app via `vibe/goal-based-coaching-phase0`
+(`37fb9ba`..`22f17ce`) en de 4.3-UI via PR #24 (`6bf6e92`, feature commit `2a365c2`).
+
+Baseline bij deze planupdate: `npx vitest run src/lib/contexts/coaching src/lib/contexts/workouts`
+→ **69 test files, 439 tests passed**. Dit vervangt niet de volledige `check:prepush`-gate uit
+sessie 6.
+
+**Sessie 4 notities:** goal-plannen hebben nu een pure warning-evaluator voor de bestaande
+negen guardrail-checks en een idempotente standalone `goal-warnings`-audit. Breaches worden
+`warning`, ontbrekende data `unavailable`; de use case heeft geen EventBus en roept geen
+plan-revisiewrite aan. Composition splitst tijdelijk legacyadaptatie van goal-warnings en de
+repository weigert legacy-revisiewrites wanneer het opgeslagen plan goal-directed is. De
+persistente banner biedt warning/unavailable-tekst en een keyboard-recheck, zonder safe/approved
+label. Unit tests bewijzen identieke plan-JSON, replay zonder nieuwe evidence-read, geen
+`PlanAdapted` en ongewijzigd legacy-gedrag; de mocked browserflow omvat ook een echte wellness-save.
+Verificatie tijdens implementation: lint, coaching- en persistence-suites, agentic checks en
+`npx playwright test e2e/goal-warnings.spec.ts` groen. De volledige `check:prepush` blijft de
+commit-gate. Er zijn geen templateconstanten of workout-metadata authored.
 
 **Sessie 3 notities:** workouts dragen nu optionele authored `surface`/`terrain`/`elevationM`-metadata
 en `scalableMinutes`-varianten (gevalideerd in `ReadWorkoutCatalog`: bekende waarden, positieve
@@ -59,23 +79,40 @@ echte 56-day history → save met `planningMode: 'goal-directed'` in IndexedDB).
 De 3 falende e2e-tests in `coaching.spec.ts` (ride-recording flows) falen
 identiek op de basis-commit — bestaand probleem, niet door deze wijziging.
 
-**Bekende beperkingen na sessie 1 (voor vervolgsessies):**
-- De workout-catalog is nog de lege `MemoryGoalWorkoutCatalog`; preview en save
-  rapporteren eerlijke lege slots tot sessie 3 de echte catalog-ACL landing.
-- `demonstratedFromHistory` kiest de eerst gesorteerde sport/methode-entry, niet
-  noodzakelijk de goalsport; bij gemengde historie kan de assessment dus een
-  andere sport vergelijken. De opgeslagen `evidence` is wél goalsport-specifiek.
-- `GenerateGoalPlan` emit nog geen `PlanGenerated`; de automatische legacy-flows
-  (refresh/guardrails/replan na reviews) dispatchen nog niet op plan-mode —
-  dat is sessie 5. Tot dan kan een legacy guardrail-check een goal-plan raken.
-- ~~Goal-plannen draaien nog niet in een worker~~ — opgelost in sessie 2
-  (`43857ca`): generatie en preview draaien in `goal-planner.worker.ts`.
+**Open correcties na sessies 1–3 (verplicht voor de resterende sessies):**
+- ~~De workout-catalog is de lege `MemoryGoalWorkoutCatalog`~~ — opgelost in sessie 3:
+  composition gebruikt nu de echte `goalWorkoutCatalogReader`-ACL.
+- `demonstratedFromHistory` kiest nog de eerst gesorteerde sport/methode-entry, niet
+  noodzakelijk de goalsport. Sessie 5 moet Assess/Preview/Generate/Replan filteren op de
+  goalsport en een compatibele load method; ontbrekende data blijft null en een andere sport
+  mag nooit als bewijs dienen.
+- `GenerateGoalPlan` emit nog geen `PlanGenerated` en automatische flows dispatchen nog niet
+  op plan-mode. Sessie 4 voegt een tijdelijke guard toe zodat legacy-mutatie goal-plannen
+  overslaat; sessie 5 vervangt die door volledige mode-dispatch en emit `PlanGenerated` pas
+  na de atomaire save.
+- ~~Goal-plannen draaien niet in een worker~~ — opgelost in sessie 2 (`43857ca`).
+- `GoalForm.svelte` zet `surface` en `terrain` standaard op `road`/`rolling`. Voor de
+  question-driven flow moeten optionele specificity-vragen standaard `null`/“Any” zijn en
+  alleen na een expliciete athlete-keuze een waarde krijgen; anders ontstaat een verzonnen
+  specificity requirement en een misleidende gap.
+- De planner kan nu een unlabelled workout selecteren terwijl hij ook een `specificity-gap`
+  rapporteert. Sessie 5 moet algemene en goal-specifieke rollen scheiden: bestaande indoor
+  workouts blijven bruikbaar voor algemene training, maar null-metadata telt nooit als een
+  eerlijke match voor een specifiek gevraagde surface/terrain/elevation.
+- De question-driven coach blijft een front-end op bestaande planners en catalogusgegevens,
+  geen nieuw template-authoringproject. Algemene vragen gebruiken de bestaande legacy
+  planner of een owner-approved goal template; anders volgt `goal-template-unavailable`.
+  Geen runtime-webzoekopdrachten en geen door een LLM gegenereerde workouts, metadata of
+  constants. Zie `proposals/question-driven-coach/README.md` voor het onderzoek en de open
+  productkeuzes.
 
 **Op main aanwezig:** domain model, ports + fakes, UTC/local kalender (DST-veilig),
 Analysis 56-day goal-history query + Coaching ACL, goal assessment, trajectory,
 goal slots, session prescription, season planner, use cases (AssessGoal,
 PreviewGoalPlan, GenerateGoalPlan), PlanModeSelect, GoalForm, GoalAssessmentView,
-guardrail-evaluators, composition seam. 296 coaching tests groen.
+guardrail-evaluators, composition seam, planning worker en de echte goal-catalog-ACL.
+De actuele verificatie-baseline staat bovenaan; de sessienotities bewaren hun historische
+verificatieresultaten.
 
 ---
 
@@ -179,17 +216,20 @@ CTX=coaching npx vitest run src/lib/contexts/coaching
 
 ## Sessie 3 — Workout metadata en catalog ACL (fase 5)
 
-**Doel:** Workouts dragen surface/terrain/elevation metadata zodat de goal
-planner goal-specifieke workouts kan matchen.
+**Doel:** Plumbing voor optionele authored surface/terrain/elevation-metadata en
+`scalableMinutes`, zodat de goal planner eerlijke specificity kan matchen zonder dat de
+athlete of owner bestaande templates moet authoren. De gemergede scope was **plumbing only**;
+bestaande library-templates behouden null-metadata.
 
 **Branch:** `vibe/goal-coaching-workouts` (from `main`)
 
 **Wat:**
 1. In de Workouts context: voeg optionele `surface`, `terrain`, `elevationM`
-   metadata toe aan workout templates. Wijzig source templates, niet
-   gegenereerde bestanden.
-2. Voeg gevalideerde duration/intensity varianten toe met stable IDs
-   (`scalableMinutes` in `GoalWorkoutReference`).
+   metadata toe aan het model en de catalog-projectie. Bestaande templates krijgen
+   geen waarden; alleen expliciete, owner-approved authoring mag die later vullen.
+   Wijzig nooit gegenereerde bestanden rechtstreeks.
+2. Voeg validatie en pass-through voor `scalableMinutes` toe onder dezelfde stable ID.
+   Verzin geen duration/intensity-varianten voor bestaande templates.
 3. Maak `src/lib/contexts/coaching/infrastructure/acl/goal-workout-catalog-reader.ts`
    die de Workouts public query consumeert en `GoalWorkoutReference[]`
    retourneert.
@@ -198,15 +238,18 @@ planner goal-specifieke workouts kan matchen.
    %FTP workouts.
 
 **Bestanden:**
-- `src/lib/contexts/workouts/` (templates + query wijzigen)
+- `src/lib/contexts/workouts/` (model + query wijzigen; geen templatewaarden authoren)
 - `src/lib/contexts/coaching/infrastructure/acl/goal-workout-catalog-reader.ts` (nieuw)
 - `src/lib/composition.ts` (wijzigen)
 
-**Acceptatie:**
-- Catalog workouts hebben surface/terrain/elevation metadata
-- Goal planner matcht op specificiteit (surface/terrain/elevation score)
+**Acceptatie (core sessie 3):**
+- De catalog projecteert authored surface/terrain/elevation-metadata en houdt ontbrekende
+  waarden null; bestaande indoor workouts blijven bruikbaar voor algemene matching
+- De goal planner rankt op authored specificiteit (surface/terrain/elevation)
 - `specificity-gap` wordt gerapporteerd wanneer geen eerlijke variant bestaat
 - Bestaande workout tests slagen
+- Open follow-up voor sessie 5: null-metadata mag nooit een specifiek gevraagde dimensie
+  vervullen, ook niet terwijl algemene workouts selecteerbaar blijven
 
 **Verificatie:**
 ```sh
@@ -215,17 +258,14 @@ CTX=workouts npm run test:unit:ctx
 CTX=coaching npm run test:unit:ctx
 ```
 
-**Prompt:**
-> Add goal-specificity metadata to the Workouts context. Add optional
-> `surface`, `terrain` and `elevationM` fields to workout templates (edit
-> source templates, not generated files). Add scalable duration variants
-> with stable IDs. Create a Coaching ACL
-> `src/lib/contexts/coaching/infrastructure/acl/goal-workout-catalog-reader.ts`
-> that reads the Workouts public query and returns `GoalWorkoutReference[]`
-> matching the port in `src/lib/contexts/coaching/domain/goal-ports.ts`.
-> Never infer outdoor climbing specificity from indoor %FTP workouts.
-> Wire the ACL into composition, replacing the in-memory fake.
-> Run workout and coaching test suites plus lint.
+**Prompt (aangescherpt naar de uiteindelijke owner-beslissing):**
+> Add plumbing for optional authored `surface`, `terrain`, `elevationM` and
+> `scalableMinutes` to the Workouts model and public catalog query. Do not author
+> values for existing templates and never edit generated files directly. Create the
+> Coaching ACL `goal-workout-catalog-reader.ts` over the public query and wire it into
+> composition. Preserve null for missing metadata, keep existing indoor workouts eligible
+> for general matching, and never infer outdoor specificity from indoor %FTP workouts,
+> names, tags or steps. Run workout and coaching test suites plus lint.
 
 ---
 
@@ -235,6 +275,8 @@ CTX=coaching npm run test:unit:ctx
 muteren, blokkeren of de revisie verhogen.
 
 **Branch:** `vibe/goal-coaching-warnings` (from `main`)
+
+**Status:** implemented lokaal op de branch; targeted checks groen, integratie en push open.
 
 **Wat:**
 1. Maak `src/lib/contexts/coaching/domain/services/goal-warnings.ts`:
@@ -249,19 +291,25 @@ muteren, blokkeren of de revisie verhogen.
    die de plan-revisie niet verhoogt.
 4. Maak `GoalWarnings.svelte`: persistent, non-blocking warning banner.
    Label een plan nooit "safe" of "approved".
+5. Tot sessie 5 de volledige mode-dispatch landt: zorg dat bestaande muterende legacy
+   automation goal-directed plannen overslaat. Deze tijdelijke guard verandert geen legacy
+   gedrag en is geen vervanging voor de definitieve dispatch in sessie 5.
 
 **Bestanden:**
 - `src/lib/contexts/coaching/domain/services/goal-warnings.ts` (nieuw)
 - `src/lib/contexts/coaching/application/use-cases/EvaluateGoalWarnings.ts` (nieuw)
 - `src/lib/contexts/coaching/ui/GoalWarnings.svelte` (nieuw)
 - `src/lib/contexts/coaching/domain/ports.ts` (warning-audit methode)
+- `src/lib/contexts/coaching/application/use-cases/CoachingAutomation.ts` en
+  `src/lib/composition.ts` (tijdelijke mode-guard)
 
 **Acceptatie:**
 - Tests bewijzen: identieke plan-JSON voor/na evaluation
 - Geen revisie-verhoging, geen `PlanAdapted` event
 - Breach → `warning`; missing data → `unavailable`
 - Evaluator-fout blokkeert opslaan niet
-- Legacy guardrails ongewijzigd
+- Legacy guardrails ongewijzigd; de tijdelijke mode-guard voorkomt dat legacy-mutatie een
+  goal-directed plan raakt vóór sessie 5
 
 **Verificatie:**
 ```sh
@@ -279,14 +327,17 @@ CTX=coaching npx vitest run src/lib/contexts/coaching
 > standalone warning-audit repository method that does not advance the
 > revision. Create `GoalWarnings.svelte`: a persistent, non-blocking
 > banner. Tests must prove identical plan JSON before/after evaluation
-> and no revision/event change. Legacy guardrails stay unchanged.
+> and no revision/event change. Until session 5 lands full mode dispatch, add a temporary
+> guard so mutating legacy automation skips goal-directed plans. Legacy guardrails stay
+> unchanged.
 
 ---
 
 ## Sessie 5 — Goal replanning en AI contract (fase 6, deel 2)
 
-**Doel:** Goal-plannen replan na nieuwe activiteiten; AI kan goal-plannen
-aanmaken en beheren via een expliciete `planningMode`.
+**Doel:** Goal-plannen replan na nieuwe activiteiten; AI kan plannen aanmaken en beheren
+via een expliciete `planningMode`. Deze sessie lost ook de open history-, event- en
+specificity-correcties uit sessies 1–3 op vóór de question-driven flow wordt uitgerold.
 
 **Branch:** `vibe/goal-coaching-replan-ai` (from `main`)
 
@@ -302,10 +353,29 @@ aanmaken en beheren via een expliciete `planningMode`.
    preview, replanning en warnings op de opgeslagen plan mode.
 4. `revise_plan` blijft op stable catalog workout IDs en bestaande
    audit rules.
+5. Filter `demonstratedFromHistory` in Assess/Preview/Generate/Replan op de goalsport en een
+   compatibele load method. Een andere sport of methode levert nooit demonstrated capacity;
+   ontbrekende waarden blijven null.
+6. Emit `PlanGenerated` na de atomaire plan+audit-save en dispatch generation, preview,
+   replanning, warnings en automation op de opgeslagen mode. Vervang daarmee de tijdelijke
+   guard uit sessie 4; legacy automation blijft op zijn bestaande pad.
+7. Maak de question-driven intake eerlijk en template-vrij: optionele surface/terrain-vragen
+   staan standaard op `null`/“Any”; algemene vragen gebruiken de legacy planner of een
+   owner-approved goal template. Bestaande workouts blijven kandidaten voor algemene rollen;
+   null-metadata vervult nooit een specifieke surface/terrain/elevation-rol. Geef bestaande
+   catalog-velden zoals emphasis/loadMethod via port en ACL door wanneer de ranking ze nodig
+   heeft—zonder nieuwe templatewaarden te authoren.
+8. Optionele free-text AI-intake gebruikt structured output voor dezelfde typed input, met
+   lokale validatie en expliciete disclosure. Geen runtime-webzoekopdrachten en geen door de
+   LLM gegenereerde workout steps, IDs, metadata of coaching constants.
 
 **Bestanden:**
 - `src/lib/contexts/coaching/application/use-cases/ReplanGoalFutureWeeks.ts` (nieuw)
-- `src/lib/contexts/coaching/application/use-cases/CoachingAutomation.ts` (wijzigen)
+- `src/lib/contexts/coaching/application/use-cases/GoalPlan.ts` en `CoachingAutomation.ts`
+- `src/lib/contexts/coaching/domain/services/goal-assessment.ts` en `goal-season-planner.ts`
+- `src/lib/contexts/coaching/domain/goal-ports.ts` en de goal-catalog-ACL
+- `src/lib/contexts/coaching/ui/GoalForm.svelte`
+- `src/lib/composition.ts` en `src/lib/composition/goal-coaching.ts`
 - `src/lib/contexts/ai-chat/` (command contract wijzigen)
 
 **Acceptatie:**
@@ -314,6 +384,12 @@ aanmaken en beheren via een expliciete `planningMode`.
 - AI `create_plan` vereist expliciete `planningMode`
 - AI dispatcht op opgeslagen plan mode
 - Legacy automation pad ongewijzigd
+- Gemengde history gebruikt alleen de goalsport/compatibele methode; `PlanGenerated` volgt
+  pas na de atomaire save
+- Optionele specificity-vragen staan standaard op null/“Any”; algemene workouts blijven
+  bruikbaar en null-metadata wordt nooit als specifieke match geteld
+- Question-driven unit/integratie-tests bewijzen dat geen template-authoring,
+  runtime-webzoekopdrachten of door een LLM gegenereerde workouts/metadata/constants nodig is
 
 **Verificatie:**
 ```sh
@@ -323,16 +399,20 @@ npm run test:agentic
 ```
 
 **Prompt:**
-> Add goal replanning and AI mode dispatch. Create
-> `ReplanGoalFutureWeeks` in the coaching application layer: after an
-> activity, refresh the 56-day history, recompute demonstrated capacity
-> and gaps, and recalculate future goal weeks while preserving historical,
-> completed, missed and withheld sessions. Register it in the existing
-> `CoachingAutomation` queue. For the AI chat context: add a required
-> `planningMode` parameter to `create_plan` (never infer it from the goal
-> name), validate goal requirements and weekdays without minutes in
-> goal-directed mode, and dispatch generation/preview/replanning/warnings
-> by the saved plan mode. Legacy automation and AI paths stay unchanged.
+> Add goal replanning, correctness fixes and AI mode dispatch. Create
+> `ReplanGoalFutureWeeks`: after an activity, refresh the 56-day history,
+> recompute demonstrated capacity and gaps, and recalculate future goal weeks while
+> preserving historical, completed, missed and withheld sessions. Register it in
+> `CoachingAutomation`. Filter demonstrated history by goal sport and compatible load
+> method in every goal use case. Emit `PlanGenerated` only after the atomic save and dispatch
+> generation/preview/replanning/warnings/automation by saved plan mode, replacing session
+> 4's temporary guard. Add required explicit `planningMode` to AI `create_plan`; never infer
+> it from the goal name. Default optional specificity questions to null/Any, keep existing
+> workouts eligible for general roles, and never count null metadata as a specific match.
+> Pass existing catalog fields needed for ranking through the public port/ACL without
+> authoring template values. Optional free-text AI intake uses validated structured output
+> only; no runtime web search or LLM-generated workouts, metadata or constants. Legacy
+> automation and AI paths stay unchanged.
 
 ---
 
@@ -349,8 +429,10 @@ staged rollout met legacy als default.
    Oude backups blijven leesbaar. Optionele JSON-velden vereisen geen
    IndexedDB versie-bump (huidige versie: 29). Als een nieuwe store/index
    nodig is: gecoördineerde append-only migratie op versie 30.
-2. Maak `e2e/goal-coaching.spec.ts`: mode-keuze, weekdays-only input,
-   preview, save, reload, warnings, activity-driven replanning.
+2. Maak `e2e/goal-coaching.spec.ts`: mode-keuze, question-driven input met null/“Any”
+   specificity-defaults, weekdays-only input, preview, save, reload, warnings en
+   activity-driven replanning. Gebruik de echte bestaande catalog zonder template-authoring
+   en neem gemengde sport-history plus een eerlijke specificity-gap op.
 3. Verifieer offline PWA gedrag.
 4. Werk `CONTEXT.md`, ubiquitous language en evidence docs bij.
 5. Staged rollout: legacy blijft default, goal-based is opt-in.
@@ -366,8 +448,9 @@ staged rollout met legacy als default.
 **Acceptatie:**
 - Backup/restore round-trip behoudt mode, timezone en goal data
 - Oude backups blijven leesbaar
-- E2E flow slaagt (HTTPS dev)
-- Offline PWA werkt
+- E2E flow slaagt (HTTPS dev), inclusief question-driven planning met bestaande workouts
+  zonder template-authoring en zonder dat null-metadata als specificiteit telt
+- Offline PWA werkt met de bestaande catalog
 - `npm run check:prepush` slaagt
 
 **Verificatie:**
@@ -385,27 +468,29 @@ npm run check:prepush
 > backups must remain readable. Optional JSON fields need no IndexedDB
 > version bump (current version 29); if a new store/index is required,
 > use a coordinated append-only migration at version 30. Create
-> `e2e/goal-coaching.spec.ts` covering: mode choice, weekdays-only input,
-> preview, save, reload, warnings, and activity-driven replanning.
-> Verify offline PWA behaviour. Update `CONTEXT.md` and ubiquitous
-> language docs. Legacy remains the rollout default. Run
-> `npm run check:prepush` before committing.
+> `e2e/goal-coaching.spec.ts` covering: mode choice, question-driven input with null/Any
+> specificity defaults, weekdays-only input, preview, save, reload, warnings, and
+> activity-driven replanning. Use the real existing catalog without template authoring,
+> include mixed-sport history, and prove null metadata never counts as specificity. Verify
+> offline PWA behaviour with the existing catalog. Update `CONTEXT.md` and ubiquitous
+> language docs. Legacy remains the rollout default. Run `npm run check:prepush` before
+> committing.
 
 ---
 
 ## Volgorde en afhankelijkheden
 
 ```
-Sessie 1 (wiring)          — geen blokkades; maakt de UI werkend
-Sessie 2 (worker)          — onafhankelijk; kan parallel met 1
-Sessie 3 (workouts)        — na sessie 1 (echte catalog nodig in composition)
-Sessie 4 (warnings)        — na sessie 1; evaluators zijn al klaar
-Sessie 5 (replan + AI)     — na sessies 1 en 4
-Sessie 6 (persistence)     — na alle bovenstaande; laatste gate
+Sessie 1 (wiring)          — done; gemerged op main
+Sessie 2 (worker)          — done; gemerged en gepusht
+Sessie 3 (workouts)        — done lokaal; mergen naar origin/main staat nog open
+Sessie 4 (warnings)        — blokkade na 1 is voldaan; volgende sessie + tijdelijke mode-guard
+Sessie 5 (replan + AI)     — wacht op sessie 4; bevat de open correctness-fixes
+Sessie 6 (persistence)     — wacht op sessies 4 en 5 en alle eerdere integratie; laatste gate
 ```
 
-Sessies 1 en 2 kunnen parallel. Sessie 3 kan parallel met 2. Sessies 4–6
-zijn sequentieel na 1.
+De oorspronkelijke parallelliteit is niet meer actueel: sessies 1–3 zijn afgerond. Sessies
+4–6 blijven sequentieel volgens de tabel hierboven.
 
 ## Definition of done (hele feature)
 
@@ -421,3 +506,9 @@ zijn sequentieel na 1.
 9. Backup/restore behoudt mode, timezone en goal data.
 10. Geen UI suggereert een success probability of garantie.
 11. Targeted E2E, offline PWA en `npm run check:prepush` slagen.
+12. Question-driven planning gebruikt bestaande workouts zonder template-authoring of
+    runtime-webzoekopdrachten; onbekende goals blijven expliciet unavailable.
+13. Optionele specificity-vragen staan standaard op null/“Any”; null-metadata telt nooit als een
+    specifieke match en algemene workouts blijven bruikbaar voor algemene rollen.
+14. Gemengde history wordt per goalsport en compatibele load method beoordeeld; goal-plannen
+    emitten `PlanGenerated` en alle automation dispatcht op de opgeslagen mode.

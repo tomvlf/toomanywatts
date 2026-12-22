@@ -6,6 +6,8 @@ branch that finishes it.
 Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [named climbs](plans/pending/named-climbs.md) (NC),
 [goal-based coaching](plans/pending/goal-based-coaching.md) (GB),
+[goal-coaching sessions](plans/pending/goal-based-coaching-sessions.md),
+[question-driven coach research](proposals/question-driven-coach/README.md),
 [code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done).
 
 ## December backlog
@@ -80,13 +82,19 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | GB 4.1 | Local slots, session prescription and deterministic goal planner    | GB 3.2                    | done   |
 | GB 4.2 | Goal generation, planning worker and atomic audit                   | GB 4.1                    | done   |
 | GB 4.3 | Mode selection, days-only UI and replacement-plan flow              | GB 0.3, GB 3.3, GB 4.2    | done   |
-| GB 5.1 | Workout metadata and scalable calibrated variants                   | GB 1.1                    | open   |
-| GB 5.2 | Goal workout-catalog ACL and planner integration                    | GB 4.2, GB 5.1            | open   |
-| GB 6.1 | Warning-only evaluation, standalone audit and non-blocking UI       | GB 0.2, GB 4.2            | open   |
-| GB 6.2 | Goal replanning and automation-queue integration                    | GB 2.2, GB 4.2, GB 6.1    | open   |
-| GB 6.3 | AI command contract and saved-mode dispatch                         | GB 4.3, GB 6.2            | open   |
-| GB 7.1 | Backup/restore, offline PWA, E2E and documentation                  | GB 4.3, GB 5.2, GB 6.3    | open   |
+| GB 5.1 | Workout metadata/scalable-variant plumbing; no values authored      | GB 1.1                    | done (local, not pushed) |
+| GB 5.2 | Goal workout-catalog ACL and core planner integration               | GB 4.2, GB 5.1            | done (local, not pushed) |
+| GB 6.1 | Warning-only evaluation/audit/UI plus temporary goal-mode mutation guard | GB 0.2, GB 4.2       | done locally (session 4, not pushed) |
+| GB 6.2 | Goal replanning, goal-sport history, `PlanGenerated` and mode dispatch | GB 2.2, GB 4.2, GB 6.1 | open — next (session 5) |
+| GB 6.3 | AI command contract, saved-mode dispatch and structured question intake | GB 4.3, GB 6.2       | open — session 5 |
+| GB 7.1 | Backup/restore, offline existing catalog, question-driven E2E and docs | GB 4.3, GB 5.2, GB 6.3 | open — session 6 |
 | GB 7.2 | Full verification and staged rollout with legacy default            | GB 7.1                    | open   |
+
+`done (local, not pushed)` for GB 5.1/5.2 refers to merge commit `eeb0da9` on local `main` at
+2026-12-22. GB 6.1 is implemented on `vibe/goal-coaching-warnings` and awaits integration.
+Session 5 retains the open goal-sport history, null-default question intake and
+general-versus-specific matching corrections; see the
+[session plan](plans/pending/goal-based-coaching-sessions.md).
 
 ## Code review 2026-12-18
 

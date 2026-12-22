@@ -5,6 +5,7 @@ import type {
 	CoachDecisionAuditEntry,
 	DoneActivity,
 	AdaptationEvidence,
+	GoalWarningAuditEntry,
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
@@ -37,6 +38,8 @@ export interface PlanRepository {
 	saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>>;
 	/** Add a deterministic decision audit once; return false when it already exists. */
 	recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>>;
+	/** Append warning results only; false means the same evaluation was already recorded. */
+	recordGoalWarnings(audit: GoalWarningAuditEntry): Promise<Result<boolean>>;
 	/** Atomically save a matched review and any completion at the expected revision. */
 	recordSessionReview(
 		audit: SessionReviewAuditEntry,

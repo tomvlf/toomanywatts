@@ -210,3 +210,82 @@ it('deletes every plan and audit and reports the number of plans removed', async
 	expect(await repo.listAudit(other.id)).toEqual(ok([]));
 	expect(await repo.deleteAll()).toEqual(ok(0));
 });
+
+it('appends goal warnings without a plan write and rejects legacy revision writes', async () => {
+	const repo = planRepository();
+	const goal = { ...plan, planningMode: 'goal-directed' as const };
+	await repo.saveGenerated(goal, generatedAudit('generated', goal.id));
+	const warning: Parameters<PlanRepository['recordGoalWarnings']>[0] = {
+		id: 'warnings',
+		planId: goal.id,
+		at: 2,
+		kind: 'goal-warnings',
+		planRevision: 1,
+		confidence: 'low',
+		explanation: 'Warning only.',
+		appliedRules: [{ id: 'goal-warning-only', explanation: 'No mutation.' }],
+		warnings: [
+			{
+				id: 'warning',
+				ruleId: 'guardrail-soreness',
+				status: 'warning',
+				explanation: 'Soreness is high.',
+				planId: goal.id,
+				planRevision: 1
+			}
+		]
+	};
+	expect(await repo.recordGoalWarnings(warning)).toEqual(ok(true));
+	expect(await repo.recordGoalWarnings(warning)).toEqual(ok(false));
+	expect(await repo.get(goal.id)).toEqual(ok(goal));
+	expect(await repo.listAudit(goal.id)).toEqual(
+		ok([generatedAudit('generated', goal.id), warning])
+	);
+
+	const adaptation: Parameters<PlanRepository['saveAdapted']>[1] = {
+		id: 'legacy-write',
+		planId: goal.id,
+		at: 3,
+		kind: 'plan-adapted',
+		fromRevision: 1,
+		toRevision: 2,
+		missedSessionIds: [],
+		changedSessionIds: [],
+		unavailableRules: [],
+		confidence: 'low',
+		explanation: 'Must not write.',
+		appliedRules: []
+	};
+	expect(await repo.saveAdapted({ ...goal, revision: 2 }, adaptation, 1)).toEqual(
+		err('Goal-directed plans do not accept legacy revision writes.')
+	);
+	expect(await repo.get(goal.id)).toEqual(ok(goal));
+	expect(
+		await repo.recordGoalWarnings({
+			...warning,
+			id: 'stale',
+			planRevision: 2,
+			warnings: warning.warnings.map((item) => ({ ...item, planRevision: 2 }))
+		})
+	).toEqual(err('Goal warnings must match the stored goal-directed plan revision.'));
+});
+
+it('rejects warning audits for a stored legacy plan', async () => {
+	const repo = planRepository();
+	await repo.saveGenerated(plan, generatedAudit('generated', plan.id));
+	const warning: Parameters<PlanRepository['recordGoalWarnings']>[0] = {
+		id: 'warnings',
+		planId: plan.id,
+		at: 2,
+		kind: 'goal-warnings',
+		planRevision: 1,
+		confidence: 'low',
+		explanation: 'Not allowed.',
+		appliedRules: [],
+		warnings: []
+	};
+	expect(await repo.recordGoalWarnings(warning)).toEqual(
+		err('Goal warnings must match the stored goal-directed plan revision.')
+	);
+	expect(await repo.listAudit(plan.id)).toEqual(ok([generatedAudit('generated', plan.id)]));
+});

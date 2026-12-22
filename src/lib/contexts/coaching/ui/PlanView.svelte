@@ -35,6 +35,8 @@
 				return "Today's decision";
 			case 'session-reviewed':
 				return 'Session reviewed';
+			case 'goal-warnings':
+				return 'Guardrail warnings (no plan change)';
 			case 'plan-adapted':
 				// An AI revision names its model; the deterministic labels stay for coach writes.
 				if (entry.source?.kind === 'ai') return `Plan revised by AI (${entry.source.model})`;

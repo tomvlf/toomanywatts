@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { AuditEntry, PlanDto } from '../../../coaching/application/dto';
+import type {
+	AuditEntry,
+	GoalWarningAuditEntry,
+	PlanDto
+} from '../../../coaching/application/dto';
 import type { PlanRepository } from '../../../coaching/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
@@ -70,6 +74,8 @@ export function planRepository(): PlanRepository {
 		},
 		/** Add a decision to an existing plan without advancing its revision. */
 		recordDecision: (audit) => appendAudit(audit, 'Recording a coach decision'),
+		/** Warning results append an audit only; the plan store is never written. */
+		recordGoalWarnings: (audit) => appendGoalWarnings(audit),
 		recordSessionReview(audit, plan, expectedRevision) {
 			if (audit.planId !== plan.id || !validRevision(plan, expectedRevision))
 				return Promise.resolve(err('Session review does not match the plan revision.'));
@@ -152,6 +158,9 @@ async function saveRevision(
 					if (!current) return err(`Plan ${plan.id} does not exist.`);
 					// A replay is not a conflict even when the original write advanced the revision.
 					if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
+					// Session 4 backstop: inspect the stored mode, not caller-supplied plan data.
+					if (current.planningMode === 'goal-directed')
+						return err('Goal-directed plans do not accept legacy revision writes.');
 					if (current.revision !== expectedRevision)
 						return err(`Plan ${plan.id} changed before ${action} could be saved.`);
 					await Promise.all([plans.put(plan), audits.add(audit)]);
@@ -176,7 +185,11 @@ async function saveRevision(
  * Append a standalone decision only if its plan exists. Return false
  * for an already-recorded ID, distinct from a missing plan or failed transaction.
  */
-async function appendAudit(audit: AuditEntry, action: string): Promise<Result<boolean>> {
+async function appendAudit(
+	audit: AuditEntry,
+	action: string,
+	validate?: (plan: PlanDto) => string | null
+): Promise<Result<boolean>> {
 	try {
 		return await withStorageWrite(() =>
 			withTrainingDB(async (db) => {
@@ -188,6 +201,11 @@ async function appendAudit(audit: AuditEntry, action: string): Promise<Result<bo
 					if ((await plans.getKey(audit.planId)) === undefined)
 						return err(`Plan ${audit.planId} does not exist.`);
 					if ((await audits.getKey(audit.id)) !== undefined) return ok(false);
+					if (validate) {
+						const current = await plans.get(audit.planId);
+						const invalid = current ? validate(current) : `Plan ${audit.planId} does not exist.`;
+						if (invalid) return err(invalid);
+					}
 					await audits.add(audit);
 					return ok(true);
 				};
@@ -204,6 +222,22 @@ async function appendAudit(audit: AuditEntry, action: string): Promise<Result<bo
 	} catch (error) {
 		return storageError(action, error);
 	}
+}
+
+/** Validate against the stored goal plan and revision before appending only the audit. */
+function appendGoalWarnings(audit: GoalWarningAuditEntry): Promise<Result<boolean>> {
+	return appendAudit(audit, 'Recording goal warnings', (current) => {
+		if (current.planningMode !== 'goal-directed' || current.revision !== audit.planRevision)
+			return 'Goal warnings must match the stored goal-directed plan revision.';
+		if (
+			audit.warnings.some(
+				(warning) =>
+					warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
+			)
+		)
+			return 'Goal warnings must belong to the audited plan revision.';
+		return null;
+	});
 }
 
 /** Break equal audit timestamps by ID without depending on the viewer's locale. */

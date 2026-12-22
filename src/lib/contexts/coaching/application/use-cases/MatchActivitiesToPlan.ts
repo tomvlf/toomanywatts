@@ -34,6 +34,8 @@ export function MatchActivitiesToPlan(
 		if (!read.ok) return err(`Cannot load plan ${planId}: ${read.error}`);
 		if (!read.value) return err(`Plan ${planId} was not found.`);
 		let plan: Plan = read.value;
+		// Session 4: imported activities must not enter the legacy completion writer.
+		if (plan.planningMode === 'goal-directed') return ok([]);
 		const audit = await repo.listAudit(planId);
 		if (!audit.ok) return err(`Cannot read the plan's reviews: ${audit.error}`);
 		// An undone pair frees its activity for another session that day.

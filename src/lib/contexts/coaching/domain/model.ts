@@ -5,6 +5,7 @@ import type {
 	GoalAssessment,
 	GoalAvailableDay,
 	GoalRequirements,
+	GuardrailWarning,
 	PlanningMode
 } from './goal-model';
 
@@ -326,9 +327,17 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		 */
 		source?: Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
 	}>;
+/** Standalone warning evaluation; this entry never changes the plan or its revision. */
+export type GoalWarningAuditEntry = AuditEntryBase &
+	Readonly<{
+		kind: 'goal-warnings';
+		planRevision: number;
+		warnings: readonly GuardrailWarning[];
+	}>;
 /** Every kind of entry in the coach audit log, the trail behind each coaching change. */
 export type AuditEntry =
 	| PlanGeneratedAuditEntry
 	| CoachDecisionAuditEntry
 	| SessionReviewAuditEntry
-	| PlanAdaptedAuditEntry;
+	| PlanAdaptedAuditEntry
+	| GoalWarningAuditEntry;

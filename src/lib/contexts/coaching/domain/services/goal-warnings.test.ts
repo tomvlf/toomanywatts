@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import type {
+	AdaptationEvidence,
+	AdaptationRecording,
+	GeneratePlanInput,
+	Plan,
+	PlannedSession,
+	WorkoutReference
+} from '../model';
+import { buildSeasonPlan } from './season-planner';
+import { evaluateGoalWarnings } from './goal-warnings';
+
+const DAY = 86_400_000;
+const GENERATED_AT = Date.parse('2026-01-01T10:00:00Z');
+const AT = Date.parse('2026-01-08T10:00:00Z');
+const input: GeneratePlanInput = {
+	id: 'plan',
+	startDate: '2026-01-01',
+	goal: { id: 'goal', name: 'Fondo', date: '2026-03-01', priority: 'A' },
+	availability: [
+		{ weekday: 2, minutes: 60 },
+		{ weekday: 4, minutes: 60 },
+		{ weekday: 6, minutes: 60 }
+	],
+	weeklyMinutes: 240,
+	volumeTier: 'low',
+	periodization: 'linear',
+	evidence: {
+		asOf: '2026-01-01',
+		sufficiency: 'supported',
+		ftpWatts: 200,
+		recentWeeklyMinutes: 180,
+		recentWeeklyTss: 140,
+		longestSessionMinutes: 60
+	}
+};
+const workouts: readonly WorkoutReference[] = [
+	{ id: 'easy-60', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+	{ id: 'hard-30', minutes: 30, intensity: 'hard', estimatedTss: 35 }
+];
+const noEvidence: AdaptationEvidence = {
+	recordings: [],
+	wellness: [],
+	recordingsComplete: false,
+	wellnessComplete: false
+};
+
+function goalPlan(): Plan {
+	const result = buildSeasonPlan(input, workouts, GENERATED_AT);
+	if (!result.ok) throw Error(result.error);
+	return {
+		...result.value,
+		planningMode: 'goal-directed',
+		dateFrame: 'local',
+		timeZone: 'UTC'
+	};
+}
+
+function recording(
+	id: string,
+	recordedAt: number,
+	values: Partial<AdaptationRecording> = {}
+): AdaptationRecording {
+	return {
+		id,
+		sport: 'ride',
+		loadMethod: 'powerTSS',
+		recordedAt,
+		plannedSessionId: null,
+		durationMinutes: 60,
+		tss: null,
+		zoneMinutesTotal: null,
+		z1z2Minutes: null,
+		z4plusMinutes: null,
+		z5plusMinutes: null,
+		sessionRpe: null,
+		...values
+	};
+}
+
+function rules(evidence: AdaptationEvidence, plan = goalPlan(), at = AT) {
+	const result = evaluateGoalWarnings({ plan, evidence, at });
+	if (!result.ok) throw Error(result.error);
+	return result.value;
+}
+
+describe('goal warning evaluation', () => {
+	it('reports evidence gaps without changing plan or evidence JSON and rejects legacy plans', () => {
+		const plan = goalPlan();
+		const evidence = structuredClone(noEvidence);
+		const planBefore = JSON.stringify(plan);
+		const evidenceBefore = JSON.stringify(evidence);
+		const first = rules(evidence, plan);
+		const second = rules(evidence, plan);
+		expect(second).toEqual(first);
+		expect(JSON.stringify(plan)).toBe(planBefore);
+		expect(JSON.stringify(evidence)).toBe(evidenceBefore);
+		expect(first.length).toBeGreaterThan(0);
+		expect(first.every((warning) => warning.status === 'unavailable')).toBe(true);
+		expect(first.map((warning) => warning.ruleId)).toEqual(
+			expect.arrayContaining([
+				'guardrail-yesterday-hard-unavailable',
+				'guardrail-high-zone-time-unavailable',
+				'guardrail-polarization-unavailable',
+				'guardrail-weekly-load-spike-unavailable',
+				'guardrail-training-monotony-unavailable',
+				'guardrail-soreness-unavailable',
+				'guardrail-hooper-unavailable',
+				'guardrail-hrv-unavailable'
+			])
+		);
+		expect(first.every((warning) => warning.planRevision === plan.revision)).toBe(true);
+		expect(
+			evaluateGoalWarnings({
+				plan: { ...plan, planningMode: 'legacy' },
+				evidence,
+				at: AT
+			}).ok
+		).toBe(false);
+	});
+
+	it('counts overlapping high-zone spans once and uses Z5 only as the fallback', () => {
+		const firstAt = Date.parse('2026-01-07T10:00:00Z');
+		const span = { seconds: 20 * 60, firstAt, lastAt: firstAt + 20 * 60 * 1000 };
+		const overlapping = rules({
+			...noEvidence,
+			recordingsComplete: true,
+			recordings: [
+				recording('one', firstAt, { measuredHighZone: span }),
+				recording('duplicate', firstAt, { measuredHighZone: span })
+			]
+		});
+		expect(
+			overlapping.some((warning) => warning.ruleId === 'guardrail-high-zone-time')
+		).toBe(false);
+		expect(
+			overlapping.some((warning) => warning.ruleId === 'guardrail-high-zone-time-unavailable')
+		).toBe(false);
+
+		const fallback = rules({
+			...noEvidence,
+			recordingsComplete: true,
+			wellnessComplete: true,
+			recordings: [recording('zones', firstAt, { z5plusMinutes: 30 })],
+			wellness: [
+				{
+					at: Date.parse('2026-01-08T08:00:00Z'),
+					sleep: 5,
+					fatigue: 5,
+					stress: 5,
+					soreness: 6
+				}
+			]
+		});
+		expect(fallback).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					ruleId: 'guardrail-high-zone-time',
+					status: 'warning',
+					explanation: expect.stringContaining('fallback')
+				}),
+				expect.objectContaining({ ruleId: 'guardrail-soreness', status: 'warning' }),
+				expect.objectContaining({ ruleId: 'guardrail-hooper-load', status: 'warning' })
+			])
+		);
+	});
+
+	it('rejects invalid high-zone spans instead of clearing the check', () => {
+		const firstAt = Date.parse('2026-01-07T10:00:00Z');
+		const result = evaluateGoalWarnings({
+			plan: goalPlan(),
+			at: AT,
+			evidence: {
+				...noEvidence,
+				recordings: [
+					recording('bad-span', firstAt, {
+						measuredHighZone: { seconds: 0, firstAt, lastAt: firstAt }
+					})
+				]
+			}
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('invalid high-zone measurements');
+	});
+
+	it('warns when measured polarization breaches explicit plan targets', () => {
+		const plan = {
+			...goalPlan(),
+			polarizationTargets: { z1z2Percent: 80, z4plusPercent: 10 }
+		};
+		const warnings = rules(
+			{
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [
+					recording('zones', Date.parse('2026-01-07T10:00:00Z'), {
+						zoneMinutesTotal: 100,
+						z1z2Minutes: 50,
+						z4plusMinutes: 40
+					})
+				]
+			},
+			plan
+		);
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					ruleId: 'guardrail-polarization-breach',
+					status: 'warning'
+				})
+			])
+		);
+	});
+
+	it('warns independently for yesterday and previous-plan-week load spikes', () => {
+		const base = goalPlan();
+		const session: PlannedSession = {
+			id: 'session',
+			date: '2026-01-06',
+			status: 'planned',
+			phase: 'base',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			workoutId: 'hard-30',
+			minutes: 30,
+			intensity: 'hard',
+			estimatedTss: 100,
+			appliedRules: []
+		};
+		const plan: Plan = {
+			...base,
+			weeks: [
+				{
+					id: 'week',
+					startDate: '2026-01-01',
+					endDate: '2026-01-07',
+					phase: 'base',
+					targetMinutes: 60,
+					scheduledMinutes: 30,
+					targetTss: 700,
+					scheduledTss: 100,
+					sportLoads: [
+						{
+							sport: 'ride',
+							loadMethod: 'powerTSS',
+							targetTss: 700,
+							scheduledTss: 100
+						}
+					],
+					rampRate: 0,
+					sessions: [session],
+					appliedRules: []
+				}
+			]
+		};
+		const warnings = rules(
+			{
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [
+					recording('planned-day', Date.parse('2026-01-06T10:00:00Z'), { tss: 100 }),
+					recording('yesterday', Date.parse('2026-01-07T10:00:00Z'), { tss: 200 })
+				]
+			},
+			plan
+		);
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ ruleId: 'guardrail-yesterday-hard', status: 'warning' }),
+				expect.objectContaining({
+					ruleId: 'guardrail-weekly-load-spike',
+					status: 'warning'
+				})
+			])
+		);
+	});
+
+	it('evaluates fourteen-day monotony and strain per sport without inventing missing days', () => {
+		const at = Date.parse('2026-01-15T10:00:00Z');
+		const recordings = Array.from({ length: 13 }, (_, index) =>
+			recording(`ride-${index}`, Date.parse('2026-01-02T10:00:00Z') + index * DAY, {
+				tss: 100
+			})
+		);
+		const warnings = rules(
+			{ ...noEvidence, recordingsComplete: true, recordings },
+			{ ...goalPlan(), weeks: [] },
+			at
+		);
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					ruleId: 'guardrail-training-monotony',
+					status: 'warning',
+					explanation: expect.stringContaining('ride')
+				}),
+				expect.objectContaining({
+					ruleId: 'guardrail-training-strain',
+					status: 'warning',
+					explanation: expect.stringContaining('ride')
+				})
+			])
+		);
+	});
+
+	it('warns when the robust HRV baseline is low', () => {
+		const morning = Array.from({ length: 60 }, (_, index) => {
+			const day = new Date(Date.parse('2026-01-08T00:00:00Z') - (59 - index) * DAY)
+				.toISOString()
+				.slice(0, 10);
+			return { day, hrv: index >= 53 ? 40 : 60 + (index % 5), restingHr: 50 };
+		});
+		const warnings = rules({ ...noEvidence, morning, morningDay: '2026-01-08' });
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					ruleId: 'guardrail-hrv-below-baseline',
+					status: 'warning'
+				})
+			])
+		);
+		expect(
+			warnings.some((warning) => warning.ruleId === 'guardrail-hrv-unavailable')
+		).toBe(false);
+	});
+});
