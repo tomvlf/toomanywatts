@@ -6,6 +6,10 @@ import type { GoalHistoryEntry, GoalHistoryReader, GoalWorkoutReference } from '
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { MemoryPlanRepository } from '../../domain/memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
+import {
+	generateGoalPlan,
+	type GoalPlanInput
+} from '../../domain/services/goal-season-planner';
 import { AssessGoal, GenerateGoalPlan, PreviewGoalPlan } from './GoalPlan';
 
 const UTC = 'UTC';
@@ -191,6 +195,77 @@ describe('GenerateGoalPlan', () => {
 		expect(latest.ok).toBe(true);
 		if (!latest.ok) throw new Error('latest read failed');
 		expect(latest.value).toBeNull();
+	});
+
+	it('runs the planner through the injected runner and audits its rules', async () => {
+		const plans = new MemoryPlanRepository();
+		const seen: GoalPlanInput[] = [];
+		const generate = GenerateGoalPlan({
+			history: new MemoryGoalHistoryReader(rideHistory),
+			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			plans,
+			clock,
+			runPlan: (planInput) => {
+				seen.push(planInput);
+				const result = generateGoalPlan(planInput);
+				return {
+					...result,
+					appliedRules: [
+						...result.appliedRules,
+						{
+							id: 'goal-planner-worker-fallback',
+							explanation: 'The planning worker failed; the synchronous planner ran instead.'
+						}
+					]
+				};
+			}
+		});
+		const created = await generate(input);
+		expect(created).toEqual(ok('plan-1'));
+		expect(seen).toHaveLength(1);
+		expect(seen[0]!.startDay).toBe(input.startDate);
+		expect(seen[0]!.goalDay).toBe(input.goalDate);
+
+		const saved = await plans.get('plan-1');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		expect(
+			saved.value.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')
+		).toBe(true);
+
+		const audit = await plans.listAudit('plan-1');
+		expect(audit.ok).toBe(true);
+		if (!audit.ok) throw new Error('audit was not saved');
+		expect(
+			audit.value[0]!.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')
+		).toBe(true);
+	});
+
+	it('saves the same plan whether the runner is injected or synchronous', async () => {
+		const first = new MemoryPlanRepository();
+		const syncGenerate = GenerateGoalPlan({
+			history: new MemoryGoalHistoryReader(rideHistory),
+			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			plans: first,
+			clock
+		});
+		expect((await syncGenerate(input)).ok).toBe(true);
+
+		const second = new MemoryPlanRepository();
+		const injectedGenerate = GenerateGoalPlan({
+			history: new MemoryGoalHistoryReader(rideHistory),
+			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			plans: second,
+			clock,
+			runPlan: (planInput) => generateGoalPlan(planInput)
+		});
+		expect((await injectedGenerate(input)).ok).toBe(true);
+
+		const a = await first.get('plan-1');
+		const b = await second.get('plan-1');
+		expect(a.ok && b.ok).toBe(true);
+		if (!a.ok || !b.ok || !a.value || !b.value) throw new Error('plans were not saved');
+		expect(b.value).toEqual(a.value);
 	});
 });
 

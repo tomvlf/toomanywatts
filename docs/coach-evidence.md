@@ -134,7 +134,7 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `plan-replanned`           | The weeks after today were recalculated                       | Explanation only | record |
 | `ai-revision`              | The AI advisor substituted planned sessions through its bound command port; the audit entry names the model and tool call | AGENTS.md constraint 8; the deterministic coach still checks the result | record |
 
-### Goal-based coaching (`goal-templates.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-season-planner.ts`)
+### Goal-based coaching (`goal-templates.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-season-planner.ts`, `goal-plan-in-worker.ts`)
 
 Goal-based coaching is opt-in beside legacy coaching. The athlete picks a structured goal,
 a start date, a goal date and recurring weekdays — no minutes are entered. The coach proposes
@@ -150,6 +150,7 @@ advance its revision.
 | `goal-trajectory`           | Interpolates from demonstrated toward required capacity over the remaining horizon at checkpoints  | Linear interpolation between checkpoints; checkpoint positions are ours | product choice |
 | `goal-session-prescription` | Assigns deterministic session roles (long, endurance, specificity, intensity, recovery) per selected local weekday | Role ordering is ours; durations derive from trajectory and demonstrated capacity | product choice |
 | `goal-warning-only`         | Guardrail breaches produce warnings; they never mutate the plan or advance its revision            | AGENTS.md constraint 8; athlete stays in control | product choice |
+| `goal-planner-worker-fallback` | Goal generation fell back to the synchronous planner when the planning worker failed; the deterministic result is unchanged | Worker failure is reported, never hidden; the same pure planner runs either way | product choice |
 
 ## Estimates and signals (Analysis)
 

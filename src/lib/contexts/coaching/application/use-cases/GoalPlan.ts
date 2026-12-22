@@ -28,10 +28,21 @@ import {
 	requiredFromTemplate
 } from '../../domain/services/goal-assessment';
 import { projectCapacity } from '../../domain/services/goal-trajectory';
-import { generateGoalPlan } from '../../domain/services/goal-season-planner';
+import type { GoalPlanInput, GoalPlanResult } from '../../domain/services/goal-season-planner';
 import type { GoalTemplate } from '../../domain/goal-model';
 import { epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { buildGoalPlanRecord } from './goal-plan-record';
+
+/**
+ * Runs the pure goal planner. Composition binds a worker so generation stays
+ * off the main thread; without one the planner is loaded on demand and runs
+ * synchronously (test environments).
+ */
+export type GoalPlanRunner = (input: GoalPlanInput) => GoalPlanResult | Promise<GoalPlanResult>;
+
+/** The synchronous planner, imported on demand so the browser UI thread never parses it. */
+const synchronousGoalPlan: GoalPlanRunner = async (input) =>
+	(await import('../../domain/services/goal-season-planner')).generateGoalPlan(input);
 
 /** Input for goal assessment. */
 export type AssessGoalInput = Readonly<{
@@ -108,9 +119,11 @@ export function PreviewGoalPlan(deps: {
 	history: GoalHistoryReader;
 	catalog: GoalWorkoutCatalog;
 	clock: ClockPort;
+	runPlan?: GoalPlanRunner;
 }) {
 	return async (input: PreviewGoalPlanInput): Promise<Result<GoalPlanPreview>> => {
 		try {
+			const runPlan = deps.runPlan ?? synchronousGoalPlan;
 			const today = epochToCalendarDay(deps.clock.now(), input.timeZone);
 
 			const [historyResult, catalogResult] = await Promise.all([
@@ -130,7 +143,7 @@ export function PreviewGoalPlan(deps: {
 
 			const assessment = assessGoal(required, demonstrated, projected, activeWeeks);
 
-			const planResult = generateGoalPlan({
+			const planResult = await runPlan({
 				goal: input.goal,
 				days: input.days,
 				startDay: input.startDay,
@@ -164,9 +177,11 @@ export function GenerateGoalPlan(deps: {
 	catalog: GoalWorkoutCatalog;
 	plans: PlanRepository;
 	clock: ClockPort;
+	runPlan?: GoalPlanRunner;
 }) {
 	return async (input: GenerateGoalPlanInput & { template: GoalTemplate }): Promise<Result<ID>> => {
 		try {
+			const runPlan = deps.runPlan ?? synchronousGoalPlan;
 			// Fail fast on reuse; saveGenerated must still reject a concurrent create.
 			const existing = await deps.plans.get(input.id);
 			if (!existing.ok) return err(`Cannot load plan: ${existing.error}`);
@@ -203,7 +218,7 @@ export function GenerateGoalPlan(deps: {
 				]
 			);
 
-			const planResult = generateGoalPlan({
+			const planResult = await runPlan({
 				goal: input.goal,
 				days: input.days,
 				startDay: input.startDate,

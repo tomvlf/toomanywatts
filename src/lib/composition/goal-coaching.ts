@@ -24,7 +24,8 @@ import {
 	AssessGoal,
 	PreviewGoalPlan,
 	GenerateGoalPlan,
-	type GoalPlanPreview
+	type GoalPlanPreview,
+	type GoalPlanRunner
 } from '../contexts/coaching/application/use-cases/GoalPlan';
 import { matchGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
 
@@ -100,18 +101,22 @@ export function composeGoalCoaching(deps: {
 	plans: PlanRepository;
 	clock: ClockPort;
 	newId: () => ID;
+	/** Planner runner; the composition root binds the planning worker here. */
+	runPlan?: GoalPlanRunner;
 }): GoalCoaching {
 	const assess = AssessGoal({ history: deps.history, clock: deps.clock });
 	const preview = PreviewGoalPlan({
 		history: deps.history,
 		catalog: deps.catalog,
-		clock: deps.clock
+		clock: deps.clock,
+		runPlan: deps.runPlan
 	});
 	const generate = GenerateGoalPlan({
 		history: deps.history,
 		catalog: deps.catalog,
 		plans: deps.plans,
-		clock: deps.clock
+		clock: deps.clock,
+		runPlan: deps.runPlan
 	});
 
 	registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });

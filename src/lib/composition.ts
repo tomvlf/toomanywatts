@@ -82,6 +82,7 @@ import type { ReplanFutureWeeks } from './contexts/coaching/application/use-case
 import type { ResetCoachingPlan } from './contexts/coaching/application/use-cases/ResetCoachingPlan';
 import type { GeneratePlanInput, PlanningEvidence } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
+import { goalPlanInWorker } from './contexts/coaching/infrastructure/goal-plan-in-worker';
 import type { PlanRepository } from './contexts/coaching/domain/ports';
 import type { RideSessionRepository } from './contexts/riding/domain/ports';
 import type { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
@@ -510,7 +511,8 @@ async function compose() {
 	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
 	// Goal-based coaching (opt-in beside legacy): real 56-day history through the
 	// Analysis ACL; the workout catalog is the in-memory fake until the Workouts
-	// goal-catalog ACL lands, so unmatched slots stay honestly empty.
+	// goal-catalog ACL lands, so unmatched slots stay honestly empty. Generation
+	// and preview run in the goal planning worker, off the main thread.
 	const goalCoaching = composeGoalCoaching({
 		history: analysisGoalHistoryReader(
 			readGoalHistory(bindings.recordingRepository, container.clock)
@@ -518,7 +520,8 @@ async function compose() {
 		catalog: new MemoryGoalWorkoutCatalog(),
 		plans: bindings.planRepository,
 		clock: container.clock,
-		newId: () => crypto.randomUUID()
+		newId: () => crypto.randomUUID(),
+		runPlan: goalPlanInWorker
 	});
 	/**
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
