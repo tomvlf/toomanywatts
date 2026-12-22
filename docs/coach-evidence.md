@@ -136,16 +136,17 @@ session); HRV morning readings and activity-to-session matching use local days b
 
 ### Goal-based coaching (`goal-templates.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-season-planner.ts`, `goal-plan-in-worker.ts`)
 
-Goal-based coaching is opt-in beside legacy coaching. The athlete picks a structured goal,
-a start date, a goal date and recurring weekdays — no minutes are entered. The coach proposes
+Goal-based coaching is opt-in beside legacy coaching. The athlete picks an approved goal
+template explicitly by id, a start date, a goal date and recurring weekdays — no minutes are
+entered. The coach proposes
 session role, duration, intensity and workout for every selected local weekday. Goal guardrails
 are warning-only: they never block, mutate, replace, withhold or replan a goal plan and never
 advance its revision.
 
 | Rule                        | What it does                                                                                       | Basis                                    | Label          |
 | --------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------- |
-| `goal-template-match`       | Matches the athlete's structured goal to a versioned goal template                                  | Owner-approved templates; no match returns `goal-template-unavailable` | product choice |
-| `goal-template-unavailable` | No approved template matches the goal; no constants are invented                                   | Missing template is not approximated     | record         |
+| `goal-template-match`       | Applies the athlete's explicitly chosen versioned goal template by id                                     | Owner-approved templates; an unknown id returns `goal-template-unavailable` | product choice |
+| `goal-template-unavailable` | No approved template with the chosen id; no constants are invented                                            | Missing template is not approximated     | record         |
 | `goal-assessment`           | Compares required, demonstrated and projected capacity; reports gaps without a success probability | Required comes from the template; demonstrated from 56-day history; projected from the trajectory | product choice |
 | `goal-trajectory`           | Interpolates from demonstrated toward required capacity over the remaining horizon at checkpoints  | Linear interpolation between checkpoints; checkpoint positions are ours | product choice |
 | `goal-session-prescription` | Assigns deterministic session roles (long, endurance, specificity, intensity, recovery) per selected local weekday | Role ordering is ours; durations derive from trajectory and demonstrated capacity | product choice |
@@ -228,15 +229,44 @@ Every exported constant in the estimate and coach method files.
 | `PERIODIZATION_TEMPLATES`  | five phase templates   | `phase-policy.ts`            | [Issurin 2010], [Seiler 2010]; phase lengths ours                                                                                                      | rule of thumb  |
 | `GOAL_HISTORY_DAYS`        | 56                     | `goal-templates.ts`          | Rolling local-day window for goal assessment, separate from the 28-day planning history; length is ours                                               | product choice |
 | `GOAL_TRAJECTORY_CHECKPOINTS` | 0.5, 0.85           | `goal-templates.ts`          | Fractions of the remaining horizon where capacity checkpoints are evaluated; positions are ours                                                        | product choice |
-| `GRAN_FONDO_WEEKLY_MINUTES` | 240                   | `goal-templates.ts`          | Required weekly minutes for a recreational gran fondo (~120 km, ~1500 m); owner-approved 2026-12-21                                                     | product choice |
-| `GRAN_FONDO_LONGEST_SESSION_MINUTES` | 180         | `goal-templates.ts`          | Required longest session to complete ~120 km; owner-approved 2026-12-21                                                                                | product choice |
+| `GRAN_FONDO_WEEKLY_MINUTES` | 540                   | `goal-templates.ts`          | Required weekly minutes for a recreational gran fondo (~120 km, ~1500 m); ProCyclingCoaching recommends 8–10 h/week for 100–140 km fondos [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `GRAN_FONDO_LONGEST_SESSION_MINUTES` | 240         | `goal-templates.ts`          | Required longest session to complete ~120 km; long rides build toward the full event distance [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
 | `GRAN_FONDO_ELEVATION_M`   | 1500                   | `goal-templates.ts`          | Required elevation in the longest weekly session, goal-specific; owner-approved 2026-12-21                                                             | product choice |
-| `GRAN_FONDO_INTENSITY_MINUTES` | 45                 | `goal-templates.ts`          | Required weekly intensity minutes (3×15 min tempo); owner-approved 2026-12-21                                                                          | product choice |
+| `GRAN_FONDO_INTENSITY_MINUTES` | 108                 | `goal-templates.ts`          | Required weekly intensity minutes; polarized ~80/20 distribution [Seiler 2010], [Stoggl 2014] — the 20% share of the weekly target is ours; owner-approved 2026-12-22 | published      |
 | `GRAN_FONDO_GOAL_SPECIFIC_MINUTES` | 120            | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain (climbing at race pace); owner-approved 2026-12-21                                                     | product choice |
+| `GRAN_FONDO_PERFORM_WEEKLY_MINUTES` | 660        | `goal-templates.ts`          | Required weekly minutes for a gran fondo ridden to a time target; ProCyclingCoaching recommends 10–12 h/week to "ride it well" [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `GRAN_FONDO_PERFORM_LONGEST_SESSION_MINUTES` | 300 | `goal-templates.ts`     | Long session building toward the event's saddle time at racing pace; coaching convention, exact minutes ours; owner-approved 2026-12-22 | rule of thumb  |
+| `GRAN_FONDO_PERFORM_GOAL_SPECIFIC_MINUTES` | 180  | `goal-templates.ts`       | Required weekly minutes in goal-specific terrain; no source behind the exact value, owner-approved 2026-12-22 | product choice |
+| `GRAN_FONDO_PERFORM_INTENSITY_MINUTES` | 132     | `goal-templates.ts`        | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `CENTURY_WEEKLY_MINUTES`   | 540                    | `goal-templates.ts`          | Required weekly minutes for a ~100 km century; 8–10 h/week for flat/rolling 100–140 km events [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `CENTURY_LONGEST_SESSION_MINUTES` | 240         | `goal-templates.ts`          | Long ride building toward the full event distance (~4 h for 100 km); long rides build toward the full event distance [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `CENTURY_GOAL_SPECIFIC_MINUTES` | 60          | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no source behind the exact value, owner-approved 2026-12-22 | product choice |
+| `CENTURY_ELEVATION_M`      | 600                    | `goal-templates.ts`          | Assumed rolling century profile; no source behind the exact value, owner-approved 2026-12-22                     | product choice |
+| `CENTURY_INTENSITY_MINUTES` | 108                   | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `HOLIDAY_RIDES_WEEKLY_MINUTES` | 180                 | `goal-templates.ts`          | Casual ~60 km rides; no direct source covers this template, owner-approved product choice 2026-12-22             | product choice |
+| `HOLIDAY_RIDES_LONGEST_SESSION_MINUTES` | 120   | `goal-templates.ts`          | Longest casual ride (~2 h); no direct source covers this template, owner-approved product choice 2026-12-22      | product choice |
+| `HOLIDAY_RIDES_GOAL_SPECIFIC_MINUTES` | 30     | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no direct source, owner-approved product choice 2026-12-22     | product choice |
+| `HOLIDAY_RIDES_ELEVATION_M` | 300                   | `goal-templates.ts`          | Assumed casual ride profile; no direct source, owner-approved product choice 2026-12-22                            | product choice |
+| `HOLIDAY_RIDES_INTENSITY_MINUTES` | 36               | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `HALF_MARATHON_WEEKLY_MINUTES` | 240                 | `goal-templates.ts`          | First-timer week of three 6–10 km runs plus a long run to ~18 km (≈36–48 km/week), converted at a 10 km/h conversational pace — conversion ours [Parry 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `HALF_MARATHON_LONGEST_SESSION_MINUTES` | 110   | `goal-templates.ts`          | Long run building to ~18 km [Parry 2026], at 10 km/h; conversion ours; owner-approved 2026-12-22 | rule of thumb  |
+| `HALF_MARATHON_GOAL_SPECIFIC_MINUTES` | 45     | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no source behind the exact value, owner-approved 2026-12-22     | product choice |
+| `HALF_MARATHON_ELEVATION_M` | 300                   | `goal-templates.ts`          | Assumed half-marathon profile; no source behind the exact value, owner-approved 2026-12-22                          | product choice |
+| `HALF_MARATHON_INTENSITY_MINUTES` | 48               | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `MARATHON_WEEKLY_MINUTES`  | 360                    | `goal-templates.ts`          | Finisher groups in 92 analysed sub-elite 12-week plans averaged 43–59 km/week [Knopp 2024]; ~54–60 km at 10 km/h is our conversion; owner-approved 2026-12-22 | published      |
+| `MARATHON_LONGEST_SESSION_MINUTES` | 180         | `goal-templates.ts`          | Long run ~30 km at 10 km/h; typical plan convention, exact value ours; owner-approved 2026-12-22                    | product choice |
+| `MARATHON_GOAL_SPECIFIC_MINUTES` | 60          | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no source behind the exact value, owner-approved 2026-12-22     | product choice |
+| `MARATHON_ELEVATION_M`     | 600                    | `goal-templates.ts`          | Assumed marathon profile; no source behind the exact value, owner-approved 2026-12-22                               | product choice |
+| `MARATHON_INTENSITY_MINUTES` | 72                  | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
 | `GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS` | 4              | `goal-templates.ts`          | Below this many active weeks in the 56-day window, confidence is 'low'; threshold is ours                                                              | product choice |
 | `GOAL_RULE_IDS`             | 7 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
-| `GRAN_FONDO_TEMPLATE`       | see constants above  | `goal-templates.ts`          | The owner-approved Gran Fondo constants assembled as one versioned template (id 'gran-fondo', version 1); introduces no new numbers                        | record         |
-| `GOAL_TEMPLATES`            | 1 template           | `goal-templates.ts`          | Registry of approved templates, matched on sport and intent only; unmatched goals return `goal-template-unavailable` and no constants are invented         | record         |
+| `GRAN_FONDO_TEMPLATE`       | see constants above  | `goal-templates.ts`          | The Gran Fondo constants assembled as one versioned template (id 'gran-fondo', version 2, re-based on sources and re-approved 2026-12-22); introduces no new numbers                        | record         |
+| `GRAN_FONDO_PERFORM_TEMPLATE` | see constants above | `goal-templates.ts`        | Owner-approved template (id 'gran-fondo-perform', version 1); elevation shared with the gran-fondo event profile; introduces no new numbers                     | record         |
+| `CENTURY_TEMPLATE`          | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'century', version 1); introduces no new numbers                                                                              | record         |
+| `HOLIDAY_RIDES_TEMPLATE`    | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'holiday-rides', version 1); introduces no new numbers                                                                              | record         |
+| `HALF_MARATHON_TEMPLATE`    | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'half-marathon', version 1); introduces no new numbers                                                                              | record         |
+| `MARATHON_TEMPLATE`         | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'marathon', version 1); introduces no new numbers                                                                                   | record         |
+| `GOAL_TEMPLATES`            | 6 templates          | `goal-templates.ts`          | Registry of approved templates; the athlete chooses one explicitly by id; unknown ids return `goal-template-unavailable` and no constants are invented         | record         |
 
 ## Known gaps
 
@@ -259,9 +289,13 @@ Every exported constant in the estimate and coach method files.
   did not prescribe it as a baseline window.
 - Plan logic works in UTC day frames while wellness and HRV evidence can be local-day matched; a
   fully local-day plan calendar is out of scope.
-- Goal-based template constants (Gran Fondo weekly minutes, longest session, elevation, intensity,
-  goal-specific minutes) are owner-approved product choices with no validation study behind their
-  exact values. The 56-day history window and trajectory checkpoint positions (0.5, 0.85) are ours.
+- Goal-based template weekly volumes follow cited coaching convention or a published plan
+  analysis (labels per row); elevation and goal-specific minutes remain owner-approved product
+  choices with no validation study behind their exact values, and the holiday-rides template has
+  no direct source at all. Intensity minutes follow the polarized distribution [Seiler 2010],
+  [Stoggl 2014] with the exact 20% share ours; run templates convert km to minutes at a 10 km/h
+  conversational pace, which is ours. The 56-day history window and trajectory checkpoint
+  positions (0.5, 0.85) are ours.
 
 ## References
 
@@ -320,3 +354,14 @@ Every exported constant in the estimate and coach method files.
 - **[Seiler 2010]** Seiler S. What is best practice for training intensity and duration
   distribution in endurance athletes? _Int J Sports Physiol Perform_ 2010;5(3):276-291.
   doi:10.1123/ijspp.5.3.276.
+- **[Stoggl 2014]** Stöggl T, Sperlich B. Polarized training has greater impact on key endurance
+  variables than threshold, high intensity, or high volume training. _Front Physiol_
+  2014;5:00033. doi:10.3389/fphys.2014.00033.
+- **[Knopp 2024]** Knopp M, Appelhans D, Schönfelder M, et al. Quantitative analysis of 92
+  12-week sub-elite marathon training plans. _Sports Med Open_ 2024.
+  doi:10.1186/s40798-024-00717-5.
+- **[Novak 2026]** Novak J. How many hours a week should I train for a gran fondo?
+  ProCyclingCoaching, 2026-06-05.
+  https://www.procyclingcoaching.com/post/how-many-hours-a-week-train-gran-fondo
+- **[Parry 2026]** Parry. Half marathon training plan: a coach's guide, 2026-10-18.
+  https://blog.coachparry.com/half-marathon-training-plan/

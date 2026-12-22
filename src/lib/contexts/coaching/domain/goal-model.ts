@@ -15,12 +15,11 @@ import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 /** The athlete explicitly chooses legacy or goal-based coaching before creating a plan. */
 export type PlanningMode = 'legacy' | 'goal-directed';
 
-/** Structured goal input for goal-based coaching. No minutes are entered. */
+/** Structured goal input for goal-based coaching. The athlete chooses an approved
+ * template explicitly (see goal-templates.ts); no minutes are entered. Sport comes
+ * from the chosen template and defaults the slot sport and workout filtering. */
 export type GoalRequirements = Readonly<{
 	sport: SportId;
-	intent: 'complete' | 'perform';
-	targetDurationMinutes: number | null;
-	targetDistanceM: number | null;
 	targetElevationM: number | null;
 	surface: 'road' | 'gravel' | 'mtb' | null;
 	terrain: 'flat' | 'rolling' | 'mountain' | null;
@@ -81,13 +80,13 @@ export type GuardrailWarning = Readonly<{
 	planRevision: number;
 }>;
 
-/** A versioned goal template with owner-approved numeric heuristics. */
+/** A versioned goal template with owner-approved numeric heuristics.
+ * The athlete picks one explicitly by id; sport comes from the template. */
 export type GoalTemplate = Readonly<{
 	id: string;
 	version: number;
 	name: string;
 	sport: SportId;
-	intent: 'complete' | 'perform';
 	required: CapacityVector;
 }>;
 

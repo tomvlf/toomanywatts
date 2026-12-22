@@ -19,10 +19,9 @@ import {
 /** Gran Fondo template fixture matching the owner-approved constants. */
 const granFondoTemplate: GoalTemplate = {
 	id: 'gran-fondo',
-	version: 1,
+	version: 2,
 	name: 'Gran Fondo voltooien',
 	sport: 'ride',
-	intent: 'complete',
 	required: {
 		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,
@@ -48,10 +47,10 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 describe('requiredFromTemplate', () => {
 	it('copies the template required vector', () => {
 		const required = requiredFromTemplate(granFondoTemplate);
-		expect(required.weeklyMinutes).toBe(240);
-		expect(required.longestSessionMinutes).toBe(180);
+		expect(required.weeklyMinutes).toBe(540);
+		expect(required.longestSessionMinutes).toBe(240);
 		expect(required.elevationM).toBe(1500);
-		expect(required.intensityMinutes).toBe(45);
+		expect(required.intensityMinutes).toBe(108);
 		expect(required.goalSpecificMinutes).toBe(120);
 	});
 });
@@ -100,11 +99,11 @@ describe('assessGoal', () => {
 	it('reports on-track when demonstrated meets all required', () => {
 		const required = requiredFromTemplate(granFondoTemplate);
 		const demonstrated = makeCapacity({
-			weeklyMinutes: 250,
-			longestSessionMinutes: 200,
+			weeklyMinutes: 560,
+			longestSessionMinutes: 250,
 			goalSpecificMinutes: 130,
 			elevationM: 1600,
-			intensityMinutes: 50
+			intensityMinutes: 110
 		});
 		const result = assessGoal(required, demonstrated, demonstrated, 6);
 		expect(result.status).toBe('on-track');
@@ -131,7 +130,7 @@ describe('assessGoal', () => {
 		expect(result.gaps.length).toBeGreaterThan(0);
 		const weekGap = result.gaps.find((g) => g.field === 'weeklyMinutes');
 		expect(weekGap).toBeDefined();
-		expect(weekGap!.required).toBe(240);
+		expect(weekGap!.required).toBe(540);
 		expect(weekGap!.demonstrated).toBe(120);
 	});
 

@@ -23,9 +23,6 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 
 const granFondoGoal: GoalRequirements = {
 	sport: 'ride',
-	intent: 'complete',
-	targetDurationMinutes: 360,
-	targetDistanceM: 120000,
 	targetElevationM: 1500,
 	surface: 'road',
 	terrain: 'rolling'
