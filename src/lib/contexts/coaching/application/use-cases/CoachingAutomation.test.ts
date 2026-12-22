@@ -76,4 +76,27 @@ describe('CoachingAutomation', () => {
 		await second;
 		expect(order).toEqual(['first started', 'first done', 'second']);
 	});
+
+	it('keeps legacy steps and goal warning steps on separate modes', async () => {
+		const goal = { ...plan, planningMode: 'goal-directed' as const };
+		const goalRig = rig(async () => ok(goal));
+		const calls: string[] = [];
+		await goalRig.automation.onLatest('Legacy failed', async () => {
+			calls.push('legacy');
+			return ok(undefined);
+		});
+		await goalRig.automation.onLatestGoal('Warnings failed', async (planId) => {
+			calls.push(`goal:${planId}`);
+			return ok(undefined);
+		});
+		expect(calls).toEqual(['goal:plan-1']);
+		expect(goalRig.reports).toEqual([]);
+
+		const legacyRig = rig(async () => ok(plan));
+		await legacyRig.automation.onLatestGoal('Warnings failed', async () => {
+			calls.push('wrong-mode');
+			return ok(undefined);
+		});
+		expect(calls).toEqual(['goal:plan-1']);
+	});
 });

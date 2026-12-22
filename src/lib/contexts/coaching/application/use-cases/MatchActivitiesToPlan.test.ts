@@ -150,3 +150,28 @@ it('reports unreadable plans and activities instead of matching nothing', async 
 	expect(await failing('plan')).toEqual({ ok: false, error: 'blocked' });
 	expect((await failing('missing')).ok).toBe(false);
 });
+
+it('keeps goal-directed plans out of legacy activity matching', async () => {
+	const { repo: legacyRepo, plan: legacy } = await setup([], []);
+	const audit = await legacyRepo.listAudit(legacy.id);
+	const generated = audit.ok
+		? audit.value.find((entry) => entry.kind === 'plan-generated')
+		: undefined;
+	if (!generated || generated.kind !== 'plan-generated') throw Error('Generation audit missing');
+	const goal = { ...legacy, planningMode: 'goal-directed' as const };
+	const repo = new MemoryPlanRepository();
+	await repo.saveGenerated(goal, generated);
+	const reviewed = vi.fn();
+	const bus = new EventBus();
+	bus.on('SessionReviewed', reviewed);
+	const match = MatchActivitiesToPlan(
+		repo,
+		memoryDoneActivityReader({ error: 'activity read must not run' }),
+		memoryRecordingReader([]),
+		clock,
+		bus
+	);
+	expect(await match(goal.id)).toEqual({ ok: true, value: [] });
+	expect(reviewed).not.toHaveBeenCalled();
+	expect(await repo.get(goal.id)).toEqual({ ok: true, value: goal });
+});

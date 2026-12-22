@@ -7,6 +7,7 @@ export type {
 	CoachDecision,
 	GeneratePlanInput,
 	GoalEvent,
+	GoalWarningAuditEntry,
 	Plan as PlanDto,
 	PlanningEvidence
 } from '../domain/model';

@@ -94,9 +94,11 @@ describe('evaluateWeeklyLoadSpike', () => {
 		expect(result.outcome).toBe('pass');
 	});
 
-	it('is unavailable without coverage or planned load', () => {
+	it('is unavailable without coverage or measured/planned load', () => {
 		expect(evaluateWeeklyLoadSpike(200, 100, false).outcome).toBe('unavailable');
 		expect(evaluateWeeklyLoadSpike(200, 0, true).outcome).toBe('unavailable');
+		expect(evaluateWeeklyLoadSpike(null, 100, true).outcome).toBe('unavailable');
+		expect(evaluateWeeklyLoadSpike(200, null, true).outcome).toBe('unavailable');
 	});
 });
 

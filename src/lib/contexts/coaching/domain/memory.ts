@@ -5,6 +5,7 @@ import type {
 	AdaptationEvidence,
 	CoachDecisionAuditEntry,
 	DoneActivity,
+	GoalWarningAuditEntry,
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
@@ -59,6 +60,24 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	/** Append a standalone warning audit without writing the plan or advancing its revision. */
+	async recordGoalWarnings(audit: GoalWarningAuditEntry): Promise<Result<boolean>> {
+		const current = this.plans.get(audit.planId);
+		if (!current) return err(`Plan ${audit.planId} does not exist.`);
+		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		if (current.planningMode !== 'goal-directed' || current.revision !== audit.planRevision)
+			return err('Goal warnings must match the stored goal-directed plan revision.');
+		if (
+			audit.warnings.some(
+				(warning) =>
+					warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
+			)
+		)
+			return err('Goal warnings must belong to the audited plan revision.');
+		this.audit.push(structuredClone(audit));
+		return ok(true);
+	}
+
 	async recordSessionReview(
 		audit: SessionReviewAuditEntry,
 		plan: Plan,
@@ -78,6 +97,9 @@ export class MemoryPlanRepository implements PlanRepository {
 		const current = this.plans.get(plan.id);
 		if (!current) return err(`Plan ${plan.id} does not exist.`);
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
+		// Session 4 backstop: goal plans accept standalone warning audits, not legacy writes.
+		if (current.planningMode === 'goal-directed')
+			return err('Goal-directed plans do not accept legacy revision writes.');
 		if (current.revision !== expectedRevision)
 			return err(`Plan ${plan.id} changed before ${action} could be saved.`);
 		this.plans.set(plan.id, structuredClone(plan));

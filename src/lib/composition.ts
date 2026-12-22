@@ -80,6 +80,7 @@ import type { PreviewPlan } from './contexts/coaching/application/use-cases/Prev
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
 import type { ResetCoachingPlan } from './contexts/coaching/application/use-cases/ResetCoachingPlan';
+import type { EvaluateGoalWarnings } from './contexts/coaching/application/use-cases/EvaluateGoalWarnings';
 import type { GeneratePlanInput, PlanningEvidence } from './contexts/coaching/application/dto';
 import { planInWorker } from './contexts/coaching/infrastructure/plan-in-worker';
 import { goalPlanInWorker } from './contexts/coaching/infrastructure/goal-plan-in-worker';
@@ -106,6 +107,7 @@ import { readGoalHistory } from './contexts/analysis/application/queries/goal-hi
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { composeGoalCoaching, type GoalPlanFormInput } from './composition/goal-coaching';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
+import { readGoalWarnings as readGoalWarningAudit } from './contexts/coaching/application/queries/goal-warnings';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
 import {
@@ -194,6 +196,8 @@ export interface Container {
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the saved plan's weeks after today. */
 	bindReplanFutureWeeks(factory: typeof ReplanFutureWeeks): void;
+	/** Supply warning-only evaluation; it never writes a plan revision. */
+	bindEvaluateGoalWarnings(factory: typeof EvaluateGoalWarnings): void;
 	/** Expose completed recordings to Analysis without coupling it to a database implementation. */
 	bindRecordingRepository(repo: RecordingRepository): void;
 	/** Supply athlete-reported wellness, coverage and session effort storage. */
@@ -283,6 +287,7 @@ async function compose() {
 		previewPlan?: typeof PreviewPlan;
 		refreshPlanEvidence?: typeof RefreshPlanEvidence;
 		replanFutureWeeks?: typeof ReplanFutureWeeks;
+		evaluateGoalWarnings?: typeof EvaluateGoalWarnings;
 		recordingRepository?: RecordingRepository;
 		athleteInputs?: AthleteInputRepositories;
 		terrain?: TerrainRepositories;
@@ -336,6 +341,10 @@ async function compose() {
 		bindReplanFutureWeeks(factory) {
 			bindings.replanFutureWeeks = factory;
 		},
+		/** Bind warning evaluation beside legacy adaptation, on the same plan history. */
+		bindEvaluateGoalWarnings(factory) {
+			bindings.evaluateGoalWarnings = factory;
+		},
 		/** Supply the stored measurements behind progress and coaching evidence. */
 		bindRecordingRepository(repo) {
 			bindings.recordingRepository = repo;
@@ -386,6 +395,7 @@ async function compose() {
 	if (!bindings.previewPlan) throw Error('Missing coaching plan preview use case');
 	if (!bindings.refreshPlanEvidence) throw Error('Missing coaching evidence refresh use case');
 	if (!bindings.replanFutureWeeks) throw Error('Missing coaching replanning use case');
+	if (!bindings.evaluateGoalWarnings) throw Error('Missing goal warning evaluation use case');
 	if (!bindings.recordingRepository) throw Error('Missing Analysis recording repository');
 	if (!bindings.athleteInputs) throw Error('Missing athlete input repositories');
 	if (!bindings.terrain) throw Error('Missing terrain repositories');
@@ -395,6 +405,7 @@ async function compose() {
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
+	const planRepository = bindings.planRepository;
 	// Coaching receives only Analysis and Workouts application query projections.
 	const adaptationEvidenceQuery = bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
 		bindings.recordingRepository,
@@ -456,6 +467,24 @@ async function compose() {
 		container.clock,
 		bus
 	);
+	const evaluateGoalWarnings = bindings.evaluateGoalWarnings(
+		bindings.planRepository,
+		adaptationEvidenceReader,
+		container.clock
+	);
+	/** Order manual audits even when several evaluations share one clock millisecond. */
+	let goalWarningSequence = 0;
+	/** Composition owns notification; the warning use case itself stays event-free. */
+	const runGoalWarnings = async (input: Parameters<typeof evaluateGoalWarnings>[0]) => {
+		const result = await evaluateGoalWarnings(input);
+		if (result.ok && result.value?.recorded)
+			bus.emit('GoalWarningsEvaluated', {
+				planId: result.value.planId,
+				revision: result.value.planRevision,
+				auditId: result.value.auditId
+			});
+		return result;
+	};
 	// Under the coverage statement, a session with no activity by the end of the next day is missed.
 	const inferMisses = InferMissedSessions(
 		bindings.planRepository,
@@ -527,10 +556,16 @@ async function compose() {
 	 * Recheck the newest plan after the athlete adds evidence. A failed check is
 	 * reported separately so the saved input is never presented as lost.
 	 */
-	const recheck = (evidenceId: ID, explanation: string) =>
-		coaching.onLatest('Automatic coaching check failed', (planId) =>
-			adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation })
-		);
+	const recheck = async (evidenceId: ID, explanation: string) => {
+		await Promise.all([
+			coaching.onLatest('Automatic coaching check failed', (planId) =>
+				adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation })
+			),
+			coaching.onLatestGoal('Goal warning check failed', (planId) =>
+				runGoalWarnings({ planId, evaluationId: evidenceId, explanation })
+			)
+		]);
+	};
 	/**
 	 * Reread the newest plan's planning evidence from Analysis. Unchanged history
 	 * writes nothing; a failure is reported without blocking the trigger.
@@ -923,6 +958,17 @@ async function compose() {
 		/** Goal-based plan creation, serialized with the other coaching writes. */
 		createGoalPlan: (input: GoalPlanFormInput) =>
 			coaching.serialize(() => goalCoaching.createGoal(input)),
+		/** Manual/page recheck; only a standalone warning audit is written. */
+		evaluateGoalWarnings: (planId?: ID) =>
+			coaching.serialize(() =>
+				runGoalWarnings({
+					planId,
+					evaluationId: `coach:${String(++goalWarningSequence).padStart(6, '0')}:${crypto.randomUUID()}`,
+					explanation: 'Coach rechecked goal guardrails without changing the plan.'
+				})
+			),
+		readGoalWarnings: (planId: ID, planRevision: number) =>
+			readGoalWarningAudit(planRepository, planId, planRevision),
 		readPlanningEvidence: () => planningHistory.get(),
 		/** Usual training days from the last eight full weeks, for a first plan's form. */
 		suggestAvailability: SuggestAvailability(

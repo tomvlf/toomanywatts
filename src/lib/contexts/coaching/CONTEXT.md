@@ -18,6 +18,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
 | Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
 | Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
+| Goal warning      | Non-mutating goal-plan guardrail result; never a safety approval.                                                                                         |
 | Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules. AI-authored revisions also record source, model, tool call id and any guardrail rule ids the change overrides. |
 | Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                 |
@@ -32,7 +33,8 @@ GeneratePlan (with the AI advisor's bound `RevisePlan` write), SuggestAvailabili
 PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCalendar,
 the season climb and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, InferMissedSessions,
-AdaptAfterMissedSessions and EstimateCapacity, plus the deferred-integration notes.
+AdaptAfterMissedSessions, EvaluateGoalWarnings and EstimateCapacity, plus the
+deferred-integration notes.
 Read the section for the use case you are changing; do not read the whole file.
 
 Every rule id and method number has a sourced row in `docs/coach-evidence.md` (labels:

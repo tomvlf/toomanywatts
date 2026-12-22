@@ -553,20 +553,21 @@ The feature is done only when:
 | 3 Goal assessment and trajectory             | core done 2026-12-21; mixed-sport selection fix assigned to session 5 |
 | 4 Days-only goal planner                     | core done; domain, UI, wiring and worker merged (sessions 1–2); null-default/question-driven follow-up in session 5 |
 | 5 Workout templates and specificity          | core done on local `main` in session 3 (`eeb0da9`), not yet pushed; role-separation follow-up in session 5 |
-| 6 Warning-only guardrails, replanning and AI | open; session 4 next, session 5 blocked by session 4 |
-| 7 Persistence, verification and rollout      | open; session 6 blocked by sessions 4 and 5 and final integration |
+| 6 Warning-only guardrails, replanning and AI | GB 6.1 merged locally in session 4 (`2717252`), not pushed; GB 6.2/6.3 open in session 5 |
+| 7 Persistence, verification and rollout      | open; session 6 blocked by session 5 and final integration |
 
 Current session branches, blockers and done criteria are maintained in
 `plans/pending/goal-based-coaching-sessions.md`.
 
 ## Next implementation gate
 
-Session 4 can start because its session-1 blocker is satisfied. Before starting it:
+Session 5 is next; branch from the current integrated `main` that contains warning-only goal
+guardrails. Before starting it:
 
-1. Branch from the current integrated `main`; session 3 is present locally but still needs to be
-   pushed/integrated before final rollout.
-2. Keep warning evaluation read-only and include the temporary guard against mutating legacy
-   automation for goal-directed plans until session 5 lands full mode dispatch.
-3. Preserve legacy as the default and goal-based as opt-in, with warning-only goal guardrails.
+1. Sessions 3 and 4 are present locally but still need pushing before final rollout.
+2. Replace the temporary legacy/goal automation split with full saved-mode dispatch, including
+   goal replanning and `PlanGenerated`; keep warning evaluation read-only throughout.
+3. Resolve the recorded goal-sport history, null-default question intake and general-versus-
+   specific matching corrections without changing legacy behaviour.
 4. Track the question-driven product choices in `proposals/question-driven-coach/README.md`;
-   do not invent new goal-template constants or workout metadata while implementing session 4.
+   do not invent new goal-template constants or workout metadata.

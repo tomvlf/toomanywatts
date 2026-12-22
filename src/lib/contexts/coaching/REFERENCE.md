@@ -455,6 +455,24 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   acute:chronic workload ratios lack supporting evidence (Impellizzeri et al.
   2020). Saved audits keep the text they were written with.
 
+### Implemented use case: EvaluateGoalWarnings
+
+- Evaluates the existing nine guardrail checks for the newest goal-directed plan without
+  changing plan JSON, creating a revision, emitting `PlanAdapted` or calling a plan write.
+  Breaches return `warning`; missing or incomplete evidence returns `unavailable` rather
+  than zero. This is decision support, never a safe/approved label or medical assessment.
+- Persists a standalone `goal-warnings` audit atomically and idempotently. Replaying the
+  same request returns the original result without another evidence read or audit write.
+  Warning audits use their own deterministic ID sequence and do not increment the plan
+  revision. Until session 5 lands full mode dispatch, legacy adaptation automation skips
+  goal-directed plans; direct legacy use-case calls are rejected by a temporary domain
+  guard. Legacy-plan behavior is unchanged.
+- Production composition binds the public Analysis evidence query and Workouts catalog
+  query through Coaching ACLs. `/coach` shows goal warnings in a persistent keyboard-
+  accessible banner with warning/unavailable text and a recheck action. It never presents
+  warnings as approval. The standalone use case has no EventBus dependency; its only
+  side effect is the idempotent warning-audit append.
+
 ### Implemented use case: EstimateCapacity
 
 - Estimates FTP from contiguous one-second power readings supplied by the

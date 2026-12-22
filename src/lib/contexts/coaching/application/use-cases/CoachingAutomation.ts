@@ -7,10 +7,13 @@ export type CoachingAutomation = Readonly<{
 	/** Run `task` after every automatic coaching write queued before it, failed or not. */
 	serialize<T>(task: () => Promise<T>): Promise<T>;
 	/**
-	 * Queue `step` on the newest plan; no plan means nothing to do. A failure is reported as
-	 * `<failurePrefix>: <message>` and never rejects, so the saved trigger is not shown as lost.
+	 * Queue `step` on the newest legacy plan; no plan or another mode means nothing to do.
+	 * A failure is reported as `<failurePrefix>: <message>` and never rejects, so the saved
+	 * trigger is not shown as lost.
 	 */
 	onLatest(failurePrefix: string, step: (planId: ID) => Promise<Result<unknown>>): Promise<void>;
+	/** Session 4 goal-only path; session 5 replaces this temporary split with full mode dispatch. */
+	onLatestGoal(failurePrefix: string, step: (planId: ID) => Promise<Result<unknown>>): Promise<void>;
 }>;
 
 /**
@@ -27,21 +30,29 @@ export function CoachingAutomation(deps: {
 		queue = run.catch(() => undefined);
 		return run;
 	};
+	const onLatestFor = (
+		mode: 'legacy' | 'goal-directed',
+		failurePrefix: string,
+		step: (planId: ID) => Promise<Result<unknown>>
+	) =>
+		serialize(async () => {
+			try {
+				const latest = await deps.plans.getLatest();
+				if (!latest.ok) throw Error(latest.error);
+				if (!latest.value) return;
+				const planMode = latest.value.planningMode ?? 'legacy';
+				if (planMode !== mode) return;
+				const result = await step(latest.value.id);
+				if (!result.ok) throw Error(result.error);
+			} catch (error) {
+				deps.report(
+					`${failurePrefix}: ${error instanceof Error ? error.message : String(error)}`
+				);
+			}
+		});
 	return {
 		serialize,
-		onLatest: (failurePrefix, step) =>
-			serialize(async () => {
-				try {
-					const latest = await deps.plans.getLatest();
-					if (!latest.ok) throw Error(latest.error);
-					if (!latest.value) return;
-					const result = await step(latest.value.id);
-					if (!result.ok) throw Error(result.error);
-				} catch (error) {
-					deps.report(
-						`${failurePrefix}: ${error instanceof Error ? error.message : String(error)}`
-					);
-				}
-			})
+		onLatest: (failurePrefix, step) => onLatestFor('legacy', failurePrefix, step),
+		onLatestGoal: (failurePrefix, step) => onLatestFor('goal-directed', failurePrefix, step)
 	};
 }

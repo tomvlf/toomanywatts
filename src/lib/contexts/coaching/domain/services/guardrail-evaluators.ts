@@ -98,7 +98,7 @@ export function evaluateStrain(dailyLoads: readonly number[]): GuardrailEvaluati
 	if (dailyLoads.length < 2) {
 		return {
 			outcome: 'unavailable',
-			ruleId: 'guardrail-training-strain-unavailable',
+			ruleId: 'guardrail-training-monotony-unavailable',
 			explanation: 'Training strain requires at least two days of measured load.'
 		};
 	}
@@ -165,11 +165,11 @@ export function evaluateHighZoneTime(
  * Returns 'unavailable' when coverage or comparability is insufficient.
  */
 export function evaluateWeeklyLoadSpike(
-	measuredLoad: number,
-	plannedLoad: number,
+	measuredLoad: number | null,
+	plannedLoad: number | null,
 	coverageComplete: boolean
 ): GuardrailEvaluation {
-	if (!coverageComplete || plannedLoad <= 0) {
+	if (measuredLoad === null || plannedLoad === null || !coverageComplete || plannedLoad <= 0) {
 		return {
 			outcome: 'unavailable',
 			ruleId: 'guardrail-weekly-load-spike-unavailable',
@@ -230,7 +230,7 @@ export function evaluateHooperLoad(
 	if (sleep === null || fatigue === null || stress === null || soreness === null) {
 		return {
 			outcome: 'unavailable',
-			ruleId: 'guardrail-hooper-load-unavailable',
+			ruleId: 'guardrail-hooper-unavailable',
 			explanation: 'Hooper load requires all four wellness items.'
 		};
 	}
@@ -261,7 +261,7 @@ export function evaluateHrvBelowBaseline(
 	if (todayLnRmssd === null || baselineMedian === null || baselineRobustSd === null) {
 		return {
 			outcome: 'unavailable',
-			ruleId: 'guardrail-hrv-below-baseline-unavailable',
+			ruleId: 'guardrail-hrv-unavailable',
 			explanation: 'HRV check requires a baseline and a recent reading.'
 		};
 	}

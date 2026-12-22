@@ -11,9 +11,9 @@ een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prom
 | 1 — Composition wiring | `vibe/goal-coaching-wiring` | — | GoalForm toont echte data; save werkt | **Done:** gemerged op main (`5d521b5`); open correcties staan bij sessie 5 |
 | 2 — Planning worker | `vibe/goal-coaching-worker` | — | Generatie draait buiten de main thread | **Done:** gemerged (`9d5ad79`) en aanwezig op `origin/main` |
 | 3 — Workout metadata + ACL | `vibe/goal-coaching-workouts` | na 1 — voldaan | Planner matcht authored surface/terrain/elevation; bestaande workouts blijven bruikbaar | **Done lokaal:** gemerged (`eeb0da9`), nog niet gepusht; geen templatewaarden authored |
-| 4 — Warning-only guardrails | `vibe/goal-coaching-warnings` | na 1 — voldaan | Warnings zonder mutatie of revisie-verhoging; legacy-mutatie blijft uit goal-plannen | **Open / volgende:** branch bestaat nog niet |
-| 5 — Replanning + AI contract | `vibe/goal-coaching-replan-ai` | na 1 + 4 | Replan na activiteit; AI dispatcht op mode; history, `PlanGenerated` en specificity-matching zijn correct | **Open:** wacht op sessie 4 |
-| 6 — Persistence + E2E + rollout | `vibe/goal-coaching-persistence` | na alles | Backup round-trip, E2E en `check:prepush` groen | **Open:** wacht op sessies 4 en 5 |
+| 4 — Warning-only guardrails | `vibe/goal-coaching-warnings` | na 1 — voldaan | Warnings zonder mutatie of revisie-verhoging; legacy-mutatie blijft uit goal-plannen | **Done lokaal:** gemerged op main via `2717252`; nog niet gepusht |
+| 5 — Replanning + AI contract | `vibe/goal-coaching-replan-ai` | na 1 + 4 — voldaan | Replan na activiteit; AI dispatcht op mode; history, `PlanGenerated` en specificity-matching zijn correct | **Open / volgende:** branch vanaf huidige main |
+| 6 — Persistence + E2E + rollout | `vibe/goal-coaching-persistence` | na alles | Backup round-trip, E2E en `check:prepush` groen | **Open:** wacht op sessie 5 en finale integratie |
 
 Eerder afgerond: de core van fasen 0–4 domain/app via `vibe/goal-based-coaching-phase0`
 (`37fb9ba`..`22f17ce`) en de 4.3-UI via PR #24 (`6bf6e92`, feature commit `2a365c2`).
@@ -21,6 +21,18 @@ Eerder afgerond: de core van fasen 0–4 domain/app via `vibe/goal-based-coachin
 Baseline bij deze planupdate: `npx vitest run src/lib/contexts/coaching src/lib/contexts/workouts`
 → **69 test files, 439 tests passed**. Dit vervangt niet de volledige `check:prepush`-gate uit
 sessie 6.
+
+**Sessie 4 notities:** goal-plannen hebben nu een pure warning-evaluator voor de bestaande
+negen guardrail-checks en een idempotente standalone `goal-warnings`-audit. Breaches worden
+`warning`, ontbrekende data `unavailable`; de use case heeft geen EventBus en roept geen
+plan-revisiewrite aan. Composition splitst tijdelijk legacyadaptatie van goal-warnings en de
+repository weigert legacy-revisiewrites wanneer het opgeslagen plan goal-directed is. De
+persistente banner biedt warning/unavailable-tekst en een keyboard-recheck, zonder safe/approved
+label. Unit tests bewijzen identieke plan-JSON, replay zonder nieuwe evidence-read, geen
+`PlanAdapted` en ongewijzigd legacy-gedrag; de mocked browserflow omvat ook een echte wellness-save.
+Verificatie op feature commit `2717252`: volledige `check:prepush` groen met lint/Svelte,
+2173 unit tests en coverage, 43 agentic tests, build, 12 PWA tests, container build en schone
+Trivy-scan. Er zijn geen templateconstanten of workout-metadata authored.
 
 **Sessie 3 notities:** workouts dragen nu optionele authored `surface`/`terrain`/`elevationM`-metadata
 en `scalableMinutes`-varianten (gevalideerd in `ReadWorkoutCatalog`: bekende waarden, positieve
@@ -263,6 +275,8 @@ CTX=coaching npm run test:unit:ctx
 muteren, blokkeren of de revisie verhogen.
 
 **Branch:** `vibe/goal-coaching-warnings` (from `main`)
+
+**Status:** gemerged op lokale main via feature commit `2717252`; volledige prepush-gate groen, push open.
 
 **Wat:**
 1. Maak `src/lib/contexts/coaching/domain/services/goal-warnings.ts`:

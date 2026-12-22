@@ -384,3 +384,41 @@ it('surfaces missing plans and invalid recording measurements without emitting a
 	expect(errors[1]).toContain('finite, non-negative measurements');
 	expect(emitted).not.toHaveBeenCalled();
 });
+
+it('keeps goal-directed plans out of legacy session review writes', async () => {
+	const legacyRepo = new MemoryPlanRepository();
+	const legacy = await seedPlan(legacyRepo);
+	const audit = await legacyRepo.listAudit(legacy.id);
+	const generated = audit.ok
+		? audit.value.find((entry) => entry.kind === 'plan-generated')
+		: undefined;
+	if (!generated || generated.kind !== 'plan-generated') throw Error('Generation audit missing');
+	const goal = { ...legacy, planningMode: 'goal-directed' as const };
+	const repo = new MemoryPlanRepository();
+	await repo.saveGenerated(goal, generated);
+	const bus = new EventBus();
+	const errors = vi.fn();
+	const emitted = vi.fn();
+	const afterReview = vi.fn();
+	const writes = vi.spyOn(repo, 'recordSessionReview');
+	bus.on('SessionReviewed', emitted);
+	ReviewSession(
+		repo,
+		{ get: () => Promise.reject(new Error('recording read must not run')) },
+		clock,
+		bus,
+		errors,
+		afterReview
+	);
+	bus.emit('SessionSaved', {
+		id: 'recording',
+		planId: goal.id,
+		plannedSessionId: 'session'
+	});
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(writes).not.toHaveBeenCalled();
+	expect(afterReview).not.toHaveBeenCalled();
+	expect(errors).not.toHaveBeenCalled();
+	expect(emitted).not.toHaveBeenCalled();
+	expect(await repo.get(goal.id)).toEqual(ok(goal));
+});

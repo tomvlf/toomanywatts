@@ -12,6 +12,8 @@
 	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
 	import KilometreStone from '$lib/contexts/coaching/ui/KilometreStone.svelte';
 	import RoadReport from '$lib/contexts/coaching/ui/RoadReport.svelte';
+	import GoalWarnings from '$lib/contexts/coaching/ui/GoalWarnings.svelte';
+	import type { GoalWarningsDto } from '$lib/contexts/coaching/application/queries/goal-warnings';
 	import SeasonClimb from '$lib/contexts/coaching/ui/SeasonClimb.svelte';
 	import { seasonClimb } from '$lib/contexts/coaching/application/queries/season-climb';
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
@@ -69,6 +71,10 @@
 	let moved: { sport: SportId; text: string }[] = [];
 	/** Heart rate at effort and decoupling per planned sport; shown only, never planned on. */
 	let aerobic: { sport: SportId; signals: AerobicSignals }[] = [];
+	let goalWarnings: GoalWarningsDto | null = null;
+	let goalWarningsChecking = false;
+	let goalWarningsError = '';
+	let goalWarningsRequest = 0;
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
 		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
@@ -86,9 +92,11 @@
 			parts.push(`threshold heart rate ${view.hrSuggestion.value} bpm`);
 		return parts.length ? `${sportLabel(view.sport)} ${parts.join(', ')}` : null;
 	};
-	// The season as a climb and the guardrails as a road report, both read from the overview.
+	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
 	$: climb = overview ? seasonClimb(overview.plan, overview.decision.date) : null;
-	$: report = overview ? roadReport(overview.audit) : null;
+	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
+	$: report = overview && !goalDirected ? roadReport(overview.audit) : null;
+	$: void loadGoalWarnings(overview);
 	$: here = climb && climb.current !== null ? climb.weeks[climb.current]! : null;
 	$: climbHeading = !climb
 		? ''
@@ -170,6 +178,59 @@
 		}
 	}
 
+	/** Evaluate a displayed goal plan, or refresh its latest audit after a background notification. */
+	async function loadGoalWarnings(value: CoachOverviewDto | null, evaluate = true) {
+		const request = ++goalWarningsRequest;
+		if (!value || value.plan.planningMode !== 'goal-directed') {
+			goalWarnings = null;
+			goalWarningsChecking = false;
+			goalWarningsError = '';
+			return;
+		}
+		if (
+			goalWarnings &&
+			(goalWarnings.planId !== value.plan.id || goalWarnings.planRevision !== value.plan.revision)
+		)
+			goalWarnings = null;
+		goalWarningsChecking = true;
+		goalWarningsError = '';
+		try {
+			const app = await application();
+			const result = evaluate
+				? await app.evaluateGoalWarnings(value.plan.id)
+				: await app.readGoalWarnings(value.plan.id, value.plan.revision);
+			if (
+				request !== goalWarningsRequest ||
+				overview?.plan.id !== value.plan.id ||
+				overview.plan.revision !== value.plan.revision
+			)
+				return;
+			if (!result.ok) {
+				goalWarningsError = result.error;
+				return;
+			}
+			const current = result.value;
+			goalWarnings = current
+				? {
+						planId: current.planId,
+						planRevision: current.planRevision,
+						auditId: current.auditId,
+						checkedAt: current.checkedAt,
+						warnings: current.warnings
+					}
+				: null;
+		} catch (error) {
+			if (request === goalWarningsRequest)
+				goalWarningsError = error instanceof Error ? error.message : String(error);
+		} finally {
+			if (request === goalWarningsRequest) goalWarningsChecking = false;
+		}
+	}
+
+	const recheckGoalWarnings = () => {
+		if (overview) void loadGoalWarnings(overview);
+	};
+
 	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */
 	onMount(() => {
 		// The local read may finish after navigation; ignore its outcome once this view is gone.
@@ -217,7 +278,15 @@
 			bus.on('SessionReviewed', planChanged),
 			bus.on('PlanAdapted', planChanged),
 			bus.on('PlanEvidenceRefreshed', planChanged),
-			bus.on('PlanReplanned', planChanged)
+			bus.on('PlanReplanned', planChanged),
+			bus.on('GoalWarningsEvaluated', ({ planId, revision }) => {
+				if (
+					active &&
+					overview?.plan.id === planId &&
+					overview.plan.revision === revision
+				)
+					void loadGoalWarnings(overview, false);
+			})
 		];
 		void application()
 			.then((app) => app.readAthleteInputs())
@@ -466,7 +535,16 @@
 	</section>
 	<CoachToday decision={overview.decision} {openSession} {workout} />
 	{#if launchError}<p role="alert">{launchError}</p>{/if}
-	{#if report}<RoadReport {report} />{/if}
+	{#if goalDirected}
+		<GoalWarnings
+			view={goalWarnings}
+			checking={goalWarningsChecking}
+			error={goalWarningsError}
+			recheck={recheckGoalWarnings}
+		/>
+	{:else if report}
+		<RoadReport {report} />
+	{/if}
 	{#if inputs}
 		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
 	{:else if inputsError}
@@ -537,13 +615,15 @@
 		{/if}
 	</details>
 	<details class="more">
-		<summary>Missed sessions</summary>
-		<ConfirmMissedSessions
-			plan={overview.plan}
-			audit={overview.audit}
-			today={overview.decision.date}
-			adapt={adaptMissedSessions}
-		/>
+		<summary>{goalDirected ? 'Recording coverage' : 'Missed sessions'}</summary>
+		{#if !goalDirected}
+			<ConfirmMissedSessions
+				plan={overview.plan}
+				audit={overview.audit}
+				today={overview.decision.date}
+				adapt={adaptMissedSessions}
+			/>
+		{/if}
 		{#if inputs}
 			<RecordingCoverage
 				current={inputs.coverage}
