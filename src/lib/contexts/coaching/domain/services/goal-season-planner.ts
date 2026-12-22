@@ -125,6 +125,11 @@ export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
 		});
 	}
 
+	// Report a specificity gap when the goal demands goal-specific training but no
+	// catalog workout honestly covers it; indoor or unlabelled workouts never count.
+	const specificityGap = specificityGapRule(goal, required, workouts);
+	if (specificityGap) allRules.push(specificityGap);
+
 	return {
 		sessions,
 		emptySlots,
@@ -144,11 +149,13 @@ function matchWorkout(
 	goal: GoalRequirements,
 	workouts: readonly GoalWorkoutReference[]
 ): GoalWorkoutReference | null {
-	const sport = prescription.slot.sport ?? goal.sport;
+	// Catalog rows keep legacy sport spellings ('Ride'/'Run'); compare canonical IDs,
+	// like the legacy season planner does.
+	const sport = sportId(prescription.slot.sport ?? goal.sport);
 
 	// Filter by sport and intensity.
 	const candidates = workouts.filter(
-		(w) => w.sport === sport && w.intensity === prescription.intensity
+		(w) => sportId(w.sport) === sport && w.intensity === prescription.intensity
 	);
 
 	if (candidates.length === 0) return null;
@@ -199,4 +206,53 @@ function specificityScore(workout: GoalWorkoutReference, goal: GoalRequirements)
 		score += Math.max(0, 1 - Math.abs(workout.elevationM - goal.targetElevationM) / goal.targetElevationM);
 	}
 	return score;
+}
+
+/**
+ * Report a specificity-gap when the goal demands goal-specific training (explicit
+ * surface/terrain/elevation requirements or required goal-specific minutes) but no
+ * catalog workout for the goal sport carries authored metadata that honestly covers
+ * every demanded dimension. Coverage reuses the ranking comparisons — exact surface
+ * and terrain matches, elevation inside the band the specificity score rewards — so
+ * no new thresholds are invented. Indoor %FTP or unlabelled workouts never count as
+ * goal-specific. Returns null when the goal demands no specificity or an honest
+ * variant exists.
+ */
+function specificityGapRule(
+	goal: GoalRequirements,
+	required: CapacityVector,
+	workouts: readonly GoalWorkoutReference[]
+): AppliedRule | null {
+	const demandsSpecificity =
+		goal.surface !== null ||
+		goal.terrain !== null ||
+		goal.targetElevationM !== null ||
+		(required.goalSpecificMinutes ?? 0) > 0;
+	if (!demandsSpecificity) return null;
+
+	const sport = sportId(goal.sport);
+	const covers = (workout: GoalWorkoutReference): boolean => {
+		if (sportId(workout.sport) !== sport) return false;
+		if (goal.surface !== null && workout.surface !== goal.surface) return false;
+		if (goal.terrain !== null && workout.terrain !== goal.terrain) return false;
+		if (goal.targetElevationM !== null) {
+			if (workout.elevationM === null) return false;
+			// Same band as the specificity score's positive elevation term.
+			if (Math.abs(workout.elevationM - goal.targetElevationM) >= goal.targetElevationM)
+				return false;
+		}
+		// Without explicit dimensions, any authored specificity metadata counts.
+		if (goal.surface === null && goal.terrain === null && goal.targetElevationM === null) {
+			return (
+				workout.surface !== null || workout.terrain !== null || workout.elevationM !== null
+			);
+		}
+		return true;
+	};
+	if (workouts.some(covers)) return null;
+
+	return {
+		id: 'specificity-gap',
+		explanation: `No catalog workout for ${sport} carries authored surface/terrain/elevation metadata that honestly covers this goal's specificity. Goal-specific sessions are never inferred from indoor or unlabelled workouts.`
+	};
 }

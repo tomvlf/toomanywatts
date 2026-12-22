@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getSport, SPORTS, type LoadStrategy, type SportRegistry } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
-import type { Difficulty, Emphasis, Workout, WorkoutStep } from '../domain/model';
+import type {
+	Difficulty,
+	Emphasis,
+	Workout,
+	WorkoutStep,
+	WorkoutSurface,
+	WorkoutTerrain
+} from '../domain/model';
 import { validateStep } from '../domain/services/targets';
 export type {
 	Workout,
@@ -9,7 +16,9 @@ export type {
 	StepTarget,
 	Difficulty,
 	Emphasis,
-	LibraryCategory
+	LibraryCategory,
+	WorkoutSurface,
+	WorkoutTerrain
 } from '../domain/model';
 
 /** A workout with what the list shows: minutes, sport and targets. */
@@ -23,6 +32,8 @@ export type WorkoutDto = Workout & {
  * Safe catalog facts for Coaching and the library list; steps stay private. Library rows carry
  * load calibrated at threshold = 100, valid for any athlete because targets are relative.
  * Local rows have no calibrated load, so their estimate, method and classification stay null.
+ * Specificity metadata is only ever authored (GB 5.1); library rows keep it null because
+ * outdoor specificity is never inferred from indoor %FTP templates.
  */
 export type WorkoutCatalogItemDto = Readonly<{
 	id: Workout['id'];
@@ -37,6 +48,12 @@ export type WorkoutCatalogItemDto = Readonly<{
 	difficulty: Difficulty | null;
 	emphasis: Emphasis | null;
 	source: 'local' | 'library';
+	/** Authored goal-specificity metadata; null when the template does not establish it. */
+	surface: WorkoutSurface | null;
+	terrain: WorkoutTerrain | null;
+	elevationM: number | null;
+	/** Authored scalable duration variants under the same stable ID; null when not scalable. */
+	scalableMinutes: readonly number[] | null;
 }>;
 
 /** Catalog plus whether the generated library could be read, so a local-only list is labelled. */

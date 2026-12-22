@@ -55,7 +55,11 @@ it('projects stable workout facts without steps or invented load', async () => {
 				loadMethod: null,
 				difficulty: null,
 				emphasis: null,
-				source: 'local'
+				source: 'local',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			},
 			{
 				id: 'endurance',
@@ -68,7 +72,11 @@ it('projects stable workout facts without steps or invented load', async () => {
 				loadMethod: null,
 				difficulty: null,
 				emphasis: null,
-				source: 'local'
+				source: 'local',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			},
 			{
 				id: 'legacy-run',
@@ -81,7 +89,11 @@ it('projects stable workout facts without steps or invented load', async () => {
 				loadMethod: null,
 				difficulty: null,
 				emphasis: null,
-				source: 'local'
+				source: 'local',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			}
 		]
 	});
@@ -166,7 +178,11 @@ it('merges calibrated library entries after local workouts and lets them replace
 		loadMethod: 'powerTSS',
 		difficulty: 'moderate',
 		emphasis: 'sweetspot',
-		source: 'library'
+		source: 'library',
+		surface: null,
+		terrain: null,
+		elevationM: null,
+		scalableMinutes: null
 	});
 });
 
@@ -176,5 +192,62 @@ it('labels an unreachable library instead of hiding it in an apparently complete
 	expect(await read()).toMatchObject({
 		ok: true,
 		value: { items: [{ id: 'easy-ride' }], library: { available: false, error: 'offline' } }
+	});
+});
+
+/** Authored specificity metadata and scalable variants pass through exactly as written. */
+it('projects authored specificity metadata and scalable duration variants', async () => {
+	const read = readWorkoutCatalog(
+		memoryReader([
+			{
+				...easyRide,
+				surface: 'road',
+				terrain: 'rolling',
+				elevationM: 800,
+				scalableMinutes: [45, 60, 90]
+			}
+		])
+	);
+
+	const result = await read();
+	expect(result.ok && result.value[0]).toMatchObject({
+		id: 'easy-ride',
+		surface: 'road',
+		terrain: 'rolling',
+		elevationM: 800,
+		scalableMinutes: [45, 60, 90]
+	});
+});
+
+/** Malformed metadata fails the query; Coaching never receives invented specificity. */
+it('rejects malformed specificity metadata instead of projecting it', async () => {
+	const badSurface = readWorkoutCatalog(
+		memoryReader([{ ...easyRide, surface: 'trail' as never }])
+	);
+	expect(await badSurface()).toEqual({
+		ok: false,
+		error: 'Workout easy-ride has an invalid surface metadata value.'
+	});
+
+	const badTerrain = readWorkoutCatalog(
+		memoryReader([{ ...easyRide, terrain: 'alpine' as never }])
+	);
+	expect(await badTerrain()).toEqual({
+		ok: false,
+		error: 'Workout easy-ride has an invalid terrain metadata value.'
+	});
+
+	const badElevation = readWorkoutCatalog(memoryReader([{ ...easyRide, elevationM: -5 }]));
+	expect(await badElevation()).toEqual({
+		ok: false,
+		error: 'Workout easy-ride has an invalid elevationM metadata value.'
+	});
+
+	const badVariants = readWorkoutCatalog(
+		memoryReader([{ ...easyRide, scalableMinutes: [60, 0] }])
+	);
+	expect(await badVariants()).toEqual({
+		ok: false,
+		error: 'Workout easy-ride has an invalid scalableMinutes variant.'
 	});
 });

@@ -13,6 +13,11 @@ export type WorkoutStep =
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
 	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>;
 
+/** Authored surface specificity of a workout template. Never inferred from names, tags or steps. */
+export type WorkoutSurface = 'road' | 'gravel' | 'mtb';
+/** Authored terrain specificity of a workout template. Never inferred from names, tags or steps. */
+export type WorkoutTerrain = 'flat' | 'rolling' | 'mountain';
+
 /** One of the athlete's own workouts, immutable under its ID. */
 export type Workout = Readonly<{
 	id: ID;
@@ -24,6 +29,20 @@ export type Workout = Readonly<{
 	 * classification is never inferred from workout steps.
 	 */
 	trainingIntensity?: 'easy' | 'hard' | null;
+	/**
+	 * Optional authored goal-specificity metadata (GB 5.1). Only explicit authoring sets these;
+	 * indoor %FTP templates keep them null and outdoor climbing specificity is never derived
+	 * from them.
+	 */
+	surface?: WorkoutSurface | null;
+	terrain?: WorkoutTerrain | null;
+	elevationM?: number | null;
+	/**
+	 * Authored scalable duration variants of this template, in minutes, prescribed under the
+	 * same stable ID. Validated as positive finite minutes; absent when the template is not
+	 * scalable.
+	 */
+	scalableMinutes?: readonly number[] | null;
 }>;
 /**
  * Canonical library/interchange workout: the Structured Workout Format (SweatStack, MIT),

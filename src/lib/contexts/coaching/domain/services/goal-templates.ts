@@ -89,5 +89,9 @@ export const GOAL_RULE_IDS = [
 	{ id: 'goal-assessment', explanation: 'Compares required, demonstrated and projected capacity' },
 	{ id: 'goal-trajectory', explanation: 'Interpolates capacity toward required checkpoints' },
 	{ id: 'goal-session-prescription', explanation: 'Assigns deterministic session roles per weekday' },
-	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' }
+	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
+	{
+		id: 'specificity-gap',
+		explanation: 'No catalog workout honestly covers the goal specificity; never inferred from indoor workouts'
+	}
 ] as const;
