@@ -16,7 +16,7 @@
 	<div class="cards">
 		<label class="card">
 			<input type="radio" name="planningMode" value="legacy" bind:group={mode} />
-			<span class="title">Legacy coaching</span>
+			<span class="title">General fitness</span>
 			<span class="sub">Set available minutes per day; the coach fills them with workouts.</span>
 		</label>
 		<label class="card">
