@@ -74,6 +74,7 @@ import type { DevicesApp } from './contexts/devices/module';
 import type { GetCoachOverview } from './contexts/coaching/application/use-cases/GetCoachOverview';
 import type { ReviewSession } from './contexts/coaching/application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
+import { AdaptGoalPlan } from './contexts/coaching/application/use-cases/AdaptGoalPlan';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
 import { RevisePlan, type RevisePlanInput } from './contexts/coaching/application/use-cases/RevisePlan';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
@@ -494,7 +495,15 @@ async function compose() {
 	);
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', {
-			legacy: (planId) => inferMisses(planId)
+			legacy: (planId) => inferMisses(planId),
+			goal: (planId) =>
+				goalAdapt(
+					{ planId, missedSessionIds: [] },
+					{
+						id: `coverage:${container.clock.now()}`,
+						explanation: 'Coach replanned the remaining goal weeks after new recording coverage.'
+					}
+				)
 		});
 	bus.on('RecordingCoverageDeclared', () => void inferLatest());
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
@@ -512,8 +521,16 @@ async function compose() {
 					const saved = await bindings.planRepository?.get(review.planId);
 					if (!saved?.ok || !saved.value) return;
 					if (saved.value.planningMode === 'goal-directed') {
-						// Goal plans recheck warnings after a review; legacy adaptation and
-						// replanning stay legacy-only until goal adaptation lands (phase C).
+						// Goal plans replan their remaining weeks and recheck warnings after a
+						// review; legacy adaptation and replanning stay legacy-only.
+						const adapted = await goalAdapt(
+							{ planId: review.planId, missedSessionIds: [] },
+							{
+								id: `review:${review.id}`,
+								explanation: `Coach replanned the remaining goal weeks after saved session review ${review.id}.`
+							}
+						);
+						if (!adapted.ok) backgroundFailure(`Goal adaptation failed: ${adapted.error}`);
 						const warned = await runGoalWarnings({
 							planId: review.planId,
 							evaluationId: `review:${review.id}`,
@@ -556,15 +573,27 @@ async function compose() {
 	// Goal-based coaching (opt-in beside legacy): real 56-day history through the
 	// Analysis ACL and the real Workouts catalog through the goal-catalog ACL, so
 	// specificity metadata stays authored-only and unmatched slots stay honestly empty.
-	// Generation and preview run in the goal planning worker, off the main thread.
+	// Generation, preview and adaptation run in the goal planning worker, off the main thread.
+	const goalHistory = analysisGoalHistoryReader(
+		readGoalHistory(bindings.recordingRepository, container.clock)
+	);
+	const goalCatalog = goalWorkoutCatalogReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary));
 	const goalCoaching = composeGoalCoaching({
-		history: analysisGoalHistoryReader(
-			readGoalHistory(bindings.recordingRepository, container.clock)
-		),
-		catalog: goalWorkoutCatalogReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)),
+		history: goalHistory,
+		catalog: goalCatalog,
 		plans: bindings.planRepository,
 		clock: container.clock,
 		newId: () => crypto.randomUUID(),
+		runPlan: goalPlanInWorker
+	});
+	// Goal adaptation replans the remaining weeks of a goal-directed plan from the
+	// athlete's updated history; past sessions are preserved and every write is audited.
+	const goalAdapt = AdaptGoalPlan({
+		repo: bindings.planRepository,
+		history: goalHistory,
+		catalog: goalCatalog,
+		clock: container.clock,
+		bus,
 		runPlan: goalPlanInWorker
 	});
 	/**
@@ -574,7 +603,14 @@ async function compose() {
 	const recheck = async (evidenceId: ID, explanation: string) =>
 		coaching.onLatest('Automatic coaching check failed', {
 			legacy: (planId) => adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation }),
-			goal: (planId) => runGoalWarnings({ planId, evaluationId: evidenceId, explanation })
+			goal: async (planId) => {
+				const adapted = await goalAdapt(
+					{ planId, missedSessionIds: [] },
+					{ id: `evidence:${evidenceId}`, explanation }
+				);
+				if (!adapted.ok) return adapted;
+				return runGoalWarnings({ planId, evaluationId: evidenceId, explanation });
+			}
 		});
 	/**
 	 * Reread the newest plan's planning evidence from Analysis. Unchanged history
@@ -590,7 +626,8 @@ async function compose() {
 	 */
 	const replanLatest = (triggerId: ID, explanation: string) =>
 		coaching.onLatest('Coaching replan failed', {
-			legacy: (planId) => replan(planId, { id: triggerId, explanation })
+			legacy: (planId) => replan(planId, { id: triggerId, explanation }),
+			goal: (planId) => goalAdapt({ planId, missedSessionIds: [] }, { id: triggerId, explanation })
 		});
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
@@ -870,7 +907,8 @@ async function compose() {
 		if (recordings) {
 			// Pair new activities with their sessions first, so the checks below see them done.
 			void coaching.onLatest('Session matching failed', {
-				legacy: (planId) => matchActivities(planId)
+				legacy: (planId) => matchActivities(planId),
+				goal: (planId) => matchActivities(planId)
 			});
 			void inferLatest();
 			// Reanalyzed or new activities can change the dated snapshot and the FTP in use.

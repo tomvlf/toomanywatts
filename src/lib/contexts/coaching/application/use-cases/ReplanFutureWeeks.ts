@@ -130,6 +130,8 @@ export const ReplanFutureWeeks =
 		if (!planResult.ok) return err(`Cannot load plan for replanning: ${planResult.error}`);
 		if (!planResult.value) return err(`Plan ${planId} was not found.`);
 		const plan = planResult.value;
+		if (plan.planningMode === 'goal-directed')
+			return err('ReplanFutureWeeks does not apply to goal-directed plans; use AdaptGoalPlan.');
 		const existingAudit = await repo.listAudit(planId);
 		if (!existingAudit.ok)
 			return err(`Cannot load plan audit for replanning: ${existingAudit.error}`);

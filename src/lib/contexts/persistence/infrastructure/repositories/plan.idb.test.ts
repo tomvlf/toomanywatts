@@ -211,7 +211,7 @@ it('deletes every plan and audit and reports the number of plans removed', async
 	expect(await repo.deleteAll()).toEqual(ok(0));
 });
 
-it('accepts session reviews on goal-directed plans but still rejects legacy adaptation', async () => {
+it('accepts session reviews and plan-adapted revisions on goal-directed plans', async () => {
 	const repo = planRepository();
 	const goal = { ...plan, planningMode: 'goal-directed' as const };
 	await repo.saveGenerated(goal, generatedAudit('generated', goal.id));
@@ -236,7 +236,7 @@ it('accepts session reviews on goal-directed plans but still rejects legacy adap
 	expect(await repo.recordSessionReview(review, reviewed, 1)).toEqual(ok(true));
 	expect(await repo.get(goal.id)).toEqual(ok(reviewed));
 	const adaptation: Parameters<PlanRepository['saveAdapted']>[1] = {
-		id: 'legacy-write',
+		id: 'adapted-write',
 		planId: goal.id,
 		at: 3,
 		kind: 'plan-adapted',
@@ -246,15 +246,16 @@ it('accepts session reviews on goal-directed plans but still rejects legacy adap
 		changedSessionIds: [],
 		unavailableRules: [],
 		confidence: 'low',
-		explanation: 'Must not write.',
+		explanation: 'Goal adaptation replanned the remaining weeks.',
 		appliedRules: []
 	};
-	expect(await repo.saveAdapted({ ...reviewed, revision: 3 }, adaptation, 2)).toEqual(
-		err('Goal-directed plans do not accept legacy revision writes.')
-	);
+	// Phase C: plan-adapted writes are allowed on goal plans; legacy adaptation
+	// use cases guard at the use-case level instead.
+	expect(await repo.saveAdapted({ ...reviewed, revision: 3 }, adaptation, 2)).toEqual(ok(true));
+	expect(await repo.get(goal.id)).toEqual(ok({ ...reviewed, revision: 3 }));
 });
 
-it('appends goal warnings without a plan write and rejects legacy revision writes', async () => {
+it('appends goal warnings without a plan write and accepts plan-adapted revisions', async () => {
 	const repo = planRepository();
 	const goal = { ...plan, planningMode: 'goal-directed' as const };
 	await repo.saveGenerated(goal, generatedAudit('generated', goal.id));
@@ -284,9 +285,17 @@ it('appends goal warnings without a plan write and rejects legacy revision write
 	expect(await repo.listAudit(goal.id)).toEqual(
 		ok([generatedAudit('generated', goal.id), warning])
 	);
+	expect(
+		await repo.recordGoalWarnings({
+			...warning,
+			id: 'stale',
+			planRevision: 2,
+			warnings: warning.warnings.map((item) => ({ ...item, planRevision: 2 }))
+		})
+	).toEqual(err('Goal warnings must match the stored goal-directed plan revision.'));
 
 	const adaptation: Parameters<PlanRepository['saveAdapted']>[1] = {
-		id: 'legacy-write',
+		id: 'adapted-write',
 		planId: goal.id,
 		at: 3,
 		kind: 'plan-adapted',
@@ -296,21 +305,13 @@ it('appends goal warnings without a plan write and rejects legacy revision write
 		changedSessionIds: [],
 		unavailableRules: [],
 		confidence: 'low',
-		explanation: 'Must not write.',
+		explanation: 'Goal adaptation replanned the remaining weeks.',
 		appliedRules: []
 	};
-	expect(await repo.saveAdapted({ ...goal, revision: 2 }, adaptation, 1)).toEqual(
-		err('Goal-directed plans do not accept legacy revision writes.')
-	);
-	expect(await repo.get(goal.id)).toEqual(ok(goal));
-	expect(
-		await repo.recordGoalWarnings({
-			...warning,
-			id: 'stale',
-			planRevision: 2,
-			warnings: warning.warnings.map((item) => ({ ...item, planRevision: 2 }))
-		})
-	).toEqual(err('Goal warnings must match the stored goal-directed plan revision.'));
+	// Phase C: plan-adapted writes are allowed on goal plans; legacy adaptation
+	// use cases guard at the use-case level instead.
+	expect(await repo.saveAdapted({ ...goal, revision: 2 }, adaptation, 1)).toEqual(ok(true));
+	expect(await repo.get(goal.id)).toEqual(ok({ ...goal, revision: 2 }));
 });
 
 it('rejects warning audits for a stored legacy plan', async () => {

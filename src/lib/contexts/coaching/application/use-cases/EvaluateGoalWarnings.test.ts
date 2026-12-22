@@ -153,7 +153,7 @@ describe('EvaluateGoalWarnings', () => {
 		expect(reads).toBe(0);
 	});
 
-	it('rejects stale warning audits and legacy revision writes against the stored goal mode', async () => {
+	it('rejects stale warning audits but accepts plan-adapted revision writes on goal plans', async () => {
 		const repo = await seed();
 		const evaluate = EvaluateGoalWarnings(repo, evidenceReader(), fixedClock(NOW));
 		const evaluated = await evaluate({ evaluationId: 'one' });
@@ -174,7 +174,7 @@ describe('EvaluateGoalWarnings', () => {
 			error: 'Goal warnings must match the stored goal-directed plan revision.'
 		});
 		const adaptation: PlanAdaptedAuditEntry = {
-			id: 'legacy-write',
+			id: 'adapted-write',
 			planId: plan.id,
 			at: NOW,
 			kind: 'plan-adapted',
@@ -184,13 +184,15 @@ describe('EvaluateGoalWarnings', () => {
 			changedSessionIds: [],
 			unavailableRules: [],
 			confidence: 'low',
-			explanation: 'Must not write.',
+			explanation: 'Goal adaptation replanned the remaining weeks.',
 			appliedRules: []
 		};
+		// Phase C: plan-adapted writes are now allowed on goal plans; the legacy
+		// adaptation use cases guard at the use-case level instead.
 		expect(await repo.saveAdapted({ ...plan, revision: 2 }, adaptation, 1)).toEqual({
-			ok: false,
-			error: 'Goal-directed plans do not accept legacy revision writes.'
+			ok: true,
+			value: true
 		});
-		expect((await repo.get(plan.id))).toEqual(ok(plan));
+		expect((await repo.get(plan.id))).toEqual(ok({ ...plan, revision: 2 }));
 	});
 });

@@ -79,6 +79,8 @@ export const AdaptAfterMissedSessions =
 		const planResult = await repo.get(input.planId);
 		if (!planResult.ok) return err(`Cannot load plan for adaptation: ${planResult.error}`);
 		if (!planResult.value) return err(`Plan ${input.planId} was not found.`);
+		if (planResult.value.planningMode === 'goal-directed')
+			return err('AdaptAfterMissedSessions does not apply to goal-directed plans; use AdaptGoalPlan.');
 		const existingAudit = await repo.listAudit(input.planId);
 		if (!existingAudit.ok)
 			return err(`Cannot load plan audit for adaptation: ${existingAudit.error}`);

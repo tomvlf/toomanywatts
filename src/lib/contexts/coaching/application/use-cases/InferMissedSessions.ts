@@ -38,6 +38,8 @@ export function InferMissedSessions(
 		const read = await repo.get(planId);
 		if (!read.ok) return err(`Cannot load plan ${planId}: ${read.error}`);
 		if (!read.value) return err(`Plan ${planId} was not found.`);
+		if (read.value.planningMode === 'goal-directed')
+			return err('InferMissedSessions does not apply to goal-directed plans; use AdaptGoalPlan.');
 		const audit = await repo.listAudit(planId);
 		if (!audit.ok) return err(`Cannot read the plan's reviews: ${audit.error}`);
 		// Read from the plan's start so the no-activity check sees every recording that

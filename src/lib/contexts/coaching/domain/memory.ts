@@ -97,10 +97,6 @@ export class MemoryPlanRepository implements PlanRepository {
 		const current = this.plans.get(plan.id);
 		if (!current) return err(`Plan ${plan.id} does not exist.`);
 		if (this.audit.some((entry) => entry.id === audit.id)) return ok(false);
-		// Session 5: goal plans accept session reviews; legacy adaptation writes stay
-		// blocked until goal adaptation lands.
-		if (current.planningMode === 'goal-directed' && audit.kind !== 'session-reviewed')
-			return err('Goal-directed plans do not accept legacy revision writes.');
 		if (current.revision !== expectedRevision)
 			return err(`Plan ${plan.id} changed before ${action} could be saved.`);
 		this.plans.set(plan.id, structuredClone(plan));
