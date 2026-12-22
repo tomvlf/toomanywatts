@@ -1,0 +1,430 @@
+# analysis — feature reference
+
+Detail for the analysis context. The context map, core invariants and the
+events/use-cases/ports lists live in [CONTEXT.md](./CONTEXT.md). Read only the
+section for the feature you are changing.
+
+- Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
+  smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
+  hysteresis turning points, small-dip merging and lead-in/run-out trimming before the
+  verdict. Every climb carries its length, rise, average grade, steepest 100 m/500 m/1 km
+  stretches with positions, FIETS index and Strava-style category. Spans without altitude
+  yield no climbs and that is not an error; nothing is interpolated across a missing
+  reading. A candidate matches a previously seen segment only when it covers at least
+  90% of it within 30 m, so crossings and partial overlaps never match. Unmatched spans
+  of at least 300 m register as new segments; each segment keeps one ride entry per
+  saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
+  segment counts as ridden but carries no time, because it was not a completion of it.
+  Point-to-path distance is a local tangent plane at the leg start: only longitude is
+  scaled by cos(latitude). Before December 2026 latitude was scaled too, so north-south
+  offsets were under-measured (30 m read as ~19 m at 51°N) and matching was looser than
+  30 m. ANALYSIS_VERSION was deliberately not raised for that fix: the version is
+  global (it would rerun every performance job too), and a terrain rerun only adds
+  rides, so it would keep the too-loose ride entries and register the same spans as
+  new segments beside them. Instead `analysis-008` (v20) rebuilds the ledger: it clears
+  the segments and drops the terrain jobs, so the next reconciliation queues every track
+  again and the queue reruns them in start order, so the rebuilt ledger equals the one
+  a fresh analysis builds. Until those jobs finish the ledger is partial. A backup or snapshot taken
+  before v20 restores its loose ledger with done jobs: neither carries a schema marker
+  the restore could use to rebuild.
+- Activity summary: performance analysis also stores `Recording.summary` (distance,
+  moving time, ascent, average speed, HR and power, work) beside the performance, so the
+  activity list never reads samples. Readings are time-weighted, never bridged across a
+  gap over 5 s; distance, moving time and ascent come from the linked GPS track when it
+  covered any, else from speed and grade. Unmeasured values stay null. PERFORMANCE_VERSION
+  (2) reruns only performance jobs for it, so terrain is not analyzed again.
+- Background analysis: one job per stored recording (performance) and track (terrain)
+  in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
+  (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
+  from an older ANALYSIS_VERSION run again), then runs pending jobs strictly one at a
+  time, performance before terrain, yielding between jobs. Terrain runs in track start
+  order (primary keys read from the track identity index, undated tracks last), because
+  the first track to ride a span registers it as a segment. It holds during a ride
+  (RideStarted to RideEnded) and an import (ImportStarted to ImportFinished). A failed
+  job keeps its reason and retries on later runs up to 3 attempts, then stays failed
+  until the athlete retries. Triggers: app idle after start, TrackSaved, SessionSaved,
+  ImportFinished and ThresholdsChanged (which reruns that sport's recordings from the
+  changed date on unless they carry session thresholds). Settings can recalculate on request
+  (RecalculateAnalysis): every performance job, every terrain job, or both run again
+  from fresh attempts, and the heatmap cache can be dropped (rebuilt on the next visit).
+  For terrain the queue holds, waits for the running job and only then clears the
+  segment ledger, so every track registers and matches segments again in start order
+  and no job finishing late writes into the emptied ledger; until the rerun ends the
+  ledger is partial. Recordings and tracks themselves are never changed. A cockpit save is analyzed
+  while saving and carries a current analysis marker; on SessionSaved the queue adopts
+  it as done, so only its track runs. Coaching is rechecked once per run, and only when
+  recordings changed. Pages read stored results only. A backlog stays cheap per job:
+  the performance and terrain workers are each kept across consecutive jobs and closed
+  after 15 s idle (a crash closes them; the next job starts a new one). The terrain
+  worker holds the known segments (geometry only): before each job only segment IDs are
+  read and only unseen segments cross, in chunks of 50, so a job never re-reads or
+  re-copies the whole history; a new worker gets the full set once. Matching indexes the
+  track on a grid so each segment point checks only nearby legs, and drops a segment as
+  soon as it can no longer reach 90% coverage, with results identical to a full scan.
+- Recording rows are summaries: per-second samples live in `analysis.samples`, written
+  with the recording in one transaction, so listing recordings (Progress, Coaching,
+  import duplicate checks) never loads samples. Only analysis reads them, through
+  RecordingSamplesReader; a legacy row still holding inline samples is read too.
+  Reading the samples and posting them to the worker run as separate main-thread
+  tasks. Profiled on the production build at 6x CPU throttling, a 6-hour ride (21,600
+  samples) costs about 33 ms to read and 23 ms to post, with no long task; the read
+  grows linearly, so a ride over roughly 9 hours would exceed 50 ms on such a device.
+- AnalyzeRecording stores the performance result with its finished job in one
+  transaction. Session thresholds typed in the cockpit win; otherwise the Athlete
+  history in effect on the recording's date applies, else none. The recording keeps an
+  analysis marker (version, time, threshold source and entry IDs). A recording without
+  samples keeps its stored summary and is only marked analyzed.
+- A dated Athlete entry may also carry an optional body weight (30–250 kg). Body weight
+  is not sport-specific: `readBodyWeight` returns the newest weighed entry of any sport in
+  effect, or null. The simulated trainer uses it plus a stated 9 kg bike for road speed;
+  without a weight, simulated speed stays null. Weight never changes load.
+- Climbs are counted by their own path, never by a segment: a segment is a whole
+  uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
+  Each new climb joins all stored or earlier same-ride groups it matches: the shorter
+  path, resampled every 20 m, must lie at least 80% covered inside the longer one within
+  30 m, and the longer path must either also reach 80% (the mutual rule) or reach 75%
+  while the two paths share an end within 30 m — a lead-in or run-out one ride's
+  detection kept and another trimmed away, up to about a quarter of the longer path.
+  A climb bridging stored groups merges them. Otherwise it starts its own group. The
+  mutual rule and the shared-end condition keep a short climb apart from a longer one
+  that contains it (a strict interior overlap shares no end and never matches), and a
+  crossing or parallel road apart; 80% allows for each ride's climb being trimmed a
+  little differently. The 75% floor is a starting default, not a calibration on real
+  rides, and it widens the accepted partial-ascent band from 80% to 75% coverage with a
+  shared end. "Times climbed" is the number of
+  ascents in the group
+  (hill repeats in one ride each count) and the best time is the fastest ascent's own
+  first-to-last-fix time. Before December 2026 climbs carried their ride's segment
+  link, so every climb on an often-ridden route showed that route's ride count;
+  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun.
+  Grouping runs in the terrain worker, which holds the stored climbs (ID, track, group,
+  path) prepared once, synced by key like the segments; the analyzed track's own climbs
+  are forgotten after its job so its new rows are sent again. The main thread never
+  reads every climb per job: a first version did, and cost 18-80 ms per ride on a
+  desktop CPU with 300-3,000 stored climbs, freezing phones during the rebuild.
+- AnalyzeTrackTerrain runs as the terrain job of a saved track (a track still being
+  recorded waits), replacing that track's climb rows and extending the segment ledger;
+  stored results back the read-only climb, segment, history and CSV projections
+  exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
+  double-counting a ride.
+- Climb pages consume read-only projections only: `GetClimbs` applies local search,
+  category and distance filters plus sorting; `GetClimb` resolves the profile, and the detail
+  map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR for each
+  recurring ride; `GetClimbOverview` returns one entry per climb group, filtered and
+  sorted, that the table and map share (a hill ridden on many rides is listed once, with
+  the group's times climbed and best time beside the representative ascent's stats).
+  Missing samples and
+  unmeasured fields stay null and never become zero. The overview/detail projections do
+  not query a climb catalog, elevation service or remote provider.
+- `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
+  ride, from its foot to its top, resampled on the shared 10 m grid (`shared-kernel/elevation-profile`).
+  Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
+  measured altitudes are missing; catalog climbs carry no altitude and are never offered.
+- The `/climbs` overview uses only application projections for list and map data. Its
+  search/category/distance controls live in one modal customize drawer; the map draws
+  every filtered climb as lazy Leaflet circle markers on one shared canvas (no marker cap,
+  48 px pointer targets through the hit tolerance), and the adjacent table, the keyboard
+  path to each climb, sorts the same result locally. Category markers and grade bands carry named text; OSM is opt-in,
+  and the blank grid remains usable offline.
+- A climb detail combines the stored elevation profile and selected climb bracket,
+  exact FIETS/category/steepest-window stats and a lazy Leaflet map of the climb alone.
+  Repeated rides add a sortable attempt table;
+  before a second sighting it states that the climb was seen once rather than inventing
+  history. Missing attempt channels remain null and display `--`.
+- Named climbs use licensed same-origin catalog packs, loaded only for a track's geographic
+  box or explicitly for the catalog page. The terrain worker matches ordered foot-to-top
+  checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
+  Query projections borrow catalog names onto detected climbs only for at least 50% overlap
+  and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
+  data is an unavailable-offline state, never an empty successful catalog. A pass is dated
+  from Outdoor's TrackStartReader in one read, never by decoding its track; an unknown date
+  is null, shown as `--` and listed after every dated pass.
+- Catalog release 2 corrects the Muur geometry/length mismatch: the upper Muur and
+  Kapelmuur (355 m) and the full Brugstraat approach (1,253 m) are separate, explicitly
+  labelled variants with OSM-derived road lengths. A full pass can match both variants;
+  an upper-only pass never claims the full ascent. Full-climb gain and average grade
+  are not copied onto the upper section. Existing completed named jobs requeue when
+  `NAMED_CLIMB_CATALOG_VERSION` changes; performance and terrain jobs are unaffected.
+  Matching tolerances, ordered direction and uninterrupted GPS-span rules are unchanged.
+- Named-analysis release 3 fixes a false negative when a warm-up or GPS wandering stays
+  inside the foot's 50 m radius: its earlier closest fix could consume the length limit
+  before a subsequent complete ascent. Valid closest-fix attempts remain unchanged;
+  a rejected start retries the final local approach within the same foot visit, under
+  the same checkpoint-order, uninterrupted-span and distance rules. Only named jobs
+  requeue, via `NAMED_CLIMB_CATALOG_VERSION`; performance and terrain do not rerun.
+- The Belgian pack also ships OSM-derived uphill road variants for Oude Kwaremont,
+  Paterberg, Koppenberg, Mur de Huy and La Redoute. Labels and `SOURCE.json` identify
+  their actual endpoints: an approach or plateau is not silently required by a shorter
+  uphill variant, and a partial variant never claims the full race-climb length or gain.
+  Lengths come from connected public road geometry; no missing elevation is fabricated.
+  Full public road fixtures test ascending matches, reverse rejection and GPS-gap rejection.
+- Named-analysis release 4 adds licensed `Ardennes.gpx` reference tracks: 273 Belgian
+  variants and 57 Luxembourg variants in their respective on-demand packs. A Garmin
+  `001` duplicate is a search alias, not a second climb; all other source tracks remain
+  distinct, including the longer Huy and Redoute variants beside the shorter OSM roads.
+  Lengths use the complete original paths; checkpoints retain endpoints and direction
+  with at most 5 m measured simplification error. These are contributor-supplied
+  reference geometries, not independently verified OSM roads; sparse source legs
+  remain sparse. No unverified published elevation/grade statistics are invented.
+  Source checksums, CC BY 4.0 attribution and local country classification are in
+  `data/climbs/SOURCE.json` and `NOTICE`. Full source fixtures cover matching, reverse
+  and GPS-gap rejection, variant scope and duplicate aliases. Existing named jobs
+  requeue through `NAMED_CLIMB_CATALOG_VERSION`; other analysis does not rerun.
+- Named-analysis release 5 adds 211 reference variants from the further Dutch and
+  Vosges collections (173 NL, 3 DE, 35 FR). Goudsberg Lunteren and the two existing
+  Morbieux approaches reuse canonical entries with search aliases. The supplied south
+  Morbieux reference starts beyond the mandatory foot and is not a full completion.
+  Five flat/descending bridge/tunnel references are excluded at the contributor's
+  request; the 70.7 km Waterloo journey is not turned into a named climb.
+- Named-analysis release 6 adds 342 Black Forest, Limburg and remaining Veluwe
+  reference variants (273 NL, 69 DE). The byte-identical Heerlen-Kerkrade file is
+  imported once; Mont Gaia is an alias of the same Brughofweg ascent. Kakertsweg's
+  descending source is reversed to preserve uphill matching, with a regression using
+  its real reference elevations. Both releases use the same licensed-reference
+  geometry, length and source-provenance rules as the Ardennes expansion. New roads
+  and longer approaches remain separate even when another variant has the same hill
+  name. Only named jobs requeue; matching tolerances and other analysis are unchanged.
+  The catalog build ships `NOTICE.txt` and `SOURCE.json` beside the compressed packs,
+  so static-only deployments retain data attribution and derivation details.
+- Named-analysis release 7 adds Berendries (`osm:berendries`, 946 m main carriageway,
+  OSM ways in `SOURCE.json`), which the athlete-export calibration required. The
+  calibration (`namedClimbs.archive.test.ts`, opt-in through `TMW_STRAVA_ARCHIVE`, never
+  committed data; its second test lists often ridden hills no catalog climb names) keeps radius 50 m, length 0.8-1.25 and the 10% dense-path miss share.
+  At the athlete's choice, a GPS gap is bridged when the rider reappears within the
+  radius (a wider jump still splits), and a ride may join at a checkpoint within the
+  first 10% of a climb (at most 1 km). A late join is stored with `joinedM`, counts as
+  ridden, and never as the best time; full ascents are matched first, unchanged. The
+  measured evidence is in the plan's decision log. Only named jobs requeue.
+- "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
+  name, for local hills no catalog knows. One row per group in the backed-up store
+  `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was
+  named from, resampled every 25 m from foot to top, with that ascent's ridden length.
+  Renaming keeps the path. The catalog port adds these entries (`source: 'athlete'`,
+  `licence: null`) to the shipped packs, so the same named job matches them on every
+  track with the same rules (dense path: at most 10% of checkpoints missed); naming or
+  removing a name requeues only named jobs. Climb projections name a climb by a
+  catalog pass first, then the athlete's name for its group, then an athlete-named pass,
+  then "Climb N"; the UI offers naming only when no catalog name applies. Named-climb
+  pages label such climbs "Named by you" with a measured, not published, distance and
+  no third-party attribution. Names never leave the device.
+- The `/activities` page lists every saved recording and shows it as a week, month or
+  year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
+  groups days by the device's local calendar, unlike the UTC days of the PMC. Days are
+  shaded by load, time or count at fixed bounds (load 50/100/150 TSS, time 30/60/90
+  min, count 2/3/4). A day whose activities measured none of the chosen metric is
+  shaded as "not measured", never as a rest day, and partial sums name how many
+  activities lacked the value. An analyzed activity without load says why, from its
+  stored analysis marker only: no samples, no threshold in effect on its date (linking
+  to the Athlete thresholds), or thresholds without the measurement they need; an
+  unanalyzed one counts as pending, never as missing. Simulated and undated recordings
+  are listed but never counted on a day. View, day and metric are kept in the URL; arrow keys move the
+  selected day.
+- The activity page (`/activity/[id]`) reads `readActivityDetail`, summaries only (never
+  samples): the recording, its sport descriptor, measured seconds, four power bands
+  derived from the stored zone minutes (Z1-Z2 up to 75% FTP, Z3 to 90%, Z4 to 105%,
+  Z5+ above; Z3 and Z4 are differences of the stored cumulative fields, never stored
+  themselves), the older and newer dated activity across sports for walking, and the
+  calculation notes. The notes re-resolve history thresholds from only the entries the
+  analysis marker names, so a later calibration never appears as used; entries removed
+  since are counted, not guessed. Without stored zone minutes there are no bands, never
+  four zeros. An unreadable threshold history costs the notes only, not the page. Watt
+  bounds floor, because each band includes its upper bound.
+- `openActivityStreams` reads one recording's samples for its page (null when it has none)
+  and runs every computation over them in the activity worker (`activity.worker.ts`, a kept
+  worker closed after 15 s idle). The samples cross once per activity; a request for another
+  activity, or the first after the worker restarted, loads them again, and a worker holding
+  another activity answers with an error rather than computing over the wrong samples. A ride
+  that followed a workout passes the per-second targets and step indexes from Riding's DTO by
+  value. Laps: each lap, in ride order, takes the next contiguous run of seconds in its step,
+  so a step restarted with "back" maps each lap to its own time; a lap with no recorded second
+  has no stats, and a ride saved before steps were kept has none for any lap. Averages count
+  measured readings only; the target is the mean prescription with the intensity in effect.
+  Timeline: the session clock averaged into at most 600 buckets (one per pixel of a phone
+  chart), power, target, heart rate, cadence, speed (km/h) and grade (%), a bucket without a
+  reading null so pauses and dropouts draw as gaps; workout steps become shaded spans. Splits,
+  for activities without a workout: fixed windows of 1, 5, 10, 15, 30 or 60 minutes, the
+  shortest giving at most 40 rows, with windows that recorded nothing left out.
+  Measured summary: average and max power, NP (shared kernel), IF and seven Coggan zones
+  of the FTP the analysis used, VI, work, heart rate, cadence and max speed, computed from
+  the samples when the page opens, so nothing new is stored and no re-analysis is needed.
+  Each second counts once, as for the stored zone minutes; without that FTP there are no
+  zones or IF and the page shows the four stored bands.
+  Range: a span selected on the timeline (drag, or Enter at two points) is summarized in the
+  worker by session-clock seconds, with NP. `trackOnTimeline` joins a saved GPS track to
+  the timeline by time (nearest fix within 5 s or half a bucket, a GPS gap stays a gap):
+  elevation becomes a chart panel and the crosshair moves a dot on the opt-in map.
+- The activity detail compares the power curve with the best of the same sport's earlier
+  activities in the 42 days before (`curveComparison`), simulated ones excluded; an undated
+  activity, or a duration nothing earlier recorded, has no best.
+- `earlierRides` keeps, of the rides riding found for the same workout, the five newest
+  recorded before this one, real with real and simulated with simulated, from stored
+  summaries. The page adds a "Last time" column to the laps table: the same step's average
+  power on the newest earlier ride (nth lap of a step matches its nth lap there), computed
+  in the activity worker from that ride's samples; a ride without per-step samples shows `--`.
+- The activity page's customize drawer hides timeline lines (at least one stays) and adds
+  two views computed in the worker (`distribution`): time in 25 W power bins (wider above
+  1000 W, at most 40) and heart rate against power, split at the middle of the session clock.
+  Heart-rate change between halves is compared only over 300 matched seconds, coasting left
+  out. Choices last for the visit and show as chips. W′ balance is not shown: no W′ is stored.
+- Public coaching queries expose recording ID, duration and TSS for review, plus
+  timestamp, plan-session association, load zones, session-RPE and wellness
+  evidence for adaptation. Missing measurements remain null. Recording coverage
+  is complete only from the athlete's declared start date (`analysis.coverage`,
+  one row, withdrawable); windows starting earlier stay incomplete. Wellness is
+  entered only in this app, so a successful read of `analysis.wellness` is
+  complete. No absence is interpreted as zero.
+- Plan generation reads a per-sport, per-load-method training-history snapshot:
+  dated today, weekly-averaged minutes and TSS over the four weeks ending today
+  (no activity in them is zero, rest), the longest session of the 30 days ending today, the
+  newest entered FTP, the threshold pace in effect on that date (Athlete
+  history first, else the newest session-typed pace; `thresholdPaceSource`
+  says entered, estimated or session) and an explicit sufficiency assessment
+  (positive recent volume plus a usable calibration for that method: an FTP for
+  powerTSS, a threshold pace for rTSS, which also sets `calibrated`). A cycling
+  FTP never calibrates a pace sport. Simulations and undated recordings never
+  contribute; missing measurements stay null and snapshot freshness stays the
+  consumer's decision.
+- Athlete inputs: one Hooper check-in per UTC date (sleep, fatigue, stress,
+  soreness, each 1 best to 7 worst or null; at least one answer), a recording
+  coverage statement (UTC date, not in the future), and session RPE on a real
+  saved recording (CR-10 integer 0-10 or null; simulations rejected). Saving any
+  input rechecks the latest plan through Coaching's adaptation command.
+- For newly recorded cycling activities with entered FTP, the worker stores
+  measured-power zone minutes: Z1-Z2 at or below 75% FTP, Z4+ above 90% and
+  Z5+ above 105%. Seconds without power are not counted; the field is absent
+  without FTP or power.
+- For newly recorded cycling activities with entered FTP, the performance
+  worker stores a compact lower bound of observed seconds above 105% FTP and
+  their timestamp bounds. Missing power and gaps do not add time. Coaching
+  receives the summary, not raw samples; simulations are excluded.
+- Runs with a threshold pace get the same summary, measured as seconds whose
+  hill-adjusted speed (the rTSS grade cost) exceeds 105% of threshold speed.
+  Missing speed does not add time; without a pace the field is absent.
+- The activity FTP preview reads only the saved 8- and 20-minute best mean
+  power summaries from the worker. A missing duration stays null; no samples
+  are rescanned. Non-cycling activities and simulations are excluded.
+- The route heatmap draws every saved track of one GPS sport as thin lines, stronger
+  where more rides share a road, on the blank offline basemap (or opted-in tiles). It
+  replaced the earlier latitude-degree heat cells; their `analysis.heatmap` store stays
+  until a migration removes it, and recalculation still clears it. No Geolocation
+  permission, nothing leaves the device, and no heatmap data enters the precache.
+- The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
+  Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
+  13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
+  tile reads only its own bucket and one ring around it. Each GPS segment is its own
+  polyline and a non-finite fix ends one, so gaps are never drawn. The heatmap worker
+  (`heatmap-lines.codec.worker.ts`) receives the stored polylines in batches of about
+  10,000 fixes, decodes them there (a track with a corrupt line is skipped whole), builds
+  the index and transfers its buffers back; the fix cap is the
+  same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
+  is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
+  that is never backed up (derived, and too large for JSON); erase clears it and
+  dropping the heatmap cache drops it too.
+- The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
+  stored lines once through Outdoor's TrackLinesReader, in small pages and without
+  decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
+  counts and rebuilds each GPS sport's line index whose input changed. It runs after an
+  import finishes and after a saved track, once at startup when the cache is empty,
+  never during a ride or an import (held until they end), one run at a time, and
+  announces HeatmapRefreshed so an open page rereads. The page reads through
+  ShowHeatmapLines: the newest cached index by key, without reading or hashing a track;
+  a visit during a refresh waits for it, and only an empty cache builds on the spot.
+- Heatmap tiles (256 px) are drawn in their own worker: each ride adds one pass per
+  pixel it crosses (1, 2 or 3 px wide by zoom), and passes map logarithmically from the
+  scheme's "fewer activities" colour, half see-through, to the solid "more activities"
+  colour at 20 passes, the same on every tile. The page places the finished pixels in a
+  Leaflet grid layer and recolours on a scheme change.
+- Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
+  per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
+  sports, threshold HR in bpm where the sport has HR; at least one value; date not in
+  the future; same date replaces). Each value resolves separately to the newest entry
+  dated on or before the activity; a null value falls back to an earlier entry, and an
+  activity older than every entry has none, so a later calibration is never applied
+  backwards. Resolution reports the source entry IDs for audit. Only the Athlete page edits
+  the history: cockpit thresholds are prefilled from it but stay per session. Changes emit
+  ThresholdsChanged with the sport and first affected date.
+- Training zones (readCurrentZones, display only): seven zones (1-4, 5a-5c) after Joe
+  Friel's tables from the thresholds in effect now. Heart rate zones in whole bpm from the
+  threshold HR (the ride table starts zone 2 at 81%, the run table, used by every other
+  sport, at 85%); pace zones for pace sports from threshold pace, with the 4|5a boundary
+  at threshold pace where Friel's table overlaps; power zones for watts sports from FTP
+  as Coggan's seven levels, on the same floors as the workout profile bands (55, 76, 91,
+  106, 121 and 151% of FTP), in whole watts. A missing threshold gives no zones,
+  never defaults. Zones never set targets, plans or zone minutes.
+- Estimated FTP (watts sports), always 95% of a 20-minute best (Allen & Coggan) and
+  saved as entries marked `ftpOrigin: 'estimate'`; a typed FTP is never replaced and a
+  same-date entry keeps its other thresholds. EstimateFtpHistory rebuilds the whole
+  estimated history (earlier estimates are replaced, so it is idempotent): before the
+  first typed FTP each UTC month gets the best of the 90 days ending with it, dated the
+  1st, skipping months within 2% of the previous one, so with nothing typed the newest
+  month is the current FTP; from the first typed FTP on, estimates only raise the FTP in
+  effect, dated the ride's day. It runs on ImportFinished before the analysis queue
+  resumes, from stored 20-minute bests plus the ones the codec decoded for the new rides
+  (by the same 1 Hz rules as the power curve), so every new ride is scored once against
+  its own date's FTP. A ride that is neither analyzed nor among those efforts is
+  unknown, and nothing is estimated then; a ride whose analysis job failed counts as one
+  without an effort. It also runs when the queue drains with nothing left, so history
+  analyzed before any FTP applied gets estimates (idempotent, so it settles after one
+  rescoring). Settings > Recalculate runs it on request.
+  After SessionSaved, RaiseFtpFromRecording raises the FTP when the ride's 20-minute best
+  beats the FTP in effect that day; lower or equal never lowers it. Each change emits one
+  ThresholdsChanged from its earliest date and FtpEstimated for the notice.
+- Threshold pace estimates for pace sports (`readPaceEstimates`, a proposal only), from
+  stored pace curves (GPS speed, not grade-adjusted): critical speed is the least-squares
+  slope of distance on time over the best 5-, 10- and 20-minute paces of the 90 days up to
+  the clock (Jones & Vanhatalo 2017), dated from its oldest basis run. It needs two of
+  those durations and a plausible fit (D′ 50-600 m, pace 2:30-12:00/km); easy-only
+  history whose bests barely differ yields the reason instead of a value. The other
+  source is a run the athlete picks as a 30-minute test: its best 30-minute pace, dated
+  on that run. Paces are rounded up to the slower second, because a too-fast threshold
+  would understate rTSS. RecordEstimatedPace saves the chosen one marked
+  `paceOrigin: 'estimate'`; a typed pace on that date is never replaced, other values on
+  the date stay, and ThresholdsChanged rescores from that date.
+- Threshold heart rate estimates for every sport with HR (`readHrEstimates`, a proposal
+  only). Performance analysis stores, from plausible readings (30-240 bpm) only, the best
+  10/20/30/60-minute mean HR (`hrCurve`) and, for watts sports, disjoint steady 5-minute
+  stretches with power and HR in every second (`hrPower`: mean power against the mean HR
+  of the last 3 minutes, after the lag; each 30-second mean within 15% of the stretch,
+  at least 50 W; at most 48 per recording). Heart rate at FTP (watts sports with an FTP
+  in effect now) reads a least-squares line of HR on power at that FTP over the last 90
+  days; it needs 8 stretches reaching 75% of FTP and spanning 20% of it, a rising line
+  and r² of at least 0.3, and is dated from its oldest ride. Pace sports store steady
+  stretches of hill-adjusted speed (`hrSpeed`, the rTSS grade cost; seconds without grade
+  are skipped, never taken as level; 30-second means within 20% for GPS noise, faster than
+  12:00/km), and heart rate at threshold pace reads the same line at the threshold speed
+  in effect now, under the same requirements. Best 20 minutes is 95% of
+  the highest 20-minute HR of the last 90 days, dated on that activity: derived from
+  Friel's test (the last 20 minutes of a 30-minute all-out effort, no factor), a few beats
+  lower on purpose; it reads low without a real all-out effort. Sources and labels of
+  every estimate: `docs/coach-evidence.md`. Both round down to whole bpm
+  (a too-high threshold understates hrTSS) and must fall in 100-210 bpm.
+  RecordEstimatedHr saves the chosen one marked `hrOrigin: 'estimate'`; a typed HR on
+  that date is never replaced, other values and their origins on the date stay, and
+  ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the HR curve and
+  power stretches, 4 the speed stretches.
+- The threshold overview (`readThresholdOverview`, the Athlete stats strip) also carries
+  `hrSuggestion`: heart rate at FTP or at threshold pace when it can be read, otherwise
+  the best-20 estimate, compared with the saved threshold HR as higher, lower or similar
+  (within 2%), never as stronger or weaker. "Use" only fills the form's heart rate field,
+  keeping that date's other values; nothing is saved until the athlete saves. Coach links
+  to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
+  the saved value by more than 2%.
+- Morning readings (`RecordMorningReadings`, store `analysis.morning`, migration
+  analysis-014, v29): one reading per local day from a connected service (Intervals.icu),
+  with resting HR (30-120), HRV as rMSSD ms (5-300), sleep seconds (0-86 400) and the
+  service's sleep score (0-100). Out-of-range values become null; a day with nothing in
+  range is not stored; an unchanged day is not rewritten. Changed days are written in one
+  batch and announced by MorningReadingsRecorded. Backed up, restored and erased like the
+  check-ins. The Hooper check-in stays separate and is entered only here.
+- Aerobic signals (`readAerobicSignals`, information only): per heart rate sport, the
+  last three activities with at least three steady stretches are compared with the line
+  of heart rate on effort through every other activity's stretches of the last 90 days
+  (the threshold estimate's fit, never extrapolated): mean bpm above or below usual, and
+  `raised` when all three are 5 bpm or more above. The newest session of 90 minutes or
+  more shows its stored decoupling against Friel's 5%. No planning or guardrail rule reads
+  either: heat, caffeine, illness or a sensor move heart rate as much as fatigue does.
+- An unrated activity's effort rating opens on a guess (`guessSessionRpe`, in the
+  activity detail as `rpeGuess`): intensity factor sqrt(TSS / (hours x 100)) mapped onto
+  CR-10 after Coggan's levels (under 0.56 is 1, 0.76 is 3, 0.91 is 4, 1.06 is 6, 1.21 is
+  8, else 9), at least 7 with ten or more measured minutes above 105% of threshold. Only
+  pressing Save stores it; the RPE guardrail reads saved ratings only. No TSS, no guess.
