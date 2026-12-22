@@ -4,6 +4,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { MISTRAL_API, type ChatMessage, type StoredAiConnection, type ToolSchema } from '../../domain/model';
 import {
 	failure,
+	MAX_OUTPUT_TOKENS,
 	mistralModelCatalog,
 	mistralToolGateway,
 	request,
@@ -131,6 +132,7 @@ it('sends one hardened POST with the key in the header and tools in the body', a
 	const body = JSON.parse(String(init.body));
 	expect(body.model).toBe('mistral-large-latest');
 	expect(body.stream).toBe(true);
+	expect(body.max_tokens).toBe(MAX_OUTPUT_TOKENS);
 	expect(body.messages).toEqual([{ role: 'user', content: 'Why?' }]);
 	expect(body.tools[0].function.name).toBe('get_plan_calendar');
 	expect(body.tool_choice).toBe('auto');

@@ -95,7 +95,7 @@ it('stores the key only after Mistral accepts it, and emits the event', async ()
 it('defaults to the standard model when none is named', async () => {
 	const { deps: d } = deps();
 	const result = await ConnectAiProvider(d)('good-key');
-	expect(result.ok && result.value.model).toBe('mistral-large-latest');
+	expect(result.ok && result.value.model).toBe('mistral-small-latest');
 });
 
 it('disconnects, emits once and keeps working when nothing is connected', () => {

@@ -14,8 +14,12 @@ export type Conversation = Readonly<{ id: string; messages: readonly Message[] }
 export const MISTRAL_ORIGIN = 'https://api.mistral.ai';
 /** The base URL of the Mistral API. */
 export const MISTRAL_API = `${MISTRAL_ORIGIN}/v1`;
-/** The model a new connection starts with; the athlete can pick another at connect time. */
-export const DEFAULT_AI_MODEL = 'mistral-large-latest';
+/**
+ * The model a new connection starts with; the athlete can pick another at connect time.
+ * Defaults to the small tier: it supports tool calling and costs a fraction of the
+ * large tier per token, which matters because every tool round resends the conversation.
+ */
+export const DEFAULT_AI_MODEL = 'mistral-small-latest';
 /** The provider this context implements first; the key store keys on it. */
 export type AiProvider = 'mistral';
 

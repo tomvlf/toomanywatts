@@ -5,6 +5,13 @@ import type { AiModelCatalog, GatewayEvent, ToolGateway } from '../../domain/por
 
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
 export const REQUEST_TIMEOUT_MS = 60_000;
+/**
+ * Output tokens billed per request are capped so one question cannot burn credits on an
+ * unbounded answer; the system prompt already asks for short replies. Each tool round is
+ * a separate request, so a question costs at most maxRounds times this. A round that hits
+ * the cap mid-tool-call yields truncated arguments, which the handlers reject loudly.
+ */
+export const MAX_OUTPUT_TOKENS = 1024;
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
@@ -203,6 +210,7 @@ export function mistralToolGateway(
 				model: connection.model,
 				messages: messages.map(toWire),
 				stream: true,
+				max_tokens: MAX_OUTPUT_TOKENS,
 				...(tools.length
 					? {
 							tools: tools.map((tool) => ({
