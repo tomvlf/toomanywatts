@@ -107,6 +107,8 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 	await page.reload();
 	const banner = page.getByRole('region', { name: 'Guardrail warnings' });
 	await expect(banner).toBeVisible();
+	// The warning list is collapsible; expand it before asserting its contents.
+	await banner.locator('summary').click();
 	await expect(banner.getByText('Warning', { exact: true }).first()).toBeVisible();
 	await expect(banner.getByText('Data unavailable', { exact: true }).first()).toBeVisible();
 	await expect(banner.getByText(/Soreness 6/)).toBeVisible();

@@ -464,14 +464,67 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 - Persists a standalone `goal-warnings` audit atomically and idempotently. Replaying the
   same request returns the original result without another evidence read or audit write.
   Warning audits use their own deterministic ID sequence and do not increment the plan
-  revision. Until session 5 lands full mode dispatch, legacy adaptation automation skips
-  goal-directed plans; direct legacy use-case calls are rejected by a temporary domain
-  guard. Legacy-plan behavior is unchanged.
+  revision. Legacy adaptation automation dispatches by planning mode (see below);
+  direct legacy use-case calls on goal-directed plans are rejected and point to
+  `AdaptGoalPlan`. Legacy-plan behavior is unchanged.
 - Production composition binds the public Analysis evidence query and Workouts catalog
-  query through Coaching ACLs. `/coach` shows goal warnings in a persistent keyboard-
-  accessible banner with warning/unavailable text and a recheck action. It never presents
-  warnings as approval. The standalone use case has no EventBus dependency; its only
-  side effect is the idempotent warning-audit append.
+  query through Coaching ACLs. `/coach` shows goal warnings in a collapsible
+  keyboard-accessible section with warning/unavailable text and a recheck action. It
+  never presents warnings as approval. The standalone use case has no EventBus
+  dependency; its only side effect is the idempotent warning-audit append.
+
+### Implemented use cases: AssessGoal, PreviewGoalPlan and GenerateGoalPlan
+
+- Goal-based planning replaces the legacy sport+intent form with an explicit template
+  choice (`getGoalTemplate`). Each template carries its own required weekly
+  minutes/TSS/effort numbers and, for multi-day events, stage segments. The pure
+  services live in `domain/services/goal-assessment.ts`, `goal-trajectory.ts` and
+  `goal-season-planner.ts`; every number is labeled in `docs/coach-evidence.md`.
+- `AssessGoal` is read-only: it compares the template's required load with the
+  athlete's demonstrated 56-day history and projects capacity at the goal day.
+  No writes, no events. Returns a `GoalAssessment` with confidence.
+- `PreviewGoalPlan` runs the same pure planner as generation and returns the
+  assessment plus the prescribed sessions and empty slots. It saves nothing and
+  emits nothing; the browser runs the planner in the planning worker.
+- `GenerateGoalPlan` saves the plan and its `plan-generated` audit atomically through
+  `saveGenerated`, refuses to overwrite an existing plan ID, and stores the plan with
+  `planningMode: 'goal-directed'`, the template ID (`goalTemplateId`), the goal
+  requirements and available days. The saved evidence describes only the goal
+  sport's own history; another sport's history is never borrowed, and missing stays
+  missing. The planner runs in the planning worker in the browser.
+
+### Implemented use case: AdaptGoalPlan
+
+- Adapts a goal-directed plan when history changes (new recordings, reviews, coverage
+  statements, evidence refreshes, manual rechecks). It re-runs the pure goal planner
+  for the remaining slots from the updated 56-day history, anchored at the plan's
+  original start date: weeks entirely before today stay saved, today's week keeps its
+  past sessions and gains the new future ones, later weeks come from the fresh
+  prescription. Past sessions are never changed; the goal day never receives a session.
+- When the fresh prescription matches the saved future sessions exactly, nothing is
+  written (`null` result). Otherwise it saves one new revision with an atomic
+  `plan-adapted` audit (trigger ID, explanation, changed sessions, unavailable rules)
+  and emits `PlanAdapted`. The audit ID is keyed to the trigger, so a replay returns
+  the saved result without writing again.
+- The legacy adaptation use cases (`AdaptAfterMissedSessions`, `ReplanFutureWeeks`,
+  `InferMissedSessions`, `RefreshPlanEvidence`) refuse goal-directed plans with an
+  error pointing to `AdaptGoalPlan`; the repository and memory backstops allow
+  `plan-adapted` writes on goal plans, so the guard lives at the use-case level.
+- Explicitly confirmed missed sessions can be passed as `missedSessionIds` for the
+  audit; absence of a recording is never taken as confirmation.
+
+### Planning-mode dispatch in coaching automation
+
+- `CoachingAutomation.onLatest(prefix, { legacy, goal })` dispatches each automatic
+  trigger by the newest plan's `planningMode`: the `legacy` step runs for legacy
+  plans, the `goal` step for goal-directed plans. All composition triggers
+  (missed-session inference, review subscriber, evidence recheck, replan, session
+  matching) are wired with both steps.
+- Goal-mode steps replan via `AdaptGoalPlan` and re-evaluate warnings via
+  `EvaluateGoalWarnings`; legacy-mode steps keep their existing behavior unchanged.
+- Automatic writes share one queue, so adaptation, warnings and matching never
+  compete for the same plan revision. Failures are reported through the app-shell
+  error event.
 
 ### Implemented use case: EstimateCapacity
 
