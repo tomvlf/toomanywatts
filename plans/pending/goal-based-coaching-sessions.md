@@ -12,6 +12,25 @@ een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prom
 | 4.3 (UI) | `vibe/goal-based-coaching-ui` | `2a365c2` | gepusht, wacht op review |
 | 1 (wiring + save shape) | `vibe/goal-coaching-wiring` | `021abd2` | klaar, wacht op review |
 | 2 (planning worker) | `vibe/goal-coaching-worker` | `43857ca` | gemerged op main (`9d5ad79`) |
+| 3 (workout metadata + catalog ACL) | `vibe/goal-coaching-workouts` | `e5348f6` | gemerged op main (`eeb0da9`) |
+
+**Sessie 3 notities:** workouts dragen nu optionele authored `surface`/`terrain`/`elevationM`-metadata
+en `scalableMinutes`-varianten (gevalideerd in `ReadWorkoutCatalog`: bekende waarden, positieve
+eindige minuten; malformed rows falen de query). Library-rijen houden alles null — outdoor
+specificiteit wordt nooit afgeleid uit indoor %FTP-templates, namen of tags. De nieuwe Coaching-ACL
+`infrastructure/acl/goal-workout-catalog-reader.ts` consumeert de publieke Workouts-query en
+vervangt de in-memory `MemoryGoalWorkoutCatalog` in composition. De planner rapporteert een
+`specificity-gap`-regel wanneer de goal goal-specifiek training vraagt maar geen catalogus-workout
+met authored metadata elke gevraagde dimensie eerlijk dekt (dekking hergebruikt de
+ranking-vergelijkingen — exacte surface/terrain-match, elevatie binnen de band van de
+specificity-score — dus geen nieuwe drempels); regel gedocumenteerd in `docs/coach-evidence.md` en
+`GOAL_RULE_IDS`. Sport-matching normaliseert nu legacy spellingen (`Ride`/`Run`) via `sportId`,
+zoals de legacy season planner — anders zouden builtins nooit matchen tegen een `ride`-goal.
+Owner-beslissingen: alleen plumbing (nog geen template-metadata authored) en scalable varianten
+onder dezelfde stable ID. Verificatie: `npm run check:prepush` (lint, 2154 unit tests met
+coverage-gate, agentic, build, 12 PWA e2e, container). Let op: main zat zélf onder de coaching
+coverage-floor (95,58% < 96%) na sessie 2; deze branch herstelt naar 96,44% door eerder ongeteste
+planner-paden (scalable varianten, ranking-tiebreaks, calendar gap) te testen.
 
 **Sessie 2 notities:** `GenerateGoalPlan` én `PreviewGoalPlan` draaien de planner nu via
 een optionele `runPlan`-runner; composition bindt `goalPlanInWorker` (nieuwe
