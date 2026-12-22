@@ -11,7 +11,7 @@ een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prom
 | 0–4 (domain + app) | `vibe/goal-based-coaching-phase0` | `37fb9ba`..`22f17ce` | gemerged op main |
 | 4.3 (UI) | `vibe/goal-based-coaching-ui` | `2a365c2` | gepusht, wacht op review |
 | 1 (wiring + save shape) | `vibe/goal-coaching-wiring` | `021abd2` | klaar, wacht op review |
-| 2 (planning worker) | `vibe/goal-coaching-worker` | `43857ca` | klaar, wacht op review |
+| 2 (planning worker) | `vibe/goal-coaching-worker` | `43857ca` | gemerged op main (`9d5ad79`) |
 
 **Sessie 2 notities:** `GenerateGoalPlan` én `PreviewGoalPlan` draaien de planner nu via
 een optionele `runPlan`-runner; composition bindt `goalPlanInWorker` (nieuwe
