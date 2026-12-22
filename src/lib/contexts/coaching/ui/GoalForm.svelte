@@ -150,7 +150,6 @@
 		if (selectedDays.size === 0) return 'Select at least one weekday.';
 		if (!startDate || !goalDate) return 'Enter a start date and goal date.';
 		if (goalDate <= startDate) return 'The goal date must be after the start date.';
-		if (!timeZone) return 'Enter your timezone (e.g. Europe/Amsterdam).';
 		return null;
 	}
 
@@ -232,11 +231,6 @@
 					<label>
 						Goal date
 						<input name="goalDate" type="date" required bind:value={goalDate} />
-					</label>
-					<label class="wide">
-						Timezone (IANA)
-						<input name="timeZone" required bind:value={timeZone} placeholder="Europe/Amsterdam" />
-						<span class="hint">Detected: {detectedZone}. Used for weekday and day-boundary calculation.</span>
 					</label>
 				</div>
 			</fieldset>
