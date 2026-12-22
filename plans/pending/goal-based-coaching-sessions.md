@@ -11,6 +11,18 @@ een eigen branch, eigen commit, eigen verificatie. Start een sessie door de prom
 | 0–4 (domain + app) | `vibe/goal-based-coaching-phase0` | `37fb9ba`..`22f17ce` | gemerged op main |
 | 4.3 (UI) | `vibe/goal-based-coaching-ui` | `2a365c2` | gepusht, wacht op review |
 | 1 (wiring + save shape) | `vibe/goal-coaching-wiring` | `021abd2` | klaar, wacht op review |
+| 2 (planning worker) | `vibe/goal-coaching-worker` | `43857ca` | klaar, wacht op review |
+
+**Sessie 2 notities:** `GenerateGoalPlan` én `PreviewGoalPlan` draaien de planner nu via
+een optionele `runPlan`-runner; composition bindt `goalPlanInWorker` (nieuwe
+`infrastructure/goal-plan-in-worker.ts` + `workers/goal-planner.worker.ts`, worker-rpc
+Request/Response). Zonder `Worker` (tests) draait de planner synchroon; bij een
+worker-fout valt de adapter terug op dezelfde deterministische planner mét audit rule
+`goal-planner-worker-fallback` (rij toegevoegd aan `docs/coach-evidence.md`). De planner
+wordt in beide paden dynamic geïmporteerd, zodat de main thread hem niet parse-t zolang
+de worker genereert; de build emit de worker als eigen bundle. Determinisme is getest via
+de echte worker-modulecode (worker-resultaat == synchroon resultaat). Verificatie:
+`npm run check` (lint, 2132 unit tests, agentic boundaries + evidence, static build).
 
 **Sessie 1 notities:** de branch bouwt voort op `vibe/goal-based-coaching-ui` (`755f15c`),
 niet op kale main — main heeft alleen de fase-0 stub-UI; de 4.3-dispatcher
@@ -37,7 +49,8 @@ identiek op de basis-commit — bestaand probleem, niet door deze wijziging.
 - `GenerateGoalPlan` emit nog geen `PlanGenerated`; de automatische legacy-flows
   (refresh/guardrails/replan na reviews) dispatchen nog niet op plan-mode —
   dat is sessie 5. Tot dan kan een legacy guardrail-check een goal-plan raken.
-- Goal-plannen draaien nog niet in een worker (sessie 2).
+- ~~Goal-plannen draaien nog niet in een worker~~ — opgelost in sessie 2
+  (`43857ca`): generatie en preview draaien in `goal-planner.worker.ts`.
 
 **Op main aanwezig:** domain model, ports + fakes, UTC/local kalender (DST-veilig),
 Analysis 56-day goal-history query + Coaching ACL, goal assessment, trajectory,
