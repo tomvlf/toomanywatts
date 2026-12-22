@@ -13,18 +13,22 @@ import {
 	HALF_MARATHON_TEMPLATE,
 	HOLIDAY_RIDES_TEMPLATE,
 	MARATHON_TEMPLATE,
+	MOUNTAIN_STAGE_5_TEMPLATE,
+	TRAIL_STAGE_5_TEMPLATE,
 	getGoalTemplate
 } from './goal-templates';
 
 describe('goal template registry', () => {
-	it('holds the six owner-approved templates with unique ids', () => {
+	it('holds the eight owner-approved templates with unique ids', () => {
 		expect(GOAL_TEMPLATES.map((t) => t.id)).toEqual([
 			'gran-fondo',
 			'gran-fondo-perform',
 			'century',
 			'holiday-rides',
 			'half-marathon',
-			'marathon'
+			'marathon',
+			'mountain-stage-5',
+			'trail-stage-5'
 		]);
 	});
 
@@ -86,6 +90,27 @@ describe('goal template registry', () => {
 			elevationM: 600,
 			intensityMinutes: 72
 		});
+		expect(required(MOUNTAIN_STAGE_5_TEMPLATE)).toMatchObject({
+			weeklyMinutes: 720,
+			longestSessionMinutes: 300,
+			goalSpecificMinutes: 240,
+			elevationM: 3000,
+			intensityMinutes: 144
+		});
+		expect(required(TRAIL_STAGE_5_TEMPLATE)).toMatchObject({
+			weeklyMinutes: 360,
+			longestSessionMinutes: 150,
+			goalSpecificMinutes: 90,
+			elevationM: 2000,
+			intensityMinutes: 72
+		});
+	});
+
+	it('marks single-day templates with stages 1 and stage races with 5 stages', () => {
+		for (const template of GOAL_TEMPLATES) {
+			const expected = template.id.endsWith('stage-5') ? 5 : 1;
+			expect(template.stages, template.id).toBe(expected);
+		}
 	});
 
 	it('derives sport from the template, never from the goal form', () => {

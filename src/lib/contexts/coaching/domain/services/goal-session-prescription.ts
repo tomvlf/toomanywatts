@@ -14,6 +14,11 @@
  * 4. endurance — easy aerobic volume
  * 5. recovery  — short easy session when the week is loaded
  *
+ * Multi-day goals (stages > 1) deliberately train back-to-back hard days:
+ * when two selected days are consecutive, the next hard role (intensity, then
+ * specificity) lands on the consecutive day. Guardrail warnings about
+ * hard-day spacing are expected and warning-only; the athlete stays in control.
+ *
  * Pure functions: deterministic, no I/O, no clock reads.
  */
 
@@ -40,7 +45,8 @@ export type GoalPrescription = Readonly<{
 export function prescribeWeek(
 	slots: readonly GoalSlot[],
 	weekTarget: TrajectoryWeekTarget,
-	demonstrated: CapacityVector
+	demonstrated: CapacityVector,
+	stages = 1
 ): readonly GoalPrescription[] {
 	if (slots.length === 0) return [];
 
@@ -53,7 +59,10 @@ export function prescribeWeek(
 
 	for (let i = 0; i < sorted.length; i++) {
 		const slot = sorted[i]!;
-		const role = assignRole(sorted.length, i, target, demonstrated, usedRoles);
+		const role =
+			stages > 1
+				? assignMultiDayRole(sorted, i, target, demonstrated, usedRoles)
+				: assignRole(sorted.length, i, target, demonstrated, usedRoles);
 		usedRoles.add(role);
 
 		const minutes = deriveMinutes(role, target, demonstrated, sorted.length);
@@ -68,12 +77,52 @@ export function prescribeWeek(
 				{
 					id: 'goal-session-prescription',
 					explanation: `Role '${role}' assigned to ${slot.date} (${slot.weekday}). Duration ${minutes} min derived from trajectory target (${target.weeklyMinutes ?? '?'} min/wk) and demonstrated capacity (${demonstrated.weeklyMinutes ?? '?'} min/wk).`
-				}
+				},
+				...(stages > 1
+					? [
+							{
+								id: 'multi-day-stages',
+								explanation: `Multi-day goal (${stages} consecutive stages): hard sessions are scheduled on consecutive selected days to train back-to-back stage load. Guardrail warnings about hard-day spacing are expected and warning-only.`
+							}
+						]
+					: [])
 			]
 		});
 	}
 
 	return prescriptions;
+}
+
+/** Next calendar day of a YYYY-MM-DD string (zone-independent day arithmetic). */
+function nextDay(date: string): string {
+	const [year, month, day] = date.split('-').map(Number);
+	const target = new Date(Date.UTC(year!, month! - 1, day! + 1, 12, 0, 0));
+	return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, '0')}-${String(target.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Multi-day role assignment: the first slot takes the long session; when the
+ * next selected day is the consecutive calendar day, the next hard role
+ * (intensity, then specificity) lands on it to train back-to-back stage load.
+ * Anything else falls back to the default weekly role order.
+ */
+function assignMultiDayRole(
+	sorted: readonly GoalSlot[],
+	index: number,
+	target: CapacityVector,
+	demonstrated: CapacityVector,
+	usedRoles: ReadonlySet<GoalSessionRole>
+): GoalSessionRole {
+	if (index === 0 && !usedRoles.has('long')) return 'long';
+	const previous = sorted[index - 1];
+	const consecutive =
+		previous !== undefined && nextDay(previous.date) === sorted[index]!.date;
+	if (consecutive) {
+		if (!usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) return 'intensity';
+		if (!usedRoles.has('specificity') && (target.goalSpecificMinutes ?? 0) > 0)
+			return 'specificity';
+	}
+	return assignRole(sorted.length, index, target, demonstrated, usedRoles);
 }
 
 /**

@@ -22,6 +22,7 @@ const granFondoTemplate: GoalTemplate = {
 	version: 2,
 	name: 'Gran Fondo voltooien',
 	sport: 'ride',
+	stages: 1,
 	required: {
 		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,

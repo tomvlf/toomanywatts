@@ -196,7 +196,9 @@
 						{#if selectedTemplate}
 							<span class="hint">
 								Sport: {selectedTemplate.sport}. Target: {selectedTemplate.required.weeklyMinutes}
-								min/week, longest session {selectedTemplate.required.longestSessionMinutes} min.
+								min/week, longest session {selectedTemplate.required.longestSessionMinutes} min.{selectedTemplate.stages > 1
+									? ` ${selectedTemplate.stages} consecutive stages — hard sessions land on consecutive days.`
+									: ''}
 							</span>
 						{/if}
 					</label>

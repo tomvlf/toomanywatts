@@ -151,7 +151,8 @@ export function PreviewGoalPlan(deps: {
 				timeZone: input.timeZone,
 				demonstrated,
 				required,
-				workouts: input.workouts ?? catalogResult.value
+				workouts: input.workouts ?? catalogResult.value,
+				stages: input.template.stages
 			});
 
 			return ok({
@@ -226,7 +227,8 @@ export function GenerateGoalPlan(deps: {
 				timeZone: input.timeZone,
 				demonstrated,
 				required,
-				workouts: catalogResult.value
+				workouts: catalogResult.value,
+				stages: input.template.stages
 			});
 
 			// The saved evidence describes the goal sport's own history; another

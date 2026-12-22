@@ -10,9 +10,12 @@
  * recorded in docs/coach-evidence.md with its rationale and evidence label.
  * Weekly volumes follow cited coaching convention or a published plan analysis;
  * intensity minutes follow the polarized ~80/20 distribution [Seiler 2010;
- * Stöggl & Sperlich 2014], with the exact 20% share ours. Template version: 2
- * (2026-12-22: explicit template choice; gran-fondo re-based on sources and
- * bumped to version 2; five templates added, owner-approved 2026-12-22).
+ * Stöggl & Sperlich 2014], with the exact 20% share ours. Multi-day templates
+ * add a stage count; their planner rule for consecutive hard days is a rule of
+ * thumb, with guardrail warnings expected. Template version: 3 (2026-12-22:
+ * explicit template choice; gran-fondo re-based on sources and bumped to
+ * version 2; five templates added; multi-day stage support with two stage-race
+ * templates added, owner-approved 2026-12-22).
  */
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -41,6 +44,7 @@ export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
 	version: 2,
 	name: 'Gran Fondo voltooien',
 	sport: 'ride',
+	stages: 1,
 	required: {
 		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,
@@ -66,6 +70,7 @@ export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
 	version: 1,
 	name: 'Gran Fondo perform (time target)',
 	sport: 'ride',
+	stages: 1,
 	required: {
 		weeklyMinutes: GRAN_FONDO_PERFORM_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_PERFORM_LONGEST_SESSION_MINUTES,
@@ -88,6 +93,7 @@ export const CENTURY_TEMPLATE: GoalTemplate = {
 	version: 1,
 	name: 'Century ride (~100 km)',
 	sport: 'ride',
+	stages: 1,
 	required: {
 		weeklyMinutes: CENTURY_WEEKLY_MINUTES,
 		longestSessionMinutes: CENTURY_LONGEST_SESSION_MINUTES,
@@ -113,6 +119,7 @@ export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
 	version: 1,
 	name: 'Holiday rides (~60 km)',
 	sport: 'ride',
+	stages: 1,
 	required: {
 		weeklyMinutes: HOLIDAY_RIDES_WEEKLY_MINUTES,
 		longestSessionMinutes: HOLIDAY_RIDES_LONGEST_SESSION_MINUTES,
@@ -139,6 +146,7 @@ export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
 	version: 1,
 	name: 'Half marathon (~21 km)',
 	sport: 'run',
+	stages: 1,
 	required: {
 		weeklyMinutes: HALF_MARATHON_WEEKLY_MINUTES,
 		longestSessionMinutes: HALF_MARATHON_LONGEST_SESSION_MINUTES,
@@ -165,12 +173,72 @@ export const MARATHON_TEMPLATE: GoalTemplate = {
 	version: 1,
 	name: 'Marathon (~42 km)',
 	sport: 'run',
+	stages: 1,
 	required: {
 		weeklyMinutes: MARATHON_WEEKLY_MINUTES,
 		longestSessionMinutes: MARATHON_LONGEST_SESSION_MINUTES,
 		goalSpecificMinutes: MARATHON_GOAL_SPECIFIC_MINUTES,
 		elevationM: MARATHON_ELEVATION_M,
 		intensityMinutes: MARATHON_INTENSITY_MINUTES,
+		loadByMethod: []
+	}
+};
+
+/**
+ * Mountain stage race — road, five consecutive hard stages with big climbing.
+ * Weekly volume follows ProCyclingCoaching's 12–16 h/week for mountain events
+ * with 3,000 m+ climbing [Novak 2026]; the longest session is one stage day.
+ * The planner schedules hard sessions on consecutive selected days to train
+ * back-to-back stage load (rule 'multi-day-stages', rule of thumb).
+ */
+export const MOUNTAIN_STAGE_5_DAYS = 5;
+export const MOUNTAIN_STAGE_5_WEEKLY_MINUTES = 720;
+export const MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES = 300;
+export const MOUNTAIN_STAGE_5_GOAL_SPECIFIC_MINUTES = 240;
+export const MOUNTAIN_STAGE_5_ELEVATION_M = 3000;
+export const MOUNTAIN_STAGE_5_INTENSITY_MINUTES = 144;
+
+export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
+	id: 'mountain-stage-5',
+	version: 1,
+	name: 'Mountain stage race (5 days)',
+	sport: 'ride',
+	stages: MOUNTAIN_STAGE_5_DAYS,
+	required: {
+		weeklyMinutes: MOUNTAIN_STAGE_5_WEEKLY_MINUTES,
+		longestSessionMinutes: MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES,
+		goalSpecificMinutes: MOUNTAIN_STAGE_5_GOAL_SPECIFIC_MINUTES,
+		elevationM: MOUNTAIN_STAGE_5_ELEVATION_M,
+		intensityMinutes: MOUNTAIN_STAGE_5_INTENSITY_MINUTES,
+		loadByMethod: []
+	}
+};
+
+/**
+ * Trail stage race — run, five consecutive stages in the mountains. Weekly
+ * volume is floored at marathon-plan levels [Knopp 2024]; the remaining
+ * numbers are owner-approved product choices (no direct source for running
+ * stage races). Same multi-day scheduling rule as the mountain stage race.
+ */
+export const TRAIL_STAGE_5_DAYS = 5;
+export const TRAIL_STAGE_5_WEEKLY_MINUTES = 360;
+export const TRAIL_STAGE_5_LONGEST_SESSION_MINUTES = 150;
+export const TRAIL_STAGE_5_GOAL_SPECIFIC_MINUTES = 90;
+export const TRAIL_STAGE_5_ELEVATION_M = 2000;
+export const TRAIL_STAGE_5_INTENSITY_MINUTES = 72;
+
+export const TRAIL_STAGE_5_TEMPLATE: GoalTemplate = {
+	id: 'trail-stage-5',
+	version: 1,
+	name: 'Trail stage race (5 days)',
+	sport: 'run',
+	stages: TRAIL_STAGE_5_DAYS,
+	required: {
+		weeklyMinutes: TRAIL_STAGE_5_WEEKLY_MINUTES,
+		longestSessionMinutes: TRAIL_STAGE_5_LONGEST_SESSION_MINUTES,
+		goalSpecificMinutes: TRAIL_STAGE_5_GOAL_SPECIFIC_MINUTES,
+		elevationM: TRAIL_STAGE_5_ELEVATION_M,
+		intensityMinutes: TRAIL_STAGE_5_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
 };
@@ -182,7 +250,9 @@ export const GOAL_TEMPLATES: readonly GoalTemplate[] = [
 	CENTURY_TEMPLATE,
 	HOLIDAY_RIDES_TEMPLATE,
 	HALF_MARATHON_TEMPLATE,
-	MARATHON_TEMPLATE
+	MARATHON_TEMPLATE,
+	MOUNTAIN_STAGE_5_TEMPLATE,
+	TRAIL_STAGE_5_TEMPLATE
 ];
 
 /**
@@ -215,6 +285,10 @@ export const GOAL_RULE_IDS = [
 	{ id: 'goal-trajectory', explanation: 'Interpolates capacity toward required checkpoints' },
 	{ id: 'goal-session-prescription', explanation: 'Assigns deterministic session roles per weekday' },
 	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
+	{
+		id: 'multi-day-stages',
+		explanation: 'Multi-day goals schedule hard sessions on consecutive selected days to train back-to-back stage load'
+	},
 	{
 		id: 'specificity-gap',
 		explanation: 'No catalog workout honestly covers the goal specificity; never inferred from indoor workouts'

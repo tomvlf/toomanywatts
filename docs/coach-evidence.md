@@ -151,6 +151,7 @@ advance its revision.
 | `goal-trajectory`           | Interpolates from demonstrated toward required capacity over the remaining horizon at checkpoints  | Linear interpolation between checkpoints; checkpoint positions are ours | product choice |
 | `goal-session-prescription` | Assigns deterministic session roles (long, endurance, specificity, intensity, recovery) per selected local weekday | Role ordering is ours; durations derive from trajectory and demonstrated capacity | product choice |
 | `goal-warning-only`         | Guardrail breaches produce warnings; they never mutate the plan or advance its revision            | AGENTS.md constraint 8; athlete stays in control | product choice |
+| `multi-day-stages`          | For multi-day goals (stages > 1), places the week's hard sessions on consecutive selected days to train back-to-back stage load; guardrail warnings on hard-day spacing are expected and warning-only | Block training with consecutive intense days enhanced performance [Costa 2016]; consecutive hard days without recovery accumulate fatigue [Zhang 2025]; exact scheduling is ours | rule of thumb |
 | `goal-planner-worker-fallback` | Goal generation fell back to the synchronous planner when the planning worker failed; the deterministic result is unchanged | Worker failure is reported, never hidden; the same pure planner runs either way | product choice |
 | `specificity-gap`           | Reported when the goal demands goal-specific training but no catalog workout carries authored surface/terrain/elevation metadata that covers it | Specificity is only ever authored (GB 5.1); indoor %FTP or unlabelled workouts never count, so no thresholds are invented | product choice |
 
@@ -258,15 +259,29 @@ Every exported constant in the estimate and coach method files.
 | `MARATHON_GOAL_SPECIFIC_MINUTES` | 60          | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no source behind the exact value, owner-approved 2026-12-22     | product choice |
 | `MARATHON_ELEVATION_M`     | 600                    | `goal-templates.ts`          | Assumed marathon profile; no source behind the exact value, owner-approved 2026-12-22                               | product choice |
 | `MARATHON_INTENSITY_MINUTES` | 72                  | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `MOUNTAIN_STAGE_5_DAYS`    | 5                      | `goal-templates.ts`          | Event length in consecutive stages; the event format is the athlete's choice, owner-approved 2026-12-22                                   | product choice |
+| `MOUNTAIN_STAGE_5_WEEKLY_MINUTES` | 720         | `goal-templates.ts`          | Required weekly minutes for a 5-day mountain stage race; 12–16 h/week for mountain events with 3,000 m+ climbing [Novak 2026]; owner-approved 2026-12-22 | rule of thumb  |
+| `MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES` | 300  | `goal-templates.ts`          | Planned duration of one stage day (~5 h); coaching convention, exact value ours; owner-approved 2026-12-22 | rule of thumb  |
+| `MOUNTAIN_STAGE_5_GOAL_SPECIFIC_MINUTES` | 240 | `goal-templates.ts`        | Required weekly minutes in goal-specific climbing; no source behind the exact value, owner-approved 2026-12-22 | product choice |
+| `MOUNTAIN_STAGE_5_ELEVATION_M` | 3000               | `goal-templates.ts`          | Climbing per stage day; mountain events with 3,000 m+ climbing [Novak 2026], exact per-day value ours; owner-approved 2026-12-22 | rule of thumb  |
+| `MOUNTAIN_STAGE_5_INTENSITY_MINUTES` | 144        | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
+| `TRAIL_STAGE_5_DAYS`       | 5                      | `goal-templates.ts`          | Event length in consecutive stages; the event format is the athlete's choice, owner-approved 2026-12-22                                   | product choice |
+| `TRAIL_STAGE_5_WEEKLY_MINUTES` | 360                | `goal-templates.ts`          | Floored at marathon-plan volumes (43–59 km/week finisher groups [Knopp 2024]); the multi-day extension and 10 km/h conversion are ours; owner-approved 2026-12-22 | product choice |
+| `TRAIL_STAGE_5_LONGEST_SESSION_MINUTES` | 150  | `goal-templates.ts`          | Planned duration of one stage day; no direct source for running stage races, owner-approved product choice 2026-12-22 | product choice |
+| `TRAIL_STAGE_5_GOAL_SPECIFIC_MINUTES` | 90   | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain; no direct source, owner-approved product choice 2026-12-22                              | product choice |
+| `TRAIL_STAGE_5_ELEVATION_M` | 2000                  | `goal-templates.ts`          | Climbing per stage day; no direct source for running stage races, owner-approved product choice 2026-12-22                                | product choice |
+| `TRAIL_STAGE_5_INTENSITY_MINUTES` | 72             | `goal-templates.ts`          | 20% of the weekly target; polarized distribution [Seiler 2010], [Stoggl 2014], exact share ours; owner-approved 2026-12-22 | published      |
 | `GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS` | 4              | `goal-templates.ts`          | Below this many active weeks in the 56-day window, confidence is 'low'; threshold is ours                                                              | product choice |
-| `GOAL_RULE_IDS`             | 7 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
+| `GOAL_RULE_IDS`             | 8 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
 | `GRAN_FONDO_TEMPLATE`       | see constants above  | `goal-templates.ts`          | The Gran Fondo constants assembled as one versioned template (id 'gran-fondo', version 2, re-based on sources and re-approved 2026-12-22); introduces no new numbers                        | record         |
 | `GRAN_FONDO_PERFORM_TEMPLATE` | see constants above | `goal-templates.ts`        | Owner-approved template (id 'gran-fondo-perform', version 1); elevation shared with the gran-fondo event profile; introduces no new numbers                     | record         |
 | `CENTURY_TEMPLATE`          | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'century', version 1); introduces no new numbers                                                                              | record         |
 | `HOLIDAY_RIDES_TEMPLATE`    | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'holiday-rides', version 1); introduces no new numbers                                                                              | record         |
 | `HALF_MARATHON_TEMPLATE`    | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'half-marathon', version 1); introduces no new numbers                                                                              | record         |
 | `MARATHON_TEMPLATE`         | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'marathon', version 1); introduces no new numbers                                                                                   | record         |
-| `GOAL_TEMPLATES`            | 6 templates          | `goal-templates.ts`          | Registry of approved templates; the athlete chooses one explicitly by id; unknown ids return `goal-template-unavailable` and no constants are invented         | record         |
+| `MOUNTAIN_STAGE_5_TEMPLATE` | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'mountain-stage-5', version 1, 5 stages); introduces no new numbers                                                                 | record         |
+| `TRAIL_STAGE_5_TEMPLATE`    | see constants above  | `goal-templates.ts`          | Owner-approved template (id 'trail-stage-5', version 1, 5 stages); introduces no new numbers                                                                    | record         |
+| `GOAL_TEMPLATES`            | 8 templates          | `goal-templates.ts`          | Registry of approved templates; the athlete chooses one explicitly by id; unknown ids return `goal-template-unavailable` and no constants are invented         | record         |
 
 ## Known gaps
 
@@ -296,6 +311,12 @@ Every exported constant in the estimate and coach method files.
   [Stoggl 2014] with the exact 20% share ours; run templates convert km to minutes at a 10 km/h
   conversational pace, which is ours. The 56-day history window and trajectory checkpoint
   positions (0.5, 0.85) are ours.
+- Multi-day stage-race templates and the consecutive-hard-day scheduling rule
+  (`multi-day-stages`) are coaching convention: block training shows performance gains
+  from short consecutive-intense blocks [Costa 2016], but whether consecutive hard days
+  are optimal for stage racing is an open research question, and fatigue accumulates
+  across consecutive hard days [Zhang 2025]. Guardrail warnings on hard-day spacing are
+  expected and warning-only.
 
 ## References
 
@@ -365,3 +386,9 @@ Every exported constant in the estimate and coach method files.
   https://www.procyclingcoaching.com/post/how-many-hours-a-week-train-gran-fondo
 - **[Parry 2026]** Parry. Half marathon training plan: a coach's guide, 2026-10-18.
   https://blog.coachparry.com/half-marathon-training-plan/
+- **[Costa 2016]** Costa VP, Guglielmo LGA, Paton CD. The effects of block training
+  periodization on pacing during 20-km cycling time trial. _J Sci Cycling_ 2016;5(2).
+  https://www.jsc-journal.com/index.php/JSC/article/view/282
+- **[Zhang 2025]** Zhang J, MacDougall KB, McClean ZJ, et al. The accumulation of
+  performance fatigue and perceptual responses across consecutive high-intensity interval
+  and constant-load cycling sessions. _Med Sci Sports Exerc_ 2025;57(7). PMID 39898623.

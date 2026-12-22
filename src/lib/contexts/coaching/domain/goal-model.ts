@@ -87,6 +87,8 @@ export type GoalTemplate = Readonly<{
 	version: number;
 	name: string;
 	sport: SportId;
+	/** Event length in consecutive days; 1 = single-day event. */
+	stages: number;
 	required: CapacityVector;
 }>;
 

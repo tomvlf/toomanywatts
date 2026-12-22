@@ -48,6 +48,8 @@ export type GoalPlanInput = Readonly<{
 	demonstrated: CapacityVector;
 	required: CapacityVector;
 	workouts: readonly GoalWorkoutReference[];
+	/** Event length in consecutive days from the chosen template; defaults to 1 (single-day). */
+	stages?: number;
 }>;
 
 /**
@@ -61,7 +63,7 @@ export type GoalPlanInput = Readonly<{
  * 5. Report empty slots and gaps instead of hiding them.
  */
 export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
-	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts } = input;
+	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts, stages = 1 } = input;
 
 	// Step 1: expand slots.
 	const slots = expandGoalSlots(days, startDay, goalDay, timeZone);
@@ -79,7 +81,7 @@ export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
 		const weekSlots = weeks[weekIndex]!;
 		const weekTarget = weeklyTargets[weekIndex] ?? weeklyTargets[weeklyTargets.length - 1]!;
 
-		const prescriptions = prescribeWeek(weekSlots, weekTarget, demonstrated);
+		const prescriptions = prescribeWeek(weekSlots, weekTarget, demonstrated, stages);
 
 		for (const prescription of prescriptions) {
 			allRules.push(...prescription.appliedRules);

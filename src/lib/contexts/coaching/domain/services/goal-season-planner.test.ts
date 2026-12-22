@@ -490,3 +490,83 @@ describe('generateGoalPlan matching and gap rules', () => {
 		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
 	});
 });
+
+describe('multi-day goals (stages > 1)', () => {
+	const demonstrated = makeCapacity({ weeklyMinutes: 300, longestSessionMinutes: 200 });
+	const weekTarget: TrajectoryWeekTarget = {
+		weekStart: '2026-12-21',
+		progress: 0.5,
+		target: makeCapacity({
+			weeklyMinutes: 720,
+			longestSessionMinutes: 300,
+			goalSpecificMinutes: 240,
+			intensityMinutes: 144
+		}),
+		appliedRules: []
+	};
+
+	it('schedules hard sessions on consecutive selected days', () => {
+		// Monday 2026-12-21, Tuesday 12-22, Wednesday 12-23 are consecutive.
+		const slots = expandGoalSlots(
+			[
+				{ weekday: 1, sport: 'ride' },
+				{ weekday: 2, sport: 'ride' },
+				{ weekday: 3, sport: 'ride' }
+			],
+			'2026-12-21', '2026-12-28', UTC
+		);
+		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated, 5);
+		expect(prescriptions.map((p) => p.role)).toEqual(['long', 'intensity', 'specificity']);
+		expect(prescriptions.map((p) => p.intensity)).toEqual(['hard', 'hard', 'hard']);
+		expect(prescriptions.map((p) => p.slot.date)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23']);
+	});
+
+	it('records the multi-day-stages rule on every prescription', () => {
+		const slots = expandGoalSlots(
+			[{ weekday: 1, sport: 'ride' }, { weekday: 2, sport: 'ride' }],
+			'2026-12-21', '2026-12-28', UTC
+		);
+		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated, 5);
+		for (const prescription of prescriptions) {
+			expect(prescription.appliedRules.map((rule) => rule.id)).toContain('multi-day-stages');
+		}
+	});
+
+	it('falls back to the default role order without consecutive days', () => {
+		// Tuesday, Thursday, Saturday: no adjacent days.
+		const slots = expandGoalSlots(
+			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }, { weekday: 6, sport: 'ride' }],
+			'2026-12-21', '2026-12-28', UTC
+		);
+		const multi = prescribeWeek(slots, weekTarget, demonstrated, 5);
+		const single = prescribeWeek(slots, weekTarget, demonstrated, 1);
+		expect(multi.map((p) => p.role)).toEqual(single.map((p) => p.role));
+	});
+
+	it('generates a plan whose applied rules include multi-day-stages', () => {
+		const result = generateGoalPlan({
+			goal: granFondoGoal,
+			days: [{ weekday: 1, sport: 'ride' }, { weekday: 2, sport: 'ride' }],
+			startDay: '2026-12-21',
+			goalDay: '2027-01-18',
+			timeZone: UTC,
+			demonstrated,
+			required: weekTarget.target,
+			workouts: [
+				{
+					id: 'hard-300',
+					sport: 'ride',
+					minutes: 300,
+					intensity: 'hard',
+					estimatedTss: null,
+					surface: 'road',
+					terrain: 'mountain',
+					elevationM: 3000
+				}
+			],
+			stages: 5
+		});
+		expect(result.appliedRules.map((rule) => rule.id)).toContain('multi-day-stages');
+		expect(result.sessions.length).toBeGreaterThan(0);
+	});
+});
