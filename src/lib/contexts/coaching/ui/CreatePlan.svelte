@@ -7,7 +7,7 @@
 	 * Mode switching later creates a replacement plan with `replaces`.
 	 */
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { GeneratePlanInput, PlanningEvidence, PlanPreviewDto, PlanningMode } from '../application/dto';
+	import type { GeneratePlanInput, PlanningEvidence, PlanPreviewDto, PlanningMode, GoalTemplate } from '../application/dto';
 	import type { GoalPlanPreview } from '../application/use-cases/GoalPlan';
 	import type { GoalFormInput } from './GoalForm.svelte';
 	import PlanModeSelect from './PlanModeSelect.svelte';
@@ -29,7 +29,8 @@
 		current = null,
 		suggested = [],
 		createGoal = null,
-		previewGoal = null
+		previewGoal = null,
+		goalTemplates = []
 	}: {
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
 		preview?: ((input: GeneratePlanInput) => Promise<Result<PlanPreviewDto>>) | null;
@@ -40,6 +41,8 @@
 		createGoal?: ((input: GoalFormInput) => Promise<Result<string>>) | null;
 		/** Goal-based read-only preview (GB 3.3). Null when not yet wired. */
 		previewGoal?: ((input: GoalFormInput) => Promise<Result<GoalPlanPreview>>) | null;
+		/** Owner-approved goal templates for the goal form. */
+		goalTemplates?: readonly GoalTemplate[];
 	} = $props();
 
 	// Legacy remains the rollout default; goal-based is opt-in.
@@ -49,7 +52,9 @@
 
 	// Goal-based use cases are wired through composition. Until then, show
 	// an honest unavailable state rather than a broken form.
-	const goalWired = $derived(createGoal !== null && previewGoal !== null);
+	const goalWired = $derived(
+		createGoal !== null && previewGoal !== null && goalTemplates.length > 0
+	);
 </script>
 
 <div class="plan-create">
@@ -60,7 +65,7 @@
 	{#if mode === 'legacy' || current}
 		<LegacyPlanForm {create} {preview} {history} {current} {suggested} />
 	{:else if goalWired}
-		<GoalForm preview={previewGoal!} create={createGoal!} />
+		<GoalForm preview={previewGoal!} create={createGoal!} templates={goalTemplates} />
 	{:else}
 		<fieldset class="block">
 			<legend>Goal-based coaching</legend>

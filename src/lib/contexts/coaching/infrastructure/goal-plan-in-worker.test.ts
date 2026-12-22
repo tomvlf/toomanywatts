@@ -12,9 +12,6 @@ import { goalPlanInWorker } from './goal-plan-in-worker';
 
 const goal: GoalRequirements = {
 	sport: 'ride',
-	intent: 'complete',
-	targetDurationMinutes: 360,
-	targetDistanceM: 120000,
 	targetElevationM: 1500,
 	surface: 'road',
 	terrain: 'rolling'

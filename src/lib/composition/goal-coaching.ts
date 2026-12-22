@@ -16,7 +16,8 @@ import type { PlanningMode } from '../contexts/coaching/application/dto';
 import type { ID, ClockPort, Result } from '../shared-kernel/types';
 import type {
 	GoalAvailableDay,
-	GoalRequirements
+	GoalRequirements,
+	GoalTemplate
 } from '../contexts/coaching/domain/goal-model';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../contexts/coaching/domain/goal-ports';
 import type { PlanRepository } from '../contexts/coaching/domain/ports';
@@ -27,7 +28,7 @@ import {
 	type GoalPlanPreview,
 	type GoalPlanRunner
 } from '../contexts/coaching/application/use-cases/GoalPlan';
-import { matchGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
+import { GOAL_TEMPLATES, getGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
 
 /** Registration surface for goal-based coaching modules. */
 export type GoalCoachingRegistration = {
@@ -68,10 +69,12 @@ export function resetGoalCoachingForTests(): void {
 /**
  * The goal form's input, as the CreatePlan dispatcher passes it through.
  * Structurally the same shape GoalForm.svelte builds; kept here so the
- * composition root never imports a component.
+ * composition root never imports a component. The athlete chooses a template
+ * explicitly by id; the goal's sport comes from that template.
  */
 export type GoalPlanFormInput = Readonly<{
 	goalName: string;
+	templateId: string;
 	goal: GoalRequirements;
 	startDate: string;
 	goalDate: string;
@@ -82,6 +85,8 @@ export type GoalPlanFormInput = Readonly<{
 /** The goal-based use cases and form-level commands, bound to real ports. */
 export type GoalCoaching = Readonly<{
 	assess: ReturnType<typeof AssessGoal>;
+	/** Every owner-approved template the form offers, in stable order. */
+	templates: readonly GoalTemplate[];
 	/** Read-only preview: assessment plus proposed sessions. Saves nothing. */
 	previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;
 	/** Generate and save a goal-based plan; returns the new plan ID. */
@@ -91,9 +96,10 @@ export type GoalCoaching = Readonly<{
 /**
  * Wire the goal-based use cases to their ports and register the module.
  * One call from the composition root keeps the facade small. The workout
- * catalog comes from the Workouts goal-catalog ACL (fase 5), which passes
- * through authored specificity metadata only; unmatched goals fail with
- * `goal-template-unavailable`, never invented constants.
+ * catalog comes from the Workouts goal-catalog ACL (fase 5). The athlete
+ * chooses a template explicitly by id; an unknown id fails with
+ * `goal-template-unavailable`, never invented constants, and the goal's
+ * sport always comes from the chosen template.
  */
 export function composeGoalCoaching(deps: {
 	history: GoalHistoryReader;
@@ -121,15 +127,14 @@ export function composeGoalCoaching(deps: {
 
 	registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
 
-	const template = (goal: GoalRequirements) => matchGoalTemplate(goal);
-
 	return {
 		assess,
+		templates: GOAL_TEMPLATES,
 		async previewGoal(input) {
-			const matched = template(input.goal);
+			const matched = getGoalTemplate(input.templateId);
 			if (!matched.ok) return matched;
 			return preview({
-				goal: input.goal,
+				goal: { ...input.goal, sport: matched.value.sport },
 				template: matched.value,
 				startDay: input.startDate,
 				goalDay: input.goalDate,
@@ -138,11 +143,11 @@ export function composeGoalCoaching(deps: {
 			});
 		},
 		async createGoal(input) {
-			const matched = template(input.goal);
+			const matched = getGoalTemplate(input.templateId);
 			if (!matched.ok) return matched;
 			return generate({
 				id: deps.newId(),
-				goal: input.goal,
+				goal: { ...input.goal, sport: matched.value.sport },
 				goalName: input.goalName,
 				startDate: input.startDate,
 				goalDate: input.goalDate,

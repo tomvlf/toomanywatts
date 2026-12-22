@@ -19,9 +19,6 @@ const clock = fixedClock(NOW);
 
 const goal: GoalRequirements = {
 	sport: 'ride',
-	intent: 'complete',
-	targetDurationMinutes: 360,
-	targetDistanceM: 120000,
 	targetElevationM: 1500,
 	surface: 'road',
 	terrain: 'rolling'
@@ -282,7 +279,7 @@ describe('PreviewGoalPlan', () => {
 		});
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value.assessment.required.weeklyMinutes).toBe(240);
+			expect(result.value.assessment.required.weeklyMinutes).toBe(540);
 			expect(result.value.sessions.length).toBeGreaterThan(0);
 		}
 		const latest = await plans.getLatest();
@@ -305,7 +302,7 @@ describe('AssessGoal', () => {
 		});
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value.required.weeklyMinutes).toBe(240);
+			expect(result.value.required.weeklyMinutes).toBe(540);
 			expect(result.value.demonstrated.weeklyMinutes).toBe(180);
 			expect(result.value.confidence).toBe('medium');
 		}

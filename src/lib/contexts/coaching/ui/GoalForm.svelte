@@ -3,37 +3,41 @@
 	/**
 	 * Goal-based plan form (GB 4.3).
 	 *
-	 * Days-only input: the athlete picks a structured goal, start date,
-	 * goal date, timezone and recurring weekdays — no minutes are entered.
-	 * The coach derives duration and intensity from the goal trajectory
-	 * and 56-day history. A read-only preview shows required vs demonstrated
-	 * vs projected capacity and gaps before saving.
+	 * Days-only input: the athlete picks an approved goal template explicitly,
+	 * a goal name, start date, goal date, timezone and recurring weekdays — no
+	 * minutes are entered. The template supplies the sport and the required
+	 * capacity; the coach derives duration and intensity from the goal
+	 * trajectory and 56-day history. A read-only preview shows required vs
+	 * demonstrated vs projected capacity and gaps before saving.
 	 *
 	 * Follows docs/DESIGN.md: keyboard, focus, reduced-motion, AA, >=16px targets.
 	 */
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { SportId } from '$lib/shared-kernel/sports';
 	import type {
 		GoalRequirements,
 		GoalAvailableDay,
-		GoalPlanPreview
+		GoalPlanPreview,
+		GoalTemplate
 	} from '../application/dto';
-	import { planSportOptions } from './plan-sports';
 	import GoalAssessmentView from './GoalAssessmentView.svelte';
 
 	let {
 		preview,
-		create
+		create,
+		templates
 	}: {
 		/** Read-only preview: returns assessment + proposed sessions. Saves nothing. */
 		preview: (input: GoalFormInput) => Promise<Result<GoalPlanPreview>>;
 		/** Create and save the goal-based plan. */
 		create: (input: GoalFormInput) => Promise<Result<string>>;
+		/** Every owner-approved goal template, in stable order. */
+		templates: readonly GoalTemplate[];
 	} = $props();
 
 	/** Form input passed to the use cases. */
 	export type GoalFormInput = Readonly<{
 		goalName: string;
+		templateId: string;
 		goal: GoalRequirements;
 		startDate: string;
 		goalDate: string;
@@ -42,8 +46,6 @@
 	}>;
 
 	import { SvelteSet } from 'svelte/reactivity';
-
-	const sportOptions = planSportOptions();
 
 	const days = [
 		{ label: 'Monday', weekday: 1 },
@@ -77,10 +79,7 @@
 	let previewing = $state(false);
 	let error = $state('');
 	let goalName = $state('');
-	let sport = $state<SportId>(sportOptions[0]?.value ?? 'ride');
-	let intent = $state<'complete' | 'perform'>('complete');
-	let targetDistanceKm = $state<number | null>(null);
-	let targetDurationHours = $state<number | null>(null);
+	let templateId = $state('');
 	let targetElevationM = $state<number | null>(null);
 	let surface = $state<'road' | 'gravel' | 'mtb' | null>('road');
 	let terrain = $state<'flat' | 'rolling' | 'mountain' | null>('rolling');
@@ -91,10 +90,18 @@
 
 	let previewResult = $state<GoalPlanPreview | null>(null);
 
+	const selectedTemplate = $derived(templates.find((t) => t.id === templateId) ?? null);
+
+	// The template list arrives asynchronously from composition; default to the
+	// first approved template once it does. The athlete can change it afterwards.
+	$effect(() => {
+		if (templateId === '' && templates.length > 0) templateId = templates[0]!.id;
+	});
+
 	const selectedDayList = $derived(
 		days
 			.filter((d) => selectedDays.has(d.weekday))
-			.map((d) => ({ weekday: d.weekday, sport }))
+			.map((d) => ({ weekday: d.weekday, sport: selectedTemplate?.sport }))
 	);
 
 	function toggleDay(weekday: number) {
@@ -106,11 +113,9 @@
 	function buildInput(): GoalFormInput {
 		return {
 			goalName: goalName.trim(),
+			templateId,
 			goal: {
-				sport,
-				intent,
-				targetDurationMinutes: targetDurationHours != null ? targetDurationHours * 60 : null,
-				targetDistanceM: targetDistanceKm != null ? targetDistanceKm * 1000 : null,
+				sport: selectedTemplate?.sport ?? 'ride',
 				targetElevationM,
 				surface,
 				terrain
@@ -124,6 +129,7 @@
 
 	function validate(): string | null {
 		if (!goalName.trim()) return 'Enter a goal name.';
+		if (!selectedTemplate) return 'Choose a goal template.';
 		if (selectedDays.size === 0) return 'Select at least one weekday.';
 		if (!startDate || !goalDate) return 'Enter a start date and goal date.';
 		if (goalDate <= startDate) return 'The goal date must be after the start date.';
@@ -180,28 +186,19 @@
 						Goal name
 						<input name="goalName" required maxlength="100" bind:value={goalName} placeholder="e.g. Gran Fondo Sportive" />
 					</label>
-					<label>
-						Sport
-						<select bind:value={sport}>
-							{#each sportOptions as option (option.value)}
-								<option value={option.value}>{option.label}</option>
+					<label class="wide">
+						Goal template
+						<select bind:value={templateId}>
+							{#each templates as template (template.id)}
+								<option value={template.id}>{template.name}</option>
 							{/each}
 						</select>
-					</label>
-					<label>
-						Intent
-						<select bind:value={intent}>
-							<option value="complete">Complete</option>
-							<option value="perform">Perform (time target)</option>
-						</select>
-					</label>
-					<label>
-						Target distance (km)
-						<input type="number" min="1" max="1000" bind:value={targetDistanceKm} placeholder="120" />
-					</label>
-					<label>
-						Target duration (hours)
-						<input type="number" min="0.5" max="24" step="0.5" bind:value={targetDurationHours} placeholder="6" />
+						{#if selectedTemplate}
+							<span class="hint">
+								Sport: {selectedTemplate.sport}. Target: {selectedTemplate.required.weeklyMinutes}
+								min/week, longest session {selectedTemplate.required.longestSessionMinutes} min.
+							</span>
+						{/if}
 					</label>
 					<label>
 						Target elevation (m)

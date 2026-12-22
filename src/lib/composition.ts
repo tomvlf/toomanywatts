@@ -953,6 +953,8 @@ async function compose() {
 			preview(withPlanningEvidence(input, history)),
 		/** Goal-based coaching (opt-in): read-only assessment against 56-day history. */
 		assessGoal: goalCoaching.assess,
+		/** Every owner-approved goal template the goal form offers, in stable order. */
+		goalTemplates: () => goalCoaching.templates,
 		/** Goal-based read-only preview; saves nothing and emits nothing. */
 		previewGoalPlan: (input: GoalPlanFormInput) => goalCoaching.previewGoal(input),
 		/** Goal-based plan creation, serialized with the other coaching writes. */

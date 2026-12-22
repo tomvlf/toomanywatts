@@ -35,6 +35,7 @@ export type {
 	GoalGap,
 	GoalPlannedSession,
 	GoalSessionRole,
+	GoalTemplate,
 	CapacityVector,
 	GuardrailWarning
 } from '../domain/goal-model';

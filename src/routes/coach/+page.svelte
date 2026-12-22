@@ -19,6 +19,7 @@
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
+	import type { GoalTemplate } from '$lib/contexts/coaching/application/dto';
 	import type { GoalFormInput } from '$lib/contexts/coaching/ui/GoalForm.svelte';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
@@ -75,6 +76,8 @@
 	let goalWarningsChecking = false;
 	let goalWarningsError = '';
 	let goalWarningsRequest = 0;
+	/** Owner-approved goal templates for the goal-based plan form. */
+	let goalTemplates: readonly GoalTemplate[] = [];
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
 		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
@@ -310,6 +313,9 @@
 				suggestedDays = [];
 				suggestionError = String(error);
 			});
+		void application().then((app) => {
+			if (active) goalTemplates = app.goalTemplates();
+		});
 		void application()
 			.then((app) => app.readPlanningEvidence())
 			.then((result) => {
@@ -505,6 +511,7 @@
 				suggested={suggestedDays}
 				{createGoal}
 				{previewGoal}
+				goalTemplates={goalTemplates}
 			/>
 		{:else}
 			<p role="status">Loading…</p>
@@ -610,6 +617,7 @@
 					current={overview.plan}
 					{createGoal}
 					{previewGoal}
+					goalTemplates={goalTemplates}
 				/>
 			{/key}
 		{/if}

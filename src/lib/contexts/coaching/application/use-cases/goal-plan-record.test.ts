@@ -18,9 +18,6 @@ const GENERATED_AT = Date.UTC(2026, 11, 21, 12, 0, 0);
 
 const goal: GoalRequirements = {
 	sport: 'ride',
-	intent: 'complete',
-	targetDurationMinutes: 360,
-	targetDistanceM: 120000,
 	targetElevationM: 1500,
 	surface: 'road',
 	terrain: 'rolling'

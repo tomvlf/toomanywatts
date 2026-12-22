@@ -62,16 +62,14 @@ describe('composeGoalCoaching', () => {
 
 	const goal: GoalRequirements = {
 		sport: 'ride',
-		intent: 'complete',
-		targetDurationMinutes: 360,
-		targetDistanceM: 120000,
-		targetElevationM: 1500,
+			targetElevationM: 1500,
 		surface: 'road',
 		terrain: 'rolling'
 	};
 
 	const formInput: GoalPlanFormInput = {
 		goalName: 'Gran Fondo Sportive',
+		templateId: 'gran-fondo',
 		goal,
 		startDate: '2026-12-21',
 		goalDate: '2027-03-15',
@@ -122,12 +120,12 @@ describe('composeGoalCoaching', () => {
 		expect(goalCoachingRegistrations().map((r) => r.name)).toEqual(['goal-planner']);
 	});
 
-	it('previews the form input against the matched template and real history', async () => {
+	it('previews the form input against the chosen template and real history', async () => {
 		const { goalCoaching } = compose();
 		const previewed = await goalCoaching.previewGoal(formInput);
 		expect(previewed.ok).toBe(true);
 		if (previewed.ok) {
-			expect(previewed.value.assessment.required.weeklyMinutes).toBe(240);
+			expect(previewed.value.assessment.required.weeklyMinutes).toBe(540);
 			expect(previewed.value.assessment.demonstrated.weeklyMinutes).toBe(180);
 			expect(previewed.value.sessions.length).toBeGreaterThan(0);
 		}
@@ -147,11 +145,11 @@ describe('composeGoalCoaching', () => {
 		expect(saved.value.weeks.flatMap((week) => week.sessions).length).toBeGreaterThan(0);
 	});
 
-	it('returns goal-template-unavailable for an unmatched goal and saves nothing', async () => {
+	it('returns goal-template-unavailable for an unknown template id and saves nothing', async () => {
 		const { plans, goalCoaching } = compose();
 		const unmatched: GoalPlanFormInput = {
 			...formInput,
-			goal: { ...goal, sport: 'run' }
+			templateId: 'unknown-template'
 		};
 		const previewed = await goalCoaching.previewGoal(unmatched);
 		expect(previewed.ok).toBe(false);
