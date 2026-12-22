@@ -13,8 +13,6 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 	return {
 		weeklyMinutes: null,
 		longestSessionMinutes: null,
-		goalSpecificMinutes: null,
-		elevationM: null,
 		intensityMinutes: null,
 		loadByMethod: [],
 		...overrides
@@ -22,10 +20,7 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 }
 
 const granFondoGoal: GoalRequirements = {
-	sport: 'ride',
-	targetElevationM: 1500,
-	surface: 'road',
-	terrain: 'rolling'
+	sport: 'ride'
 };
 
 describe('expandGoalSlots', () => {
@@ -92,7 +87,6 @@ describe('prescribeWeek', () => {
 		target: makeCapacity({
 			weeklyMinutes: 200,
 			longestSessionMinutes: 150,
-			goalSpecificMinutes: 60,
 			intensityMinutes: 30
 		}),
 		appliedRules: []
@@ -143,19 +137,17 @@ describe('generateGoalPlan', () => {
 	const required = makeCapacity({
 		weeklyMinutes: 240,
 		longestSessionMinutes: 180,
-		goalSpecificMinutes: 120,
-		elevationM: 1500,
 		intensityMinutes: 45
 	});
 
 	const workouts: readonly GoalWorkoutReference[] = [
-		{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40, surface: 'road', terrain: 'flat', elevationM: 100 },
-		{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60, surface: 'road', terrain: 'rolling', elevationM: 500 },
-		{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80, surface: 'road', terrain: 'rolling', elevationM: 800 },
-		{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120, surface: 'road', terrain: 'mountain', elevationM: 1500 },
-		{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70, surface: 'road', terrain: 'rolling', elevationM: 300 },
-		{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100, surface: 'road', terrain: 'rolling', elevationM: 500 },
-		{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15, surface: 'road', terrain: 'flat', elevationM: 50 }
+		{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+		{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60 },
+		{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80 },
+		{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120 },
+		{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70 },
+		{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100 },
+		{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15 }
 	];
 
 	const days: readonly GoalAvailableDay[] = [
@@ -251,99 +243,6 @@ describe('generateGoalPlan', () => {
 	});
 });
 
-describe('generateGoalPlan specificity gap', () => {
-	const demonstrated = makeCapacity({ weeklyMinutes: 120, longestSessionMinutes: 90 });
-	const required = makeCapacity({
-		weeklyMinutes: 240,
-		longestSessionMinutes: 180,
-		goalSpecificMinutes: 120,
-		elevationM: 1500,
-		intensityMinutes: 45
-	});
-	const days: readonly GoalAvailableDay[] = [
-		{ weekday: 2, sport: 'ride' },
-		{ weekday: 4, sport: 'ride' },
-		{ weekday: 6, sport: 'ride' }
-	];
-	const input = {
-		goal: granFondoGoal,
-		days,
-		startDay: '2026-12-21',
-		goalDay: '2027-01-18',
-		timeZone: UTC,
-		demonstrated,
-		required
-	};
-
-	/** Indoor or unlabelled workouts never count as goal-specific; the gap is reported. */
-	it('reports specificity-gap when no workout carries covering metadata', () => {
-		const indoorOnly: readonly GoalWorkoutReference[] = [
-			{ id: 'indoor-easy', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'indoor-hard', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: null, surface: null, terrain: null, elevationM: null }
-		];
-		const result = generateGoalPlan({ ...input, workouts: indoorOnly });
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
-	});
-
-	it('reports specificity-gap for an empty catalog when the goal demands specificity', () => {
-		const result = generateGoalPlan({ ...input, workouts: [] });
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
-	});
-
-	/** A workout covering every demanded dimension suppresses the gap. */
-	it('omits specificity-gap when an honest variant covers the goal dimensions', () => {
-		const covering: readonly GoalWorkoutReference[] = [
-			{ id: 'road-rolling', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: null, surface: 'road', terrain: 'rolling', elevationM: 800 }
-		];
-		const result = generateGoalPlan({ ...input, workouts: covering });
-		expect(result.appliedRules.map((rule) => rule.id)).not.toContain('specificity-gap');
-	});
-
-	/** A partial match (right surface, wrong terrain) still leaves the gap reported. */
-	it('keeps specificity-gap when coverage is only partial', () => {
-		const partial: readonly GoalWorkoutReference[] = [
-			{ id: 'road-flat', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: null, surface: 'road', terrain: 'flat', elevationM: 800 }
-		];
-		const result = generateGoalPlan({ ...input, workouts: partial });
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
-	});
-
-	it('omits specificity-gap when the goal demands no specificity', () => {
-		const plainGoal: GoalRequirements = {
-			...granFondoGoal,
-			targetElevationM: null,
-			surface: null,
-			terrain: null
-		};
-		const plainRequired = makeCapacity({ weeklyMinutes: 240, longestSessionMinutes: 180 });
-		const result = generateGoalPlan({
-			...input,
-			goal: plainGoal,
-			required: plainRequired,
-			workouts: []
-		});
-		expect(result.appliedRules.map((rule) => rule.id)).not.toContain('specificity-gap');
-	});
-
-	/** Catalog rows keep legacy sport spellings; matching compares canonical sport IDs. */
-	it('matches catalog rows with legacy sport spellings against canonical goal sports', () => {
-		const legacySpelled: readonly GoalWorkoutReference[] = [
-			{ id: 'legacy-30', sport: 'Ride', minutes: 30, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-60', sport: 'Ride', minutes: 60, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-90', sport: 'Ride', minutes: 90, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-120', sport: 'Ride', minutes: 120, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-180', sport: 'Ride', minutes: 180, intensity: 'easy', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-hard-60', sport: 'Ride', minutes: 60, intensity: 'hard', estimatedTss: null, surface: null, terrain: null, elevationM: null },
-			{ id: 'legacy-hard-90', sport: 'Ride', minutes: 90, intensity: 'hard', estimatedTss: null, surface: null, terrain: null, elevationM: null }
-		];
-		const result = generateGoalPlan({ ...input, workouts: legacySpelled });
-		expect(result.sessions.length).toBeGreaterThan(0);
-		for (const session of result.sessions) {
-			expect(legacySpelled.some((w) => w.id === session.workoutId)).toBe(true);
-		}
-	});
-});
-
 describe('generateGoalPlan matching and gap rules', () => {
 	// One Tuesday slot in a one-week horizon: progress 0 keeps the week target at the
 	// demonstrated capacity, so the long prescription is exactly 60 min easy (tolerance 18).
@@ -354,19 +253,14 @@ describe('generateGoalPlan matching and gap rules', () => {
 		intensityMinutes: 0
 	});
 	const days: readonly GoalAvailableDay[] = [{ weekday: 2, sport: 'ride' }];
-	const plainGoal: GoalRequirements = {
-		...granFondoGoal,
-		targetElevationM: null,
-		surface: null,
-		terrain: null
-	};
 	const base = {
 		days,
 		startDay: '2026-12-21',
 		goalDay: '2026-12-28',
 		timeZone: UTC,
 		demonstrated,
-		required
+		required,
+		goal: granFondoGoal
 	};
 	const ride = (overrides: Partial<GoalWorkoutReference>): GoalWorkoutReference => ({
 		id: 'w',
@@ -374,49 +268,30 @@ describe('generateGoalPlan matching and gap rules', () => {
 		minutes: 60,
 		intensity: 'easy',
 		estimatedTss: null,
-		surface: null,
-		terrain: null,
-		elevationM: null,
 		...overrides
 	});
 
 	it('ranks fitting workouts by closest duration', () => {
 		const result = generateGoalPlan({
 			...base,
-			goal: plainGoal,
 			workouts: [ride({ id: 'w-45', minutes: 45 }), ride({ id: 'w-60', minutes: 60 })]
 		});
 		expect(result.sessions).toHaveLength(1);
 		expect(result.sessions[0]!.workoutId).toBe('w-60');
 	});
 
-	it('breaks equal-duration ties by stable ID when specificity is equal', () => {
-		// Both are 15 min from the 60 min prescription; specificity scores are equal (0).
+	it('breaks equal-duration ties by stable ID', () => {
+		// Both are 15 min from the 60 min prescription.
 		const result = generateGoalPlan({
 			...base,
-			goal: plainGoal,
 			workouts: [ride({ id: 'w-75', minutes: 75 }), ride({ id: 'w-45', minutes: 45 })]
 		});
 		expect(result.sessions[0]!.workoutId).toBe('w-45');
 	});
 
-	it('breaks equal-duration ties by specificity score before the stable ID', () => {
-		const result = generateGoalPlan({
-			...base,
-			goal: granFondoGoal,
-			workouts: [
-				ride({ id: 'w-plain', minutes: 60 }),
-				ride({ id: 'w-specific', minutes: 60, surface: 'road', terrain: 'rolling', elevationM: 1500 })
-			]
-		});
-		expect(result.sessions[0]!.workoutId).toBe('w-specific');
-		expect(result.appliedRules.map((rule) => rule.id)).not.toContain('specificity-gap');
-	});
-
 	it('prescribes a scalable variant under the same stable ID when no whole workout fits', () => {
 		const result = generateGoalPlan({
 			...base,
-			goal: plainGoal,
 			workouts: [ride({ id: 'scale-easy', minutes: 999, scalableMinutes: [60, 45, 75] })]
 		});
 		expect(result.sessions).toHaveLength(1);
@@ -427,7 +302,6 @@ describe('generateGoalPlan matching and gap rules', () => {
 	it('leaves the slot empty when no scalable variant fits either', () => {
 		const result = generateGoalPlan({
 			...base,
-			goal: plainGoal,
 			workouts: [ride({ id: 'scale-far', minutes: 999, scalableMinutes: [500] })]
 		});
 		expect(result.sessions).toHaveLength(0);
@@ -438,7 +312,6 @@ describe('generateGoalPlan matching and gap rules', () => {
 	it('reports the calendar gap when selected days cannot reach the required volume', () => {
 		const result = generateGoalPlan({
 			...base,
-			goal: plainGoal,
 			goalDay: '2027-01-18',
 			required: makeCapacity({ weeklyMinutes: 10000, longestSessionMinutes: 100 }),
 			workouts: [ride({ id: 'w-60', minutes: 60 })]
@@ -446,48 +319,22 @@ describe('generateGoalPlan matching and gap rules', () => {
 		expect(result.appliedRules.some((rule) => rule.explanation.includes('Calendar gap'))).toBe(true);
 	});
 
-	it('reports specificity-gap when workouts fail sport, elevation or band coverage', () => {
-		const result = generateGoalPlan({
-			...base,
-			goal: granFondoGoal,
-			workouts: [
-				// Wrong sport: never counts as goal-specific coverage.
-				ride({ id: 'run-1', sport: 'run', surface: 'road', terrain: 'rolling', elevationM: 1500 }),
-				// Right surface and terrain, but no authored elevation.
-				ride({ id: 'no-elev', surface: 'road', terrain: 'rolling', elevationM: null }),
-				// Authored elevation far outside the goal band.
-				ride({ id: 'too-high', surface: 'road', terrain: 'rolling', elevationM: 3000 })
-			]
-		});
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
-	});
-
-	it('omits specificity-gap when goal-specific minutes are required and a workout carries metadata', () => {
-		const result = generateGoalPlan({
-			...base,
-			goal: plainGoal,
-			required: makeCapacity({
-				weeklyMinutes: 150,
-				longestSessionMinutes: 100,
-				goalSpecificMinutes: 120
-			}),
-			workouts: [ride({ id: 'meta', surface: 'road' })]
-		});
-		expect(result.appliedRules.map((rule) => rule.id)).not.toContain('specificity-gap');
-	});
-
-	it('reports specificity-gap when goal-specific minutes are required but no workout carries metadata', () => {
-		const result = generateGoalPlan({
-			...base,
-			goal: plainGoal,
-			required: makeCapacity({
-				weeklyMinutes: 150,
-				longestSessionMinutes: 100,
-				goalSpecificMinutes: 120
-			}),
-			workouts: [ride({ id: 'bare' })]
-		});
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('specificity-gap');
+	/** Catalog rows keep legacy sport spellings; matching compares canonical sport IDs. */
+	it('matches catalog rows with legacy sport spellings against canonical goal sports', () => {
+		const legacySpelled: readonly GoalWorkoutReference[] = [
+			{ id: 'legacy-30', sport: 'Ride', minutes: 30, intensity: 'easy', estimatedTss: null },
+			{ id: 'legacy-60', sport: 'Ride', minutes: 60, intensity: 'easy', estimatedTss: null },
+			{ id: 'legacy-90', sport: 'Ride', minutes: 90, intensity: 'easy', estimatedTss: null },
+			{ id: 'legacy-120', sport: 'Ride', minutes: 120, intensity: 'easy', estimatedTss: null },
+			{ id: 'legacy-180', sport: 'Ride', minutes: 180, intensity: 'easy', estimatedTss: null },
+			{ id: 'legacy-hard-60', sport: 'Ride', minutes: 60, intensity: 'hard', estimatedTss: null },
+			{ id: 'legacy-hard-90', sport: 'Ride', minutes: 90, intensity: 'hard', estimatedTss: null }
+		];
+		const result = generateGoalPlan({ ...base, workouts: legacySpelled });
+		expect(result.sessions.length).toBeGreaterThan(0);
+		for (const session of result.sessions) {
+			expect(legacySpelled.some((w) => w.id === session.workoutId)).toBe(true);
+		}
 	});
 });
 
@@ -499,7 +346,6 @@ describe('multi-day goals (stages > 1)', () => {
 		target: makeCapacity({
 			weeklyMinutes: 720,
 			longestSessionMinutes: 300,
-			goalSpecificMinutes: 240,
 			intensityMinutes: 144
 		}),
 		appliedRules: []
@@ -516,8 +362,7 @@ describe('multi-day goals (stages > 1)', () => {
 			'2026-12-21', '2026-12-28', UTC
 		);
 		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated, 5);
-		expect(prescriptions.map((p) => p.role)).toEqual(['long', 'intensity', 'specificity']);
-		expect(prescriptions.map((p) => p.intensity)).toEqual(['hard', 'hard', 'hard']);
+		expect(prescriptions.map((p) => p.role)).toEqual(['long', 'intensity', 'recovery']);
 		expect(prescriptions.map((p) => p.slot.date)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23']);
 	});
 
@@ -558,10 +403,7 @@ describe('multi-day goals (stages > 1)', () => {
 					sport: 'ride',
 					minutes: 300,
 					intensity: 'hard',
-					estimatedTss: null,
-					surface: 'road',
-					terrain: 'mountain',
-					elevationM: 3000
+					estimatedTss: null
 				}
 			],
 			stages: 5

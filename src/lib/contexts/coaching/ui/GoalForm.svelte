@@ -74,18 +74,6 @@
 		{ label: 'Sunday', weekday: 0 }
 	];
 
-	const surfaceOptions = [
-		{ value: 'road', label: 'Road' },
-		{ value: 'gravel', label: 'Gravel' },
-		{ value: 'mtb', label: 'Mountain bike' }
-	] as const;
-
-	const terrainOptions = [
-		{ value: 'flat', label: 'Flat' },
-		{ value: 'rolling', label: 'Rolling' },
-		{ value: 'mountain', label: 'Mountain' }
-	] as const;
-
 	// Detect the athlete's IANA timezone; fall back to UTC with an explicit note.
 	const detectedZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -97,9 +85,6 @@
 	let error = $state('');
 	let goalName = $state('');
 	let templateId = $state('');
-	let targetElevationM = $state<number | null>(null);
-	let surface = $state<'road' | 'gravel' | 'mtb' | null>('road');
-	let terrain = $state<'flat' | 'rolling' | 'mountain' | null>('rolling');
 	let startDate = $state(isoDay(0));
 	let goalDate = $state(isoDay(90));
 	let timeZone = $state(detectedZone);
@@ -118,9 +103,6 @@
 			initialized = true;
 			goalName = current.goalName;
 			templateId = current.templateId || templates[0]?.id || '';
-			targetElevationM = current.goal.targetElevationM;
-			surface = current.goal.surface ?? 'road';
-			terrain = current.goal.terrain ?? 'rolling';
 			startDate = current.startDate;
 			goalDate = current.goalDate;
 			timeZone = current.timeZone;
@@ -152,10 +134,7 @@
 			goalName: goalName.trim(),
 			templateId,
 			goal: {
-				sport: selectedTemplate?.sport ?? 'ride',
-				targetElevationM,
-				surface,
-				terrain
+				sport: selectedTemplate?.sport ?? 'ride'
 			},
 			startDate,
 			goalDate,
@@ -239,28 +218,6 @@
 									: ''}
 							</span>
 						{/if}
-					</label>
-					<label>
-						Target elevation (m)
-						<input type="number" min="0" max="10000" bind:value={targetElevationM} placeholder="1500" />
-					</label>
-					<label>
-						Surface
-						<select bind:value={surface}>
-							<option value={null}>Any</option>
-							{#each surfaceOptions as option (option.value)}
-								<option value={option.value}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-					<label>
-						Terrain
-						<select bind:value={terrain}>
-							<option value={null}>Any</option>
-							{#each terrainOptions as option (option.value)}
-								<option value={option.value}>{option.label}</option>
-							{/each}
-						</select>
 					</label>
 				</div>
 			</fieldset>

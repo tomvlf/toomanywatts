@@ -11,9 +11,7 @@ import { computeTrajectory, projectCapacity } from './goal-trajectory';
 import {
 	GRAN_FONDO_WEEKLY_MINUTES,
 	GRAN_FONDO_LONGEST_SESSION_MINUTES,
-	GRAN_FONDO_ELEVATION_M,
-	GRAN_FONDO_INTENSITY_MINUTES,
-	GRAN_FONDO_GOAL_SPECIFIC_MINUTES
+	GRAN_FONDO_INTENSITY_MINUTES
 } from './goal-templates';
 
 /** Gran Fondo template fixture matching the owner-approved constants. */
@@ -26,8 +24,6 @@ const granFondoTemplate: GoalTemplate = {
 	required: {
 		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: GRAN_FONDO_GOAL_SPECIFIC_MINUTES,
-		elevationM: GRAN_FONDO_ELEVATION_M,
 		intensityMinutes: GRAN_FONDO_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -37,8 +33,6 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 	return {
 		weeklyMinutes: null,
 		longestSessionMinutes: null,
-		goalSpecificMinutes: null,
-		elevationM: null,
 		intensityMinutes: null,
 		loadByMethod: [],
 		...overrides
@@ -50,9 +44,7 @@ describe('requiredFromTemplate', () => {
 		const required = requiredFromTemplate(granFondoTemplate);
 		expect(required.weeklyMinutes).toBe(540);
 		expect(required.longestSessionMinutes).toBe(240);
-		expect(required.elevationM).toBe(1500);
 		expect(required.intensityMinutes).toBe(108);
-		expect(required.goalSpecificMinutes).toBe(120);
 	});
 });
 
@@ -72,15 +64,12 @@ describe('demonstratedFromHistory', () => {
 				weeklyMinutes: 180,
 				weeklyTss: 100,
 				longestSessionMinutes: 150,
-				goalSpecificMinutes: null,
-				elevationM: 800,
 				intensityMinutes: 20
 			}
 		];
 		const demonstrated = demonstratedFromHistory(history);
 		expect(demonstrated.weeklyMinutes).toBe(180);
 		expect(demonstrated.longestSessionMinutes).toBe(150);
-		expect(demonstrated.elevationM).toBe(800);
 		expect(demonstrated.intensityMinutes).toBe(20);
 		expect(demonstrated.loadByMethod).toHaveLength(1);
 		expect(demonstrated.loadByMethod[0]!.weeklyTss).toBe(100);
@@ -102,8 +91,6 @@ describe('assessGoal', () => {
 		const demonstrated = makeCapacity({
 			weeklyMinutes: 560,
 			longestSessionMinutes: 250,
-			goalSpecificMinutes: 130,
-			elevationM: 1600,
 			intensityMinutes: 110
 		});
 		const result = assessGoal(required, demonstrated, demonstrated, 6);
@@ -117,13 +104,11 @@ describe('assessGoal', () => {
 		const demonstrated = makeCapacity({
 			weeklyMinutes: 120,
 			longestSessionMinutes: 90,
-			elevationM: 500,
 			intensityMinutes: 15
 		});
 		const projected = makeCapacity({
 			weeklyMinutes: 200,
 			longestSessionMinutes: 150,
-			elevationM: 1000,
 			intensityMinutes: 35
 		});
 		const result = assessGoal(required, demonstrated, projected, 6);
@@ -163,13 +148,11 @@ describe('projectCapacity', () => {
 	const demonstrated = makeCapacity({
 		weeklyMinutes: 100,
 		longestSessionMinutes: 60,
-		elevationM: 200,
 		intensityMinutes: 10
 	});
 	const required = makeCapacity({
 		weeklyMinutes: 240,
 		longestSessionMinutes: 180,
-		elevationM: 1500,
 		intensityMinutes: 45
 	});
 
@@ -183,7 +166,6 @@ describe('projectCapacity', () => {
 		const result = projectCapacity(demonstrated, required, 1);
 		expect(result.weeklyMinutes).toBe(240);
 		expect(result.longestSessionMinutes).toBe(180);
-		expect(result.elevationM).toBe(1500);
 	});
 
 	it('interpolates linearly at progress 0.5', () => {

@@ -34,9 +34,7 @@ export const GOAL_TRAJECTORY_CHECKPOINTS = [0.5, 0.85] as const;
  */
 export const GRAN_FONDO_WEEKLY_MINUTES = 540;
 export const GRAN_FONDO_LONGEST_SESSION_MINUTES = 240;
-export const GRAN_FONDO_ELEVATION_M = 1500;
 export const GRAN_FONDO_INTENSITY_MINUTES = 108;
-export const GRAN_FONDO_GOAL_SPECIFIC_MINUTES = 120;
 
 /** The Gran Fondo template as a versioned GoalTemplate (version 2, 2026-12-22). */
 export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
@@ -48,8 +46,6 @@ export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: GRAN_FONDO_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: GRAN_FONDO_GOAL_SPECIFIC_MINUTES,
-		elevationM: GRAN_FONDO_ELEVATION_M,
 		intensityMinutes: GRAN_FONDO_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -62,7 +58,6 @@ export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
  */
 export const GRAN_FONDO_PERFORM_WEEKLY_MINUTES = 660;
 export const GRAN_FONDO_PERFORM_LONGEST_SESSION_MINUTES = 300;
-export const GRAN_FONDO_PERFORM_GOAL_SPECIFIC_MINUTES = 180;
 export const GRAN_FONDO_PERFORM_INTENSITY_MINUTES = 132;
 
 export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
@@ -74,8 +69,6 @@ export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: GRAN_FONDO_PERFORM_WEEKLY_MINUTES,
 		longestSessionMinutes: GRAN_FONDO_PERFORM_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: GRAN_FONDO_PERFORM_GOAL_SPECIFIC_MINUTES,
-		elevationM: GRAN_FONDO_ELEVATION_M,
 		intensityMinutes: GRAN_FONDO_PERFORM_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -84,8 +77,6 @@ export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
 /** Century ride — road, complete a ~100 km event. */
 export const CENTURY_WEEKLY_MINUTES = 540;
 export const CENTURY_LONGEST_SESSION_MINUTES = 240;
-export const CENTURY_GOAL_SPECIFIC_MINUTES = 60;
-export const CENTURY_ELEVATION_M = 600;
 export const CENTURY_INTENSITY_MINUTES = 108;
 
 export const CENTURY_TEMPLATE: GoalTemplate = {
@@ -97,8 +88,6 @@ export const CENTURY_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: CENTURY_WEEKLY_MINUTES,
 		longestSessionMinutes: CENTURY_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: CENTURY_GOAL_SPECIFIC_MINUTES,
-		elevationM: CENTURY_ELEVATION_M,
 		intensityMinutes: CENTURY_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -110,8 +99,6 @@ export const CENTURY_TEMPLATE: GoalTemplate = {
  */
 export const HOLIDAY_RIDES_WEEKLY_MINUTES = 180;
 export const HOLIDAY_RIDES_LONGEST_SESSION_MINUTES = 120;
-export const HOLIDAY_RIDES_GOAL_SPECIFIC_MINUTES = 30;
-export const HOLIDAY_RIDES_ELEVATION_M = 300;
 export const HOLIDAY_RIDES_INTENSITY_MINUTES = 36;
 
 export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
@@ -123,8 +110,6 @@ export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: HOLIDAY_RIDES_WEEKLY_MINUTES,
 		longestSessionMinutes: HOLIDAY_RIDES_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: HOLIDAY_RIDES_GOAL_SPECIFIC_MINUTES,
-		elevationM: HOLIDAY_RIDES_ELEVATION_M,
 		intensityMinutes: HOLIDAY_RIDES_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -137,8 +122,6 @@ export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
  */
 export const HALF_MARATHON_WEEKLY_MINUTES = 240;
 export const HALF_MARATHON_LONGEST_SESSION_MINUTES = 110;
-export const HALF_MARATHON_GOAL_SPECIFIC_MINUTES = 45;
-export const HALF_MARATHON_ELEVATION_M = 300;
 export const HALF_MARATHON_INTENSITY_MINUTES = 48;
 
 export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
@@ -150,8 +133,6 @@ export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: HALF_MARATHON_WEEKLY_MINUTES,
 		longestSessionMinutes: HALF_MARATHON_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: HALF_MARATHON_GOAL_SPECIFIC_MINUTES,
-		elevationM: HALF_MARATHON_ELEVATION_M,
 		intensityMinutes: HALF_MARATHON_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -164,8 +145,6 @@ export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
  */
 export const MARATHON_WEEKLY_MINUTES = 360;
 export const MARATHON_LONGEST_SESSION_MINUTES = 180;
-export const MARATHON_GOAL_SPECIFIC_MINUTES = 60;
-export const MARATHON_ELEVATION_M = 600;
 export const MARATHON_INTENSITY_MINUTES = 72;
 
 export const MARATHON_TEMPLATE: GoalTemplate = {
@@ -177,8 +156,6 @@ export const MARATHON_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: MARATHON_WEEKLY_MINUTES,
 		longestSessionMinutes: MARATHON_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: MARATHON_GOAL_SPECIFIC_MINUTES,
-		elevationM: MARATHON_ELEVATION_M,
 		intensityMinutes: MARATHON_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -194,8 +171,6 @@ export const MARATHON_TEMPLATE: GoalTemplate = {
 export const MOUNTAIN_STAGE_5_DAYS = 5;
 export const MOUNTAIN_STAGE_5_WEEKLY_MINUTES = 720;
 export const MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES = 300;
-export const MOUNTAIN_STAGE_5_GOAL_SPECIFIC_MINUTES = 240;
-export const MOUNTAIN_STAGE_5_ELEVATION_M = 3000;
 export const MOUNTAIN_STAGE_5_INTENSITY_MINUTES = 144;
 
 export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
@@ -207,8 +182,6 @@ export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: MOUNTAIN_STAGE_5_WEEKLY_MINUTES,
 		longestSessionMinutes: MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: MOUNTAIN_STAGE_5_GOAL_SPECIFIC_MINUTES,
-		elevationM: MOUNTAIN_STAGE_5_ELEVATION_M,
 		intensityMinutes: MOUNTAIN_STAGE_5_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -223,8 +196,6 @@ export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
 export const TRAIL_STAGE_5_DAYS = 5;
 export const TRAIL_STAGE_5_WEEKLY_MINUTES = 360;
 export const TRAIL_STAGE_5_LONGEST_SESSION_MINUTES = 150;
-export const TRAIL_STAGE_5_GOAL_SPECIFIC_MINUTES = 90;
-export const TRAIL_STAGE_5_ELEVATION_M = 2000;
 export const TRAIL_STAGE_5_INTENSITY_MINUTES = 72;
 
 export const TRAIL_STAGE_5_TEMPLATE: GoalTemplate = {
@@ -236,8 +207,6 @@ export const TRAIL_STAGE_5_TEMPLATE: GoalTemplate = {
 	required: {
 		weeklyMinutes: TRAIL_STAGE_5_WEEKLY_MINUTES,
 		longestSessionMinutes: TRAIL_STAGE_5_LONGEST_SESSION_MINUTES,
-		goalSpecificMinutes: TRAIL_STAGE_5_GOAL_SPECIFIC_MINUTES,
-		elevationM: TRAIL_STAGE_5_ELEVATION_M,
 		intensityMinutes: TRAIL_STAGE_5_INTENSITY_MINUTES,
 		loadByMethod: []
 	}
@@ -288,9 +257,5 @@ export const GOAL_RULE_IDS = [
 	{
 		id: 'multi-day-stages',
 		explanation: 'Multi-day goals schedule hard sessions on consecutive selected days to train back-to-back stage load'
-	},
-	{
-		id: 'specificity-gap',
-		explanation: 'No catalog workout honestly covers the goal specificity; never inferred from indoor workouts'
 	}
 ] as const;

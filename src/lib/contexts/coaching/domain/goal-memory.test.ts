@@ -12,8 +12,6 @@ it('serves cloned goal history entries and replaces them through the setter', as
 		weeklyMinutes: 150,
 		weeklyTss: 200,
 		longestSessionMinutes: 90,
-		goalSpecificMinutes: null,
-		elevationM: null,
 		intensityMinutes: 30
 	};
 	const reader = new MemoryGoalHistoryReader([entry]);
@@ -38,9 +36,6 @@ it('serves cloned goal workout references and replaces them through the setter',
 		minutes: 60,
 		intensity: 'easy',
 		estimatedTss: null,
-		surface: 'road',
-		terrain: 'rolling',
-		elevationM: 800,
 		scalableMinutes: [45, 60, 90]
 	};
 	const catalog = new MemoryGoalWorkoutCatalog([workout]);

@@ -14,8 +14,6 @@ describe('analysisGoalHistoryReader', () => {
 				weeklyMinutes: 200,
 				weeklyTss: 120,
 				longestSessionMinutes: 180,
-				goalSpecificMinutes: null,
-				elevationM: 500,
 				intensityMinutes: 30
 			}
 		];

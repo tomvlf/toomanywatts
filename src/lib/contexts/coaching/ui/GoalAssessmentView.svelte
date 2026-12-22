@@ -22,8 +22,6 @@
 	const fields = [
 		{ key: 'weeklyMinutes', label: 'Weekly minutes', unit: 'min' },
 		{ key: 'longestSessionMinutes', label: 'Longest session', unit: 'min' },
-		{ key: 'goalSpecificMinutes', label: 'Goal-specific', unit: 'min' },
-		{ key: 'elevationM', label: 'Elevation', unit: 'm' },
 		{ key: 'intensityMinutes', label: 'Intensity', unit: 'min' }
 	] as const;
 
@@ -32,8 +30,7 @@
 		behind: 'Behind — gaps to close before the goal',
 		'on-track': 'On track — demonstrated capacity meets the goal',
 		'calendar-gap': 'Calendar gap — not enough selected days',
-		'catalog-gap': 'Catalog gap — no honest workout variant',
-		'specificity-gap': 'Specificity gap — goal-specific training not possible'
+		'catalog-gap': 'Catalog gap — no honest workout variant'
 	};
 </script>
 
@@ -201,8 +198,7 @@
 		background: var(--color-rule);
 	}
 	.role[data-role='long'],
-	.role[data-role='intensity'],
-	.role[data-role='specificity'] {
+	.role[data-role='intensity'] {
 		background: var(--color-action-soft);
 		color: var(--color-action-strong);
 	}

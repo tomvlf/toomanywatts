@@ -3,20 +3,19 @@
 /**
  * Goal session prescription (GB 4.1).
  *
- * Assigns deterministic session roles (long, endurance, specificity,
- * intensity, recovery) to dated slots, and derives duration and intensity
+ * Assigns deterministic session roles (long, endurance, intensity,
+ * recovery) to dated slots, and derives duration and intensity
  * from the goal trajectory and demonstrated capacity.
  *
  * Role priority within a week (first slot gets first pick):
- * 1. long     — the week's longest session, builds goal-specific endurance
+ * 1. long      — the week's longest session, builds endurance
  * 2. intensity — hard session when the trajectory targets intensity minutes
- * 3. specificity — goal-specific terrain work (elevation, surface)
- * 4. endurance — easy aerobic volume
- * 5. recovery  — short easy session when the week is loaded
+ * 3. endurance — easy aerobic volume
+ * 4. recovery  — short easy session when the week is loaded
  *
  * Multi-day goals (stages > 1) deliberately train back-to-back hard days:
- * when two selected days are consecutive, the next hard role (intensity, then
- * specificity) lands on the consecutive day. Guardrail warnings about
+ * when two selected days are consecutive, the next hard role (intensity)
+ * lands on the consecutive day. Guardrail warnings about
  * hard-day spacing are expected and warning-only; the athlete stays in control.
  *
  * Pure functions: deterministic, no I/O, no clock reads.
@@ -103,7 +102,7 @@ function nextDay(date: string): string {
 /**
  * Multi-day role assignment: the first slot takes the long session; when the
  * next selected day is the consecutive calendar day, the next hard role
- * (intensity, then specificity) lands on it to train back-to-back stage load.
+ * (intensity) lands on it to train back-to-back stage load.
  * Anything else falls back to the default weekly role order.
  */
 function assignMultiDayRole(
@@ -119,8 +118,6 @@ function assignMultiDayRole(
 		previous !== undefined && nextDay(previous.date) === sorted[index]!.date;
 	if (consecutive) {
 		if (!usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) return 'intensity';
-		if (!usedRoles.has('specificity') && (target.goalSpecificMinutes ?? 0) > 0)
-			return 'specificity';
 	}
 	return assignRole(sorted.length, index, target, demonstrated, usedRoles);
 }
@@ -128,7 +125,7 @@ function assignMultiDayRole(
 /**
  * Assign a session role deterministically based on slot position and targets.
  * The first slot of the week gets the long session; subsequent slots fill
- * intensity, specificity, endurance, recovery in priority order.
+ * intensity, endurance, recovery in priority order.
  */
 function assignRole(
 	totalSlots: number,
@@ -142,7 +139,7 @@ function assignRole(
 	// First slot: long session (builds the week's endurance base).
 	if (index === 0 && !usedRoles.has('long')) return 'long';
 
-	// Last slot of a 3+ slot week: recovery (before specificity, so the week
+	// Last slot of a 3+ slot week: recovery (so the week
 	// always ends easy when there are enough slots).
 	if (totalSlots >= 3 && isLast && !usedRoles.has('recovery')) {
 		return 'recovery';
@@ -151,11 +148,6 @@ function assignRole(
 	// Second slot: intensity when the trajectory targets intensity minutes.
 	if (index === 1 && !usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) {
 		return 'intensity';
-	}
-
-	// Middle slots: specificity when goal-specific minutes are targeted.
-	if (!usedRoles.has('specificity') && (target.goalSpecificMinutes ?? 0) > 0) {
-		return 'specificity';
 	}
 
 	// Default: endurance.
@@ -186,9 +178,6 @@ function deriveMinutes(
 		case 'intensity':
 			// Intensity sessions are moderate duration.
 			return Math.max(20, Math.round(perSlot * 0.8));
-		case 'specificity':
-			// Specificity sessions mirror the long session but slightly shorter.
-			return Math.max(30, Math.round(perSlot * 1.2));
 		case 'recovery':
 			// Recovery is always short and easy.
 			return Math.max(20, Math.round(perSlot * 0.5));
@@ -210,8 +199,6 @@ function deriveIntensity(role: GoalSessionRole, target: CapacityVector): 'easy' 
 		case 'long':
 			// Long sessions are hard only when intensity is explicitly targeted.
 			return (target.intensityMinutes ?? 0) > 30 ? 'hard' : 'easy';
-		case 'specificity':
-			return 'hard';
 		case 'recovery':
 		case 'endurance':
 		default:

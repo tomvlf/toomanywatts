@@ -36,34 +36,28 @@ export type GoalHistoryEntry = Readonly<{
 	weeklyMinutes: number | null;
 	weeklyTss: number | null;
 	longestSessionMinutes: number | null;
-	/** Longest session matching the goal's surface/terrain specificity. */
-	goalSpecificMinutes: number | null;
-	elevationM: number | null;
 	intensityMinutes: number | null;
 }>;
 
 /**
  * Workout catalog for goal-based planning. Extends the legacy WorkoutCatalog
- * with goal-specificity metadata. Production: acl/goal-workout-catalog-reader.ts.
+ * with scalable duration variants. Production: acl/goal-workout-catalog-reader.ts.
  */
 export interface GoalWorkoutCatalog {
 	/**
-	 * Supply whole-workout candidates with surface/terrain/elevation metadata.
-	 * Coaching stores no inline workout steps; selection uses stable IDs only.
+	 * Supply whole-workout candidates. Coaching stores no inline workout steps;
+	 * selection uses stable IDs only.
 	 */
 	list(): Promise<Result<readonly GoalWorkoutReference[]>>;
 }
 
-/** A workout reference with goal-specificity metadata supplied through a port. */
+/** A workout reference with scalable duration variants supplied through a port. */
 export type GoalWorkoutReference = Readonly<{
 	id: ID;
 	sport: SportId;
 	minutes: number;
 	intensity: 'easy' | 'hard';
 	estimatedTss: number | null;
-	surface: 'road' | 'gravel' | 'mtb' | null;
-	terrain: 'flat' | 'rolling' | 'mountain' | null;
-	elevationM: number | null;
 	/** Scalable duration variants with stable IDs; null when not scalable. */
 	scalableMinutes?: readonly number[];
 }>;

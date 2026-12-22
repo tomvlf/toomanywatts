@@ -13,7 +13,6 @@
  * - 'on-track': demonstrated capacity meets or exceeds the checkpoint
  * - 'calendar-gap': not enough selected weekdays to reach required volume
  * - 'catalog-gap': no honest workout variant exists for a required session
- * - 'specificity-gap': no goal-specific training possible with available data
  */
 
 import type {
@@ -30,8 +29,6 @@ import { GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS } from './goal-templates';
 const COMPARABLE_FIELDS = [
 	'weeklyMinutes',
 	'longestSessionMinutes',
-	'goalSpecificMinutes',
-	'elevationM',
 	'intensityMinutes'
 ] as const;
 
@@ -65,8 +62,6 @@ export function demonstratedFromHistory(
 	return {
 		weeklyMinutes: primary.weeklyMinutes,
 		longestSessionMinutes: primary.longestSessionMinutes,
-		goalSpecificMinutes: primary.goalSpecificMinutes,
-		elevationM: primary.elevationM,
 		intensityMinutes: primary.intensityMinutes,
 		loadByMethod: sorted.map((e) => ({
 			sport: e.sport as never,
@@ -159,8 +154,6 @@ function emptyCapacity(): CapacityVector {
 	return {
 		weeklyMinutes: null,
 		longestSessionMinutes: null,
-		goalSpecificMinutes: null,
-		elevationM: null,
 		intensityMinutes: null,
 		loadByMethod: []
 	};

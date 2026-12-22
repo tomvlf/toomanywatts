@@ -11,10 +11,7 @@ import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-pla
 import { goalPlanInWorker } from './goal-plan-in-worker';
 
 const goal: GoalRequirements = {
-	sport: 'ride',
-	targetElevationM: 1500,
-	surface: 'road',
-	terrain: 'rolling'
+	sport: 'ride'
 };
 
 const days: readonly GoalAvailableDay[] = [
@@ -26,8 +23,6 @@ const days: readonly GoalAvailableDay[] = [
 const demonstrated: CapacityVector = {
 	weeklyMinutes: 180,
 	longestSessionMinutes: 150,
-	goalSpecificMinutes: null,
-	elevationM: 800,
 	intensityMinutes: 20,
 	loadByMethod: [{ sport: 'ride', loadMethod: 'powerTSS', weeklyTss: 100 }]
 };
@@ -35,17 +30,15 @@ const demonstrated: CapacityVector = {
 const required: CapacityVector = {
 	weeklyMinutes: 240,
 	longestSessionMinutes: 180,
-	goalSpecificMinutes: 120,
-	elevationM: 1500,
 	intensityMinutes: 45,
 	loadByMethod: [{ sport: 'ride', loadMethod: 'powerTSS', weeklyTss: null }]
 };
 
 const workouts: readonly GoalWorkoutReference[] = [
-	{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40, surface: 'road', terrain: 'flat', elevationM: 100 },
-	{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80, surface: 'road', terrain: 'rolling', elevationM: 800 },
-	{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120, surface: 'road', terrain: 'mountain', elevationM: 1500 },
-	{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100, surface: 'road', terrain: 'rolling', elevationM: 500 }
+	{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+	{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80 },
+	{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120 },
+	{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100 }
 ];
 
 const input: GoalPlanInput = {

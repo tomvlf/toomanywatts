@@ -4,8 +4,8 @@
  * Versioned goal trajectory (GB 3.2).
  *
  * Interpolates from demonstrated capacity toward required checkpoints over
- * the remaining horizon. Produces weekly targets for minutes, longest session,
- * goal-specific minutes, intensity and compatible load.
+ * the remaining horizon. Produces weekly targets for minutes, longest session
+ * and intensity, plus compatible load.
  *
  * Pure function: deterministic, no I/O, no clock reads. The caller supplies
  * the current day and goal day as calendar day strings.
@@ -35,8 +35,6 @@ export type TrajectoryWeekTarget = Readonly<{
 const INTERPOLATED_FIELDS = [
 	'weeklyMinutes',
 	'longestSessionMinutes',
-	'goalSpecificMinutes',
-	'elevationM',
 	'intensityMinutes'
 ] as const;
 
@@ -70,8 +68,6 @@ export function projectCapacity(
 	return {
 		weeklyMinutes: result.weeklyMinutes as number | null,
 		longestSessionMinutes: result.longestSessionMinutes as number | null,
-		goalSpecificMinutes: result.goalSpecificMinutes as number | null,
-		elevationM: result.elevationM as number | null,
 		intensityMinutes: result.intensityMinutes as number | null,
 		loadByMethod: demonstrated.loadByMethod
 	};

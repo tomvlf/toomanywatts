@@ -28,9 +28,6 @@ export type GoalHistoryDto = Readonly<{
 	weeklyMinutes: number | null;
 	weeklyTss: number | null;
 	longestSessionMinutes: number | null;
-	/** Longest session matching goal surface/terrain specificity; null when not assessable. */
-	goalSpecificMinutes: number | null;
-	elevationM: number | null;
 	intensityMinutes: number | null;
 }>;
 
@@ -116,14 +113,6 @@ export const readGoalHistory =
 					// Longest session in the window.
 					const longestSessionMinutes = durations.length ? Math.max(...durations) : null;
 
-					// Elevation: sum of elevationGainM from summaries, per week average.
-					const elevations = methodRecords.flatMap((r) =>
-						r.summary?.elevationGainM == null ? [] : [r.summary.elevationGainM]
-					);
-					const elevationM = elevations.length
-						? Math.round(elevations.reduce((s, v) => s + v, 0) / (GOAL_HISTORY_DAYS / 7))
-						: null;
-
 					// Intensity minutes: time in Z4+ zones, per week average.
 					const intensityValues = methodRecords.flatMap((r) =>
 						r.z4plusMinutes == null ? [] : [r.z4plusMinutes]
@@ -132,11 +121,6 @@ export const readGoalHistory =
 						? Math.round(intensityValues.reduce((s, v) => s + v, 0) / (GOAL_HISTORY_DAYS / 7))
 						: null;
 
-					// Goal-specific minutes: not assessable from history alone — the goal
-					// requirements (surface/terrain) are needed. Left null; the Coaching
-					// ACL or assessment service fills this when goal context is available.
-					const goalSpecificMinutes: number | null = null;
-
 					history.push({
 						sport,
 						loadMethod,
@@ -144,8 +128,6 @@ export const readGoalHistory =
 						weeklyMinutes,
 						weeklyTss,
 						longestSessionMinutes,
-						goalSpecificMinutes,
-						elevationM,
 						intensityMinutes
 					});
 				}

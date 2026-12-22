@@ -151,9 +151,7 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['GOAL_HISTORY_DAYS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_WEEKLY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_LONGEST_SESSION_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
-		['GRAN_FONDO_ELEVATION_M', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_INTENSITY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
-		['GRAN_FONDO_GOAL_SPECIFIC_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts']
 	];
 	for (const [name, file] of numeric) {

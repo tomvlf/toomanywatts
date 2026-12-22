@@ -22,16 +22,13 @@ const item = (overrides: Partial<WorkoutCatalogItemDto>): WorkoutCatalogItemDto 
 	...overrides
 });
 
-/** Verify the ACL passes authored specificity metadata and scalable variants through unchanged. */
-it('projects classified goal workout references with authored specificity metadata', async () => {
+/** Verify the ACL passes scalable duration variants through unchanged. */
+it('projects classified goal workout references with scalable variants', async () => {
 	const readCatalog = vi.fn(async () =>
 		ok<readonly WorkoutCatalogItemDto[]>([
 			item({
 				id: 'road-long',
 				minutes: 180,
-				surface: 'road',
-				terrain: 'mountain',
-				elevationM: 1500,
 				scalableMinutes: [150, 180, 210]
 			}),
 			item({ id: 'unclassified', trainingIntensity: null }),
@@ -48,9 +45,6 @@ it('projects classified goal workout references with authored specificity metada
 				minutes: 180,
 				intensity: 'easy',
 				estimatedTss: null,
-				surface: 'road',
-				terrain: 'mountain',
-				elevationM: 1500,
 				scalableMinutes: [150, 180, 210]
 			},
 			{
@@ -58,33 +52,11 @@ it('projects classified goal workout references with authored specificity metada
 				sport: 'Ride',
 				minutes: 60,
 				intensity: 'hard',
-				estimatedTss: null,
-				surface: null,
-				terrain: null,
-				elevationM: null
+				estimatedTss: null
 			}
 		]
 	});
 	expect(readCatalog).toHaveBeenCalledOnce();
-});
-
-/** Absent metadata stays null: the ACL never fabricates specificity for indoor workouts. */
-it('keeps absent specificity metadata null instead of inferring it', async () => {
-	const readCatalog = vi.fn(async () =>
-		ok<readonly WorkoutCatalogItemDto[]>([item({ id: 'indoor-ftp', source: 'library' })])
-	);
-
-	const result = await goalWorkoutCatalogReader(readCatalog).list();
-	expect(result.ok && result.value[0]).toEqual({
-		id: 'indoor-ftp',
-		sport: 'ride',
-		minutes: 60,
-		intensity: 'easy',
-		estimatedTss: null,
-		surface: null,
-		terrain: null,
-		elevationM: null
-	});
 });
 
 /** Keep a catalog read failure visible instead of planning against a partial candidate pool. */

@@ -8,12 +8,9 @@ type ReadWorkoutCatalog = () => Promise<Result<readonly WorkoutCatalogItemDto[]>
 /**
  * Adapt the Workouts catalog query to Coaching's goal workout port (GB 5.1 / GB 5.2).
  *
- * Specificity metadata (surface/terrain/elevationM) and scalable duration variants pass
- * through only as authored by the Workouts context. This ACL never infers outdoor climbing
- * specificity from indoor %FTP workouts, names, tags or target steps; absent metadata stays
- * null so the planner reports a specificity-gap instead of matching dishonestly. Unclassified
- * items are omitted, as in the legacy catalog reader, because Coaching cannot safely treat
- * their intensity as easy or hard. Query failures remain explicit.
+ * Scalable duration variants pass through only as authored by the Workouts context.
+ * Unclassified items are omitted, as in the legacy catalog reader, because Coaching
+ * cannot safely treat their intensity as easy or hard. Query failures remain explicit.
  */
 export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalWorkoutCatalog => ({
 	async list() {
@@ -31,9 +28,6 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 					minutes: item.minutes,
 					intensity: item.trainingIntensity,
 					estimatedTss: item.estimatedTss,
-					surface: item.surface,
-					terrain: item.terrain,
-					elevationM: item.elevationM,
 					...(item.scalableMinutes ? { scalableMinutes: item.scalableMinutes } : {})
 				}))
 		);

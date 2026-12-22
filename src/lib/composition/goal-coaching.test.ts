@@ -61,10 +61,7 @@ describe('composeGoalCoaching', () => {
 	});
 
 	const goal: GoalRequirements = {
-		sport: 'ride',
-			targetElevationM: 1500,
-		surface: 'road',
-		terrain: 'rolling'
+		sport: 'ride'
 	};
 
 	const formInput: GoalPlanFormInput = {
@@ -82,11 +79,11 @@ describe('composeGoalCoaching', () => {
 	};
 
 	const workouts: readonly GoalWorkoutReference[] = [
-		{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60, surface: 'road', terrain: 'rolling', elevationM: 500 },
-		{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80, surface: 'road', terrain: 'rolling', elevationM: 800 },
-		{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120, surface: 'road', terrain: 'mountain', elevationM: 1500 },
-		{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70, surface: 'road', terrain: 'rolling', elevationM: 300 },
-		{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15, surface: 'road', terrain: 'flat', elevationM: 50 }
+		{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60 },
+		{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80 },
+		{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120 },
+		{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70 },
+		{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15 }
 	];
 
 	function compose() {
@@ -100,8 +97,6 @@ describe('composeGoalCoaching', () => {
 					weeklyMinutes: 180,
 					weeklyTss: 100,
 					longestSessionMinutes: 150,
-					goalSpecificMinutes: null,
-					elevationM: 800,
 					intensityMinutes: 20
 				}
 			]),

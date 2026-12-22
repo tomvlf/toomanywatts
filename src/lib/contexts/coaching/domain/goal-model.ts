@@ -20,9 +20,6 @@ export type PlanningMode = 'legacy' | 'goal-directed';
  * from the chosen template and defaults the slot sport and workout filtering. */
 export type GoalRequirements = Readonly<{
 	sport: SportId;
-	targetElevationM: number | null;
-	surface: 'road' | 'gravel' | 'mtb' | null;
-	terrain: 'flat' | 'rolling' | 'mountain' | null;
 }>;
 
 /** A recurring available weekday in goal-based mode. Deliberately no minutes. */
@@ -35,8 +32,6 @@ export type GoalAvailableDay = Readonly<{
 export type CapacityVector = Readonly<{
 	weeklyMinutes: number | null;
 	longestSessionMinutes: number | null;
-	goalSpecificMinutes: number | null;
-	elevationM: number | null;
 	intensityMinutes: number | null;
 	loadByMethod: readonly SportLoad[];
 }>;
@@ -62,7 +57,7 @@ export type GoalAssessment = Readonly<{
 	demonstrated: CapacityVector;
 	projectedSchedule: CapacityVector;
 	gaps: readonly GoalGap[];
-	status: 'unknown' | 'behind' | 'on-track' | 'calendar-gap' | 'catalog-gap' | 'specificity-gap';
+	status: 'unknown' | 'behind' | 'on-track' | 'calendar-gap' | 'catalog-gap';
 	confidence: 'low' | 'medium';
 	assumptions: readonly AppliedRule[];
 }>;
@@ -107,7 +102,7 @@ export type GenerateGoalPlanInput = Readonly<{
 }>;
 
 /** Session role assigned by the goal planner. */
-export type GoalSessionRole = 'long' | 'endurance' | 'specificity' | 'intensity' | 'recovery';
+export type GoalSessionRole = 'long' | 'endurance' | 'intensity' | 'recovery';
 
 /** One prescribed session in a goal-based plan. */
 export type GoalPlannedSession = Readonly<{

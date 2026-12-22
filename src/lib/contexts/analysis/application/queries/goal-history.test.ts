@@ -67,12 +67,8 @@ describe('readGoalHistory', () => {
 		expect(entry.weeklyTss).toBe(55);
 		// Longest session: 200 min
 		expect(entry.longestSessionMinutes).toBe(200);
-		// Elevation: only r4 has summary, 800m / 8 = 100
-		expect(entry.elevationM).toBe(100);
 		// No z4plusMinutes data → null
 		expect(entry.intensityMinutes).toBeNull();
-		// Goal-specific not assessable from history alone
-		expect(entry.goalSpecificMinutes).toBeNull();
 	});
 
 	it('keeps sports and load methods separate', async () => {
@@ -137,7 +133,6 @@ describe('readGoalHistory', () => {
 		expect(entry.weeklyMinutes).toBeNull();
 		expect(entry.weeklyTss).toBeNull();
 		expect(entry.longestSessionMinutes).toBeNull();
-		expect(entry.elevationM).toBeNull();
 		expect(entry.intensityMinutes).toBeNull();
 	});
 
