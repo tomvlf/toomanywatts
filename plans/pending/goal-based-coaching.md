@@ -2,7 +2,10 @@
 
 Ticket: `TODO.md` (GB). Context: `coaching`, with public contracts from `analysis`, `workouts`,
 `persistence` and `ai-chat`.
-Status: **proposed 2026-12-21; implementation not started.** Researched on `main` @ `a37b734`.
+Status: **in progress 2026-12-22.** The phase 0–4 and session 1–3 cores are merged on local
+`main`; sessions 1–2 are on `origin/main`, while session 3 (`eeb0da9`) is not yet pushed. Sessions 4–6
+are open. See `plans/pending/goal-based-coaching-sessions.md` for the current branch/blocker
+table and verification record. Researched on `main` @ `a37b734`.
 
 This plan records the product and architecture decisions from the goal-based coaching design
 discussion. It is a plan, not approval to change production behaviour. Numeric goal-template
@@ -18,6 +21,9 @@ heuristics require the phase-0 gate before they are implemented.
 | Goal-based input   | A structured goal, start date, goal date and recurring weekdays. No minutes are entered.                        |
 | Goal-based output  | Coach proposes session role, duration, intensity and workout for every selected local weekday.                  |
 | Review before save | The athlete sees the proposed durations, intensities, assumptions and goal gaps before saving.                  |
+| Question-driven intake | Simple typed answers map to the existing legacy planner or an owner-approved goal template; unknown stays null/unavailable. No LLM is required for core planning. |
+| Workout catalog    | Existing workouts remain candidates for general training without template authoring. Authored specificity is used only when present; null never counts as a specific match. |
+| Runtime network    | Core planning and catalog matching work offline. No runtime web search; optional LLM intake is explicit, disclosed and structured. |
 | History window     | A rolling **56-day** window for goal assessment, separate from the existing 28-day planning history.            |
 | Day frame          | Goal-based planning uses the athlete's **local timezone**. The IANA zone is stored in the plan.                 |
 | Goal guardrails    | Warning-only: never block, mutate, replace, withhold or replan a goal plan and never advance its revision.      |
@@ -27,14 +33,20 @@ heuristics require the phase-0 gate before they are implemented.
 | Architecture       | Contract-first modules, shared computational primitives, separate orchestration and parallel agent workstreams. |
 | Persistence        | Optional plan fields preserve old plans. No schema migration unless a new store or index is actually required.  |
 
+The question-driven rows are requirements from the 2026-12-22 research proposal, not owner
+approval for new goal templates or numeric constants. Open product choices remain listed in
+`proposals/question-driven-coach/README.md` and the session plan.
+
 Non-goals:
 
 - No medical advice, readiness diagnosis or guaranteed goal attainment.
 - No fabricated FTP, threshold, elevation, climbing capacity or recovery data.
 - No silent extra training days and no interpretation of a weekday as unlimited availability.
 - No inline workout steps in Coaching plans and no TSS formula in Coaching.
+- No required template/metadata authoring for general plans, no invented specificity defaults,
+  and no LLM-generated workout steps, IDs, metadata or coaching constants.
 - No automatic migration of existing plans to goal-based mode.
-- No new runtime service, remote database or telemetry.
+- No new runtime service, remote database, telemetry or runtime web search.
 
 ## 2. Target architecture
 
@@ -314,6 +326,8 @@ real in-memory EventBus in tests and remain atomic with their audit entries.
 
 #### GB 4.3 — Mode selection and days-only UI
 
+- Status: core UI and wiring done in sessions 1–2. Session 5 must change optional specificity
+  defaults to null/“Any” and add the approved question-driven mapping; no new constants are approved.
 - Add `GoalModeSelect.svelte`, `GoalForm.svelte` and `GoalDays.svelte`.
 - Goal mode shows structured goal fields and weekday toggles, not minute inputs.
 - Show proposed duration, intensity, assumptions and gaps before explicit save.
@@ -327,19 +341,26 @@ real in-memory EventBus in tests and remain atomic with their audit entries.
 
 #### GB 5.1 — Workout metadata and scalable variants
 
-- Add optional surface, terrain, elevation and specificity metadata in Workouts.
-- Add validated duration/intensity variants with stable IDs and existing calibration.
-- Do not edit generated files by hand; change source templates and the generation workflow.
-- Do not infer outdoor climbing specificity from indoor %FTP workouts.
+- Status: done on local `main` in session 3 (`eeb0da9`), not yet pushed; scope was plumbing only.
+- Add optional surface, terrain, elevation and scalable-duration plumbing in Workouts. Existing
+  templates keep null/absent values; only explicit owner-approved authoring may populate them.
+- Validate authored values and keep stable IDs and existing calibration. Do not invent variants.
+- Do not edit generated files by hand; any future source-template change uses the generation workflow.
+- Do not infer outdoor climbing specificity from indoor %FTP workouts, names, tags or steps.
 - Blocked by: GB 1.1; can proceed parallel with phases 2–4.
-- Verification: `CTX=workouts npm run test:unit:ctx` and deterministic index tests.
+- Verification: `CTX=workouts npm run test:unit:ctx` and deterministic index tests. Baseline at
+  the 2026-12-22 plan update: coaching + workouts, 69 files and 439 tests passed.
 
 #### GB 5.2 — Goal catalog integration
 
-- Add the goal workout-catalog ACL and connect scalable variants to the goal planner.
-- Preserve whole-workout selection and stable IDs; Coaching stores no inline steps.
+- Status: core ACL and planner integration done on local `main` in session 3 (`eeb0da9`).
+- Add the goal workout-catalog ACL and connect authored scalable variants to the goal planner.
+- Preserve whole-workout selection and stable IDs; Coaching stores no inline steps. Existing
+  workouts remain eligible for general roles without metadata authoring.
 - Use RPE fallback when threshold-based targets are unavailable.
-- Report `catalog-gap` or `specificity-gap` when no honest variant exists.
+- Report `catalog-gap` or `specificity-gap` when no honest variant exists. Session 5 must also
+  prevent null metadata from satisfying a specific role while a gap is reported, and pass any
+  existing catalog fields needed for question-driven ranking through the public port/ACL.
 - Blocked by: GB 4.2, GB 5.1.
 - Verification: `CTX=workouts npm run test:unit:ctx && CTX=coaching npm run test:unit:ctx`.
 
@@ -347,20 +368,28 @@ real in-memory EventBus in tests and remain atomic with their audit entries.
 
 #### GB 6.1 — Warning-only evaluation, audit and UI
 
+- Status: open; session 4 is next and its session-1 blocker is satisfied.
 - Add `goal-warnings.ts`, `EvaluateGoalWarnings.ts` and `GoalWarnings.svelte`.
 - Reuse the pure evaluators from GB 0.2.
 - Breach gives `warning`; missing data gives `unavailable`; evaluator failure does not block saving.
 - Never call `saveAdapted`, mutate sessions/targets, emit `PlanAdapted` or advance `plan.revision`.
 - Add an idempotent standalone warning-audit method that does not advance the plan revision.
+- Until GB 6.2/6.3 land full mode dispatch, add a temporary guard so mutating legacy automation
+  skips goal-directed plans; legacy behaviour itself stays unchanged.
 - Show a persistent, non-blocking warning banner; never label a plan safe or approved.
 - Blocked by: GB 0.2, GB 4.2.
 - Verification: tests prove identical plan JSON before/after evaluation and no revision/event change.
 
 #### GB 6.2 — Goal replanning and automation
 
+- Status: open; session 5 waits for session 4.
 - Add `ReplanGoalFutureWeeks.ts` and register it in the existing `CoachingAutomation` queue.
 - After an activity, refresh local 56-day history and recompute demonstrated capacity and gaps.
+  Filter demonstrated history by goal sport and compatible load method in Assess, Preview,
+  Generate and Replan; never borrow another sport's capacity and keep missing values null.
 - Recalculate future goal weeks while preserving historical, completed, missed and withheld sessions.
+- Emit `PlanGenerated` only after the atomic plan+audit save and replace session 4's temporary
+  guard with full saved-mode dispatch.
 - Warning evaluation never blocks or changes the replan.
 - Legacy automation remains on its existing path.
 - Blocked by: GB 2.2, GB 4.2, GB 6.1.
@@ -368,10 +397,15 @@ real in-memory EventBus in tests and remain atomic with their audit entries.
 
 #### GB 6.3 — AI command contract and mode dispatch
 
+- Status: open; part of session 5 after GB 6.1/6.2.
 - Require `planningMode` in `create_plan`; never infer it from the goal name.
 - Validate goal requirements and weekdays without minutes in goal-directed mode.
 - Keep `revise_plan` on stable catalog workout IDs and existing audit rules.
 - Dispatch generation, preview, replanning and warnings by the saved plan mode.
+- Optional free-text intake uses validated structured output for the same typed input. General
+  questions use the legacy planner or an owner-approved goal template; unmatched goals return
+  `goal-template-unavailable`. No runtime web search or LLM-generated workouts, metadata or
+  constants; optional specificity answers default to null/“Any”.
 - Blocked by: GB 4.3, GB 6.2.
 - Verification: AI schema tests and composition dispatch tests.
 
@@ -379,18 +413,23 @@ real in-memory EventBus in tests and remain atomic with their audit entries.
 
 #### GB 7.1 — Backup, restore, offline and end-to-end coverage
 
+- Status: open; session 6 waits for sessions 4 and 5 and final integration.
 - Round-trip all optional goal fields through backup/restore; old backups remain readable.
 - Optional JSON fields require no IndexedDB version bump. The current database version is 29.
 - If a new store/index becomes necessary, use a coordinated append-only migration at version 30;
   never edit an applied migration.
-- Add `e2e/goal-coaching.spec.ts` for mode choice, weekdays-only input, preview, save, reload,
-  warnings and activity-driven replanning.
-- Verify offline PWA behaviour and update `CONTEXT.md`, ubiquitous language and evidence docs.
+- Add `e2e/goal-coaching.spec.ts` for mode choice, question-driven input with null/“Any”
+  specificity defaults, weekdays-only input, preview, save, reload, warnings and activity-driven
+  replanning. Use the real existing catalog without template authoring and include mixed-sport
+  history plus an honest specificity gap.
+- Verify offline PWA behaviour with the existing catalog and update `CONTEXT.md`, ubiquitous
+  language and evidence docs.
 - Blocked by: GB 4.3, GB 5.2, GB 6.3.
 - Verification: persistence tests, targeted E2E, `npm run build`, `npm run test:e2e:pwa`.
 
 #### GB 7.2 — Full verification and staged rollout
 
+- Status: open; final gate after GB 7.1.
 - Run all impacted context suites, agentic tests, lint, build and `npm run check:prepush`.
 - Keep legacy as the default and goal-based as opt-in during the first rollout.
 - Confirm old plans open in legacy mode and mode switching creates a replacement plan.
@@ -497,6 +536,12 @@ The feature is done only when:
 9. Backup/restore preserves mode, timezone and goal data.
 10. No UI suggests a success probability or guarantee.
 11. Targeted E2E, offline PWA and `npm run check:prepush` pass.
+12. Question-driven planning uses existing workouts without template authoring or runtime web
+    search; unmatched goals remain explicitly unavailable.
+13. Optional specificity answers default to null/“Any”; null metadata never counts as a specific
+    match, while existing workouts remain usable for general roles.
+14. Mixed history is assessed by goal sport and compatible load method; goal plans emit
+    `PlanGenerated` and all automation dispatches by saved mode.
 
 ## Progress
 
@@ -505,17 +550,23 @@ The feature is done only when:
 | 0 Decisions and preparatory refactors        | done 2026-12-21 |
 | 1 Contracts and calendar                     | done 2026-12-21 |
 | 2 Rolling 56-day history                     | done 2026-12-21 |
-| 3 Goal assessment and trajectory             | done 2026-12-21 |
-| 4 Days-only goal planner                     | done 2026-12-21 (domain + use cases; UI seam exists) |
-| 5 Workout templates and specificity          | not started |
-| 6 Warning-only guardrails, replanning and AI | not started |
-| 7 Persistence, verification and rollout      | not started |
+| 3 Goal assessment and trajectory             | core done 2026-12-21; mixed-sport selection fix assigned to session 5 |
+| 4 Days-only goal planner                     | core done; domain, UI, wiring and worker merged (sessions 1–2); null-default/question-driven follow-up in session 5 |
+| 5 Workout templates and specificity          | core done on local `main` in session 3 (`eeb0da9`), not yet pushed; role-separation follow-up in session 5 |
+| 6 Warning-only guardrails, replanning and AI | open; session 4 next, session 5 blocked by session 4 |
+| 7 Persistence, verification and rollout      | open; session 6 blocked by sessions 4 and 5 and final integration |
 
-## First implementation gate
+Current session branches, blockers and done criteria are maintained in
+`plans/pending/goal-based-coaching-sessions.md`.
 
-Before production code starts, approve:
+## Next implementation gate
 
-1. The phase-0 preparatory refactors and public contracts.
-2. The numeric goal-template policy and evidence labels; unapproved templates remain unavailable.
-3. Legacy as the initial default and goal-based as opt-in.
-4. Warning-only guardrails for new goal-based plans, with legacy behaviour unchanged.
+Session 4 can start because its session-1 blocker is satisfied. Before starting it:
+
+1. Branch from the current integrated `main`; session 3 is present locally but still needs to be
+   pushed/integrated before final rollout.
+2. Keep warning evaluation read-only and include the temporary guard against mutating legacy
+   automation for goal-directed plans until session 5 lands full mode dispatch.
+3. Preserve legacy as the default and goal-based as opt-in, with warning-only goal guardrails.
+4. Track the question-driven product choices in `proposals/question-driven-coach/README.md`;
+   do not invent new goal-template constants or workout metadata while implementing session 4.
