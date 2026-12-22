@@ -103,7 +103,7 @@ import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastruc
 import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
 import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
-import { MemoryGoalWorkoutCatalog } from './contexts/coaching/domain/goal-memory';
+import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { composeGoalCoaching, type GoalPlanFormInput } from './composition/goal-coaching';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
@@ -510,14 +510,14 @@ async function compose() {
 	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
 	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
 	// Goal-based coaching (opt-in beside legacy): real 56-day history through the
-	// Analysis ACL; the workout catalog is the in-memory fake until the Workouts
-	// goal-catalog ACL lands, so unmatched slots stay honestly empty. Generation
-	// and preview run in the goal planning worker, off the main thread.
+	// Analysis ACL and the real Workouts catalog through the goal-catalog ACL, so
+	// specificity metadata stays authored-only and unmatched slots stay honestly empty.
+	// Generation and preview run in the goal planning worker, off the main thread.
 	const goalCoaching = composeGoalCoaching({
 		history: analysisGoalHistoryReader(
 			readGoalHistory(bindings.recordingRepository, container.clock)
 		),
-		catalog: new MemoryGoalWorkoutCatalog(),
+		catalog: goalWorkoutCatalogReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)),
 		plans: bindings.planRepository,
 		clock: container.clock,
 		newId: () => crypto.randomUUID(),

@@ -151,6 +151,7 @@ advance its revision.
 | `goal-session-prescription` | Assigns deterministic session roles (long, endurance, specificity, intensity, recovery) per selected local weekday | Role ordering is ours; durations derive from trajectory and demonstrated capacity | product choice |
 | `goal-warning-only`         | Guardrail breaches produce warnings; they never mutate the plan or advance its revision            | AGENTS.md constraint 8; athlete stays in control | product choice |
 | `goal-planner-worker-fallback` | Goal generation fell back to the synchronous planner when the planning worker failed; the deterministic result is unchanged | Worker failure is reported, never hidden; the same pure planner runs either way | product choice |
+| `specificity-gap`           | Reported when the goal demands goal-specific training but no catalog workout carries authored surface/terrain/elevation metadata that covers it | Specificity is only ever authored (GB 5.1); indoor %FTP or unlabelled workouts never count, so no thresholds are invented | product choice |
 
 ## Estimates and signals (Analysis)
 
@@ -233,7 +234,7 @@ Every exported constant in the estimate and coach method files.
 | `GRAN_FONDO_INTENSITY_MINUTES` | 45                 | `goal-templates.ts`          | Required weekly intensity minutes (3×15 min tempo); owner-approved 2026-12-21                                                                          | product choice |
 | `GRAN_FONDO_GOAL_SPECIFIC_MINUTES` | 120            | `goal-templates.ts`          | Required weekly minutes in goal-specific terrain (climbing at race pace); owner-approved 2026-12-21                                                     | product choice |
 | `GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS` | 4              | `goal-templates.ts`          | Below this many active weeks in the 56-day window, confidence is 'low'; threshold is ours                                                              | product choice |
-| `GOAL_RULE_IDS`             | 6 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
+| `GOAL_RULE_IDS`             | 7 rule IDs           | `goal-templates.ts`          | Goal-based coaching rule IDs registered for evidence-test discovery; logic lives in goal domain services                                                  | record         |
 | `GRAN_FONDO_TEMPLATE`       | see constants above  | `goal-templates.ts`          | The owner-approved Gran Fondo constants assembled as one versioned template (id 'gran-fondo', version 1); introduces no new numbers                        | record         |
 | `GOAL_TEMPLATES`            | 1 template           | `goal-templates.ts`          | Registry of approved templates, matched on sport and intent only; unmatched goals return `goal-template-unavailable` and no constants are invented         | record         |
 

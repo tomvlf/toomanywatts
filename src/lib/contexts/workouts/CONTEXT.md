@@ -11,8 +11,12 @@ publishes `WorkoutAdded` only after verifying the stored row.
   nor target steps are used to guess it. The steady-endurance built-in is explicitly tagged `easy`.
 - `ReadWorkoutCatalog` exposes stable ID, title, sport, minutes, explicit training intensity
   and, for library rows only, calibrated TSS at threshold, intensity factor, difficulty and
-  emphasis. It never
-  exports workout steps or fabricates TSS; local workouts keep null load estimates.
+  emphasis. It never exports workout steps or fabricates TSS; local workouts keep null load
+  estimates. Optional authored goal-specificity metadata (`surface`, `terrain`, `elevationM`)
+  and scalable duration variants (`scalableMinutes`, prescribed under the same stable ID) are
+  projected only as authored on the row and validated (known values, positive finite minutes);
+  malformed metadata fails the query. Library rows keep them null: outdoor climbing specificity
+  is never inferred from indoor %FTP templates, names, tags or steps.
 - Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
   `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
   in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.

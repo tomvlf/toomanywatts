@@ -91,9 +91,9 @@ export type GoalCoaching = Readonly<{
 /**
  * Wire the goal-based use cases to their ports and register the module.
  * One call from the composition root keeps the facade small. The workout
- * catalog is the in-memory fake until the Workouts ACL lands (fase 5);
- * unmatched goals fail with `goal-template-unavailable`, never invented
- * constants.
+ * catalog comes from the Workouts goal-catalog ACL (fase 5), which passes
+ * through authored specificity metadata only; unmatched goals fail with
+ * `goal-template-unavailable`, never invented constants.
  */
 export function composeGoalCoaching(deps: {
 	history: GoalHistoryReader;

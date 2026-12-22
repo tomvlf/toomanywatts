@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { builtins, coachIntensity, type CatalogEntry, type Workout } from '../../domain/model';
+import {
+	builtins,
+	coachIntensity,
+	type CatalogEntry,
+	type Workout,
+	type WorkoutSurface,
+	type WorkoutTerrain
+} from '../../domain/model';
 import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
 import type { WorkoutCatalogDto, WorkoutCatalogItemDto } from '../dto';
+
+const SURFACES: readonly WorkoutSurface[] = ['road', 'gravel', 'mtb'];
+const TERRAINS: readonly WorkoutTerrain[] = ['flat', 'rolling', 'mountain'];
 
 /**
  * Validate and project one stored workout. Duration is the sum of positive step minutes;
  * intensity must be explicitly authored and TSS is null because local workouts are not
- * calibrated.
+ * calibrated. Specificity metadata is projected only as authored on the row; it is never
+ * inferred. Malformed metadata fails the query instead of reaching Coaching with invented
+ * specificity.
  */
 function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 	if (!workout.id.trim()) return err('Workout catalog contains an empty workout ID.');
@@ -27,6 +39,19 @@ function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 			? (builtins.find((builtin) => builtin.id === workout.id)?.trainingIntensity ?? null)
 			: workout.trainingIntensity;
 
+	const surface = workout.surface ?? null;
+	if (surface !== null && !SURFACES.includes(surface))
+		return err(`Workout ${workout.id} has an invalid surface metadata value.`);
+	const terrain = workout.terrain ?? null;
+	if (terrain !== null && !TERRAINS.includes(terrain))
+		return err(`Workout ${workout.id} has an invalid terrain metadata value.`);
+	const elevationM = workout.elevationM ?? null;
+	if (elevationM !== null && (!Number.isFinite(elevationM) || elevationM <= 0))
+		return err(`Workout ${workout.id} has an invalid elevationM metadata value.`);
+	const scalableMinutes = workout.scalableMinutes ?? null;
+	if (scalableMinutes !== null && !scalableMinutes.every((m) => Number.isFinite(m) && m > 0))
+		return err(`Workout ${workout.id} has an invalid scalableMinutes variant.`);
+
 	return ok({
 		id: workout.id,
 		sport: workout.sport,
@@ -38,7 +63,11 @@ function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 		loadMethod: null,
 		difficulty: null,
 		emphasis: null,
-		source: 'local'
+		source: 'local',
+		surface,
+		terrain,
+		elevationM,
+		scalableMinutes
 	});
 }
 
@@ -53,7 +82,13 @@ const fromLibrary = (entry: CatalogEntry): WorkoutCatalogItemDto => ({
 	loadMethod: entry.tssAtFtp === null ? null : entry.loadMethod,
 	difficulty: entry.difficulty,
 	emphasis: entry.emphasis,
-	source: 'library'
+	source: 'library',
+	// Library templates are indoor %FTP / %-of-threshold workouts; outdoor specificity is
+	// never inferred from them, so their specificity metadata stays null.
+	surface: null,
+	terrain: null,
+	elevationM: null,
+	scalableMinutes: null
 });
 
 /**

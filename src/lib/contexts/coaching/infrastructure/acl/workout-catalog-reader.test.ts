@@ -18,7 +18,11 @@ it('projects only explicitly classified workout references for Coaching', async 
 				loadMethod: null,
 				difficulty: null,
 				emphasis: null,
-				source: 'local'
+				source: 'local',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			},
 			{
 				id: 'library:sweet-spot',
@@ -30,7 +34,11 @@ it('projects only explicitly classified workout references for Coaching', async 
 				loadMethod: 'powerTSS',
 				difficulty: 'moderate',
 				emphasis: 'sweetspot',
-				source: 'library'
+				source: 'library',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			},
 			{
 				id: 'unknown-ride',
@@ -42,7 +50,11 @@ it('projects only explicitly classified workout references for Coaching', async 
 				loadMethod: null,
 				difficulty: null,
 				emphasis: null,
-				source: 'local'
+				source: 'local',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null
 			}
 		])
 	);
