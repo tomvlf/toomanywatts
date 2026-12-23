@@ -1,0 +1,244 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>How are you?</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* You first: four taps set the weather, then the coach gives you the day. */
+			.scene {
+				height: calc(100dvh - var(--nav-h));
+				min-height: 560px;
+			}
+			.head {
+				position: absolute;
+				z-index: 3;
+				inset: 0 0 auto;
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0;
+			}
+			h1 {
+				font-size: clamp(1.9rem, 8.4vw, 3rem);
+				font-weight: 750;
+			}
+			.head p {
+				font-weight: 600;
+				margin-top: 0.15rem;
+			}
+			.sky {
+				position: absolute;
+				z-index: 1;
+				inset: 84px 0 auto;
+				height: 190px;
+				color: var(--paper);
+				pointer-events: none;
+			}
+			.sky svg {
+				position: absolute;
+				width: var(--size);
+				height: auto;
+				left: var(--x);
+				top: var(--y);
+				opacity: 0;
+				translate: 60vw 0;
+				transition:
+					translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1),
+					opacity 0.5s;
+			}
+			.sky svg.in {
+				opacity: 0.94;
+				translate: 0 0;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0.75rem 0.75rem;
+				display: grid;
+				gap: 0.9rem;
+				padding: 1.25rem;
+				border-radius: 26px;
+				background: var(--surface);
+				color: var(--text);
+			}
+			.card h2 {
+				font-size: 1.6rem;
+				font-weight: 750;
+			}
+			.steps {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
+			.steps .count {
+				display: flex;
+				gap: 6px;
+			}
+			.steps i {
+				width: 26px;
+				height: 6px;
+				border-radius: 9px;
+				background: color-mix(in srgb, var(--control) 45%, var(--surface));
+			}
+			.steps i.on {
+				background: var(--accent);
+			}
+			.steps button {
+				font-weight: 600;
+			}
+			.scale {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 5px;
+			}
+			.scale button {
+				height: 60px;
+				border-radius: 14px;
+				box-shadow: inset 0 0 0 1px var(--control);
+				font-size: 1.125rem;
+				font-weight: 700;
+				text-align: center;
+			}
+			.scale [aria-pressed='true'] {
+				background: var(--accent);
+				color: var(--on-accent);
+				box-shadow: none;
+			}
+			.name {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 1rem;
+			}
+			.name h2,
+			.name b {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			@media (min-width: 900px) {
+				.card {
+					inset: auto auto 2rem 2rem;
+					width: 28rem;
+					padding: 1.75rem;
+				}
+				.sky {
+					left: 35%;
+					inset-block: 60px auto;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="scene">
+			<header class="head">
+				<div>
+					<h1 id="goal"></h1>
+					<p id="when"></p>
+				</div>
+				<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+			</header>
+			<div class="sky" id="sky" aria-hidden="true"></div>
+			<main class="card" id="card" aria-live="polite"></main>
+		</div>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days, week ${C.week.n} of ${C.weeks.length}`;
+			$('#plan').innerHTML = C.icon.plan();
+			const cloud = 'M22 60a18 18 0 0 1 2-36 26 26 0 0 1 49-6 20 20 0 0 1 31 12 15 15 0 0 1-3 30z';
+			$('#sky').innerHTML = [
+				[46, 40, '150px'],
+				[2, 78, '118px'],
+				[62, 104, '132px'],
+				[24, 6, '104px'],
+				[34, 112, '170px'],
+				[72, 22, '112px']
+			]
+				.map(
+					([x, y, size]) =>
+						`<svg viewBox="0 0 122 62" style="--x:${x}%;--y:${y}px;--size:${size}"><path d="${cloud}" fill="currentColor"/></svg>`
+				)
+				.join('');
+			const clouds = [...$('#sky').children];
+			const answers = {};
+			/** Better than 4 of 7 on average is a clear sky; every step worse brings a cloud. */
+			const weather = () => {
+				const given = Object.values(answers);
+				const worst = given.length ? given.reduce((a, b) => a + b, 0) / given.length : 1;
+				const count = Math.max(
+					0,
+					Math.round((Math.max(worst, Math.max(1, ...given) - 1) - 2) * 1.3)
+				);
+				clouds.forEach((item, i) => item.classList.toggle('in', i < count));
+			};
+			let hill;
+			function land() {
+				const card = $('#card');
+				const wide = innerWidth >= 900;
+				const options = {
+					heights: C.outline.season(),
+					title: wide ? 200 : 170,
+					overlap: wide ? 40 : card.offsetHeight - 24,
+					upTo: C.here,
+					me: C.here,
+					pad: wide ? undefined : 22
+				};
+				hill ? hill.set(options) : (hill = new C.Hill($('.scene'), options));
+			}
+			let step = 0;
+			function ask() {
+				const [key, label, low, high] = C.QUESTIONS[step];
+				$('#card').innerHTML =
+					`<div class="steps"><span class="count" role="img" aria-label="Question ${step + 1} of 4">${C.QUESTIONS.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</span><button id="skip">Skip</button></div><h2 tabindex="-1">${label}</h2><div><div class="scale">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button data-n="${n}" aria-pressed="${answers[key] === n}" aria-label="${n} of 7${n === 1 ? `, ${low}` : n === 7 ? `, ${high}` : ''}">${n}</button>`).join('')}</div><div class="ends" aria-hidden="true"><span>${low}</span><span>${high}</span></div></div>`;
+				$('#skip').onclick = today;
+				document.querySelectorAll('.scale button').forEach((b) => {
+					b.onclick = () => {
+						answers[key] = +b.dataset.n;
+						b.setAttribute('aria-pressed', true);
+						weather();
+						setTimeout(() => {
+							step++;
+							if (step < 4) return (ask(), $('#card h2').focus());
+							C.saveCheckin({ ...answers });
+							today();
+						}, 220);
+					};
+				});
+				C.wire();
+				land();
+			}
+			function today() {
+				const { title, big, sub } = C.headline;
+				const s = C.day.session;
+				$('#card').innerHTML =
+					`${C.noteHtml()}<div><div class="name"><h2 tabindex="-1">${title}</h2><b class="num">${big}</b></div><p class="muted">${sub}</p></div>${s ? C.shape(s) : ''}${C.mainButton()}<div class="steps"><button id="again">${C.checkin() ? 'Change answers' : 'How are you?'}</button><button id="week">Your week</button></div>`;
+				C.wire();
+				$('#again').onclick = () => {
+					step = 0;
+					ask();
+				};
+				$('#week').onclick = () =>
+					C.sheet('Your week', C.weekHtml(), (box) =>
+						box.querySelectorAll('.day').forEach(
+							(b) =>
+								(b.onclick = () => {
+									box.close();
+									C.dayInfo(C.week.days[b.dataset.d]);
+								})
+						)
+					);
+				land();
+				if (document.activeElement === document.body) $('#card h2').focus({ preventScroll: true });
+			}
+			new ResizeObserver(() => hill && land()).observe($('.scene'));
+			C.state === 'done' ? today() : ask();
+		</script>
+	</body>
+</html>

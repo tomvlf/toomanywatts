@@ -1,0 +1,493 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Shared floor of the ten coach page prototypes: the app's colours, navigation and controls. */
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#eef1ec, #0e151d);
+	--surface: light-dark(#f9fbf8, #17212d);
+	--text: light-dark(#25301f, #eef4fa);
+	--muted: light-dark(#4f5d4c, #a4b4c5);
+	--line: light-dark(#d5ddd2, #2b3948);
+	--control: light-dark(#6f7d6b, #6b7f95);
+	--focus: light-dark(#aa4200, #ffb366);
+	--nav-on: light-dark(#e1eadc, #1b3038);
+	--warn: light-dark(#6b4a00, #f2c98a);
+	--warn-bg: light-dark(#fdf0d2, #3a2c14);
+	--paper: var(--poster-paper);
+	--ink: var(--poster-ink);
+	/* --sky, --on-sky, --g1, --g2, --g3 and --glow come from the goal's poster (core.js). */
+	--accent: light-dark(var(--g3), var(--glow));
+	--on-accent: light-dark(var(--paper), var(--ink));
+	--soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--nav-h: 64px;
+	--pad: 1.25rem;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	min-width: 0;
+}
+[hidden] {
+	display: none !important;
+}
+html {
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	min-height: 100dvh;
+	padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+	background: var(--bg);
+	color: var(--text);
+	font:
+		16px/1.4 system-ui,
+		sans-serif;
+	overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+ul,
+ol {
+	list-style: none;
+}
+h1,
+h2,
+h3 {
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+button {
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+svg {
+	display: block;
+	flex: none;
+}
+.num,
+time {
+	font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+h1:focus-visible,
+h2:focus-visible {
+	outline: none;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* The app's own navigation: a bar on a phone, a sidebar from 900 px. */
+.app-nav {
+	position: fixed;
+	z-index: 20;
+	inset: auto 0 0;
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+	padding-bottom: env(safe-area-inset-bottom);
+	background: var(--surface);
+	border-top: 1px solid var(--line);
+}
+.app-nav span {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 3px;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--muted);
+}
+.app-nav [aria-current] {
+	background: var(--nav-on);
+	color: var(--text);
+}
+
+.go {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	width: 100%;
+	min-height: 54px;
+	padding: 0 1.25rem;
+	border-radius: 16px;
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: 1.125rem;
+	font-weight: 700;
+}
+.go {
+	text-align: center;
+}
+.go.quiet {
+	background: none;
+	box-shadow: inset 0 0 0 2px var(--accent);
+	color: var(--text);
+}
+.on-art .go {
+	background: var(--paper);
+	color: var(--ink);
+}
+.round {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: var(--paper);
+	color: var(--ink);
+}
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: 30px;
+	padding: 0 0.75rem;
+	border-radius: 99px;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+button.pill {
+	min-height: 44px;
+	padding: 0 1rem;
+}
+.muted {
+	color: var(--muted);
+}
+.warn {
+	display: flex;
+	gap: 0.6rem;
+	align-items: flex-start;
+	padding: 0.75rem 0.9rem;
+	border-radius: 14px;
+	background: var(--warn-bg);
+	color: var(--warn);
+	font-weight: 550;
+}
+.warn svg {
+	margin-top: 1px;
+}
+
+/* Pages whose landscape takes the room that is left. */
+.fill {
+	display: flex;
+	flex-direction: column;
+}
+.fill > * {
+	flex: none;
+}
+/* The hill: an svg that fills its host, with html labels on top. */
+.scene {
+	position: relative;
+	overflow: hidden;
+	background: var(--sky);
+	color: var(--on-sky);
+}
+.scene > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.scene > svg text {
+	fill: var(--paper);
+	font:
+		600 15px system-ui,
+		sans-serif;
+}
+.scene .over {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.scene .over > * {
+	position: absolute;
+	pointer-events: auto;
+}
+
+/* One week as day buttons, the same as in the plan setup. */
+.week {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 5px;
+}
+.day {
+	position: relative;
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	justify-items: center;
+	gap: 4px;
+	height: 116px;
+	padding: 0.5rem 0;
+	border-radius: 14px;
+	box-shadow: inset 0 0 0 1px var(--line);
+	font-size: 0.875rem;
+	line-height: 1.2;
+	text-align: center;
+}
+.day b {
+	font-weight: 650;
+}
+.day i {
+	align-self: end;
+	width: 14px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+}
+.day[data-kind='hard'] i,
+.day[data-kind='long'] i {
+	background: var(--accent);
+}
+.day[data-status='done'] i {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px !important;
+	border-radius: 50%;
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.day[data-status='missed'] i {
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--control);
+}
+.day.off {
+	color: var(--muted);
+	box-shadow: none;
+}
+.day[aria-pressed='true'],
+.day.today {
+	box-shadow: inset 0 0 0 2px var(--accent);
+}
+.day.today {
+	background: var(--soft);
+}
+.day[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.day[aria-pressed='true'] i {
+	background: var(--on-accent);
+	color: var(--accent);
+}
+
+/* The workout as a shape: minutes across, effort up. */
+.shape {
+	display: block;
+	width: 100%;
+	height: 56px;
+}
+
+.rows {
+	display: grid;
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: 56px;
+	border-top: 1px solid var(--line);
+}
+.row > :last-child {
+	margin-left: auto;
+}
+.row b {
+	font-weight: 650;
+}
+
+dialog {
+	border: 0;
+	color: var(--text);
+}
+.sheet {
+	width: 100%;
+	max-width: 100%;
+	max-height: 88dvh;
+	margin: auto 0 0;
+	padding: 0.75rem var(--pad) max(1.25rem, env(safe-area-inset-bottom));
+	border-radius: 24px 24px 0 0;
+	background: var(--surface);
+	overflow-y: auto;
+}
+.sheet::backdrop {
+	background: rgb(10 16 30 / 0.5);
+}
+.sheet-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+}
+.sheet-top h2 {
+	font-size: 1.5rem;
+}
+.sheet .round {
+	background: var(--soft);
+	color: var(--text);
+}
+.facts {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.75rem;
+	margin: 0.75rem 0 1rem;
+}
+.facts dt {
+	color: var(--muted);
+	font-size: 0.9375rem;
+}
+.facts dd {
+	font-size: 1.375rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.ask {
+	margin: 0.9rem 0;
+}
+.ask legend {
+	margin-bottom: 0.4rem;
+	font-weight: 600;
+}
+.dots {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 5px;
+}
+.dots label {
+	position: relative;
+	display: grid;
+	place-items: center;
+	height: 44px;
+	border-radius: 12px;
+	box-shadow: inset 0 0 0 1px var(--control);
+	font-weight: 600;
+	cursor: pointer;
+}
+.dots input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.dots label:has(:checked) {
+	background: var(--accent);
+	color: var(--on-accent);
+	box-shadow: none;
+}
+.dots label:has(:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+.ends {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 0.25rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+.toast {
+	position: fixed;
+	z-index: 40;
+	left: 50%;
+	bottom: calc(var(--nav-h) + 1rem);
+	translate: -50% 0;
+	padding: 0.7rem 1.1rem;
+	border-radius: 99px;
+	background: var(--text);
+	color: var(--bg);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+	:root {
+		--nav-h: 0px;
+		--pad: 2rem;
+	}
+	body {
+		padding-left: 208px;
+	}
+	.app-nav {
+		inset: 0 auto 0 0;
+		width: 208px;
+		height: auto;
+		grid-template-columns: 1fr;
+		align-content: start;
+		gap: 2px;
+		padding: 1.25rem 0.75rem;
+		border: 0;
+		border-right: 1px solid var(--line);
+	}
+	.app-nav span {
+		display: flex;
+		place-content: normal;
+		align-items: center;
+		gap: 0.75rem;
+		min-height: 44px;
+		padding: 0 0.75rem;
+		border-radius: 12px;
+		font-size: 1rem;
+	}
+	.sheet {
+		width: 27rem;
+		height: 100%;
+		max-height: none;
+		margin: 0 0 0 auto;
+		padding: 1.5rem;
+		border-radius: 24px 0 0 24px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}

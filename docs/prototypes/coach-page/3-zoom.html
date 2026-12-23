@@ -1,0 +1,240 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Zoom</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			body {
+				background: var(--surface);
+			}
+			/* One hill at three scales: this ride, this week, this season. */
+			.scene {
+				flex: 1 0 260px;
+			}
+			.head {
+				position: absolute;
+				z-index: 1;
+				inset: 0 0 auto;
+				padding: 1rem var(--pad) 0;
+			}
+			.bar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+			}
+			h1 {
+				margin-top: 0.8rem;
+				font-size: clamp(1.8rem, 8vw, 2.8rem);
+				font-weight: 750;
+			}
+			.scale {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				flex: 1;
+				max-width: 22rem;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--paper);
+				color: var(--ink);
+			}
+			.scale button {
+				border-radius: 99px;
+				font-weight: 650;
+				text-align: center;
+			}
+			.scale [aria-pressed='true'] {
+				background: var(--g3);
+				color: var(--paper);
+			}
+			main {
+				position: relative;
+				margin-top: -26px;
+				padding: 1.25rem var(--pad) 1rem;
+				border-radius: 26px 26px 0 0;
+				background: var(--surface);
+				min-height: 300px;
+			}
+			main > section {
+				display: grid;
+				gap: 0.9rem;
+				max-width: 44rem;
+			}
+			h2 {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			.foot {
+				color: var(--paper);
+				font-weight: 600;
+				font-size: 0.9375rem;
+				white-space: nowrap;
+				translate: -50% 0;
+			}
+			button.foot {
+				display: grid;
+				place-items: center;
+				min-width: 44px;
+			}
+			.over .pill {
+				translate: -50% 0;
+			}
+			.over .left {
+				translate: none;
+			}
+			@media (min-width: 900px) {
+				main {
+					min-height: 296px;
+					padding-top: 2rem;
+				}
+				main > section {
+					grid-template-columns: minmax(16rem, 1fr) 2fr;
+					gap: 1rem 4rem;
+					align-items: center;
+					max-width: none;
+				}
+				main > section > * {
+					grid-column: 2;
+				}
+				main > section > :first-child {
+					grid-area: 1 / 1 / span 3;
+					align-self: start;
+				}
+				main .rows:has([data-d]) {
+					grid-template-columns: 1fr 1fr;
+					column-gap: 3rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<div class="scene">
+			<header class="head">
+				<div class="bar">
+					<div class="scale" role="group" aria-label="Show">
+						<button data-z="ride">Today</button>
+						<button data-z="week">Week</button>
+						<button data-z="season">Season</button>
+					</div>
+					<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+				</div>
+				<h1 id="title"></h1>
+			</header>
+		</div>
+		<main><section id="text" aria-live="polite"></section></main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#plan').innerHTML = C.icon.plan();
+			const today = C.day.session ?? null;
+			const foot = (place, i, text, tag = 'span', extra = '') =>
+				`<${tag} class="foot" ${extra} style="left:${place.x(i)}px;top:${place.low - (tag === 'button' ? 44 : 32)}px">${text}</${tag}>`;
+			const pill = (place, i, text) =>
+				`<span class="pill" style="left:${place.x(i)}px;top:${place.ys[i] - 44}px">${text}</span>`;
+			const last = C.N - 1;
+			const views = {
+				ride: () => ({
+					title: today ? C.headline.title : 'Rest day',
+					hill: today
+						? {
+								heights: C.outline.workout(today),
+								upTo: C.state === 'done' ? last : 0,
+								me: C.state === 'done' ? undefined : 0,
+								keep: [40, 80, 120],
+								bare: true,
+								label: `Today's ride as a climb: ${today.detail}`,
+								over: (p) =>
+									foot(p, 6, '0') +
+									foot(p, last / 2, today.detail.split(', ').pop()) +
+									foot(p, last - 12, C.hm(today.minutes))
+							}
+						: {
+								heights: C.outline.flat(),
+								upTo: 80,
+								me: 80,
+								finish: false,
+								bare: true,
+								label: 'A flat road: rest day'
+							},
+					text: `<div><h2>${C.headline.big || (C.state === 'held' ? 'Hard ride, 1 h 15' : 'Long ride tomorrow')}</h2><p class="muted">${{ held: 'Planned for today', rest: '2 h 30, endurance' }[C.state] ?? C.headline.sub}</p></div>${C.noteHtml()}${C.mainButton()}<div class="rows"><button class="row" data-do="feel"><b>How do you feel?</b>${C.icon.next()}</button></div>`
+				}),
+				week: () => ({
+					title: `Week ${C.week.n}`,
+					hill: {
+						heights: C.outline.week(),
+						upTo: C.along(C.day.d, 7),
+						me: C.along(C.day.d, 7),
+						finish: false,
+						bare: true,
+						label: `This week as a climb: ${C.hm(C.week.minutes)} in four rides`,
+						over: (p) =>
+							C.week.days
+								.map(
+									(d) =>
+										foot(
+											p,
+											C.along(d.d, 7),
+											d.short,
+											'button',
+											`data-d="${d.d}" aria-label="${d.label}"`
+										) +
+										(d.session && !d.today
+											? pill(p, C.along(d.d, 7), C.hm(d.session.done ?? d.session.minutes))
+											: '')
+								)
+								.join('')
+					},
+					text: `<div><h2>${C.hm(C.week.done)} of ${C.hm(C.week.minutes)}</h2><p class="muted">ridden this week</p></div><div class="rows">${C.week.days
+						.filter((d) => d.session)
+						.map(
+							(d) =>
+								`<button class="row" data-d="${d.d}"><b>${d.short}</b><span>${d.session.name}</span><span class="num muted">${d.session.status === 'done' ? 'Done' : d.session.status === 'missed' ? 'Not ridden' : C.hm(d.session.minutes)}</span></button>`
+						)
+						.join('')}</div>`
+				}),
+				season: () => ({
+					title: C.goal.name,
+					hill: {
+						heights: C.outline.season(),
+						upTo: C.here,
+						me: C.here,
+						spans: C.spans(),
+						wanted: true,
+						over: (p) => {
+							const peak = C.along(14, 17);
+							return `<span class="pill left" style="left:12px;top:${p.high - 15}px">Goal ${C.hm(C.goal.wanted)}</span><span class="pill" style="left:${p.x(peak) - 42}px;top:${p.ys[peak] - 46}px">${C.hm(C.goal.peak)}</span>`;
+						}
+					},
+					text: `<div><h2>${C.goal.days} days to go</h2><p class="muted">Week ${C.week.n} of ${C.weeks.length}, ${C.goal.label}</p></div>${C.seasonFacts()}${C.formFacts()}`
+				})
+			};
+			let hill;
+			function show(level) {
+				const view = views[level]();
+				document
+					.querySelectorAll('[data-z]')
+					.forEach((b) => b.setAttribute('aria-pressed', b.dataset.z === level));
+				$('#title').textContent = view.title;
+				const options = { title: 118, ...view.hill };
+				hill ? hill.set(options) : (hill = new C.Hill($('.scene'), options));
+				$('#text').innerHTML = view.text;
+				C.wire();
+				current = level;
+			}
+			let current = 'ride';
+			document.querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => show(b.dataset.z)));
+			addEventListener('click', (event) => {
+				const b = event.target.closest('[data-d]');
+				if (b) C.dayInfo(C.week.days[b.dataset.d]);
+			});
+			C.change(() => show(current));
+			show('ride');
+		</script>
+	</body>
+</html>

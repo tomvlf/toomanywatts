@@ -1,0 +1,247 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Road up</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* The season as a road up to the poster: past weeks below you, the goal at the top. */
+			body {
+				background: var(--g3);
+			}
+			.road {
+				position: relative;
+				overflow: hidden;
+			}
+			.road > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.head {
+				position: absolute;
+				inset: 0 0 auto;
+				padding: 1.1rem var(--pad);
+				color: var(--on-sky);
+			}
+			h1 {
+				font-size: clamp(2.4rem, 12vw, 3.6rem);
+				font-weight: 800;
+				line-height: 0.95;
+			}
+			.head p {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.stop {
+				position: absolute;
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				min-height: 48px;
+				translate: 0 -50%;
+				color: var(--paper);
+				text-align: left;
+			}
+			.stop.left {
+				flex-direction: row-reverse;
+				translate: -100% -50%;
+				text-align: right;
+			}
+			.stop i {
+				display: grid;
+				place-items: center;
+				flex: none;
+				border-radius: 50%;
+				background: var(--g3);
+				box-shadow: 0 0 0 4px var(--paper);
+				color: var(--paper);
+				font-style: normal;
+				font-weight: 700;
+			}
+			.stop.done i {
+				background: var(--paper);
+				color: var(--ink);
+			}
+			.stop.now i {
+				background: var(--paper);
+				color: var(--ink);
+				box-shadow:
+					0 0 0 5px var(--g3),
+					0 0 0 9px var(--paper);
+			}
+			.stop span {
+				display: grid;
+				line-height: 1.2;
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			.stop span {
+				padding: 0.1rem 0.6rem;
+				border-radius: 99px;
+				background: var(--g3);
+			}
+			.stop.now span {
+				font-size: 1.25rem;
+				margin-inline: 0.5rem;
+			}
+			.card {
+				position: fixed;
+				z-index: 10;
+				left: 0.75rem;
+				right: 0.75rem;
+				bottom: calc(var(--nav-h) + 0.75rem + env(safe-area-inset-bottom));
+				display: grid;
+				gap: 0.7rem;
+				padding: 1rem;
+				border-radius: 24px;
+				background: var(--surface);
+				box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+			}
+			.name {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 1rem;
+			}
+			.name h2,
+			.name b {
+				font-size: 1.5rem;
+				font-weight: 750;
+			}
+			.links {
+				display: flex;
+				justify-content: space-between;
+			}
+			.links button {
+				font-weight: 600;
+			}
+			.back {
+				position: fixed;
+				z-index: 11;
+				right: 1rem;
+				top: 1rem;
+			}
+			@media (min-width: 900px) {
+				.card {
+					left: auto;
+					right: 2rem;
+					bottom: 2rem;
+					width: 25rem;
+					padding: 1.5rem;
+				}
+				.road {
+					max-width: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="road">
+			<header class="head">
+				<h1 id="goal"></h1>
+				<p id="when"></p>
+			</header>
+			<nav id="stops" aria-label="Weeks, from the goal down to the start"></nav>
+		</div>
+		<button class="pill back" id="back" hidden>Back to today</button>
+		<section class="card" id="card" aria-live="polite"></section>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = C.goal.label;
+			const STEP = 104;
+			const TOP = 560;
+			const total = TOP + C.weeks.length * STEP + 330;
+			$('.road').style.height = `${total}px`;
+			const yOf = (n) => TOP + (C.weeks.length - n) * STEP + 40;
+			function draw() {
+				const w = $('.road').clientWidth;
+				const middle = innerWidth >= 900 ? w * 0.36 : w * 0.5;
+				const reach = Math.min(110, w * 0.24);
+				const xAt = (y) =>
+					middle + Math.sin((y - TOP) / 148) * reach * Math.min(1, Math.max(0.12, (y - 400) / 400));
+				const art = Math.max(w, 390);
+				const line = (from, to) => {
+					let d = '';
+					for (let y = from; y >= to; y -= 8) d += `${d ? 'L' : 'M'}${xAt(y).toFixed(1)} ${y}`;
+					return d;
+				};
+				const wave = (y, amp, long, fill) => {
+					let d = `M0 ${total}V${y}`;
+					for (let x = 0; x <= w + 20; x += 20)
+						d += `L${x} ${(y + Math.sin(x / long + y) * amp).toFixed(1)}`;
+					return `<path d="${d}V${total}z" fill="${fill}"/>`;
+				};
+				const world = Art.WORLDS[C.art];
+				const view = { w, h: 640, u: Math.min(1.35, Math.max(1, w / 700)), far: 290 };
+				const now = yOf(C.week.n - (C.day.d - 3) / 7);
+				const paint = Art.paint(world.road);
+				document.querySelector('.road > svg')?.remove();
+				$('.road').insertAdjacentHTML(
+					'afterbegin',
+					`<svg viewBox="0 0 ${w} ${total}" aria-hidden="true"><rect width="${w}" height="700" fill="var(--sky)"/>${C.shapesSvg(world.back(view))}${wave(430, 16, 90, 'var(--g1)')}${wave(yOf(12), 22, 120, 'var(--g2)')}${wave(yOf(6) - 30, 22, 100, 'var(--g3)')}<path d="${line(now, 446)}" fill="none" stroke="${paint}" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 20"/><path d="${line(total, now)}" fill="none" stroke="${paint}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>${C.shapesSvg(Art.finishShapes(world, xAt(446) + 4, 448))}</svg>`
+				);
+				$('#stops').innerHTML = [...C.weeks]
+					.reverse()
+					.map((item) => {
+						const y = yOf(item.n);
+						const x = xAt(y);
+						const size = 28 + 30 * (item.minutes / C.goal.peak);
+						const left = x > middle;
+						const past = item.n < C.week.n;
+						const half = size / 2;
+						const text = item.current
+							? `Week ${item.n}`
+							: past
+								? C.hm(item.done)
+								: C.hm(item.minutes);
+						const mark = item.current ? C.icon.bike(26) : past ? C.icon.check(18) : item.n;
+						return `<button class="stop${left ? ' left' : ''}${past ? ' done' : ''}${item.current ? ' now' : ''}" data-n="${item.n}" style="top:${y}px;left:${left ? x + half : x - half}px" aria-label="Week ${item.n}, ${item.phase}, ${C.hm(item.minutes)}${past ? `, ridden ${C.hm(item.done)}` : ''}"><i style="width:${size}px;height:${size}px">${mark}</i><span>${text}</span></button>`;
+					})
+					.join('');
+				document.querySelectorAll('.stop').forEach((b) => {
+					b.onclick = () => {
+						const item = C.weeks[b.dataset.n - 1];
+						C.sheet(
+							`Week ${item.n}`,
+							`<p class="muted" style="margin-bottom:1rem">${item.from} to ${item.to}, ${C.hm(item.minutes)}</p>${C.weekHtml(undefined, item)}`,
+							(box) =>
+								box.querySelectorAll('.day').forEach(
+									(d) =>
+										(d.onclick = () => {
+											box.close();
+											C.dayInfo(item.days[d.dataset.d]);
+										})
+								)
+						);
+					};
+				});
+			}
+			function card() {
+				const { title, big, sub } = C.headline;
+				$('#card').innerHTML =
+					`<div><div class="name"><h2>${title}</h2><b class="num">${big}</b></div><p class="muted">${sub}</p></div>${C.noteHtml()}${C.mainButton()}<div class="links"><button data-do="feel">How do you feel?</button><button data-do="plan">Your plan</button></div>`;
+				C.wire();
+			}
+			const home = () => yOf(C.week.n) - innerHeight * 0.36;
+			new ResizeObserver(draw).observe($('.road'));
+			draw();
+			card();
+			scrollTo(0, home());
+			$('#back').onclick = () => scrollTo({ top: home(), behavior: 'smooth' });
+			addEventListener('scroll', () => ($('#back').hidden = Math.abs(scrollY - home()) < 220), {
+				passive: true
+			});
+			C.change(card);
+		</script>
+	</body>
+</html>

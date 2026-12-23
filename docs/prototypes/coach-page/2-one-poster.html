@@ -1,0 +1,194 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One poster</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* The poster is the page. One ride, one button; the rest waits one swipe up. */
+			.scene {
+				height: calc(100dvh - var(--nav-h));
+				min-height: 560px;
+			}
+			.scene > svg {
+				height: 100%;
+			}
+			.face {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				height: 100%;
+				padding: 1.1rem var(--pad) 0.25rem;
+			}
+			.top {
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				color: var(--on-sky);
+			}
+			h1 {
+				font-size: clamp(2.6rem, 13vw, 4rem);
+				font-weight: 800;
+				line-height: 0.95;
+			}
+			.top p {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.now {
+				position: relative;
+				isolation: isolate;
+				margin-top: auto;
+				display: grid;
+				gap: 1rem;
+				color: var(--paper);
+			}
+			h2 {
+				font-size: clamp(2.2rem, 10.5vw, 3.2rem);
+				font-weight: 800;
+				line-height: 1;
+			}
+			.now p {
+				font-size: 1.125rem;
+				font-weight: 550;
+			}
+			.now .warn {
+				font-size: 1rem;
+			}
+			.go.quiet {
+				background: none !important;
+				box-shadow: inset 0 0 0 2px var(--paper);
+				color: var(--paper) !important;
+			}
+			.up {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.4rem;
+				width: 100%;
+				position: relative;
+				color: var(--paper);
+				font-weight: 600;
+			}
+			/* Shade behind the text, as tall as the text, from the poster's own darkest ground. */
+			.now::before {
+				content: '';
+				position: absolute;
+				z-index: -1;
+				inset: -110px calc(var(--pad) * -1) -80px;
+				background: linear-gradient(transparent, var(--g3) 105px);
+				pointer-events: none;
+			}
+			.side {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				body {
+					display: grid;
+					grid-template-columns: minmax(26rem, 1fr) minmax(24rem, 1fr);
+				}
+				.scene {
+					position: sticky;
+					top: 0;
+				}
+				.face {
+					padding: 2rem;
+				}
+				.up {
+					display: none;
+				}
+				.side {
+					display: block;
+					padding: 2.5rem clamp(2rem, 4vw, 4rem);
+					max-width: 42rem;
+				}
+				.now {
+					padding-bottom: 1.5rem;
+				}
+			}
+			.more h3 {
+				font-size: 1.25rem;
+				margin: 1.5rem 0 0.75rem;
+			}
+			.more > h3:first-child {
+				margin-top: 0.25rem;
+			}
+			.mini {
+				height: 190px;
+				border-radius: 18px;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="scene on-art">
+			<main class="face">
+				<div class="top">
+					<div>
+						<h1 id="goal"></h1>
+						<p id="when"></p>
+					</div>
+					<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+				</div>
+				<section class="now" id="now" aria-live="polite"></section>
+				<button class="up" id="up"></button>
+			</main>
+		</div>
+		<aside class="side more" id="side"></aside>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('.scene').insertAdjacentHTML('afterbegin', C.poster('xMidYMax slice'));
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days`;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#up').innerHTML = `${C.icon.up()}Your week`;
+			function draw() {
+				const { title, big, sub } = C.headline;
+				$('#now').innerHTML =
+					`<div><h2>${title}${big ? `<br>${big}` : ''}</h2><p>${sub}</p></div>${C.note()?.tone === 'warn' ? C.noteHtml() : ''}${C.mainButton()}`;
+				C.wire();
+			}
+			const more = `<h3>Week ${C.week.n} of ${C.weeks.length}</h3>${C.weekHtml()}<h3>Your season</h3><div class="scene mini"></div><h3>How you are doing</h3>${C.formFacts()}<div class="rows"><button class="row" data-do="feel"><b>How do you feel?</b>${C.icon.next()}</button><button class="row" data-do="why"><b>Why this day</b>${C.icon.next()}</button></div>`;
+			function fill(root) {
+				new C.Hill($('.mini', root), {
+					heights: C.outline.season(),
+					title: 0,
+					overlap: 0,
+					upTo: C.here,
+					me: C.here,
+					spans: C.spans()
+				});
+				C.wire(root);
+				root
+					.querySelectorAll('.day')
+					.forEach((b) => (b.onclick = () => C.dayInfo(C.week.days[b.dataset.d])));
+			}
+			$('#side').innerHTML = more;
+			fill($('#side'));
+			const open = () =>
+				C.sheet('Your week', `<div class="more">${more.replace(/^<h3>.*?<\/h3>/, '')}</div>`, fill);
+			$('#up').onclick = open;
+			// A swipe up does what the button does.
+			let from = null;
+			addEventListener('touchstart', (e) => (from = e.touches[0].clientY), { passive: true });
+			addEventListener('touchend', (e) => {
+				if (
+					from !== null &&
+					from - e.changedTouches[0].clientY > 70 &&
+					!document.querySelector('dialog[open]') &&
+					innerWidth < 900
+				)
+					open();
+				from = null;
+			});
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

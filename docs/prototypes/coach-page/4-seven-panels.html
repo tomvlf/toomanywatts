@@ -1,0 +1,284 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Seven panels</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* The week as a folding screen: seven panels of one landscape, the open one tells the day. */
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0.8rem;
+			}
+			h1 {
+				font-size: clamp(1.4rem, 7vw, 1.75rem);
+				font-weight: 750;
+			}
+			.screen {
+				position: relative;
+				flex: 1 0 380px;
+			}
+			.screen .scene {
+				position: absolute;
+				inset: 0;
+			}
+			.panels {
+				position: absolute;
+				inset: 0;
+				display: flex;
+			}
+			.panel {
+				position: relative;
+				flex: 0 0 var(--w);
+				width: var(--w);
+				overflow: hidden;
+				border-left: 3px solid var(--bg);
+				transition:
+					flex-basis 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+					width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			.panel:first-child {
+				border: 0;
+			}
+			.tab {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: space-between;
+				width: 100%;
+				padding: 0.75rem 0;
+				color: var(--on-sky);
+				font-weight: 650;
+				text-align: center;
+			}
+			.tab .num {
+				font-size: 0.9375rem;
+				letter-spacing: -0.02em;
+				color: var(--paper);
+			}
+			.tab .tick {
+				display: grid;
+				place-items: center;
+				width: 28px;
+				height: 28px;
+				margin-inline: auto;
+				border-radius: 50%;
+				background: var(--paper);
+				color: var(--ink);
+			}
+			.tab:focus-visible {
+				outline-offset: -4px;
+			}
+			.open {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				width: var(--open);
+				padding: 0.75rem 0.8rem;
+				color: var(--on-sky);
+			}
+			.open p {
+				font-weight: 600;
+			}
+			.open h2 {
+				margin: 0.35rem 0;
+				font-size: clamp(1.7rem, 7.6vw, 2.6rem);
+				font-weight: 800;
+				line-height: 0.95;
+			}
+			.open .bottom {
+				margin-top: auto;
+				display: grid;
+				gap: 0.6rem;
+				color: var(--paper);
+			}
+			.bottom b {
+				font-size: 1.75rem;
+				line-height: 1;
+			}
+			.open .go {
+				min-height: 50px;
+				padding: 0 0.5rem;
+				font-size: 1rem;
+			}
+			.open .go.quiet {
+				background: none;
+				box-shadow: inset 0 0 0 2px var(--paper);
+				color: var(--paper);
+			}
+			main {
+				padding: 1rem var(--pad);
+				display: grid;
+				gap: 0.75rem;
+			}
+			.sofar {
+				display: flex;
+				justify-content: space-between;
+				font-weight: 650;
+			}
+			.track {
+				height: 10px;
+				border-radius: 99px;
+				background: var(--soft);
+				overflow: hidden;
+			}
+			.track i {
+				display: block;
+				height: 100%;
+				border-radius: 99px;
+				background: var(--accent);
+			}
+			@media (min-width: 900px) {
+				.screen {
+					margin: 0 var(--pad);
+					border-radius: 24px;
+					overflow: hidden;
+				}
+				.open {
+					padding: 1.5rem;
+				}
+				main {
+					grid-template-columns: 1fr 1fr;
+					gap: 0.75rem 3rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<header>
+			<h1 id="goal"></h1>
+			<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+		</header>
+		<div class="screen on-art">
+			<div class="scene"></div>
+			<div class="panels" role="group" aria-label="This week"></div>
+		</div>
+		<main>
+			<div id="say"></div>
+			<div>
+				<p class="sofar"><span>This week</span><span class="num" id="sofar"></span></p>
+				<div class="track" style="margin-top: 0.5rem"><i id="bar"></i></div>
+			</div>
+			<div class="rows">
+				<button class="row" data-do="feel"><b>How do you feel?</b><span id="go"></span></button>
+			</div>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = `${C.goal.name}, ${C.goal.days} days`;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#go').innerHTML = C.icon.next();
+			$('#sofar').textContent = `${C.hm(C.week.done)} of ${C.hm(C.week.minutes)}`;
+			$('#bar').style.width = `${(C.week.done / C.week.minutes) * 100}%`;
+			let chosen = C.day.d;
+			let hill;
+			const biggest = Math.max(...C.week.days.map((d) => d.session?.minutes ?? 0));
+			function layout() {
+				const w = $('.screen').clientWidth;
+				const slim = Math.max(35, Math.min(110, w * 0.092));
+				const open = w - slim * 6;
+				const middle = (d) =>
+					d < chosen
+						? slim * (d + 0.5)
+						: d === chosen
+							? slim * d + open / 2
+							: slim * (d - 1 + 0.5) + open;
+				// One hill per ride, standing in its own panel.
+				const heights = Array.from({ length: C.N }, (_, i) => {
+					const x = (i / (C.N - 1)) * w;
+					return C.week.days.reduce((most, item) => {
+						if (!item.session) return most;
+						const wide = (item.d === chosen ? open : slim) * 0.42;
+						return Math.max(
+							most,
+							(0.25 + 0.75 * (item.session.minutes / biggest)) *
+								Math.exp(-(((x - middle(item.d)) / wide) ** 2))
+						);
+					}, 0.08);
+				});
+				const now = Math.round((middle(C.day.d) / w) * (C.N - 1));
+				return {
+					slim,
+					open,
+					hill: {
+						heights,
+						pad: 0,
+						title: 150,
+						overlap: 128,
+						finish: false,
+						bare: true,
+						upTo: now,
+						me: chosen === C.day.d ? undefined : now,
+						label: 'This week as one landscape'
+					}
+				};
+			}
+			const words = (item) => {
+				const s = item.session;
+				if (item.today)
+					return {
+						title: C.headline.title,
+						time: C.headline.big,
+						sub: C.state === 'done' ? '' : C.headline.sub.replace('Sweet spot, ', ''),
+						button: C.mainButton().replace('Open the workout', 'Open')
+					};
+				return {
+					title: s?.name ?? 'Rest',
+					time: s ? C.hm(s.done ?? s.minutes) : '',
+					sub: !s
+						? ''
+						: s.status === 'done'
+							? 'Done'
+							: s.status === 'missed'
+								? 'Not ridden'
+								: s.detail.split(', ').pop(),
+					button: ''
+				};
+			};
+			function draw() {
+				const { slim, open, hill: options } = layout();
+				hill ? hill.set(options) : (hill = new C.Hill($('.screen .scene'), options));
+				$('.panels').style.setProperty('--open', `${open}px`);
+				$('.panels').innerHTML = C.week.days
+					.map((item) => {
+						const s = item.session;
+						if (item.d !== chosen)
+							return `<div class="panel" style="--w:${slim}px"><button class="tab" data-d="${item.d}" aria-label="${item.long}${item.today ? ', today' : ''}: ${s ? s.name : 'rest'}"><span>${slim > 60 ? item.short : item.short[0]}</span><span class="num">${!s ? '' : s.status === 'done' ? `<span class="tick">${C.icon.check(16)}</span>` : C.clock(s.minutes)}</span></button></div>`;
+						const t = words(item);
+						return `<div class="panel" style="--w:${open}px"><section class="open" aria-live="polite"><p>${item.today ? 'Today' : item.long}</p><h2>${t.title}</h2><div class="bottom"><div><b class="num">${t.time}</b><p>${t.sub}</p></div>${t.button}</div></section></div>`;
+					})
+					.join('');
+				$('#say').innerHTML = C.noteHtml();
+				$('#say').hidden = !C.note();
+				C.wire();
+				document.querySelectorAll('.tab').forEach(
+					(b) =>
+						(b.onclick = () => {
+							chosen = +b.dataset.d;
+							draw();
+						})
+				);
+			}
+			let width = 0;
+			new ResizeObserver(([entry]) => {
+				if (Math.round(entry.contentRect.width) !== width) {
+					width = Math.round(entry.contentRect.width);
+					draw();
+				}
+			}).observe($('.screen'));
+			C.change(draw);
+		</script>
+	</body>
+</html>
