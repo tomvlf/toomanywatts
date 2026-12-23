@@ -49,6 +49,11 @@ export interface LocationGateway {
 export interface TrackProcessor {
 	/** Process one batch of fixes, retaining filter and pause state between batches. */
 	process(request: TrackRequest): Promise<Result<TrackBatch>>;
+	/**
+	 * True once a transport failure has poisoned the processor; a poisoned processor never
+	 * recovers within the session, so the recorder stops buffering instead of retrying.
+	 */
+	failed?(): boolean;
 }
 
 /** Persisted tracks, including legacy records that predate sport, startedAt or segments. */

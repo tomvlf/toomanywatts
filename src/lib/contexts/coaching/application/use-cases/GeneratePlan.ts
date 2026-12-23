@@ -55,8 +55,12 @@ export const GeneratePlan =
 			at: plan.generatedAt,
 			kind: 'plan-generated',
 			confidence: plan.confidence,
-			explanation: appliedRules.map((rule) => `${rule.id}: ${rule.explanation}`).join('\n'),
-			appliedRules
+			explanation: [
+				...(input.reason ? [`Reason: ${input.reason}`] : []),
+				...appliedRules.map((rule) => `${rule.id}: ${rule.explanation}`)
+			].join('\n'),
+			appliedRules,
+			...(input.source ? { source: input.source } : {})
 		};
 		const saved = await repo.saveGenerated(plan, audit);
 		if (!saved.ok) return err(`Cannot save plan and audit: ${saved.error}`);

@@ -224,6 +224,9 @@
 	{/if}
 
 	{#if message}<p role="alert" class="error">{message}</p>{/if}
+	{#if snapshot.trainer.error}<p role="alert" class="error">
+			Trainer: {snapshot.trainer.error}
+		</p>{/if}
 
 	<!-- Bottom dock: one bold primary action per state, then the quiet pair beside each other. -->
 	<div class="dock">

@@ -88,6 +88,8 @@ export function RunWorkout(
 	let bailout: Bailout = NO_BAILOUT;
 	let lastTick = clock.now();
 	let stopped = false;
+	/** Leaving ERG is pending until the trainer accepts a resistance command. */
+	let handoff = false;
 
 	const snapshot = (): WorkoutSnapshot => ({
 		view: view(run),
@@ -106,8 +108,20 @@ export function RunWorkout(
 	 */
 	function control(rider = false) {
 		if (trainer.busy() || stopped) return;
-		const next = desiredCommand(view(run), bailout);
+		const current = view(run);
 		const last = trainer.accepted();
+		// A refused hand-off must not be forgotten: while ERG is off and no resistance command
+		// has been accepted, the trainer may still hold ERG watts, so retry on later ticks.
+		if (handoff && !current.erg) {
+			if (last?.command.mode === 'resistance') handoff = false;
+			else {
+				const next: TrainerCommand = { mode: 'resistance', value: MANUAL_RESISTANCE };
+				if (rider || shouldSend(next, last, trainer.failedAt(), clock.now()))
+					trainer.send(next);
+				return;
+			}
+		}
+		const next = desiredCommand(current, bailout);
 		const changed =
 			next !== null &&
 			(last === null || last.command.mode !== next.mode || last.command.value !== next.value);
@@ -150,9 +164,15 @@ export function RunWorkout(
 			trainer.forgetRefusal();
 			// Leaving ERG hands the trainer to the rider at a light, stated resistance. It is sent at
 			// once, also behind a command in flight: the trainer answers commands in order, so a
-			// target the rider sets next lands after it. Waiting would let it overwrite that target.
-			if (!on) trainer.send({ mode: 'resistance', value: MANUAL_RESISTANCE });
-			else control(true);
+			// target the rider sets next lands after it. The intent stays pending until a resistance
+			// command is accepted, so a refusal is retried instead of leaving ERG watts held.
+			if (!on) {
+				handoff = true;
+				trainer.send({ mode: 'resistance', value: MANUAL_RESISTANCE });
+			} else {
+				handoff = false;
+				control(true);
+			}
 			publish();
 			return ok(undefined);
 		},

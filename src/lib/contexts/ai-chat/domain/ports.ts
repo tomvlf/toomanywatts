@@ -103,7 +103,11 @@ export type AttachmentDeps = Readonly<{
  * the model and tool call; this context never touches a foreign repository directly.
  */
 export type AiCommandDeps = Readonly<{
-	createPlan(command: CreatePlanCommand, toolCallId: string): Promise<Result<unknown>>;
+	createPlan(
+		command: CreatePlanCommand,
+		toolCallId: string,
+		model: string
+	): Promise<Result<unknown>>;
 	revisePlan(
 		command: RevisePlanCommand,
 		toolCallId: string,

@@ -83,6 +83,21 @@ const request = (overrides: Partial<RideRequest> = {}): RideRequest => ({
 	...overrides
 });
 
+/** A workout with watts: ERG starts on and the trainer holds its targets. */
+const wattPlan: WorkoutPlan = {
+	workoutId: 'w-watts',
+	ftp: 200,
+	steps: [
+		{
+			seconds: 60,
+			phase: 'main',
+			from: { watts: 100, percent: null, pace: null, hr: null },
+			to: { watts: 100, percent: null, pace: null, hr: null },
+			cadence: 90
+		}
+	]
+};
+
 /** A workout without watts: ERG stays off, so the rider sets the trainer. */
 const percentOnly: WorkoutPlan = {
 	workoutId: 'w',
@@ -155,8 +170,18 @@ describe('RideSession', () => {
 		expect(session.workout).toBeDefined();
 		expect(session.steps).toBe(percentOnly.steps);
 		expect(session.command).toBe('resistance');
-		expect(session.target).toBe(MANUAL_RESISTANCE);
+		// Nothing was accepted yet, so the displayed target stays empty rather than guessing.
+		expect(session.target).toBeNull();
 		expect(session.workoutShown).toBe(true);
+	});
+
+	it('shows the manual target once the trainer accepts the ERG-off hand-off', async () => {
+		const { session } = await started({ plan: ok(wattPlan) });
+		expect(session.target).toBeNull();
+		expect(session.workout?.erg(false).ok).toBe(true);
+		session.manualResistance();
+		// The fake cockpit accepts: the accepted resistance command fills the displayed target.
+		await vi.waitFor(() => expect(session.target).toBe(MANUAL_RESISTANCE));
 	});
 
 	it('leaves the trainer alone when the sport takes no resistance', async () => {
@@ -196,7 +221,7 @@ describe('RideSession', () => {
 		const minus = press('-');
 		workoutRide.key(minus);
 		expect(minus.defaultPrevented).toBe(false);
-		expect(workoutRide.target).toBe(MANUAL_RESISTANCE);
+		expect(workoutRide.target).toBeNull();
 	});
 
 	it('opens the saved ride once committed, and lets that navigation through', async () => {

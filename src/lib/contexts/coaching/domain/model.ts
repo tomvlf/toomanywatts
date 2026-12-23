@@ -83,6 +83,10 @@ export type GeneratePlanInput = Readonly<{
 	evidence: PlanningEvidence;
 	sportEvidence?: readonly PlanningEvidence[];
 	polarizationTargets?: PolarizationTargets | null;
+	/** Why the athlete or the advisor asked for this plan; recorded in the audit explanation. */
+	reason?: string;
+	/** AI-authored plans record who asked; absent on the athlete's own form. */
+	source?: AuditSource;
 }>;
 
 /**
@@ -306,8 +310,12 @@ type AuditEntryBase = Readonly<{
 	appliedRules: readonly AppliedRule[];
 }>;
 
+/** Who asked for an AI-authored coaching write: the advisor's model and the tool call. */
+export type AuditSource = Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
+
 /** Audit entry written when a plan is generated. */
-export type PlanGeneratedAuditEntry = AuditEntryBase & Readonly<{ kind: 'plan-generated' }>;
+export type PlanGeneratedAuditEntry = AuditEntryBase &
+	Readonly<{ kind: 'plan-generated'; source?: AuditSource }>;
 /** Audit entry for one coach decision, written once even if the decision is asked again. */
 export type CoachDecisionAuditEntry = AuditEntryBase & Readonly<{ kind: 'coach-decision-made' }>;
 /** Audit entry for the review of a saved ride against its planned session. */
@@ -327,7 +335,7 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		 * AI-authored revisions record who asked: the advisor's model and the tool call
 		 * that made the change. Absent on deterministic coach writes.
 		 */
-		source?: Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
+		source?: AuditSource;
 	}>;
 /** Standalone warning evaluation; this entry never changes the plan or its revision. */
 export type GoalWarningAuditEntry = AuditEntryBase &

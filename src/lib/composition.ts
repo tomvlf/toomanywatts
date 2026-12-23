@@ -1213,9 +1213,11 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 			},
 			commands: {
 				/** Creation rereads fresh planning history, exactly like the athlete's own form. */
-				createPlan: (command: CreatePlanCommand, toolCallId: string) =>
+				createPlan: (command: CreatePlanCommand, toolCallId: string, model: string) =>
 					app.generatePlan({
 						id: `ai-plan-${toolCallId}`,
+						reason: command.reason,
+						source: { kind: 'ai', model, toolCallId },
 						goal: {
 							id: `ai-goal-${toolCallId}`,
 							name: command.goal.name,

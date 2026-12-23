@@ -134,6 +134,15 @@ describe('buildHeatmapLineIndex', () => {
 		for (const band of index.bands) expect(band.points).toBeLessThanOrEqual(60 + 100);
 	});
 
+	it('caps a single long leg at the emitted-point budget, not the simplified vertex count', () => {
+		// Two fixes a world apart simplify to one leg that would emit tens of thousands of
+		// pieces in the deepest band; the band must stop at its budget and say so.
+		const jump = [50.85, 4.35, 0, 0];
+		const index = value(buildHeatmapLineIndex({ sport: 'ride', maxBandPoints: 1000 }, [jump]));
+		for (const band of index.bands) expect(band.points).toBeLessThanOrEqual(1000);
+		expect(index.bands.some((band) => band.capped)).toBe(true);
+	});
+
 	it('rejects a sport without GPS instead of returning an empty index', () => {
 		expect(createHeatmapLineBuilder({ sport: 'rowing', registry: NO_GPS.value })).toEqual({
 			ok: false,
