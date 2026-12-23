@@ -12,7 +12,12 @@ import { runCodec } from './codec';
 import type { Schema } from './db';
 
 type SnapshotObjectStore = Pick<
-	IDBPObjectStore<Schema, readonly StoreNames<Schema>[], typeof snapshotsStore, 'readwrite'>,
+	IDBPObjectStore<
+		Schema,
+		readonly StoreNames<Schema>[],
+		typeof snapshotsStore,
+		'readwrite' | 'versionchange'
+	>,
 	'add' | 'delete' | 'index'
 >;
 

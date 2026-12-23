@@ -33,7 +33,7 @@ const plan: WorkoutPlan = {
 	steps: [
 		{
 			seconds: 60,
-			phase: 'steady',
+			phase: 'main',
 			from: { watts: 100, percent: null, pace: null, hr: null },
 			to: { watts: 100, percent: null, pace: null, hr: null },
 			cadence: 90

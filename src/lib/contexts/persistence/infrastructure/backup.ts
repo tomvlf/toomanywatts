@@ -29,7 +29,7 @@ export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 export function selectExportSnapshots(
 	rows: readonly Snapshot[],
 	budget = EXPORT_SNAPSHOT_BYTES
-): readonly Snapshot[] {
+): Snapshot[] {
 	const newest = [...rows].sort(newestFirst);
 	const kept: Snapshot[] = [];
 	let bytes = 0;

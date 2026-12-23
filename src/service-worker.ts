@@ -103,7 +103,9 @@ self.addEventListener('activate', (event) =>
 			// The runtime cache only ever holds build-current assets: drop entries the precache
 			// manifest does not know, so old hashed chunks do not accumulate until quota.
 			const keep = new Set(
-				manifest.map((entry) => new URL(entry.url, self.location.origin).pathname)
+				manifest.map((entry) =>
+					new URL(typeof entry === 'string' ? entry : entry.url, self.location.origin).pathname
+				)
 			);
 			const runtime = await caches.open(assets);
 			for (const request of await runtime.keys())

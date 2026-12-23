@@ -18,7 +18,7 @@ import { RideSession, type RideCapture, type RideRequest } from './ride-session.
 import { stepTarget } from './cockpit';
 import { MANUAL_RESISTANCE, RunWorkout } from '../application/use-cases/RunWorkout';
 import type { WorkoutPlan } from '../domain/workout-run';
-import type { CourseController, CourseSnapshot } from '../application/use-cases/RideCourse';
+import type { CourseSnapshot } from '../application/use-cases/RideCourse';
 import type { CourseProfile } from '../domain/course-ride';
 import type { ShiftingController, ShiftingSnapshot } from '../application/use-cases/RideShifting';
 
@@ -146,7 +146,7 @@ async function started(
 }
 
 /** A course controller the test can steer; each action is a spy. */
-function fakeCourse(): CourseController {
+function fakeCourse() {
 	return {
 		tick: vi.fn(),
 		harder: vi.fn(() => ok(undefined)),
