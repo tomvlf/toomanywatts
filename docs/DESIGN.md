@@ -261,9 +261,9 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 
 ## Map and sheet: the activity page
 
-`/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2,
-[docs/prototypes/activity/p02-map-sheet.js](prototypes/activity/p02-map-sheet.js). The page follows
-that prototype exactly. Where it and the seven rules disagree, this section wins, for this page only.
+`/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2, now only
+in git history (`git show 57624c9:docs/prototypes/activity/p02-map-sheet.js`). The page follows that
+prototype exactly. Where it and the seven rules disagree, this section wins, for this page only.
 
 **Layout.** The route fills the page beside the app's navigation; the page itself never scrolls.
 From 900 px of page width a 410 px sheet stands on the left and one line chart lies along the bottom.
