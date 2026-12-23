@@ -199,8 +199,10 @@
 						...c1.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities)),
 						...c2.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities))
 					];
-				} else {
-					roadOverviewError = c1.ok ? c2.error : c1.error;
+				} else if (!c1.ok) {
+					roadOverviewError = c1.error;
+				} else if (!c2.ok) {
+					roadOverviewError = c2.error;
 				}
 			}
 			if (overview?.plan.id !== value.plan.id) return;
@@ -249,16 +251,19 @@
 	}
 	$: void loadRoadOverview(overview);
 
+	// Bleed on when the road shows.
+	$: setBleed(state === 'ready' && !!roadOverview);
+
 	// Determine the art for the road from the plan's goal template.
-	$: art = $derived.by(() => {
+	$: art = (() => {
 		if (!overview) return 'fitness' as PosterId;
 		const goals = posterGoals(goalTemplates);
 		const found = posterFor(goals, overview.plan.goalTemplateId ?? '');
 		return found?.art ?? (overview.plan.planningMode === 'goal-directed' ? ('gran-fondo' as PosterId) : ('fitness' as PosterId));
-	});
+	})();
 
 	// The note under today's card.
-	$: note = $derived.by(() => {
+	$: note = (() => {
 		if (!roadOverview || !overview) return null;
 		const card = roadOverview.card;
 		const stateMap: Record<string, 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over'> = {
@@ -277,10 +282,7 @@
 			checkin: inputs?.wellness ? { soreness: inputs.wellness.soreness, wellness: null } : null,
 			checkedInToday: false
 		});
-	});
-
-	// Bleed on when the road shows.
-	$: setBleed(state === 'ready' && !!roadOverview);
+	})();
 
 	// Opening today's workout also stores a library copy, so it can be ridden offline later.
 	let workout: { id: string; title: string | null; error: string | null } | null = null;
@@ -636,7 +638,7 @@
 		{art}
 		{goalTemplates}
 		{note}
-		onStart={() => openSession(overview.plan.id, overview.decision.session?.id ?? '')}
+		onStart={() => overview && openSession(overview.plan.id, overview.decision.session?.id ?? '')}
 		onSeeRide={() => {}}
 		onOpenWorkout={() => {}}
 		onNewGoal={() => (changing = true)}

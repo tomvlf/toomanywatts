@@ -25,7 +25,7 @@
 	function dayLabel(day: RoadDay): string {
 		const s = day.session;
 		if (!s) return 'rest';
-		if (s.status === 'done') return `${s.kind} ride, done, ${clock(s.done)}`;
+		if (s.status === 'completed') return `${s.kind} ride, done, ${clock(s.done)}`;
 		if (s.status === 'missed') return `${s.kind} ride, not ridden`;
 		if (s.status === 'withheld') return `${s.kind} ride, held back`;
 		return `${s.kind} ride, ${clock(s.minutes)}`;
@@ -44,7 +44,7 @@
 			class:off={!day.session}
 			class:today={day.today}
 			data-kind={day.session?.kind}
-			data-status={day.session?.status}
+			data-status={day.session?.status === 'completed' ? 'done' : day.session?.status}
 			aria-pressed={chosen === day.d}
 			aria-label="{day.date}{day.today ? ', today' : ''}: {dayLabel(day)}"
 			onclick={() => ontap?.(day.d)}
@@ -52,7 +52,7 @@
 			<b>{new Date(day.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</b>
 			{#if day.session}
 				<i style:height="{barHeight(day)}px">
-					{#if day.session.status === 'done'}
+					{#if day.session.status === 'completed'}
 						<CoachIcon name="check" size={16} />
 					{/if}
 				</i>
@@ -103,7 +103,8 @@
 	.day[data-kind='long'] i {
 		background: var(--action);
 	}
-	.day[data-status='done'] i {
+	.day[data-status='done'] i,
+	.day[data-status='completed'] i {
 		width: 26px;
 		height: 26px !important;
 		border-radius: 50%;

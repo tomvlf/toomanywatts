@@ -21,8 +21,8 @@
 
 <svg
 	viewBox="0 0 24 24"
-	{width}
-	{height}
+	width={size}
+	height={size}
 	fill="none"
 	stroke="currentColor"
 	stroke-width={strokeWidth}

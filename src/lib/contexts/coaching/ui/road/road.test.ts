@@ -69,11 +69,13 @@ describe('road geometry', () => {
 				const { at, ...rest } = frame;
 				// The golden file stores already-packed frames; pack our own and compare.
 				const have = pack(mine(size, testCase.season, at));
-				for (const key of Object.keys(rest) as Array<keyof typeof rest>) {
-					if (JSON.stringify(rest[key]) !== JSON.stringify(have[key])) {
+				for (const key of Object.keys(rest) as Array<string>) {
+					const restVal = (rest as Record<string, unknown>)[key];
+					const haveVal = (have as Record<string, unknown>)[key];
+					if (JSON.stringify(restVal) !== JSON.stringify(haveVal)) {
 						differences++;
 						console.error(
-							`${testCase.state} ${w}x${h} at ${at} ${key}:\n  want ${JSON.stringify(rest[key]).slice(0, 200)}\n  have ${JSON.stringify(have[key]).slice(0, 200)}`
+							`${testCase.state} ${w}x${h} at ${at} ${key}:\n  want ${JSON.stringify(restVal).slice(0, 200)}\n  have ${JSON.stringify(haveVal).slice(0, 200)}`
 						);
 					}
 				}
