@@ -564,6 +564,8 @@
 				const name = w
 					? `${R.askText(r.part)} W for ${F.span(r.part.to - r.part.from)}`
 					: `${r.part.name || F.farText(r.part.to - r.part.from)} at ${F.one(r.part.grade)}%`;
+				if (!r.sec)
+					return `<li><i style="background:${K.hue(r.part, look.zones, look.steeps)}"></i><span>${name}</span><b>--</b><em>Skipped</em></li>`;
 				return `<li><i style="background:${K.hue(r.part, look.zones, look.steeps)}"></i><span>${name}</span><b>${w ? `${r.avg} W` : F.clock(r.sec)}</b>${w ? `<em class="${r.hit ? 'hit' : 'miss'}">${r.hit ? K.icon('check', 20) : ''}<span>${r.hit ? 'On target' : `${r.avg > r.goal ? '+' : '−'}${Math.abs(Math.round(r.avg - r.goal))} W`}</span></em>` : `<em>${r.avg} W</em>`}</li>`;
 			})
 			.join('');
