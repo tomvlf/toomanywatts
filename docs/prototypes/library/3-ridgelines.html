@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Ridgelines</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Gabarito';
+				--sky: light-dark(#fbe9d4, #1d2438);
+				--sun: light-dark(#ffcf7d, #f6e7c4);
+			}
+			body {
+				background: var(--sky);
+			}
+			main {
+				position: relative;
+				display: grid;
+				grid-template-rows: auto 1fr;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 520px;
+				overflow: hidden;
+			}
+			.top {
+				position: relative;
+				z-index: 2;
+				padding: 0.75rem var(--pad) 0;
+				--tool: color-mix(in srgb, var(--surface) 70%, transparent);
+			}
+			.top h1 {
+				font-size: 2rem;
+			}
+			#land {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			/* One strip per kind of ride, laid over its own ridge. */
+			.ridges {
+				position: relative;
+				align-self: end;
+				height: 100%;
+			}
+			.ridges button {
+				position: absolute;
+				inset-inline: 0;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 var(--pad);
+				font-size: 1.375rem;
+				font-weight: 700;
+				letter-spacing: -0.01em;
+			}
+			.ridges button span + span {
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.ridges button:focus-visible {
+				outline-offset: -5px;
+			}
+			/* One ride in its own weather. */
+			.poster .panel {
+				position: absolute;
+				inset: auto 0 0;
+				padding: 0 var(--pad) 1.1rem;
+				color: #fff;
+			}
+			.panel .name {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				width: 100%;
+				align-items: end;
+				font-variant-numeric: tabular-nums;
+			}
+			.panel b,
+			.panel em {
+				font-size: 2rem;
+				font-weight: 800;
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+			}
+			.panel small {
+				font-size: 1.0625rem;
+				font-weight: 500;
+			}
+			.panel input {
+				--track: rgb(255 255 255 / 0.4);
+				--thumb: #fff;
+				margin: 0.5rem 0;
+			}
+			.act {
+				display: grid;
+				grid-template-columns: 54px 1fr 54px;
+				gap: 0.5rem;
+			}
+			.act .go {
+				background: #fff;
+				color: #1b1d2a;
+			}
+			.act .turn {
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
+				background: rgb(255 255 255 / 0.2);
+				color: #fff;
+			}
+			.poster .top {
+				color: var(--on-sky);
+			}
+			.poster .top h1 {
+				font-size: 1.75rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					height: 100dvh;
+				}
+				.top {
+					padding-top: 1.5rem;
+				}
+				.ridges button {
+					justify-content: flex-start;
+					align-items: baseline;
+					gap: 1rem;
+					align-content: center;
+					flex-wrap: wrap;
+					font-size: 1.75rem;
+				}
+				.poster .panel {
+					padding-bottom: 2rem;
+				}
+				.panel b,
+				.panel em {
+					font-size: 3rem;
+				}
+				.panel .name {
+					grid-template-columns: auto auto 1fr;
+					column-gap: 1.5rem;
+				}
+				.panel .name small:last-child {
+					display: none;
+				}
+				.act {
+					max-width: 26rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			if (!L.offline()) {
+				const { $, $$ } = L;
+				const main = $('main');
+				const dark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (getComputedStyle(document.documentElement).colorScheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+				// Zone colours as rock: far and pale at the top, close and deep at the bottom.
+				const ROCK = {
+					recovery: ['#c3ccd8', '#dfe7ee', '#f8f3dd', '#a9b7c8', '#7c8ea5', '#4d5f77'],
+					endurance: ['#8dbde3', '#bfe2f7', '#fff3c9', '#8dbde3', '#4c8cc4', '#1f5588'],
+					tempo: ['#6fb795', '#d3efd9', '#fff0b8', '#93cba9', '#4a9d78', '#1d5f4a'],
+					sweetspot: ['#b9bf5f', '#f3f1c0', '#fffbe0', '#cfd07a', '#969f3b', '#535c1c'],
+					threshold: ['#eebb55', '#ffe4a8', '#fff6dc', '#f0bb5c', '#c98426', '#7a4512'],
+					vo2: ['#e88a4d', '#ffc79b', '#ffe9b8', '#ea8f58', '#c65a34', '#74291c'],
+					anaerobic: ['#bd4a3e', '#f2a08d', '#ffd9a8', '#cf6258', '#96364a', '#4d1a36'],
+					test: ['#5b3552', '#4b3d66', '#f6e7c4', '#5f4b7c', '#3d2f58', '#211a36']
+				};
+				const N = 180;
+				const smooth = (list, times) => {
+					let out = [...list];
+					for (let t = 0; t < times; t++)
+						out = out.map((v, i) => (out[Math.max(0, i - 1)] + v * 2 + out[Math.min(out.length - 1, i + 1)]) / 4);
+					return out;
+				};
+				const typical = {
+					recovery: ['Steady', 30],
+					endurance: ['Rolling', 90],
+					tempo: ['3 × 15 min', 75],
+					sweetspot: ['3 × 12 min', 65],
+					threshold: ['4 × 8 min', 60],
+					vo2: ['5 × 3 min', 50],
+					anaerobic: ['10 × 30 s', 45],
+					test: ['Ramp test', 30]
+				};
+				const groups = () => L.FOCUS.filter((f) => L.all().some((i) => i.focus === f));
+				let chosen = null;
+				let list = [];
+				let at = 0;
+				let now = Array(N).fill(0.3);
+				const box = () => [main.clientWidth, main.clientHeight];
+				const ridge = (heights, w, base, tall, h) =>
+					`M0 ${h}V${base - heights[0] * tall}${heights.map((v, i) => `L${((i / (N - 1)) * w).toFixed(1)} ${(base - v * tall).toFixed(1)}`).join('')}V${h}z`;
+				/** The front page: every kind of ride is one ridge of the same mountains. */
+				const range = () => {
+					const [w, h] = box();
+					const kinds = groups();
+					const from = Math.max(140, h * 0.25);
+					const step = (h - from) / kinds.length;
+					const night = dark();
+					let art = `<circle cx="${w * 0.74}" cy="${from - 34}" r="${Math.min(70, h * 0.075)}" fill="var(--sun)"/>`;
+					kinds.forEach((kind, i) => {
+						const [name, near] = typical[kind.id];
+						const pool = L.find({ focus: [kind.id], near });
+						const item = pool.find((one) => one.name === name) ?? pool[0];
+						const raw = Array.from(L.sample(item, N), (p) => L.lift(p));
+						const shape = smooth(raw, 5 + (kinds.length - i));
+						// Wide screens repeat the ride, so hills keep their size.
+						const copies = Math.max(1, Math.round(w / 620));
+						const y = from + step * i + step * 0.3;
+						// Hills swell where there is no text, between the name and the edge.
+						const heights = Array.from({ length: N }, (_, k) => {
+							const x = k / N;
+							const swell = Math.exp(-(((x - 0.56) / 0.2) ** 2));
+							const hill = 0.5 + 0.5 * Math.sin(x * (5 + (i % 3)) * copies + i * 2.4);
+							return shape[Math.floor(((x * copies + i * 0.37) % 1) * N)] * (0.55 + swell * 0.75) + hill * (0.1 + swell * 0.55);
+						});
+						art += `<path d="${ridge(smooth(heights, 3), w, y + step * 0.3, step * 0.78, h)}" fill="${ROCK[kind.id][0]}"${night ? ' style="filter:brightness(.5)"' : ''}/>`;
+					});
+					$('#land').setAttribute('viewBox', `0 0 ${w} ${h}`);
+					$('#land').innerHTML = art;
+					$$('.ridges button').forEach((button, i) => {
+						const top = $('.ridges').offsetTop;
+						button.style.top = `${from + step * i + step * 0.24 - top}px`;
+						button.style.height = `${Math.max(44, step * 0.86)}px`;
+					});
+				};
+				/** One ride: its steps are the mountain. */
+				const scene = () => {
+					const [w, h] = box();
+					const [, sky, sun, far, mid, near] = ROCK[chosen.id];
+					const night = dark() && chosen.id !== 'test';
+					const low = h - (innerWidth < 900 ? 205 : 215);
+					const tall = low - 150;
+					const soft = smooth(now, 26);
+					$('#land').setAttribute('viewBox', `0 0 ${w} ${h}`);
+					$('#land').innerHTML = `<g${night ? ' style="filter:brightness(.7)"' : ''}><path d="M0 0H${w}V${h}H0z" fill="${sky}"/><circle cx="${w * 0.72}" cy="${150 + tall * 0.16}" r="${Math.min(80, tall * 0.2)}" fill="${sun}"/><path d="${ridge(smooth(now, 60).map((v) => v * 0.9 + 0.12), w, low, tall, h)}" fill="${far}"/><path d="${ridge(now, w, low, tall, h)}" fill="${mid}"/><path d="${ridge(soft.map((v) => v * 0.34 + 0.02), w, low, tall, h)}" fill="${near}"/></g>`;
+					main.style.setProperty('--on-sky', night || chosen.id === 'test' ? '#fff' : '#1b1d2a');
+				};
+				let frame;
+				const morph = (item) => {
+					const to = smooth(Array.from(L.sample(item, N), (p) => L.lift(p) * 0.98), 2);
+					const from = now;
+					cancelAnimationFrame(frame);
+					if (L.still) {
+						now = to;
+						return scene();
+					}
+					const began = performance.now();
+					const step = (time) => {
+						const t = Math.min(1, Math.max(0, (time - began) / 420));
+						const ease = 1 - (1 - t) ** 3;
+						now = to.map((v, i) => from[i] + (v - from[i]) * ease);
+						scene();
+						if (t < 1) frame = requestAnimationFrame(step);
+					};
+					frame = requestAnimationFrame(step);
+				};
+				const front = () => {
+					chosen = null;
+					cancelAnimationFrame(frame);
+					main.className = '';
+					main.innerHTML = `<svg id="land" aria-hidden="true"></svg><header class="top"><h1>Library</h1>${L.tools()}</header><div class="ridges">${groups()
+						.map((kind) => `<button type="button" data-kind="${kind.id}" style="color:${dark() || ['anaerobic', 'test'].includes(kind.id) ? '#fff' : '#1b1d2a'}"><span>${kind.name}</span><span>${kind.feel}</span></button>`)
+						.join('')}</div>`;
+					range();
+				};
+				const place = (min) => list.reduce((best, item, i) => (Math.abs(item.min - min) < Math.abs(list[best].min - min) ? i : best), 0);
+				const enter = (id) => {
+					chosen = L.FOCUS.find((f) => f.id === id);
+					// The four plainest rides of every five minutes, shortest first.
+					const steps = new Map();
+					for (const item of L.find({ focus: [id] })) {
+						const step = Math.round(item.min / 5);
+						const own = steps.get(step) ?? [];
+						if (own.length < 4 && !own.some((one) => one.name === item.name)) steps.set(step, [...own, item]);
+					}
+					list = [...steps.values()].flat().sort((a, b) => a.min - b.min || a.load - b.load);
+					const [name, near] = typical[id];
+					const first = list.filter((item) => item.name === name).sort((a, b) => Math.abs(a.min - near) - Math.abs(b.min - near))[0];
+					at = first ? list.indexOf(first) : place(near);
+					main.className = 'poster';
+					main.innerHTML = `<svg id="land" aria-hidden="true"></svg><header class="top"><button type="button" class="round" id="back" aria-label="Back">${L.icon.back()}</button><h1 tabindex="-1">${chosen.name}</h1>${L.tools(true)}</header><div class="panel"><button type="button" class="name"></button><input id="length" type="range" min="0" max="${list.length - 1}" value="${at}" aria-label="Length" /><div class="act"><button type="button" class="turn" id="prev" aria-label="Previous">${L.icon.back()}</button><button type="button" class="go" data-go>${L.icon.play()}Start</button><button type="button" class="turn" id="next" aria-label="Next">${L.icon.next()}</button></div></div>`;
+					$('#back').onclick = () => {
+						front();
+						$(`[data-kind="${id}"]`)?.focus();
+					};
+					$('#length').oninput = (event) => {
+						at = +event.target.value;
+						show();
+					};
+					const turn = (by) => () => {
+						at = (at + by + list.length) % list.length;
+						$('#length').value = at;
+						show();
+					};
+					$('#prev').onclick = turn(-1);
+					$('#next').onclick = turn(1);
+					show();
+					$('h1').focus();
+				};
+				const show = () => {
+					const item = list[at];
+					const name = $('.name');
+					name.dataset.open = item.id;
+					name.innerHTML = `<b>${L.esc(item.name)}</b><em>${L.hm(item.min)}</em><small>${item.load} load</small><small>${at + 1} of ${list.length}</small>`;
+					$('#length').setAttribute('aria-valuetext', L.full(item));
+					morph(item);
+				};
+				main.addEventListener('click', (event) => {
+					const kind = event.target.closest('[data-kind]');
+					if (kind) enter(kind.dataset.kind);
+				});
+				let swipe = null;
+				main.addEventListener('pointerdown', (e) => (swipe = e.target.closest('button, input') ? null : e.clientX));
+				main.addEventListener('pointerup', (e) => {
+					if (swipe === null || !chosen || Math.abs(e.clientX - swipe) < 40) return;
+					$(e.clientX < swipe ? '#next' : '#prev').click();
+				});
+				new ResizeObserver(() => (chosen ? scene() : range())).observe(main);
+				L.change((what) => what === 'sport' && front());
+				front();
+			}
+		</script>
+	</body>
+</html>

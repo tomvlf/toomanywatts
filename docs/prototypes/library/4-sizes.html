@@ -1,0 +1,203 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sizes</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			.fit {
+				position: sticky;
+				z-index: 5;
+				top: 0;
+				display: flex;
+				gap: 6px;
+				margin: 0.6rem calc(var(--pad) * -1) 0;
+				padding: 0.6rem var(--pad);
+				overflow-x: auto;
+				scrollbar-width: none;
+				background: var(--bg);
+			}
+			.fit button {
+				flex: 1 0 auto;
+				min-width: 56px;
+				height: 52px;
+				padding: 0 0.7rem;
+				border-radius: 14px;
+				box-shadow: inset 0 0 0 1.5px var(--line);
+				font-size: 1.0625rem;
+				font-weight: 700;
+				text-align: center;
+				white-space: nowrap;
+			}
+			.fit [aria-pressed='true'] {
+				background: var(--accent);
+				color: var(--on-accent);
+				box-shadow: none;
+			}
+			h2 {
+				display: flex;
+				align-items: baseline;
+				gap: 0.6rem;
+				margin: 1.5rem 0 0.75rem;
+				font-size: 1.5rem;
+				font-weight: 750;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 1.1rem 0.75rem;
+			}
+			.kind-tile {
+				display: block;
+				width: 100%;
+			}
+			.pic em {
+				position: absolute;
+				top: 0.5rem;
+				left: 0.7rem;
+				font-size: 0.9375rem;
+				font-weight: 650;
+			}
+			.pic {
+				position: relative;
+				display: flex;
+				align-items: end;
+				height: 118px;
+				margin-bottom: 0.55rem;
+				border-radius: 16px;
+				overflow: hidden;
+				background: var(--tint);
+			}
+			.pic .shape {
+				height: 88%;
+			}
+			.kind-tile b {
+				display: block;
+				font-weight: 700;
+				line-height: 1.25;
+			}
+			.kind-tile small {
+				display: block;
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+			.none {
+				padding: 3rem 0;
+				color: var(--muted);
+				font-size: 1.125rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					padding-top: 1.5rem;
+				}
+				.fit button {
+					flex: none;
+					min-width: 84px;
+				}
+				.grid {
+					grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+					gap: 1.5rem 1rem;
+				}
+				.pic {
+					height: 150px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header class="top" id="top"></header>
+			<div class="fit" role="group" aria-label="Your time" id="fit"></div>
+			<div id="list"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			if (!L.offline()) {
+				const { $, $$ } = L;
+				const LENGTHS = [30, 45, 60, 75, 90, 120, 150];
+				const AISLES = [
+					['Easy', ['recovery', 'endurance']],
+					['Tempo', ['tempo']],
+					['Sweet spot', ['sweetspot']],
+					['Threshold', ['threshold']],
+					['VO2 max', ['vo2']],
+					['Anaerobic', ['anaerobic']],
+					['Fitness test', ['test']]
+				];
+				let length = 60;
+				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
+				$('#fit').innerHTML = LENGTHS.map((m) => `<button type="button" data-m="${m}">${m < 60 ? m : L.hm(m)}</button>`).join('');
+				/** One tile per kind of workout, whatever its length. */
+				const title = (item) => {
+					if (item.sport === 'run') return item.name;
+					const many = Math.round(item.effort / 60);
+					return {
+						steady: item.name.includes('+') ? 'Steady with extras' : item.name,
+						long: `${[8, 10, 12, 15, 20, 30].reduce((a, b) => (Math.abs(b - many) < Math.abs(a - many) ? b : a))} min blocks`,
+						mid: `${many} min repeats`,
+						short: `${many} min repeats`,
+						burst: item.effort < 25 ? 'Sprints' : item.effort < 50 ? '30 s bursts' : '1 min bursts',
+						wave: 'Over-unders',
+						ladder: 'Ladders',
+						mixed: 'A bit of everything',
+						test: 'Tests'
+					}[item.shape];
+				};
+				const kinds = () => {
+					const map = new Map();
+					for (const item of L.all()) {
+						const key = `${item.f}/${title(item)}`;
+						if (!map.has(key)) map.set(key, { title: title(item), focus: item.focus, items: [] });
+						map.get(key).items.push(item);
+					}
+					const few = L.sport() === 'run' ? 1 : 10;
+					return [...map.values()].filter((kind) => kind.items.length >= few);
+				};
+				const best = (kind) => {
+					const score = (item) => Math.abs(item.min - length) * 9 + L.plain(item);
+					return kind.items.reduce((a, b) => (score(b) < score(a) ? b : a));
+				};
+				const tile = (kind) => {
+					const item = best(kind);
+					if (Math.abs(item.min - length) > (L.sport() === 'run' ? 12 : 7)) return '';
+					const inside = item.name === kind.title ? L.focusName(item) : item.name;
+					return `<li><button type="button" class="kind-tile tone" style="--c:${kind.focus.color}" data-open="${item.id}"><span class="pic">${item.min === length ? '' : `<em>${L.hm(item.min)}</em>`}${L.shape(item, { w: 200, h: 90, gap: 1 })}</span><b>${L.esc(kind.title)}</b><small>${L.esc(inside)}</small></button></li>`;
+				};
+				const draw = () => {
+					$$('[data-m]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.m === length));
+					const list = kinds();
+					$('#list').innerHTML = AISLES.map(([name, focuses]) => {
+						const own = list
+							.filter((kind) => focuses.includes(kind.focus.id))
+							.sort((a, b) => a.items[0].f - b.items[0].f || b.items.length - a.items.length)
+							.map(tile)
+							.filter(Boolean);
+						return own.length ? `<h2>${name}</h2><ul class="grid">${own.join('')}</ul>` : '';
+					}).join('');
+					$('#list').innerHTML ||= '<p class="none">Nothing in this size.</p>';
+				};
+				$('#fit').onclick = (event) => {
+					const button = event.target.closest('[data-m]');
+					if (!button) return;
+					length = +button.dataset.m;
+					draw();
+				};
+				L.change((what) => what === 'sport' && draw());
+				draw();
+			}
+		</script>
+	</body>
+</html>

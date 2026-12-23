@@ -1,0 +1,832 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Workout library: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the workout library of a cycling and running training app. Pick one, try it live in a phone or desktop frame, and switch between rides and runs, offline and a first visit. Includes a recommendation, a comparison table with taps counted per task, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#a6e0b9, #17382a);
+				--accent: light-dark(#0b6b4b, #7fdcae);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Instrument Sans',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 5) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to find a workout</h1>
+			<p>
+				Every one of them works on your real library. I dropped 613 exact copies and named each
+				ride after what you do in it: “VO2max 3x20s (58min)”, which got its name from its
+				warm-up, is now 3 × 4 min. Your recent rides, saved workouts and today’s plan are samples.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="sport" aria-label="Sport">
+						<option value="ride">Rides</option>
+						<option value="run">Runs</option>
+					</select>
+					<select data-pick="state" aria-label="Situation">
+						<option value="ready">Library loaded</option>
+						<option value="offline">Offline</option>
+						<option value="new">First visit</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Time and legs</h2>
+					<p>
+						You nearly always know two things before a workout: how long you have, and how hard you
+						want to go. This page asks exactly those two and answers with one good workout and a
+						Start button. If it isn’t the one, Another gives the next, and the rest of the list is
+						right below.
+					</p>
+					<p>
+						It is easy to understand at first sight, needs no filter menu, and was one of the two
+						lightest on a slow phone.
+					</p>
+					<p>
+						Its weak spot: you can’t look for a workout you already have in mind, like 3 × 12. The
+						search from Just type would solve that behind one extra button.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Most beautiful: Ridgelines</h3>
+						Eight efforts as layers of one mountain. It fits the posters and climbs of your Coach
+						page. It is slower to compare workouts in.
+					</li>
+					<li>
+						<h3>Most familiar: Shelves</h3>
+						Today’s workout, what you rode lately, then short rows to browse. Fewest taps of the
+						ten.
+					</li>
+					<li>
+						<h3>Best for precise searching: Workbench</h3>
+						Every filter, with counts, and a table you can sort. Strong on a desktop, a lot of work
+						on a phone.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to an easy half hour</th>
+								<th>Taps to an hour of sweet spot</th>
+								<th>Taps to last Tuesday’s ride</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted the taps on a phone; moving a slider or typing a search counts as one.
+					The easy half hour is the fairest test, because most pages open near an hour of sweet
+					spot. Two have a head start there too: Shelves has a row for half an hour, and Ridgelines
+					opens recovery rides at 30 minutes. No people have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>You can’t ask for a kind of effort</h3>
+						<p>
+							You can filter on sport, difficulty and length, but not on sweet spot, VO2 max or
+							endurance. And “Hard” covers 62% of the library, so it hardly narrows anything.
+						</p>
+					</div>
+					<div>
+						<h3>The order means nothing</h3>
+						<p>
+							The list is sorted by an internal code. The first ride of about an hour with sweet
+							spot as its main effort is number 110. With Hard and up to an hour switched on it is
+							still number 68.
+						</p>
+					</div>
+					<div>
+						<h3>The names don’t help</h3>
+						<p>
+							4,082 workouts share 2,369 names; 20 are called “Endurance (60min)”. That number 68 is
+							called “VO2max 3x20s (58min)”, after three short accelerations in its warm-up.
+						</p>
+					</div>
+					<div>
+						<h3>There are two lists</h3>
+						<p>
+							Library and Workouts show the same workouts in a different layout with different
+							filters. On a phone, Library’s first screen shows no workout from the library at all.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Fewer, clearer groups</h3>
+						<p>
+							Zwift went from 58 workout collections to 14, sorted by goal. Riders still ask for
+							search, favourites and a list of recent workouts.
+							<a href="https://zwiftinsider.com/workout-reorg">Zwift Insider</a>,
+							<a href="https://forums.zwift.com/t/workout-refresh-october-2023/609799">its forum</a>
+						</p>
+					</div>
+					<div>
+						<h3>People think in minutes</h3>
+						<p>
+							On TrainerRoad’s forum a rider wrote that “60-90 minutes is too broad” and another
+							that “a free slider would be nice”. Number 1 is built around one.
+							<a
+								href="https://www.trainerroad.com/forum/t/feature-request-friendlier-workout-filtering/14237"
+								>TrainerRoad forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>And in sets</h3>
+						<p>
+							The advice riders give each other there is to search for “3x8”. So the names here say
+							what you do, and number 9 understands them.
+							<a
+								href="https://www.trainerroad.com/forum/t/easy-to-find-bread-and-butter-workouts/19331"
+								>TrainerRoad forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Same workout, other length</h3>
+						<p>
+							TrainerRoad offers the same kind of workout shorter or longer when your day changes.
+							Steer makes that the whole page.
+							<a
+								href="https://www.trainerroad.com/blog/keep-your-training-on-track-with-new-workout-alternates/"
+								>TrainerRoad</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Suggest one, let people refuse</h3>
+						<p>
+							TrainerRoad’s TrainNow proposes a workout for the time you have. Start and Another do
+							the same without hiding the rest.
+							<a href="https://www.trainerroad.com/forum/t/new-feature-trainnow/53063">TrainNow</a>
+						</p>
+					</div>
+					<div>
+						<h3>Show which filters are on</h3>
+						<p>
+							28% of the shops Baymard tested don’t. Its advice: removable labels, a count next to
+							each option, and a button that says how many results you get. Workbench follows it.
+							<a href="https://baymard.com/blog/how-to-design-applied-filters">Baymard</a>
+						</p>
+					</div>
+					<div>
+						<h3>Results that move with your finger</h3>
+						<p>
+							A classic experiment let people drag sliders over about 2,000 films and see the answer
+							at once. Star map and Time and legs work that way.
+							<a href="https://www.cs.umd.edu/projects/hcil/spotfire">University of Maryland</a>
+						</p>
+					</div>
+					<div>
+						<h3>Cards to browse, lists to compare</h3>
+						<p>
+							Cards invite, but lists are quicker to search and compare. So Shelves and Sizes use
+							cards; most of the others have a list.
+							<a href="https://www.nngroup.com/articles/cards-component/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>Too much choice? Disputed</h3>
+						<p>
+							One review of 50 experiments found no average effect of too many options; a later one
+							found it does happen in some situations. So nothing here hides workouts, it only puts
+							a good one first.
+							<a href="https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf"
+								>2010</a
+							>,
+							<a
+								href="https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual"
+								>2015</a
+							>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					I read the Maryland and NN/g findings in search results and only the summaries of the two
+					reviews, not the full texts. Forum posts show what bothers some riders, not how many.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs four">
+					<li>
+						<h3>Better names and no copies</h3>
+						<p>
+							Done once, when the library is packed into the app. This helps every page that shows a
+							workout, whichever design you pick.
+						</p>
+					</li>
+					<li>
+						<h3>One page instead of two</h3>
+						<p>Library and Workouts become one. Your own workouts sit behind the bookmark.</p>
+					</li>
+					<li>
+						<h3>Saving a workout is new</h3>
+						<p>
+							The app already knows today’s planned workout, and which workout you followed on a
+							ride you recorded in it. Imported rides don’t have one, so they can’t appear under
+							recent.
+						</p>
+					</li>
+					<li>
+						<h3>Three need extra work for slow phones</h3>
+						<p>
+							Star map, Draw it and Wall froze for 0.2 to 0.4 seconds while opening on a simulated
+							slow phone, because they draw or compare thousands of workouts at once. Time and legs
+							and Sizes hardly paused.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="ready">Library loaded</option>
+					<option value="offline">Offline</option>
+					<option value="new">First visit</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'time-and-legs',
+						'Time and legs',
+						'How long, how hard, here is your ride',
+						'Ride planners, music mood pickers',
+						'3',
+						'1',
+						'2',
+						'Choosing quickly without knowing the terms',
+						'No search for a workout you have in mind'
+					],
+					[
+						'shelves',
+						'Shelves',
+						'Today first, then rows of covers to browse',
+						'Film and music apps',
+						'1',
+						'1',
+						'1',
+						'Feeling familiar at once',
+						'Rows hide most of the library'
+					],
+					[
+						'ridgelines',
+						'Ridgelines',
+						'Every effort is a layer of the mountain',
+						'Your coach posters',
+						'2',
+						'2',
+						'2',
+						'Beauty; shows easy to hard in one picture',
+						'Slower to compare workouts'
+					],
+					[
+						'sizes',
+						'Sizes',
+						'Pick your time like a size, get one of each kind',
+						'Clothing shops',
+						'2',
+						'1',
+						'2',
+						'A clear overview for the time you have',
+						'Fixed lengths only'
+					],
+					[
+						'steer',
+						'Steer',
+						'One workout: make it harder, easier, shorter, longer',
+						'Alternates in training apps',
+						'5',
+						'1',
+						'2',
+						'Adjusting a workout that is almost right',
+						'Many taps when you want something else'
+					],
+					[
+						'star-map',
+						'Star map',
+						'Every workout is a dot; move the lens',
+						'Maps, the film finder experiment',
+						'2',
+						'1',
+						'2',
+						'Seeing the whole library at once',
+						'Dots mean little until you touch them'
+					],
+					[
+						'draw-it',
+						'Draw it',
+						'Sketch your ride and get the closest real one',
+						'Shape search, squared paper',
+						'3',
+						'1',
+						'2',
+						'Fun; no words needed',
+						'You need to know the shape you want'
+					],
+					[
+						'wall',
+						'Wall',
+						'All workouts at one scale: twice as long, twice as wide',
+						'Contact sheets',
+						'3',
+						'2',
+						'2',
+						'Comparing shapes by eye',
+						'Busy, and small on a phone'
+					],
+					[
+						'just-type',
+						'Just type',
+						'Type it as you’d say it: 3x12, 45 min vo2',
+						'Search engines',
+						'2',
+						'2',
+						'1',
+						'Finding exactly what you have in mind',
+						'An empty box if you don’t know what to type'
+					],
+					[
+						'workbench',
+						'Workbench',
+						'All filters with counts, and a table to sort',
+						'Online shops, data tools',
+						'7',
+						'4',
+						'2',
+						'Precise choices on a desktop',
+						'Heavy work on a phone'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'ready', sport: 'ride' };
+				const address = () => `${file(at)}?state=${picked.state}&sport=${picked.sport}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

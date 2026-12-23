@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Steer</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Lexend';
+			}
+			body {
+				background: var(--tint);
+				transition: background 0.35s;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto auto 1fr auto auto;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 540px;
+				padding: 0.75rem 0 1rem;
+				overflow: hidden;
+				--tool: color-mix(in srgb, var(--surface) 65%, transparent);
+			}
+			.top,
+			.act {
+				padding-inline: var(--pad);
+			}
+			.vert {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 2px;
+				justify-self: center;
+				min-width: 12rem;
+				min-height: 56px;
+				font-weight: 600;
+				text-align: center;
+			}
+			.vert:disabled,
+			.side:disabled {
+				visibility: hidden;
+			}
+			.now {
+				position: relative;
+				display: grid;
+				grid-template-rows: auto 1fr;
+				touch-action: none;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+			.name {
+				display: grid;
+				justify-items: center;
+				text-align: center;
+				gap: 0.15rem;
+				padding: 0.25rem var(--pad);
+			}
+			.name b {
+				font-size: clamp(2rem, 10vw, 2.75rem);
+				font-weight: 750;
+				line-height: 1.05;
+				letter-spacing: -0.04em;
+			}
+			.name span {
+				font-size: 1.0625rem;
+				font-weight: 500;
+				font-variant-numeric: tabular-nums;
+			}
+			#fig {
+				position: relative;
+				min-height: 120px;
+			}
+			#fig > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.side {
+				position: absolute;
+				bottom: 1rem;
+				display: flex;
+				align-items: center;
+				gap: 0.15rem;
+				padding: 0 0.9rem 0 0.6rem;
+				border-radius: 99px;
+				background: var(--surface);
+				font-weight: 650;
+				font-variant-numeric: tabular-nums;
+			}
+			#shorter {
+				left: 0.75rem;
+			}
+			#longer {
+				right: 0.75rem;
+				padding: 0 0.6rem 0 0.9rem;
+			}
+			.act {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.5rem;
+			}
+			.act .quiet {
+				background: var(--surface);
+			}
+			.field {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template-columns: minmax(0, 1fr) 28rem;
+					height: 100dvh;
+					padding: 1.5rem 0 2rem;
+				}
+				.top {
+					grid-column: 1 / -1;
+				}
+				.name b {
+					font-size: 4.5rem;
+				}
+				.act {
+					width: 28rem;
+					justify-self: center;
+				}
+				#shorter {
+					left: 1.5rem;
+				}
+				#longer {
+					right: 1.5rem;
+				}
+				/* Every length and effort at once; you are the filled dot. */
+				.field {
+					display: grid;
+					grid-area: 2 / 2 / 6 / 3;
+					align-content: center;
+					gap: 0.35rem;
+					padding: 0 var(--pad) 0 2.5rem;
+				}
+				.field div {
+					display: grid;
+					grid-template-columns: 6.5rem repeat(8, 1fr);
+					align-items: center;
+				}
+				.field span {
+					font-size: 0.875rem;
+					text-align: center;
+					font-variant-numeric: tabular-nums;
+				}
+				.field span:first-child {
+					font-size: 0.9375rem;
+					text-align: left;
+				}
+				.field button {
+					display: grid;
+					place-items: center;
+					min-height: 44px;
+				}
+				.field i {
+					border-radius: 50%;
+					background: color-mix(in srgb, var(--text) 30%, transparent);
+				}
+				.field [aria-pressed='true'] i {
+					background: var(--text);
+					box-shadow: 0 0 0 6px var(--surface);
+				}
+			}
+		</style>
+	</head>
+	<body class="tone">
+		<main>
+			<header class="top" id="top"></header>
+			<button type="button" class="vert" id="harder"></button>
+			<div class="now">
+				<button type="button" class="name" id="name"></button>
+				<div id="fig">
+					<svg preserveAspectRatio="none" viewBox="0 0 240 100" aria-hidden="true"><path fill="var(--deep)" /></svg>
+					<button type="button" class="side" id="shorter"></button>
+					<button type="button" class="side" id="longer"></button>
+				</div>
+			</div>
+			<button type="button" class="vert" id="easier"></button>
+			<div class="act">
+				<button type="button" class="go" data-go id="go"></button>
+				<button type="button" class="go quiet" id="another"></button>
+			</div>
+			<div class="field" id="field" role="group" aria-label="All lengths and efforts"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			if (!L.offline()) {
+				const { $, $$, icon } = L;
+				const LENGTHS = [30, 45, 60, 75, 90, 105, 120, 180];
+				const N = 240;
+				let f = 3;
+				let l = 2;
+				let turn = 0;
+				let now = new Float32Array(N).fill(0.2);
+				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
+				$('#go').innerHTML = `${icon.play()}Start`;
+				$('#another').innerHTML = `${icon.mix()}Another`;
+				/** Workouts for one effort and one length, plainest first. */
+				let cells;
+				const fill = () => {
+					cells = L.FOCUS.slice(0, 7).map((focus) => LENGTHS.map((m) => L.varied(L.find({ focus: [focus.id], min: m - 7, max: m + 7, near: m }), 40)));
+				};
+				const has = (a, b) => cells[a]?.[b]?.length > 0;
+				const go = (a, b) => {
+					if (!has(a, b)) return;
+					[f, l, turn] = [a, b, 0];
+					draw();
+				};
+				/** The next filled cell in one direction, so no arrow leads nowhere. */
+				const next = (df, dl) => {
+					for (let [a, b] = [f + df, l + dl]; cells[a] && b >= 0 && b < LENGTHS.length; a += df, b += dl) if (has(a, b)) return [a, b];
+					if (df)
+						for (let a = f + df; cells[a]; a += df) {
+							const b = LENGTHS.map((_, i) => i).filter((i) => has(a, i)).sort((x, y) => Math.abs(x - l) - Math.abs(y - l))[0];
+							if (b !== undefined) return [a, b];
+						}
+					return null;
+				};
+				let frame;
+				const paint = () => {
+					let d = 'M0 100';
+					now.forEach((v, i) => {
+						const y = (100 - v ** 0.8 * 97).toFixed(1);
+						d += `L${i} ${y}L${i + 1} ${y}`;
+					});
+					$('#fig path').setAttribute('d', `${d}V100z`);
+				};
+				const morph = (item) => {
+					const to = Array.from(L.sample(item, N), L.lift);
+					const from = Array.from(now);
+					cancelAnimationFrame(frame);
+					if (L.still) {
+						now = to;
+						return paint();
+					}
+					const began = performance.now();
+					const step = (time) => {
+						const t = Math.min(1, Math.max(0, (time - began) / 320));
+						now = to.map((v, i) => from[i] + (v - from[i]) * (1 - (1 - t) ** 3));
+						paint();
+						if (t < 1) frame = requestAnimationFrame(step);
+					};
+					frame = requestAnimationFrame(step);
+				};
+				const steer = {
+					harder: () => next(1, 0),
+					easier: () => next(-1, 0),
+					shorter: () => next(0, -1),
+					longer: () => next(0, 1)
+				};
+				const label = (id, to) => {
+					const button = $(`#${id}`);
+					button.disabled = !to;
+					if (!to) return;
+					const focus = L.FOCUS[to[0]];
+					const time = L.hm(LENGTHS[to[1]]);
+					button.innerHTML = { harder: `${icon.up()}<span>${focus.name}</span>`, easier: `<span>${focus.name}</span>${icon.down()}`, shorter: `${icon.back()}${time}`, longer: `${time}${icon.next()}` }[id];
+					button.setAttribute('aria-label', `${id[0].toUpperCase()}${id.slice(1)}: ${id === 'harder' || id === 'easier' ? focus.name : time}`);
+				};
+				const draw = () => {
+					const cell = cells[f][l];
+					const item = cell[turn % cell.length];
+					document.body.style.setProperty('--c', item.focus.color);
+					const name = $('#name');
+					name.dataset.open = item.id;
+					name.innerHTML = `<b>${L.esc(item.name)}</b><span>${L.focusName(item)}, ${L.hm(item.min)}, ${item.load} load</span>`;
+					$('#another').disabled = cell.length < 2;
+					for (const [id, way] of Object.entries(steer)) label(id, way());
+					$('#field').innerHTML = `${cells
+						.map((row, a) => ({ a, row }))
+						.reverse()
+						.map(({ a, row }) => `<div><span>${L.FOCUS[a].name}</span>${row.map((c, b) => (c.length ? `<button type="button" data-a="${a}" data-b="${b}" aria-pressed="${a === f && b === l}" aria-label="${L.FOCUS[a].name}, ${L.hm(LENGTHS[b])}"><i style="width:${5 + Math.sqrt(c.length) * 2}px;height:${5 + Math.sqrt(c.length) * 2}px"></i></button>` : '<span></span>')).join('')}</div>`)
+						.join('')}<div><span></span>${LENGTHS.map((m) => `<span>${m === 30 ? '30' : m % 60 ? '' : L.hm(m)}</span>`).join('')}</div>`;
+					morph(item);
+				};
+				for (const [id, way] of Object.entries(steer))
+					$(`#${id}`).onclick = () => {
+						const to = way();
+						if (to) go(...to);
+					};
+				$('#another').onclick = () => {
+					turn++;
+					draw();
+				};
+				$('#field').onclick = (event) => {
+					const button = event.target.closest('[data-a]');
+					if (!button) return;
+					const { a, b } = button.dataset;
+					go(+a, +b);
+					$(`[data-a="${a}"][data-b="${b}"]`).focus();
+				};
+				document.addEventListener('keydown', (event) => {
+					const id = { ArrowUp: 'harder', ArrowDown: 'easier', ArrowLeft: 'shorter', ArrowRight: 'longer' }[event.key];
+					if (!id || $('dialog[open]')) return;
+					event.preventDefault();
+					$(`#${id}`).click();
+				});
+				let from = null;
+				$('.now').addEventListener('pointerdown', (e) => (from = e.target.closest('.side') ? null : [e.clientX, e.clientY]));
+				addEventListener('pointerup', (e) => {
+					if (!from) return;
+					const [dx, dy] = [e.clientX - from[0], e.clientY - from[1]];
+					from = null;
+					if (Math.hypot(dx, dy) < 36) return;
+					// Pull the next one in: a swipe left brings the longer ride.
+					$(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '#longer' : '#shorter') : dy < 0 ? '#easier' : '#harder').click();
+				});
+				const restart = () => {
+					fill();
+					if (!has(f, l)) {
+						const spot = cells.flatMap((row, a) => row.map((c, b) => [a, b, c.length])).filter((c) => c[2]).sort((x, y) => Math.abs(x[0] - f) + Math.abs(x[1] - l) - Math.abs(y[0] - f) - Math.abs(y[1] - l))[0];
+						[f, l] = spot;
+					}
+					turn = 0;
+					draw();
+				};
+				L.change((what) => what === 'sport' && restart());
+				restart();
+			}
+		</script>
+	</body>
+</html>

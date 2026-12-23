@@ -1,0 +1,250 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Just type</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--accent: light-dark(#d6204e, #ff8aa5);
+				--on-accent: light-dark(#ffffff, #33000f);
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			.ask {
+				position: sticky;
+				z-index: 5;
+				top: 0;
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				margin: 0.75rem 0 0;
+				padding: 0.5rem 0;
+				border-bottom: 3px solid var(--text);
+				background: var(--bg);
+			}
+			.ask input {
+				width: 100%;
+				height: 60px;
+				padding: 0;
+				border: 0;
+				outline: 0;
+				background: none;
+				caret-color: var(--accent);
+				font-size: clamp(1.75rem, 8vw, 2.25rem);
+				font-weight: 650;
+				letter-spacing: -0.03em;
+			}
+			.ask:focus-within {
+				border-color: var(--accent);
+			}
+			.ask input::placeholder {
+				color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+				opacity: 1;
+			}
+			.ask input::-webkit-search-cancel-button {
+				display: none;
+			}
+			.read {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.4rem;
+				min-height: 68px;
+				padding: 0.75rem 0;
+			}
+			.read button {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4rem;
+				padding: 0 0.9rem;
+				border-radius: 99px;
+				background: var(--soft);
+				font-weight: 600;
+			}
+			.read .got {
+				background: var(--accent);
+				color: var(--on-accent);
+			}
+			.read s {
+				color: var(--muted);
+			}
+			.read .n {
+				margin-left: auto;
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+			.row {
+				grid-template-columns: 104px minmax(0, 1fr) auto;
+				min-height: 84px;
+			}
+			.row .shape {
+				height: 56px;
+			}
+			.row b {
+				font-size: 1.1875rem;
+				letter-spacing: -0.01em;
+			}
+			h3 {
+				margin: 1rem 0 0.5rem;
+				font-size: 1.0625rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					padding-top: 1.5rem;
+				}
+				.ask {
+					margin-top: 2.5rem;
+				}
+				.ask input {
+					height: 92px;
+					font-size: clamp(2.75rem, 4.5vw, 4.25rem);
+				}
+				#out .rows {
+					grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+					column-gap: 2.5rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header class="top" id="top"></header>
+			<div class="ask">
+				<input id="q" type="search" placeholder="1 hour easy" aria-label="What do you want to ride?" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+				<button type="button" class="round" id="wipe" aria-label="Clear" hidden></button>
+			</div>
+			<div class="read" id="read" aria-live="polite"></div>
+			<div id="out"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			if (!L.offline()) {
+				const { $ } = L;
+				const q = $('#q');
+				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
+				$('#wipe').innerHTML = L.icon.close();
+				const TRY = { ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'], run: ['easy', 'long run', 'intervals', 'under 40 min'] };
+				const focus = (...ids) => (item) => ids.includes(item.focus.id);
+				const minutes = (h, m) => Math.round(parseFloat(String(h ?? 0).replace(',', '.')) * 60) + +(m ?? 0);
+				const H = '(\\d+(?:[.,]\\d+)?)\\s*(?:hours?|hrs?|h)\\s*(\\d{1,2})?(?:\\s*(?:minutes|mins?|m))?\\b';
+				const M = '(\\d+)\\s*(?:minutes|mins?|m)\\b';
+				const near = (min) => ({ name: L.hm(min), near: min, test: (item) => Math.abs(item.min - min) <= Math.max(5, min * 0.08) });
+				const under = (min) => ({ name: `Under ${L.hm(min)}`, test: (item) => item.min <= min });
+				const over = (min) => ({ name: `Over ${L.hm(min)}`, near: min, test: (item) => item.min >= min });
+				const LESS = '(?:<|under|max|at most|less than|up to)\\s*';
+				const MORE = '(?:>|over(?!-| ?under)|min|at least|more than)\\s*';
+				/** What the words mean, longest phrases first. */
+				const RULES = [
+					[/\b(\d+)\s*[x×*]\s*(\d+)(?![\d/])(?:\s*(sec|s|min|m|'|")(?![a-z\d]))?/, ([, n, d, unit]) => {
+						const s = /^(s|sec|")$/.test(unit ?? '') || (!unit && d >= 40) ? +d : d * 60;
+						return { name: `${n} × ${L.clock(s)}`, test: (item) => item.count === +n && item.effort === s };
+					}],
+					[/\b(\d+)\s*\/\s*(\d+)\b/, ([, a, b]) => ({ name: `${a}/${b} s`, test: (item) => item.name.includes(`${a}/${b} s`) || (item.effort === +a && item.shape === 'burst' && item.code.includes(` ${b}@`)) })],
+					[new RegExp(LESS + H), ([, h, m]) => under(minutes(h, m))],
+					[new RegExp(`${LESS}(\\d+)\\s*(?:minutes|mins?|m)?\\b`), ([, m]) => under(+m)],
+					[new RegExp(MORE + H), ([, h, m]) => over(minutes(h, m))],
+					[new RegExp(`${MORE}(\\d+)\\s*(?:minutes|mins?|m)?\\b`), ([, m]) => over(+m)],
+					[/\b(\d):(\d\d)\b/, ([, h, m]) => near(minutes(h, m))],
+					[/\b(?:an? )?half (?:an? )?hour\b/, () => near(30)],
+					[/\ban hour\b/, () => near(60)],
+					[new RegExp(`\\b${H}`), ([, h, m]) => near(minutes(h, m))],
+					[new RegExp(`\\b${M}`), ([, m]) => near(+m)],
+					[/\b(?:load|tss)\s*(\d+)\b|\b(\d+)\s*(?:load|tss)\b/, ([, a, b]) => ({ name: `Load ${a ?? b}`, test: (item) => Math.abs(item.load - (a ?? b)) <= 5 })],
+					[/\bover[- ]?unders?\b/, () => ({ name: 'Over-unders', test: (item) => item.shape === 'wave' })],
+					[/\bsweet ?spot\b|\bss\b/, () => ({ name: 'Sweet spot', test: focus('sweetspot') })],
+					[/\bvery easy\b|\brecovery\b|\bspin\b|\bzone ?1\b|\bz1\b/, () => ({ name: 'Recovery', test: focus('recovery') })],
+					[/\beasy\b/, () => ({ name: 'Easy', test: focus('recovery', 'endurance') })],
+					[/\bendurance\b|\bzone ?2\b|\bz2\b/, () => ({ name: 'Endurance', test: focus('endurance') })],
+					[/\btempo\b|\bzone ?3\b|\bz3\b/, () => ({ name: 'Tempo', test: focus('tempo') })],
+					[/\bthreshold\b|\bftp\b|\bzone ?4\b|\bz4\b/, () => ({ name: 'Threshold', test: focus('threshold') })],
+					[/\bvo2 ?(?:max)?\b|\bzone ?5\b|\bz5\b/, () => ({ name: 'VO2 max', test: focus('vo2') })],
+					[/\banaerobic\b|\bsprints?\b|\ball out\b|\bzone ?6\b|\bz6\b/, () => ({ name: 'Anaerobic', test: focus('anaerobic') })],
+					[/\bhard\b/, () => ({ name: 'Hard', test: focus('threshold', 'vo2', 'anaerobic') })],
+					[/\btests?\b/, () => ({ name: 'Fitness test', test: focus('test') })],
+					[/\bsteady\b/, () => ({ name: 'Steady', test: (item) => item.name.startsWith('Steady') })],
+					[/\bladders?\b|\bpyramids?\b/, () => ({ name: 'Ladder', test: (item) => item.shape === 'ladder' })],
+					[/\bbursts?\b|\bshort\b/, () => ({ name: 'Bursts', test: (item) => item.shape === 'burst' })],
+					[/\bblocks?\b|\bintervals?\b|\brepeats?\b/, () => ({ name: 'Intervals', test: (item) => item.count > 1 })],
+					[/\b(\d{2,3})\b/, ([, m]) => near(+m)],
+					[/\b(?:rides?|runs?|a|an|the|of|for|with|min|minutes?|workouts?|please|and|to)\b/, () => null]
+				];
+				const parse = (text) => {
+					let left = ` ${text.toLowerCase()} `;
+					const got = [];
+					for (const [pattern, make] of RULES)
+						for (let hit; (hit = pattern.exec(left)); ) {
+							const rule = make(hit);
+							if (rule) got.push({ ...rule, text: hit[0].trim(), at: hit.index });
+							left = left.slice(0, hit.index) + ' '.repeat(hit[0].length) + left.slice(hit.index + hit[0].length);
+						}
+					// A word nobody explained still searches the names.
+					const lost = [];
+					for (const word of left.split(/[^\p{L}\d]+/u).filter((w) => w.length > 1)) {
+						if (L.all().some((item) => item.name.toLowerCase().includes(word))) got.push({ name: word, text: word, test: (item) => item.name.toLowerCase().includes(word) });
+						else lost.push(word);
+					}
+					return { got, lost };
+				};
+				const read = $('#read');
+				const out = $('#out');
+				const draw = () => {
+					const text = q.value.trim();
+					$('#wipe').hidden = !text;
+					if (!text) {
+						read.innerHTML = TRY[L.sport()].map((t) => `<button type="button" data-try="${t}">${t}</button>`).join('');
+						const lately = L.recent.filter((r) => r.item.sport === L.sport());
+						out.innerHTML = lately.length
+							? `<h3>Recent</h3><ul class="rows">${lately.map((r) => L.row(r.item, `${L.focusName(r.item)}, ${r.when}`)).join('')}</ul>`
+							: `<h3>Popular lengths</h3><ul class="rows">${L.varied(L.mix(L.find({ min: 40, max: 65 })), 8).map((item) => L.row(item)).join('')}</ul>`;
+						return;
+					}
+					const { got, lost } = parse(text);
+					const aim = got.find((rule) => rule.near)?.near;
+					const hits = got.length ? L.distinct(L.find({ near: aim }).filter((item) => got.every((rule) => rule.test(item)))) : [];
+					read.innerHTML = `${got.map((rule, i) => `<button type="button" class="got" data-drop="${i}" aria-label="Remove ${L.esc(rule.name)}">${L.esc(rule.name)}${L.icon.close(16)}</button>`).join('')}${lost.map((word) => `<s>${L.esc(word)}</s>`).join(' ')}<span class="n">${L.count(hits.length)}</span>`;
+					read.querySelectorAll('[data-drop]').forEach((b) => {
+						b.onclick = () => {
+							q.value = q.value.toLowerCase().replace(got[b.dataset.drop].text, '').replace(/\s+/g, ' ').trim();
+							q.focus();
+							draw();
+						};
+					});
+					if (!hits.length) {
+						out.innerHTML = `<p style="padding:1.5rem 0;font-size:1.125rem">${got.length > 1 ? 'No workout has all of these. Remove one.' : 'Try a time, like 45 min, or an effort, like easy.'}</p>`;
+						return;
+					}
+					out.innerHTML = '<ul class="rows"></ul>';
+					L.lazy(out.firstChild, hits, (item) => L.row(item));
+				};
+				q.oninput = draw;
+				q.onkeydown = (event) => {
+					if (event.key === 'Enter') $('#out [data-open]')?.click();
+				};
+				$('#wipe').onclick = () => {
+					q.value = '';
+					q.focus();
+					draw();
+				};
+				read.addEventListener('click', (event) => {
+					const button = event.target.closest('[data-try]');
+					if (!button) return;
+					q.value = button.dataset.try;
+					draw();
+				});
+				if (matchMedia('(hover: hover) and (min-width: 900px)').matches && window === top) q.focus();
+				L.change((what) => what === 'sport' && draw());
+				draw();
+			}
+		</script>
+	</body>
+</html>
