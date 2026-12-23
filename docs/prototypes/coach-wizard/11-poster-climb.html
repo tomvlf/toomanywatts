@@ -1,0 +1,608 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Poster climb</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* --sky, --fg and --accent come from the chosen poster. */
+			:root {
+				--font: 'Familjen Grotesk', system-ui, sans-serif;
+				--ink: #17212b;
+				--soft: #55616d;
+				--line: #dfe3e6;
+				--accent: #17212b;
+				--tint: color-mix(in srgb, var(--accent) 8%, #fff);
+				--round: 14px;
+			}
+			body {
+				display: grid;
+				grid-template-rows: minmax(300px, 1fr) auto;
+				background: #fff;
+			}
+			body[data-step='goal'] {
+				grid-template-rows: 1fr;
+			}
+			[data-step='goal'] .scene,
+			[data-step='goal'] main > :not(#goal-s) {
+				display: none;
+			}
+			@media (max-width: 1199px) {
+				[data-step='date'] #goal-s,
+				[data-step='date'] #days-s,
+				[data-step='days'] #goal-s,
+				[data-step='days'] #date-s {
+					display: none;
+				}
+			}
+			h2 {
+				font-size: 1.75rem;
+				font-weight: 700;
+				margin-bottom: 1rem;
+			}
+			/* Headings take the focus when a step opens, for screen readers; they are not controls. */
+			h2:focus-visible {
+				outline: none;
+			}
+
+			/* All eight posters at once; each one is its goal's button. */
+			[data-step='goal'] main {
+				padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+				display: grid;
+			}
+			#goal-s {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.wall {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				grid-template-rows: repeat(4, minmax(150px, 1fr));
+				gap: 0.625rem;
+			}
+			.poster {
+				position: relative;
+				isolation: isolate;
+				overflow: hidden;
+				display: block;
+				padding: 0.75rem;
+				border-radius: 20px;
+				text-align: left;
+				color: var(--on-sky);
+				background: var(--own-sky);
+			}
+			.poster > svg {
+				position: absolute;
+				z-index: -1;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: auto;
+				aspect-ratio: 390 / 620;
+				margin-top: calc(var(--up, 0.287) * -100%);
+			}
+			.poster[data-goal='mountain-stage-5'] {
+				--up: 0.17;
+			}
+			.poster[data-goal='century'],
+			.poster[data-goal='marathon'] {
+				--up: 0.22;
+			}
+			.poster span {
+				display: grid;
+				align-content: start;
+				height: 100%;
+			}
+			.poster b {
+				font-size: 1.3125rem;
+				line-height: 1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			.poster small {
+				color: inherit;
+				font-size: 1rem;
+				font-weight: 500;
+				margin-top: 0.2rem;
+			}
+			.poster[aria-pressed='true'] {
+				box-shadow:
+					0 0 0 3px #fff,
+					0 0 0 6px var(--accent);
+			}
+
+			/* The chosen poster, now a landscape with the season as its front hill. */
+			.scene {
+				position: relative;
+				overflow: hidden;
+				background: var(--sky);
+				color: var(--fg);
+				view-transition-name: poster;
+			}
+			.scene.moving {
+				overflow: visible;
+			}
+			#art {
+				position: absolute;
+				inset: 0 0 auto;
+				width: 100%;
+				height: 100dvh;
+			}
+			#art text {
+				font: 600 15px var(--font);
+			}
+			.bar {
+				position: relative;
+				display: flex;
+				gap: 0.5rem;
+				padding: 0.75rem 1.25rem 0;
+			}
+			.bar button {
+				background: #fff;
+				color: var(--ink);
+			}
+			.bar #more {
+				margin-left: auto;
+			}
+			#said {
+				padding: 0 1.1rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			#name {
+				position: relative;
+				padding: 0.6rem 1.25rem 0;
+				font-size: min(3.25rem, calc((100vw - 2.5rem) / (var(--letters) * 0.49)));
+				font-weight: 700;
+				line-height: 1;
+				letter-spacing: -0.03em;
+				white-space: nowrap;
+			}
+			body:not([data-step='goal']) main {
+				position: relative;
+				margin-top: -26px;
+				padding: 1.5rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+				border-radius: 26px 26px 0 0;
+				background: #fff;
+				view-transition-name: sheet;
+			}
+			.scene.moving + main {
+				box-shadow: 0 60vh 0 #fff;
+			}
+			/* Six rows always, so the scene stays still while you leaf through months. */
+			#cal {
+				min-height: 356px;
+			}
+			.end {
+				display: grid;
+				gap: 0.85rem;
+				padding-top: 1.25rem;
+			}
+			.end p {
+				font-size: 1.0625rem;
+			}
+			.finish {
+				background: var(--sky);
+				color: var(--fg);
+			}
+			.finish small {
+				color: inherit;
+			}
+			.finish .next {
+				background: #fff;
+				color: var(--ink);
+			}
+
+			@media (max-width: 350px) {
+				.poster b {
+					font-size: 1.0625rem;
+				}
+			}
+			@media (min-width: 600px) and (max-width: 1199px) {
+				#date-s,
+				#days-s {
+					width: min(100%, 36rem);
+					margin-inline: auto;
+				}
+			}
+			@media (min-width: 600px) {
+				.wall {
+					grid-template-columns: repeat(4, 1fr);
+					grid-template-rows: repeat(2, minmax(270px, 1fr));
+				}
+				.poster > svg {
+					height: 100%;
+					aspect-ratio: auto;
+					margin: 0;
+				}
+			}
+			@media (min-width: 1200px) {
+				[data-step='goal'] main {
+					padding: 2.5vw;
+				}
+				[data-step='goal'] h2 {
+					font-size: 3rem;
+				}
+				[data-step='goal'] .wall {
+					display: flex;
+					gap: 0.75rem;
+				}
+				[data-step='goal'] .poster {
+					flex: 1 1 0;
+					padding: 1.25rem 1rem;
+					border-radius: 26px;
+					transition: flex-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+				}
+				[data-step='goal'] .poster:hover,
+				[data-step='goal'] .poster:focus-visible {
+					flex-grow: 2.4;
+				}
+				[data-step='goal'] .poster b {
+					font-size: min(1.9vw, 2.25rem);
+				}
+				[data-step='goal'] .poster small {
+					font-size: 1.125rem;
+				}
+				/* Every answer stays in reach: goal, date and days side by side. */
+				body:not([data-step='goal']) main {
+					display: grid;
+					grid-template-columns: 1.15fr 1fr 1fr;
+					gap: 0 3.5vw;
+					padding: 2rem 3.5vw;
+				}
+				body:not([data-step='goal']) h2 {
+					font-size: 1.5rem;
+				}
+				body:not([data-step='goal']) .wall {
+					grid-template-rows: repeat(2, 172px);
+				}
+				body:not([data-step='goal']) .poster {
+					padding: 0.625rem;
+					border-radius: 16px;
+				}
+				body:not([data-step='goal']) .poster b {
+					font-size: 1rem;
+				}
+				body:not([data-step='goal']) .poster small {
+					display: none;
+				}
+				.bar {
+					position: absolute;
+					right: 3.5vw;
+					top: 1.5rem;
+					padding: 0;
+				}
+				#back,
+				#said {
+					display: none;
+				}
+				#name {
+					padding: 1.5rem 3.5vw 0;
+					font-size: 5rem;
+				}
+			}
+			::view-transition-group(poster) {
+				animation-duration: 0.42s;
+				animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			::view-transition-new(sheet):only-child {
+				animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			::view-transition-old(sheet):only-child {
+				animation: rise 0.25s ease-in reverse;
+			}
+			@keyframes rise {
+				from {
+					transform: translateY(100%);
+				}
+			}
+		</style>
+	</head>
+	<body data-step="goal">
+		<h1 class="sr">New training plan</h1>
+		<div class="scene" id="scene">
+			<svg id="art" role="img" aria-label="Your season as a climb"></svg>
+			<div class="bar">
+				<button class="icon" id="back" type="button"></button>
+				<button id="said" type="button" hidden></button>
+				<button class="icon" id="more" type="button" aria-label="More options"></button>
+			</div>
+			<p id="name"></p>
+		</div>
+		<main id="sheet">
+			<section id="goal-s">
+				<h2 tabindex="-1">Where are you headed?</h2>
+				<div class="wall" id="goals"></div>
+			</section>
+			<section id="date-s">
+				<h2 tabindex="-1" id="date-h">When is it?</h2>
+				<div id="cal"></div>
+			</section>
+			<section id="days-s">
+				<h2 tabindex="-1">Which days can you train?</h2>
+				<div id="days"></div>
+				<div class="end">
+					<p id="text" aria-live="polite"></p>
+					<button class="primary" id="go" type="button">Create plan</button>
+				</div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="scenes.js"></script>
+		<script src="worlds.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				const still = matchMedia('(prefers-reduced-motion: reduce)');
+				const wide = matchMedia('(min-width: 1200px)');
+				const N = 160,
+					LAP = 26,
+					TIME = 560;
+				const flat = () => Array(N).fill(0.08);
+				let shape = flat(),
+					shown = 0,
+					frame = 0;
+				$('more').innerHTML = T.ICON.tune;
+				$('back').innerHTML = T.ICON.back;
+
+				/** The season's outline in N points: hours per week, joined by smooth slopes. */
+				function outline() {
+					const p = T.plan(s),
+						g = T.goalOf(s);
+					if (!g) return flat();
+					// The top of the scene is what the goal asks for, so a plan that falls short looks it.
+					const top = g.fitness ? Math.max(600, p?.need ?? 0) : g.week;
+					const rise = p
+						? p.weeks.map((w) => Math.min(1, w.minutes / top))
+						: [0.34, 0.46, 0.4, 0.58, 0.68, 0.6, 0.84, 1, 0.94, 0.6].map(
+								(x) => x * (g.week ? 1 : 0.7)
+							);
+					const pts = [rise[0] * 0.8, ...rise, rise.at(-1) * 0.85];
+					const step = pts.slice(1).map((v, i) => v - pts[i]);
+					const lean = pts.map((_, i) => {
+						const a = step[i - 1] ?? 0,
+							b = step[i] ?? 0;
+						return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+					});
+					const line = Array.from({ length: N }, (_, i) => {
+						const x = (i / (N - 1)) * (pts.length - 1),
+							a = Math.min(pts.length - 2, Math.floor(x)),
+							t = x - a;
+						return (
+							pts[a] * (1 + 2 * t) * (1 - t) ** 2 +
+							lean[a] * t * (1 - t) ** 2 +
+							pts[a + 1] * t * t * (3 - 2 * t) +
+							lean[a + 1] * t * t * (t - 1)
+						);
+					});
+					return soften(line, wide.matches ? 2 : 4);
+				}
+				const soften = (points, reach) =>
+					points.map((_, i) => {
+						const part = points.slice(Math.max(0, i - reach), i + reach + 1);
+						return part.reduce((sum, v) => sum + v, 0) / part.length;
+					});
+				const pen = document.createElement('canvas').getContext('2d');
+				function pill(x, y, text, w) {
+					pen.font = `600 15px ${getComputedStyle(document.body).fontFamily}`;
+					const size = pen.measureText(text).width + 24;
+					const left = Math.min(w - size - 16, Math.max(16, x - size / 2));
+					return `<rect x="${left}" y="${y}" width="${size}" height="30" rx="15" fill="#fff"/><text x="${left + size / 2}" y="${y + 20}" text-anchor="middle" fill="#17212b">${text}</text>`;
+				}
+
+				/** Draws the poster with the season in front; `h` is the part of the scene in view. */
+				function paint(h) {
+					const g = T.goalOf(s);
+					if (!g || document.body.dataset.step === 'goal') return;
+					const world = window.WORLDS[g.id],
+						look = window.SCENES[g.id],
+						p = T.plan(s),
+						w = $('scene').clientWidth,
+						u = Math.min(1.35, Math.max(0.85, h / 460)),
+						pad = wide.matches ? w * 0.035 : 24;
+					shown = h;
+					const low = h - LAP,
+						zero = low - 44,
+						title = $('name').offsetTop + $('name').offsetHeight,
+						// Hills, not towers: on a tall scene the season stays low and the poster shows above it.
+						room = Math.max(60, Math.min(zero - title - 58, 130 + w * 0.2)),
+						high = zero - room;
+					const X = (i) => pad + (i / (N - 1)) * (w - pad * 2);
+					const Y = shape.map((v) => zero - v * room);
+					const at = (share) =>
+						Y[
+							Math.min(
+								N - 1,
+								Math.max(0, Math.round(((share * w - pad) / (w - pad * 2)) * (N - 1)))
+							)
+						];
+					const band = (ys) =>
+						`M-9 ${h + 60}V${ys[0].toFixed(1)}L${ys.map((y, i) => `${X(i).toFixed(1)} ${y.toFixed(1)}`).join('L')}L${w + 9} ${ys.at(-1).toFixed(1)}V${h + 60}z`;
+					const mid = soften(Y, 7).map((y, i) => Math.max(Y[i] + 14, y + (low - y) * 0.36));
+					const deep = soften(Y, 16).map((y, i) =>
+						Math.max(mid[i] + 8, Math.min(low - 34, y + (low - y) * 0.7))
+					);
+					const road = `M0 ${Y[0].toFixed(1)}L${Y.map((y, i) => `${X(i).toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
+					const far = Math.max(high + room * 0.3, title + 122 * u);
+					const free = (share) => Math.abs(share * w - X(shape.indexOf(Math.max(...shape)))) > 84;
+					const view = { w, h: h + 60, u, far, y: at, free };
+
+					let marks = '';
+					if (p) {
+						let from = 0;
+						for (const phase of T.phases(p)) {
+							const middle = X(((from + phase.weeks / 2) / p.count) * (N - 1));
+							if ((phase.weeks / p.count) * (w - pad * 2) > 44)
+								marks += `<text x="${middle}" y="${low - 12}" text-anchor="middle" fill="#fff">${phase.name}</text>`;
+							from += phase.weeks;
+							if (from < p.count) {
+								const i = Math.round((from / p.count) * (N - 1));
+								marks += `<path d="M${X(i)} ${low}V${Y[i] + 8}" stroke="#fff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+							}
+						}
+					}
+					const peak = shape.indexOf(Math.max(...shape));
+					const label = p
+						? `${T.hm(p.peak.minutes)} a week`
+						: g.week
+							? `Up to ${T.hm(g.week)} a week`
+							: '';
+					const short = p && !g.fitness && p.peak.minutes < p.need * 0.9;
+					const svg = $('art');
+					svg.setAttribute('viewBox', `0 0 ${w} ${svg.clientHeight}`);
+					svg.innerHTML = `${world.back(view)}${world.stand?.(view) ?? ''}
+						${short ? `<path d="M0 ${high}H${w}" stroke="${look.fg}" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>${pill(0, high - 15, `Goal ${T.hm(p.need)}`, w)}` : ''}
+						${[Y, mid, deep].map((ys, i) => `<path d="${band(ys)}" fill="${world.ground[i]}"${world.lanes && i ? ` stroke="${world.lanes}" stroke-width="2.5"` : ''}/>`).join('')}
+						${marks}
+						<path d="${road}" fill="none" stroke="${world.line}" stroke-width="${world.dashes ? 13 : 7}" stroke-linejoin="round" stroke-linecap="round" ${p ? '' : `stroke-dasharray="${world.dashes ? '1 19' : '1 13'}"`}/>
+						${world.dashes && p ? `<path d="${road}" fill="none" stroke="${world.dashes}" stroke-width="2.5" stroke-dasharray="9 11"/>` : ''}
+						${world.finish(X(N - 1), Y[N - 1])}
+						<circle cx="${X(0)}" cy="${Y[0]}" r="9" fill="#fff" stroke="${world.ground[2]}" stroke-width="4"/>
+						${label ? pill(X(peak), Y[peak] - 44, label, w) : ''}`;
+					svg.setAttribute(
+						'aria-label',
+						p
+							? `Your season as a climb: ${p.count} weeks, highest at ${T.hm(p.peak.minutes)} in week ${p.peak.n}`
+							: 'Your season as a climb. Pick a date to draw it.'
+					);
+				}
+
+				/** One clock moves the hill, the height of the scene and the sheet. `slide` is in px. */
+				function climb(slide = 0) {
+					const from = shape,
+						to = outline(),
+						scene = $('scene'),
+						sheet = $('sheet'),
+						began = performance.now();
+					cancelAnimationFrame(frame);
+					const end = () => {
+						sheet.style.transform = '';
+						scene.classList.remove('moving');
+						shape = to;
+						paint(scene.clientHeight);
+					};
+					if (still.matches) return end();
+					scene.classList.toggle('moving', !!slide);
+					const tick = (now) => {
+						const t = Math.min(1, Math.max(0, (now - began) / TIME)),
+							left = (1 - t) ** 3;
+						if (t === 1) return end();
+						shape = to.map((v, i) => v + (from[i] - v) * left);
+						if (slide) sheet.style.transform = `translateY(${slide * left}px)`;
+						paint(scene.clientHeight + slide * left);
+						frame = requestAnimationFrame(tick);
+					};
+					tick(began);
+				}
+
+				const show = (step) => {
+					const old = document.body.dataset.step,
+						before = shown;
+					document.body.dataset.step = step;
+					$('back').ariaLabel = step === 'days' ? 'Back to the date' : 'Back to the goals';
+					if (step !== old) $(`${step}-s`).querySelector('h2').focus({ preventScroll: true });
+					scrollTo(0, 0);
+					return old !== 'goal' && step !== 'goal' && !wide.matches
+						? before - $('scene').clientHeight
+						: 0;
+				};
+				/** Morphs the tapped poster into the scene where the browser can. */
+				const morph = (poster, change) => {
+					if (!document.startViewTransition || still.matches) return change();
+					if (document.body.dataset.step === 'goal') poster.style.viewTransitionName = 'poster';
+					document.startViewTransition(() => {
+						poster.style.viewTransitionName = '';
+						change();
+					});
+				};
+
+				function look() {
+					const g = T.goalOf(s),
+						root = document.documentElement.style;
+					root.setProperty('--sky', window.SCENES[g.id].sky);
+					root.setProperty('--fg', window.SCENES[g.id].fg);
+					root.setProperty('--accent', window.WORLDS[g.id].ground[2]);
+					$('name').textContent = g.name;
+					$('name').style.setProperty('--letters', g.name.length);
+					$('date-h').textContent = g.fitness ? 'Until when?' : 'When is it?';
+					for (const b of $('goals').children)
+						b.setAttribute('aria-pressed', String(b.dataset.goal === g.id));
+				}
+				function draw(slide) {
+					const v = T.verdict(s);
+					$('said').hidden = !s.date || document.body.dataset.step !== 'days';
+					if (s.date) {
+						$('said').textContent = T.short(s.date);
+						$('said').ariaLabel = `Change the date: ${T.short(s.date)}`;
+					}
+					$('text').innerHTML = v
+						? `${v.text}${v.fix ? ` <button type="button" class="link" id="fix">${v.fix.text}</button>` : ''}`
+						: !s.date
+							? 'Pick a date.'
+							: 'Pick a training day.';
+					if (v?.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							days();
+							draw();
+						};
+					$('go').disabled = !v;
+					climb(slide);
+				}
+
+				$('goals').innerHTML = T.GOALS.map((g) => {
+					const { sky, fg, art } = window.SCENES[g.id];
+					return `<button class="poster" type="button" data-goal="${g.id}" aria-pressed="false" style="--own-sky:${sky};--on-sky:${fg}">${art}<span><b>${g.name}</b><small>${g.size}</small></span></button>`;
+				}).join('');
+				const days = T.dayPicker($('days'), s, () => draw());
+				T.calendar($('cal'), {
+					value: s.date,
+					pick: (d) => {
+						s.date = d;
+						days();
+						draw(show('days'));
+					}
+				});
+				$('goals').onclick = (e) => {
+					const b = e.target.closest('[data-goal]');
+					if (!b) return;
+					morph(b, () => {
+						if (document.body.dataset.step === 'goal') shape = flat();
+						s.goal = b.dataset.goal;
+						look();
+						days();
+						show(s.date ? 'days' : 'date');
+						draw();
+					});
+				};
+				$('back').onclick = () => {
+					if (document.body.dataset.step === 'days') return draw(show('date'));
+					const go = () => show('goal');
+					if (!document.startViewTransition || still.matches) return go();
+					const poster = $('goals').querySelector('[aria-pressed=true]');
+					document
+						.startViewTransition(() => {
+							go();
+							poster.style.viewTransitionName = 'poster';
+						})
+						.finished.finally(() => (poster.style.viewTransitionName = ''));
+				};
+				$('said').onclick = () => draw(show('date'));
+				$('more').onclick = () => T.options(s, () => draw());
+				$('go').onclick = () => T.finish(s);
+				new ResizeObserver(() => {
+					if (!$('scene').classList.contains('moving')) paint($('scene').clientHeight);
+				}).observe($('scene'));
+				document.fonts.ready.then(() => paint($('scene').clientHeight));
+			}
+		</script>
+	</body>
+</html>

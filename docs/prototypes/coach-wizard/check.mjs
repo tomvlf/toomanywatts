@@ -30,7 +30,11 @@ const inspect = () => {
 		);
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	};
-	const nums = (c) => c.match(/[\d.]+/g).map(Number);
+	// color-mix() computes to color(srgb 0..1), everything else to rgb(0..255).
+	const nums = (c) => {
+		const n = c.match(/[\d.]+/g).map(Number);
+		return c.startsWith('color(') ? n.map((v, i) => (i < 3 ? v * 255 : v)) : n;
+	};
 	const root = document.querySelector('dialog[open]') ?? document.body;
 	if (document.documentElement.scrollWidth > innerWidth + 1)
 		found.push(`overflow ${document.documentElement.scrollWidth}`);
@@ -171,6 +175,13 @@ async function walk(browser, file, view) {
 			await tap(primary);
 		},
 		9: async () => {
+			await tap(goal);
+			await snap();
+			await date();
+			await snap();
+			await tap(primary);
+		},
+		11: async () => {
 			await tap(goal);
 			await snap();
 			await date();
