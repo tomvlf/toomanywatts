@@ -1,0 +1,272 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>52 teeth</title>
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Barlow';
+				--bg: #83d3c4;
+				--ink: #0d302b;
+				--accent: #0d302b;
+				--nav: #ffffff;
+				--hot: #ff5430;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
+				color: var(--ink);
+			}
+			.board {
+				padding: 0.6rem var(--pad) 1.1rem;
+				--tool: #ffffff70;
+				--on-tool: var(--ink);
+			}
+			.board .top h1 {
+				font-size: 1.5rem;
+			}
+			.wheel {
+				position: relative;
+				width: min(100%, 47dvh, 390px);
+				margin: 0.25rem auto 0;
+				aspect-ratio: 1;
+				border-radius: 50%;
+				cursor: grab;
+				touch-action: none !important;
+			}
+			.wheel:active {
+				cursor: grabbing;
+			}
+			.wheel svg {
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			.wheel text {
+				font:
+					700 15px 'Barlow',
+					sans-serif;
+				fill: #0d302b;
+				text-anchor: middle;
+			}
+			.hub {
+				position: absolute;
+				inset: 0;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				text-align: center;
+				pointer-events: none;
+			}
+			.hub b {
+				font:
+					700 clamp(4.5rem, 24vw, 6.5rem)/0.85 'Barlow Condensed',
+					'Barlow',
+					sans-serif;
+				letter-spacing: -0.03em;
+			}
+			.hub span {
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.week {
+				display: grid;
+				grid-template-columns: 48px 1fr 48px;
+				align-items: center;
+				text-align: center;
+				margin-top: 0.5rem;
+			}
+			.week h2 {
+				font-size: 1.375rem;
+				font-weight: 700;
+			}
+			.week p {
+				font-weight: 600;
+			}
+			.week .round {
+				width: 48px;
+				height: 48px;
+			}
+			.board .three {
+				margin-top: 0.8rem;
+				text-align: center;
+				--dim: var(--ink);
+			}
+			.board dt {
+				font-weight: 600;
+			}
+			.board dd {
+				font-size: 1.625rem;
+			}
+			.panel {
+				flex: 1;
+				padding: 0.25rem var(--pad) 1rem;
+				background: #fff;
+				color: var(--text);
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+					min-height: 100dvh;
+				}
+				.board {
+					padding-top: 1.5rem;
+				}
+				.wheel {
+					width: min(100%, 72dvh);
+				}
+				.hub b {
+					font-size: 11rem;
+				}
+				.hub span {
+					font-size: 1.25rem;
+				}
+				.week {
+					grid-template-columns: 48px 18rem 48px;
+					justify-content: center;
+				}
+				.board .three {
+					max-width: 34rem;
+					margin-inline: auto;
+				}
+				.panel {
+					padding: 1.5rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.wheel {
+					width: 300px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="board" aria-label="Your year">
+				<header class="top">
+					<h1>Athlete</h1>
+					<span id="switch"></span>
+				</header>
+				<div class="wheel">
+					<div id="ring"></div>
+					<div class="hub"><span>Fitness</span><b></b><span id="word"></span></div>
+				</div>
+				<div class="week">
+					<button type="button" class="round" id="older" aria-label="Week before"></button>
+					<div>
+						<h2></h2>
+						<p id="load"></p>
+					</div>
+					<button type="button" class="round" id="newer" aria-label="Week after"></button>
+				</div>
+			</section>
+			<section class="panel" id="panel" aria-label="Thresholds"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, weeks, status, round, clamp, date, dateOf, T, n1 } = A;
+				const wheel = $('.wheel');
+				const STEP = 360 / 52;
+				/** 0 is this week; weeks go back clockwise. */
+				let k = 0;
+				let turn = 0;
+				$('#switch').innerHTML = A.sportSwitch();
+				$('#older').innerHTML = A.icon.back();
+				$('#newer').innerHTML = A.icon.next();
+				const max = Math.max(...weeks.map((w) => w.load));
+				const point = (r, a) => {
+					const t = ((a - 90) * Math.PI) / 180;
+					return `${n1(r * Math.cos(t))} ${n1(r * Math.sin(t))}`;
+				};
+				const tooth = (w, i) => {
+					const [a, r] = [i * STEP, 157 + (A.has ? 6 + (w.load / max) * 32 : 8)];
+					return `<path data-week="${i}" d="M${point(155, a - 3.3)}L${point(r - 4, a - 1.7)}Q${point(r, a - 1.4)} ${point(r, a - 0.4)}L${point(r, a + 0.4)}Q${point(r, a + 1.4)} ${point(r - 4, a + 1.7)}L${point(155, a + 3.3)}z"/>`;
+				};
+				const months = weeks
+					.map((w, i) => [i, dateOf(w.from + 3)])
+					.filter(([i, d], n, all) => !n || d.getUTCMonth() !== all[n - 1][1].getUTCMonth())
+					.map(
+						([i, d]) =>
+							`<text transform="rotate(${n1((i + 1) * STEP)}) translate(0 -104)">${A.MONTHS[d.getUTCMonth()].slice(0, 3)}</text>`
+					);
+				$('#ring').innerHTML =
+					`<svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="spin" fill="#0d302b"><path fill-rule="evenodd" d="M0-157a157 157 0 1 0 .1 0zM0-123a123 123 0 1 1-.1 0z"/>${weeks.map(tooth).join('')}${[0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a + 36}) translate(0 -140)"><circle r="9" fill="#83d3c4"/><circle r="4.5" fill="#0d302b"/></g><path d="M${point(147, a - 24)}A147 147 0 0 1 ${point(147, a + 24)}L${point(133, a + 24)}A133 133 0 0 0 ${point(133, a - 24)}z" fill="none" stroke="#83d3c4" stroke-width="2" opacity=".55"/>`).join('')}${months.join('')}</g></svg>`;
+				const draw = () => {
+					const w = weeks[k];
+					$('#spin').setAttribute('transform', `rotate(${n1(turn)})`);
+					$$('#spin [data-week]').forEach(
+						(el) => (el.style.fill = +el.dataset.week === k && A.has ? 'var(--hot)' : '')
+					);
+					$('.hub b').textContent = A.has ? round(w.last.fitness) : '--';
+					$('#word').textContent = status(A.has ? w.last : null).word;
+					const [a, b] = [dateOf(w.from), dateOf(w.from + 6)];
+					const same = a.getUTCMonth() === b.getUTCMonth();
+					$('.week h2').textContent =
+						k === 0
+							? 'This week'
+							: k === 1
+								? 'Last week'
+								: `${same ? a.getUTCDate() : date(w.from)} to ${date(w.from + 6)}`;
+					$('#load').textContent = A.has ? `${A.hm(w.min)}, load ${w.load}` : '--';
+					$('#older').disabled = k === 51 || !A.has;
+					$('#newer').disabled = k === 0;
+				};
+				const go = (next, spin = -next * STEP) => {
+					k = clamp(next, 0, 51);
+					turn = spin;
+					draw();
+				};
+				$('#older').onclick = () => go(k + 1);
+				$('#newer').onclick = () => go(k - 1);
+				if (A.has) {
+					A.slide(wheel, {
+						count: 52,
+						get: () => 51 - k,
+						set: (v) => go(51 - v),
+						label: 'Week',
+						text: () =>
+							`${$('.week h2').textContent}: fitness ${round(weeks[k].last.fitness)}, load ${weeks[k].load}`
+					});
+					// Turning by hand: the angle under the finger, not its distance from the left.
+					let last = null;
+					const angle = (e) => {
+						const b = wheel.getBoundingClientRect();
+						return (
+							(Math.atan2(e.clientY - b.y - b.height / 2, e.clientX - b.x - b.width / 2) * 180) /
+							Math.PI
+						);
+					};
+					wheel.onpointerdown = (e) => {
+						wheel.setPointerCapture(e.pointerId);
+						last = angle(e);
+					};
+					wheel.onpointermove = (e) => {
+						if (last === null) return;
+						const now = angle(e);
+						const by = ((now - last + 540) % 360) - 180;
+						last = now;
+						const next = clamp(turn + by, -51 * STEP, 0);
+						go(Math.round(-next / STEP), next);
+						wheel.setAttribute('aria-valuenow', 51 - k);
+					};
+					wheel.onpointerup = wheel.onpointercancel = () => {
+						last = null;
+						go(k);
+					};
+				}
+				draw();
+				A.side($('#panel'));
+			}
+		</script>
+	</body>
+</html>

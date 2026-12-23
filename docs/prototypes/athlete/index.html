@@ -1,0 +1,825 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Athlete page: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the athlete page of a cycling and running training app: fitness, fatigue, form, FTP, heart rate, zones and weight. Pick one, try it live in a phone or desktop frame, and switch between in training, rested and a first visit. Includes a recommendation, a comparison table with taps counted per task, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#cfc8f3, #2a2545);
+				--accent: light-dark(#5a3fb0, #bcacff);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Instrument Sans',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 6) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to see how fit you are</h1>
+			<p>
+				All ten work: tap, drag, change a number, switch to running. The rider and the numbers are
+				samples, not yours.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="ready">In training</option>
+						<option value="rested">Rested</option>
+						<option value="new">First visit</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Open up</h2>
+					<p>
+						The whole page is four colours: form, fitness, FTP and heart. It fits one screen, on a
+						phone and on a desktop. Tap a colour and it opens; the others stay in sight with their
+						number.
+					</p>
+					<p>
+						It is the clearest of the ten. Every number is at most one tap away, there is nothing to
+						learn, and it looks like it belongs with your coach page. It also needs almost no new
+						data, so it is the quickest to build well.
+					</p>
+					<p>
+						Its weak spot: your best efforts are missing. I would add them to the FTP colour, as the
+						small flags from How hard.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Most useful on a training day: How hard</h3>
+						Drag to any effort and see the watts, your heart rate and how long you can keep it up.
+						Fewest taps of the ten.
+					</li>
+					<li>
+						<h3>Most beautiful: Eclipse</h3>
+						The sky changes with your form, and you can drag through your whole year.
+					</li>
+					<li>
+						<h3>Most motivating: You against you</h3>
+						Today against a year ago: 7–0 for the sample rider.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to form and fitness</th>
+								<th>Taps to your easy watts</th>
+								<th>Taps to use a new FTP</th>
+								<th>Taps to your fitness in June</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted these on a phone; a drag or a scroll counts as one. The differences are
+					small, so choose on what you like to look at. No people have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>It doesn’t say how you are</h3>
+						<p>
+							Three gauges show CTL, ATL and TSB. Nothing tells you if 51 is good, or if you should
+							rest.
+						</p>
+					</div>
+					<div>
+						<h3>It is long</h3>
+						<p>
+							More than three phone screens. Your zones appear four times: in two tables and two
+							colour bars.
+						</p>
+					</div>
+					<div>
+						<h3>The best news is lost</h3>
+						<p>“Use 263 W” means you got stronger. It is a loose button between two sections.</p>
+					</div>
+					<div>
+						<h3>Things are missing</h3>
+						<p>
+							Your best efforts are not on the page, and your weight only shows up under History.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Say what a number means</h3>
+						<p>
+							The makers of Gentler Streak write that statistics “are just numbers” until you know
+							how to read them. So the pages here say “Training well”, not just −8.
+							<a href="https://developer.apple.com/news/?id=3m0ht22s">Apple Developer</a>
+						</p>
+					</div>
+					<div>
+						<h3>One highlight a day</h3>
+						<p>
+							Oura went from five tabs to three and opens with one daily highlight, because members
+							had to sift through too many data points. One thing works that way.
+							<a href="https://ouraring.com/blog/new-oura-app-experience/">Oura</a>
+						</p>
+					</div>
+					<div>
+						<h3>Compare with yourself</h3>
+						<p>
+							Apple puts your last 90 days next to your last 365 and shows an arrow. Arrows borrows
+							exactly that. <a href="https://support.apple.com/en-us/HT210343">Apple</a>
+						</p>
+					</div>
+					<div>
+						<h3>The trend, not the number</h3>
+						<p>
+							Strava says the exact fitness number matters less than where it is going, and admits
+							its chart is hard to understand at first.
+							<a href="https://support.strava.com/en-us/articles/15402032-fitness-freshness"
+								>Strava</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Don’t scold</h3>
+						<p>
+							Garmin’s “Unproductive” discourages riders so much that some switch it off. So a drop
+							is called slipping here, and tired comes with “getting fitter” when that is true.
+							<a href="https://v5.chriskrycho.com/journal/garmin-training-status-a-complaint/"
+								>A runner’s blog</a
+							>,
+							<a
+								href="https://forums.garmin.com/apps-software/mobile-apps-web/f/garmin-connect-mobile-ios/217411/too-much-negativity-from-the-training-status"
+								>Garmin forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>A new FTP is your choice</h3>
+						<p>
+							TrainerRoad lets you accept or keep, and explains that a lower number doesn’t have to
+							mean you got weaker. Every page here has use, keep and undo.
+							<a href="https://support.trainerroad.com/hc/en-us/articles/4415864080155"
+								>TrainerRoad</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Riders ask a simple question</h3>
+						<p>
+							“Should today be a workout day or a rest day?” a rider asked, about these same three
+							numbers.
+							<a
+								href="https://www.trainerroad.com/forum/t/help-me-understand-training-peaks-lingo-please/2882"
+								>TrainerRoad forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Gauges take space and say little</h3>
+						<p>
+							Stephen Few’s advice on dashboards: gauges lack context, and simplicity is what makes
+							a page elegant. None of the ten has a gauge.
+							<a
+								href="https://blogs.ischool.berkeley.edu/i247s13/files/2013/02/WhyMostDashboardsFail.pdf"
+								>Why most dashboards fail</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Don’t fold away what matters</h3>
+						<p>
+							Closed panels should not hide crucial information. That is why the closed colours in
+							Open up still show their number.
+							<a href="https://www.nngroup.com/articles/accordions-on-desktop/">NN/g</a>
+						</p>
+					</div>
+				</div>
+				<p class="small">Forum posts and blogs show what bothers some riders, not how many.</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs four">
+					<li>
+						<h3>Ready in the app</h3>
+						<p>
+							Fitness, fatigue and form over all sports, FTP and pace with their history, new FTP
+							suggestions, zones and weight.
+						</p>
+					</li>
+					<li>
+						<h3>Best efforts are new</h3>
+						<p>
+							The app knows them per ride, not yet over 90 days. How hard, You against you and
+							Arrows need them.
+						</p>
+					</li>
+					<li>
+						<h3>Two need a new estimate</h3>
+						<p>
+							How hard guesses how long you can hold an effort, and In real life guesses climb
+							times. Mine are rough; they need checking against real rides.
+						</p>
+					</li>
+					<li>
+						<h3>Still to design</h3>
+						<p>
+							Dark mode and your nine colour schemes. Resting heart, sleep and heart variability in
+							Arrows only work with Intervals.icu connected.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="ready">In training</option>
+					<option value="rested">Rested</option>
+					<option value="new">First visit</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'open-up',
+						'Open up',
+						'Four colours, one screen; tap one and it opens',
+						'Paint cards, your coach colours',
+						'0',
+						'1',
+						'2',
+						'2',
+						'Finding anything without scrolling',
+						'No best efforts yet'
+					],
+					[
+						'eclipse',
+						'Eclipse',
+						'Fitness is the sun, fatigue is the moon',
+						'The sky',
+						'0',
+						'1',
+						'2',
+						'1',
+						'Beauty; you feel your form before you read it',
+						'The picture needs a day to get used to'
+					],
+					[
+						'how-hard',
+						'How hard',
+						'Drag the handle: watts, heart, how long you last',
+						'A thermometer',
+						'0',
+						'0',
+						'1',
+						'2',
+						'Knowing what to ride today',
+						'Fitness is only one line at the top'
+					],
+					[
+						'52-teeth',
+						'52 teeth',
+						'Your year as a chainring; turn it',
+						'Your bike',
+						'0',
+						'1',
+						'2',
+						'1',
+						'Looking back week by week',
+						'Small teeth are hard to compare'
+					],
+					[
+						'race-number',
+						'Race number',
+						'Your FTP pinned on like a race bib',
+						'Race day',
+						'0',
+						'1',
+						'1',
+						'2',
+						'Making a new FTP feel like a prize',
+						'Shows FTP first, form second'
+					],
+					[
+						'you-against-you',
+						'You against you',
+						'Today against any day of the past year',
+						'Sports scoreboards',
+						'0',
+						'1',
+						'2',
+						'1',
+						'Seeing progress; you only race yourself',
+						'Can sting after a break or an injury'
+					],
+					[
+						'arrows',
+						'Arrows',
+						'Thirteen numbers; an arrow says if they improve',
+						'Apple Fitness trends',
+						'0',
+						'2',
+						'2',
+						'2',
+						'Seeing everything, calmly',
+						'Reads like a list, so less exciting'
+					],
+					[
+						'one-thing',
+						'One thing',
+						'The one thing worth knowing now, then your numbers',
+						'Oura, story cards',
+						'1',
+						'1',
+						'1',
+						'2',
+						'Knowing what to do next',
+						'Swiping hides the other cards'
+					],
+					[
+						'the-bottle',
+						'The bottle',
+						'Bigger is fitter, fuller is fresher',
+						'Your bottle cage',
+						'0',
+						'1',
+						'2',
+						'1',
+						'Understanding fitness and form without words',
+						'Looks back per month, not per day'
+					],
+					[
+						'in-real-life',
+						'In real life',
+						'How long Mont Ventoux takes you, and what 5 W more brings',
+						'Climb calculators',
+						'1',
+						'1',
+						'2',
+						'2',
+						'Making the numbers mean something',
+						'The times are estimates'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'ready' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

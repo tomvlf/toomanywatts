@@ -1,0 +1,382 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>How hard</title>
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Archivo';
+				--z2: #58a6ea;
+				--z3: #4bb883;
+				--z6: #cc3524;
+				--nav: #ffffff;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 520px;
+			}
+			.bar {
+				padding: 0.55rem var(--pad);
+				background: #fff;
+			}
+			.state {
+				display: grid;
+				line-height: 1.2;
+			}
+			.state h1 {
+				font-size: 1.375rem;
+			}
+			.state small {
+				color: var(--muted);
+			}
+			.scale {
+				position: relative;
+				display: flex;
+				flex-direction: column-reverse;
+				cursor: ns-resize;
+				user-select: none;
+			}
+			.scale:focus-visible {
+				outline-offset: -4px;
+				outline-color: #fff;
+			}
+			.band {
+				flex: var(--w);
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-content: start;
+				gap: 0.15rem 1rem;
+				padding: 0.55rem var(--pad);
+				background: var(--c);
+				color: #0b1620;
+				line-height: 1.2;
+			}
+			.band:nth-child(n + 6) {
+				color: #fff;
+			}
+			.band b {
+				justify-self: start;
+				font-size: 1.125rem;
+				font-weight: 700;
+			}
+			.band span {
+				grid-column: 1;
+				font-variant-numeric: tabular-nums;
+			}
+			.band .bpm {
+				display: none;
+			}
+			.flag {
+				position: absolute;
+				right: 0;
+				translate: 0 50%;
+				bottom: var(--y);
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				min-height: 0;
+				margin-right: 14px;
+				padding: 0.1rem 0.6rem;
+				border-radius: 99px;
+				background: #fff;
+				color: #0b1620;
+				font-size: 0.9375rem;
+				font-weight: 600;
+				font-variant-numeric: tabular-nums;
+				pointer-events: none;
+			}
+			.flag::after {
+				content: '';
+				position: absolute;
+				left: 100%;
+				width: 14px;
+				height: 2px;
+				background: #fff;
+			}
+			.hand {
+				position: absolute;
+				inset-inline: 0.6rem;
+				bottom: var(--y);
+				translate: 0 50%;
+				display: grid;
+				grid-template-columns: 1fr auto auto;
+				align-items: center;
+				gap: 1.1rem;
+				height: 88px;
+				padding: 0 1.1rem;
+				border-radius: 24px;
+				background: #fff;
+				color: #0b1620;
+				box-shadow: 0 6px 22px rgb(11 22 32 / 0.28);
+				pointer-events: none;
+			}
+			.hand strong {
+				display: block;
+				font-size: 2.875rem;
+				font-stretch: 85%;
+				font-weight: 800;
+				letter-spacing: -0.03em;
+				line-height: 1;
+				font-variant-numeric: tabular-nums;
+				white-space: nowrap;
+			}
+			.hand strong small {
+				font-size: 1.125rem;
+				letter-spacing: 0;
+			}
+			.hand em {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				font-weight: 650;
+			}
+			.hand em::before {
+				content: '';
+				width: 14px;
+				height: 14px;
+				border-radius: 4px;
+				background: var(--c);
+			}
+			.under {
+				visibility: hidden;
+			}
+			.hand dl {
+				text-align: right;
+			}
+			.hand dt {
+				font-size: 0.9375rem;
+				color: var(--muted);
+			}
+			.hand dd {
+				font-size: 1.25rem;
+				font-weight: 700;
+				white-space: nowrap;
+			}
+			.foot {
+				position: absolute;
+				z-index: 2;
+				right: var(--pad);
+				bottom: 0.75rem;
+				display: flex;
+				gap: 0.5rem;
+			}
+			.tag {
+				min-height: 44px;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: #0b1620;
+				color: #fff;
+				font-weight: 650;
+			}
+			.tag.new {
+				background: var(--mark);
+				color: #0b1620;
+			}
+			.toast {
+				bottom: calc(var(--nav-h) + 4.25rem);
+			}
+			.none {
+				display: grid;
+				place-content: center;
+				gap: 1rem;
+				padding: 2rem;
+				text-align: center;
+				font-size: 1.25rem;
+				background: var(--soft);
+			}
+			@media (min-width: 900px) {
+				main {
+					height: 100dvh;
+				}
+				.bar {
+					padding-block: 1.25rem;
+				}
+				.state h1 {
+					font-size: 2rem;
+				}
+				.band {
+					grid-template-columns: 14rem 12rem 12rem;
+					align-content: center;
+					align-items: center;
+					justify-content: start;
+				}
+				.band b {
+					font-size: 1.5rem;
+				}
+				.band span {
+					grid-column: auto;
+					font-size: 1.25rem;
+				}
+				.band .bpm {
+					display: block;
+				}
+				.hand {
+					inset-inline: 46rem 11rem;
+					min-width: 25rem;
+				}
+				.flag {
+					font-size: 1.0625rem;
+				}
+			}
+			@media (min-width: 900px) and (max-width: 1500px) {
+				.band {
+					grid-template-columns: 10rem 8rem 9rem;
+				}
+				.hand {
+					inset-inline: 32rem 10rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header class="bar top">
+				<button type="button" class="state" data-load></button><span id="switch"></span>
+			</header>
+			<div id="stage" style="display: grid"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, T, at, status, zones, clamp, mix, clock, round, held } = A;
+				const WEIGHT = [1.12, 1.1, 0.95, 0.95, 0.95, 0.95, 1.15];
+				const TOTAL = WEIGHT.reduce((a, b) => a + b);
+				$('#switch').innerHTML = A.sportSwitch();
+				$('.state').innerHTML =
+					`<h1>${status(at(T)).word}</h1><small>${A.has ? `Fitness ${round(at(T).fitness)}, form ${round(at(T).form)}` : 'Athlete'}</small>`;
+				let spot = 0.36;
+				let edges;
+				const ride = () => A.sport() === 'ride';
+				/** Zone edges from very easy to sprint, in watts or in metres per second. */
+				const read = () => {
+					const speed = (s) => 1000 / s;
+					const inner = zones()
+						.slice(1)
+						.map((z) => (ride() ? z.low : speed(z.low)));
+					edges = ride() ? [70, ...inner, 890] : [speed(480), ...inner, speed(170)];
+				};
+				const valueAt = (part) => {
+					let left = part * TOTAL;
+					for (let z = 0; z < 7; z++) {
+						if (left <= WEIGHT[z] || z === 6)
+							return mix(edges[z], edges[z + 1], clamp(left / WEIGHT[z], 0, 1));
+						left -= WEIGHT[z];
+					}
+				};
+				const partOf = (v) => {
+					const z = clamp(edges.filter((e) => e <= v).length - 1, 0, 6);
+					const before = WEIGHT.slice(0, z).reduce((a, b) => a + b, 0);
+					return (
+						(before + WEIGHT[z] * clamp((v - edges[z]) / (edges[z + 1] - edges[z]), 0, 1)) / TOTAL
+					);
+				};
+				/** How long a pace lasts, read back from the run times. */
+				const runLasts = (speed) => {
+					let [a, b] = [260, 60000];
+					if (speed > a / A.runTime(a)) return 20;
+					if (speed < b / A.runTime(b)) return null;
+					for (let i = 0; i < 40; i++) {
+						const m = (a + b) / 2;
+						if (m / A.runTime(m) > speed) a = m;
+						else b = m;
+					}
+					return A.runTime(a);
+				};
+				const long = (s) =>
+					s === null || s > 4 * 3600
+						? '4 h or more'
+						: s < 60
+							? `${Math.max(1, Math.round(s))} s`
+							: s < 600
+								? `${Math.round(s / 30) / 2} min`
+								: s < 5400
+									? `${Math.round(s / 60)} min`
+									: A.hm(Math.round(s / 600) * 10);
+				const info = () => {
+					const v = valueAt(spot);
+					const z = clamp(edges.filter((e) => e <= v).length - 1, 0, 6);
+					return ride()
+						? { show: Math.round(v), unit: 'W', bpm: A.beats(v), hold: long(A.lasts(v)), z }
+						: {
+								show: clock(1000 / v),
+								unit: '/km',
+								bpm: Math.round(
+									clamp(held().hr * (0.35 + 0.65 * ((v * held().main) / 1000)), 90, held().hr * 1.1)
+								),
+								hold: long(runLasts(v)),
+								z
+							};
+				};
+				const place = () => {
+					const now = info();
+					const hand = $('.hand');
+					const h = $('.scale').clientHeight;
+					// On a phone the handle spans the scale: hide what it would cut through.
+					const top = $('.scale').getBoundingClientRect().bottom - clamp(spot * h, 48, h - 48);
+					if (innerWidth < 900)
+						A.$$('.band b, .band span, .flag').forEach((el) => {
+							const box = el.getBoundingClientRect();
+							el.classList.toggle('under', box.bottom > top - 48 && box.top < top + 48);
+						});
+					hand.style.setProperty('--y', `${clamp(spot * h, 48, h - 48)}px`);
+					hand.innerHTML = `<div><strong>${now.show}<small> ${now.unit}</small></strong><em style="--c:var(--z${now.z + 1})">${zones()[now.z].name}</em></div><dl><dt>Heart</dt><dd>${now.z > 4 ? '--' : now.bpm}</dd></dl><dl><dt>How long</dt><dd>${now.hold}</dd></dl>`;
+				};
+				const draw = () => {
+					const stage = $('#stage');
+					if (!held()) {
+						stage.innerHTML = `<div class="none"><p>${ride() ? 'What is your FTP?' : 'What is your threshold pace?'}</p><button type="button" class="go" data-field="main">Add</button></div>`;
+						return;
+					}
+					read();
+					const heart = zones('hr');
+					const flags = ride()
+						? [5, 60, 300, 1200].map((s) => [A.best(s), `${A.DURATION[s]}`])
+						: [
+								[1000, '1 km'],
+								[5000, '5 km'],
+								[21097, 'Half']
+							].map(([m, name]) => [m / A.runTime(m), name]);
+					const hint = A.suggestion();
+					stage.innerHTML = `<div class="scale">${zones()
+						.map(
+							(z, i) =>
+								`<div class="band" style="--c:var(--z${i + 1});--w:${WEIGHT[i]}"><b>${z.name}</b><span>${z.text}</span><span class="bpm">${heart[i].text} bpm</span></div>`
+						)
+						.join(
+							''
+						)}${flags.map(([v, name]) => `<p class="flag" style="--y:clamp(0px, ${partOf(v) * 100}%, 100% - 18px)">${name} <b>${ride() ? v : clock(1000 / v)}</b></p>`).join('')}<div class="hand" aria-hidden="true"></div></div>`;
+					const scale = $('.scale');
+					const foot = document.createElement('div');
+					foot.className = 'foot';
+					foot.innerHTML = `${hint ? `<button type="button" class="tag new" data-use-tip>Use ${hint.value} W</button>` : ''}<button type="button" class="tag" data-field="main">${ride() ? 'FTP' : 'Threshold'} ${A.value('main')}</button>`;
+					stage.style.position = 'relative';
+					stage.append(foot);
+					A.slide(scale, {
+						vertical: true,
+						count: 201,
+						get: () => Math.round(spot * 200),
+						set: (v) => ((spot = v / 200), place()),
+						label: 'Effort',
+						text: () => {
+							const n = info();
+							return `${n.show} ${n.unit}, ${zones()[n.z].name}, for ${n.hold}`;
+						}
+					});
+					place();
+				};
+				draw();
+				A.change(draw);
+				addEventListener('resize', () => held() && place());
+			}
+		</script>
+	</body>
+</html>

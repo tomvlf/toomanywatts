@@ -1,0 +1,350 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Arrows</title>
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--up: #08784c;
+				--down: #c2410c;
+				--flat: #6b757d;
+				--accent: #15191d;
+				--nav: #ffffff;
+			}
+			.app-nav {
+				border-top: 1px solid var(--line);
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			.hero {
+				display: block;
+				width: 100%;
+			}
+			.hero h1 {
+				font-size: 2.25rem;
+				font-weight: 750;
+				letter-spacing: -0.035em;
+			}
+			.hero p {
+				margin-top: 0.25rem;
+				color: var(--muted);
+			}
+			.group h2 {
+				margin-top: 1.5rem;
+				padding-bottom: 0.4rem;
+				font-size: 1.125rem;
+				font-weight: 700;
+				letter-spacing: -0.01em;
+			}
+			.item {
+				display: grid;
+				grid-template-columns: 36px minmax(0, 1fr) 72px 5.5rem;
+				align-items: center;
+				gap: 0.75rem;
+				width: 100%;
+				min-height: 62px;
+				border-top: 1px solid var(--line);
+			}
+			.arrow {
+				display: grid;
+				place-items: center;
+				width: 36px;
+				height: 36px;
+				border-radius: 50%;
+				background: var(--c);
+				color: #fff;
+			}
+			.arrow.over {
+				rotate: 180deg;
+			}
+			.better {
+				--c: var(--up);
+			}
+			.worse {
+				--c: var(--down);
+			}
+			.same {
+				--c: var(--flat);
+			}
+			.item span {
+				font-weight: 550;
+				line-height: 1.25;
+			}
+			.item b {
+				font-size: 1.1875rem;
+				font-weight: 700;
+				text-align: right;
+				white-space: nowrap;
+			}
+			.item small {
+				color: var(--muted);
+			}
+			.item mark {
+				padding: 0 0.45rem;
+				border-radius: 99px;
+				background: var(--mark);
+				font-size: 0.9375rem;
+				font-weight: 650;
+			}
+			.told {
+				padding: 0.25rem 0 1.25rem;
+			}
+			.told .plot {
+				margin-block: 0.75rem;
+				color: var(--c);
+			}
+			.told .plot svg {
+				width: 100%;
+			}
+			.told p {
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+			}
+			.told .do {
+				display: flex;
+				gap: 0.5rem;
+				margin-top: 0.75rem;
+			}
+			.told .go {
+				flex: 1;
+				min-height: 48px;
+				padding-inline: 0.75rem;
+			}
+			.start {
+				display: grid;
+				gap: 0.6rem;
+				margin-top: 1.5rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(26rem, 1fr) minmax(0, 1.25fr);
+					column-gap: clamp(2rem, 5vw, 5rem);
+					align-items: start;
+					padding-block: 2rem;
+				}
+				.app-nav {
+					border-top: 0;
+					border-right: 1px solid var(--line);
+				}
+				.detail {
+					position: sticky;
+					top: 2rem;
+				}
+				.detail h2 {
+					font-size: 1.5rem;
+				}
+				.detail strong {
+					display: block;
+					font-size: 5rem;
+					font-weight: 750;
+					line-height: 1.05;
+					letter-spacing: -0.045em;
+				}
+				.detail strong small {
+					font-size: 1.5rem;
+					letter-spacing: 0;
+				}
+				.item[aria-expanded='true'] {
+					background: var(--soft);
+					box-shadow:
+						-0.75rem 0 0 var(--soft),
+						0.75rem 0 0 var(--soft);
+				}
+				.told .go {
+					flex: none;
+					padding-inline: 1.5rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div id="list"></div>
+			<div class="detail" id="detail"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const {
+					$,
+					T,
+					at,
+					days,
+					held,
+					best,
+					runTime,
+					clock,
+					round,
+					mean,
+					morning,
+					icon,
+					status,
+					date
+				} = A;
+				const wide = matchMedia('(min-width: 900px)');
+				const entry = (sport, field) => (i) =>
+					A.entries(sport).some((e) => e.i <= i) ? held(i, sport)[field] : null;
+				const night = (key) => (i) =>
+					mean(Array.from({ length: 7 }, (_, n) => morning(i - n)?.[key] ?? null));
+				const week = (i) =>
+					i < 27
+						? null
+						: days.filter((d) => d.i > i - 28 && d.i <= i).reduce((s, d) => s + d.min, 0) / 240;
+				const perKg = (i) =>
+					entry('ride', 'main')(i) ? held(i, 'ride').main / held(i, 'ride').kg : null;
+				/** id, name, unit, value on a day, how to show it, good direction (1 up, -1 down, 0 neither), what it opens. */
+				const ALL = [
+					['fitness', 'Fitness', '', (i) => at(i).fitness, round, 1, 'data-load'],
+					['hours', 'Training a week', 'h', week, (v) => v.toFixed(1), 1],
+					['ftp', 'FTP', 'W', entry('ride', 'main'), round, 1, 'data-open="ride"'],
+					['wkg', 'Power per kilo', 'W', perKg, (v) => v.toFixed(1), 1, 'data-open="kg"'],
+					['p5', 'Sprint', 'W', (i) => best(5, i), round, 1],
+					['p300', 'Best 5 min', 'W', (i) => best(300, i), round, 1],
+					['p1200', 'Best 20 min', 'W', (i) => best(1200, i), round, 1],
+					['pace', 'Run pace', '/km', entry('run', 'main'), clock, -1, 'data-open="run"'],
+					[
+						'k10',
+						'10 km run',
+						'',
+						(i) => (entry('run', 'main')(i) ? runTime(10000, i) : null),
+						clock,
+						-1
+					],
+					['rest', 'Resting heart', 'bpm', night('rest'), round, -1],
+					['hrv', 'Heart variability', 'ms', night('hrv'), round, 1],
+					['sleep', 'Sleep', 'h', night('sleep'), (v) => clock(v * 60).slice(0, -3), 1],
+					['kg', 'Weight', 'kg', entry('ride', 'kg'), (v) => v.toFixed(1), 0, 'data-open="kg"']
+				].map(([id, name, unit, read, show, good, opens]) => ({
+					id,
+					name,
+					unit,
+					read,
+					show,
+					good,
+					opens
+				}));
+				let open = wide.matches ? 'fitness' : null;
+				/** Weekly points over the year, and the last 90 days against all of it. */
+				const measure = (m) => {
+					const points = Array.from({ length: 53 }, (_, n) => m.read(T - 364 + n * 7));
+					const [recent, year] = [mean(points.slice(-13)), mean(points)];
+					const change = recent / year - 1;
+					const flat = Math.abs(change) < 0.02;
+					// Up is better: a faster pace and a lower resting heart point up too.
+					return {
+						...m,
+						points,
+						now: m.read(T),
+						year,
+						dir: flat ? 0 : Math.sign(change) * (m.good || 1),
+						mood: flat || !m.good ? 'same' : Math.sign(change) === m.good ? 'better' : 'worse'
+					};
+				};
+				const spark = (m) => {
+					const real = m.points.filter((v) => v !== null);
+					const [lo, hi] = [Math.min(...real), Math.max(...real)];
+					return `<svg viewBox="-2 -3 76 34" width="72" height="32" aria-hidden="true"><path d="${m.good < 0 ? A.path(m.points, 72, 28, hi + 1e-9, lo) : A.path(m.points, 72, 28, lo, hi + 1e-9)}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+				};
+				const mark = (m) =>
+					`<i class="arrow${m.dir < 0 ? ' over' : ''}">${m.dir ? icon.up() : A.line('<path d="M5 9.5h14M5 14.5h14"/>', 20, 2.6)}</i>`;
+				const say = { better: 'getting better', worse: 'slipping', same: 'about the same' };
+				const buttons = (m) => {
+					const tip = m.id === 'ftp' && A.suggestion('ride');
+					return `${tip ? `<button type="button" class="go" data-use>Use ${tip.value} W</button>` : ''}${m.opens ? `<button type="button" class="go quiet" ${m.opens}>${m.id === 'fitness' ? 'Fatigue and form' : 'Change'}</button>` : ''}${['ftp', 'pace'].includes(m.id) ? `<button type="button" class="go quiet" data-open="zones-${m.id}">Zones</button>` : ''}`;
+				};
+				const more = (m) =>
+					`<div class="told ${m.mood}"><div class="plot"></div><p><span id="day"></span><b id="val"></b></p><div class="do">${buttons(m)}</div></div>`;
+				const plot = (m, host) => {
+					const box = $('.plot', host);
+					const [w, h] = [box.clientWidth, wide.matches ? 300 : 130];
+					const real = m.points.filter((v) => v !== null);
+					const room = (Math.max(...real) - Math.min(...real)) * 0.18 || 1;
+					const ends = [Math.min(...real) - room, Math.max(...real) + room];
+					const [lo, hi] = m.good < 0 ? ends.reverse() : ends;
+					// Room at both ends, so the dot sits on the line.
+					const x = (n) => A.n1(9 + (n / 52) * (w - 18));
+					const y = (v) => A.n1(h - ((v - lo) / (hi - lo)) * h);
+					const from = m.points.findIndex((v) => v !== null);
+					let k = 52;
+					// Grey is the last 90 days, the dashes are the year's average: the arrow compares the two.
+					box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" height="${h}" aria-hidden="true"><rect x="${x(39)}" width="${A.n1(w - x(39))}" height="${h}" fill="#eceff1"/><path d="M0 ${y(m.year)}H${w}" stroke="#59636c" stroke-width="1.5" stroke-dasharray="3 5"/><path transform="translate(9 0)" d="${A.path(m.points, w - 18, h, lo, hi)}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle r="7" fill="currentColor" stroke="#fff" stroke-width="3"/></svg>`;
+					const put = () => {
+						$('circle', box).setAttribute('cx', x(k));
+						$('circle', box).setAttribute('cy', y(m.points[k]));
+						$('#day', host).textContent = k === 52 ? 'Now' : date(T - 364 + k * 7);
+						$('#val', host).textContent = `${m.show(m.points[k])} ${m.unit}`;
+					};
+					A.slide(box, {
+						count: 53,
+						get: () => k,
+						set: (v) => ((k = Math.max(from, v)), put()),
+						label: m.name,
+						text: () => `${date(T - 364 + k * 7)}: ${m.show(m.points[k])} ${m.unit}`
+					});
+					put();
+				};
+				const draw = () => {
+					const hero = `<button type="button" class="hero" data-load><h1>${status(at(T)).word}</h1><p>${status(at(T)).line}</p></button>`;
+					if (!A.has) {
+						$('#list').innerHTML =
+							`${hero}<div class="start"><button type="button" class="go" data-open="ride">Add your FTP</button><button type="button" class="go quiet" data-open="run">Add your run pace</button></div>`;
+						return;
+					}
+					const list = ALL.map(measure);
+					const one = list.find((m) => m.id === open);
+					const row = (m) =>
+						`<button type="button" class="item ${m.mood}" data-id="${m.id}" aria-expanded="${m.id === open}" aria-label="${m.name}, ${m.show(m.now)} ${m.unit}, ${say[m.mood]}">${mark(m)}<span>${m.name}${m.id === 'ftp' && A.suggestion('ride') ? ` <mark>${A.suggestion('ride').value}?</mark>` : ''}</span>${spark(m)}<b>${m.show(m.now)}${m.unit ? ` <small>${m.unit}</small>` : ''}</b></button>${m.id === open && !wide.matches ? more(m) : ''}`;
+					$('#list').innerHTML =
+						hero +
+						[
+							['Getting better', 'better'],
+							['Slipping', 'worse'],
+							['About the same', 'same']
+						]
+							.map(([title, mood]) => [title, list.filter((m) => m.mood === mood)])
+							.filter(([, own]) => own.length)
+							.map(
+								([title, own]) =>
+									`<section class="group"><h2>${title}</h2>${own.map(row).join('')}</section>`
+							)
+							.join('');
+					$('#detail').innerHTML =
+						wide.matches && one
+							? `<h2>${one.name}</h2><strong>${one.show(one.now)} <small>${one.unit}</small></strong>${more(one)}`
+							: '';
+					if (one) plot(one, wide.matches ? $('#detail') : $('#list'));
+				};
+				document.addEventListener('click', (event) => {
+					const row = event.target.closest('[data-id]');
+					const go = event.target.closest('[data-open]')?.dataset.open;
+					if (row) {
+						open = open === row.dataset.id && !wide.matches ? null : row.dataset.id;
+						draw();
+						$(`[data-id="${row.dataset.id}"]`).focus({ preventScroll: true });
+					} else if (go) {
+						A.setSport(/run|pace/.test(go) ? 'run' : 'ride');
+						if (go.startsWith('zones')) A.openZones();
+						else A.openField(go === 'kg' ? 'kg' : 'main');
+					} else if (event.target.closest('.do [data-use]')) {
+						A.setSport('ride');
+						A.useTip();
+					}
+				});
+				draw();
+				A.change((what) => what !== 'sport' && draw());
+				wide.onchange = draw;
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,435 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Open up</title>
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk';
+				--nav: #ffffff;
+				--accent: #231a05;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+			}
+			.block {
+				flex: 0 1 auto;
+				display: flex;
+				flex-direction: column;
+				overflow: hidden;
+				background: var(--ground);
+				color: var(--ink);
+			}
+			.block.open {
+				flex: 1 1 0;
+			}
+			.head {
+				flex: none;
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 1rem;
+				width: 100%;
+				min-height: 64px;
+				padding: 0.9rem var(--pad) 0.7rem;
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			.head b {
+				font-size: 1.75rem;
+				line-height: 1;
+			}
+			.open .head b {
+				display: none;
+			}
+			.inside {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				padding: 0 var(--pad);
+				overflow-y: auto;
+				scrollbar-width: none;
+			}
+			.block:not(.open) .inside {
+				display: none;
+			}
+			/* Zones are never cut off: on a short screen the page grows instead. */
+			main:has(.power.open, .heart.open) {
+				height: auto;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.power.open,
+			.heart.open {
+				flex: 1 0 auto;
+			}
+			.power .inside,
+			.heart .inside {
+				padding-bottom: 0.75rem;
+			}
+			.big {
+				font-size: clamp(3rem, 15vw, 4.5rem);
+				font-weight: 700;
+				line-height: 0.95;
+				letter-spacing: -0.04em;
+			}
+			.big small {
+				font-size: 1.5rem;
+				letter-spacing: 0;
+			}
+			.sub {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+			}
+			.form {
+				--ground: #ffc53a;
+				--ink: #2a1c00;
+			}
+			.fit {
+				--ground: #0a6548;
+				--ink: #ffffff;
+			}
+			.power {
+				--ground: #ff6f43;
+				--ink: #2b0b00;
+			}
+			.heart {
+				--ground: #fbbccb;
+				--ink: #47091d;
+			}
+			.block :focus-visible {
+				outline-color: var(--ink);
+				outline-offset: -4px;
+			}
+			.scale {
+				position: relative;
+				display: flex;
+				gap: 3px;
+				margin-top: 1.75rem;
+			}
+			.scale i {
+				flex: var(--w);
+				height: 18px;
+				border-radius: 4px;
+				background: color-mix(in srgb, var(--ink) 18%, var(--ground));
+			}
+			.scale i.on {
+				background: var(--ink);
+			}
+			.scale u {
+				position: absolute;
+				top: -8px;
+				left: var(--x);
+				width: 34px;
+				height: 34px;
+				translate: -50% 0;
+				border: 7px solid var(--ink);
+				border-radius: 50%;
+				background: #fff;
+			}
+			.ends {
+				display: flex;
+				justify-content: space-between;
+				margin-top: 0.75rem;
+			}
+			.form .three {
+				--dim: var(--ink);
+				margin-block: 1rem 1.25rem;
+			}
+			.graph {
+				flex: 1;
+				min-height: 110px;
+				margin: 1rem calc(var(--pad) * -1) 0;
+				cursor: ew-resize;
+			}
+			.wave {
+				flex: 1;
+				min-height: 0;
+				margin: 1.25rem calc(var(--pad) * -1) 0;
+				overflow: hidden;
+			}
+			.graph svg {
+				width: 100%;
+				height: 100%;
+			}
+			.use {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+				width: 100%;
+				min-height: 52px;
+				margin-top: 0.9rem;
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				background: var(--ink);
+				color: #fff;
+				font-weight: 600;
+			}
+			.zones {
+				margin-top: 0.75rem;
+			}
+			.zones li {
+				min-height: 0;
+				flex: 1;
+				padding-block: 0.22rem;
+				border-top: 1px solid color-mix(in srgb, var(--ink) 22%, var(--ground));
+			}
+			.zones i {
+				height: 14px;
+				width: 14px;
+				border-radius: 50%;
+				border: 2px solid #fff;
+			}
+			.zones b {
+				font-size: 1.0625rem;
+			}
+			.zones small {
+				color: inherit;
+			}
+			.edit {
+				flex: none;
+				align-self: flex-start;
+				margin-top: 0.25rem;
+				font-weight: 600;
+				text-decoration: underline;
+				text-underline-offset: 4px;
+			}
+			.bar {
+				flex: none;
+				padding: 0.6rem var(--pad) 0;
+				background: #ffc53a;
+				--tool: #2a1c0022;
+				--on-tool: #2a1c00;
+				--sport: #2a1c00;
+			}
+			.bar h1 {
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			@media (min-width: 900px) {
+				main,
+				main:has(.power.open, .heart.open) {
+					height: 100dvh;
+					flex-direction: row;
+				}
+				.bar {
+					position: absolute;
+					right: 0;
+					top: 0;
+					padding: 1rem;
+					background: none;
+					--tool: #ffffff;
+				}
+				.bar h1 {
+					display: none;
+				}
+				.block {
+					flex: 1 1 0;
+					padding-top: 4.25rem;
+				}
+				.block.open {
+					flex: 2.6 1 0;
+				}
+				.power .inside,
+				.heart .inside {
+					padding-bottom: 0;
+				}
+				.block:not(.open) .head {
+					flex-direction: column;
+					justify-content: flex-start;
+					flex: 1;
+				}
+				.head {
+					font-size: 1.375rem;
+				}
+				.head b {
+					font-size: 2.75rem;
+					letter-spacing: -0.03em;
+				}
+				.big {
+					font-size: 6rem;
+				}
+				.zones li {
+					padding-block: 0.6rem;
+				}
+				.use {
+					max-width: 26rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.head {
+					min-height: 50px;
+					padding-block: 0.55rem;
+				}
+				.big {
+					font-size: 2.75rem;
+				}
+				.scale {
+					margin-top: 1.25rem;
+				}
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.block {
+					transition: flex-grow 0.35s cubic-bezier(0.3, 0.8, 0.2, 1);
+				}
+				.open .inside {
+					animation: show 0.3s 0.08s both;
+				}
+				@keyframes show {
+					from {
+						opacity: 0;
+					}
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="page"></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const {
+					$,
+					$$,
+					T,
+					at,
+					round,
+					value,
+					FIELDS,
+					zones,
+					icon,
+					status,
+					share,
+					BANDS,
+					suggestion
+				} = A;
+				let open = 'form';
+				const today = at(T);
+				const list = (kind) => {
+					const rows = zones(kind);
+					return rows
+						? `<ul class="zones">${rows.map((z) => `<li><i style="background:${z.color}"></i><span>${z.name}</span><b>${z.text}</b></li>`).join('')}</ul>`
+						: '';
+				};
+				/** Tired to fresh, each band as wide as it is on the scale from -45% to 40%. */
+				const scale = () => {
+					if (!today) return '';
+					let from = -45;
+					const parts = BANDS.map((b) => {
+						const to = Math.min(40, b.below);
+						const part = `<i style="--w:${to - from}"${b === status(today) ? ' class="on"' : ''}></i>`;
+						from = to;
+						return part;
+					});
+					return `<div class="scale" aria-hidden="true">${parts.join('')}<u style="--x:${A.clamp((share(today) + 45) / 0.85, 3, 97)}%"></u></div><p class="ends" aria-hidden="true"><span>Tired</span><span>Fresh</span></p>`;
+				};
+				const add = (field) =>
+					`<button type="button" class="use" data-field="${field}">Add ${FIELDS[field]().name}${icon.plus()}</button>`;
+				const parts = {
+					form: () => ({
+						name: 'Form',
+						value: round(today?.form),
+						html: `<p class="big">${status(today).word}</p><p class="sub">${status(today).line}</p>${scale()}<div class="wave"></div><dl class="three">${A.three(today)}</dl>`
+					}),
+					fit: () => ({
+						name: 'Fitness',
+						value: round(today?.fitness),
+						html: `<p class="big">${round(today?.fitness)}</p><p class="sub" id="note">${today ? `${A.signed(today.fitness - at(0).fitness)} in a year` : ''}</p><div class="graph"></div>`
+					}),
+					power: () => {
+						const hint = suggestion();
+						const f = FIELDS.main();
+						const e = A.held();
+						return {
+							name: f.name,
+							value: e ? `${value('main')} <small>${f.unit}</small>` : '--',
+							html: `<p class="big">${value('main')} <small>${e ? f.unit : ''}</small></p><p class="sub">${e ? `${A.sport() === 'ride' ? `${A.perKg()} W per kg` : ''}` : ''}</p>${e ? '' : add('main')}${hint ? `<button type="button" class="use" data-use-tip><span>You can do ${hint.value} W now</span><span>Use it</span></button>` : ''}${list('main')}${e ? `<button type="button" class="edit" data-field="main">Change</button>` : ''}`
+						};
+					},
+					heart: () => {
+						const e = A.held();
+						return {
+							name: 'Heart',
+							value: e ? `${value('hr')} <small>bpm</small>` : '--',
+							html: `<p class="big">${value('hr')} <small>${e ? 'bpm' : ''}</small></p><p class="sub">${e ? 'At threshold' : ''}</p>${e ? '' : add('hr')}${list('hr')}${e ? `<button type="button" class="edit" data-field="hr">Change</button>` : ''}`
+						};
+					}
+				};
+				/** The last six weeks of form as one wave: under the line is tired, above it is fresh. */
+				const wave = () => {
+					const host = $('.wave');
+					if (!host || !today) return;
+					const [w, h] = [host.clientWidth, host.clientHeight];
+					if (h < 60) return (host.innerHTML = '');
+					const list = A.days.slice(-42).map((d) => d.form);
+					const top = Math.max(...list.map(Math.abs)) * 1.15;
+					const zero = h / 2;
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${A.path(list, w, h, -top, top)}L${w} ${zero}L0 ${zero}z" fill="#2a1c00" opacity=".17"/><path d="${A.path(list, w, h, -top, top)}" fill="none" stroke="#2a1c00" stroke-width="3" stroke-linejoin="round"/><path d="M0 ${zero}H${w}" stroke="#2a1c00" stroke-width="1.5"/></svg>`;
+				};
+				const graph = () => {
+					const host = $('.graph');
+					if (!host || !today) return;
+					const [w, h] = [host.clientWidth, Math.max(110, host.clientHeight)];
+					const list = A.days.map((d) => d.fitness);
+					const top = Math.max(...list) * 1.12;
+					let k = T;
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${A.path(list, w, h, 0, top)}L${w} ${h}L0 ${h}z" fill="#ffc53a"/><line y1="0" y2="${h}" stroke="#fff" stroke-width="2"/><circle r="9" fill="#fff" stroke="#0a6548" stroke-width="4"/></svg>`;
+					const draw = () => {
+						const x = (k / T) * w;
+						for (const end of ['x1', 'x2']) $('line', host).setAttribute(end, x);
+						$('circle', host).setAttribute('cx', A.clamp(x, 11, w - 11));
+						$('circle', host).setAttribute('cy', h - (list[k] / top) * h);
+						$('.fit .big').textContent = round(list[k]);
+						$('#note').textContent =
+							k === T ? `${A.signed(list[T] - list[0])} in a year` : A.date(k, true);
+					};
+					A.slide(host, {
+						count: T + 1,
+						get: () => k,
+						set: (v) => ((k = v), draw()),
+						label: 'Day',
+						text: () => `${A.date(k)}: fitness ${round(list[k])}`
+					});
+					draw();
+				};
+				const draw = () => {
+					$('#page').innerHTML =
+						`<header class="bar top"><h1>Athlete</h1>${A.sportSwitch()}</header>${Object.entries(
+							parts
+						)
+							.map(([id, make]) => {
+								const p = make();
+								return `<section class="block ${id}${id === open ? ' open' : ''}"><h2 class="wrap"><button type="button" class="head" data-block="${id}" aria-expanded="${id === open}"><span>${p.name}</span><b>${p.value}</b></button></h2><div class="inside">${p.html}</div></section>`;
+							})
+							.join('')}`;
+					$$('[data-block]').forEach((b) => {
+						b.onclick = () => {
+							open = b.dataset.block;
+							$$('.block').forEach((x) => x.classList.toggle('open', x.classList.contains(open)));
+							$$('[data-block]').forEach((x) => x.setAttribute('aria-expanded', x === b));
+							setTimeout(() => (graph(), wave()), A.still ? 0 : 360);
+						};
+					});
+					graph();
+					wave();
+				};
+				draw();
+				A.change((what) => {
+					const focus = document.activeElement?.dataset?.sport;
+					draw();
+					if (what === 'sport') $(`[data-sport="${focus}"]`)?.focus();
+				});
+				addEventListener('resize', () => (graph(), wave()));
+			}
+		</script>
+	</body>
+</html>
