@@ -250,20 +250,52 @@
 							text: () => `${$('#when').textContent}: ${status(ends[k]).word}`
 						});
 				};
-				/** A road bike on a road; one unit is a hundredth of its wheelbase. */
-				const bike = (w, h, ground) => {
-					const s = Math.min(w / 150, (ground * 0.68) / 97);
-					const spokes = Array.from({ length: 12 }, (_, i) => {
-						const a = (i * Math.PI) / 6;
-						return `M0 0L${A.n1(32 * Math.cos(a))} ${A.n1(32 * Math.sin(a))}`;
-					}).join('');
-					const wheel = (x) =>
-						`<g transform="translate(${x} 0)"><circle r="33" stroke-width="3.2"/><path d="${spokes}" stroke-width=".5"/><circle r="2.5" stroke-width="2"/></g>`;
-					return `<path d="M0 ${ground - h * 0.1}Q${w * 0.3} ${ground - h * 0.24} ${w * 0.6} ${ground - h * 0.1}T${w} ${ground - h * 0.14}V${h}H0z" fill="#c9e073"/>
-						<path d="M0 ${ground}H${w}V${h}H0z" fill="#9db3ad"/><path d="M0 ${(ground + h) / 2}H${w}" stroke="#fff" stroke-width="4" stroke-dasharray="34 26" opacity=".8"/>
-						<g transform="translate(${A.n1(w / 2 - 50 * s)} ${A.n1(ground - 34.6 * s)}) scale(${s.toFixed(3)})" fill="none" stroke="#b7d15e" stroke-linecap="round" stroke-linejoin="round">${wheel(0)}${wheel(100)}
-						<path d="M0 0L41 7L31 -46zM31 -46L83 -50M41 7L86 -40M83 -52L87 -38" stroke-width="3.6"/><path d="M87 -38Q91 -18 100 0M31 -46L28 -59M83 -52L81.5 -58L92 -60" stroke-width="2.6"/><path d="M20 -61Q28 -58 38 -61" stroke-width="4"/><path d="M92 -60H96C105 -60 105 -45 96 -45H91" stroke-width="2.8"/>
-						<circle cx="41" cy="7" r="9" stroke-width="2"/><path d="M41 7L52 20M48 21H57" stroke-width="2.6"/></g>`;
+				/** A forest trail, seen over the handlebar of a mountain bike. */
+				const trail = (w, h) => {
+					const sky = h * 0.44;
+					const deep = h - sky;
+					const X = (v) => A.n1(v * w);
+					const Y = (v) => A.n1(sky + v * deep);
+					/** A pine with its foot at x, y; the nearer, the bigger. */
+					const pine = (x, y, tall, color) => {
+						const [cx, foot, u] = [x * w, sky + y * deep, tall * h];
+						const tier = (top, low, half) =>
+							`M${A.n1(cx)} ${A.n1(foot - u * top)}L${A.n1(cx + u * half)} ${A.n1(foot - u * low)}H${A.n1(cx - u * half)}z`;
+						return `<path d="M${A.n1(cx - u * 0.03)} ${A.n1(foot)}V${A.n1(foot - u * 0.2)}H${A.n1(cx + u * 0.03)}V${A.n1(foot)}z" fill="#8a6a45"/><path d="${tier(1, 0.6, 0.15)}${tier(0.8, 0.36, 0.21)}${tier(0.58, 0.12, 0.27)}" fill="${color}"/>`;
+					};
+					const far = Array.from({ length: 17 }, (_, i) =>
+						pine(i / 16, 0.03, 0.07 + ((i * 7) % 5) * 0.012, '#8fc46f')
+					).join('');
+					const near = [
+						[0.04, 0.2, 0.2],
+						[0.2, 0.11, 0.14],
+						[0.34, 0.07, 0.11],
+						[0.8, 0.09, 0.15],
+						[0.97, 0.24, 0.3]
+					]
+						.map(([x, y, tall]) => pine(x, y, tall, '#74b164'))
+						.join('');
+					const rocks = [
+						[0.86, 0.5, 0.02],
+						[0.5, 0.36, 0.011],
+						[0.47, 0.72, 0.016]
+					]
+						.map(
+							([x, y, r]) =>
+								`<path d="M${X(x - r)} ${Y(y)}l${A.n1(r * w * 0.5)} ${A.n1(-r * w * 0.9)}h${A.n1(r * w * 0.8)}l${A.n1(r * w * 0.7)} ${A.n1(r * w * 0.9)}z" fill="#a9b3a4"/>`
+						)
+						.join('');
+					const bar = h - (innerWidth < 900 ? 62 : 88);
+					const thick = innerWidth < 900 ? 9 : 14;
+					const mid = w / 2;
+					return `<path d="M0 ${sky}V${h * 0.36}L${w * 0.2} ${h * 0.29}L${w * 0.36} ${h * 0.36}L${w * 0.62} ${h * 0.24}L${w * 0.84} ${h * 0.35}L${w} ${h * 0.3}V${sky}z" fill="#bfdc7c"/>
+						${far}<path d="M0 ${sky}H${w}V${h}H0z" fill="#a6d078"/>
+						<path d="M${X(0.585)} ${Y(0)}C${X(0.66)} ${Y(0.1)} ${X(0.4)} ${Y(0.16)} ${X(0.42)} ${Y(0.3)}C${X(0.45)} ${Y(0.5)} ${X(0.3)} ${Y(0.7)} ${X(0.12)} ${Y(1)}H${X(0.95)}C${X(0.86)} ${Y(0.7)} ${X(0.66)} ${Y(0.5)} ${X(0.56)} ${Y(0.3)}C${X(0.51)} ${Y(0.18)} ${X(0.71)} ${Y(0.1)} ${X(0.6)} ${Y(0)}z" fill="#dcbf87"/>
+						${near}${rocks}
+						<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${w * 0.06} ${bar - thick * 0.4}L${w * 0.32} ${bar}L${w * 0.42} ${bar + thick}H${w * 0.58}L${w * 0.68} ${bar}L${w * 0.94} ${bar - thick * 0.4}" stroke="#4d666c" stroke-width="${thick}"/>
+						<path d="M0 ${bar - thick * 0.6}L${w * 0.17} ${bar - thick * 0.2}M${w} ${bar - thick * 0.6}L${w * 0.83} ${bar - thick * 0.2}" stroke="#14323f" stroke-width="${thick * 1.8}" stroke-linecap="butt"/>
+						<path d="M${w * 0.24} ${bar}L${w * 0.13} ${bar - thick * 2.2}M${w * 0.76} ${bar}L${w * 0.87} ${bar - thick * 2.2}" stroke="#14323f" stroke-width="${thick * 0.5}"/></g>
+						<rect x="${mid - thick * 1.6}" y="${bar - thick * 0.1}" width="${thick * 3.2}" height="${thick * 2.8}" rx="${thick * 0.6}" fill="#14323f"/>`;
 				};
 				/** A running track, seen from the start line. */
 				const track = (w, h) => {
@@ -285,7 +317,7 @@
 					const ride = A.sport() === 'ride';
 					host.parentElement.style.setProperty('--bg', ride ? '#d6ea86' : '#dbe8ff');
 					host.setAttribute('viewBox', `0 0 ${w} ${host.parentElement.clientHeight}`);
-					host.innerHTML = ride ? bike(w, h, h - (innerWidth < 900 ? 44 : 64)) : track(w, h);
+					host.innerHTML = ride ? trail(w, h) : track(w, h);
 				};
 				const draw = () => {
 					const d = A.has ? ends[k] : null;
