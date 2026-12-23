@@ -2,7 +2,8 @@
 // Walks every coach page prototype through four tasks on a phone, a small phone and a desktop:
 // today's ride without scrolling, Saturday's ride, a check-in with sore legs, and changing the
 // goal. Counts the taps, then opens every situation and goal, and reports script errors, sideways
-// overflow, small targets and low-contrast text.
+// overflow, small targets and low-contrast text. Page 11 also gets its road pulled and its popup
+// turned to other weeks.
 // Usage: node check.mjs <screenshot folder> [page number ...]
 import { chromium } from '@playwright/test';
 import { readdirSync } from 'node:fs';
@@ -146,6 +147,8 @@ async function walk(browser, file, view) {
 	const sees = (selector, text) =>
 		page.locator(selector).filter({ hasText: text, visible: true }).first().waitFor();
 	const wide = view === 'desktop';
+	// On a phone these two keep the week in a popup.
+	const popup = [2, 11].includes(n) && !wide;
 	const saturday = '[data-d="5"]:not(.card)';
 	const tasks = {
 		// Today's ride and its button, on the screen as it opens.
@@ -162,12 +165,11 @@ async function walk(browser, file, view) {
 		},
 		saturday: async () => {
 			const before = {
-				2: wide ? [] : ['#up'],
 				3: ['[data-z="week"]'],
 				5: ['.stop.now'],
 				9: ['#skip', '#week']
 			};
-			for (const step of before[n] ?? []) await tap(step);
+			for (const step of popup ? ['#up'] : (before[n] ?? [])) await tap(step);
 			if (![3, 7].includes(n)) await tap(saturday);
 			await sees(n === 3 || n === 7 ? saturday : 'dialog, .card, .open, .do', /long ride/i);
 			await sees('body', /2 h 30/);
@@ -176,7 +178,7 @@ async function walk(browser, file, view) {
 			if (n === 9) {
 				for (const answer of [2, 3, 2, 6]) await tap(`.scale [data-n="${answer}"]`);
 			} else {
-				if (n === 2 && !wide) await tap('#up');
+				if (popup) await tap('#up');
 				await tap('[data-do="feel"]');
 				for (const [key, answer] of [
 					['sleep', 2],
@@ -187,7 +189,7 @@ async function walk(browser, file, view) {
 					await tap(`label:has([name="${key}"][value="${answer}"])`);
 				await look('questions');
 				await tap('.sheet form .go');
-				if (n === 2 && !wide) await page.keyboard.press('Escape');
+				if (popup) await page.keyboard.press('Escape');
 			}
 			await sees('.warn', 'Soreness 6 of 7');
 		},
@@ -198,6 +200,28 @@ async function walk(browser, file, view) {
 			if (await page.locator('dialog[open]').count()) throw new Error('Escape does not close');
 		}
 	};
+	if (n === 11)
+		tasks.pull = async () => {
+			const under = (text) => sees('.stop.here', text);
+			await under('Week 7');
+			const x = wide ? 420 : 330;
+			await page.mouse.move(x, 215);
+			await page.mouse.down();
+			await page.mouse.move(x, 330, { steps: 8 });
+			await page.mouse.up();
+			await under(/Week (8|9)/);
+			await look('pulled');
+			await page.locator('#pull').focus();
+			for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
+			await under('Gran fondo');
+			await look('goal');
+			await tap('#back');
+			await under('Week 7');
+			if (!wide) await tap('#up');
+			await tap('[data-by="-1"]');
+			await sees(wide ? '.side h2' : '#sheet-title', 'Week 6');
+			await under('Week 6');
+		};
 	const counts = [];
 	for (const [name, task] of Object.entries(tasks)) {
 		taps = 0;

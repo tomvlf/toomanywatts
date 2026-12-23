@@ -1,0 +1,718 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Pull the road</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* Road up, ridden: the bike keeps its height, you pull the road towards you and the land follows. */
+			body {
+				height: 100dvh;
+				overflow: hidden;
+				background: var(--g3);
+			}
+			.pull {
+				position: absolute;
+				inset: 0 0 calc(var(--nav-h) + env(safe-area-inset-bottom));
+				overflow: hidden auto;
+				overscroll-behavior: contain;
+				scrollbar-width: none;
+				cursor: grab;
+			}
+			.pull:active {
+				cursor: grabbing;
+			}
+			.pull:focus-visible {
+				outline-offset: -4px;
+			}
+			.stage {
+				position: sticky;
+				top: 0;
+				overflow: hidden;
+				background: var(--sky);
+				user-select: none;
+			}
+			.stage > svg {
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			.head {
+				position: absolute;
+				z-index: 3;
+				inset: 0 0 auto;
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0;
+				color: var(--on-sky);
+			}
+			h1 {
+				font-size: clamp(2rem, 9.4vw, 3.4rem);
+				font-weight: 800;
+				line-height: 0.98;
+			}
+			.head p {
+				margin-top: 0.3rem;
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.stop {
+				position: absolute;
+				top: 0;
+				left: 0;
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				min-width: 44px;
+				height: 48px;
+				color: var(--paper);
+				will-change: transform;
+			}
+			.stop.left {
+				left: auto;
+				right: 0;
+				flex-direction: row-reverse;
+				text-align: right;
+			}
+			.stop i {
+				display: grid;
+				place-items: center;
+				flex: none;
+				width: var(--size);
+				height: var(--size);
+				border-radius: 50%;
+				background: var(--g3);
+				box-shadow: 0 0 0 calc(4px * var(--s)) var(--paper);
+				font-size: max(13px, calc(1.0625rem * var(--s)));
+				font-style: normal;
+				font-weight: 700;
+			}
+			.stop.done i {
+				background: var(--paper);
+				color: var(--ink);
+			}
+			.stop span {
+				display: grid;
+				padding: 0.1rem 0.6rem;
+				border-radius: 14px;
+				background: var(--g3);
+				font-weight: 650;
+				line-height: 1.2;
+				white-space: nowrap;
+			}
+			.stop.here span {
+				margin-inline: 0.75rem;
+				padding: 0.3rem 0.8rem;
+			}
+			.stop.here b {
+				font-size: 1.25rem;
+				line-height: 1.1;
+			}
+			.rider {
+				position: absolute;
+				z-index: 2;
+				left: 0;
+				top: 0;
+				display: grid;
+				place-items: center;
+				width: 60px;
+				height: 60px;
+				margin: -30px 0 0 -30px;
+				border-radius: 50%;
+				background: var(--paper);
+				box-shadow:
+					0 0 0 5px var(--g3),
+					0 0 0 9px var(--paper);
+				color: var(--ink);
+				pointer-events: none;
+				will-change: transform;
+			}
+			.back {
+				position: absolute;
+				z-index: 4;
+				right: var(--pad);
+				top: 4.75rem;
+				box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+			}
+			.panel {
+				position: absolute;
+				z-index: 5;
+				inset: auto 0.75rem calc(var(--nav-h) + 0.75rem + env(safe-area-inset-bottom));
+			}
+			/* The road goes under the card and does not come out below it. */
+			.panel::before {
+				content: '';
+				position: absolute;
+				inset: 50% -0.75rem -0.75rem;
+				background: var(--g3);
+			}
+			.card {
+				display: grid;
+				gap: 0.7rem;
+				padding: 1.1rem 1.1rem 0.25rem;
+				border-radius: 26px;
+				background: var(--surface);
+				box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+				touch-action: none;
+				position: relative;
+			}
+			.name {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 1rem;
+			}
+			.name h2,
+			.name b {
+				font-size: 1.625rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			.up {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.4rem;
+				font-weight: 650;
+			}
+			.side {
+				display: none;
+			}
+			/* The popup: the week under the bike, with everything the coach knows about it. */
+			.turn {
+				display: flex;
+				align-items: center;
+				gap: 0.25rem;
+				margin-bottom: 0.75rem;
+			}
+			.turn p {
+				flex: 1;
+				text-align: center;
+				font-weight: 600;
+			}
+			.turn button,
+			.sheet .turn .round {
+				background: none;
+				color: var(--text);
+			}
+			.turn button:disabled {
+				opacity: 0.3;
+			}
+			.more h3 {
+				margin: 1.25rem 0 0.6rem;
+				font-size: 1.25rem;
+			}
+			.mini {
+				height: 170px;
+				border-radius: 18px;
+			}
+			.sheet {
+				animation: rise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1);
+			}
+			.sheet::backdrop {
+				animation: fade 0.3s;
+			}
+			@keyframes rise {
+				from {
+					translate: 0 100%;
+				}
+			}
+			@keyframes fade {
+				from {
+					opacity: 0;
+				}
+			}
+			@media (min-width: 900px) {
+				.pull {
+					left: 208px;
+					right: 27rem;
+				}
+				.panel {
+					inset: 0 0 0 auto;
+					width: 27rem;
+					padding: 1.75rem;
+					overflow-y: auto;
+					background: var(--surface);
+				}
+				.panel::before {
+					display: none;
+				}
+				.card {
+					padding: 0;
+					border-radius: 0;
+					box-shadow: none;
+				}
+				.up {
+					display: none;
+				}
+				.side {
+					display: block;
+					margin-top: 1.5rem;
+					padding-top: 1.25rem;
+					border-top: 1px solid var(--line);
+				}
+				.head {
+					padding-top: 1.75rem;
+				}
+				.back {
+					top: 6rem;
+				}
+				.side h2 {
+					font-size: 1.5rem;
+				}
+				@keyframes rise {
+					from {
+						translate: 100% 0;
+					}
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div
+			class="pull"
+			id="pull"
+			tabindex="0"
+			role="group"
+			aria-label="Your season as a road. Arrow up looks ahead, arrow down looks back."
+		>
+			<div id="track">
+				<div class="stage" id="stage">
+					<svg id="far" aria-hidden="true"></svg>
+					<svg id="land" aria-hidden="true"></svg>
+					<div id="stops"></div>
+					<p class="stop left here" id="end" hidden><span></span></p>
+					<span class="rider" id="rider"></span>
+					<header class="head" id="head">
+						<div>
+							<h1 id="goal"></h1>
+							<p id="when"></p>
+						</div>
+						<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+					</header>
+					<button class="pill back" id="back" hidden>Back to today</button>
+				</div>
+			</div>
+		</div>
+		<div class="panel">
+			<section class="card do" id="card">
+				<div id="today" aria-live="polite" style="display: grid; gap: 0.7rem"></div>
+				<button class="up" id="up"></button>
+			</section>
+			<aside class="side do" id="side" aria-label="The week under the bike"></aside>
+		</div>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days to go`;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#rider').innerHTML = C.icon.bike(34);
+			$('#end span').innerHTML = `<b>${C.goal.name}</b>${C.goal.label}`;
+			const pull = $('#pull');
+			const stage = $('#stage');
+			const world = Art.WORLDS[C.art];
+			const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const wide = () => innerWidth >= 900;
+			const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+
+			/* ---- places on the road are counted in weeks: 1 is the first week, 18 the goal ---- */
+			const GOAL = 18;
+			const NOW = C.week.n + (C.day.d - 3) / 7;
+			const rests = [...C.weeks.map((item) => (item.current ? NOW : item.n)), GOAL];
+			const FAR = 2.4;
+			let size = null;
+			let run = 0; // the opening ride: how far behind today the bike still is
+			const place = () => clamp(GOAL - pull.scrollTop / size.step, 1, GOAL) - run;
+			const under = (at) =>
+				at > GOAL - 0.5 ? GOAL : Math.abs(at - NOW) < 0.5 ? C.week.n : clamp(Math.round(at), 1, 17);
+
+			function measure() {
+				const w = pull.clientWidth;
+				const h = pull.clientHeight;
+				const floor = wide() ? h : h - $('#card').offsetHeight - 12;
+				const top = Math.max($('#head').offsetHeight + 42, floor * 0.3);
+				const me = wide() ? floor * 0.72 : Math.min(floor * 0.8, floor - 62);
+				const rise = me - top;
+				// Low screens name fewer weeks ahead.
+				const near = rise < 130 ? 0.9 : rise < 190 ? 1.6 : 2.55;
+				size = {
+					w,
+					h,
+					top,
+					me,
+					rise,
+					near,
+					end: wide() ? h + 40 : floor - 4,
+					step: rise / FAR,
+					mid: w / 2,
+					reach: Math.min(wide() ? 210 : 104, w * 0.26)
+				};
+				stage.style.height = `${h}px`;
+				$('#track').style.height = `${h + (GOAL - 1) * size.step}px`;
+				// The landscape reaches past the edges, so it can shift.
+				const view = { w: w + 80, h: h + 120, u: clamp(floor / 520, 0.8, 1.35), far: top + 58 };
+				$('#far').innerHTML =
+					`<g transform="translate(-40 0)">${C.shapesSvg(world.back(view))}</g>`;
+			}
+			/** Where a place on the road is on the screen: ahead it shrinks towards the goal, behind it grows. */
+			function spot(u, at) {
+				const d = u - at;
+				const s = d >= 0 ? FAR / (d + FAR) : Math.min(1.5, 1 - d * 0.18);
+				return {
+					d,
+					s,
+					x: size.mid + size.reach * Math.sin(u * 0.75) * Math.min(1, s),
+					y: d >= 0 ? size.me - (size.rise * d) / (d + FAR) : size.me - size.step * d
+				};
+			}
+			const mix = (a, b, share) =>
+				`color-mix(in oklab, var(--g${a}), var(--g${b}) ${Math.round(clamp(share, 0, 1) * 100)}%)`;
+			const tone = (s) => (s < 0.72 ? mix(1, 2, (s - 0.24) / 0.48) : mix(2, 3, (s - 0.72) / 0.4));
+
+			/* ---- the drawing, once per frame while the road moves ---- */
+			const paint = Art.paint(world.road);
+			$('#stops').innerHTML = C.weeks
+				.map((item) => `<button class="stop" data-n="${item.n}"><i></i><span></span></button>`)
+				.join('');
+			const stops = [...$('#stops').children];
+			let shown = null;
+			function draw() {
+				const at = place();
+				const { w, h, me, mid } = size;
+				const crest = spot(GOAL, at);
+				// Every ridge is highest where the road crosses it, so together they make the mountain.
+				const ridge = (p, y, amp, long, seed, fill) => {
+					const drop = size.rise * 0.42 * Math.max(0.12, 1 - p.s * 1.15);
+					let d = `M-2 ${h}V`;
+					for (let x = -2, first = true; x <= w + 26; x += 26, first = false) {
+						const t = (x - mid) / long;
+						const side = 1 - Math.exp(-(((x - p.x) / (w * 0.27)) ** 2));
+						const top = (
+							y +
+							drop * side -
+							amp * side * (Math.sin(t + seed * 2.1) + 0.45 * Math.sin(t * 2.3 + seed))
+						).toFixed(1);
+						d += first ? top : `L${x} ${top}`;
+					}
+					return `<path d="${d}V${h}z" fill="${fill}"/>`;
+				};
+				let out = ridge(crest, crest.y + 3, 8 + 7 * crest.s, 90 + 140 * crest.s, 0.4, 'var(--g1)');
+				for (let j = Math.floor((GOAL - 0.9) / 1.35); j >= 0; j--) {
+					const p = spot(j * 1.35 + 0.35, at);
+					if (p.y > h + 60) break;
+					out += ridge(p, p.y, 6 + 14 * p.s, 80 + 150 * p.s, j, tone(p.s));
+				}
+				// The road: solid where you have been, dotted ahead.
+				const from = at - (h - me) / size.step - 0.6;
+				const until = Math.min(NOW, GOAL);
+				const one = [];
+				const two = [];
+				for (let u = from; u < until + 0.05; u += 0.05) {
+					const p = spot(Math.min(u, until), at);
+					const half = 6.5 * p.s;
+					one.push(`${(p.x - half).toFixed(1)} ${p.y.toFixed(1)}`);
+					two.unshift(`${(p.x + half).toFixed(1)} ${p.y.toFixed(1)}`);
+				}
+				if (one.length > 1)
+					out += `<path d="M${one.join('L')}L${two.join('L')}z" fill="${paint}" stroke="${paint}" stroke-width="2" stroke-linejoin="round"/>`;
+				const gap = 19 / size.step;
+				let dots = '';
+				for (let u = Math.ceil(Math.max(NOW + 0.02, from) / gap) * gap; u <= GOAL; u += gap) {
+					const p = spot(u, at);
+					const r = Math.max(0.9, 5 * p.s);
+					dots += `M${(p.x - r).toFixed(1)} ${p.y.toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0`;
+				}
+				out += `<path d="${dots}" fill="${paint}"/>`;
+				const grow = Math.max(0.5, crest.s);
+				// The flag stands clear of the bike when you get there.
+				const lift = 26 * clamp(1.6 - crest.d, 0, 1);
+				out += `<g transform="translate(${crest.x} ${crest.y - lift}) scale(${grow}) translate(${-crest.x} ${-crest.y})">${C.shapesSvg(Art.finishShapes(world, crest.x, crest.y))}</g>`;
+
+				const n = under(at);
+				stops.forEach((el, i) => {
+					const item = C.weeks[i];
+					const p = spot(item.current ? NOW : item.n, at);
+					const across = (26 + 28 * (item.minutes / C.goal.peak)) * p.s;
+					const near =
+						p.d < size.near && p.y < size.end && (item.n === n || p.d > 0 || p.y - me > 46);
+					if (!near && p.d > 0) {
+						// Far weeks never touch the next one.
+						const next = spot(item.n + 1, at);
+						const r = Math.max(
+							1.6,
+							Math.min(across / 2, Math.hypot(next.x - p.x, next.y - p.y) * 0.42)
+						);
+						out += `<circle cx="${p.x}" cy="${p.y}" r="${r.toFixed(1)}" fill="var(--${item.n < C.week.n ? 'paper' : 'g3'})" stroke="var(--paper)" stroke-width="${(4 * p.s).toFixed(1)}"/>`;
+					}
+					if (el === document.activeElement && !near) pull.focus({ preventScroll: true });
+					el.hidden = !near;
+					if (!near) return;
+					const left = p.x > mid;
+					const here = item.n === n;
+					const half = Math.max(across, here ? 60 : 0) / 2;
+					el.style.setProperty('--size', `${here ? 60 : across}px`);
+					el.style.setProperty('--s', Math.min(1, p.s + 0.12));
+					el.style.zIndex = here ? 1 : 0;
+					el.style.transform = `translate(${(left ? p.x + half - w : p.x - half).toFixed(1)}px,${(p.y - 24).toFixed(1)}px)`;
+					el.lastChild.style.opacity = clamp(
+						Math.min((size.near - p.d) / 0.4, (size.end - p.y) / 24),
+						0,
+						1
+					);
+					const kind = `${left}${here}`;
+					if (el.dataset.kind === kind) return;
+					el.dataset.kind = kind;
+					const past = item.n < C.week.n;
+					el.className = `stop${left ? ' left' : ''}${past ? ' done' : ''}${here ? ' here' : ''}`;
+					el.firstChild.innerHTML = here ? '' : past ? C.icon.check(18) : item.n;
+					const time = item.current
+						? `${C.hm(item.done)} of ${C.hm(item.minutes)}`
+						: C.hm(past ? item.done : item.minutes);
+					el.lastChild.innerHTML = here
+						? `<b>Week ${item.n}</b>${time}`
+						: item.current
+							? 'Today'
+							: time;
+					el.setAttribute(
+						'aria-label',
+						`Week ${item.n}${item.current ? ', this week' : ''}, ${item.phase}, ${time}`
+					);
+				});
+				const end = $('#end');
+				end.hidden = n !== GOAL;
+				if (n === GOAL)
+					end.style.transform = `translate(${(crest.x - 44 - w).toFixed(1)}px,${(crest.y - 24).toFixed(1)}px)`;
+				$('#land').innerHTML = out;
+				const me2 = spot(at, at);
+				$('#rider').style.transform =
+					`translate(${me2.x.toFixed(1)}px,${me}px) rotate(${calm ? 0 : (Math.cos(at * 0.75) * 9).toFixed(1)}deg)`;
+				// The far land rises as the goal comes closer, and drifts against the bends.
+				const share = (at - 1) / (GOAL - 1);
+				if (!calm)
+					$('#far').style.transform =
+						`translate(${(-Math.sin(at * 0.75) * 16).toFixed(1)}px,${((1 - share) * 54).toFixed(1)}px)`;
+				$('#back').hidden = Math.abs(at - NOW) < 0.5 || run > 0;
+				if (n !== shown && !run) {
+					shown = n;
+					const item = C.weeks[n - 1];
+					$('#up').innerHTML =
+						`${C.icon.up()}${n === GOAL ? 'Your season' : item.current ? 'Your week' : `Week ${n}, ${C.hm(n < C.week.n ? item.done : item.minutes)}`}`;
+					if (wide()) fill($('#side'), n);
+				}
+			}
+			let frame = 0;
+			const redraw = () => {
+				cancelAnimationFrame(frame);
+				frame = requestAnimationFrame(draw);
+			};
+
+			/* ---- moving along the road ---- */
+			const goTo = (at, smooth = true) =>
+				pull.scrollTo({
+					top: (GOAL - at) * size.step,
+					behavior: smooth && !calm ? 'smooth' : 'instant'
+				});
+			const nearest = () => {
+				const at = place();
+				return rests.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+			};
+			let aim = null; // where the bike is rolling to, so quick presses add up
+			const turn = (by) => {
+				aim = clamp((aim ?? rests.indexOf(nearest())) + by, 0, rests.length - 1);
+				goTo(rests[aim]);
+			};
+			let grip = null;
+			// Let go between two weeks and the bike rolls to the nearest one.
+			const settle = () => {
+				if (grip || run) return;
+				const rest = nearest();
+				if (Math.abs(rest - place()) * size.step > 1.5) goTo(rest);
+			};
+			pull.addEventListener('scroll', redraw, { passive: true });
+			pull.addEventListener('scrollend', () => {
+				aim = null;
+				settle();
+			});
+			pull.onkeydown = (event) => {
+				const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+				if (!by) return;
+				event.preventDefault();
+				turn(by);
+			};
+			// A mouse pulls the road too; touch scrolls by itself.
+			pull.onpointerdown = (event) => {
+				if (event.pointerType === 'mouse' && !event.target.closest('button'))
+					grip = { y: event.clientY, top: pull.scrollTop };
+			};
+			addEventListener(
+				'pointermove',
+				(event) => grip && (pull.scrollTop = grip.top + grip.y - event.clientY)
+			);
+			addEventListener('pointerup', () => {
+				if (!grip) return;
+				grip = null;
+				settle();
+			});
+			stops.forEach((el) => {
+				el.onclick = () => {
+					const n = +el.dataset.n;
+					goTo(n === C.week.n ? NOW : n);
+					if (!wide()) popup(n);
+				};
+			});
+			$('#back').onclick = () => goTo(NOW);
+
+			/* ---- the popup ---- */
+			let picked = null;
+			/** Everything about one week; `retitle` gets the name of the week. */
+			function fill(root, n, retitle) {
+				const item = C.weeks[n - 1];
+				const title = n === GOAL ? C.goal.name : item.current ? 'Your week' : `Week ${n}`;
+				const past = n < C.week.n;
+				const line =
+					n === GOAL
+						? C.goal.label
+						: `${item.from} to ${item.to}, ${item.current ? `${C.hm(item.done)} of ${C.hm(item.minutes)}` : C.hm(past ? item.done : item.minutes)}`;
+				let days = '';
+				if (item) {
+					const longest = item.days.reduce((a, b) =>
+						(b.session?.minutes ?? 0) > (a.session?.minutes ?? 0) ? b : a
+					);
+					const d = picked ?? (item.current ? C.day.d : longest.d);
+					const day = item.days[d];
+					days = `${C.weekHtml(d, item)}<h3>${day.today ? 'Today' : day.long}: ${day.session ? day.session.name.toLowerCase() : 'rest'}</h3>${day.session ? C.shapeOfDay(day) : ''}`;
+				}
+				const mine = item?.current
+					? `<h3>How you are doing</h3>${C.formFacts()}<div class="rows"><button class="row" data-do="feel"><b>How do you feel?</b>${C.icon.next()}</button><button class="row" data-do="why"><b>Why this day</b>${C.icon.next()}</button></div>`
+					: '';
+				root.innerHTML = `<div class="more">${retitle ? '' : `<h2>${title}</h2>`}<div class="turn"><button class="round" data-by="-1" aria-label="Week before"${n === 1 ? ' disabled' : ''}>${C.icon.back(24)}</button><p class="num">${line}</p><button class="round" data-by="1" aria-label="Week after"${n === GOAL ? ' disabled' : ''}>${C.icon.next(24)}</button></div>${days}<h3>Your season</h3><div class="scene mini"></div>${n === GOAL ? C.seasonFacts() : ''}${mine}</div>`;
+				retitle?.(title);
+				new C.Hill($('.mini', root), {
+					heights: C.outline.season(),
+					title: 0,
+					overlap: 0,
+					still: true,
+					bare: true,
+					upTo: C.here,
+					me: n === GOAL ? C.N - 1 : item.current ? C.here : C.along(n - 1, 17),
+					spans: C.spans()
+				});
+				C.wire(root);
+				const again = (next, selector) => {
+					fill(root, next, retitle);
+					$(selector, root)?.focus({ preventScroll: true });
+				};
+				root.querySelectorAll('.day').forEach((b) => {
+					b.onclick = () => {
+						picked = +b.dataset.d;
+						again(n, `.day[data-d="${picked}"]`);
+						picked = null;
+					};
+				});
+				// Turning the page moves the road behind it.
+				root.querySelectorAll('[data-by]').forEach((b) => {
+					b.onclick = () => {
+						const next = clamp(n + +b.dataset.by, 1, GOAL);
+						goTo(next === C.week.n ? NOW : next);
+						if (retitle)
+							again(next, `[data-by="${b.dataset.by}"]:not(:disabled), [data-by]:not(:disabled)`);
+					};
+				});
+			}
+			function popup(n = shown) {
+				const box = C.sheet('', '<div id="inside"></div>', (sheet) =>
+					fill($('#inside', sheet), n, (title) => ($('#sheet-title', sheet).textContent = title))
+				);
+				// Pull the popup down to put it away.
+				let start = null;
+				box.addEventListener(
+					'touchstart',
+					(event) => (start = box.scrollTop <= 0 ? event.touches[0].clientY : null),
+					{ passive: true }
+				);
+				box.addEventListener(
+					'touchmove',
+					(event) => {
+						const by = start === null ? 0 : event.touches[0].clientY - start;
+						box.style.translate = by > 0 ? `0 ${by}px` : '';
+					},
+					{ passive: true }
+				);
+				box.addEventListener('touchend', (event) => {
+					const by = start === null ? 0 : event.changedTouches[0].clientY - start;
+					if (by > 110) box.close();
+					else box.style.translate = '';
+				});
+			}
+			$('#up').onclick = () => popup();
+			// A swipe up on the card opens it as well.
+			let lift = null;
+			$('#card').addEventListener('touchstart', (event) => (lift = event.touches[0].clientY), {
+				passive: true
+			});
+			$('#card').addEventListener('touchend', (event) => {
+				if (lift !== null && lift - event.changedTouches[0].clientY > 40 && !wide()) popup();
+				lift = null;
+			});
+
+			/* ---- today, always at hand ---- */
+			function today() {
+				const { title, big, sub } = C.headline;
+				$('#today').innerHTML =
+					`<div><div class="name"><h2>${title}</h2><b class="num">${big}</b></div><p class="muted">${sub}</p></div>${C.noteHtml()}${C.mainButton()}`;
+				C.wire();
+			}
+			function fit() {
+				const at = size ? place() + run : NOW;
+				measure();
+				goTo(at, false);
+				draw();
+			}
+			C.change(() => {
+				today();
+				$('.panel').scrollTo({ top: 0, behavior: calm ? 'instant' : 'smooth' });
+			});
+			today();
+			$('#up').innerHTML = `${C.icon.up()}Your week`;
+			fit();
+			let last = '';
+			new ResizeObserver(() => {
+				const next = [pull.clientWidth, pull.clientHeight, $('#card').offsetHeight].join();
+				if (next !== last) {
+					last = next;
+					shown = null;
+					fit();
+				}
+			}).observe(pull);
+			new ResizeObserver(() => pull.dispatchEvent(new Event('fit'))).observe($('#card'));
+			pull.addEventListener('fit', () => {
+				const next = [pull.clientWidth, pull.clientHeight, $('#card').offsetHeight].join();
+				if (next !== last) {
+					last = next;
+					fit();
+				}
+			});
+			// Once, on opening: ride from the start of the season to today.
+			if (!calm) {
+				const began = performance.now();
+				const ride = (time) => {
+					const t = clamp((time - began - 150) / 1500, 0, 1);
+					run = t < 1 ? (NOW - 1) * (1 - t) ** 3 : 0;
+					draw();
+					if (t < 1) requestAnimationFrame(ride);
+				};
+				requestAnimationFrame(ride);
+			}
+		</script>
+	</body>
+</html>
