@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Settings, ten ways</title>
+		<meta
+			name="claude:search"
+			content="Ten clickable prototypes of a settings page for a cycling training app, shown live in a desktop and a phone frame. Pick one, change its color scheme, and compare them in a table with a recommendation, a diagnosis of the current page and the research behind the designs."
+		/>
+		<style>
+			:root {
+				--stage: #42556f;
+				--mint: #60edd1;
+				--ink: #102952;
+				--mute: #435977;
+				--line: #cad6e6;
+				--act: #154fbf;
+				color-scheme: light;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: #fff;
+				color: var(--ink);
+				font:
+					1rem/1.55 system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			.in {
+				max-width: 1500px;
+				margin: 0 auto;
+				padding: 0 clamp(1rem, 3vw, 2.5rem);
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+			}
+			h1 {
+				font-size: clamp(2rem, 4vw, 3.1rem);
+				letter-spacing: -0.05em;
+				line-height: 1.05;
+			}
+			h2 {
+				font-size: clamp(1.5rem, 2.6vw, 2rem);
+				letter-spacing: -0.04em;
+				line-height: 1.15;
+				margin-bottom: 0.9rem;
+			}
+			a {
+				color: var(--act);
+				font-weight: 600;
+			}
+			:focus-visible {
+				outline: 3px solid #ffb366;
+				outline-offset: 3px;
+			}
+			section :focus-visible {
+				outline-color: #aa4200;
+			}
+			.stage {
+				background: var(--stage);
+				color: #fff;
+				padding: 2rem 0 2.5rem;
+			}
+			.head {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: end;
+				justify-content: space-between;
+				gap: 1rem 2rem;
+			}
+			.head label {
+				display: flex;
+				align-items: center;
+				gap: 0.6rem;
+			}
+			select {
+				font: inherit;
+				min-height: 44px;
+				padding: 0 0.8rem;
+				border-radius: 0.6rem;
+				border: 1px solid #fff;
+				background: var(--stage);
+				color: #fff;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: repeat(10, 1fr);
+				gap: 0.4rem;
+				margin: 1.5rem 0;
+			}
+			.pick button {
+				min-height: 72px;
+				padding: 0.6rem 0.7rem;
+				border: 0;
+				border-radius: 0.8rem;
+				background: rgb(7 24 39 / 0.35);
+				color: #fff;
+				font: inherit;
+				font-size: 0.95rem;
+				font-weight: 650;
+				line-height: 1.2;
+				text-align: start;
+				cursor: pointer;
+			}
+			.pick button:not([aria-pressed='true']):hover {
+				background: rgb(7 24 39 / 0.6);
+			}
+			.pick b {
+				display: block;
+				font-weight: 500;
+				margin-bottom: 0.15rem;
+			}
+			.pick [aria-pressed='true'] {
+				background: var(--mint);
+				color: var(--ink);
+			}
+			.frames {
+				display: flex;
+				gap: 1.25rem;
+				--h: 680px;
+				height: var(--h);
+			}
+			.frame {
+				position: relative;
+				overflow: hidden;
+				background: #eef1ec;
+				border-radius: 0.9rem;
+				flex: 1;
+			}
+			.frame.phone {
+				flex: 0 0 314px;
+				border-radius: 2rem;
+				box-shadow: 0 0 0 8px #071827;
+				margin: 8px;
+				height: calc(var(--h) - 16px);
+			}
+			iframe {
+				position: absolute;
+				inset: 0 auto auto 0;
+				border: 0;
+				transform-origin: 0 0;
+			}
+			.about {
+				display: grid;
+				grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+				gap: 0.75rem 2.5rem;
+				margin-top: 1.4rem;
+				align-items: start;
+			}
+			.about strong {
+				display: block;
+			}
+			.about .lead {
+				font-size: 1.2rem;
+				line-height: 1.4;
+			}
+			.about a {
+				display: inline-flex;
+				align-items: center;
+				min-height: 48px;
+				padding: 0 1.2rem;
+				border-radius: 0.7rem;
+				background: #fff;
+				color: var(--ink);
+				text-decoration: none;
+				white-space: nowrap;
+			}
+			section {
+				padding: clamp(2.25rem, 5vw, 3.75rem) 0 0;
+			}
+			section p,
+			section li {
+				max-width: 72ch;
+			}
+			.choice {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+				gap: 1.5rem 3rem;
+			}
+			.choice h3 {
+				font-size: 1.15rem;
+				margin-bottom: 0.25rem;
+			}
+			.big {
+				font-size: 1.25rem;
+				line-height: 1.45;
+				margin-bottom: 1.5rem;
+			}
+			ul,
+			ol {
+				padding-inline-start: 1.2rem;
+			}
+			li + li {
+				margin-top: 0.45rem;
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+			}
+			th,
+			td {
+				text-align: start;
+				vertical-align: top;
+				padding: 0.65rem 1rem 0.65rem 0;
+				border-bottom: 1px solid var(--line);
+			}
+			thead th {
+				color: var(--mute);
+				font-weight: 600;
+			}
+			tbody th {
+				white-space: nowrap;
+			}
+			tr.top {
+				background: #d9f7ef;
+			}
+			tr.top th {
+				box-shadow: -1rem 0 #d9f7ef;
+			}
+			.bars {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr) auto;
+				gap: 0.35rem 1rem;
+				align-items: center;
+				margin: 1.25rem 0 1.5rem;
+				font-variant-numeric: tabular-nums;
+			}
+			.bars i {
+				height: 18px;
+				border-radius: 4px;
+				background: var(--act);
+			}
+			.bars .now {
+				background: #b35c00;
+			}
+			footer {
+				margin-top: 3.5rem;
+				padding: 1.5rem 0 2.5rem;
+				border-top: 1px solid var(--line);
+				color: var(--mute);
+			}
+			@media (max-width: 1100px) {
+				.pick {
+					grid-template-columns: repeat(5, 1fr);
+				}
+				.about {
+					grid-template-columns: 1fr 1fr;
+				}
+				.about .lead {
+					grid-column: 1 / -1;
+				}
+			}
+			@media (max-width: 899px) {
+				.frames {
+					--h: 720px;
+					justify-content: center;
+				}
+				.frame:not(.phone) {
+					display: none;
+				}
+				.frame.phone {
+					flex: 1;
+					max-width: 420px;
+				}
+				.pick {
+					display: flex;
+					overflow-x: auto;
+					margin-inline: -1rem;
+					padding: 4px 1rem;
+				}
+				.pick button {
+					flex: 0 0 7.5rem;
+				}
+				.about {
+					grid-template-columns: 1fr;
+				}
+			}
+			@media (max-width: 700px) {
+				table {
+					font-size: 0.9rem;
+					min-width: 40rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="stage">
+			<div class="in">
+				<div class="head">
+					<h1>Settings, ten ways</h1>
+					<label
+						>App colors
+						<select id="scheme"></select
+					></label>
+				</div>
+				<div class="pick" role="group" aria-label="Prototypes"></div>
+				<div class="frames">
+					<div class="frame"><iframe name="embed-desktop" title="Desktop"></iframe></div>
+					<div class="frame phone"><iframe name="embed-phone" title="Phone"></iframe></div>
+				</div>
+				<div class="about" aria-live="polite"></div>
+			</div>
+		</div>
+		<div class="in">
+			<section>
+				<h2>My pick: 5, Checkup</h2>
+				<p class="big">
+					It answers the only question most visits have, “is everything fine?”, and fixes what is
+					not with one tap. Below that sits a plain list of all sixteen settings with their current
+					values.
+				</p>
+				<div class="choice">
+					<div>
+						<h3>Take from 1</h3>
+						<p>
+							The grouped rows for the list under the checkup, and the drawer. The workout catalog
+							already has that drawer.
+						</p>
+					</div>
+					<div>
+						<h3>Take from 8</h3>
+						<p>
+							The “stays here, goes out” map, on the Privacy page. It shows your local-only promise
+							better than any paragraph.
+						</p>
+					</div>
+					<div>
+						<h3>If you want it memorable</h3>
+						<p>
+							Choose 9. It is the one people will talk about, like the climb on Coach. It costs a
+							drawing to maintain, and on phones the picture only has room for icons.
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section>
+				<h2>All ten side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">Prototype</th>
+								<th scope="col">Strongest at</th>
+								<th scope="col">Weakest at</th>
+								<th scope="col">Phone length</th>
+								<th scope="col">Effort</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p style="margin-top: 0.9rem; color: var(--mute)">
+					Phone length is measured at 390 px wide, first view. Strengths, weaknesses and effort are
+					my judgement, not user tests.
+				</p>
+			</section>
+
+			<section>
+				<h2>Why today’s page feels heavy</h2>
+				<div class="bars" id="bars"></div>
+				<ul>
+					<li>
+						Nothing shows its current value until you scroll to it, so every visit is a search.
+					</li>
+					<li>All 12 buttons share one style, from Connect to Erase.</li>
+					<li>
+						Licenses is the tallest section on a phone (1,383 px). Color scheme starts about 4,300
+						px down.
+					</li>
+					<li>Import, history import and restore sit in three different sections.</li>
+					<li>The RESTORE and ERASE fields are always open, though almost nobody needs them.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>What all ten share</h2>
+				<ul>
+					<li>
+						<b>Five groups:</b> Ride, Look, Connections, Data, About. Recalculate and failed
+						analyses become one setting.
+					</li>
+					<li>
+						<b>Your real colors:</b> tokens copied from base.css and schemes.css. All ten choices
+						work, so switch them above.
+					</li>
+					<li>
+						<b>One disclosure format:</b> goes to, sends, never. It always shows before map tiles,
+						Intervals.icu or the AI advisor can be turned on.
+					</li>
+					<li>
+						<b>Typed confirmation</b> for restore and erase, with the button off until the word
+						matches.
+					</li>
+					<li>
+						<b>No Save buttons.</b> Changes apply at once. Forget, delete and disconnect offer Undo.
+					</li>
+					<li><b>48 px targets, visible focus and reduced motion,</b> as in DESIGN.md.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>What I borrowed, and from whom</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">Source</th>
+								<th scope="col">What it says or does</th>
+								<th scope="col">Used in</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<th scope="row">
+									<a href="https://developer.android.com/design/ui/mobile/guides/patterns/settings"
+										>Android</a
+									>
+								</th>
+								<td>
+									An overview shows key settings with their values. From 15 settings on, use
+									subscreens. List and detail on wide screens.
+								</td>
+								<td>1, 2, 5</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://source.android.com/docs/core/settings/settings-guidelines?hl=en"
+										>Android system</a
+									>
+								</th>
+								<td>
+									Status goes under the title. Most used first. Avoid vague names such as “General”.
+								</td>
+								<td>All</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a
+										href="https://developer.apple.com/design/human-interface-guidelines/settings.md"
+										>Apple</a
+									>
+								</th>
+								<td>Few settings, good defaults, and options for one task belong in that task.</td>
+								<td>All</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://linear.app/changelog/2024-12-18-personalized-sidebar">Linear</a>
+								</th>
+								<td>
+									Team settings open on a summary of what is enabled; choosing an item opens its
+									full configuration.
+								</td>
+								<td>5, 6</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://code.visualstudio.com/docs/configure/settings">VS Code</a>
+								</th>
+								<td>Results narrow as you type, and the controls are in the results.</td>
+								<td>7</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://mjtsai.com/blog/2022/06/08/system-settings/">macOS critics</a>
+								</th>
+								<td>
+									Long sidebars are hard to scan, and people missed the distinct icons of the old
+									grid.
+								</td>
+								<td>2 stays at six entries; 6</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://forum.intervals.icu/t/its-time-to-fix-the-ui/101779"
+										>Intervals.icu forum</a
+									>
+								</th>
+								<td>
+									Newcomers feel overwhelmed and cannot find options. They ask for one place and a
+									search.
+								</td>
+								<td>2, 7</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a
+										href="https://forums.zwift.com/t/device-pairing-updates-in-zwift-september-2026/671102"
+										>Zwift forum</a
+									>
+								</th>
+								<td>
+									Riders want to see device state at a glance and dislike being forced through a
+									pairing order.
+								</td>
+								<td>3, 6, 9</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://www.nngroup.com/articles/proximity-consequential-options/"
+										>Nielsen Norman</a
+									>
+								</th>
+								<td>Keep consequential actions away from harmless ones.</td>
+								<td>Erase comes last, in red</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a href="https://baymard.com/blog/avoid-horizontal-tabs">Baymard</a>
+								</th>
+								<td>People overlook content behind horizontal tabs.</td>
+								<td>The main risk of 3</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<a
+										href="https://www.smashingmagazine.com/2024/09/how-manage-dangerous-actions-user-interfaces"
+										>Smashing Magazine</a
+									>
+								</th>
+								<td>Say exactly what a dangerous action does, and ask for extra effort.</td>
+								<td>Restore, erase</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<p style="margin-top: 0.9rem; color: var(--mute)">
+					I read guidelines, changelogs and forum threads. I did not use the other apps myself.
+					Apple, macOS, VS Code and Baymard come from search excerpts, not the full pages.
+				</p>
+			</section>
+
+			<section>
+				<h2>Before building one</h2>
+				<ol>
+					<li>
+						<b>Backup age is new data.</b> The app does not record when you last exported a backup.
+						5 depends on it.
+					</li>
+					<li>
+						<b>Trainer mode and target are left out.</b> They set the trainer directly, so they
+						belong with riding, not settings. That is your call.
+					</li>
+					<li><b>Undo for a disconnect</b> means holding the API key in memory for six seconds.</li>
+					<li><b>Reconnecting a sensor</b> can still open the browser’s own device picker.</li>
+					<li>
+						<b>The settings browser tests</b> check today’s ten sections, so they change with any of
+						these.
+					</li>
+				</ol>
+			</section>
+			<footer>Sample data throughout. Nothing here connects, saves or sends anything.</footer>
+		</div>
+		<script>
+			{
+				const P = [
+					[
+						'1-tidy-list',
+						'Tidy list',
+						'Every setting on one calm list, with its value on the right. Tap a row and a drawer opens.',
+						'Anyone who knows phone settings knows this.',
+						'Safe rather than special.',
+						1478,
+						'Small'
+					],
+					[
+						'2-two-panes',
+						'Two panes',
+						'Five groups stay on the left, the chosen one opens beside them. On a phone you step in and back.',
+						'You never lose your place, and there is a search.',
+						'One extra tap on phones.',
+						844,
+						'Medium'
+					],
+					[
+						'3-five-tabs',
+						'Five tabs',
+						'One roomy page per topic. Click, use the arrow keys, or swipe.',
+						'Large, friendly controls with space to breathe.',
+						'What is behind the other tabs is easy to miss.',
+						1097,
+						'Medium'
+					],
+					[
+						'4-one-sheet',
+						'One sheet',
+						'No navigation. Values are the headline, and most things change right where you see them.',
+						'Fastest on a wide screen: it all fits at once.',
+						'Dense, and long on a phone.',
+						1847,
+						'Medium'
+					],
+					[
+						'5-checkup',
+						'Checkup',
+						'Starts with what needs you. Fix all three and it says “Ready to ride”.',
+						'Tells you what to do, then gets out of the way.',
+						'Needs a backup date the app does not store yet.',
+						1778,
+						'Medium'
+					],
+					[
+						'6-control-center',
+						'Control center',
+						'Tiles you press. Filled means on, plain means off.',
+						'State is readable from across the room.',
+						'Small jobs take as much space as big ones.',
+						1906,
+						'Medium'
+					],
+					[
+						'7-just-type',
+						'Just type',
+						'Say what you want in your own words. Try “dark”, then press Enter.',
+						'Fastest when you know what you want.',
+						'Typing on a phone is work.',
+						1274,
+						'Large'
+					],
+					[
+						'8-in-here-out',
+						'In, here, out',
+						'Shows where your data comes from, what stays, and what leaves. Solid lines are on.',
+						'Makes the local-only promise visible.',
+						'Settings that move no data feel secondary.',
+						1797,
+						'Large'
+					],
+					[
+						'9-the-bike',
+						'The bike',
+						'Tap the thing you want to change: the trainer, the strap, the screen on the bars.',
+						'The one people remember. The picture follows your colors.',
+						'A drawing to maintain; icons only on phones.',
+						1787,
+						'Large'
+					],
+					[
+						'10-fill-in-the-blanks',
+						'Fill in the blanks',
+						'Your setup in four plain sentences. Tap an underlined part to change it.',
+						'Reads like nothing else, and needs no jargon.',
+						'Hard to translate, slower to scan.',
+						1088,
+						'Medium'
+					]
+				];
+				const SCH = [
+					['system', 'Match device'],
+					['brand', 'Brand light'],
+					['sage', 'Sage light'],
+					['paper', 'Warm paper'],
+					['slate', 'Slate night'],
+					['charcoal', 'Soft charcoal'],
+					['dusk', 'Dusk blue'],
+					['volt', 'Volt'],
+					['graphite', 'Graphite mono'],
+					['plum', 'Deep plum']
+				];
+				const $ = (q) => document.querySelector(q);
+				const [desk, phone] = document.querySelectorAll('iframe');
+				let cur = -1;
+				$('#scheme').innerHTML = SCH.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+				$('.pick').innerHTML = P.map(
+					(p, i) => `<button type="button" data-i="${i}"><b>${i + 1}</b>${p[1]}</button>`
+				).join('');
+				$('#rows').innerHTML = P.map(
+					(p, i) =>
+						`<tr class="${i === 4 ? 'top' : ''}"><th scope="row">${i + 1} ${p[1]}</th><td>${p[3]}</td><td>${p[4]}</td><td>${p[5].toLocaleString('en')} px</td><td>${p[6]}</td></tr>`
+				).join('');
+				const len = [
+					['Today', 7614],
+					['Longest prototype', Math.max(...P.map((p) => p[5]))],
+					['5, Checkup', P[4][5]],
+					['Shortest prototype', Math.min(...P.map((p) => p[5]))]
+				];
+				$('#bars').innerHTML = len
+					.map(
+						([t, n], i) =>
+							`<span>${t}</span><i class="${i ? '' : 'now'}" style="width:${(n / 7614) * 100}%"></i><span>${n.toLocaleString('en')} px</span>`
+					)
+					.join('');
+				/* Desktop keeps a 1280 px layout and phone a 390 px one; both are scaled into their frame. */
+				function fit() {
+					for (const [f, w] of [
+						[desk, 1280],
+						[phone, 390]
+					]) {
+						const box = f.parentElement;
+						if (!box.clientWidth) continue;
+						const k = box.clientWidth / w;
+						f.style.cssText = `width:${w}px;height:${box.clientHeight / k}px;transform:scale(${k})`;
+					}
+				}
+				const paint = () =>
+					[desk, phone].forEach((f) =>
+						f.contentWindow?.postMessage({ scheme: $('#scheme').value }, '*')
+					);
+				function show(i, hash = true) {
+					if (i === cur) return;
+					cur = i;
+					const [file, name, idea, good, weak] = P[i];
+					document
+						.querySelectorAll('.pick button')
+						.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+					/* Hidden frames load nothing, so a phone opens one prototype, not two. */
+					for (const f of [desk, phone]) if (f.parentElement.clientWidth) f.src = `${file}.html`;
+					$('.about').innerHTML =
+						`<p class="lead">${idea}</p><p><strong>Good</strong>${good}</p><p><strong>Watch out</strong>${weak}</p><a href="${file}.html">Open ${name}</a>`;
+					if (hash)
+						try {
+							history.replaceState(null, '', `#${file.replace(/^\d+-/, '')}`);
+						} catch {
+							/* the viewer may refuse it */
+						}
+				}
+				const fromHash = () =>
+					Math.max(
+						0,
+						P.findIndex((p) => p[0].replace(/^\d+-/, '') === location.hash.slice(1))
+					);
+				$('.pick').onclick = (e) => {
+					const b = e.target.closest('button');
+					if (b) show(+b.dataset.i);
+				};
+				$('.pick').onkeydown = (e) => {
+					const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+					if (!d) return;
+					e.preventDefault();
+					show((cur + d + 10) % 10);
+					document.querySelectorAll('.pick button')[cur].focus();
+				};
+				$('#scheme').onchange = paint;
+				desk.onload = phone.onload = () => cur >= 0 && $('#scheme').value !== 'system' && paint();
+				addEventListener('hashchange', () => show(fromHash(), false));
+				const sized = new ResizeObserver(fit);
+				sized.observe($('.frames'));
+				fit();
+				show(location.hash ? fromHash() : 4, false);
+			}
+		</script>
+	</body>
+</html>

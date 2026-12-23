@@ -80,7 +80,10 @@
 			live('x-row', (el, id) => {
 				const it = item(id);
 				const warn = it.warn?.();
-				const swatch = id === 'scheme' ? `<span class="win"><span data-color-scheme="${document.documentElement.dataset.colorScheme}"><b></b><i></i></span></span>` : '';
+				const swatch =
+					id === 'scheme'
+						? `<span class="win"><span data-color-scheme="${document.documentElement.dataset.colorScheme}"><b></b><i></i></span></span>`
+						: '';
 				return `<button type="button" class="row" data-act="open" data-arg="${id}">${ico(it.icon ?? id)}<span>${it.title}</span><span class="v ${warn ? 'warn' : ''}">${esc(it.val())}</span>${swatch}${ico(warn ? 'alert' : 'next', warn ? 18 : 16)}</button>`;
 			});
 			const row = (it) => `<li><x-row of="${it.id}"></x-row></li>`;

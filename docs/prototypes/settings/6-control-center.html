@@ -25,7 +25,9 @@
 				padding: 1rem;
 				border-radius: 1.5rem;
 				background: var(--color-surface);
-				transition: background 0.18s, transform 0.12s;
+				transition:
+					background 0.18s,
+					transform 0.12s;
 			}
 			button.t:active {
 				transform: scale(0.97);
@@ -170,22 +172,39 @@
 					(main
 						? `<section class="t w2 h2 ${main.on ? 'on' : ''}">${ico('power', 32)}<div class="read num"><p>${main.on ? '0' : '--'}<span>W</span></p><p>${main.on ? '0' : '--'}<span>rpm</span></p><p class="nil">--<span>bpm</span></p></div><div><b style="font-size:1.35rem">${main.name}</b><small>${main.type}, ${main.on ? 'connected' : 'not connected'}</small></div>${btn('dev', main.on ? 'Disconnect' : 'Connect', '', main.id)}</section>`
 						: '') +
-					rest.map((d) => tile(d.id, d.name, d.on ? 'Connected' : 'Tap to connect', { on: d.on, act: 'dev', press: 1, icon: d.icon })).join('') +
-					tile('devices', S.picking ? 'Searching…' : 'Add device', 'Bluetooth or ANT+', { act: 'add', icon: 'plus' }) +
+					rest
+						.map((d) =>
+							tile(d.id, d.name, d.on ? 'Connected' : 'Tap to connect', {
+								on: d.on,
+								act: 'dev',
+								press: 1,
+								icon: d.icon
+							})
+						)
+						.join('') +
+					tile('devices', S.picking ? 'Searching…' : 'Add device', 'Bluetooth or ANT+', {
+						act: 'add',
+						icon: 'plus'
+					}) +
 					`<section class="t"><b>Bike weight</b><p class="huge num">${S.bike === null ? '--' : S.bike.toFixed(1)}<small style="display:inline;letter-spacing:0;font-weight:500"> kg</small></p><div class="kg"><button type="button" data-act="kg" data-arg="-0.1" aria-label="Less">${ico('minus')}</button><button type="button" data-act="kg" data-arg="0.1" aria-label="More">${ico('plus')}</button></div></section>` +
 					tile('tiles', 'Map', S.tiles ? 'OpenStreetMap' : 'Off', { on: S.tiles })
 				);
 			});
-			live('x-tiles2', () =>
-				tile('intervals', 'Intervals.icu', S.intervals ? `Synced ${S.intervals.synced}` : 'Off', { on: S.intervals, cls: 'w2' }) +
-				tile('ai', 'AI advisor', S.ai ? S.ai.model : 'Off', { on: S.ai }) +
-				tile('backup', 'Backup', ago(S.backupDays), { warn: item('backup').warn() }) +
-				tile('import', 'Import', S.run !== null ? `${Math.round(S.run)}%` : 'ZIP, FIT, GPX') +
-				tile('analysis', 'Analysis', item('analysis').val(), { warn: S.failed }) +
-				tile('storage', 'Storage', item('storage').val(), { warn: !S.kept }) +
-				tile('snaps', 'Snapshots', `${S.snaps.length} saved`) +
-				tile('perms', 'Permissions', 'Asks first') +
-				tile('app', 'App', 'Up to date')
+			live(
+				'x-tiles2',
+				() =>
+					tile('intervals', 'Intervals.icu', S.intervals ? `Synced ${S.intervals.synced}` : 'Off', {
+						on: S.intervals,
+						cls: 'w2'
+					}) +
+					tile('ai', 'AI advisor', S.ai ? S.ai.model : 'Off', { on: S.ai }) +
+					tile('backup', 'Backup', ago(S.backupDays), { warn: item('backup').warn() }) +
+					tile('import', 'Import', S.run !== null ? `${Math.round(S.run)}%` : 'ZIP, FIT, GPX') +
+					tile('analysis', 'Analysis', item('analysis').val(), { warn: S.failed }) +
+					tile('storage', 'Storage', item('storage').val(), { warn: !S.kept }) +
+					tile('snaps', 'Snapshots', `${S.snaps.length} saved`) +
+					tile('perms', 'Permissions', 'Asks first') +
+					tile('app', 'App', 'Up to date')
 			);
 			$('head').insertAdjacentHTML('beforeend', '<style>x-tiles2{display:contents}</style>');
 			page(

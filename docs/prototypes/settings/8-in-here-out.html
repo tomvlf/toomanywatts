@@ -161,24 +161,84 @@
 	<body>
 		<script src="shared/kit.js"></script>
 		<script>
-			const node = (id, icon, title, sub, on, act) => `<div class="node ${on ? 'on' : ''}" data-wire="${on ? 1 : 0}">${ico(icon, 24)}<span><b>${title}</b><small>${esc(sub)}</small></span>${act}</div>`;
-			const more = (id, label) => btn('open', label, '', id, `aria-label="${label} ${item(id).title}" aria-haspopup="dialog"`);
-			live('x-in', () =>
-				S.devices.map((d) => node(d.id, d.icon, d.name, d.type, d.on, sw('dev', d.on, d.name, d.id))).join('') +
-				node('add', 'plus', S.picking ? 'Searching…' : 'New device', 'Bluetooth or ANT+', false, btn('add', 'Add')) +
-				node('import', 'import', 'Files', S.run !== null ? `${Math.round(S.run)}%` : S.imported || 'Strava ZIP, FIT, GPX', S.run !== null, btn('import', 'Import')) +
-				node('perms', 'perms', 'Permissions', 'Asks first', false, more('perms', 'Open'))
+			const node = (id, icon, title, sub, on, act) =>
+				`<div class="node ${on ? 'on' : ''}" data-wire="${on ? 1 : 0}">${ico(icon, 24)}<span><b>${title}</b><small>${esc(sub)}</small></span>${act}</div>`;
+			const more = (id, label) =>
+				btn(
+					'open',
+					label,
+					'',
+					id,
+					`aria-label="${label} ${item(id).title}" aria-haspopup="dialog"`
+				);
+			live(
+				'x-in',
+				() =>
+					S.devices
+						.map((d) => node(d.id, d.icon, d.name, d.type, d.on, sw('dev', d.on, d.name, d.id)))
+						.join('') +
+					node(
+						'add',
+						'plus',
+						S.picking ? 'Searching…' : 'New device',
+						'Bluetooth or ANT+',
+						false,
+						btn('add', 'Add')
+					) +
+					node(
+						'import',
+						'import',
+						'Files',
+						S.run !== null ? `${Math.round(S.run)}%` : S.imported || 'Strava ZIP, FIT, GPX',
+						S.run !== null,
+						btn('import', 'Import')
+					) +
+					node('perms', 'perms', 'Permissions', 'Asks first', false, more('perms', 'Open'))
 			);
-			live('x-out', () =>
-				node('intervals', 'intervals', 'Intervals.icu', S.intervals ? 'Activities, plans, thresholds, wellness, both ways' : 'Off', S.intervals, more('intervals', S.intervals ? 'Open' : 'Connect')) +
-				node('ai', 'ai', 'AI advisor', S.ai ? 'Your question, one item, summaries' : 'Off', S.ai, more('ai', S.ai ? 'Open' : 'Connect')) +
-				node('tiles', 'tiles', 'Map background', S.tiles ? 'Map area, IP address' : 'Off', S.tiles, more('tiles', S.tiles ? 'Open' : 'Turn on')) +
-				node('backup', 'backup', 'Backup file', ago(S.backupDays), S.backupDays === 0, btn('backup', 'Back up')) +
-				node('csv', 'csv', 'Climbs CSV', 'A file you keep', false, btn('csv', 'Export'))
+			live(
+				'x-out',
+				() =>
+					node(
+						'intervals',
+						'intervals',
+						'Intervals.icu',
+						S.intervals ? 'Activities, plans, thresholds, wellness, both ways' : 'Off',
+						S.intervals,
+						more('intervals', S.intervals ? 'Open' : 'Connect')
+					) +
+					node(
+						'ai',
+						'ai',
+						'AI advisor',
+						S.ai ? 'Your question, one item, summaries' : 'Off',
+						S.ai,
+						more('ai', S.ai ? 'Open' : 'Connect')
+					) +
+					node(
+						'tiles',
+						'tiles',
+						'Map background',
+						S.tiles ? 'Map area, IP address' : 'Off',
+						S.tiles,
+						more('tiles', S.tiles ? 'Open' : 'Turn on')
+					) +
+					node(
+						'backup',
+						'backup',
+						'Backup file',
+						ago(S.backupDays),
+						S.backupDays === 0,
+						btn('backup', 'Back up')
+					) +
+					node('csv', 'csv', 'Climbs CSV', 'A file you keep', false, btn('csv', 'Export'))
 			);
-			live('x-here', () => `<p class="huge num">${S.acts.toLocaleString('en')} <small>activities</small></p>`);
+			live(
+				'x-here',
+				() => `<p class="huge num">${S.acts.toLocaleString('en')} <small>activities</small></p>`
+			);
 			const rows = ['storage', 'analysis', 'snaps', 'bike', 'scheme', 'app', 'licenses'];
-			const line = (id, cls = '') => `<li><button type="button" class="${cls}" data-act="open" data-arg="${id}">${ico(id)}<span>${item(id).title}</span><span><x-val of="${id}"></x-val></span></button></li>`;
+			const line = (id, cls = '') =>
+				`<li><button type="button" class="${cls}" data-act="open" data-arg="${id}">${ico(id)}<span>${item(id).title}</span><span><x-val of="${id}"></x-val></span></button></li>`;
 			page(
 				`<h1>Settings</h1><div class="map"><svg class="wires" aria-hidden="true"></svg>
 				<section class="col"><h2>Comes in</h2><x-in></x-in></section>
@@ -188,22 +248,34 @@
 			);
 			/* Wires follow the real boxes, so they stay attached at any width. Solid means data flows. */
 			function wire() {
-				const box = $('.map').getBoundingClientRect(), here = $('.here').getBoundingClientRect();
+				const box = $('.map').getBoundingClientRect(),
+					here = $('.here').getBoundingClientRect();
 				const tall = innerWidth < 1000;
 				const end = (x, y) => `<circle cx="${x}" cy="${y}" r="5"/>`;
 				let out = '';
-				for (const [tag, left] of [['x-in', true], ['x-out', false]]) {
+				for (const [tag, left] of [
+					['x-in', true],
+					['x-out', false]
+				]) {
 					const nodes = $$('.node', $(tag));
 					if (tall) {
-						const x = box.width / 2, y1 = left ? $(tag).getBoundingClientRect().bottom - box.top + 4 : here.bottom - box.top + 4;
-						const y2 = left ? here.top - box.top - 6 : $(tag).parentElement.getBoundingClientRect().top - box.top - 6;
+						const x = box.width / 2,
+							y1 = left
+								? $(tag).getBoundingClientRect().bottom - box.top + 4
+								: here.bottom - box.top + 4;
+						const y2 = left
+							? here.top - box.top - 6
+							: $(tag).parentElement.getBoundingClientRect().top - box.top - 6;
 						out += `<path class="${nodes.some((n) => n.dataset.wire === '1') ? 'on' : ''}" d="M${x} ${y1}V${y2}"/>${end(x, y2)}`;
 						continue;
 					}
 					nodes.forEach((n, i) => {
-						const r = n.getBoundingClientRect(), y = r.top + r.height / 2 - box.top;
-						const x1 = (left ? r.right : r.left) - box.left, x2 = (left ? here.left : here.right) - box.left;
-						const y2 = here.top - box.top + here.height * ((i + 1) / (nodes.length + 1)), m = (x1 + x2) / 2;
+						const r = n.getBoundingClientRect(),
+							y = r.top + r.height / 2 - box.top;
+						const x1 = (left ? r.right : r.left) - box.left,
+							x2 = (left ? here.left : here.right) - box.left;
+						const y2 = here.top - box.top + here.height * ((i + 1) / (nodes.length + 1)),
+							m = (x1 + x2) / 2;
 						out += `<path class="${n.dataset.wire === '1' ? 'on' : ''}" d="M${x1} ${y}C${m} ${y} ${m} ${y2} ${x2} ${y2}"/>${left ? end(x2, y2) : end(x1, y)}`;
 					});
 				}

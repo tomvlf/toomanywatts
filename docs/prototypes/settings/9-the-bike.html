@@ -40,7 +40,9 @@
 				padding: 0.25rem 0.95rem 0.25rem 0.35rem;
 				border-radius: 99px;
 				background: var(--color-bg);
-				box-shadow: 0 0 0 1.5px var(--color-control-border), 0 4px 14px var(--color-shadow-soft);
+				box-shadow:
+					0 0 0 1.5px var(--color-control-border),
+					0 4px 14px var(--color-shadow-soft);
 				line-height: 1.2;
 				white-space: nowrap;
 			}
@@ -159,8 +161,8 @@
 					min-height: 0;
 				}
 				.spot i {
-					width: 46px;
-					height: 46px;
+					width: 48px;
+					height: 48px;
 				}
 				.spot span {
 					position: absolute;
@@ -184,15 +186,20 @@
 			/* Fit the rider in the space the panel leaves free; the ground stays at the bottom edge. */
 			function fit() {
 				if (innerWidth < 1000) return (view = '60 -20 860 762');
-				const box = $('.stage').getBoundingClientRect(), room = $('.dock').getBoundingClientRect().left - box.left - 24;
+				const box = $('.stage').getBoundingClientRect(),
+					room = $('.dock').getBoundingClientRect().left - box.left - 24;
 				const k = Math.min(room / 925, box.height / 735);
 				view = `${-12 / k} ${742 - box.height / k} ${box.width / k} ${box.height / k}`;
 			}
 			const c = (n) => `var(--color-${n})`;
 			/* Geometry from a real 54 cm road frame at 0.374 px per mm, on a direct-drive trainer. */
 			live('x-scene', () => {
-				const wheel = Array.from({ length: 14 }, (_, i) => { const a = (i * Math.PI) / 7; return `M800 560L${(800 + 114 * Math.cos(a)).toFixed(1)} ${(560 + 114 * Math.sin(a)).toFixed(1)}`; }).join('');
-				const strap = S.devices.some((d) => d.icon === 'heart' && d.on), trainer = S.devices.some((d) => d.id === 'kickr' && d.on);
+				const wheel = Array.from({ length: 14 }, (_, i) => {
+					const a = (i * Math.PI) / 7;
+					return `M800 560L${(800 + 114 * Math.cos(a)).toFixed(1)} ${(560 + 114 * Math.sin(a)).toFixed(1)}`;
+				}).join('');
+				const strap = S.devices.some((d) => d.icon === 'heart' && d.on),
+					trainer = S.devices.some((d) => d.id === 'kickr' && d.on);
 				return `<svg class="scene" viewBox="${view}" aria-hidden="true">
 				<rect x="-400" y="-400" width="2600" height="1700" fill="${c('surface')}"/>
 				<path d="M-400 520C-100 330 120 470 330 400S700 210 960 380s330-90 560-40 400 60 700 120V700H-400z" fill="${c('surface-sunken')}"/>
@@ -220,24 +227,86 @@
 			});
 			/* Every spot sits on the thing it controls. The same settings are listed below for a plain scan. */
 			const SPOTS = [
-				{ id: 'intervals', x: 185, y: 288, px: 180, py: 236, t: 'Intervals.icu', v: () => (S.intervals ? 'Synced' : 'Off'), on: () => S.intervals },
-				{ id: 'ai', x: 392, y: 188, px: 412, py: 192, t: 'AI advisor', v: () => (S.ai ? 'On' : 'Off'), on: () => S.ai },
-				{ id: 'heart', x: 624, y: 226, px: 592, py: 222, icon: 'heart', open: 'devices', t: () => S.devices.find((d) => d.icon === 'heart')?.name ?? 'Heart rate', v: () => (S.devices.some((d) => d.icon === 'heart' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.icon === 'heart' && d.on) },
-				{ id: 'devices', x: 460, y: 652, px: 430, py: 562, icon: 'power', t: () => S.devices.find((d) => d.id === 'kickr')?.name ?? 'Trainer', v: () => (S.devices.some((d) => d.id === 'kickr' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.id === 'kickr' && d.on) },
+				{
+					id: 'intervals',
+					x: 185,
+					y: 288,
+					px: 180,
+					py: 236,
+					t: 'Intervals.icu',
+					v: () => (S.intervals ? 'Synced' : 'Off'),
+					on: () => S.intervals
+				},
+				{
+					id: 'ai',
+					x: 392,
+					y: 188,
+					px: 412,
+					py: 192,
+					t: 'AI advisor',
+					v: () => (S.ai ? 'On' : 'Off'),
+					on: () => S.ai
+				},
+				{
+					id: 'heart',
+					x: 624,
+					y: 226,
+					px: 592,
+					py: 222,
+					icon: 'heart',
+					open: 'devices',
+					t: () => S.devices.find((d) => d.icon === 'heart')?.name ?? 'Heart rate',
+					v: () => (S.devices.some((d) => d.icon === 'heart' && d.on) ? 'Connected' : 'Off'),
+					on: () => S.devices.some((d) => d.icon === 'heart' && d.on)
+				},
+				{
+					id: 'devices',
+					x: 460,
+					y: 652,
+					px: 430,
+					py: 562,
+					icon: 'power',
+					t: () => S.devices.find((d) => d.id === 'kickr')?.name ?? 'Trainer',
+					v: () => (S.devices.some((d) => d.id === 'kickr' && d.on) ? 'Connected' : 'Off'),
+					on: () => S.devices.some((d) => d.id === 'kickr' && d.on)
+				},
 				{ id: 'bike', x: 655, y: 470, px: 670, py: 480, t: 'Bike', v: () => kg(S.bike) },
 				{ id: 'scheme', x: 812, y: 262, px: 806, py: 322, t: 'Colors', v: () => nameOf(S.scheme) },
-				{ id: 'tiles', x: 846, y: 412, px: 864, py: 440, t: 'Map', v: () => (S.tiles ? 'On' : 'Off'), on: () => S.tiles },
-				{ id: 'data', x: 182, y: 640, px: 188, py: 634, icon: 'storage', t: 'Your data', v: () => `${S.mb} MB`, warn: () => ['analysis', 'storage', 'backup'].some((i) => item(i).warn()) }
+				{
+					id: 'tiles',
+					x: 846,
+					y: 412,
+					px: 864,
+					py: 440,
+					t: 'Map',
+					v: () => (S.tiles ? 'On' : 'Off'),
+					on: () => S.tiles
+				},
+				{
+					id: 'data',
+					x: 182,
+					y: 640,
+					px: 188,
+					py: 634,
+					icon: 'storage',
+					t: 'Your data',
+					v: () => `${S.mb} MB`,
+					warn: () => ['analysis', 'storage', 'backup'].some((i) => item(i).warn())
+				}
 			];
 			let sel = 'devices';
 			const call = (v) => (typeof v === 'function' ? v() : v);
 			live('x-spots', () =>
-				SPOTS.map((s) => `<button type="button" class="spot ${s.on?.() ? 'on' : ''} ${s.warn?.() ? 'warn' : ''}" style="left:var(--${s.id}-x);top:var(--${s.id}-y)" data-act="spot" data-arg="${s.open ?? s.id}" data-k="${s.id}" ${sel === (s.open ?? s.id) ? 'aria-current="true"' : ''}><i>${ico(s.icon ?? s.id)}</i><span><b>${call(s.t)}</b><small>${s.v()}</small></span></button>`).join('')
+				SPOTS.map(
+					(s) =>
+						`<button type="button" class="spot ${s.on?.() ? 'on' : ''} ${s.warn?.() ? 'warn' : ''}" style="left:var(--${s.id}-x);top:var(--${s.id}-y)" data-act="spot" data-arg="${s.open ?? s.id}" data-k="${s.id}" ${sel === (s.open ?? s.id) ? 'aria-current="true"' : ''}><i>${ico(s.icon ?? s.id)}</i><span><b>${call(s.t)}</b><small>${s.v()}</small></span></button>`
+				).join('')
 			);
 			const DATA = ['backup', 'storage', 'analysis', 'import', 'snaps', 'csv'];
 			function dock() {
 				const list = sel === 'data' ? DATA : [sel];
-				$('.dock').innerHTML = `<h2 tabindex="-1">${sel === 'data' ? 'Your data' : item(sel).title}</h2>${list.map((i) => (list.length > 1 ? `<h3>${item(i).title}</h3>` : '') + `<x-panel of="${i}"></x-panel>`).join('')}`;
+				$('.dock').innerHTML =
+					`<h2 tabindex="-1">${sel === 'data' ? 'Your data' : item(sel).title}</h2>${list.map((i) => (list.length > 1 ? `<h3>${item(i).title}</h3>` : '') + `<x-panel of="${i}"></x-panel>`).join('')}`;
 				$('.dock').scrollTop = 0;
 				$$('.rest button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.arg === sel));
 			}
@@ -246,15 +315,22 @@
 				S.ask = '';
 				dock();
 				$('x-spots').draw();
-				if (el.closest('.rest')) { $('.dock').scrollIntoView({ block: 'nearest' }); $('.dock h2').focus({ preventScroll: true }); }
+				if (el.closest('.rest')) {
+					$('.dock').scrollIntoView({ block: 'nearest' });
+					$('.dock h2').focus({ preventScroll: true });
+				}
 			};
 			/* Place the spots in picture coordinates, whatever part of the picture the screen shows. */
 			function place() {
 				fit();
 				$('x-scene').draw();
-				const svg = $('.scene'), m = svg.getScreenCTM(), box = $('.stage').getBoundingClientRect(), small = innerWidth < 1000;
+				const svg = $('.scene'),
+					m = svg.getScreenCTM(),
+					box = $('.stage').getBoundingClientRect(),
+					small = innerWidth < 1000;
 				for (const s of SPOTS) {
-					const x = small ? s.px : s.x, y = small ? s.py : s.y;
+					const x = small ? s.px : s.x,
+						y = small ? s.py : s.y;
 					$('.stage').style.setProperty(`--${s.id}-x`, `${m.a * x + m.e - box.left}px`);
 					$('.stage').style.setProperty(`--${s.id}-y`, `${m.d * y + m.f - box.top}px`);
 				}

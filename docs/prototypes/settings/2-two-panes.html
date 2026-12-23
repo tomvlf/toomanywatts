@@ -167,24 +167,42 @@
 			const SUM = {
 				ride: () => [connected()[0]?.name ?? 'No device', kg(S.bike)].join(', '),
 				look: () => `${nameOf(S.scheme)}, map ${S.tiles ? 'on' : 'off'}`,
-				connect: () => [S.intervals && 'Intervals.icu', S.ai && 'AI advisor'].filter(Boolean).join(', ') || 'None',
+				connect: () =>
+					[S.intervals && 'Intervals.icu', S.ai && 'AI advisor'].filter(Boolean).join(', ') ||
+					'None',
 				data: () => `${S.mb} MB, backup ${ago(S.backupDays).toLowerCase()}`,
 				about: () => 'Up to date',
 				erase: () => 'Everything on this device'
 			};
 			const TABS = [...GROUPS, { id: 'erase', title: 'Erase', icon: 'erase' }];
-			let tab = 'ride', hit = '', q = '';
+			let tab = 'ride',
+				hit = '',
+				q = '';
 			live('x-list', () => {
 				const words = q.toLowerCase().trim();
-				const found = words && ITEMS.filter((i) => `${i.title} ${i.words}`.toLowerCase().includes(words));
-				const go = (id, t, sub, icon, here, cls = '', warn = false) => `<li class="${cls}"><button type="button" class="go" data-act="go" data-arg="${id}" ${here ? 'aria-current="true"' : ''}>${ico(icon)}<b>${t}</b><small>${esc(sub)}</small>${warn ? ico('alert', 20) : ''}</button></li>`;
-				if (found) return `<ul>${found.map((i) => go(i.id, i.title, i.val() || TABS.find((t) => t.id === i.g).title, i.id, i.id === hit, '', i.warn?.())).join('') || '<li class="mute" style="padding:.75rem">No match</li>'}</ul>`;
-				return `<ul>${TABS.map((t) => go(t.id, t.title, SUM[t.id](), t.icon, t.id === tab, t.id === 'erase' ? 'wipe' : '', inGroup(t.id).some((i) => i.warn?.()))).join('')}</ul>`;
+				const found =
+					words && ITEMS.filter((i) => `${i.title} ${i.words}`.toLowerCase().includes(words));
+				const go = (id, t, sub, icon, here, cls = '', warn = false) =>
+					`<li class="${cls}"><button type="button" class="go" data-act="go" data-arg="${id}" ${here ? 'aria-current="true"' : ''}>${ico(icon)}<b>${t}</b><small>${esc(sub)}</small>${warn ? ico('alert', 20) : ''}</button></li>`;
+				if (found)
+					return `<ul>${found.map((i) => go(i.id, i.title, i.val() || TABS.find((t) => t.id === i.g).title, i.id, i.id === hit, '', i.warn?.())).join('') || '<li class="mute" style="padding:.75rem">No match</li>'}</ul>`;
+				return `<ul>${TABS.map((t) =>
+					go(
+						t.id,
+						t.title,
+						SUM[t.id](),
+						t.icon,
+						t.id === tab,
+						t.id === 'erase' ? 'wipe' : '',
+						inGroup(t.id).some((i) => i.warn?.())
+					)
+				).join('')}</ul>`;
 			});
 			function show() {
 				const t = TABS.find((x) => x.id === tab);
 				const parts = tab === 'erase' ? [item('erase')] : inGroup(tab);
-				$('.pane').innerHTML = `<header><button type="button" class="x" data-act="back" aria-label="Back">${ico('back')}</button><h2 tabindex="-1">${t.title}</h2></header>
+				$('.pane').innerHTML =
+					`<header><button type="button" class="x" data-act="back" aria-label="Back">${ico('back')}</button><h2 tabindex="-1">${t.title}</h2></header>
 					<div class="parts ${parts.length < 3 ? 'one' : ''}">${parts.map((i) => `<section class="${i.id === hit ? 'hit' : ''}"><h3>${i.title}</h3><x-panel of="${i.id}"></x-panel></section>`).join('')}</div>`;
 				$('x-list').draw();
 			}
@@ -195,12 +213,25 @@
 				hit = i ? id : '';
 				show();
 				$('main').classList.add('open');
-				if (innerWidth < 900) { scrollTo(0, 0); $('.pane h2').focus(); }
+				if (innerWidth < 900) {
+					scrollTo(0, 0);
+					$('.pane h2').focus();
+				}
 				$('.hit')?.scrollIntoView({ block: 'nearest' });
 			};
-			ACT.back = () => { $('main').classList.remove('open'); $('.go[aria-current]')?.focus(); };
-			page(`<div class="list"><h1>Settings</h1><label class="find">${ico('search')}<span class="sr">Search settings</span><input class="box" type="search" placeholder="Search"></label><x-list></x-list></div><section class="pane"></section>`, 2);
-			$('.find input').oninput = (e) => { q = e.target.value; hit = ''; $('x-list').draw(); };
+			ACT.back = () => {
+				$('main').classList.remove('open');
+				$('.go[aria-current]')?.focus();
+			};
+			page(
+				`<div class="list"><h1>Settings</h1><label class="find">${ico('search')}<span class="sr">Search settings</span><input class="box" type="search" placeholder="Search"></label><x-list></x-list></div><section class="pane"></section>`,
+				2
+			);
+			$('.find input').oninput = (e) => {
+				q = e.target.value;
+				hit = '';
+				$('x-list').draw();
+			};
 			show();
 		</script>
 	</body>

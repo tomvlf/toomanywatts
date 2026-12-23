@@ -45,7 +45,9 @@
 				width: calc((100% - 10px) / 5);
 				border-radius: 0.85rem;
 				background: var(--color-surface);
-				box-shadow: 0 1px 4px var(--color-shadow-soft), 0 0 0 1px var(--color-border);
+				box-shadow:
+					0 1px 4px var(--color-shadow-soft),
+					0 0 0 1px var(--color-border);
 				transition: transform 0.22s cubic-bezier(0.3, 0.8, 0.3, 1);
 			}
 			.view {
@@ -178,17 +180,37 @@
 	<body>
 		<script src="shared/kit.js"></script>
 		<script>
-			const TABS = [['ride', 'Ride', 'bike'], ['look', 'Look', 'scheme'], ['connect', 'Connect', 'intervals'], ['data', 'Data', 'storage'], ['about', 'About', 'app']];
-			live('x-ride', () =>
-				S.devices.map((d) => `<section class="tile dev ${d.on ? 'on' : ''}"><span class="disc">${ico(d.icon, 26)}</span><div><h2>${d.name}</h2><p class="mute">${d.type}<br>${d.on ? 'Connected' : 'Not connected'}</p></div><div class="acts">${btn('dev', d.on ? 'Disconnect' : 'Connect', d.on ? '' : 'pri', d.id)}</div></section>`).join('') +
-				`<section class="tile dev new">${btn('add', S.picking ? 'Waiting for the browser…' : `${ico('plus', 20)}Add device`, S.devices.length ? '' : 'pri', '', S.picking ? 'disabled' : '')}</section>`
+			const TABS = [
+				['ride', 'Ride', 'bike'],
+				['look', 'Look', 'scheme'],
+				['connect', 'Connect', 'intervals'],
+				['data', 'Data', 'storage'],
+				['about', 'About', 'app']
+			];
+			live(
+				'x-ride',
+				() =>
+					S.devices
+						.map(
+							(d) =>
+								`<section class="tile dev ${d.on ? 'on' : ''}"><span class="disc">${ico(d.icon, 26)}</span><div><h2>${d.name}</h2><p class="mute">${d.type}<br>${d.on ? 'Connected' : 'Not connected'}</p></div><div class="acts">${btn('dev', d.on ? 'Disconnect' : 'Connect', d.on ? '' : 'pri', d.id)}</div></section>`
+						)
+						.join('') +
+					`<section class="tile dev new">${btn('add', S.picking ? 'Waiting for the browser…' : `${ico('plus', 20)}Add device`, S.devices.length ? '' : 'pri', '', S.picking ? 'disabled' : '')}</section>`
 			);
-			const tile = (id, cls = '') => `<section class="tile ${cls}"><h2>${item(id).title}</h2><x-panel of="${id}"></x-panel></section>`;
+			const tile = (id, cls = '') =>
+				`<section class="tile ${cls}"><h2>${item(id).title}</h2><x-panel of="${id}"></x-panel></section>`;
 			const VIEW = {
 				ride: `<x-ride></x-ride>${tile('bike', 'kg')}${tile('perms', 'perms')}`,
 				look: `${tile('scheme', 'wide')}${tile('tiles', 'wide')}`,
 				connect: tile('intervals') + tile('ai'),
-				data: tile('import') + tile('backup') + tile('storage') + tile('analysis') + tile('snaps') + tile('csv'),
+				data:
+					tile('import') +
+					tile('backup') +
+					tile('storage') +
+					tile('analysis') +
+					tile('snaps') +
+					tile('csv'),
 				about: tile('app') + tile('licenses') + tile('erase')
 			};
 			page(
@@ -200,7 +222,10 @@
 			ACT.tab = (id) => {
 				at = TABS.findIndex((t) => t[0] === id);
 				S.ask = '';
-				$$('[role=tab]').forEach((t, i) => { t.setAttribute('aria-selected', i === at); t.tabIndex = i === at ? 0 : -1; });
+				$$('[role=tab]').forEach((t, i) => {
+					t.setAttribute('aria-selected', i === at);
+					t.tabIndex = i === at ? 0 : -1;
+				});
 				$$('.view').forEach((v, i) => (v.hidden = i !== at));
 				$('.thumb').style.transform = `translateX(${at * 100}%)`;
 			};
@@ -213,9 +238,14 @@
 			};
 			/* Swipe between tabs on touch, without hijacking vertical scroll. */
 			let sx, sy;
-			$('main').addEventListener('touchstart', (e) => ([sx, sy] = [e.touches[0].clientX, e.touches[0].clientY]), { passive: true });
+			$('main').addEventListener(
+				'touchstart',
+				(e) => ([sx, sy] = [e.touches[0].clientX, e.touches[0].clientY]),
+				{ passive: true }
+			);
 			$('main').addEventListener('touchend', (e) => {
-				const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+				const dx = e.changedTouches[0].clientX - sx,
+					dy = e.changedTouches[0].clientY - sy;
 				const next = at + (dx < 0 ? 1 : -1);
 				if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && TABS[next]) ACT.tab(TABS[next][0]);
 			});

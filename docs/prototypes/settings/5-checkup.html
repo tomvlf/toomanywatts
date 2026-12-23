@@ -140,22 +140,53 @@
 		<script src="shared/kit.js"></script>
 		<script>
 			const CHECKS = [
-				{ id: 'backup', bad: () => item('backup').warn(), text: () => (S.backupDays === null ? 'No backup yet' : `Last backup ${S.backupDays} days ago`), sub: 'Your data is only on this device', act: () => btn('backup', 'Back up'), ok: 'Backed up today' },
-				{ id: 'storage', bad: () => !S.kept, text: () => 'The browser may clear your data', sub: 'When the device runs low on space', act: () => btn('keep', 'Protect'), ok: 'Storage protected' },
-				{ id: 'analysis', bad: () => S.failed > 0, text: () => `${S.failed} activities failed`, sub: 'No timestamps in file', act: () => btn('retry', 'Retry'), ok: 'All activities analysed' }
+				{
+					id: 'backup',
+					bad: () => item('backup').warn(),
+					text: () =>
+						S.backupDays === null ? 'No backup yet' : `Last backup ${S.backupDays} days ago`,
+					sub: 'Your data is only on this device',
+					act: () => btn('backup', 'Back up'),
+					ok: 'Backed up today'
+				},
+				{
+					id: 'storage',
+					bad: () => !S.kept,
+					text: () => 'The browser may clear your data',
+					sub: 'When the device runs low on space',
+					act: () => btn('keep', 'Protect'),
+					ok: 'Storage protected'
+				},
+				{
+					id: 'analysis',
+					bad: () => S.failed > 0,
+					text: () => `${S.failed} activities failed`,
+					sub: 'No timestamps in file',
+					act: () => btn('retry', 'Retry'),
+					ok: 'All activities analysed'
+				}
 			];
 			/* Only what was open at load stays in the row, so a fixed check turns into a tick in place. */
 			const seen = CHECKS.filter((c) => c.bad());
 			live('x-check', () => {
 				const open = CHECKS.filter((c) => c.bad());
 				open.forEach((c) => seen.includes(c) || seen.push(c));
-				const good = [connected().length && `${connected()[0].name} connected`, S.intervals && 'Intervals.icu synced', 'Works offline', 'Up to date'].filter(Boolean);
+				const good = [
+					connected().length && `${connected()[0].name} connected`,
+					S.intervals && 'Intervals.icu synced',
+					'Works offline',
+					'Up to date'
+				].filter(Boolean);
 				return `<p class="say" role="status">${open.length ? `${open.length} thing${open.length > 1 ? 's' : ''} to fix` : 'Ready to ride'}</p>
 					<ul class="todo">${seen.map((c) => (c.bad() ? `<li><span><strong>${c.text()}</strong>${c.sub}</span>${c.act()}</li>` : `<li class="ok">${ico('check', 26)}<strong>${c.ok}</strong></li>`)).join('')}</ul>
 					<ul class="good">${good.map((g) => `<li>${ico('check', 18)}${g}</li>`).join('')}</ul>`;
 			});
-			const row = (i) => `<li class="${i.danger ? 'wipe' : ''}"><button type="button" data-act="open" data-arg="${i.id}">${ico(i.id)}<b>${i.title}</b>${i.val() ? `<small><x-val of="${i.id}"></x-val></small>` : ''}</button></li>`;
-			page(`<div class="lead"><h1>Settings</h1><x-check></x-check></div><section class="all"><h2>All settings</h2><ul>${ITEMS.map(row).join('')}</ul></section>`, 5);
+			const row = (i) =>
+				`<li class="${i.danger ? 'wipe' : ''}"><button type="button" data-act="open" data-arg="${i.id}">${ico(i.id)}<b>${i.title}</b>${i.val() ? `<small><x-val of="${i.id}"></x-val></small>` : ''}</button></li>`;
+			page(
+				`<div class="lead"><h1>Settings</h1><x-check></x-check></div><section class="all"><h2>All settings</h2><ul>${ITEMS.map(row).join('')}</ul></section>`,
+				5
+			);
 		</script>
 	</body>
 </html>

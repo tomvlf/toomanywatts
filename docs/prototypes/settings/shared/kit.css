@@ -378,7 +378,7 @@ x-panel {
 	accent-color: var(--action);
 }
 details > summary {
-	min-height: 44px;
+	min-height: 48px;
 	display: flex;
 	align-items: center;
 	gap: 0.4rem;
@@ -445,7 +445,8 @@ summary::-webkit-details-marker {
 	flex: 1;
 	margin: 14% 12%;
 	border-radius: 4px;
-	background: linear-gradient(var(--action), var(--action)) 18% 74% / 55% 18% no-repeat var(--color-surface);
+	background: linear-gradient(var(--action), var(--action)) 18% 74% / 55% 18% no-repeat
+		var(--color-surface);
 	box-shadow: 0 0 0 1px var(--color-border);
 }
 .swatch :checked + .win {
@@ -560,7 +561,7 @@ summary::-webkit-details-marker {
 	display: none;
 }
 .toast button {
-	min-height: 44px;
+	min-height: 48px;
 	padding: 0 0.5rem;
 	text-decoration: underline;
 	font-weight: 700;

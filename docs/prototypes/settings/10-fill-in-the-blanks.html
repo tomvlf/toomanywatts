@@ -90,18 +90,23 @@
 		<script src="shared/kit.js"></script>
 		<script>
 			let open = '';
-			const b = (id, text, cls = '', key = id) => `<button type="button" class="blank ${cls}" data-act="fill" data-arg="${key}" aria-expanded="${open === key}">${esc(text)}</button>`;
+			const b = (id, text, cls = '', key = id) =>
+				`<button type="button" class="blank ${cls}" data-act="fill" data-arg="${key}" aria-expanded="${open === key}">${esc(text)}</button>`;
 			/* Keep a full stop on the same line as the blank before it. */
 			const end = (blank, mark) => `<span class="nb">${blank}${mark}</span>`;
 			const LOOK = { system: 'like my device' };
 			const S1 = {
 				ride: () => {
-					const t = S.devices.find((d) => d.icon === 'power' && d.on), h = S.devices.find((d) => d.icon === 'heart' && d.on);
+					const t = S.devices.find((d) => d.icon === 'power' && d.on),
+						h = S.devices.find((d) => d.icon === 'heart' && d.on);
 					return `I ride a ${b('bike', kg(S.bike))} bike on ${end(b('devices', t?.name ?? 'no trainer', t ? '' : 'off'), ',')} with heart rate from ${end(b('devices', h?.name ?? 'nothing yet', h ? '' : 'off', 'devices-2'), '.')}`;
 				},
-				look: () => `The app looks ${end(b('scheme', LOOK[S.scheme] ?? `like ${nameOf(S.scheme)}`), ',')} with the map background ${end(b('tiles', S.tiles ? 'on' : 'off', S.tiles ? '' : 'off'), '.')}`,
-				connect: () => `My training syncs with ${end(b('intervals', S.intervals ? 'Intervals.icu' : 'nothing', S.intervals ? '' : 'off'), '.')} The AI advisor is ${end(b('ai', S.ai ? 'on' : 'off', S.ai ? '' : 'off'), '.')}`,
-				data: () => `I keep ${b('import', `${S.acts.toLocaleString('en')} activities`)} here, last backed up ${end(b('backup', ago(S.backupDays).toLowerCase().replace('--', 'never'), item('backup').warn() ? 'warn' : ''), '.')} The browser ${end(b('storage', S.kept ? 'keeps them' : 'may clear them', S.kept ? '' : 'warn'), '.')}${S.failed ? ` ${b('analysis', `${S.failed} activities`, 'warn')} failed analysis.` : ''}`
+				look: () =>
+					`The app looks ${end(b('scheme', LOOK[S.scheme] ?? `like ${nameOf(S.scheme)}`), ',')} with the map background ${end(b('tiles', S.tiles ? 'on' : 'off', S.tiles ? '' : 'off'), '.')}`,
+				connect: () =>
+					`My training syncs with ${end(b('intervals', S.intervals ? 'Intervals.icu' : 'nothing', S.intervals ? '' : 'off'), '.')} The AI advisor is ${end(b('ai', S.ai ? 'on' : 'off', S.ai ? '' : 'off'), '.')}`,
+				data: () =>
+					`I keep ${b('import', `${S.acts.toLocaleString('en')} activities`)} here, last backed up ${end(b('backup', ago(S.backupDays).toLowerCase().replace('--', 'never'), item('backup').warn() ? 'warn' : ''), '.')} The browser ${end(b('storage', S.kept ? 'keeps them' : 'may clear them', S.kept ? '' : 'warn'), '.')}${S.failed ? ` ${b('analysis', `${S.failed} activities`, 'warn')} failed analysis.` : ''}`
 			};
 			live('x-say', (el, id) => S1[id]());
 			ACT.fill = (key) => {
@@ -110,11 +115,21 @@
 				const id = open.replace('-2', '');
 				$$('.under').forEach((u) => (u.innerHTML = ''));
 				const btn = $(`[data-act=fill][data-arg="${key}"]`);
-				if (id) btn.closest('section').querySelector('.under').innerHTML = `<x-panel of="${id}"></x-panel>`;
+				if (id)
+					btn.closest('section').querySelector('.under').innerHTML =
+						`<x-panel of="${id}"></x-panel>`;
 				$$('x-say').forEach((s) => s.draw());
 			};
 			page(
-				`<h1>Settings</h1><div class="say">${[['ride', 'connect'], ['look', 'data']].map((col) => `<div>${col.map((k) => `<section><p class="s"><x-say of="${k}"></x-say></p><div class="under"></div></section>`).join('')}</div>`).join('')}</div>
+				`<h1>Settings</h1><div class="say">${[
+					['ride', 'connect'],
+					['look', 'data']
+				]
+					.map(
+						(col) =>
+							`<div>${col.map((k) => `<section><p class="s"><x-say of="${k}"></x-say></p><div class="under"></div></section>`).join('')}</div>`
+					)
+					.join('')}</div>
 				<div class="foot">${['analysis', 'snaps', 'csv', 'perms', 'app', 'licenses'].map((i) => btn('open', item(i).title, '', i)).join('')}<span style="flex:1"></span>${btn('open', 'Erase all data', 'danger', 'erase')}</div>`,
 				10
 			);
