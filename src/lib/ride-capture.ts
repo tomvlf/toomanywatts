@@ -94,9 +94,10 @@ export async function saveRecorded(
 		...(workout && { workout }),
 		...(course && { course: course.source })
 	};
+	// A ride that never received a GPS fix still holds its sensor data: save it without a
+	// track, dropping the trackId so the session, the recording and the event stay consistent.
+	if (!points.length) delete session.trackId;
 	if (!samples.length) return err('Wait for a recorded second before saving.');
-	if (session.trackId && !points.length)
-		return err('No GPS fixes recorded. Check location permission.');
 	try {
 		const result = await compute({ sport: session.sport, registry, samples, thresholds });
 		if (!result.ok) return result;

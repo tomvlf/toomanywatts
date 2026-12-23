@@ -89,6 +89,24 @@ const target = z.union([
 		.check(z.refine((range) => range.min <= range.max))
 ]);
 const point = z.object({ lat: number, lng: number });
+// Compact rows store polyline-encoded segments with measured sidecar arrays, omitted
+// while a sidecar holds no measurement at all. Legacy rows carry point arrays instead.
+const sidecar = z.optional(z.array(maybeNumber));
+const trackSegment = z.object({
+	poly: z.string(),
+	at: z.array(number),
+	paused: z.array(number),
+	elevation: sidecar,
+	speed: sidecar,
+	accuracy: sidecar,
+	grade: sidecar,
+	split: z.optional(z.array(z.int().check(z.gte(0))))
+});
+const routeSegment = z.object({
+	poly: z.string(),
+	alt: sidecar,
+	time: sidecar
+});
 const hooper = z.nullable(z.int().check(z.minimum(1), z.maximum(7)));
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
 const confidence = z.enum(['low', 'medium']);
@@ -203,7 +221,15 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		z.object({
 			planId: text,
 			at: number,
-			kind: z.enum(['plan-generated', 'coach-decision-made', 'session-reviewed', 'plan-adapted']),
+			// Every AuditEntry kind must be listed; tests/agentic/backup-audit-kinds.test.ts keeps
+			// this enum in sync with the coaching domain (formats cannot import it).
+			kind: z.enum([
+				'plan-generated',
+				'coach-decision-made',
+				'session-reviewed',
+				'plan-adapted',
+				'goal-warnings'
+			]),
 			sport,
 			explanation: text,
 			confidence,
@@ -236,8 +262,38 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			appliedRules: rules
 		})
 	],
-	['outdoor.routes', z.object({ sport, path: z.array(point) })],
-	['outdoor.tracks', z.object({ sport, points: z.array(z.nullable(point)) })],
+	// A track or route row carries exactly one geometry: the compact encoded segments
+	// or the legacy point array, never both and never neither.
+	[
+		'outdoor.routes',
+		z
+			.object({
+				sport,
+				segments: z.optional(z.array(routeSegment)),
+				path: z.optional(z.array(point))
+			})
+			.check(
+				z.refine(
+					(row) => (row.segments === undefined) !== (row.path === undefined),
+					'Expected exactly one of segments or path.'
+				)
+			)
+	],
+	[
+		'outdoor.tracks',
+		z
+			.object({
+				sport,
+				segments: z.optional(z.array(trackSegment)),
+				points: z.optional(z.array(z.nullable(point)))
+			})
+			.check(
+				z.refine(
+					(row) => (row.segments === undefined) !== (row.points === undefined),
+					'Expected exactly one of segments or points.'
+				)
+			)
+	],
 	[
 		'workouts.items',
 		z.object({
