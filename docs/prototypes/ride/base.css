@@ -90,7 +90,10 @@ canvas {
 	background: #fff;
 	border-bottom: 1px solid #dfe3e7;
 	color: #14202b;
-	font: 500 15px/1 'Albert Sans', system-ui, sans-serif;
+	font:
+		500 15px/1 'Albert Sans',
+		system-ui,
+		sans-serif;
 }
 #bar a,
 #bar summary {
@@ -451,6 +454,7 @@ canvas {
 .p-two {
 	display: grid;
 	grid-auto-flow: column;
+	grid-template-columns: 1.7fr;
 	grid-auto-columns: 1fr;
 	gap: 12px;
 }
@@ -587,5 +591,17 @@ canvas {
 	*::after {
 		transition: none !important;
 		animation: none !important;
+	}
+}
+@media (max-width: 380px) {
+	#bar {
+		gap: 4px;
+		padding-inline: 8px;
+	}
+	#bar .who b {
+		max-width: 5.6em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 }

@@ -13,7 +13,7 @@
 .line { position: relative; width: 100%; min-height: 64px; padding: 0 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; text-align: left; font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -0.03em; border-radius: 18px; }
 .line span { font-weight: 550; font-size: 22px; letter-spacing: -0.01em; color: var(--muted); }
 .line small { display: block; font-size: 16px; line-height: 1.3; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-.line.past { color: #6c718c; } .line.past span { color: #6c718c; }
+.line.past { color: #5c617c; } .line.past span { color: #5c617c; }
 .line.now { display: block; margin: 6px 0; padding: 18px 20px 20px; border-radius: 26px; color: #fff; background: var(--deep); overflow: hidden; }
 .line.now::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--done) * 100%); background: rgb(0 0 0 / 0.16); }
 .line.now > * { position: relative; }
@@ -77,7 +77,8 @@
 			const roll = K.$('.roll', root);
 			let drawn = '';
 			let picked = -1;
-			const title = (p) => (w ? `${R.askText(p)} W` : kind === 'climb' ? `${F.one(p.grade)}%` : p.name);
+			const title = (p) =>
+				w ? `${R.askText(p)} W` : kind === 'climb' ? `${F.one(p.grade)}%` : p.name;
 			const nowHtml = {
 				workout: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge"><b data-v="power"></b><i data-v="left"></i></div>`,
 				climb: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge units"><b><i style="font-size:1em;letter-spacing:inherit" data-v="grade"></i><small>%</small></b><i><i style="font-size:1em" data-v="part"></i><small data-v="partUnit"></small></i></div>`,
@@ -116,19 +117,24 @@
 					R.jump(k);
 				} else {
 					picked = k;
-					draw();
+					screen.tick();
 				}
 			});
 			let first = true;
-			return {
+			const screen = {
 				tick() {
 					const x = K.values();
 					const { v } = R;
 					const now = draw(first);
 					first = false;
 					x.kmhInt = F.int(v.kmh);
-							if (w) {
-						x.lead = v.feel === 'on' ? `Hold ${x.target} W` : v.feel === 'under' ? `${-v.off} W under ${x.target}` : `${v.off} W over ${x.target}`;
+					if (w) {
+						x.lead =
+							v.feel === 'on'
+								? `Hold ${x.target} W`
+								: v.feel === 'under'
+									? `${-v.off} W under ${x.target}`
+									: `${v.off} W over ${x.target}`;
 						x.side = R.s.bias === 100 ? 'left' : x.bias;
 					} else {
 						x.lead = kind === 'climb' ? `${x.power} W` : v.part.name;
@@ -140,10 +146,19 @@
 				frame() {
 					const now = roll.children[R.v.i];
 					const p = R.v.part;
-					now?.style.setProperty('--done', R.clamp((R.e.x - p.from) / (p.to - p.from), 0, 1).toFixed(4));
+					now?.style.setProperty(
+						'--done',
+						R.clamp((R.e.x - p.from) / (p.to - p.from), 0, 1).toFixed(4)
+					);
 				}
 			};
+			return screen;
 		},
-		done: (root) => K.finish(root, { zones: K.DEEP, steeps: K.ROAD, strip: { top: 40, fill: (p) => K.hue(p, K.DEEP, K.ROAD) } })
+		done: (root) =>
+			K.finish(root, {
+				zones: K.DEEP,
+				steeps: K.ROAD,
+				strip: { top: 40, fill: (p) => K.hue(p, K.DEEP, K.ROAD) }
+			})
 	});
 })();

@@ -18,7 +18,7 @@
 		top: ['To the top', '#ffe07d', (x) => x.left, 'km'],
 		gear: ['Gear', '#dcd6ff', (x) => x.gear, ''],
 		up: ['Still to climb', '#e4e7ec', (x) => x.upLeft, 'm'],
-		kmh: ['Speed', '#ffe07d', (x) => F.int(R.v.kmh), 'km/h'],
+		kmh: ['Speed', '#ffe07d', () => F.int(R.v.kmh), 'km/h'],
 		map: ['', '#dce6d1', () => '', ''],
 		km: ['Distance', '#dcd6ff', (x) => x.km, 'km'],
 		time: ['Time', '#e4e7ec', (x) => x.t, '']
@@ -83,9 +83,15 @@
 				return {
 					1: ['"a"', '1fr', '1fr'],
 					2: L ? ['"a b"', '1fr', '1fr 1fr'] : ['"a" "b"', '1fr 1fr', '1fr'],
-					4: L ? ['"a a b b" "c c d d"', '1.35fr 1fr', '1fr 1fr 1fr 1fr'] : ['"a a" "b b" "c d"', '1.3fr 1.15fr 1fr', '1fr 1fr'],
-					6: L ? ['"a a b b" "c d e f"', '1.35fr 1fr', '1fr 1fr 1fr 1fr'] : ['"a a" "b b" "c d" "e f"', '1.35fr 1.2fr 1fr 1fr', '1fr 1fr'],
-					8: L ? ['"a a b b" "a a b b" "c d e f" "c d g h"', '1fr 1fr 1fr 1fr', '1fr 1fr 1fr 1fr'] : ['"a a" "b c" "d e" "f g" "h h"', '1.500fr 1fr 1fr 1fr 0.8fr', '1fr 1fr']
+					4: L
+						? ['"a a b b" "c c d d"', '1.35fr 1fr', '1fr 1fr 1fr 1fr']
+						: ['"a a" "b b" "c d"', '1.3fr 1.15fr 1fr', '1fr 1fr'],
+					6: L
+						? ['"a a b b" "c d e f"', '1.35fr 1fr', '1fr 1fr 1fr 1fr']
+						: ['"a a" "b b" "c d" "e f"', '1.35fr 1.2fr 1fr 1fr', '1fr 1fr'],
+					8: L
+						? ['"a a b b" "a a b b" "c d e f" "c d g h"', '1fr 1fr 1fr 1fr', '1fr 1fr 1fr 1fr']
+						: ['"a a" "b c" "d e" "f g" "h h"', '1.500fr 1fr 1fr 1fr 0.8fr', '1fr 1fr']
 				}[n];
 			};
 			const extra = {
@@ -181,18 +187,25 @@
 					gap = now;
 				}
 			});
-			for (const type of ['pointerup', 'pointercancel', 'pointerleave']) box.addEventListener(type, (e) => fingers.delete(e.pointerId));
+			for (const type of ['pointerup', 'pointercancel', 'pointerleave'])
+				box.addEventListener(type, (e) => fingers.delete(e.pointerId));
 			box.style.touchAction = 'none';
 			build();
 			return {
 				do: (what) => (what === 'fewer' ? to(zoom - 1) : what === 'more' ? to(zoom + 1) : false),
-				key: (k) => (k === 'z' ? to(Math.max(0, zoom - 1)) : k === 'x' ? to(Math.min(STEPS.length - 1, zoom + 1)) : false),
+				key: (k) =>
+					k === 'z'
+						? to(Math.max(0, zoom - 1))
+						: k === 'x'
+							? to(Math.min(STEPS.length - 1, zoom + 1))
+							: false,
 				tick: write,
 				frame() {
 					if (shape !== `${zoom}|${wide()}`) build();
 					const { v, e } = R;
 					const fill = K.$('.fill', box);
-					if (fill) fill.style.width = `${(kind === 'workout' ? R.clamp((e.x - v.part.from) / (v.part.to - v.part.from), 0, 1) : v.done) * 100}%`;
+					if (fill)
+						fill.style.width = `${(kind === 'workout' ? R.clamp((e.x - v.part.from) / (v.part.to - v.part.from), 0, 1) : v.done) * 100}%`;
 					const bar = K.$('.bar', box);
 					if (bar) {
 						bar.firstChild.style.width = `${R.clamp(e.power / 400, 0, 1) * 100}%`;

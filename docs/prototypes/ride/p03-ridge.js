@@ -85,7 +85,8 @@
 	/** Rounded steps, so an effort is a hill and not a wall. */
 	const soft = (x, spread) => {
 		let sum = 0;
-		for (let k = -3; k <= 3; k++) sum += R.high(R.clamp(x + (k * spread) / 3, 0, R.ride.total - 0.01));
+		for (let k = -3; k <= 3; k++)
+			sum += R.high(R.clamp(x + (k * spread) / 3, 0, R.ride.total - 0.01));
 		return sum / 7;
 	};
 	let spin = 0;
@@ -108,11 +109,29 @@
 		const r = Math.min(w, h) * 0.085;
 		c.fillStyle = sun;
 		c.beginPath();
-		c.arc(w * (0.08 + 0.84 * f), h * (0.5 - (o.whole ? 0.1 : w < 700 ? 0.2 : 0.13) * Math.sin(Math.PI * (0.08 + 0.84 * f))), r, 0, 7);
+		c.arc(
+			w * (0.08 + 0.84 * f),
+			h * (0.5 - (o.whole ? 0.1 : w < 700 ? 0.2 : 0.13) * Math.sin(Math.PI * (0.08 + 0.84 * f))),
+			r,
+			0,
+			7
+		);
 		c.fill();
 		const whole = !!o.whole;
 		const seat = whole ? 0 : w * (w < 700 ? 0.27 : 0.33);
-		const per = whole ? w / ride.total : workout ? (w < 700 ? 0.62 : 1.25) : ride.kind === 'climb' ? (w < 700 ? 0.13 : 0.26) : w < 700 ? 0.075 : 0.15;
+		const per = whole
+			? w / ride.total
+			: workout
+				? w < 700
+					? 0.62
+					: 1.25
+				: ride.kind === 'climb'
+					? w < 700
+						? 0.13
+						: 0.26
+					: w < 700
+						? 0.075
+						: 0.15;
 		const X0 = whole ? 0 : e.x - seat / per;
 		const drift = whole ? 0 : e.x * per;
 		// Two rows of hills far off, moving slower than the ride.
@@ -122,14 +141,20 @@
 			c.moveTo(0, h);
 			for (let x = 0; x <= w + 8; x += 8) {
 				const q = (x + drift * speed) / len;
-				c.lineTo(x, base - amp * (0.5 + 0.32 * Math.sin(q) + 0.2 * Math.sin(q * 2.3 + 1) + 0.09 * Math.sin(q * 5.1)));
+				c.lineTo(
+					x,
+					base -
+						amp *
+							(0.5 + 0.32 * Math.sin(q) + 0.2 * Math.sin(q * 2.3 + 1) + 0.09 * Math.sin(q * 5.1))
+				);
 			}
 			c.lineTo(w + 8, h);
 			c.fill();
 		};
 		range(far, h * 0.62, h * 0.2, 0.08, Math.max(90, w * 0.13));
 		range(near, h * 0.69, h * 0.14, 0.2, Math.max(70, w * 0.1));
-		const floor = h * (o.floor ?? 0.76);
+		// On a short phone the figures and buttons need a fixed height, not a share.
+		const floor = o.floor ? h * o.floor : w > h ? h * 0.76 : Math.min(h * 0.76, h - 172);
 		let Y;
 		if (workout || whole) {
 			const tall = h * (whole ? (o.tall ?? 0.42) : 0.36);
@@ -137,7 +162,10 @@
 			Y = (x) => floor - soft(R.clamp(x, 0, ride.total - 0.01), workout ? spread : 1) * tall;
 		} else {
 			const me = ride.ele(e.x);
-			const k = per * (ride.kind === 'climb' ? (w < 700 ? 4.4 : 2.7) : w < 700 ? 6 : 4.5);
+			const k =
+				per *
+				(ride.kind === 'climb' ? (w < 700 ? 4.4 : 2.7) : w < 700 ? 6 : 4.5) *
+				(h < 480 ? 0.45 : 1);
 			Y = (x) => h * 0.53 - (ride.ele(R.clamp(x, 0, ride.total)) - me) * k;
 		}
 		const list = workout ? ride.parts : ride.bands;
@@ -163,7 +191,8 @@
 		c.strokeStyle = 'rgb(255 255 255 / 0.55)';
 		c.lineWidth = 3;
 		c.beginPath();
-		for (let x = Math.max(0, -X0 * per); x <= Math.min(w, (ride.total - X0) * per); x += 3) c.lineTo(x, Y(X0 + x / per));
+		for (let x = Math.max(0, -X0 * per); x <= Math.min(w, (ride.total - X0) * per); x += 3)
+			c.lineTo(x, Y(X0 + x / per));
 		c.stroke();
 		if (!whole) {
 			// What comes next is written on its hill.
@@ -178,14 +207,14 @@
 				const top = Math.max(Y(mid - half), Y(mid), Y(mid + half));
 				const tone = K.hue(p, ZP, SP);
 				c.fillStyle = [ZP[2], ZP[6], ZP[7], SP[4]].includes(tone) ? '#fff' : INK;
-				c.font = `700 ${w < 700 ? 18 : 24}px 'Sofia Sans', sans-serif`;
+				c.font = `700 ${w < 700 || h < 480 ? 18 : 24}px 'Sofia Sans', sans-serif`;
 				const [one, two] = workout
 					? [`${R.askText(p)}`, F.span(p.to - p.from)]
 					: [`${F.one(p.grade).replace('-', '−')}%`, F.farText(p.to - p.from)];
-				const line = w < 700 ? 21 : 28;
+				const line = w < 700 || h < 480 ? 21 : 28;
 				const y = Math.min(Math.max(top + line + 4, h * 0.3), h * 0.69);
 				c.fillText(one, x, y);
-				c.font = `500 ${w < 700 ? 16 : 20}px 'Sofia Sans', sans-serif`;
+				c.font = `500 ${w < 700 || h < 480 ? 16 : 20}px 'Sofia Sans', sans-serif`;
 				if (wide > 58) c.fillText(two, x, y + line);
 			});
 			c.textAlign = 'start';
@@ -212,7 +241,7 @@
 				c.stroke();
 			}
 			const lean = workout ? 0 : -Math.atan2(Y(e.x - 30) - Y(e.x + 30), 60 * per);
-			rider(c, seat, mine - 1, w < 700 ? 52 : 76, lean, spin);
+			rider(c, seat, mine - 1, w < 700 ? 52 : h < 480 ? 44 : 76, lean, spin);
 		}
 		// Dark ground in front carries the controls.
 		c.fillStyle = INK;
@@ -227,7 +256,8 @@
 			}
 			c.beginPath();
 			c.moveTo(0, h);
-			for (let x = 0; x <= w + 10; x += 10) c.lineTo(x, floor + 10 + 5 * Math.sin((x + drift * 1.15) / 90));
+			for (let x = 0; x <= w + 10; x += 10)
+				c.lineTo(x, floor + 10 + 5 * Math.sin((x + drift * 1.15) / 90));
 			c.lineTo(w + 10, h);
 			c.fill();
 		}
@@ -260,12 +290,12 @@
 @media (min-width: 900px) {
   .ride3 { padding: 32px 56px 28px; }
   .ride3 .up b { font-size: min(14vw, 25dvh); } .ride3 .up p + p b { font-size: min(11vw, 20dvh); line-height: 1.16; } .ride3 .up span { font-size: 28px; }
-  .ride3 .down { grid-template-columns: auto minmax(0, 620px); justify-content: space-between; align-items: center; height: 17%; align-content: center; }
-  .ride3 .down ul { gap: 48px; } .ride3 .down li { font-size: 20px; } .ride3 .down li b { font-size: 48px; }
+  .ride3 .down { grid-template-columns: auto minmax(0, min(620px, 48%)); justify-content: space-between; align-items: center; height: 17%; align-content: center; }
+  .ride3 .down ul { gap: clamp(24px, 3.300vw, 48px); } .ride3 .down li { font-size: 20px; } .ride3 .down li b { font-size: 48px; }
   .keys button { min-height: 72px; }
 }
 @media (max-height: 480px) {
-  .ride3 { padding: 8px 24px 10px; } .ride3 .up b { font-size: 30dvh; } .ride3 .up p + p b { font-size: 24dvh; line-height: 1; } .ride3 .up span { font-size: 18px; }
+  .ride3 { padding: 8px 24px 10px; } .ride3 .up b { font-size: 25dvh; } .ride3 .up p + p b { font-size: 21dvh; line-height: 1.1; } .ride3 .up span { font-size: 18px; }
   .ride3 .down { grid-template-columns: auto minmax(0, 420px); justify-content: space-between; align-items: center; min-height: 0; height: auto; } .ride3 .down ul { gap: 22px; } .ride3 .down li { font-size: 15px; } .ride3 .down li b { font-size: 26px; } .keys button { min-height: 52px; }
 }
 .start3 { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
@@ -297,7 +327,9 @@
 					if (key === drawn) return;
 					drawn = key;
 					for (const el of K.$$('canvas', root))
-						K.asRide(el.dataset.ride, () => scene(el, { whole: true, time: time[el.dataset.ride], floor: 0.8, tall: 0.42 }));
+						K.asRide(el.dataset.ride, () =>
+							scene(el, { whole: true, time: time[el.dataset.ride], floor: 0.8, tall: 0.42 })
+						);
 				}
 			};
 		},
@@ -327,7 +359,12 @@
 					const { v } = R;
 					if (kind === 'workout') {
 						const by = Math.abs(v.off);
-						x.goal = v.feel === 'under' ? `${by} W under ${x.target}` : v.feel === 'over' ? `${by} W over ${x.target}` : `Hold ${x.target}${R.s.bias === 100 ? '' : `, ${x.bias}`}`;
+						x.goal =
+							v.feel === 'under'
+								? `${by} W under ${x.target}`
+								: v.feel === 'over'
+									? `${by} W over ${x.target}`
+									: `Hold ${x.target}${R.s.bias === 100 ? '' : `, ${x.bias}`}`;
 						x.after = v.next ? `then ${x.next}` : 'then done';
 						K.$('.off', root).dataset.feel = v.feel;
 					} else {

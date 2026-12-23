@@ -261,7 +261,7 @@
 			if (last?.type === type) last.to = Math.min(total, x + 100);
 			else parts.push({ type, from: x, to: Math.min(total, x + 100) });
 		}
-		for (let again = true; again; ) {
+		for (let again = true; again;) {
 			again = false;
 			const i = parts.findIndex((p) => p.to - p.from < 700);
 			if (i >= 0 && parts.length > 1) {
@@ -444,9 +444,7 @@
 		const next = ride.parts[i + 1] ?? null;
 		const inPart = s.x - part.from;
 		const indoorSteps = ride.kind === 'workout';
-		const target = indoorSteps
-			? watts(part, clamp(inPart / (part.to - part.from), 0, 1))
-			: null;
+		const target = indoorSteps ? watts(part, clamp(inPart / (part.to - part.from), 0, 1)) : null;
 		const since = s.trace.filter((r) => r.x > part.from);
 		const power = Math.round(mean(s.trace, 'p', 3));
 		const off = target === null ? null : power - target;
@@ -518,7 +516,10 @@
 		const pace = R.ride.kind === 'workout' ? 1 : s.v;
 		const x = Math.min(R.ride.total, s.x + (s.paused || s.done ? 0 : acc * pace));
 		const k = 1 - Math.exp(-dt * 3.2);
-		E.x = Math.abs(x - E.x) > pace * 40 * Math.max(1, R.warp) ? x : E.x + (x - E.x) * Math.min(1, k * 3);
+		E.x =
+			Math.abs(x - E.x) > pace * 40 * Math.max(1, R.warp)
+				? x
+				: E.x + (x - E.x) * Math.min(1, k * 3);
 		const v = R.v;
 		E.power += (v.power - E.power) * k;
 		E.target += ((v.target ?? 0) - E.target) * k;
@@ -536,7 +537,8 @@
 		if (what === 'pause') s.paused = !s.paused;
 		else if (what === 'resume') s.paused = false;
 		else if (what === 'skip' && w) s.x = v.part.to;
-		else if (what === 'back' && w) s.x = v.inPart > 3 ? v.part.from : (ride.parts[v.i - 1]?.from ?? 0);
+		else if (what === 'back' && w)
+			s.x = v.inPart > 3 ? v.part.from : (ride.parts[v.i - 1]?.from ?? 0);
 		else if (what === 'extend' && w) {
 			ride.parts.slice(v.i).forEach((p, k) => {
 				if (k) p.from += 60;

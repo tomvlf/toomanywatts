@@ -12,7 +12,8 @@
 		u.lang = 'en-GB';
 		speechSynthesis.speak(u);
 	};
-	const span = (s) => (s < 60 ? `${s} seconds` : s % 60 ? F.clock(s) : s === 60 ? '1 minute' : `${s / 60} minutes`);
+	const span = (s) =>
+		s < 60 ? `${s} seconds` : s % 60 ? F.clock(s) : s === 60 ? '1 minute' : `${s / 60} minutes`;
 	const pct = (g) => `${F.one(g).replace('-', '−')}%`;
 	/** What the screen says now: do this, for this long, you are here, then that. */
 	function words() {
@@ -36,7 +37,11 @@
 				};
 			return {
 				mood: easy ? 'easy' : 'work',
-				one: easy ? `Ride easy at ${v.target}` : a !== b ? `${a < b ? 'Build' : 'Wind down'} to ${b}, now ${v.target}` : `Hold ${v.target} watts`,
+				one: easy
+					? `Ride easy at ${v.target}`
+					: a !== b
+						? `${a < b ? 'Build' : 'Wind down'} to ${b}, now ${v.target}`
+						: `Hold ${v.target} watts`,
 				two: `${x.left} to go`,
 				three:
 					v.feel === 'under'
@@ -45,10 +50,21 @@
 							? `You’re at ${v.power}. Ease off ${v.off}.`
 							: `You’re at ${v.power}. Just right.`,
 				four: nextText,
-				say: v.feel === 'under' ? 'Push a little more' : v.feel === 'over' ? 'Ease off a little' : `${easy ? 'Ride easy at' : 'Hold'} ${b} watts`
+				say:
+					v.feel === 'under'
+						? 'Push a little more'
+						: v.feel === 'over'
+							? 'Ease off a little'
+							: `${easy ? 'Ride easy at' : 'Hold'} ${b} watts`
 			};
 		}
-		const nextRoad = v.next ? (v.next.type === 'flat' ? `flat for ${R.length(v.next)}` : v.next.type === 'down' ? `down for ${R.length(v.next)}` : `${pct(v.next.grade)} for ${R.length(v.next)}`) : '';
+		const nextRoad = v.next
+			? v.next.type === 'flat'
+				? `flat for ${R.length(v.next)}`
+				: v.next.type === 'down'
+					? `down for ${R.length(v.next)}`
+					: `${pct(v.next.grade)} for ${R.length(v.next)}`
+			: '';
 		if (v.kind === 'climb')
 			return {
 				mood: 'work',
@@ -65,7 +81,11 @@
 			two: `${x.part} ${x.partUnit} ${up ? 'to go' : 'more'}`,
 			three: `You’re doing ${F.int(v.kmh)} km/h at ${v.power} watts.`,
 			four: v.next ? `Then ${nextRoad}.` : 'Then home.',
-			say: up ? `Climb. ${v.part.name}, ${x.part} ${x.partUnit}` : v.part.type === 'down' ? 'Downhill' : 'Flat road'
+			say: up
+				? `Climb. ${v.part.name}, ${x.part} ${x.partUnit}`
+				: v.part.type === 'down'
+					? 'Downhill'
+					: 'Flat road'
 		};
 	}
 	K.proto({
@@ -119,13 +139,17 @@
 			said = '';
 			const { kind } = R.v;
 			const verbs = {
-				workout: '<button data-do="easier">Easier</button><button class="main" data-do="pause">Pause</button><button data-do="harder">Harder</button><button data-do="skip">Skip</button>',
-				climb: '<button data-do="gear-down" aria-label="Easier gear">Easier</button><button class="main" data-do="pause">Pause</button><button data-do="gear-up" aria-label="Harder gear">Harder</button>',
+				workout:
+					'<button data-do="easier">Easier</button><button class="main" data-do="pause">Pause</button><button data-do="harder">Harder</button><button data-do="skip">Skip</button>',
+				climb:
+					'<button data-do="gear-down" aria-label="Easier gear">Easier</button><button class="main" data-do="pause">Pause</button><button data-do="gear-up" aria-label="Harder gear">Harder</button>',
 				outside: '<button class="main" data-do="pause">Pause</button>'
 			}[kind];
 			root.innerHTML = `<div class="say"><div class="words"><p class="one"></p><p class="two"></p><p class="three"><span></span></p><p class="four"></p></div><div class="body9"><span>Heart <b data-v="hr"></b></span><span>Cadence <b data-v="cad"></b></span><button data-do="aloud" aria-pressed="${aloud}">${K.icon('sound', 22)}Speak</button></div><div class="verbs">${verbs}</div></div>`;
 			const say = K.$('.say', root);
-			const line = Object.fromEntries(['one', 'two', 'three span', 'four'].map((k) => [k.split(' ')[0], K.$(`.${k}`, root)]));
+			const line = Object.fromEntries(
+				['one', 'two', 'three span', 'four'].map((k) => [k.split(' ')[0], K.$(`.${k}`, root)])
+			);
 			return {
 				do(what) {
 					if (what !== 'aloud') return false;
@@ -140,9 +164,16 @@
 					const t = words();
 					say.dataset.mood = t.mood;
 					for (const k of Object.keys(line)) K.set(line[k], t[k]);
-					line.three.parentElement.classList.toggle('off', t.mood !== 'soon' && (R.v.feel === 'under' || R.v.feel === 'over'));
+					line.three.parentElement.classList.toggle(
+						'off',
+						t.mood !== 'soon' && (R.v.feel === 'under' || R.v.feel === 'over')
+					);
 					const [deep] = K.mood();
-					const look = { work: [deep, '#fff'], easy: ['#fff', '#1a1a1a'], soon: ['#1a1a1a', '#fff'] }[t.mood];
+					const look = {
+						work: [deep, '#fff'],
+						easy: ['#fff', '#1a1a1a'],
+						soon: ['#1a1a1a', '#fff']
+					}[t.mood];
 					say.style.setProperty('--back', look[0]);
 					say.style.setProperty('--fore', look[1]);
 					K.fill(root, K.values());
@@ -154,7 +185,10 @@
 			K.finish(root, {
 				zones: K.DEEP,
 				steeps: K.ROAD,
-				say: (sum, hits, n) => (R.ride.kind === 'workout' ? `You hit ${hits} of ${n} efforts.` : `You rode ${F.km(sum.dist)} km and climbed ${sum.up} m.`),
+				say: (sum, hits, n) =>
+					R.ride.kind === 'workout'
+						? `You hit ${hits} of ${n} efforts.`
+						: `You rode ${F.km(sum.dist)} km and climbed ${sum.up} m.`,
 				strip: { fill: () => '#fff', top: 60 }
 			})
 	});

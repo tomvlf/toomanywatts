@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The gallery that opens the ten prototypes. */
+#gallery {
+	--ink: #14202b;
+	--muted: #56626d;
+	--soft: #edf0f3;
+	padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3.5rem) 5rem;
+	font-size: 17px;
+	line-height: 1.55;
+}
+#gallery h1 {
+	font-size: clamp(2.2rem, 5vw, 3.75rem);
+	line-height: 1.05;
+	font-weight: 650;
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+#gallery h2 {
+	font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+	line-height: 1.15;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+}
+#gallery h3 {
+	margin: 0;
+	font-size: 1.35rem;
+	line-height: 1.25;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+}
+#gallery a {
+	color: #1c46bd;
+	text-underline-offset: 0.18em;
+}
+#gallery p,
+#gallery li {
+	max-width: 68ch;
+}
+#gallery .intro {
+	display: grid;
+	gap: 1.5rem 4rem;
+	margin-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+#gallery .intro > div > p {
+	margin-top: 0.75rem;
+	font-size: 1.15rem;
+	color: var(--muted);
+}
+#gallery .pick {
+	padding: 1.25rem 1.5rem 1.4rem;
+	border-radius: 14px;
+	background: #e9effe;
+}
+#gallery .pick h2 {
+	font-size: 1.35rem;
+}
+#gallery .pick p {
+	margin-top: 0.5rem;
+}
+#gallery .ten {
+	display: grid;
+	gap: clamp(2.5rem, 4vw, 3.5rem) clamp(2rem, 3.5vw, 3.5rem);
+}
+#gallery .shots {
+	display: grid;
+	grid-template-columns: 1.6fr 0.5fr 0.5fr;
+	gap: 10px;
+	margin-bottom: 1rem;
+	border-radius: 10px;
+}
+#gallery img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 10px;
+	box-shadow: 0 0 0 1px #d5dbe0;
+}
+#gallery .shots:hover img {
+	box-shadow: 0 0 0 2px #1c46bd;
+}
+#gallery article p {
+	margin-top: 0.35rem;
+}
+#gallery article p + p {
+	color: var(--muted);
+}
+#gallery .open {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.85rem;
+}
+#gallery .open a {
+	min-height: 44px;
+	padding: 0 1.05rem;
+	display: inline-flex;
+	align-items: center;
+	border-radius: 22px;
+	background: var(--soft);
+	color: var(--ink);
+	font-weight: 600;
+	text-decoration: none;
+}
+#gallery .open a:first-child {
+	background: var(--ink);
+	color: #fff;
+}
+#gallery .open a:hover {
+	background: #1c46bd;
+	color: #fff;
+}
+#gallery section {
+	margin-top: clamp(3.5rem, 7vw, 5.5rem);
+}
+#gallery section > h2 {
+	margin-bottom: 1.25rem;
+}
+#gallery .side {
+	display: grid;
+	gap: 1.5rem 3.5rem;
+	align-items: start;
+}
+#gallery .facts {
+	display: grid;
+	gap: 1.1rem;
+}
+#gallery .facts b {
+	font-weight: 650;
+}
+#gallery .found {
+	display: grid;
+	gap: 2rem 3.5rem;
+}
+#gallery .found p {
+	margin-top: 0.35rem;
+}
+#gallery .found p + p {
+	color: var(--muted);
+}
+#gallery .note {
+	margin-top: 2rem;
+	color: var(--muted);
+}
+@media (min-width: 960px) {
+	#gallery .intro,
+	#gallery .side {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	#gallery .intro {
+		align-items: end;
+	}
+	#gallery .ten,
+	#gallery .found {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1900px) {
+	#gallery .ten,
+	#gallery .found {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}

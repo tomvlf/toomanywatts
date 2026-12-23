@@ -155,7 +155,13 @@
 				const r = Math.min(o.round ?? 3, (b - a - gap) / 2);
 				const y0 = Y(p.p0 / 1.3);
 				const y1 = Y(p.p1 / 1.3);
-				if (p.p0 === p.p1) c.roundRect(a, y0, Math.max(1, b - a - gap), o.y + o.h - y0, [r, r, 0, 0]);
+				if (p.p0 === p.p1)
+					c.roundRect(a, y0, Math.max(1, b - a - gap), o.y + o.h - y0, [
+						Math.max(0, r),
+						Math.max(0, r),
+						0,
+						0
+					]);
 				else {
 					c.moveTo(a, o.y + o.h);
 					c.lineTo(a, y0);
@@ -164,7 +170,8 @@
 				}
 			} else {
 				c.moveTo(a, o.y + o.h);
-				for (let px = a; px < b; px += 2) c.lineTo(px, Y(R.high(from + ((px - o.x) / o.w) * (to - from))));
+				for (let px = a; px < b; px += 2)
+					c.lineTo(px, Y(R.high(from + ((px - o.x) / o.w) * (to - from))));
 				c.lineTo(b + 0.6, Y(R.high(Math.min(to, p.to))));
 				c.lineTo(b + 0.6, o.y + o.h);
 			}
@@ -203,7 +210,15 @@
 	K.strip = (canvas, o = {}) => {
 		const { c, w, h } = K.fit(canvas);
 		if (!w || !h) return;
-		const box = { x: 0, y: o.top ?? 2, w, h: h - (o.top ?? 2), gap: o.gap, round: o.round, fill: o.fill };
+		const box = {
+			x: 0,
+			y: o.top ?? 2,
+			w,
+			h: h - (o.top ?? 2),
+			gap: o.gap,
+			round: o.round,
+			fill: o.fill
+		};
 		c.globalAlpha = o.ahead ?? 0.35;
 		K.skyline(c, box);
 		c.globalAlpha = 1;
@@ -243,7 +258,8 @@
 		const nx = Math.ceil((x1 - x0) / st);
 		const ny = Math.ceil((y1 - y0) / st);
 		const g = [];
-		for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) g.push(R.land(x0 + i * st, y0 + j * st));
+		for (let j = 0; j <= ny; j++)
+			for (let i = 0; i <= nx; i++) g.push(R.land(x0 + i * st, y0 + j * st));
 		bandsOf = LEVELS.map((L) => {
 			const area = new Path2D();
 			const line = new Path2D();
@@ -307,7 +323,17 @@
 		return el;
 	}
 	/** Ground tints from low to high, then the contour line. */
-	K.GREEN = ['#eff3ea', '#e6edde', '#dce6d1', '#d1ddc4', '#c5d4b6', '#b9cba8', '#b0c39e', '#a7bb94', 'rgb(72 98 58 / 0.3)'];
+	K.GREEN = [
+		'#eff3ea',
+		'#e6edde',
+		'#dce6d1',
+		'#d1ddc4',
+		'#c5d4b6',
+		'#b9cba8',
+		'#b0c39e',
+		'#a7bb94',
+		'rgb(72 98 58 / 0.3)'
+	];
 	/** Draw the map: the whole route, or close to the rider when `zoom` (px per km) is given. */
 	K.map = (canvas, o = {}) => {
 		const { c, w, h } = K.fit(canvas);
@@ -324,7 +350,12 @@
 			const pad = o.pad ?? [30, 30, 30, 30];
 			let a = [99, 99, -99, -99];
 			for (const p of ride.line)
-				a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])];
+				a = [
+					Math.min(a[0], p[0]),
+					Math.min(a[1], p[1]),
+					Math.max(a[2], p[0]),
+					Math.max(a[3], p[1])
+				];
 			const iw = w - pad[1] - pad[3];
 			const ih = h - pad[0] - pad[2];
 			z = Math.min(iw / (a[2] - a[0]), ih / (a[3] - a[1]));
@@ -339,13 +370,7 @@
 		c.fillStyle = look[0];
 		c.fillRect(0, 0, w, h);
 		const img = land(look);
-		c.drawImage(
-			img,
-			X([box.x0, 0]),
-			Y([0, box.y0]),
-			(box.x1 - box.x0) * z,
-			(box.y1 - box.y0) * z
-		);
+		c.drawImage(img, X([box.x0, 0]), Y([0, box.y0]), (box.x1 - box.x0) * z, (box.y1 - box.y0) * z);
 		const wide = o.line ?? 6;
 		const path = (from, to) => {
 			c.beginPath();
@@ -458,7 +483,8 @@
 			<div class="row"><span>FTP</span><b class="ftp">${R.ftp} W</b></div>`;
 	}
 	dialog.addEventListener('click', (event) => {
-		if (event.target === dialog || event.target.closest('[data-sheet="close"]')) return dialog.close();
+		if (event.target === dialog || event.target.closest('[data-sheet="close"]'))
+			return dialog.close();
 		const id = event.target.closest('[data-sensor]')?.dataset.sensor;
 		if (!id) return;
 		const s = R.sensors.find((x) => x.id === id);
@@ -681,7 +707,13 @@
 	};
 	K.act = act;
 	const KEYS = {
-		workout: { ArrowLeft: 'back', ArrowRight: 'skip', ArrowUp: 'harder', ArrowDown: 'easier', '+': 'extend' },
+		workout: {
+			ArrowLeft: 'back',
+			ArrowRight: 'skip',
+			ArrowUp: 'harder',
+			ArrowDown: 'easier',
+			'+': 'extend'
+		},
 		climb: { ArrowUp: 'gear-up', ArrowDown: 'gear-down', '+': 'level-up', '-': 'level-down' },
 		outside: {}
 	};

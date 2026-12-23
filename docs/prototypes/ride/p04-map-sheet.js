@@ -11,7 +11,7 @@
 .ground { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sheet4 { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h, 372px); max-height: calc(100% - 60px); display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 0 28px rgb(20 32 43 / 0.16); transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .sheet4.drag { transition: none; }
-.grip { height: 28px; width: 100%; display: grid; place-items: center; touch-action: none; }
+.grip { height: 48px; width: 100%; margin-top: -20px; padding-top: 20px; display: grid; place-items: center; touch-action: none; position: relative; z-index: 1; }
 .grip::before { content: ''; width: 44px; height: 5px; border-radius: 3px; background: #c3cad0; }
 .heads { padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr auto; column-gap: 18px; row-gap: 14px; }
 .heads p { font-size: 16px; line-height: 1.25; color: var(--muted); }
@@ -29,7 +29,7 @@
 .parts i { width: 10px; height: 28px; border-radius: 4px; }
 .parts b { font-weight: 650; min-width: 64px; text-align: right; }
 .parts span { color: var(--muted); }
-.parts .past { color: #6a7580; } .parts .past i { opacity: 0.45; }
+.parts .past { color: #56626d; } .parts .past i { opacity: 0.45; }
 .parts .now { background: #eef3fe; margin: 0 -20px; padding: 0 20px; font-weight: 700; } .parts .now span { color: var(--ink); }
 .whole { position: absolute; display: none; }
 .zoom { position: absolute; right: 14px; top: 14px; min-height: 48px; padding: 0 18px; border-radius: 24px; background: #fff; box-shadow: 0 2px 12px rgb(20 32 43 / 0.16); font-weight: 650; font-size: 16px; }
@@ -88,9 +88,27 @@
 				`<p class="${cls}"><b><i style="font-style:normal" data-v="${key}"></i>${unit ? `<small>${unit}</small>` : ''}</b>${label}</p>`;
 			const far = `<p><b><i style="font-style:normal" data-v="left"></i><small data-v="leftUnit"></small></b>To the top</p>`;
 			const heads = {
-				workout: n('You', 'power', '', 'x') + n('Target', 'target') + n('Left', 'left') + n('Cadence', 'cad', '', 's') + n('Heart', 'hr', '', 's') + n('To go', 'allLeft', '', 's'),
-				climb: n('Power', 'power', '', 'x') + n('Gradient', 'grade', '%') + far + n('Cadence', 'cad', '', 's') + n('Heart', 'hr', '', 's') + n('Gear', 'gear', '', 's'),
-				outside: n('Speed', 'kmhInt', '', 'x') + n('Power', 'power') + n('Distance', 'km', 'km') + n('Cadence', 'cad', '', 's') + n('Heart', 'hr', '', 's') + n('Time', 't', '', 's')
+				workout:
+					n('You', 'power', '', 'x') +
+					n('Target', 'target') +
+					n('Left', 'left') +
+					n('Cadence', 'cad', '', 's') +
+					n('Heart', 'hr', '', 's') +
+					n('To go', 'allLeft', '', 's'),
+				climb:
+					n('Power', 'power', '', 'x') +
+					n('Gradient', 'grade', '%') +
+					far +
+					n('Cadence', 'cad', '', 's') +
+					n('Heart', 'hr', '', 's') +
+					n('Gear', 'gear', '', 's'),
+				outside:
+					n('Speed', 'kmhInt', '', 'x') +
+					n('Power', 'power') +
+					n('Distance', 'km', 'km') +
+					n('Cadence', 'cad', '', 's') +
+					n('Heart', 'hr', '', 's') +
+					n('Time', 't', '', 's')
 			}[kind];
 			const keys = {
 				workout: `<button data-do="easier" aria-label="Easier">${K.icon('minus')}</button><button class="main" data-do="pause">${K.icon('pause')}Pause</button><button data-do="harder" aria-label="Harder">${K.icon('plus')}</button><button data-do="skip" aria-label="Skip">${K.icon('skip')}</button>`,
@@ -120,12 +138,17 @@
 				if (Math.abs(e.clientY - from.y) > 6) from.moved = true;
 				if (!from.moved) return;
 				sheet.classList.add('drag');
-				sheet.style.setProperty('--h', `${R.clamp(from.h + from.y - e.clientY, 120, heights().full)}px`);
+				sheet.style.setProperty(
+					'--h',
+					`${R.clamp(from.h + from.y - e.clientY, 120, heights().full)}px`
+				);
 			});
 			grip.addEventListener('pointerup', () => {
 				if (from?.moved) {
 					const h = sheet.offsetHeight;
-					open = Object.entries(heights()).sort((a, b) => Math.abs(a[1] - h) - Math.abs(b[1] - h))[0][0];
+					open = Object.entries(heights()).sort(
+						(a, b) => Math.abs(a[1] - h) - Math.abs(b[1] - h)
+					)[0][0];
 				}
 				sheet.classList.remove('drag');
 				place();
@@ -157,7 +180,10 @@
 					const done = R.sum().parts;
 					list.innerHTML = R.ride.parts
 						.map((p, k) => {
-							const what = kind === 'workout' ? `${R.askText(p)} W` : `${p.name && kind === 'outside' ? `${p.name}, ` : ''}${F.one(p.grade).replace('-', '−')}%`;
+							const what =
+								kind === 'workout'
+									? `${R.askText(p)} W`
+									: `${p.name && kind === 'outside' ? `${p.name}, ` : ''}${F.one(p.grade).replace('-', '−')}%`;
 							return `<li class="${k < i ? 'past' : k === i ? 'now' : ''}"><i style="background:${K.hue(p)}"></i>${what}<span>${R.length(p)}</span><b>${k < i ? `${done[k]?.avg ?? '--'} W` : k === i ? x.part + (x.partUnit ? ` ${x.partUnit}` : '') : ''}</b></li>`;
 						})
 						.join('');
@@ -176,7 +202,10 @@
 		},
 		done: (root) =>
 			K.finish(root, {
-				art: (el) => (R.ride.kind === 'outside' ? K.map(el, { line: 5 }) : ground(el, { whole: true, bare: true }))
+				art: (el) =>
+					R.ride.kind === 'outside'
+						? K.map(el, { line: 5 })
+						: ground(el, { whole: true, bare: true })
 			})
 	});
 	/** The map outside; indoors the same place shows the workout or the climb, close up. */
@@ -184,10 +213,22 @@
 		const W = canvas.clientWidth;
 		const H = canvas.clientHeight;
 		const wide = W >= 900 || H < 432;
-		const cover = o.card && !o.bare ? (wide ? o.card.offsetLeft + o.card.offsetWidth : Math.min(o.card.offsetHeight, H * 0.6)) : 0;
+		const cover =
+			o.card && !o.bare
+				? wide
+					? o.card.offsetLeft + o.card.offsetWidth
+					: Math.min(o.card.offsetHeight, H * 0.6)
+				: 0;
 		const under = wide && o.chart && W >= 900 ? 170 : 0;
 		if (R.ride.kind === 'outside') {
-			if (o.whole) return K.map(canvas, { names: true, line: 5, dot: 10, font: "600 14px 'Albert Sans'", pad: wide ? [80, 60, 40 + under, cover + 60] : [80, 40, cover + 30, 40] });
+			if (o.whole)
+				return K.map(canvas, {
+					names: true,
+					line: 5,
+					dot: 10,
+					font: "600 14px 'Albert Sans'",
+					pad: wide ? [80, 60, 40 + under, cover + 60] : [80, 40, cover + 30, 40]
+				});
 			return K.map(canvas, {
 				names: true,
 				line: 8,
@@ -217,7 +258,8 @@
 			c.lineWidth = 4;
 			c.strokeStyle = '#14202b';
 			c.beginPath();
-			for (let x = Math.max(0, x0); x <= Math.min(R.ride.total, x1); x += (x1 - x0) / 200) c.lineTo(X(x), Y(R.high(x)));
+			for (let x = Math.max(0, x0); x <= Math.min(R.ride.total, x1); x += (x1 - x0) / 200)
+				c.lineTo(X(x), Y(R.high(x)));
 			c.stroke();
 		}
 		// What is behind you fades; what is ahead keeps its colour.

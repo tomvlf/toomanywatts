@@ -7,9 +7,27 @@
 	/** What stands at the top: the target indoors, your threshold on a climb, your average outside. */
 	function scale() {
 		const { v, e } = R;
-		if (v.kind === 'workout') return { mid: e.target, now: e.power, per: 1, tick: 10, label: 50, band: Math.max(8, e.target * 0.05), power: true };
-		if (v.kind === 'climb') return { mid: R.ftp, now: e.power, per: 1, tick: 10, label: 50, band: 12, power: true };
-		return { mid: v.avgKmh ?? 25, now: v.kmh ?? 0, per: 4.6, tick: 1, label: 5, band: 1, power: false };
+		if (v.kind === 'workout')
+			return {
+				mid: e.target,
+				now: e.power,
+				per: 1,
+				tick: 10,
+				label: 50,
+				band: Math.max(8, e.target * 0.05),
+				power: true
+			};
+		if (v.kind === 'climb')
+			return { mid: R.ftp, now: e.power, per: 1, tick: 10, label: 50, band: 12, power: true };
+		return {
+			mid: v.avgKmh ?? 25,
+			now: v.kmh ?? 0,
+			per: 4.6,
+			tick: 1,
+			label: 5,
+			band: 1,
+			power: false
+		};
 	}
 	let shown = null;
 	function dial(canvas, dt) {
@@ -17,7 +35,10 @@
 		if (!w) return;
 		const { v } = R;
 		const s = scale();
-		shown = shown === null || Math.abs(shown - s.now) > 200 ? s.now : shown + (s.now - shown) * Math.min(1, dt * 4);
+		shown =
+			shown === null || Math.abs(shown - s.now) > 200
+				? s.now
+				: shown + (s.now - shown) * Math.min(1, dt * 4);
 		const cx = w / 2;
 		const cy = h / 2;
 		const r = Math.min(w, h) / 2 - 4;
@@ -71,12 +92,19 @@
 			c.moveTo(...p(0.735));
 			c.lineTo(...p(big ? 0.69 : 0.71));
 			c.stroke();
-			if (big && Math.abs(a - top) > 0.22 && Math.abs(a - top) < 1.75) c.fillText(String(t), ...p(0.615));
+			if (big && Math.abs(a - top) > 0.22 && Math.abs(a - top) < 1.75)
+				c.fillText(String(t), ...p(0.615));
 		}
 		// The window at the top: be in here.
 		const on = v.feel === null ? Math.abs(s.now - s.mid) <= s.band : v.feel === 'on';
 		arc(q, rad(s.mid - s.band), rad(s.mid + s.band), r * 0.075 + 14, '#fff');
-		arc(q, rad(s.mid - s.band) + 0.018, rad(s.mid + s.band) - 0.018, r * 0.075 + 8, on ? MINT : NAVY);
+		arc(
+			q,
+			rad(s.mid - s.band) + 0.018,
+			rad(s.mid + s.band) - 0.018,
+			r * 0.075 + 8,
+			on ? MINT : NAVY
+		);
 		// The needle.
 		const a = rad(shown);
 		c.save();
@@ -166,9 +194,12 @@
 				outside: `<p><span>Gradient</span><b data-v="gradeText"></b></p><p><span>Distance</span><b data-v="kmText"></b><span data-v="toGo"></span></p>`
 			}[kind];
 			const more = {
-				workout: '<p>Cadence<b data-v="cad"></b></p><p>Heart<b data-v="hr"></b></p><p>To go<b data-v="allLeft"></b></p>',
-				climb: '<p>Cadence<b data-v="cad"></b></p><p>Heart<b data-v="hr"></b></p><p>Gear<b data-v="gear"></b></p>',
-				outside: '<p>Power<b data-v="power"></b></p><p>Heart<b data-v="hr"></b></p><p>Time<b data-v="t"></b></p>'
+				workout:
+					'<p>Cadence<b data-v="cad"></b></p><p>Heart<b data-v="hr"></b></p><p>To go<b data-v="allLeft"></b></p>',
+				climb:
+					'<p>Cadence<b data-v="cad"></b></p><p>Heart<b data-v="hr"></b></p><p>Gear<b data-v="gear"></b></p>',
+				outside:
+					'<p>Power<b data-v="power"></b></p><p>Heart<b data-v="hr"></b></p><p>Time<b data-v="t"></b></p>'
 			}[kind];
 			const keys = {
 				workout: `<button data-do="easier" aria-label="Easier">${K.icon('minus')}</button><button class="main" data-do="pause">${K.icon('pause')}Pause</button><button data-do="harder" aria-label="Harder">${K.icon('plus')}</button><button data-do="skip" aria-label="Skip">${K.icon('skip')}</button>`,
@@ -181,7 +212,12 @@
 				tick() {
 					const x = K.values();
 					x.kmhInt = F.int(R.v.kmh);
-					x.of = kind === 'workout' ? `of ${x.target} W${R.s.bias === 100 ? '' : `, ${x.bias}`}` : kind === 'climb' ? 'watts' : 'km/h';
+					x.of =
+						kind === 'workout'
+							? `of ${x.target} W${R.s.bias === 100 ? '' : `, ${x.bias}`}`
+							: kind === 'climb'
+								? 'watts'
+								: 'km/h';
 					x.gradeText = `${x.grade}%`;
 					x.farText = `${x.left} ${x.leftUnit}`;
 					x.upText = `${x.upLeft} m up`;
@@ -205,13 +241,17 @@
 		const list = ride.kind === 'workout' ? ride.parts : ride.bands;
 		for (const p of list) {
 			const a = (p.from / ride.total) * Math.PI * 2 - Math.PI / 2;
-			const b = (p.to / ride.total) * Math.PI * 2 - Math.PI / 2 - (ride.kind === 'workout' ? 0.012 : -0.004);
+			const b =
+				(p.to / ride.total) * Math.PI * 2 -
+				Math.PI / 2 -
+				(ride.kind === 'workout' ? 0.012 : -0.004);
 			c.fillStyle = K.hue(p);
 			c.beginPath();
 			const n = Math.max(2, Math.ceil((b - a) / 0.03));
 			for (let i = 0; i <= n; i++) {
 				const t = a + ((b - a) * i) / n;
-				const q = inner + (r - inner) * R.high(Math.min(p.from + ((p.to - p.from) * i) / n, p.to - 0.5));
+				const q =
+					inner + (r - inner) * R.high(Math.min(p.from + ((p.to - p.from) * i) / n, p.to - 0.5));
 				c.lineTo(Math.cos(t) * q, Math.sin(t) * q);
 			}
 			c.arc(0, 0, inner, b, a, true);

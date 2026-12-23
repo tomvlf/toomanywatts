@@ -14,7 +14,11 @@
 		const [A, B] = NEAR[ride.kind];
 		const ahead = (z) => B * (Math.exp(z / A) - 1);
 		const where = (d) => A * Math.log(1 + d / B);
-		const speed = o.still ? 0 : ride.kind === 'workout' ? 5 + R.e.power / 70 : Math.max(3, R.s.v * 0.9);
+		const speed = o.still
+			? 0
+			: ride.kind === 'workout'
+				? 5 + R.e.power / 70
+				: Math.max(3, R.s.v * 0.9);
 		if (!R.s?.paused && !K.calm()) clock += dt * speed;
 		const at = o.still ? (o.at ?? 0) : e.x;
 		const top = h * (w > h ? 0.44 : 0.43);
@@ -82,7 +86,7 @@
 			ride.parts.forEach((p, i) => {
 				if (i <= v.i) return;
 				const z = where(p.from - at);
-				if (z > 4.500 && z < 235) stand.push({ z, gate: p });
+				if (z > 4.5 && z < 235) stand.push({ z, gate: p });
 			});
 		const end = where(ride.total - at);
 		if (!o.still && end < 235 && end > 4.5) stand.push({ z: end, gate: null });
@@ -116,7 +120,11 @@
 			c.fillRect(l - 0.4 * k, y - tall, r - l + 0.8 * k, deep);
 			const size = Math.min(deep * 0.86, 90);
 			if (size > 9) {
-				const text = !p ? 'Finish' : ride.kind === 'workout' ? `${R.askText(p)} W` : `${F.one(p.grade).replace('-', '−')}%`;
+				const text = !p
+					? 'Finish'
+					: ride.kind === 'workout'
+						? `${R.askText(p)} W`
+						: `${F.one(p.grade).replace('-', '−')}%`;
 				c.fillStyle = '#fff';
 				c.textAlign = 'center';
 				c.textBaseline = 'middle';
@@ -146,19 +154,22 @@
 				};
 				quad(-road - 0.32, road + 0.32, '#fff');
 				quad(-road, road, hueAt(ahead((z0 + z1) / 2)));
-				if (Math.floor((clock + z0 + 0.01) / 4) % 2 === 0 && z0 < 120) quad(-0.09, 0.09, 'rgb(255 255 255 / 0.85)');
+				if (Math.floor((clock + z0 + 0.01) / 4) % 2 === 0 && z0 < 120)
+					quad(-0.09, 0.09, 'rgb(255 255 255 / 0.85)');
 			}
 		}
 		while (s < stand.length) drawn(stand[s++]);
 		if (o.still) return;
 		// The pace rider: level with you on target, up the road when you drop off it.
 		// Your place on the road: feet just above the tiles.
-		const me = (eye * F0) / (h * (w > h ? 0.9 : 0.775) - top);
+		const me = (eye * F0) / ((w > h ? h * (h < 480 ? 0.9 : 0.8) : h - 172) - top);
 		if (v.target !== null) {
 			const gap = R.clamp((e.target - e.power) * 0.17, -1.3, 16);
 			const z = me + gap;
-			const pace = () => cyclist(c, X(z, 1.25), Y(z), (F0 / z) * 1.9, '#fff', '#13263a', clock * 0.8, v.target);
-			const you = () => cyclist(c, X(me, -1.15), Y(me), (F0 / me) * 1.9, '#e8483f', '#13263a', clock * 0.8);
+			const pace = () =>
+				cyclist(c, X(z, 1.25), Y(z), (F0 / z) * 1.9, '#fff', '#13263a', clock * 0.8, v.target);
+			const you = () =>
+				cyclist(c, X(me, -1.15), Y(me), (F0 / me) * 1.9, '#e8483f', '#13263a', clock * 0.8);
 			if (z > me) {
 				pace();
 				you();
@@ -241,7 +252,7 @@
 .keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .keys button { min-height: 64px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 650; letter-spacing: -0.02em; } .keys button:active { background: #dfeaf1; } .keys .main { grid-column: span 2; background: #13263a; color: #fff; font-size: 20px; }
 @media (min-width: 900px) {
   .ride10 { padding: 28px 48px 32px; } .sky b { font-size: min(13vw, 24dvh); } .sky p + p b { font-size: min(11vw, 20dvh); line-height: 1.2; } .sky span { font-size: 28px; }
-  .low { grid-template-columns: auto minmax(0, 520px); justify-content: space-between; align-items: end; } .low li { padding: 14px 24px 16px; font-size: 18px; border-radius: 20px; } .low li b { font-size: 44px; } .keys button { min-height: 76px; }
+  .low { grid-template-columns: auto minmax(0, 520px); justify-content: space-between; align-items: end; } .low li { padding: 14px 24px 16px; font-size: 18px; border-radius: 20px; } .low li b { font-size: clamp(32px, 3vw, 44px); } .keys button { min-height: 76px; }
 }
 @media (max-height: 480px) { .ride10 { padding: 6px 22px 10px; } .sky b { font-size: 26dvh; } .sky p + p b { font-size: 21dvh; line-height: 1.24; } .sky span { font-size: 17px; } .low { grid-template-columns: auto minmax(0, 340px); justify-content: space-between; align-items: end; } .low li { padding: 6px 12px; font-size: 13px; } .low li b { font-size: 21px; } .keys button { min-height: 52px; } }
 .start10 { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 18px 20px 14px; }
@@ -263,9 +274,12 @@
 		ride(root) {
 			const { kind } = R.v;
 			const top = {
-				workout: '<p><b data-v="power"></b><span class="off" data-v="goal"></span></p><p><b data-v="left"></b><span data-v="after"></span></p>',
-				climb: '<p><b data-v="power"></b><span data-v="goal"></span></p><p><b data-v="gradeText"></b><span data-v="after"></span></p>',
-				outside: '<p><b data-v="kmhInt"></b><span data-v="goal"></span></p><p><b data-v="gradeText"></b><span data-v="after"></span></p>'
+				workout:
+					'<p><b data-v="power"></b><span class="off" data-v="goal"></span></p><p><b data-v="left"></b><span data-v="after"></span></p>',
+				climb:
+					'<p><b data-v="power"></b><span data-v="goal"></span></p><p><b data-v="gradeText"></b><span data-v="after"></span></p>',
+				outside:
+					'<p><b data-v="kmhInt"></b><span data-v="goal"></span></p><p><b data-v="gradeText"></b><span data-v="after"></span></p>'
 			}[kind];
 			const li = (key, label) => `<li><b data-v="${key}"></b>${label}</li>`;
 			const low = {
@@ -287,7 +301,8 @@
 					x.kmhInt = F.int(v.kmh);
 					x.gradeText = `${x.grade}%`;
 					if (kind === 'workout') {
-						x.goal = v.feel === 'on' ? `Hold ${x.target} W` : `${Math.abs(v.off)} W ${v.feel} ${x.target}`;
+						x.goal =
+							v.feel === 'on' ? `Hold ${x.target} W` : `${Math.abs(v.off)} W ${v.feel} ${x.target}`;
 						x.after = v.next ? `then ${x.next}` : 'then done';
 						K.$('.off', root).dataset.feel = v.feel;
 					} else {
@@ -303,7 +318,8 @@
 			K.finish(root, {
 				zones: ZR,
 				steeps: SR,
-				art: (el) => scene(el, 0, { still: true, at: R.ride.kind === 'workout' ? 0 : R.ride.total * 0.4 })
+				art: (el) =>
+					scene(el, 0, { still: true, at: R.ride.kind === 'workout' ? 0 : R.ride.total * 0.4 })
 			})
 	});
 })();

@@ -38,7 +38,8 @@
 			const n = Math.max(2, Math.ceil(Math.abs(b - a) / 0.03));
 			for (let i = 0; i <= n; i++) {
 				const t = a + ((b - a) * i) / n;
-				const q = inner + (r - 6 - inner) * R.high(Math.min(from + ((to - from) * i) / n, p.to - 0.5));
+				const q =
+					inner + (r - 6 - inner) * R.high(Math.min(from + ((to - from) * i) / n, p.to - 0.5));
 				c.lineTo(Math.cos(t) * q, Math.sin(t) * q);
 			}
 			c.arc(0, 0, inner, b, a, true);
@@ -100,8 +101,9 @@
 @media (min-width: 900px) {
   .ride7 { grid-template: 1fr auto auto auto auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr); gap: 30px 64px; padding: 24px 72px 24px 40px; }
   .disc { grid-row: 1 / -1; } .track { grid-column: 2; grid-row: 2; flex-direction: column-reverse; align-items: flex-start; } .track .big { font-size: min(14vw, 25dvh); } .track b { font-size: 38px; } .track span { font-size: 24px; }
-  .duo { grid-column: 2; grid-row: 3; font-size: 22px; justify-content: flex-start; gap: 40px; } .duo b { font-size: 40px; } .deck { grid-column: 2; grid-row: 4; justify-content: start; grid-template-columns: auto auto auto auto auto; } .deck .plus { order: 5; width: 90px; } .deck i { display: none; } .vol { grid-column: 2; grid-row: 5; font-size: 21px; }
+  .duo { grid-column: 2; grid-row: 3; font-size: clamp(17px, 1.550vw, 22px); justify-content: flex-start; gap: clamp(18px, 2.700vw, 40px); white-space: nowrap; } .duo b { font-size: clamp(28px, 2.800vw, 40px); } .deck { grid-column: 2; grid-row: 4; justify-content: start; grid-template-columns: auto auto auto auto auto; } .deck .plus { order: 5; width: 90px; } .deck i { display: none; } .vol { grid-column: 2; grid-row: 5; font-size: 21px; }
 }
+@media (max-width: 380px) { .deck { gap: 8px; } .deck button { width: 60px; height: 60px; } .deck .main { width: 80px; height: 80px; } }
 @media (max-height: 480px) {
   .ride7 { grid-template: 1fr auto auto auto 1fr / 46% minmax(0, 1fr); gap: 8px 22px; padding: 6px 22px; } .disc { grid-row: 1 / -1; } .track, .duo, .deck { grid-column: 2; } .track { grid-row: 2; } .track .big { font-size: 24dvh; } .track b { font-size: 21px; } .track span { font-size: 15px; } .duo { grid-row: 3; font-size: 16px; } .duo b { font-size: 21px; } .deck { grid-row: 4; } .deck button { width: 56px; height: 56px; } .deck .main { width: 72px; height: 72px; } .vol { display: none; }
 }
@@ -114,13 +116,15 @@
 .start7 h1 { padding: 18px 22px 0; font-size: 22px; font-weight: 650; }
 .setup { min-height: 60px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; color: var(--muted); }
 @media (min-width: 900px) { .start7 { grid-template-rows: minmax(0, 1fr) auto; padding: 32px 40px 16px; } .start7 h1 { display: none; } .shelf { padding: 0; gap: 32px; } .album { flex: 1 1 0; } .album b { font-size: clamp(32px, 3.200vw, 52px); } .album span { font-size: 22px; } .album .hit { width: 132px; height: 132px; border-radius: 66px; } }
+@media (max-width: 380px) { .deck { gap: 8px; } .deck button { width: 60px; height: 60px; } .deck .main { width: 80px; height: 80px; } }
 @media (max-height: 480px) { .start7 h1 { display: none; } .start7 { grid-template-rows: minmax(0, 1fr) auto; } .shelf { padding: 4px 20px; } .album { flex: 1 1 0; } .album b { font-size: 22px; } .album span { font-size: 15px; margin: 0; } .album .hit { width: 60px; height: 60px; } .setup { min-height: 44px; } }
 `,
 		start(root) {
 			root.innerHTML = `<div class="start7"><h1>Up next</h1><div class="shelf">${R.menu.map((m) => `<div class="album"><div><canvas data-ride="${m.id}" aria-hidden="true"></canvas><button class="hit" data-do="begin-${m.id}" aria-label="Start ${m.name}">${K.icon('play', 48)}</button></div><p><b>${m.name}</b><span>${m.short}</span></p></div>`).join('')}</div>${K.setupButton()}</div>`;
 			return {
 				frame() {
-					for (const el of K.$$('canvas', root)) K.asRide(el.dataset.ride, () => disc(el, { still: true }));
+					for (const el of K.$$('canvas', root))
+						K.asRide(el.dataset.ride, () => disc(el, { still: true }));
 				}
 			};
 		},
@@ -148,7 +152,9 @@
 				${slider ? `<label class="vol"><span>${slider[0]}</span><input type="range" min="${slider[1]}" max="${slider[2]}" step="${slider[3]}"><output></output></label>` : ''}</div>`;
 			const canvas = K.$('.disc canvas', root);
 			const range = K.$('.vol input', root);
-			range?.addEventListener('input', () => (w ? R.setBias(+range.value) : R.setLevel(+range.value)));
+			range?.addEventListener('input', () =>
+				w ? R.setBias(+range.value) : R.setLevel(+range.value)
+			);
 			const map = document.createElement('canvas');
 			map.style.cssText = 'position:absolute;visibility:hidden;width:300px;height:300px';
 			if (kind === 'outside') root.append(map);
@@ -175,7 +181,10 @@
 					if (range) {
 						const value = w ? s.bias : s.level;
 						range.value = value;
-						range.style.setProperty('--at', `${((value - range.min) / (range.max - range.min)) * 100}%`);
+						range.style.setProperty(
+							'--at',
+							`${((value - range.min) / (range.max - range.min)) * 100}%`
+						);
 						K.set(K.$('output', root), `${value}%`);
 					}
 				},
@@ -185,6 +194,7 @@
 				}
 			};
 		},
-		done: (root) => K.finish(root, { zones: ZR, steeps: SR, art: (el) => disc(el, { still: true }) })
+		done: (root) =>
+			K.finish(root, { zones: ZR, steeps: SR, art: (el) => disc(el, { still: true }) })
 	});
 })();

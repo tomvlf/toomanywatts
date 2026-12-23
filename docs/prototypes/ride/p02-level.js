@@ -144,11 +144,17 @@
 						pts.push(`${x.toFixed(1)}px ${yy.toFixed(1)}px`);
 					}
 					wet.style.clipPath = `polygon(${pts.join(',')},${W}px ${H}px,0 ${H}px)`;
-					if (mark) mark.style.borderColor = v.feel === 'under' ? 'currentColor' : v.feel === 'over' ? '#fff' : 'transparent';
+					if (mark)
+						mark.style.borderColor =
+							v.feel === 'under' ? 'currentColor' : v.feel === 'over' ? '#fff' : 'transparent';
 				}
 			};
 		},
 		done: (root) =>
-			K.finish(root, { zones: K.DEEP, steeps: K.ROAD, strip: { fill: () => 'rgb(255 255 255 / 0.9)', top: 60 } })
+			K.finish(root, {
+				zones: K.DEEP,
+				steeps: K.ROAD,
+				strip: { fill: () => 'rgb(255 255 255 / 0.9)', top: 60 }
+			})
 	});
 })();
