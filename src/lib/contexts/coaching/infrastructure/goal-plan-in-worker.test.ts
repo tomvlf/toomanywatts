@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { err, ok } from '$lib/shared-kernel/types';
+import { err } from '$lib/shared-kernel/types';
 import type { CapacityVector, GoalAvailableDay, GoalRequirements } from '../domain/goal-model';
 import type { GoalWorkoutReference } from '../domain/goal-ports';
 import {
@@ -114,13 +114,15 @@ describe('goalPlanInWorker', () => {
 		}
 		vi.stubGlobal('Worker', FailingWorker);
 		const result = await goalPlanInWorker(input);
+		if (!result.ok) throw new Error(result.error);
 		const sync = generateGoalPlan(input);
-		expect(result.sessions).toEqual(sync.sessions);
-		expect(result.emptySlots).toEqual(sync.emptySlots);
-		expect(result.weeklyTargets).toEqual(sync.weeklyTargets);
-		expect(result.appliedRules).toHaveLength(sync.appliedRules.length + 1);
-		expect(result.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
-		expect(result.appliedRules.at(-1)?.explanation).toContain('worker crashed');
+		if (!sync.ok) throw new Error(sync.error);
+		expect(result.value.sessions).toEqual(sync.value.sessions);
+		expect(result.value.emptySlots).toEqual(sync.value.emptySlots);
+		expect(result.value.weeklyTargets).toEqual(sync.value.weeklyTargets);
+		expect(result.value.appliedRules).toHaveLength(sync.value.appliedRules.length + 1);
+		expect(result.value.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
+		expect(result.value.appliedRules.at(-1)?.explanation).toContain('worker crashed');
 	});
 
 	it('falls back with an audit rule when the worker returns an error', async () => {
@@ -137,9 +139,12 @@ describe('goalPlanInWorker', () => {
 		}
 		vi.stubGlobal('Worker', ErrorReplyWorker);
 		const result = await goalPlanInWorker(input);
-		expect(result.sessions).toEqual(generateGoalPlan(input).sessions);
-		expect(result.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
-		expect(result.appliedRules.at(-1)?.explanation).toContain('planner exploded');
+		if (!result.ok) throw new Error(result.error);
+		const sync = generateGoalPlan(input);
+		if (!sync.ok) throw new Error(sync.error);
+		expect(result.value.sessions).toEqual(sync.value.sessions);
+		expect(result.value.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
+		expect(result.value.appliedRules.at(-1)?.explanation).toContain('planner exploded');
 	});
 
 	it('falls back with an audit rule when the reply is unreadable', async () => {
@@ -154,8 +159,11 @@ describe('goalPlanInWorker', () => {
 		}
 		vi.stubGlobal('Worker', UnreadableWorker);
 		const result = await goalPlanInWorker(input);
-		expect(result.sessions).toEqual(generateGoalPlan(input).sessions);
-		expect(result.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
+		if (!result.ok) throw new Error(result.error);
+		const sync = generateGoalPlan(input);
+		if (!sync.ok) throw new Error(sync.error);
+		expect(result.value.sessions).toEqual(sync.value.sessions);
+		expect(result.value.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
 	});
 
 	it('falls back with an audit rule when the worker cannot be constructed', async () => {
@@ -168,16 +176,19 @@ describe('goalPlanInWorker', () => {
 			}
 		);
 		const result = await goalPlanInWorker(input);
-		expect(result.sessions).toEqual(generateGoalPlan(input).sessions);
-		expect(result.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
-		expect(result.appliedRules.at(-1)?.explanation).toContain('workers blocked');
+		if (!result.ok) throw new Error(result.error);
+		const sync = generateGoalPlan(input);
+		if (!sync.ok) throw new Error(sync.error);
+		expect(result.value.sessions).toEqual(sync.value.sessions);
+		expect(result.value.appliedRules.at(-1)?.id).toBe('goal-planner-worker-fallback');
+		expect(result.value.appliedRules.at(-1)?.explanation).toContain('workers blocked');
 	});
 
 	it('runs the synchronous planner without a rule when no Worker exists', async () => {
 		vi.stubGlobal('Worker', undefined);
 		const result = await goalPlanInWorker(input);
 		expect(result).toEqual(generateGoalPlan(input));
-		expect(result.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')).toBe(
+		expect(result.ok && result.value.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')).toBe(
 			false
 		);
 	});
@@ -190,11 +201,11 @@ describe('goalPlanInWorker', () => {
 			postMessage(request: GoalPlannerRequest) {
 				// A stale reply from another request must not resolve this one.
 				this.onmessage?.({
-					data: { id: 'other-request', result: ok(generateGoalPlan(request.payload)) }
+					data: { id: 'other-request', result: generateGoalPlan(request.payload) }
 				} as MessageEvent);
 				queueMicrotask(() => {
 					this.onmessage?.({
-						data: { id: request.id, result: ok(generateGoalPlan(request.payload)) }
+						data: { id: request.id, result: generateGoalPlan(request.payload) }
 					} as MessageEvent);
 				});
 			}

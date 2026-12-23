@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
-import type { GeneratePlanInput } from '../../domain/model';
+import type { GeneratePlanInput, Plan, PlanGeneratedAuditEntry } from '../../domain/model';
 import type { GoalHistoryEntry, GoalWorkoutReference } from '../../domain/goal-ports';
 import type { GoalRequirements } from '../../domain/goal-model';
 import {
@@ -180,5 +180,122 @@ describe('AdaptGoalPlan', () => {
 		const unknownResult = await adapt({ planId: unknown.id }, { id: 'adapt-unknown', explanation: 'No.' });
 		expect(unknownResult.ok).toBe(false);
 		if (!unknownResult.ok) expect(unknownResult.error).toContain('goal-template-unavailable');
+	});
+
+	it('keeps a session completed earlier the same day when adapting', async () => {
+		const repo = new MemoryPlanRepository();
+		const plan = await seedGoalPlan(repo);
+		// Use a prescribed session date as "today" for the adaptation, so the
+		// plan has both earlier and later sessions around it.
+		const prescribed = plan.weeks.flatMap((week) => week.sessions);
+		const todaysSession = prescribed[Math.floor(prescribed.length / 2)];
+		expect(todaysSession).toBeDefined();
+		if (!todaysSession) return;
+		const today = todaysSession.date;
+
+		// The athlete completes today's session earlier the same day.
+		const completedPlan: Plan = {
+			...plan,
+			id: 'plan-2',
+			weeks: plan.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session) =>
+					session.id === todaysSession.id
+						? {
+								...session,
+								status: 'completed' as const,
+								completedBy: { recordingId: 'recording-1', match: 'linked' as const }
+							}
+						: session
+				)
+			}))
+		};
+		const audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw new Error(audit.error);
+		const generatedAudit = audit.value.find(
+			(entry): entry is PlanGeneratedAuditEntry => entry.kind === 'plan-generated'
+		);
+		if (!generatedAudit) throw new Error('generated audit missing');
+		const savedCopy = await repo.saveGenerated(completedPlan, {
+			...generatedAudit,
+			id: 'generated-2',
+			planId: 'plan-2'
+		});
+		expect(savedCopy.ok).toBe(true);
+
+		// Adapt on the same day with a changed history so the prescription is rewritten.
+		const adapt = AdaptGoalPlan({
+			repo,
+			history: new MemoryGoalHistoryReader(history(60)),
+			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			clock: fixedClock(Date.parse(`${today}T12:00:00Z`)),
+			bus: new EventBus()
+		});
+		const result = await adapt({ planId: 'plan-2' }, { id: 'adapt-today', explanation: 'History dropped.' });
+		expect(result.ok).toBe(true);
+		if (!result.ok || !result.value) throw new Error('adaptation did not run');
+
+		const saved = await repo.get('plan-2');
+		expect(saved.ok).toBe(true);
+		if (!saved.ok || !saved.value) throw new Error('plan missing');
+		const kept = saved.value.weeks
+			.flatMap((week) => week.sessions)
+			.find((session) => session.id === todaysSession.id);
+		expect(kept, 'the completed session of today must survive the rewrite').toBeDefined();
+		expect(kept?.status).toBe('completed');
+		expect(kept?.completedBy).toEqual({ recordingId: 'recording-1', match: 'linked' });
+	});
+
+	it('rejects a plan with a blank timezone instead of rejecting', async () => {
+		const repo = new MemoryPlanRepository();
+		const plan = await seedGoalPlan(repo);
+		const audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw new Error(audit.error);
+		const generatedAudit = audit.value.find(
+			(entry): entry is PlanGeneratedAuditEntry => entry.kind === 'plan-generated'
+		);
+		if (!generatedAudit) throw new Error('generated audit missing');
+		const broken: Plan = { ...plan, id: 'plan-blank-zone', timeZone: '' };
+		expect(
+			(
+				await repo.saveGenerated(broken, {
+					...generatedAudit,
+					id: 'generated-blank',
+					planId: broken.id
+				})
+			).ok
+		).toBe(true);
+
+		const adapt = adaptDeps(repo, new EventBus(), 60);
+		const result = await adapt({ planId: broken.id }, { id: 'adapt-blank', explanation: 'No.' });
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('Timezone is required');
+	});
+
+	it('returns a planner input error as err instead of throwing', async () => {
+		const repo = new MemoryPlanRepository();
+		const plan = await seedGoalPlan(repo);
+		const audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw new Error(audit.error);
+		const generatedAudit = audit.value.find(
+			(entry): entry is PlanGeneratedAuditEntry => entry.kind === 'plan-generated'
+		);
+		if (!generatedAudit) throw new Error('generated audit missing');
+		// No weekdays selected: the planner rejects the input.
+		const broken: Plan = { ...plan, id: 'plan-no-days', goalDays: [] };
+		expect(
+			(
+				await repo.saveGenerated(broken, {
+					...generatedAudit,
+					id: 'generated-no-days',
+					planId: broken.id
+				})
+			).ok
+		).toBe(true);
+
+		const adapt = adaptDeps(repo, new EventBus(), 60);
+		const result = await adapt({ planId: broken.id }, { id: 'adapt-no-days', explanation: 'No.' });
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('At least one weekday');
 	});
 });

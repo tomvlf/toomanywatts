@@ -198,15 +198,19 @@ describe('GenerateGoalPlan', () => {
 			runPlan: (planInput) => {
 				seen.push(planInput);
 				const result = generateGoalPlan(planInput);
+				if (!result.ok) return result;
 				return {
-					...result,
-					appliedRules: [
-						...result.appliedRules,
-						{
-							id: 'goal-planner-worker-fallback',
-							explanation: 'The planning worker failed; the synchronous planner ran instead.'
-						}
-					]
+					ok: true as const,
+					value: {
+						...result.value,
+						appliedRules: [
+							...result.value.appliedRules,
+							{
+								id: 'goal-planner-worker-fallback',
+								explanation: 'The planning worker failed; the synchronous planner ran instead.'
+							}
+						]
+					}
 				};
 			}
 		});

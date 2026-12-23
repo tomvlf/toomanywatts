@@ -138,6 +138,27 @@ describe('EvaluateGoalWarnings', () => {
 		expect(audit.value).toEqual([generated]);
 	});
 
+	it('derives the evidence window from the plan timezone, not UTC', async () => {
+		// Pacific/Auckland (UTC+13): 2027-01-04T20:00:00Z is already the local day
+		// 2027-01-05, so the 14-day evidence window starts 2026-12-22, not 2026-12-21.
+		const aucklandPlan: Plan = { ...plan, timeZone: 'Pacific/Auckland' };
+		const repo = await seed(aucklandPlan);
+		const at = Date.parse('2027-01-04T20:00:00Z');
+		let evidenceFrom: number | null = null;
+		const reader: AdaptationEvidenceReader = {
+			async get(from) {
+				evidenceFrom = from;
+				return ok(structuredClone(noEvidence));
+			}
+		};
+		const result = await EvaluateGoalWarnings(repo, reader, fixedClock(at))({
+			evaluationId: 'auckland:1',
+			planId: aucklandPlan.id
+		});
+		expect(result.ok).toBe(true);
+		expect(evidenceFrom).toBe(Date.parse('2026-12-22T00:00:00Z'));
+	});
+
 	it('does not evaluate a legacy plan or read its evidence', async () => {
 		const legacy = { ...plan, planningMode: 'legacy' as const };
 		const repo = await seed(legacy);

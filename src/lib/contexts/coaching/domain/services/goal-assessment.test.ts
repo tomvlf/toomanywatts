@@ -50,7 +50,7 @@ describe('requiredFromTemplate', () => {
 
 describe('demonstratedFromHistory', () => {
 	it('returns empty capacity for no history', () => {
-		const demonstrated = demonstratedFromHistory([]);
+		const demonstrated = demonstratedFromHistory([], 'ride');
 		expect(demonstrated.weeklyMinutes).toBeNull();
 		expect(demonstrated.loadByMethod).toEqual([]);
 	});
@@ -67,12 +67,62 @@ describe('demonstratedFromHistory', () => {
 				intensityMinutes: 20
 			}
 		];
-		const demonstrated = demonstratedFromHistory(history);
+		const demonstrated = demonstratedFromHistory(history, 'ride');
 		expect(demonstrated.weeklyMinutes).toBe(180);
 		expect(demonstrated.longestSessionMinutes).toBe(150);
 		expect(demonstrated.intensityMinutes).toBe(20);
 		expect(demonstrated.loadByMethod).toHaveLength(1);
 		expect(demonstrated.loadByMethod[0]!.weeklyTss).toBe(100);
+	});
+
+	it('assesses the goal sport, not whichever sport sorts first', () => {
+		// 'ride' sorts before 'run'; a run goal must still be assessed from the
+		// run history, never from the cycling volume.
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 360,
+				weeklyTss: 300,
+				longestSessionMinutes: 240,
+				intensityMinutes: 60
+			},
+			{
+				sport: 'run',
+				loadMethod: 'rTSS',
+				activeWeeks: 4,
+				weeklyMinutes: 120,
+				weeklyTss: 90,
+				longestSessionMinutes: 60,
+				intensityMinutes: 15
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'run');
+		expect(demonstrated.weeklyMinutes).toBe(120);
+		expect(demonstrated.longestSessionMinutes).toBe(60);
+		expect(demonstrated.intensityMinutes).toBe(15);
+		expect(demonstrated.loadByMethod).toHaveLength(1);
+		expect(demonstrated.loadByMethod[0]!.sport).toBe('run');
+	});
+
+	it('returns all-null capacity when the goal sport has no history entry', () => {
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 360,
+				weeklyTss: 300,
+				longestSessionMinutes: 240,
+				intensityMinutes: 60
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'run');
+		expect(demonstrated.weeklyMinutes).toBeNull();
+		expect(demonstrated.longestSessionMinutes).toBeNull();
+		expect(demonstrated.intensityMinutes).toBeNull();
+		expect(demonstrated.loadByMethod).toEqual([]);
 	});
 });
 
@@ -199,9 +249,20 @@ describe('computeTrajectory', () => {
 	const demonstrated = makeCapacity({ weeklyMinutes: 100, longestSessionMinutes: 60 });
 	const required = makeCapacity({ weeklyMinutes: 240, longestSessionMinutes: 180 });
 
+	/** Unwrap the trajectory Result; a planner error fails the test. */
+	function trajectory(
+		startDay: string,
+		goalDay: string,
+		timeZone = 'UTC'
+	): readonly import('./goal-trajectory').TrajectoryWeekTarget[] {
+		const result = computeTrajectory(demonstrated, required, startDay, goalDay, timeZone);
+		if (!result.ok) throw new Error(result.error);
+		return result.value;
+	}
+
 	it('produces weekly targets from start to goal', () => {
 		// 28-day horizon = 4 weeks
-		const targets = computeTrajectory(demonstrated, required, '2026-12-21', '2027-01-18', 'UTC');
+		const targets = trajectory('2026-12-21', '2027-01-18');
 		expect(targets).toHaveLength(4);
 		expect(targets[0]!.weekStart).toBe('2026-12-21');
 		expect(targets[0]!.progress).toBe(0);
@@ -209,28 +270,33 @@ describe('computeTrajectory', () => {
 	});
 
 	it('marks checkpoint weeks', () => {
-		const targets = computeTrajectory(demonstrated, required, '2026-12-21', '2027-01-18', 'UTC');
+		const targets = trajectory('2026-12-21', '2027-01-18');
 		const hasCheckpoint = targets.some((t) =>
 			t.appliedRules.some((r) => r.explanation.includes('Checkpoint'))
 		);
 		expect(hasCheckpoint).toBe(true);
 	});
 
-	it('throws when goal day is before start day', () => {
-		expect(() =>
-			computeTrajectory(demonstrated, required, '2027-01-18', '2026-12-21', 'UTC')
-		).toThrow();
+	it('returns an error when goal day is before start day', () => {
+		const result = computeTrajectory(demonstrated, required, '2027-01-18', '2026-12-21', 'UTC');
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('Goal day must be after the start day');
 	});
 
-	it('throws on invalid calendar days', () => {
-		expect(() =>
-			computeTrajectory(demonstrated, required, 'not-a-date', '2027-01-18', 'UTC')
-		).toThrow();
+	it('returns an error on invalid calendar days', () => {
+		const result = computeTrajectory(demonstrated, required, 'not-a-date', '2027-01-18', 'UTC');
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('Invalid calendar day');
+	});
+
+	it('returns an error on an invalid timezone instead of throwing', () => {
+		const result = computeTrajectory(demonstrated, required, '2026-12-21', '2027-01-18', '');
+		expect(result.ok).toBe(false);
 	});
 
 	it('is deterministic across calls', () => {
-		const a = computeTrajectory(demonstrated, required, '2026-12-21', '2027-01-18', 'UTC');
-		const b = computeTrajectory(demonstrated, required, '2026-12-21', '2027-01-18', 'UTC');
+		const a = trajectory('2026-12-21', '2027-01-18');
+		const b = trajectory('2026-12-21', '2027-01-18');
 		expect(a).toEqual(b);
 	});
 });

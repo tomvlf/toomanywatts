@@ -17,7 +17,12 @@
 
 import type { CapacityVector, AppliedRule } from '../goal-model';
 import { GOAL_TRAJECTORY_CHECKPOINTS } from './goal-templates';
-import { calendarDayDiff, isValidCalendarDay } from '$lib/shared-kernel/calendar-core';
+import {
+	calendarDayDiff,
+	isValidCalendarDay,
+	validateTimeZone
+} from '$lib/shared-kernel/calendar-core';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /** A weekly target produced by the trajectory. */
 export type TrajectoryWeekTarget = Readonly<{
@@ -76,6 +81,8 @@ export function projectCapacity(
 /**
  * Compute weekly trajectory targets from today to the goal day.
  * Returns one target per week, with checkpoint fractions marked.
+ * Returns err when the calendar days or the timezone are invalid, or when
+ * the goal day is not after the start day.
  *
  * @param demonstrated Current demonstrated capacity (from 56-day history)
  * @param required Required capacity (from the goal template)
@@ -89,13 +96,15 @@ export function computeTrajectory(
 	startDay: string,
 	goalDay: string,
 	timeZone: string
-): readonly TrajectoryWeekTarget[] {
+): Result<readonly TrajectoryWeekTarget[]> {
+	const zone = validateTimeZone(timeZone);
+	if (!zone.ok) return err(zone.error);
 	if (!isValidCalendarDay(startDay) || !isValidCalendarDay(goalDay)) {
-		throw new Error('Invalid calendar day in trajectory computation.');
+		return err('Invalid calendar day in trajectory computation.');
 	}
-	const totalDays = calendarDayDiff(startDay, goalDay, timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay, zone.timeZone);
 	if (totalDays <= 0) {
-		throw new Error('Goal day must be after the start day.');
+		return err('Goal day must be after the start day.');
 	}
 
 	const targets: TrajectoryWeekTarget[] = [];
@@ -133,7 +142,7 @@ export function computeTrajectory(
 		});
 	}
 
-	return targets;
+	return ok(targets);
 }
 
 /** Add days to a calendar day string using UTC arithmetic (zone-independent for day counts). */

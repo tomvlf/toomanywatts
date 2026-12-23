@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
+import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { GuardrailWarning } from '../goal-model';
 import type { AdaptationEvidence, AdaptationRecording, Plan } from '../model';
 import { addDays, dateTimestamp } from './dates';
@@ -85,7 +86,11 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 			return err(`Recording ${recording.id} contains invalid high-zone measurements.`);
 	}
 
-	const today = new Date(at).toISOString().slice(0, 10);
+	// Goal plans store the athlete's local days (dateFrame 'local'); derive the
+	// day in the plan's timezone, never a UTC day.
+	const zone = validateTimeZone(plan.timeZone ?? 'UTC');
+	if (!zone.ok) return err(`Goal warnings require a valid plan timezone: ${zone.error}`);
+	const today = epochToCalendarDay(at, zone.timeZone);
 	const todayStart = dateTimestamp(today);
 	if (todayStart === null) return err('Goal warnings require a valid calendar day.');
 	const warnings: GuardrailWarning[] = [];
@@ -301,7 +306,7 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 	const sameDay = (checkIn: AdaptationEvidence['wellness'][number]): boolean =>
 		evidence.localDay !== undefined && checkIn.day !== undefined
 			? checkIn.day === evidence.localDay
-			: new Date(checkIn.at).toISOString().slice(0, 10) === today;
+			: epochToCalendarDay(checkIn.at, zone.timeZone) === today;
 	const todayCheckIn = evidence.wellness.filter(sameDay).sort((a, b) => b.at - a.at)[0];
 	const soreness = evaluateSoreness(todayCheckIn?.soreness ?? null);
 	record(

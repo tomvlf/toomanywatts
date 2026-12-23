@@ -191,6 +191,52 @@ it('treats evidence that has gone stale since plan generation as unsupported', a
 	expect(result.value.explanation).toContain('evidence is missing, stale or insufficient');
 });
 
+it('decides on the plan local day when the plan dateFrame is local', async () => {
+	const repo = new MemoryPlanRepository();
+	const base = await seedPlan(repo);
+	// A goal plan stores the athlete's local days. In Pacific/Auckland (UTC+13),
+	// 2026-01-05T20:00:00Z is already the local day 2026-01-06, which carries a
+	// planned session; the UTC day 2026-01-05 carries none.
+	const todaysSession = base.weeks
+		.flatMap((week) => week.sessions)
+		.find((session) => session.date === '2026-01-06');
+	expect(todaysSession).toBeDefined();
+	if (!todaysSession) return;
+	const plan: Plan = {
+		...base,
+		planningMode: 'goal-directed',
+		dateFrame: 'local',
+		timeZone: 'Pacific/Auckland',
+		weeks: base.weeks.map((week) => ({
+			...week,
+			sessions: week.sessions.map((session) =>
+				session.id === todaysSession.id ? { ...session, intensity: 'easy' as const } : session
+			)
+		}))
+	};
+	const generatedAudit: PlanGeneratedAuditEntry = {
+		id: 'plan:generated:local',
+		planId: plan.id,
+		at: plan.generatedAt,
+		kind: 'plan-generated',
+		explanation: 'Seed plan',
+		confidence: plan.confidence,
+		appliedRules: []
+	};
+	const localRepo = new MemoryPlanRepository();
+	expect((await localRepo.saveGenerated(plan, generatedAudit)).ok).toBe(true);
+
+	const result = await GetTodaysSession(
+		localRepo,
+		fixedClock(Date.parse('2026-01-05T20:00:00Z')),
+		new EventBus()
+	)(plan.id);
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value.date).toBe('2026-01-06');
+	expect(result.value.session?.id).toBe(todaysSession.id);
+});
+
 it('surfaces missing plans, invalid clocks and repository failures without a false event', async () => {
 	const repo = new MemoryPlanRepository();
 	const bus = new EventBus();

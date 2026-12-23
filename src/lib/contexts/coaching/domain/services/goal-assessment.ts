@@ -15,6 +15,7 @@
  * - 'catalog-gap': no honest workout variant exists for a required session
  */
 
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type {
 	CapacityVector,
 	GoalAssessment,
@@ -43,28 +44,30 @@ export function requiredFromTemplate(template: GoalTemplate): CapacityVector {
 }
 
 /**
- * Build the demonstrated CapacityVector from 56-day history entries.
- * Missing values stay null; incompatible load methods are never combined.
- * When multiple load methods exist for a sport, the first (sorted) is used
- * and the others are listed in loadByMethod for transparency.
+ * Build the demonstrated CapacityVector from 56-day history entries for the
+ * goal's own sport. Missing values stay null; incompatible load methods are
+ * never combined. When the sport has several load methods, the first (sorted)
+ * is used and the others are listed in loadByMethod for transparency. A sport
+ * with no history entry yields all-null capacity: another sport's history is
+ * never borrowed for it.
  */
 export function demonstratedFromHistory(
-	history: readonly GoalHistoryEntry[]
+	history: readonly GoalHistoryEntry[],
+	sport: SportId
 ): CapacityVector {
-	if (history.length === 0) {
+	const entries = history.filter((entry) => sportId(entry.sport) === sportId(sport));
+	if (entries.length === 0) {
 		return emptyCapacity();
 	}
-	// Sort by sport then method for determinism.
-	const sorted = [...history].sort((a, b) =>
-		`${a.sport}:${a.loadMethod}`.localeCompare(`${b.sport}:${b.loadMethod}`)
-	);
+	// Sort by load method for determinism.
+	const sorted = [...entries].sort((a, b) => a.loadMethod.localeCompare(b.loadMethod));
 	const primary = sorted[0]!;
 	return {
 		weeklyMinutes: primary.weeklyMinutes,
 		longestSessionMinutes: primary.longestSessionMinutes,
 		intensityMinutes: primary.intensityMinutes,
 		loadByMethod: sorted.map((e) => ({
-			sport: e.sport as never,
+			sport: e.sport,
 			loadMethod: e.loadMethod,
 			weeklyTss: e.weeklyTss
 		}))

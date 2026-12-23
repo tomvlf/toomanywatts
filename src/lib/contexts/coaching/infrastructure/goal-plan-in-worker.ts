@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { ok, type Result } from '$lib/shared-kernel/types';
 import type { GoalPlanInput, GoalPlanResult } from '../domain/services/goal-season-planner';
 import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-planner.worker';
 
@@ -11,9 +12,14 @@ import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-pla
  * When the worker itself fails, the same deterministic planner produces the
  * result on the main thread and an audit rule records the fallback. The
  * planner is imported on demand in both paths so the browser UI thread never
- * parses it while the worker handles generation.
+ * parses it while the worker handles generation. The planner reports invalid
+ * input as a Result error; a worker error reply falls back to the same
+ * deterministic planner on the main thread, which returns the input error
+ * unchanged when the input itself is invalid.
  */
-export async function goalPlanInWorker(input: GoalPlanInput): Promise<GoalPlanResult> {
+export async function goalPlanInWorker(
+	input: GoalPlanInput
+): Promise<Result<GoalPlanResult>> {
 	if (typeof Worker === 'undefined') {
 		const { generateGoalPlan } = await import('../domain/services/goal-season-planner');
 		return generateGoalPlan(input);
@@ -23,14 +29,14 @@ export async function goalPlanInWorker(input: GoalPlanInput): Promise<GoalPlanRe
 			type: 'module'
 		});
 		try {
-			return await new Promise<GoalPlanResult>((resolve) => {
+			return await new Promise<Result<GoalPlanResult>>((resolve) => {
 				const request: GoalPlannerRequest = { id: 'goal-plan', payload: input };
-				/** Return the worker's plan unchanged; a worker error falls back with an audit rule. */
+				/** Return the planner's result; a worker error reply falls back like a crash. */
 				worker.onmessage = ({ data }: MessageEvent<GoalPlannerResponse>) => {
 					if (data.id !== request.id) return;
 					resolve(
 						data.result.ok
-							? data.result.value
+							? ok(data.result.value)
 							: fallback(input, `The planning worker returned an error: ${data.result.error}`)
 					);
 				};
@@ -52,17 +58,18 @@ export async function goalPlanInWorker(input: GoalPlanInput): Promise<GoalPlanRe
 }
 
 /** The deterministic synchronous result, with the fallback recorded as an audit rule. */
-async function fallback(input: GoalPlanInput, reason: string): Promise<GoalPlanResult> {
+async function fallback(input: GoalPlanInput, reason: string): Promise<Result<GoalPlanResult>> {
 	const { generateGoalPlan } = await import('../domain/services/goal-season-planner');
 	const result = generateGoalPlan(input);
-	return {
-		...result,
+	if (!result.ok) return result;
+	return ok({
+		...result.value,
 		appliedRules: [
-			...result.appliedRules,
+			...result.value.appliedRules,
 			{
 				id: 'goal-planner-worker-fallback',
 				explanation: `${reason} The deterministic synchronous planner produced the same result on the main thread.`
 			}
 		]
-	};
+	});
 }

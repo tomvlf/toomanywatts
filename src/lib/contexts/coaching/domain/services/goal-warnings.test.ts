@@ -213,6 +213,71 @@ describe('goal warning evaluation', () => {
 		);
 	});
 
+	it('derives guardrail days in the plan timezone, not UTC', () => {
+		// Pacific/Auckland (UTC+13): 2027-01-04T20:00:00Z is already the local day
+		// 2027-01-05, so "yesterday" is the local day 2027-01-04 — not the UTC day
+		// 2027-01-03 an UTC-midnight derivation would produce.
+		const at = Date.parse('2027-01-04T20:00:00Z');
+		const base = goalPlan();
+		const session: PlannedSession = {
+			id: 'session',
+			date: '2027-01-04',
+			status: 'planned',
+			phase: 'base',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			workoutId: 'hard-30',
+			minutes: 30,
+			intensity: 'hard',
+			estimatedTss: 100,
+			appliedRules: []
+		};
+		const plan: Plan = {
+			...base,
+			timeZone: 'Pacific/Auckland',
+			weeks: [
+				{
+					id: 'week',
+					startDate: '2026-12-29',
+					endDate: '2027-01-04',
+					phase: 'base',
+					targetMinutes: 60,
+					scheduledMinutes: 30,
+					targetTss: 700,
+					scheduledTss: 100,
+					sportLoads: [
+						{
+							sport: 'ride',
+							loadMethod: 'powerTSS',
+							targetTss: 700,
+							scheduledTss: 100
+						}
+					],
+					rampRate: 0,
+					sessions: [session],
+					appliedRules: []
+				}
+			]
+		};
+		const warnings = rules(
+			{
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [
+					// Ridden on the local day 2027-01-04 (still UTC 2027-01-04 morning).
+					recording('local-yesterday', Date.parse('2027-01-04T10:00:00Z'), { tss: 200 })
+				]
+			},
+			plan,
+			at
+		);
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ ruleId: 'guardrail-yesterday-hard', status: 'warning' })
+			])
+		);
+	});
+
 	it('warns independently for yesterday and previous-plan-week load spikes', () => {
 		const base = goalPlan();
 		const session: PlannedSession = {

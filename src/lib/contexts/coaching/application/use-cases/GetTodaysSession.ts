@@ -2,6 +2,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { AppliedRule, CoachDecision, CoachDecisionAuditEntry, Plan } from '../../domain/model';
 import type { Clock, PlanRepository } from '../../domain/ports';
 import { comparable, evidenceFor, supportedOn } from '../../domain/services/sport-load';
@@ -11,12 +12,18 @@ import '../../domain/events';
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 
 /**
- * Choose from this UTC day's outstanding sessions without editing the plan.
- * The caller validates the timestamp. Session ID breaks ties independently
- * of storage order; reconciled sessions can explain rest but cannot be reused.
+ * Choose from today's outstanding sessions without editing the plan. Goal plans
+ * store the athlete's local days (dateFrame 'local'), so the day is derived in
+ * the plan's timezone; legacy plans without a date frame keep UTC day labels.
+ * The caller validates the timestamp and the plan's timezone. Session ID breaks
+ * ties independently of storage order; reconciled sessions can explain rest but
+ * cannot be reused.
  */
 function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision {
-	const date = new Date(at).toISOString().slice(0, 10);
+	const date =
+		plan.dateFrame === 'local'
+			? epochToCalendarDay(at, plan.timeZone ?? 'UTC')
+			: new Date(at).toISOString().slice(0, 10);
 	const scheduled = plan.weeks
 		.flatMap((week) => week.sessions)
 		.filter((session) => session.date === date && session.status === 'planned')
@@ -90,7 +97,7 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 	}
 
 	const confidence = supportedEvidence ? plan.confidence : 'low';
-	// A changed plan merits a new decision even on the same UTC date.
+	// A changed plan merits a new decision even on the same calendar date.
 	const id = `${plan.id}:decision:${plan.revision}:${date}`;
 	return {
 		id,
@@ -120,7 +127,16 @@ export const GetTodaysSession =
 		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
 			return err('Cannot make today decision: clock must supply a valid timestamp.');
 
-		const decision = decide(planResult.value, at, registry);
+		const plan = planResult.value;
+		if (plan.dateFrame === 'local') {
+			// A goal plan restored from an older backup can carry a blank or
+			// invalid timezone; reject it instead of letting the calendar
+			// arithmetic throw.
+			const zone = validateTimeZone(plan.timeZone ?? 'UTC');
+			if (!zone.ok) return err(`Cannot make today decision: ${zone.error}`);
+		}
+
+		const decision = decide(plan, at, registry);
 		const audit: CoachDecisionAuditEntry = {
 			id: decision.id,
 			planId: decision.planId,

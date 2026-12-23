@@ -74,14 +74,14 @@ const evidence: PlanningEvidence = {
 
 function makeRecord(catalog: readonly GoalWorkoutReference[] = workouts) {
 	const required = requiredFromTemplate(GRAN_FONDO_TEMPLATE);
-	const demonstrated = demonstratedFromHistory(history);
+	const demonstrated = demonstratedFromHistory(history, 'ride');
 	const assessment = assessGoal(
 		required,
 		demonstrated,
 		projectCapacity(demonstrated, required, 1.0),
 		6
 	);
-	const result = generateGoalPlan({
+	const planned = generateGoalPlan({
 		goal,
 		days,
 		startDay: input.startDate,
@@ -91,6 +91,8 @@ function makeRecord(catalog: readonly GoalWorkoutReference[] = workouts) {
 		required,
 		workouts: catalog
 	});
+	if (!planned.ok) throw new Error(planned.error);
+	const result = planned.value;
 	return {
 		result,
 		assessment,

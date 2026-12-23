@@ -8,10 +8,18 @@
  * never receives a session). Uses the athlete's local timezone for weekday
  * calculation. Never adds days beyond what the athlete selected.
  *
- * Pure functions: deterministic, no I/O, no clock reads.
+ * Pure functions: deterministic, no I/O, no clock reads. Invalid input is
+ * reported as a Result error, never thrown.
  */
 
-import { calendarDayWeekday, addDaysToCalendarDay, calendarDayDiff, isValidCalendarDay } from '$lib/shared-kernel/calendar-core';
+import {
+	calendarDayWeekday,
+	addDaysToCalendarDay,
+	calendarDayDiff,
+	isValidCalendarDay,
+	validateTimeZone
+} from '$lib/shared-kernel/calendar-core';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GoalAvailableDay } from '../goal-model';
 
 /** One dated slot for a prescribed session. */
@@ -27,44 +35,46 @@ export type GoalSlot = Readonly<{
 /**
  * Expand selected weekdays into dated slots from startDay (inclusive) to
  * goalDay (exclusive). Only the selected weekdays receive slots.
- *
- * @throws Error when days are invalid or goalDay is not after startDay.
+ * Returns err when the days, the calendar days or the timezone are invalid,
+ * or when goalDay is not after startDay.
  */
 export function expandGoalSlots(
 	days: readonly GoalAvailableDay[],
 	startDay: string,
 	goalDay: string,
 	timeZone: string
-): readonly GoalSlot[] {
+): Result<readonly GoalSlot[]> {
+	const zone = validateTimeZone(timeZone);
+	if (!zone.ok) return err(zone.error);
 	if (!isValidCalendarDay(startDay) || !isValidCalendarDay(goalDay)) {
-		throw new Error('Invalid calendar day in slot expansion.');
+		return err('Invalid calendar day in slot expansion.');
 	}
-	const totalDays = calendarDayDiff(startDay, goalDay, timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay, zone.timeZone);
 	if (totalDays <= 0) {
-		throw new Error('Goal day must be after the start day.');
+		return err('Goal day must be after the start day.');
 	}
 	if (days.length === 0) {
-		throw new Error('At least one weekday must be selected.');
+		return err('At least one weekday must be selected.');
 	}
 
 	// Map weekday index to the athlete's sport selection for that day.
 	const sportByWeekday = new Map<number, string | undefined>();
 	for (const day of days) {
 		if (day.weekday < 0 || day.weekday > 6 || !Number.isInteger(day.weekday)) {
-			throw new Error(`Invalid weekday: ${day.weekday}`);
+			return err(`Invalid weekday: ${day.weekday}`);
 		}
 		sportByWeekday.set(day.weekday, day.sport);
 	}
 
 	const slots: GoalSlot[] = [];
 	for (let offset = 0; offset < totalDays; offset++) {
-		const date = addDaysToCalendarDay(startDay, offset, timeZone);
-		const weekday = calendarDayWeekday(date, timeZone);
+		const date = addDaysToCalendarDay(startDay, offset, zone.timeZone);
+		const weekday = calendarDayWeekday(date, zone.timeZone);
 		if (sportByWeekday.has(weekday)) {
 			slots.push({ date, weekday, sport: sportByWeekday.get(weekday) });
 		}
 	}
-	return slots;
+	return ok(slots);
 }
 
 /**

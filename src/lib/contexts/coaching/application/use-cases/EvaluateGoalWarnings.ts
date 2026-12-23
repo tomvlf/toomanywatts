@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { GuardrailWarning } from '../../domain/goal-model';
 import type { GoalWarningAuditEntry } from '../../domain/model';
 import type { AdaptationEvidenceReader, Clock, PlanRepository } from '../../domain/ports';
@@ -62,7 +63,11 @@ export const EvaluateGoalWarnings =
 					recorded: false
 				});
 
-			const today = new Date(at).toISOString().slice(0, 10);
+			// Goal plans store the athlete's local days (dateFrame 'local'); derive
+			// the day in the plan's timezone, never a UTC day.
+			const zone = validateTimeZone(plan.timeZone ?? 'UTC');
+			if (!zone.ok) return err(`Goal warnings require a valid plan timezone: ${zone.error}`);
+			const today = epochToCalendarDay(at, zone.timeZone);
 			const todayStart = dateTimestamp(today);
 			if (todayStart === null) return err('Goal warnings require a valid calendar day.');
 			let evidenceFrom = todayStart - 14 * DAY;

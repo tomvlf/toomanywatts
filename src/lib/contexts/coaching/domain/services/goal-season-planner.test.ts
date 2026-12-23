@@ -2,9 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityVector, GoalAvailableDay, GoalRequirements } from '../goal-model';
 import type { GoalWorkoutReference } from '../goal-ports';
-import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
+import { expandGoalSlots, groupSlotsByWeek, type GoalSlot } from './goal-slots';
 import { prescribeWeek } from './goal-session-prescription';
-import { generateGoalPlan } from './goal-season-planner';
+import {
+	generateGoalPlan,
+	type GoalPlanInput,
+	type GoalPlanResult
+} from './goal-season-planner';
 import type { TrajectoryWeekTarget } from './goal-trajectory';
 
 const UTC = 'UTC';
@@ -19,6 +23,25 @@ function makeCapacity(overrides: Partial<CapacityVector> = {}): CapacityVector {
 	};
 }
 
+/** Unwrap a slot-expansion Result; a planner error fails the test. */
+function slots(
+	days: readonly GoalAvailableDay[],
+	startDay: string,
+	goalDay: string,
+	timeZone = UTC
+): readonly GoalSlot[] {
+	const result = expandGoalSlots(days, startDay, goalDay, timeZone);
+	if (!result.ok) throw new Error(result.error);
+	return result.value;
+}
+
+/** Unwrap a plan-generation Result; a planner error fails the test. */
+function plan(input: GoalPlanInput): GoalPlanResult {
+	const result = generateGoalPlan(input);
+	if (!result.ok) throw new Error(result.error);
+	return result.value;
+}
+
 const granFondoGoal: GoalRequirements = {
 	sport: 'ride'
 };
@@ -31,10 +54,10 @@ describe('expandGoalSlots', () => {
 			{ weekday: 6, sport: 'ride' }  // Saturday
 		];
 		// 2026-12-21 is a Monday. Two weeks to 2027-01-04 (Sunday).
-		const slots = expandGoalSlots(days, '2026-12-21', '2027-01-04', UTC);
+		const expanded = slots(days, '2026-12-21', '2027-01-04', UTC);
 		// Tuesdays: 12-22, 12-29; Thursdays: 12-24, 12-31; Saturdays: 12-26, 01-02
-		expect(slots).toHaveLength(6);
-		expect(slots.map((s) => s.date)).toEqual([
+		expect(expanded).toHaveLength(6);
+		expect(expanded.map((s) => s.date)).toEqual([
 			'2026-12-22', '2026-12-24', '2026-12-26',
 			'2026-12-29', '2026-12-31', '2027-01-02'
 		]);
@@ -44,23 +67,35 @@ describe('expandGoalSlots', () => {
 		const days: readonly GoalAvailableDay[] = [{ weekday: 1, sport: 'ride' }];
 		// Start 2026-12-21 (Mon), goal 2026-12-28 (Mon).
 		// Mondays in window: 12-21 (start, inclusive). Goal day 12-28 is exclusive.
-		const slots = expandGoalSlots(days, '2026-12-21', '2026-12-28', UTC);
-		expect(slots).toHaveLength(1);
-		expect(slots[0]!.date).toBe('2026-12-21'); // start day Monday, not goal day 12-28
+		const expanded = slots(days, '2026-12-21', '2026-12-28', UTC);
+		expect(expanded).toHaveLength(1);
+		expect(expanded[0]!.date).toBe('2026-12-21'); // start day Monday, not goal day 12-28
 	});
 
-	it('throws when no days are selected', () => {
-		expect(() => expandGoalSlots([], '2026-12-21', '2027-01-04', UTC)).toThrow();
+	it('returns an error when no days are selected', () => {
+		const result = expandGoalSlots([], '2026-12-21', '2027-01-04', UTC);
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('At least one weekday');
 	});
 
-	it('throws when goal day is before start day', () => {
+	it('returns an error when goal day is before start day', () => {
 		const days: readonly GoalAvailableDay[] = [{ weekday: 1 }];
-		expect(() => expandGoalSlots(days, '2027-01-04', '2026-12-21', UTC)).toThrow();
+		const result = expandGoalSlots(days, '2027-01-04', '2026-12-21', UTC);
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('Goal day must be after the start day');
 	});
 
-	it('throws on invalid weekday', () => {
+	it('returns an error on invalid weekday', () => {
 		const days: readonly GoalAvailableDay[] = [{ weekday: 7 }];
-		expect(() => expandGoalSlots(days, '2026-12-21', '2027-01-04', UTC)).toThrow();
+		const result = expandGoalSlots(days, '2026-12-21', '2027-01-04', UTC);
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('Invalid weekday');
+	});
+
+	it('returns an error on an invalid timezone instead of throwing', () => {
+		const days: readonly GoalAvailableDay[] = [{ weekday: 1 }];
+		const result = expandGoalSlots(days, '2026-12-21', '2027-01-04', '');
+		expect(result.ok).toBe(false);
 	});
 });
 
@@ -71,8 +106,8 @@ describe('groupSlotsByWeek', () => {
 			{ weekday: 4, sport: 'ride' },
 			{ weekday: 6, sport: 'ride' }
 		];
-		const slots = expandGoalSlots(days, '2026-12-21', '2027-01-04', UTC);
-		const weeks = groupSlotsByWeek(slots, '2026-12-21', UTC);
+		const expanded = slots(days, '2026-12-21', '2027-01-04', UTC);
+		const weeks = groupSlotsByWeek(expanded, '2026-12-21', UTC);
 		expect(weeks).toHaveLength(2);
 		expect(weeks[0]).toHaveLength(3);
 		expect(weeks[1]).toHaveLength(3);
@@ -93,41 +128,41 @@ describe('prescribeWeek', () => {
 	};
 
 	it('assigns long role to the first slot', () => {
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }, { weekday: 6, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated);
 		expect(prescriptions[0]!.role).toBe('long');
 	});
 
 	it('assigns intensity to the second slot when targeted', () => {
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }, { weekday: 6, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated);
 		expect(prescriptions[1]!.role).toBe('intensity');
 		expect(prescriptions[1]!.intensity).toBe('hard');
 	});
 
 	it('assigns recovery to the last slot of a 3+ slot week', () => {
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }, { weekday: 6, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated);
 		expect(prescriptions[2]!.role).toBe('recovery');
 		expect(prescriptions[2]!.intensity).toBe('easy');
 	});
 
 	it('is deterministic', () => {
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const a = prescribeWeek(slots, weekTarget, demonstrated);
-		const b = prescribeWeek(slots, weekTarget, demonstrated);
+		const a = prescribeWeek(expanded, weekTarget, demonstrated);
+		const b = prescribeWeek(expanded, weekTarget, demonstrated);
 		expect(a).toEqual(b);
 	});
 });
@@ -157,7 +192,7 @@ describe('generateGoalPlan', () => {
 	];
 
 	it('generates sessions for selected weekdays only', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			goal: granFondoGoal,
 			days,
 			startDay: '2026-12-21',
@@ -176,7 +211,7 @@ describe('generateGoalPlan', () => {
 	});
 
 	it('never schedules on the goal day', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			goal: granFondoGoal,
 			days,
 			startDay: '2026-12-21',
@@ -192,7 +227,7 @@ describe('generateGoalPlan', () => {
 	});
 
 	it('reports empty slots when no workout fits', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			goal: granFondoGoal,
 			days,
 			startDay: '2026-12-21',
@@ -218,13 +253,13 @@ describe('generateGoalPlan', () => {
 			required,
 			workouts
 		};
-		const a = generateGoalPlan(input);
-		const b = generateGoalPlan(input);
+		const a = plan(input);
+		const b = plan(input);
 		expect(a).toEqual(b);
 	});
 
 	it('matches whole workouts, never cuts them', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			goal: granFondoGoal,
 			days,
 			startDay: '2026-12-21',
@@ -240,6 +275,21 @@ describe('generateGoalPlan', () => {
 			// Session minutes must equal the workout's minutes (whole workout).
 			expect(session.minutes).toBe(workout!.minutes);
 		}
+	});
+
+	it('returns an error instead of throwing on invalid input', () => {
+		const result = generateGoalPlan({
+			goal: granFondoGoal,
+			days: [],
+			startDay: '2026-12-21',
+			goalDay: '2027-01-18',
+			timeZone: UTC,
+			demonstrated,
+			required,
+			workouts
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toContain('At least one weekday');
 	});
 });
 
@@ -272,7 +322,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 	});
 
 	it('ranks fitting workouts by closest duration', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			...base,
 			workouts: [ride({ id: 'w-45', minutes: 45 }), ride({ id: 'w-60', minutes: 60 })]
 		});
@@ -282,7 +332,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 
 	it('breaks equal-duration ties by stable ID', () => {
 		// Both are 15 min from the 60 min prescription.
-		const result = generateGoalPlan({
+		const result = plan({
 			...base,
 			workouts: [ride({ id: 'w-75', minutes: 75 }), ride({ id: 'w-45', minutes: 45 })]
 		});
@@ -290,7 +340,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 	});
 
 	it('prescribes a scalable variant under the same stable ID when no whole workout fits', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			...base,
 			workouts: [ride({ id: 'scale-easy', minutes: 999, scalableMinutes: [60, 45, 75] })]
 		});
@@ -300,7 +350,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 	});
 
 	it('leaves the slot empty when no scalable variant fits either', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			...base,
 			workouts: [ride({ id: 'scale-far', minutes: 999, scalableMinutes: [500] })]
 		});
@@ -310,7 +360,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 	});
 
 	it('reports the calendar gap when selected days cannot reach the required volume', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			...base,
 			goalDay: '2027-01-18',
 			required: makeCapacity({ weeklyMinutes: 10000, longestSessionMinutes: 100 }),
@@ -330,7 +380,7 @@ describe('generateGoalPlan matching and gap rules', () => {
 			{ id: 'legacy-hard-60', sport: 'Ride', minutes: 60, intensity: 'hard', estimatedTss: null },
 			{ id: 'legacy-hard-90', sport: 'Ride', minutes: 90, intensity: 'hard', estimatedTss: null }
 		];
-		const result = generateGoalPlan({ ...base, workouts: legacySpelled });
+		const result = plan({ ...base, workouts: legacySpelled });
 		expect(result.sessions.length).toBeGreaterThan(0);
 		for (const session of result.sessions) {
 			expect(legacySpelled.some((w) => w.id === session.workoutId)).toBe(true);
@@ -353,7 +403,7 @@ describe('multi-day goals (stages > 1)', () => {
 
 	it('schedules hard sessions on consecutive selected days', () => {
 		// Monday 2026-12-21, Tuesday 12-22, Wednesday 12-23 are consecutive.
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[
 				{ weekday: 1, sport: 'ride' },
 				{ weekday: 2, sport: 'ride' },
@@ -361,17 +411,17 @@ describe('multi-day goals (stages > 1)', () => {
 			],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated, 5);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated, 5);
 		expect(prescriptions.map((p) => p.role)).toEqual(['long', 'intensity', 'recovery']);
 		expect(prescriptions.map((p) => p.slot.date)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23']);
 	});
 
 	it('records the multi-day-stages rule on every prescription', () => {
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 1, sport: 'ride' }, { weekday: 2, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const prescriptions = prescribeWeek(slots, weekTarget, demonstrated, 5);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated, 5);
 		for (const prescription of prescriptions) {
 			expect(prescription.appliedRules.map((rule) => rule.id)).toContain('multi-day-stages');
 		}
@@ -379,17 +429,17 @@ describe('multi-day goals (stages > 1)', () => {
 
 	it('falls back to the default role order without consecutive days', () => {
 		// Tuesday, Thursday, Saturday: no adjacent days.
-		const slots = expandGoalSlots(
+		const expanded = slots(
 			[{ weekday: 2, sport: 'ride' }, { weekday: 4, sport: 'ride' }, { weekday: 6, sport: 'ride' }],
 			'2026-12-21', '2026-12-28', UTC
 		);
-		const multi = prescribeWeek(slots, weekTarget, demonstrated, 5);
-		const single = prescribeWeek(slots, weekTarget, demonstrated, 1);
+		const multi = prescribeWeek(expanded, weekTarget, demonstrated, 5);
+		const single = prescribeWeek(expanded, weekTarget, demonstrated, 1);
 		expect(multi.map((p) => p.role)).toEqual(single.map((p) => p.role));
 	});
 
 	it('generates a plan whose applied rules include multi-day-stages', () => {
-		const result = generateGoalPlan({
+		const result = plan({
 			goal: granFondoGoal,
 			days: [{ weekday: 1, sport: 'ride' }, { weekday: 2, sport: 'ride' }],
 			startDay: '2026-12-21',

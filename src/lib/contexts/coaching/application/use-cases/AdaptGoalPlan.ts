@@ -4,7 +4,8 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import {
 	addDaysToCalendarDay,
 	calendarDayDiff,
-	epochToCalendarDay
+	epochToCalendarDay,
+	validateTimeZone
 } from '$lib/shared-kernel/calendar-core';
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
@@ -67,7 +68,9 @@ function toPlannedSession(session: GoalPlannedSession): PlannedSession {
  * from the athlete's updated 56-day history, preserve every past session, and save
  * one new revision with an atomic adaptation audit. When the fresh prescription
  * matches the saved future sessions exactly, nothing is written. Past sessions are
- * never changed; the goal day itself never receives a session.
+ * never changed; the goal day itself never receives a session. Sessions dated today
+ * or earlier are kept exactly as saved, so a session completed earlier today is
+ * never dropped by a rewrite.
  */
 export function AdaptGoalPlan(deps: {
 	repo: PlanRepository;
@@ -87,7 +90,24 @@ export function AdaptGoalPlan(deps: {
 		const at = deps.clock.now();
 		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
 			return err('Cannot adapt goal plan: clock must supply a valid timestamp.');
+		try {
+			return await adaptSaved(input, audit, at);
+		} catch (error) {
+			return err(
+				`Goal plan adaptation failed: ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
+	};
 
+	/**
+	 * The adaptation itself, wrapped by the use case's Result boundary so a
+	 * planner or calendar failure returns err instead of rejecting.
+	 */
+	async function adaptSaved(
+		input: AdaptGoalPlanInput,
+		audit: AdaptGoalAudit,
+		at: number
+	): Promise<Result<AdaptGoalPlanResult | null>> {
 		const planResult = await deps.repo.get(input.planId);
 		if (!planResult.ok) return err(`Cannot load plan for goal adaptation: ${planResult.error}`);
 		if (!planResult.value) return err(`Plan ${input.planId} was not found.`);
@@ -107,18 +127,26 @@ export function AdaptGoalPlan(deps: {
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
 
+		// A plan restored from an older backup can carry a blank or invalid
+		// timezone; reject it explicitly instead of letting the calendar
+		// arithmetic throw (epochToCalendarDay rejects blank zones).
 		const timeZone = plan.timeZone ?? 'UTC';
-		const today = epochToCalendarDay(at, timeZone);
+		const zone = validateTimeZone(timeZone);
+		if (!zone.ok) return err(`Cannot adapt goal plan: ${zone.error}`);
+		const today = epochToCalendarDay(at, zone.timeZone);
 		if (calendarDayDiff(today, plan.goal.date, timeZone) <= 0) return ok(null);
 
 		const historyResult = await deps.history.get(timeZone, today);
 		if (!historyResult.ok) return err(`Cannot read goal history: ${historyResult.error}`);
 		const catalogResult = await deps.catalog.list();
 		if (!catalogResult.ok) return err(`Cannot read the workout catalog: ${catalogResult.error}`);
-		const demonstrated = demonstratedFromHistory(historyResult.value);
+		const demonstrated = demonstratedFromHistory(
+			historyResult.value,
+			plan.goalRequirements.sport
+		);
 		const required = requiredFromTemplate(template.value);
 		const runPlan = deps.runPlan ?? synchronousGoalPlan;
-		const result = await runPlan({
+		const planned = await runPlan({
 			goal: plan.goalRequirements,
 			days: plan.goalDays,
 			startDay: today,
@@ -129,10 +157,16 @@ export function AdaptGoalPlan(deps: {
 			workouts: catalogResult.value,
 			stages: template.value.stages
 		});
+		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
+		const result = planned.value;
 
-		const future = result.sessions.map(toPlannedSession);
+		const prescribed = result.sessions.map(toPlannedSession);
 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
-		const savedFuture = savedSessions.filter((session) => session.date >= today);
+		// Only sessions after today are regenerated. Every saved session dated
+		// today or earlier — including one completed earlier today — is kept
+		// exactly as saved, so a same-day review survives the rewrite.
+		const future = prescribed.filter((session) => session.date > today);
+		const savedFuture = savedSessions.filter((session) => session.date > today);
 		const signature = (sessions: readonly PlannedSession[]) =>
 			sessions
 				.map((s) => `${s.date}|${s.sport}|${s.workoutId ?? ''}|${s.minutes}|${s.intensity}`)
@@ -141,8 +175,9 @@ export function AdaptGoalPlan(deps: {
 			return ok(null);
 
 		// Rebuild weeks anchored at the plan's original start date. Weeks entirely
-		// before today stay saved; today's week keeps its past sessions and gains the
-		// new future ones; later weeks come from the fresh prescription.
+		// before today stay saved; today's week keeps its saved sessions dated
+		// today or earlier and gains the new future ones; later weeks come from
+		// the fresh prescription.
 		const todayWeekIndex = Math.floor(calendarDayDiff(plan.startDate, today, timeZone) / 7);
 		const lastSlotDay = addDaysToCalendarDay(plan.goal.date, -1, timeZone);
 		const weekOf = (date: string) =>
@@ -165,7 +200,7 @@ export function AdaptGoalPlan(deps: {
 			const target = result.weeklyTargets[index - todayWeekIndex];
 			const sessions = [
 				...(index === todayWeekIndex
-					? savedSessions.filter((session) => session.date < today && weekOf(session.date) === index)
+					? savedSessions.filter((session) => session.date <= today && weekOf(session.date) === index)
 					: []),
 				...future.filter((session) => weekOf(session.date) === index)
 			].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
@@ -238,7 +273,9 @@ export function AdaptGoalPlan(deps: {
 			confidence: updated.confidence,
 			explanation: audit.explanation,
 			appliedRules: result.appliedRules,
-			changes: result.sessions.map((session) => `${session.date}: ${session.role}, ${session.minutes} min`)
+			changes: result.sessions
+				.filter((session) => session.date > today)
+				.map((session) => `${session.date}: ${session.role}, ${session.minutes} min`)
 		};
 		const saved = await deps.repo.saveAdapted(updated, auditEntry, plan.revision);
 		if (!saved.ok) return err(`Cannot save goal adaptation: ${saved.error}`);
@@ -251,5 +288,5 @@ export function AdaptGoalPlan(deps: {
 			});
 		}
 		return ok({ planRevision: updated.revision, audit: auditEntry });
-	};
+	}
 }
