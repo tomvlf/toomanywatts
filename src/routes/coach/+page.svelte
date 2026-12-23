@@ -34,6 +34,7 @@
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
 	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
+	import { shiftDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import {
 		coachSentence,
 		goalCountdown
@@ -44,6 +45,13 @@
 	import { sportLabel } from '$lib/contexts/coaching/application/dto';
 	import type { AerobicSignals, ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
+	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
+	import { buildRoadOverview, type RoadOverview } from '$lib/contexts/coaching/application/queries/coach-road';
+	import { coachNote } from '$lib/contexts/coaching/application/queries/coach-note';
+	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
+	import type { DoneActivity } from '$lib/contexts/coaching/domain/model';
+	import type { PosterId } from '$lib/contexts/coaching/ui/posters/poster';
+	import { posterFor, posterGoals } from '$lib/contexts/coaching/ui/posters/poster';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -76,6 +84,11 @@
 	let goalWarningsRequest = 0;
 	/** Owner-approved goal templates; the plan setup shows a poster for each. */
 	let goalTemplates: readonly GoalTemplate[] = [];
+	/** The road overview for the Coach page; built when the plan calendar is loaded. */
+	let roadOverview: RoadOverview | null = null;
+	let roadOverviewError = '';
+	/** All activities in the plan's date range, for the road's ridden times. */
+	let allActivities: readonly DoneActivity[] = [];
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
 		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
@@ -151,6 +164,123 @@
 		}
 	}
 	$: void loadSummary(overview);
+
+	/** Load the full plan calendar and build the road overview for the Coach page. */
+	async function loadRoadOverview(value: CoachOverviewDto | null) {
+		if (!value) {
+			roadOverview = null;
+			allActivities = [];
+			return;
+		}
+		try {
+			const app = await application();
+			const plan = value.plan;
+			const today = value.decision.date;
+			// Read the calendar from the earlier of plan start and 30 days before today,
+			// to the last week's end date. Split if longer than 400 days.
+			const from = plan.startDate < shiftDay(today, -30) ? plan.startDate : shiftDay(today, -30);
+			const lastWeek = plan.weeks[plan.weeks.length - 1];
+			const to = lastWeek?.endDate ?? plan.goal.date;
+			const days = Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+			let activities: DoneActivity[] = [];
+			if (days <= 400) {
+				const calendar = await app.planCalendar(from, to);
+				if (calendar.ok) {
+					activities = calendar.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities));
+				} else {
+					roadOverviewError = calendar.error;
+				}
+			} else {
+				// Split into two reads.
+				const mid = shiftDay(from, 200);
+				const [c1, c2] = await Promise.all([app.planCalendar(from, mid), app.planCalendar(shiftDay(mid, 1), to)]);
+				if (c1.ok && c2.ok) {
+					activities = [
+						...c1.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities)),
+						...c2.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities))
+					];
+				} else {
+					roadOverviewError = c1.ok ? c2.error : c1.error;
+				}
+			}
+			if (overview?.plan.id !== value.plan.id) return;
+			allActivities = activities;
+
+			// Build ridden-by-date map.
+			const riddenByDate = new Map<string, number | null>();
+			for (const activity of activities) {
+				if (activity.simulated) continue;
+				const existing = riddenByDate.get(activity.day);
+				if (activity.durationMinutes != null) {
+					riddenByDate.set(activity.day, (existing ?? 0) + activity.durationMinutes);
+				} else if (existing === undefined) {
+					riddenByDate.set(activity.day, null);
+				}
+			}
+
+			// Build titles map from the workout catalog.
+			const titles = new Map<string, string | null>();
+			const workoutIds = new Set(plan.workoutIds);
+			for (const week of plan.weeks) {
+				for (const session of week.sessions) workoutIds.add(session.workoutId);
+			}
+			for (const id of workoutIds) {
+				try {
+					const result = await app.get(id);
+					titles.set(id, result.ok ? result.value.name : null);
+				} catch {
+					titles.set(id, null);
+				}
+			}
+
+			const overview_ = buildRoadOverview({
+				plan,
+				decision: value.decision,
+				activities,
+				riddenByDate,
+				titles,
+				sportLabel
+			});
+			roadOverview = overview_;
+			roadOverviewError = '';
+		} catch (error) {
+			if (overview?.plan.id === value.plan.id) roadOverviewError = String(error);
+		}
+	}
+	$: void loadRoadOverview(overview);
+
+	// Determine the art for the road from the plan's goal template.
+	$: art = $derived.by(() => {
+		if (!overview) return 'fitness' as PosterId;
+		const goals = posterGoals(goalTemplates);
+		const found = posterFor(goals, overview.plan.goalTemplateId ?? '');
+		return found?.art ?? (overview.plan.planningMode === 'goal-directed' ? ('gran-fondo' as PosterId) : ('fitness' as PosterId));
+	});
+
+	// The note under today's card.
+	$: note = $derived.by(() => {
+		if (!roadOverview || !overview) return null;
+		const card = roadOverview.card;
+		const stateMap: Record<string, 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over'> = {
+			'ride': 'ride',
+			'done': 'done',
+			'rest': 'rest',
+			'held': 'held',
+			'not-started': 'not-started',
+			'goal-day': 'goal-day',
+			'over': 'over'
+		};
+		return coachNote({
+			state: stateMap[card.state] ?? 'rest',
+			launchError: launchError || undefined,
+			warnings: goalWarnings?.warnings ?? [],
+			checkin: inputs?.wellness ? { soreness: inputs.wellness.soreness, wellness: null } : null,
+			checkedInToday: false
+		});
+	});
+
+	// Bleed on when the road shows.
+	$: setBleed(state === 'ready' && !!roadOverview);
 
 	// Opening today's workout also stores a library copy, so it can be ridden offline later.
 	let workout: { id: string; title: string | null; error: string | null } | null = null;
@@ -500,6 +630,20 @@
 			<p role="status">Loading…</p>
 		{/if}
 	</section>
+{:else if overview && roadOverview}
+	<CoachRoad
+		overview={roadOverview}
+		{art}
+		{goalTemplates}
+		{note}
+		onStart={() => openSession(overview.plan.id, overview.decision.session?.id ?? '')}
+		onSeeRide={() => {}}
+		onOpenWorkout={() => {}}
+		onNewGoal={() => (changing = true)}
+		onPlan={() => {}}
+		onFeel={() => {}}
+		onWhy={() => {}}
+	/>
 {:else if overview && climb}
 	<section class="road-ahead" aria-labelledby="climb-heading">
 		<div class="climb-head">
