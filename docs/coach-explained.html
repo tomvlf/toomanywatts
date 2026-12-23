@@ -1113,6 +1113,54 @@
 					</p>
 					<div id="tpl"></div>
 				</div>
+				<div class="card" style="margin-top: 16px">
+					<h3>Plans for an event</h3>
+					<p class="muted">
+						A plan for a gran fondo, marathon or stage race uses its own planner. You choose the
+						event and your training days, and the coach sets the minutes. The weeks grow in a
+						straight line from what you do now towards what the event asks. The simulator above, the
+						recovery weeks and the 5% ramp don't apply to these plans. The last days do ease off:
+					</p>
+					<ul style="margin: 0; padding-left: 20px">
+						<li>The taper is the last <b>7 days</b>, or a quarter of a shorter plan.</li>
+						<li>
+							Every session in it is <b>55%</b> of its normal length. A week cut short by the event
+							only gets the minutes of its own days.
+						</li>
+						<li>At most <b>one</b> session is hard, and none in the <b>last 2 days</b>.</li>
+						<li>The long session becomes easy, and the last session is short and easy.</li>
+						<li>Stage races follow the same taper, without hard days back to back.</li>
+					</ul>
+					<div class="scroll" style="margin-top: 14px">
+						<table>
+							<caption class="muted" style="text-align: left; padding-bottom: 6px">
+								Example: a gran fondo on Sunday, training on Tuesday, Thursday and Saturday
+							</caption>
+							<thead>
+								<tr>
+									<th>Days</th>
+									<th>Tuesday</th>
+									<th>Thursday</th>
+									<th>Saturday</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Before the taper</td>
+									<td>75 min easy</td>
+									<td>180 min hard</td>
+									<td>122 min hard</td>
+								</tr>
+								<tr>
+									<td>Last 7 days</td>
+									<td>42 min easy</td>
+									<td>67 min hard</td>
+									<td>42 min easy</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
 			</section>
 
 			<!-- 6 DAYS -->
@@ -1458,6 +1506,10 @@
 							<li>Any future week a guardrail changed, so a replan never undoes a reduction</li>
 							<li>Week and session IDs and the week boundaries</li>
 							<li>Taper weeks never go up (<code>taper-maintained</code>)</li>
+							<li>
+								In a plan for an event: the taper's days, its one hard day and its short last
+								session. The minutes still follow your measured training
+							</li>
 						</ul>
 					</div>
 					<div class="card">

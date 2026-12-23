@@ -449,9 +449,9 @@ describe('multi-day goals (stages > 1)', () => {
 			required: weekTarget.target,
 			workouts: [
 				{
-					id: 'hard-300',
+					id: 'hard-200',
 					sport: 'ride',
-					minutes: 300,
+					minutes: 200,
 					intensity: 'hard',
 					estimatedTss: null
 				}

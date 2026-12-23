@@ -23,7 +23,8 @@ import {
 	demonstratedFromHistory,
 	requiredFromTemplate
 } from '../../domain/services/goal-assessment';
-import { projectCapacity } from '../../domain/services/goal-trajectory';
+import { planGoalTaper, taperTargets } from '../../domain/services/goal-taper';
+import { computeTrajectory, projectCapacity } from '../../domain/services/goal-trajectory';
 import {
 	phaseOnDate,
 	phaseOnWeek,
@@ -168,7 +169,8 @@ export function AdaptGoalPlan(deps: {
 			demonstrated,
 			required,
 			workouts: catalogResult.value,
-			stages: template.value.stages
+			stages: template.value.stages,
+			season
 		});
 		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
 		const result = planned.value;
@@ -200,6 +202,19 @@ export function AdaptGoalPlan(deps: {
 			todayWeekIndex + result.weeklyTargets.length,
 			...[-1, ...future.map((session) => weekOf(session.date))].map((index) => index + 1)
 		);
+		// The planner counts its weeks from today; the saved weeks keep the plan's own
+		// boundaries, so their targets, and their share of the taper, are read on those.
+		const taper = planGoalTaper(plan.goalDays, season, timeZone);
+		if (!taper.ok) return err(`Cannot adapt goal plan: ${taper.error}`);
+		const trajectory = computeTrajectory(demonstrated, required, today, plan.goal.date, timeZone);
+		if (!trajectory.ok) return err(`Cannot adapt goal plan: ${trajectory.error}`);
+		const targets = taperTargets(
+			Array.from({ length: weekCount - todayWeekIndex }, (_, index) => ({
+				...trajectory.value[Math.min(index, trajectory.value.length - 1)]!,
+				weekStart: addDaysToCalendarDay(plan.startDate, (todayWeekIndex + index) * 7, timeZone)
+			})),
+			taper.value
+		);
 		const weeks: PlanWeek[] = [];
 		let previousTarget: number | null = null;
 		for (let index = 0; index < weekCount; index++) {
@@ -210,7 +225,7 @@ export function AdaptGoalPlan(deps: {
 				continue;
 			}
 			const weekStart = addDaysToCalendarDay(plan.startDate, index * 7, timeZone);
-			const target = result.weeklyTargets[index - todayWeekIndex];
+			const target = targets[index - todayWeekIndex];
 			const sessions = [
 				...(index === todayWeekIndex
 					? savedSessions.filter((session) => session.date <= today && weekOf(session.date) === index)

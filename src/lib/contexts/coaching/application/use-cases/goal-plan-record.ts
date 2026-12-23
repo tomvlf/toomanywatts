@@ -28,11 +28,8 @@ import type {
 	GoalTemplate
 } from '../../domain/goal-model';
 import type { GoalPlanResult } from '../../domain/services/goal-season-planner';
-import {
-	phaseOnDate,
-	phaseOnWeek,
-	type PhaseSeason
-} from '../../domain/services/phase-policy';
+import { goalSeason } from '../../domain/services/goal-taper';
+import { phaseOnDate, phaseOnWeek } from '../../domain/services/phase-policy';
 
 /** The record a goal-based generation saves atomically: plan plus audit. */
 export type GoalPlanRecord = Readonly<{
@@ -52,7 +49,7 @@ export function buildGoalPlanRecord(
 	evidence: PlanningEvidence,
 	generatedAt: number
 ): GoalPlanRecord {
-	const season = goalSeason(input);
+	const season = goalSeason(input.startDate, input.goalDate);
 	const weeks = goalPlanWeeks(input, result);
 	const workoutIds = [...new Set(result.sessions.map((session) => session.workoutId))].sort();
 
@@ -104,19 +101,6 @@ export function buildGoalPlanRecord(
 }
 
 /**
- * The phase-policy season of the stored plan. Goal plans are saved with linear
- * periodization and priority B, and the policy derives every week and session
- * phase from its distance to the goal day.
- */
-const goalSeason = (
-	input: Pick<GenerateGoalPlanInput, 'startDate' | 'goalDate'>
-): PhaseSeason => ({
-	startDate: input.startDate,
-	goal: { date: input.goalDate, priority: 'B' },
-	periodization: 'linear'
-});
-
-/**
  * One PlanWeek per trajectory week, holding that week's prescribed sessions.
  * Weeks without a fitting workout keep their target and stay empty; no session
  * is invented to fill a slot. The preview draws these same weeks, so what the
@@ -126,7 +110,7 @@ export function goalPlanWeeks(
 	input: Pick<GenerateGoalPlanInput, 'id' | 'startDate' | 'goalDate' | 'timeZone'>,
 	result: GoalPlanResult
 ): readonly PlanWeek[] {
-	const season = goalSeason(input);
+	const season = goalSeason(input.startDate, input.goalDate);
 	const sessionsByWeek = new Map<number, PlannedSession[]>();
 	for (const session of result.sessions) {
 		const weekIndex = Math.floor(

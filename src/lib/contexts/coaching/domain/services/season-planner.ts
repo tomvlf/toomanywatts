@@ -13,7 +13,13 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
-import { PERIODIZATION_TEMPLATES, phaseOnDate, taperDays } from './phase-policy';
+import {
+	PERIODIZATION_TEMPLATES,
+	TAPER_HARD_FREE_DAYS,
+	TAPER_TARGET_DEFAULT,
+	phaseOnDate,
+	taperDays
+} from './phase-policy';
 import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './sport-load';
 
 // Every rule and number here has its source and label in docs/coach-evidence.md.
@@ -32,8 +38,6 @@ export const TAPER_REDUCTION_BAND = { min: 0.41, max: 0.6 } as const;
 export const TAPER_FATIGUE_FRESH = 0.8;
 /** Acute:chronic load ratio at or above which the taper uses the band's largest reduction. */
 export const TAPER_FATIGUE_FATIGUED = 1.6;
-/** Taper target when no sport has a usable load history: a 45% reduction, inside the band. */
-export const TAPER_TARGET_DEFAULT = 0.55;
 
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
@@ -709,7 +713,8 @@ export function buildSeasonPlan(
 				sessionPhase !== 'recovery' &&
 				(sessionPhase === 'build' ||
 					sessionPhase === 'peak' ||
-					(sessionPhase === 'taper' && daysBetween(slot.date, input.goal.date) >= 3)) &&
+					(sessionPhase === 'taper' &&
+						daysBetween(slot.date, input.goal.date) > TAPER_HARD_FREE_DAYS)) &&
 				hardCount < (phase === 'taper' ? 1 : 2) &&
 				(lastHard === null || daysBetween(lastHard, slot.date) >= 2);
 			// Share remaining time across unvisited slots; a later slot can use

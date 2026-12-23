@@ -54,6 +54,11 @@ export function phaseOfFocus(focus: Focus): Exclude<Phase, 'taper' | 'recovery'>
 	return focus === 'base' || focus === 'aerobic' ? 'base' : focus === 'race' ? 'peak' : 'build';
 }
 
+/** Share of a normal training day kept in the taper: a 45% reduction, inside the Bosquet 2007 band. */
+export const TAPER_TARGET_DEFAULT = 0.55;
+/** The last days before the goal that never hold a hard session. */
+export const TAPER_HARD_FREE_DAYS = 2;
+
 /** Limit the priority-based taper to a rounded quarter of the validated horizon, with a one-day floor. */
 export function taperDays(input: PhaseSeason): number {
 	const configured = { A: 14, B: 7, C: 3 }[input.goal.priority];

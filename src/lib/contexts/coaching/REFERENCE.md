@@ -508,6 +508,10 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   requirements and available days. The saved evidence describes only the goal
   sport's own history; another sport's history is never borrowed, and missing stays
   missing. The planner runs in the planning worker in the browser.
+- The taper (`goal-taper`, `domain/services/goal-taper.ts`) covers the days the phase
+  policy labels taper: each session is 55% of its normal length, at most one is hard and
+  none in the last two days, and the last one is short and easy. Its roles follow from the
+  plan's start, goal and weekdays alone.
 
 ### Implemented use case: AdaptGoalPlan
 
@@ -517,6 +521,7 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   original start date: weeks entirely before today stay saved, today's week keeps its
   past sessions and gains the new future ones, later weeks come from the fresh
   prescription. Past sessions are never changed; the goal day never receives a session.
+  The saved plan's season goes to the planner, so the taper keeps its days and its hard day.
 - When the fresh prescription matches the saved future sessions exactly, nothing is
   written (`null` result). Otherwise it saves one new revision with an atomic
   `plan-adapted` audit (trigger ID, explanation, changed sessions, unavailable rules)
