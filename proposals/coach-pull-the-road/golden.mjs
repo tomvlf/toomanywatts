@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Reads frames of the road out of the prototype's own page and checks road.ts against them.
-// Usage: node docs/plans/pull-the-road/golden.mjs [--write]   (--write renews road.golden.json)
+// Usage: node proposals/coach-pull-the-road/golden.mjs [--write]   (--write renews road.golden.json)
 import { chromium } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { measureRoad, roadFrame } from './road.ts';
 
-const page11 = new URL('../../prototypes/coach-page/11-pull-the-road.html', import.meta.url);
+const page11 = new URL('../../docs/prototypes/coach-page/11-pull-the-road.html', import.meta.url);
 const file = new URL('road.golden.json', import.meta.url);
 const VIEWS = [
 	[390, 844],

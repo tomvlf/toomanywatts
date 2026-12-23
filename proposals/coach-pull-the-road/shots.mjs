@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Photographs every state of the prototype without its stand-in navigation, as the reference for
 // the app, and writes its sample season as data. Name the app's own pictures the same way.
-// Usage: node docs/plans/pull-the-road/shots.mjs <folder>
+// Usage: node proposals/coach-pull-the-road/shots.mjs <folder>
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const out = process.argv[2];
 if (!out) {
-	console.error('Usage: node docs/plans/pull-the-road/shots.mjs <folder>');
+	console.error('Usage: node proposals/coach-pull-the-road/shots.mjs <folder>');
 	process.exit(2);
 }
 mkdirSync(out, { recursive: true });
-const page11 = new URL('../../prototypes/coach-page/11-pull-the-road.html', import.meta.url).href;
+const page11 = new URL('../../docs/prototypes/coach-page/11-pull-the-road.html', import.meta.url)
+	.href;
 /** What the page itself gets: 390 x 780, 360 x 576 and 1152 x 850. */
 const VIEWS = {
 	phone: { width: 390, height: 844, clip: { x: 0, y: 0, width: 390, height: 780 } },

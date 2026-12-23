@@ -1,5 +1,8 @@
 # Build "Pull the road" as the Coach page
 
+Status: **plan, not built**. Written on 2026-12-23 against `main` at c9fe5e4.
+Related contexts: `coaching` (most of the work), `analysis` (the check-in form), `app-shell` (full bleed).
+
 The owner picked prototype 11, "Pull the road", for `/coach` once a plan exists. Build it **exactly as
 the prototype**: same layout, sizes, colours, drawing, movement, words and order. This file says how it
 maps onto the app; it does not redesign anything.
@@ -19,12 +22,12 @@ you cannot do goes in your hand-over as a question, not in the code.
 
 Files beside this plan:
 
-| File               | What it is                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `road.ts`          | The road's geometry, ported from the prototype and extended to any plan length. Use it unchanged.                  |
-| `road.golden.json` | 88 frames read from the prototype's own page (4 screens, 11 places, 2 days). `road.ts` matches all of them.        |
-| `golden.mjs`       | Renews and checks those frames: `node docs/plans/pull-the-road/golden.mjs`. Must print `88 frames, 0 differences`. |
-| `shots.mjs`        | Photographs the prototype in 20 states on 3 screens (56 pictures) and writes its sample season as `season.json`.   |
+| File               | What it is                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `road.ts`          | The road's geometry, ported from the prototype and extended to any plan length. Use it unchanged.                       |
+| `road.golden.json` | 88 frames read from the prototype's own page (4 screens, 11 places, 2 days). `road.ts` matches all of them.             |
+| `golden.mjs`       | Renews and checks those frames: `node proposals/coach-pull-the-road/golden.mjs`. Must print `88 frames, 0 differences`. |
+| `shots.mjs`        | Photographs the prototype in 20 states on 3 screens (56 pictures) and writes its sample season as `season.json`.        |
 
 ## 1. Before you start
 
@@ -32,7 +35,7 @@ Files beside this plan:
    main checkout and merge into `main` often: never edit there, never switch its branch.
 2. `npm run route -- "coach page road season today"`, then read `src/lib/contexts/coaching/CONTEXT.md`,
    `docs/DESIGN.md` and the prototype's three source files completely.
-3. `node docs/plans/pull-the-road/shots.mjs <scratch folder>` and look at every picture. Keep the folder:
+3. `node proposals/coach-pull-the-road/shots.mjs <scratch folder>` and look at every picture. Keep the folder:
    it is your reference for section 11.
 4. Run `e2e/coaching.spec.ts`, `goal-plan.spec.ts` and `goal-warnings.spec.ts` once and note what already
    fails, so you do not blame your own work. A known one: warnings stay on screen after a new check-in until
