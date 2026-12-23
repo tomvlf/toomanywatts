@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Reader, ClockPort, Result, ID } from '$lib/shared-kernel/types';
+import type { ClockPort, Result, ID } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
@@ -9,14 +9,11 @@ import type {
 	RevisePlanCommand,
 	StoredAiConnection,
 	ToolCall,
-	ToolSchema,
-	Conversation
+	ToolSchema
 } from './model';
 
 /** The current time, injected so tests can fix it. */
 export type Clock = ClockPort;
-/** Read access to saved conversations. */
-export type ChatRepository = Reader<Conversation>;
 
 /** One event the provider streams back: a text delta or a completed tool call. */
 export type GatewayEvent =
@@ -72,6 +69,20 @@ export interface AiModelCatalog {
 	list(key: string): Promise<Result<readonly string[]>>;
 }
 
+/** In-memory model catalog, co-located with the port like the other contexts' fakes. */
+export const memoryAiModelCatalog = (
+	models: readonly string[] = []
+): AiModelCatalog & { calls: string[] } => {
+	const calls: string[] = [];
+	return {
+		calls,
+		async list(key) {
+			calls.push(key);
+			return ok(models);
+		}
+	};
+};
+
 /** Executes one tool call locally; arguments arrive as a JSON string and are validated here. */
 export type ToolHandler = (args: string, call: ToolCall) => Promise<Result<string>>;
 
@@ -103,7 +114,11 @@ export type AttachmentDeps = Readonly<{
  * the model and tool call; this context never touches a foreign repository directly.
  */
 export type AiCommandDeps = Readonly<{
-	createPlan(command: CreatePlanCommand, toolCallId: string): Promise<Result<unknown>>;
+	createPlan(
+		command: CreatePlanCommand,
+		toolCallId: string,
+		model: string
+	): Promise<Result<unknown>>;
 	revisePlan(
 		command: RevisePlanCommand,
 		toolCallId: string,

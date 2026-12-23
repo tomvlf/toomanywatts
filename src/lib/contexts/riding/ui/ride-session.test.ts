@@ -18,6 +18,9 @@ import { RideSession, type RideCapture, type RideRequest } from './ride-session.
 import { stepTarget } from './cockpit';
 import { MANUAL_RESISTANCE, RunWorkout } from '../application/use-cases/RunWorkout';
 import type { WorkoutPlan } from '../domain/workout-run';
+import type { CourseSnapshot } from '../application/use-cases/RideCourse';
+import type { CourseProfile } from '../domain/course-ride';
+import type { ShiftingController, ShiftingSnapshot } from '../application/use-cases/RideShifting';
 
 /** A recorder that does nothing on its own; each call is a spy the test can read or steer. */
 function fakeCockpit() {
@@ -29,7 +32,7 @@ function fakeCockpit() {
 		resume: vi.fn<Cockpit['resume']>(async () => ok(undefined)),
 		path: () => [],
 		where: () => null,
-		follow: vi.fn(),
+		follow: vi.fn(() => ok(undefined)),
 		followCourse: () => ok(undefined),
 		followShifting: () => ok(undefined),
 		onControllerButton: vi.fn<Cockpit['onControllerButton']>(() => () => {}),
@@ -37,13 +40,25 @@ function fakeCockpit() {
 	} satisfies Cockpit;
 }
 
-type Hooks = { update: (value: LiveReading) => void; end: (message: string) => void };
+type Hooks = {
+	update: (value: LiveReading) => void;
+	report: (message: string) => void;
+	end: (message: string) => void;
+};
 
-function rig(begun: () => Promise<Result<Cockpit>> = async () => ok(cockpit)) {
+type RigOverrides = {
+	capture?: Partial<RideCapture>;
+	hold?: (report: (message: string) => void) => Promise<Result<{ release(): void }>>;
+};
+
+function rig(
+	begun: () => Promise<Result<Cockpit>> = async () => ok(cockpit),
+	overrides: RigOverrides = {}
+) {
 	const hooks: Partial<Hooks> = {};
 	const beginActivity = vi.fn<RideCapture['beginActivity']>(
-		async (_sport, _mode, _simulate, _thresholds, update, _report, end) => {
-			Object.assign(hooks, { update, end });
+		async (_sport, _mode, _simulate, _thresholds, update, report, end) => {
+			Object.assign(hooks, { update, report, end });
 			return begun();
 		}
 	);
@@ -54,10 +69,11 @@ function rig(begun: () => Promise<Result<Cockpit>> = async () => ok(cockpit)) {
 			RunWorkout(plan, { now: () => 0 }, (c) => ride.control(c.mode, c.value), notify),
 		rideCourse: () => err('No course in these tests.'),
 		rideShifting: () => err('No shifting in these tests.'),
-		pressControllerButton: () => ok(null)
+		pressControllerButton: () => ok(null),
+		...overrides.capture
 	};
 	const release = vi.fn();
-	const hold = vi.fn(async () => ok({ release }));
+	const hold = vi.fn(overrides.hold ?? (async () => ok({ release })));
 	const open = vi.fn(async () => {});
 	const go = vi.fn(async () => {});
 	const session = new RideSession({
@@ -83,6 +99,21 @@ const request = (overrides: Partial<RideRequest> = {}): RideRequest => ({
 	...overrides
 });
 
+/** A workout with watts: ERG starts on and the trainer holds its targets. */
+const wattPlan: WorkoutPlan = {
+	workoutId: 'w-watts',
+	ftp: 200,
+	steps: [
+		{
+			seconds: 60,
+			phase: 'main',
+			from: { watts: 100, percent: null, pace: null, hr: null },
+			to: { watts: 100, percent: null, pace: null, hr: null },
+			cadence: 90
+		}
+	]
+};
+
 /** A workout without watts: ERG stays off, so the rider sets the trainer. */
 const percentOnly: WorkoutPlan = {
 	workoutId: 'w',
@@ -104,12 +135,46 @@ function navigation(type: BeforeNavigate['type'], url: string | null) {
 	return { cancel, nav: { cancel, type, to } as unknown as BeforeNavigate };
 }
 
-async function started(overrides: Partial<RideRequest> = {}) {
+async function started(
+	overrides: Partial<RideRequest> = {},
+	rigOverrides: RigOverrides = {}
+) {
 	cockpit = fakeCockpit();
-	const ride = rig();
+	const ride = rig(undefined, rigOverrides);
 	await ride.session.start(async () => request(overrides));
 	return ride;
 }
+
+/** A course controller the test can steer; each action is a spy. */
+function fakeCourse() {
+	return {
+		tick: vi.fn(),
+		harder: vi.fn(() => ok(undefined)),
+		easier: vi.fn(() => ok(undefined)),
+		snapshot: vi.fn(() => ({}) as CourseSnapshot),
+		stop: vi.fn()
+	};
+}
+
+/** A virtual-shifting controller the test can steer. */
+function fakeShifting(): ShiftingController {
+	return {
+		tick: vi.fn(),
+		shift: vi.fn(),
+		setGear: vi.fn(() => ok(undefined)),
+		snapshot: vi.fn(() => ({}) as ShiftingSnapshot),
+		stop: vi.fn()
+	};
+}
+
+const courseProfile: CourseProfile = {
+	source: { kind: 'route', id: 'route-1' },
+	name: 'Test col',
+	lengthM: 1000,
+	points: [{ d: 0, alt: 100, grade: 5 }]
+};
+
+const press = (key: string) => new KeyboardEvent('keydown', { key, cancelable: true });
 
 describe('RideSession', () => {
 	it('begins the prepared ride and keeps its live figures', async () => {
@@ -155,8 +220,18 @@ describe('RideSession', () => {
 		expect(session.workout).toBeDefined();
 		expect(session.steps).toBe(percentOnly.steps);
 		expect(session.command).toBe('resistance');
-		expect(session.target).toBe(MANUAL_RESISTANCE);
+		// Nothing was accepted yet, so the displayed target stays empty rather than guessing.
+		expect(session.target).toBeNull();
 		expect(session.workoutShown).toBe(true);
+	});
+
+	it('shows the manual target once the trainer accepts the ERG-off hand-off', async () => {
+		const { session } = await started({ plan: ok(wattPlan) });
+		expect(session.target).toBeNull();
+		expect(session.workout?.erg(false).ok).toBe(true);
+		session.manualResistance();
+		// The fake cockpit accepts: the accepted resistance command fills the displayed target.
+		await vi.waitFor(() => expect(session.target).toBe(MANUAL_RESISTANCE));
 	});
 
 	it('leaves the trainer alone when the sport takes no resistance', async () => {
@@ -196,7 +271,7 @@ describe('RideSession', () => {
 		const minus = press('-');
 		workoutRide.key(minus);
 		expect(minus.defaultPrevented).toBe(false);
-		expect(workoutRide.target).toBe(MANUAL_RESISTANCE);
+		expect(workoutRide.target).toBeNull();
 	});
 
 	it('opens the saved ride once committed, and lets that navigation through', async () => {
@@ -293,5 +368,272 @@ describe('RideSession', () => {
 		session.dispose();
 		expect(cockpit.stop).toHaveBeenCalled();
 		expect(session.disposed).toBe(true);
+	});
+
+	it('derives manual control and reports recorder messages', async () => {
+		const { session, hooks } = await started();
+		// No workout, course or shifting runs: the rider holds the trainer.
+		expect(session.manual).toBe(true);
+		hooks.report('Trainer refused the command.');
+		expect(session.error).toBe('Trainer refused the command.');
+	});
+
+	it('ignores a second start while one is still beginning', async () => {
+		cockpit = fakeCockpit();
+		let release!: () => void;
+		const ride = rig(() => new Promise((resolve) => (release = () => resolve(ok(cockpit)))));
+		const first = ride.session.start(async () => request());
+		await vi.waitFor(() => expect(ride.beginActivity).toHaveBeenCalled());
+		await ride.session.start(async () => request());
+		release();
+		await first;
+		expect(ride.beginActivity).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not begin when the page is disposed while the capture module loads', async () => {
+		cockpit = fakeCockpit();
+		let resolveCapture!: (capture: RideCapture) => void;
+		let loading = false;
+		const capture: RideCapture = {
+			beginActivity: vi.fn(async () => ok(cockpit)),
+			runWorkout: () => err('unused'),
+			rideCourse: () => err('unused'),
+			rideShifting: () => err('unused'),
+			pressControllerButton: () => ok(null)
+		};
+		const session = new RideSession({
+			capture: () => {
+				loading = true;
+				return new Promise((resolve) => (resolveCapture = resolve));
+			},
+			screen: () => ({ hold: async () => ok({ release: vi.fn() }) }),
+			open: async () => {},
+			go: async () => {}
+		});
+		const starting = session.start(async () => request());
+		await vi.waitFor(() => expect(loading).toBe(true));
+		session.dispose();
+		resolveCapture(capture);
+		await starting;
+		expect(session.active).toBeUndefined();
+		expect(capture.beginActivity).not.toHaveBeenCalled();
+	});
+
+	it('ignores the recorder ending after the page was disposed', async () => {
+		const { session, hooks } = await started();
+		session.dispose();
+		hooks.end('Location access was denied.');
+		expect(session.error).toBe('');
+	});
+
+	it('routes controller presses and reports when nothing took them', async () => {
+		// The default fake answers ok(null): nothing ran, no notice.
+		const quiet = await started();
+		const pressQuiet = cockpit.onControllerButton.mock.calls[0]![0] as (
+			button: number,
+			value: number
+		) => void;
+		pressQuiet(1, 1);
+		expect(quiet.session.controllerNotice).toBe('');
+
+		cockpit = fakeCockpit();
+		const refused = rig(undefined, {
+			capture: { pressControllerButton: () => err('Nothing to press.') }
+		});
+		await refused.session.start(async () => request());
+		const pressRefused = cockpit.onControllerButton.mock.calls[0]![0] as (
+			button: number,
+			value: number
+		) => void;
+		pressRefused(1, 1);
+		expect(refused.session.controllerNotice).toBe('Nothing to press.');
+
+		// Once the ride is gone, later presses are ignored.
+		refused.session.discard();
+		pressRefused(1, 1);
+		expect(refused.session.controllerNotice).toBe('');
+	});
+
+	it('rides a course and changes its difficulty with - and +', async () => {
+		const course = fakeCourse();
+		const { session } = await started({ course: courseProfile }, { capture: { rideCourse: () => ok(course) } });
+		expect(session.course).toBe(course);
+		expect(session.coursePoints).toBe(courseProfile.points);
+
+		session.key(press('+'));
+		expect(course.harder).toHaveBeenCalledOnce();
+		session.key(press('-'));
+		expect(course.easier).toHaveBeenCalledOnce();
+
+		course.easier.mockReturnValueOnce(err('Grade refused.'));
+		session.key(press('-'));
+		expect(session.error).toBe('Grade refused.');
+	});
+
+	it('records without the course when it cannot start', async () => {
+		const { session } = await started({ course: courseProfile });
+		expect(session.course).toBeUndefined();
+		expect(session.error).toBe('Recording without the course: No course in these tests.');
+	});
+
+	it('shifts gears with the arrow keys and keeps - and + on the course', async () => {
+		const shifting = fakeShifting();
+		const course = fakeCourse();
+		const { session } = await started(
+			{ course: courseProfile, mass: 80 },
+			{
+				capture: {
+					rideCourse: () => ok(course),
+					rideShifting: () => ok(shifting)
+				}
+			}
+		);
+		expect(session.shifting).toBe(shifting);
+
+		session.key(press('ArrowUp'));
+		expect(shifting.shift).toHaveBeenCalledWith(1);
+		session.key(press('ArrowDown'));
+		expect(shifting.shift).toHaveBeenCalledWith(-1);
+
+		// With a course alongside, - and + stay on its difficulty.
+		session.key(press('+'));
+		expect(course.harder).toHaveBeenCalledOnce();
+	});
+
+	it('shifts without a course only on the arrow keys', async () => {
+		const shifting = fakeShifting();
+		const { session } = await started({ mass: 80 }, { capture: { rideShifting: () => ok(shifting) } });
+		session.key(press('-'));
+		expect(shifting.shift).not.toHaveBeenCalled();
+	});
+
+	it('records without virtual shifting when it cannot start', async () => {
+		const { session } = await started({ mass: 80 });
+		expect(session.shifting).toBeUndefined();
+		expect(session.error).toBe('Recording without virtual shifting: No shifting in these tests.');
+	});
+
+	it('records without steps when the workout runner refuses', async () => {
+		const { session } = await started(
+			{ plan: ok(percentOnly) },
+			{ capture: { runWorkout: () => err('No trainer.') } }
+		);
+		expect(session.workout).toBeUndefined();
+		expect(session.workoutNotice).toBe('Recording without workout steps: No trainer.');
+	});
+
+	it('reports a screen hold that fails or goes dark, and the ride records on', async () => {
+		cockpit = fakeCockpit();
+		const refused = rig(undefined, { hold: async () => err('Wake lock refused.') });
+		await refused.session.start(async () => request({ keepAwake: true }));
+		await vi.waitFor(() => expect(refused.session.error).toBe('Wake lock refused.'));
+		expect(refused.session.active).toBe(cockpit);
+
+		cockpit = fakeCockpit();
+		let report!: (message: string) => void;
+		const dark = rig(undefined, {
+			hold: async (r) => {
+				report = r;
+				return ok({ release: vi.fn() });
+			}
+		});
+		await dark.session.start(async () => request({ keepAwake: true }));
+		report('Screen went dark.');
+		expect(dark.session.error).toBe('Screen went dark.');
+	});
+
+	it('releases a screen hold that arrives after the page was disposed', async () => {
+		cockpit = fakeCockpit();
+		const release = vi.fn();
+		let resolveHold!: (value: Result<{ release(): void }>) => void;
+		const ride = rig(undefined, { hold: () => new Promise((resolve) => (resolveHold = resolve)) });
+		const starting = ride.session.start(async () => request({ keepAwake: true }));
+		await vi.waitFor(() => expect(ride.hold).toHaveBeenCalled());
+		ride.session.dispose();
+		resolveHold(ok({ release }));
+		await starting;
+		await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+	});
+
+	it('saves nothing without a ride, and keeps the error when opening the saved ride fails', async () => {
+		const idle = rig();
+		await idle.session.save();
+		expect(idle.session.busy).toBe(false);
+		expect(idle.open).not.toHaveBeenCalled();
+
+		const ride = await started();
+		cockpit.save.mockRejectedValueOnce(new Error('disk gone'));
+		await ride.session.save();
+		expect(ride.session.error).toBe('Cannot open saved activity: Error: disk gone');
+		expect(ride.open).not.toHaveBeenCalled();
+	});
+
+	it('applies a manual target only when one is set, and reports a refused or failed control', async () => {
+		const { session } = await started();
+		await session.apply();
+		expect(cockpit.control).not.toHaveBeenCalled();
+
+		session.command = 'erg';
+		await session.apply();
+		expect(cockpit.control).not.toHaveBeenCalled();
+
+		session.target = 180;
+		cockpit.control.mockResolvedValueOnce(err('Refused.'));
+		await session.apply();
+		expect(session.error).toBe('Refused.');
+
+		cockpit.control.mockRejectedValueOnce(new Error('boom'));
+		await session.apply();
+		expect(session.error).toBe('Control failed: Error: boom');
+	});
+
+	it('steps the target only with a command and a target to step from', async () => {
+		const { session } = await started();
+		session.step(1);
+		session.command = 'erg';
+		session.step(1);
+		expect(session.target).toBeNull();
+		expect(cockpit.control).not.toHaveBeenCalled();
+	});
+
+	it('leaves keys alone outdoors, without a manual target, or on an unrelated key', async () => {
+		const outdoor = await started({ mode: 'outdoor' });
+		outdoor.session.command = 'erg';
+		outdoor.session.target = 180;
+		outdoor.session.key(press('+'));
+		expect(outdoor.session.target).toBe(180);
+
+		const { session } = await started();
+		session.key(press('+'));
+		expect(session.target).toBeNull();
+		session.command = 'erg';
+		session.target = 180;
+		session.key(press('a'));
+		expect(session.target).toBe(180);
+	});
+
+	it('holds and resumes GPS only while riding, and reports failures', async () => {
+		const idle = rig();
+		await idle.session.hold();
+		await idle.session.resume();
+		expect(idle.session.gpsHeld).toBe(false);
+
+		cockpit = fakeCockpit();
+		const ride = await started();
+		cockpit.hold.mockResolvedValueOnce(err('Permission denied.'));
+		await ride.session.hold();
+		expect(ride.session.error).toBe('Permission denied.');
+
+		cockpit.hold.mockRejectedValueOnce(new Error('boom'));
+		await ride.session.hold();
+		expect(ride.session.error).toBe('Cannot pause GPS: Error: boom');
+
+		cockpit.resume.mockResolvedValueOnce(err('Permission denied.'));
+		await ride.session.resume();
+		expect(ride.session.error).toBe('Permission denied.');
+
+		cockpit.resume.mockRejectedValueOnce(new Error('boom'));
+		await ride.session.resume();
+		expect(ride.session.error).toBe('Cannot resume GPS: Error: boom');
 	});
 });

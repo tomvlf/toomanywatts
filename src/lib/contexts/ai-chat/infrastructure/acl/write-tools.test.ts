@@ -25,8 +25,8 @@ const validRevise = JSON.stringify({
 function deps(overrides: Partial<AiCommandDeps> = {}) {
 	const calls: { kind: string; args: unknown[] }[] = [];
 	const commands: AiCommandDeps & { model: () => string } = {
-		createPlan: async (command, toolCallId) => {
-			calls.push({ kind: 'create', args: [command, toolCallId] });
+		createPlan: async (command, toolCallId, model) => {
+			calls.push({ kind: 'create', args: [command, toolCallId, model] });
 			return ok({ planId: 'ai-plan-call-1', revision: 1 });
 		},
 		revisePlan: async (command, toolCallId, model) => {
@@ -54,6 +54,7 @@ it('passes a valid create_plan command through with the tool call id', async () 
 	expect(calls).toHaveLength(1);
 	expect(calls[0].kind).toBe('create');
 	expect(calls[0].args[1]).toBe('call-1');
+	expect(calls[0].args[2]).toBe('mistral-large-latest');
 	const command = calls[0].args[0] as Record<string, unknown>;
 	expect(command.goal).toEqual({ name: 'Gran fondo', date: '2026-09-01', priority: 'B' });
 	expect(command.reason).toBe('The athlete asked for a plan.');

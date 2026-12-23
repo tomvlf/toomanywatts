@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, type Result } from '$lib/shared-kernel/types';
-import { append } from '$lib/shared-kernel/arrays';
 import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { GeoFix, TrackPoint, TrackSegment } from '../../domain/model';
 import type { SegmentRollup } from '../../domain/services/rollup';
@@ -27,6 +26,8 @@ export const RecordTrackPoint = (deps: {
 	const closed: TrackSegment[] = [];
 	let current: TrackPoint[] = [];
 	let fixes = 0;
+	let dropped = 0;
+	let buffering = true;
 	let paused = false;
 	let position: GeoFix | null = null;
 	let rollup: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
@@ -41,10 +42,17 @@ export const RecordTrackPoint = (deps: {
 			fixes: batch
 		});
 		if (!processed.ok) {
-			// Keep the failed batch buffered so a recovered processor can retry it, ahead of
-			// the fixes that arrived meanwhile.
-			const arrived = pending.splice(0);
-			append(append(pending, batch), arrived);
+			if (deps.processor.failed?.()) {
+				// A transport failure poisons the processor for the rest of the session:
+				// stop buffering rather than retrying a doomed buffer on every new fix.
+				dropped += batch.length + pending.length;
+				pending.length = 0;
+				buffering = false;
+				return processed;
+			}
+			// A data-level failure (an invalid fix) can never succeed on retry: drop the
+			// batch and count the loss instead of re-buffering it forever.
+			dropped += batch.length;
 			return processed;
 		}
 		for (const point of processed.value.points) {
@@ -62,9 +70,13 @@ export const RecordTrackPoint = (deps: {
 
 	return {
 		async record(fix) {
-			pending.push(fix);
 			fixes += 1;
 			position = fix;
+			if (!buffering) {
+				dropped += 1;
+				return ok(null);
+			}
+			pending.push(fix);
 			return pending.length >= cap ? flush() : ok(null);
 		},
 		flush,
@@ -80,7 +92,7 @@ export const RecordTrackPoint = (deps: {
 			return current;
 		},
 		live(): LiveTrack {
-			return { fixes, paused, position, rollup };
+			return { fixes, dropped, paused, position, rollup };
 		}
 	};
 };

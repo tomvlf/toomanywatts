@@ -68,7 +68,7 @@ export default defineConfig(({ command, isPreview }) =>
 					include: ['src/**/*.test.ts', 'tests/agentic/*.test.ts'],
 					coverage: {
 						provider: 'v8',
-						include: ['src/lib/contexts/**/{domain,application,infrastructure}/**/*.ts'],
+						include: ['src/lib/contexts/**/{domain,application,infrastructure,ui}/**/*.ts'],
 						thresholds
 					}
 				}

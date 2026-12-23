@@ -347,7 +347,7 @@
 			{#if !session.workoutShown}
 				<button
 					class="finish"
-					disabled={busy || !live.seconds || (mode === 'outdoor' && !live.fixes)}
+					disabled={busy || !live.seconds}
 					onclick={() => session.save()}
 				>
 					{stopped ? 'Retry save' : 'Finish and save'}

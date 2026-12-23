@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { timeline } from '../../domain/activity-streams/timeline';
-import { extent, panels, readout, withoutChannels } from './timeline-chart';
+import { extent, panels, readout, withoutChannels, withChannel } from './timeline-chart';
 
 const sample = (second: number, power: number | null, hr: number | null = null) => ({
 	at: second * 1000,
@@ -44,5 +44,18 @@ describe('timeline chart', () => {
 		expect(panels(shown)).toEqual([{ channel: 'power', overlay: null }]);
 		expect(readout(shown, 0)).toBe('0:00 · Power 100 W');
 		expect(withoutChannels(line, new Set())).toBe(line);
+	});
+
+	it('joins a channel from elsewhere, and ignores one with nothing measured', () => {
+		const line = timeline([sample(0, 100)]);
+		// No measured value at all: the timeline is unchanged.
+		expect(withChannel(line, 'grade', [null, null])).toBe(line);
+		// A measured channel is appended and reads at the crosshair.
+		const withGrade = withChannel(line, 'grade', [5, null]);
+		expect(panels(withGrade)).toEqual([
+			{ channel: 'power', overlay: null },
+			{ channel: 'grade', overlay: null }
+		]);
+		expect(readout(withGrade, 0)).toBe('0:00 · Power 100 W · Grade 5.0 %');
 	});
 });

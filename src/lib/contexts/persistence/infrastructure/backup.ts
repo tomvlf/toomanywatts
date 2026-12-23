@@ -9,13 +9,39 @@ import {
 	localOnlyStores,
 	migrationsStore,
 	snapshotsStore,
-	type RestoreData
+	type RestoreData,
+	type Snapshot
 } from '../domain/model';
 import type { BackupStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
 import { runCodec } from './codec';
-import { captureSnapshot, readAggregateRows } from './snapshot-data';
+import { captureSnapshot, newestFirst, readAggregateRows } from './snapshot-data';
+
+/** Snapshot bytes one export may embed; older recovery copies stay on the device only. */
+export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
+
+/**
+ * Newest-first subset of recovery copies that fits the export budget, so a large history can
+ * still be exported instead of blowing the file's own size cap. The newest copy must fit;
+ * otherwise the export fails with an explicit message instead of materialising everything.
+ */
+export function selectExportSnapshots(
+	rows: readonly Snapshot[],
+	budget = EXPORT_SNAPSHOT_BYTES
+): Snapshot[] {
+	const newest = [...rows].sort(newestFirst);
+	const kept: Snapshot[] = [];
+	let bytes = 0;
+	for (const row of newest) {
+		if (bytes + row.bytes.length > budget) break;
+		kept.push(row);
+		bytes += row.bytes.length;
+	}
+	if (newest.length && !kept.length)
+		throw new Error('Recovery snapshots exceed the export budget; erase old copies in Settings first.');
+	return kept;
+}
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
 
@@ -34,7 +60,7 @@ export async function readBackupSource(
 		const tx = db.transaction(backupStores);
 		const [data, snapshots, migrations] = await Promise.all([
 			readAggregateRows(aggregateStores, (name) => tx.objectStore(name).getAll()),
-			tx.objectStore(snapshotsStore).getAll(),
+			tx.objectStore(snapshotsStore).getAll().then((rows) => selectExportSnapshots(rows)),
 			tx.objectStore(migrationsStore).getAll(),
 			tx.done
 		]);

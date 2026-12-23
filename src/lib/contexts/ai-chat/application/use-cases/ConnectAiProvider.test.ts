@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
-import { memoryAiKeyStore, type AiModelCatalog } from '../../domain/ports';
+import { memoryAiKeyStore, memoryAiModelCatalog, type AiModelCatalog } from '../../domain/ports';
 import '../../domain/events';
 import {
 	ChooseAiModel,
@@ -26,7 +26,7 @@ function deps(overrides: Partial<Parameters<typeof ConnectAiProvider>[0]> = {}) 
 		events,
 		deps: {
 			store,
-			catalog: catalog(['mistral-large-latest', 'mistral-small-latest']),
+			catalog: memoryAiModelCatalog(['mistral-large-latest', 'mistral-small-latest']),
 			clock: fixedClock(1_700_000_000_000),
 			riding: () => false,
 			bus,

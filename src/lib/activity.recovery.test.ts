@@ -7,6 +7,7 @@ import { CheckpointRide } from './contexts/riding/application/use-cases/Checkpoi
 import { rideCheckpointStore } from './contexts/persistence/infrastructure/repositories/ride-checkpoints.idb';
 import { recordingRepository } from './contexts/persistence/infrastructure/repositories/training';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
+import { withTrainingDB } from './contexts/persistence/infrastructure/db';
 import { discardInterruptedRide, interruptedRides, saveInterruptedRide } from './activity';
 
 // Node has no module workers: run the same pure analysis inline.
@@ -21,10 +22,14 @@ vi.mock('./contexts/analysis/infrastructure/performance-in-worker', async () => 
 afterEach(async () => deleteDB('tmw'));
 
 /** Record a ride for some seconds with recovery copies, then drop every in-memory buffer. */
-async function rideThenCrash(id: string, seconds: number) {
+async function rideThenCrash(
+	id: string,
+	seconds: number,
+	session: { mode: 'indoor' | 'outdoor'; trackId?: string } = { mode: 'indoor' }
+) {
 	const clock = manualClock();
 	const active = StartSession(
-		{ id, recordingId: `rec-${id}`, mode: 'indoor', sport: 'ride' },
+		{ id, recordingId: `rec-${id}`, sport: 'ride', ...session },
 		clock
 	);
 	if (!active.ok) throw Error(active.error);
@@ -73,5 +78,29 @@ it('recovers the seconds of a killed tab and saves them as the ride', async () =
 it('drops a discarded ride for good', async () => {
 	await rideThenCrash('ride-2', 5);
 	expect(await discardInterruptedRide('ride-2')).toEqual({ ok: true, value: undefined });
+	expect(await interruptedRides()).toEqual({ ok: true, value: [] });
+});
+
+it('recovers an outdoor ride that never received a GPS fix and saves it without a track', async () => {
+	await rideThenCrash('ride-gps-less', 10, { mode: 'outdoor', trackId: 'track-gps-less' });
+	const found = await interruptedRides();
+	if (!found.ok) throw Error(found.error);
+	expect(found.value).toHaveLength(1);
+	// The recovery copy kept the session's trackId but no processed fix.
+	expect(found.value[0].session.trackId).toBe('track-gps-less');
+	expect(found.value[0].points).toHaveLength(0);
+
+	expect(await saveInterruptedRide(found.value[0])).toEqual({
+		ok: true,
+		value: 'rec-ride-gps-less'
+	});
+	await withTrainingDB(async (db) => {
+		expect(await db.get('riding.sessions', 'ride-gps-less')).not.toHaveProperty('trackId');
+		expect(await db.get('analysis.recordings', 'rec-ride-gps-less')).not.toHaveProperty(
+			'trackId'
+		);
+		expect(await db.getAll('outdoor.tracks')).toEqual([]);
+	});
+	// Saved rides are no longer offered.
 	expect(await interruptedRides()).toEqual({ ok: true, value: [] });
 });

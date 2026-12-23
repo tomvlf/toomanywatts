@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <h1>Privacy</h1>
-<p class="updated">Last updated 18 December 2026</p>
+<p class="updated">Last updated 22 December 2026</p>
 
 <p>
 	Too Many Watts runs in your browser. There is no account, no server-side database, no analytics,
@@ -19,8 +19,8 @@
 	<li>No cookies, analytics, ads, fingerprinting or third-party scripts.</li>
 	<li>We do not sell or share personal information, and we never have.</li>
 	<li>
-		Only two optional features contact other servers: OpenStreetMap map tiles and Intervals.icu.
-		Both are off until you turn them on.
+		Only three optional features contact other servers: OpenStreetMap map tiles, Intervals.icu
+		and the AI assistant (api.mistral.ai). Each is off until you turn it on.
 	</li>
 </ul>
 
@@ -104,8 +104,13 @@
 
 <h3>AI assistant</h3>
 <p>
-	AI requests are disabled. If they are enabled in a future version, nothing will be sent without
-	your own key, and you will see exactly what a request contains before it is sent.
+	AI requests are optional and off until you add your own Mistral API key in Settings. The key is
+	stored only in this browser and is sent only to https://api.mistral.ai. One request contains your
+	question, the sports you pick and at most one attached workout, plan or activity, plus the
+	selected conversation — never your history by default. When the advisor uses its tools, it may
+	also read your plan, workout catalog and activity summaries, and those readings are sent with
+	the request. You see a disclosure of exactly what will be sent before anything leaves this
+	device, and no AI request is made during a ride.
 </p>
 
 <h2>No cookies, no tracking</h2>
@@ -197,8 +202,9 @@
 <h2>Security</h2>
 <p>
 	The app is served over HTTPS with a strict content security policy that allows connections only to
-	this site, OpenStreetMap tiles and Intervals.icu. It loads no third-party code. Your Intervals.icu
-	key is sent only to intervals.icu.
+	this site, OpenStreetMap tiles, Intervals.icu and the Mistral API (api.mistral.ai). It loads no
+	third-party code. Your Intervals.icu key is sent only to intervals.icu, and your Mistral key only
+	to api.mistral.ai.
 </p>
 
 <h2>Changes to this notice</h2>

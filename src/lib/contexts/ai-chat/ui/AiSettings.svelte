@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import { DEFAULT_AI_MODEL, type AiConnection } from '../application/dto';
+	import { AI_REQUEST_DISCLOSURE } from './disclosure';
 
 	/**
 	 * Connect the AI advisor with the athlete's own Mistral key. The disclosure sits above
@@ -84,7 +85,7 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. The key is gone from this browser; your conversations stay.';
+		status = 'Disconnected. The key is gone from this browser; chats are not saved.';
 	}
 
 	const formatDate = (at: number) =>
@@ -92,10 +93,7 @@
 </script>
 
 <div class="ai">
-	<p id="ai-disclosure">
-		Key stays in this browser, sent only to <strong>api.mistral.ai</strong>, never backed up.
-		Chat sends only your question and the sports you pick; no AI request runs during a ride.
-	</p>
+	<p id="ai-disclosure">{AI_REQUEST_DISCLOSURE}</p>
 	{#if !loaded}
 		<p>Loading…</p>
 	{:else if connection}

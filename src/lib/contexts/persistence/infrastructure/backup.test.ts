@@ -5,10 +5,19 @@ import { deleteDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { BackupV3 } from '../domain/model';
 import { backupStores } from '../domain/model';
-import { browserBackupStore, readBackupSource } from './backup';
+import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
+import type { AuditEntry } from '../../coaching/domain/model';
+import { browserBackupStore, readBackupSource, selectExportSnapshots } from './backup';
+import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
-import { decodeBackup, encodeBackup, encodeSnapshot } from './workers/backup.codec.worker';
+import { browserSnapshotStore } from './snapshots';
+import {
+	decodeBackup,
+	decodeSnapshot,
+	encodeBackup,
+	encodeSnapshot
+} from './workers/backup.codec.worker';
 
 const exportedAt = '2026-01-01T00:00:00.000Z';
 afterEach(async () => deleteDB('tmw'));
@@ -310,5 +319,170 @@ it('rolls back every store and the checkpoint if a write in the restore transact
 		expect(await db.getAll('outdoor.tracks')).toEqual([{ id: 'track', points: [] }]);
 		expect(await db.getAll('riding.sessions')).toEqual([{ id: 'keep' }]);
 		expect(await db.count('persistence.snapshots')).toBe(0);
+	});
+});
+
+it('round-trips real encoded track and route rows through a file restore and a recovery snapshot', async () => {
+	const track = encodeTrack({
+		id: 'track-1',
+		sport: 'ride',
+		startedAt: 1_700_000_000_000,
+		status: 'saved',
+		segments: [
+			{
+				points: [
+					{
+						lat: 50.1,
+						lng: 8.6,
+						at: 1_700_000_000_000,
+						elevation: 120,
+						accuracy: 5,
+						speedMps: 8.3,
+						paused: false,
+						grade: 2.5
+					},
+					{
+						lat: 50.2,
+						lng: 8.7,
+						at: 1_700_000_001_000,
+						elevation: null,
+						accuracy: null,
+						speedMps: null,
+						paused: true,
+						grade: null,
+						split: true
+					}
+				]
+			}
+		]
+	});
+	const route = encodeRoute({
+		id: 'route-1',
+		name: 'Home loop',
+		sport: 'ride',
+		segments: [
+			[
+				{ lat: 50.1, lng: 8.6, alt: 120, time: 1_700_000_000_000 },
+				{ lat: 50.2, lng: 8.7, alt: null, time: null }
+			]
+		]
+	});
+	await withTrainingDB(async (db) => {
+		await db.put('outdoor.tracks', track);
+		await db.put('outdoor.routes', route);
+	});
+	// A recovery copy taken while the encoded rows are live must validate on restore.
+	const snapshot = await withTrainingDB((db) => capture(db, exportedAt, 'manual'));
+	await withTrainingDB((db) => db.put('persistence.snapshots', snapshot));
+
+	// Export the file, wipe the live rows and restore the file over them.
+	const payload = await backupFixture();
+	await withTrainingDB(async (db) => {
+		await db.clear('outdoor.tracks');
+		await db.clear('outdoor.routes');
+	});
+	const imported = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(imported.ok).toBe(true);
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('outdoor.tracks')).toEqual([track]);
+		expect(await db.getAll('outdoor.routes')).toEqual([route]);
+		// The file's embedded recovery copy survives the round trip as well.
+		expect(await db.get('persistence.snapshots', snapshot.id)).toBeDefined();
+	});
+
+	// The pre-erase snapshot restores through the same decoder after another wipe.
+	await withTrainingDB(async (db) => {
+		await db.clear('outdoor.tracks');
+		await db.clear('outdoor.routes');
+	});
+	const restored = await browserSnapshotStore(undefined, capture, decodeSnapshot).restore(
+		snapshot.id,
+		exportedAt
+	);
+	expect(restored.ok).toBe(true);
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('outdoor.tracks')).toEqual([track]);
+		expect(await db.getAll('outdoor.routes')).toEqual([route]);
+	});
+});
+
+it('accepts both track and route row generations and refuses rows with both or neither geometry', async () => {
+	const payload = await backupFixture();
+	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	const stores: Record<string, unknown> = payload.stores;
+	// Legacy point and path rows still restore, with the sport defaulted.
+	stores['outdoor.tracks'] = [{ id: 'legacy-track', points: [{ lat: 50.1, lng: 8.6 }, null] }];
+	stores['outdoor.routes'] = [{ id: 'legacy-route', path: [{ lat: 50.1, lng: 8.6 }] }];
+	const legacy = await decode();
+	expect(legacy.data['outdoor.tracks']).toEqual([
+		{ id: 'legacy-track', sport: 'ride', points: [{ lat: 50.1, lng: 8.6 }, null] }
+	]);
+	expect(legacy.data['outdoor.routes']).toEqual([
+		{ id: 'legacy-route', sport: 'ride', path: [{ lat: 50.1, lng: 8.6 }] }
+	]);
+	// A row carrying both geometries is refused.
+	stores['outdoor.tracks'] = [{ id: 'both', points: [], segments: [] }];
+	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.tracks/);
+	// A row carrying neither geometry is refused.
+	stores['outdoor.tracks'] = [{ id: 'neither' }];
+	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.tracks/);
+	// A compact segment without its polyline is refused.
+	stores['outdoor.tracks'] = [{ id: 'bad-segment', segments: [{ at: [], paused: [] }] }];
+	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.tracks/);
+	// The same holds for routes.
+	stores['outdoor.routes'] = [{ id: 'both-route', path: [], segments: [] }];
+	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.routes/);
+});
+
+it('bounds exported snapshots by bytes, newest first, and says when none fit', () => {
+	const row = (id: string, at: string, size: number) =>
+		({ id, at, reason: 'manual', bytes: new Uint8Array(size), sha256: 'x' }) as Snapshot;
+	const rows = [row('old', '2026-01-01', 60), row('new', '2026-01-03', 50), row('mid', '2026-01-02', 40)];
+	// Newest first: 50 + 40 fit in a budget of 90, the oldest 60 does not.
+	expect(selectExportSnapshots(rows, 90).map((row) => row.id)).toEqual(['new', 'mid']);
+	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
+	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(/export budget/);
+	expect(selectExportSnapshots([], 90)).toEqual([]);
+});
+
+it('round-trips one audit entry of every kind through export and restore', async () => {
+	const kinds = [
+		'plan-generated',
+		'coach-decision-made',
+		'session-reviewed',
+		'plan-adapted',
+		'goal-warnings'
+	] as const;
+	const rows = kinds.map(
+		(kind, index) =>
+			({
+				id: `audit-${index}`,
+				planId: 'plan-1',
+				at: 1_700_000_000_000 + index,
+				kind,
+				sport: 'ride',
+				explanation: `entry ${kind}`,
+				confidence: 'medium',
+				appliedRules: []
+			}) as unknown as AuditEntry
+	);
+	await withTrainingDB(async (db) => {
+		for (const row of rows) await db.put('coaching.audit', row);
+	});
+	const payload = await backupFixture();
+	await withTrainingDB((db) => db.clear('coaching.audit'));
+	const imported = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(imported.ok).toBe(true);
+	await withTrainingDB(async (db) => {
+		const restored = await db.getAll('coaching.audit');
+		expect(restored.map((row) => row.kind).sort()).toEqual([...kinds].sort());
 	});
 });

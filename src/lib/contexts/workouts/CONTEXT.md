@@ -22,8 +22,8 @@ publishes `WorkoutAdded` only after verifying the stored row.
   in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.
 - Keep original `Ride`/`Run` labels and `{ minutes, percent }` rows unchanged.
   Resolve descriptors for display only. Never infer watts, speed or pace from percentages.
-- The ZWO ACL accepts explicit `bike` files only. `SteadyState` and `IntervalsT` keep their
-  relative FTP targets. Reject unsupported blocks instead of approximating them.
+- The build-time ZWO conversion accepts explicit `bike` files only. `SteadyState` and `IntervalsT`
+  keep their relative FTP targets. Reject unsupported blocks instead of approximating them.
 - Shared FIT/GPX/ZIP codecs are available via ACL/codec-worker boundaries, but do not change
   workout storage or catalog classification.
 - SWF (SweatStack 0.4.0) is the interchange schema. Its zod schema lives in `lib/formats/swf.ts`
@@ -31,7 +31,7 @@ publishes `WorkoutAdded` only after verifying the stored row.
   `domain/model.ts` mirrors the types. `npm run workouts:zwo-to-swf` converts one `.zwo`.
 - Library: every usable domestique `.zwo` ride (4,063) plus 10 native running SWF files under `data/`.
   `npm run workouts:curate <checkout>` copies them; FreeRide files (no target) and files the ZWO
-  ACL rejects are skipped and listed with their reason under `skipped` in `SOURCE.json`.
+  conversion rejects are skipped and listed with their reason under `skipped` in `SOURCE.json`.
   Originals are immutable. `npm run workouts:index` (run by `predev`/`prebuild`) simulates each at
   FTP 100, 1 s resolution, and writes `static/workouts/index.json.gz`, one chunk per category and
   a manifest (generated, not committed). Categories follow calibrated emphasis, not upstream file

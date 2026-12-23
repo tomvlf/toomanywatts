@@ -36,9 +36,12 @@ import { buildGoalPlanRecord } from './goal-plan-record';
 /**
  * Runs the pure goal planner. Composition binds a worker so generation stays
  * off the main thread; without one the planner is loaded on demand and runs
- * synchronously (test environments).
+ * synchronously (test environments). The planner reports invalid input as a
+ * Result error, never a throw.
  */
-export type GoalPlanRunner = (input: GoalPlanInput) => GoalPlanResult | Promise<GoalPlanResult>;
+export type GoalPlanRunner = (
+	input: GoalPlanInput
+) => Result<GoalPlanResult> | Promise<Result<GoalPlanResult>>;
 
 /** The synchronous planner, imported on demand so the browser UI thread never parses it. */
 const synchronousGoalPlan: GoalPlanRunner = async (input) =>
@@ -69,7 +72,7 @@ export function AssessGoal(deps: {
 			if (!historyResult.ok) return err(historyResult.error);
 
 			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value);
+			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
 
 			// Project capacity at the goal day (progress = 1.0).
 			const projected = projectCapacity(demonstrated, required, 1.0);
@@ -134,7 +137,7 @@ export function PreviewGoalPlan(deps: {
 			if (!catalogResult.ok) return err(catalogResult.error);
 
 			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value);
+			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
 			const projected = projectCapacity(demonstrated, required, 1.0);
 			const activeWeeks = historyResult.value.reduce(
 				(max, e) => Math.max(max, e.activeWeeks),
@@ -154,12 +157,13 @@ export function PreviewGoalPlan(deps: {
 				workouts: input.workouts ?? catalogResult.value,
 				stages: input.template.stages
 			});
+			if (!planResult.ok) return err(`Goal plan preview failed: ${planResult.error}`);
 
 			return ok({
 				assessment,
-				sessions: planResult.sessions,
-				emptySlots: planResult.emptySlots,
-				appliedRules: planResult.appliedRules
+				sessions: planResult.value.sessions,
+				emptySlots: planResult.value.emptySlots,
+				appliedRules: planResult.value.appliedRules
 			});
 		} catch (error) {
 			return err(`Goal plan preview failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -201,7 +205,7 @@ export function GenerateGoalPlan(deps: {
 			if (!catalogResult.ok) return err(catalogResult.error);
 
 			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value);
+			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
 			const activeWeeks = historyResult.value.reduce(
 				(max, e) => Math.max(max, e.activeWeeks),
 				0
@@ -230,6 +234,7 @@ export function GenerateGoalPlan(deps: {
 				workouts: catalogResult.value,
 				stages: input.template.stages
 			});
+			if (!planResult.ok) return err(`Goal plan generation failed: ${planResult.error}`);
 
 			// The saved evidence describes the goal sport's own history; another
 			// sport's history is never borrowed for it. Missing stays missing.
@@ -247,7 +252,7 @@ export function GenerateGoalPlan(deps: {
 				longestSessionMinutes: goalEntry?.longestSessionMinutes ?? null
 			};
 
-			const { plan, audit } = buildGoalPlanRecord(input, planResult, assessment, evidence, now);
+			const { plan, audit } = buildGoalPlanRecord(input, planResult.value, assessment, evidence, now);
 			const saveResult = await deps.plans.saveGenerated(plan, audit);
 			if (!saveResult.ok) return err(`Cannot save plan and audit: ${saveResult.error}`);
 

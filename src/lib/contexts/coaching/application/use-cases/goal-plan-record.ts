@@ -28,6 +28,11 @@ import type {
 	GoalTemplate
 } from '../../domain/goal-model';
 import type { GoalPlanResult } from '../../domain/services/goal-season-planner';
+import {
+	phaseOnDate,
+	phaseOnWeek,
+	type PhaseSeason
+} from '../../domain/services/phase-policy';
 
 /** The record a goal-based generation saves atomically: plan plus audit. */
 export type GoalPlanRecord = Readonly<{
@@ -47,7 +52,15 @@ export function buildGoalPlanRecord(
 	evidence: PlanningEvidence,
 	generatedAt: number
 ): GoalPlanRecord {
-	const weeks = buildWeeks(input, result);
+	// The phase-policy season of the stored plan. Goal plans are saved with
+	// linear periodization and priority B (below), and the policy derives every
+	// week and session phase from its distance to the goal day.
+	const season: PhaseSeason = {
+		startDate: input.startDate,
+		goal: { date: input.goalDate, priority: 'B' },
+		periodization: 'linear'
+	};
+	const weeks = buildWeeks(input, result, season);
 	const workoutIds = [...new Set(result.sessions.map((session) => session.workoutId))].sort();
 
 	const plan: Plan = {
@@ -61,7 +74,7 @@ export function buildGoalPlanRecord(
 		startDate: input.startDate,
 		generatedAt,
 		revision: 1,
-		phase: 'base',
+		phase: phaseOnDate(season, input.startDate),
 		periodization: 'linear',
 		availability: [],
 		polarizationTargets: null,
@@ -103,7 +116,8 @@ export function buildGoalPlanRecord(
  */
 function buildWeeks(
 	input: GenerateGoalPlanInput & { template: GoalTemplate },
-	result: GoalPlanResult
+	result: GoalPlanResult,
+	season: PhaseSeason
 ): readonly PlanWeek[] {
 	const sessionsByWeek = new Map<number, PlannedSession[]>();
 	for (const session of result.sessions) {
@@ -114,7 +128,7 @@ function buildWeeks(
 			id: session.id,
 			date: session.date,
 			status: 'planned',
-			phase: 'base',
+			phase: phaseOnDate(season, session.date),
 			sport: session.sport,
 			workoutId: session.workoutId,
 			minutes: session.minutes,
@@ -158,7 +172,7 @@ function buildWeeks(
 			id: `${input.id}:week:${index + 1}`,
 			startDate: weekStart,
 			endDate,
-			phase: 'base',
+			phase: phaseOnWeek(season, weekStart, endDate, input.timeZone),
 			targetMinutes,
 			scheduledMinutes,
 			targetTss: null,

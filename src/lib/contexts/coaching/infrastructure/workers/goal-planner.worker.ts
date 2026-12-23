@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok } from '$lib/shared-kernel/types';
+import { err } from '$lib/shared-kernel/types';
 import type { Request, Response } from '$lib/shared-kernel/worker-rpc';
 import {
 	generateGoalPlan,
@@ -15,9 +15,10 @@ export type GoalPlannerResponse = Response<GoalPlanResult>;
 /** Compute one goal plan from the caller's inputs and return its Result to the command. */
 self.onmessage = ({ data }: MessageEvent<GoalPlannerRequest>) => {
 	try {
+		// The planner reports invalid input as a Result error, never a throw.
 		const response: GoalPlannerResponse = {
 			id: data.id,
-			result: ok(generateGoalPlan(data.payload))
+			result: generateGoalPlan(data.payload)
 		};
 		self.postMessage(response);
 	} catch (error) {

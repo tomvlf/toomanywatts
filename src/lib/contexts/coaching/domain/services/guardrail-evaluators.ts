@@ -131,21 +131,23 @@ export function evaluateStrain(dailyLoads: readonly number[]): GuardrailEvaluati
 
 /**
  * High-zone time over a rolling 48-hour window. Input is measured minutes
- * above 105% of threshold. Returns 'unavailable' when coverage is incomplete.
+ * above 105% of threshold, or null when the total is unknown. Returns
+ * 'unavailable' when the total is unknown or coverage is incomplete; an
+ * unknown total is never reported as a measured zero.
  */
 export function evaluateHighZoneTime(
-	measuredMinutes: number,
+	measuredMinutes: number | null,
 	coverageComplete: boolean,
 	zoneDataComplete: boolean
 ): GuardrailEvaluation {
-	if (measuredMinutes >= HIGH_ZONE_MINUTES_LIMIT) {
+	if (measuredMinutes !== null && measuredMinutes >= HIGH_ZONE_MINUTES_LIMIT) {
 		return {
 			outcome: 'breach',
 			ruleId: 'guardrail-high-zone-time',
 			explanation: `${Math.floor(measuredMinutes)} minutes above ${HIGH_ZONE_THRESHOLD * 100}% of threshold in the last 48 hours meets the ${HIGH_ZONE_MINUTES_LIMIT}-minute limit.`
 		};
 	}
-	if (!coverageComplete || !zoneDataComplete) {
+	if (measuredMinutes === null || !coverageComplete || !zoneDataComplete) {
 		return {
 			outcome: 'unavailable',
 			ruleId: 'guardrail-high-zone-time-unavailable',

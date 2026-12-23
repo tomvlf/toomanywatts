@@ -166,6 +166,56 @@ describe('goal warning evaluation', () => {
 		);
 	});
 
+	it('clips high-zone spans straddling the window start instead of dropping them', () => {
+		// The span starts 30 minutes before the 48-hour window and runs 60 minutes:
+		// only its 30 in-window minutes count, which still breaches the 25-minute limit.
+		const firstAt = AT - 48 * 60 * 60 * 1000 - 30 * 60 * 1000;
+		const warnings = rules({
+			...noEvidence,
+			recordingsComplete: true,
+			recordings: [
+				recording('straddler', firstAt, {
+					measuredHighZone: { seconds: 3600, firstAt, lastAt: firstAt + 3600 * 1000 }
+				})
+			]
+		});
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ ruleId: 'guardrail-high-zone-time', status: 'warning' })
+			])
+		);
+	});
+
+	it('reports an unknown high-zone total as unavailable instead of a measured zero', () => {
+		// The only recording in the window has no Z5-Z7 minutes; its measured span
+		// lies after "now", so no in-window span exists and the fallback total is
+		// unknown. That must surface as unavailable, never as a passing zero.
+		const inWindow = AT - 60 * 60 * 1000;
+		const warnings = rules({
+			...noEvidence,
+			recordingsComplete: true,
+			recordings: [
+				recording('unknown-total', inWindow, {
+					z5plusMinutes: null,
+					measuredHighZone: {
+						seconds: 1800,
+						firstAt: AT + 60_000,
+						lastAt: AT + 60_000 + 1800 * 1000
+					}
+				})
+			]
+		});
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					ruleId: 'guardrail-high-zone-time-unavailable',
+					status: 'unavailable'
+				})
+			])
+		);
+		expect(warnings.some((warning) => warning.ruleId === 'guardrail-high-zone-time')).toBe(false);
+	});
+
 	it('rejects invalid high-zone spans instead of clearing the check', () => {
 		const firstAt = Date.parse('2026-01-07T10:00:00Z');
 		const result = evaluateGoalWarnings({
@@ -209,6 +259,71 @@ describe('goal warning evaluation', () => {
 					ruleId: 'guardrail-polarization-breach',
 					status: 'warning'
 				})
+			])
+		);
+	});
+
+	it('derives guardrail days in the plan timezone, not UTC', () => {
+		// Pacific/Auckland (UTC+13): 2027-01-04T20:00:00Z is already the local day
+		// 2027-01-05, so "yesterday" is the local day 2027-01-04 — not the UTC day
+		// 2027-01-03 an UTC-midnight derivation would produce.
+		const at = Date.parse('2027-01-04T20:00:00Z');
+		const base = goalPlan();
+		const session: PlannedSession = {
+			id: 'session',
+			date: '2027-01-04',
+			status: 'planned',
+			phase: 'base',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			workoutId: 'hard-30',
+			minutes: 30,
+			intensity: 'hard',
+			estimatedTss: 100,
+			appliedRules: []
+		};
+		const plan: Plan = {
+			...base,
+			timeZone: 'Pacific/Auckland',
+			weeks: [
+				{
+					id: 'week',
+					startDate: '2026-12-29',
+					endDate: '2027-01-04',
+					phase: 'base',
+					targetMinutes: 60,
+					scheduledMinutes: 30,
+					targetTss: 700,
+					scheduledTss: 100,
+					sportLoads: [
+						{
+							sport: 'ride',
+							loadMethod: 'powerTSS',
+							targetTss: 700,
+							scheduledTss: 100
+						}
+					],
+					rampRate: 0,
+					sessions: [session],
+					appliedRules: []
+				}
+			]
+		};
+		const warnings = rules(
+			{
+				...noEvidence,
+				recordingsComplete: true,
+				recordings: [
+					// Ridden on the local day 2027-01-04 (still UTC 2027-01-04 morning).
+					recording('local-yesterday', Date.parse('2027-01-04T10:00:00Z'), { tss: 200 })
+				]
+			},
+			plan,
+			at
+		);
+		expect(warnings).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ ruleId: 'guardrail-yesterday-hard', status: 'warning' })
 			])
 		);
 	});

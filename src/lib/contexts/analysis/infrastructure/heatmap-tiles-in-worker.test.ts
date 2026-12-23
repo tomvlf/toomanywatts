@@ -87,6 +87,8 @@ it('ends open requests with null when the worker fails', async () => {
 	const opened = openHeatmapTilesInWorker(index(), COLOURS);
 	if (!opened.ok) throw Error(opened.error);
 	expect(await opened.value.tile(10, 1, 1)).toBeNull();
+	// The dead worker stays closed: later requests resolve null instead of never settling.
+	expect(await opened.value.tile(10, 1, 1)).toBeNull();
 });
 
 it('reports a worker that cannot start', () => {

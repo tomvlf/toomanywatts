@@ -302,4 +302,29 @@ describe('ImportHistory', () => {
 		const unreadable = { ...memoryImportState(), read: () => err('corrupt') };
 		expect(await setup({ state: unreadable }).run({ from: '2026-12-01' })).toEqual(err('corrupt'));
 	});
+
+	it('refuses a second run while one is already in flight', async () => {
+		let release: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const importer: ActivityImporter = {
+			importFile: async () => {
+				await gate;
+				return ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] });
+			},
+			finish: async () => {}
+		};
+		const { run } = setup({
+			activities: ok([ride('a', '2026-12-03')]),
+			files: { a: file },
+			importer
+		});
+		const first = run({ from: '2026-12-01' });
+		// The first run holds the shared importer; a manual run from Settings must not share
+		// its session or close it from underneath.
+		expect(await run({ from: '2026-12-01' })).toEqual(err('An import is already running.'));
+		release!();
+		expect((await first).ok).toBe(true);
+		// Once the run ends, a new run is accepted again.
+		expect((await run({ from: '2026-12-01' })).ok).toBe(true);
+	});
 });

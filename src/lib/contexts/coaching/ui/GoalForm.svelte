@@ -114,12 +114,14 @@
 		}
 	});
 
+	// A goal plan is single-sport: the day objects carry no sport, so the planner
+	// always prescribes the selected template's sport (goal.sport below). A saved
+	// plan's per-day sports never override a newly selected template.
 	const selectedDayList = $derived(
 		days
 			.filter((d) => selectedDays.has(d.weekday))
 			.map((d) => ({
-				weekday: d.weekday,
-				sport: current?.days.find((c) => c.weekday === d.weekday)?.sport ?? selectedTemplate?.sport
+				weekday: d.weekday
 			}))
 	);
 
@@ -200,11 +202,18 @@
 				<div class="fields">
 					<label class="wide">
 						Goal name
-						<input name="goalName" required maxlength="100" bind:value={goalName} placeholder="e.g. Gran Fondo Sportive" />
+						<input
+							name="goalName"
+							required
+							maxlength="100"
+							bind:value={goalName}
+							oninput={() => (previewResult = null)}
+							placeholder="e.g. Gran Fondo Sportive"
+						/>
 					</label>
 					<label class="wide">
 						Goal template
-						<select bind:value={templateId}>
+						<select bind:value={templateId} onchange={() => (previewResult = null)}>
 							{#each templates as template (template.id)}
 								<option value={template.id}>{template.name}</option>
 							{/each}
@@ -226,11 +235,23 @@
 				<div class="fields">
 					<label>
 						Start date
-						<input name="startDate" type="date" required bind:value={startDate} />
+						<input
+							name="startDate"
+							type="date"
+							required
+							bind:value={startDate}
+							oninput={() => (previewResult = null)}
+						/>
 					</label>
 					<label>
 						Goal date
-						<input name="goalDate" type="date" required bind:value={goalDate} />
+						<input
+							name="goalDate"
+							type="date"
+							required
+							bind:value={goalDate}
+							oninput={() => (previewResult = null)}
+						/>
 					</label>
 				</div>
 			</fieldset>

@@ -71,6 +71,11 @@ export type DetectedDevice = Readonly<{ device: DeviceInfo; protocol: Protocol }
  */
 export interface DeviceDetector {
 	pick(): Promise<Result<DetectedDevice>>;
+	/**
+	 * Disconnect the GATT link of the last picked device when the connect was refused before
+	 * the gateway adopted it, so a refused pick does not leak the browser link.
+	 */
+	release?(): void;
 }
 /** A detector that answers as scripted, for use-case tests without a browser picker. */
 export const memoryDetector = (

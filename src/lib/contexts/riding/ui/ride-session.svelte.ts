@@ -14,7 +14,6 @@ import {
 	type StepDirection
 } from './cockpit';
 import {
-	MANUAL_RESISTANCE,
 	type RunStep,
 	type WorkoutController,
 	type WorkoutSnapshot
@@ -228,7 +227,7 @@ export class RideSession {
 			else this.shifting = run.value;
 		}
 		if (plan?.ok) {
-			const run = capture.runWorkout(cockpit, plan.value, (next) => (this.snapshot = next));
+			const run = capture.runWorkout(cockpit, plan.value, (next) => this.#workoutSnapshot(next));
 			if (!run.ok) this.workoutNotice = `Recording without workout steps: ${run.error}`;
 			else {
 				this.steps = plan.value.steps;
@@ -312,11 +311,20 @@ export class RideSession {
 		void this.apply();
 	}
 
-	/** Hand the trainer to the rider at the resistance the workout left it on. */
+	/** Hand the trainer to the rider at the resistance the workout left it on. The displayed
+	 * target stays empty until the trainer accepts a resistance command, never an optimistic
+	 * value; #workoutSnapshot fills it from the accepted command. */
 	manualResistance() {
 		if (!this.#resistance) return;
 		this.command = 'resistance';
-		this.target = MANUAL_RESISTANCE;
+		this.target = null;
+	}
+
+	#workoutSnapshot(next: WorkoutSnapshot) {
+		this.snapshot = next;
+		const sent = next.trainer.sent;
+		if (sent?.mode === 'resistance' && this.command === 'resistance' && this.target === null)
+			this.target = sent.value;
 	}
 
 	/** The cockpit's keys: gears with shifting, difficulty on a course, else the manual target. */

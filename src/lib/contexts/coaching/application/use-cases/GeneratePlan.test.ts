@@ -58,6 +58,23 @@ it('atomically saves the generated plan and complete explanation, then publishes
 	expect(entries.value[0].appliedRules.every((rule) => rule.explanation.length > 0)).toBe(true);
 });
 
+it('records the AI source and the request reason on the audit entry', async () => {
+	const repo = new MemoryPlanRepository();
+	const result = await GeneratePlan(repo, catalog, clock, new EventBus())({
+		...input,
+		id: 'plan-ai',
+		reason: 'The athlete asked for a plan.',
+		source: { kind: 'ai', model: 'mistral-large-latest', toolCallId: 'call-1' }
+	});
+	expect(result.ok).toBe(true);
+	const entries = await repo.listAudit('plan-ai');
+	if (!entries.ok) throw Error(entries.error);
+	const audit = entries.value[0];
+	if (audit.kind !== 'plan-generated') throw Error('expected a plan-generated audit entry');
+	expect(audit.source).toEqual({ kind: 'ai', model: 'mistral-large-latest', toolCallId: 'call-1' });
+	expect(audit.explanation).toContain('Reason: The athlete asked for a plan.');
+});
+
 it('same inputs and injected clock produce the same saved plan and audit', async () => {
 	const first = new MemoryPlanRepository();
 	const second = new MemoryPlanRepository();

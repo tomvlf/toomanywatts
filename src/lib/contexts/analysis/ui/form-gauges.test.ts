@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { combinedSource, formGauges, gaugeArc, gaugePoint, pmcWindow } from './form-gauges';
+import {
+	combinedSource,
+	classifyTrainingStatus,
+	formGauges,
+	gaugeArc,
+	gaugePoint,
+	leftOutNote,
+	pmcWindow
+} from './form-gauges';
 
 const day = (n: number, ctl: number | null, atl: number | null = ctl, tsb: number | null = 0) => ({
 	day: n,
@@ -115,5 +123,56 @@ describe('combinedSource', () => {
 		expect(combinedSource(['ride', 'run'], ['hrTSS', 'powerTSS', 'rTSS'], label)).toBe(
 			'Ride and Run load (hrTSS, powerTSS and rTSS)'
 		);
+	});
+});
+
+describe('leftOutNote', () => {
+	it('stays empty when no activity was left out', () => {
+		expect(leftOutNote(undefined)).toBe('');
+		expect(leftOutNote(0)).toBe('');
+	});
+
+	it('names the count, singular or plural', () => {
+		expect(leftOutNote(1)).toBe('without 1 activity that has no load');
+		expect(leftOutNote(3)).toBe('without 3 activities that have no load');
+	});
+});
+
+describe('classifyTrainingStatus', () => {
+	it('needs fitness, fatigue and form', () => {
+		expect(classifyTrainingStatus(null, 100, 0, null)).toBeNull();
+		expect(classifyTrainingStatus(100, null, 0, null)).toBeNull();
+		expect(classifyTrainingStatus(100, 100, null, null)).toBeNull();
+	});
+
+	it('calls very low fitness detrained', () => {
+		expect(classifyTrainingStatus(5, 5, 0, null)?.status).toBe('detrained');
+	});
+
+	it('calls very high fatigue overreaching', () => {
+		// Fatigue twice fitness with form at -30.
+		expect(classifyTrainingStatus(100, 200, -30, 100)?.status).toBe('overreaching');
+	});
+
+	it('calls clearing fatigue with improving form recovering', () => {
+		// Fatigue at half of fitness, form +15, fitness down over the week.
+		expect(classifyTrainingStatus(100, 50, 15, 110)?.status).toBe('recovering');
+	});
+
+	it('calls high fitness with low fatigue peaking', () => {
+		expect(classifyTrainingStatus(100, 50, 8, 100)?.status).toBe('peaking');
+	});
+
+	it('calls a rising week building', () => {
+		expect(classifyTrainingStatus(100, 100, 0, 90)?.status).toBe('building');
+	});
+
+	it('calls a gentle rise from a low base rebuilding', () => {
+		// +0.5 over the week from a fitness under 30.
+		expect(classifyTrainingStatus(20, 20, 0, 19.5)?.status).toBe('rebuilding');
+	});
+
+	it('keeps a steady week maintaining', () => {
+		expect(classifyTrainingStatus(100, 100, 0, 100)?.status).toBe('maintaining');
 	});
 });

@@ -84,22 +84,43 @@ it('keeps the recorded batch size at the documented default', () => {
 	expect(RECORD_BATCH_FIXES).toBe(5);
 });
 
-it('propagates processor failures and keeps the batch retryable', async () => {
+it('drops and counts a batch that failed for a data reason', async () => {
 	let fail = true;
 	const recorder = RecordTrackPoint({
 		processor: {
 			process: async () =>
 				fail
-					? err('The GPS worker failed. Stop and retry.')
+					? err('Invalid or out-of-order GPS fix.')
 					: ok({ points: [], rollup: { distance: 0, elevationGain: 0, movingTime: 0 } })
 		},
 		sport: 'ride',
 		batchSize: 1
 	});
-	expect(await recorder.record(fix(0))).toEqual(err('The GPS worker failed. Stop and retry.'));
-	// The buffered fix survives the failure; a recovered worker can still process it.
+	expect(await recorder.record(fix(0))).toEqual(err('Invalid or out-of-order GPS fix.'));
+	// The doomed batch is dropped and counted, not re-buffered for an endless retry.
+	expect(recorder.live().dropped).toBe(1);
+	expect(await recorder.flush()).toEqual(ok(null));
 	fail = false;
-	expect(await recorder.flush()).toEqual(
-		ok({ points: [], rollup: { distance: 0, elevationGain: 0, movingTime: 0 } })
-	);
+	expect((await recorder.record(fix(1))).ok).toBe(true);
+	expect(recorder.live().dropped).toBe(1);
+	expect(recorder.live().fixes).toBe(2);
+});
+
+it('stops buffering once the processor reports a transport failure', async () => {
+	const recorder = RecordTrackPoint({
+		processor: {
+			failed: () => true,
+			process: async () => err('The GPS worker failed. Stop and retry.')
+		},
+		sport: 'ride',
+		batchSize: 1
+	});
+	expect(await recorder.record(fix(0))).toEqual(err('The GPS worker failed. Stop and retry.'));
+	// The poisoned processor never recovers in this session: later fixes are counted as
+	// dropped instead of growing a buffer that can never flush.
+	expect(await recorder.record(fix(1))).toEqual(ok(null));
+	expect(recorder.live().fixes).toBe(2);
+	expect(recorder.live().dropped).toBe(2);
+	expect(await recorder.flush()).toEqual(ok(null));
+	expect(recorder.segments()).toEqual([]);
 });

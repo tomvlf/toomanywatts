@@ -233,10 +233,6 @@ export function createHeatmapLineBuilder(input: {
 	/** File one simplified polyline into a band, splitting runs at bucket changes. */
 	const fileLine = (band: BandDraft, lx: number[], ly: number[]) => {
 		if (band.capped) return;
-		if (band.points + lx.length * 2 > budget) {
-			band.capped = true;
-			return;
-		}
 		// Pieces no longer than half a bucket, so the one-bucket ring around a tile
 		// always reaches every piece that crosses it.
 		const maxPiece = 0.5 / band.cells;
@@ -251,6 +247,12 @@ export function createHeatmapLineBuilder(input: {
 				Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / maxPiece)
 			);
 			for (let p = 0; p < pieces; p++) {
+				// Charge the budget for the points actually emitted, never an estimate: one
+				// long leg emits far more pieces than the simplified polyline has vertices.
+				if (band.points + 2 > budget) {
+					band.capped = true;
+					return;
+				}
 				const sx = ax + ((bx - ax) * p) / pieces;
 				const sy = ay + ((by - ay) * p) / pieces;
 				const ex = ax + ((bx - ax) * (p + 1)) / pieces;

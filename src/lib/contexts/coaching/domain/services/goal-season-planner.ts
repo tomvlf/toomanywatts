@@ -21,6 +21,7 @@ import type {
 } from '../goal-model';
 import type { GoalWorkoutReference } from '../goal-ports';
 import { sportId } from '$lib/shared-kernel/sports';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
 import { computeTrajectory, type TrajectoryWeekTarget } from './goal-trajectory';
 import { prescribeWeek, type GoalPrescription } from './goal-session-prescription';
@@ -54,6 +55,8 @@ export type GoalPlanInput = Readonly<{
 
 /**
  * Generate a goal-based plan. Deterministic: same input produces same output.
+ * Invalid input (calendar days, timezone, selected weekdays) is reported as
+ * an err Result, never thrown.
  *
  * Steps:
  * 1. Expand selected weekdays into dated slots (local timezone).
@@ -62,15 +65,19 @@ export type GoalPlanInput = Readonly<{
  * 4. Match whole catalog workouts by sport, duration and intensity.
  * 5. Report empty slots and gaps instead of hiding them.
  */
-export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
+export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts, stages = 1 } = input;
 
 	// Step 1: expand slots.
-	const slots = expandGoalSlots(days, startDay, goalDay, timeZone);
+	const slotsResult = expandGoalSlots(days, startDay, goalDay, timeZone);
+	if (!slotsResult.ok) return err(slotsResult.error);
+	const slots = slotsResult.value;
 	const weeks = groupSlotsByWeek(slots, startDay, timeZone);
 
 	// Step 2: compute trajectory.
-	const weeklyTargets = computeTrajectory(demonstrated, required, startDay, goalDay, timeZone);
+	const trajectoryResult = computeTrajectory(demonstrated, required, startDay, goalDay, timeZone);
+	if (!trajectoryResult.ok) return err(trajectoryResult.error);
+	const weeklyTargets = trajectoryResult.value;
 
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
@@ -122,17 +129,17 @@ export function generateGoalPlan(input: GoalPlanInput): GoalPlanResult {
 	const maxVolume = days.length * 180 * totalWeeks; // rough ceiling: 3h per selected day
 	if (weeklyVolume > 0 && days.length > 0 && weeklyVolume * totalWeeks > maxVolume) {
 		allRules.push({
-			id: 'goal-assessment',
+			id: 'goal-calendar-gap',
 			explanation: `Calendar gap: ${days.length} selected weekdays cannot reach the required ${weeklyVolume} min/week. Consider selecting more days.`
 		});
 	}
 
-	return {
+	return ok({
 		sessions,
 		emptySlots,
 		weeklyTargets,
 		appliedRules: allRules
-	};
+	});
 }
 
 /**

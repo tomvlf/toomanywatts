@@ -37,6 +37,8 @@ export function bleDetector(
 				)
 			)
 		).filter((service): service is string => service !== null);
+	/** The last picked GATT link, released again when the connect was refused. */
+	let lastPickedGatt: { connected: boolean; disconnect(): void } | null = null;
 	/** Bound connect and discovery together, like a gateway's own connect. */
 	const discover = (server: BleServer) =>
 		new Promise<Result<string[]>>((resolve) => {
@@ -52,9 +54,14 @@ export function bleDetector(
 		});
 
 	return {
+		release() {
+			if (lastPickedGatt?.connected) lastPickedGatt.disconnect();
+			lastPickedGatt = null;
+		},
 		async pick(): Promise<Result<DetectedDevice>> {
 			const api = bluetooth();
 			if (!api) return err(UNSUPPORTED);
+			lastPickedGatt = null;
 			let picked;
 			try {
 				picked = await api.requestDevice({
@@ -67,6 +74,7 @@ export function bleDetector(
 			const name = picked.name || 'Unnamed device';
 			const gatt = picked.gatt;
 			if (!gatt) return err(`${name} has no GATT server.`);
+			lastPickedGatt = gatt;
 			const found = await discover(gatt);
 			const detected = found.ok
 				? detectProtocol(

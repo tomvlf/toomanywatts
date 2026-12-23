@@ -28,6 +28,7 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 		waiting.clear();
 	};
 	return {
+		failed: () => failed,
 		async process(message: TrackRequest): Promise<WorkerReply> {
 			if (failed) return err('The GPS worker failed. Stop and retry.');
 			const id = request++;

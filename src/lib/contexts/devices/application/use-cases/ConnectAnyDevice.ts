@@ -19,5 +19,8 @@ export const ConnectAnyDevice =
 		if (!deps.detector) return err(NO_DETECTION);
 		const picked = await deps.detector.pick();
 		if (!picked.ok) return picked;
-		return ConnectDevice(deps)(picked.value.protocol, picked.value.device.id);
+		const result = await ConnectDevice(deps)(picked.value.protocol, picked.value.device.id);
+		// A refused connect leaves the detector's adopted GATT link open: release it.
+		if (!result.ok) deps.detector.release?.();
+		return result;
 	};

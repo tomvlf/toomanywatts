@@ -207,7 +207,7 @@ export function writeHandlers(
 			if (!row.ok) return row;
 			const command = createPlanCommand(row.value);
 			if (!command.ok) return command;
-			return answer(deps.createPlan(command.value, call.id));
+			return answer(deps.createPlan(command.value, call.id, deps.model()));
 		},
 		revise_plan: async (args, call) => {
 			const row = parseObject(args);

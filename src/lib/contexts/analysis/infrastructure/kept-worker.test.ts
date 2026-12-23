@@ -102,3 +102,27 @@ it('reports a worker that cannot start', () => {
 	});
 	expect(kept.ensure()).toEqual(err('Cannot start the test worker: Error: No workers here.'));
 });
+
+it('settles a request whose postMessage throws without wedging the reply queue', async () => {
+	const { spawn, spawned } = doubler();
+	const kept = keptWorker<number>({ ...options, spawn });
+	kept.ensure();
+	const worker = spawned[0].worker;
+	const original = worker.postMessage;
+	let failNext = true;
+	worker.postMessage = (message, transfer) => {
+		if (failNext && typeof message === 'number') {
+			failNext = false;
+			throw new Error('could not clone');
+		}
+		original.call(worker, message, transfer);
+	};
+	// The throwing request settles with an error and leaves no stale resolver behind.
+	expect(await kept.ask(1)).toEqual(err(expect.stringContaining('could not clone')));
+	// Later requests still receive their own replies, in order.
+	expect(await kept.ask(2)).toEqual(ok(4));
+	expect(await kept.ask(3)).toEqual(ok(6));
+	// send reports the clone failure as a Result instead of letting it escape.
+	failNext = true;
+	expect(kept.send(9)).toEqual(err(expect.stringContaining('could not clone')));
+});

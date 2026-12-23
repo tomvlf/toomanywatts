@@ -156,3 +156,12 @@ describe('gap and zone', () => {
 		expect(zoneBarPosition(-5, 200)).toBeNull();
 	});
 });
+
+describe('labels', () => {
+	it('shows speed in km/h, or -- when nothing was measured', async () => {
+		const { speedLabel } = await import('./cockpit');
+		expect(speedLabel(10)).toBe('36.0 km/h');
+		expect(speedLabel(null)).toBe('--');
+		expect(speedLabel(undefined)).toBe('--');
+	});
+});

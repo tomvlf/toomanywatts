@@ -636,7 +636,8 @@ async function compose() {
 		readTrack,
 		climbs: terrain.climbs,
 		segments: terrain.segments,
-		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs })
+		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs }),
+		newId: () => crypto.randomUUID()
 	});
 	const namedCatalog = withAthleteClimbs(httpNamedClimbCatalog(), terrain.athleteClimbs);
 	const matchNamed = MatchNamedClimbs({
@@ -1010,14 +1011,27 @@ async function compose() {
 		/** Goal-based plan creation, serialized with the other coaching writes. */
 		createGoalPlan: (input: GoalPlanFormInput) =>
 			coaching.serialize(() => goalCoaching.createGoal(input)),
-		/** Manual/page recheck; only a standalone warning audit is written. */
-		evaluateGoalWarnings: (planId?: ID) =>
+		/**
+		 * Goal-warnings evaluation from the coach page. The automatic recheck on a
+		 * page visit is keyed on the plan revision and local day, so an unchanged
+		 * plan on an unchanged day appends no new audit row; only the explicit
+		 * recheck button passes `manual` and keeps a fresh random audit id.
+		 */
+		evaluateGoalWarnings: (planId?: ID, manual = false) =>
 			coaching.serialize(() =>
-				runGoalWarnings({
-					planId,
-					evaluationId: `coach:${String(++goalWarningSequence).padStart(6, '0')}:${crypto.randomUUID()}`,
-					explanation: 'Coach rechecked goal guardrails without changing the plan.'
-				})
+				runGoalWarnings(
+					manual
+						? {
+								planId,
+								evaluationId: `coach:${String(++goalWarningSequence).padStart(6, '0')}:${crypto.randomUUID()}`,
+								explanation: 'Coach rechecked goal guardrails without changing the plan.'
+							}
+						: {
+								planId,
+								automatic: true,
+								explanation: 'Coach evaluated goal guardrails on the coach page.'
+							}
+				)
 			),
 		readGoalWarnings: (planId: ID, planRevision: number) =>
 			readGoalWarningAudit(planRepository, planId, planRevision),
@@ -1213,9 +1227,11 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 			},
 			commands: {
 				/** Creation rereads fresh planning history, exactly like the athlete's own form. */
-				createPlan: (command: CreatePlanCommand, toolCallId: string) =>
+				createPlan: (command: CreatePlanCommand, toolCallId: string, model: string) =>
 					app.generatePlan({
 						id: `ai-plan-${toolCallId}`,
+						reason: command.reason,
+						source: { kind: 'ai', model, toolCallId },
 						goal: {
 							id: `ai-goal-${toolCallId}`,
 							name: command.goal.name,

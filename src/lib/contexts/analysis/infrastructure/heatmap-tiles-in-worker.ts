@@ -36,11 +36,19 @@ export function openHeatmapTilesInWorker(
 		pending.get(data.id)?.(data.pixels);
 		pending.delete(data.id);
 	};
+	// A dead worker answers nothing ever again: close so later tile requests resolve null
+	// instead of posting into the void and never settling.
+	const fail = () => {
+		if (closed) return;
+		closed = true;
+		failAll();
+		worker.terminate();
+	};
 	worker.onerror = (event) => {
 		event.preventDefault();
-		failAll();
+		fail();
 	};
-	worker.onmessageerror = failAll;
+	worker.onmessageerror = fail;
 	const send = (message: HeatmapTileRequest, transfer: Transferable[] = []) =>
 		worker.postMessage(message, transfer);
 	send({ kind: 'colours', colours });
@@ -51,16 +59,19 @@ export function openHeatmapTilesInWorker(
 			const id = nextId++;
 			return new Promise((resolve) => {
 				pending.set(id, resolve);
-				send({ kind: 'tile', id, z, x, y });
+				try {
+					send({ kind: 'tile', id, z, x, y });
+				} catch {
+					pending.delete(id);
+					resolve(null);
+				}
 			});
 		},
 		setColours(next) {
 			if (!closed) send({ kind: 'colours', colours: next });
 		},
 		close() {
-			closed = true;
-			failAll();
-			worker.terminate();
+			fail();
 		}
 	});
 }

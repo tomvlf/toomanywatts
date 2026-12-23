@@ -182,6 +182,25 @@ describe('RunWorkout', () => {
 		expect(sent.at(-1)).toEqual({ mode: 'erg', value: 200 });
 	});
 
+	it('retries a refused ERG-off hand-off until a resistance command is accepted', async () => {
+		let refuse = true;
+		const { controller, sent, ride } = rig(twoSteps, (command) =>
+			refuse && command.mode === 'resistance' ? err('Not permitted') : ok(undefined)
+		);
+		await flush();
+		expect(controller.erg(false).ok).toBe(true);
+		await flush();
+		// The first hand-off is refused; later ticks retry it instead of leaving ERG watts held.
+		await ride(4);
+		expect(sent.filter((command) => command.mode === 'resistance').length).toBeGreaterThan(1);
+		refuse = false;
+		await ride(4);
+		// Once a resistance command is accepted, the pending intent clears and retries stop.
+		const count = sent.filter((command) => command.mode === 'resistance').length;
+		await ride(4);
+		expect(sent.filter((command) => command.mode === 'resistance')).toHaveLength(count);
+	});
+
 	it('queues the hand-off behind a command the trainer is still answering', async () => {
 		// Like the trainer's command channel, every reply waits for the one before it.
 		let answer!: () => void;

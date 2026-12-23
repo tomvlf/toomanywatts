@@ -48,6 +48,8 @@ export type { ProfilePoint, RouteProfile } from '../domain/services/route-profil
 export type LiveTrack = Readonly<{
 	/** Raw fixes received, including ones still waiting in the buffer. */
 	fixes: number;
+	/** Fixes dropped because their batch failed permanently (invalid data or a dead worker). */
+	dropped?: number;
 	/** The worker's auto-pause decision for the newest processed point. */
 	paused: boolean;
 	/** Newest raw fix; null until the first delivery arrives. */

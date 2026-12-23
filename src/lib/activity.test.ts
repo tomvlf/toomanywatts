@@ -170,3 +170,42 @@ it('saves the course an indoor ride followed and names the ride after it', async
 		});
 	});
 });
+
+it('saves an outdoor ride that never received a GPS fix without a track', async () => {
+	const clock = manualClock();
+	const active = StartSession(
+		{
+			id: 'gps-less-session',
+			mode: 'outdoor',
+			sport: 'ride',
+			recordingId: 'gps-less-recording',
+			trackId: 'gps-less-track'
+		},
+		clock
+	);
+	if (!active.ok) throw Error(active.error);
+	for (let i = 0; i < 3; i++) {
+		await clock.advance(1000);
+		active.value.receive({ at: clock.now(), power: 150, cadence: 90, speed: null, hr: 150 });
+		active.value.tick();
+	}
+	// No fix was ever processed, so the points buffer stays empty while the sensors record.
+	expect(active.value.points).toHaveLength(0);
+	const result = await saveRecorded(
+		active.value,
+		{ ftp: 200 },
+		SPORTS,
+		async (input) => computePerformance(structuredClone(input))
+	);
+	expect(result).toEqual({ ok: true, value: 'gps-less-recording' });
+	await withTrainingDB(async (db) => {
+		// The session and the recording keep their sensor data but reference no track.
+		expect(await db.get('riding.sessions', 'gps-less-session')).not.toHaveProperty('trackId');
+		const recording = await db.get('analysis.recordings', 'gps-less-recording');
+		expect(recording).not.toHaveProperty('trackId');
+		expect(recording?.durationMinutes).toBeGreaterThan(0);
+		expect(await db.getAll('outdoor.tracks')).toEqual([]);
+	});
+	const samples = await recordingSamplesReader().get('gps-less-recording');
+	expect(samples.ok && samples.value?.length).toBe(3);
+});

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
+import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { GuardrailWarning } from '../goal-model';
 import type { AdaptationEvidence, AdaptationRecording, Plan } from '../model';
 import { addDays, dateTimestamp } from './dates';
@@ -85,7 +86,11 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 			return err(`Recording ${recording.id} contains invalid high-zone measurements.`);
 	}
 
-	const today = new Date(at).toISOString().slice(0, 10);
+	// Goal plans store the athlete's local days (dateFrame 'local'); derive the
+	// day in the plan's timezone, never a UTC day.
+	const zone = validateTimeZone(plan.timeZone ?? 'UTC');
+	if (!zone.ok) return err(`Goal warnings require a valid plan timezone: ${zone.error}`);
+	const today = epochToCalendarDay(at, zone.timeZone);
 	const todayStart = dateTimestamp(today);
 	if (todayStart === null) return err('Goal warnings require a valid calendar day.');
 	const warnings: GuardrailWarning[] = [];
@@ -141,6 +146,8 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 			);
 
 	// High-zone spans are merged into a union so duplicate imports count shared time once.
+	// Spans straddling the window edges are clipped to the window, keeping their
+	// in-window part instead of dropping the whole span.
 	const last48Start = at - 48 * 60 * 60 * 1000;
 	const measuredSpans = evidence.recordings
 		.flatMap((recording) => {
@@ -149,13 +156,15 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 				Number.isSafeInteger(zone.seconds) &&
 				zone.seconds > 0 &&
 				Number.isFinite(zone.firstAt) &&
-				Number.isFinite(zone.lastAt) &&
-				zone.firstAt >= last48Start &&
-				zone.lastAt <= at
+				Number.isFinite(zone.lastAt)
 				? [zone]
 				: [];
 		})
-		.map((zone) => ({ start: zone.firstAt, end: zone.firstAt + zone.seconds * 1000 }))
+		.map((zone) => ({
+			start: Math.max(zone.firstAt, last48Start),
+			end: Math.min(zone.firstAt + zone.seconds * 1000, at)
+		}))
+		.filter((span) => span.end > span.start)
 		.sort((a, b) => a.start - b.start || a.end - b.end);
 	let measuredSeconds = 0;
 	let openStart = 0;
@@ -175,11 +184,13 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 	const zoneDataComplete = recordingWindow(last48Start, at).every(
 		(item) => item.measuredHighZone != null || item.z5plusMinutes !== null
 	);
+	// An unknown fallback total stays unavailable; it is never reported as a
+	// measured zero, which could suppress a real breach.
 	const z5Plus =
 		!hasMeasuredSpans && last48Covered
 			? sumRecordings(evidence.recordings, last48Start, at, (item) => item.z5plusMinutes)
 			: null;
-	const highZoneMinutes = hasMeasuredSpans ? measuredSeconds / 60 : (z5Plus ?? 0);
+	const highZoneMinutes = hasMeasuredSpans ? measuredSeconds / 60 : z5Plus;
 	const highZone = evaluateHighZoneTime(highZoneMinutes, last48Covered, zoneDataComplete);
 	record(
 		highZone,
@@ -301,7 +312,7 @@ export function evaluateGoalWarnings(input: GoalWarningsInput): Result<readonly 
 	const sameDay = (checkIn: AdaptationEvidence['wellness'][number]): boolean =>
 		evidence.localDay !== undefined && checkIn.day !== undefined
 			? checkIn.day === evidence.localDay
-			: new Date(checkIn.at).toISOString().slice(0, 10) === today;
+			: epochToCalendarDay(checkIn.at, zone.timeZone) === today;
 	const todayCheckIn = evidence.wellness.filter(sameDay).sort((a, b) => b.at - a.at)[0];
 	const soreness = evaluateSoreness(todayCheckIn?.soreness ?? null);
 	record(

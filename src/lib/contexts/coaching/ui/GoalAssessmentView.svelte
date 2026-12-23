@@ -28,9 +28,7 @@
 	const statusLabel: Record<GoalAssessment['status'], string> = {
 		unknown: 'Unknown — not enough history yet',
 		behind: 'Behind — gaps to close before the goal',
-		'on-track': 'On track — demonstrated capacity meets the goal',
-		'calendar-gap': 'Calendar gap — not enough selected days',
-		'catalog-gap': 'Catalog gap — no honest workout variant'
+		'on-track': 'On track — demonstrated capacity meets the goal'
 	};
 </script>
 

@@ -3,6 +3,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import type { AdvisorPart, AskOptions, AttachmentRef } from '../application/dto';
+	import { AI_REQUEST_DISCLOSURE } from './disclosure';
 
 	// Unlike the cockpit, chat starts with no sport context. Selection must be deliberate.
 	// `all` selects every registered sport, so a sport added later is included too.
@@ -64,11 +65,7 @@
 </script>
 
 <h2>Ask</h2>
-<p id="chat-disclosure">
-	Sends your question, the sports you pick and one attached item to <strong>api.mistral.ai</strong>.
-	The advisor may read your plan, catalog and activity summaries, and change plans only through
-	audited tools when you ask. Nothing else leaves this device, and no request runs during a ride.
-</p>
+<p id="chat-disclosure">{AI_REQUEST_DISCLOSURE}</p>
 <form class="training-fields" onsubmit={askQuestion}>
 	<label>
 		Sport

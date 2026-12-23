@@ -94,9 +94,10 @@ export async function saveRecorded(
 		...(workout && { workout }),
 		...(course && { course: course.source })
 	};
+	// A ride that never received a GPS fix still holds its sensor data: save it without a
+	// track, dropping the trackId so the session, the recording and the event stay consistent.
+	if (!points.length) delete session.trackId;
 	if (!samples.length) return err('Wait for a recorded second before saving.');
-	if (session.trackId && !points.length)
-		return err('No GPS fixes recorded. Check location permission.');
 	try {
 		const result = await compute({ sport: session.sport, registry, samples, thresholds });
 		if (!result.ok) return result;
@@ -243,7 +244,7 @@ export type Cockpit = {
 	 * Run a workout on this cockpit's ticks. Each recorded second keeps the workout's target, and
 	 * the saved session carries the workout record. Seconds before this call have no target.
 	 */
-	follow(workout: WorkoutController): void;
+	follow(workout: WorkoutController): Result<void>;
 	/**
 	 * Ride a course on this cockpit's ticks, indoors and without a workout. Each tick hands the
 	 * course the trainer's measured speed; nothing about the course is recorded as a reading.
@@ -536,12 +537,15 @@ export async function beginActivity(
 				return ok(undefined);
 			},
 			follow: (next) => {
-				if (outdoor || course || shifting) return;
+				if (outdoor) return err('A workout is ridden indoors only.');
+				if (course) return err('A workout cannot run beside a course.');
+				if (shifting) return err('A workout cannot run beside virtual shifting.');
 				workout = next;
 				// Seconds recorded before the workout started had no prescription.
 				targets.length = steps.length = active.samples.length;
 				targets.fill(null);
 				steps.fill(null);
+				return ok(undefined);
 			}
 		});
 	}

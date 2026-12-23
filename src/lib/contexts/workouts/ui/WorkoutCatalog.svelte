@@ -92,7 +92,13 @@
 		<p role="alert">{result.error}</p>
 	{:else}
 		{#if !result.value.library.available}
-			<p role="status" class="offline">Offline · not downloaded yet</p>
+			<p role="status" class="offline">
+				{#if typeof navigator !== 'undefined' && !navigator.onLine}
+					Offline · not downloaded yet
+				{:else}
+					Workout library unavailable: {result.value.library.error}
+				{/if}
+			</p>
 		{/if}
 		<p class="count" aria-live="polite">
 			{library.length}
