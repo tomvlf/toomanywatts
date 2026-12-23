@@ -1,0 +1,383 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Three plans</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Manrope, system-ui, sans-serif;
+				--bg: #dff3f3;
+				--ink: #07343a;
+				--soft: #3f6268;
+				--line: #c4dfe0;
+				--accent: #006e78;
+				--tint: #e9f6f6;
+				--card: #fff;
+				--round: 16px;
+			}
+			body {
+				padding: 1rem 1.25rem 0;
+				font-weight: 500;
+			}
+			header {
+				display: flex;
+				justify-content: space-between;
+				align-items: start;
+				gap: 1rem;
+			}
+			h1 {
+				font-size: 2rem;
+				font-weight: 800;
+				margin: 0.35rem 0 1rem;
+			}
+			.goals {
+				grid-template-columns: 1fr 1fr;
+				gap: 0.6rem;
+			}
+			.goals button {
+				grid-template-columns: 1fr;
+				align-content: space-between;
+				min-height: 112px;
+				padding: 0.9rem 1rem;
+				background: #fff;
+				gap: 0.25rem;
+			}
+			.goals i {
+				color: var(--accent);
+			}
+			.goals b {
+				font-weight: 700;
+				line-height: 1.15;
+			}
+			.goals small {
+				display: none;
+			}
+			.panel {
+				background: #fff;
+				border-radius: 22px;
+				padding: 1rem;
+			}
+			.said {
+				display: flex;
+				gap: 0.5rem;
+				margin-bottom: 1rem;
+			}
+			.said button {
+				flex: 1 1 auto;
+				padding: 0 0.9rem;
+				min-height: 48px;
+				border-radius: 99px;
+				background: #fff;
+				font-weight: 700;
+				white-space: nowrap;
+			}
+			.plans {
+				display: grid;
+				gap: 0.75rem;
+			}
+			.plan {
+				background: #fff;
+				border-radius: 22px;
+				box-shadow: 0 0 0 0 var(--accent);
+				transition: box-shadow 0.15s;
+			}
+			.plan.on {
+				box-shadow: 0 0 0 4px var(--accent);
+			}
+			.plan > button {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.15rem 1rem;
+				width: 100%;
+				padding: 1rem 1.15rem;
+				text-align: left;
+				border-radius: inherit;
+			}
+			.plan h2 {
+				font-size: 1.375rem;
+				font-weight: 800;
+				display: flex;
+				align-items: center;
+				gap: 0.6rem;
+			}
+			.plan h2 em {
+				font: 700 0.8125rem var(--font);
+				letter-spacing: 0;
+				background: #ffd66b;
+				color: #3a2a00;
+				padding: 0.3rem 0.6rem;
+				border-radius: 99px;
+			}
+			.hours {
+				font-size: 1.375rem;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+				text-align: right;
+			}
+			.hours small {
+				font-weight: 600;
+				letter-spacing: 0;
+			}
+			.trade {
+				grid-column: 1 / -1;
+				grid-row: 2;
+				font-size: 0.9375rem;
+			}
+			.mini {
+				grid-column: 1;
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 5px;
+				align-items: end;
+				height: 46px;
+				margin-top: 0.5rem;
+			}
+			.mini i {
+				border-radius: 5px;
+				background: var(--accent);
+				min-height: 5px;
+			}
+			.mini .no {
+				background: var(--line);
+			}
+			.hours {
+				grid-column: 2;
+				grid-row: 1;
+				white-space: nowrap;
+			}
+			.reach {
+				align-self: end;
+				white-space: nowrap;
+				text-align: right;
+				font-weight: 700;
+				font-size: 0.9375rem;
+				display: flex;
+				align-items: center;
+				gap: 0.3rem;
+				justify-content: flex-end;
+			}
+			.reach svg {
+				width: 18px;
+				height: 18px;
+				stroke-width: 3;
+			}
+			.short {
+				color: #8a4300;
+			}
+			.tweak {
+				padding: 0 1.15rem 1.15rem;
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				z-index: 1;
+				background: var(--bg);
+				margin-inline: -1.25rem;
+				padding: 1rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+			}
+			@media (min-width: 900px) {
+				body {
+					padding: 2.5vw 4vw 0;
+				}
+				h1 {
+					font-size: 3.25rem;
+				}
+				.goals {
+					grid-template-columns: repeat(4, 1fr);
+					gap: 1rem;
+				}
+				.goals button {
+					min-height: 28dvh;
+					padding: 1.5rem;
+				}
+				.goals b {
+					font-size: 1.5rem;
+				}
+				.goals i {
+					font-size: 1.75rem;
+				}
+				.panel {
+					max-width: 34rem;
+					padding: 1.5rem;
+				}
+				.said button {
+					flex: none;
+					padding: 0 1.5rem;
+				}
+				.plans {
+					grid-template-columns: repeat(3, 1fr);
+					gap: 1.25rem;
+					align-items: start;
+				}
+				.plan > button {
+					grid-template-columns: 1fr;
+					padding: 1.75rem;
+					gap: 0.75rem;
+				}
+				.hours,
+				.trade {
+					grid-column: 1;
+					grid-row: auto;
+				}
+				.plan h2 {
+					font-size: 1.75rem;
+				}
+				.hours,
+				.reach {
+					text-align: left;
+					justify-content: flex-start;
+				}
+				.hours {
+					font-size: 3rem;
+					line-height: 1;
+				}
+				.hours small {
+					font-size: 1.125rem;
+				}
+				.mini {
+					height: 20dvh;
+					gap: 8px;
+				}
+				.tweak {
+					padding: 0 1.75rem 1.75rem;
+				}
+				.end {
+					display: grid;
+					justify-content: end;
+					grid-template-columns: 20rem;
+					margin: 0.75rem 0 0;
+					padding-inline: 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1 id="title" tabindex="-1" style="outline: 0"></h1>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</header>
+		<main id="view"></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				let chosen = null;
+				$('more').innerHTML = T.ICON.tune;
+				$('more').onclick = () => T.options(s, draw);
+				// Three sizes of the same week, all built around the rider's usual days.
+				const SETS = { Light: [2, 4, 6], Steady: [2, 4, 6, 0], Full: [2, 3, 4, 6, 0] };
+				const days = Object.fromEntries(Object.entries(SETS).map(([k, v]) => [k, [...v]]));
+				const of = (name) => ({ ...s, days: days[name] });
+				/** The smallest week that reaches the goal, else the biggest. */
+				const best = () =>
+					Object.keys(SETS).find(
+						(name) => T.plan(of(name)).enough && (!T.goalOf(s).fitness || name === 'Steady')
+					) ?? 'Full';
+				function draw(focus) {
+					const g = T.goalOf(s);
+					$('view').onclick = null;
+					if (!g || s.edit === 'goal') {
+						$('title').textContent = 'What are you training for?';
+						$('view').innerHTML = `<div class="goals">${T.goalButtons(s)}</div>`;
+						$('view').onclick = (e) => {
+							const b = e.target.closest('[data-goal]');
+							if (!b) return;
+							s.goal = b.dataset.goal;
+							s.edit = null;
+							chosen = null;
+							draw(true);
+						};
+					} else if (!s.date || s.edit === 'date') {
+						$('title').textContent = g.fitness ? 'Train until?' : 'When is it?';
+						$('view').innerHTML =
+							`<div class="said"><button type="button" data-edit="goal">${g.name}</button></div><div class="panel" id="cal"></div>`;
+						T.calendar($('cal'), {
+							value: s.date,
+							pick: (d) => {
+								s.date = d;
+								s.edit = null;
+								draw(true);
+							}
+						});
+						$('view').onclick = edit;
+					} else {
+						const pick = best();
+						chosen ??= pick;
+						const need = T.plan(of('Full')).need;
+						$('title').textContent = 'Pick your week';
+						$('view').innerHTML =
+							`<div class="said"><button type="button" data-edit="goal">${g.name}</button><button type="button" data-edit="date">${T.short(s.date)}</button></div>
+							<div class="plans">${Object.keys(SETS)
+								.map((name) => {
+									const p = T.plan(of(name)),
+										on = name === chosen,
+										scale = 300;
+									const gap = Math.max(0, need - p.peak.minutes);
+									const weekday = Math.max(
+										0,
+										...p.weeks
+											.flatMap((w) => w.sessions)
+											.filter((x) => x.day && x.day < 6)
+											.map((x) => x.minutes)
+									);
+									return `<article class="plan ${on ? 'on' : ''}"><button type="button" data-plan="${name}" aria-pressed="${on}"><h2>${name}${name === pick ? `<em>${p.enough ? 'Best fit' : 'Closest'}</em>` : ''}</h2><small class="trade">${days[name].length} days${weekday ? `, weekdays up to ${T.hm(weekday)}` : ''}</small><span class="hours">${T.hm(p.peak.minutes)} <small>a week</small></span>
+									<span class="mini" role="img" aria-label="${T.list(T.ordered(days[name]).map((d) => T.NAMES[d]))}">${T.WEEK.map(
+										(d) => {
+											const x = p.peak.sessions.find((y) => y.day === d);
+											return `<i class="${x ? '' : 'no'}" style="height:${x ? Math.max(14, Math.min(100, (x.minutes / scale) * 100)) : 0}%"></i>`;
+										}
+									).join('')}</span>
+									<span class="reach ${p.enough ? '' : 'short'}">${g.fitness ? '' : p.enough ? `${T.ICON.check}Reaches goal` : gap >= 30 ? `${T.hm(gap)} short` : 'Long day short'}</span></button>${on ? '<div class="tweak" id="tweak"></div>' : ''}</article>`;
+								})
+								.join(
+									''
+								)}</div><div class="end"><button class="primary" id="go" type="button">Create ${chosen} plan</button></div>`;
+						const mine = of(chosen);
+						T.dayPicker($('tweak'), mine, () => {
+							$('go').disabled = !mine.days.length;
+							if (!mine.days.length) return;
+							days[chosen] = mine.days;
+							const at = document.activeElement?.dataset,
+								key = at?.day
+									? `[data-day="${at.day}"]`
+									: `[data-for="${at?.for}"][data-step="${at?.step}"]`;
+							draw();
+							$('tweak').querySelector(key)?.focus();
+						});
+						$('go').onclick = () => T.finish(of(chosen));
+						$('view').onclick = (e) => {
+							const b = e.target.closest('[data-plan]');
+							if (b) {
+								chosen = b.dataset.plan;
+								draw();
+								$('view').querySelector(`[data-plan="${chosen}"]`).focus();
+							}
+							edit(e);
+						};
+					}
+					if (focus === true) {
+						$('title').focus();
+						scrollTo(0, 0);
+					}
+				}
+				const edit = (e) => {
+					const b = e.target.closest('[data-edit]');
+					if (b) {
+						s.edit = b.dataset.edit;
+						draw(true);
+					}
+				};
+				draw();
+			}
+		</script>
+	</body>
+</html>

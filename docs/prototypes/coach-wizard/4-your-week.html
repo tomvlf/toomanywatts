@@ -1,0 +1,346 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your week</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Onest, system-ui, sans-serif;
+				--bg: #f3f1ff;
+				--ink: #1d1748;
+				--soft: #5c5785;
+				--line: #dcd7f7;
+				--accent: #5a3ff0;
+				--tint: #e5e0ff;
+				--card: #fff;
+				--round: 16px;
+				--long: #5a3ff0;
+				--hard: #ff6b57;
+				--easy: #a99bff;
+			}
+			body {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				padding: 1.25rem 1.25rem 0;
+				gap: 1.25rem;
+			}
+			.top {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.5rem;
+				align-items: center;
+			}
+			h1 {
+				font-size: 1.9rem;
+				font-weight: 700;
+			}
+			.pills {
+				grid-column: 1 / -1;
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.5rem;
+				margin-top: 0.5rem;
+			}
+			.pills button {
+				display: grid;
+				align-content: center;
+				min-height: 64px;
+				padding: 0.5rem 1rem;
+				line-height: 1.25;
+				border-radius: var(--round);
+				background: #fff;
+				text-align: left;
+			}
+			.pills b {
+				font-weight: 600;
+			}
+			.pills .ask {
+				background: var(--accent);
+				color: #fff;
+			}
+			.pills .ask small {
+				color: #fff;
+			}
+			main {
+				display: grid;
+				grid-template-rows: 1fr auto auto;
+			}
+			.week {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				gap: 6px;
+				min-height: 300px;
+			}
+			.day {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				gap: 6px;
+			}
+			.day > button {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				width: 100%;
+				min-height: 240px;
+				height: 100%;
+				padding: 0;
+				border-radius: 14px;
+				background: #fff;
+				overflow: hidden;
+			}
+			.fill {
+				align-self: end;
+				display: grid;
+				align-content: start;
+				justify-items: center;
+				padding-top: 8px;
+				border-radius: 12px;
+				font-weight: 650;
+				font-size: 0.8125rem;
+				color: #fff;
+				background: var(--c);
+				transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+				min-height: 34px;
+				line-height: 1.1;
+			}
+			.fill:not([data-role='long']) {
+				color: var(--ink);
+			}
+			.off {
+				align-self: center;
+				justify-self: center;
+				color: #6f68a0;
+			}
+			.day > button > b {
+				padding: 10px 0;
+				font-weight: 600;
+				font-size: 0.9rem;
+			}
+			.day [aria-pressed='false'] {
+				background: transparent;
+				box-shadow: inset 0 0 0 1.5px var(--line);
+			}
+			.pm {
+				display: grid;
+				gap: 6px;
+			}
+			.pm button {
+				display: grid;
+				place-items: center;
+				border-radius: 12px;
+				background: var(--tint);
+				padding: 0;
+			}
+			.pm svg {
+				width: 18px;
+				height: 18px;
+			}
+			.key {
+				display: flex;
+				justify-content: center;
+				gap: 1.25rem;
+				font-size: 0.9375rem;
+				font-weight: 500;
+				margin-top: 0.75rem;
+			}
+			.key span::before {
+				content: '';
+				display: inline-block;
+				width: 12px;
+				height: 12px;
+				border-radius: 4px;
+				background: var(--c);
+				margin-right: 0.4rem;
+			}
+			.scrub {
+				margin-top: 1.25rem;
+				display: grid;
+				gap: 0.25rem;
+			}
+			.scrub .bars {
+				height: 56px;
+			}
+			.scrub .bars i {
+				opacity: 0.3;
+			}
+			.scrub .bars [data-at] {
+				opacity: 1;
+			}
+			.scrub div:first-child {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+			}
+			.scrub strong {
+				font-size: 1.125rem;
+			}
+			input[type='range'] {
+				width: 100%;
+				height: 44px;
+				margin: 0;
+				accent-color: var(--accent);
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				background: var(--bg);
+				padding: 0.75rem 0 max(1rem, env(safe-area-inset-bottom));
+				display: grid;
+				gap: 0.6rem;
+			}
+			@media (min-width: 900px) {
+				body {
+					padding: 2.5vw 4vw 0;
+				}
+				.top {
+					grid-template-columns: 1fr auto auto;
+				}
+				h1 {
+					font-size: 3rem;
+				}
+				.pills {
+					grid-column: auto;
+					margin: 0;
+					grid-template-columns: 15rem 15rem;
+				}
+				.week {
+					gap: 14px;
+					min-height: 42vh;
+				}
+				.fill {
+					font-size: 1.125rem;
+					padding-top: 14px;
+				}
+				.day > button > b {
+					font-size: 1.125rem;
+				}
+				.end {
+					grid-template-columns: 1fr 20rem;
+					align-items: center;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="top">
+			<h1>Shape your week</h1>
+			<div class="pills" id="pills"></div>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</div>
+		<main>
+			<div class="week" id="week" role="group" aria-label="Training days"></div>
+			<div class="key" id="key"></div>
+			<div class="scrub" id="scrub"></div>
+		</main>
+		<div class="end">
+			<p id="text" aria-live="polite"></p>
+			<button class="primary" id="go" type="button">Create plan</button>
+		</div>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				let at = 0;
+				const COLOR = { long: 'var(--long)', hard: 'var(--hard)', easy: 'var(--easy)' };
+				$('more').innerHTML = T.ICON.tune;
+				if (matchMedia('(max-width: 899px)').matches) $('pills').before($('more'));
+				$('more').onclick = () => T.options(s, draw);
+				const goal = () =>
+					T.pickGoal(s, () => {
+						if (!s.date) T.pickDate(s, draw);
+						draw();
+					});
+				$('pills').onclick = (e) => {
+					const b = e.target.closest('button');
+					if (b) b.dataset.k === 'goal' ? goal() : T.pickDate(s, draw);
+				};
+				// Until there is a goal and a date the week shows the rider's usual minutes.
+				function draw(focus) {
+					const p = T.plan(s),
+						g = T.goalOf(s),
+						v = T.verdict(s);
+					at = p ? Math.min(at, p.count - 1) : 0;
+					$('pills').innerHTML =
+						`<button type="button" data-k="goal" class="${g ? '' : 'ask'}"><small>Goal</small><b>${g ? g.name : 'Choose'}</b></button><button type="button" data-k="date" class="${g && !s.date ? 'ask' : ''}"><small>${s.date ? `${T.weeksUntil(s)} weeks` : 'Date'}</small><b>${s.date ? T.short(s.date) : 'Choose'}</b></button>`;
+					const usual = {
+						2: ['hard', 60],
+						4: ['hard', 60],
+						6: ['long', 130],
+						0: ['easy', 90],
+						1: ['easy', 45],
+						3: ['easy', 45],
+						5: ['easy', 45]
+					};
+					const top = p ? Math.max(p.longest, 90) : 180;
+					$('week').innerHTML = T.WEEK.map((d) => {
+						const on = s.days.includes(d);
+						const x = p?.weeks[at].sessions.find((y) => y.day === d) ?? {
+							role: usual[d][0],
+							minutes: usual[d][1]
+						};
+						const time =
+							x.minutes < 60
+								? `${x.minutes}m`
+								: `${Math.floor(x.minutes / 60)}:${String(x.minutes % 60).padStart(2, '0')}`;
+						return `<div class="day"><button type="button" data-day="${d}" aria-pressed="${on}" aria-label="${T.NAMES[d]}${on ? `, ${T.ROLE[x.role]}, ${T.hm(x.minutes)}` : ', rest'}">${on ? `<span class="fill" data-role="${x.role}" style="--c:${COLOR[x.role]};height:${Math.round((x.minutes / top) * 100)}%">${time}</span>` : `<span class="off">${T.ICON.plus}</span>`}<b>${T.NAMES[d].slice(0, 3)}</b></button>${g?.fitness && on ? `<div class="pm"><button type="button" data-step="15" data-for="${d}" aria-label="${T.NAMES[d]}, 15 minutes more">${T.ICON.plus}</button><button type="button" data-step="-15" data-for="${d}" aria-label="${T.NAMES[d]}, 15 minutes less">${T.ICON.minus}</button></div>` : ''}</div>`;
+					}).join('');
+					$('key').innerHTML = ['easy', 'hard', 'long']
+						.map((k) => `<span style="--c:${COLOR[k]}">${T.ROLE[k]}</span>`)
+						.join('');
+					if (!p) $('scrub').innerHTML = '';
+					else if (!$('range') || Number($('range').max) !== p.count) {
+						$('scrub').innerHTML =
+							`<div><strong id="wk"></strong><span id="wm"></span></div><div id="bars"></div><input type="range" id="range" min="1" max="${p.count}" value="${at + 1}" aria-label="Week">`;
+						$('range').oninput = (e) => {
+							at = e.target.value - 1;
+							draw();
+						};
+					}
+					if (p) {
+						const w = p.weeks[at];
+						$('wk').textContent = `Week ${w.n}`;
+						$('wm').textContent = `${w.easier ? 'Easier week' : w.phase}, ${T.hm(w.minutes)}`;
+						$('range').setAttribute('aria-valuetext', `Week ${w.n}, ${T.hm(w.minutes)}`);
+						$('bars').innerHTML = T.bars(p, at);
+					}
+					$('text').innerHTML = v
+						? `${v.text}${v.fix ? ` <button type="button" class="link" id="fix">${v.fix.text}</button>` : ''}`
+						: !s.days.length
+							? 'Tap a day to train.'
+							: '';
+					if (v?.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							draw();
+						};
+					$('go').textContent = !g ? 'Choose a goal' : !s.date ? 'Choose a date' : 'Create plan';
+					$('go').disabled = !s.days.length;
+					$('go').onclick = () => (!g ? goal() : !s.date ? T.pickDate(s, draw) : T.finish(s));
+					if (typeof focus === 'string') $('week').querySelector(focus)?.focus();
+				}
+				$('week').onclick = (e) => {
+					const day = e.target.closest('[data-day]'),
+						step = e.target.closest('[data-step]');
+					if (day) {
+						const d = Number(day.dataset.day);
+						s.days = s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d];
+						draw(`[data-day="${d}"]`);
+					} else if (step) {
+						const d = Number(step.dataset.for);
+						s.minutes[d] = Math.min(360, Math.max(30, s.minutes[d] + Number(step.dataset.step)));
+						draw(`[data-for="${d}"][data-step="${step.dataset.step}"]`);
+					}
+				};
+				draw();
+			}
+		</script>
+	</body>
+</html>

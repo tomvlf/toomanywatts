@@ -1,0 +1,305 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Checkout</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Geist, system-ui, sans-serif;
+				--bg: #eef1ef;
+				--ink: #14271d;
+				--soft: #53645a;
+				--line: #dbe2dd;
+				--accent: #0f7044;
+				--tint: #e9f2ec;
+				--card: #fff;
+				--round: 12px;
+			}
+			body {
+				padding: 1.25rem 1rem 0;
+			}
+			header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				padding: 0 0.25rem 1rem;
+			}
+			h1 {
+				font-size: 1.875rem;
+				font-weight: 700;
+				letter-spacing: -0.035em;
+			}
+			.cards {
+				display: grid;
+				gap: 0.6rem;
+			}
+			.card {
+				background: #fff;
+				border-radius: 18px;
+			}
+			.card > header {
+				padding: 0 1.1rem;
+				min-height: 64px;
+				gap: 0.75rem;
+			}
+			.card h2 {
+				font-size: 1.1875rem;
+				font-weight: 600;
+				flex: 1;
+				letter-spacing: -0.015em;
+			}
+			.card h2 span {
+				display: block;
+				font-size: 0.875rem;
+				font-weight: 400;
+				color: var(--soft);
+				letter-spacing: 0;
+				line-height: 1.3;
+			}
+			.mark {
+				display: grid;
+				place-items: center;
+				width: 28px;
+				height: 28px;
+				border-radius: 50%;
+				background: var(--tint);
+				font-weight: 600;
+				font-size: 0.9375rem;
+				flex: none;
+			}
+			.done .mark {
+				background: var(--accent);
+				color: #fff;
+			}
+			.mark svg {
+				width: 17px;
+				height: 17px;
+				stroke-width: 3;
+			}
+			.card.wait {
+				background: #f8faf9;
+			}
+			.card.wait h2,
+			.wait .mark {
+				color: var(--soft);
+			}
+			.in {
+				padding: 0 1.1rem 1.25rem;
+				animation: open 0.22s ease-out;
+			}
+			@keyframes open {
+				from {
+					opacity: 0;
+					transform: translateY(-6px);
+				}
+			}
+			.in .goals button {
+				padding: 0 0.5rem;
+				border-radius: 10px;
+			}
+			.bill {
+				margin: 0.6rem 0 0;
+				padding: 1.25rem 1.1rem;
+				background: #fff;
+				border-radius: 18px;
+			}
+			.bill h2 {
+				font-size: 1.1875rem;
+				font-weight: 600;
+				margin-bottom: 0.75rem;
+			}
+			.bill .bars {
+				height: 84px;
+				margin-bottom: 1rem;
+				gap: 2px;
+			}
+			.bill dl div {
+				display: flex;
+				justify-content: space-between;
+				padding: 0.4rem 0;
+			}
+			.bill dt {
+				color: var(--soft);
+			}
+			.bill dd {
+				font-weight: 550;
+				font-variant-numeric: tabular-nums;
+			}
+			.bill .total {
+				border-top: 1.5px dashed var(--line);
+				margin-top: 0.5rem;
+				padding-top: 0.9rem;
+				font-size: 1.25rem;
+			}
+			.bill .total dt {
+				color: var(--ink);
+				font-weight: 600;
+			}
+			.bill .total dd {
+				font-weight: 700;
+			}
+			.note {
+				margin-bottom: 1rem;
+				padding: 0.8rem 1rem;
+				border-radius: 12px;
+				background: #fff3df;
+			}
+			.note .link {
+				color: var(--ink);
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				z-index: 1;
+				background: var(--bg);
+				padding: 0.85rem 0 max(1rem, env(safe-area-inset-bottom));
+			}
+			@media (min-width: 900px) {
+				body {
+					padding: 2.5vw 4vw;
+				}
+				h1 {
+					font-size: 3rem;
+				}
+				main {
+					display: grid;
+					grid-template-columns: 1.5fr 1fr;
+					gap: 2vw;
+					align-items: start;
+				}
+				.side {
+					position: sticky;
+					top: 2.5vw;
+				}
+				.bill {
+					margin: 0;
+					padding: 1.75rem;
+				}
+				.bill .bars {
+					height: 24dvh;
+					gap: 4px;
+				}
+				.in .goals {
+					grid-template-columns: 1fr 1fr;
+				}
+				.end {
+					padding: 1rem 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>New plan</h1>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</header>
+		<main>
+			<div class="cards" id="cards"></div>
+			<aside class="side">
+				<section class="bill" id="bill" aria-label="Your plan"></section>
+				<div class="end"><button class="primary" id="go" type="button">Create plan</button></div>
+			</aside>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				let open = 'goal';
+				$('more').innerHTML = T.ICON.tune;
+				$('more').onclick = () => T.options(s, () => draw());
+				const has = {
+					goal: () => !!s.goal,
+					date: () => !!s.date,
+					days: () => !!s.goal && !!s.date && s.days.length > 0
+				};
+				const said = {
+					goal: () => T.goalOf(s).name,
+					date: () => T.long(s.date),
+					days: () =>
+						T.ordered(s.days)
+							.map((d) => T.NAMES[d].slice(0, 3))
+							.join(', ')
+				};
+				function bill() {
+					const p = T.plan(s),
+						v = T.verdict(s);
+					$('go').parentElement.hidden = !p;
+					$('bill').hidden = !p;
+					if (!p) return;
+					const rows = [
+						['Weeks', p.count],
+						['Days a week', s.days.length],
+						['First week', T.hm(p.weeks[0].minutes)],
+						['Biggest week', T.hm(p.peak.minutes)],
+						[`Longest ${T.verb(p.goal)}`, T.hm(p.longest)]
+					];
+					$('bill').innerHTML =
+						`<h2>Your plan</h2>${v.ok ? '' : `<p class="note">${v.text}${v.fix ? ` <button type="button" class="link" id="fix">${v.fix.text}</button>` : ''}</p>`}${T.bars(p)}<dl>${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}<div class="total"><dt>Total</dt><dd>${Math.round(p.total / 60)} hours</dd></div></dl>`;
+					if (v.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							draw();
+						};
+				}
+				function draw(focus) {
+					const titles = {
+						goal: 'Goal',
+						date: T.goalOf(s)?.fitness ? 'Until' : 'Date',
+						days: 'Training days'
+					};
+					$('cards').innerHTML = Object.keys(titles)
+						.map((id, i) => {
+							const now = open === id,
+								done = has[id]() && !now;
+							return `<section class="card ${done ? 'done' : now ? '' : 'wait'}"><header><span class="mark" aria-hidden="true">${done ? T.ICON.check : i + 1}</span><h2 id="h-${id}" tabindex="-1" style="outline: 0">${done ? `<span>${titles[id]}</span>${said[id]()}` : titles[id]}</h2>${done ? `<button type="button" class="link" data-open="${id}" aria-label="Change ${titles[id].toLowerCase()}">Change</button>` : ''}</header>${now ? '<div class="in" id="in"></div>' : ''}</section>`;
+						})
+						.join('');
+					const host = $('in');
+					const next = (id) => {
+						open = id;
+						draw(id);
+					};
+					if (open === 'goal') {
+						host.innerHTML = `<div class="goals">${T.goalButtons(s)}</div>`;
+						host.onclick = (e) => {
+							const b = e.target.closest('[data-goal]');
+							if (b) {
+								s.goal = b.dataset.goal;
+								next(s.date ? 'days' : 'date');
+							}
+						};
+					}
+					if (open === 'date')
+						T.calendar(host, {
+							value: s.date,
+							pick: (d) => {
+								s.date = d;
+								next('days');
+							}
+						});
+					if (open === 'days') T.dayPicker(host, s, bill);
+					bill();
+					if (focus) $(`h-${focus}`).focus({ preventScroll: true });
+				}
+				$('cards').addEventListener('click', (e) => {
+					const b = e.target.closest('[data-open]');
+					if (b) {
+						open = b.dataset.open;
+						draw(open);
+					}
+				});
+				$('go').onclick = () => T.finish(s);
+				draw();
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,731 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Coach wizard: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for setting up a cycling or running training plan. Pick one from the list and try it live in a phone or desktop frame. Includes a recommendation, a comparison table, research findings and sources. Also called coach setup, plan builder or onboarding wizard redesign."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#cbe9f7, #17313d);
+				--accent: light-dark(#cc3d16, #ff8a5f);
+				--on: light-dark(#fff, #2a0d02);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 46rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(3) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to set up a training plan</h1>
+			<p>
+				Each one asks the same three things: what for, when, and which days. All ten work, so try
+				them. The rider and the numbers are samples, and nothing is saved.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="sizes" role="group" aria-label="Screen size">
+					<button type="button" data-size="phone" aria-pressed="true">Phone</button
+					><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is The climb, with the week from Your week</h2>
+					<p>
+						The climb needs three taps, and the season draws itself while you answer. It ends on the
+						picture your coach page already uses, so setup and plan feel like one thing. On a wide
+						screen all three questions sit side by side under the mountain.
+					</p>
+					<p>
+						Its weak spot is the last step: plain day buttons don’t show what a week will feel like.
+						Your week solves that, because the coach fills each day you tap with an easy, hard or
+						long session.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Safest choice: Checkout</h3>
+						Also three taps, every answer stays visible, and the pattern is one people know from
+						paying online.
+					</li>
+					<li>
+						<h3>Best idea to add to any of them: Ready-made</h3>
+						Start from your usual days and recent volume, so the first screen already holds a plan.
+					</li>
+					<li>
+						<h3>Best as an extra: Just type</h3>
+						Fast for you, but a blank text field is hard for a first-time user.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					Taps are counted by a script doing one task in each: a gran fondo on a Sunday about 16
+					weeks away, training on the usual days. No people have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s setup</h2>
+				<div class="finds">
+					<div>
+						<h3>It asks how the planner works</h3>
+						<p>
+							Coaching mode, periodization and UTC dates come before you see anything useful. Your
+							goal can decide the mode by itself.
+						</p>
+					</div>
+					<div>
+						<h3>It is long</h3>
+						<p>
+							On a phone, general fitness has 39 controls on a page 2,926 px tall. Goal-based has 19
+							controls and 1,840 px.
+						</p>
+					</div>
+					<div>
+						<h3>The reward comes last</h3>
+						<p>
+							The season stays empty until dates and days are in, and goal plans need a separate
+							preview button before you can create one.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Steps suit rare tasks</h3>
+						<p>
+							Nielsen Norman Group recommends wizards for things people seldom do, with visible
+							steps, buttons that name what comes next, and answers filled in where possible.
+							<a href="https://www.nngroup.com/articles/wizards/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>Ask one thing at a time</h3>
+						<p>
+							GOV.UK starts with one question per page, then a page to check answers. Its evidence
+							is lab research, not A/B tests.
+							<a href="https://designnotes.blog.gov.uk/2015/07/03/one-thing-per-page/">GOV.UK</a>
+						</p>
+					</div>
+					<div>
+						<h3>Every answer should change something you can see</h3>
+						<p>
+							A review of fitness apps advises asking only what shapes the first plan, using past
+							training instead of self-rated level, and showing sessions before you commit.
+							<a href="https://screensdesign.com/articles/fitness-app-onboarding-examples/"
+								>ScreensDesign</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Fitness apps ask a lot</h3>
+						<p>
+							Across 1,460 recorded flows, health and fitness apps average 35.8 onboarding screens.
+							That shows what is common, not what works.
+							<a href="https://mobbin.com/blog/the-long-onboarding-a-study-of-1-460-flows.md"
+								>Mobbin</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>TrainerRoad recommends, then lets you edit</h3>
+						<p>
+							You pick an event and an approach, it proposes a week, and you review the plan before
+							it reaches your calendar.
+							<a
+								href="https://support.trainerroad.com/hc/en-us/articles/360037923191-Plan-Builder-Overview"
+								>TrainerRoad</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Runna wants all your possible days</h3>
+						<p>
+							It asks which days you could run, how often, and your long-run day, then arranges the
+							week itself.
+							<a
+								href="https://support.runna.com/en/articles/6206024-adjusting-your-running-schedule"
+								>Runna</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Chat forms are a poor fit</h3>
+						<p>
+							In one study of referral forms, the chat version scored 57 for usability against 76
+							for a single page. So none of the ten is a chat.
+							<a href="https://humanfactors.jmir.org/2021/2/e25787/PDF">JMIR Human Factors</a>
+						</p>
+					</div>
+					<div>
+						<h3>Sentence forms look better than they work</h3>
+						<p>
+							An accessibility specialist who tested them for years advises against them. One
+							sentence uses real buttons with full names to soften that, but the risk stays.
+							<a href="https://adrianroselli.com/2021/08/sentence-forms-not-mad-libs.html"
+								>Adrian Roselli</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Sliders are hard to set exactly</h3>
+						<p>
+							Baymard found them among the most troublesome form controls, so minutes use plus and
+							minus buttons. <a href="https://baymard.com/blog/slider-interfaces">Baymard</a>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					I read the NN/g, GOV.UK, ScreensDesign, Mobbin, TrainerRoad, Runna and Roselli pages; part
+					of the Mobbin page came as a summary. JMIR and Baymard are quoted from search extracts.
+					JOIN’s help page refused access, so it is not used here.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs">
+					<li>
+						<h3>No new planner</h3>
+						<p>
+							Events use today’s goal-based planner. Get fitter uses today’s minutes-per-day
+							planner. The coaching mode question goes away.
+						</p>
+					</li>
+					<li>
+						<h3>Nothing is lost</h3>
+						<p>
+							Start date stays behind the options button, as do importance, season shape and sport
+							per day for plans without an event. The goal’s name is filled in for you.
+						</p>
+					</li>
+					<li>
+						<h3>The goal preview must run by itself</h3>
+						<p>Today it waits for a button. These designs need it after every answer.</p>
+					</li>
+					<li>
+						<h3>Two goals are the same plan today</h3>
+						<p>
+							Gran fondo and 100 km ride ask for identical weekly time, long ride and hard minutes.
+							Either drop one or give them different numbers.
+						</p>
+					</li>
+					<li>
+						<h3>“Add Wednesday” is a new coach rule</h3>
+						<p>
+							It needs your approval and an entry in the coach evidence document before it ships.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'one-question',
+						'One question',
+						'A full screen for each question',
+						'Runna, GOV.UK',
+						'5',
+						'First-time users, small phones',
+						'Most screens; you can’t see everything at once'
+					],
+					[
+						'ready-made',
+						'Ready-made',
+						'The plan is there before you ask',
+						'Smart defaults',
+						'1 to accept, 5 to change',
+						'Starting right now',
+						'People may accept a goal they didn’t choose'
+					],
+					[
+						'posters',
+						'Posters',
+						'Swipe through goals like travel posters',
+						'Streaming and travel apps',
+						'3',
+						'Making you want a goal',
+						'Eight goals to swipe; a new drawing for each new goal'
+					],
+					[
+						'your-week',
+						'Your week',
+						'Tap days and the coach fills them',
+						'Equalisers, sleep schedules',
+						'4',
+						'Seeing what a week feels like',
+						'Goal and date are less prominent'
+					],
+					[
+						'calendar',
+						'Calendar',
+						'Tap your event and the plan fills in',
+						'Booking a stay',
+						'4',
+						'Seeing real dates, especially on desktop',
+						'Long scroll on a phone for far-away events'
+					],
+					[
+						'one-sentence',
+						'One sentence',
+						'Fill the gaps in one big sentence',
+						'Fill-in-the-blank forms',
+						'4',
+						'Character, very little text',
+						'Hard to translate; weakest for screen readers'
+					],
+					[
+						'the-climb',
+						'The climb',
+						'Your season rises as you answer',
+						'Your own coach page',
+						'3',
+						'Matching the plan you get afterwards',
+						'Day buttons alone say little about the week'
+					],
+					[
+						'three-plans',
+						'Three plans',
+						'Light, Steady or Full, already worked out',
+						'Price tables, TrainerRoad’s approach step',
+						'3',
+						'People who don’t know how much is enough',
+						'Three sizes can look alike for easy goals'
+					],
+					[
+						'checkout',
+						'Checkout',
+						'Three cards and a running total',
+						'Online checkouts',
+						'3',
+						'Being instantly familiar',
+						'Useful more than exciting'
+					],
+					[
+						'just-type',
+						'Just type',
+						'“gran fondo 18 april weekends”',
+						'Todoist, Fantastical',
+						'2 and 19 letters',
+						'Regular users, keyboards',
+						'Blank field; needs word lists for each language'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				let at = 6,
+					size = 'phone';
+				$('names').innerHTML = LIST.map(
+					([id, name, line], i) =>
+						`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+				).join('');
+				$('rows').innerHTML = LIST.map(
+					([, name, , from, taps, good, bad], i) =>
+						`<tr><td>${i + 1}. ${name}</td><td>${from}</td><td>${taps}</td><td>${good}</td><td>${bad}</td></tr>`
+				).join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== file(at)) $('frame').src = file(at);
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = file(at);
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

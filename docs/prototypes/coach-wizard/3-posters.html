@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Posters</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk', system-ui, sans-serif;
+				--ink: #17212b;
+				--soft: #55616d;
+				--line: #dfe3e6;
+				--accent: #17212b;
+				--tint: #eff1f2;
+				--round: 14px;
+			}
+			body {
+				background: #fff;
+			}
+			.pick {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				height: 100dvh;
+				padding: 1.25rem 0 max(1rem, env(safe-area-inset-bottom));
+			}
+			.pick > h1 {
+				padding: 0 1.25rem 1rem;
+				font-size: 1.75rem;
+			}
+			.reel {
+				display: flex;
+				gap: 0.75rem;
+				overflow-x: auto;
+				scroll-snap-type: x mandatory;
+				padding: 0 1.25rem;
+				scrollbar-width: none;
+			}
+			.poster {
+				position: relative;
+				flex: 0 0 min(84%, 24rem);
+				scroll-snap-align: center;
+				border-radius: 26px;
+				overflow: hidden;
+				padding: 1.5rem;
+				text-align: left;
+				color: var(--fg);
+				background: var(--sky);
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				isolation: isolate;
+			}
+			.poster > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				z-index: -1;
+			}
+			.poster b {
+				display: block;
+				font-size: 2.75rem;
+				line-height: 0.98;
+				letter-spacing: -0.03em;
+				font-weight: 700;
+			}
+			.poster small {
+				color: inherit;
+				font-size: 1.125rem;
+				font-weight: 500;
+				display: block;
+				margin-top: 0.5rem;
+			}
+			.asks {
+				grid-row: 3;
+				justify-self: start;
+				padding: 0.7rem 1rem;
+				border-radius: 16px;
+				background: #fff;
+				color: #17212b;
+				font-weight: 600;
+				font-size: 1rem;
+				line-height: 1.25;
+			}
+			.dots {
+				display: flex;
+				justify-content: center;
+				gap: 6px;
+				padding-top: 1rem;
+			}
+			.dots i {
+				width: 8px;
+				height: 8px;
+				border-radius: 8px;
+				background: #c3cad0;
+				transition: width 0.2s;
+			}
+			.dots .on {
+				width: 26px;
+				background: var(--ink);
+			}
+			.set {
+				display: grid;
+			}
+			.banner {
+				position: relative;
+				height: 34dvh;
+				min-height: 230px;
+				background: var(--sky);
+				color: var(--fg);
+				overflow: hidden;
+				isolation: isolate;
+				padding: 1rem 1.25rem;
+				view-transition-name: poster;
+			}
+			.banner > svg {
+				position: absolute;
+				left: 0;
+				top: -84px;
+				width: 100%;
+				height: 640px;
+				z-index: -1;
+			}
+			.banner h1 {
+				font-size: 2.125rem;
+				margin-top: 0.25rem;
+			}
+			.banner .icon {
+				background: #fff;
+				color: #17212b;
+			}
+			.banner nav {
+				display: flex;
+				justify-content: space-between;
+			}
+			.form {
+				background: #fff;
+				border-radius: 26px 26px 0 0;
+				margin-top: -26px;
+				position: relative;
+				padding: 1.5rem 1.25rem 0;
+				display: grid;
+				gap: 1.75rem;
+			}
+			.form h2 {
+				font-size: 1.375rem;
+				margin-bottom: 0.75rem;
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				background: #fff;
+				padding: 0.75rem 0 max(1rem, env(safe-area-inset-bottom));
+				display: grid;
+				gap: 0.75rem;
+			}
+			.end p {
+				min-height: 1.45em;
+			}
+			.chosen {
+				display: flex;
+				width: 100%;
+				align-items: center;
+				justify-content: space-between;
+				min-height: 60px;
+				padding: 0 1.25rem;
+				border-radius: var(--round);
+				background: var(--tint);
+				font-weight: 600;
+				font-size: 1.125rem;
+			}
+			@media (min-width: 900px) {
+				.pick {
+					height: auto;
+					min-height: 100dvh;
+					padding: 2.5vw;
+				}
+				.pick > h1 {
+					font-size: 3rem;
+					padding: 0 0 1.5rem;
+				}
+				.reel {
+					gap: 0.75rem;
+					padding: 0;
+					overflow: visible;
+					height: calc(100dvh - 5vw - 5.5rem);
+				}
+				.poster {
+					flex: 1 1 0;
+					padding: 1.25rem;
+					transition: flex-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+				}
+				.poster:hover,
+				.poster:focus-visible {
+					flex-grow: 2.4;
+				}
+				.poster b {
+					font-size: 1.625rem;
+				}
+				.asks {
+					font-size: 0.9375rem;
+					padding: 0.6rem 0.8rem;
+				}
+				.banner > svg {
+					top: 0;
+					height: 100%;
+				}
+				.dots {
+					display: none;
+				}
+				.set {
+					grid-template-columns: 1fr 1fr;
+					min-height: 100dvh;
+				}
+				.banner {
+					height: 100dvh;
+					position: sticky;
+					top: 0;
+					padding: 2.5vw;
+				}
+				.banner h1 {
+					font-size: 5rem;
+					margin-top: 1rem;
+				}
+				.form {
+					margin: 0;
+					border-radius: 0;
+					padding: 4vw;
+					align-content: center;
+				}
+			}
+			::view-transition-group(poster) {
+				animation-duration: 0.38s;
+			}
+		</style>
+	</head>
+	<body>
+		<main id="app"></main>
+		<script src="core.js"></script>
+		<script src="scenes.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					app = document.getElementById('app'),
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+				const swap = (fn) =>
+					document.startViewTransition && !still ? document.startViewTransition(fn) : fn();
+				const look = (id) => `--sky:${window.SCENES[id].sky};--fg:${window.SCENES[id].fg}`;
+				const asks = (g) =>
+					g.fitness
+						? 'Your days, your hours'
+						: `Up to ${T.hm(g.week)} a week, ${g.stages ? 'five days in a row' : `one ${T.hm(g.long)} ${T.verb(g)}`}`;
+				function gallery() {
+					app.innerHTML = `<div class="pick"><h1>Pick your goal</h1><div class="reel" id="reel">${T.GOALS.map((g) => `<button class="poster" type="button" data-goal="${g.id}" style="${look(g.id)}">${window.SCENES[g.id].art}<span><b>${g.name}</b><small>${g.size}</small></span><span class="asks">${asks(g)}</span></button>`).join('')}</div><div class="dots" id="dots" aria-hidden="true">${T.GOALS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>`;
+					const reel = $('reel');
+					reel.onscroll = () => {
+						if (!$('dots')) return;
+						const width = reel.firstChild.offsetWidth + 12;
+						const at = Math.min(T.GOALS.length - 1, Math.round(reel.scrollLeft / width));
+						[...$('dots').children].forEach((dot, i) => dot.classList.toggle('on', i === at));
+					};
+					reel.onclick = (e) => {
+						const b = e.target.closest('[data-goal]');
+						if (!b) return;
+						s.goal = b.dataset.goal;
+						b.style.viewTransitionName = 'poster';
+						swap(setup);
+					};
+					if (s.goal)
+						reel
+							.querySelector(`[data-goal="${s.goal}"]`)
+							.scrollIntoView({ inline: 'center', block: 'nearest' });
+				}
+				function setup() {
+					const g = T.goalOf(s);
+					app.innerHTML = `<div class="set"><div class="banner" style="${look(g.id)}">${window.SCENES[g.id].art.replace('YMax', 'YMin')}<nav><button class="icon" id="back" type="button" aria-label="Back to goals">${T.ICON.back}</button><button class="icon" id="more" type="button" aria-label="More options">${T.ICON.tune}</button></nav><h1>${g.name}</h1></div>
+						<div class="form"><section><h2>${g.fitness ? 'Train until' : 'When is it?'}</h2><div id="when"></div></section><section><h2>Which days?</h2><div id="days"></div></section>
+						<div class="end"><p id="text" aria-live="polite"></p><button class="primary" id="go" type="button">Create plan</button></div></div></div>`;
+					$('back').onclick = () => swap(gallery);
+					$('more').onclick = () => T.options(s, update);
+					const when = (editing) => {
+						if (s.date && !editing) {
+							$('when').onclick = null;
+							$('when').innerHTML =
+								`<button class="chosen" type="button">${T.long(s.date)}<small>${T.weeksUntil(s)} weeks</small></button>`;
+							$('when').firstChild.onclick = () => when(true);
+						} else
+							T.calendar($('when'), {
+								value: s.date,
+								pick: (d) => {
+									s.date = d;
+									when();
+									$('when').firstChild.focus();
+									update();
+								}
+							});
+					};
+					when();
+					T.dayPicker($('days'), s, update);
+					update();
+					scrollTo(0, 0);
+				}
+				function update() {
+					const v = T.verdict(s);
+					$('go').disabled = !v;
+					$('text').innerHTML = v
+						? `${v.text}${v.fix ? ` <button class="link" type="button" id="fix">${v.fix.text}</button>` : ''}`
+						: s.days.length
+							? 'Pick the day.'
+							: 'Pick at least one training day.';
+					if (v?.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							setup();
+						};
+					$('go').onclick = () => T.finish(s);
+				}
+				gallery();
+			}
+		</script>
+	</body>
+</html>
