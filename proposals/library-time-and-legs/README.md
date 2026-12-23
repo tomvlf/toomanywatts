@@ -1,12 +1,16 @@
 # Library page: Time and legs, with the Just type search
 
-Status: **plan, not built**. Written on 2026-12-23 against `main` at c9fe5e4.
+Status: **plan, not built**. Written on 2026-12-23 against `main` at c9fe5e4. Changed the same day: the
+owner asked for landscapes behind the four efforts, in the style of the coach's posters (D14, D17, D18).
 Related contexts: `workouts` (most of the work), `riding` and `analysis` (step 6.1), `persistence`
 (step 7.1), `app-shell` (layout, credits).
 
 The owner chose prototype 1, **Time and legs**, from ten designs, plus the search of prototype 9,
 **Just type**, behind a button. This plan holds every decision needed to build it. Where it is
 silent, copy the prototype.
+
+The effort is a landscape: Easy a flat road, Medium a single track through a forest, Hard a steady
+climb, All out a wall between snowy peaks. The road through it is the time slider.
 
 ## 1. The result
 
@@ -22,7 +26,8 @@ It is done when:
 2. `reference.mjs` and the app give the same answers for every line of `expected.txt`.
 3. `/workouts` no longer exists as a second list, and old links still land somewhere useful.
 4. At 360 px nothing scrolls sideways, everything works by keyboard, and text meets AA in all schemes.
-5. On a phone simulated at 6× slower CPU, one move of the time slider takes under 50 ms.
+5. On a phone simulated at 6× slower CPU, one move of the time slider and one change of effort each
+   take under 50 ms.
 
 ## 2. Read first
 
@@ -32,6 +37,8 @@ It is done when:
 | The design to follow                   | `docs/prototypes/library/1-time-and-legs.html` (open it in a browser, no server needed)                                              |
 | The search to follow                   | `docs/prototypes/library/9-just-type.html`                                                                                           |
 | Shared prototype code                  | `docs/prototypes/library/core.js`, `base.css`                                                                                        |
+| The four landscapes to port            | `docs/prototypes/library/scenes.js`                                                                                                  |
+| The coach's poster code they build on  | `src/lib/contexts/coaching/ui/posters/`: `shapes.ts`, `Shapes.svelte`, and `PosterScene.svelte` for the moving hill                  |
 | Naming algorithm to port               | `docs/prototypes/library/data.build.mjs`: `flatten`, `fold`, `describe`, `code`                                                      |
 | Exact rules for choosing and searching | [reference.mjs](reference.mjs), and its answers in [expected.txt](expected.txt)                                                      |
 | Precedent for a page with its own look | the activity page: "Map and sheet" in `docs/DESIGN.md`, `--color-sheet-*` in `src/routes/base.css` and `schemes.css`, commit 9760cf5 |
@@ -62,24 +69,26 @@ Measured on the real library, so you do not have to measure again.
 
 Settled. Do not reopen them; if one turns out to be impossible, stop and report it with evidence.
 
-| #   | Decision                                                                                                                                                                   | Why                                                                                                                                                                       |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Names are made once, at index build, in a pure module in `src/lib/formats/`.                                                                                               | The page stays light, and every screen can use them.                                                                                                                      |
-| D2  | Two names. `name` is short, for the library, where the effort stands beside it: "3 × 12 min". `title` is complete, for every other screen: "Sweet spot 3 × 12 min".        | Calendar, Coach and Home show a title alone.                                                                                                                              |
-| D3  | Keep every ID. A copy stays in the index with `copyOf`; only the library page hides it.                                                                                    | Plans and past rides point at these IDs, and `library.get` returns null for an ID that is not in the index.                                                               |
-| D4  | Calibrate with the **original** title, rename afterwards.                                                                                                                  | `emphasisOf` reads "FTP test" from the title.                                                                                                                             |
-| D5  | A workout opened before this change keeps its stored name on other screens. The detail page prefers the title from the index.                                              | Stored workouts are immutable, and reading the index on Home only for a name is too expensive.                                                                            |
-| D6  | A new query, `readLibrary`, serves the page. `ListCatalog` and `readWorkoutCatalog` stay as they are.                                                                      | Coach, the detail page and the AI tool use them, and hiding copies there would change plans.                                                                              |
-| D7  | The hero and the rows are links to the existing `/workout/[id]` page. The prototype's workout sheet is not built.                                                          | That page exists, is tested, and has more than the sheet.                                                                                                                 |
-| D8  | Start goes straight to `/player` with `state: { workoutId }`, as `openRide` in `WorkoutDetailPage.svelte` does.                                                            | One way to start a workout.                                                                                                                                               |
-| D9  | One library page. `/workouts` and `/workouts/[id]` redirect (308) to `/library` and `/workout/[id]`.                                                                       | They show the same workouts twice today.                                                                                                                                  |
-| D10 | Search opens as a full-screen `<dialog>`. Nothing the rider types goes into the URL.                                                                                       | Escape, focus return and Android's back button come with it, and AGENTS.md rule 1 keeps such data out of URLs.                                                            |
-| D11 | Search words mean what the buttons mean: "hard" is threshold and VO2 max, "medium" is tempo and sweet spot. "ftp test", "20 min test" and "vo2 max 45 min" are understood. | In the prototype these found nothing or the wrong thing.                                                                                                                  |
-| D12 | Over-unders need a swing of at least 4 points of % FTP.                                                                                                                    | The prototype called a ride alternating 86% and 84% "over-unders". With this rule 6 names change, all for the better. From 5 points on, real over-unders lose their name. |
-| D13 | Drawings use the app's zone colors (`zoneColor`), so sweet spot has no color of its own.                                                                                   | The same workout looks the same on the detail page. The prototype's extra green exists nowhere else.                                                                      |
-| D14 | The page has its own field colors and typeface (Rethink Sans), like the activity page. Everything else uses the app's tokens.                                              | That is the design the owner chose.                                                                                                                                       |
-| D15 | Under 480 px, "Create workout" is only in the Yours sheet, not in the header.                                                                                              | Four buttons beside the title do not fit at 360 px.                                                                                                                       |
-| D16 | The page opens on Ride, Medium, 1 h. Coming back with Back restores the last choice; nothing is stored longer.                                                             | Predictable, and no new setting.                                                                                                                                          |
+| #   | Decision                                                                                                                                                                                                                                                                                                                        | Why                                                                                                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Names are made once, at index build, in a pure module in `src/lib/formats/`.                                                                                                                                                                                                                                                    | The page stays light, and every screen can use them.                                                                                                                      |
+| D2  | Two names. `name` is short, for the library, where the effort stands beside it: "3 × 12 min". `title` is complete, for every other screen: "Sweet spot 3 × 12 min".                                                                                                                                                             | Calendar, Coach and Home show a title alone.                                                                                                                              |
+| D3  | Keep every ID. A copy stays in the index with `copyOf`; only the library page hides it.                                                                                                                                                                                                                                         | Plans and past rides point at these IDs, and `library.get` returns null for an ID that is not in the index.                                                               |
+| D4  | Calibrate with the **original** title, rename afterwards.                                                                                                                                                                                                                                                                       | `emphasisOf` reads "FTP test" from the title.                                                                                                                             |
+| D5  | A workout opened before this change keeps its stored name on other screens. The detail page prefers the title from the index.                                                                                                                                                                                                   | Stored workouts are immutable, and reading the index on Home only for a name is too expensive.                                                                            |
+| D6  | A new query, `readLibrary`, serves the page. `ListCatalog` and `readWorkoutCatalog` stay as they are.                                                                                                                                                                                                                           | Coach, the detail page and the AI tool use them, and hiding copies there would change plans.                                                                              |
+| D7  | The hero and the rows are links to the existing `/workout/[id]` page. The prototype's workout sheet is not built.                                                                                                                                                                                                               | That page exists, is tested, and has more than the sheet.                                                                                                                 |
+| D8  | Start goes straight to `/player` with `state: { workoutId }`, as `openRide` in `WorkoutDetailPage.svelte` does.                                                                                                                                                                                                                 | One way to start a workout.                                                                                                                                               |
+| D9  | One library page. `/workouts` and `/workouts/[id]` redirect (308) to `/library` and `/workout/[id]`.                                                                                                                                                                                                                            | They show the same workouts twice today.                                                                                                                                  |
+| D10 | Search opens as a full-screen `<dialog>`. Nothing the rider types goes into the URL.                                                                                                                                                                                                                                            | Escape, focus return and Android's back button come with it, and AGENTS.md rule 1 keeps such data out of URLs.                                                            |
+| D11 | Search words mean what the buttons mean: "hard" is threshold and VO2 max, "medium" is tempo and sweet spot. "ftp test", "20 min test" and "vo2 max 45 min" are understood.                                                                                                                                                      | In the prototype these found nothing or the wrong thing.                                                                                                                  |
+| D12 | Over-unders need a swing of at least 4 points of % FTP.                                                                                                                                                                                                                                                                         | The prototype called a ride alternating 86% and 84% "over-unders". With this rule 6 names change, all for the better. From 5 points on, real over-unders lose their name. |
+| D13 | Drawings use the app's zone colors (`zoneColor`), so sweet spot has no color of its own.                                                                                                                                                                                                                                        | The same workout looks the same on the detail page. The prototype's extra green exists nowhere else.                                                                      |
+| D14 | The top of the page is a landscape per effort, in the coach's poster colors: century for Easy, trail for Medium, fondo for Hard, and a new `wall` palette for All out. The colors are the same in light and dark schemes, like the posters. The typeface is Rethink Sans. Everything below the landscape uses the app's tokens. | The owner asked for it, and the coach already works this way.                                                                                                             |
+| D15 | Under 480 px, "Create workout" is only in the Yours sheet, not in the header.                                                                                                                                                                                                                                                   | Four buttons beside the title do not fit at 360 px.                                                                                                                       |
+| D16 | The page opens on Ride, Medium, 1 h. Coming back with Back restores the last choice; nothing is stored longer.                                                                                                                                                                                                                  | Predictable, and no new setting.                                                                                                                                          |
+| D17 | The road is the time slider: its length is the time, its slope the effort. A real `<input type="range">` lies invisibly over the landscape, and the rider on the road shows where it stands.                                                                                                                                    | One picture says both answers, while keyboard and screen reader keep a normal slider.                                                                                     |
+| D18 | `shapes.ts` and `Shapes.svelte` move from the coach to `src/lib/ui/poster/`. The coach's landscapes stay where they are.                                                                                                                                                                                                        | `workouts` may not import another context's UI, and two copies would drift apart.                                                                                         |
 
 ## 5. Contracts
 
@@ -210,13 +219,36 @@ breakpoint a container query on the page's own width, and turn its `vw` sizes in
 The sport switch lists `Object.values(SPORTS)`, so a new sport appears by itself. Every icon button
 has an `aria-label`: "Search", "Yours", "Create workout", and the sport's label.
 
-**Time.** The big number is the label of a range input: 20 to 180, step 5. At 180 it reads "3 h +", and
-`aria-valuetext` says "3 h or more". The bars above it are `lengthCounts`: height
-`4 + 56 × √(n / highest)` of 60, 0 when empty, the three around the thumb dark. They are
-`aria-hidden`.
+**Landscape.** `aria-hidden`, drawn as one `<svg>` behind the header, the time and the effort buttons.
+From back to front: sky, far scenery, what stands on the land, the land with its road, and for Medium
+the pines in front. The header and the big number stand on the sky in the scene's `ink`; the header's
+buttons are white in every scheme. `scenes.js` holds every shape and number. Keep these rules:
 
-**How hard.** Four toggle buttons with `aria-pressed`: Easy, Medium, Hard, All out. The field takes
-the color of the choice.
+- The far scenery depends only on size and effort. Do not redraw it while the slider or the road moves.
+- The summit stays below the header's buttons, with room for the flag (`top` in the prototype's
+  `measure`). Hard and All out have a flag at the end of the road, Easy and Medium do not.
+- The land runs on below the road as one dark field (`ground-3`), which carries the bars and buttons.
+- Measure again on resize and once the font has loaded, because the horizon follows the number.
+
+**Time.** The big number is the label of a range input: 20 to 180, step 5. At 180 it reads "3 h +", and
+`aria-valuetext` says "3 h or more". The input lies transparently over the landscape, from under the
+header to the bars. Its thumb is 84 px wide, twice the road's side margin of 42 px, so the finger and
+the rider stay together.
+
+The rider is a white pill of 72 × 44 px on the road with the sport's icon between two small arrows. It
+leans with the road, at most 0.45 rad uphill and 0.35 rad downhill, and it takes no pointer events.
+The input's focus ring is drawn around the pill, in white.
+
+Below the road stand the `lengthCounts` as white bars: height `4 + 56 × √(n / highest)` of 60, 0 when
+empty, the three around the rider solid and the others at 28%. They are `aria-hidden`.
+
+**How hard.** Four toggle buttons with `aria-pressed`: Easy, Medium, Hard, All out. Each shows its own
+landscape in small (`small` in `scenes.js`), with its name in white on the dark land. The chosen one
+has a double ring: `ground-3`, then white.
+
+Choosing another effort moves the road from its present shape to the new one in 520 ms (cubic ease
+out) while the old scenery fades in 450 ms. The rider rides along. A new choice halfway starts from
+the shape on screen. With `prefers-reduced-motion` the new landscape shows at once.
 
 **Answer.** The first pick is large: drawing, short name, time, effort, load. Below it Start and
 Another. Another shows the next pick, keeps the focus, and is hidden with fewer than two picks. The
@@ -256,20 +288,37 @@ built-in ones. The link's name is "3 × 12 min, Sweet spot, 1 h".
 
 ### Colors
 
-Add to `src/routes/base.css`, and the dark values to the shared dark block in `schemes.css`:
+Every scene color is a `--poster-*` token, set once in `src/routes/base.css` and overridden by no
+scheme. Easy, Medium and Hard need nothing new. These are their roles:
 
-| Token                     | Light     | Dark      |
-| ------------------------- | --------- | --------- |
-| `--color-library-ink`     | `#14212b` | `#ffffff` |
-| `--color-library-on-ink`  | `#ffffff` | `#14212b` |
-| `--color-library-easy`    | `#a8d6fb` | `#123f63` |
-| `--color-library-medium`  | `#a5e0ba` | `#14492f` |
-| `--color-library-hard`    | `#ffd257` | `#5e4300` |
-| `--color-library-all-out` | `#ffa48f` | `#6b2015` |
+| In `scenes.js`          | Easy (`century-`)                    | Medium (`trail-`)                | Hard (`fondo-`)           | All out (`wall-`)  |
+| ----------------------- | ------------------------------------ | -------------------------------- | ------------------------- | ------------------ |
+| `sky`, `ink`            | `sky`, `ink`                         | `sky`, `ink`                     | `sky`, `ink`              | `sky`, `ink`       |
+| `ground`                | `ground-1` to `-3`                   | `ground-1` to `-3`               | `ground-1` to `-3`        | `ground-1` to `-3` |
+| road                    | `road`, dashes `paper`               | `road`                           | `road`                    | `road`             |
+| scenery behind the road | `sun`, `cloud`, `field-1`, `field-2` | `far-1`, `wood-1`                | `sun`, `hill-1`, `hill-2` | see below          |
+| on the land, in front   | `ground-3` (poplars)                 | `wood-2`, `ground-1`, `ground-3` | none                      | none               |
+| flag                    | none                                 | none                             | `flag`                    | `flag`             |
 
-Text on the field is always `--color-library-ink`. Checked: at least 8.5:1 on all eight fields and
-16:1 on the pressed button. The answer area uses `--color-surface`, `--color-text-strong`,
-`--color-muted`, `--color-border` and `--color-surface-sunken`. Focus rings on this page use the ink.
+New tokens for All out:
+
+| Token                                           | Value                           |
+| ----------------------------------------------- | ------------------------------- |
+| `--poster-wall-sky`, `--poster-wall-glow`       | `#ff8a6b`                       |
+| `--poster-wall-ink`                             | `#2d0b05`                       |
+| `--poster-wall-ground-1`, `-2`, `-3`            | `#8f2412`, `#5b140a`, `#360a06` |
+| `--poster-wall-road`, `--poster-wall-flag`      | `#ffe27a`                       |
+| `--poster-wall-snow-far`, `--poster-wall-shade` | `#ffe3d6`, `#b93519`            |
+
+The peaks use those last two, `paper`, and `fitness-track-1`, `-2`, `-3` and `fitness-ground-1`.
+
+Measured: ink on its sky at least 7.8:1, white on `ground-3` at least 6.3:1. White on ink, for the
+pressed sport button, is at least 13.7:1.
+
+The answer area uses `--color-surface`, `--color-text-strong`, `--color-muted`, `--color-border` and
+`--color-surface-sunken`. Its Start button is `--color-library-ink` with `--color-library-on-ink`:
+`#14212b` and `#ffffff` in light schemes, swapped in dark ones. Add those two to `base.css`, and the
+dark values to the shared dark block in `schemes.css`.
 
 ## 7. Phases
 
@@ -387,43 +436,71 @@ the prototype at 360, 768 and 1440 px wide, in one light and one dark scheme.
   the shell's own notices. Hide `Backdrop` as for `bleed`.
 - Add `@fontsource-variable/rethink-sans` (OFL-1.1), as Albert Sans was added in 9760cf5, including its
   own `globPatterns` line. Correct the comment there: the library is no longer 47 KiB.
-- Acceptance: the color test checks ink on each field and on-ink on ink; the font is in the precache
+- Add the tokens of section 6. `color-schemes.test.ts` finds the `wall` palette by itself, so its count
+  of posters goes from 8 to 9.
+- Acceptance: the color test covers `wall` and on-ink on ink; the font is in the precache
   and loads only on `/library`; the activity page looks the same as before.
 - Verify: `npm run test:agentic && npx vitest run contexts/app-shell && npm run lint`
 - Note: `vite.config.ts` has a code owner. Name that in the PR.
 - Blocked by: none
 
-#### Step 3.2: time, effort, one workout, Start (M)
+#### Step 3.2: the four landscapes, without the page (M)
 
-- Files: `ui/library/LibraryPage.svelte`, `TimePicker.svelte`, `FeelPicker.svelte`, `WorkoutPick.svelte`,
-  `WorkoutRow.svelte`, `WorkoutShape.svelte`, `ui/viz/outline.ts` and test, `ui/duration.ts`,
+- Files: `src/lib/ui/poster/shapes.ts` and `Shapes.svelte` (moved with `git mv`), their importers in
+  `coaching/ui`, `ui/library/scenes.ts` and test
+- Port `scenes.js` to typed, pure functions that return `Shape[]` with token names, like `worlds.ts`:
+  `profile`, `place`, `back`, `stand`, `land`, `front`, `small`. Keep every number. `Shape` has all
+  that is needed: `stroke`, `width` and `dash` for the road. `pine`, `poplar`, `circle` and `mix` exist
+  already; `cloud`, `hill` and `peak` are new and stay in `scenes.ts`.
+- Name the scenes after the `Feel` of step 2.2: `steady` in the prototype is `medium`, `out` is `all-out`.
+- The coach page of `proposals/coach-pull-the-road` is being built at the same time and uses
+  `ui/posters` too. Merge `main` just before this step, and change every import of the two moved files:
+  `grep -rn "posters/shapes\|Shapes.svelte\|'./shapes'" src`.
+- Acceptance:
+  - Every color is a token that `base.css` defines, for all four scenes, large and small. Copy the test
+    from `posters.test.ts`.
+  - Easy is level from end to end. The highest point rises from Easy to Medium to Hard to All out in
+    the same box. Hard and All out end at their highest point, give or take 1 px.
+  - With `top` given, no road goes above it. `y` answers for shares below 0 and above 1.
+  - The coach's posters look the same as before.
+- Verify: `npx vitest run contexts/workouts/ui/library contexts/coaching/ui && npm run test:agentic`
+- Blocked by: 2.2, 3.1
+
+#### Step 3.3: time, effort, one workout, Start (M)
+
+- Files: `ui/library/LibraryPage.svelte`, `RoadPicker.svelte` (landscape, time, rider, bars),
+  `FeelPicker.svelte`, `WorkoutPick.svelte`, `WorkoutRow.svelte`, `WorkoutShape.svelte`, `ui/viz/outline.ts` and test, `ui/duration.ts`,
   `src/routes/library/+page.svelte`, `src/lib/ui/SportIcon.svelte`, `e2e/library.spec.ts`
 - Move `SportIcon` from `analysis/ui/activities` to `src/lib/ui`, since workouts may not import another
   context's UI. It has two users: `ActivityTable.svelte` and `RideStartForm.svelte`.
 - Heights in a drawing follow `lift` in `core.js`. Draw one path per zone.
-- Draw at most once per frame while the slider moves.
+- Draw at most once per frame while the slider moves. A slider move only places the rider, the bars and
+  the answer; the landscape is untouched.
+- For the moving road, follow the clock in `PosterScene.svelte`: one `requestAnimationFrame` loop, a
+  `$state.raw` profile, and a cleanup that cancels it.
 - Acceptance: the first pick for every "Picks" line of `expected.txt` is right in the browser; Start
-  opens `/player` with the workout; all controls work by keyboard and are at least 44 px.
+  opens `/player` with the workout; all controls work by keyboard and are at least 44 px; dragging the
+  rider with a mouse and with touch moves the time; with reduced motion the landscape changes at once.
 - Verify: `npx playwright test e2e/library.spec.ts`
-- Blocked by: 2.4, 3.1
+- Blocked by: 2.4, 3.2
 
-#### Step 3.3: Yours, and what shows when something is missing (M)
+#### Step 3.4: Yours, and what shows when something is missing (M)
 
 - Files: `ui/library/YoursSheet.svelte`, `LibraryPage.svelte`, `e2e/library.spec.ts`,
   `e2e/workouts.spec.ts`, `e2e/persistence.spec.ts`, `e2e/app-shell.spec.ts`
 - Acceptance: Yours lists own and basic workouts and leads to the editor; the four states of section
   6 are tested, with `page.route` for the unreadable library; "Try again" recovers without a reload.
 - Verify: `npx playwright test e2e/library.spec.ts e2e/workouts.spec.ts e2e/persistence.spec.ts e2e/app-shell.spec.ts`
-- Blocked by: 3.2
+- Blocked by: 3.3
 
-#### Step 3.4: Back brings you back (S)
+#### Step 3.5: Back brings you back (S)
 
 - Files: `src/routes/library/+page.svelte`, `LibraryPage.svelte`, `e2e/library.spec.ts`
 - Use SvelteKit's `snapshot` with sport, effort, minutes, place in the picks, and the search text or null.
 - Acceptance: open a workout, go back, and the same choice shows; from a search the dialog opens again
   with its text; choosing Library in the navigation starts fresh.
 - Verify: `npx playwright test e2e/library.spec.ts`
-- Blocked by: 3.2 (the search part: 4.1)
+- Blocked by: 3.3 (the search part: 4.1)
 
 ### Phase 4: search
 
@@ -437,7 +514,7 @@ Verified when: the browser gives the count and first hit of `expected.txt` for e
 - Acceptance: one test runs all search lines of `expected.txt`; chips, clear, Enter, Escape and focus
   return work by keyboard; a list of 1,810 hits draws 24 rows at first.
 - Verify: `npx playwright test e2e/library.spec.ts`
-- Blocked by: 2.3, 3.2
+- Blocked by: 2.3, 3.3
 
 ### Phase 5: one library
 
@@ -455,7 +532,7 @@ Verified when: the full `e2e` and PWA runs pass, and a search for the removed na
 - Acceptance: `/workouts` lands on `/library` and `/workouts/cadence` on `/workout/cadence`, also offline
   in the installed app; no unused export is left.
 - Verify: `npm run check && npm run test:e2e && npm run test:e2e:pwa`
-- Blocked by: 3.3, 4.1
+- Blocked by: 3.4, 4.1
 
 #### Step 5.2: write it down (S)
 
@@ -527,13 +604,15 @@ Verified when: a saved workout survives a backup and restore.
 - Acceptance: it survives a reload; a failed write says so and does not look saved; saving a copy shows
   its original's drawing.
 - Verify: `CTX=workouts npm run test:unit:ctx && npx playwright test e2e/library.spec.ts`
-- Blocked by: 3.3, 7.1
+- Blocked by: 3.4, 7.1
 
 ### Before handing over
 
 Run `npm run check:prepush`. Then measure the page in the production build with Chrome's CPU throttled
-6×: open it three times and drag the slider across its range. Report the longest task for both. One
-slider move over 50 ms is a defect. Opening has no hard limit; the prototype took 0 to 62 ms.
+6×: open it three times, drag the slider across its range, and tap through the four efforts. Report the
+longest task for each. A slider move or an effort change over 50 ms is a defect. The prototype took at
+most 18 ms and 25 ms, without long tasks. Opening has no hard limit; the prototype has one task of about
+60 ms. Draw the landscape once at opening, not again when the observer first reports.
 
 ## 8. Existing tests that change
 
@@ -554,6 +633,10 @@ slider move over 50 ms is a defect. Opening has no hard limit; the prototype too
 
 - `src/routes/base.css` styles every `button`, `h1` and `p`. Reset background, padding, radius, width and
   letter-spacing inside the page, or the prototype's look will not come out.
+- `base.css` also styles every range input. The invisible one needs its track, thumb and focus outline
+  reset for both `-webkit-` and `-moz-`.
+- The scenery is wide and low on a phone, narrow and tall on a desktop. Look at all four at 360 × 640,
+  390 × 844 and 1440 × 900, at 20 min, 1 h 35 and 3 h +.
 - `main.wrap:not(.bleed)` sets the bottom padding on phones with the same weight as `main.wrap.edge`. Put
   the new rule after it.
 - No literal colors in `.svelte` or `.ts` files; `color-tokens.test.ts` fails on them. Zone colors come
