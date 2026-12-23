@@ -102,3 +102,21 @@ it('terminate stops the worker and rejects further batches', async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+it('reports a poisoned processor through failed()', async () => {
+	FakeWorker.instances.length = 0;
+	vi.stubGlobal('Worker', FakeWorker);
+	try {
+		const processor = trackProcessor();
+		expect(processor.failed?.()).toBe(false);
+		const pending = processor.process({ sport: 'ride', fixes: [] });
+		const [worker] = FakeWorker.instances;
+		worker.fail();
+		expect(processor.failed?.()).toBe(true);
+		expect((await pending).ok).toBe(false);
+		expect((await processor.process({ sport: 'ride', fixes: [] })).ok).toBe(false);
+		processor.terminate();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
