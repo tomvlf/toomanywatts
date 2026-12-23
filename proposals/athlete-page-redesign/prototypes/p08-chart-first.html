@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p08 "Scope": the PMC chart is the hero — full-bleed, range chips overlaid, the fresh
+     window shaded and the goal flagged — with the day's numbers as a chip strip under it and
+     the rest behind tabs. Idea from activity prototype p08 (chart-first). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p08 Scope — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	.hero {
+		margin-inline: calc(-1 * clamp(1rem, 3vw, 2.5rem));
+		padding: 1.2rem clamp(1rem, 3vw, 2.5rem) 0.8rem;
+		background: var(--color-surface);
+		border-block: 1px solid var(--color-border);
+	}
+	.heroTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+	.hero h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0; color: var(--color-muted); }
+	.strip { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.9rem 0 0.2rem; scrollbar-width: none; }
+	.strip::-webkit-scrollbar { display: none; }
+	.strip .chip { flex: none; display: flex; flex-direction: column; gap: 0.1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r); padding: 0.55rem 0.9rem; }
+	.strip .chip b { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+	.strip .chip span { font-size: 0.72rem; font-weight: 650; color: var(--color-muted); }
+	main > * + * { margin-top: 1rem; }
+	.view[hidden] { display: none; }
+	.note { background: var(--color-action-soft); color: var(--color-action-strong); border-radius: var(--r); padding: 0.9rem 1.1rem; font-weight: 600; }
+	.note small { display: block; font-weight: 500; color: var(--color-muted); margin-top: 0.3rem; }
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<span class="mute small" id="goalLine"></span>
+	</header>
+
+	<section class="hero" aria-labelledby="heroH">
+		<h1 id="heroH">Fitness, fatigue and form · every sport</h1>
+		<div class="heroTop">
+			<div id="pmcLegend" style="margin-bottom:0"></div>
+			<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+		</div>
+		<div id="pmcChart"></div>
+	</section>
+
+	<div class="strip" id="strip" aria-label="Today’s numbers"></div>
+
+	<p class="note" id="statusNote"></p>
+
+	<div class="tabs" role="tablist" aria-label="Sections" id="tabs" style="margin-top:1rem">
+		<button role="tab" aria-selected="true" data-view="v-thr">Thresholds</button>
+		<button role="tab" aria-selected="false" data-view="v-zones">Zones</button>
+		<button role="tab" aria-selected="false" data-view="v-week">Weekly load</button>
+		<button role="tab" aria-selected="false" data-view="v-hist">History</button>
+	</div>
+
+	<div class="view" id="v-thr"><div class="grid" id="thrGrid" style="margin-top:1rem"></div></div>
+	<div class="view" id="v-zones" hidden><div class="grid" id="zoneGrid" style="margin-top:1rem"></div></div>
+	<div class="view" id="v-week" hidden>
+		<section class="card" style="margin-top:1rem"><h2>Weekly load <span class="mute small">vs suggested range</span></h2><div id="weekChart"></div></section>
+	</div>
+	<div class="view" id="v-hist" hidden>
+		<section class="card" style="margin-top:1rem"><h2>Threshold history</h2><div id="histTable" style="overflow-x:auto"></div></section>
+	</div>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let range = '6m';
+
+	$('#goalLine').textContent = `${A.goal.name} · ${A.goal.date} · ${A.goal.days} days`;
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)'],
+			['var(--color-ok-soft)', 'Fresh window (+5 to +25)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range), { bands: true, goal: 'Goal', h: 260 });
+	}
+	renderPmc();
+
+	/* chip strip: the day's numbers, scrollable on a phone */
+	$('#strip').innerHTML = [
+		['Fitness', F.n1(A.form.ctl), A.gauges.fitness.status],
+		['Fatigue', F.n1(A.form.atl), A.gauges.fatigue.status],
+		['Form', F.signed(A.form.tsb), A.gauges.form.status],
+		['FTP', '262 W', '+21 W / 90 d'],
+		['Threshold pace', '4:52 /km', 'new'],
+		['Ramp', F.signed(A.form.ramp), 'this week'],
+		['Weekly load', A.weekly[A.weekly.length - 1].load + ' TSS', 'so far']
+	].map(([label, v, sub]) => `<div class="chip"><b>${v}</b><span>${label} · ${sub}</span></div>`).join('');
+
+	$('#statusNote').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+		`<small>${A.form.asOf} · not medical advice · ${A.form.source}. ${A.form.leftOut} activity without a load score is left out.</small>`;
+
+	/* tabs */
+	const factBlock = (f) => `<div><h3 style="display:flex;justify-content:space-between;gap:1rem;align-items:baseline;margin-bottom:.4rem">${f.name}<span class="num" style="font-size:1.25rem;font-weight:800">${f.display}</span></h3>` +
+		`<dl class="kv"><dt>Set by</dt><dd>${f.source}, ${f.date}</dd><dt>Age</dt><dd>${f.days} days</dd><dt>90-day change</dt><dd>${f.change}</dd></dl></div>`;
+	$('#thrGrid').innerHTML = ['ride', 'run'].map((k) => {
+		const t = A.thresholds[k];
+		return `<section class="card"><h2>${t.sport} <span class="mute small">${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited'}</span></h2>${t.facts.map(factBlock).join('')}</section>`;
+	}).join('');
+	$('#zoneGrid').innerHTML = ['ride', 'run'].map((k) => {
+		const z = A.zones[k];
+		const sets = k === 'ride' ? [['Power zones', z.power], ['Heart rate zones', z.hr]] : [['Pace zones', z.pace], ['Heart rate zones', z.hr]];
+		return sets.map(([label, zs]) =>
+			`<section class="card"><h2>${A.thresholds[k].sport} · ${label} <span class="mute small">last 7 days</span></h2>${S.zoneBar(zs)}${S.zoneRows(zs)}</section>`).join('');
+	}).join('');
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+	$('#histTable').innerHTML = `<table><thead><tr><th>Date</th><th>Sport</th><th>Field</th><th class="num">Value</th><th>Source</th></tr></thead><tbody>` +
+		A.history.map((h) => `<tr><td>${h.date}</td><td>${h.sport}</td><td>${h.field}</td><td class="num">${h.value}</td><td>${h.source}</td></tr>`).join('') + `</tbody></table>`;
+
+	$('#tabs').addEventListener('click', (e) => {
+		const b = e.target.closest('button[role="tab"]');
+		if (!b) return;
+		$$('#tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+		$$('.view').forEach((v) => (v.hidden = v.id !== b.dataset.view));
+	});
+</script>
+</body>
+</html>

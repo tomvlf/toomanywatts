@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p03 "Instrument panel": three dial gauges as the hero, an annunciator panel of data-health
+     lamps (shape + color + word, never color alone), range faders that drive the chart, and
+     thresholds as readouts. Idea from coach prototype 4 (Instrument panel) and Garmin's
+     training-status dials. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p03 Instrument panel — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; margin-bottom: 1.2rem; }
+	.panel { border: 1px solid var(--color-border); }
+	.panel h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); }
+	.panel h2 .mute { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+	.gauges .gauge .gval { font-size: 1.7rem; }
+	main > * + * { margin-top: 1rem; }
+	.readout { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; }
+	.readout div { min-width: 8rem; }
+	.readout b { display: block; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+	.readout span { font-size: 0.8rem; color: var(--color-muted); font-weight: 600; }
+	.note { background: var(--color-action-soft); color: var(--color-action-strong); border-radius: var(--r); padding: 0.9rem 1.1rem; font-weight: 600; }
+	.note small { display: block; font-weight: 500; color: var(--color-muted); margin-top: 0.3rem; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<div class="chips" id="rangeChips" role="group" aria-label="Chart range"></div>
+	</header>
+
+	<section class="card panel" aria-labelledby="dialH">
+		<h2 id="dialH">Today’s dials <span id="asOf" class="mute"></span></h2>
+		<div class="gauges" id="gauges"></div>
+		<p class="note" id="statusNote"></p>
+	</section>
+
+	<section class="card panel" aria-labelledby="lampH">
+		<h2 id="lampH">Annunciator · data health</h2>
+		<div class="lamps" id="lamps"></div>
+	</section>
+
+	<section class="card panel" aria-labelledby="chartH">
+		<h2 id="chartH">Load over time</h2>
+		<div id="pmcLegend"></div>
+		<div id="pmcChart"></div>
+	</section>
+
+	<div class="grid">
+		<section class="card panel" aria-labelledby="roH">
+			<h2 id="roH">Threshold readouts</h2>
+			<div class="readout" id="readouts"></div>
+			<div id="suggestRow" style="margin-top:.8rem"></div>
+		</section>
+		<section class="card panel" aria-labelledby="zH">
+			<h2 id="zH">Zone mix · last 7 days</h2>
+			<div id="zoneBar"></div>
+			<div class="chips" id="zoneLegend" style="margin-top:.6rem"></div>
+		</section>
+	</div>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let range = '3m';
+
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#gauges').innerHTML = ['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('');
+	$('#statusNote').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+		`<small>Fitness ${F.n1(A.form.ctl)} (${A.gauges.fitness.status.toLowerCase()}), fatigue ${F.n1(A.form.atl)} (${A.gauges.fatigue.status.toLowerCase()}), form ${F.signed(A.form.tsb)} (${A.gauges.form.status.toLowerCase()}). ${A.form.source}.</small>`;
+
+	/* annunciator lamps: shape + color + word */
+	$('#lamps').innerHTML = A.lamps.map((l) =>
+		`<div class="lamp" data-state="${l.state}"><span class="dot" aria-hidden="true"></span><b>${l.name}</b><span>${l.text}</span><span class="sr">State: ${l.state}</span></div>`).join('');
+
+	/* range faders drive the chart */
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range));
+	}
+	renderPmc();
+
+	/* threshold readouts */
+	$('#readouts').innerHTML = ['ride', 'run'].map((k) =>
+		A.thresholds[k].facts.map((f) =>
+			`<div><b>${f.display}</b><span>${A.thresholds[k].sport} · ${f.name} · ${f.days} d old</span></div>`).join('')).join('');
+	const s = A.suggestion.ride;
+	$('#suggestRow').innerHTML = `<div class="suggest" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;background:var(--color-warn-soft);border-radius:var(--r);padding:.7rem 1rem"><div><b>FTP ${s.display} suggested</b> <span class="mute small">${s.from}</span></div><button class="btn pri" onclick="alert('Fills the record form — nothing saved without review')">Use</button></div>` +
+		`<p class="mute small" style="margin-top:.5rem">Run: <b>--</b> — history too short for a suggestion.</p>`;
+
+	/* zone mix */
+	const zs = A.zones.ride.power;
+	$('#zoneBar').innerHTML = S.zoneBar(zs, 18);
+	$('#zoneLegend').innerHTML = zs.map((z) =>
+		`<span class="chip" style="display:inline-flex;align-items:center;gap:.35rem;background:var(--color-surface-sunken);border-radius:99px;padding:.3rem .7rem;font-size:.78rem;font-weight:600"><i class="zsw" style="background:var(--color-zone-${z.zone})"></i>${z.name} ${F.min(z.min)}</span>`).join('');
+</script>
+</body>
+</html>

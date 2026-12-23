@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Review page for the ten athlete-page pilots. Bezel phone frames after the reference
+     galleries (docs/prototypes/settings + coach-wizard). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Athlete page — ten prototypes</title>
+<style>
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #40566e; color: #f4f7fa; }
+	header { max-width: 1100px; margin-inline: auto; padding: 2rem clamp(14px, 4vw, 32px) 0; }
+	h1 { font-size: 1.6rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+	header p { margin: 0; color: #c3d0dc; max-width: 75ch; }
+	.row { display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; padding: 2rem clamp(14px, 4vw, 32px) 3rem; max-width: 1100px; margin-inline: auto; }
+	figure { margin: 0; width: 390px; }
+	.bezel { width: 390px; height: 844px; border-radius: 44px; overflow: hidden; box-shadow: 0 0 0 10px #14252e, 0 30px 60px -24px rgb(0 0 0 / .55); background: #fff; }
+	.bezel iframe { width: 100%; height: 100%; border: 0; display: block; }
+	figcaption { padding: 1rem .2rem 0; }
+	figcaption b { display: block; font-size: 1.05rem; }
+	figcaption span { display: block; color: #c3d0dc; font-size: .88rem; margin-top: .3rem; }
+	figcaption a { display: inline-block; margin-top: .5rem; color: #ffd08a; font-size: .88rem; }
+	@media (max-width: 1000px) { .row { zoom: .72; } }
+	@media (max-width: 640px) { .row { zoom: .52; } }
+</style>
+</head>
+<body>
+<header>
+	<h1>Athlete page — ten prototypes</h1>
+	<p>
+		Ten directions, all standalone pages (no app tokens, no app shell), built in the craft of
+		<code>docs/prototypes/settings</code> and <code>docs/prototypes/coach-wizard</code> — hand-drawn
+		SVG scenes, floating spot pills, own color world and font each. Same invented athlete
+		(<code>shared/data.js</code>). Hard rules kept: missing values show <code>--</code>, rule-based
+		estimates are marked “not medical advice”. Open each pilot full-screen for the real feel;
+		C, G, I and J are interactive (flip, tap, tabs, steps).
+	</p>
+</header>
+<main class="row" id="row"></main>
+<script>
+	const items = [
+		['pilot-a-season-climb.html', 'Pilot A — The season as a climb',
+			'Fitness (CTL) drawn as the front hill of a sunset landscape: a road along the curve, poplars standing on it, phase marks, and a dotted road running on to the goal flag. Range chips morph the hill; spots float over the scene.'],
+		['pilot-b-the-rider.html', 'Pilot B — The rider',
+			'The athlete as a hand-drawn cyclist on a green road, facing the goal flag. Spot pills sit on the body part they describe (fitness on the jersey, form on the helmet, thresholds on the crank); tapping one opens that section below.'],
+		['pilot-c-postcard.html', 'Pilot C — Postcard',
+			'Today’s form status as weather on a shareable postcard — the sky follows the status word (building = sunrise, overreaching = rain). Flip the card for the numbers on the back; weather chips preview other skies.'],
+		['pilot-d-cockpit.html', 'Pilot D — Cockpit',
+			'A night instrument panel: three analog gauges with colored bands and sweeping needles (fitness, fatigue, form), a load strip chart with range chips, and an annunciator light row for data health.'],
+		['pilot-e-morning-letter.html', 'Pilot E — Morning letter',
+			'A one-page editorial briefing on cream paper: line-art sunrise, drop cap, and short sections that each answer one question — how am I doing, are my numbers fresh, am I on track, what could I not read.'],
+		['pilot-f-checkup.html', 'Pilot F — Checkup',
+			'A settings-style inspection list: one summary line (“3 of 5 checks need attention”), then status rows with a lamp each; every row expands to the evidence behind it.'],
+		['pilot-g-seven-hills.html', 'Pilot G — Seven hills',
+			'The last seven days as seven mini landscapes — hill height is the day’s load, sky warms with load, rest days get a moon. Tap a day for its detail panel with the ride/run split.'],
+		['pilot-h-then-now-next.html', 'Pilot H — Then · Now · Next',
+			'Threshold progression as three connected cards per sport: where the number was, where it is, and what recent efforts suggest — the NEXT card is dashed and marked “not saved”. Below, the CTL slope over 3 months.'],
+		['pilot-i-tabs.html', 'Pilot I — Tabs',
+			'Four focused tabs — Ride, Run, Load, Goal — each with its own accent color and an illustrated scene band. One sport or question per tab keeps every screen short; arrow keys switch tabs.'],
+		['pilot-j-one-question.html', 'Pilot J — One question',
+			'A three-step check-in: one big question per screen with progress dots and large tappable answers — does the form estimate match how you feel, are your thresholds fresh, are you on track for the goal — then a recap.']
+	];
+	document.getElementById('row').innerHTML = items.map(([file, name, desc]) => `
+		<figure>
+			<div class="bezel"><iframe src="${file}" title="${name}" loading="lazy"></iframe></div>
+			<figcaption><b>${name}</b><span>${desc}</span><a href="${file}" target="_blank">open ${name.split(' — ')[0].toLowerCase()} ↗</a></figcaption>
+		</figure>`).join('');
+</script>
+</body>
+</html>

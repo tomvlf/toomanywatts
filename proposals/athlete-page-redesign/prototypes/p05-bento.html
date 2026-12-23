@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p05 "Bento": a dashboard of tiles, each a doorway — tap a tile and a bottom sheet opens
+     with its detail (WHOOP's progressive disclosure, settings prototype 6 Control center,
+     activity prototype p05 Grid). New data gets a new tile, never crammed into an old one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p05 Bento — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; margin-bottom: 1.2rem; }
+	.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.9rem; }
+	.bento .tile { cursor: pointer; text-align: start; transition: transform 0.12s; }
+	.bento .tile:active { transform: scale(0.985); }
+	.bento .tile:hover { box-shadow: 0 0 0 1.5px var(--color-action-soft), 0 1px 2px var(--color-shadow-soft); }
+	.sp2 { grid-column: span 2; }
+	.sp3 { grid-column: span 3; }
+	.sp6 { grid-column: span 6; }
+	@media (max-width: 700px) {
+		.bento { grid-template-columns: repeat(2, 1fr); }
+		.sp2, .sp3 { grid-column: span 2; }
+		.sp6 { grid-column: span 2; }
+		.half { grid-column: span 1; }
+	}
+	.tile h2 { font-size: 0.95rem; }
+	.tile .big { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+	.tile .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+	.tile .row3 b { font-size: 1.35rem; }
+	.tile .more { font-size: 0.8rem; font-weight: 650; color: var(--action); }
+	main > * + * { margin-top: 1rem; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<div class="chips" id="sportChips" role="group" aria-label="Sport"></div>
+	</header>
+	<div class="bento" id="bento"></div>
+</main>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetH">
+	<div class="sheet-top">
+		<h2 id="sheetH">Detail</h2>
+		<button class="icon-x" id="closeSheet" aria-label="Close">✕</button>
+	</div>
+	<div id="sheetBody" style="display:grid;gap:1rem"></div>
+</dialog>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let sport = 'all';
+
+	const sports = [['all', 'All sports'], ['ride', 'Ride'], ['run', 'Run']];
+	$('#sportChips').innerHTML = sports.map(([id, label]) =>
+		`<button aria-pressed="${id === sport}" data-sport="${id}">${label}</button>`).join('');
+	$('#sportChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-sport]');
+		if (!b) return;
+		sport = b.dataset.sport;
+		$$('#sportChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		render();
+	});
+
+	/* each tile: [classes, title, body HTML, sheet detail HTML] */
+	function tiles() {
+		const f = A.form;
+		const keys = sport === 'all' ? ['ride', 'run'] : [sport];
+		const thr = keys.map((k) => A.thresholds[k]).find((t) => t.facts[0]);
+		const prime = thr.facts[0];
+		const zs = sport === 'run' ? A.zones.run.pace : A.zones.ride.power;
+		const zLabel = sport === 'run' ? 'Run pace zones' : 'Ride power zones';
+		const s = sport === 'run' ? A.suggestion.run : A.suggestion.ride;
+		return [
+			['sp3', 'Today', `
+				<div class="row3">
+					<div class="stat"><b>${F.n1(f.ctl)}</b><span>Fitness · ${A.gauges.fitness.status}</span></div>
+					<div class="stat"><b>${F.n1(f.atl)}</b><span>Fatigue · ${A.gauges.fatigue.status}</span></div>
+					<div class="stat"><b>${F.signed(f.tsb)}</b><span>Form · ${A.gauges.form.status}</span></div>
+				</div>
+				<p class="mute small">${f.status.label} — ${f.status.description}</p>
+				<span class="more">Open the dials ›</span>`,
+				`<div class="gauges">${['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('')}</div>
+				<p class="mute small">${f.asOf} · not medical advice · ${f.source}. ${f.leftOut} activity without load is left out.</p>`],
+			['sp3', 'Fitness over time', `
+				${S.spark(A.window('3m').map((d) => d.ctl), { h: 44 })}
+				<p class="mute small">CTL, last 3 months · ramp ${F.signed(f.ramp)} this week</p>
+				<span class="more">Open the chart ›</span>`,
+				`<div class="chips" id="shRanges">${A.ranges.map((r) => `<button aria-pressed="${r.id === '3m'}" data-r="${r.id}">${r.label}</button>`).join('')}</div>
+				<div id="shLegend"></div><div id="shChart"></div>
+				<p class="mute small">Legend: blue fitness (CTL), green fatigue (ATL), amber bars form (TSB).</p>`],
+			['sp2 half', prime.name, `
+				<div class="big">${prime.display}</div>
+				<p class="mute small">${A.thresholds[keys[0]].sport} · ${prime.source}, ${prime.date}<br>${prime.change}</p>
+				${s ? `<span class="chip" style="background:var(--color-warn-soft);color:var(--color-warn-text);border-radius:99px;padding:.3rem .7rem;font-size:.78rem;font-weight:650">${s.display} suggested</span>` : `<span class="mute small">-- no suggestion yet</span>`}
+				<span class="more">Open thresholds ›</span>`,
+				keys.map((k) => {
+					const t = A.thresholds[k];
+					return `<h3>${t.sport}</h3><dl class="kv">` + t.facts.map((x) =>
+						`<dt>${x.name}</dt><dd>${x.display}</dd><dt class="mute small">${x.source}, ${x.date}</dt><dd class="mute small">${x.days} d · ${x.change}</dd>`).join('') + `</dl>`;
+				}).join('')],
+			['sp2 half', zLabel, `
+				${S.zoneBar(zs, 12)}
+				<p class="mute small">last 7 days · most time in ${zs.slice().sort((a, b) => b.min - a.min)[0].name}</p>
+				<span class="more">Open zones ›</span>`,
+				keys.map((k) => {
+					const z = A.zones[k];
+					const sets = k === 'ride' ? [['Power', z.power], ['Heart rate', z.hr]] : [['Pace', z.pace], ['Heart rate', z.hr]];
+					return sets.map(([label, zz]) => `<h3>${A.thresholds[k].sport} · ${label}</h3>${S.zoneBar(zz)}${S.zoneRows(zz)}`).join('');
+				}).join('')],
+			['sp2 half', 'Weekly load', `
+				${S.weekBars(A.weekly.slice(-6), { range: A.suggestedRange, h: 90 })}
+				<p class="mute small">last 6 weeks vs suggested ${A.suggestedRange[0]}–${A.suggestedRange[1]} TSS</p>
+				<span class="more">Open all 12 weeks ›</span>`,
+				S.weekBars(A.weekly, { range: A.suggestedRange }) +
+				`<p class="mute small">The current week is still running (today is Saturday) and drawn faded.</p>`],
+			['sp2 half', 'Data health', `
+				<div class="lamps">${A.lamps.slice(0, 3).map((l) =>
+					`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b></div>`).join('')}</div>
+				<span class="more">Open all checks ›</span>`,
+				`<div class="lamps">${A.lamps.map((l) =>
+					`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b><span>${l.text}</span></div>`).join('')}</div>`],
+			['sp6', 'Threshold history', `
+				<p class="mute small">${A.history.length} entries · newest ${A.history[0].date} · in-place overwrites are never allowed</p>
+				<span class="more">Open history ›</span>`,
+				`<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Sport</th><th>Field</th><th class="num">Value</th><th>Source</th></tr></thead><tbody>` +
+				A.history.map((h) => `<tr><td>${h.date}</td><td>${h.sport}</td><td>${h.field}</td><td class="num">${h.value}</td><td>${h.source}</td></tr>`).join('') +
+				`</tbody></table></div>`]
+		];
+	}
+
+	function render() {
+		$('#bento').innerHTML = tiles().map(([cls, title, body], i) =>
+			`<button class="tile ${cls}" data-tile="${i}"><h2>${title}</h2>${body}</button>`).join('');
+	}
+	render();
+
+	/* every tile is a doorway: tap opens the sheet with that tile's detail */
+	const sheet = $('#sheet');
+	$('#bento').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-tile]');
+		if (!b) return;
+		const t = tiles()[Number(b.dataset.tile)];
+		$('#sheetH').textContent = t[1];
+		$('#sheetBody').innerHTML = t[3];
+		sheet.showModal();
+		// range chips inside the chart sheet
+		const sh = $('#shRanges');
+		if (sh) {
+			const paint = (r) => {
+				$$('#shRanges button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.r === r)));
+				$('#shLegend').innerHTML = S.legend([['var(--color-series-1)', 'Fitness (CTL)'], ['var(--color-series-2)', 'Fatigue (ATL)'], ['var(--color-series-3)', 'Form (TSB)']]);
+				$('#shChart').innerHTML = S.pmc(A.window(r));
+			};
+			sh.addEventListener('click', (ev) => {
+				const rb = ev.target.closest('button[data-r]');
+				if (rb) paint(rb.dataset.r);
+			});
+			paint('3m');
+		}
+	});
+	$('#closeSheet').addEventListener('click', () => sheet.close());
+</script>
+</body>
+</html>

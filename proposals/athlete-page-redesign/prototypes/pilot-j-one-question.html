@@ -1,0 +1,174 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot J "One question": the athlete page as a three-step check-in, after the reference
+     one-question flow (docs/prototypes/coach-wizard/1-one-question.html) — one big question
+     per screen, progress dots, large tappable answers, and a recap at the end. Step 1: does
+     the form estimate match how you feel? Step 2: are your thresholds fresh? Step 3: are you
+     on track for the goal? Standalone page: no app tokens, no app shell. Hard rules kept:
+     -- for missing values, suggestions not saved, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot J — One question</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Figtree', system-ui, sans-serif;
+		--bg: #f6f4ef;
+		--ink: #23281f;
+		--soft: #6f7468;
+		--line: #e4e0d5;
+		--card: #ffffff;
+		--accent: #3f6b4f;
+		--on: #fff;
+		--tint: #e9f0e9;
+		--round: 18px;
+		--focus: #3f6b4f;
+	}
+	body { background: var(--bg); }
+	main { max-width: 30rem; margin-inline: auto; padding: 1.6rem clamp(1.1rem, 4vw, 2rem) 3rem; display: grid; gap: 1.2rem; align-content: start; min-height: 100vh; min-height: 100dvh; }
+	.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+	.dots { display: flex; gap: .4rem; }
+	.dots i { width: 9px; height: 9px; border-radius: 50%; background: #d8d3c6; transition: background .2s; }
+	.dots i.on { background: var(--accent); }
+	.stepno { font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+	.q { font-size: clamp(1.5rem, 6.5vw, 1.9rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+	.qsub { color: var(--soft); font-size: .95rem; line-height: 1.55; margin-top: .45rem; }
+	.factbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem 1.15rem; display: grid; gap: .5rem; }
+	.factbox .row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: .9rem; }
+	.factbox .row span { color: var(--soft); }
+	.factbox .row b { font-variant-numeric: tabular-nums; font-size: 1.02rem; }
+	.factbox .word { font-size: 1.25rem; font-weight: 800; letter-spacing: -.01em; }
+	.factbox p { margin: 0; font-size: .85rem; color: var(--soft); line-height: 1.5; }
+	.options { display: grid; gap: .6rem; }
+	.opt { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; font: inherit; font-weight: 650; font-size: 1rem; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: .95rem 1.1rem; min-height: 56px; cursor: pointer; }
+	.opt:hover { border-color: #c9c2b0; }
+	.opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+	.opt[aria-pressed='true'] { border-color: var(--accent); background: var(--tint); box-shadow: 0 0 0 1px var(--accent) inset; }
+	.opt .mark { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c9c2b0; flex: none; display: grid; place-items: center; }
+	.opt[aria-pressed='true'] .mark { border-color: var(--accent); background: var(--accent); }
+	.opt[aria-pressed='true'] .mark::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+	.nav { display: flex; gap: .6rem; margin-top: auto; padding-top: 1rem; }
+	button.primary { flex: 1; min-height: 52px; border-radius: 99px; background: var(--accent); color: var(--on); font-weight: 800; font-size: 1rem; border: 0; cursor: pointer; }
+	button.primary:disabled { opacity: .45; cursor: default; }
+	button.ghost { min-height: 52px; padding: 0 1.2rem; border-radius: 99px; background: transparent; border: 1.5px solid var(--line); color: var(--soft); font-weight: 700; font-size: .95rem; cursor: pointer; }
+	button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+	.recap { display: grid; gap: .6rem; }
+	.recap .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .15rem; }
+	.recap .item span { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+	.recap .item b { font-size: 1rem; }
+	.foot { color: var(--soft); font-size: .75rem; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+	<div class="top">
+		<div class="dots" id="dots" aria-hidden="true"></div>
+		<span class="stepno" id="stepno"></span>
+	</div>
+	<div id="stage"></div>
+	<div class="nav" id="nav"></div>
+	<p class="foot">A prototype check-in · rule-based estimates, not medical advice · answers stay on this device</p>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+
+		const rf = A.thresholds.ride.facts[0], nf = A.thresholds.run.facts[0];
+		const lastWeek = A.weekly[A.weekly.length - 2].load;
+
+		const STEPS = [
+			{
+				q: 'Does today’s form match how you feel?',
+				sub: 'Your log says one thing — you know how the legs actually feel.',
+				fact: `<div class="factbox">
+					<div class="row"><span>Form status</span><b class="word">${A.form.status.label}</b></div>
+					<div class="row"><span>Fitness (CTL)</span><b>${F.n1(A.form.ctl)}</b></div>
+					<div class="row"><span>Fatigue (ATL)</span><b>${F.n1(A.form.atl)}</b></div>
+					<div class="row"><span>Form (TSB)</span><b>${F.signed(A.form.tsb)}</b></div>
+					<p>${A.form.status.description}</p>
+				</div>`,
+				options: ['Yes — feels right', 'Harder than this', 'Easier than this']
+			},
+			{
+				q: 'Are your thresholds fresh?',
+				sub: 'Zones are only as good as the numbers behind them.',
+				fact: `<div class="factbox">
+					<div class="row"><span>Ride FTP</span><b>${rf.display} · ${rf.days} days old</b></div>
+					<div class="row"><span>Suggested by recent effort</span><b>${A.suggestion.ride.display}</b></div>
+					<div class="row"><span>Run threshold pace</span><b>${nf.display} · ${nf.days} days old</b></div>
+					<div class="row"><span>Run suggestion</span><b>--</b></div>
+					<p>Nothing is saved without your review. Run history is only 4 weeks, so no run suggestion exists yet.</p>
+				</div>`,
+				options: [`Keep ${rf.display}`, `Update ride FTP to ${A.suggestion.ride.display}`, 'Plan a retest']
+			},
+			{
+				q: 'Are you on track for the goal?',
+				sub: `${A.goal.name} · ${A.goal.km} km · ${A.goal.date} · ${A.goal.days} days out.`,
+				fact: `<div class="factbox">
+					<div class="row"><span>Suggested weekly load</span><b>${A.suggestedRange[0]}–${A.suggestedRange[1]}</b></div>
+					<div class="row"><span>Last week</span><b>${lastWeek}</b></div>
+					<div class="row"><span>Fitness trend</span><b>${F.signed(A.form.ramp)} / week</b></div>
+					<div class="row"><span>Taper before the event</span><b>${A.goal.taperDays} days</b></div>
+				</div>`,
+				options: ['On track', 'Too much load', 'Too little load']
+			}
+		];
+
+		let step = 0;
+		const answers = [null, null, null];
+		let done = false;
+
+		function render() {
+			$('dots').innerHTML = STEPS.map((_, i) => `<i class="${!done && i === step ? 'on' : ''}"></i>`).join('');
+			$('stepno').textContent = done ? 'Recap' : `Step ${step + 1} of ${STEPS.length}`;
+
+			if (done) {
+				$('stage').innerHTML = `
+					<p class="q">Thanks, Sam. Here’s your check-in.</p>
+					<div class="recap" style="margin-top:1rem">
+						${STEPS.map((s, i) => `<div class="item"><span>${['Form', 'Thresholds', 'Goal'][i]}</span><b>${answers[i] ?? '--'}</b></div>`).join('')}
+					</div>
+					<p class="qsub" style="margin-top:1rem">In the real app these answers tune the plan and are stored locally. This prototype saves nothing.</p>`;
+				$('nav').innerHTML = `<button class="ghost" id="restart" type="button">Start over</button>`;
+				$('restart').addEventListener('click', () => { step = 0; answers.fill(null); done = false; render(); });
+				return;
+			}
+
+			const s = STEPS[step];
+			$('stage').innerHTML = `
+				<p class="q">${s.q}</p>
+				<p class="qsub">${s.sub}</p>
+				<div style="margin:.4rem 0 1rem">${s.fact}</div>
+				<div class="options" role="group" aria-label="Answers">
+					${s.options.map((o, i) => `
+						<button class="opt" type="button" data-i="${i}" aria-pressed="${answers[step] === o}">
+							<span class="mark" aria-hidden="true"></span>${o}
+						</button>`).join('')}
+				</div>`;
+			$('nav').innerHTML =
+				`${step > 0 ? '<button class="ghost" id="back" type="button">Back</button>' : ''}` +
+				`<button class="primary" id="next" type="button" ${answers[step] ? '' : 'disabled'}>${step === STEPS.length - 1 ? 'Finish' : 'Next'}</button>`;
+
+			$('stage').querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
+				answers[step] = s.options[Number(b.dataset.i)];
+				$('stage').querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+				$('next').disabled = false;
+			}));
+			const back = $('back');
+			if (back) back.addEventListener('click', () => { step--; render(); });
+			$('next').addEventListener('click', () => {
+				if (step === STEPS.length - 1) done = true; else step++;
+				render();
+			});
+		}
+		render();
+	})();
+</script>
+</body>
+</html>

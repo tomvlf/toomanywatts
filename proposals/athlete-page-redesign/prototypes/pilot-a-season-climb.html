@@ -1,0 +1,432 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot A "The season as a climb": the athlete's fitness (CTL) drawn as the front hill of a
+     sunset landscape, ported from the reference craft (docs/prototypes/coach-wizard/
+     11-poster-climb.html + worlds.js): Hermite outline + soften, three depth bands, a road along
+     the curve, poplars standing on it, phase marks, a dotted road continuing to the goal flag,
+     canvas-measured pills, rAF morph on range change (reduced motion: instant). Standalone page:
+     no app tokens, no app shell. Hard rules kept: missing values show --, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot A — The season as a climb</title>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Familjen Grotesk', system-ui, sans-serif;
+		--ink: #17212b;
+		--soft: #55616d;
+		--line: #ece5dc;
+		--accent: #c65f45;
+		--on: #fff;
+		--tint: color-mix(in srgb, var(--accent) 9%, #fff);
+		--round: 16px;
+		--sky: #ffd08a;
+		--fg: #3a1f0b;
+	}
+	/* The scene: sky, art, name, goal line and two floating spots */
+	.scene {
+		position: relative;
+		overflow: hidden;
+		background: var(--sky);
+		color: var(--fg);
+		height: clamp(430px, 60vh, 600px);
+	}
+	#art { position: absolute; inset: 0; width: 100%; height: 100%; }
+	#art text { font: 600 15px var(--font); }
+	.top {
+		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: clamp(1rem, 3vw, 1.6rem) clamp(1.1rem, 3vw, 2.2rem) 0;
+	}
+	.top h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+	.top .goal { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; opacity: 0.9; text-align: right; }
+	.top .goal svg { width: 15px; height: 15px; flex: none; }
+	#name {
+		position: relative;
+		z-index: 2;
+		padding: 0.5rem clamp(1.1rem, 3vw, 2.2rem) 0;
+		font-size: min(3.25rem, calc((100vw - 2.2rem) / (var(--letters, 9) * 0.49)));
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: -0.03em;
+		white-space: nowrap;
+	}
+	#sub { position: relative; z-index: 2; padding: 0.4rem clamp(1.1rem, 3vw, 2.2rem) 0; font-weight: 600; font-size: 0.95rem; opacity: 0.85; }
+	.scene .spot { background: #fff; color: #17212b; box-shadow: 0 0 0 1.5px rgb(23 33 43 / 0.22), 0 6px 18px rgb(23 33 43 / 0.16); }
+	.scene .spot small { color: #55616d; }
+	.scene .spot i { background: #f6e7d8; color: #8a3b41; }
+	.scene .spot.on i { background: var(--accent); color: #fff; }
+	/* The sheet overlaps the scene with a rounded top (poster-climb) */
+	main {
+		position: relative;
+		z-index: 3;
+		margin: -26px 0 0;
+		padding: 1.4rem clamp(1.1rem, 3vw, 2.2rem) 3.5rem;
+		border-radius: 26px 26px 0 0;
+		background: var(--bg);
+	}
+	.sheetIn { max-width: 46rem; margin-inline: auto; display: grid; gap: 1.1rem; }
+	.rangeHead { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+	.rangeHead h2 { font-size: 1.05rem; font-weight: 700; }
+	#rangeNote { font-size: 0.85rem; color: var(--soft); }
+	.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+	.stat b { display: block; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+	.stat span { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
+	.status { font-size: 1.02rem; }
+	.status small { display: block; margin-top: 0.35rem; }
+	.goalBand { display: flex; gap: 0.8rem; align-items: flex-start; background: var(--tint); border-radius: var(--round); padding: 1rem 1.1rem; }
+	.goalBand svg { width: 22px; height: 22px; color: var(--accent); flex: none; margin-top: 0.15rem; }
+	.goalBand b { font-size: 1.05rem; }
+	.goalBand p { font-size: 0.92rem; margin-top: 0.15rem; }
+	.goalBand small { display: block; margin-top: 0.25rem; }
+	.two { display: grid; gap: 1.1rem; grid-template-columns: 1fr; }
+	@media (min-width: 640px) { .two { grid-template-columns: 1fr 1fr; } }
+	.fact + .fact { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.95rem; }
+	.fact h3 .num { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
+	.fact p { font-size: 0.85rem; color: var(--soft); margin-top: 0.2rem; }
+	.zrows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.55rem; align-items: baseline; padding: 0.32rem 0; font-size: 0.88rem; }
+	.zrows .dot { width: 10px; height: 10px; border-radius: 3px; align-self: center; }
+	.zrows .rng { display: block; color: var(--soft); font-size: 0.76rem; }
+	.zrows .min { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<header class="scene" id="scene">
+	<svg id="art" role="img" aria-label="Your fitness as a climb"></svg>
+	<div class="top">
+		<h1>Athlete</h1>
+		<p class="goal" id="goalLine"></p>
+	</div>
+	<p id="name">Sam Rider</p>
+	<p id="sub"></p>
+	<span class="spot on" id="spotFit" aria-hidden="true" style="left: 71%; top: 60%"></span>
+	<span class="spot" id="spotForm" aria-hidden="true" style="left: 25%; top: 37%"></span>
+</header>
+
+<main>
+	<div class="sheetIn">
+		<section aria-labelledby="rangeH">
+			<div class="rangeHead">
+				<h2 id="rangeH" tabindex="-1">The season</h2>
+				<p id="rangeNote" aria-live="polite"></p>
+			</div>
+			<div class="chips" id="rangeChips" role="group" aria-label="Time range" style="margin-top:.6rem"></div>
+		</section>
+
+		<section class="card" aria-labelledby="todayH">
+			<h2 id="todayH">Today <small id="asOf"></small></h2>
+			<div class="stats" id="stats"></div>
+			<p class="status" id="status" style="margin-top:.9rem"></p>
+		</section>
+
+		<aside class="goalBand" id="goalBand"></aside>
+
+		<div class="two">
+			<section class="card" id="thrRide" aria-labelledby="thrRideH"></section>
+			<section class="card" id="thrRun" aria-labelledby="thrRunH"></section>
+		</div>
+
+		<section class="card" aria-labelledby="weekH">
+			<h2 id="weekH">Weekly load <small>against the plan's band</small></h2>
+			<div id="weekChart"></div>
+		</section>
+
+		<section class="card" aria-labelledby="zoneH">
+			<h2 id="zoneH">Ride power zones <small>last 7 days</small></h2>
+			<div id="zoneBar"></div>
+			<ul class="zrows" id="zoneRows" style="margin-top:.6rem"></ul>
+		</section>
+
+		<section class="card" aria-labelledby="lampH">
+			<h2 id="lampH">Data health</h2>
+			<div id="lamps"></div>
+		</section>
+	</div>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+		const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+		/* ---------- icons ---------- */
+		const I = {
+			bolt: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
+			heart: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.6-9-9C1.5 7.5 4 4 7.5 4c2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.4-9 9-9 9z"/></svg>',
+			flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4m0 1h11l-2.5 4L17 13H6"/></svg>'
+		};
+
+		/* ---------- scene header ---------- */
+		$('goalLine').innerHTML = `${I.flag}<span>${A.goal.name} · ${A.goal.days} days</span>`;
+		$('name').style.setProperty('--letters', $('name').textContent.length);
+		$('sub').textContent = `Fitness ${F.n1(A.form.ctl)} · ${A.form.status.label.toLowerCase()} · ride + run load`;
+		$('spotFit').innerHTML = `<i>${I.bolt}</i><span><b>${F.n1(A.form.ctl)}</b><small>Fitness · ${A.gauges.fitness.status}</small></span>`;
+		$('spotForm').innerHTML = `<i>${I.heart}</i><span><b>${F.signed(A.form.tsb)}</b><small>Form · ${A.gauges.form.status}</small></span>`;
+
+		/* ---------- the hill: CTL outline, ported from poster-climb ---------- */
+		const N = 160, PROJ = 26, LAP = 26, TIME = 560;
+		const top = Math.max(...A.pmc.all.map((d) => d.ctl));
+		let range = '6m', shape = [], shown = 0, frame = 0;
+
+		const soften = (points, reach) =>
+			points.map((_, i) => {
+				const part = points.slice(Math.max(0, i - reach), i + reach + 1);
+				return part.reduce((s, v) => s + v, 0) / part.length;
+			});
+
+		/** CTL over the window as N points in 0..1, Hermite-joined and softened. */
+		function outline() {
+			const days = A.window(range);
+			const pts = days.map((d) => Math.max(0.06, d.ctl / top));
+			const step = pts.slice(1).map((v, i) => v - pts[i]);
+			const lean = pts.map((_, i) => {
+				const a = step[i - 1] ?? 0, b = step[i] ?? 0;
+				return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+			});
+			const line = Array.from({ length: N }, (_, i) => {
+				const x = (i / (N - 1)) * (pts.length - 1);
+				const a = Math.min(pts.length - 2, Math.floor(x)), t = x - a;
+				return (
+					pts[a] * (1 + 2 * t) * (1 - t) ** 2 +
+					lean[a] * t * (1 - t) ** 2 +
+					pts[a + 1] * t * t * (3 - 2 * t) +
+					lean[a + 1] * t * t * (t - 1)
+				);
+			});
+			return soften(line, 4);
+		}
+
+		/* ---------- drawing helpers (worlds.js) ---------- */
+		const f = (n) => n.toFixed(1);
+		const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+		const c = (x, y, r, fill) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"/>`;
+		const mix = (i, k = 53) => ((i * k + 17) % 97) / 97;
+		const row = (n, fn) => Array.from({ length: Math.ceil(n) }, (_, i) => fn(i)).join('');
+		const hill = (o, y, amp, wave, off, fill) =>
+			p(
+				`M0 ${o.h}${row(o.w / 12 + 2, (i) => {
+					const x = i * 12;
+					const t = Math.sin(x / (wave * o.u) + off) + 0.35 * Math.sin(x / (wave * 0.47 * o.u) + off * 2);
+					return `L${x} ${f(y - amp * o.u * (0.5 + 0.4 * t))}`;
+				})}V${o.h}z`,
+				fill
+			);
+		const poplar = (x, y, h, fill) =>
+			`<ellipse cx="${f(x)}" cy="${f(y - h / 2 + 4)}" rx="${f(h * 0.13)}" ry="${f(h / 2)}" fill="${fill}"/>`;
+		const flag = (x, y, pole, cloth) =>
+			`<path d="M${f(x)} ${f(y)}v-46" stroke="${pole}" stroke-width="3.5" stroke-linecap="round"/><path d="M${f(x)} ${f(y - 46)}h-32l8 10-8 10h32z" fill="${cloth}"/>`;
+
+		const pen = document.createElement('canvas').getContext('2d');
+		function pill(x, y, text, w) {
+			pen.font = `600 15px ${getComputedStyle(document.body).fontFamily}`;
+			const size = pen.measureText(text).width + 24;
+			const left = Math.min(w - size - 16, Math.max(16, x - size / 2));
+			return `<rect x="${f(left)}" y="${f(y)}" width="${f(size)}" height="30" rx="15" fill="#fff"/><text x="${f(left + size / 2)}" y="${f(y + 20)}" text-anchor="middle" fill="#17212b">${text}</text>`;
+		}
+
+		/* phases from the data: a recovery week sits >20% below the recent peak.
+		   (An absolute threshold misfires here: weeks before the 4-week run history
+		   exists are missing their Wednesday load and sum lower.) */
+		function phasesOf(days) {
+			const loads = [];
+			for (let i = 0; i < days.length; i += 7)
+				loads.push(days.slice(i, i + 7).reduce((s, d) => s + d.load, 0));
+			const out = [];
+			loads.forEach((load, i) => {
+				const prev = loads.slice(Math.max(0, i - 3), i);
+				const ref = prev.length ? Math.max(...prev) : load;
+				const name = i > 0 && load < 0.8 * ref ? 'Recovery' : 'Build';
+				const lastPhase = out[out.length - 1];
+				if (lastPhase && lastPhase.name === name) lastPhase.weeks++;
+				else out.push({ name, weeks: 1, from: i });
+			});
+			return out.map((ph) => ({ ...ph, share: ph.weeks / loads.length }));
+		}
+
+		/** Draws the landscape with the season as its front hill. `h` is the scene height. */
+		function paint(h) {
+			const w = $('scene').clientWidth;
+			const u = Math.min(1.35, Math.max(0.85, h / 460));
+			const pad = 24;
+			shown = h;
+			const P = N + PROJ;
+			const low = h - LAP, zero = low - 44;
+			const title = $('name').offsetTop + $('name').offsetHeight + $('sub').offsetHeight;
+			const room = Math.max(60, Math.min(zero - title - 58, 130 + w * 0.2));
+			const high = zero - room;
+			const X = (i) => pad + (i / (P - 1)) * (w - pad * 2);
+			const Y = shape.map((v) => zero - v * room);
+			/* the road ahead: the recent slope, damped, dotted on to the goal flag */
+			const slope = (Y[N - 1] - Y[Math.max(0, N - 21)]) / 20;
+			const proj = Array.from({ length: PROJ }, (_, k) =>
+				Math.min(zero - 6, Math.max(high + 10, Y[N - 1] + slope * (k + 1) * 0.55))
+			);
+			const at = (share) => Y[Math.min(N - 1, Math.max(0, Math.round(share * (N - 1))))];
+			const band = (ys) =>
+				`M-9 ${h + 60}V${f(ys[0])}L${ys.map((y, i) => `${f(X(i))} ${f(y)}`).join('L')}L${f(w + 9)} ${f(ys[ys.length - 1])}V${h + 60}z`;
+			const mid = soften(Y, 7).map((y, i) => Math.max(Y[i] + 14, y + (low - y) * 0.36));
+			const deep = soften(Y, 16).map((y, i) => Math.max(mid[i] + 8, Math.min(low - 34, y + (low - y) * 0.7)));
+			const road = `M${f(X(0))} ${f(Y[0])}L${Y.map((y, i) => `${f(X(i))} ${f(y)}`).join('L')}`;
+			const ahead = `M${f(X(N - 1))} ${f(Y[N - 1])}L${proj.map((y, k) => `${f(X(N + k))} ${f(y)}`).join('L')}`;
+			const far = Math.max(high + room * 0.3, title + 122 * u);
+			const free = (share) => share < 0.74; // keep the goal end clear
+			const view = { w, h: h + 60, u, far, y: at, free };
+
+			/* phase names and dividers inside the front band; only phases wide enough
+			   to hold a word get one, so dense ranges stay a clean hill */
+			const days = A.window(range);
+			const weekCount = Math.ceil(days.length / 7);
+			const phases = phasesOf(days);
+			const wide = (ph) => ph.share * (w - pad * 2) > 64;
+			let marks = '';
+			phases.forEach((ph, idx) => {
+				if (wide(ph)) {
+					const midShare = ph.from / weekCount + ph.share / 2;
+					marks += `<text x="${f(X(Math.round(midShare * (N - 1))))}" y="${f(low - 12)}" text-anchor="middle" fill="#fff">${ph.name}</text>`;
+				}
+				const boundary = (ph.from + ph.weeks) / weekCount;
+				const next = phases[idx + 1];
+				if (boundary < 1 && (wide(ph) || (next && wide(next)))) {
+					const i = Math.round(boundary * (N - 1));
+					marks += `<path d="M${f(X(i))} ${f(low)}V${f(Y[i] + 8)}" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+				}
+			});
+
+			/* poplars standing on the curve, clear of the goal end */
+			const stands = [0.06, 0.14, 0.23, 0.33, 0.45, 0.57, 0.68]
+				.map((at2, i) =>
+					!free(at2) ? '' : poplar(w * at2, at(at2) + 6, (64 - ((i * 13) % 26)) * u, '#4c2238')
+				)
+				.join('');
+
+			const ground = ['#c65f45', '#8a3b41', '#4c2238'];
+			const svg = $('art');
+			svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+			svg.innerHTML =
+				/* sky: sun and two far hills (gran-fondo world) */
+				c(w * 0.72, far - 62 * u, 60 * u, '#fff1d0') +
+				hill(view, far + 26 * u, 74, 120, 4.3, '#f0955c') +
+				hill(view, far + 74 * u, 60, 90, 1.2, '#dd7a50') +
+				stands +
+				/* three depth bands; the front one is the data */
+				[Y, mid, deep].map((ys, i) => `<path d="${band(ys)}" fill="${ground[i]}"/>`).join('') +
+				marks +
+				/* the road along the curve, then dotted on to the goal */
+				`<path d="${road}" fill="none" stroke="#ffe9c9" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>` +
+				`<path d="${ahead}" fill="none" stroke="#ffe9c9" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 13"/>` +
+				flag(X(P - 1), proj[PROJ - 1], '#4c2238', '#d8321f') +
+				c(X(0), Y[0], 9, '#fff') +
+				`<circle cx="${f(X(0))}" cy="${f(Y[0])}" r="9" fill="none" stroke="${ground[2]}" stroke-width="4"/>` +
+				pill(X(P - 1) - 40, proj[PROJ - 1] - 84, `Goal · ${A.goal.date.replace('Sun ', '')}`, w);
+			svg.setAttribute(
+				'aria-label',
+				`Your fitness as a climb: ${F.date(days[0].day)} to ${F.date(days[days.length - 1].day)}, fitness ${F.n1(A.form.ctl)} today, goal ${A.goal.date}. The dotted road runs on to the goal flag.`
+			);
+		}
+
+		/** One clock morphs the hill between ranges. */
+		function climb() {
+			const from = shape, to = outline(), began = performance.now();
+			cancelAnimationFrame(frame);
+			const end = () => { shape = to; paint($('scene').clientHeight); };
+			if (still.matches || !from.length) return end();
+			const tick = (now) => {
+				const t = Math.min(1, Math.max(0, (now - began) / TIME)), left = (1 - t) ** 3;
+				if (t === 1) return end();
+				shape = to.map((v, i) => v + ((from[i] ?? v) - v) * left);
+				paint($('scene').clientHeight);
+				frame = requestAnimationFrame(tick);
+			};
+			tick(began);
+		}
+
+		/* ---------- range chips ---------- */
+		$('rangeChips').innerHTML = A.ranges.map((r) =>
+			`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+		$('rangeChips').addEventListener('click', (e) => {
+			const b = e.target.closest('button[data-range]');
+			if (!b) return;
+			range = b.dataset.range;
+			[...$('rangeChips').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+			note();
+			climb();
+		});
+		function note() {
+			const days = A.window(range);
+			$('rangeNote').textContent = `${F.date(days[0].day)} – ${F.date(days[days.length - 1].day)} · ${days.length} days`;
+		}
+		shape = outline();
+		note();
+		paint($('scene').clientHeight);
+		new ResizeObserver(() => paint($('scene').clientHeight)).observe($('scene'));
+		document.fonts.ready.then(() => paint($('scene').clientHeight));
+
+		/* ---------- the sheet ---------- */
+		$('asOf').textContent = `${A.todayLabel} · not medical advice`;
+		$('stats').innerHTML = [
+			['Fitness', F.n1(A.form.ctl), 'CTL'],
+			['Fatigue', F.n1(A.form.atl), 'ATL'],
+			['Form', F.signed(A.form.tsb), 'TSB']
+		].map(([name, v, abbr]) => `<div class="stat"><b>${v}</b><span>${name} · ${abbr}</span></div>`).join('');
+		$('status').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+			`<small>Rule-based estimate, not medical advice. ${A.form.leftOut} activity without a load score is left out of these numbers.</small>`;
+
+		$('goalBand').innerHTML = `${I.flag}<div><b>${A.goal.name}</b><p>${A.goal.km} km · ${A.goal.date} · ${A.goal.days} days out</p><small>Priority ${A.goal.priority} · ${A.goal.taperDays}-day taper</small></div>`;
+
+		const thrCard = (key, id) => {
+			const t = A.thresholds[key];
+			return `<h2 id="${id}">${t.sport} thresholds <small>${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited — 4 weeks'}</small></h2>` +
+				t.facts.map((fc) =>
+					`<div class="fact"><h3>${fc.name}<span class="num">${fc.display}</span></h3><p>Set by ${fc.source.toLowerCase()}, ${fc.date} · ${fc.change}</p></div>`).join('');
+		};
+		$('thrRide').innerHTML = thrCard('ride', 'thrRideH');
+		$('thrRun').innerHTML = thrCard('run', 'thrRunH');
+
+		/* weekly load bars against the plan's band */
+		(() => {
+			const W = 320, H = 130, base = 112, max = Math.max(A.suggestedRange[1], ...A.weekly.map((w) => w.load)) * 1.12;
+			const y = (v) => base - (v / max) * (base - 14);
+			const bw = W / A.weekly.length;
+			let out = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Weekly load for the last twelve weeks against the plan's suggested band of ${A.suggestedRange[0]} to ${A.suggestedRange[1]}">`;
+			out += `<rect x="0" y="${f(y(A.suggestedRange[1]))}" width="${W}" height="${f(y(A.suggestedRange[0]) - y(A.suggestedRange[1]))}" fill="var(--tint)"/>`;
+			A.weekly.forEach((wk, i) => {
+				const x = i * bw + bw * 0.18;
+				out += `<rect x="${f(x)}" y="${f(y(wk.load))}" width="${f(bw * 0.64)}" height="${f(base - y(wk.load))}" rx="4" fill="var(--accent)" opacity="${wk.partial ? 0.5 : wk.recovery ? 0.38 : 1}"/>`;
+			});
+			out += `<text x="2" y="${H - 2}" font-size="10" fill="var(--soft)">${A.weekly[0].label}</text>`;
+			out += `<text x="${W - 2}" y="${H - 2}" font-size="10" fill="var(--soft)" text-anchor="end">this week</text>`;
+			out += `<text x="${W - 2}" y="${f(y(A.suggestedRange[1]) - 4)}" font-size="10" fill="var(--soft)" text-anchor="end">plan band ${A.suggestedRange[0]}–${A.suggestedRange[1]}</text>`;
+			$('weekChart').innerHTML = out + '</svg>';
+		})();
+
+		/* zones */
+		const ZC = ['#9db8c9', '#5b8fc9', '#7fb069', '#e8c05a', '#e8913c', '#d8532f', '#a02c1e'];
+		(() => {
+			const zs = A.zones.ride.power, total = zs.reduce((s, z) => s + z.min, 0) || 1;
+			let x = 0, bar = `<svg viewBox="0 0 100 14" preserveAspectRatio="none" style="display:block;width:100%;height:14px" role="img" aria-label="Time in power zones, last 7 days">`;
+			zs.forEach((z, i) => {
+				const w2 = (z.min / total) * 100;
+				bar += `<rect x="${f(x)}" y="0" width="${f(w2)}" height="14" fill="${ZC[i]}"/>`;
+				x += w2;
+			});
+			$('zoneBar').innerHTML = bar + '</svg>';
+			$('zoneRows').innerHTML = zs.map((z, i) =>
+				`<li><span class="dot" style="background:${ZC[i]}"></span><span>${z.name}<span class="rng">${z.range}</span></span><span class="min">${z.min} min</span></li>`).join('');
+		})();
+
+		$('lamps').innerHTML = A.lamps.map((l) =>
+			`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b><span class="txt">${l.text}</span></div>`).join('');
+	})();
+</script>
+</body>
+</html>

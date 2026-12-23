@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot F "Checkup": the athlete page as a settings-style inspection list, after the
+     reference craft (docs/prototypes/settings/5-checkup.html) — one summary line ("3 of 5
+     checks need attention"), then status rows with a lamp each; every row expands to the
+     evidence behind it. Calm, scannable, honest about unknowns. Standalone page: no app
+     tokens, no app shell. Hard rules kept: -- for missing values, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot F — Checkup</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Manrope', system-ui, sans-serif;
+		--bg: #f3f5f7;
+		--ink: #1c2733;
+		--soft: #64748b;
+		--line: #e2e8f0;
+		--card: #ffffff;
+		--accent: #0f766e;
+		--round: 14px;
+		--focus: #0f766e;
+	}
+	body { background: var(--bg); }
+	main { max-width: 40rem; margin-inline: auto; padding: 1.6rem clamp(1rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1rem; align-content: start; }
+	.pageHead h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+	.pageHead p { color: var(--soft); font-size: .9rem; margin-top: .2rem; }
+	.summary { display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem 1.2rem; }
+	.summary .count { display: flex; align-items: baseline; gap: .2rem; white-space: nowrap; font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+	.summary b { font-size: .95rem; }
+	.summary span { display: block; color: var(--soft); font-size: .8rem; margin-top: .1rem; }
+	.rows { display: grid; gap: .6rem; }
+	details { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); overflow: hidden; }
+	details[open] { border-color: #cbd5e1; box-shadow: 0 6px 20px -14px rgb(15 23 42 / .25); }
+	summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .8rem; padding: .9rem 1.1rem; }
+	summary::-webkit-details-marker { display: none; }
+	summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+	.lamp { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+	.lamp svg { width: 17px; height: 17px; }
+	[data-state='clear'] .lamp { background: #dcfce7; color: #15803d; }
+	[data-state='caution'] .lamp { background: #fef3c7; color: #b45309; }
+	[data-state='unknown'] .lamp { background: #e2e8f0; color: #64748b; }
+	.rowText b { font-size: .95rem; font-weight: 700; display: block; }
+	.rowText span { font-size: .8rem; color: var(--soft); }
+	.chev { width: 18px; height: 18px; color: var(--soft); transition: transform .18s ease; }
+	details[open] .chev { transform: rotate(180deg); }
+	.evidence { padding: 0 1.1rem 1.1rem 3.9rem; font-size: .88rem; color: #334155; display: grid; gap: .55rem; }
+	.evidence .kv { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-top: 1px dashed var(--line); }
+	.evidence .kv span { color: var(--soft); }
+	.evidence .kv b { font-variant-numeric: tabular-nums; text-align: right; }
+	.evidence p { margin: 0; line-height: 1.55; }
+	.tag { display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .12rem .45rem; border-radius: 999px; background: #f1f5f9; color: var(--soft); }
+	.foot { color: var(--soft); font-size: .78rem; text-align: center; margin-top: .4rem; }
+</style>
+</head>
+<body>
+<main>
+	<header class="pageHead">
+		<h1>Athlete checkup</h1>
+		<p id="sub"></p>
+	</header>
+
+	<div class="summary" id="summary"></div>
+
+	<div class="rows" id="rows"></div>
+
+	<p class="foot">Rule-based checks over your local training log · not medical advice · missing values show --</p>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+
+		const ICON = {
+			clear: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 8 14.5 16 5.5"/></svg>',
+			caution: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 2.5 16.5h15L10 3Z"/><path d="M10 8v3.5"/><circle cx="10" cy="14" r=".4" fill="currentColor"/></svg>',
+			unknown: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 2"/><circle cx="10" cy="14" r=".4" fill="currentColor"/></svg>'
+		};
+		const WORD = { clear: 'OK', caution: 'Attention', unknown: 'Unknown' };
+
+		/* evidence shown when a row expands, keyed by lamp name */
+		const ride = A.thresholds.ride.facts, run = A.thresholds.run.facts;
+		const lastWeek = A.weekly[A.weekly.length - 2];
+		const DETAILS = {
+			'Ride history': () => `
+				<div class="kv"><span>Ride load covered</span><b>26 weeks</b></div>
+				<div class="kv"><span>Fitness from ride load (CTL)</span><b>${F.n1(A.pmc.powerTSS[A.pmc.powerTSS.length - 1].ctl)}</b></div>
+				<div class="kv"><span>Confidence</span><b><span class="tag">sufficient</span></b></div>`,
+			'Run history': () => `
+				<div class="kv"><span>Run load covered</span><b>4 weeks</b></div>
+				<div class="kv"><span>Fitness from run load (CTL)</span><b>${F.n1(A.pmc.rTSS[A.pmc.rTSS.length - 1].ctl)}</b></div>
+				<p>Run fitness and form are computed, but with only four weeks of history the acute:chronic ratio is still settling. Treat run numbers as low confidence until about 8–12 weeks exist.</p>`,
+			'Activities without load': () => `
+				<div class="kv"><span>Run on 10 Dec</span><b>--</b></div>
+				<p>One activity has no load score (no power, heart rate or pace data). It is left out of every chart and total rather than counted as zero, so your load is slightly understated, never overstated.</p>`,
+			'FTP age': () => `
+				<div class="kv"><span>Ride FTP</span><b>${ride[0].display} · ${ride[0].days} days old</b></div>
+				<div class="kv"><span>Set by</span><b>${ride[0].source}, ${ride[0].date}</b></div>
+				<div class="kv"><span>Change</span><b>${ride[0].change}</b></div>
+				<div class="kv"><span>Ride threshold HR</span><b>${ride[1].display} · ${ride[1].days} days old</b></div>
+				<div class="kv"><span>Run threshold pace</span><b>${run[0].display} · ${run[0].days} days old</b></div>
+				<div class="kv"><span>Run threshold HR</span><b>${run[1].display} · ${run[1].days} days old</b></div>
+				<p>Recent efforts suggest ${A.suggestion.ride.display} for ride FTP — a suggestion only, nothing is saved without your review.</p>`,
+			'Polarization check': () => {
+				const zr = A.zones.ride.power, zn = A.zones.run.pace;
+				const low = (z) => z.filter((x) => x.zone <= 2).reduce((a, x) => a + x.min, 0);
+				const tot = (z) => z.reduce((a, x) => a + x.min, 0);
+				return `
+					<div class="kv"><span>Ride, last 7 days in Z1–Z2</span><b>${F.min(low(zr))} of ${F.min(tot(zr))}</b></div>
+					<div class="kv"><span>Run, last 7 days in Z1–Z2</span><b>${F.min(low(zn))} of ${F.min(tot(zn))}</b></div>
+					<p>Wednesday’s run has no zone data, so the polarization share cannot be computed honestly: <b>--</b>. The check stays unknown until every activity carries zones.</p>`;
+			}
+		};
+
+		const need = A.lamps.filter((l) => l.state !== 'clear').length;
+		$('sub').textContent = `${A.todayLabel} · ${A.identity.name} · ${A.identity.sports.join(' + ')}`;
+		$('summary').innerHTML =
+			`<div class="count">${need}<span style="font-size:1rem;color:var(--soft)">/${A.lamps.length}</span></div>` +
+			`<div><b>${need === 0 ? 'Everything checks out' : `${need} of ${A.lamps.length} checks need attention`}</b>` +
+			`<span>Form status: ${A.form.status.label} · CTL ${F.n1(A.form.ctl)} · TSB ${F.signed(A.form.tsb)} · last week ${lastWeek.load} load</span></div>`;
+
+		$('rows').innerHTML = A.lamps.map((l, i) => `
+			<details data-state="${l.state}" ${i === 0 ? 'open' : ''}>
+				<summary>
+					<span class="lamp" aria-hidden="true">${ICON[l.state]}</span>
+					<span class="rowText"><b>${l.name}</b><span>${l.text}</span></span>
+					<svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
+				</summary>
+				<div class="evidence">
+					<p><span class="tag">${WORD[l.state]}</span></p>
+					${(DETAILS[l.name] || (() => `<p>${l.text}</p>`))()}
+				</div>
+			</details>`).join('');
+	})();
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p07 "Night cockpit": the 2026 dark-fitness look — near-black base (the app's real "volt"
+     scheme), one signal accent, glowing chart lines, lightened zone hues, big tabular
+     numerals. Idea from activity prototype p07 and the 2026 dark-mode fitness trend research.
+     Defaults to data-color-scheme="volt"; the gallery's scheme switcher still works. -->
+<html lang="en" data-color-scheme="volt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p07 Night cockpit — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	/* zone hues lightened ~15-20% for dark surfaces (2026 dark-mode fitness guidance) */
+	:root {
+		--color-zone-1: #a7b8cc; --color-zone-2: #5fa8ec; --color-zone-3: #6fd394;
+		--color-zone-4: #f0c95a; --color-zone-5: #f59a4d; --color-zone-6: #ef6a5a; --color-zone-7: #b06ad8;
+	}
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; margin-bottom: 1.2rem; }
+	.cockpit { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 1.25rem; padding: 1.4rem; display: grid; gap: 1.1rem; }
+	.bignums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+	.bignums .stat b { font-size: clamp(1.9rem, 7vw, 2.6rem); }
+	.bignums .stat span { color: var(--color-muted); }
+	.glow polyline { filter: drop-shadow(0 0 5px rgb(255 106 43 / 0.35)); }
+	.gauge svg { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.08)); }
+	.statusline { display: flex; align-items: center; gap: 0.6rem; font-weight: 650; }
+	.statusline .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--action); box-shadow: 0 0 10px var(--action); flex: none; }
+	main > * + * { margin-top: 1rem; }
+	.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.9rem; }
+	.readouts .r { background: var(--color-surface-sunken); border-radius: var(--r); padding: 0.8rem 1rem; }
+	.readouts b { display: block; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+	.readouts span { font-size: 0.78rem; color: var(--color-muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<div class="chips" id="rangeChips" role="group" aria-label="Chart range"></div>
+	</header>
+
+	<section class="cockpit" aria-labelledby="cockpitH">
+		<h2 id="cockpitH" class="sr">Today’s cockpit</h2>
+		<div class="bignums" id="bignums"></div>
+		<p class="statusline" id="statusline"></p>
+		<div class="gauges" id="gauges"></div>
+	</section>
+
+	<section class="cockpit glow" aria-labelledby="chartH">
+		<h2 id="chartH">Load over time <span class="mute small" id="asOf"></span></h2>
+		<div id="pmcLegend"></div>
+		<div id="pmcChart"></div>
+	</section>
+
+	<div class="grid">
+		<section class="cockpit" aria-labelledby="roH">
+			<h2 id="roH">Readouts</h2>
+			<div class="readouts" id="readouts"></div>
+		</section>
+		<section class="cockpit" aria-labelledby="zH">
+			<h2 id="zH">Zone mix · ride power · 7 days</h2>
+			<div id="zoneBar"></div>
+			<div id="zoneRows" style="margin-top:.7rem"></div>
+		</section>
+		<section class="cockpit" aria-labelledby="lH">
+			<h2 id="lH">Data health</h2>
+			<div class="lamps" id="lamps"></div>
+		</section>
+	</div>
+
+	<footer class="stick">
+		<button class="primary" onclick="alert('Opens the record-a-threshold sheet')">Record a threshold</button>
+	</footer>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let range = '3m';
+
+	$('#bignums').innerHTML = [
+		['Fitness', F.n1(A.form.ctl), A.gauges.fitness.status],
+		['Fatigue', F.n1(A.form.atl), A.gauges.fatigue.status],
+		['Form', F.signed(A.form.tsb), A.gauges.form.status]
+	].map(([label, v, word]) => `<div class="stat"><b>${v}</b><span>${label} · ${word}</span></div>`).join('');
+	$('#statusline').innerHTML = `<span class="dot" aria-hidden="true"></span><span>${A.form.status.label} — ${A.form.status.description}</span>`;
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#gauges').innerHTML = ['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('');
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range), { h: 240 });
+	}
+	renderPmc();
+
+	$('#readouts').innerHTML = ['ride', 'run'].map((k) =>
+		A.thresholds[k].facts.map((f) =>
+			`<div class="r"><b>${f.display}</b><span>${A.thresholds[k].sport} · ${f.name}<br>${f.source} · ${f.days} d · ${f.change}</span></div>`).join('')).join('') +
+		`<div class="r"><b>268 W</b><span>Ride · FTP suggested<br>20-min effort, 12 Dec</span></div>` +
+		`<div class="r"><b>--</b><span>Run · suggestion<br>history too short</span></div>`;
+
+	const zs = A.zones.ride.power;
+	$('#zoneBar').innerHTML = S.zoneBar(zs, 16);
+	$('#zoneRows').innerHTML = S.zoneRows(zs);
+	$('#lamps').innerHTML = A.lamps.map((l) =>
+		`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b><span>${l.text}</span></div>`).join('');
+</script>
+</body>
+</html>
