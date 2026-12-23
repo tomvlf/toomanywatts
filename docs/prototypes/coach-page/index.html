@@ -4,10 +4,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Coach page: ten prototypes</title>
+		<title>Coach page: eleven prototypes</title>
 		<meta
 			name="claude:search"
-			content="A gallery of ten clickable prototypes for the coach page of a cycling training app, after the plan is set. Pick one, try it live in a phone or desktop frame, and switch between a ride day, a finished ride, a rest day and a day the coach says no. Includes a recommendation, a comparison table, research findings and sources."
+			content="A gallery of eleven clickable prototypes for the coach page of a cycling training app, after the plan is set. Pick one, try it live in a phone or desktop frame, and switch between a ride day, a finished ride, a rest day and a day the coach says no. Includes a recommendation, a comparison table, research findings and sources."
 		/>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
@@ -145,7 +145,7 @@
 			.names button:hover {
 				background: var(--tint);
 			}
-			.names [aria-current='true'] {
+			.names button[aria-current='true'] {
 				background: var(--ink);
 				color: var(--bg);
 			}
@@ -330,7 +330,7 @@
 					border-radius: 0;
 				}
 				.names button:hover,
-				.names [aria-current='true'] {
+				.names button[aria-current='true'] {
 					background: none;
 					color: inherit;
 				}
@@ -360,11 +360,12 @@
 	</head>
 	<body>
 		<header class="wrap">
-			<h1>Ten coach pages, after the plan is set</h1>
+			<h1>Eleven coach pages, after the plan is set</h1>
 			<p>
 				They all start from the poster and the climb of your plan setup. Each one opens on the same
 				Thursday in week 7, with a hard ride planned. Switch the day to see how a page copes when
-				the ride is done, on a rest day, or when the coach says no. The numbers are a sample.
+				the ride is done, on a rest day, or when the coach says no. The numbers are a sample. Number
+				11 is new: Road up, with the slide of Drag the road and the popup of One poster.
 			</p>
 		</header>
 		<div class="viewer">
@@ -394,7 +395,18 @@
 		<main class="wrap">
 			<section class="pick">
 				<div>
-					<h2>My pick is Same hill</h2>
+					<h2>My pick is now Pull the road</h2>
+					<p>
+						It keeps what matters on one phone screen, today’s ride and Start, and turns the season
+						into something you want to touch. Pull the road down and the coming weeks roll towards
+						you while the hills slide past. The popup holds the details of whichever week the bike
+						is on.
+					</p>
+					<p>
+						Its weak spot: on a phone the other days of your week are one tap away. If you want to
+						see those without tapping, take Same hill.
+					</p>
+					<h3 style="margin-top: 1.5rem">Of the first ten: Same hill</h3>
 					<p>
 						It is the last screen of your plan setup, one step later: the same landscape, now with
 						you on the road. The road is solid behind you and dotted ahead. Under it stand the only
@@ -445,9 +457,9 @@
 					</table>
 				</div>
 				<p class="small">
-					A script counted the taps on a phone. In all ten it also found today’s ride and the Start
-					button without scrolling, on a small phone too; How are you? needs one tap on Skip first.
-					No people have tested these yet.
+					A script counted the taps on a phone. In all eleven it also found today’s ride and the
+					Start button without scrolling, on a small phone too; How are you? needs one tap on Skip
+					first. No people have tested these yet.
 				</p>
 			</section>
 			<section>
@@ -617,7 +629,8 @@
 						<h3>The drawings exist</h3>
 						<p>
 							These pages use the posters and landscapes that are already in the app. New are the
-							rider on the road and the solid and dotted parts.
+							rider on the road and the solid and dotted parts. For Pull the road the moving road is
+							new too; it stayed smooth on a processor slowed down six times.
 						</p>
 					</li>
 				</ul>
@@ -737,16 +750,27 @@
 						'1',
 						'6',
 						'Finding any number quickly',
-						'The least personal of the ten'
+						'The least personal of them all'
+					],
+					[
+						'pull-the-road',
+						'Pull the road',
+						'Pull the weeks towards you; details in a popup',
+						'Numbers 5, 8 and 2',
+						'2',
+						'7',
+						'Progress you can feel, with today always in reach',
+						'The other days of the week need a tap on a phone'
 					]
 				];
 				const $ = (id) => document.getElementById(id);
 				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
 				const small = matchMedia('(max-width: 899px)');
-				const ORDER = [...LIST.keys()];
+				// The newest one first.
+				const ORDER = [10, ...Array(10).keys()];
 				const picked = { state: 'ride', goal: 'gran-fondo' };
 				const address = () => `${file(at)}?state=${picked.state}&goal=${picked.goal}`;
-				let at = 0,
+				let at = 10,
 					size = 'phone';
 				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
 					.map(
