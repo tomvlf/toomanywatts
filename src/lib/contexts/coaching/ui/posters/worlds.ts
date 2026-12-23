@@ -13,7 +13,7 @@ import {
 	row,
 	type Paint,
 	type Shape
-} from './shapes';
+} from '$lib/ui/poster/shapes';
 
 /** The poster landscape at one size, before the season is drawn in front of it. */
 export type View = Readonly<{

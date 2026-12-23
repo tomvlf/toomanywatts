@@ -8,7 +8,8 @@ import {
 	type CatalogEntry,
 	type Difficulty,
 	type Emphasis,
-	type Workout
+	type Workout,
+	type WorkoutShape
 } from '../../domain/model';
 import { swfToWorkout } from './swf';
 
@@ -21,6 +22,17 @@ const EMPHASES: readonly Emphasis[] = [
 	'threshold',
 	'vo2',
 	'anaerobic',
+	'test'
+];
+const SHAPES: readonly WorkoutShape[] = [
+	'steady',
+	'long',
+	'mid',
+	'short',
+	'burst',
+	'wave',
+	'ladder',
+	'mixed',
 	'test'
 ];
 
@@ -41,6 +53,7 @@ const SWF_SPORTS: Readonly<Record<string, SportId>> = { cycling: 'ride', running
  * Validate one generated row; identity, sport, category and duration are required. The
  * sport must be registered and score load, and the row must use that sport's own load
  * method, so a sport added to the registry is accepted with no change here.
+ * The naming fields are optional: an index without them still decodes (5.2).
  */
 function decodeEntry(row: unknown, registry: SportRegistry): CatalogEntry | null {
 	if (!isObject(row)) return null;
@@ -53,10 +66,23 @@ function decodeEntry(row: unknown, registry: SportRegistry): CatalogEntry | null
 	if (!libraryCategory || !positive(durationMin)) return null;
 	const method = descriptor.value.load;
 	if (method === 'none' || loadMethod !== method) return null;
+	// Naming fields: unknown or malformed values become null, never reject the index (5.2).
+	const name = typeof row.name === 'string' && row.name.trim() ? row.name : title;
+	const shape = member(SHAPES, row.shape);
+	const effortSeconds = measured(row.effortSeconds);
+	const efforts = measured(row.efforts);
+	const outline = typeof row.outline === 'string' && row.outline.trim() ? row.outline : null;
+	const copyOf = typeof row.copyOf === 'string' && row.copyOf.trim() ? row.copyOf : null;
 	return {
 		id,
 		sport,
 		title,
+		name,
+		shape,
+		effortSeconds,
+		efforts,
+		outline,
+		copyOf,
 		category: libraryCategory,
 		durationMin,
 		tssAtFtp: measured(row.tssAtFtp),

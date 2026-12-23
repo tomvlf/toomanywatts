@@ -4,8 +4,8 @@
 	import type { RoadSeason, RoadSize, RoadFrame, RoadStop } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace, spot } from './road';
 	import { WORLDS, finishShapes } from '../posters/worlds';
-	import { paint, type Paint } from '../posters/shapes';
-	import Shapes from '../posters/Shapes.svelte';
+	import { paint, type Paint } from '$lib/ui/poster/shapes';
+	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import SportGlyph from '../SportGlyph.svelte';
 	import type { PosterId } from '../posters/poster';

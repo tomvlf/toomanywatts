@@ -5,6 +5,12 @@ import type { CatalogEntry } from '../../domain/model';
 import { ListCatalog } from './ListCatalog';
 
 const entry = (id: string, overrides: Partial<CatalogEntry>): CatalogEntry => ({
+	name: 'Test',
+	shape: null,
+	effortSeconds: null,
+	efforts: null,
+	outline: null,
+	copyOf: null,
 	id: `library:${id}`,
 	sport: 'ride',
 	title: id,

@@ -120,6 +120,7 @@ import { withPlanningEvidence } from './contexts/coaching/application/queries/pl
 import { readGoalWarnings as readGoalWarningAudit } from './contexts/coaching/application/queries/goal-warnings';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { readWorkoutCatalog } from './contexts/workouts/application/queries/workout-catalog';
+import { readLibrary } from './contexts/workouts/application/queries/library';
 import {
 	readActivity,
 	readCombinedForm,
@@ -974,6 +975,7 @@ async function compose() {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
+		readLibrary: readLibrary(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		progress: readProgress(bindings.recordingRepository, container.clock),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */

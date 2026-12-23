@@ -147,6 +147,12 @@ it('rejects blank IDs and workouts without steps', async () => {
 });
 
 const sweetSpot: CatalogEntry = {
+	name: 'Sweet spot',
+	shape: null,
+	effortSeconds: null,
+	efforts: null,
+	outline: null,
+	copyOf: null,
 	id: 'library:sweet-spot-4x8',
 	sport: 'ride',
 	title: 'Sweet spot 4x8',

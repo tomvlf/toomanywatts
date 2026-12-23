@@ -25,10 +25,10 @@
 	import { hours } from './duration';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
-	import Shapes from './posters/Shapes.svelte';
+	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import { POSTER_ART, POSTER_BOX } from './posters/art';
 	import { posterFor, posterGoals, tone, type PosterGoal } from './posters/poster';
-	import { paint } from './posters/shapes';
+	import { paint } from '$lib/ui/poster/shapes';
 	import { WEEK } from './weekdays';
 
 	/**

@@ -75,6 +75,15 @@ export type ProfileThresholds = Readonly<{ ftp: number | null }>;
  */
 const RIDE_ZONE_FLOORS = [55, 76, 91, 106, 121, 151] as const;
 const RUN_ZONE_FLOORS = [78, 88, 95, 101, 107, 116] as const;
+/** Zone floors as % of threshold for a sport unit; exported for outline drawing. */
+export const zoneFloors = (unit: 'watts' | 'pace') =>
+	unit === 'watts' ? RIDE_ZONE_FLOORS : RUN_ZONE_FLOORS;
+
+/** Zone Z1..Z7 for a % of threshold value, from the sport's floors. */
+export function zoneOfPercent(percent: number | null, floors: readonly number[]): Zone | null {
+	if (percent === null) return null;
+	return Math.min(7, 1 + floors.filter((floor) => percent >= floor).length) as Zone;
+}
 /** Structural limits mirrored from the SWF interchange schema so unvalidated input cannot explode. */
 const MAX_DEPTH = 4;
 const MAX_REPEAT = 100;
@@ -92,13 +101,6 @@ const percentOf = (value: SwfValue) =>
 	typeof value === 'number' || !positive(value.percent) ? null : value.percent;
 const absoluteOf = (value: SwfValue) =>
 	typeof value === 'number' && positive(value) ? value : null;
-const zoneFloors = (unit: 'watts' | 'pace') =>
-	unit === 'watts' ? RIDE_ZONE_FLOORS : RUN_ZONE_FLOORS;
-
-function zoneOfPercent(percent: number | null, floors: readonly number[]): Zone | null {
-	if (percent === null) return null;
-	return Math.min(7, 1 + floors.filter((floor) => percent >= floor).length) as Zone;
-}
 
 /** Zone of a prescribed target; absolute watts need the athlete FTP, pace and HR stay unzoned. */
 function zoneOfTarget(

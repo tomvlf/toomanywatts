@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
 import { POSTER_ART } from './art';
 import { POSTERS, posterFor, posterGoals, tone, type PosterId } from './poster';
-import type { Shape } from './shapes';
+import type { Shape } from '$lib/ui/poster/shapes';
 import { WORLDS, finishShapes } from './worlds';
 
 const css = readFileSync('src/routes/base.css', 'utf8');

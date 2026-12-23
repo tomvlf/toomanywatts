@@ -3,8 +3,8 @@
 	import { onMount } from 'svelte';
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
 	import { WORLDS, finishShapes } from '../posters/worlds';
-	import { paint } from '../posters/shapes';
-	import Shapes from '../posters/Shapes.svelte';
+	import { paint } from '$lib/ui/poster/shapes';
+	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 
