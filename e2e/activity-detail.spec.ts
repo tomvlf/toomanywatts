@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './settings-panel';
 
 /** Write rows into tmw stores after the app has opened (and so migrated) the database. */
 async function seed(page: Page, rows: Record<string, readonly Record<string, unknown>[]>) {
@@ -609,4 +610,111 @@ test('on a phone the sheet steps through three heights and rates in one tap', as
 
 	// The page itself never scrolls sideways; only the sheet scrolls.
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+/** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */
+const PNG = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+	'base64'
+);
+
+test('the activity map draws OSM tiles only when the athlete opted in', async ({ page, context }) => {
+	const tileHost = 'https://tile.openstreetmap.org';
+	const addresses: string[] = [];
+	let tileHostUp = true;
+	await context.route(`${tileHost}/**`, (route) => {
+		const url = route.request().url();
+		addresses.push(url);
+		if (!tileHostUp) return route.abort('internetdisconnected');
+		return route.fulfill({
+			status: 200,
+			contentType: 'image/png',
+			headers: { 'access-control-allow-origin': '*' },
+			body: PNG
+		});
+	});
+
+	await page.goto('/activity/osm-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	// Two minutes of samples and a matching GPS track, as in the free-ride test.
+	const samples = Array.from({ length: 120 }, (_, i) => ({
+		at: i * 1000,
+		power: 150,
+		hr: 130,
+		cadence: null,
+		speedMps: 8,
+		grade: null
+	}));
+	await seed(page, {
+		'analysis.recordings': [
+			{ id: 'osm-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 2, trackId: 'osm-track' }
+		],
+		'analysis.samples': [{ id: 'osm-ride', samples }],
+		'outdoor.tracks': [
+			{
+				id: 'osm-track',
+				sport: 'ride',
+				points: samples.map((sample, i) => ({
+					lat: 50.85 + i / 10_000,
+					lng: 4.35,
+					at: sample.at,
+					elevation: 100 + i / 10,
+					accuracy: 5,
+					speedMps: 8,
+					paused: false,
+					grade: null
+				}))
+			}
+		]
+	});
+	await page.reload();
+
+	// Setting off (the default): the map draws the land, no tile request, no credit.
+	await expect(page.locator('.map')).toBeVisible();
+	await expect(page.locator('.map')).toHaveAttribute('data-tiles', '0');
+	await expect(page.locator('p.credit')).toHaveCount(0);
+	expect(addresses).toHaveLength(0);
+
+	// Opt in in Settings, then come back.
+	await openSettings(page, 'map');
+	await page.getByLabel('OpenStreetMap tiles').check();
+	await expect(page.getByText('Tiles on')).toBeVisible();
+	await page.goto('/activity/osm-ride');
+
+	// Tiles load: the data-tiles attribute rises above 0, every address is a z/x/y.png,
+	// and the credit link points at the OSM copyright page.
+	await expect.poll(() => page.locator('.map').getAttribute('data-tiles')).not.toBe('0');
+	await expect(page.locator('p.credit a')).toHaveAttribute(
+		'href',
+		'https://www.openstreetmap.org/copyright'
+	);
+	expect(addresses.length).toBeGreaterThan(0);
+	for (const url of addresses) {
+		expect(url).toMatch(/\/\d+\/\d+\/\d+\.png$/);
+	}
+
+	// Sliding along the chart adds no new tile requests.
+	const slide = page.getByRole('slider', { name: /slide to move along/ });
+	await slide.focus();
+	const before = addresses.length;
+	await slide.press('Home');
+	await slide.press('ArrowRight');
+	await slide.press('ArrowRight');
+	expect(addresses.length).toBe(before);
+
+	// The tile host goes down: the credit says so, the route still reads.
+	tileHostUp = false;
+	await page.reload();
+	await expect(page.getByText('Tiles unavailable')).toBeVisible();
+	// The route still draws: the cursor dot appears when sliding.
+	await slide.focus();
+	await slide.press('Home');
+	await expect(page.locator('.map .dot')).toBeVisible();
+
+	// A phone viewport works too.
+	await page.setViewportSize({ width: 390, height: 844 });
+	tileHostUp = true;
+	await page.reload();
+	await expect.poll(() => page.locator('.map').getAttribute('data-tiles')).not.toBe('0');
+	await expect(page.locator('p.credit')).toBeVisible();
 });

@@ -95,3 +95,91 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	);
 	expect(await page.evaluate(() => caches.has('tmw-tiles-v1'))).toBe(false);
 });
+
+test('the activity map keeps its viewed tiles offline', async ({ page, context }) => {
+	const PNG = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+		'base64'
+	);
+	const addresses: string[] = [];
+	await context.route('https://tile.openstreetmap.org/**', (route) => {
+		addresses.push(route.request().url());
+		return route.fulfill({
+			status: 200,
+			contentType: 'image/png',
+			headers: { 'access-control-allow-origin': '*' },
+			body: PNG
+		});
+	});
+
+	// Enable OSM, then seed an activity with samples and a track.
+	await page.goto('/');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await openSettings(page, 'map');
+	await page.getByLabel('OpenStreetMap tiles').check();
+	await expect(page.getByText('Tiles on')).toBeVisible();
+
+	const samples = Array.from({ length: 120 }, (_, i) => ({
+		at: i * 1000,
+		power: 150,
+		hr: 130,
+		cadence: null,
+		speedMps: 8,
+		grade: null
+	}));
+	await page.evaluate(async (rows) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(Object.keys(rows), 'readwrite');
+			for (const [store, values] of Object.entries(rows))
+				for (const value of values) tx.objectStore(store).put(value);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	}, {
+		'analysis.recordings': [
+			{ id: 'pwa-ride', sport: 'ride', recordedAt: Date.parse('2026-12-10T17:00:00Z'), durationMinutes: 2, trackId: 'pwa-track' }
+		],
+		'analysis.samples': [{ id: 'pwa-ride', samples }],
+		'outdoor.tracks': [
+			{
+				id: 'pwa-track',
+				sport: 'ride',
+				points: samples.map((sample, i) => ({
+					lat: 50.85 + i / 10_000,
+					lng: 4.35,
+					at: sample.at,
+					elevation: 100 + i / 10,
+					accuracy: 5,
+					speedMps: 8,
+					paused: false,
+					grade: null
+				}))
+			}
+		]
+	});
+
+	await page.goto('/activity/pwa-ride');
+	// Wait for tiles to load and be cached.
+	await expect.poll(() => page.locator('.map').getAttribute('data-tiles')).not.toBe('0');
+	expect(addresses.length).toBeGreaterThan(0);
+
+	// The exact tile addresses are in the cache.
+	const cached = await page.evaluate(async () => {
+		if (!(await caches.has('tmw-tiles-v1'))) return [];
+		const keys = await (await caches.open('tmw-tiles-v1')).keys();
+		return keys.map((request) => request.url);
+	});
+	for (const url of addresses) expect(cached).toContain(url);
+
+	// Go offline and reload: the same view draws from the cache, no failure.
+	await context.setOffline(true);
+	await page.reload();
+	await expect.poll(() => page.locator('.map').getAttribute('data-tiles')).not.toBe('0');
+	await expect(page.getByText('Tiles unavailable')).toHaveCount(0);
+});

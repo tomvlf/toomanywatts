@@ -256,8 +256,10 @@ section for the feature you are changing.
   travelled and climbed fix by fix, so a span's distance and climb are exact between buckets.
 - The activity page is the map and sheet of `docs/DESIGN.md`. `load-activity.ts` reads samples,
   track, workout and climbs once; each part fails on its own and says so. The route is drawn on
-  a flat plane (`routePlane`) over contour land that the worker makes from at most 171 of the
-  ride's own altitudes, spread sideways by nearness (`land`): a picture, not a survey, no tiles. The
+  the Web Mercator plane (`routePlane` with `planeFrame`) over contour land that the worker makes
+  from at most 171 of the ride's own altitudes, spread sideways by nearness (`land`): a picture,
+  not a survey. With OpenStreetMap opted in (Settings), real tiles take the land's place at the
+  same fixed view; the land returns where tiles cannot load. The
   list holds the workout's steps; else, except in pace sports, the ride's climbs beside the
   last earlier ascent (`getRideClimbs`); else kilometres (every one in pace sports, at most 12 rows
   otherwise); else equal times. A step list without sections calls the easy steps before the first

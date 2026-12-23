@@ -289,8 +289,10 @@ skyline in zone colors, with its target dashed, takes the map's place.
 - One focus: a place on the map, a moment on the chart and a row in a list are the same selection
   (`SheetFocus`), and one readout names it. Nothing shows only on hover: the chart is a slider for the
   arrow keys, Enter marks both ends of a span, Escape lets go.
-- The land around the route is drawn from the ride's own altitudes in the activity worker. No tiles,
-  no request. Without altitudes the ground is one plain tint.
+- The land around the route is drawn from the ride's own altitudes in the activity worker. It is
+  the default ground and needs no request. With OpenStreetMap on (Settings), tiles take its place
+  at the same fixed view, with the credit above the sheet or chart card. The land returns, with
+  "Tiles unavailable", where tiles cannot load. Without altitudes the ground is one plain tint.
 - "How did it feel?" saves on one tap, and the same tap again takes it back. A guess is only outlined; it
   is never stored.
 - A missing value shows `--`, a missing load says why, a part of the page that cannot be read says so

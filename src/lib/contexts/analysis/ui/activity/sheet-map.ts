@@ -47,7 +47,8 @@ export const MAP_COLORS = {
 	land2: '--color-sheet-land-2',
 	land3: '--color-sheet-land-3',
 	land4: '--color-sheet-land-4',
-	land5: '--color-sheet-land-5'
+	land5: '--color-sheet-land-5',
+	wash: '--color-sheet-tile-wash'
 } as const;
 export type MapColors = Readonly<Record<keyof typeof MAP_COLORS, string>>;
 type Swatch = keyof MapColors;
@@ -207,6 +208,27 @@ export function drawLand(
 		ctx.stroke(edge);
 	}
 	ctx.restore();
+}
+
+/**
+ * Draw loaded tiles at their rounded pixel edges, each under a translucent wash so the route
+ * keeps its contrast. Neighbours share the rounded edge, so no seam shows between them.
+ */
+export function drawTiles(
+	ctx: CanvasRenderingContext2D,
+	boxes: readonly { image: CanvasImageSource; box: { left: number; top: number; size: number } }[],
+	density: number,
+	wash: string
+) {
+	for (const { image, box } of boxes) {
+		const left = Math.round(box.left * density) / density;
+		const top = Math.round(box.top * density) / density;
+		const right = Math.round((box.left + box.size) * density) / density;
+		const bottom = Math.round((box.top + box.size) * density) / density;
+		ctx.drawImage(image, left, top, right - left, bottom - top);
+		ctx.fillStyle = wash;
+		ctx.fillRect(left, top, right - left, bottom - top);
+	}
 }
 
 /** A climb's name at its top. */

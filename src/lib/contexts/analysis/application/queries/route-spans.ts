@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { LAND_POINTS, LAND_SPAN, type LandPoint } from '../../domain/activity-streams/land';
 import type { Timeline } from '../../domain/activity-streams/timeline';
+import { mercator } from '../../domain/terrain/heatmap-lines';
 import type { TimeSpan } from '../../domain/ports';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
@@ -80,32 +81,47 @@ export function placeClimbs(
 export type RoutePlane = readonly (readonly [number, number] | null)[];
 
 /**
- * Lay the route on a flat plane centred on 0,0, north up, with its longer side `LAND_SPAN`
- * long. A degree of longitude is narrower away from the equator, so shapes keep their form.
- * Null without at least two different positions: there is no route to draw.
+ * Where the drawing plane lies on the Web Mercator world square: its centre, and plane units
+ * per world. The world square is 0..1 both ways; y grows to the south.
  */
-export function routePlane(positions: TrackOnTimeline['positions']): RoutePlane | null {
+export type PlaneFrame = Readonly<{ x: number; y: number; scale: number }>;
+
+/**
+ * The frame that centres the route on 0,0 with its longer side `LAND_SPAN` long, on the Web
+ * Mercator world square. Null without at least two different positions: there is no route to
+ * draw.
+ */
+export function planeFrame(positions: TrackOnTimeline['positions']): PlaneFrame | null {
 	const known = positions.filter((position) => position !== null);
 	if (known.length < 2) return null;
-	const middle = known.reduce((sum, { lat }) => sum + lat, 0) / known.length;
-	const shrink = Math.cos((middle * Math.PI) / 180);
 	let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
 	for (const { lat, lng } of known) {
-		left = Math.min(left, lng * shrink);
-		right = Math.max(right, lng * shrink);
-		top = Math.min(top, -lat);
-		bottom = Math.max(bottom, -lat);
+		const [x, y] = mercator(lat, lng);
+		left = Math.min(left, x);
+		right = Math.max(right, x);
+		top = Math.min(top, y);
+		bottom = Math.max(bottom, y);
 	}
 	const longer = Math.max(right - left, bottom - top);
 	if (!(longer > 0)) return null;
-	const scale = LAND_SPAN / longer;
-	return positions.map(
-		(position) =>
-			position && [
-				(position.lng * shrink - (left + right) / 2) * scale,
-				(-position.lat - (top + bottom) / 2) * scale
-			]
-	);
+	return { x: (left + right) / 2, y: (top + bottom) / 2, scale: LAND_SPAN / longer };
+}
+
+/**
+ * Lay the route on the Web Mercator plane centred on 0,0, north up, with its longer side
+ * `LAND_SPAN` long. World y already grows to the south, so it is not negated. Null without at
+ * least two different positions: there is no route to draw.
+ */
+export function routePlane(
+	positions: TrackOnTimeline['positions'],
+	frame = planeFrame(positions)
+): RoutePlane | null {
+	if (!frame) return null;
+	return positions.map((position) => {
+		if (!position) return null;
+		const [x, y] = mercator(position.lat, position.lng);
+		return [(x - frame.x) * frame.scale, (y - frame.y) * frame.scale];
+	});
 }
 
 /** Route points with their altitude for the contour land, evenly picked and capped. */

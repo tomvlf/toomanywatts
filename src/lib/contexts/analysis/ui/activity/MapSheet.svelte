@@ -4,8 +4,9 @@
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock } from '$lib/shared-kernel/units';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import type { Land, RangeSummary, TimeSpan } from '../../application/queries/activity-streams';
-	import type { RoutePlane } from '../../application/queries/route-spans';
+	import type { PlaneFrame, RoutePlane } from '../../application/queries/route-spans';
 	import RouteMap from './RouteMap.svelte';
 	import SheetChart from './SheetChart.svelte';
 	import SheetEfforts from './SheetEfforts.svelte';
@@ -36,7 +37,9 @@
 		pace,
 		series,
 		plane,
+		frame,
 		land,
+		tiles = null,
 		names,
 		whole,
 		rows,
@@ -62,7 +65,11 @@
 		/** Null while the samples load and for an activity without any. */
 		series: SheetSeries | null;
 		plane: RoutePlane | null;
+		/** Where the plane lies on the Web Mercator world square; null without a route. */
+		frame: PlaneFrame | null;
 		land: Land | null;
+		/** The opt-in tile layer, or null for the offline land. */
+		tiles?: TileLayerDto | null;
 		names: readonly MapName[];
 		/** Averages of the whole activity; elevation holds the metres climbed. */
 		whole: Readonly<Record<SheetChannel, number | null>>;
@@ -281,11 +288,13 @@
 
 <div class="page" class:wide bind:clientWidth={width} bind:clientHeight={height}>
 	<div class="stage" class:flat={!plane && (series || nothing)}>
-		{#if series && plane}
+		{#if series && plane && frame}
 			<RouteMap
 				{series}
 				{plane}
+				{frame}
 				{land}
+				{tiles}
 				{color}
 				{names}
 				{focus}

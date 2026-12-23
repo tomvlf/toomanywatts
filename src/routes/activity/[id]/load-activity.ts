@@ -16,7 +16,9 @@ import {
 	distanceSpans,
 	landPoints,
 	placeClimbs,
+	planeFrame,
 	routePlane,
+	type PlaneFrame,
 	type PlacedClimb,
 	type RoutePlane
 } from '$lib/contexts/analysis/application/queries/route-spans';
@@ -59,6 +61,8 @@ export type ActivityPicture = Readonly<{
 	series: SheetSeries | null;
 	joined: TrackOnTimeline | null;
 	plane: RoutePlane | null;
+	/** Where the plane lies on the Web Mercator world square; null without a route. */
+	frame: PlaneFrame | null;
 	climbs: readonly PlacedClimb[];
 	rows: SheetRows | null;
 	measured: MeasuredSummary | null;
@@ -138,6 +142,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		series: null,
 		joined: null,
 		plane: null,
+		frame: null,
 		climbs: [],
 		rows: null,
 		measured: null,
@@ -157,7 +162,8 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	const measured = take(await streams.measured(ftp), 'Couldn’t summarize the samples');
 	const joined = track && trackOnTimeline(track, timeline);
 	const series = sheetSeries(timeline, joined);
-	const plane = series.route && routePlane(series.route.positions);
+	const frame = series.route ? planeFrame(series.route.positions) : null;
+	const plane = series.route && frame ? routePlane(series.route.positions, frame) : null;
 	const climbs =
 		plane && track
 			? placeClimbs(track, timeline, take(foundClimbs, 'Couldn’t read the climbs') ?? [])
@@ -226,6 +232,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		series,
 		joined,
 		plane,
+		frame,
 		climbs,
 		rows,
 		measured,

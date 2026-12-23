@@ -6,6 +6,7 @@ import {
 	colorKey,
 	drawLand,
 	drawRoute,
+	drawTiles,
 	nearestBucket,
 	placeClear,
 	placeRoute,
@@ -198,5 +199,30 @@ describe('drawRoute', () => {
 		expect(written[0]).toContain('Mur du Loup');
 		// The start, and a dot for each climb that has a place.
 		expect(calls.filter((call) => call.startsWith('arc'))).toHaveLength(6);
+	});
+});
+
+describe('drawTiles', () => {
+	it('draws each tile under the wash, with neighbours sharing the rounded edge', () => {
+		const { calls, ctx } = recorder();
+		const density = 2;
+		const image = {} as CanvasImageSource;
+		// Two adjacent tiles: the first ends where the second begins.
+		const boxes = [
+			{ image, box: { left: 10.3, top: 20.7, size: 100 } },
+			{ image, box: { left: 110.3, top: 20.7, size: 100 } }
+		];
+		drawTiles(ctx, boxes, density, 'wash');
+		// Each tile: drawImage then a wash fillRect at the same rounded edges.
+		const draws = calls.filter((call) => call.startsWith('drawImage'));
+		const fills = calls.filter((call) => call.startsWith('fillRect'));
+		expect(draws).toHaveLength(2);
+		expect(fills).toHaveLength(2);
+		// The first tile's right edge equals the second tile's left edge after rounding.
+		const right0 = draws[0].split(' ').slice(1, 5).map(Number);
+		const left1 = draws[1].split(' ').slice(1, 5).map(Number);
+		expect(right0[0] + right0[2]).toBe(left1[0]);
+		// The wash is set before each fillRect.
+		expect(calls).toContain('fillStyle=wash');
 	});
 });

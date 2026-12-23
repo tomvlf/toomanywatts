@@ -143,6 +143,7 @@
 	--color-sheet-land-5: #becfac;
 	--color-sheet-contour: rgb(72 98 58 / 0.26);
 	--color-sheet-casing: #ffffff;
+	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
 	 * Goal posters of the plan setup: flat landscapes with fixed colors in every scheme, like the
 	 * home banner. Per poster, ink is the text on its sky; its accent is ground-3 with paper on

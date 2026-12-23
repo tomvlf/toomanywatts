@@ -6,6 +6,7 @@ import {
 	distanceSpans,
 	landPoints,
 	placeClimbs,
+	planeFrame,
 	routePlane
 } from './route-spans';
 
@@ -68,6 +69,29 @@ describe('routePlane', () => {
 				{ lat: 1, lng: 1 }
 			])
 		).toBeNull();
+	});
+});
+
+describe('planeFrame', () => {
+	it('is null without two different positions', () => {
+		expect(planeFrame([null, { lat: 1, lng: 1 }])).toBeNull();
+		expect(
+			planeFrame([
+				{ lat: 1, lng: 1 },
+				{ lat: 1, lng: 1 }
+			])
+		).toBeNull();
+	});
+
+	it('agrees with routePlane: the frame produces the same plane', () => {
+		const positions = [
+			{ lat: 50, lng: 4 },
+			null,
+			{ lat: 50.1, lng: 4 },
+			{ lat: 50.1, lng: 4.05 }
+		];
+		const frame = planeFrame(positions)!;
+		expect(routePlane(positions, frame)).toEqual(routePlane(positions));
 	});
 });
 

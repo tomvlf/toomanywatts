@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { application, integrations, selectedSport } from '$lib/composition';
+	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import type {
 		ActivityDetailDto,
 		ActivityNeighbour
@@ -24,6 +25,9 @@
 
 	/** One saved activity on the map and sheet, with what the app can do with it. */
 	let { detail }: { detail: ActivityDetailDto } = $props();
+
+	// The basemap is an app-shell setting; Analysis only receives the tiles to draw.
+	const tiles = basemapTiles();
 
 	const record = $derived(detail.recording);
 	const pace = $derived(detail.sport?.unit === 'pace');
@@ -117,7 +121,9 @@
 	{pace}
 	series={picture?.series ?? null}
 	plane={picture?.plane ?? null}
+	frame={picture?.frame ?? null}
 	{land}
+	{tiles}
 	names={(picture?.climbs ?? []).map(({ name, span }) => ({ name, at: span.to }))}
 	whole={{
 		power: measured?.avgPower ?? null,
