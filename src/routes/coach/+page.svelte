@@ -46,8 +46,9 @@
 	import type { AerobicSignals, ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
+	import CoachSheet from '$lib/contexts/coaching/ui/road/CoachSheet.svelte';
 	import { buildRoadOverview, type RoadOverview } from '$lib/contexts/coaching/application/queries/coach-road';
-	import { coachNote } from '$lib/contexts/coaching/application/queries/coach-note';
+	import { coachNote, whyThisDay } from '$lib/contexts/coaching/application/queries/coach-note';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type { DoneActivity } from '$lib/contexts/coaching/domain/model';
 	import type { PosterId } from '$lib/contexts/coaching/ui/posters/poster';
@@ -89,6 +90,8 @@
 	let roadOverviewError = '';
 	/** All activities in the plan's date range, for the road's ridden times. */
 	let allActivities: readonly DoneActivity[] = [];
+	/** Which sheet is open on the Coach page. */
+	let coachSheet: 'feel' | 'why' | 'plan' | null = null;
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
 		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
@@ -281,6 +284,29 @@
 			warnings: goalWarnings?.warnings ?? [],
 			checkin: inputs?.wellness ? { soreness: inputs.wellness.soreness, wellness: null } : null,
 			checkedInToday: false
+		});
+	})();
+
+	// The reasons in "Why this day".
+	$: whyReasons = (() => {
+		if (!roadOverview || !overview) return [];
+		const card = roadOverview.card;
+		const currentWeek = roadOverview.current;
+		const week = currentWeek !== null ? roadOverview.weeks[currentWeek] : null;
+		const today = overview.decision.date;
+		const todayDay = week?.days.find((d) => d.today);
+		const session = todayDay?.session;
+		const hardRidesInWeek = week?.days.filter((d) => d.session?.kind === 'hard').length ?? 0;
+		return whyThisDay({
+			state: card.state as 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over',
+			weekNumber: (currentWeek ?? 0) + 1,
+			hardRidesInWeek,
+			isHardSession: session?.kind === 'hard',
+			isLongSession: session?.kind === 'long',
+			plannedMinutes: session?.minutes ?? null,
+			riddenMinutes: session?.done ?? null,
+			todayWeekday: todayDay ? new Date(todayDay.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : undefined,
+			today
 		});
 	})();
 
@@ -639,13 +665,79 @@
 		{goalTemplates}
 		{note}
 		onStart={() => overview && openSession(overview.plan.id, overview.decision.session?.id ?? '')}
-		onSeeRide={() => {}}
-		onOpenWorkout={() => {}}
+		onSeeRide={() => {
+			if (!overview) return;
+			const session = overview.decision.session;
+			if (session?.completedBy?.recordingId) {
+				goto(resolve('/activity/[id]', { id: session.completedBy.recordingId }));
+			}
+		}}
+		onOpenWorkout={() => {
+			if (!overview) return;
+			const session = overview.decision.session;
+			if (session?.workoutId) {
+				goto(resolve('/workout/[id]', { id: session.workoutId }));
+			}
+		}}
 		onNewGoal={() => (changing = true)}
-		onPlan={() => {}}
-		onFeel={() => {}}
-		onWhy={() => {}}
+		onPlan={() => (coachSheet = 'plan')}
+		onFeel={() => (coachSheet = 'feel')}
+		onWhy={() => (coachSheet = 'why')}
 	/>
+	{#if coachSheet === 'feel'}
+		<CoachSheet
+			title="How do you feel?"
+			open={coachSheet === 'feel'}
+			onclose={() => (coachSheet = null)}
+		>
+			{#if inputs}
+				<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
+			{:else}
+				<p role="alert">{inputsError || 'Loading…'}</p>
+			{/if}
+		</CoachSheet>
+	{:else if coachSheet === 'why'}
+		<CoachSheet
+			title="Why this day"
+			open={coachSheet === 'why'}
+			onclose={() => (coachSheet = null)}
+		>
+			{#if roadOverview && overview}
+				<ul class="rows">
+					{#each whyReasons as reason (reason.text)}
+						<li class="row">{reason.text}</li>
+					{/each}
+				</ul>
+			{/if}
+		</CoachSheet>
+	{:else if coachSheet === 'plan'}
+		<CoachSheet
+			title="Your plan"
+			open={coachSheet === 'plan'}
+			onclose={() => (coachSheet = null)}
+		>
+			<div class="rows">
+				<button class="row" onclick={() => { coachSheet = null; changing = true; }}>
+					<b>Change goal or days</b>
+				</button>
+				<button class="row" onclick={() => { coachSheet = null; }}>
+					<b>All {overview?.plan.weeks.length ?? 0} weeks</b>
+				</button>
+				<button class="row" onclick={() => { coachSheet = null; }}>
+					<b>Checks</b>
+				</button>
+				<button class="row" onclick={() => { coachSheet = null; }}>
+					<b>Heart rate</b>
+				</button>
+				<button class="row" onclick={() => { coachSheet = null; }}>
+					<b>Recording coverage</b>
+				</button>
+				<button class="row" onclick={() => { coachSheet = null; }}>
+					<b>Reset plan</b>
+				</button>
+			</div>
+		</CoachSheet>
+	{/if}
 {:else if overview && climb}
 	<section class="road-ahead" aria-labelledby="climb-heading">
 		<div class="climb-head">
@@ -727,7 +819,7 @@
 		{/if}
 		{#each moved as item (item.sport)}
 			<p class="estimates">
-				<a href={resolve('/athlete')} on:click={() => (selectedSport.id = item.sport)}>
+				<a href={resolve('/athlete')} onclick={() => (selectedSport.id = item.sport)}>
 					New estimate: {item.text}
 				</a>
 			</p>
@@ -859,5 +951,27 @@
 		padding-block: 0.6rem;
 		font-weight: 600;
 		cursor: pointer;
+	}
+	.rows {
+		display: grid;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		min-height: 56px;
+		border-top: 1px solid var(--color-border);
+		background: none;
+		border-left: 0;
+		border-right: 0;
+		border-bottom: 0;
+		cursor: pointer;
+		text-align: left;
+		padding: 0;
+		list-style: none;
+	}
+	.row b {
+		font-weight: 650;
 	}
 </style>
