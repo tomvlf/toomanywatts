@@ -1,0 +1,86 @@
+{
+	"version": "0.4.0",
+	"title": "Progression run 40 min",
+	"description": "Start easy and gradually finish at tempo effort over 40 minutes.",
+	"sport": "running",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 65,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 2400
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 70,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 90,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 75,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 65,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		}
+	]
+}

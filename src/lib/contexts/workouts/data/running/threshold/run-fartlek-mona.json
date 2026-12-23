@@ -1,0 +1,222 @@
+{
+	"version": "0.4.0",
+	"title": "Mona fartlek",
+	"description": "Steve Moneghetti's fartlek: 2 x 90 s, 4 x 60 s, 4 x 30 s and 4 x 15 s hard with an equal easy float, getting faster in each set.",
+	"sport": "running",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 65,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "repeat",
+					"count": 2,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 90
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 100,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 90
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				},
+				{
+					"type": "repeat",
+					"count": 4,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 60
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 102,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 60
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				},
+				{
+					"type": "repeat",
+					"count": 4,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 30
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 104,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 30
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				},
+				{
+					"type": "repeat",
+					"count": 4,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 15
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 106,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 15
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 75,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 65,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		}
+	]
+}
