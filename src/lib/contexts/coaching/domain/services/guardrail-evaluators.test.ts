@@ -80,6 +80,16 @@ describe('evaluateHighZoneTime', () => {
 		expect(evaluateHighZoneTime(10, false, true).outcome).toBe('unavailable');
 		expect(evaluateHighZoneTime(10, true, false).outcome).toBe('unavailable');
 	});
+
+	it('is unavailable when the total is unknown, never a measured zero', () => {
+		const result = evaluateHighZoneTime(null, true, true);
+		expect(result.outcome).toBe('unavailable');
+		expect(result.ruleId).toBe('guardrail-high-zone-time-unavailable');
+	});
+
+	it('still breaches on a known total even with incomplete coverage', () => {
+		expect(evaluateHighZoneTime(HIGH_ZONE_MINUTES_LIMIT, false, true).outcome).toBe('breach');
+	});
 });
 
 describe('evaluateWeeklyLoadSpike', () => {

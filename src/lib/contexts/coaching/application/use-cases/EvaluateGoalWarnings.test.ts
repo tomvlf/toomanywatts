@@ -121,6 +121,63 @@ describe('EvaluateGoalWarnings', () => {
 		expect(audit.value).toHaveLength(2);
 	});
 
+	it('de-duplicates automatic rechecks on the plan revision and local day', async () => {
+		const repo = await seed();
+		const evaluate = EvaluateGoalWarnings(repo, evidenceReader(), fixedClock(NOW));
+		const first = await evaluate({ automatic: true });
+		if (!first.ok || !first.value) throw Error('first evaluation did not run');
+		expect(first.value.recorded).toBe(true);
+		// Same plan revision and same local day: the original audit is replayed.
+		const replay = await evaluate({ automatic: true });
+		expect(replay).toEqual(ok({ ...first.value, recorded: false }));
+		let audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw Error(audit.error);
+		expect(audit.value).toHaveLength(2);
+
+		// A new local day keys a fresh audit even on the same plan revision.
+		const nextDay = EvaluateGoalWarnings(repo, evidenceReader(), fixedClock(NOW + 86_400_000));
+		const later = await nextDay({ automatic: true });
+		expect(later.ok && later.value?.recorded).toBe(true);
+		audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw Error(audit.error);
+		expect(audit.value).toHaveLength(3);
+
+		// A new plan revision keys a fresh audit even on the same day.
+		const adaptation: PlanAdaptedAuditEntry = {
+			id: 'adapted-write',
+			planId: plan.id,
+			at: NOW,
+			kind: 'plan-adapted',
+			fromRevision: 1,
+			toRevision: 2,
+			missedSessionIds: [],
+			changedSessionIds: [],
+			unavailableRules: [],
+			confidence: 'low',
+			explanation: 'Goal adaptation replanned the remaining goal weeks.',
+			appliedRules: []
+		};
+		expect(await repo.saveAdapted({ ...plan, revision: 2 }, adaptation, 1)).toEqual({
+			ok: true,
+			value: true
+		});
+		const revised = await nextDay({ automatic: true });
+		expect(revised.ok && revised.value?.recorded).toBe(true);
+		audit = await repo.listAudit(plan.id);
+		if (!audit.ok) throw Error(audit.error);
+		expect(
+			audit.value.filter((entry) => entry.kind === 'goal-warnings')
+		).toHaveLength(3);
+	});
+
+	it('requires a trigger id unless the recheck is automatic', async () => {
+		const repo = await seed();
+		const evaluate = EvaluateGoalWarnings(repo, evidenceReader(), fixedClock(NOW));
+		const missing = await evaluate({});
+		expect(missing.ok).toBe(false);
+		if (!missing.ok) expect(missing.error).toContain('evaluation ID is required');
+	});
+
 	it('returns an evaluation failure without changing the saved plan or audit', async () => {
 		const repo = await seed();
 		const before = JSON.stringify(await repo.get(plan.id));

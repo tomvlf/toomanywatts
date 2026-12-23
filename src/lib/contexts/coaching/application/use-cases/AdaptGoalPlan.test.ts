@@ -11,6 +11,11 @@ import {
 } from '../../domain/memory';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
+import {
+	phaseOnDate,
+	phaseOnWeek,
+	type PhaseSeason
+} from '../../domain/services/phase-policy';
 import { AdaptGoalPlan } from './AdaptGoalPlan';
 import { GenerateGoalPlan } from './GoalPlan';
 import { GeneratePlan } from './GeneratePlan';
@@ -138,6 +143,41 @@ describe('AdaptGoalPlan', () => {
 		const saved = await repo.get(plan.id);
 		expect(saved.ok).toBe(true);
 		if (saved.ok && saved.value) expect(saved.value.revision).toBe(plan.revision + 1);
+	});
+
+	it('labels rebuilt weeks and sessions with the phase policy for their distance to the goal day', async () => {
+		const repo = new MemoryPlanRepository();
+		const plan = await seedGoalPlan(repo);
+		const bus = new EventBus();
+		const adapt = adaptDeps(repo, bus, 60);
+		const result = await adapt({ planId: plan.id }, { id: 'adapt-phases', explanation: 'History dropped.' });
+		expect(result.ok).toBe(true);
+		if (!result.ok || !result.value) throw Error('adaptation did not run');
+		const saved = await repo.get(plan.id);
+		if (!saved.ok || !saved.value) throw Error('plan missing');
+		const adapted = saved.value;
+		const season: PhaseSeason = {
+			startDate: adapted.startDate,
+			goal: { date: adapted.goal.date, priority: adapted.goal.priority },
+			periodization: adapted.periodization
+		};
+		const today = '2027-01-04';
+		for (const week of adapted.weeks) {
+			// Weeks entirely before today are kept exactly as saved.
+			if (week.endDate < today) continue;
+			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate, UTC));
+			for (const session of week.sessions) {
+				// Sessions dated today or earlier are kept exactly as saved.
+				if (session.date <= today) continue;
+				expect(session.phase).toBe(phaseOnDate(season, session.date));
+			}
+		}
+		// The rebuilt horizon reaches build and taper instead of staying base.
+		const rebuiltPhases = new Set(
+			adapted.weeks.filter((week) => week.endDate >= today).map((week) => week.phase)
+		);
+		expect(rebuiltPhases.has('build')).toBe(true);
+		expect(rebuiltPhases.has('taper')).toBe(true);
 	});
 
 	it('rejects legacy plans and unknown templates', async () => {

@@ -182,7 +182,7 @@
 	}
 
 	/** Evaluate a displayed goal plan, or refresh its latest audit after a background notification. */
-	async function loadGoalWarnings(value: CoachOverviewDto | null, evaluate = true) {
+	async function loadGoalWarnings(value: CoachOverviewDto | null, evaluate = true, manual = false) {
 		const request = ++goalWarningsRequest;
 		if (!value || value.plan.planningMode !== 'goal-directed') {
 			goalWarnings = null;
@@ -200,7 +200,7 @@
 		try {
 			const app = await application();
 			const result = evaluate
-				? await app.evaluateGoalWarnings(value.plan.id)
+				? await app.evaluateGoalWarnings(value.plan.id, manual)
 				: await app.readGoalWarnings(value.plan.id, value.plan.revision);
 			if (
 				request !== goalWarningsRequest ||
@@ -231,7 +231,9 @@
 	}
 
 	const recheckGoalWarnings = () => {
-		if (overview) void loadGoalWarnings(overview);
+		// The explicit recheck button always appends a fresh audit; page visits
+		// de-duplicate on the plan revision and local day.
+		if (overview) void loadGoalWarnings(overview, true, true);
 	};
 
 	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */

@@ -129,7 +129,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const maxVolume = days.length * 180 * totalWeeks; // rough ceiling: 3h per selected day
 	if (weeklyVolume > 0 && days.length > 0 && weeklyVolume * totalWeeks > maxVolume) {
 		allRules.push({
-			id: 'goal-assessment',
+			id: 'goal-calendar-gap',
 			explanation: `Calendar gap: ${days.length} selected weekdays cannot reach the required ${weeklyVolume} min/week. Consider selecting more days.`
 		});
 	}

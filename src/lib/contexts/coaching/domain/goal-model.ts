@@ -57,7 +57,7 @@ export type GoalAssessment = Readonly<{
 	demonstrated: CapacityVector;
 	projectedSchedule: CapacityVector;
 	gaps: readonly GoalGap[];
-	status: 'unknown' | 'behind' | 'on-track' | 'calendar-gap' | 'catalog-gap';
+	status: 'unknown' | 'behind' | 'on-track';
 	confidence: 'low' | 'medium';
 	assumptions: readonly AppliedRule[];
 }>;

@@ -11,6 +11,11 @@ import {
 } from '../../domain/services/goal-assessment';
 import { projectCapacity } from '../../domain/services/goal-trajectory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
+import {
+	phaseOnDate,
+	phaseOnWeek,
+	type PhaseSeason
+} from '../../domain/services/phase-policy';
 import { buildGoalPlanRecord } from './goal-plan-record';
 
 const UTC = 'UTC';
@@ -109,7 +114,6 @@ describe('buildGoalPlanRecord', () => {
 		for (const session of stored) {
 			expect(session.status).toBe('planned');
 			expect(session.sport).toBe('ride');
-			expect(session.phase).toBe('base');
 		}
 		// Every stored session keeps the planner's date, workout and minutes.
 		for (const session of result.sessions) {
@@ -119,6 +123,28 @@ describe('buildGoalPlanRecord', () => {
 			expect(saved!.workoutId).toBe(session.workoutId);
 			expect(saved!.minutes).toBe(session.minutes);
 		}
+	});
+
+	it('labels every week and session with the phase policy for its distance to the goal day', () => {
+		const { record } = makeRecord();
+		const plan = record.plan;
+		// The stored plan is linear periodization with priority B.
+		const season: PhaseSeason = {
+			startDate: plan.startDate,
+			goal: { date: plan.goal.date, priority: 'B' },
+			periodization: 'linear'
+		};
+		for (const week of plan.weeks) {
+			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate, UTC));
+			for (const session of week.sessions) {
+				expect(session.phase).toBe(phaseOnDate(season, session.date));
+			}
+		}
+		expect(plan.phase).toBe(phaseOnDate(season, plan.startDate));
+		// A twelve-week horizon moves through several phases instead of staying base.
+		const weekPhases = new Set(plan.weeks.map((week) => week.phase));
+		expect(weekPhases.size).toBeGreaterThan(1);
+		expect(plan.weeks.at(-1)?.phase).toBe('taper');
 	});
 
 	it('marks the plan as goal-directed with its goal data', () => {

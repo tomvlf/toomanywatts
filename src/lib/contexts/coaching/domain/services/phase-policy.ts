@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { GeneratePlanInput, Periodization, Phase } from '../model';
+import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
+import type { Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
+
+/**
+ * The season shape the phase policy reads. A full GeneratePlanInput satisfies
+ * it, and a goal plan can supply just its stored start date, goal date,
+ * priority and periodization.
+ */
+export type PhaseSeason = Readonly<{
+	startDate: string;
+	goal: Readonly<{ date: string; priority: 'A' | 'B' | 'C' }>;
+	periodization: Periodization;
+}>;
 
 export type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
 /** Shares partition the pre-taper calendar, not workout minutes or measured intensity zones. */
@@ -43,7 +55,7 @@ export function phaseOfFocus(focus: Focus): Exclude<Phase, 'taper' | 'recovery'>
 }
 
 /** Limit the priority-based taper to a rounded quarter of the validated horizon, with a one-day floor. */
-export function taperDays(input: GeneratePlanInput): number {
+export function taperDays(input: PhaseSeason): number {
 	const configured = { A: 14, B: 7, C: 3 }[input.goal.priority];
 	return Math.max(
 		1,
@@ -56,7 +68,7 @@ export function taperDays(input: GeneratePlanInput): number {
  * Taper overrides the template, and short horizons stay in base until taper
  * rather than compressing build or peak into the remaining days.
  */
-export function phaseOnDate(input: GeneratePlanInput, date: string): Phase {
+export function phaseOnDate(input: PhaseSeason, date: string): Phase {
 	const total = daysBetween(input.startDate, input.goal.date);
 	const offset = daysBetween(input.startDate, date);
 	if (daysBetween(date, input.goal.date) <= taperDays(input)) return 'taper';
@@ -75,4 +87,23 @@ export function phaseOnDate(input: GeneratePlanInput, date: string): Phase {
 		}
 	}
 	return 'peak';
+}
+
+/**
+ * Classify one plan week the way the legacy season planner labels it: a week
+ * touching the taper uses taper limits for the whole week, otherwise the phase
+ * at its start date. Each session still carries its own date's phase.
+ */
+export function phaseOnWeek(
+	season: PhaseSeason,
+	weekStart: string,
+	weekEnd: string,
+	timeZone: string
+): Phase {
+	const days = calendarDayDiff(weekStart, weekEnd, timeZone) + 1;
+	for (let index = 0; index < days; index++) {
+		if (phaseOnDate(season, addDaysToCalendarDay(weekStart, index, timeZone)) === 'taper')
+			return 'taper';
+	}
+	return phaseOnDate(season, weekStart);
 }

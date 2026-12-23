@@ -24,6 +24,11 @@ import {
 	requiredFromTemplate
 } from '../../domain/services/goal-assessment';
 import { projectCapacity } from '../../domain/services/goal-trajectory';
+import {
+	phaseOnDate,
+	phaseOnWeek,
+	type PhaseSeason
+} from '../../domain/services/phase-policy';
 import type { GoalPlanRunner } from './GoalPlan';
 import '../../domain/events';
 
@@ -48,12 +53,12 @@ const synchronousGoalPlan: GoalPlanRunner = async (input) =>
 	(await import('../../domain/services/goal-season-planner')).generateGoalPlan(input);
 
 /** Map one prescribed goal session to the plan's stored session shape. */
-function toPlannedSession(session: GoalPlannedSession): PlannedSession {
+function toPlannedSession(session: GoalPlannedSession, season: PhaseSeason): PlannedSession {
 	return {
 		id: session.id,
 		date: session.date,
 		status: 'planned',
-		phase: 'base',
+		phase: phaseOnDate(season, session.date),
 		sport: session.sport,
 		workoutId: session.workoutId,
 		minutes: session.minutes,
@@ -119,6 +124,14 @@ export function AdaptGoalPlan(deps: {
 		const template = getGoalTemplate(plan.goalTemplateId ?? '');
 		if (!template.ok) return err(`Cannot adapt goal plan: ${template.error}`);
 
+		// The phase-policy season of the saved plan; the policy derives every
+		// rebuilt week and session phase from its distance to the goal day.
+		const season: PhaseSeason = {
+			startDate: plan.startDate,
+			goal: { date: plan.goal.date, priority: plan.goal.priority },
+			periodization: plan.periodization
+		};
+
 		const existing = await deps.repo.listAudit(plan.id);
 		if (!existing.ok) return err(`Cannot load plan audit: ${existing.error}`);
 		const previous = existing.value.find(
@@ -160,7 +173,7 @@ export function AdaptGoalPlan(deps: {
 		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
 		const result = planned.value;
 
-		const prescribed = result.sessions.map(toPlannedSession);
+		const prescribed = result.sessions.map((session) => toPlannedSession(session, season));
 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
 		// Only sessions after today are regenerated. Every saved session dated
 		// today or earlier — including one completed earlier today — is kept
@@ -217,11 +230,12 @@ export function AdaptGoalPlan(deps: {
 					? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 10
 					: 0;
 			previousTarget = targetMinutes;
+			const endDate = [addDaysToCalendarDay(weekStart, 6, timeZone), lastSlotDay].sort()[0]!;
 			weeks.push({
 				id: savedWeek?.id ?? `${plan.id}:week:${index + 1}`,
 				startDate: weekStart,
-				endDate: [addDaysToCalendarDay(weekStart, 6, timeZone), lastSlotDay].sort()[0]!,
-				phase: 'base',
+				endDate,
+				phase: phaseOnWeek(season, weekStart, endDate, timeZone),
 				targetMinutes,
 				scheduledMinutes,
 				targetTss: null,

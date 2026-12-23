@@ -11,8 +11,6 @@
  * - 'unknown': insufficient data to assess
  * - 'behind': demonstrated capacity is below the trajectory checkpoint
  * - 'on-track': demonstrated capacity meets or exceeds the checkpoint
- * - 'calendar-gap': not enough selected weekdays to reach required volume
- * - 'catalog-gap': no honest workout variant exists for a required session
  */
 
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
@@ -32,8 +30,6 @@ const COMPARABLE_FIELDS = [
 	'longestSessionMinutes',
 	'intensityMinutes'
 ] as const;
-
-type ComparableField = (typeof COMPARABLE_FIELDS)[number];
 
 /**
  * Build the required CapacityVector from a goal template.
@@ -88,12 +84,9 @@ export function assessGoal(
 	const gaps = computeGaps(required, demonstrated, projected);
 	const confidence = activeWeeks >= GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS ? 'medium' : 'low';
 
-	// Status determination:
-	// 1. If demonstrated is entirely null → 'unknown'
-	// 2. If any gap where projected also cannot meet required → 'behind'
-	// 3. If demonstrated meets all required → 'on-track'
-	// 4. Otherwise → 'behind' (projected may close the gap)
-	const status = determineStatus(required, demonstrated, projected, gaps);
+	// Status determination: 'unknown' when demonstrated is entirely null,
+	// 'on-track' when no gap remains, otherwise 'behind'.
+	const status = determineStatus(demonstrated, gaps);
 
 	return {
 		required,
@@ -127,29 +120,16 @@ function computeGaps(
 
 /** Determine the overall assessment status from the gaps. */
 function determineStatus(
-	required: CapacityVector,
 	demonstrated: CapacityVector,
-	projected: CapacityVector,
 	gaps: readonly GoalGap[]
 ): GoalAssessment['status'] {
 	// All demonstrated values null → unknown.
 	const anyDemonstrated = COMPARABLE_FIELDS.some((f) => demonstrated[f] !== null);
 	if (!anyDemonstrated) return 'unknown';
 
-	// No gaps → on-track.
+	// No gaps → on-track; otherwise the demonstrated capacity is behind.
 	if (gaps.length === 0) return 'on-track';
-
-	// Check if projected closes all gaps → still 'behind' today but recoverable.
-	// Check if projected also fails → 'behind'.
-	const projectedClosesAll = gaps.every((gap) => {
-		const proj = projected[gap.field as ComparableField];
-		return proj !== null && gap.required !== null && proj >= gap.required;
-	});
-
-	// If projected cannot close gaps and the gap is about weekly volume vs
-	// available days, it could be a calendar gap. That determination needs
-	// planner context; here we report 'behind' and let the caller refine.
-	return projectedClosesAll ? 'behind' : 'behind';
+	return 'behind';
 }
 
 /** Empty capacity vector: all nulls, no load methods. */

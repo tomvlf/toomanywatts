@@ -251,6 +251,10 @@ export const GOAL_RULE_IDS = [
 		explanation: 'No approved template with the chosen id; no constants invented'
 	},
 	{ id: 'goal-assessment', explanation: 'Compares required, demonstrated and projected capacity' },
+	{
+		id: 'goal-calendar-gap',
+		explanation: 'Too few selected weekdays to reach the required weekly volume'
+	},
 	{ id: 'goal-trajectory', explanation: 'Interpolates capacity toward required checkpoints' },
 	{ id: 'goal-session-prescription', explanation: 'Assigns deterministic session roles per weekday' },
 	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
