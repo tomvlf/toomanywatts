@@ -2,11 +2,19 @@
 
 Ticket: `TODO.md` (GB). Context: `coaching`, with public contracts from `analysis`, `workouts`,
 `persistence` and `ai-chat`.
-Status: **in progress 2026-12-22.** The phase 0–4 and session 1–4 cores are merged on local
-`main`; sessions 1–2 are on `origin/main`, while sessions 3–4 (`eeb0da9`, `2717252`) are not yet
-pushed. Sessions 5–6 are open. The session branch/blocker table, session notes and the prompts for
-the remaining sessions live in the [Sessions](#sessions) section below. Researched on `main` @
-`a37b734`.
+Status: **superseded in part — see the current-state note below.** The phases and session sections
+below record the original plan and its execution through session 4. The code has since moved:
+goal creation now uses six owner-approved templates with explicit template choice, the
+goal-specificity feature was removed, and replanning lives in `AdaptGoalPlan` with full saved-mode
+dispatch. `TODO.md` tracks the verified current state; `proposals/todo-reconciliation/README.md`
+records the 2026-12-23 code reconciliation. Remaining work: GB 7.1 (activity-driven replanning
+E2E) and GB 7.2 (full gate and staged rollout).
+
+Original status at 2026-12-22: the phase 0–4 and session 1–4 cores are merged on local
+`main`; sessions 1–2 are on `origin/main`, while sessions 3–4 (`eeb0da9`, `2717252`) were not yet
+pushed at the time. Sessions 5–6 were open. The session branch/blocker table, session notes and the
+prompts for the remaining sessions live in the [Sessions](#sessions) section below. Researched on
+`main` @ `a37b734`.
 
 This plan records the product and architecture decisions from the goal-based coaching design
 discussion. It is a plan, not approval to change production behaviour. Numeric goal-template

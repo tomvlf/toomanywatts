@@ -7,8 +7,9 @@ Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) 
 Sport descriptors select metrics. Contiguous seconds drive duration and distance efforts.
 Eddington counts whole minutes at or above the same number of W or km/h. Decoupling
 compares paired intensity/HR ratios between halves (speed for Pa:HR). Terrain segments
-are uninterrupted GPS spans and climbs are rising spans detected on a resampled, smoothed
-profile, not matches against a named catalog; a previously seen segment is recognized
+are uninterrupted GPS spans; climbs are rising spans detected on a resampled, smoothed
+profile and are matched against a named catalog of licensed climb packs (detected climbs
+can also be named by the athlete). A previously seen segment is recognized
 geometrically, direction-free, by point-to-path distance and covered overlap.
 
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses

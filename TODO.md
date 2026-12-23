@@ -21,7 +21,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 1.3b | FTMS control robustness from the spec: show a refused Start, 30 s reply timeout, no commands after a timeout until reconnect, re-request control after Control Permission Lost or Reset | –                             | done   |
 | DB 1.4  | FE-C over BLE rewrite                                                                                                                                                                   | owner: FE-C sources (parked)  | parked |
 | DB 1.5  | Remove WCPS, "Reconnect as FTMS" for saved devices                                                                                                                                      | DB 1.1                        | done   |
-| DB 1.6  | Close the GPL debt (FE-C row left); owner's hardware test                                                                                                                               | DB 1.4                        | open   |
+| DB 1.6  | Close the GPL debt (five non-permissive rows left: FE-C ×2, reconnector, FTMS, gatt-sensors); owner's hardware test                                                                                                                               | DB 1.4                        | open   |
 | DB 2.1  | Pure protocol detection                                                                                                                                                                 | DB 1.5                        | done   |
 | DB 2.2  | One picker, then detect                                                                                                                                                                 | DB 2.1                        | done   |
 | DB 2.3  | One Connect button; reconnect permitted devices                                                                                                                                         | DB 2.2                        | done   |
@@ -30,7 +30,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | DB 3.3  | Calendar under Plan                                                                                                                                                                     | –                             | done   |
 | DB 3.4  | Climb map shows only the climb                                                                                                                                                          | –                             | done   |
 | DB 3.5  | Climb page without the power diagram                                                                                                                                                    | –                             | done   |
-| DB 3.5b | Remove the "random info" heading on the climb page                                                                                                                                      | owner: which heading (Q4)     | parked |
+| DB 3.5b | Remove the "random info" heading on the climb page — heading no longer exists in the page or its history; nothing to remove                                                                                              | –                             | done   |
 | DB 3.6  | Climb pages follow the theme                                                                                                                                                            | –                             | done   |
 | DB 4.1  | Coarser, banded climb profile                                                                                                                                                           | DB 3.6                        | done   |
 | DB 4.2  | Diagnose low climb counts                                                                                                                                                               | owner: climbs and export (Q6) | done   |
@@ -57,7 +57,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | ---------- | ------------------------------------------------------ | -------------------- | ------ |
 | NC 2.1     | Catalog schema and build script                        | –                    | done   |
 | NC 2.2a    | CycleTrip import                                       | NC 2.1               | done   |
-| NC 2.2b    | Belgian hellingen and Ventoux from Sault               | NC 2.1               | done   |
+| NC 2.2b    | Belgian hellingen done; Ventoux from Sault still missing from the catalog | NC 2.1               | partial |
 | NC 2.3     | Calibration on real rides                              | owner: Strava export | done   |
 | NC 3.1–3.4 | Attempt store, catalog gateway, worker matching, queue | NC 2.x               | done   |
 | NC 4.1–4.3 | Projections, UI, docs                                  | NC 3.x               | done   |
@@ -82,19 +82,20 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 | GB 4.1 | Local slots, session prescription and deterministic goal planner    | GB 3.2                    | done   |
 | GB 4.2 | Goal generation, planning worker and atomic audit                   | GB 4.1                    | done   |
 | GB 4.3 | Mode selection, days-only UI and replacement-plan flow              | GB 0.3, GB 3.3, GB 4.2    | done   |
-| GB 5.1 | Workout metadata/scalable-variant plumbing; no values authored      | GB 1.1                    | done (local, not pushed) |
-| GB 5.2 | Goal workout-catalog ACL and core planner integration               | GB 4.2, GB 5.1            | done (local, not pushed) |
-| GB 6.1 | Warning-only evaluation/audit/UI plus temporary goal-mode mutation guard | GB 0.2, GB 4.2       | done (merged locally, not pushed) |
-| GB 6.2 | Goal replanning, goal-sport history, `PlanGenerated` and mode dispatch | GB 2.2, GB 4.2, GB 6.1 | open — next (session 5) |
-| GB 6.3 | AI command contract, saved-mode dispatch and structured question intake | GB 4.3, GB 6.2       | open — session 5 |
-| GB 7.1 | Backup/restore, offline existing catalog, question-driven E2E and docs | GB 4.3, GB 5.2, GB 6.3 | open — session 6 |
+| GB 5.1 | Workout metadata/scalable-variant plumbing; no values authored      | GB 1.1                    | done   |
+| GB 5.2 | Goal workout-catalog ACL and core planner integration               | GB 4.2, GB 5.1            | done   |
+| GB 6.1 | Warning-only evaluation/audit/UI plus temporary goal-mode mutation guard | GB 0.2, GB 4.2       | done   |
+| GB 6.2 | Goal replanning, goal-sport history, `PlanGenerated` and mode dispatch | GB 2.2, GB 4.2, GB 6.1 | done — replanning lives in `AdaptGoalPlan` with full mode dispatch on main; `PlanGenerated` emission and load-method filtering landed in `feat/goal-coaching-completion` |
+| GB 6.3 | AI command contract, saved-mode dispatch and structured question intake | GB 4.3, GB 6.2       | done (contract + dispatch in `feat/goal-coaching-completion`); question-driven free-text intake stays a proposal |
+| GB 7.1 | Backup/restore, offline existing catalog, question-driven E2E and docs | GB 4.3, GB 5.2, GB 6.3 | partial — goal-field backup round-trip test added; activity-driven replanning E2E still open |
 | GB 7.2 | Full verification and staged rollout with legacy default            | GB 7.1                    | open   |
 
-`done (local, not pushed)` for GB 5.1/5.2 refers to merge commit `eeb0da9` on local `main` at
-2026-12-22. GB 6.1 is merged locally through feature commit `2717252`, also not pushed.
-Session 5 retains the open goal-sport history, null-default question intake and
-general-versus-specific matching corrections; see the
-[session plan](plans/pending/goal-based-coaching.md#sessions).
+GB 5.1/5.2 (`eeb0da9`) and GB 6.1 (`2717252`) are on `origin/main`. Session 5's open corrections
+were superseded by the template-based redesign (specificity removed, explicit template choice);
+the two that remained — `PlanGenerated` emission and load-method filtering — are implemented in
+`feat/goal-coaching-completion`. See the
+[session plan](plans/pending/goal-based-coaching.md#sessions) and
+[the reconciliation proposal](proposals/todo-reconciliation/README.md).
 
 ## Code review 2026-12-18
 
@@ -120,5 +121,5 @@ general-versus-specific matching corrections; see the
 
 | Task                                                                                               | Blocked by | Status |
 | -------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| Riding timer worker, session checkpoints, ride lifecycle update lock; profile on a low-power phone | –          | open   |
+| Riding timer worker, session checkpoints, ride lifecycle update lock — all implemented; only the low-power phone profile (manual measurement) remains | –          | partial |
 | Route navigation in the cockpit (planned route, high-accuracy GPS, off-course hints)               | –          | open   |
