@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import type { Land } from '../../application/queries/activity-streams';
@@ -26,6 +27,10 @@
 	 * the athlete opted in in Settings. Land, route and cursor are separate layers, so sliding
 	 * along the route repaints neither of the others. Tiles are requested only for the opt-in
 	 * layer; when they cannot load, the land returns and the credit says so.
+	 *
+	 * The map can be panned and zoomed: one finger reads the route, two fingers pan and pinch,
+	 * the mouse wheel zooms toward the pointer, a mouse drag on empty space pans, and a
+	 * double-tap or double-click resets to the fitted view.
 	 */
 	let {
 		series,
@@ -68,7 +73,15 @@
 	let drawn = $state(0);
 	let failed = $state(false);
 
-	const placement = $derived(
+	/* View transform: null means the fitted view (basePlacement). Once the athlete pans or
+	 * zooms, the effective placement is stored directly so zooming toward a point is simple. */
+	let viewScale = $state<number | null>(null);
+	let viewLeft = $state<number | null>(null);
+	let viewTop = $state<number | null>(null);
+	/** True while a mouse drag pans the map: swaps the cursor to grabbing. */
+	let panning = $state(false);
+
+	const basePlacement = $derived(
 		placeClear(
 			plane,
 			names.map(({ at }) => bucketAt(series, at)),
@@ -78,6 +91,11 @@
 			corner
 		)
 	);
+	const placement = $derived.by(() => {
+		const base = basePlacement;
+		if (viewScale === null) return base;
+		return { scale: viewScale, left: viewLeft ?? base.left, top: viewTop ?? base.top };
+	});
 	const swatches = $derived(routeSwatches(series, color));
 	const cursor = $derived.by(() => {
 		const point = focus.cursor === null ? null : plane[bucketAt(series, focus.cursor)];
@@ -187,28 +205,226 @@
 		});
 	});
 
-	function near(event: PointerEvent) {
+	/* --- Pan and zoom ------------------------------------- */
+
+	/** Active pointers by pointerId, in map-local pixels. */
+	const pointers = new SvelteMap<number, { x: number; y: number }>();
+	let gesture: 'none' | 'pan' | 'panzoom' = 'none';
+	let panStart: { x: number; y: number; left: number; top: number } | null = null;
+	let pinchStart: {
+		dist: number;
+		midX: number;
+		midY: number;
+		scale: number;
+		left: number;
+		top: number;
+	} | null = null;
+	let lastTap: { time: number; x: number; y: number } | null = null;
+
+	/** The event position in map-local pixels. */
+	function localPoint(event: PointerEvent | WheelEvent | MouseEvent): [number, number] {
 		const box = host!.getBoundingClientRect();
-		const bucket = nearestBucket(plane, placement, [
-			event.clientX - box.left,
-			event.clientY - box.top
-		]);
+		return [event.clientX - box.left, event.clientY - box.top];
+	}
+
+	/** Keep the route's centre within the viewport plus a margin, so the map cannot fly away. */
+	function clampView() {
+		if (viewScale === null) return;
+		let x0 = Infinity;
+		let x1 = -Infinity;
+		let y0 = Infinity;
+		let y1 = -Infinity;
+		for (const point of plane) {
+			if (!point) continue;
+			const [sx, sy] = toScreen(placement, point);
+			x0 = Math.min(x0, sx);
+			x1 = Math.max(x1, sx);
+			y0 = Math.min(y0, sy);
+			y1 = Math.max(y1, sy);
+		}
+		if (x0 === Infinity) return;
+		const margin = 120;
+		const cx = (x0 + x1) / 2;
+		const cy = (y0 + y1) / 2;
+		const clampedCx = Math.max(-margin, Math.min(width + margin, cx));
+		const clampedCy = Math.max(-margin, Math.min(height + margin, cy));
+		const dx = clampedCx - cx;
+		const dy = clampedCy - cy;
+		if (dx !== 0 || dy !== 0) {
+			viewLeft = (viewLeft ?? basePlacement.left) + dx;
+			viewTop = (viewTop ?? basePlacement.top) + dy;
+		}
+	}
+
+	/** Zoom by `factor`, keeping the plane point under (px, py) fixed on screen. */
+	function zoomAt(px: number, py: number, factor: number) {
+		const current = placement;
+		const planeX = (px - current.left) / current.scale;
+		const planeY = (py - current.top) / current.scale;
+		const minScale = basePlacement.scale * 0.5;
+		const maxScale = basePlacement.scale * 8;
+		const newScale = Math.max(minScale, Math.min(maxScale, current.scale * factor));
+		viewScale = newScale;
+		viewLeft = px - planeX * newScale;
+		viewTop = py - planeY * newScale;
+		clampView();
+	}
+
+	/** Back to the fitted view. */
+	function resetView() {
+		viewScale = null;
+		viewLeft = null;
+		viewTop = null;
+	}
+
+	function near(event: PointerEvent) {
+		const [x, y] = localPoint(event);
+		const bucket = nearestBucket(plane, placement, [x, y]);
 		focus.point(bucket === null ? null : series.starts[bucket]);
+	}
+
+	function onPointerDown(event: PointerEvent) {
+		const [x, y] = localPoint(event);
+
+		// Double-tap on touch resets the view.
+		if (event.pointerType === 'touch') {
+			const now = Date.now();
+			if (
+				lastTap &&
+				now - lastTap.time < 300 &&
+				Math.abs(x - lastTap.x) < 30 &&
+				Math.abs(y - lastTap.y) < 30
+			) {
+				resetView();
+				lastTap = null;
+				return;
+			}
+			lastTap = { time: now, x, y };
+		}
+
+		pointers.set(event.pointerId, { x, y });
+
+		if (event.pointerType === 'touch') {
+			if (pointers.size === 2) {
+				// Two fingers: start a pan+zoom gesture.
+				const [p1, p2] = [...pointers.values()];
+				gesture = 'panzoom';
+				pinchStart = {
+					dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+					midX: (p1.x + p2.x) / 2,
+					midY: (p1.y + p2.y) / 2,
+					scale: placement.scale,
+					left: placement.left,
+					top: placement.top
+				};
+				focus.point(null);
+			} else if (pointers.size === 1) {
+				near(event);
+			}
+		} else if (event.pointerType === 'mouse') {
+			const bucket = nearestBucket(plane, placement, [x, y]);
+			if (bucket === null) {
+				// Empty space: start panning. Freeze the current scale first.
+				gesture = 'pan';
+				panning = true;
+				panStart = { x, y, left: placement.left, top: placement.top };
+				if (viewScale === null) {
+					viewScale = basePlacement.scale;
+					viewLeft = basePlacement.left;
+					viewTop = basePlacement.top;
+				}
+				host!.setPointerCapture(event.pointerId);
+			} else {
+				near(event);
+			}
+		}
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		const [x, y] = localPoint(event);
+
+		if (event.pointerType === 'touch') {
+			if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x, y });
+			if (gesture === 'panzoom' && pointers.size >= 2 && pinchStart) {
+				const [p1, p2] = [...pointers.values()];
+				const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+				const midX = (p1.x + p2.x) / 2;
+				const midY = (p1.y + p2.y) / 2;
+				const minScale = basePlacement.scale * 0.5;
+				const maxScale = basePlacement.scale * 8;
+				const newScale = Math.max(
+					minScale,
+					Math.min(maxScale, pinchStart.scale * (dist / pinchStart.dist))
+				);
+				// The plane point under the initial midpoint follows the current midpoint.
+				const planeMidX = (pinchStart.midX - pinchStart.left) / pinchStart.scale;
+				const planeMidY = (pinchStart.midY - pinchStart.top) / pinchStart.scale;
+				viewScale = newScale;
+				viewLeft = midX - planeMidX * newScale;
+				viewTop = midY - planeMidY * newScale;
+				clampView();
+			} else if (pointers.size === 1) {
+				near(event);
+			}
+		} else if (event.pointerType === 'mouse') {
+			if (gesture === 'pan' && panStart) {
+				viewLeft = panStart.left + (x - panStart.x);
+				viewTop = panStart.top + (y - panStart.y);
+				clampView();
+			} else {
+				near(event);
+			}
+		}
+	}
+
+	function onPointerUp(event: PointerEvent) {
+		pointers.delete(event.pointerId);
+		if (event.pointerType === 'mouse' && gesture === 'pan') {
+			gesture = 'none';
+			panning = false;
+			panStart = null;
+			if (host!.hasPointerCapture(event.pointerId))
+				host!.releasePointerCapture(event.pointerId);
+		} else if (event.pointerType === 'touch') {
+			if (gesture === 'panzoom' && pointers.size < 2) {
+				gesture = 'none';
+				pinchStart = null;
+			}
+			if (pointers.size === 0) {
+				gesture = 'none';
+				pinchStart = null;
+			}
+		}
+	}
+
+	function onWheel(event: WheelEvent) {
+		event.preventDefault();
+		const [x, y] = localPoint(event);
+		zoomAt(x, y, Math.exp(-event.deltaY * 0.002));
+	}
+
+	function onDblClick() {
+		resetView();
 	}
 </script>
 
 <!-- The chart is the keyboard's way along the route; the map only adds the pointer's. -->
 <div
 	class="map"
+	class:panning
 	role="img"
 	aria-label={label}
 	bind:this={host}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
 	data-tiles={drawn}
-	onpointermove={near}
-	onpointerdown={near}
+	onpointerdown={onPointerDown}
+	onpointermove={onPointerMove}
+	onpointerup={onPointerUp}
+	onpointercancel={onPointerUp}
 	onpointerleave={() => focus.point(null)}
+	onwheel={onWheel}
+	ondblclick={onDblClick}
 >
 	<canvas bind:this={ground}></canvas>
 	<canvas bind:this={canvas}></canvas>
@@ -228,8 +444,11 @@
 	.map {
 		position: absolute;
 		inset: 0;
-		cursor: crosshair;
+		cursor: grab;
 		touch-action: none;
+	}
+	.map.panning {
+		cursor: grabbing;
 	}
 	canvas {
 		position: absolute;
@@ -254,14 +473,14 @@
 		right: 20px;
 		z-index: 2;
 		margin: 0;
-		padding: 2px 8px;
-		min-height: 24px;
+		padding: 1px 6px;
+		min-height: 20px;
 		box-sizing: border-box;
 		border-radius: 6px;
-		background: var(--color-sheet-surface);
-		color: var(--color-sheet-ink);
+		background: var(--color-sheet-veil);
+		color: var(--color-sheet-muted);
 		font-size: 13px;
-		line-height: 20px;
+		line-height: 18px;
 	}
 	.credit a {
 		color: inherit;
