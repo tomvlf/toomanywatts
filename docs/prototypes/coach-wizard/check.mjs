@@ -7,6 +7,10 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const [out, ...only] = process.argv.slice(2);
+if (!out) {
+	console.error('Usage: node check.mjs <folder for screenshots>');
+	process.exit(2);
+}
 const here = new URL('.', import.meta.url);
 const pages = readdirSync(fileURLToPath(here))
 	.filter((f) => /^\d+-.*\.html$/.test(f))
