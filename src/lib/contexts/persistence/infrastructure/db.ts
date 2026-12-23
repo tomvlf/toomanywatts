@@ -154,7 +154,12 @@ async function upgrade(
 				path.slice(path.lastIndexOf('/') + 1)
 			)
 		: [];
-	const applied = new Set(legacyNames);
+	// A file already recorded in the current log never reruns, even when its declared
+	// version was renumbered after it applied (persistence-002 moved from 9 to 31).
+	const loggedNames = db.objectStoreNames.contains(migrationsStore)
+		? (await tx.objectStore(migrationsStore).getAll()).map((record) => record.name)
+		: [];
+	const applied = new Set([...legacyNames, ...loggedNames]);
 	const pending = migrations.filter(
 		(migration) => migration.version > from && !applied.has(migration.name)
 	);
@@ -164,7 +169,9 @@ async function upgrade(
 	const log = tx.objectStore(migrationsStore);
 	const appliedAt = new Date(clock.now()).toISOString();
 	await Promise.all([
-		...legacyNames.map((name) => log.add({ name, appliedAt: null })),
+		...legacyNames
+			.filter((name) => !loggedNames.includes(name))
+			.map((name) => log.add({ name, appliedAt: null })),
 		...pending.map(({ name }) => log.add({ name, appliedAt })),
 		...(checkpoint?.version === from
 			? [addBoundedSnapshot(tx.objectStore(snapshotsStore), checkpoint.snapshot)]

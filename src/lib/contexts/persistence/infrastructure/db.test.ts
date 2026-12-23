@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { backupStores, localOnlyStores, migrationsStore } from '../domain/model';
 import {
+	VERSION,
 	migrationLog,
 	onUpgradeBlocked,
 	openTrainingDB,
@@ -134,6 +135,36 @@ it('upgrades v8 in place without rerunning or dating historical migrations', asy
 			{ id: 'existing' }
 		]);
 	}, open);
+});
+
+it('never reruns a migration whose version was renumbered after it applied', async () => {
+	// A device upgraded while persistence-002 was still version 9: the log store and
+	// its entry already exist, but the database version predates the renumber to 31.
+	const db = await openDB<Schema>('tmw', 30, {
+		upgrade(db) {
+			db.createObjectStore(migrationsStore, { keyPath: 'name' });
+		}
+	});
+	await db.put(migrationsStore, {
+		name: 'persistence-002.ts',
+		appliedAt: '2025-06-01T00:00:00.000Z'
+	});
+	db.close();
+
+	const create = vi.spyOn(IDBDatabase.prototype, 'createObjectStore');
+	try {
+		await withTrainingDB(async (current) => {
+			expect(current.version).toBe(VERSION);
+			// The original entry keeps its date: the migration did not rerun.
+			expect(await current.get(migrationsStore, 'persistence-002.ts')).toEqual({
+				name: 'persistence-002.ts',
+				appliedAt: '2025-06-01T00:00:00.000Z'
+			});
+		}, open);
+		expect(create).not.toHaveBeenCalled();
+	} finally {
+		create.mockRestore();
+	}
 });
 
 it('shares one connection across operations and reopens after another tab closes it', async () => {
