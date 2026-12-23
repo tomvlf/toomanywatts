@@ -1,0 +1,231 @@
+{
+	"version": "0.4.0",
+	"title": "VO2max ladder 5-4-3-2-1",
+	"description": "Pyramid intervals: 5, 4, 3, 2 and 1 minute reps, each with an equal jog recovery.",
+	"sport": "running",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 65,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 108,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 68,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 240
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 108,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 240
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 68,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 180
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 108,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 180
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 68,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 120
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 108,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 120
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 68,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 60
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 108,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 60
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 68,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 75,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 65,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		}
+	]
+}

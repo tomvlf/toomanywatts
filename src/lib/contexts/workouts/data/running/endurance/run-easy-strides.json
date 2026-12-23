@@ -1,0 +1,121 @@
+{
+	"version": "0.4.0",
+	"title": "Easy run with strides",
+	"description": "Conversational aerobic running with 6 strides at the end: 20 s fast and relaxed, then 100 s easy jogging.",
+	"sport": "running",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 65,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 1500
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 78,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "repeat",
+					"count": 6,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 20
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 94,
+									"of": "threshold"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 100
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "speed",
+								"value": {
+									"percent": 70,
+									"of": "threshold"
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "speed",
+						"start": {
+							"percent": 75,
+							"of": "threshold"
+						},
+						"end": {
+							"percent": 65,
+							"of": "threshold"
+						}
+					}
+				}
+			]
+		}
+	]
+}
