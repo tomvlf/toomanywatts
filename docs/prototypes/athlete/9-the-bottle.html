@@ -13,10 +13,10 @@
 		<style>
 			:root {
 				--font: 'Lexend';
-				--bg: #f9b8c4;
-				--ink: #430718;
-				--drink: #d3134f;
-				--accent: #430718;
+				--bg: #d6ea86;
+				--ink: #14323f;
+				--drink: #1477d4;
+				--accent: #14323f;
 				--nav: #ffffff;
 			}
 			main {
@@ -215,9 +215,9 @@
 					const tilt = wave ? 5 : 0;
 					return `<defs><clipPath id="${id}"><path d="${BODY}"/></clipPath></defs>
 						<path d="${BODY}" fill="#fff" opacity=".78"/>
-						<g clip-path="url(#${id})"><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}V240H10z" fill="#d3134f"/><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}v6Q85 ${top + 6 + tilt * 2} 60 ${top + 6}T10 ${top + tilt + 7}z" fill="#ff5f8c"/><path d="M80 40H110V240H80z" fill="#430718" opacity=".1"/><path d="M31 56V104M31 144V206" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></g>
-						${wave ? [0.25, 0.5, 0.75].map((p) => `<path d="M${p === 0.5 ? 74 : 80} ${230 - p * 178}H92" stroke="#430718" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('') : ''}
-						<path d="M30 42V33a7 7 0 0 1 7-7H83a7 7 0 0 1 7 7V42z" fill="#430718"/><path d="M46 26V18a4 4 0 0 1 4-4H70a4 4 0 0 1 4 4V26z" fill="#6b1530"/><path d="M52 14V7a5 5 0 0 1 5-5H63a5 5 0 0 1 5 5V14z" fill="#d3134f"/>`;
+						<g clip-path="url(#${id})"><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}V240H10z" fill="#1477d4"/><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}v6Q85 ${top + 6 + tilt * 2} 60 ${top + 6}T10 ${top + tilt + 7}z" fill="#5db1ff"/><path d="M80 40H110V240H80z" fill="#14323f" opacity=".1"/><path d="M31 56V104M31 144V206" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></g>
+						${wave ? [0.25, 0.5, 0.75].map((p) => `<path d="M${p === 0.5 ? 74 : 80} ${230 - p * 178}H92" stroke="#14323f" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('') : ''}
+						<path d="M30 42V33a7 7 0 0 1 7-7H83a7 7 0 0 1 7 7V42z" fill="#14323f"/><path d="M46 26V18a4 4 0 0 1 4-4H70a4 4 0 0 1 4 4V26z" fill="#285566"/><path d="M52 14V7a5 5 0 0 1 5-5H63a5 5 0 0 1 5 5V14z" fill="#1477d4"/>`;
 				};
 				const shelf = () => {
 					const host = $('.shelf');
@@ -246,7 +246,7 @@
 					// One box for every month, so a bigger bottle really is a bigger bottle.
 					$('#bottle').setAttribute('viewBox', '0 0 120 234');
 					$('#bottle').innerHTML =
-						`<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#430718" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
+						`<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#14323f" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
 					$('#when').textContent = !d
 						? 'Athlete'
 						: k === 11
