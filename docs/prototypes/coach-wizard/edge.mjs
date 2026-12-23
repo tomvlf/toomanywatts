@@ -3,6 +3,10 @@
 // training days at all, keyboard-only use and the text grammar of prototype 10.
 import { chromium } from '@playwright/test';
 const out = process.argv[2];
+if (!out) {
+	console.error('Usage: node edge.mjs <folder for screenshots>');
+	process.exit(2);
+}
 const here = new URL('.', import.meta.url);
 const names = {
 	1: 'one-question',
