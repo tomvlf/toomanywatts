@@ -1,0 +1,264 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Shelves</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Figtree';
+			}
+			main {
+				padding: 0.75rem 0 2rem;
+			}
+			.top {
+				padding-inline: var(--pad);
+			}
+			/* Today: one wide cover. */
+			.today {
+				position: relative;
+				display: grid;
+				align-content: space-between;
+				height: 250px;
+				margin: 0.75rem var(--pad) 0;
+				padding: 1.1rem;
+				border-radius: 24px;
+				overflow: hidden;
+				background: var(--tint);
+			}
+			.today > .shape {
+				position: absolute;
+				inset: auto 0 0;
+				height: 78%;
+			}
+			.today button {
+				position: relative;
+			}
+			.today .name {
+				display: grid;
+				width: 100%;
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.today .name b {
+				font-size: 2rem;
+				font-weight: 800;
+				line-height: 1.1;
+				letter-spacing: -0.03em;
+			}
+			.today .go {
+				justify-self: start;
+			}
+			section {
+				margin-top: 1.75rem;
+			}
+			.see {
+				display: flex;
+				align-items: center;
+				gap: 0.25rem;
+				margin-left: var(--pad);
+				font-size: 1.3125rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			.see svg {
+				color: var(--muted);
+			}
+			.shelf {
+				display: flex;
+				gap: 0.75rem;
+				padding: 4px var(--pad) 4px;
+				overflow-x: auto;
+				scroll-snap-type: x proximity;
+				scroll-padding-left: var(--pad);
+				scrollbar-width: none;
+			}
+			.cover {
+				flex: none;
+				width: 148px;
+				scroll-snap-align: start;
+				line-height: 1.3;
+			}
+			.art {
+				position: relative;
+				display: block;
+				height: 148px;
+				margin-bottom: 0.5rem;
+				border-radius: 18px;
+				overflow: hidden;
+				background: var(--tint);
+			}
+			.art .shape {
+				position: absolute;
+				inset: auto 0 0;
+				height: 84%;
+			}
+			.art em {
+				position: absolute;
+				top: 0.6rem;
+				left: 0.75rem;
+				font-weight: 750;
+				font-size: 1.125rem;
+				color: var(--text);
+			}
+			.cover b {
+				display: block;
+				font-weight: 650;
+			}
+			.cover small {
+				color: var(--muted);
+			}
+			/* A whole shelf, opened. */
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+				gap: 1.25rem 0.75rem;
+				padding: 1rem var(--pad);
+			}
+			.grid .cover {
+				width: auto;
+			}
+			.chips {
+				display: flex;
+				gap: 0.4rem;
+				padding: 0.75rem var(--pad) 0;
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.chips button {
+				flex: none;
+				padding: 0 1.1rem;
+				border-radius: 99px;
+				background: var(--soft);
+				font-weight: 600;
+			}
+			.chips [aria-pressed='true'] {
+				background: var(--accent);
+				color: var(--on-accent);
+			}
+			@media (min-width: 900px) {
+				main {
+					padding-top: 1.5rem;
+				}
+				.today {
+					height: 300px;
+					padding: 1.75rem 2rem;
+				}
+				.today .name b {
+					font-size: 3.25rem;
+				}
+				.cover,
+				.art {
+					width: 190px;
+				}
+				.art {
+					height: 170px;
+				}
+				.grid .cover,
+				.grid .art {
+					width: 100%;
+				}
+				.grid {
+					grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			if (!L.offline()) {
+				const { $ } = L;
+				const main = $('main');
+				let inside = null;
+				let length = 0;
+				const cover = (item, note) =>
+					`<li class="cover tone" style="--c:${item.focus?.color ?? 'var(--z0)'}"><button type="button" data-open="${item.id}" style="width:100%"><span class="art"><em>${L.hm(item.min)}</em>${L.shape(item, { w: 150, h: 90, mono: 'var(--deep)' })}</span><b>${L.esc(item.name)}</b><small>${note ?? L.focusName(item)}</small></button></li>`;
+				const mine = (item) => item.sport === L.sport();
+				const shelves = () =>
+					[
+						{
+							id: 'lately',
+							name: 'Ridden lately',
+							items: L.recent.filter((r) => mine(r.item)).map((r) => r.item),
+							note: (item) => L.recent.find((r) => r.item === item).when
+						},
+						{ id: 'short', name: 'Half an hour', items: L.mix(L.find({ min: 25, max: 35, near: 30 })) },
+						{ id: 'hour', name: 'An hour', items: L.mix(L.find({ min: 55, max: 65, near: 60 })) },
+						{ id: 'easy', name: 'Easy legs', items: L.mix(L.find({ focus: ['recovery', 'endurance'] })) },
+						{ id: 'blocks', name: 'Long blocks', items: L.mix(L.find({ shapes: ['long'] })) },
+						{ id: 'bursts', name: 'Short and sharp', items: L.mix(L.find({ shapes: ['burst', 'short'] })) },
+						{ id: 'waves', name: 'Over-unders', items: L.mix(L.find({ shapes: ['wave'] })) },
+						{ id: 'long', name: 'Two hours and more', items: L.mix(L.find({ min: 115 })) },
+						{ id: 'tests', name: 'Fitness tests', items: L.find({ focus: ['test'] }) },
+						{ id: 'all', name: 'Everything', items: L.mix(L.find()) }
+					].filter((shelf) => shelf.items.length);
+				const home = () => {
+					const t = L.today;
+					main.innerHTML = `<header class="top"><h1>Library</h1>${L.tools()}</header>${
+						t && mine(t)
+							? `<div class="today tone" style="--c:var(--zs)">${L.shape(t, { w: 600, h: 150, mono: 'color-mix(in oklab, var(--c) 62%, var(--surface))', gap: 3 })}<button type="button" class="name" data-open="${t.id}">Today<b>${t.name}</b>${L.focusName(t)}, ${L.hm(t.min)}</button><button type="button" class="go" data-go>${L.icon.play()}Start</button></div>`
+							: ''
+					}${shelves()
+						.map(
+							(shelf) =>
+								`<section><h2><button type="button" class="see" data-shelf="${shelf.id}">${shelf.name}${L.icon.next(18)}</button></h2><ul class="shelf">${(shelf.note ? shelf.items : L.varied(shelf.items, 10))
+									.map((item) => cover(item, shelf.note?.(item)))
+									.join('')}</ul></section>`
+						)
+						.join('')}`;
+				};
+				const STEPS = [
+					[0, 'Any length'],
+					[30, '30 min'],
+					[45, '45 min'],
+					[60, '1 h'],
+					[75, '1 h 15'],
+					[90, '1 h 30'],
+					[120, '2 h']
+				];
+				const shelfPage = () => {
+					const shelf = shelves().find((s) => s.id === inside);
+					if (!shelf) return (inside = null), home();
+					const fits = (m) => shelf.items.filter((i) => !m || Math.abs(i.min - m) < 8);
+					const steps = STEPS.filter(([m]) => fits(m).length);
+					if (!steps.some(([m]) => m === length)) length = 0;
+					main.innerHTML = `<header class="top"><button type="button" class="round" id="back" aria-label="Back">${L.icon.back()}</button><h1 tabindex="-1">${shelf.name}</h1>${L.tools(true)}</header>${steps.length > 2 ? `<div class="chips" role="group" aria-label="Length">${steps.map(([m, name]) => `<button type="button" data-m="${m}" aria-pressed="${m === length}">${name}</button>`).join('')}</div>` : ''}<ul class="grid"></ul>`;
+					L.lazy($('.grid'), fits(length), (item) => cover(item, shelf.note?.(item)));
+					$('#back').onclick = () => {
+						inside = null;
+						home();
+						scrollTo(0, 0);
+					};
+					main.querySelectorAll('[data-m]').forEach((b) => {
+						b.onclick = () => {
+							length = +b.dataset.m;
+							shelfPage();
+							$(`[data-m="${length}"]`).focus();
+						};
+					});
+				};
+				const draw = () => (inside ? shelfPage() : home());
+				main.addEventListener('click', (event) => {
+					const shelf = event.target.closest('[data-shelf]');
+					if (!shelf) return;
+					inside = shelf.dataset.shelf;
+					length = 0;
+					shelfPage();
+					scrollTo(0, 0);
+					$('h1').focus();
+				});
+				L.change((what) => what === 'sport' && draw());
+				draw();
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,538 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Shared floor of the ten library prototypes: zone colours, navigation, workout sheet, controls. */
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#ffffff, #14171a);
+	--surface: light-dark(#ffffff, #1c2024);
+	--text: light-dark(#15191d, #f1f4f6);
+	--muted: light-dark(#59636c, #a4aeb7);
+	--line: light-dark(#e3e7ea, #2e343a);
+	--soft: light-dark(#f2f4f5, #262b30);
+	--accent: light-dark(#15191d, #f1f4f6);
+	--on-accent: light-dark(#ffffff, #15191d);
+	--focus: light-dark(#0b57d0, #9cc2ff);
+	/* The app's zone colours, with sweet spot between tempo and threshold. */
+	--z0: light-dark(#4a5560, #c3ccd4);
+	--z1: light-dark(#97a6b8, #8494a6);
+	--z2: light-dark(#2f86d4, #4a9ce6);
+	--z3: light-dark(#35a06a, #4bb47f);
+	--zs: light-dark(#b2c22f, #bccd4a);
+	--z4: light-dark(#e8b21d, #edbd35);
+	--z5: light-dark(#ee7d2b, #f28c42);
+	--z6: light-dark(#d9402f, #e85a4a);
+	--z7: light-dark(#8f3bb0, #ac62cb);
+	--nav-h: 64px;
+	--side: 0px;
+	--pad: 1.25rem;
+	--round: 18px;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	min-width: 0;
+}
+[hidden] {
+	display: none !important;
+}
+html {
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	min-height: 100dvh;
+	padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+	background: var(--bg);
+	color: var(--text);
+	font: 16px/1.4 var(--font, system-ui), system-ui, sans-serif;
+	overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+ul,
+ol {
+	list-style: none;
+}
+h1,
+h2,
+h3 {
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+button {
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+svg {
+	display: block;
+	flex: none;
+}
+i,
+em {
+	font-style: normal;
+}
+small {
+	font-size: 0.9375rem;
+}
+em,
+dd {
+	font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+h1:focus-visible,
+h2:focus-visible {
+	outline: none;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.app-nav {
+	position: fixed;
+	z-index: 20;
+	inset: auto 0 0;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+	padding-bottom: env(safe-area-inset-bottom);
+	background: var(--nav, var(--surface));
+	border-top: 1px solid var(--line);
+}
+.app-nav span {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 3px;
+	font: 600 0.8125rem/1.3 var(--font, system-ui), system-ui, sans-serif;
+	color: var(--muted);
+}
+.app-nav .wide {
+	display: none;
+}
+.app-nav [aria-current] {
+	color: var(--text);
+}
+.app-nav [aria-current] svg {
+	stroke-width: 2.8;
+}
+
+.top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-height: 48px;
+}
+.top h1 {
+	font-size: 1.75rem;
+	font-weight: 700;
+}
+.tools {
+	display: flex;
+	flex: none;
+	gap: 0.4rem;
+	margin-left: auto;
+}
+.round,
+.sport button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+}
+.round,
+.sport {
+	background: var(--tool, var(--soft));
+	color: var(--on-tool, var(--text));
+}
+.sport {
+	display: flex;
+	border-radius: 99px;
+}
+.sport [aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+
+.shape {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.go {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 54px;
+	padding: 0 1.25rem;
+	border-radius: 99px;
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-align: center;
+}
+.go.quiet {
+	background: var(--soft);
+	color: var(--text);
+}
+.rows {
+	display: grid;
+}
+.row {
+	display: grid;
+	grid-template-columns: 72px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.9rem;
+	width: 100%;
+	min-height: 66px;
+	border-top: 1px solid var(--line);
+}
+.row .shape {
+	height: 40px;
+}
+.row b {
+	display: block;
+	font-weight: 650;
+	line-height: 1.25;
+}
+.row small {
+	color: var(--muted);
+}
+.row em {
+	font-weight: 600;
+	white-space: nowrap;
+}
+@media (hover: hover) {
+	.row:hover b {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+}
+
+dialog {
+	border: 0;
+	color: var(--text);
+}
+.sheet {
+	width: 100%;
+	max-width: 100%;
+	max-height: 92dvh;
+	margin: auto 0 0;
+	padding: 1rem var(--pad) max(1.25rem, env(safe-area-inset-bottom));
+	border-radius: 24px 24px 0 0;
+	background: var(--surface);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.sheet::backdrop {
+	background: rgb(10 14 20 / 0.5);
+}
+.sheet-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.sheet-top h2 {
+	font-size: 1.75rem;
+	font-weight: 700;
+}
+.sheet .round {
+	background: var(--soft);
+	color: var(--text);
+}
+.sheet h3 {
+	margin: 1.25rem 0 0.5rem;
+	font-size: 1.0625rem;
+}
+.sheet > .go {
+	width: 100%;
+	margin-top: 1.25rem;
+}
+.kind {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted);
+	font-weight: 550;
+}
+.kind i {
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+}
+.profile {
+	position: relative;
+	height: 130px;
+	margin: 1rem 0 0.25rem;
+	border-bottom: 2px solid var(--text);
+}
+.profile span {
+	position: absolute;
+	inset: auto 0;
+	border-top: 1.5px dashed color-mix(in srgb, var(--text) 45%, transparent);
+}
+.facts {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.75rem;
+	margin: 0.75rem 0;
+}
+.facts dt {
+	color: var(--muted);
+	font-size: 0.9375rem;
+}
+.facts dd {
+	font-size: 1.375rem;
+	font-weight: 700;
+}
+.sheet .sizes,
+.days {
+	display: flex;
+	gap: 0.4rem;
+	overflow-x: auto;
+	scrollbar-width: none;
+	margin-inline: calc(var(--pad) * -1);
+	padding: 3px var(--pad);
+}
+.sheet .sizes button,
+.days button {
+	flex: none;
+	min-width: 52px;
+	padding: 0 0.9rem;
+	border-radius: 99px;
+	background: var(--soft);
+	font-weight: 600;
+	text-align: center;
+	white-space: nowrap;
+}
+.sheet .sizes [aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.steps {
+	margin-top: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+.steps li {
+	display: grid;
+	grid-template-columns: 6px 1fr auto;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 34px;
+}
+.steps i {
+	height: 20px;
+	border-radius: 3px;
+	background: var(--c);
+}
+.steps li span + span {
+	font-weight: 600;
+}
+.steps .set {
+	grid-template-columns: auto 1fr;
+	margin-block: 4px;
+	padding-left: 0.75rem;
+	border-radius: 12px;
+	background: var(--soft);
+}
+.steps .set ul {
+	padding: 4px 0.75rem 4px 0;
+}
+.do {
+	position: sticky;
+	bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) * -1);
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+	gap: 0.5rem;
+	margin-inline: calc(var(--pad) * -1);
+	padding: 0.75rem var(--pad) max(1.25rem, env(safe-area-inset-bottom));
+	background: linear-gradient(transparent, var(--surface) 0.75rem);
+}
+.do .mark {
+	width: 54px;
+	padding: 0;
+}
+.days {
+	padding-bottom: 0.75rem;
+}
+.toast {
+	position: fixed;
+	z-index: 40;
+	left: 50%;
+	bottom: calc(var(--nav-h) + 1rem);
+	translate: -50% 0;
+	padding: 0.75rem 1.25rem;
+	border-radius: 99px;
+	background: var(--text);
+	color: var(--bg);
+	font-weight: 600;
+	white-space: nowrap;
+}
+.end {
+	height: 1px;
+}
+.offline {
+	display: block !important;
+	padding: 1rem var(--pad);
+}
+.offline .top {
+	padding: 0;
+}
+.offline .note {
+	margin: 1rem 0 1.5rem;
+	font-size: 1.125rem;
+}
+.offline h3 {
+	margin-bottom: 0.5rem;
+}
+
+@media (min-width: 900px) {
+	:root {
+		--side: 200px;
+		--pad: 2rem;
+	}
+	body {
+		padding: 0 0 0 var(--side);
+	}
+	.app-nav {
+		inset: 0 auto 0 0;
+		width: var(--side);
+		height: auto;
+		padding: 1.5rem 0.75rem;
+		grid-auto-flow: row;
+		align-content: start;
+		gap: 4px;
+		border: 0;
+		border-right: 1px solid var(--line);
+	}
+	.app-nav span {
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 0.75rem;
+		min-height: 44px;
+		padding: 0 0.85rem;
+		border-radius: 12px;
+		font-size: 1rem;
+	}
+	.app-nav .wide {
+		display: flex;
+	}
+	.app-nav span:last-child {
+		display: none;
+	}
+	.app-nav [aria-current] {
+		background: var(--soft);
+	}
+	.sheet {
+		width: 30rem;
+		height: 100dvh;
+		max-height: none;
+		margin: 0 0 0 auto;
+		border-radius: 24px 0 0 24px;
+	}
+	.sheet .profile {
+		height: 180px;
+	}
+	.toast {
+		bottom: 1.5rem;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.sheet[open] {
+		animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	@keyframes rise {
+		from {
+			translate: 0 40px;
+			opacity: 0;
+		}
+	}
+}
+
+/* A length slider with a thumb you can hit. */
+input[type='range'] {
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 44px;
+	margin: 0;
+	background: none;
+	cursor: grab;
+	touch-action: pan-y;
+}
+input[type='range']::-webkit-slider-runnable-track {
+	height: 6px;
+	border-radius: 9px;
+	background: var(--track, color-mix(in srgb, var(--text) 22%, transparent));
+}
+input[type='range']::-moz-range-track {
+	height: 6px;
+	border-radius: 9px;
+	background: var(--track, color-mix(in srgb, var(--text) 22%, transparent));
+}
+input[type='range']::-webkit-slider-thumb {
+	appearance: none;
+	width: 32px;
+	height: 32px;
+	margin-top: -13px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--thumb, var(--accent));
+}
+input[type='range']::-moz-range-thumb {
+	width: 32px;
+	height: 32px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--thumb, var(--accent));
+}
+/* A focus's own colour as a pale ground (--tint) and a dark mark (--deep). */
+.tone {
+	--tint: color-mix(in oklab, var(--c) 24%, var(--surface));
+	--deep: color-mix(in oklab, var(--c) 90%, light-dark(#000, #fff));
+}
