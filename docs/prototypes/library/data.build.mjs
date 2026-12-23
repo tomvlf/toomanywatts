@@ -13,7 +13,6 @@ const files = {};
 for (const category of new Set(index.map((item) => item.category)))
 	Object.assign(files, read(category));
 
-const r5 = (value) => Math.round(value / 5) * 5;
 const round = (value) => Math.round(value * 10) / 10;
 /** Every step in riding order as [seconds, from %, to %, phase]; neighbours alike are joined. */
 function flatten(workout) {
