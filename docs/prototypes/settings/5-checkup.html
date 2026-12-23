@@ -78,6 +78,17 @@
 			.good svg {
 				color: var(--color-brand-accent);
 			}
+			@media (max-width: 699px) {
+				.todo li:not(.ok) {
+					grid-template: auto / minmax(0, 1fr) auto;
+					align-items: center;
+					padding: 0.9rem 1rem;
+					line-height: 1.35;
+				}
+				.todo strong {
+					font-size: 1.05rem;
+				}
+			}
 			.all {
 				padding: 2rem clamp(1rem, 3vw, 2.5rem);
 			}

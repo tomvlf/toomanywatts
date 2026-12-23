@@ -21,7 +21,8 @@
 				grid-template-columns: repeat(5, 1fr);
 				padding: 5px;
 				border-radius: 1.1rem;
-				background: var(--color-neutral-soft);
+				background: var(--color-surface-sunken);
+				box-shadow: inset 0 0 0 1px var(--color-border);
 				width: min(100%, 42rem);
 			}
 			[role='tab'] {
@@ -32,7 +33,7 @@
 				gap: 0.5rem;
 				min-height: 50px;
 				border-radius: 0.85rem;
-				color: var(--color-neutral-text);
+				color: var(--color-muted);
 				font-weight: 650;
 			}
 			[role='tab'][aria-selected='true'] {
@@ -52,6 +53,20 @@
 				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 				gap: 1.25rem;
 				align-items: start;
+			}
+			@media (min-width: 900px) {
+				#v-look .sws {
+					grid-template-columns: repeat(5, 1fr);
+					gap: 1.1rem 1rem;
+				}
+			}
+			#v-ride {
+				align-items: stretch;
+			}
+			@media (min-width: 1150px) {
+				#v-ride .perms {
+					grid-column: span 2;
+				}
 			}
 			.view[hidden] {
 				display: none;
@@ -80,8 +95,8 @@
 				border-radius: 50%;
 				display: grid;
 				place-items: center;
-				background: var(--color-neutral-soft);
-				color: var(--color-neutral-text);
+				background: var(--color-surface-sunken);
+				color: var(--color-muted);
 			}
 			.dev.on .disc {
 				background: var(--action);
@@ -94,17 +109,30 @@
 				justify-items: center;
 				grid-template-rows: auto;
 			}
-			.big {
-				font-size: clamp(3rem, 7vw, 4.5rem);
+			.kg .step {
+				display: flex;
+				border: 0;
+				background: none;
+				gap: 0.5rem;
+			}
+			.kg .step label {
+				order: -1;
+				flex: 1;
+				color: var(--color-muted);
+			}
+			.kg .step input {
+				width: 2.6ch;
+				height: 5rem;
+				font-size: 4rem;
 				font-weight: 750;
 				letter-spacing: -0.06em;
-				line-height: 1;
+				text-align: start;
+				color: var(--color-text);
 			}
-			.big small {
-				font-size: 1.25rem;
-				letter-spacing: 0;
-				color: var(--color-muted);
-				margin-inline-start: 0.35rem;
+			.kg .step button {
+				border-radius: 50%;
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
 			}
 			x-ride {
 				display: contents;
@@ -155,11 +183,10 @@
 				S.devices.map((d) => `<section class="tile dev ${d.on ? 'on' : ''}"><span class="disc">${ico(d.icon, 26)}</span><div><h2>${d.name}</h2><p class="mute">${d.type}<br>${d.on ? 'Connected' : 'Not connected'}</p></div><div class="acts">${btn('dev', d.on ? 'Disconnect' : 'Connect', d.on ? '' : 'pri', d.id)}</div></section>`).join('') +
 				`<section class="tile dev new">${btn('add', S.picking ? 'Waiting for the browser…' : `${ico('plus', 20)}Add device`, S.devices.length ? '' : 'pri', '', S.picking ? 'disabled' : '')}</section>`
 			);
-			live('x-kg', () => `<p class="big num">${S.bike === null ? '--' : S.bike.toFixed(1)}<small>kg</small></p>`);
-			const tile = (id, cls = '', lead = '') => `<section class="tile ${cls}"><h2>${item(id).title}</h2>${lead}<x-panel of="${id}"></x-panel></section>`;
+			const tile = (id, cls = '') => `<section class="tile ${cls}"><h2>${item(id).title}</h2><x-panel of="${id}"></x-panel></section>`;
 			const VIEW = {
-				ride: `<x-ride></x-ride>${tile('bike', '', '<x-kg></x-kg>')}${tile('perms')}`,
-				look: `${tile('scheme', 'wide" style="--sw:clamp(8.5rem,14vw,12rem)')}${tile('tiles', 'wide')}`,
+				ride: `<x-ride></x-ride>${tile('bike', 'kg')}${tile('perms', 'perms')}`,
+				look: `${tile('scheme', 'wide')}${tile('tiles', 'wide')}`,
 				connect: tile('intervals') + tile('ai'),
 				data: tile('import') + tile('backup') + tile('storage') + tile('analysis') + tile('snaps') + tile('csv'),
 				about: tile('app') + tile('licenses') + tile('erase')

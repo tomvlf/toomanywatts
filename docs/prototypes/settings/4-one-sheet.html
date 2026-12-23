@@ -12,28 +12,33 @@
 				min-height: 100dvh;
 			}
 			.sheetgrid {
-				columns: 19rem 4;
-				column-gap: clamp(1.5rem, 3vw, 3rem);
-				margin-top: 1.5rem;
+				display: grid;
+				gap: 1.75rem clamp(1.5rem, 3vw, 3rem);
+				margin-top: 1.25rem;
 			}
-			.sheetgrid section {
-				padding-bottom: 1.75rem;
+			@media (min-width: 1000px) {
+				.sheetgrid {
+					grid-template: 'ride look data' auto 'connect about data' 1fr / repeat(3, minmax(0, 1fr));
+				}
+			}
+			@media (min-width: 1750px) {
+				.sheetgrid {
+					grid-template: 'ride look connect data about' / repeat(5, minmax(0, 1fr));
+				}
 			}
 			.sheetgrid h2 {
-				break-after: avoid;
 				font-size: 1rem;
 				color: var(--color-muted);
 				padding-bottom: 0.5rem;
 				border-bottom: 2px solid var(--color-text);
 			}
 			.cell {
-				break-inside: avoid;
 				display: flex;
 				align-items: center;
 				justify-content: space-between;
 				gap: 0.25rem 0.75rem;
-				min-height: 72px;
-				padding: 0.5rem 0;
+				min-height: 64px;
+				padding: 0.35rem 0;
 				border-bottom: 1px solid var(--color-border);
 			}
 			.cell .k {
@@ -90,14 +95,13 @@
 				border-radius: 0.7rem;
 				overflow: hidden;
 				display: flex;
-				box-shadow: inset 0 0 0 1px var(--color-control-border);
+				border: 1px solid var(--color-control-border);
 			}
 			.dots label > span {
 				flex: 1;
 				background: linear-gradient(var(--action) 0 0) center/14px 14px no-repeat var(--color-bg);
 			}
 			.dots label:has(:checked) {
-				box-shadow: none;
 				outline: 3px solid var(--action);
 				outline-offset: 2px;
 				margin: 0 0.2rem;
@@ -115,8 +119,12 @@
 				margin: 0;
 			}
 			.zap {
-				break-inside: avoid;
 				padding-top: 0.75rem;
+			}
+			@media (max-width: 999px) {
+				.sheetgrid section {
+					grid-area: auto !important;
+				}
 			}
 			@media (max-width: 699px) {
 				.sheetgrid h2 {
@@ -136,7 +144,7 @@
 			const more = (id, label = 'Open') => btn('open', label, '', id, `aria-label="${label} ${item(id).title}" aria-haspopup="dialog"`);
 			live('c-ride', () =>
 				S.devices.map((d) => cell(d.type, d.name, sw('dev', d.on, `${d.name} connected`, d.id), '', !d.on)).join('') +
-				cell('New device', S.picking ? 'Searching…' : '--', btn('add', 'Add'), '', true) +
+				cell('New device', S.picking ? 'Searching…' : 'Bluetooth, ANT+', btn('add', 'Add'), '', true) +
 				cell('Bike weight', kg(S.bike), `<span class="step"><button type="button" data-act="kg" data-arg="-0.1" aria-label="Less">${ico('minus')}</button><button type="button" data-act="kg" data-arg="0.1" aria-label="More">${ico('plus')}</button></span>`) +
 				cell('Permissions', 'Asks first', more('perms'))
 			);
@@ -157,8 +165,8 @@
 				cell('Snapshots', S.snaps.length, more('snaps')) +
 				cell('Climbs', 'CSV', btn('csv', 'Export'))
 			);
-			live('c-about', () => cell('App', 'Up to date', more('app')) + cell('Licenses', 'Apache 2.0', more('licenses')) + cell('All data', 'Erase', btn('open', 'Erase', 'danger', 'erase', 'aria-label="Erase all data" aria-haspopup="dialog"')));
-			page(`<h1>Settings</h1><div class="sheetgrid">${GROUPS.map((g) => `<section><h2>${g.title}</h2><c-${g.id}></c-${g.id}></section>`).join('')}</div>`, 4);
+			live('c-about', () => cell('App', 'Up to date', more('app')) + cell('Licenses', 'Apache 2.0', more('licenses')) + cell('All data', `${S.mb} MB`, btn('open', 'Erase', 'danger', 'erase', 'aria-label="Erase all data" aria-haspopup="dialog"')));
+			page(`<h1>Settings</h1><div class="sheetgrid">${GROUPS.map((g) => `<section style="grid-area:var(--a);--a:${g.id}"><h2>${g.title}</h2><c-${g.id}></c-${g.id}></section>`).join('')}</div>`, 4);
 		</script>
 	</body>
 </html>

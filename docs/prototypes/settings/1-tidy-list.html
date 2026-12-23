@@ -24,19 +24,14 @@
 				border-radius: var(--r);
 				overflow: hidden;
 			}
-			.card li {
-				display: flex;
-				align-items: center;
-				padding-inline-end: 0.75rem;
-			}
 			.row {
-				flex: 1;
+				width: 100%;
 				display: grid;
 				grid-template-columns: auto auto minmax(0, 1fr) auto;
 				align-items: center;
 				gap: 0.9rem;
 				min-height: 60px;
-				padding-inline-start: 1rem;
+				padding-inline: 1rem;
 				font-weight: 600;
 			}
 			.row > svg:first-child {
@@ -86,9 +81,9 @@
 				const it = item(id);
 				const warn = it.warn?.();
 				const swatch = id === 'scheme' ? `<span class="win"><span data-color-scheme="${document.documentElement.dataset.colorScheme}"><b></b><i></i></span></span>` : '';
-				return `<button type="button" class="row" data-act="open" data-arg="${id}">${ico(it.icon ?? id)}<span>${it.title}</span><span class="v ${warn ? 'warn' : ''}">${it.sw ? '' : esc(it.val())}</span>${swatch}${warn ? ico('alert', 18) : it.sw ? '' : ico('next', 16)}</button>`;
+				return `<button type="button" class="row" data-act="open" data-arg="${id}">${ico(it.icon ?? id)}<span>${it.title}</span><span class="v ${warn ? 'warn' : ''}">${esc(it.val())}</span>${swatch}${ico(warn ? 'alert' : 'next', warn ? 18 : 16)}</button>`;
 			});
-			const row = (it) => `<li>${`<x-row of="${it.id}" style="flex:1;display:flex"></x-row>`}${it.sw ? `<x-sw of="${it.id}"></x-sw>` : ''}</li>`;
+			const row = (it) => `<li><x-row of="${it.id}"></x-row></li>`;
 			page(
 				`<h1>Settings</h1><div class="groups">${GROUPS.map((g) => `<section><h2>${g.title}</h2><ul class="card">${inGroup(g.id).map(row).join('')}</ul></section>`).join('')}
 				<section class="wipe"><ul class="card">${row(item('erase'))}</ul></section></div>`,

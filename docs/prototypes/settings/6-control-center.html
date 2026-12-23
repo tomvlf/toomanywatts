@@ -9,8 +9,8 @@
 		<style>
 			.grid {
 				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(9.75rem, 1fr));
-				grid-auto-rows: 9.75rem;
+				grid-template-columns: repeat(4, 1fr);
+				grid-auto-rows: 9.25rem;
 				grid-auto-flow: dense;
 				gap: 0.8rem;
 				margin-top: 1.5rem;
@@ -138,6 +138,17 @@
 			x-tiles {
 				display: contents;
 			}
+			@media (min-width: 1100px) {
+				.grid {
+					grid-template-columns: repeat(5, 1fr);
+				}
+			}
+			.read p {
+				min-width: 4.2rem;
+			}
+			.read .nil {
+				letter-spacing: 0.05em;
+			}
 			@media (max-width: 699px) {
 				.grid {
 					grid-template-columns: 1fr 1fr;
@@ -157,7 +168,7 @@
 				const rest = S.devices.filter((d) => d !== main);
 				return (
 					(main
-						? `<section class="t w2 h2 ${main.on ? 'on' : ''}">${ico('power', 32)}<div class="read num"><p>${main.on ? '0' : '--'}<span>W</span></p><p>${main.on ? '0' : '--'}<span>rpm</span></p><p>--<span>bpm</span></p></div><div><b style="font-size:1.35rem">${main.name}</b><small>${main.type}, ${main.on ? 'connected' : 'not connected'}</small></div>${btn('dev', main.on ? 'Disconnect' : 'Connect', '', main.id)}</section>`
+						? `<section class="t w2 h2 ${main.on ? 'on' : ''}">${ico('power', 32)}<div class="read num"><p>${main.on ? '0' : '--'}<span>W</span></p><p>${main.on ? '0' : '--'}<span>rpm</span></p><p class="nil">--<span>bpm</span></p></div><div><b style="font-size:1.35rem">${main.name}</b><small>${main.type}, ${main.on ? 'connected' : 'not connected'}</small></div>${btn('dev', main.on ? 'Disconnect' : 'Connect', '', main.id)}</section>`
 						: '') +
 					rest.map((d) => tile(d.id, d.name, d.on ? 'Connected' : 'Tap to connect', { on: d.on, act: 'dev', press: 1, icon: d.icon })).join('') +
 					tile('devices', S.picking ? 'Searching…' : 'Add device', 'Bluetooth or ANT+', { act: 'add', icon: 'plus' }) +
@@ -166,18 +177,20 @@
 				);
 			});
 			live('x-tiles2', () =>
-				tile('intervals', 'Intervals.icu', S.intervals ? `Synced ${S.intervals.synced}` : 'Off', { on: S.intervals, cls: '' }) +
+				tile('intervals', 'Intervals.icu', S.intervals ? `Synced ${S.intervals.synced}` : 'Off', { on: S.intervals, cls: 'w2' }) +
 				tile('ai', 'AI advisor', S.ai ? S.ai.model : 'Off', { on: S.ai }) +
 				tile('backup', 'Backup', ago(S.backupDays), { warn: item('backup').warn() }) +
 				tile('import', 'Import', S.run !== null ? `${Math.round(S.run)}%` : 'ZIP, FIT, GPX') +
 				tile('analysis', 'Analysis', item('analysis').val(), { warn: S.failed }) +
-				tile('storage', 'Storage', S.kept ? `${S.mb} MB, protected` : `${S.mb} MB, not protected`, { warn: !S.kept }) +
-				tile('snaps', 'Snapshots', `${S.snaps.length} saved`)
+				tile('storage', 'Storage', item('storage').val(), { warn: !S.kept }) +
+				tile('snaps', 'Snapshots', `${S.snaps.length} saved`) +
+				tile('perms', 'Permissions', 'Asks first') +
+				tile('app', 'App', 'Up to date')
 			);
 			$('head').insertAdjacentHTML('beforeend', '<style>x-tiles2{display:contents}</style>');
 			page(
 				`<h1>Settings</h1><div class="grid"><x-tiles></x-tiles><section class="t w2 pal"><div><b>Colors</b><small><x-val of="scheme"></x-val></small></div><x-panel of="scheme"></x-panel></section><x-tiles2></x-tiles2></div>
-				<div class="foot">${['perms', 'csv', 'app', 'licenses'].map((i) => btn('open', item(i).title, '', i)).join('')}<span style="flex:1"></span>${btn('open', 'Erase all data', 'danger', 'erase')}</div>`,
+				<div class="foot">${['csv', 'licenses'].map((i) => btn('open', item(i).title, '', i)).join('')}<span style="flex:1"></span>${btn('open', 'Erase all data', 'danger', 'erase')}</div>`,
 				6
 			);
 		</script>

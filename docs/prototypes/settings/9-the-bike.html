@@ -23,6 +23,11 @@
 			.scene {
 				display: block;
 				width: 100%;
+				height: 100%;
+			}
+			x-scene {
+				position: absolute;
+				inset: 0;
 			}
 			.spot {
 				position: absolute;
@@ -45,8 +50,8 @@
 				border-radius: 50%;
 				display: grid;
 				place-items: center;
-				background: var(--color-neutral-soft);
-				color: var(--color-neutral-text);
+				background: var(--color-surface-sunken);
+				color: var(--color-muted);
 			}
 			.spot b {
 				display: block;
@@ -135,7 +140,13 @@
 			}
 			@media (max-width: 999px) {
 				h1 {
-					padding-block: 1.25rem 0;
+					position: static;
+					padding-block: 1.25rem 0.75rem;
+					background: var(--color-surface);
+				}
+				x-scene {
+					position: static;
+					display: block;
 				}
 				.dock {
 					position: static;
@@ -161,7 +172,7 @@
 			}
 			@media (min-width: 1000px) {
 				.stage {
-					min-height: 36rem;
+					height: clamp(36rem, 72vh, 48rem);
 				}
 			}
 		</style>
@@ -169,21 +180,28 @@
 	<body>
 		<script src="shared/kit.js"></script>
 		<script>
+			let view = '60 -20 860 762';
+			/* Fit the rider in the space the panel leaves free; the ground stays at the bottom edge. */
+			function fit() {
+				if (innerWidth < 1000) return (view = '60 -20 860 762');
+				const box = $('.stage').getBoundingClientRect(), room = $('.dock').getBoundingClientRect().left - box.left - 24;
+				const k = Math.min(room / 925, box.height / 735);
+				view = `${-12 / k} ${742 - box.height / k} ${box.width / k} ${box.height / k}`;
+			}
 			const c = (n) => `var(--color-${n})`;
 			/* Geometry from a real 54 cm road frame at 0.374 px per mm, on a direct-drive trainer. */
 			live('x-scene', () => {
 				const wheel = Array.from({ length: 14 }, (_, i) => { const a = (i * Math.PI) / 7; return `M800 560L${(800 + 114 * Math.cos(a)).toFixed(1)} ${(560 + 114 * Math.sin(a)).toFixed(1)}`; }).join('');
 				const strap = S.devices.some((d) => d.icon === 'heart' && d.on), trainer = S.devices.some((d) => d.id === 'kickr' && d.on);
-				return `<svg class="scene" viewBox="${innerWidth < 1000 ? '60 70 860 670' : '0 40 1400 700'}" preserveAspectRatio="${innerWidth < 1000 ? 'xMidYMid meet' : 'xMinYMid slice'}" aria-hidden="true">
+				return `<svg class="scene" viewBox="${view}" aria-hidden="true">
 				<rect x="-400" y="-400" width="2600" height="1700" fill="${c('surface')}"/>
 				<path d="M-400 520C-100 330 120 470 330 400S700 210 960 380s330-90 560-40 400 60 700 120V700H-400z" fill="${c('surface-sunken')}"/>
-				<path d="M-400 610C0 500 260 600 520 540s420-60 640 10 500-60 1000-20V720H-400z" fill="${c('neutral-soft')}"/>
+				<path d="M-400 610C0 500 260 600 520 540s420-60 640 10 500-60 1000-20V720H-400z" fill="${c('border-soft')}"/>
 				${S.tiles ? `<g fill="none" stroke="${c('ok')}" stroke-width="2.5" opacity=".75"><path d="M-400 548C-100 360 120 498 330 430S700 245 960 412s330-90 560-40 400 60 700 120"/><path d="M-400 580C-60 420 140 530 340 466S700 300 950 452s330-80 570-30 400 60 700 100"/><path d="M-400 645C0 535 260 632 520 574s420-60 640 10 500-60 1000-20"/></g><path d="M-400 600C60 480 180 560 330 520S560 330 700 330s140 130 330 120 260-60 700-20" fill="none" stroke="${c('series-3')}" stroke-width="6" stroke-linecap="round"/>` : ''}
 				<rect x="-400" y="682" width="2600" height="700" fill="${c('border')}"/>
-				<g fill="${c('surface-raised')}" stroke="${c('control-border')}" stroke-width="3"><path d="M96 232a38 38 0 0 1 8-75 56 56 0 0 1 104-14 46 46 0 0 1 60 46 26 26 0 0 1-8 43z"/><path d="M344 150h112a24 24 0 0 1 24 24v36a24 24 0 0 1-24 24h-62l-30 26v-26h-20a24 24 0 0 1-24-24v-36a24 24 0 0 1 24-24z"/></g>
-				<path d="M268 214C330 262 360 300 430 330" fill="none" stroke="${S.intervals ? 'var(--action)' : c('control-border')}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${S.intervals ? 'none' : '2 11'}"/>
-				<path d="M474 236C510 268 540 270 556 262" fill="none" stroke="${S.ai ? 'var(--action)' : c('control-border')}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${S.ai ? 'none' : '2 11'}"/>
-				<g><rect x="104" y="600" width="170" height="82" rx="10" fill="${c('brand-bg')}"/><rect x="160" y="580" width="58" height="22" rx="8" fill="none" stroke="${c('brand-bg')}" stroke-width="9"/><path d="M104 634H274" stroke="${c('surface')}" stroke-width="3"/><rect x="176" y="624" width="26" height="20" rx="4" fill="${c('brand-accent')}"/></g>
+				<g fill="${c('surface-raised')}" stroke-width="4"><path transform="translate(0 56)" stroke="${S.intervals ? 'var(--action)' : c('control-border')}" d="M96 232a38 38 0 0 1 8-75 56 56 0 0 1 104-14 46 46 0 0 1 60 46 26 26 0 0 1-8 43z"/><path stroke="${S.ai ? 'var(--action)' : c('control-border')}" d="M344 150h112a24 24 0 0 1 24 24v36a24 24 0 0 1-24 24h-62l-30 26v-26h-20a24 24 0 0 1-24-24v-36a24 24 0 0 1 24-24z"/></g>
+				<path d="M189 296V572" fill="none" stroke="${S.intervals ? 'var(--action)' : c('control-border')}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${S.intervals ? 'none' : '2 11'}"/>
+				<g><rect x="104" y="600" width="170" height="82" rx="10" fill="${c('brand-bg')}" stroke="${c('control-border')}" stroke-width="2"/><rect x="160" y="580" width="58" height="22" rx="8" fill="none" stroke="${c('brand-bg')}" stroke-width="9"/><path d="M104 634H274" stroke="${c('surface')}" stroke-width="3"/><rect x="176" y="624" width="26" height="20" rx="4" fill="${c('brand-accent')}"/></g>
 				<g class="limb"><path d="M512 295L597 430L500 558" stroke="${c('control-border-soft')}" stroke-width="38"/><path d="M500 558L526 572" stroke="${c('control-border')}" stroke-width="22"/></g>
 				<g class="limb" stroke="${c('text-strong')}" stroke-width="13">
 					<circle cx="800" cy="560" r="120" stroke-width="12"/><path d="${wheel}" stroke-width="1.5" stroke="${c('control-border')}"/>
@@ -202,14 +220,14 @@
 			});
 			/* Every spot sits on the thing it controls. The same settings are listed below for a plain scan. */
 			const SPOTS = [
-				{ id: 'intervals', x: 170, y: 262, px: 178, py: 190, t: 'Intervals.icu', v: () => (S.intervals ? 'Synced' : 'Off'), on: () => S.intervals },
-				{ id: 'ai', x: 412, y: 118, px: 400, py: 190, t: 'AI advisor', v: () => (S.ai ? 'On' : 'Off'), on: () => S.ai },
-				{ id: 'heart', x: 590, y: 218, px: 592, py: 222, icon: 'heart', open: 'devices', t: () => S.devices.find((d) => d.icon === 'heart')?.name ?? 'Heart rate', v: () => (S.devices.some((d) => d.icon === 'heart' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.icon === 'heart' && d.on) },
-				{ id: 'devices', x: 400, y: 640, px: 430, py: 562, icon: 'power', t: () => S.devices.find((d) => d.id === 'kickr')?.name ?? 'Trainer', v: () => (S.devices.some((d) => d.id === 'kickr' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.id === 'kickr' && d.on) },
+				{ id: 'intervals', x: 185, y: 288, px: 180, py: 236, t: 'Intervals.icu', v: () => (S.intervals ? 'Synced' : 'Off'), on: () => S.intervals },
+				{ id: 'ai', x: 392, y: 188, px: 412, py: 192, t: 'AI advisor', v: () => (S.ai ? 'On' : 'Off'), on: () => S.ai },
+				{ id: 'heart', x: 624, y: 226, px: 592, py: 222, icon: 'heart', open: 'devices', t: () => S.devices.find((d) => d.icon === 'heart')?.name ?? 'Heart rate', v: () => (S.devices.some((d) => d.icon === 'heart' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.icon === 'heart' && d.on) },
+				{ id: 'devices', x: 460, y: 652, px: 430, py: 562, icon: 'power', t: () => S.devices.find((d) => d.id === 'kickr')?.name ?? 'Trainer', v: () => (S.devices.some((d) => d.id === 'kickr' && d.on) ? 'Connected' : 'Off'), on: () => S.devices.some((d) => d.id === 'kickr' && d.on) },
 				{ id: 'bike', x: 655, y: 470, px: 670, py: 480, t: 'Bike', v: () => kg(S.bike) },
-				{ id: 'scheme', x: 872, y: 330, px: 806, py: 322, t: 'Colors', v: () => nameOf(S.scheme) },
-				{ id: 'tiles', x: 880, y: 460, px: 864, py: 440, t: 'Map', v: () => (S.tiles ? 'On' : 'Off'), on: () => S.tiles },
-				{ id: 'data', x: 188, y: 640, px: 188, py: 634, icon: 'storage', t: 'Your data', v: () => `${S.mb} MB`, warn: () => ['analysis', 'storage', 'backup'].some((i) => item(i).warn()) }
+				{ id: 'scheme', x: 812, y: 262, px: 806, py: 322, t: 'Colors', v: () => nameOf(S.scheme) },
+				{ id: 'tiles', x: 846, y: 412, px: 864, py: 440, t: 'Map', v: () => (S.tiles ? 'On' : 'Off'), on: () => S.tiles },
+				{ id: 'data', x: 182, y: 640, px: 188, py: 634, icon: 'storage', t: 'Your data', v: () => `${S.mb} MB`, warn: () => ['analysis', 'storage', 'backup'].some((i) => item(i).warn()) }
 			];
 			let sel = 'devices';
 			const call = (v) => (typeof v === 'function' ? v() : v);
@@ -232,6 +250,7 @@
 			};
 			/* Place the spots in picture coordinates, whatever part of the picture the screen shows. */
 			function place() {
+				fit();
 				$('x-scene').draw();
 				const svg = $('.scene'), m = svg.getScreenCTM(), box = $('.stage').getBoundingClientRect(), small = innerWidth < 1000;
 				for (const s of SPOTS) {
@@ -240,10 +259,9 @@
 					$('.stage').style.setProperty(`--${s.id}-y`, `${m.d * y + m.f - box.top}px`);
 				}
 			}
-			const rest = ['perms', 'app', 'licenses', 'erase'];
 			page(
 				`<h1>Settings</h1><div class="stage"><x-scene></x-scene><x-spots></x-spots><section class="dock"></section></div>
-				<ul class="rest">${[...DATA, ...rest].map((id) => `<li class="${id === 'erase' ? 'wipe' : ''}"><button type="button" data-act="spot" data-arg="${id}">${ico(id)}<b>${item(id).title}</b>${item(id).val() ? `<small><x-val of="${id}"></x-val></small>` : ''}</button></li>`).join('')}</ul>`,
+				<ul class="rest">${ITEMS.map(({ id }) => `<li class="${id === 'erase' ? 'wipe' : ''}"><button type="button" data-act="spot" data-arg="${id}">${ico(id)}<b>${item(id).title}</b>${item(id).val() ? `<small><x-val of="${id}"></x-val></small>` : ''}</button></li>`).join('')}</ul>`,
 				9
 			);
 			dock();

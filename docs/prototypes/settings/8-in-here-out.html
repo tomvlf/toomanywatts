@@ -13,8 +13,8 @@
 			.map {
 				position: relative;
 				display: grid;
-				grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.1fr);
-				gap: 1rem clamp(3rem, 7vw, 7rem);
+				grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.15fr) minmax(0, 1.2fr);
+				gap: 1rem clamp(2.75rem, 5vw, 7rem);
 				margin-top: 1.5rem;
 			}
 			.wires {
@@ -139,6 +139,10 @@
 			.here .rows span:last-child {
 				text-align: end;
 				font-weight: 400;
+			}
+			.here .rows .wipe,
+			.here .rows .wipe svg {
+				color: #ffb3ab;
 			}
 			.here .rows .wipe {
 				margin-top: 0.75rem;
