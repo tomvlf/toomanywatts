@@ -8,8 +8,6 @@ type Fetch = (url: string) => Promise<Response>;
 const MAX_BYTES = 67_108_864;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;
-const fetchStatic = (url: string) =>
-	fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 
 /** Read JSON from a .json.gz file; a server that already decoded the body is also accepted. */
 async function readJson(response: Response): Promise<unknown> {
@@ -27,7 +25,8 @@ async function readJson(response: Response): Promise<unknown> {
  * Successful loads are memoized; failures are not, so a later online attempt can recover.
  */
 export function httpWorkoutLibrary(
-	fetchFile: Fetch = fetchStatic,
+	fetchFile: Fetch = (url) =>
+		fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
 	base = '/workouts/'
 ): WorkoutLibrary {
 	let index: Promise<Result<readonly CatalogEntry[]>> | null = null;

@@ -28,3 +28,46 @@ it('rejects distance steps instead of inventing a duration', () => {
 		error: 'Library steps need a duration; distance steps are not supported yet.'
 	});
 });
+
+it('expands a ramp into one-minute steps at each part midpoint', () => {
+	const result = swfToWorkout(
+		workout([
+			{
+				type: 'step',
+				volume: { type: 'constant', quantity: 'duration', value: 120 },
+				intensity: {
+					type: 'ramp',
+					quantity: 'power',
+					start: { percent: 20, of: 'ftp' },
+					end: { percent: 100, of: 'ftp' }
+				}
+			}
+		])
+	);
+	expect(result).toEqual({
+		ok: true,
+		value: {
+			name: 'Distance step',
+			sport: 'ride',
+			steps: [
+				{ minutes: 1, percent: 40 },
+				{ minutes: 1, percent: 80 }
+			]
+		}
+	});
+});
+
+it('refuses a step without a target instead of guessing one', () => {
+	const result = swfToWorkout(
+		workout([
+			{
+				type: 'step',
+				volume: { type: 'constant', quantity: 'duration', value: 300 }
+			}
+		])
+	);
+	expect(result).toEqual({
+		ok: false,
+		error: 'This workout has a step without a target, such as free ride.'
+	});
+});
