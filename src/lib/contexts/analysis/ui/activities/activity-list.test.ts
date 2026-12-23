@@ -75,6 +75,13 @@ describe('filterActivities', () => {
 		expect(ids({ to: '2026-05-01' })).toEqual(['run']);
 	});
 
+	it('excludes an undated activity from a day range', () => {
+		const undated = item('undated', { recordedAt: null });
+		expect(
+			filterActivities([undated], { ...NO_FILTERS, from: '2026-05-02' }, dayOf)
+		).toEqual([]);
+	});
+
 	it('excludes an activity whose filtered value is unknown', () => {
 		expect(ids({ minKm: 5 })).toEqual(['long', 'commute']);
 		expect(ids({ maxKm: 10 })).toEqual(['commute']);
@@ -106,6 +113,22 @@ describe('sortActivities', () => {
 			'Ride'
 		]);
 	});
+
+	it('sorts every numeric column, missing values last', () => {
+		const rows = [
+			item('a', { recordedAt: 2000, avgSpeedKmh: 30, avgHr: 150, avgPower: 200, best5sWatts: 900, best5sWattsPerKg: 4.5 }),
+			item('b'),
+			item('c', { recordedAt: 1000, avgSpeedKmh: 20, avgHr: 130, avgPower: 150, best5sWatts: 700, best5sWattsPerKg: 3.5 })
+		];
+		const ids = (key: Parameters<typeof sortActivities>[1]) =>
+			sortActivities(rows, key, false).map((row) => row.id);
+		expect(ids('date')).toEqual(['c', 'a', 'b']);
+		expect(ids('speed')).toEqual(['c', 'a', 'b']);
+		expect(ids('hr')).toEqual(['c', 'a', 'b']);
+		expect(ids('power')).toEqual(['c', 'a', 'b']);
+		expect(ids('best5s')).toEqual(['c', 'a', 'b']);
+		expect(ids('best5sKg')).toEqual(['c', 'a', 'b']);
+	});
 });
 
 it('totals only measured values of real activities', () => {
@@ -136,6 +159,18 @@ describe('formatting', () => {
 		expect(clock(1201)).toBe('20:01');
 		expect(clock(48_740)).toBe('13:32:20');
 		expect(formatCell('moving', 7200, true)).toEqual({ value: '2', unit: 'h' });
+	});
+
+	it('formats every remaining column with its unit', () => {
+		expect(formatCell('elevation', 1097)).toEqual({ value: (1097).toLocaleString(), unit: 'm' });
+		expect(formatCell('speed', 32.4)).toEqual({ value: (32.4).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), unit: 'km/h' });
+		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString(), unit: 'bpm' });
+		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString(), unit: 'kJ' });
+		expect(formatCell('best5sKg', 4.5)).toEqual({ value: (4.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: 'W/kg' });
+		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString(), unit: '' });
+		// Date and title are not numeric cells: the raw value as text.
+		expect(formatCell('date', 42)).toEqual({ value: '42', unit: '' });
+		expect(formatCell('title', 42)).toEqual({ value: '42', unit: '' });
 	});
 });
 

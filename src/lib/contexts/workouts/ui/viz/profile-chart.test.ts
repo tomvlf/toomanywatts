@@ -153,5 +153,7 @@ it('finds the nearest prescribed second for the hover readout', () => {
 	expect(hoverText(ride, null)).toBe('');
 	const gap = { ...ride, samples: [sample(0, null), sample(10, 60)] };
 	expect(hoverText(gap, nearestSample(gap, 0))).toBe('0:00 · --');
+	// Equidistant seconds read the earlier one.
+	expect(nearestSample(gap, 5)).toMatchObject({ t: 0 });
 	expect(nearestSample({ ...ride, samples: [] }, 5)).toBeNull();
 });

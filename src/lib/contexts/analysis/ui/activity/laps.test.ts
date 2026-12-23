@@ -51,6 +51,23 @@ it('labels constant, ramp, percent and missing targets', () => {
 	expect(targetLabel(target(null, 50), target(null, 100), 200)).toBe('100-200 W');
 });
 
+it('labels a pace target as minutes per kilometre, then heart rate', () => {
+	const pace = (secondsPerKm: number): RunTarget => ({
+		watts: null,
+		percent: null,
+		pace: secondsPerKm,
+		hr: null
+	});
+	expect(targetLabel(pace(300), pace(300))).toBe('5:00 min/km');
+	const hr = (beats: number): RunTarget => ({
+		watts: null,
+		percent: null,
+		pace: null,
+		hr: beats
+	});
+	expect(targetLabel(hr(150), hr(150))).toBe('150 bpm');
+});
+
 it('joins laps with prescribed steps and measured stats, keeping gaps as null', () => {
 	const rows = lapRows([lap(0, 300), lap(1, 420, 'skipped'), lap(2, 10, 'unfinished')], steps, [
 		stats(300, 124.6, 125),

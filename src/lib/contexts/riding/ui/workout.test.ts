@@ -129,6 +129,19 @@ describe('profile strip', () => {
 		expect(fast!.y0).toBe(1);
 	});
 
+	it('draws rides by watts', () => {
+		const watts = (seconds: number, value: number) => ({
+			seconds,
+			phase: 'main' as const,
+			from: { ...none, watts: value },
+			to: { ...none, watts: value },
+			cadence: null
+		});
+		const [easy, hard] = profileBars([watts(60, 100), watts(60, 400)]);
+		expect(easy!.y0).toBe(0.25);
+		expect(hard!.y0).toBe(1);
+	});
+
 	it('places the marker on the prescribed time line', () => {
 		const steps = [step(60, 50), step(60, 100)];
 		expect(profilePosition(steps, 0, 30)).toBe(0.25);

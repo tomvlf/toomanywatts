@@ -52,3 +52,8 @@ it('says distance, grade and what is left in plain units', () => {
 		'Course complete · 2.5 km'
 	);
 });
+
+it('draws nothing without points or a positive length', () => {
+	expect(profileLine([], 1000, 200, 100)).toEqual([]);
+	expect(profileLine(points, 0, 200, 100)).toEqual([]);
+});
