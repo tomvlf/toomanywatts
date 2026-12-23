@@ -1,0 +1,95 @@
+3469 workouts, 613 copies
+
+Picks
+ride, easy, 30 min: 13
+  Steady, endurance, 30 min (library:endurance_steady_53pct_30min)
+  Steady, recovery, 30 min (library:recovery_steady_50pct_30min_v6)
+  Steady + 5 min, endurance, 30 min (library:tempo_1x5min_85pct_30min)
+ride, easy, 90 min: 8
+  Steady, endurance, 90 min (library:endurance_steady_62pct_90min)
+  Rolling, endurance, 90 min (library:endurance_steady_66pct_90min)
+  Steady + 5 × 1 min, endurance, 90 min (library:endurance_5x1min-1min_88pct_90min)
+ride, medium, 45 min: 13
+  2 × 12 min, sweetspot, 45 min (library:sweet_spot_2x12min-4min_90pct_45min)
+  2 × 10 min, tempo, 45 min (library:tempo_intervals_2x10min-3min_85pct_45min)
+  3 × 7 min, sweetspot, 45 min (library:sweet_spot_3x7min-3min_90pct_45min)
+ride, medium, 60 min: 13
+  2 × 15 min, sweetspot, 60 min (library:sweet_spot_2x15min-3min_90pct_60min)
+  20 × 1 min, tempo, 60 min (library:tempo_20x1min-1min_80pct_60min)
+  3 × 12 min, tempo, 60 min (library:tempo_3x12min-2min_80pct_60min)
+ride, medium, 180 min: 5
+  1 × 30 min, sweetspot, 150 min (library:sweet_spot_1x30min_88pct_150min)
+  6 × 20 min, tempo, 196 min (library:tempo_6x20min-10min_76pct_196min)
+  3 × 6 min, tempo, 150 min (library:endurance_3x6min-5min_80pct_150min)
+ride, hard, 45 min: 13
+  2 × 10 min, threshold, 45 min (library:threshold_2x10min-5min_95pct_45min)
+  4 × 5 min, vo2, 45 min (library:vo2max_4x5min-150s_106pct_45min)
+  2 × 12 min, threshold, 45 min (library:threshold_2x12min-3min_98pct_45min)
+ride, hard, 60 min: 13
+  2 × 15 min, threshold, 60 min (library:threshold_2x15min-3min_95pct_60min)
+  5 × 5 min, vo2, 60 min (library:vo2max_5x5min-150s_106pct_60min)
+  3 × 10 min, threshold, 60 min (library:threshold_3x10min-3min_95pct_60min)
+ride, all-out, 20 min: 3
+  8 × 20/40 s, anaerobic, 20 min (library:sprints_8x20s-40s_165pct_20min)
+  10 × 20/30 s, anaerobic, 21 min (library:anaerobic_10x20s-30s_150pct_21min)
+  3 × 30 s, anaerobic, 22 min (library:pyramid_3x30s-1min_150pct_22min)
+ride, all-out, 60 min: 13
+  10 × 1 min, anaerobic, 58 min (library:anaerobic_10x1min-75s_121pct_58min)
+  12 × 1 min, anaerobic, 57 min (library:anaerobic_12x1min-75s_121pct_57min)
+  8 × 30 s, anaerobic, 60 min (library:neuromuscular_8x30s-3min_200pct_60min)
+run, easy, 45 min: 3
+  Easy run, endurance, 45 min (library:run-easy-45min)
+  Easy run with strides, endurance, 52 min (library:run-easy-strides)
+  Progression run, endurance, 55 min (library:run-progression-40min)
+run, medium, 45 min: 3
+  Cruise intervals 3 × 8 min, tempo, 45 min (library:run-cruise-3x8min)
+  Tempo run 3 × 10 min, tempo, 54 min (library:run-tempo-3x10min)
+  Tempo run, tempo, 35 min (library:run-tempo-20min)
+run, hard, 45 min: 5
+  Threshold run 2 × 15 min, threshold, 53 min (library:run-threshold-2x15min)
+  VO2max run 6 × 3 min, vo2, 45 min (library:run-vo2-6x3min)
+  Threshold run 4 × 8 min, threshold, 55 min (library:run-threshold-4x8min)
+run, all-out, 45 min: 0
+
+Searches
+ride "3x12" [3 × 12 min] 31: 3 × 12 min, sweetspot, 60 min (library:sweet_spot_3x12min-3min_90pct_60min)
+ride "3×12 min" [3 × 12 min] 31: 3 × 12 min, sweetspot, 60 min (library:sweet_spot_3x12min-3min_90pct_60min)
+ride "3x12 sweet spot" [3 × 12 min] [Sweet spot] 9: 3 × 12 min, sweetspot, 60 min (library:sweet_spot_3x12min-3min_90pct_60min)
+ride "5 x 4min vo2max" [5 × 4 min] [VO2 max] 5: 5 × 4 min, vo2, 55 min (library:vo2max_5x4min-4min_110pct_55min)
+ride "4x4'" [4 × 4 min] 25: 4 × 4 min, threshold, 39 min (library:threshold_4x4min-2min_100pct_39min)
+ride "6x40" [6 × 40 s] 0: nothing
+ride "30/30" [30/30 s] 140: 12 × 30/30 s, vo2, 30 min (library:vo2max_12x30s-30s_115pct_30min)
+ride "20/40" [20/40 s] 15: 8 × 20/40 s, anaerobic, 20 min (library:sprints_8x20s-40s_165pct_20min)
+ride "1 hour easy" [1 h] [Easy] 43: Steady, recovery, 60 min (library:recovery_steady_53pct_60min)
+ride "1h30" [1 h 30] 183: Steady, endurance, 90 min (library:endurance_steady_62pct_90min)
+ride "1,5 h" [1 h 30] 183: Steady, endurance, 90 min (library:endurance_steady_62pct_90min)
+ride "2:00" [2 h] 44: Steady, endurance, 120 min (library:endurance_steady_72pct_120min)
+ride "half an hour" [30 min] 278: Cadence ladder, own, 30 min (cadence)
+ride "45 min vo2" [45 min] [VO2 max] 118: 4 × 5 min, vo2, 45 min (library:vo2max_4x5min-150s_106pct_45min)
+ride "vo2 max 45 min" [VO2 max] [45 min] 118: 4 × 5 min, vo2, 45 min (library:vo2max_4x5min-150s_106pct_45min)
+ride "max 45 min vo2 max" [Under 45 min] [VO2 max] 137: 10 × 30/60 s, vo2, 30 min (library:threshold_10x30s-1min_110pct_30min)
+ride "medium 45" [Medium] [45 min] 119: 2 × 12 min, sweetspot, 45 min (library:sweet_spot_2x12min-4min_90pct_45min)
+ride "sweet spot 90" [Sweet spot] [1 h 30] 41: 4 × 12 min, sweetspot, 90 min (library:sweet_spot_4x12min-5min_90pct_90min)
+ride "over-unders under 1h" [Over-unders] [Under 1 h] 213: Over-unders 30 min, vo2, 60 min (library:vo2max_15x1min_110pct_60min)
+ride "over unders 1h" [Over-unders] [1 h] 107: Over-unders 30 min, vo2, 60 min (library:vo2max_15x1min_110pct_60min)
+ride "over 2h endurance" [Over 2 h] [Endurance] 46: Steady, endurance, 120 min (library:endurance_steady_72pct_120min)
+ride "easy under 40 min" [Easy] [Under 40 min] 310: Steady, recovery, 25 min (library:recovery_steady_40pct_25min)
+ride "at least 2 hours easy" [Over 2 h] [Easy] 46: Steady, endurance, 120 min (library:endurance_steady_72pct_120min)
+ride "tss 60" [Load 60] 522: Steady, endurance, 100 min (library:endurance_steady_62pct_100min)
+ride "vo2 45 min 60 load" [VO2 max] [45 min] [Load 60] 52: 4 × 5 min, vo2, 45 min (library:vo2max_4x5min-150s_106pct_45min)
+ride "ftp test" [Fitness test] 30: 30 min test, test, 50 min (library:ftp_test_1x30min_95pct_50min)
+ride "20 min test" [20 min test] 3: 20 min test, test, 53 min (library:ftp_test_1x20min_93pct_53min)
+ride "ramp test" [ramp] [Fitness test] 1: Ramp test, test, 35 min (library:ftp_test_ramp_ladder21_200pct_35min)
+ride "hard" [Hard] 1003: 10 × 1 min, threshold, 35 min (library:sweetspot_10x1min-1min_103pct_35min)
+ride "intervals" [Intervals] 1810: 2 × 5 min, endurance, 24 min (library:tempo_2x5min-3min_80pct_24min)
+ride "cadence ladder" [cadence] [Ladder] 1: Cadence ladder, own, 30 min (cadence)
+ride "steady endurance" [Steady] [Endurance] 385: Steady endurance, own, 60 min (endurance)
+ride "3x12 vo2 20 min" [3 × 12 min] [VO2 max] [20 min] 0: nothing
+ride "banana" ~banana~ 0: nothing
+ride "3x12 banana" [3 × 12 min] ~banana~ 31: 3 × 12 min, sweetspot, 60 min (library:sweet_spot_3x12min-3min_90pct_60min)
+run "easy" [Easy] 8: Recovery run, recovery, 30 min (library:run-recovery-30min)
+run "long run" [long] 3: Long run, endurance, 120 min (library:run-long-120min)
+run "intervals" [Intervals] 9: Cruise intervals 3 × 8 min, tempo, 45 min (library:run-cruise-3x8min)
+run "under 40 min" [Under 40 min] 6: Tempo repeats, own, 35 min (tempo)
+run "tempo repeats" [Tempo] [Intervals] 3: Tempo repeats, own, 35 min (tempo)
+run "vo2max" [VO2 max] 4: Hill repeats 6 × 60 s, vo2, 27 min (library:run-hill-repeats-6x60s)
