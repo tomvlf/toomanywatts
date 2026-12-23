@@ -16,71 +16,142 @@
 				--accent: light-dark(#14212b, #ffffff);
 				--on-accent: light-dark(#ffffff, #14212b);
 			}
-			/* The whole field takes the colour of how hard you want it. */
-			body[data-feel='easy'] {
-				--field: light-dark(#a8d6fb, #123f63);
-			}
-			body[data-feel='steady'] {
-				--field: light-dark(#a5e0ba, #14492f);
-			}
-			body[data-feel='hard'] {
-				--field: light-dark(#ffd257, #5e4300);
-			}
-			body[data-feel='out'] {
-				--field: light-dark(#ffa48f, #6b2015);
-			}
+			/* The road is the time slider: as long as your time, as steep as your effort. */
 			.ask {
-				--tool: color-mix(in srgb, var(--surface) 55%, transparent);
-				padding: 0.75rem var(--pad) 2.6rem;
-				background: var(--field);
-				transition: background 0.3s;
+				--tool: #ffffff;
+				--on-tool: #17212b;
+				--accent: var(--scene-ink);
+				--on-accent: #ffffff;
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				padding: 0.75rem var(--pad) 2.5rem;
+				overflow: hidden;
+				background: var(--scene-foot);
+				color: var(--scene-ink);
+			}
+			.ask > * {
+				position: relative;
+			}
+			.scene {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.scene .was {
+				animation: fade 0.45s ease-out forwards;
+			}
+			@keyframes fade {
+				to {
+					opacity: 0;
+				}
 			}
 			.big {
-				display: block;
-				margin-top: 0.4rem;
-				font-size: clamp(4.5rem, 24vw, 7rem);
+				display: flex;
+				align-items: baseline;
+				gap: 0.06em;
+				width: fit-content;
+				margin-top: 0.35rem;
+				font-size: clamp(4.25rem, 21vw, 6rem);
 				font-weight: 700;
 				line-height: 0.95;
 				letter-spacing: -0.05em;
 				font-variant-numeric: tabular-nums;
+				pointer-events: none;
 			}
-			.tape {
-				position: relative;
-				padding-top: 44px;
+			.big small {
+				margin-right: 0.2em;
+				font-size: 0.42em;
+				letter-spacing: -0.02em;
 			}
-			.tape svg {
+			.climb {
+				flex: 1 0 150px;
+			}
+			.bars {
+				height: 44px;
+				margin-bottom: 0.75rem;
+			}
+			.bars svg {
 				position: absolute;
-				inset: 0 16px auto;
-				width: calc(100% - 32px);
-				height: 62px;
+				inset: 0 calc(var(--pad) * -1);
+				width: calc(100% + var(--pad) * 2);
+				height: 100%;
 			}
-			.tape input {
-				position: relative;
+			/* The slider lies over the whole scene; its thumb is as wide as the road's two margins. */
+			.ask input {
+				position: absolute;
+				inset: 64px 0 auto;
+				margin: 0;
+				--track: transparent;
+				--thumb: transparent;
+			}
+			.ask input::-webkit-slider-runnable-track {
+				height: 100%;
+			}
+			.ask input::-webkit-slider-thumb {
+				width: 84px;
+				height: 100%;
+				margin: 0;
+			}
+			.ask input::-moz-range-thumb {
+				width: 84px;
+				height: 100%;
+			}
+			.ask input:focus-visible {
+				outline: none;
+			}
+			.rider {
+				position: absolute;
+				top: -22px;
+				left: -36px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 4px;
+				width: 72px;
+				height: 44px;
+				border-radius: 99px;
+				background: #ffffff;
+				color: #17212b;
+				box-shadow: 0 0 0 4px var(--scene-foot);
+				pointer-events: none;
+				will-change: transform;
+			}
+			input:focus-visible + .rider {
+				outline: 3px solid #ffffff;
+				outline-offset: 5px;
 			}
 			.feel {
 				display: grid;
 				grid-template-columns: repeat(4, 1fr);
-				gap: 6px;
-				margin-top: 0.6rem;
+				gap: 8px;
 			}
 			.feel button {
+				position: relative;
 				display: grid;
+				align-items: end;
 				justify-items: center;
-				align-content: center;
-				gap: 6px;
-				height: 76px;
-				border-radius: 18px;
-				background: color-mix(in srgb, var(--surface) 45%, transparent);
+				height: 80px;
+				padding-bottom: 5px;
+				border-radius: 16px;
+				overflow: hidden;
+				color: #ffffff;
 				font-weight: 650;
-				text-align: center;
 			}
 			.feel svg {
-				width: 48px;
-				height: 20px;
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.feel span {
+				position: relative;
 			}
 			.feel [aria-pressed='true'] {
-				background: var(--accent);
-				color: var(--on-accent);
+				box-shadow:
+					0 0 0 3px var(--scene-foot),
+					0 0 0 6px #ffffff;
 			}
 			.answer {
 				position: relative;
@@ -126,11 +197,15 @@
 				.big {
 					font-size: 3.6rem;
 				}
-				.feel button {
-					height: 48px;
+				.climb {
+					flex-basis: 84px;
 				}
-				.feel svg {
-					display: none;
+				.bars {
+					height: 28px;
+					margin-bottom: 0.6rem;
+				}
+				.feel button {
+					height: 60px;
 				}
 				.hero .shape {
 					height: 56px;
@@ -143,25 +218,22 @@
 					min-height: 100dvh;
 				}
 				.ask {
-					display: flex;
-					flex-direction: column;
 					padding: 1.75rem var(--pad) 2rem;
 				}
 				.big {
-					margin-top: auto;
-					font-size: clamp(7rem, 13vw, 13rem);
+					margin-top: 1.5rem;
+					font-size: clamp(6rem, 10vw, 10rem);
 				}
-				.tape {
-					padding-top: 84px;
-				}
-				.tape svg {
-					height: 102px;
+				.bars {
+					height: 72px;
+					margin-bottom: 1.25rem;
 				}
 				.feel {
-					margin: 1rem 0 auto;
+					gap: 12px;
 				}
 				.feel button {
-					height: 96px;
+					height: 116px;
+					padding-bottom: 9px;
 				}
 				.answer {
 					margin: 0;
@@ -188,12 +260,23 @@
 	<body data-feel="steady">
 		<main>
 			<section class="ask" aria-label="Time and effort">
+				<svg class="scene" id="scene" aria-hidden="true"></svg>
 				<div class="top" id="top"></div>
 				<label class="big" for="time" id="big"></label>
-				<div class="tape">
+				<div class="climb"></div>
+				<div class="bars" id="tape">
 					<svg id="bars" preserveAspectRatio="none" aria-hidden="true"></svg>
-					<input id="time" type="range" min="20" max="180" step="5" value="60" aria-label="How long" />
 				</div>
+				<input
+					id="time"
+					type="range"
+					min="20"
+					max="180"
+					step="5"
+					value="60"
+					aria-label="How long"
+				/>
+				<span class="rider" id="rider" aria-hidden="true"></span>
 				<div class="feel" role="group" aria-label="How hard" id="feel"></div>
 			</section>
 			<section class="answer" aria-label="Workouts">
@@ -203,14 +286,15 @@
 		</main>
 		<script src="data.js"></script>
 		<script src="core.js"></script>
+		<script src="scenes.js"></script>
 		<script>
 			if (!L.offline()) {
 				const { $, $$ } = L;
 				const FEELS = [
-					['easy', 'Easy', ['recovery', 'endurance'], 'M0 20V12H48V20z'],
-					['steady', 'Medium', ['tempo', 'sweetspot'], 'M0 20V14H8V6H20V14H28V6H40V14H48V20z'],
-					['hard', 'Hard', ['threshold', 'vo2'], 'M0 20V14H6V2H14V14H19V2H27V14H32V2H40V14H48V20z'],
-					['out', 'All out', ['anaerobic'], 'M0 20V15H5V0H8V15H14V0H17V15H23V0H26V15H32V0H35V15H41V0H44V15H48V20z']
+					['easy', 'Easy', ['recovery', 'endurance']],
+					['steady', 'Medium', ['tempo', 'sweetspot']],
+					['hard', 'Hard', ['threshold', 'vo2']],
+					['out', 'All out', ['anaerobic']]
 				];
 				let feel = FEELS[1];
 				let at = 0;
@@ -218,28 +302,113 @@
 				const time = $('#time');
 				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
 				$('#feel').innerHTML = FEELS.map(
-					([id, name, , d]) =>
-						`<button type="button" data-feel="${id}"><svg viewBox="0 0 48 20" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>${name}</button>`
+					([id, name]) =>
+						`<button type="button" data-feel="${id}">${SCENES.small(id, 96, 92)}<span>${name}</span></button>`
 				).join('');
 				/** Everything within five minutes, then wider until there are three to choose from. */
 				const choose = (min) => {
 					const wide = min >= 180 ? 999 : min;
 					for (const room of [5, 10, 20, 45, 999]) {
-						const list = L.varied(L.mix(L.find({ focus: feel[2], min: min - room, max: wide + room, near: min })), 13);
+						const list = L.varied(
+							L.mix(L.find({ focus: feel[2], min: min - room, max: wide + room, near: min })),
+							13
+						);
 						if (list.length > 2 || room === 999) return list;
 					}
+				};
+				const ARROW = (d) =>
+					`<svg viewBox="0 0 7 12" width="7" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+				/* ---- the scene: scenery, land, road and rider ---- */
+				const PAD = 42;
+				const ask = $('.ask');
+				const scene = $('#scene');
+				let box;
+				let heights = SCENES.profile(feel[0]);
+				let drawn = '';
+				let clock = 0;
+				const measure = () => {
+					const { width: w, height: h, top } = ask.getBoundingClientRect();
+					const foot = $('#tape').getBoundingClientRect().top - top - 6;
+					const number = $('#big').getBoundingClientRect().bottom - top;
+					// The number stands on the sky: only a wall climbs past it, at the far end.
+					const rise = Math.min(foot - 22 - number, w * 0.42);
+					box = {
+						w,
+						h,
+						pad: PAD,
+						foot,
+						low: foot - 14,
+						rise,
+						top: 66 + 60 * Math.min(1.7, Math.max(0.8, rise / 105)),
+						far: number + (foot - number) * 0.3,
+						u: Math.min(1.7, Math.max(0.8, rise / 105))
+					};
+					time.style.height = `${foot + 6 - 64}px`;
+				};
+				const rider = (at) => {
+					const share = (+time.value - 20) / 160;
+					const [x, y] = [at.x(share), at.y(share)];
+					const lean = Math.atan2(
+						at.y(share + 0.02) - at.y(share - 0.02),
+						at.x(share + 0.02) - at.x(share - 0.02)
+					);
+					const up = 20;
+					$('#rider').style.transform =
+						`translate(${x + Math.sin(lean) * up}px, ${y - Math.cos(lean) * up}px) rotate(${Math.max(-0.45, Math.min(0.35, lean))}rad)`;
+				};
+				const land = () => {
+					const at = SCENES.place(heights, box);
+					$('#land').innerHTML =
+						SCENES.stand(feel[0], box, at) +
+						SCENES.land(feel[0], box, at) +
+						SCENES.front(feel[0], box, at);
+					rider(at);
+				};
+				const show = (move) => {
+					measure();
+					const { ink, ground } = SCENES.SCENES[feel[0]];
+					ask.style.setProperty('--scene-ink', ink);
+					ask.style.setProperty('--scene-foot', ground[2]);
+					scene.setAttribute('viewBox', `0 0 ${box.w} ${box.h}`);
+					const old = scene.querySelector('.now')?.innerHTML.replaceAll(' id="land"', '');
+					scene.innerHTML = `<g class="now">${SCENES.back(feel[0], box)}<g id="land"></g></g>${move && old ? `<g class="was">${old}</g>` : ''}`;
+					drawn = feel[0];
+					cancelAnimationFrame(clock);
+					const to = SCENES.profile(feel[0]);
+					if (!move || L.still) {
+						heights = to;
+						land();
+						scene.querySelector('.was')?.remove();
+						return;
+					}
+					// The road itself rises or falls to the new effort.
+					const from = heights;
+					let began;
+					const step = (now) => {
+						began ??= now;
+						const t = Math.min(1, (now - began) / 520);
+						const left = (1 - t) ** 3;
+						heights = to.map((value, i) => value + (from[i] - value) * left);
+						land();
+						if (t < 1) clock = requestAnimationFrame(step);
+						else scene.querySelector('.was')?.remove();
+					};
+					clock = requestAnimationFrame(step);
 				};
 				const bars = (min) => {
 					const pool = L.find({ focus: feel[2] });
 					const counts = Array(33).fill(0);
-					for (const item of pool) counts[Math.min(32, Math.max(0, Math.round((item.min - 20) / 5)))]++;
+					for (const item of pool)
+						counts[Math.min(32, Math.max(0, Math.round((item.min - 20) / 5)))]++;
 					const top = Math.max(...counts);
 					const now = (min - 20) / 5;
-					$('#bars').setAttribute('viewBox', '0 0 330 60');
+					const { w } = box;
+					$('#bars').setAttribute('viewBox', `0 0 ${w} 60`);
 					$('#bars').innerHTML = counts
 						.map((n, i) => {
 							const h = n ? 4 + 56 * Math.sqrt(n / top) : 0;
-							return `<rect x="${(i / 32) * 330 - 4}" y="${60 - h}" width="8" height="${h}" rx="2" fill="var(--text)" fill-opacity="${Math.abs(i - now) <= 1 ? 0.9 : 0.2}"/>`;
+							const wide = (w - PAD * 2) / 32 - 3;
+							return `<rect x="${PAD + (i / 32) * (w - PAD * 2) - wide / 2}" y="${60 - h}" width="${wide}" height="${h}" rx="2" fill="#ffffff" fill-opacity="${Math.abs(i - now) <= 1 ? 1 : 0.28}"/>`;
 						})
 						.join('');
 				};
@@ -262,10 +431,17 @@
 				};
 				const draw = () => {
 					const min = +time.value;
-					$('#big').textContent = min >= 180 ? '3 h +' : L.hm(min);
+					$('#big').innerHTML = (min >= 180 ? '3 h +' : L.hm(min)).replace(
+						/ ?(h|min|\+) ?/g,
+						'<small>$1</small>'
+					);
 					time.setAttribute('aria-valuetext', L.hm(min));
 					document.body.dataset.feel = feel[0];
-					$$('[data-feel]', $('#feel')).forEach((b) => b.setAttribute('aria-pressed', b.dataset.feel === feel[0]));
+					$$('[data-feel]', $('#feel')).forEach((b) =>
+						b.setAttribute('aria-pressed', b.dataset.feel === feel[0])
+					);
+					if (drawn === feel[0]) rider(SCENES.place(heights, box));
+					else show(drawn);
 					bars(min);
 					picks = choose(min);
 					at = 0;
@@ -278,8 +454,25 @@
 					feel = FEELS.find(([id]) => id === button.dataset.feel);
 					draw();
 				};
-				L.change(draw);
+				const seat = () =>
+					($('#rider').innerHTML =
+						`${ARROW('M6 1 1 6l5 5')}${L.icon[L.sport()](26)}${ARROW('m1 1 5 5-5 5')}`);
+				L.change(() => {
+					seat();
+					draw();
+				});
+				seat();
 				draw();
+				// Only a real change of size draws again, not the first report of the observer.
+				const fit = () => {
+					const was = JSON.stringify(box);
+					measure();
+					if (JSON.stringify(box) === was) return;
+					show();
+					bars(+time.value);
+				};
+				new ResizeObserver(fit).observe(ask);
+				document.fonts?.ready.then(fit);
 			}
 		</script>
 	</body>
