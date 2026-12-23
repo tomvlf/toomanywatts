@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>How hard</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -236,7 +239,9 @@
 	</head>
 	<body>
 		<main>
-			<header class="bar top"><button type="button" class="state" data-load></button><span id="switch"></span></header>
+			<header class="bar top">
+				<button type="button" class="state" data-load></button><span id="switch"></span>
+			</header>
 			<div id="stage" style="display: grid"></div>
 		</main>
 		<script src="core.js"></script>
@@ -246,27 +251,33 @@
 				const WEIGHT = [1.12, 1.1, 0.95, 0.95, 0.95, 0.95, 1.15];
 				const TOTAL = WEIGHT.reduce((a, b) => a + b);
 				$('#switch').innerHTML = A.sportSwitch();
-				$('.state').innerHTML = `<h1>${status(at(T)).word}</h1><small>${A.has ? `Fitness ${round(at(T).fitness)}, form ${round(at(T).form)}` : 'Athlete'}</small>`;
+				$('.state').innerHTML =
+					`<h1>${status(at(T)).word}</h1><small>${A.has ? `Fitness ${round(at(T).fitness)}, form ${round(at(T).form)}` : 'Athlete'}</small>`;
 				let spot = 0.36;
 				let edges;
 				const ride = () => A.sport() === 'ride';
 				/** Zone edges from very easy to sprint, in watts or in metres per second. */
 				const read = () => {
 					const speed = (s) => 1000 / s;
-					const inner = zones().slice(1).map((z) => (ride() ? z.low : speed(z.low)));
+					const inner = zones()
+						.slice(1)
+						.map((z) => (ride() ? z.low : speed(z.low)));
 					edges = ride() ? [70, ...inner, 890] : [speed(480), ...inner, speed(170)];
 				};
 				const valueAt = (part) => {
 					let left = part * TOTAL;
 					for (let z = 0; z < 7; z++) {
-						if (left <= WEIGHT[z] || z === 6) return mix(edges[z], edges[z + 1], clamp(left / WEIGHT[z], 0, 1));
+						if (left <= WEIGHT[z] || z === 6)
+							return mix(edges[z], edges[z + 1], clamp(left / WEIGHT[z], 0, 1));
 						left -= WEIGHT[z];
 					}
 				};
 				const partOf = (v) => {
 					const z = clamp(edges.filter((e) => e <= v).length - 1, 0, 6);
 					const before = WEIGHT.slice(0, z).reduce((a, b) => a + b, 0);
-					return (before + WEIGHT[z] * clamp((v - edges[z]) / (edges[z + 1] - edges[z]), 0, 1)) / TOTAL;
+					return (
+						(before + WEIGHT[z] * clamp((v - edges[z]) / (edges[z + 1] - edges[z]), 0, 1)) / TOTAL
+					);
 				};
 				/** How long a pace lasts, read back from the run times. */
 				const runLasts = (speed) => {
@@ -280,13 +291,30 @@
 					}
 					return A.runTime(a);
 				};
-				const long = (s) => (s === null || s > 4 * 3600 ? '4 h or more' : s < 60 ? `${Math.max(1, Math.round(s))} s` : s < 600 ? `${Math.round(s / 30) / 2} min` : s < 5400 ? `${Math.round(s / 60)} min` : A.hm(Math.round(s / 600) * 10));
+				const long = (s) =>
+					s === null || s > 4 * 3600
+						? '4 h or more'
+						: s < 60
+							? `${Math.max(1, Math.round(s))} s`
+							: s < 600
+								? `${Math.round(s / 30) / 2} min`
+								: s < 5400
+									? `${Math.round(s / 60)} min`
+									: A.hm(Math.round(s / 600) * 10);
 				const info = () => {
 					const v = valueAt(spot);
 					const z = clamp(edges.filter((e) => e <= v).length - 1, 0, 6);
 					return ride()
 						? { show: Math.round(v), unit: 'W', bpm: A.beats(v), hold: long(A.lasts(v)), z }
-						: { show: clock(1000 / v), unit: '/km', bpm: Math.round(clamp(held().hr * (0.35 + 0.65 * ((v * held().main) / 1000)), 90, held().hr * 1.1)), hold: long(runLasts(v)), z };
+						: {
+								show: clock(1000 / v),
+								unit: '/km',
+								bpm: Math.round(
+									clamp(held().hr * (0.35 + 0.65 * ((v * held().main) / 1000)), 90, held().hr * 1.1)
+								),
+								hold: long(runLasts(v)),
+								z
+							};
 				};
 				const place = () => {
 					const now = info();
@@ -312,16 +340,37 @@
 					const heart = zones('hr');
 					const flags = ride()
 						? [5, 60, 300, 1200].map((s) => [A.best(s), `${A.DURATION[s]}`])
-						: [[1000, '1 km'], [5000, '5 km'], [21097, 'Half']].map(([m, name]) => [m / A.runTime(m), name]);
+						: [
+								[1000, '1 km'],
+								[5000, '5 km'],
+								[21097, 'Half']
+							].map(([m, name]) => [m / A.runTime(m), name]);
 					const hint = A.suggestion();
-					stage.innerHTML = `<div class="scale">${zones().map((z, i) => `<div class="band" style="--c:var(--z${i + 1});--w:${WEIGHT[i]}"><b>${z.name}</b><span>${z.text}</span><span class="bpm">${heart[i].text} bpm</span></div>`).join('')}${flags.map(([v, name]) => `<p class="flag" style="--y:clamp(0px, ${partOf(v) * 100}%, 100% - 18px)">${name} <b>${ride() ? v : clock(1000 / v)}</b></p>`).join('')}<div class="hand" aria-hidden="true"></div></div>`;
+					stage.innerHTML = `<div class="scale">${zones()
+						.map(
+							(z, i) =>
+								`<div class="band" style="--c:var(--z${i + 1});--w:${WEIGHT[i]}"><b>${z.name}</b><span>${z.text}</span><span class="bpm">${heart[i].text} bpm</span></div>`
+						)
+						.join(
+							''
+						)}${flags.map(([v, name]) => `<p class="flag" style="--y:clamp(0px, ${partOf(v) * 100}%, 100% - 18px)">${name} <b>${ride() ? v : clock(1000 / v)}</b></p>`).join('')}<div class="hand" aria-hidden="true"></div></div>`;
 					const scale = $('.scale');
 					const foot = document.createElement('div');
 					foot.className = 'foot';
 					foot.innerHTML = `${hint ? `<button type="button" class="tag new" data-use-tip>Use ${hint.value} W</button>` : ''}<button type="button" class="tag" data-field="main">${ride() ? 'FTP' : 'Threshold'} ${A.value('main')}</button>`;
 					stage.style.position = 'relative';
 					stage.append(foot);
-					A.slide(scale, { vertical: true, count: 201, get: () => Math.round(spot * 200), set: (v) => ((spot = v / 200), place()), label: 'Effort', text: () => { const n = info(); return `${n.show} ${n.unit}, ${zones()[n.z].name}, for ${n.hold}`; } });
+					A.slide(scale, {
+						vertical: true,
+						count: 201,
+						get: () => Math.round(spot * 200),
+						set: (v) => ((spot = v / 200), place()),
+						label: 'Effort',
+						text: () => {
+							const n = info();
+							return `${n.show} ${n.unit}, ${zones()[n.z].name}, for ${n.hold}`;
+						}
+					});
 					place();
 				};
 				draw();

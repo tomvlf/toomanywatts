@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>In real life</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..900&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..900&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -200,8 +203,19 @@
 				const { $, $$, T, held, hold, clock, clamp, runTime, icon } = A;
 				$('#switch').innerHTML = A.sportSwitch();
 				/** Name, metres, metres up. Lengths come from the app's climb catalog. */
-				const RIDES = [['Mont Ventoux', 21000, 1569], ["Alpe d'Huez", 14400, 1103], ['Col du Galibier', 17000, 1168], ['Mur de Huy', 1391, 128], ['40 km flat', 40000, 0]];
-				const RUNS = [['5 km', 5000, 0], ['10 km', 10000, 0], ['Half marathon', 21097, 0], ['Marathon', 42195, 0]];
+				const RIDES = [
+					['Mont Ventoux', 21000, 1569],
+					["Alpe d'Huez", 14400, 1103],
+					['Col du Galibier', 17000, 1168],
+					['Mur de Huy', 1391, 128],
+					['40 km flat', 40000, 0]
+				];
+				const RUNS = [
+					['5 km', 5000, 0],
+					['10 km', 10000, 0],
+					['Half marathon', 21097, 0],
+					['Marathon', 42195, 0]
+				];
 				let k = 0;
 				let more = { main: 0, kg: 0 };
 				let frame;
@@ -230,7 +244,9 @@
 					const e = held();
 					if (!e) return null;
 					const one = list()[k];
-					return ride() ? rideTime(one, e.main + extra.main, e.kg + extra.kg) : (runTime(one[1]) * (e.main + extra.main)) / e.main;
+					return ride()
+						? rideTime(one, e.main + extra.main, e.kg + extra.kg)
+						: (runTime(one[1]) * (e.main + extra.main)) / e.main;
 				};
 				/** All climbs stand in one picture at one scale; the view zooms to the chosen one. */
 				const land = (zoom) => {
@@ -243,11 +259,14 @@
 					const sy = (h * 0.5) / zoom.y;
 					const COLORS = ['#5fae6e', '#8cc78a', '#74ba7c', '#3f9457', '#3f9457'];
 					const hills = ride()
-						? RIDES.map((r, i) => [r, i]).filter(([r]) => r[2]).sort((a, b) => (a[1] === k ? 1 : b[1] === k ? -1 : b[0][2] - a[0][2])).map(([[, m, up], i]) => {
-								const [x, y] = [w * 0.05 + m * sx, base - up * sy];
-								const on = i === k;
-								return `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}Q${A.n1(x)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}z" fill="${on ? '#1c6f43' : COLORS[i]}"/><path d="M${A.n1(x + 1)} ${A.n1(y)}Q${A.n1(x + 3)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}H${A.n1(x - (base - y) * 0.16)}L${A.n1(x - (base - y) * 0.05)} ${A.n1(y + (base - y) * 0.5)}z" fill="#0b3d22" opacity="${on ? 0.45 : 0.14}"/>${on ? `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${A.n1(x)} ${A.n1(y)}v-34" stroke="#12301b" stroke-width="3"/><path d="M${A.n1(x)} ${A.n1(y - 34)}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
-							})
+						? RIDES.map((r, i) => [r, i])
+								.filter(([r]) => r[2])
+								.sort((a, b) => (a[1] === k ? 1 : b[1] === k ? -1 : b[0][2] - a[0][2]))
+								.map(([[, m, up], i]) => {
+									const [x, y] = [w * 0.05 + m * sx, base - up * sy];
+									const on = i === k;
+									return `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}Q${A.n1(x)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}z" fill="${on ? '#1c6f43' : COLORS[i]}"/><path d="M${A.n1(x + 1)} ${A.n1(y)}Q${A.n1(x + 3)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}H${A.n1(x - (base - y) * 0.16)}L${A.n1(x - (base - y) * 0.05)} ${A.n1(y + (base - y) * 0.5)}z" fill="#0b3d22" opacity="${on ? 0.45 : 0.14}"/>${on ? `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${A.n1(x)} ${A.n1(y)}v-34" stroke="#12301b" stroke-width="3"/><path d="M${A.n1(x)} ${A.n1(y - 34)}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
+								})
 						: [];
 					const flat = !ride() || !RIDES[k][2];
 					const far = w * 0.05 + (flat ? (list()[k][1] / (ride() ? 40000 : 42195)) * w * 0.86 : 0);
@@ -269,21 +288,30 @@
 					};
 					frame = requestAnimationFrame(step);
 				};
-				const stepper = (id, name, text, unit) => `<div class="turn"><button type="button" class="round" data-by="-1" data-id="${id}" aria-label="Less ${name.toLowerCase()}">${icon.minus()}</button><div><small>${name}</small><b>${text} <i>${unit}</i></b></div><button type="button" class="round" data-by="1" data-id="${id}" aria-label="More ${name.toLowerCase()}">${icon.plus()}</button></div>`;
+				const stepper = (id, name, text, unit) =>
+					`<div class="turn"><button type="button" class="round" data-by="-1" data-id="${id}" aria-label="Less ${name.toLowerCase()}">${icon.minus()}</button><div><small>${name}</small><b>${text} <i>${unit}</i></b></div><button type="button" class="round" data-by="1" data-id="${id}" aria-label="More ${name.toLowerCase()}">${icon.plus()}</button></div>`;
 				const draw = () => {
 					const e = held();
 					const [name, m, up] = list()[k];
 					const s = answer();
 					$('.over h1').textContent = name;
 					const by = s === null ? 0 : Math.round(s) - Math.round(answer({ main: 0, kg: 0 }));
-					$('.time').innerHTML = `${s === null ? '--' : clock(s)}${by ? `<small>${by < 0 ? '−' : '+'}${clock(Math.abs(by))}</small>` : ''}`;
-					$('.fact').textContent = `${(m / 1000).toFixed(up && m < 10000 ? 1 : 0)} km${up ? `, ${up} m up` : ''}${s ? (ride() ? `, ${((m / s) * 3.6).toFixed(1)} km/h` : `, ${clock((s / m) * 1000)} per km`) : ''}`;
-					$('.pick').innerHTML = list().map(([n], i) => `<button type="button" data-n="${i}" aria-pressed="${i === k}">${n}</button>`).join('');
+					$('.time').innerHTML =
+						`${s === null ? '--' : clock(s)}${by ? `<small>${by < 0 ? '−' : '+'}${clock(Math.abs(by))}</small>` : ''}`;
+					$('.fact').textContent =
+						`${(m / 1000).toFixed(up && m < 10000 ? 1 : 0)} km${up ? `, ${up} m up` : ''}${s ? (ride() ? `, ${((m / s) * 3.6).toFixed(1)} km/h` : `, ${clock((s / m) * 1000)} per km`) : ''}`;
+					$('.pick').innerHTML = list()
+						.map(
+							([n], i) =>
+								`<button type="button" data-n="${i}" aria-pressed="${i === k}">${n}</button>`
+						)
+						.join('');
 					$('.what').className = `what${ride() ? '' : ' one'}`;
 					$('.what').innerHTML = !e
 						? `<button type="button" class="go" style="grid-column:1/-1" data-field="main">Add your ${ride() ? 'FTP' : 'pace'}</button>`
 						: ride()
-							? stepper('main', 'Power', e.main + more.main, 'W') + stepper('kg', 'Weight', (e.kg + more.kg).toFixed(1), 'kg')
+							? stepper('main', 'Power', e.main + more.main, 'W') +
+								stepper('kg', 'Weight', (e.kg + more.kg).toFixed(1), 'kg')
 							: stepper('main', 'Pace', clock(e.main + more.main), '/km');
 				};
 				document.addEventListener('click', (event) => {
@@ -296,7 +324,11 @@
 						$('.pick').scrollLeft = left;
 						const now = $(`[data-n="${k}"]`);
 						now.focus({ preventScroll: true });
-						now.scrollIntoView({ block: 'nearest', inline: 'center', behavior: A.still ? 'auto' : 'smooth' });
+						now.scrollIntoView({
+							block: 'nearest',
+							inline: 'center',
+							behavior: A.still ? 'auto' : 'smooth'
+						});
 						look();
 					} else if (b) {
 						const id = b.dataset.id;

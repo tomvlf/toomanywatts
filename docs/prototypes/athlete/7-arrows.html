@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Arrows</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -173,12 +176,33 @@
 		<script src="core.js"></script>
 		<script>
 			{
-				const { $, T, at, days, held, best, runTime, clock, round, mean, morning, icon, status, date } = A;
+				const {
+					$,
+					T,
+					at,
+					days,
+					held,
+					best,
+					runTime,
+					clock,
+					round,
+					mean,
+					morning,
+					icon,
+					status,
+					date
+				} = A;
 				const wide = matchMedia('(min-width: 900px)');
-				const entry = (sport, field) => (i) => (A.entries(sport).some((e) => e.i <= i) ? held(i, sport)[field] : null);
-				const night = (key) => (i) => mean(Array.from({ length: 7 }, (_, n) => morning(i - n)?.[key] ?? null));
-				const week = (i) => (i < 27 ? null : days.filter((d) => d.i > i - 28 && d.i <= i).reduce((s, d) => s + d.min, 0) / 240);
-				const perKg = (i) => (entry('ride', 'main')(i) ? held(i, 'ride').main / held(i, 'ride').kg : null);
+				const entry = (sport, field) => (i) =>
+					A.entries(sport).some((e) => e.i <= i) ? held(i, sport)[field] : null;
+				const night = (key) => (i) =>
+					mean(Array.from({ length: 7 }, (_, n) => morning(i - n)?.[key] ?? null));
+				const week = (i) =>
+					i < 27
+						? null
+						: days.filter((d) => d.i > i - 28 && d.i <= i).reduce((s, d) => s + d.min, 0) / 240;
+				const perKg = (i) =>
+					entry('ride', 'main')(i) ? held(i, 'ride').main / held(i, 'ride').kg : null;
 				/** id, name, unit, value on a day, how to show it, good direction (1 up, -1 down, 0 neither), what it opens. */
 				const ALL = [
 					['fitness', 'Fitness', '', (i) => at(i).fitness, round, 1, 'data-load'],
@@ -189,12 +213,27 @@
 					['p300', 'Best 5 min', 'W', (i) => best(300, i), round, 1],
 					['p1200', 'Best 20 min', 'W', (i) => best(1200, i), round, 1],
 					['pace', 'Run pace', '/km', entry('run', 'main'), clock, -1, 'data-open="run"'],
-					['k10', '10 km run', '', (i) => (entry('run', 'main')(i) ? runTime(10000, i) : null), clock, -1],
+					[
+						'k10',
+						'10 km run',
+						'',
+						(i) => (entry('run', 'main')(i) ? runTime(10000, i) : null),
+						clock,
+						-1
+					],
 					['rest', 'Resting heart', 'bpm', night('rest'), round, -1],
 					['hrv', 'Heart variability', 'ms', night('hrv'), round, 1],
 					['sleep', 'Sleep', 'h', night('sleep'), (v) => clock(v * 60).slice(0, -3), 1],
 					['kg', 'Weight', 'kg', entry('ride', 'kg'), (v) => v.toFixed(1), 0, 'data-open="kg"']
-				].map(([id, name, unit, read, show, good, opens]) => ({ id, name, unit, read, show, good, opens }));
+				].map(([id, name, unit, read, show, good, opens]) => ({
+					id,
+					name,
+					unit,
+					read,
+					show,
+					good,
+					opens
+				}));
 				let open = wide.matches ? 'fitness' : null;
 				/** Weekly points over the year, and the last 90 days against all of it. */
 				const measure = (m) => {
@@ -203,20 +242,29 @@
 					const change = recent / year - 1;
 					const flat = Math.abs(change) < 0.02;
 					// Up is better: a faster pace and a lower resting heart point up too.
-					return { ...m, points, now: m.read(T), year, dir: flat ? 0 : Math.sign(change) * (m.good || 1), mood: flat || !m.good ? 'same' : Math.sign(change) === m.good ? 'better' : 'worse' };
+					return {
+						...m,
+						points,
+						now: m.read(T),
+						year,
+						dir: flat ? 0 : Math.sign(change) * (m.good || 1),
+						mood: flat || !m.good ? 'same' : Math.sign(change) === m.good ? 'better' : 'worse'
+					};
 				};
 				const spark = (m) => {
 					const real = m.points.filter((v) => v !== null);
 					const [lo, hi] = [Math.min(...real), Math.max(...real)];
 					return `<svg viewBox="-2 -3 76 34" width="72" height="32" aria-hidden="true"><path d="${m.good < 0 ? A.path(m.points, 72, 28, hi + 1e-9, lo) : A.path(m.points, 72, 28, lo, hi + 1e-9)}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 				};
-				const mark = (m) => `<i class="arrow${m.dir < 0 ? ' over' : ''}">${m.dir ? icon.up() : A.line('<path d="M5 9.5h14M5 14.5h14"/>', 20, 2.6)}</i>`;
+				const mark = (m) =>
+					`<i class="arrow${m.dir < 0 ? ' over' : ''}">${m.dir ? icon.up() : A.line('<path d="M5 9.5h14M5 14.5h14"/>', 20, 2.6)}</i>`;
 				const say = { better: 'getting better', worse: 'slipping', same: 'about the same' };
 				const buttons = (m) => {
 					const tip = m.id === 'ftp' && A.suggestion('ride');
 					return `${tip ? `<button type="button" class="go" data-use>Use ${tip.value} W</button>` : ''}${m.opens ? `<button type="button" class="go quiet" ${m.opens}>${m.id === 'fitness' ? 'Fatigue and form' : 'Change'}</button>` : ''}${['ftp', 'pace'].includes(m.id) ? `<button type="button" class="go quiet" data-open="zones-${m.id}">Zones</button>` : ''}`;
 				};
-				const more = (m) => `<div class="told ${m.mood}"><div class="plot"></div><p><span id="day"></span><b id="val"></b></p><div class="do">${buttons(m)}</div></div>`;
+				const more = (m) =>
+					`<div class="told ${m.mood}"><div class="plot"></div><p><span id="day"></span><b id="val"></b></p><div class="do">${buttons(m)}</div></div>`;
 				const plot = (m, host) => {
 					const box = $('.plot', host);
 					const [w, h] = [box.clientWidth, wide.matches ? 300 : 130];
@@ -237,24 +285,44 @@
 						$('#day', host).textContent = k === 52 ? 'Now' : date(T - 364 + k * 7);
 						$('#val', host).textContent = `${m.show(m.points[k])} ${m.unit}`;
 					};
-					A.slide(box, { count: 53, get: () => k, set: (v) => ((k = Math.max(from, v)), put()), label: m.name, text: () => `${date(T - 364 + k * 7)}: ${m.show(m.points[k])} ${m.unit}` });
+					A.slide(box, {
+						count: 53,
+						get: () => k,
+						set: (v) => ((k = Math.max(from, v)), put()),
+						label: m.name,
+						text: () => `${date(T - 364 + k * 7)}: ${m.show(m.points[k])} ${m.unit}`
+					});
 					put();
 				};
 				const draw = () => {
 					const hero = `<button type="button" class="hero" data-load><h1>${status(at(T)).word}</h1><p>${status(at(T)).line}</p></button>`;
 					if (!A.has) {
-						$('#list').innerHTML = `${hero}<div class="start"><button type="button" class="go" data-open="ride">Add your FTP</button><button type="button" class="go quiet" data-open="run">Add your run pace</button></div>`;
+						$('#list').innerHTML =
+							`${hero}<div class="start"><button type="button" class="go" data-open="ride">Add your FTP</button><button type="button" class="go quiet" data-open="run">Add your run pace</button></div>`;
 						return;
 					}
 					const list = ALL.map(measure);
 					const one = list.find((m) => m.id === open);
-					const row = (m) => `<button type="button" class="item ${m.mood}" data-id="${m.id}" aria-expanded="${m.id === open}" aria-label="${m.name}, ${m.show(m.now)} ${m.unit}, ${say[m.mood]}">${mark(m)}<span>${m.name}${m.id === 'ftp' && A.suggestion('ride') ? ` <mark>${A.suggestion('ride').value}?</mark>` : ''}</span>${spark(m)}<b>${m.show(m.now)}${m.unit ? ` <small>${m.unit}</small>` : ''}</b></button>${m.id === open && !wide.matches ? more(m) : ''}`;
-					$('#list').innerHTML = hero + [['Getting better', 'better'], ['Slipping', 'worse'], ['About the same', 'same']]
-						.map(([title, mood]) => [title, list.filter((m) => m.mood === mood)])
-						.filter(([, own]) => own.length)
-						.map(([title, own]) => `<section class="group"><h2>${title}</h2>${own.map(row).join('')}</section>`)
-						.join('');
-					$('#detail').innerHTML = wide.matches && one ? `<h2>${one.name}</h2><strong>${one.show(one.now)} <small>${one.unit}</small></strong>${more(one)}` : '';
+					const row = (m) =>
+						`<button type="button" class="item ${m.mood}" data-id="${m.id}" aria-expanded="${m.id === open}" aria-label="${m.name}, ${m.show(m.now)} ${m.unit}, ${say[m.mood]}">${mark(m)}<span>${m.name}${m.id === 'ftp' && A.suggestion('ride') ? ` <mark>${A.suggestion('ride').value}?</mark>` : ''}</span>${spark(m)}<b>${m.show(m.now)}${m.unit ? ` <small>${m.unit}</small>` : ''}</b></button>${m.id === open && !wide.matches ? more(m) : ''}`;
+					$('#list').innerHTML =
+						hero +
+						[
+							['Getting better', 'better'],
+							['Slipping', 'worse'],
+							['About the same', 'same']
+						]
+							.map(([title, mood]) => [title, list.filter((m) => m.mood === mood)])
+							.filter(([, own]) => own.length)
+							.map(
+								([title, own]) =>
+									`<section class="group"><h2>${title}</h2>${own.map(row).join('')}</section>`
+							)
+							.join('');
+					$('#detail').innerHTML =
+						wide.matches && one
+							? `<h2>${one.name}</h2><strong>${one.show(one.now)} <small>${one.unit}</small></strong>${more(one)}`
+							: '';
 					if (one) plot(one, wide.matches ? $('#detail') : $('#list'));
 				};
 				document.addEventListener('click', (event) => {

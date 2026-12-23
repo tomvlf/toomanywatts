@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>52 teeth</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -48,7 +51,9 @@
 				overflow: visible;
 			}
 			.wheel text {
-				font: 700 15px 'Barlow', sans-serif;
+				font:
+					700 15px 'Barlow',
+					sans-serif;
 				fill: #0d302b;
 				text-anchor: middle;
 			}
@@ -62,7 +67,10 @@
 				pointer-events: none;
 			}
 			.hub b {
-				font: 700 clamp(4.5rem, 24vw, 6.5rem)/0.85 'Barlow Condensed', 'Barlow', sans-serif;
+				font:
+					700 clamp(4.5rem, 24vw, 6.5rem)/0.85 'Barlow Condensed',
+					'Barlow',
+					sans-serif;
 				letter-spacing: -0.03em;
 			}
 			.hub span {
@@ -144,11 +152,20 @@
 	<body>
 		<main>
 			<section class="board" aria-label="Your year">
-				<header class="top"><h1>Athlete</h1><span id="switch"></span></header>
-				<div class="wheel"><div id="ring"></div><div class="hub"><span>Fitness</span><b></b><span id="word"></span></div></div>
+				<header class="top">
+					<h1>Athlete</h1>
+					<span id="switch"></span>
+				</header>
+				<div class="wheel">
+					<div id="ring"></div>
+					<div class="hub"><span>Fitness</span><b></b><span id="word"></span></div>
+				</div>
 				<div class="week">
 					<button type="button" class="round" id="older" aria-label="Week before"></button>
-					<div><h2></h2><p id="load"></p></div>
+					<div>
+						<h2></h2>
+						<p id="load"></p>
+					</div>
 					<button type="button" class="round" id="newer" aria-label="Week after"></button>
 				</div>
 			</section>
@@ -178,17 +195,28 @@
 				const months = weeks
 					.map((w, i) => [i, dateOf(w.from + 3)])
 					.filter(([i, d], n, all) => !n || d.getUTCMonth() !== all[n - 1][1].getUTCMonth())
-					.map(([i, d]) => `<text transform="rotate(${n1((i + 1) * STEP)}) translate(0 -104)">${A.MONTHS[d.getUTCMonth()].slice(0, 3)}</text>`);
-				$('#ring').innerHTML = `<svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="spin" fill="#0d302b"><path fill-rule="evenodd" d="M0-157a157 157 0 1 0 .1 0zM0-123a123 123 0 1 1-.1 0z"/>${weeks.map(tooth).join('')}${[0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a + 36}) translate(0 -140)"><circle r="9" fill="#83d3c4"/><circle r="4.5" fill="#0d302b"/></g><path d="M${point(147, a - 24)}A147 147 0 0 1 ${point(147, a + 24)}L${point(133, a + 24)}A133 133 0 0 0 ${point(133, a - 24)}z" fill="none" stroke="#83d3c4" stroke-width="2" opacity=".55"/>`).join('')}${months.join('')}</g></svg>`;
+					.map(
+						([i, d]) =>
+							`<text transform="rotate(${n1((i + 1) * STEP)}) translate(0 -104)">${A.MONTHS[d.getUTCMonth()].slice(0, 3)}</text>`
+					);
+				$('#ring').innerHTML =
+					`<svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="spin" fill="#0d302b"><path fill-rule="evenodd" d="M0-157a157 157 0 1 0 .1 0zM0-123a123 123 0 1 1-.1 0z"/>${weeks.map(tooth).join('')}${[0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a + 36}) translate(0 -140)"><circle r="9" fill="#83d3c4"/><circle r="4.5" fill="#0d302b"/></g><path d="M${point(147, a - 24)}A147 147 0 0 1 ${point(147, a + 24)}L${point(133, a + 24)}A133 133 0 0 0 ${point(133, a - 24)}z" fill="none" stroke="#83d3c4" stroke-width="2" opacity=".55"/>`).join('')}${months.join('')}</g></svg>`;
 				const draw = () => {
 					const w = weeks[k];
 					$('#spin').setAttribute('transform', `rotate(${n1(turn)})`);
-					$$('#spin [data-week]').forEach((el) => (el.style.fill = +el.dataset.week === k && A.has ? 'var(--hot)' : ''));
+					$$('#spin [data-week]').forEach(
+						(el) => (el.style.fill = +el.dataset.week === k && A.has ? 'var(--hot)' : '')
+					);
 					$('.hub b').textContent = A.has ? round(w.last.fitness) : '--';
 					$('#word').textContent = status(A.has ? w.last : null).word;
 					const [a, b] = [dateOf(w.from), dateOf(w.from + 6)];
 					const same = a.getUTCMonth() === b.getUTCMonth();
-					$('.week h2').textContent = k === 0 ? 'This week' : k === 1 ? 'Last week' : `${same ? a.getUTCDate() : date(w.from)} to ${date(w.from + 6)}`;
+					$('.week h2').textContent =
+						k === 0
+							? 'This week'
+							: k === 1
+								? 'Last week'
+								: `${same ? a.getUTCDate() : date(w.from)} to ${date(w.from + 6)}`;
 					$('#load').textContent = A.has ? `${A.hm(w.min)}, load ${w.load}` : '--';
 					$('#older').disabled = k === 51 || !A.has;
 					$('#newer').disabled = k === 0;
@@ -201,12 +229,22 @@
 				$('#older').onclick = () => go(k + 1);
 				$('#newer').onclick = () => go(k - 1);
 				if (A.has) {
-					A.slide(wheel, { count: 52, get: () => 51 - k, set: (v) => go(51 - v), label: 'Week', text: () => `${$('.week h2').textContent}: fitness ${round(weeks[k].last.fitness)}, load ${weeks[k].load}` });
+					A.slide(wheel, {
+						count: 52,
+						get: () => 51 - k,
+						set: (v) => go(51 - v),
+						label: 'Week',
+						text: () =>
+							`${$('.week h2').textContent}: fitness ${round(weeks[k].last.fitness)}, load ${weeks[k].load}`
+					});
 					// Turning by hand: the angle under the finger, not its distance from the left.
 					let last = null;
 					const angle = (e) => {
 						const b = wheel.getBoundingClientRect();
-						return (Math.atan2(e.clientY - b.y - b.height / 2, e.clientX - b.x - b.width / 2) * 180) / Math.PI;
+						return (
+							(Math.atan2(e.clientY - b.y - b.height / 2, e.clientX - b.x - b.width / 2) * 180) /
+							Math.PI
+						);
 					};
 					wheel.onpointerdown = (e) => {
 						wheel.setPointerCapture(e.pointerId);

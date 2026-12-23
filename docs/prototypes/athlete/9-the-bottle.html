@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>The bottle</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -197,13 +200,16 @@
 				const { $, $$, T, at, share, status, clamp, dateOf, MONTHS, days, round } = A;
 				$('#switch').innerHTML = A.sportSwitch();
 				/** The last day of each month, oldest first; the twelfth is today. */
-				const ends = days.filter((d) => d.i === T || dateOf(d.i + 1).getUTCMonth() !== dateOf(d.i).getUTCMonth()).slice(-12);
+				const ends = days
+					.filter((d) => d.i === T || dateOf(d.i + 1).getUTCMonth() !== dateOf(d.i).getUTCMonth())
+					.slice(-12);
 				let k = 11;
 				const most = Math.max(...ends.map((d) => d.fitness));
 				/** Bigger is fitter: height follows fitness. Fuller is fresher: from 5% when worn out to 96% when rested. */
 				const size = (d) => (d ? d.fitness / most : 0.62);
 				const fill = (d) => (d ? clamp(0.5 + share(d) / 95, 0.05, 0.96) : 0);
-				const BODY = 'M22 62C22 50 30 47 34 42H86C90 47 98 50 98 62V108C98 114 91 117 91 123C91 129 98 132 98 138V214C98 226 92 232 82 232H38C28 232 22 226 22 214V138C22 132 29 129 29 123C29 117 22 114 22 108z';
+				const BODY =
+					'M22 62C22 50 30 47 34 42H86C90 47 98 50 98 62V108C98 114 91 117 91 123C91 129 98 132 98 138V214C98 226 92 232 82 232H38C28 232 22 226 22 214V138C22 132 29 129 29 123C29 117 22 114 22 108z';
 				const drawing = (d, id, wave) => {
 					const top = 230 - fill(d) * 178;
 					const tilt = wave ? 5 : 0;
@@ -217,22 +223,44 @@
 					const host = $('.shelf');
 					const [w, h] = [host.clientWidth - 24, innerWidth < 900 ? 84 : 120];
 					const step = w / 12;
-					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${ends.map((d, i) => {
-						const s = Math.min((h - 6) / 232, (step * 1.02) / 76) * (A.has ? size(d) : 0.7);
-						return `<g transform="translate(${A.n1(step * (i + 0.5) - 60 * s)} ${A.n1(h - 232 * s)}) scale(${s.toFixed(4)})">${drawing(A.has ? d : null, `m${i}`)}</g>`;
-					}).join('')}</svg><p aria-hidden="true">${ends.map((d) => `<span>${MONTHS[dateOf(d.i).getUTCMonth()].slice(0, innerWidth < 900 ? 1 : 3)}</span>`).join('')}</p>`;
-					if (A.has) A.slide(host, { count: 12, get: () => k, set: (v) => ((k = v), draw()), label: 'Month', text: () => `${$('#when').textContent}: ${status(ends[k]).word}` });
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${ends
+						.map((d, i) => {
+							const s = Math.min((h - 6) / 232, (step * 1.02) / 76) * (A.has ? size(d) : 0.7);
+							return `<g transform="translate(${A.n1(step * (i + 0.5) - 60 * s)} ${A.n1(h - 232 * s)}) scale(${s.toFixed(4)})">${drawing(A.has ? d : null, `m${i}`)}</g>`;
+						})
+						.join(
+							''
+						)}</svg><p aria-hidden="true">${ends.map((d) => `<span>${MONTHS[dateOf(d.i).getUTCMonth()].slice(0, innerWidth < 900 ? 1 : 3)}</span>`).join('')}</p>`;
+					if (A.has)
+						A.slide(host, {
+							count: 12,
+							get: () => k,
+							set: (v) => ((k = v), draw()),
+							label: 'Month',
+							text: () => `${$('#when').textContent}: ${status(ends[k]).word}`
+						});
 				};
 				const draw = () => {
 					const d = A.has ? ends[k] : null;
 					const s = size(d);
 					// One box for every month, so a bigger bottle really is a bigger bottle.
 					$('#bottle').setAttribute('viewBox', '0 0 120 234');
-					$('#bottle').innerHTML = `<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#430718" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
-					$('#when').textContent = !d ? 'Athlete' : k === 11 ? 'Today' : `End of ${MONTHS[dateOf(d.i).getUTCMonth()]}`;
+					$('#bottle').innerHTML =
+						`<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#430718" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
+					$('#when').textContent = !d
+						? 'Athlete'
+						: k === 11
+							? 'Today'
+							: `End of ${MONTHS[dateOf(d.i).getUTCMonth()]}`;
 					$('.says h2').textContent = status(d).word;
 					$('#line').textContent = status(d).line;
-					$('.says dl').innerHTML = [['Fitness', d?.fitness], ['Fatigue', d?.fatigue], ['Form', d?.form]].map(([name, v]) => `<div><dt>${name}</dt><dd>${round(v)}</dd></div>`).join('');
+					$('.says dl').innerHTML = [
+						['Fitness', d?.fitness],
+						['Fatigue', d?.fatigue],
+						['Form', d?.form]
+					]
+						.map(([name, v]) => `<div><dt>${name}</dt><dd>${round(v)}</dd></div>`)
+						.join('');
 					$$('.shelf p span').forEach((el, i) => el.classList.toggle('on', i === k && A.has));
 				};
 				shelf();

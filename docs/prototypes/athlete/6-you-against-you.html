@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>You against you</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@500..800&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@500..800&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -192,7 +195,9 @@
 	<body>
 		<main>
 			<section class="field" aria-label="Then and now">
-				<svg id="front" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--now)" /></svg>
+				<svg id="front" preserveAspectRatio="none" aria-hidden="true">
+					<path fill="var(--now)" />
+				</svg>
 				<header class="sides">
 					<div class="now">
 						<h1>Today</h1>
@@ -223,7 +228,12 @@
 				/** Hours a week over the four weeks around a day, as far as there are days. */
 				const hours = (i) => {
 					const last = Math.max(i, 27);
-					return (days.filter((d) => d.i > last - 28 && d.i <= last).reduce((s, d) => s + d.min, 0) / 60 / 28) * 7;
+					return (
+						(days.filter((d) => d.i > last - 28 && d.i <= last).reduce((s, d) => s + d.min, 0) /
+							60 /
+							28) *
+						7
+					);
 				};
 				const own = (i, fn) => (A.entries().some((e) => e.i <= i) ? fn(held(i)) : null);
 				/** Name, value on a day, how to show it, and whether less is better. */
@@ -247,7 +257,8 @@
 					]
 				};
 				/** How far today pushes the border, in % of the width; 25% better is as far as it goes. */
-				const push = (a, b, less) => (a === null || b === null ? 0 : clamp(((less ? b / a : a / b) - 1) * 100, -25, 25) * 0.92);
+				const push = (a, b, less) =>
+					a === null || b === null ? 0 : clamp(((less ? b / a : a / b) - 1) * 100, -25, 25) * 0.92;
 				const border = (list) => {
 					const box = field.getBoundingClientRect();
 					const svg = $('#front');
@@ -286,7 +297,12 @@
 						const win = a === null || b === null || x === y ? 0 : (less ? a < b : a > b) ? 1 : -1;
 						return { name, x, y, win, by: push(a, b, less) };
 					});
-					$('.lines').innerHTML = lines.map((l) => `<li><span class="now${l.win > 0 ? ' won' : ''}">${l.x}</span><b>${l.name}</b><span class="then${l.win < 0 ? ' won' : ''}">${l.y}</span></li>`).join('');
+					$('.lines').innerHTML = lines
+						.map(
+							(l) =>
+								`<li><span class="now${l.win > 0 ? ' won' : ''}">${l.x}</span><b>${l.name}</b><span class="then${l.win < 0 ? ' won' : ''}">${l.y}</span></li>`
+						)
+						.join('');
 					$('#mine').textContent = lines.filter((l) => l.win > 0).length;
 					$('#yours').textContent = lines.filter((l) => l.win < 0).length;
 					$('#then').textContent = k === T ? 'Today' : k === 0 ? 'A year ago' : A.date(k);
@@ -305,12 +321,24 @@
 						$('circle', host).setAttribute('cx', x);
 						$('circle', host).setAttribute('cy', 60 - (list[k] / high) * 60);
 					};
-					const set = A.slide(host, { count: T + 1, get: () => k, set: (v) => ((k = v), put(), draw()), label: 'Compare with', text: () => A.date(k, true) });
+					const set = A.slide(host, {
+						count: T + 1,
+						get: () => k,
+						set: (v) => ((k = v), put(), draw()),
+						label: 'Compare with',
+						text: () => A.date(k, true)
+					});
 					put();
 					$('.quick').onclick = (event) => event.target.dataset.k && set(+event.target.dataset.k);
 				};
 				if (A.has) {
-					$('.quick').innerHTML = `${A.sportSwitch()}${[[0, 'Year ago'], [top, 'Best'], [T - 30, 'Month ago']].map(([i, name]) => `<button type="button" data-k="${i}">${name}</button>`).join('')}`;
+					$('.quick').innerHTML = `${A.sportSwitch()}${[
+						[0, 'Year ago'],
+						[top, 'Best'],
+						[T - 30, 'Month ago']
+					]
+						.map(([i, name]) => `<button type="button" data-k="${i}">${name}</button>`)
+						.join('')}`;
 					$('.quick').style.cssText = '--tool:var(--soft);--on-tool:var(--text)';
 					draw();
 					track();

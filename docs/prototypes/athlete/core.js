@@ -19,12 +19,24 @@ globalThis.A = (() => {
 	const TODAY = Date.UTC(2026, 11, 23);
 	const YEAR = 365;
 	const LEAD = 120;
-	const N = YEAR + LEAD;
 	/** Day index: 0 is a year ago, YEAR is today. */
 	const T = YEAR;
 	const dayOf = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - TODAY) / DAY) + T;
 	const dateOf = (i) => new Date(TODAY + (i - T) * DAY);
-	const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+	const MONTHS = [
+		'January',
+		'February',
+		'March',
+		'April',
+		'May',
+		'June',
+		'July',
+		'August',
+		'September',
+		'October',
+		'November',
+		'December'
+	];
 	const date = (i, year = false) => {
 		const d = dateOf(i);
 		return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year ? ` ${d.getUTCFullYear()}` : ''}`;
@@ -36,8 +48,23 @@ globalThis.A = (() => {
 	const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 	/** How much the athlete trains through the year: [day, share of a full week]. */
 	const SEASON = [
-		[-120, 0.7], [-40, 0.6], [0, 0.55], [30, 0.72], [75, 0.95], [120, 1.12], [165, 1.3], [185, 1.32], [212, 1.15],
-		[221, 0.12], [240, 0.1], [246, 0.6], [270, 0.82], [300, 0.92], [330, 1.05], [350, 1.14], [T, 1.2]
+		[-120, 0.7],
+		[-40, 0.6],
+		[0, 0.55],
+		[30, 0.72],
+		[75, 0.95],
+		[120, 1.12],
+		[165, 1.3],
+		[185, 1.32],
+		[212, 1.15],
+		[221, 0.12],
+		[240, 0.1],
+		[246, 0.6],
+		[270, 0.82],
+		[300, 0.92],
+		[330, 1.05],
+		[350, 1.14],
+		[T, 1.2]
 	];
 	const along = (knots, x) => {
 		const i = knots.findIndex(([at]) => at >= x);
@@ -55,7 +82,12 @@ globalThis.A = (() => {
 		const plan = WEEK[weekday] * along(SEASON, i) * easy * rest;
 		const did = plan > 4 && rand() > 0.07 ? plan * (0.78 + rand() * 0.44) : 0;
 		const run = weekday === 2 || (weekday === 5 && i > 280 && week % 2 === 0);
-		loads.push({ i, load: Math.round(did), sport: run ? 'run' : 'ride', min: Math.round((did / (run ? 62 : 54)) * 60) });
+		loads.push({
+			i,
+			load: Math.round(did),
+			sport: run ? 'run' : 'ride',
+			min: Math.round((did / (run ? 62 : 54)) * 60)
+		});
 	}
 	let ctl = 31;
 	let atl = 31;
@@ -78,17 +110,33 @@ globalThis.A = (() => {
 		{ below: 20, word: 'Fresh', line: 'A good day to go hard' },
 		{ below: Infinity, word: 'Very fresh', line: 'Time to train again' }
 	];
-	const status = (d) => (d ? BANDS.find((b) => share(d) < b.below) : { word: 'No rides yet', line: 'Ride or import one to start' });
+	const status = (d) =>
+		d
+			? BANDS.find((b) => share(d) < b.below)
+			: { word: 'No rides yet', line: 'Ride or import one to start' };
 	/** Weeks run Monday to Sunday; the last one is still going. */
 	const weeks = [];
 	for (let end = T + (6 - ((dateOf(T).getUTCDay() + 6) % 7)); weeks.length < 52; end -= 7) {
 		const list = days.filter((d) => d.i > end - 7 && d.i <= end);
 		const last = list.at(-1);
-		weeks.push({ from: end - 6, to: Math.min(end, T), list, last, load: list.reduce((s, d) => s + d.load, 0), min: list.reduce((s, d) => s + d.min, 0) });
+		weeks.push({
+			from: end - 6,
+			to: Math.min(end, T),
+			list,
+			last,
+			load: list.reduce((s, d) => s + d.load, 0),
+			min: list.reduce((s, d) => s + d.min, 0)
+		});
 	}
 
 	/* ---- thresholds: dated entries per sport, the newest one counts ---- */
-	const entry = (iso, main, hr, kg, estimate) => ({ i: dayOf(iso), main, hr, kg, estimate: Boolean(estimate) });
+	const entry = (iso, main, hr, kg, estimate) => ({
+		i: dayOf(iso),
+		main,
+		hr,
+		kg,
+		estimate: Boolean(estimate)
+	});
 	const book = {
 		ride: [
 			entry('2025-12-07', 232, 166, 75.4),
@@ -98,11 +146,16 @@ globalThis.A = (() => {
 			entry('2026-09-06', 246, 168, 73.4, true),
 			entry('2026-10-18', 255, 168, 72.6)
 		],
-		run: [entry('2026-03-01', 312, 171, 74.2), entry('2026-09-20', 304, 172, 73.2), entry('2026-11-22', 292, 172, 72.6, true)]
+		run: [
+			entry('2026-03-01', 312, 171, 74.2),
+			entry('2026-09-20', 304, 172, 73.2),
+			entry('2026-11-22', 292, 172, 72.6, true)
+		]
 	};
 	if (state === 'rested') book.ride.push(entry('2026-12-13', 263, 168, 72.4, true));
 	if (!has) book.ride = book.run = [];
-	const tip = state === 'ready' ? { sport: 'ride', value: 263, best: 277, i: dayOf('2026-12-13') } : null;
+	const tip =
+		state === 'ready' ? { sport: 'ride', value: 263, best: 277, i: dayOf('2026-12-13') } : null;
 	let tipOpen = Boolean(tip);
 
 	let sport = pick('sport', ['ride', 'run']);
@@ -110,7 +163,11 @@ globalThis.A = (() => {
 	const change = (fn) => listeners.push(fn);
 	const tell = (what) => listeners.forEach((fn) => fn(what));
 	const entries = (id = sport) => [...book[id]].sort((a, b) => a.i - b.i);
-	const held = (i = T, id = sport) => entries(id).filter((e) => e.i <= i).at(-1) ?? (entries(id)[0] || null);
+	const held = (i = T, id = sport) =>
+		entries(id)
+			.filter((e) => e.i <= i)
+			.at(-1) ??
+		(entries(id)[0] || null);
 	const suggestion = (id = sport) => (tipOpen && tip.sport === id ? tip : null);
 
 	const setSport = (id) => {
@@ -127,16 +184,27 @@ globalThis.A = (() => {
 		const two = (v) => String(v).padStart(2, '0');
 		return h ? `${h}:${two(m)}:${two(x)}` : `${m}:${two(x)}`;
 	};
-	const hm = (min) => (min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')}`);
-	const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+	const hm = (min) =>
+		min < 60
+			? `${Math.round(min)} min`
+			: `${Math.floor(min / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')}`;
+	const esc = (text) =>
+		String(text).replace(
+			/[&<>"]/g,
+			(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+		);
 	const signed = (v, digits = 0) => {
 		const text = Math.abs(v).toFixed(digits);
 		return +text === 0 ? '0' : `${v < 0 ? '−' : '+'}${text}`;
 	};
-	const round = (v) => (v === null || v === undefined ? '--' : String(Math.round(v)).replace('-', '−'));
+	const round = (v) =>
+		v === null || v === undefined ? '--' : String(Math.round(v)).replace('-', '−');
 	/** The sport's own threshold, in words: FTP in watts, or pace per km. */
 	const FIELDS = {
-		main: () => (sport === 'ride' ? { name: 'FTP', unit: 'W', show: (v) => String(v) } : { name: 'Threshold pace', unit: '/km', show: clock }),
+		main: () =>
+			sport === 'ride'
+				? { name: 'FTP', unit: 'W', show: (v) => String(v) }
+				: { name: 'Threshold pace', unit: '/km', show: clock },
 		hr: () => ({ name: 'Threshold heart rate', unit: 'bpm', show: (v) => String(v) }),
 		kg: () => ({ name: 'Weight', unit: 'kg', show: (v) => v.toFixed(1) })
 	};
@@ -169,14 +237,36 @@ globalThis.A = (() => {
 		return names.map((name, k) => {
 			const low = k ? bounds[k - 1] : null;
 			const high = k < 6 ? bounds[k] - step : null;
-			const text = low === null ? (pace ? `${show(high)} or slower` : `up to ${show(high)}`) : high === null ? (pace ? `${show(low)} or faster` : `${show(low)} and up`) : pace ? `${show(high)}–${show(low)}` : `${show(low)}–${show(high)}`;
+			const text =
+				low === null
+					? pace
+						? `${show(high)} or slower`
+						: `up to ${show(high)}`
+					: high === null
+						? pace
+							? `${show(low)} or faster`
+							: `${show(low)} and up`
+						: pace
+							? `${show(high)}–${show(low)}`
+							: `${show(low)}–${show(high)}`;
 			return { z: k + 1, name, low, high, text, color: `var(--z${k + 1})` };
 		});
 	};
-	const zoneOf = (watts, e = held(T, 'ride')) => POWER.filter((p) => watts >= Math.round((p * e.main) / 100)).length + 1;
+	const zoneOf = (watts, e = held(T, 'ride')) =>
+		POWER.filter((p) => watts >= Math.round((p * e.main) / 100)).length + 1;
 
 	/* ---- what the athlete can hold: best efforts in the 90 days up to a day ---- */
-	const SHAPE = [[0, 238], [47, 243], [110, 255], [180, 269], [205, 268], [257, 249], [299, 257], [355, 264], [T, 264]];
+	const SHAPE = [
+		[0, 238],
+		[47, 243],
+		[110, 255],
+		[180, 269],
+		[205, 268],
+		[257, 249],
+		[299, 257],
+		[355, 264],
+		[T, 264]
+	];
 	const wobble = (key) => {
 		const x = Math.sin(key * 12.9898) * 43758.5453;
 		return x - Math.floor(x);
@@ -191,7 +281,8 @@ globalThis.A = (() => {
 		const w = cp + work / (s + work / (top - cp));
 		return w * (Math.max(s, 1200) / 1200) ** -0.06 * (Math.max(s, 3600) / 3600) ** -0.1;
 	};
-	const best = (s, i = T) => (has ? Math.round(s === 1200 && i === T && tip ? tip.best : hold(s, i)) : null);
+	const best = (s, i = T) =>
+		has ? Math.round(s === 1200 && i === T && tip ? tip.best : hold(s, i)) : null;
 	/** The day of that effort: a Saturday or Sunday within the 90 days before. */
 	const bestDay = (s, i = T) => {
 		if (s === 1200 && i > dayOf('2026-12-13')) return dayOf('2026-12-13');
@@ -211,7 +302,8 @@ globalThis.A = (() => {
 		return a;
 	};
 	/** Heart rate that goes with a power, from threshold heart rate at threshold power. */
-	const beats = (watts, e = held(T, 'ride')) => Math.round(clamp(e.hr * (0.5 + (0.5 * watts) / e.main), 80, e.hr * 1.1));
+	const beats = (watts, e = held(T, 'ride')) =>
+		Math.round(clamp(e.hr * (0.5 + (0.5 * watts) / e.main), 80, e.hr * 1.1));
 	/** Run times from threshold pace: critical speed up to 10 km, then Riegel's 1.06. */
 	const runTime = (metres, i = T) => {
 		const e = held(i, 'run');
@@ -238,9 +330,22 @@ globalThis.A = (() => {
 	const line = (d, size = 24, width = 2) =>
 		`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 	const icon = {
-		ride: (s = 24) => line('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9"/>', s),
-		run: (s = 24) => line('<circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5"/>', s),
-		heart: (s = 22) => line('<path d="M12 20C5 15.5 3.5 12 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.5-8.5 11z"/>', s, 2.2),
+		ride: (s = 24) =>
+			line(
+				'<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9"/>',
+				s
+			),
+		run: (s = 24) =>
+			line(
+				'<circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5"/>',
+				s
+			),
+		heart: (s = 22) =>
+			line(
+				'<path d="M12 20C5 15.5 3.5 12 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.5-8.5 11z"/>',
+				s,
+				2.2
+			),
 		bolt: (s = 22) => line('<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>', s, 2.2),
 		bars: (s = 22) => line('<path d="M5 19V9M12 19V5M19 19v-7"/>', s, 3),
 		line: (s = 22) => line('<path d="m3.5 17 5.5-6 4 3.5L20.5 6"/>', s, 2.4),
@@ -331,11 +436,21 @@ globalThis.A = (() => {
 		const unit = kind === 'hr' ? 'bpm' : FIELDS.main().unit;
 		return `<ul class="zones">${rows.map((z) => `<li><i style="background:${z.color}"></i><span>${z.name}</span><b>${z.text} <small>${unit}</small></b></li>`).join('')}</ul>`;
 	};
-	const kinds = () => [['main', sport === 'ride' ? 'Power' : 'Pace'], ['hr', 'Heart rate']];
+	const kinds = () => [
+		['main', sport === 'ride' ? 'Power' : 'Pace'],
+		['hr', 'Heart rate']
+	];
 	const openZones = (kind = 'main') =>
 		sheet('Zones', '', (body) => {
 			const draw = () => {
-				body.innerHTML = `<div class="seg" role="group" aria-label="Zones by">${kinds().map(([id, name]) => `<button type="button" data-kind="${id}" aria-pressed="${id === kind}">${name}</button>`).join('')}</div>${zoneRows(kind)}<button type="button" class="go quiet" data-field="${kind}">${FIELDS[kind]().name} ${value(kind)}${held() ? ` ${FIELDS[kind]().unit}` : ''}</button>`;
+				body.innerHTML = `<div class="seg" role="group" aria-label="Zones by">${kinds()
+					.map(
+						([id, name]) =>
+							`<button type="button" data-kind="${id}" aria-pressed="${id === kind}">${name}</button>`
+					)
+					.join(
+						''
+					)}</div>${zoneRows(kind)}<button type="button" class="go quiet" data-field="${kind}">${FIELDS[kind]().name} ${value(kind)}${held() ? ` ${FIELDS[kind]().unit}` : ''}</button>`;
 				$$('[data-kind]', body).forEach((b) => {
 					b.onclick = () => {
 						kind = b.dataset.kind;
@@ -367,22 +482,42 @@ globalThis.A = (() => {
 					<label class="from">From<input id="from" type="date" max="2026-12-23" value="2026-12-23" /></label>
 					<p class="after" aria-live="polite"></p>
 					<button type="button" class="go" data-save>Save</button>
-					${list.length ? `<h3>Earlier</h3><ul class="past">${[...list].reverse().map((x) => `<li><span>${date(x.i, true)}</span><i style="--w:${clamp(((flip ? hi - x[field] : x[field] - lo) / (hi - lo)) * 100, 4, 100)}%"></i><b>${f.show(x[field])}</b><button type="button" class="round" data-bin="${x.i}" aria-label="Remove ${date(x.i, true)}">${icon.bin()}</button></li>`).join('')}</ul>` : ''}`;
+					${
+						list.length
+							? `<h3>Earlier</h3><ul class="past">${[...list]
+									.reverse()
+									.map(
+										(x) =>
+											`<li><span>${date(x.i, true)}</span><i style="--w:${clamp(((flip ? hi - x[field] : x[field] - lo) / (hi - lo)) * 100, 4, 100)}%"></i><b>${f.show(x[field])}</b><button type="button" class="round" data-bin="${x.i}" aria-label="Remove ${date(x.i, true)}">${icon.bin()}</button></li>`
+									)
+									.join('')}</ul>`
+							: ''
+					}`;
 				const input = $('#field', body);
 				const read = () => {
 					const text = input.value.trim().replace(',', '.');
 					const [, m, s] = /^(\d+):(\d\d)$/.exec(text) ?? [];
 					const number = flip ? (m ? +m * 60 + +s : NaN) : +text;
-					const [min, max] = { main: flip ? [150, 900] : [30, 2500], hr: [80, 230], kg: [30, 250] }[field];
+					const [min, max] = { main: flip ? [150, 900] : [30, 2500], hr: [80, 230], kg: [30, 250] }[
+						field
+					];
 					return number >= min && number <= max ? number : null;
 				};
 				const after = () => {
 					v = read();
 					const p = $('.after', body);
 					$('[data-save]', body).disabled = v === null;
-					if (v === null) return (p.textContent = flip ? 'Use minutes and seconds, like 4:52' : `Not a possible ${f.name === 'FTP' ? 'FTP' : f.name.toLowerCase()}`);
-					const count = days.filter((d) => has && d.i >= from && d.load && d.sport === sport).length;
-					const zone = field === 'kg' ? null : zones(field, { ...(e ?? { main: 200, hr: 165 }), [field]: v })[1];
+					if (v === null)
+						return (p.textContent = flip
+							? 'Use minutes and seconds, like 4:52'
+							: `Not a possible ${f.name === 'FTP' ? 'FTP' : f.name.toLowerCase()}`);
+					const count = days.filter(
+						(d) => has && d.i >= from && d.load && d.sport === sport
+					).length;
+					const zone =
+						field === 'kg'
+							? null
+							: zones(field, { ...(e ?? { main: 200, hr: 165 }), [field]: v })[1];
 					p.textContent = `${zone ? `Easy becomes ${zone.text} ${f.unit}. ` : ''}${count ? `${count} ${sport === 'ride' ? 'ride' : 'run'}${count === 1 ? '' : 's'} recalculated.` : ''}`;
 				};
 				input.oninput = after;
@@ -440,16 +575,26 @@ globalThis.A = (() => {
 		};
 		const move = (event) => {
 			const box = host.getBoundingClientRect();
-			const part = vertical ? 1 - (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width;
+			const part = vertical
+				? 1 - (event.clientY - box.top) / box.height
+				: (event.clientX - box.left) / box.width;
 			put(part * (count - 1));
 		};
 		host.onpointerdown = (event) => {
 			host.setPointerCapture(event.pointerId);
 			move(event);
 		};
-		host.onpointermove = (event) => (event.buttons || event.pointerType === 'mouse' && host.dataset.hover) && move(event);
+		host.onpointermove = (event) =>
+			(event.buttons || (event.pointerType === 'mouse' && host.dataset.hover)) && move(event);
 		host.onkeydown = (event) => {
-			const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[event.key];
+			const by = {
+				ArrowLeft: -1,
+				ArrowDown: -1,
+				ArrowRight: 1,
+				ArrowUp: 1,
+				PageDown: -10,
+				PageUp: 10
+			}[event.key];
 			const to = { Home: 0, End: count - 1 }[event.key];
 			if (by === undefined && to === undefined) return;
 			event.preventDefault();
@@ -461,13 +606,28 @@ globalThis.A = (() => {
 	};
 
 	/** Fitness and fatigue as two lines you can drag along; `from` is the first day shown. */
-	const chart = (host, { from = 0, height = 190, colors = ['var(--text)', 'var(--second)'], onmove } = {}) => {
+	const chart = (
+		host,
+		{ from = 0, height = 190, colors = ['var(--text)', 'var(--second)'], onmove } = {}
+	) => {
 		if (!has) return (host.innerHTML = '');
 		const shown = days.slice(from);
 		const top = Math.max(...shown.map((d) => Math.max(d.fitness, d.fatigue))) * 1.06;
 		let k = shown.length - 1;
 		const w = host.clientWidth || 340;
-		host.innerHTML = `<svg viewBox="0 0 ${w} ${height}" width="100%" height="${height}" aria-hidden="true"><path d="${path(shown.map((d) => d.fatigue), w, height, 0, top)}" fill="none" stroke="${colors[1]}" stroke-width="1.75" opacity=".75"/><path d="${path(shown.map((d) => d.fitness), w, height, 0, top)}" fill="none" stroke="${colors[0]}" stroke-width="3" stroke-linejoin="round"/><line y1="0" y2="${height}" stroke="${colors[0]}" stroke-width="1.5" stroke-dasharray="2 4"/><circle r="6" fill="${colors[0]}" stroke="var(--surface)" stroke-width="2.5"/></svg>`;
+		host.innerHTML = `<svg viewBox="0 0 ${w} ${height}" width="100%" height="${height}" aria-hidden="true"><path d="${path(
+			shown.map((d) => d.fatigue),
+			w,
+			height,
+			0,
+			top
+		)}" fill="none" stroke="${colors[1]}" stroke-width="1.75" opacity=".75"/><path d="${path(
+			shown.map((d) => d.fitness),
+			w,
+			height,
+			0,
+			top
+		)}" fill="none" stroke="${colors[0]}" stroke-width="3" stroke-linejoin="round"/><line y1="0" y2="${height}" stroke="${colors[0]}" stroke-width="1.5" stroke-dasharray="2 4"/><circle r="6" fill="${colors[0]}" stroke="var(--surface)" stroke-width="2.5"/></svg>`;
 		const draw = () => {
 			const x = (k / (shown.length - 1)) * w;
 			const [rule, dot] = [$('line', host), $('circle', host)];
@@ -477,7 +637,14 @@ globalThis.A = (() => {
 			dot.setAttribute('cy', height - (shown[k].fitness / top) * height);
 			onmove?.(shown[k]);
 		};
-		slide(host, { count: shown.length, get: () => k, set: (v) => ((k = v), draw()), label: 'Day', text: () => `${date(shown[k].i)}: fitness ${round(shown[k].fitness)}, fatigue ${round(shown[k].fatigue)}, form ${round(shown[k].form)}` });
+		slide(host, {
+			count: shown.length,
+			get: () => k,
+			set: (v) => ((k = v), draw()),
+			label: 'Day',
+			text: () =>
+				`${date(shown[k].i)}: fitness ${round(shown[k].fitness)}, fatigue ${round(shown[k].fatigue)}, form ${round(shown[k].form)}`
+		});
 		draw();
 	};
 	const openLoad = () =>
@@ -485,7 +652,18 @@ globalThis.A = (() => {
 			if (!has) return (body.innerHTML = `<p class="note">--</p>`);
 			let range = 0;
 			const draw = () => {
-				body.innerHTML = `<div class="seg" role="group" aria-label="Period">${[[T - 41, '6 weeks'], [T - 181, '6 months'], [0, 'Year']].map(([from, name]) => `<button type="button" data-from="${from}" aria-pressed="${from === range}">${name}</button>`).join('')}</div><p class="day"></p><dl class="three"></dl><div class="plot"></div><p class="key"><span><i style="background:var(--text)"></i>Fitness, 6 weeks</span><span><i style="background:var(--second)"></i>Fatigue, 1 week</span></p><p class="note">All sports. Not medical advice.</p>`;
+				body.innerHTML = `<div class="seg" role="group" aria-label="Period">${[
+					[T - 41, '6 weeks'],
+					[T - 181, '6 months'],
+					[0, 'Year']
+				]
+					.map(
+						([from, name]) =>
+							`<button type="button" data-from="${from}" aria-pressed="${from === range}">${name}</button>`
+					)
+					.join(
+						''
+					)}</div><p class="day"></p><dl class="three"></dl><div class="plot"></div><p class="key"><span><i style="background:var(--text)"></i>Fitness, 6 weeks</span><span><i style="background:var(--second)"></i>Fatigue, 1 week</span></p><p class="note">All sports. Not medical advice.</p>`;
 				chart($('.plot', body), {
 					from: range,
 					onmove: (d) => {
@@ -503,26 +681,69 @@ globalThis.A = (() => {
 			};
 			draw();
 		});
-	const three = (d) => [['Fitness', d?.fitness], ['Fatigue', d?.fatigue], ['Form', d?.form]].map(([name, v]) => `<div><dt>${name}</dt><dd>${round(v)}</dd></div>`).join('');
+	const three = (d) =>
+		[
+			['Fitness', d?.fitness],
+			['Fatigue', d?.fatigue],
+			['Form', d?.form]
+		]
+			.map(([name, v]) => `<div><dt>${name}</dt><dd>${round(v)}</dd></div>`)
+			.join('');
 
 	/** Rows that lead to the second level; `which` picks them. */
 	const rows = (which = ['main', 'hr', 'zones', 'load']) => {
 		const hint = suggestion();
 		const make = {
-			main: () => ['data-field="main"', icon.bolt(), FIELDS.main().name, value('main'), held() ? FIELDS.main().unit : '', hint ? `<mark>${hint.value}?</mark>` : ''],
-			hr: () => ['data-field="hr"', icon.heart(), 'Threshold heart rate', value('hr'), held() ? 'bpm' : '', ''],
+			main: () => [
+				'data-field="main"',
+				icon.bolt(),
+				FIELDS.main().name,
+				value('main'),
+				held() ? FIELDS.main().unit : '',
+				hint ? `<mark>${hint.value}?</mark>` : ''
+			],
+			hr: () => [
+				'data-field="hr"',
+				icon.heart(),
+				'Threshold heart rate',
+				value('hr'),
+				held() ? 'bpm' : '',
+				''
+			],
 			kg: () => ['data-field="kg"', icon.scale(), 'Weight', value('kg'), held() ? 'kg' : '', ''],
-			zones: () => ['data-zones', icon.bars(), 'Zones', '', '', `<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>`],
+			zones: () => [
+				'data-zones',
+				icon.bars(),
+				'Zones',
+				'',
+				'',
+				`<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>`
+			],
 			load: () => ['data-load', icon.line(), 'Fitness', round(at(T)?.fitness), '', ''],
 			form: () => ['data-load', icon.line(), 'Form', has ? status(at(T)).word : '--', '', '']
 		};
-		return `<ul class="rows">${which.map((id) => make[id]()).map(([go, mark, name, v, unit, extra]) => `<li><button type="button" class="row" ${go}>${mark}<span>${name}</span>${extra}${v ? `<b>${v}${unit ? ` <small>${unit}</small>` : ''}</b>` : ''}${icon.next(18)}</button></li>`).join('')}</ul>`;
+		return `<ul class="rows">${which
+			.map((id) => make[id]())
+			.map(
+				([go, mark, name, v, unit, extra]) =>
+					`<li><button type="button" class="row" ${go}>${mark}<span>${name}</span>${extra}${v ? `<b>${v}${unit ? ` <small>${unit}</small>` : ''}</b>` : ''}${icon.next(18)}</button></li>`
+			)
+			.join('')}</ul>`;
 	};
 	/** The side panel: rows, and on a wide screen the zones as well. */
 	const side = (host, which = ['main', 'hr', 'zones', 'kg']) => {
 		let kind = 'main';
 		const draw = () => {
-			host.innerHTML = `${rows(which)}${held() ? `<div class="wide-only"><div class="seg" role="group" aria-label="Zones by">${kinds().map(([id, name]) => `<button type="button" data-side="${id}" aria-pressed="${id === kind}">${name}</button>`).join('')}</div>${zoneRows(kind)}</div>` : ''}`;
+			host.innerHTML = `${rows(which)}${
+				held()
+					? `<div class="wide-only"><div class="seg" role="group" aria-label="Zones by">${kinds()
+							.map(
+								([id, name]) =>
+									`<button type="button" data-side="${id}" aria-pressed="${id === kind}">${name}</button>`
+							)
+							.join('')}</div>${zoneRows(kind)}</div>`
+					: ''
+			}`;
 			$$('[data-side]', host).forEach((b) => {
 				b.onclick = () => {
 					kind = b.dataset.side;
@@ -534,9 +755,12 @@ globalThis.A = (() => {
 		draw();
 		change(draw);
 	};
-	const sportSwitch = () => `<div class="sport" role="group" aria-label="Sport">${['ride', 'run'].map((id) => `<button type="button" data-sport="${id}" aria-pressed="${sport === id}" aria-label="${id === 'ride' ? 'Ride' : 'Run'}">${icon[id](22)}</button>`).join('')}</div>`;
+	const sportSwitch = () =>
+		`<div class="sport" role="group" aria-label="Sport">${['ride', 'run'].map((id) => `<button type="button" data-sport="${id}" aria-pressed="${sport === id}" aria-label="${id === 'ride' ? 'Ride' : 'Run'}">${icon[id](22)}</button>`).join('')}</div>`;
 	document.addEventListener('click', (event) => {
-		const b = event.target.closest?.('[data-sport], [data-field], [data-zones], [data-load], [data-use-tip], [data-keep]');
+		const b = event.target.closest?.(
+			'[data-sport], [data-field], [data-zones], [data-load], [data-use-tip], [data-keep]'
+		);
 		if (!b) return;
 		if (b.dataset.sport) setSport(b.dataset.sport);
 		else if (b.dataset.field) openField(b.dataset.field);
@@ -553,7 +777,11 @@ globalThis.A = (() => {
 		['Library', '<path d="M5 4v16M9 4v16M13 5l5 15"/>', 1],
 		['Coach', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', 1],
 		['Activities', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', 1],
-		['Athlete', '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4.5 4-6 7.5-6s6.5 1.5 7.5 6"/>', 0],
+		[
+			'Athlete',
+			'<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4.5 4-6 7.5-6s6.5 1.5 7.5 6"/>',
+			0
+		],
 		['Climbs', '<path d="m3 19 6-10 4 6 3-4 5 8z"/>', 0],
 		['More', '<path d="M5 12v.01M12 12v.01M19 12v.01" stroke-width="3.5"/>', 1]
 	];
@@ -563,9 +791,71 @@ globalThis.A = (() => {
 	);
 
 	return {
-		state, still, has, $, $$, clamp, mix, n1, T, YEAR, MONTHS, dayOf, dateOf, date, when, days, at, share, status, BANDS, weeks,
-		entries, held, suggestion, tip, clock, hm, esc, signed, round, FIELDS, value, perKg, zones, zoneOf, DURATIONS, DURATION, hold,
-		best, bestDay, lasts, beats, runTime, morning, mean, icon, line, path, sheet, toast, save, useTip, keep, zoneRows, openZones,
-		openField, openLoad, slide, chart, three, rows, side, sportSwitch, change, sport: () => sport, setSport
+		state,
+		still,
+		has,
+		$,
+		$$,
+		clamp,
+		mix,
+		n1,
+		T,
+		YEAR,
+		MONTHS,
+		dayOf,
+		dateOf,
+		date,
+		when,
+		days,
+		at,
+		share,
+		status,
+		BANDS,
+		weeks,
+		entries,
+		held,
+		suggestion,
+		tip,
+		clock,
+		hm,
+		esc,
+		signed,
+		round,
+		FIELDS,
+		value,
+		perKg,
+		zones,
+		zoneOf,
+		DURATIONS,
+		DURATION,
+		hold,
+		best,
+		bestDay,
+		lasts,
+		beats,
+		runTime,
+		morning,
+		mean,
+		icon,
+		line,
+		path,
+		sheet,
+		toast,
+		save,
+		useTip,
+		keep,
+		zoneRows,
+		openZones,
+		openField,
+		openLoad,
+		slide,
+		chart,
+		three,
+		rows,
+		side,
+		sportSwitch,
+		change,
+		sport: () => sport,
+		setSport
 	};
 })();

@@ -39,13 +39,23 @@ const inspect = () => {
 		if (el.closest('.toast')) continue;
 		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
 		if (!own) continue;
-		if (el.scrollWidth > el.clientWidth + 2 && style.display !== 'inline' && style.overflow !== 'visible')
+		if (
+			el.scrollWidth > el.clientWidth + 2 &&
+			style.display !== 'inline' &&
+			style.overflow !== 'visible'
+		)
 			found.push(`clipped "${name}"`);
-		if (!el.closest('svg') && parseFloat(style.fontSize) < 12.9) found.push(`tiny ${style.fontSize} "${name}"`);
+		if (!el.closest('svg') && parseFloat(style.fontSize) < 12.9)
+			found.push(`tiny ${style.fontSize} "${name}"`);
 	}
 	// Two texts drawn over each other.
 	const texts = [...root.querySelectorAll('h1, h2, b, strong, dt, dd, small, button > span')]
-		.filter((el) => el.checkVisibility?.({ visibilityProperty: true }) && !el.closest('.sr, svg, .hand, .toast, [aria-hidden="true"]') && el.textContent.trim())
+		.filter(
+			(el) =>
+				el.checkVisibility?.({ visibilityProperty: true }) &&
+				!el.closest('.sr, svg, .hand, .toast, [aria-hidden="true"]') &&
+				el.textContent.trim()
+		)
 		.map((el) => [el, el.getBoundingClientRect()])
 		.filter(([, b]) => b.width && b.top < innerHeight && b.bottom > 0);
 	for (const [i, [a, p]] of texts.entries())
@@ -53,8 +63,15 @@ const inspect = () => {
 			if (a.contains(b) || b.contains(a) || a.closest('.item') !== b.closest('.item')) continue;
 			const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left);
 			const high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
-			if (wide > 4 && high > 8 && document.elementFromPoint(p.x + p.width / 2, p.y + p.height / 2)?.closest('dialog') === a.closest('dialog'))
-				found.push(`overlap "${a.textContent.trim().slice(0, 16)}" / "${b.textContent.trim().slice(0, 16)}"`);
+			if (
+				wide > 4 &&
+				high > 8 &&
+				document.elementFromPoint(p.x + p.width / 2, p.y + p.height / 2)?.closest('dialog') ===
+					a.closest('dialog')
+			)
+				found.push(
+					`overlap "${a.textContent.trim().slice(0, 16)}" / "${b.textContent.trim().slice(0, 16)}"`
+				);
 		}
 	return [...new Set(found)];
 };
@@ -78,16 +95,34 @@ const texts = () => {
 			if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) continue;
 			const top = document.elementFromPoint(x, y);
 			// The "Saved" message covers things for a few seconds, on purpose.
-			if (toast && !el.closest('.toast') && box.right > toast.left && box.left < toast.right && box.bottom > toast.top && box.top < toast.bottom) continue;
+			if (
+				toast &&
+				!el.closest('.toast') &&
+				box.right > toast.left &&
+				box.left < toast.right &&
+				box.bottom > toast.top &&
+				box.top < toast.bottom
+			)
+				continue;
 			if (el.closest('[aria-hidden="true"]:not(.hand)') && !el.closest('svg')) continue;
-			if (style.pointerEvents !== 'none' && !el.closest('svg') && top && !el.contains(top) && !top.contains(el)) continue;
+			if (
+				style.pointerEvents !== 'none' &&
+				!el.closest('svg') &&
+				top &&
+				!el.contains(top) &&
+				!top.contains(el)
+			)
+				continue;
 			const size = parseFloat(style.fontSize);
 			list.push({
 				name: node.textContent.trim().slice(0, 24),
 				color: el.closest('svg') ? style.fill : style.color,
 				need: size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5,
 				// Turned text only fills the middle of its box.
-				box: (el.closest('svg, .bib, .fresh b') ? [box.x + box.width / 4, box.y + box.height / 4, box.width / 2, box.height / 2] : [box.x, box.y, box.width, box.height]).map(Math.round)
+				box: (el.closest('svg, .bib, .fresh b')
+					? [box.x + box.width / 4, box.y + box.height / 4, box.width / 2, box.height / 2]
+					: [box.x, box.y, box.width, box.height]
+				).map(Math.round)
 			});
 		}
 	}
@@ -131,10 +166,18 @@ const seen = (text) => {
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 	while (walker.nextNode()) {
 		const el = walker.currentNode.parentElement;
-		if (el.closest('script, style, .sr') || !walker.currentNode.textContent.includes(text)) continue;
+		if (el.closest('script, style, .sr') || !walker.currentNode.textContent.includes(text))
+			continue;
 		if (!el.checkVisibility({ visibilityProperty: true })) continue;
 		const box = el.getBoundingClientRect();
-		if (box.width && box.top >= 0 && box.bottom <= foot + 1 && box.left >= -1 && box.right <= innerWidth + 1) return true;
+		if (
+			box.width &&
+			box.top >= 0 &&
+			box.bottom <= foot + 1 &&
+			box.left >= -1 &&
+			box.right <= innerWidth + 1
+		)
+			return true;
 	}
 	return false;
 };
@@ -154,7 +197,10 @@ async function walk(browser, file, view) {
 		const found = await page.evaluate(inspect);
 		await page.screenshot({ path: `${out}/${n}-${view}-${name}.png` });
 		const list = await page.evaluate(texts);
-		const hide = await page.addStyleTag({ content: '* { -webkit-text-fill-color: transparent !important } svg text { fill: transparent !important }' });
+		const hide = await page.addStyleTag({
+			content:
+				'* { -webkit-text-fill-color: transparent !important } svg text { fill: transparent !important }'
+		});
 		const png = (await page.screenshot()).toString('base64');
 		await hide.evaluate((style) => style.remove());
 		found.push(...(await lab.evaluate(contrast, { png, list })));
@@ -166,7 +212,10 @@ async function walk(browser, file, view) {
 	};
 	let taps = 0;
 	const tap = async (selector, has) => {
-		const target = page.locator(selector).filter({ visible: true, ...(has && { hasText: has }) }).first();
+		const target = page
+			.locator(selector)
+			.filter({ visible: true, ...(has && { hasText: has }) })
+			.first();
 		await target.scrollIntoViewIfNeeded();
 		await target.click();
 		taps++;
@@ -174,12 +223,15 @@ async function walk(browser, file, view) {
 	};
 	/** One drag of a slider counts as one action; the keyboard stands in for the finger. */
 	const drag = async (selector, to) => {
-		const at = await page.locator(selector).first().evaluate((el, want) => {
-			const go = (key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-			go('Home');
-			for (let i = 0; i < want; i++) go('ArrowRight');
-			return +el.getAttribute('aria-valuenow');
-		}, to);
+		const at = await page
+			.locator(selector)
+			.first()
+			.evaluate((el, want) => {
+				const go = (key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+				go('Home');
+				for (let i = 0; i < want; i++) go('ArrowRight');
+				return +el.getAttribute('aria-valuenow');
+			}, to);
 		if (at !== to) throw new Error(`slider at ${at}, not ${to}`);
 		taps++;
 		await page.waitForTimeout(60);
@@ -187,7 +239,12 @@ async function walk(browser, file, view) {
 	const must = async (text) => {
 		// Below the fold: one scroll, counted like a tap.
 		if (!(await page.evaluate(seen, text))) {
-			await page.evaluate(() => (document.querySelector('dialog[open]') ?? document.scrollingElement).scrollBy(0, innerHeight * 0.6));
+			await page.evaluate(() =>
+				(document.querySelector('dialog[open]') ?? document.scrollingElement).scrollBy(
+					0,
+					innerHeight * 0.6
+				)
+			);
 			taps++;
 			await page.waitForTimeout(60);
 		}
@@ -241,7 +298,11 @@ async function walk(browser, file, view) {
 			else if (n === 1) {
 				await tap('[data-block="fit"]');
 				await drag('.graph', JUNE);
-			} else if (n === 4) await drag('.wheel', 51 - (await page.evaluate((day) => A.weeks.findIndex((w) => day >= w.from), JUNE)));
+			} else if (n === 4)
+				await drag(
+					'.wheel',
+					51 - (await page.evaluate((day) => A.weeks.findIndex((w) => day >= w.from), JUNE))
+				);
 			else if (n === 9) await drag('.shelf', 4);
 			else if (n === 7) {
 				if (!wide) await tap('[data-id="fitness"]');
@@ -251,7 +312,11 @@ async function walk(browser, file, view) {
 				await drag('dialog .plot', JUNE);
 			}
 			await page.waitForTimeout(30);
-			const shown = await page.evaluate(() => document.querySelector('main').textContent + (document.querySelector('dialog')?.textContent ?? ''));
+			const shown = await page.evaluate(
+				() =>
+					document.querySelector('main').textContent +
+					(document.querySelector('dialog')?.textContent ?? '')
+			);
 			if (!/5[2-7]/.test(shown)) throw new Error('no early June fitness');
 		},
 		run: async () => {
@@ -303,7 +368,11 @@ await browser.close();
 results.sort((a, b) => parseInt(a.file) - parseInt(b.file) || a.view.localeCompare(b.view));
 let bad = 0;
 for (const { file, view, counts, issues } of results) {
-	console.log(`${file} ${view}: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+	console.log(
+		`${file} ${view}: ${Object.entries(counts)
+			.map(([k, v]) => `${k} ${v}`)
+			.join(', ')}`
+	);
 	for (const [what, where] of issues) {
 		bad++;
 		console.log(`  - ${what}  [${[...new Set(where)].join(' ')}]`);

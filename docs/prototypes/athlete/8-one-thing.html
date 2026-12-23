@@ -5,7 +5,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>One thing</title>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500..800&display=swap" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500..800&display=swap"
+		/>
 		<link rel="stylesheet" href="base.css" />
 		<style>
 			:root {
@@ -240,7 +243,8 @@
 				const d = at(T);
 				let done = false;
 				$('#switch').innerHTML = A.sportSwitch();
-				const step = (height, big, small) => `<span style="--h:${height}%"><b>${big}</b>${small}</span>`;
+				const step = (height, big, small) =>
+					`<span style="--h:${height}%"><b>${big}</b>${small}</span>`;
 				const hill = () => {
 					const list = days.map((x) => x.fitness);
 					return `<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="${A.path(list, 400, 300, 0, Math.max(...list) * 1.05)}L400 300L0 300z" fill="var(--ink)"/></svg>`;
@@ -250,34 +254,99 @@
 					const f = FIELDS.main();
 					const hint = A.suggestion();
 					if (!A.has)
-						return [{ ground: '#ffb224', ink: '#1c1230', title: status(null).word, text: status(null).line, art: '', act: `<button type="button" class="go" data-field="main">Add your ${f.name === 'FTP' ? 'FTP' : 'pace'}</button>` }];
+						return [
+							{
+								ground: '#ffb224',
+								ink: '#1c1230',
+								title: status(null).word,
+								text: status(null).line,
+								art: '',
+								act: `<button type="button" class="go" data-field="main">Add your ${f.name === 'FTP' ? 'FTP' : 'pace'}</button>`
+							}
+						];
 					const list = [];
 					if (hint)
-						list.push({ ground: '#ff9417', ink: '#2a1000', title: 'You got stronger', text: `20 minutes at ${hint.best} W, ${A.date(hint.i)}`, art: `<div class="steps">${step(80, value('main'), 'Now')}${step(100, hint.value, `${A.signed(hint.value - held().main)} ${f.unit}`)}</div>`, act: `<button type="button" class="go" data-use-tip>Use ${hint.value} W</button><button type="button" class="go plain" data-keep>Keep ${value('main')}</button>` });
+						list.push({
+							ground: '#ff9417',
+							ink: '#2a1000',
+							title: 'You got stronger',
+							text: `20 minutes at ${hint.best} W, ${A.date(hint.i)}`,
+							art: `<div class="steps">${step(80, value('main'), 'Now')}${step(100, hint.value, `${A.signed(hint.value - held().main)} ${f.unit}`)}</div>`,
+							act: `<button type="button" class="go" data-use-tip>Use ${hint.value} W</button><button type="button" class="go plain" data-keep>Keep ${value('main')}</button>`
+						});
 					else if (done)
-						list.push({ ground: '#ff9417', ink: '#2a1000', title: `${f.name} ${value('main')}`, text: `Easy is now ${zones()[1].text} ${f.unit}`, art: `<div class="steps zone">${zones().map((z) => `<span style="--h:${22 + z.z * 11}%;--c:${z.color}"></span>`).join('')}</div>`, act: `<button type="button" class="go" data-zones>See zones</button>` });
+						list.push({
+							ground: '#ff9417',
+							ink: '#2a1000',
+							title: `${f.name} ${value('main')}`,
+							text: `Easy is now ${zones()[1].text} ${f.unit}`,
+							art: `<div class="steps zone">${zones()
+								.map((z) => `<span style="--h:${22 + z.z * 11}%;--c:${z.color}"></span>`)
+								.join('')}</div>`,
+							act: `<button type="button" class="go" data-zones>See zones</button>`
+						});
 					const fresh = share(d) >= 5;
-					const form = { ground: fresh ? '#ffd83a' : '#bfe0ff', ink: fresh ? '#2a2000' : '#0a2a52', title: fresh ? 'You are fresh' : status(d).word, text: status(d).line, art: `<div class="steps">${step((d.fitness / 62) * 100, round(d.fitness), 'Fitness')}${step((d.fatigue / 62) * 100, round(d.fatigue), 'Fatigue')}</div>`, act: `<button type="button" class="go" data-load>See your weeks</button>` };
+					const form = {
+						ground: fresh ? '#ffd83a' : '#bfe0ff',
+						ink: fresh ? '#2a2000' : '#0a2a52',
+						title: fresh ? 'You are fresh' : status(d).word,
+						text: status(d).line,
+						art: `<div class="steps">${step((d.fitness / 62) * 100, round(d.fitness), 'Fitness')}${step((d.fatigue / 62) * 100, round(d.fatigue), 'Fatigue')}</div>`,
+						act: `<button type="button" class="go" data-load>See your weeks</button>`
+					};
 					if (fresh) list.unshift(form);
 					else list.push(form);
 					const up = d.fitness > at(0).fitness;
-					list.push({ ground: '#0c6b4d', ink: '#d9ffe9', title: `${up ? 'Fitter' : 'Less fit'} than a year ago`, text: `${round(at(0).fitness)} then, ${round(d.fitness)} now`, art: hill(), act: `<button type="button" class="go" data-load>See your year</button>` });
+					list.push({
+						ground: '#0c6b4d',
+						ink: '#d9ffe9',
+						title: `${up ? 'Fitter' : 'Less fit'} than a year ago`,
+						text: `${round(at(0).fitness)} then, ${round(d.fitness)} now`,
+						art: hill(),
+						act: `<button type="button" class="go" data-load>See your year</button>`
+					});
 					return list;
 				};
 				const here = () => Math.round(deck.scrollLeft / deck.clientWidth);
 				const spot = () => {
 					const k = here();
-					$$('[data-go]').forEach((b, i) => (i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
-					$('.bar').style.setProperty('--dot', getComputedStyle($$('.card')[k] ?? $('.card')).getPropertyValue('--ink'));
+					$$('[data-go]').forEach((b, i) =>
+						i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+					);
+					$('.bar').style.setProperty(
+						'--dot',
+						getComputedStyle($$('.card')[k] ?? $('.card')).getPropertyValue('--ink')
+					);
 				};
 				const draw = (stay) => {
 					const list = cards();
 					const k = stay ? here() : 0;
-					deck.innerHTML = list.map((c) => `<article class="card" style="--ground:${c.ground};--ink:${c.ink}"><h2>${c.title}</h2><p>${c.text}</p><div class="art">${c.art}</div><div class="do">${c.act}</div></article>`).join('');
-					$('.dots').innerHTML = list.length > 1 ? list.map((c, i) => `<button type="button" data-go="${i}" aria-label="${c.title}"><i></i></button>`).join('') : '';
+					deck.innerHTML = list
+						.map(
+							(c) =>
+								`<article class="card" style="--ground:${c.ground};--ink:${c.ink}"><h2>${c.title}</h2><p>${c.text}</p><div class="art">${c.art}</div><div class="do">${c.act}</div></article>`
+						)
+						.join('');
+					$('.dots').innerHTML =
+						list.length > 1
+							? list
+									.map(
+										(c, i) =>
+											`<button type="button" data-go="${i}" aria-label="${c.title}"><i></i></button>`
+									)
+									.join('')
+							: '';
 					deck.scrollLeft = k * deck.clientWidth;
-					$$('[data-go]').forEach((b) => (b.onclick = () => deck.scrollTo({ left: b.dataset.go * deck.clientWidth, behavior: A.still ? 'auto' : 'smooth' })));
-					$('.shelf').innerHTML = `<button type="button" data-field="main"><b>${value('main')}</b><small>${A.sport() === 'ride' ? 'FTP' : 'Pace'}</small></button><button type="button" data-field="hr"><b>${value('hr')}</b><small>Heart</small></button><button type="button" data-zones>${held() ? `<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>` : '<b>--</b>'}<small>Zones</small></button><button type="button" data-load><b>${round(d?.fitness)}</b><small>Fitness</small></button>`;
+					$$('[data-go]').forEach(
+						(b) =>
+							(b.onclick = () =>
+								deck.scrollTo({
+									left: b.dataset.go * deck.clientWidth,
+									behavior: A.still ? 'auto' : 'smooth'
+								}))
+					);
+					$('.shelf').innerHTML =
+						`<button type="button" data-field="main"><b>${value('main')}</b><small>${A.sport() === 'ride' ? 'FTP' : 'Pace'}</small></button><button type="button" data-field="hr"><b>${value('hr')}</b><small>Heart</small></button><button type="button" data-zones>${held() ? `<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>` : '<b>--</b>'}<small>Zones</small></button><button type="button" data-load><b>${round(d?.fitness)}</b><small>Fitness</small></button>`;
 					spot();
 				};
 				deck.onscroll = spot;
