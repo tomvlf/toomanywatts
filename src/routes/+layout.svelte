@@ -103,7 +103,6 @@
 </script>
 
 <svelte:window onbeforeinstallprompt={offer} />
-<svelte:head><title>Too Many Watts</title></svelte:head>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <Backdrop hidden={page.url.pathname.startsWith('/player')} />
 {#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}

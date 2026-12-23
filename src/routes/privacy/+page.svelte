@@ -3,7 +3,7 @@
 <p class="updated">Last updated 22 December 2026</p>
 
 <p>
-	Too Many Watts runs in your browser. There is no account, no server-side database, no analytics,
+	This app runs in your browser. There is no account, no server-side database, no analytics,
 	no advertising and no tracking. Your training data stays on this device unless you choose to send
 	it somewhere. This notice explains what that means in detail, for readers in the European Union,
 	the EEA, the United Kingdom, the United States and elsewhere.
@@ -26,7 +26,7 @@
 
 <h2>Who is responsible</h2>
 <p>
-	This notice covers the site you are using, run by its operator ("we"). Too Many Watts is
+	This notice covers the site you are using, run by its operator ("we"). The app is
 	open-source software that anyone can host; if you reached it through someone else's address, that
 	host is responsible for its own server. Because your data never reaches our server, you control it
 	yourself and you, not we, decide how it is used. For questions about this notice, see

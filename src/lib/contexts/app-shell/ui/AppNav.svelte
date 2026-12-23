@@ -22,13 +22,13 @@
 </script>
 
 <header class="topbar">
-	<a class="brand" href={resolve('/')}>
-		<img src={asset('icons/192.png')} alt="" width="32" height="32" />Too Many Watts
+	<a class="brand" href={resolve('/')} aria-label="Home">
+		<img src={asset('icons/192.png')} alt="" width="32" height="32" />
 	</a>
 </header>
 <aside class="sidebar">
-	<a class="brand" href={resolve('/')}>
-		<img src={asset('icons/192.png')} alt="" width="36" height="36" />Too Many Watts
+	<a class="brand" href={resolve('/')} aria-label="Home">
+		<img src={asset('icons/192.png')} alt="" width="36" height="36" />
 	</a>
 	<nav aria-label="Main">
 		{#each NAV_GROUPS as group (group.label)}
