@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Ride cockpit prototypes</title>
+		<meta
+			name="claude:search"
+			content="Ten working prototypes for the Train page and live ride cockpit of a cycling training app: Three numbers, Level, Ridge, Map and sheet, Needle up, Setlist, Record, Zoom, Plain words and Road ahead. Each runs a simulated workout, an indoor climb and an outdoor loop, from start to finish. Includes a recommendation, today’s cockpit and research on other apps with sources."
+		/>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400..800&family=Archivo:wght@400..800&family=Barlow:wght@500;600;700;800&family=Figtree:wght@400..800&family=Gabarito:wght@400..800&family=Lexend:wght@400..800&family=Onest:wght@400..900&family=Red+Hat+Display:wght@400..900&family=Schibsted+Grotesk:wght@400..900&family=Sofia+Sans:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="gallery.css" />
+		<style id="skin"></style>
+	</head>
+	<body>
+		<nav id="bar" aria-label="Prototypes" hidden></nav>
+		<main id="gallery">
+			<header class="intro">
+				<div>
+					<h1>Ten ways to ride</h1>
+					<p>
+						All ten work, from Start to Save, on a phone and on a big screen. Each has the same
+						workout, indoor climb and outdoor loop. The rides and numbers are invented.
+					</p>
+					<p>
+						Open <b>Simulate</b> at the top right to tire your legs, lose the heart rate strap or
+						speed up time.
+					</p>
+				</div>
+				<div class="pick">
+					<h2>My pick: 2 indoors, 4 outside</h2>
+					<p>
+						Indoors you have one question: am I on target? <a href="#level--workout">Level</a>
+						answers it before you read a number. Outside you want to know what comes next, and
+						<a href="#map-sheet--outside">Map and sheet</a> shows it in the look you already chose
+						for the activity page.
+					</p>
+					<p>
+						I would add the “Get ready” countdown from
+						<a href="#plain-words--workout">Plain words</a>
+						to both. If you want one design everywhere, take Map and sheet and make its numbers
+						bigger.
+					</p>
+				</div>
+			</header>
+			<div class="ten">
+				<article>
+					<a class="shots" href="#three-numbers--workout" aria-label="Open Three numbers">
+						<img
+							src="thumbs/three-numbers-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Three numbers during a workout on a laptop"
+						/>
+						<img
+							src="thumbs/three-numbers-start.jpg"
+							width="390"
+							height="780"
+							alt="Three numbers, the Train page on a phone"
+						/>
+						<img
+							src="thumbs/three-numbers-phone.jpg"
+							width="390"
+							height="780"
+							alt="Three numbers during a flat loop outside on a phone"
+						/>
+					</a>
+					<h3>1. Three numbers</h3>
+					<p>
+						Your target is as large as your own power, and the numbers never move. Dark on white, no
+						decoration. When you drift, the strip behind them turns blue or red.
+					</p>
+					<p>
+						The easiest to read from the bike, and the least surprising. It is also the plainest.
+					</p>
+					<p class="open">
+						<a href="#three-numbers--workout" aria-label="Three numbers, workout">Workout</a
+						><a href="#three-numbers--climb" aria-label="Three numbers, climb">Climb</a
+						><a href="#three-numbers--outside" aria-label="Three numbers, outside">Outside</a
+						><a href="#three-numbers--start" aria-label="Three numbers, start">Start</a
+						><a href="#three-numbers--done" aria-label="Three numbers, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#level--workout" aria-label="Open Level">
+						<img
+							src="thumbs/level-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Level during a workout on a laptop"
+						/>
+						<img
+							src="thumbs/level-start.jpg"
+							width="390"
+							height="780"
+							alt="Level, the Train page on a phone"
+						/>
+						<img
+							src="thumbs/level-phone.jpg"
+							width="390"
+							height="780"
+							alt="Level during a climb on a phone"
+						/>
+					</a>
+					<h3>2. Level</h3>
+					<p>
+						The screen fills with color as you push, up to a line that is your target. You see how
+						you are doing before you read anything. On a climb it fills as you near the top and
+						tilts with the slope.
+					</p>
+					<p>
+						The quickest to grasp, with one tap to start. Small text is hard to read while the edge
+						passes behind it, it shows only one step ahead, and there is no map outside.
+					</p>
+					<p class="open">
+						<a href="#level--workout" aria-label="Level, workout">Workout</a
+						><a href="#level--climb" aria-label="Level, climb">Climb</a
+						><a href="#level--outside" aria-label="Level, outside">Outside</a
+						><a href="#level--start" aria-label="Level, start">Start</a
+						><a href="#level--done" aria-label="Level, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#ridge--workout" aria-label="Open Ridge">
+						<img
+							src="thumbs/ridge-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Ridge during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/ridge-start.jpg"
+							width="390"
+							height="780"
+							alt="Ridge, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/ridge-phone.jpg"
+							width="390"
+							height="780"
+							alt="Ridge during a climb on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>3. Ridge</h3>
+					<p>
+						Your workout is a landscape. Efforts are hills, you ride over them, and the sun crosses
+						the sky as the time passes. Ride below the target and you sink into the hill.
+					</p>
+					<p>
+						The nicest to look at for an hour. The picture takes half the screen, so the smaller
+						numbers are small.
+					</p>
+					<p class="open">
+						<a href="#ridge--workout" aria-label="Ridge, workout">Workout</a
+						><a href="#ridge--climb" aria-label="Ridge, climb">Climb</a
+						><a href="#ridge--outside" aria-label="Ridge, outside">Outside</a
+						><a href="#ridge--start" aria-label="Ridge, start">Start</a
+						><a href="#ridge--done" aria-label="Ridge, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#map-sheet--workout" aria-label="Open Map and sheet">
+						<img
+							src="thumbs/map-sheet-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Map and sheet during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/map-sheet-start.jpg"
+							width="390"
+							height="780"
+							alt="Map and sheet, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/map-sheet-phone.jpg"
+							width="390"
+							height="780"
+							alt="Map and sheet during a loop outside on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>4. Map and sheet</h3>
+					<p>
+						The same look as the activity page you chose. The ride fills the screen, the numbers sit
+						in a sheet, and you pull it up for every step still to come.
+					</p>
+					<p>
+						The strongest outside, and it matches what you see afterwards. The numbers are smaller
+						than in 1 and 2.
+					</p>
+					<p class="open">
+						<a href="#map-sheet--workout" aria-label="Map and sheet, workout">Workout</a
+						><a href="#map-sheet--climb" aria-label="Map and sheet, climb">Climb</a
+						><a href="#map-sheet--outside" aria-label="Map and sheet, outside">Outside</a
+						><a href="#map-sheet--start" aria-label="Map and sheet, start">Start</a
+						><a href="#map-sheet--done" aria-label="Map and sheet, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#needle-up--workout" aria-label="Open Needle up">
+						<img
+							src="thumbs/needle-up-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Needle up during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/needle-up-start.jpg"
+							width="390"
+							height="780"
+							alt="Needle up, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/needle-up-phone.jpg"
+							width="390"
+							height="780"
+							alt="Needle up during a climb on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>5. Needle up</h3>
+					<p>
+						A dial that turns so that your target is always at the top. Needle up means you are
+						right, whatever the watts. The ring around it is the time or distance left.
+					</p>
+					<p>
+						You can read it from the corner of your eye. Outside, the dial shows speed instead,
+						which matters less.
+					</p>
+					<p class="open">
+						<a href="#needle-up--workout" aria-label="Needle up, workout">Workout</a
+						><a href="#needle-up--climb" aria-label="Needle up, climb">Climb</a
+						><a href="#needle-up--outside" aria-label="Needle up, outside">Outside</a
+						><a href="#needle-up--start" aria-label="Needle up, start">Start</a
+						><a href="#needle-up--done" aria-label="Needle up, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#setlist--workout" aria-label="Open Setlist">
+						<img
+							src="thumbs/setlist-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Setlist during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/setlist-start.jpg"
+							width="390"
+							height="780"
+							alt="Setlist, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/setlist-phone.jpg"
+							width="390"
+							height="780"
+							alt="Setlist during a climb on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>6. Setlist</h3>
+					<p>
+						The ride as a list that scrolls by itself, like lyrics. The current step is large, and
+						what you did stays above it. Tap a later step to jump there.
+					</p>
+					<p>
+						The clearest about what comes next. It is less useful on a long, steady ride with few
+						steps.
+					</p>
+					<p class="open">
+						<a href="#setlist--workout" aria-label="Setlist, workout">Workout</a
+						><a href="#setlist--climb" aria-label="Setlist, climb">Climb</a
+						><a href="#setlist--outside" aria-label="Setlist, outside">Outside</a
+						><a href="#setlist--start" aria-label="Setlist, start">Start</a
+						><a href="#setlist--done" aria-label="Setlist, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#record--workout" aria-label="Open Record">
+						<img
+							src="thumbs/record-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Record during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/record-start.jpg"
+							width="390"
+							height="780"
+							alt="Record, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/record-phone.jpg"
+							width="390"
+							height="780"
+							alt="Record during a loop outside on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>7. Record</h3>
+					<p>
+						A music player for your ride. The workout is wound around a disc, with previous, pause
+						and next below it, and a slider for how hard it is.
+					</p>
+					<p>
+						Everyone knows these buttons. You read the disc less precisely than a straight line.
+					</p>
+					<p class="open">
+						<a href="#record--workout" aria-label="Record, workout">Workout</a
+						><a href="#record--climb" aria-label="Record, climb">Climb</a
+						><a href="#record--outside" aria-label="Record, outside">Outside</a
+						><a href="#record--start" aria-label="Record, start">Start</a
+						><a href="#record--done" aria-label="Record, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#zoom--workout" aria-label="Open Zoom">
+						<img
+							src="thumbs/zoom-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Zoom during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/zoom-start.jpg"
+							width="390"
+							height="780"
+							alt="Zoom, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/zoom-phone.jpg"
+							width="390"
+							height="780"
+							alt="Zoom during a loop outside on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>8. Zoom</h3>
+					<p>
+						Big colored tiles. Fewer or More changes how many you see, from one to eight. Tap a tile
+						to make it fill the screen, and change the target inside the target tile.
+					</p>
+					<p>
+						One design for beginners and number lovers. There is no picture of the whole ride unless
+						you add its tile.
+					</p>
+					<p class="open">
+						<a href="#zoom--workout" aria-label="Zoom, workout">Workout</a
+						><a href="#zoom--climb" aria-label="Zoom, climb">Climb</a
+						><a href="#zoom--outside" aria-label="Zoom, outside">Outside</a
+						><a href="#zoom--start" aria-label="Zoom, start">Start</a
+						><a href="#zoom--done" aria-label="Zoom, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#plain-words--workout" aria-label="Open Plain words">
+						<img
+							src="thumbs/plain-words-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Plain words during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/plain-words-start.jpg"
+							width="390"
+							height="780"
+							alt="Plain words, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/plain-words-phone.jpg"
+							width="390"
+							height="780"
+							alt="Plain words during a climb on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>9. Plain words</h3>
+					<p>
+						It says what to do: “Hold 250 watts. 3:34 to go. You’re at 248. Just right.” Before each
+						change it counts down, and it can say it aloud.
+					</p>
+					<p>
+						Nothing to learn. Words take longer to read than a number when you are at your limit.
+					</p>
+					<p class="open">
+						<a href="#plain-words--workout" aria-label="Plain words, workout">Workout</a
+						><a href="#plain-words--climb" aria-label="Plain words, climb">Climb</a
+						><a href="#plain-words--outside" aria-label="Plain words, outside">Outside</a
+						><a href="#plain-words--start" aria-label="Plain words, start">Start</a
+						><a href="#plain-words--done" aria-label="Plain words, finish">Finish</a>
+					</p>
+				</article>
+				<article>
+					<a class="shots" href="#road-ahead--workout" aria-label="Open Road ahead">
+						<img
+							src="thumbs/road-ahead-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Road ahead during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/road-ahead-start.jpg"
+							width="390"
+							height="780"
+							alt="Road ahead, the Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/road-ahead-phone.jpg"
+							width="390"
+							height="780"
+							alt="Road ahead during a climb on a phone"
+							loading="lazy"
+						/>
+					</a>
+					<h3>10. Road ahead</h3>
+					<p>
+						The road as you see it from the saddle. Gates show the next step, and a rider in white
+						holds your target: stay next to them.
+					</p>
+					<p>
+						The most fun, and closest to a game. The moving picture asks for attention that the
+						numbers also need.
+					</p>
+					<p class="open">
+						<a href="#road-ahead--workout" aria-label="Road ahead, workout">Workout</a
+						><a href="#road-ahead--climb" aria-label="Road ahead, climb">Climb</a
+						><a href="#road-ahead--outside" aria-label="Road ahead, outside">Outside</a
+						><a href="#road-ahead--start" aria-label="Road ahead, start">Start</a
+						><a href="#road-ahead--done" aria-label="Road ahead, finish">Finish</a>
+					</p>
+				</article>
+			</div>
+			<section>
+				<h2>The cockpit today</h2>
+				<div class="side">
+					<div class="shots">
+						<img
+							src="thumbs/today-desktop.jpg"
+							width="1120"
+							height="700"
+							alt="Today’s cockpit during a workout on a laptop"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/today-start.jpg"
+							width="390"
+							height="780"
+							alt="Today’s Train page on a phone"
+							loading="lazy"
+						/>
+						<img
+							src="thumbs/today-phone.jpg"
+							width="390"
+							height="780"
+							alt="Today’s cockpit during a workout on a phone"
+							loading="lazy"
+						/>
+					</div>
+					<ul class="facts">
+						<li>
+							<b>Your power is cut off.</b> Start is below the first screen, so you scroll to it,
+							and the ride then opens scrolled down. This happens on a phone and on a laptop.
+						</li>
+						<li><b>The target is small print.</b> It is a 16-pixel gray line under the clock.</li>
+						<li>
+							<b>It doesn’t fit.</b> On a phone the workout screen is 200 pixels taller than the
+							display, and the power profile runs off the right edge.
+						</li>
+						<li>
+							<b>Finish and Discard are always there.</b> They take a row while you ride, though you
+							need them once, at the end.
+						</li>
+						<li>
+							<b>Starting takes choices.</b> Sport, mode and sensor source come before Start, every
+							time.
+						</li>
+					</ul>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="found">
+					<div>
+						<h3>The target must be as easy to read as your power</h3>
+						<p>
+							After Zwift’s new workout screen in 2026 a rider wrote that “the font size of the
+							target power is way too small”. (<a
+								href="https://forums.zwift.com/t/customizable-workout-hud-may-2026/668331"
+								>Zwift forum</a
+							>) TrainerRoad’s advice for bike computers puts time left and target power among six
+							fields. (<a
+								href="https://support.trainerroad.com/hc/en-us/articles/24931258722203-Creating-a-Custom-Display-on-Hammerhead-for-Outside-Workouts"
+								>TrainerRoad</a
+							>)
+						</p>
+						<p>
+							In 1 and 4 the target is as large as your power. In 2, 5 and 10 you see it without
+							reading.
+						</p>
+					</div>
+					<div>
+						<h3>Fewer numbers when it is hard</h3>
+						<p>
+							TrainerDay’s design guide allows three or four pieces of information, with a target
+							you can read from a metre away. (<a
+								href="https://style-guide.trainerday.com/mobile.html"
+								>TrainerDay</a
+							>) A TrainerRoad rider said extra data is something “I can’t process when going hard”.
+							(<a
+								href="https://www.trainerroad.com/forum/t/hello-new-to-tr-how-to-get-more-data-on-workout-screen/14164"
+								>TrainerRoad forum</a
+							>)
+						</p>
+						<p>Every prototype has two or three large numbers and keeps the rest small.</p>
+					</div>
+					<div>
+						<h3>Let people choose how much they see</h3>
+						<p>
+							Wahoo’s buttons show more or fewer fields while you ride, from two to nine. (<a
+								href="https://support.wahoofitness.com/hc/en-us/articles/22709553053202"
+								>Wahoo</a
+							>,
+							<a href="https://dcrainmaker.com/2016/03/wahoo-elemnt-computer-review.html"
+								>DC Rainmaker</a
+							>) Zwift riders ask to hide data in workouts. (<a
+								href="https://forums.zwift.com/t/extend-hide-display-feature-for-workouts/548478"
+								>Zwift forum</a
+							>)
+						</p>
+						<p>8 is built on this. The sheet in 4 does it with one pull.</p>
+					</div>
+					<div>
+						<h3>Show what is coming</h3>
+						<p>
+							Garmin and Hammerhead color the climb ahead by steepness, with the distance and height
+							to the top. (<a href="https://the5krunner.com/garmin-features/navigation/climbpro/"
+								>Garmin ClimbPro</a
+							>,
+							<a
+								href="https://the5krunner.com/2022/03/24/garmin-climbpro-wanted-this-new-karoo-climber-feature/"
+								>Karoo Climber</a
+							>) A Zwift rider: “the time and watts for upcoming segments are unreadable to me”. (<a
+								href="https://forums.zwift.com/t/font-size-options/21072"
+								>Zwift forum</a
+							>)
+						</p>
+						<p>3, 4, 6 and 10 are built around the next step.</p>
+					</div>
+					<div>
+						<h3>Letters you can read at a glance</h3>
+						<p>
+							In a lab study, small lowercase text needed 26% more time to read than capitals, and
+							condensed letters 11% more than regular ones. It tested words, not large numbers. (<a
+								href="https://flatisbad.com/resources/Sawyer-HFES17.pdf"
+								>Sawyer and others, 2017</a
+							>)
+						</p>
+						<p>So: big, normal-width numbers, and as few words as possible.</p>
+					</div>
+					<div>
+						<h3>One screen for the map and the numbers</h3>
+						<p>
+							Strava’s new Record screen puts the map and your statistics together. (<a
+								href="https://www.bikeradar.com/news/strava-redesigned-record-feature"
+								>BikeRadar</a
+							>) Beeline’s slogan is “Minimal interface, maximum clarity”. (<a
+								href="https://beeline.co/products/beeline-velo-2"
+								>Beeline</a
+							>)
+						</p>
+						<p>1, 4, 7 and 8 show the map next to your numbers.</p>
+					</div>
+				</div>
+				<p class="note">
+					Forum posts show what some riders feel, not how many. I read the Garmin, Karoo, Strava and
+					Beeline pages only in part or through search summaries. Nobody has tested these ten while
+					riding, and that is the test that counts.
+				</p>
+			</section>
+			<section>
+				<h2>What building it takes</h2>
+				<ul class="facts">
+					<li>
+						<b>Already in the app:</b> power, target, time left, next step, cadence, heart rate,
+						gears, courses, skip, back, one more minute, intensity and the live map.
+					</li>
+					<li>
+						<b>New for all ten:</b> Finish and Discard appear only after Pause. Today, pausing stops
+						the workout clock while the recording goes on, so that has to be settled first.
+					</li>
+					<li>
+						<b>New outside:</b> the climbs ahead need a route to follow. I found no such thing in
+						the app; today the map shows where you have been.
+					</li>
+					<li>
+						<b>New per design:</b> the spoken instructions in 9 and the tiles you can change in 8.
+					</li>
+					<li><b>Not drawn yet:</b> running, and a ride without a workout or route.</li>
+				</ul>
+			</section>
+		</main>
+		<main id="app" hidden></main>
+		<script src="engine.js"></script>
+		<script src="kit.js"></script>
+		<script src="p01-three-numbers.js"></script>
+		<script src="p02-level.js"></script>
+		<script src="p03-ridge.js"></script>
+		<script src="p04-map-sheet.js"></script>
+		<script src="p05-needle-up.js"></script>
+		<script src="p06-setlist.js"></script>
+		<script src="p07-record.js"></script>
+		<script src="p08-zoom.js"></script>
+		<script src="p09-plain-words.js"></script>
+		<script src="p10-road-ahead.js"></script>
+		<script>
+			K.start();
+		</script>
+	</body>
+</html>
