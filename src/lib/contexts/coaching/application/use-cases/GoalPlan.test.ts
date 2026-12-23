@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
+import { EventBus } from '$lib/shared-kernel/events';
 import type { GoalAvailableDay, GoalRequirements } from '../../domain/goal-model';
 import type { GoalHistoryEntry, GoalHistoryReader, GoalWorkoutReference } from '../../domain/goal-ports';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
@@ -62,9 +63,11 @@ const input = {
 
 function deps(history: GoalHistoryReader, catalog = new MemoryGoalWorkoutCatalog(workouts)) {
 	const plans = new MemoryPlanRepository();
+	const bus = new EventBus();
 	return {
 		plans,
-		generate: GenerateGoalPlan({ history, catalog, plans, clock }),
+		bus,
+		generate: GenerateGoalPlan({ history, catalog, plans, clock, bus }),
 		preview: PreviewGoalPlan({ history, catalog, clock }),
 		assess: AssessGoal({ history, clock })
 	};
@@ -137,6 +140,48 @@ describe('GenerateGoalPlan', () => {
 		expect(plan.evidence.recentWeeklyMinutes).toBe(180);
 	});
 
+	it('emits PlanGenerated after the atomic save with the saved revision and audit', async () => {
+		const { plans, bus, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const emitted: { id: string; revision: number; auditId: string }[] = [];
+		bus.on('PlanGenerated', (event) => emitted.push(event));
+		const created = await generate(input);
+		expect(created).toEqual(ok('plan-1'));
+		expect(emitted).toHaveLength(1);
+		const audit = await plans.listAudit('plan-1');
+		expect(audit.ok).toBe(true);
+		if (!audit.ok) throw new Error('audit was not saved');
+		expect(emitted[0]).toEqual({
+			id: 'plan-1',
+			revision: 1,
+			auditId: audit.value[0]!.id
+		});
+	});
+
+	it('emits nothing when the atomic save fails', async () => {
+		const { plans, bus, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		vi.spyOn(plans, 'saveGenerated').mockResolvedValue(err('quota'));
+		const emitted = vi.fn();
+		bus.on('PlanGenerated', emitted);
+		const created = await generate(input);
+		expect(created.ok).toBe(false);
+		if (!created.ok) expect(created.error).toContain('quota');
+		expect(emitted).not.toHaveBeenCalled();
+	});
+
+	it('records the AI audit source on the generation audit when supplied', async () => {
+		const { plans, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const source = { kind: 'ai' as const, model: 'mistral-small-latest', toolCallId: 'call-1' };
+		const created = await generate({ ...input, source });
+		expect(created).toEqual(ok('plan-1'));
+		const audit = await plans.listAudit('plan-1');
+		expect(audit.ok).toBe(true);
+		if (!audit.ok) throw new Error('audit was not saved');
+		const entry = audit.value[0]!;
+		expect(entry.kind).toBe('plan-generated');
+		if (entry.kind !== 'plan-generated') throw new Error('expected a plan-generated audit');
+		expect(entry.source).toEqual(source);
+	});
+
 	it('refuses to overwrite an existing plan ID', async () => {
 		const { plans, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
 		expect((await generate(input)).ok).toBe(true);
@@ -177,7 +222,8 @@ describe('GenerateGoalPlan', () => {
 			history: new MemoryGoalHistoryReader(rideHistory),
 			catalog: failingCatalog,
 			plans,
-			clock
+			clock,
+			bus: new EventBus()
 		});
 		const created = await generate(input);
 		expect(created.ok).toBe(false);
@@ -195,6 +241,7 @@ describe('GenerateGoalPlan', () => {
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
 			plans,
 			clock,
+			bus: new EventBus(),
 			runPlan: (planInput) => {
 				seen.push(planInput);
 				const result = generateGoalPlan(planInput);
@@ -241,7 +288,8 @@ describe('GenerateGoalPlan', () => {
 			history: new MemoryGoalHistoryReader(rideHistory),
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
 			plans: first,
-			clock
+			clock,
+			bus: new EventBus()
 		});
 		expect((await syncGenerate(input)).ok).toBe(true);
 
@@ -251,6 +299,7 @@ describe('GenerateGoalPlan', () => {
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
 			plans: second,
 			clock,
+			bus: new EventBus(),
 			runPlan: (planInput) => generateGoalPlan(planInput)
 		});
 		expect((await injectedGenerate(input)).ok).toBe(true);

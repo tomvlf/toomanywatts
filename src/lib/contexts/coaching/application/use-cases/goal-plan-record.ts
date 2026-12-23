@@ -103,7 +103,8 @@ export function buildGoalPlanRecord(
 			`Goal-based plan '${input.goalName}' from template '${input.template.name}' v${input.template.version}: ${result.sessions.length} sessions planned, ${result.emptySlots.length} slots left empty because no whole catalog workout fits.`,
 			...result.appliedRules.map((rule) => `${rule.id}: ${rule.explanation}`)
 		].join('\n'),
-		appliedRules: result.appliedRules
+		appliedRules: result.appliedRules,
+		...(input.source ? { source: input.source } : {})
 	};
 
 	return { plan, audit };

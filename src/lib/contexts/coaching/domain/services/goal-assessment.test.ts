@@ -124,6 +124,95 @@ describe('demonstratedFromHistory', () => {
 		expect(demonstrated.intensityMinutes).toBeNull();
 		expect(demonstrated.loadByMethod).toEqual([]);
 	});
+
+	it('prefers the registry load method over the hrTSS substitute', () => {
+		// Ride's registry method is powerTSS; hrTSS may substitute but never wins
+		// over an exact match, regardless of sort order.
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'ride',
+				loadMethod: 'hrTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 100,
+				weeklyTss: 80,
+				longestSessionMinutes: 90,
+				intensityMinutes: 10
+			},
+			{
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 180,
+				weeklyTss: 100,
+				longestSessionMinutes: 150,
+				intensityMinutes: 20
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'ride');
+		expect(demonstrated.weeklyMinutes).toBe(180);
+		expect(demonstrated.longestSessionMinutes).toBe(150);
+		expect(demonstrated.intensityMinutes).toBe(20);
+		expect(demonstrated.loadByMethod).toHaveLength(2);
+	});
+
+	it('uses hrTSS as the substitute when it is the only known method', () => {
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'ride',
+				loadMethod: 'hrTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 100,
+				weeklyTss: 80,
+				longestSessionMinutes: 90,
+				intensityMinutes: 10
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'ride');
+		expect(demonstrated.weeklyMinutes).toBe(100);
+		expect(demonstrated.longestSessionMinutes).toBe(90);
+	});
+
+	it('never yields capacity from an incompatible load method', () => {
+		// sTSS is neither the ride registry method (powerTSS) nor the hrTSS
+		// substitute: the scalars stay null, the entry stays visible in
+		// loadByMethod for transparency.
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'ride',
+				loadMethod: 'sTSS',
+				activeWeeks: 6,
+				weeklyMinutes: 180,
+				weeklyTss: 100,
+				longestSessionMinutes: 150,
+				intensityMinutes: 20
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'ride');
+		expect(demonstrated.weeklyMinutes).toBeNull();
+		expect(demonstrated.longestSessionMinutes).toBeNull();
+		expect(demonstrated.intensityMinutes).toBeNull();
+		expect(demonstrated.loadByMethod).toHaveLength(1);
+		expect(demonstrated.loadByMethod[0]!.loadMethod).toBe('sTSS');
+	});
+
+	it('does not treat another sport registry method as compatible', () => {
+		// Run's registry method is rTSS; a ride-style powerTSS entry is not a
+		// substitute for it.
+		const history: readonly GoalHistoryEntry[] = [
+			{
+				sport: 'run',
+				loadMethod: 'powerTSS',
+				activeWeeks: 4,
+				weeklyMinutes: 120,
+				weeklyTss: 90,
+				longestSessionMinutes: 60,
+				intensityMinutes: 15
+			}
+		];
+		const demonstrated = demonstratedFromHistory(history, 'run');
+		expect(demonstrated.weeklyMinutes).toBeNull();
+		expect(demonstrated.loadByMethod).toHaveLength(1);
+	});
 });
 
 describe('assessGoal', () => {

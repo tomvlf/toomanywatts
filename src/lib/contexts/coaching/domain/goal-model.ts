@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+import type { AuditSource } from './model';
 
 /**
  * Goal-based coaching domain model (GB 1.1).
@@ -99,6 +100,8 @@ export type GenerateGoalPlanInput = Readonly<{
 	days: readonly GoalAvailableDay[];
 	/** The plan this one replaces after a mode switch; the old plan stays saved. */
 	replaces?: ID;
+	/** AI-authored plans record who asked; absent on the athlete's own form. */
+	source?: AuditSource;
 }>;
 
 /** Session role assigned by the goal planner. */

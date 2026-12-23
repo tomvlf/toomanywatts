@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { CreatePlanCommand, RevisePlanCommand, ToolSchema } from '../../domain/model';
+import { validateTimeZone } from '$lib/shared-kernel/calendar-core';
+import type {
+	CreatePlanCommand,
+	GoalDirectedCreatePlanCommand,
+	LegacyCreatePlanCommand,
+	RevisePlanCommand,
+	ToolSchema
+} from '../../domain/model';
 import type { AiCommandDeps, ToolHandler } from '../../domain/ports';
 import { serialize } from './advisor-tools';
 
@@ -14,10 +21,16 @@ export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 		name: 'create_plan',
 		write: true,
 		description:
-			'Create a new training plan for a goal event. Use only when the athlete explicitly asks for a new plan. Availability weekdays: 0 = Sunday.',
+			'Create a new training plan for a goal event. Use only when the athlete explicitly asks for a new plan. Availability weekdays: 0 = Sunday. planningMode is required and comes from the athlete\'s explicit choice, never guessed from the goal name: "legacy" plans from availability minutes plus a periodization template; "goal-directed" plans from an owner-approved goal template (templateId) and weekdays only — no minutes, periodization or weeklyMinutes.',
 		parameters: {
 			type: 'object',
 			properties: {
+				planningMode: {
+					type: 'string',
+					enum: ['legacy', 'goal-directed'],
+					description:
+						'Required. The athlete\'s explicit planning mode; never infer it from the goal name.'
+				},
 				goal: {
 					type: 'object',
 					properties: {
@@ -28,28 +41,47 @@ export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 					required: ['name', 'date', 'priority'],
 					additionalProperties: false
 				},
+				templateId: {
+					type: 'string',
+					description:
+						'Required when planningMode is "goal-directed": an owner-approved goal template id. Omit for "legacy".'
+				},
 				startDate: { type: 'string', description: 'ISO date YYYY-MM-DD' },
+				timeZone: {
+					type: 'string',
+					description:
+						'Required when planningMode is "goal-directed": the IANA zone the goal days belong to, e.g. "Europe/Paris". Omit for "legacy".'
+				},
 				availability: {
 					type: 'array',
 					items: {
 						type: 'object',
 						properties: {
 							weekday: { type: 'integer', minimum: 0, maximum: 6 },
-							minutes: { type: 'number', minimum: 1 },
+							minutes: {
+								type: 'number',
+								minimum: 1,
+								description: 'Required for "legacy"; forbidden for "goal-directed".'
+							},
 							sport: { type: 'string' }
 						},
-						required: ['weekday', 'minutes'],
+						required: ['weekday'],
 						additionalProperties: false
 					}
 				},
 				periodization: {
 					type: 'string',
-					enum: ['linear', 'block', 'reverse-linear', 'polarized', 'pyramidal']
+					enum: ['linear', 'block', 'reverse-linear', 'polarized', 'pyramidal'],
+					description: 'Required for "legacy"; forbidden for "goal-directed".'
 				},
-				weeklyMinutes: { type: 'number', minimum: 1 },
+				weeklyMinutes: {
+					type: 'number',
+					minimum: 1,
+					description: 'Optional for "legacy"; forbidden for "goal-directed".'
+				},
 				reason: { type: 'string', description: 'Why the athlete wants this plan' }
 			},
-			required: ['goal', 'startDate', 'availability', 'periodization', 'reason'],
+			required: ['planningMode', 'goal', 'startDate', 'availability', 'reason'],
 			additionalProperties: false
 		}
 	},
@@ -109,6 +141,10 @@ function text(row: Record<string, unknown>, field: string): Result<string> {
 
 /** Validate and pass a create_plan command to the bound Coaching command. */
 function createPlanCommand(row: Record<string, unknown>): Result<CreatePlanCommand> {
+	const mode = text(row, 'planningMode');
+	if (!mode.ok) return mode;
+	if (mode.value !== 'legacy' && mode.value !== 'goal-directed')
+		return err('Tool argument planningMode must be "legacy" or "goal-directed".');
 	const goal = row.goal;
 	if (!goal || typeof goal !== 'object' || Array.isArray(goal))
 		return err('Tool argument goal is missing.');
@@ -125,15 +161,18 @@ function createPlanCommand(row: Record<string, unknown>): Result<CreatePlanComma
 	const startDate = text(row, 'startDate');
 	if (!startDate.ok) return startDate;
 	if (!DAY.test(startDate.value)) return err('Tool argument startDate must be an ISO day.');
-	const periodization = text(row, 'periodization');
-	if (!periodization.ok) return periodization;
-	if (!PERIODIZATIONS.has(periodization.value))
-		return err('Tool argument periodization is not a known template.');
 	const reason = text(row, 'reason');
 	if (!reason.ok) return reason;
 	if (!Array.isArray(row.availability) || !row.availability.length)
 		return err('Tool argument availability needs at least one day.');
-	const availability = [];
+	const goalDirected = mode.value === 'goal-directed';
+	if (goalDirected) {
+		if (row.periodization !== undefined)
+			return err('Tool argument periodization is only for planningMode "legacy".');
+		if (row.weeklyMinutes !== undefined)
+			return err('Tool argument weeklyMinutes is only for planningMode "legacy".');
+	}
+	const availability: { weekday: number; minutes?: number; sport?: string }[] = [];
 	for (const day of row.availability) {
 		if (!day || typeof day !== 'object' || Array.isArray(day))
 			return err('Tool argument availability rows must be objects.');
@@ -141,24 +180,56 @@ function createPlanCommand(row: Record<string, unknown>): Result<CreatePlanComma
 		const minutes = (day as Record<string, unknown>).minutes;
 		if (typeof weekday !== 'number' || !Number.isInteger(weekday) || weekday < 0 || weekday > 6)
 			return err('Tool argument availability weekday must be 0-6.');
-		if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0)
-			return err('Tool argument availability minutes must be positive.');
 		const sport = (day as Record<string, unknown>).sport;
 		if (sport !== undefined && typeof sport !== 'string')
 			return err('Tool argument availability sport must be a string.');
+		if (goalDirected) {
+			if (minutes !== undefined)
+				return err('Tool argument availability minutes is only for planningMode "legacy".');
+			availability.push({ weekday, ...(typeof sport === 'string' ? { sport } : {}) });
+			continue;
+		}
+		if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0)
+			return err('Tool argument availability minutes must be positive.');
 		availability.push({ weekday, minutes, ...(typeof sport === 'string' ? { sport } : {}) });
 	}
+	if (goalDirected) {
+		const templateId = text(row, 'templateId');
+		if (!templateId.ok)
+			return err('Tool argument templateId is required when planningMode is "goal-directed".');
+		const timeZone = text(row, 'timeZone');
+		if (!timeZone.ok)
+			return err('Tool argument timeZone is required when planningMode is "goal-directed".');
+		const zone = validateTimeZone(timeZone.value);
+		if (!zone.ok) return err(`Tool argument timeZone is not a known IANA zone: ${zone.error}`);
+		const command: GoalDirectedCreatePlanCommand = {
+			planningMode: 'goal-directed',
+			goal: { name: name.value, date: date.value, priority: priority.value as 'A' | 'B' | 'C' },
+			templateId: templateId.value,
+			startDate: startDate.value,
+			timeZone: zone.timeZone,
+			availability,
+			reason: reason.value
+		};
+		return ok(command);
+	}
+	const periodization = text(row, 'periodization');
+	if (!periodization.ok) return periodization;
+	if (!PERIODIZATIONS.has(periodization.value))
+		return err('Tool argument periodization is not a known template.');
 	const weeklyMinutes = row.weeklyMinutes;
 	if (weeklyMinutes !== undefined && (typeof weeklyMinutes !== 'number' || weeklyMinutes <= 0))
 		return err('Tool argument weeklyMinutes must be positive.');
-	return ok({
+	const command: LegacyCreatePlanCommand = {
+		planningMode: 'legacy',
 		goal: { name: name.value, date: date.value, priority: priority.value as 'A' | 'B' | 'C' },
 		startDate: startDate.value,
-		availability,
-		periodization: periodization.value as CreatePlanCommand['periodization'],
+		availability: availability as LegacyCreatePlanCommand['availability'],
+		periodization: periodization.value as LegacyCreatePlanCommand['periodization'],
 		...(typeof weeklyMinutes === 'number' ? { weeklyMinutes } : {}),
 		reason: reason.value
-	});
+	};
+	return ok(command);
 }
 
 /** Validate and pass a revise_plan command to the bound Coaching command. */

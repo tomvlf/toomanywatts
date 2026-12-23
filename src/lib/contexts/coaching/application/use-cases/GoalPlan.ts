@@ -10,6 +10,7 @@
  */
 
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	GoalAssessment,
@@ -32,6 +33,7 @@ import type { GoalPlanInput, GoalPlanResult } from '../../domain/services/goal-s
 import type { GoalTemplate } from '../../domain/goal-model';
 import { epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { buildGoalPlanRecord } from './goal-plan-record';
+import '../../domain/events';
 
 /**
  * Runs the pure goal planner. Composition binds a worker so generation stays
@@ -175,13 +177,15 @@ export function PreviewGoalPlan(deps: {
  * Generate and save a goal-based plan atomically with its audit entry.
  * Uses the existing PlanRepository for atomic plan+audit writes.
  * The prescribed sessions are stored in the plan's weeks, so the saved plan
- * shows what the preview showed. Returns Result, never throws.
+ * shows what the preview showed. `PlanGenerated` is emitted only after the
+ * atomic save succeeds. Returns Result, never throws.
  */
 export function GenerateGoalPlan(deps: {
 	history: GoalHistoryReader;
 	catalog: GoalWorkoutCatalog;
 	plans: PlanRepository;
 	clock: ClockPort;
+	bus: EventBus;
 	runPlan?: GoalPlanRunner;
 }) {
 	return async (input: GenerateGoalPlanInput & { template: GoalTemplate }): Promise<Result<ID>> => {
@@ -256,6 +260,7 @@ export function GenerateGoalPlan(deps: {
 			const saveResult = await deps.plans.saveGenerated(plan, audit);
 			if (!saveResult.ok) return err(`Cannot save plan and audit: ${saveResult.error}`);
 
+			deps.bus.emit('PlanGenerated', { id: plan.id, revision: plan.revision, auditId: audit.id });
 			return ok(input.id);
 		} catch (error) {
 			return err(`Goal plan generation failed: ${error instanceof Error ? error.message : String(error)}`);

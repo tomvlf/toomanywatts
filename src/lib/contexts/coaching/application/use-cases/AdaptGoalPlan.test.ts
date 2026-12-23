@@ -60,7 +60,8 @@ async function seedGoalPlan(repo: MemoryPlanRepository) {
 		history: new MemoryGoalHistoryReader(history(180)),
 		catalog: new MemoryGoalWorkoutCatalog(workouts),
 		plans: repo,
-		clock: genClock
+		clock: genClock,
+		bus: new EventBus()
 	});
 	const created = await generate({
 		id: 'plan-1',
