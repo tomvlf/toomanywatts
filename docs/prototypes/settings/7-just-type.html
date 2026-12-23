@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>7 Just type</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			.ask {
+				position: relative;
+				display: block;
+				margin-top: 1.25rem;
+			}
+			.ask svg {
+				position: absolute;
+				left: 1.3rem;
+				top: 50%;
+				translate: 0 -50%;
+				color: var(--action);
+			}
+			.ask input {
+				width: 100%;
+				min-height: 76px;
+				padding: 0 1.25rem 0 4rem;
+				border: 2px solid var(--action);
+				border-radius: 1.25rem;
+				background: var(--color-surface);
+				font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+				letter-spacing: -0.02em;
+			}
+			.ask input::placeholder {
+				color: var(--color-muted);
+			}
+			.try {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				margin: 0.9rem 0 1.75rem;
+			}
+			.try .btn {
+				border-radius: 99px;
+			}
+			.out {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+				gap: 2rem;
+				align-items: start;
+			}
+			.hit {
+				width: 100%;
+				display: grid;
+				grid-template-columns: auto minmax(0, auto) minmax(0, 1fr);
+				align-items: center;
+				gap: 0.9rem;
+				min-height: 54px;
+				padding: 0 1rem;
+				border-radius: 0.8rem;
+				font-weight: 600;
+			}
+			.hit svg {
+				color: var(--action);
+			}
+			.hit span:last-child {
+				text-align: end;
+				font-weight: 400;
+				color: var(--color-muted);
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.hit:hover {
+				background: var(--color-surface-sunken);
+			}
+			.hit[aria-current] {
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+			}
+			.hit[aria-current] :is(svg, span:last-child) {
+				color: inherit;
+			}
+			.hit.wipe :is(svg, span) {
+				color: var(--color-danger);
+			}
+			mark {
+				background: none;
+				color: inherit;
+				text-decoration: underline 2px;
+				text-underline-offset: 0.2em;
+			}
+			.side {
+				position: sticky;
+				top: 1.5rem;
+				background: var(--color-surface);
+				border-radius: 1.25rem;
+				padding: 1.5rem;
+				display: grid;
+				gap: 1.1rem;
+			}
+			.side h2 {
+				font-size: 1.5rem;
+				letter-spacing: -0.035em;
+			}
+			@media (max-width: 899px) {
+				.out {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				.side {
+					position: static;
+					padding: 1.1rem;
+					margin-block: 0.4rem 0.8rem;
+				}
+				.ask input {
+					min-height: 64px;
+					padding: 0 0.75rem 0 3.4rem;
+					font-size: 1.1rem;
+				}
+				.ask svg {
+					left: 1rem;
+				}
+				.try {
+					margin-bottom: 1rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			/* Actions answer the sentence directly; settings follow. Enter runs or opens the top one. */
+			const DO = () => [
+				...SCHEMES.filter(([k]) => k !== S.scheme).map(([k, l]) => ({
+					label: `Use ${l}`,
+					words: `theme colors ${['system', 'brand', 'sage', 'paper'].includes(k) ? 'light day' : 'dark mode night black'} ${k === 'system' ? 'dark auto' : ''}`,
+					run: () => set({ scheme: k })
+				})),
+				...S.devices.map((d) => ({
+					label: `${d.on ? 'Disconnect' : 'Connect'} ${d.name}`,
+					words: `${d.type} bluetooth sensor`,
+					run: () => ACT.dev(d.id)
+				})),
+				{ label: 'Back up now', words: 'backup export save file', run: ACT.backup },
+				{
+					label: 'Import a file',
+					words: 'strava zip fit gpx upload activities',
+					run: () => pick('import')
+				},
+				{ label: 'Export climbs CSV', words: 'spreadsheet download', run: ACT.csv },
+				...(S.kept
+					? []
+					: [{ label: 'Protect storage', words: 'persistent keep data', run: ACT.keep }]),
+				...(S.failed
+					? [{ label: 'Retry failed activities', words: 'analysis error', run: ACT.retry }]
+					: [])
+			];
+			let q = '',
+				at = 0,
+				list = [];
+			const wide = matchMedia('(min-width: 900px)');
+			const mark = (t) => {
+				const i = q ? t.toLowerCase().indexOf(q) : -1;
+				return i < 0
+					? esc(t)
+					: `${esc(t.slice(0, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length))}`;
+			};
+			function find() {
+				const has = (t) => q.split(/\s+/).every((w) => t.toLowerCase().includes(w));
+				const rank = (x) => ((x.title ?? x.label).toLowerCase().includes(q) ? 0 : 1);
+				const warnFirst = (a, b) => !!b.warn?.() - !!a.warn?.();
+				if (!q) return ITEMS.slice().sort(warnFirst);
+				return [
+					...DO()
+						.filter((d) => has(`${d.label} ${d.words}`))
+						.sort((a, b) => rank(a) - rank(b))
+						.slice(0, 4),
+					...ITEMS.filter((i) => has(`${i.title} ${i.words}`)).sort((a, b) => rank(a) - rank(b))
+				];
+			}
+			const side = (i) =>
+				`<section class="side"><h2>${i.title}</h2><x-panel of="${i.id}"></x-panel></section>`;
+			/* Desktop shows the setting beside the list, phones open it in place. */
+			function show(focus) {
+				list = find();
+				at = Math.min(at, Math.max(0, list.length - 1));
+				const cur = list[at]?.id ? list[at] : list.find((x) => x.id);
+				$('.res').innerHTML =
+					`<ul>${list.map((x, i) => `<li><button type="button" class="hit ${x.danger ? 'wipe' : ''}" data-act="pick" data-arg="${i}" ${i === at && (q || wide.matches || touched) ? 'aria-current="true"' : ''}>${ico(x.id ?? 'train')}<span>${mark(x.title ?? x.label)}</span><span>${x.id ? `<x-val of="${x.id}"></x-val>` : ''}</span></button>${!wide.matches && x === cur && (q || touched) ? side(x) : ''}</li>`).join('')}</ul>${list.length ? '' : '<p class="mute" style="padding:1rem">No match. Try “backup” or “dark”.</p>'}`;
+				$('.right').innerHTML = wide.matches && cur ? side(cur) : '';
+				if (focus) $$('.hit')[at]?.focus();
+			}
+			let touched = false;
+			ACT.pick = (i) => {
+				touched = true;
+				at = +i;
+				S.ask = '';
+				if (list[at].run) {
+					const was = q;
+					list[at].run();
+					q = was;
+				}
+				show(true);
+			};
+			const pick = (id) => {
+				q = '';
+				$('.ask input').value = '';
+				list = find();
+				ACT.pick(list.findIndex((x) => x.id === id));
+			};
+			ACT.say = (w) => {
+				$('.ask input').value = w;
+				$('.ask input').focus();
+				q = w;
+				at = 0;
+				show();
+			};
+			page(
+				`<h1>Settings</h1><label class="ask">${ico('search', 28)}<span class="sr">Search settings</span><input type="search" placeholder="What do you want to change?" autocomplete="off" spellcheck="false"></label>
+				<div class="try">${['dark', 'strava', 'heart rate', 'backup', 'weight'].map((w) => btn('say', w, '', w)).join('')}</div><div class="out"><div class="res"></div><div class="right"></div></div>`,
+				7
+			);
+			const box = $('.ask input');
+			box.oninput = () => {
+				q = box.value.toLowerCase().trim();
+				at = 0;
+				show();
+			};
+			$('main').addEventListener('keydown', (e) => {
+				if (e.target.closest('x-panel')) return;
+				const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+				if (d) {
+					e.preventDefault();
+					at = Math.max(0, Math.min(list.length - 1, at + d));
+					touched = true;
+					show();
+					$$('.hit')[at]?.scrollIntoView({ block: 'nearest' });
+				}
+				if (e.key === 'Enter' && e.target === box && list[at]) {
+					/* Stop the key here, or it would also press whichever result gets the focus next. */
+					e.preventDefault();
+					const x = list[at];
+					ACT.pick(at);
+					if (x.id) $('x-panel :is(input, button)')?.focus();
+					else {
+						box.focus();
+						toast(x.label.replace(/^Use /, ''));
+					}
+				}
+			});
+			addEventListener('keydown', (e) => {
+				if (e.key === '/' && !/INPUT|SELECT/.test(e.target.tagName)) {
+					e.preventDefault();
+					box.focus();
+				}
+			});
+			wide.addEventListener('change', () => show());
+			show();
+		</script>
+	</body>
+</html>

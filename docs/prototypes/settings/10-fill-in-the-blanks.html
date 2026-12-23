@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>10 Fill in the blanks</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			main {
+				background: var(--color-surface);
+				min-height: 100dvh;
+			}
+			.say {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+				gap: clamp(1.75rem, 4vw, 3.25rem) clamp(2rem, 5vw, 5rem);
+				margin-top: clamp(1.5rem, 4vw, 2.75rem);
+				align-items: start;
+			}
+			.say > div {
+				display: grid;
+				gap: clamp(1.75rem, 4vw, 3.25rem);
+			}
+			.say p.s {
+				font-size: clamp(1.6rem, 2.7vw, 2.35rem);
+				line-height: 1.55;
+				letter-spacing: -0.035em;
+				font-weight: 500;
+				text-wrap: pretty;
+			}
+			.blank {
+				min-height: 48px;
+				font-weight: 700;
+				color: var(--action);
+				box-shadow: inset 0 -3px var(--action);
+				padding: 0 0.12em;
+				line-height: 1.3;
+				border-radius: 4px 4px 0 0;
+			}
+			.nb {
+				white-space: nowrap;
+			}
+			.blank:hover,
+			.blank[aria-expanded='true'] {
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+			}
+			.blank.off {
+				background: none;
+				color: var(--color-muted);
+				box-shadow: inset 0 -3px var(--color-control-border);
+			}
+			.blank.off:is(:hover, [aria-expanded='true']) {
+				color: var(--color-text);
+				background: var(--color-surface-sunken);
+			}
+			.blank.warn {
+				color: var(--color-warn-text);
+				background: var(--color-warn-tint);
+				box-shadow: inset 0 -3px var(--color-warn-border);
+			}
+			.under {
+				margin-top: 1rem;
+				padding: 1.25rem;
+				border-radius: 1rem;
+				background: var(--color-bg);
+				animation: open 0.2s ease-out;
+			}
+			.under:empty {
+				display: none;
+			}
+			@keyframes open {
+				from {
+					opacity: 0;
+					transform: translateY(-8px);
+				}
+			}
+			.foot {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				margin-top: clamp(2rem, 5vw, 3.5rem);
+				padding-top: 1.25rem;
+				border-top: 1px solid var(--color-border);
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			let open = '';
+			const b = (id, text, cls = '', key = id) =>
+				`<button type="button" class="blank ${cls}" data-act="fill" data-arg="${key}" aria-expanded="${open === key}">${esc(text)}</button>`;
+			/* Keep a full stop on the same line as the blank before it. */
+			const end = (blank, mark) => `<span class="nb">${blank}${mark}</span>`;
+			const LOOK = { system: 'like my device' };
+			const S1 = {
+				ride: () => {
+					const t = S.devices.find((d) => d.icon === 'power' && d.on),
+						h = S.devices.find((d) => d.icon === 'heart' && d.on);
+					return `I ride a ${b('bike', kg(S.bike))} bike on ${end(b('devices', t?.name ?? 'no trainer', t ? '' : 'off'), ',')} with heart rate from ${end(b('devices', h?.name ?? 'nothing yet', h ? '' : 'off', 'devices-2'), '.')}`;
+				},
+				look: () =>
+					`The app looks ${end(b('scheme', LOOK[S.scheme] ?? `like ${nameOf(S.scheme)}`), ',')} with the map background ${end(b('tiles', S.tiles ? 'on' : 'off', S.tiles ? '' : 'off'), '.')}`,
+				connect: () =>
+					`My training syncs with ${end(b('intervals', S.intervals ? 'Intervals.icu' : 'nothing', S.intervals ? '' : 'off'), '.')} The AI advisor is ${end(b('ai', S.ai ? 'on' : 'off', S.ai ? '' : 'off'), '.')}`,
+				data: () =>
+					`I keep ${b('import', `${S.acts.toLocaleString('en')} activities`)} here, last backed up ${end(b('backup', ago(S.backupDays).toLowerCase().replace('--', 'never'), item('backup').warn() ? 'warn' : ''), '.')} The browser ${end(b('storage', S.kept ? 'keeps them' : 'may clear them', S.kept ? '' : 'warn'), '.')}${S.failed ? ` ${b('analysis', `${S.failed} activities`, 'warn')} failed analysis.` : ''}`
+			};
+			live('x-say', (el, id) => S1[id]());
+			ACT.fill = (key) => {
+				open = open === key ? '' : key;
+				S.ask = '';
+				const id = open.replace('-2', '');
+				$$('.under').forEach((u) => (u.innerHTML = ''));
+				const btn = $(`[data-act=fill][data-arg="${key}"]`);
+				if (id)
+					btn.closest('section').querySelector('.under').innerHTML =
+						`<x-panel of="${id}"></x-panel>`;
+				$$('x-say').forEach((s) => s.draw());
+			};
+			page(
+				`<h1>Settings</h1><div class="say">${[
+					['ride', 'connect'],
+					['look', 'data']
+				]
+					.map(
+						(col) =>
+							`<div>${col.map((k) => `<section><p class="s"><x-say of="${k}"></x-say></p><div class="under"></div></section>`).join('')}</div>`
+					)
+					.join('')}</div>
+				<div class="foot">${['analysis', 'snaps', 'csv', 'perms', 'app', 'licenses'].map((i) => btn('open', item(i).title, '', i)).join('')}<span style="flex:1"></span>${btn('open', 'Erase all data', 'danger', 'erase')}</div>`,
+				10
+			);
+		</script>
+	</body>
+</html>

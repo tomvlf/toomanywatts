@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>3 Five tabs</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			.top {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem 2rem;
+				margin-bottom: 2rem;
+			}
+			[role='tablist'] {
+				position: relative;
+				display: grid;
+				grid-template-columns: repeat(5, 1fr);
+				padding: 5px;
+				border-radius: 1.1rem;
+				background: var(--color-surface-sunken);
+				box-shadow: inset 0 0 0 1px var(--color-border);
+				width: min(100%, 42rem);
+			}
+			[role='tab'] {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.5rem;
+				min-height: 50px;
+				border-radius: 0.85rem;
+				color: var(--color-muted);
+				font-weight: 650;
+			}
+			[role='tab'][aria-selected='true'] {
+				color: var(--color-text);
+			}
+			.thumb {
+				position: absolute;
+				inset: 5px auto 5px 5px;
+				width: calc((100% - 10px) / 5);
+				border-radius: 0.85rem;
+				background: var(--color-surface);
+				box-shadow:
+					0 1px 4px var(--color-shadow-soft),
+					0 0 0 1px var(--color-border);
+				transition: transform 0.22s cubic-bezier(0.3, 0.8, 0.3, 1);
+			}
+			.view {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.25rem;
+				align-items: start;
+			}
+			@media (min-width: 900px) {
+				#v-look .sws {
+					grid-template-columns: repeat(5, 1fr);
+					gap: 1.1rem 1rem;
+				}
+			}
+			#v-ride {
+				align-items: stretch;
+			}
+			@media (min-width: 1150px) {
+				#v-ride .perms {
+					grid-column: span 2;
+				}
+			}
+			.view[hidden] {
+				display: none;
+			}
+			.tile {
+				background: var(--color-surface);
+				border-radius: 1.25rem;
+				padding: 1.4rem;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.wide {
+				grid-column: 1 / -1;
+			}
+			.tile h2 {
+				font-size: 1.25rem;
+			}
+			.dev {
+				min-height: 13.5rem;
+				grid-template-rows: auto 1fr auto;
+			}
+			.dev .disc {
+				width: 52px;
+				height: 52px;
+				border-radius: 50%;
+				display: grid;
+				place-items: center;
+				background: var(--color-surface-sunken);
+				color: var(--color-muted);
+			}
+			.dev.on .disc {
+				background: var(--action);
+				color: var(--color-on-action);
+			}
+			.dev.new {
+				background: none;
+				box-shadow: inset 0 0 0 2px var(--color-border-strong);
+				place-content: center;
+				justify-items: center;
+				grid-template-rows: auto;
+			}
+			.kg .step {
+				display: flex;
+				border: 0;
+				background: none;
+				gap: 0.5rem;
+			}
+			.kg .step label {
+				order: -1;
+				flex: 1;
+				color: var(--color-muted);
+			}
+			.kg .step input {
+				width: 2.6ch;
+				height: 5rem;
+				font-size: 4rem;
+				font-weight: 750;
+				letter-spacing: -0.06em;
+				text-align: start;
+				color: var(--color-text);
+			}
+			.kg .step button {
+				border-radius: 50%;
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+			}
+			x-ride {
+				display: contents;
+			}
+			@media (max-width: 699px) {
+				.top {
+					margin-bottom: 1.25rem;
+				}
+				[role='tablist'] {
+					position: sticky;
+					top: 0.5rem;
+					z-index: 3;
+				}
+				.top {
+					display: contents;
+				}
+				.top h1 {
+					margin-bottom: 1rem;
+				}
+				[role='tablist'] {
+					margin-bottom: 1.25rem;
+				}
+				[role='tab'] {
+					flex-direction: column;
+					gap: 0.1rem;
+					font-size: 0.8rem;
+					min-height: 56px;
+				}
+				.dev {
+					min-height: 0;
+					grid-template: auto auto / auto 1fr;
+					align-items: center;
+				}
+				.dev .acts {
+					grid-column: 1 / -1;
+				}
+				.tile {
+					padding: 1.1rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			const TABS = [
+				['ride', 'Ride', 'bike'],
+				['look', 'Look', 'scheme'],
+				['connect', 'Connect', 'intervals'],
+				['data', 'Data', 'storage'],
+				['about', 'About', 'app']
+			];
+			live(
+				'x-ride',
+				() =>
+					S.devices
+						.map(
+							(d) =>
+								`<section class="tile dev ${d.on ? 'on' : ''}"><span class="disc">${ico(d.icon, 26)}</span><div><h2>${d.name}</h2><p class="mute">${d.type}<br>${d.on ? 'Connected' : 'Not connected'}</p></div><div class="acts">${btn('dev', d.on ? 'Disconnect' : 'Connect', d.on ? '' : 'pri', d.id)}</div></section>`
+						)
+						.join('') +
+					`<section class="tile dev new">${btn('add', S.picking ? 'Waiting for the browser…' : `${ico('plus', 20)}Add device`, S.devices.length ? '' : 'pri', '', S.picking ? 'disabled' : '')}</section>`
+			);
+			const tile = (id, cls = '') =>
+				`<section class="tile ${cls}"><h2>${item(id).title}</h2><x-panel of="${id}"></x-panel></section>`;
+			const VIEW = {
+				ride: `<x-ride></x-ride>${tile('bike', 'kg')}${tile('perms', 'perms')}`,
+				look: `${tile('scheme', 'wide')}${tile('tiles', 'wide')}`,
+				connect: tile('intervals') + tile('ai'),
+				data:
+					tile('import') +
+					tile('backup') +
+					tile('storage') +
+					tile('analysis') +
+					tile('snaps') +
+					tile('csv'),
+				about: tile('app') + tile('licenses') + tile('erase')
+			};
+			page(
+				`<div class="top"><h1>Settings</h1><div role="tablist" aria-label="Settings"><span class="thumb"></span>${TABS.map(([id, t, i]) => `<button type="button" role="tab" id="t-${id}" aria-controls="v-${id}" data-act="tab" data-arg="${id}">${ico(i, 20)}${t}</button>`).join('')}</div></div>
+				${TABS.map(([id]) => `<div class="view" role="tabpanel" id="v-${id}" aria-labelledby="t-${id}" hidden>${VIEW[id]}</div>`).join('')}`,
+				3
+			);
+			let at = 0;
+			ACT.tab = (id) => {
+				at = TABS.findIndex((t) => t[0] === id);
+				S.ask = '';
+				$$('[role=tab]').forEach((t, i) => {
+					t.setAttribute('aria-selected', i === at);
+					t.tabIndex = i === at ? 0 : -1;
+				});
+				$$('.view').forEach((v, i) => (v.hidden = i !== at));
+				$('.thumb').style.transform = `translateX(${at * 100}%)`;
+			};
+			ACT.tab('ride');
+			$('[role=tablist]').onkeydown = (e) => {
+				const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+				if (!d) return;
+				ACT.tab(TABS[(at + d + 5) % 5][0]);
+				$$('[role=tab]')[at].focus();
+			};
+			/* Swipe between tabs on touch, without hijacking vertical scroll. */
+			let sx, sy;
+			$('main').addEventListener(
+				'touchstart',
+				(e) => ([sx, sy] = [e.touches[0].clientX, e.touches[0].clientY]),
+				{ passive: true }
+			);
+			$('main').addEventListener('touchend', (e) => {
+				const dx = e.changedTouches[0].clientX - sx,
+					dy = e.changedTouches[0].clientY - sy;
+				const next = at + (dx < 0 ? 1 : -1);
+				if (Math.abs(dx) > 70 && Math.abs(dy) < 40 && TABS[next]) ACT.tab(TABS[next][0]);
+			});
+		</script>
+	</body>
+</html>

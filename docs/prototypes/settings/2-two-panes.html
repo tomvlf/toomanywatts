@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>2 Two panes</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			main {
+				padding: 0;
+				min-height: 100dvh;
+				display: grid;
+				grid-template-columns: 21rem minmax(0, 1fr);
+			}
+			.list {
+				padding: 2.25rem 1.25rem;
+				border-right: 1px solid var(--color-border);
+				display: grid;
+				gap: 1.25rem;
+				align-content: start;
+				position: sticky;
+				top: 0;
+				height: 100dvh;
+				overflow-y: auto;
+			}
+			.list h1 {
+				padding-inline-start: 0.75rem;
+			}
+			.find {
+				position: relative;
+			}
+			.find svg {
+				position: absolute;
+				inset: 13px auto auto 13px;
+				color: var(--color-muted);
+			}
+			.find .box {
+				padding-inline-start: 2.7rem;
+			}
+			.list li + li {
+				margin-top: 0.25rem;
+			}
+			.list .go {
+				width: 100%;
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr) auto;
+				gap: 0 0.9rem;
+				align-items: center;
+				padding: 0.7rem 0.75rem;
+				min-height: 62px;
+				border-radius: 0.8rem;
+			}
+			.go svg {
+				grid-row: span 2;
+				color: var(--color-muted);
+			}
+			.go svg:last-child {
+				grid-area: 1 / 3 / span 2;
+				color: var(--color-warn);
+			}
+			.go b {
+				grid-column: 2;
+				font-weight: 650;
+				line-height: 1.3;
+			}
+			.go small {
+				grid-column: 2;
+				font-size: 0.9rem;
+				color: var(--color-muted);
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.go:hover {
+				background: var(--color-surface-sunken);
+			}
+			.go[aria-current] {
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+			}
+			.go[aria-current] :is(svg, small) {
+				color: inherit;
+			}
+			.wipe {
+				margin-top: 1.5rem !important;
+			}
+			.wipe .go:not([aria-current]) :is(b, svg) {
+				color: var(--color-danger);
+			}
+			.pane {
+				background: var(--color-surface);
+				padding: 2.25rem clamp(1.25rem, 3.5vw, 3rem) 3rem;
+			}
+			.pane > header {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				margin-bottom: 1.75rem;
+				min-height: 48px;
+			}
+			.pane > header h2 {
+				font-size: 1.75rem;
+				letter-spacing: -0.04em;
+			}
+			.parts {
+				columns: 25rem 2;
+				column-gap: 3rem;
+			}
+			.parts section {
+				break-inside: avoid;
+				padding: 1.1rem 0 1.6rem;
+				border-top: 1px solid var(--color-border);
+			}
+			.parts.one {
+				columns: 1;
+			}
+			.parts h3 {
+				font-size: 1.1rem;
+				margin-bottom: 0.8rem;
+			}
+			.parts section.hit h3 {
+				text-decoration: underline 3px var(--action);
+				text-underline-offset: 0.3em;
+			}
+			.pane .x {
+				display: none;
+				margin-inline-start: -0.5rem;
+			}
+			@media (max-width: 899px) {
+				main {
+					display: block;
+				}
+				.list {
+					position: static;
+					height: auto;
+					border: 0;
+					padding: 1.5rem 0.5rem 6.5rem;
+				}
+				.pane {
+					display: none;
+					min-height: 100dvh;
+					padding: 1rem 1rem 6.5rem;
+				}
+				main.open .list {
+					display: none;
+				}
+				main.open .pane {
+					display: block;
+				}
+				.pane > header {
+					margin-bottom: 1rem;
+				}
+				.pane .x {
+					display: grid;
+				}
+				.go[aria-current]:not(:hover) {
+					background: none;
+					color: inherit;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			const SUM = {
+				ride: () => [connected()[0]?.name ?? 'No device', kg(S.bike)].join(', '),
+				look: () => `${nameOf(S.scheme)}, map ${S.tiles ? 'on' : 'off'}`,
+				connect: () =>
+					[S.intervals && 'Intervals.icu', S.ai && 'AI advisor'].filter(Boolean).join(', ') ||
+					'None',
+				data: () => `${S.mb} MB, backup ${ago(S.backupDays).toLowerCase()}`,
+				about: () => 'Up to date',
+				erase: () => 'Everything on this device'
+			};
+			const TABS = [...GROUPS, { id: 'erase', title: 'Erase', icon: 'erase' }];
+			let tab = 'ride',
+				hit = '',
+				q = '';
+			live('x-list', () => {
+				const words = q.toLowerCase().trim();
+				const found =
+					words && ITEMS.filter((i) => `${i.title} ${i.words}`.toLowerCase().includes(words));
+				const go = (id, t, sub, icon, here, cls = '', warn = false) =>
+					`<li class="${cls}"><button type="button" class="go" data-act="go" data-arg="${id}" ${here ? 'aria-current="true"' : ''}>${ico(icon)}<b>${t}</b><small>${esc(sub)}</small>${warn ? ico('alert', 20) : ''}</button></li>`;
+				if (found)
+					return `<ul>${found.map((i) => go(i.id, i.title, i.val() || TABS.find((t) => t.id === i.g).title, i.id, i.id === hit, '', i.warn?.())).join('') || '<li class="mute" style="padding:.75rem">No match</li>'}</ul>`;
+				return `<ul>${TABS.map((t) =>
+					go(
+						t.id,
+						t.title,
+						SUM[t.id](),
+						t.icon,
+						t.id === tab,
+						t.id === 'erase' ? 'wipe' : '',
+						inGroup(t.id).some((i) => i.warn?.())
+					)
+				).join('')}</ul>`;
+			});
+			function show() {
+				const t = TABS.find((x) => x.id === tab);
+				const parts = tab === 'erase' ? [item('erase')] : inGroup(tab);
+				$('.pane').innerHTML =
+					`<header><button type="button" class="x" data-act="back" aria-label="Back">${ico('back')}</button><h2 tabindex="-1">${t.title}</h2></header>
+					<div class="parts ${parts.length < 3 ? 'one' : ''}">${parts.map((i) => `<section class="${i.id === hit ? 'hit' : ''}"><h3>${i.title}</h3><x-panel of="${i.id}"></x-panel></section>`).join('')}</div>`;
+				$('x-list').draw();
+			}
+			ACT.go = (id) => {
+				const i = ITEMS.find((x) => x.id === id);
+				S.ask = '';
+				tab = i && !i.danger ? i.g : id;
+				hit = i ? id : '';
+				show();
+				$('main').classList.add('open');
+				if (innerWidth < 900) {
+					scrollTo(0, 0);
+					$('.pane h2').focus();
+				}
+				$('.hit')?.scrollIntoView({ block: 'nearest' });
+			};
+			ACT.back = () => {
+				$('main').classList.remove('open');
+				$('.go[aria-current]')?.focus();
+			};
+			page(
+				`<div class="list"><h1>Settings</h1><label class="find">${ico('search')}<span class="sr">Search settings</span><input class="box" type="search" placeholder="Search"></label><x-list></x-list></div><section class="pane"></section>`,
+				2
+			);
+			$('.find input').oninput = (e) => {
+				q = e.target.value;
+				hit = '';
+				$('x-list').draw();
+			};
+			show();
+		</script>
+	</body>
+</html>

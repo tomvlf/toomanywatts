@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>6 Control center</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				grid-auto-rows: 9.25rem;
+				grid-auto-flow: dense;
+				gap: 0.8rem;
+				margin-top: 1.5rem;
+			}
+			.t {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				width: 100%;
+				height: 100%;
+				padding: 1rem;
+				border-radius: 1.5rem;
+				background: var(--color-surface);
+				transition:
+					background 0.18s,
+					transform 0.12s;
+			}
+			button.t:active {
+				transform: scale(0.97);
+			}
+			.t.on {
+				background: var(--action);
+				color: var(--color-on-action);
+			}
+			.t b {
+				display: block;
+				font-weight: 650;
+				line-height: 1.25;
+			}
+			.t small {
+				display: block;
+				font-size: 0.9rem;
+				line-height: 1.3;
+				color: var(--color-muted);
+			}
+			.t.on small {
+				color: inherit;
+			}
+			.t > svg {
+				color: var(--action);
+			}
+			.t.on > svg {
+				color: inherit;
+			}
+			.t.warn > svg:first-child {
+				color: var(--color-warn);
+			}
+			.w2 {
+				grid-column: span 2;
+			}
+			.h2 {
+				grid-row: span 2;
+			}
+			.read {
+				display: flex;
+				gap: 1.5rem;
+			}
+			.read p {
+				font-size: 2.6rem;
+				font-weight: 750;
+				letter-spacing: -0.05em;
+				line-height: 1;
+			}
+			.read span {
+				display: block;
+				font-size: 0.9rem;
+				font-weight: 500;
+				letter-spacing: 0;
+				margin-top: 0.3rem;
+			}
+			.t .btn {
+				background: var(--color-on-action);
+				color: var(--action);
+				align-self: start;
+			}
+			.huge {
+				font-size: 2.4rem;
+				font-weight: 750;
+				letter-spacing: -0.05em;
+				line-height: 1;
+			}
+			.kg {
+				display: flex;
+				justify-content: space-between;
+				margin: 0 -0.4rem -0.4rem;
+			}
+			.kg button {
+				width: 48px;
+				height: 48px;
+				border-radius: 50%;
+				display: grid;
+				place-items: center;
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+			}
+			.pal {
+				padding: 1rem 0 0.8rem;
+			}
+			.pal > div {
+				display: flex;
+				justify-content: space-between;
+				padding: 0 1rem;
+			}
+			.pal .sws {
+				display: flex;
+				overflow-x: auto;
+				scroll-snap-type: x proximity;
+				padding: 0.5rem 1rem;
+				gap: 0.7rem;
+				scrollbar-width: none;
+			}
+			.pal .swatch {
+				flex: 0 0 5.4rem;
+				scroll-snap-align: center;
+			}
+			.pal .nm {
+				position: absolute;
+				clip-path: inset(50%);
+			}
+			.foot {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				margin-top: 1.5rem;
+			}
+			x-tiles {
+				display: contents;
+			}
+			@media (min-width: 1100px) {
+				.grid {
+					grid-template-columns: repeat(5, 1fr);
+				}
+			}
+			.read p {
+				min-width: 4.2rem;
+			}
+			.read .nil {
+				letter-spacing: 0.05em;
+			}
+			@media (max-width: 699px) {
+				.grid {
+					grid-template-columns: 1fr 1fr;
+					grid-auto-rows: 9.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			/* Filled means on, plain means off: the same rule for every tile. The words say it too. */
+			const tile = (id, title, sub, o = {}) =>
+				`<button type="button" class="t ${o.on ? 'on' : ''} ${o.warn ? 'warn' : ''} ${o.cls ?? ''}" data-act="${o.act ?? 'open'}" data-arg="${o.arg ?? id}" ${o.press ? `aria-pressed="${!!o.on}"` : 'aria-haspopup="dialog"'}>${ico(o.icon ?? id, 28)}<span><b>${title}</b><small>${esc(sub)}</small></span></button>`;
+			live('x-tiles', () => {
+				const main = S.devices.find((d) => d.id === 'kickr');
+				const rest = S.devices.filter((d) => d !== main);
+				return (
+					(main
+						? `<section class="t w2 h2 ${main.on ? 'on' : ''}">${ico('power', 32)}<div class="read num"><p>${main.on ? '0' : '--'}<span>W</span></p><p>${main.on ? '0' : '--'}<span>rpm</span></p><p class="nil">--<span>bpm</span></p></div><div><b style="font-size:1.35rem">${main.name}</b><small>${main.type}, ${main.on ? 'connected' : 'not connected'}</small></div>${btn('dev', main.on ? 'Disconnect' : 'Connect', '', main.id)}</section>`
+						: '') +
+					rest
+						.map((d) =>
+							tile(d.id, d.name, d.on ? 'Connected' : 'Tap to connect', {
+								on: d.on,
+								act: 'dev',
+								press: 1,
+								icon: d.icon
+							})
+						)
+						.join('') +
+					tile('devices', S.picking ? 'Searching…' : 'Add device', 'Bluetooth or ANT+', {
+						act: 'add',
+						icon: 'plus'
+					}) +
+					`<section class="t"><b>Bike weight</b><p class="huge num">${S.bike === null ? '--' : S.bike.toFixed(1)}<small style="display:inline;letter-spacing:0;font-weight:500"> kg</small></p><div class="kg"><button type="button" data-act="kg" data-arg="-0.1" aria-label="Less">${ico('minus')}</button><button type="button" data-act="kg" data-arg="0.1" aria-label="More">${ico('plus')}</button></div></section>` +
+					tile('tiles', 'Map', S.tiles ? 'OpenStreetMap' : 'Off', { on: S.tiles })
+				);
+			});
+			live(
+				'x-tiles2',
+				() =>
+					tile('intervals', 'Intervals.icu', S.intervals ? `Synced ${S.intervals.synced}` : 'Off', {
+						on: S.intervals,
+						cls: 'w2'
+					}) +
+					tile('ai', 'AI advisor', S.ai ? S.ai.model : 'Off', { on: S.ai }) +
+					tile('backup', 'Backup', ago(S.backupDays), { warn: item('backup').warn() }) +
+					tile('import', 'Import', S.run !== null ? `${Math.round(S.run)}%` : 'ZIP, FIT, GPX') +
+					tile('analysis', 'Analysis', item('analysis').val(), { warn: S.failed }) +
+					tile('storage', 'Storage', item('storage').val(), { warn: !S.kept }) +
+					tile('snaps', 'Snapshots', `${S.snaps.length} saved`) +
+					tile('perms', 'Permissions', 'Asks first') +
+					tile('app', 'App', 'Up to date')
+			);
+			$('head').insertAdjacentHTML('beforeend', '<style>x-tiles2{display:contents}</style>');
+			page(
+				`<h1>Settings</h1><div class="grid"><x-tiles></x-tiles><section class="t w2 pal"><div><b>Colors</b><small><x-val of="scheme"></x-val></small></div><x-panel of="scheme"></x-panel></section><x-tiles2></x-tiles2></div>
+				<div class="foot">${['csv', 'licenses'].map((i) => btn('open', item(i).title, '', i)).join('')}<span style="flex:1"></span>${btn('open', 'Erase all data', 'danger', 'erase')}</div>`,
+				6
+			);
+		</script>
+	</body>
+</html>

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>4 One sheet</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			main {
+				background: var(--color-surface);
+				min-height: 100dvh;
+			}
+			.sheetgrid {
+				display: grid;
+				gap: 1.75rem clamp(1.5rem, 3vw, 3rem);
+				margin-top: 1.25rem;
+			}
+			@media (min-width: 1000px) {
+				.sheetgrid {
+					grid-template-areas: 'ride look data' 'connect about data';
+					grid-template-columns: repeat(3, minmax(0, 1fr));
+					grid-template-rows: auto 1fr;
+				}
+			}
+			@media (min-width: 1750px) {
+				.sheetgrid {
+					grid-template-areas: 'ride look connect data about';
+					grid-template-columns: repeat(5, minmax(0, 1fr));
+					grid-template-rows: auto;
+				}
+			}
+			.sheetgrid h2 {
+				font-size: 1rem;
+				color: var(--color-muted);
+				padding-bottom: 0.5rem;
+				border-bottom: 2px solid var(--color-text);
+			}
+			.cell {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.25rem 0.75rem;
+				min-height: 64px;
+				padding: 0.35rem 0;
+				border-bottom: 1px solid var(--color-border);
+			}
+			.cell .k {
+				display: block;
+				font-size: 0.9rem;
+				color: var(--color-muted);
+			}
+			.cell .n {
+				display: block;
+				font-size: 1.3rem;
+				line-height: 1.25;
+				font-weight: 700;
+				letter-spacing: -0.03em;
+				overflow-wrap: anywhere;
+			}
+			.cell .n.off {
+				color: var(--color-muted);
+			}
+			.cell.warn .n::after {
+				content: ' !';
+				color: var(--color-warn);
+			}
+			.cell .btn {
+				flex: none;
+				padding: 0 0.9rem;
+			}
+			.cell .step {
+				border: 0;
+				margin-inline-end: -0.5rem;
+			}
+			.cell .step button {
+				background: var(--color-action-soft);
+				color: var(--color-action-strong);
+				border-radius: 0.7rem;
+				margin-inline-start: 0.4rem;
+			}
+			.dots {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.35rem;
+				padding: 0.75rem 0;
+				border-bottom: 1px solid var(--color-border);
+			}
+			.dots legend {
+				float: left;
+				width: 100%;
+				margin-bottom: 0.4rem;
+				padding: 0;
+			}
+			.dots label {
+				position: relative;
+				width: 48px;
+				height: 48px;
+				border-radius: 0.7rem;
+				overflow: hidden;
+				display: flex;
+				border: 1px solid var(--color-control-border);
+			}
+			.dots label > span {
+				flex: 1;
+				background: linear-gradient(var(--action) 0 0) center/14px 14px no-repeat var(--color-bg);
+			}
+			.dots label:has(:checked) {
+				outline: 3px solid var(--action);
+				outline-offset: 2px;
+				margin: 0 0.2rem;
+			}
+			.dots label:has(:focus-visible) {
+				outline: 3px solid var(--color-focus);
+				outline-offset: 2px;
+			}
+			.dots input {
+				position: absolute;
+				inset: 0;
+				opacity: 0;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+			}
+			.zap {
+				padding-top: 0.75rem;
+			}
+			@media (max-width: 999px) {
+				.sheetgrid section {
+					grid-area: auto !important;
+				}
+			}
+			@media (max-width: 699px) {
+				.sheetgrid h2 {
+					position: sticky;
+					top: 0;
+					z-index: 2;
+					background: var(--color-surface);
+					padding-top: 0.75rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			const cell = (k, n, act = '', cls = '', off = false) =>
+				`<div class="cell ${cls}"><div><span class="k">${k}</span><span class="n ${off ? 'off' : ''}">${n}</span></div>${act}</div>`;
+			const more = (id, label = 'Open') =>
+				btn(
+					'open',
+					label,
+					'',
+					id,
+					`aria-label="${label} ${item(id).title}" aria-haspopup="dialog"`
+				);
+			live(
+				'c-ride',
+				() =>
+					S.devices
+						.map((d) =>
+							cell(d.type, d.name, sw('dev', d.on, `${d.name} connected`, d.id), '', !d.on)
+						)
+						.join('') +
+					cell(
+						'New device',
+						S.picking ? 'Searching…' : 'Bluetooth, ANT+',
+						btn('add', 'Add'),
+						'',
+						true
+					) +
+					cell(
+						'Bike weight',
+						kg(S.bike),
+						`<span class="step"><button type="button" data-act="kg" data-arg="-0.1" aria-label="Less">${ico('minus')}</button><button type="button" data-act="kg" data-arg="0.1" aria-label="More">${ico('plus')}</button></span>`
+					) +
+					cell('Permissions', 'Asks first', more('perms'))
+			);
+			live(
+				'c-look',
+				(el) =>
+					`<fieldset class="dots"><legend><span class="k mute" style="font-size:.9rem">Colors</span><br><strong style="font-size:1.3rem;letter-spacing:-.03em">${nameOf(S.scheme)}</strong></legend>${SCHEMES.map(([k, l]) => `<label title="${l}">${(k === 'system' ? ['sage', 'slate'] : [k]).map((c) => `<span data-color-scheme="${c}"></span>`).join('')}<input type="radio" name="scheme${el.n}" value="${k}" data-k="sc-${k}" aria-label="${l}" ${S.scheme === k ? 'checked' : ''}></label>`).join('')}</fieldset>` +
+					cell(
+						'Map background',
+						S.tiles ? 'OpenStreetMap' : 'Off',
+						more('tiles', S.tiles ? 'Open' : 'Turn on'),
+						'',
+						!S.tiles
+					)
+			);
+			live(
+				'c-connect',
+				() =>
+					cell(
+						'Intervals.icu',
+						S.intervals ? `Synced ${S.intervals.synced}` : 'Off',
+						more('intervals', S.intervals ? 'Open' : 'Connect'),
+						'',
+						!S.intervals
+					) +
+					cell(
+						'AI advisor',
+						S.ai ? S.ai.model : 'Off',
+						more('ai', S.ai ? 'Open' : 'Connect'),
+						'',
+						!S.ai
+					)
+			);
+			live(
+				'c-data',
+				() =>
+					cell(
+						'Activities',
+						S.run !== null ? `${Math.round(S.run)}%` : S.acts.toLocaleString('en'),
+						btn('import', 'Import', '', '', S.run !== null ? 'disabled' : '')
+					) +
+					cell(
+						'Analysis',
+						S.failed ? `${S.failed} failed` : 'Up to date',
+						S.failed ? btn('retry', 'Retry') : more('analysis'),
+						S.failed ? 'warn' : ''
+					) +
+					cell(
+						'Last backup',
+						ago(S.backupDays),
+						btn('backup', 'Back up'),
+						item('backup').warn() ? 'warn' : ''
+					) +
+					cell('Restore', 'From file', more('backup')) +
+					cell(
+						'Storage',
+						`${S.mb} MB`,
+						S.kept ? '<span class="mute">Protected</span>' : btn('keep', 'Protect'),
+						S.kept ? '' : 'warn'
+					) +
+					cell('Snapshots', S.snaps.length, more('snaps')) +
+					cell('Climbs', 'CSV', btn('csv', 'Export'))
+			);
+			live(
+				'c-about',
+				() =>
+					cell('App', 'Up to date', more('app')) +
+					cell('Licenses', 'Apache 2.0', more('licenses')) +
+					cell(
+						'All data',
+						`${S.mb} MB`,
+						btn(
+							'open',
+							'Erase',
+							'danger',
+							'erase',
+							'aria-label="Erase all data" aria-haspopup="dialog"'
+						)
+					)
+			);
+			page(
+				`<h1>Settings</h1><div class="sheetgrid">${GROUPS.map((g) => `<section style="grid-area:var(--a);--a:${g.id}"><h2>${g.title}</h2><c-${g.id}></c-${g.id}></section>`).join('')}</div>`,
+				4
+			);
+		</script>
+	</body>
+</html>
