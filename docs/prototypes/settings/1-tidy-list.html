@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>1 Tidy list</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			.groups {
+				columns: 24rem;
+				column-gap: 1.5rem;
+				margin-top: 1.75rem;
+			}
+			.groups section {
+				break-inside: avoid;
+				padding-bottom: 1.75rem;
+			}
+			.groups h2 {
+				padding: 0 1rem 0.6rem;
+			}
+			.card {
+				background: var(--color-surface);
+				border-radius: var(--r);
+				overflow: hidden;
+			}
+			.card li {
+				display: flex;
+				align-items: center;
+				padding-inline-end: 0.75rem;
+			}
+			.row {
+				flex: 1;
+				display: grid;
+				grid-template-columns: auto auto minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 0.9rem;
+				min-height: 60px;
+				padding-inline-start: 1rem;
+				font-weight: 600;
+			}
+			.row > svg:first-child {
+				color: var(--action);
+			}
+			.row .v {
+				text-align: end;
+				font-weight: 400;
+				color: var(--color-muted);
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.row .v.warn {
+				color: var(--color-warn-text);
+				font-weight: 600;
+			}
+			.card li + li .row {
+				box-shadow: inset 0 1px var(--color-border);
+			}
+			.card li:has(.row:hover) {
+				background: var(--color-surface-sunken);
+			}
+			.row:focus-visible {
+				outline-offset: -3px;
+				border-radius: var(--r);
+			}
+			.row .win {
+				width: 34px;
+				border-radius: 5px;
+				justify-self: end;
+			}
+			.row:has(.win) {
+				grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+			}
+			.wipe .row,
+			.wipe .row > svg:first-child {
+				color: var(--color-danger);
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			/* A warning shows an icon as well as a color, so the state is never color alone. */
+			live('x-row', (el, id) => {
+				const it = item(id);
+				const warn = it.warn?.();
+				const swatch = id === 'scheme' ? `<span class="win"><span data-color-scheme="${document.documentElement.dataset.colorScheme}"><b></b><i></i></span></span>` : '';
+				return `<button type="button" class="row" data-act="open" data-arg="${id}">${ico(it.icon ?? id)}<span>${it.title}</span><span class="v ${warn ? 'warn' : ''}">${it.sw ? '' : esc(it.val())}</span>${swatch}${warn ? ico('alert', 18) : it.sw ? '' : ico('next', 16)}</button>`;
+			});
+			const row = (it) => `<li>${`<x-row of="${it.id}" style="flex:1;display:flex"></x-row>`}${it.sw ? `<x-sw of="${it.id}"></x-sw>` : ''}</li>`;
+			page(
+				`<h1>Settings</h1><div class="groups">${GROUPS.map((g) => `<section><h2>${g.title}</h2><ul class="card">${inGroup(g.id).map(row).join('')}</ul></section>`).join('')}
+				<section class="wipe"><ul class="card">${row(item('erase'))}</ul></section></div>`,
+				1
+			);
+		</script>
+	</body>
+</html>

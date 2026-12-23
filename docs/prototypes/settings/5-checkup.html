@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>5 Checkup</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			main {
+				padding-top: 0;
+				padding-inline: 0;
+			}
+			.lead {
+				background: var(--color-brand-bg);
+				color: var(--color-brand-text);
+				padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 3vw, 2.5rem);
+			}
+			.lead :focus-visible {
+				outline-color: var(--color-sidebar-focus);
+			}
+			.lead h1 {
+				font-size: 1rem;
+				letter-spacing: 0;
+				font-weight: 600;
+				opacity: 0.85;
+			}
+			.say {
+				font-size: clamp(2.3rem, 6vw, 4rem);
+				font-weight: 750;
+				line-height: 1.05;
+				letter-spacing: -0.05em;
+				margin: 0.35rem 0 1.5rem;
+			}
+			.todo {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+				gap: 0.75rem;
+			}
+			.todo li {
+				display: grid;
+				gap: 1rem;
+				grid-template-rows: 1fr auto;
+				padding: 1.1rem;
+				border-radius: 1rem;
+				background: rgb(255 255 255 / 0.1);
+			}
+			.todo strong {
+				display: block;
+				font-size: 1.2rem;
+				letter-spacing: -0.02em;
+			}
+			.todo .btn {
+				background: var(--color-brand-accent);
+				color: var(--color-brand-on-accent);
+				justify-self: start;
+			}
+			.todo li.ok {
+				background: none;
+				box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+				align-items: center;
+				grid-template: auto / auto 1fr;
+			}
+			.todo li.ok svg {
+				color: var(--color-brand-accent);
+			}
+			.good {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem 1.5rem;
+				margin-top: 1.25rem;
+			}
+			.good li {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+			}
+			.good svg {
+				color: var(--color-brand-accent);
+			}
+			.all {
+				padding: 2rem clamp(1rem, 3vw, 2.5rem);
+			}
+			.all h2 {
+				margin-bottom: 0.75rem;
+			}
+			.all ul {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+				gap: 0 2rem;
+			}
+			.all button {
+				width: 100%;
+				min-height: 64px;
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr);
+				gap: 0 0.9rem;
+				align-items: center;
+				align-content: center;
+				border-bottom: 1px solid var(--color-border);
+			}
+			.all button svg {
+				grid-row: span 2;
+				color: var(--action);
+			}
+			.all button:not(:has(small)) svg {
+				grid-row: auto;
+			}
+			.all b {
+				font-weight: 650;
+				line-height: 1.3;
+			}
+			.all small {
+				font-size: 0.92rem;
+				color: var(--color-muted);
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.all button:hover b {
+				text-decoration: underline;
+			}
+			.all .wipe :is(b, svg) {
+				color: var(--color-danger);
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			const CHECKS = [
+				{ id: 'backup', bad: () => item('backup').warn(), text: () => (S.backupDays === null ? 'No backup yet' : `Last backup ${S.backupDays} days ago`), sub: 'Your data is only on this device', act: () => btn('backup', 'Back up'), ok: 'Backed up today' },
+				{ id: 'storage', bad: () => !S.kept, text: () => 'The browser may clear your data', sub: 'When the device runs low on space', act: () => btn('keep', 'Protect'), ok: 'Storage protected' },
+				{ id: 'analysis', bad: () => S.failed > 0, text: () => `${S.failed} activities failed`, sub: 'No timestamps in file', act: () => btn('retry', 'Retry'), ok: 'All activities analysed' }
+			];
+			/* Only what was open at load stays in the row, so a fixed check turns into a tick in place. */
+			const seen = CHECKS.filter((c) => c.bad());
+			live('x-check', () => {
+				const open = CHECKS.filter((c) => c.bad());
+				open.forEach((c) => seen.includes(c) || seen.push(c));
+				const good = [connected().length && `${connected()[0].name} connected`, S.intervals && 'Intervals.icu synced', 'Works offline', 'Up to date'].filter(Boolean);
+				return `<p class="say" role="status">${open.length ? `${open.length} thing${open.length > 1 ? 's' : ''} to fix` : 'Ready to ride'}</p>
+					<ul class="todo">${seen.map((c) => (c.bad() ? `<li><span><strong>${c.text()}</strong>${c.sub}</span>${c.act()}</li>` : `<li class="ok">${ico('check', 26)}<strong>${c.ok}</strong></li>`)).join('')}</ul>
+					<ul class="good">${good.map((g) => `<li>${ico('check', 18)}${g}</li>`).join('')}</ul>`;
+			});
+			const row = (i) => `<li class="${i.danger ? 'wipe' : ''}"><button type="button" data-act="open" data-arg="${i.id}">${ico(i.id)}<b>${i.title}</b>${i.val() ? `<small><x-val of="${i.id}"></x-val></small>` : ''}</button></li>`;
+			page(`<div class="lead"><h1>Settings</h1><x-check></x-check></div><section class="all"><h2>All settings</h2><ul>${ITEMS.map(row).join('')}</ul></section>`, 5);
+		</script>
+	</body>
+</html>

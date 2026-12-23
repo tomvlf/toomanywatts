@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>8 In, here, out</title>
+		<link rel="stylesheet" href="shared/tokens.css" />
+		<link rel="stylesheet" href="shared/kit.css" />
+		<style>
+			main {
+				min-height: 100dvh;
+			}
+			.map {
+				position: relative;
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.1fr);
+				gap: 1rem clamp(3rem, 7vw, 7rem);
+				margin-top: 1.5rem;
+			}
+			.wires {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				pointer-events: none;
+				overflow: visible;
+			}
+			.wires path {
+				fill: none;
+				stroke: var(--color-control-border);
+				stroke-width: 2;
+				stroke-dasharray: 3 7;
+				stroke-linecap: round;
+			}
+			.wires path.on {
+				stroke: var(--action);
+				stroke-width: 4;
+				stroke-dasharray: none;
+			}
+			.wires circle {
+				fill: var(--color-bg);
+				stroke: var(--color-control-border);
+				stroke-width: 2;
+			}
+			.wires .on + circle {
+				fill: var(--action);
+				stroke: var(--action);
+			}
+			.col {
+				display: flex;
+				flex-direction: column;
+				gap: 0.75rem;
+			}
+			.col > h2 {
+				font-size: 1.3rem;
+				min-height: 2rem;
+			}
+			x-in,
+			x-out {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-around;
+				gap: 0.75rem;
+			}
+			.node {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 0.1rem 0.8rem;
+				min-height: 76px;
+				padding: 0.6rem 0.6rem 0.6rem 1rem;
+				border-radius: 1rem;
+				background: var(--color-surface);
+				box-shadow: 0 0 0 1px var(--color-border);
+			}
+			.node.on {
+				box-shadow: 0 0 0 2px var(--action);
+			}
+			.node > svg {
+				color: var(--color-muted);
+			}
+			.node.on > svg {
+				color: var(--action);
+			}
+			.node b {
+				display: block;
+				line-height: 1.3;
+			}
+			.node small {
+				display: block;
+				font-size: 0.9rem;
+				line-height: 1.35;
+				color: var(--color-muted);
+			}
+			.node .btn {
+				min-width: 0;
+				padding: 0 0.8rem;
+			}
+			.here {
+				background: var(--color-brand-bg);
+				color: var(--color-brand-text);
+				border-radius: 2rem;
+				padding: 1.5rem;
+				display: grid;
+				align-content: start;
+				gap: 1.1rem;
+			}
+			.here :focus-visible {
+				outline-color: var(--color-sidebar-focus);
+			}
+			.here .huge {
+				font-size: clamp(2.6rem, 5vw, 3.8rem);
+				font-weight: 750;
+				letter-spacing: -0.055em;
+				line-height: 1;
+			}
+			.here .huge small {
+				font-size: 1.05rem;
+				font-weight: 500;
+				letter-spacing: 0;
+			}
+			.here .rows button {
+				width: 100%;
+				display: grid;
+				grid-template-columns: auto auto minmax(0, 1fr);
+				align-items: center;
+				gap: 0.9rem;
+				min-height: 52px;
+				border-top: 1px solid rgb(255 255 255 / 0.2);
+				font-weight: 600;
+			}
+			.here .rows button:hover span:nth-of-type(1) {
+				text-decoration: underline;
+			}
+			.here .rows svg {
+				color: var(--color-brand-accent);
+			}
+			.here .rows span:last-child {
+				text-align: end;
+				font-weight: 400;
+			}
+			.here .rows .wipe {
+				margin-top: 0.75rem;
+			}
+			@media (max-width: 999px) {
+				.map {
+					grid-template-columns: minmax(0, 1fr);
+					gap: 2.75rem;
+				}
+				.here {
+					margin-inline: -0.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<script src="shared/kit.js"></script>
+		<script>
+			const node = (id, icon, title, sub, on, act) => `<div class="node ${on ? 'on' : ''}" data-wire="${on ? 1 : 0}">${ico(icon, 24)}<span><b>${title}</b><small>${esc(sub)}</small></span>${act}</div>`;
+			const more = (id, label) => btn('open', label, '', id, `aria-label="${label} ${item(id).title}" aria-haspopup="dialog"`);
+			live('x-in', () =>
+				S.devices.map((d) => node(d.id, d.icon, d.name, d.type, d.on, sw('dev', d.on, d.name, d.id))).join('') +
+				node('add', 'plus', S.picking ? 'Searching…' : 'New device', 'Bluetooth or ANT+', false, btn('add', 'Add')) +
+				node('import', 'import', 'Files', S.run !== null ? `${Math.round(S.run)}%` : S.imported || 'Strava ZIP, FIT, GPX', S.run !== null, btn('import', 'Import')) +
+				node('perms', 'perms', 'Permissions', 'Asks first', false, more('perms', 'Open'))
+			);
+			live('x-out', () =>
+				node('intervals', 'intervals', 'Intervals.icu', S.intervals ? 'Activities, plans, thresholds, wellness, both ways' : 'Off', S.intervals, more('intervals', S.intervals ? 'Open' : 'Connect')) +
+				node('ai', 'ai', 'AI advisor', S.ai ? 'Your question, one item, summaries' : 'Off', S.ai, more('ai', S.ai ? 'Open' : 'Connect')) +
+				node('tiles', 'tiles', 'Map background', S.tiles ? 'Map area, IP address' : 'Off', S.tiles, more('tiles', S.tiles ? 'Open' : 'Turn on')) +
+				node('backup', 'backup', 'Backup file', ago(S.backupDays), S.backupDays === 0, btn('backup', 'Back up')) +
+				node('csv', 'csv', 'Climbs CSV', 'A file you keep', false, btn('csv', 'Export'))
+			);
+			live('x-here', () => `<p class="huge num">${S.acts.toLocaleString('en')} <small>activities</small></p>`);
+			const rows = ['storage', 'analysis', 'snaps', 'bike', 'scheme', 'app', 'licenses'];
+			const line = (id, cls = '') => `<li><button type="button" class="${cls}" data-act="open" data-arg="${id}">${ico(id)}<span>${item(id).title}</span><span><x-val of="${id}"></x-val></span></button></li>`;
+			page(
+				`<h1>Settings</h1><div class="map"><svg class="wires" aria-hidden="true"></svg>
+				<section class="col"><h2>Comes in</h2><x-in></x-in></section>
+				<section class="here"><h2 style="font-size:1.3rem">Stays on this device</h2><x-here></x-here><ul class="rows">${rows.map((r) => line(r)).join('')}${line('erase', 'wipe')}</ul></section>
+				<section class="col"><h2>Goes out</h2><x-out></x-out></section></div>`,
+				8
+			);
+			/* Wires follow the real boxes, so they stay attached at any width. Solid means data flows. */
+			function wire() {
+				const box = $('.map').getBoundingClientRect(), here = $('.here').getBoundingClientRect();
+				const tall = innerWidth < 1000;
+				const end = (x, y) => `<circle cx="${x}" cy="${y}" r="5"/>`;
+				let out = '';
+				for (const [tag, left] of [['x-in', true], ['x-out', false]]) {
+					const nodes = $$('.node', $(tag));
+					if (tall) {
+						const x = box.width / 2, y1 = left ? $(tag).getBoundingClientRect().bottom - box.top + 4 : here.bottom - box.top + 4;
+						const y2 = left ? here.top - box.top - 6 : $(tag).parentElement.getBoundingClientRect().top - box.top - 6;
+						out += `<path class="${nodes.some((n) => n.dataset.wire === '1') ? 'on' : ''}" d="M${x} ${y1}V${y2}"/>${end(x, y2)}`;
+						continue;
+					}
+					nodes.forEach((n, i) => {
+						const r = n.getBoundingClientRect(), y = r.top + r.height / 2 - box.top;
+						const x1 = (left ? r.right : r.left) - box.left, x2 = (left ? here.left : here.right) - box.left;
+						const y2 = here.top - box.top + here.height * ((i + 1) / (nodes.length + 1)), m = (x1 + x2) / 2;
+						out += `<path class="${n.dataset.wire === '1' ? 'on' : ''}" d="M${x1} ${y}C${m} ${y} ${m} ${y2} ${x2} ${y2}"/>${left ? end(x2, y2) : end(x1, y)}`;
+					});
+				}
+				$('.wires').innerHTML = out;
+			}
+			drawHooks.push(wire);
+			const seen = new ResizeObserver(wire);
+			seen.observe($('.map'));
+		</script>
+	</body>
+</html>
