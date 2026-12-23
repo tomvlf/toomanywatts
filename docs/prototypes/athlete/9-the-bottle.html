@@ -250,8 +250,8 @@
 							text: () => `${$('#when').textContent}: ${status(ends[k]).word}`
 						});
 				};
-				/** A forest trail, seen over the handlebar of a mountain bike. */
-				const trail = (w, h) => {
+				/** A road through the forest, seen from the saddle. */
+				const forest = (w, h) => {
 					const sky = h * 0.44;
 					const deep = h - sky;
 					const X = (v) => A.n1(v * w);
@@ -275,22 +275,71 @@
 					]
 						.map(([x, y, tall]) => pine(x, y, tall, '#74b164'))
 						.join('');
-					const rocks = [
-						[0.86, 0.5, 0.02],
-						[0.5, 0.36, 0.011],
-						[0.47, 0.72, 0.016]
-					]
-						.map(
-							([x, y, r]) =>
-								`<path d="M${X(x - r)} ${Y(y)}l${A.n1(r * w * 0.5)} ${A.n1(-r * w * 0.9)}h${A.n1(r * w * 0.8)}l${A.n1(r * w * 0.7)} ${A.n1(r * w * 0.9)}z" fill="#a9b3a4"/>`
-						)
-						.join('');
-					// Seen from behind: tyre, legs, wide handlebar, back and helmet. 40 units tall.
-					const rider = `<g transform="translate(${X(0.485)} ${Y(0.34)}) scale(${A.n1((h * 0.15) / 4) / 10})" stroke-linecap="round" stroke-linejoin="round"><ellipse cy="0" rx="9" ry="1.6" fill="#14323f" opacity=".2"/><path d="M0 -1V-14" stroke="#14323f" stroke-width="3.4"/><path d="M-12 -21H12" stroke="#14323f" stroke-width="2"/><path d="M-3 -17L-5 -10L-4 -5M3 -17L5 -11L4 -8" fill="none" stroke="#14323f" stroke-width="3"/><path d="M-5 -29L-10 -25L-10 -21M5 -29L10 -25L10 -21" fill="none" stroke="#1477d4" stroke-width="2.8"/><path d="M-5 -30Q0 -33 5 -30L4 -16H-4z" fill="#1477d4" stroke="#1477d4" stroke-width="1.5"/><path d="M-4.5 -34A4.5 5 0 0 1 4.5 -34Q0 -32 -4.5 -34z" fill="#fff" stroke="#fff" stroke-width="1.5"/></g>`;
+					/** Both road edges as two curves each: x over the width, y from the horizon down. */
+					const LEFT = [
+						[
+							[0.585, 0],
+							[0.66, 0.1],
+							[0.4, 0.16],
+							[0.42, 0.3]
+						],
+						[
+							[0.42, 0.3],
+							[0.45, 0.5],
+							[0.3, 0.7],
+							[0.12, 1]
+						]
+					];
+					const RIGHT = [
+						[
+							[0.6, 0],
+							[0.71, 0.1],
+							[0.51, 0.18],
+							[0.56, 0.3]
+						],
+						[
+							[0.56, 0.3],
+							[0.66, 0.5],
+							[0.86, 0.7],
+							[0.95, 1]
+						]
+					];
+					const on = (edge, s) => {
+						const [q, u] = s < 1 ? [edge[0], s] : [edge[1], s - 1];
+						return [0, 1].map(
+							(n) =>
+								(1 - u) ** 3 * q[0][n] +
+								3 * (1 - u) ** 2 * u * q[1][n] +
+								3 * (1 - u) * u * u * q[2][n] +
+								u ** 3 * q[3][n]
+						);
+					};
+					/** The point a part of the way across the road. */
+					const across = (part, s) => {
+						const [l, r] = [on(LEFT, s), on(RIGHT, s)];
+						return `${X(l[0] + (r[0] - l[0]) * part)} ${Y(l[1] + (r[1] - l[1]) * part)}`;
+					};
+					/** A strip along the road; it gets wider towards you, like the road itself. */
+					const strip = (one, two, from = 0, to = 2) => {
+						const steps = Array.from({ length: 61 }, (_, i) => from + ((to - from) * i) / 60);
+						return `M${steps.map((s) => across(one, s)).join('L')}L${steps
+							.reverse()
+							.map((s) => across(two, s))
+							.join('L')}z`;
+					};
+					const dashes = [
+						[0.3, 0.45],
+						[0.6, 0.75],
+						[0.88, 1.01],
+						[1.12, 1.23],
+						[1.33, 1.45],
+						[1.55, 1.68],
+						[1.78, 1.92]
+					];
+					const road = `<path d="${strip(0, 1)}" fill="#8b9ba1"/><path d="${strip(0.04, 0.065)}${strip(0.935, 0.96)}${dashes.map(([from, to]) => strip(0.485, 0.515, from, to)).join('')}" fill="#fff"/>`;
 					return `<path d="M0 ${sky}V${h * 0.36}L${w * 0.2} ${h * 0.29}L${w * 0.36} ${h * 0.36}L${w * 0.62} ${h * 0.24}L${w * 0.84} ${h * 0.35}L${w} ${h * 0.3}V${sky}z" fill="#bfdc7c"/>
 						${far}<path d="M0 ${sky}H${w}V${h}H0z" fill="#a6d078"/>
-						<path d="M${X(0.585)} ${Y(0)}C${X(0.66)} ${Y(0.1)} ${X(0.4)} ${Y(0.16)} ${X(0.42)} ${Y(0.3)}C${X(0.45)} ${Y(0.5)} ${X(0.3)} ${Y(0.7)} ${X(0.12)} ${Y(1)}H${X(0.95)}C${X(0.86)} ${Y(0.7)} ${X(0.66)} ${Y(0.5)} ${X(0.56)} ${Y(0.3)}C${X(0.51)} ${Y(0.18)} ${X(0.71)} ${Y(0.1)} ${X(0.6)} ${Y(0)}z" fill="#dcbf87"/>
-						${near}${rocks}${rider}`;
+						${road}${near}`;
 				};
 				/** A running track, seen from the start line. */
 				const track = (w, h) => {
@@ -312,7 +361,7 @@
 					const ride = A.sport() === 'ride';
 					host.parentElement.style.setProperty('--bg', ride ? '#d6ea86' : '#dbe8ff');
 					host.setAttribute('viewBox', `0 0 ${w} ${host.parentElement.clientHeight}`);
-					host.innerHTML = ride ? trail(w, h) : track(w, h);
+					host.innerHTML = ride ? forest(w, h) : track(w, h);
 				};
 				const draw = () => {
 					const d = A.has ? ends[k] : null;
