@@ -107,6 +107,7 @@ import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/ac
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { composeGoalCoaching, type GoalPlanFormInput } from './composition/goal-coaching';
+import { createPlanFromAi } from './composition/ai-plan-command';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { readGoalWarnings as readGoalWarningAudit } from './contexts/coaching/application/queries/goal-warnings';
 import { workoutsCatalogReader } from './contexts/coaching/infrastructure/acl/workout-catalog-reader';
@@ -155,7 +156,7 @@ import {
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
-import { defaultSport, sportId } from './shared-kernel/sports';
+import { defaultSport } from './shared-kernel/sports';
 import {
 	trackCensusReader,
 	trackLinesReader,
@@ -583,6 +584,7 @@ async function compose() {
 		catalog: goalCatalog,
 		plans: bindings.planRepository,
 		clock: container.clock,
+		bus,
 		newId: () => crypto.randomUUID(),
 		runPlan: goalPlanInWorker
 	});
@@ -1226,37 +1228,11 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 				today: () => localDay(clock.now())
 			},
 			commands: {
-				/** Creation rereads fresh planning history, exactly like the athlete's own form. */
+				/** Creation dispatches on the explicit planning mode and rereads fresh history. */
 				createPlan: (command: CreatePlanCommand, toolCallId: string, model: string) =>
-					app.generatePlan({
-						id: `ai-plan-${toolCallId}`,
-						reason: command.reason,
-						source: { kind: 'ai', model, toolCallId },
-						goal: {
-							id: `ai-goal-${toolCallId}`,
-							name: command.goal.name,
-							date: command.goal.date,
-							priority: command.goal.priority
-						},
-						startDate: command.startDate,
-						availability: command.availability.map((day) => ({
-							weekday: day.weekday,
-							minutes: day.minutes,
-							...(day.sport ? { sport: sportId(day.sport) } : {})
-						})),
-						...(command.weeklyMinutes !== undefined
-							? { weeklyMinutes: command.weeklyMinutes }
-							: {}),
-						periodization: command.periodization,
-						// Replaced by fresh history inside generatePlan; a placeholder never wins.
-						evidence: {
-							asOf: null,
-							sufficiency: 'missing',
-							ftpWatts: null,
-							recentWeeklyMinutes: null,
-							recentWeeklyTss: null,
-							longestSessionMinutes: null
-						}
+					createPlanFromAi(command, toolCallId, model, {
+						generatePlan: (input) => app.generatePlan(input),
+						createGoalPlan: (input) => app.createGoalPlan(input)
 					}),
 				revisePlan: (command: RevisePlanCommand, toolCallId: string, model: string) =>
 					app.revisePlanByAi({

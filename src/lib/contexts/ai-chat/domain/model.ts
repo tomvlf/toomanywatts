@@ -84,8 +84,17 @@ export type AskOptions = Readonly<{
 	history?: readonly ChatMessage[];
 }>;
 
-/** The advisor's request to create a plan; composition maps it to Coaching's input. */
-export type CreatePlanCommand = Readonly<{
+/**
+ * The planning mode the athlete explicitly chose. Required on every create_plan
+ * call and never inferred from the goal name: 'legacy' plans from weekly
+ * availability minutes plus a periodization; 'goal-directed' plans from an
+ * owner-approved goal template and weekdays only.
+ */
+export type PlanningMode = 'legacy' | 'goal-directed';
+
+/** The advisor's legacy plan request: weekly minutes plus a periodization template. */
+export type LegacyCreatePlanCommand = Readonly<{
+	planningMode: 'legacy';
 	goal: Readonly<{ name: string; date: string; priority: 'A' | 'B' | 'C' }>;
 	startDate: string;
 	availability: readonly Readonly<{ weekday: number; minutes: number; sport?: string }>[];
@@ -93,6 +102,26 @@ export type CreatePlanCommand = Readonly<{
 	weeklyMinutes?: number;
 	reason: string;
 }>;
+
+/**
+ * The advisor's goal-directed plan request. The athlete picks an owner-approved
+ * template explicitly by id; the goal's sport comes from that template. Availability
+ * carries weekdays only — no minutes, periodization or weeklyMinutes.
+ */
+export type GoalDirectedCreatePlanCommand = Readonly<{
+	planningMode: 'goal-directed';
+	goal: Readonly<{ name: string; date: string; priority: 'A' | 'B' | 'C' }>;
+	/** Owner-approved goal template id; an unknown id fails with goal-template-unavailable. */
+	templateId: string;
+	startDate: string;
+	/** IANA time zone name the goal's days belong to, e.g. 'Europe/Paris'. */
+	timeZone: string;
+	availability: readonly Readonly<{ weekday: number; sport?: string }>[];
+	reason: string;
+}>;
+
+/** The advisor's request to create a plan; composition maps it to Coaching's input. */
+export type CreatePlanCommand = LegacyCreatePlanCommand | GoalDirectedCreatePlanCommand;
 
 /** The advisor's request to substitute planned sessions in an existing plan. */
 export type RevisePlanCommand = Readonly<{

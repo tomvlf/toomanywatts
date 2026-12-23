@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { BackupV3 } from '../domain/model';
 import { backupStores } from '../domain/model';
 import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
-import type { AuditEntry } from '../../coaching/domain/model';
+import type { AuditEntry, Plan } from '../../coaching/domain/model';
 import { browserBackupStore, readBackupSource, selectExportSnapshots } from './backup';
 import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
@@ -447,6 +447,63 @@ it('bounds exported snapshots by bytes, newest first, and says when none fit', (
 	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
 	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(/export budget/);
 	expect(selectExportSnapshots([], 90)).toEqual([]);
+});
+
+it('round-trips a goal-directed plan with all optional goal fields through export and restore', async () => {
+	const goalPlan: Plan = {
+		id: 'goal-plan-1',
+		goal: { id: 'goal-plan-1-goal', name: 'Gran Fondo', date: '2027-03-15', priority: 'B' },
+		startDate: '2026-12-21',
+		generatedAt: 1_700_000_000_000,
+		revision: 1,
+		phase: 'base',
+		periodization: 'linear',
+		evidence: {
+			sport: 'ride',
+			asOf: '2026-12-21',
+			sufficiency: 'limited',
+			ftpWatts: null,
+			recentWeeklyMinutes: 180,
+			recentWeeklyTss: 100,
+			longestSessionMinutes: 150
+		},
+		confidence: 'medium',
+		weeks: [],
+		availability: [],
+		polarizationTargets: null,
+		workoutIds: [],
+		appliedRules: [],
+		// The optional goal fields that must survive a backup round-trip.
+		planningMode: 'goal-directed',
+		dateFrame: 'local',
+		timeZone: 'Europe/Paris',
+		goalRequirements: { sport: 'ride' },
+		goalDays: [{ weekday: 2, sport: 'ride' }, { weekday: 4 }],
+		goalTemplateId: 'gran-fondo',
+		goalAssessment: {
+			required: { weeklyMinutes: 540, longestSessionMinutes: 240, intensityMinutes: 108, loadByMethod: [] },
+			demonstrated: { weeklyMinutes: 180, longestSessionMinutes: 150, intensityMinutes: 20, loadByMethod: [] },
+			projectedSchedule: { weeklyMinutes: 540, longestSessionMinutes: 240, intensityMinutes: 108, loadByMethod: [] },
+			gaps: [],
+			status: 'on-track',
+			confidence: 'medium',
+			assumptions: []
+		}
+	};
+	await withTrainingDB((db) => db.put('coaching.plan', goalPlan));
+	const payload = await backupFixture();
+	await withTrainingDB((db) => db.clear('coaching.plan'));
+	const imported = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(imported.ok).toBe(true);
+	await withTrainingDB(async (db) => {
+		const restored = await db.getAll('coaching.plan');
+		expect(restored).toHaveLength(1);
+		expect(restored[0]).toEqual(goalPlan);
+	});
 });
 
 it('round-trips one audit entry of every kind through export and restore', async () => {

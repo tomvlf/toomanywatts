@@ -13,7 +13,7 @@
  * - 'on-track': demonstrated capacity meets or exceeds the checkpoint
  */
 
-import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import { getSport, SPORTS, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	CapacityVector,
 	GoalAssessment,
@@ -41,32 +41,60 @@ export function requiredFromTemplate(template: GoalTemplate): CapacityVector {
 
 /**
  * Build the demonstrated CapacityVector from 56-day history entries for the
- * goal's own sport. Missing values stay null; incompatible load methods are
- * never combined. When the sport has several load methods, the first (sorted)
- * is used and the others are listed in loadByMethod for transparency. A sport
- * with no history entry yields all-null capacity: another sport's history is
+ * goal's own sport. Missing values stay null; another sport's history is
  * never borrowed for it.
+ *
+ * Load methods are never mixed. Only entries compatible with the sport's
+ * registry load method feed the scalar fields: an exact registry-method
+ * match first, then `hrTSS` as the allowed substitute (the legacy
+ * `supportedOn` rule). History under any other method is listed in
+ * `loadByMethod` for transparency but never yields demonstrated capacity;
+ * when no compatible entry exists the vector stays all-null. A sport
+ * without a registry load method keeps the deterministic first-sorted
+ * behaviour.
  */
 export function demonstratedFromHistory(
 	history: readonly GoalHistoryEntry[],
-	sport: SportId
+	sport: SportId,
+	registry: SportRegistry = SPORTS
 ): CapacityVector {
 	const entries = history.filter((entry) => sportId(entry.sport) === sportId(sport));
 	if (entries.length === 0) {
 		return emptyCapacity();
 	}
-	// Sort by load method for determinism.
+	// Sort by load method for determinism and transparency.
 	const sorted = [...entries].sort((a, b) => a.loadMethod.localeCompare(b.loadMethod));
-	const primary = sorted[0]!;
+	const loadByMethod = sorted.map((entry) => ({
+		sport: entry.sport,
+		loadMethod: entry.loadMethod,
+		weeklyTss: entry.weeklyTss
+	}));
+	const descriptor = getSport(sport, registry);
+	const preferred =
+		descriptor.ok && descriptor.value.load !== 'none' ? descriptor.value.load : undefined;
+	if (preferred === undefined) {
+		const primary = sorted[0]!;
+		return {
+			weeklyMinutes: primary.weeklyMinutes,
+			longestSessionMinutes: primary.longestSessionMinutes,
+			intensityMinutes: primary.intensityMinutes,
+			loadByMethod
+		};
+	}
+	const compatible = sorted.filter(
+		(entry) => entry.loadMethod === preferred || entry.loadMethod === 'hrTSS'
+	);
+	// An exact registry-method match wins over the hrTSS substitute.
+	const primary = compatible.find((entry) => entry.loadMethod === preferred) ?? compatible[0];
+	if (!primary) {
+		// The sport has history, but none under a compatible load method.
+		return { ...emptyCapacity(), loadByMethod };
+	}
 	return {
 		weeklyMinutes: primary.weeklyMinutes,
 		longestSessionMinutes: primary.longestSessionMinutes,
 		intensityMinutes: primary.intensityMinutes,
-		loadByMethod: sorted.map((e) => ({
-			sport: e.sport,
-			loadMethod: e.loadMethod,
-			weeklyTss: e.weeklyTss
-		}))
+		loadByMethod
 	};
 }
 

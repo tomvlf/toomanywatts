@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../shared-kernel/types';
+import { EventBus } from '../shared-kernel/events';
 import type { GoalRequirements } from '../contexts/coaching/domain/goal-model';
 import type { GoalWorkoutReference } from '../contexts/coaching/domain/goal-ports';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../contexts/coaching/domain/goal-memory';
@@ -103,6 +104,7 @@ describe('composeGoalCoaching', () => {
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
 			plans,
 			clock: fixedClock(Date.UTC(2026, 11, 21, 12, 0, 0)),
+			bus: new EventBus(),
 			newId: () => 'plan-1'
 		});
 		return { plans, goalCoaching: coaching };

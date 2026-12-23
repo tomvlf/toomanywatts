@@ -14,6 +14,8 @@
 
 import type { PlanningMode } from '../contexts/coaching/application/dto';
 import type { ID, ClockPort, Result } from '../shared-kernel/types';
+import type { EventBus } from '../shared-kernel/events';
+import type { AuditSource } from '../contexts/coaching/domain/model';
 import type {
 	GoalAvailableDay,
 	GoalRequirements,
@@ -82,6 +84,8 @@ export type GoalPlanFormInput = Readonly<{
 	days: readonly GoalAvailableDay[];
 	/** The plan this one replaces after a mode switch; the old plan stays saved. */
 	replaces?: ID;
+	/** AI-authored plans record who asked; absent on the athlete's own form. */
+	source?: AuditSource;
 }>;
 
 /** The goal-based use cases and form-level commands, bound to real ports. */
@@ -108,6 +112,7 @@ export function composeGoalCoaching(deps: {
 	catalog: GoalWorkoutCatalog;
 	plans: PlanRepository;
 	clock: ClockPort;
+	bus: EventBus;
 	newId: () => ID;
 	/** Planner runner; the composition root binds the planning worker here. */
 	runPlan?: GoalPlanRunner;
@@ -124,6 +129,7 @@ export function composeGoalCoaching(deps: {
 		catalog: deps.catalog,
 		plans: deps.plans,
 		clock: deps.clock,
+		bus: deps.bus,
 		runPlan: deps.runPlan
 	});
 
@@ -156,7 +162,8 @@ export function composeGoalCoaching(deps: {
 				timeZone: input.timeZone,
 				days: input.days,
 				template: matched.value,
-				replaces: input.replaces
+				replaces: input.replaces,
+				source: input.source
 			});
 		}
 	};
