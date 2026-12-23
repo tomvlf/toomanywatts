@@ -9,20 +9,10 @@
 		AdaptAfterMissedSessionsResult
 	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import type { PlanningEvidence } from '$lib/contexts/coaching/application/dto';
-	import CoachToday from '$lib/contexts/coaching/ui/CoachToday.svelte';
-	import KilometreStone from '$lib/contexts/coaching/ui/KilometreStone.svelte';
-	import RoadReport from '$lib/contexts/coaching/ui/RoadReport.svelte';
-	import GoalWarnings from '$lib/contexts/coaching/ui/GoalWarnings.svelte';
 	import type { GoalWarningsDto } from '$lib/contexts/coaching/application/queries/goal-warnings';
-	import SeasonClimb from '$lib/contexts/coaching/ui/SeasonClimb.svelte';
-	import { seasonClimb } from '$lib/contexts/coaching/application/queries/season-climb';
-	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
-	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import PlanSetup from '$lib/contexts/coaching/ui/PlanSetup.svelte';
 	import type { GoalPlanFormInput, GoalTemplate } from '$lib/contexts/coaching/application/dto';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
-	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
-	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
 	import RecordingCoverage from '$lib/contexts/analysis/ui/RecordingCoverage.svelte';
 	import WellnessCheckIn from '$lib/contexts/analysis/ui/WellnessCheckIn.svelte';
 	import type {
@@ -30,15 +20,9 @@
 		WellnessCheckIn as CheckIn
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
-	import FormTiles from '$lib/contexts/analysis/ui/FormTiles.svelte';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
-	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
 	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import { shiftDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import {
-		coachSentence,
-		goalCountdown
-	} from '$lib/contexts/coaching/application/queries/coach-summary';
 	import { application, bus, selectedSport } from '$lib/composition';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { sportId, type SportId } from '$lib/shared-kernel/sports';
@@ -110,25 +94,7 @@
 		return parts.length ? `${sportLabel(view.sport)} ${parts.join(', ')}` : null;
 	};
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
-	$: climb = overview ? seasonClimb(overview.plan, overview.decision.date) : null;
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
-	$: report = overview && !goalDirected ? roadReport(overview.audit) : null;
-	$: void loadGoalWarnings(overview);
-	$: here = climb && climb.current !== null ? climb.weeks[climb.current]! : null;
-	$: climbHeading = !climb
-		? ''
-		: here
-			? `Week ${here.number} of ${climb.weeks.length}, ${here.phase} phase`
-			: climb.daysToStart > 0
-				? `The climb starts in ${climb.daysToStart} ${climb.daysToStart === 1 ? 'day' : 'days'}`
-				: 'The plan’s weeks are behind you';
-	$: stoneRamp = !here
-		? null
-		: here.easier
-			? 'easier'
-			: here.rampPercent === null
-				? null
-				: `${here.rampPercent >= 0 ? '+' : '−'}${Math.abs(here.rampPercent)}%`;
 	async function loadSummary(value: CoachOverviewDto | null) {
 		if (!value) return;
 		try {
@@ -738,137 +704,10 @@
 			</div>
 		</CoachSheet>
 	{/if}
-{:else if overview && climb}
-	<section class="road-ahead" aria-labelledby="climb-heading">
-		<div class="climb-head">
-			<div>
-				<h2 id="climb-heading" tabindex="-1" bind:this={climbTitle}>{climbHeading}</h2>
-				<p class="goal">
-					{goalCountdown(overview.plan.goal, overview.decision.date)} · {overview.plan.goal.date}
-				</p>
-			</div>
-			<KilometreStone
-				days={climb.daysToGoal}
-				week={here?.number ?? null}
-				weeks={climb.weeks.length}
-				ramp={stoneRamp}
-				cap={`${overview.plan.goal.priority} goal`}
-			/>
-		</div>
-		<SeasonClimb
-			weeks={climb.weeks}
-			current={climb.current}
-			goalLabel={`${overview.plan.goal.name} on ${overview.plan.goal.date}`}
-		/>
-	</section>
-	<CoachToday decision={overview.decision} {openSession} {workout} />
-	{#if launchError}<p role="alert">{launchError}</p>{/if}
-	{#if goalDirected}
-		<GoalWarnings
-			view={goalWarnings}
-			checking={goalWarningsChecking}
-			error={goalWarningsError}
-			recheck={recheckGoalWarnings}
-		/>
-	{:else if report}
-		<RoadReport {report} />
-	{/if}
-	{#if inputs}
-		<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
-	{:else if inputsError}
-		<p role="alert">{inputsError}</p>
-	{/if}
-	<section aria-labelledby="week-heading">
-		<h2 id="week-heading">This week</h2>
-		{#if week}
-			<PlanWeek {week} heading="Planned and done" />
-		{:else if weekError}
-			<p role="alert">{weekError}</p>
-		{:else}
-			<p role="status">Loading…</p>
-		{/if}
-		<p><a href={resolve('/calendar')}>Calendar</a></p>
-	</section>
-	<section class="summary" aria-labelledby="summary-heading">
-		<h2 id="summary-heading">Where you stand</h2>
-		<p class="sentence">{coachSentence(form?.tsb ?? null, overview.decision.session)}</p>
-		<FormTiles {form} />
-		{#if aerobic.length}
-			<dl class="aerobic">
-				{#each aerobic as { sport, signals } (sport)}
-					{#if signals.offsets.length}
-						<div>
-							<dt>{sportLabel(sport)} heart rate vs usual</dt>
-							<dd class="value">{signed(signals.offsets[0].bpm)}</dd>
-							{#if signals.raised}<dd>Last 3 at least 5 bpm above</dd>{/if}
-						</div>
-					{/if}
-					{#if signals.decoupling}
-						<div>
-							<dt>{sportLabel(sport)} decoupling</dt>
-							<dd class="value">{signals.decoupling.percent}%</dd>
-							<dd>
-								{new Date(signals.decoupling.at).toISOString().slice(0, 10)} · {longDuration(
-									signals.decoupling.durationMinutes
-								)} · {signals.decoupling.underMark ? 'under 5%' : '5% or more'}
-							</dd>
-						</div>
-					{/if}
-				{/each}
-			</dl>
-		{/if}
-		{#each moved as item (item.sport)}
-			<p class="estimates">
-				<a href={resolve('/athlete')} onclick={() => (selectedSport.id = item.sport)}>
-					New estimate: {item.text}
-				</a>
-			</p>
-		{/each}
-	</section>
-	<h2 class="tools-heading">Plan tools</h2>
-	<!-- Built only while open, so the page does not run the planner for a closed setup. -->
-	<details class="more" bind:open={changing}>
-		<summary>Change goal or days</summary>
-		{#if changing}
-			{#key overview.plan.id}
-				<PlanSetup
-					create={createPlan}
-					preview={previewPlan}
-					{createGoal}
-					{previewGoal}
-					{goalTemplates}
-					{history}
-					current={overview.plan}
-				/>
-			{/key}
-		{/if}
-	</details>
-	<details class="more">
-		<summary>{goalDirected ? 'Recording coverage' : 'Missed sessions'}</summary>
-		{#if !goalDirected}
-			<ConfirmMissedSessions
-				plan={overview.plan}
-				audit={overview.audit}
-				today={overview.decision.date}
-				adapt={adaptMissedSessions}
-			/>
-		{/if}
-		{#if inputs}
-			<RecordingCoverage
-				current={inputs.coverage}
-				today={overview.decision.date}
-				save={saveCoverage}
-			/>
-		{/if}
-	</details>
-	<details class="more">
-		<summary>Full plan</summary>
-		<PlanView plan={overview.plan} audit={overview.audit} />
-	</details>
-	<details class="more">
-		<summary>Reset coaching plan</summary>
-		<ResetPlan {resetPlan} />
-	</details>
+{:else if overview && roadOverviewError}
+	<p role="alert">{roadOverviewError}</p>
+{:else if overview}
+	<p role="status">Loading…</p>
 {/if}
 
 <style>

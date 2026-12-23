@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { GoalEvent, PlannedSession } from '../../domain/model';
+import type { GoalEvent } from '../../domain/model';
 
 /**
  * A word for form (TSB) in the commonly used bands: above +5 fresh, -10 to +5 neutral,
@@ -28,14 +28,4 @@ export function goalCountdown(goal: GoalEvent, today: string): string {
 	if (days === 1) return `${goal.name} tomorrow`;
 	if (days === 0) return `${goal.name} today`;
 	return `${goal.name} was ${-days} ${days === -1 ? 'day' : 'days'} ago`;
-}
-
-/** One sentence on form and today, from the coach's decision and the analysis estimate. */
-export function coachSentence(tsb: number | null, session: PlannedSession | null): string {
-	const word = formWord(tsb);
-	const form = word ? `Your form is ${word} (TSB ${Math.round(tsb!)})` : 'Your form is unknown';
-	const today = session
-		? `today: ${session.minutes} min ${session.intensity === 'hard' ? 'hard' : 'easy'} session.`
-		: 'today: no session planned.';
-	return `${form}; ${today}`;
 }
