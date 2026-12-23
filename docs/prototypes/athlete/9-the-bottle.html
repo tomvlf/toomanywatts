@@ -1,0 +1,245 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The bottle</title>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Lexend';
+				--bg: #f9b8c4;
+				--ink: #430718;
+				--drink: #d3134f;
+				--accent: #430718;
+				--nav: #ffffff;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.table {
+				position: relative;
+				padding: 0.6rem var(--pad) 0;
+				color: var(--ink);
+				--tool: #ffffff80;
+				--on-tool: var(--ink);
+				overflow: hidden;
+			}
+			.table .top h1 {
+				font-size: 1.125rem;
+				font-weight: 600;
+				letter-spacing: 0;
+			}
+			.show {
+				position: relative;
+				display: grid;
+				grid-template-columns: 1fr 46%;
+				height: 348px;
+			}
+			.says {
+				position: relative;
+				z-index: 1;
+				display: flex;
+				flex-direction: column;
+			}
+			.says h2 {
+				font-size: 2.625rem;
+				font-weight: 750;
+				line-height: 1;
+				letter-spacing: -0.04em;
+			}
+			.says > p {
+				margin-top: 0.5rem;
+				font-size: 1.0625rem;
+			}
+			.says dl {
+				display: grid;
+				gap: 0.35rem;
+				margin-top: auto;
+				padding-bottom: 1.25rem;
+			}
+			.says dl div {
+				display: flex;
+				align-items: baseline;
+				gap: 0.6rem;
+			}
+			.says dd {
+				order: -1;
+				min-width: 3.25rem;
+				font-size: 1.75rem;
+				font-weight: 700;
+				line-height: 1.15;
+				letter-spacing: -0.03em;
+			}
+			.says dt {
+				font-size: 1rem;
+			}
+			#bottle {
+				align-self: end;
+				justify-self: center;
+				width: 100%;
+				height: 100%;
+			}
+			.shelf {
+				position: relative;
+				margin-inline: calc(var(--pad) * -1);
+				padding: 0 0.75rem;
+				background: linear-gradient(#0000 0 84px, #fff 84px);
+				cursor: ew-resize;
+			}
+			.shelf svg {
+				width: 100%;
+				height: 84px;
+				overflow: visible;
+			}
+			.shelf p {
+				display: grid;
+				grid-template-columns: repeat(12, 1fr);
+				padding-block: 0.4rem 0.2rem;
+				text-align: center;
+				font-size: 0.875rem;
+				font-weight: 500;
+			}
+			.shelf .on {
+				font-weight: 750;
+				text-decoration: underline;
+				text-decoration-thickness: 3px;
+				text-underline-offset: 5px;
+				text-decoration-color: var(--drink);
+			}
+			.panel {
+				flex: 1;
+				padding: 0.25rem var(--pad) 1rem;
+				background: #fff;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+					grid-template-rows: minmax(620px, 100dvh);
+				}
+				.table {
+					display: flex;
+					flex-direction: column;
+					padding-top: 1.5rem;
+				}
+				.show {
+					flex: 1;
+					height: 0;
+					min-height: 0;
+					grid-template-rows: minmax(0, 1fr);
+				}
+				.says h2 {
+					font-size: 4.5rem;
+				}
+				.says > p {
+					font-size: 1.375rem;
+				}
+				.panel {
+					overflow-y: auto;
+				}
+				.says dd {
+					min-width: 5.5rem;
+					font-size: 3rem;
+				}
+				.says dt {
+					font-size: 1.25rem;
+				}
+				.shelf svg {
+					height: 120px;
+				}
+				.shelf {
+					background: linear-gradient(#0000 0 120px, #fff 120px);
+				}
+				.shelf p {
+					font-size: 1rem;
+				}
+				.panel {
+					padding: 1.5rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.show {
+					height: 288px;
+				}
+				.says h2 {
+					font-size: 2.125rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="table" aria-label="Form">
+				<header class="top">
+					<h1 id="when">Today</h1>
+					<span id="switch"></span>
+				</header>
+				<div class="show">
+					<div class="says">
+						<h2></h2>
+						<p id="line"></p>
+						<dl></dl>
+					</div>
+					<svg id="bottle" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+				</div>
+				<div class="shelf"></div>
+			</section>
+			<section class="panel" id="panel" aria-label="Thresholds"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, T, at, share, status, clamp, dateOf, MONTHS, days, round } = A;
+				$('#switch').innerHTML = A.sportSwitch();
+				/** The last day of each month, oldest first; the twelfth is today. */
+				const ends = days.filter((d) => d.i === T || dateOf(d.i + 1).getUTCMonth() !== dateOf(d.i).getUTCMonth()).slice(-12);
+				let k = 11;
+				const most = Math.max(...ends.map((d) => d.fitness));
+				/** Bigger is fitter: height follows fitness. Fuller is fresher: from 5% when worn out to 96% when rested. */
+				const size = (d) => (d ? d.fitness / most : 0.62);
+				const fill = (d) => (d ? clamp(0.5 + share(d) / 95, 0.05, 0.96) : 0);
+				const BODY = 'M22 62C22 50 30 47 34 42H86C90 47 98 50 98 62V108C98 114 91 117 91 123C91 129 98 132 98 138V214C98 226 92 232 82 232H38C28 232 22 226 22 214V138C22 132 29 129 29 123C29 117 22 114 22 108z';
+				const drawing = (d, id, wave) => {
+					const top = 230 - fill(d) * 178;
+					const tilt = wave ? 5 : 0;
+					return `<defs><clipPath id="${id}"><path d="${BODY}"/></clipPath></defs>
+						<path d="${BODY}" fill="#fff" opacity=".78"/>
+						<g clip-path="url(#${id})"><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}V240H10z" fill="#d3134f"/><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}v6Q85 ${top + 6 + tilt * 2} 60 ${top + 6}T10 ${top + tilt + 7}z" fill="#ff5f8c"/><path d="M80 40H110V240H80z" fill="#430718" opacity=".1"/><path d="M31 56V104M31 144V206" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></g>
+						${wave ? [0.25, 0.5, 0.75].map((p) => `<path d="M${p === 0.5 ? 74 : 80} ${230 - p * 178}H92" stroke="#430718" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('') : ''}
+						<path d="M30 42V33a7 7 0 0 1 7-7H83a7 7 0 0 1 7 7V42z" fill="#430718"/><path d="M46 26V18a4 4 0 0 1 4-4H70a4 4 0 0 1 4 4V26z" fill="#6b1530"/><path d="M52 14V7a5 5 0 0 1 5-5H63a5 5 0 0 1 5 5V14z" fill="#d3134f"/>`;
+				};
+				const shelf = () => {
+					const host = $('.shelf');
+					const [w, h] = [host.clientWidth - 24, innerWidth < 900 ? 84 : 120];
+					const step = w / 12;
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${ends.map((d, i) => {
+						const s = Math.min((h - 6) / 232, (step * 1.02) / 76) * (A.has ? size(d) : 0.7);
+						return `<g transform="translate(${A.n1(step * (i + 0.5) - 60 * s)} ${A.n1(h - 232 * s)}) scale(${s.toFixed(4)})">${drawing(A.has ? d : null, `m${i}`)}</g>`;
+					}).join('')}</svg><p aria-hidden="true">${ends.map((d) => `<span>${MONTHS[dateOf(d.i).getUTCMonth()].slice(0, innerWidth < 900 ? 1 : 3)}</span>`).join('')}</p>`;
+					if (A.has) A.slide(host, { count: 12, get: () => k, set: (v) => ((k = v), draw()), label: 'Month', text: () => `${$('#when').textContent}: ${status(ends[k]).word}` });
+				};
+				const draw = () => {
+					const d = A.has ? ends[k] : null;
+					const s = size(d);
+					// One box for every month, so a bigger bottle really is a bigger bottle.
+					$('#bottle').setAttribute('viewBox', '0 0 120 234');
+					$('#bottle').innerHTML = `<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#430718" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
+					$('#when').textContent = !d ? 'Athlete' : k === 11 ? 'Today' : `End of ${MONTHS[dateOf(d.i).getUTCMonth()]}`;
+					$('.says h2').textContent = status(d).word;
+					$('#line').textContent = status(d).line;
+					$('.says dl').innerHTML = [['Fitness', d?.fitness], ['Fatigue', d?.fatigue], ['Form', d?.form]].map(([name, v]) => `<div><dt>${name}</dt><dd>${round(v)}</dd></div>`).join('');
+					$$('.shelf p span').forEach((el, i) => el.classList.toggle('on', i === k && A.has));
+				};
+				shelf();
+				draw();
+				A.side($('#panel'));
+				addEventListener('resize', () => (shelf(), draw()));
+			}
+		</script>
+	</body>
+</html>

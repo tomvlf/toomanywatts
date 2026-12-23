@@ -114,14 +114,19 @@
 			}
 			.form .three {
 				--dim: var(--ink);
-				margin-block: auto 1.25rem;
-				padding-top: 1rem;
+				margin-block: 1rem 1.25rem;
 			}
 			.graph {
 				flex: 1;
 				min-height: 110px;
 				margin: 1rem calc(var(--pad) * -1) 0;
 				cursor: ew-resize;
+			}
+			.wave {
+				flex: 1;
+				min-height: 0;
+				margin: 1.25rem calc(var(--pad) * -1) 0;
+				overflow: hidden;
 			}
 			.graph svg {
 				width: 100%;
@@ -280,7 +285,7 @@
 				};
 				const add = (field) => `<button type="button" class="use" data-field="${field}">Add ${FIELDS[field]().name}${icon.plus()}</button>`;
 				const parts = {
-					form: () => ({ name: 'Form', value: round(today?.form), html: `<p class="big">${status(today).word}</p><p class="sub">${status(today).line}</p>${scale()}<dl class="three">${A.three(today)}</dl>` }),
+					form: () => ({ name: 'Form', value: round(today?.form), html: `<p class="big">${status(today).word}</p><p class="sub">${status(today).line}</p>${scale()}<div class="wave"></div><dl class="three">${A.three(today)}</dl>` }),
 					fit: () => ({ name: 'Fitness', value: round(today?.fitness), html: `<p class="big">${round(today?.fitness)}</p><p class="sub" id="note">${today ? `${A.signed(today.fitness - at(0).fitness)} in a year` : ''}</p><div class="graph"></div>` }),
 					power: () => {
 						const hint = suggestion();
@@ -292,6 +297,17 @@
 						const e = A.held();
 						return { name: 'Heart', value: e ? `${value('hr')} <small>bpm</small>` : '--', html: `<p class="big">${value('hr')} <small>${e ? 'bpm' : ''}</small></p><p class="sub">${e ? 'At threshold' : ''}</p>${e ? '' : add('hr')}${list('hr')}${e ? `<button type="button" class="edit" data-field="hr">Change</button>` : ''}` };
 					}
+				};
+				/** The last six weeks of form as one wave: under the line is tired, above it is fresh. */
+				const wave = () => {
+					const host = $('.wave');
+					if (!host || !today) return;
+					const [w, h] = [host.clientWidth, host.clientHeight];
+					if (h < 60) return (host.innerHTML = '');
+					const list = A.days.slice(-42).map((d) => d.form);
+					const top = Math.max(...list.map(Math.abs)) * 1.15;
+					const zero = h / 2;
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${A.path(list, w, h, -top, top)}L${w} ${zero}L0 ${zero}z" fill="#2a1c00" opacity=".17"/><path d="${A.path(list, w, h, -top, top)}" fill="none" stroke="#2a1c00" stroke-width="3" stroke-linejoin="round"/><path d="M0 ${zero}H${w}" stroke="#2a1c00" stroke-width="1.5"/></svg>`;
 				};
 				const graph = () => {
 					const host = $('.graph');
@@ -322,10 +338,11 @@
 							open = b.dataset.block;
 							$$('.block').forEach((x) => x.classList.toggle('open', x.classList.contains(open)));
 							$$('[data-block]').forEach((x) => x.setAttribute('aria-expanded', x === b));
-							if (open === 'fit') setTimeout(graph, A.still ? 0 : 360);
+							setTimeout(() => (graph(), wave()), A.still ? 0 : 360);
 						};
 					});
 					graph();
+					wave();
 				};
 				draw();
 				A.change((what) => {
@@ -333,7 +350,7 @@
 					draw();
 					if (what === 'sport') $(`[data-sport="${focus}"]`)?.focus();
 				});
-				addEventListener('resize', graph);
+				addEventListener('resize', () => (graph(), wave()));
 			}
 		</script>
 	</body>

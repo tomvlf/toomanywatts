@@ -34,8 +34,8 @@
 			.stack {
 				position: relative;
 				width: min(100%, 25rem);
-				margin: 1.1rem auto 0;
-				aspect-ratio: 1.12;
+				margin: 1.6rem auto 0;
+				aspect-ratio: 1.14;
 			}
 			.bib {
 				position: absolute;
@@ -55,7 +55,7 @@
 				align-items: center;
 				justify-content: space-between;
 				gap: 0.75rem;
-				padding: 0 2.4rem;
+				padding: 0 3.5rem;
 				font-weight: 650;
 			}
 			.bib header {
@@ -229,7 +229,7 @@
 				$('#newer').innerHTML = A.icon.next();
 				const PIN = '<svg viewBox="0 0 34 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 11h25a4 4 0 0 0 0-8H12"/><circle cx="6" cy="8.5" r="3.2"/></svg>';
 				const pins = [['4%', '10px', '-12deg'], ['86%', '10px', '10deg'], ['4%', 'calc(100% - 26px)', '8deg'], ['86%', 'calc(100% - 26px)', '-9deg']].map(([x, y, r]) => `<span class="pin" style="left:${x};top:${y};rotate:${r}">${PIN}</span>`).join('');
-				const TILT = [[0, 0, -1.2], [9, -7, 2.6], [-10, -12, -4], [7, -16, 5]];
+				const TILT = [[0, 0, -1.2], [5, 2, 2.2], [-5, 3, -3.4], [4, 5, 4.2]];
 				const bib = (e, depth, drop) => {
 					const f = FIELDS.main();
 					const [x, y, r] = TILT[Math.min(depth, 3)];

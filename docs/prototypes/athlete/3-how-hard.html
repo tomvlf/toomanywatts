@@ -50,8 +50,8 @@
 				flex: var(--w);
 				display: grid;
 				grid-template-columns: 1fr auto;
-				align-items: start;
-				gap: 0 1rem;
+				align-content: start;
+				gap: 0.15rem 1rem;
 				padding: 0.55rem var(--pad);
 				background: var(--c);
 				color: #0b1620;
@@ -113,7 +113,8 @@
 				pointer-events: none;
 			}
 			.hand strong {
-				font-size: 3.25rem;
+				display: block;
+				font-size: 2.875rem;
 				font-stretch: 85%;
 				font-weight: 800;
 				letter-spacing: -0.03em;
@@ -124,6 +125,22 @@
 			.hand strong small {
 				font-size: 1.125rem;
 				letter-spacing: 0;
+			}
+			.hand em {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				font-weight: 650;
+			}
+			.hand em::before {
+				content: '';
+				width: 14px;
+				height: 14px;
+				border-radius: 4px;
+				background: var(--c);
+			}
+			.under {
+				visibility: hidden;
 			}
 			.hand dl {
 				text-align: right;
@@ -178,6 +195,7 @@
 				}
 				.band {
 					grid-template-columns: 14rem 12rem 12rem;
+					align-content: center;
 					align-items: center;
 					justify-content: start;
 				}
@@ -267,8 +285,15 @@
 					const now = info();
 					const hand = $('.hand');
 					const h = $('.scale').clientHeight;
+					// On a phone the handle spans the scale: hide what it would cut through.
+					const top = $('.scale').getBoundingClientRect().bottom - clamp(spot * h, 48, h - 48);
+					if (innerWidth < 900)
+						A.$$('.band b, .band span, .flag').forEach((el) => {
+							const box = el.getBoundingClientRect();
+							el.classList.toggle('under', box.bottom > top - 48 && box.top < top + 48);
+						});
 					hand.style.setProperty('--y', `${clamp(spot * h, 48, h - 48)}px`);
-					hand.innerHTML = `<strong>${now.show}<small> ${now.unit}</small></strong><dl><dt>Heart</dt><dd>${now.z > 4 ? '--' : now.bpm}</dd></dl><dl><dt>You last</dt><dd>${now.hold}</dd></dl>`;
+					hand.innerHTML = `<div><strong>${now.show}<small> ${now.unit}</small></strong><em style="--c:var(--z${now.z + 1})">${zones()[now.z].name}</em></div><dl><dt>Heart</dt><dd>${now.z > 4 ? '--' : now.bpm}</dd></dl><dl><dt>How long</dt><dd>${now.hold}</dd></dl>`;
 				};
 				const draw = () => {
 					const stage = $('#stage');
@@ -289,7 +314,7 @@
 					foot.innerHTML = `${hint ? `<button type="button" class="tag new" data-use-tip>Use ${hint.value} W</button>` : ''}<button type="button" class="tag" data-field="main">${ride() ? 'FTP' : 'Threshold'} ${A.value('main')}</button>`;
 					stage.style.position = 'relative';
 					stage.append(foot);
-					A.slide(scale, { vertical: true, count: 201, get: () => Math.round(spot * 200), set: (v) => ((spot = v / 200), place()), label: 'Effort', text: () => { const n = info(); return `${n.show} ${n.unit}, ${zones()[n.z].name}, you last ${n.hold}`; } });
+					A.slide(scale, { vertical: true, count: 201, get: () => Math.round(spot * 200), set: (v) => ((spot = v / 200), place()), label: 'Effort', text: () => { const n = info(); return `${n.show} ${n.unit}, ${zones()[n.z].name}, for ${n.hold}`; } });
 					place();
 				};
 				draw();

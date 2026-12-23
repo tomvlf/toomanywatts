@@ -1,0 +1,316 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>In real life</title>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..900&display=swap" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+				--accent: #17351f;
+				--ink: #12301b;
+				--nav: #ffffff;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.scene {
+				position: relative;
+				height: min(50dvh, 430px);
+				min-height: 320px;
+				background: #bfe6f7;
+				color: var(--ink);
+				overflow: hidden;
+				--tool: #ffffff99;
+				--on-tool: var(--ink);
+			}
+			.scene > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.over {
+				position: relative;
+				padding: 0.6rem var(--pad);
+			}
+			.over h1 {
+				font-size: 1.25rem;
+				font-weight: 650;
+				letter-spacing: -0.01em;
+			}
+			.time {
+				display: flex;
+				align-items: baseline;
+				flex-wrap: wrap;
+				gap: 0 0.75rem;
+				margin-top: 0.1rem;
+				font-size: 5rem;
+				font-weight: 850;
+				line-height: 0.95;
+				letter-spacing: -0.045em;
+			}
+			.time small {
+				padding: 0.2rem 0.7rem;
+				border-radius: 99px;
+				background: #fff;
+				font-size: 1.125rem;
+				font-weight: 700;
+				letter-spacing: 0;
+				line-height: 1.4;
+				translate: 0 -0.6rem;
+			}
+			.fact {
+				margin-top: 0.4rem;
+				font-weight: 550;
+			}
+			.pick {
+				display: flex;
+				gap: 0.4rem;
+				padding: 0.9rem var(--pad) 0.25rem;
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.pick button {
+				flex: none;
+				min-height: 48px;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: var(--soft);
+				font-weight: 600;
+				white-space: nowrap;
+			}
+			.pick [aria-pressed='true'] {
+				background: var(--accent);
+				color: #fff;
+			}
+			.what {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.75rem;
+				padding: 0.75rem var(--pad);
+			}
+			.what.one {
+				grid-template-columns: 1fr;
+			}
+			.turn {
+				display: grid;
+				grid-template-columns: 44px 1fr 44px;
+				align-items: center;
+				text-align: center;
+			}
+			.turn small {
+				display: block;
+				color: var(--muted);
+			}
+			.turn b {
+				display: block;
+				font-size: 1.5rem;
+				font-variant-numeric: normal;
+				font-weight: 750;
+				line-height: 1.15;
+				letter-spacing: -0.03em;
+				white-space: nowrap;
+			}
+			.turn b i {
+				font-size: 1rem;
+				font-weight: 500;
+				letter-spacing: 0;
+			}
+			.panel {
+				flex: 1;
+				padding: 0 var(--pad) 1rem;
+				border-top: 1px solid var(--line);
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+					grid-template-rows: minmax(0, 1fr) auto auto;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 4;
+					padding: 1.5rem;
+					border: 0;
+				}
+				.scene {
+					height: auto;
+					min-height: 520px;
+				}
+				.over {
+					padding-top: 1.5rem;
+				}
+				.over h1 {
+					font-size: 1.75rem;
+				}
+				.time {
+					font-size: 9rem;
+				}
+				.time small {
+					font-size: 1.5rem;
+					translate: 0 -1.4rem;
+				}
+				.fact {
+					font-size: 1.25rem;
+				}
+				.what {
+					grid-template-columns: 18rem 18rem;
+					padding-bottom: 1.5rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.time {
+					font-size: 4rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="scene" aria-live="polite">
+				<svg id="land" preserveAspectRatio="none" aria-hidden="true"></svg>
+				<div class="over">
+					<header class="top">
+						<h1></h1>
+						<span id="switch"></span>
+					</header>
+					<p class="time"></p>
+					<p class="fact"></p>
+				</div>
+			</section>
+			<div class="pick" role="group" aria-label="Choose"></div>
+			<div class="what"></div>
+			<section class="panel" id="panel" aria-label="Thresholds"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, T, held, hold, clock, clamp, runTime, icon } = A;
+				$('#switch').innerHTML = A.sportSwitch();
+				/** Name, metres, metres up. Lengths come from the app's climb catalog. */
+				const RIDES = [['Mont Ventoux', 21000, 1569], ["Alpe d'Huez", 14400, 1103], ['Col du Galibier', 17000, 1168], ['Mur de Huy', 1391, 128], ['40 km flat', 40000, 0]];
+				const RUNS = [['5 km', 5000, 0], ['10 km', 10000, 0], ['Half marathon', 21097, 0], ['Marathon', 42195, 0]];
+				let k = 0;
+				let more = { main: 0, kg: 0 };
+				let frame;
+				let view = null;
+				const ride = () => A.sport() === 'ride';
+				const list = () => (ride() ? RIDES : RUNS);
+				/** Seconds for a ride: the power you can hold for that long, against slope, tyres and air. */
+				const rideTime = ([, metres, up], ftp, kg) => {
+					const mass = kg + 9;
+					const slope = up / metres;
+					const drag = up ? 0.36 : 0.3;
+					let s = 3000;
+					for (let n = 0; n < 30; n++) {
+						const watts = hold(s) * (ftp / 264) * 0.975;
+						let [a, b] = [0.5, 25];
+						for (let i = 0; i < 40; i++) {
+							const v = (a + b) / 2;
+							if (v * (mass * 9.81 * (slope + 0.005) + 0.6 * drag * v * v) > watts) b = v;
+							else a = v;
+						}
+						s = (s + metres / a) / 2;
+					}
+					return s;
+				};
+				const answer = (extra = more) => {
+					const e = held();
+					if (!e) return null;
+					const one = list()[k];
+					return ride() ? rideTime(one, e.main + extra.main, e.kg + extra.kg) : (runTime(one[1]) * (e.main + extra.main)) / e.main;
+				};
+				/** All climbs stand in one picture at one scale; the view zooms to the chosen one. */
+				const land = (zoom) => {
+					const svg = $('#land');
+					const box = $('.scene').getBoundingClientRect();
+					const [w, h] = [box.width, box.height];
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const base = h * 0.9;
+					const sx = (w * 0.86) / zoom.x;
+					const sy = (h * 0.5) / zoom.y;
+					const COLORS = ['#5fae6e', '#8cc78a', '#74ba7c', '#3f9457', '#3f9457'];
+					const hills = ride()
+						? RIDES.map((r, i) => [r, i]).filter(([r]) => r[2]).sort((a, b) => (a[1] === k ? 1 : b[1] === k ? -1 : b[0][2] - a[0][2])).map(([[, m, up], i]) => {
+								const [x, y] = [w * 0.05 + m * sx, base - up * sy];
+								const on = i === k;
+								return `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}Q${A.n1(x)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}z" fill="${on ? '#1c6f43' : COLORS[i]}"/><path d="M${A.n1(x + 1)} ${A.n1(y)}Q${A.n1(x + 3)} ${A.n1(y)} ${A.n1(x + 5)} ${A.n1(y + 4)}L${A.n1(x + (base - y) * 0.62 + 6)} ${base}H${A.n1(x - (base - y) * 0.16)}L${A.n1(x - (base - y) * 0.05)} ${A.n1(y + (base - y) * 0.5)}z" fill="#0b3d22" opacity="${on ? 0.45 : 0.14}"/>${on ? `<path d="M${A.n1(w * 0.05)} ${base}L${A.n1(x - 5)} ${A.n1(y + 2)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${A.n1(x)} ${A.n1(y)}v-34" stroke="#12301b" stroke-width="3"/><path d="M${A.n1(x)} ${A.n1(y - 34)}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
+							})
+						: [];
+					const flat = !ride() || !RIDES[k][2];
+					const far = w * 0.05 + (flat ? (list()[k][1] / (ride() ? 40000 : 42195)) * w * 0.86 : 0);
+					svg.innerHTML = `<circle cx="${w * 0.17}" cy="${h * 0.55}" r="${h * 0.07}" fill="#ffe27a"/><path d="M0 ${h * 0.8}Q${w * 0.25} ${h * 0.7} ${w * 0.5} ${h * 0.79}T${w} ${h * 0.74}V${h}H0z" fill="#a5d9a4"/>${hills.join('')}<path d="M0 ${base}H${w}V${h}H0z" fill="#12492b"/>${flat ? `<path d="M${w * 0.05} ${base}H${far}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${far} ${base}v-44" stroke="#12301b" stroke-width="3"/><path d="M${far} ${base - 44}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
+				};
+				const look = () => {
+					const [, m, up] = list()[k];
+					const next = up ? { x: m * 1.08, y: up } : { x: 24000, y: 2400 };
+					cancelAnimationFrame(frame);
+					const from = view;
+					view = next;
+					if (A.still || !from) return land(next);
+					const start = performance.now();
+					const step = (now) => {
+						const t = Math.min(1, (now - start) / 420);
+						const e = 1 - (1 - t) ** 3;
+						land({ x: from.x * (next.x / from.x) ** e, y: from.y * (next.y / from.y) ** e });
+						if (t < 1) frame = requestAnimationFrame(step);
+					};
+					frame = requestAnimationFrame(step);
+				};
+				const stepper = (id, name, text, unit) => `<div class="turn"><button type="button" class="round" data-by="-1" data-id="${id}" aria-label="Less ${name.toLowerCase()}">${icon.minus()}</button><div><small>${name}</small><b>${text} <i>${unit}</i></b></div><button type="button" class="round" data-by="1" data-id="${id}" aria-label="More ${name.toLowerCase()}">${icon.plus()}</button></div>`;
+				const draw = () => {
+					const e = held();
+					const [name, m, up] = list()[k];
+					const s = answer();
+					$('.over h1').textContent = name;
+					const by = s === null ? 0 : Math.round(s) - Math.round(answer({ main: 0, kg: 0 }));
+					$('.time').innerHTML = `${s === null ? '--' : clock(s)}${by ? `<small>${by < 0 ? '−' : '+'}${clock(Math.abs(by))}</small>` : ''}`;
+					$('.fact').textContent = `${(m / 1000).toFixed(up && m < 10000 ? 1 : 0)} km${up ? `, ${up} m up` : ''}${s ? (ride() ? `, ${((m / s) * 3.6).toFixed(1)} km/h` : `, ${clock((s / m) * 1000)} per km`) : ''}`;
+					$('.pick').innerHTML = list().map(([n], i) => `<button type="button" data-n="${i}" aria-pressed="${i === k}">${n}</button>`).join('');
+					$('.what').className = `what${ride() ? '' : ' one'}`;
+					$('.what').innerHTML = !e
+						? `<button type="button" class="go" style="grid-column:1/-1" data-field="main">Add your ${ride() ? 'FTP' : 'pace'}</button>`
+						: ride()
+							? stepper('main', 'Power', e.main + more.main, 'W') + stepper('kg', 'Weight', (e.kg + more.kg).toFixed(1), 'kg')
+							: stepper('main', 'Pace', clock(e.main + more.main), '/km');
+				};
+				document.addEventListener('click', (event) => {
+					const n = event.target.closest('[data-n]');
+					const b = event.target.closest('[data-by]');
+					if (n) {
+						k = +n.dataset.n;
+						const left = $('.pick').scrollLeft;
+						draw();
+						$('.pick').scrollLeft = left;
+						const now = $(`[data-n="${k}"]`);
+						now.focus({ preventScroll: true });
+						now.scrollIntoView({ block: 'nearest', inline: 'center', behavior: A.still ? 'auto' : 'smooth' });
+						look();
+					} else if (b) {
+						const id = b.dataset.id;
+						const [size, far] = id === 'kg' ? [0.5, 15] : ride() ? [5, 100] : [2, 60];
+						more = { ...more, [id]: clamp(more[id] + b.dataset.by * size, -far, far) };
+						draw();
+						$(`[data-id="${id}"][data-by="${b.dataset.by}"]`).focus();
+					}
+				});
+				draw();
+				look();
+				A.side($('#panel'), ['load', 'main', 'hr', 'zones']);
+				A.change((what) => {
+					more = { main: 0, kg: 0 };
+					if (what === 'sport') k = 0;
+					draw();
+					look();
+				});
+				addEventListener('resize', () => land(view));
+			}
+		</script>
+	</body>
+</html>

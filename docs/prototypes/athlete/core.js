@@ -113,6 +113,13 @@ globalThis.A = (() => {
 	const held = (i = T, id = sport) => entries(id).filter((e) => e.i <= i).at(-1) ?? (entries(id)[0] || null);
 	const suggestion = (id = sport) => (tipOpen && tip.sport === id ? tip : null);
 
+	const setSport = (id) => {
+		if (id === sport) return;
+		sport = id;
+		$$('[data-sport]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.sport === sport));
+		tell('sport');
+	};
+
 	/* ---- words and numbers ---- */
 	const clock = (s) => {
 		s = Math.round(s);
@@ -182,7 +189,7 @@ globalThis.A = (() => {
 		const work = 19000;
 		const top = 905 + (along(SHAPE, i) - 240) * 1.9;
 		const w = cp + work / (s + work / (top - cp));
-		return s > 1200 ? w * (s / 1200) ** -0.052 : w;
+		return w * (Math.max(s, 1200) / 1200) ** -0.06 * (Math.max(s, 3600) / 3600) ** -0.1;
 	};
 	const best = (s, i = T) => (has ? Math.round(s === 1200 && i === T && tip ? tip.best : hold(s, i)) : null);
 	/** The day of that effort: a Saturday or Sunday within the 90 days before. */
@@ -510,16 +517,28 @@ globalThis.A = (() => {
 		};
 		return `<ul class="rows">${which.map((id) => make[id]()).map(([go, mark, name, v, unit, extra]) => `<li><button type="button" class="row" ${go}>${mark}<span>${name}</span>${extra}${v ? `<b>${v}${unit ? ` <small>${unit}</small>` : ''}</b>` : ''}${icon.next(18)}</button></li>`).join('')}</ul>`;
 	};
+	/** The side panel: rows, and on a wide screen the zones as well. */
+	const side = (host, which = ['main', 'hr', 'zones', 'kg']) => {
+		let kind = 'main';
+		const draw = () => {
+			host.innerHTML = `${rows(which)}${held() ? `<div class="wide-only"><div class="seg" role="group" aria-label="Zones by">${kinds().map(([id, name]) => `<button type="button" data-side="${id}" aria-pressed="${id === kind}">${name}</button>`).join('')}</div>${zoneRows(kind)}</div>` : ''}`;
+			$$('[data-side]', host).forEach((b) => {
+				b.onclick = () => {
+					kind = b.dataset.side;
+					draw();
+					$(`[data-side="${kind}"]`, host).focus();
+				};
+			});
+		};
+		draw();
+		change(draw);
+	};
 	const sportSwitch = () => `<div class="sport" role="group" aria-label="Sport">${['ride', 'run'].map((id) => `<button type="button" data-sport="${id}" aria-pressed="${sport === id}" aria-label="${id === 'ride' ? 'Ride' : 'Run'}">${icon[id](22)}</button>`).join('')}</div>`;
 	document.addEventListener('click', (event) => {
 		const b = event.target.closest?.('[data-sport], [data-field], [data-zones], [data-load], [data-use-tip], [data-keep]');
 		if (!b) return;
-		if (b.dataset.sport) {
-			if (b.dataset.sport === sport) return;
-			sport = b.dataset.sport;
-			$$('[data-sport]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.sport === sport));
-			tell('sport');
-		} else if (b.dataset.field) openField(b.dataset.field);
+		if (b.dataset.sport) setSport(b.dataset.sport);
+		else if (b.dataset.field) openField(b.dataset.field);
 		else if ('zones' in b.dataset) openZones(b.dataset.zones || 'main');
 		else if ('load' in b.dataset) openLoad();
 		else if ('useTip' in b.dataset) useTip();
@@ -533,19 +552,19 @@ globalThis.A = (() => {
 		['Library', '<path d="M5 4v16M9 4v16M13 5l5 15"/>', 1],
 		['Coach', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', 1],
 		['Activities', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', 1],
-		['Athlete', '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4.500 4-6 7.500-6s6.500 1.500 7.500 6"/>', 0],
+		['Athlete', '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4.5 4-6 7.5-6s6.5 1.5 7.5 6"/>', 0],
 		['Climbs', '<path d="m3 19 6-10 4 6 3-4 5 8z"/>', 0],
 		['More', '<path d="M5 12v.01M12 12v.01M19 12v.01" stroke-width="3.5"/>', 1]
 	];
 	document.body.insertAdjacentHTML(
 		'beforeend',
-		`<div class="app-nav" aria-hidden="true">${NAV.map(([name, d, tab]) => `<span class="${tab ? '' : 'wide'}${name === 'More' ? ' more' : ''}"${name === 'Athlete' || name === 'More' ? ' data-here' : ''}>${line(d, 22)}${name}</span>`).join('')}</div>`
+		`<div class="app-nav" aria-hidden="true">${NAV.map(([name, d, tab]) => `<span class="${tab ? '' : 'wide'}${name === 'More' ? ' tab-more' : ''}"${name === 'Athlete' || name === 'More' ? ' data-here' : ''}>${line(d, 22)}${name}</span>`).join('')}</div>`
 	);
 
 	return {
 		state, still, has, $, $$, clamp, mix, n1, T, YEAR, MONTHS, dayOf, dateOf, date, when, days, at, share, status, BANDS, weeks,
 		entries, held, suggestion, tip, clock, hm, esc, signed, round, FIELDS, value, perKg, zones, zoneOf, DURATIONS, DURATION, hold,
 		best, bestDay, lasts, beats, runTime, morning, mean, icon, line, path, sheet, toast, save, useTip, keep, zoneRows, openZones,
-		openField, openLoad, slide, chart, three, rows, sportSwitch, change, sport: () => sport
+		openField, openLoad, slide, chart, three, rows, side, sportSwitch, change, sport: () => sport, setSport
 	};
 })();

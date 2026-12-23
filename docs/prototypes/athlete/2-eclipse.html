@@ -121,7 +121,6 @@
 				}
 				.panel {
 					padding: 1.5rem 1.5rem;
-					align-content: end;
 				}
 				.under {
 					padding-bottom: 2rem;
@@ -203,7 +202,7 @@
 					set('.moon', { cx: x - r * 0.3, cy: y + r * 0.16, r: moon });
 					$('.moon', scene).style.fill = `color-mix(in srgb, ${skyAt(s)} 58%, #0a1623)`;
 					$('.hill', scene).style.fill = `color-mix(in srgb, ${skyAt(s)} 18%, #0c2233)`;
-					const at_ = clamp((k / T) * w, 10, w - 10);
+					const at_ = clamp((k / T) * w, 14, w - 14);
 					set('.dot', { cx: at_, cy: d ? box.curve(k) : -50 });
 					set('.stem', { x1: at_, x2: at_, y1: d ? box.curve(k) : 0, y2: d ? box.curve(k) - 26 : 0 });
 					$('#day').textContent = d ? A.when(k) : 'Athlete';
@@ -211,12 +210,10 @@
 					$('#line').textContent = status(d).line;
 					$('.under').innerHTML = A.three(d);
 				};
-				const panel = () => ($('#panel').innerHTML = A.rows(['main', 'hr', 'zones', 'kg']));
 				build();
 				if (A.has) A.slide(scene, { count: T + 1, get: () => k, set: (v) => ((k = v), draw()), label: 'Day', text: () => `${A.when(k)}: ${status(at(k)).word}` });
 				draw();
-				panel();
-				A.change(panel);
+				A.side($('#panel'));
 				addEventListener('resize', () => (build(), draw()));
 			}
 		</script>

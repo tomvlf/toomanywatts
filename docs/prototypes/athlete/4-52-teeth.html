@@ -17,6 +17,9 @@
 				--hot: #ff5430;
 			}
 			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
 				color: var(--ink);
 			}
 			.board {
@@ -45,7 +48,7 @@
 				overflow: visible;
 			}
 			.wheel text {
-				font: 600 9.5px 'Barlow', sans-serif;
+				font: 700 15px 'Barlow', sans-serif;
 				fill: #0d302b;
 				text-anchor: middle;
 			}
@@ -59,7 +62,7 @@
 				pointer-events: none;
 			}
 			.hub b {
-				font: 700 clamp(5rem, 27vw, 7.25rem)/0.85 'Barlow Condensed', 'Barlow', sans-serif;
+				font: 700 clamp(4.5rem, 24vw, 6.5rem)/0.85 'Barlow Condensed', 'Barlow', sans-serif;
 				letter-spacing: -0.03em;
 			}
 			.hub span {
@@ -96,6 +99,7 @@
 				font-size: 1.625rem;
 			}
 			.panel {
+				flex: 1;
 				padding: 0.25rem var(--pad) 1rem;
 				background: #fff;
 				color: var(--text);
@@ -110,7 +114,7 @@
 					padding-top: 1.5rem;
 				}
 				.wheel {
-					width: min(100%, 64dvh);
+					width: min(100%, 72dvh);
 				}
 				.hub b {
 					font-size: 11rem;
@@ -168,14 +172,14 @@
 					return `${n1(r * Math.cos(t))} ${n1(r * Math.sin(t))}`;
 				};
 				const tooth = (w, i) => {
-					const [a, r] = [i * STEP, 146 + (A.has ? 4 + (w.load / max) * 44 : 6)];
-					return `<path data-week="${i}" d="M${point(144, a - 2.9)}L${point(r - 3, a - 1.6)}Q${point(r, a - 1.3)} ${point(r, a - 0.5)}L${point(r, a + 0.5)}Q${point(r, a + 1.3)} ${point(r - 3, a + 1.6)}L${point(144, a + 2.9)}z"/>`;
+					const [a, r] = [i * STEP, 157 + (A.has ? 6 + (w.load / max) * 32 : 8)];
+					return `<path data-week="${i}" d="M${point(155, a - 3.3)}L${point(r - 4, a - 1.7)}Q${point(r, a - 1.4)} ${point(r, a - 0.4)}L${point(r, a + 0.4)}Q${point(r, a + 1.4)} ${point(r - 4, a + 1.7)}L${point(155, a + 3.3)}z"/>`;
 				};
 				const months = weeks
 					.map((w, i) => [i, dateOf(w.from + 3)])
 					.filter(([i, d], n, all) => !n || d.getUTCMonth() !== all[n - 1][1].getUTCMonth())
-					.map(([i, d]) => `<text transform="rotate(${n1((i + 1) * STEP)}) translate(0 -118)">${A.MONTHS[d.getUTCMonth()].slice(0, 3)}</text>`);
-				$('#ring').innerHTML = `<svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="spin" fill="#0d302b"><path fill-rule="evenodd" d="M0-146a146 146 0 1 0 .1 0zM0-130a130 130 0 1 1-.1 0z"/>${weeks.map(tooth).join('')}${[0, 72, 144, 216, 288].map((a) => `<circle r="4" transform="rotate(${a + 36}) translate(0 -138)" fill="#83d3c4"/>`).join('')}${months.join('')}</g></svg>`;
+					.map(([i, d]) => `<text transform="rotate(${n1((i + 1) * STEP)}) translate(0 -104)">${A.MONTHS[d.getUTCMonth()].slice(0, 3)}</text>`);
+				$('#ring').innerHTML = `<svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="spin" fill="#0d302b"><path fill-rule="evenodd" d="M0-157a157 157 0 1 0 .1 0zM0-123a123 123 0 1 1-.1 0z"/>${weeks.map(tooth).join('')}${[0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a + 36}) translate(0 -140)"><circle r="9" fill="#83d3c4"/><circle r="4.5" fill="#0d302b"/></g><path d="M${point(147, a - 24)}A147 147 0 0 1 ${point(147, a + 24)}L${point(133, a + 24)}A133 133 0 0 0 ${point(133, a - 24)}z" fill="none" stroke="#83d3c4" stroke-width="2" opacity=".55"/>`).join('')}${months.join('')}</g></svg>`;
 				const draw = () => {
 					const w = weeks[k];
 					$('#spin').setAttribute('transform', `rotate(${n1(turn)})`);
@@ -223,9 +227,7 @@
 					};
 				}
 				draw();
-				const panel = () => ($('#panel').innerHTML = A.rows(['main', 'hr', 'zones', 'kg']));
-				panel();
-				A.change(panel);
+				A.side($('#panel'));
 			}
 		</script>
 	</body>

@@ -265,6 +265,10 @@ h2:focus-visible {
 	line-height: 1.15;
 }
 
+.wide-only {
+	display: none;
+}
+
 dialog {
 	border: 0;
 	color: var(--sheet-text, #15191d);
@@ -521,7 +525,7 @@ dialog {
 	.app-nav .wide {
 		display: flex;
 	}
-	.app-nav .more {
+	.app-nav .tab-more {
 		display: none;
 	}
 	.app-nav [data-here] {
@@ -536,6 +540,13 @@ dialog {
 	}
 	.toast {
 		bottom: 1.5rem;
+	}
+	.wide-only {
+		display: block;
+		margin-top: 1.5rem;
+	}
+	.rows:has(+ .wide-only) li:has([data-zones]) {
+		display: none;
 	}
 }
 @media (prefers-reduced-motion: no-preference) {

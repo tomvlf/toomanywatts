@@ -1,0 +1,293 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One thing</title>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500..800&display=swap" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Gabarito';
+				--accent: #1c1230;
+				--nav: #ffffff;
+			}
+			main {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 500px;
+			}
+			.deck {
+				flex: 1;
+				display: flex;
+				overflow-x: auto;
+				scroll-snap-type: x mandatory;
+				scrollbar-width: none;
+			}
+			.card {
+				flex: 0 0 100%;
+				scroll-snap-align: start;
+				scroll-snap-stop: always;
+				display: flex;
+				flex-direction: column;
+				padding: 4.25rem var(--pad) 1.1rem;
+				background: var(--ground);
+				color: var(--ink);
+				overflow: hidden;
+			}
+			.card h2 {
+				font-size: clamp(3rem, 14vw, 3.75rem);
+				font-weight: 800;
+				line-height: 0.95;
+				letter-spacing: -0.03em;
+			}
+			.card > p {
+				margin-top: 0.6rem;
+				font-size: 1.25rem;
+				font-weight: 500;
+			}
+			.art {
+				flex: 1;
+				position: relative;
+				min-height: 0;
+				margin: 1rem calc(var(--pad) * -1);
+			}
+			.art svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.do {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.5rem;
+			}
+			.do .go {
+				background: var(--ink);
+				color: var(--ground);
+			}
+			.do .go.plain {
+				background: none;
+				box-shadow: inset 0 0 0 2px var(--ink);
+				color: var(--ink);
+			}
+			.do .go:only-child {
+				grid-column: 1 / 3;
+			}
+			.card :focus-visible {
+				outline-color: var(--ink);
+			}
+			.steps {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				align-items: flex-end;
+			}
+			.steps span {
+				flex: 1;
+				height: var(--h);
+				padding: 0.75rem 0 0 var(--pad);
+				font-size: 1.125rem;
+				font-weight: 600;
+				background: color-mix(in srgb, var(--ink) 16%, var(--ground));
+			}
+			.steps span:last-child {
+				background: var(--ink);
+				color: var(--ground);
+			}
+			.steps b {
+				display: block;
+				font-size: clamp(3.25rem, 17vw, 4.5rem);
+				font-weight: 800;
+				line-height: 0.9;
+				letter-spacing: -0.03em;
+			}
+			.steps.zone span {
+				padding: 0;
+				background: var(--c);
+			}
+			.bar {
+				position: absolute;
+				z-index: 3;
+				inset: 0 0 auto 0;
+				padding: 0.6rem var(--pad);
+				--tool: #ffffff99;
+				--on-tool: #1c1230;
+				--sport: #1c1230;
+				--on-sport: #fff;
+			}
+			.dots {
+				display: flex;
+				margin-left: -8px;
+			}
+			.dots button {
+				display: grid;
+				place-items: center;
+				width: 36px;
+			}
+			.dots i {
+				width: 12px;
+				height: 12px;
+				border-radius: 99px;
+				background: var(--dot, #1c1230);
+				opacity: 0.4;
+			}
+			.dots [aria-current] i {
+				width: 28px;
+				opacity: 1;
+			}
+			.shelf {
+				flex: none;
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				background: #fff;
+			}
+			.shelf button {
+				display: grid;
+				align-content: center;
+				justify-items: center;
+				min-height: 84px;
+				border-left: 1px solid var(--line);
+			}
+			.shelf button:first-child {
+				border: 0;
+			}
+			.shelf b {
+				font-size: 1.5rem;
+				font-weight: 700;
+				line-height: 1.2;
+			}
+			.shelf small {
+				color: var(--muted);
+			}
+			.shelf .strip {
+				width: 62px;
+				height: 18px;
+				margin-block: 6px 5px;
+			}
+			@media (min-width: 900px) {
+				main {
+					--pad: clamp(2rem, 5vw, 5rem);
+					height: 100dvh;
+				}
+				.card {
+					padding-top: 6.5rem;
+					padding-bottom: 2rem;
+				}
+				.card h2 {
+					font-size: clamp(5rem, 8vw, 7.5rem);
+				}
+				.card > p {
+					font-size: 1.5rem;
+				}
+				.do {
+					grid-template-columns: 18rem auto 1fr;
+				}
+				.do .go:only-child {
+					grid-column: 1;
+				}
+				.steps b {
+					font-size: 7rem;
+				}
+				.bar {
+					padding-block: 1.5rem;
+				}
+				.shelf button {
+					min-height: 104px;
+				}
+				.shelf b {
+					font-size: 2rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.card {
+					padding-top: 3.75rem;
+				}
+				.card h2 {
+					font-size: 2.5rem;
+				}
+				.card > p {
+					font-size: 1.125rem;
+				}
+				.steps b {
+					font-size: 2.5rem;
+				}
+				.shelf button {
+					min-height: 68px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1 class="sr">Athlete</h1>
+			<header class="bar top">
+				<div class="dots" role="group" aria-label="Cards"></div>
+				<span id="switch"></span>
+			</header>
+			<div class="deck" tabindex="0" role="region" aria-label="What is new"></div>
+			<div class="shelf"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, T, at, days, status, share, round, value, FIELDS, held, zones } = A;
+				const deck = $('.deck');
+				const d = at(T);
+				let done = false;
+				$('#switch').innerHTML = A.sportSwitch();
+				const step = (height, big, small) => `<span style="--h:${height}%"><b>${big}</b>${small}</span>`;
+				const hill = () => {
+					const list = days.map((x) => x.fitness);
+					return `<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="${A.path(list, 400, 300, 0, Math.max(...list) * 1.05)}L400 300L0 300z" fill="var(--ink)"/></svg>`;
+				};
+				/** The cards, most useful first. A card only exists when there is something to say. */
+				const cards = () => {
+					const f = FIELDS.main();
+					const hint = A.suggestion();
+					if (!A.has)
+						return [{ ground: '#ffb224', ink: '#1c1230', title: status(null).word, text: status(null).line, art: '', act: `<button type="button" class="go" data-field="main">Add your ${f.name === 'FTP' ? 'FTP' : 'pace'}</button>` }];
+					const list = [];
+					if (hint)
+						list.push({ ground: '#ff9417', ink: '#2a1000', title: 'You got stronger', text: `20 minutes at ${hint.best} W, ${A.date(hint.i)}`, art: `<div class="steps">${step(80, value('main'), 'Now')}${step(100, hint.value, `${A.signed(hint.value - held().main)} ${f.unit}`)}</div>`, act: `<button type="button" class="go" data-use-tip>Use ${hint.value} W</button><button type="button" class="go plain" data-keep>Keep ${value('main')}</button>` });
+					else if (done)
+						list.push({ ground: '#ff9417', ink: '#2a1000', title: `${f.name} ${value('main')}`, text: `Easy is now ${zones()[1].text} ${f.unit}`, art: `<div class="steps zone">${zones().map((z) => `<span style="--h:${22 + z.z * 11}%;--c:${z.color}"></span>`).join('')}</div>`, act: `<button type="button" class="go" data-zones>See zones</button>` });
+					const fresh = share(d) >= 5;
+					const form = { ground: fresh ? '#ffd83a' : '#bfe0ff', ink: fresh ? '#2a2000' : '#0a2a52', title: fresh ? 'You are fresh' : status(d).word, text: status(d).line, art: `<div class="steps">${step((d.fitness / 62) * 100, round(d.fitness), 'Fitness')}${step((d.fatigue / 62) * 100, round(d.fatigue), 'Fatigue')}</div>`, act: `<button type="button" class="go" data-load>See your weeks</button>` };
+					if (fresh) list.unshift(form);
+					else list.push(form);
+					const up = d.fitness > at(0).fitness;
+					list.push({ ground: '#0c6b4d', ink: '#d9ffe9', title: `${up ? 'Fitter' : 'Less fit'} than a year ago`, text: `${round(at(0).fitness)} then, ${round(d.fitness)} now`, art: hill(), act: `<button type="button" class="go" data-load>See your year</button>` });
+					return list;
+				};
+				const here = () => Math.round(deck.scrollLeft / deck.clientWidth);
+				const spot = () => {
+					const k = here();
+					$$('[data-go]').forEach((b, i) => (i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+					$('.bar').style.setProperty('--dot', getComputedStyle($$('.card')[k] ?? $('.card')).getPropertyValue('--ink'));
+				};
+				const draw = (stay) => {
+					const list = cards();
+					const k = stay ? here() : 0;
+					deck.innerHTML = list.map((c) => `<article class="card" style="--ground:${c.ground};--ink:${c.ink}"><h2>${c.title}</h2><p>${c.text}</p><div class="art">${c.art}</div><div class="do">${c.act}</div></article>`).join('');
+					$('.dots').innerHTML = list.length > 1 ? list.map((c, i) => `<button type="button" data-go="${i}" aria-label="${c.title}"><i></i></button>`).join('') : '';
+					deck.scrollLeft = k * deck.clientWidth;
+					$$('[data-go]').forEach((b) => (b.onclick = () => deck.scrollTo({ left: b.dataset.go * deck.clientWidth, behavior: A.still ? 'auto' : 'smooth' })));
+					$('.shelf').innerHTML = `<button type="button" data-field="main"><b>${value('main')}</b><small>${A.sport() === 'ride' ? 'FTP' : 'Pace'}</small></button><button type="button" data-field="hr"><b>${value('hr')}</b><small>Heart</small></button><button type="button" data-zones>${held() ? `<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>` : '<b>--</b>'}<small>Zones</small></button><button type="button" data-load><b>${round(d?.fitness)}</b><small>Fitness</small></button>`;
+					spot();
+				};
+				deck.onscroll = spot;
+				draw();
+				A.change((what) => {
+					done = what === 'saved' && !A.suggestion();
+					draw(what !== 'sport');
+				});
+				addEventListener('resize', spot);
+			}
+		</script>
+	</body>
+</html>
