@@ -146,19 +146,27 @@
 			{#if row.protocol === 'obc'}
 				<p class="reason">Buttons only</p>
 			{:else}<dl>
-					<dt>Power</dt>
-					<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
-					<dt>Cadence</dt>
-					<dd data-metric="cadence">
-						{reading(
-							row.sample?.cadence ?? null,
-							row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
-						)}
-					</dd>
-					<dt>Heart rate</dt>
-					<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
-					<dt>Speed</dt>
-					<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
+					<div>
+						<dt>Power</dt>
+						<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
+					</div>
+					<div>
+						<dt>Cadence</dt>
+						<dd data-metric="cadence">
+							{reading(
+								row.sample?.cadence ?? null,
+								row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
+							)}
+						</dd>
+					</div>
+					<div>
+						<dt>Heart rate</dt>
+						<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
+					</div>
+					<div>
+						<dt>Speed</dt>
+						<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
+					</div>
 				</dl>{/if}
 			{#if row.state !== 'disconnected'}
 				<button onclick={() => disconnect(row.protocol)} disabled={busy}>Disconnect</button>
@@ -193,11 +201,11 @@
 
 	{#if saved.length}
 		<h3>Known</h3>
-		<ul>
+		<ul class="known">
 			{#each saved as device (device.id)}
 				{@const retired = retiredProtocolNotice(device.protocol)}
 				<li>
-					{device.name} <small>{names[device.protocol] ?? '--'}</small>
+					<span>{device.name} <small>{names[device.protocol] ?? '--'}</small></span>
 					{#if retired}<p class="help">{retired}</p>{/if}
 					<button onclick={() => forget(device.id)}>Forget</button>
 				</li>
@@ -215,6 +223,36 @@
 		display: flex;
 		align-items: center;
 		cursor: pointer;
+		color: var(--action);
+		font-weight: 650;
+	}
+	.known {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.known li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+		padding-block: 0.5rem;
+		border-block-end: 1px solid var(--color-border);
+	}
+	.known span {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.known small {
+		display: block;
+		font-size: 0.9rem;
+		color: var(--color-muted);
+	}
+	.known button {
+		background: transparent;
+		border-color: var(--color-control-border);
+		color: var(--action);
 	}
 	.row {
 		display: flex;
