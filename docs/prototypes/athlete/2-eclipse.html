@@ -180,7 +180,7 @@
 					const [w, h] = [scene.clientWidth, scene.clientHeight];
 					const wide = w > 700;
 					const ground = h * (wide ? 0.24 : 0.27);
-					box = { w, h, ground, foot: h - ground, rise: h * 0.13, r: Math.min(w * 0.27, h * 0.205), y: h * (wide ? 0.46 : 0.475) };
+					box = { w, h, ground, foot: h - ground, rise: h * 0.13, r: Math.min(w * 0.27, h * (h < 480 ? 0.17 : 0.205)), y: h * (wide ? 0.46 : h < 480 ? 0.54 : 0.475) };
 					const top = Math.max(...list);
 					box.curve = (i) => box.foot - (list[i] / top) * box.rise + box.rise * 0.45;
 					const hill = A.days.filter((d) => d.i % 3 === 0 || d.i === T).map((d) => `${A.n1((d.i / T) * w)} ${A.n1(box.curve(d.i))}`).join('L');

@@ -61,6 +61,7 @@
 				color: #fff;
 			}
 			.band b {
+				justify-self: start;
 				font-size: 1.125rem;
 				font-weight: 700;
 			}
@@ -80,8 +81,11 @@
 				align-items: center;
 				gap: 0.4rem;
 				min-height: 0;
-				padding-right: var(--pad);
-				color: var(--ink, #0b1620);
+				margin-right: 14px;
+				padding: 0.1rem 0.6rem;
+				border-radius: 99px;
+				background: #fff;
+				color: #0b1620;
 				font-size: 0.9375rem;
 				font-weight: 600;
 				font-variant-numeric: tabular-nums;
@@ -90,10 +94,10 @@
 			.flag::after {
 				content: '';
 				position: absolute;
-				right: 0;
+				left: 100%;
 				width: 14px;
 				height: 2px;
-				background: currentColor;
+				background: #fff;
 			}
 			.hand {
 				position: absolute;
@@ -173,6 +177,9 @@
 			.tag.new {
 				background: var(--mark);
 				color: #0b1620;
+			}
+			.toast {
+				bottom: calc(var(--nav-h) + 4.25rem);
 			}
 			.none {
 				display: grid;
@@ -307,7 +314,7 @@
 						? [5, 60, 300, 1200].map((s) => [A.best(s), `${A.DURATION[s]}`])
 						: [[1000, '1 km'], [5000, '5 km'], [21097, 'Half']].map(([m, name]) => [m / A.runTime(m), name]);
 					const hint = A.suggestion();
-					stage.innerHTML = `<div class="scale">${zones().map((z, i) => `<div class="band" style="--c:var(--z${i + 1});--w:${WEIGHT[i]}"><b>${z.name}</b><span>${z.text}</span><span class="bpm">${heart[i].text} bpm</span></div>`).join('')}${flags.map(([v, name]) => `<p class="flag" style="--y:${partOf(v) * 100}%;--ink:${partOf(v) * TOTAL > 4.95 ? '#fff' : '#0b1620'}">${name} <b>${ride() ? v : clock(1000 / v)}</b></p>`).join('')}<div class="hand" aria-hidden="true"></div></div>`;
+					stage.innerHTML = `<div class="scale">${zones().map((z, i) => `<div class="band" style="--c:var(--z${i + 1});--w:${WEIGHT[i]}"><b>${z.name}</b><span>${z.text}</span><span class="bpm">${heart[i].text} bpm</span></div>`).join('')}${flags.map(([v, name]) => `<p class="flag" style="--y:clamp(0px, ${partOf(v) * 100}%, 100% - 18px)">${name} <b>${ride() ? v : clock(1000 / v)}</b></p>`).join('')}<div class="hand" aria-hidden="true"></div></div>`;
 					const scale = $('.scale');
 					const foot = document.createElement('div');
 					foot.className = 'foot';

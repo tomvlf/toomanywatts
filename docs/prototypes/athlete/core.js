@@ -169,7 +169,7 @@ globalThis.A = (() => {
 		return names.map((name, k) => {
 			const low = k ? bounds[k - 1] : null;
 			const high = k < 6 ? bounds[k] - step : null;
-			const text = low === null ? (pace ? `${show(high)} or slower` : `up to ${show(high)}`) : high === null ? (pace ? `${show(low)} or faster` : `${show(low)} and up`) : `${show(low)}–${show(high)}`;
+			const text = low === null ? (pace ? `${show(high)} or slower` : `up to ${show(high)}`) : high === null ? (pace ? `${show(low)} or faster` : `${show(low)} and up`) : pace ? `${show(high)}–${show(low)}` : `${show(low)}–${show(high)}`;
 			return { z: k + 1, name, low, high, text, color: `var(--z${k + 1})` };
 		});
 	};
@@ -513,7 +513,8 @@ globalThis.A = (() => {
 			hr: () => ['data-field="hr"', icon.heart(), 'Threshold heart rate', value('hr'), held() ? 'bpm' : '', ''],
 			kg: () => ['data-field="kg"', icon.scale(), 'Weight', value('kg'), held() ? 'kg' : '', ''],
 			zones: () => ['data-zones', icon.bars(), 'Zones', '', '', `<span class="strip">${[1, 2, 3, 4, 5, 6, 7].map((z) => `<i style="background:var(--z${z})"></i>`).join('')}</span>`],
-			load: () => ['data-load', icon.line(), 'Fitness', round(at(T)?.fitness), '', '']
+			load: () => ['data-load', icon.line(), 'Fitness', round(at(T)?.fitness), '', ''],
+			form: () => ['data-load', icon.line(), 'Form', has ? status(at(T)).word : '--', '', '']
 		};
 		return `<ul class="rows">${which.map((id) => make[id]()).map(([go, mark, name, v, unit, extra]) => `<li><button type="button" class="row" ${go}>${mark}<span>${name}</span>${extra}${v ? `<b>${v}${unit ? ` <small>${unit}</small>` : ''}</b>` : ''}${icon.next(18)}</button></li>`).join('')}</ul>`;
 	};

@@ -92,27 +92,27 @@
 				font-size: 0.9375rem;
 				font-weight: 650;
 			}
-			.more {
+			.told {
 				padding: 0.25rem 0 1.25rem;
 			}
-			.more .plot {
+			.told .plot {
 				margin-block: 0.75rem;
 				color: var(--c);
 			}
-			.more .plot svg {
+			.told .plot svg {
 				width: 100%;
 			}
-			.more p {
+			.told p {
 				display: flex;
 				justify-content: space-between;
 				gap: 1rem;
 			}
-			.more .do {
+			.told .do {
 				display: flex;
 				gap: 0.5rem;
 				margin-top: 0.75rem;
 			}
-			.more .go {
+			.told .go {
 				flex: 1;
 				min-height: 48px;
 				padding-inline: 0.75rem;
@@ -158,7 +158,7 @@
 						-0.75rem 0 0 var(--soft),
 						0.75rem 0 0 var(--soft);
 				}
-				.more .go {
+				.told .go {
 					flex: none;
 					padding-inline: 1.5rem;
 				}
@@ -202,33 +202,37 @@
 					const [recent, year] = [mean(points.slice(-13)), mean(points)];
 					const change = recent / year - 1;
 					const flat = Math.abs(change) < 0.02;
-					return { ...m, points, now: m.read(T), year, dir: flat ? 0 : Math.sign(change), mood: flat || !m.good ? 'same' : Math.sign(change) === m.good ? 'better' : 'worse' };
+					// Up is better: a faster pace and a lower resting heart point up too.
+					return { ...m, points, now: m.read(T), year, dir: flat ? 0 : Math.sign(change) * (m.good || 1), mood: flat || !m.good ? 'same' : Math.sign(change) === m.good ? 'better' : 'worse' };
 				};
 				const spark = (m) => {
 					const real = m.points.filter((v) => v !== null);
 					const [lo, hi] = [Math.min(...real), Math.max(...real)];
-					return `<svg viewBox="-2 -3 76 34" width="72" height="32" aria-hidden="true"><path d="${A.path(m.points, 72, 28, lo, hi + 1e-9)}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+					return `<svg viewBox="-2 -3 76 34" width="72" height="32" aria-hidden="true"><path d="${m.good < 0 ? A.path(m.points, 72, 28, hi + 1e-9, lo) : A.path(m.points, 72, 28, lo, hi + 1e-9)}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 				};
 				const mark = (m) => `<i class="arrow${m.dir < 0 ? ' over' : ''}">${m.dir ? icon.up() : A.line('<path d="M5 9.5h14M5 14.5h14"/>', 20, 2.6)}</i>`;
-				const say = { better: 'getting better', worse: 'going down', same: 'about the same' };
+				const say = { better: 'getting better', worse: 'slipping', same: 'about the same' };
 				const buttons = (m) => {
 					const tip = m.id === 'ftp' && A.suggestion('ride');
 					return `${tip ? `<button type="button" class="go" data-use>Use ${tip.value} W</button>` : ''}${m.opens ? `<button type="button" class="go quiet" ${m.opens}>${m.id === 'fitness' ? 'Fatigue and form' : 'Change'}</button>` : ''}${['ftp', 'pace'].includes(m.id) ? `<button type="button" class="go quiet" data-open="zones-${m.id}">Zones</button>` : ''}`;
 				};
-				const more = (m) => `<div class="more ${m.mood}"><div class="plot"></div><p><span id="day"></span><b id="val"></b></p><div class="do">${buttons(m)}</div></div>`;
+				const more = (m) => `<div class="told ${m.mood}"><div class="plot"></div><p><span id="day"></span><b id="val"></b></p><div class="do">${buttons(m)}</div></div>`;
 				const plot = (m, host) => {
 					const box = $('.plot', host);
 					const [w, h] = [box.clientWidth, wide.matches ? 300 : 130];
 					const real = m.points.filter((v) => v !== null);
 					const room = (Math.max(...real) - Math.min(...real)) * 0.18 || 1;
-					const [lo, hi] = [Math.min(...real) - room, Math.max(...real) + room];
+					const ends = [Math.min(...real) - room, Math.max(...real) + room];
+					const [lo, hi] = m.good < 0 ? ends.reverse() : ends;
+					// Room at both ends, so the dot sits on the line.
+					const x = (n) => A.n1(9 + (n / 52) * (w - 18));
 					const y = (v) => A.n1(h - ((v - lo) / (hi - lo)) * h);
 					const from = m.points.findIndex((v) => v !== null);
 					let k = 52;
 					// Grey is the last 90 days, the dashes are the year's average: the arrow compares the two.
-					box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" height="${h}" aria-hidden="true"><rect x="${A.n1((39 / 52) * w)}" width="${A.n1((13 / 52) * w)}" height="${h}" fill="#eceff1"/><path d="M0 ${y(m.year)}H${w}" stroke="#59636c" stroke-width="1.5" stroke-dasharray="3 5"/><path d="${A.path(m.points, w, h, lo, hi)}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle r="7" fill="currentColor" stroke="#fff" stroke-width="3"/></svg>`;
+					box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" height="${h}" aria-hidden="true"><rect x="${x(39)}" width="${A.n1(w - x(39))}" height="${h}" fill="#eceff1"/><path d="M0 ${y(m.year)}H${w}" stroke="#59636c" stroke-width="1.5" stroke-dasharray="3 5"/><path transform="translate(9 0)" d="${A.path(m.points, w - 18, h, lo, hi)}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle r="7" fill="currentColor" stroke="#fff" stroke-width="3"/></svg>`;
 					const put = () => {
-						$('circle', box).setAttribute('cx', A.clamp((k / 52) * w, 9, w - 9));
+						$('circle', box).setAttribute('cx', x(k));
 						$('circle', box).setAttribute('cy', y(m.points[k]));
 						$('#day', host).textContent = k === 52 ? 'Now' : date(T - 364 + k * 7);
 						$('#val', host).textContent = `${m.show(m.points[k])} ${m.unit}`;
@@ -245,7 +249,7 @@
 					const list = ALL.map(measure);
 					const one = list.find((m) => m.id === open);
 					const row = (m) => `<button type="button" class="item ${m.mood}" data-id="${m.id}" aria-expanded="${m.id === open}" aria-label="${m.name}, ${m.show(m.now)} ${m.unit}, ${say[m.mood]}">${mark(m)}<span>${m.name}${m.id === 'ftp' && A.suggestion('ride') ? ` <mark>${A.suggestion('ride').value}?</mark>` : ''}</span>${spark(m)}<b>${m.show(m.now)}${m.unit ? ` <small>${m.unit}</small>` : ''}</b></button>${m.id === open && !wide.matches ? more(m) : ''}`;
-					$('#list').innerHTML = hero + [['Getting better', 'better'], ['Going down', 'worse'], ['About the same', 'same']]
+					$('#list').innerHTML = hero + [['Getting better', 'better'], ['Slipping', 'worse'], ['About the same', 'same']]
 						.map(([title, mood]) => [title, list.filter((m) => m.mood === mood)])
 						.filter(([, own]) => own.length)
 						.map(([title, own]) => `<section class="group"><h2>${title}</h2>${own.map(row).join('')}</section>`)

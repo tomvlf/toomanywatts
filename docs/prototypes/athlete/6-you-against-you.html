@@ -182,6 +182,10 @@
 				.field {
 					min-height: 400px;
 				}
+				.quick button:not([data-sport]) {
+					padding: 0 0.25rem;
+					font-size: 0.9375rem;
+				}
 			}
 		</style>
 	</head>
@@ -250,7 +254,9 @@
 					svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
 					const rows = $$('.lines li');
 					const x = (v) => A.n1(box.width * (0.5 + v / 100));
-					let d = `M0 0H${x(list[0])}`;
+					// Both names keep their own half; the border starts to move below them.
+					const head = $('.sides').getBoundingClientRect().bottom - box.top;
+					let d = `M0 0H${x(0)}V${A.n1(head - 14)}C${x(0)} ${A.n1(head)} ${x(list[0])} ${A.n1(head - 4)} ${x(list[0])} ${A.n1(head + 10)}`;
 					rows.slice(0, -1).forEach((li, i) => {
 						const row = li.getBoundingClientRect();
 						const y = row.bottom - box.top;
@@ -304,7 +310,7 @@
 					$('.quick').onclick = (event) => event.target.dataset.k && set(+event.target.dataset.k);
 				};
 				if (A.has) {
-					$('.quick').innerHTML = `${A.sportSwitch()}${[[0, 'Year ago'], [top, 'Best'], [T - 30, 'Last month']].map(([i, name]) => `<button type="button" data-k="${i}">${name}</button>`).join('')}`;
+					$('.quick').innerHTML = `${A.sportSwitch()}${[[0, 'Year ago'], [top, 'Best'], [T - 30, 'Month ago']].map(([i, name]) => `<button type="button" data-k="${i}">${name}</button>`).join('')}`;
 					$('.quick').style.cssText = '--tool:var(--soft);--on-tool:var(--text)';
 					draw();
 					track();
@@ -313,7 +319,7 @@
 					$('.pull').remove();
 					$('.lines').outerHTML = '<p class="empty">Ride for a month, then meet yourself here</p>';
 				}
-				A.side($('#panel'));
+				A.side($('#panel'), ['form', 'main', 'hr', 'zones', 'kg']);
 				A.change(() => A.has && draw());
 				addEventListener('resize', () => A.has && (track(), draw()));
 			}

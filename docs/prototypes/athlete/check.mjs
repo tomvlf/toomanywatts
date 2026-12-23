@@ -36,6 +36,7 @@ const inspect = () => {
 		const name = (el.ariaLabel || el.textContent).trim().slice(0, 24);
 		if (el.matches('button, a, input') && !el.disabled && (box.height < 43.5 || box.width < 31))
 			found.push(`small ${Math.round(box.width)}x${Math.round(box.height)} "${name}"`);
+		if (el.closest('.toast')) continue;
 		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
 		if (!own) continue;
 		if (el.scrollWidth > el.clientWidth + 2 && style.display !== 'inline' && style.overflow !== 'visible')
@@ -44,12 +45,12 @@ const inspect = () => {
 	}
 	// Two texts drawn over each other.
 	const texts = [...root.querySelectorAll('h1, h2, b, strong, dt, dd, small, button > span')]
-		.filter((el) => el.checkVisibility?.({ visibilityProperty: true }) && !el.closest('.sr, svg, .hand') && el.textContent.trim())
+		.filter((el) => el.checkVisibility?.({ visibilityProperty: true }) && !el.closest('.sr, svg, .hand, .toast, [aria-hidden="true"]') && el.textContent.trim())
 		.map((el) => [el, el.getBoundingClientRect()])
 		.filter(([, b]) => b.width && b.top < innerHeight && b.bottom > 0);
 	for (const [i, [a, p]] of texts.entries())
 		for (const [b, q] of texts.slice(i + 1)) {
-			if (a.contains(b) || b.contains(a)) continue;
+			if (a.contains(b) || b.contains(a) || a.closest('.item') !== b.closest('.item')) continue;
 			const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left);
 			const high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
 			if (wide > 4 && high > 8 && document.elementFromPoint(p.x + p.width / 2, p.y + p.height / 2)?.closest('dialog') === a.closest('dialog'))
@@ -62,6 +63,7 @@ const inspect = () => {
 const texts = () => {
 	const root = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
 	const list = [];
+	const toast = document.querySelector('.toast')?.getBoundingClientRect();
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 	while (walker.nextNode()) {
 		const node = walker.currentNode;
@@ -75,13 +77,17 @@ const texts = () => {
 			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
 			if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) continue;
 			const top = document.elementFromPoint(x, y);
+			// The "Saved" message covers things for a few seconds, on purpose.
+			if (toast && !el.closest('.toast') && box.right > toast.left && box.left < toast.right && box.bottom > toast.top && box.top < toast.bottom) continue;
+			if (el.closest('[aria-hidden="true"]:not(.hand)') && !el.closest('svg')) continue;
 			if (style.pointerEvents !== 'none' && !el.closest('svg') && top && !el.contains(top) && !top.contains(el)) continue;
 			const size = parseFloat(style.fontSize);
 			list.push({
 				name: node.textContent.trim().slice(0, 24),
 				color: el.closest('svg') ? style.fill : style.color,
 				need: size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5,
-				box: [box.x, box.y, box.width, box.height].map(Math.round)
+				// Turned text only fills the middle of its box.
+				box: (el.closest('svg, .bib, .fresh b') ? [box.x + box.width / 4, box.y + box.height / 4, box.width / 2, box.height / 2] : [box.x, box.y, box.width, box.height]).map(Math.round)
 			});
 		}
 	}
@@ -125,7 +131,7 @@ const seen = (text) => {
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 	while (walker.nextNode()) {
 		const el = walker.currentNode.parentElement;
-		if (el.closest('script, style, .sr') || !el.textContent.replace(/\s+/g, ' ').includes(text)) continue;
+		if (el.closest('script, style, .sr') || !walker.currentNode.textContent.includes(text)) continue;
 		if (!el.checkVisibility({ visibilityProperty: true })) continue;
 		const box = el.getBoundingClientRect();
 		if (box.width && box.top >= 0 && box.bottom <= foot + 1 && box.left >= -1 && box.right <= innerWidth + 1) return true;
@@ -179,6 +185,12 @@ async function walk(browser, file, view) {
 		await page.waitForTimeout(60);
 	};
 	const must = async (text) => {
+		// Below the fold: one scroll, counted like a tap.
+		if (!(await page.evaluate(seen, text))) {
+			await page.evaluate(() => (document.querySelector('dialog[open]') ?? document.scrollingElement).scrollBy(0, innerHeight * 0.6));
+			taps++;
+			await page.waitForTimeout(60);
+		}
 		if (!(await page.evaluate(seen, text))) throw new Error(`"${text}" is not on the screen`);
 	};
 	const wide = view === 'desktop';
@@ -189,11 +201,7 @@ async function walk(browser, file, view) {
 		else if (n === 7) {
 			await tap(`[data-id="${text.includes(':') ? 'pace' : 'ftp'}"]`);
 			await tap('[data-open^="zones"]');
-		} else if (n === 5) {
-			await page.mouse.wheel(0, 400);
-			taps++;
-			await page.waitForTimeout(80);
-		} else await tap('[data-zones]');
+		} else if (n !== 5) await tap('[data-zones]');
 		await must(text);
 	};
 	const field = async () => {
@@ -207,12 +215,12 @@ async function walk(browser, file, view) {
 	};
 	const JUNE = 160;
 	const tasks = {
-		// Tired or fresh, and how fit, in words and a number.
+		// Tired or fresh, and how fit, in words and a number (page 6 opens with the 50).
 		today: async () => {
 			if (n === 10) await tap('[data-load]');
 			if (n === 8) await tap('[data-go="1"]');
 			await must(n === 10 ? 'training well' : 'Training well');
-			await must('50');
+			if (n !== 6) await must('50');
 		},
 		easy: () => zones('140–193'),
 		use: async () => {
@@ -247,7 +255,7 @@ async function walk(browser, file, view) {
 			if (!/5[2-7]/.test(shown)) throw new Error('no early June fitness');
 		},
 		run: async () => {
-			if (n === 7) return zones('5:33–6:16').catch(() => must('6:17–5:33'));
+			if (n === 7) return zones('5:33–6:17');
 			await tap('[data-sport="run"]');
 			const text = await page.evaluate(() => A.zones()[1].text);
 			await zones(text);

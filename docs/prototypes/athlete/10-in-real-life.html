@@ -168,6 +168,12 @@
 				.time {
 					font-size: 4rem;
 				}
+				.what {
+					gap: 0.4rem;
+				}
+				.turn b {
+					font-size: 1.25rem;
+				}
 			}
 		</style>
 	</head>
@@ -245,7 +251,7 @@
 						: [];
 					const flat = !ride() || !RIDES[k][2];
 					const far = w * 0.05 + (flat ? (list()[k][1] / (ride() ? 40000 : 42195)) * w * 0.86 : 0);
-					svg.innerHTML = `<circle cx="${w * 0.17}" cy="${h * 0.55}" r="${h * 0.07}" fill="#ffe27a"/><path d="M0 ${h * 0.8}Q${w * 0.25} ${h * 0.7} ${w * 0.5} ${h * 0.79}T${w} ${h * 0.74}V${h}H0z" fill="#a5d9a4"/>${hills.join('')}<path d="M0 ${base}H${w}V${h}H0z" fill="#12492b"/>${flat ? `<path d="M${w * 0.05} ${base}H${far}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${far} ${base}v-44" stroke="#12301b" stroke-width="3"/><path d="M${far} ${base - 44}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
+					svg.innerHTML = `<circle cx="${w * 0.17}" cy="${h * 0.6}" r="${h * 0.065}" fill="#ffe27a"/><path d="M0 ${h * 0.8}Q${w * 0.25} ${h * 0.7} ${w * 0.5} ${h * 0.79}T${w} ${h * 0.74}V${h}H0z" fill="#a5d9a4"/>${hills.join('')}<path d="M0 ${base}H${w}V${h}H0z" fill="#12492b"/>${flat ? `<path d="M${w * 0.05} ${base}H${far}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M${far} ${base}v-44" stroke="#12301b" stroke-width="3"/><path d="M${far} ${base - 44}l-24 7 24 8z" fill="#e4342b"/>` : ''}`;
 				};
 				const look = () => {
 					const [, m, up] = list()[k];
@@ -302,7 +308,7 @@
 				});
 				draw();
 				look();
-				A.side($('#panel'), ['load', 'main', 'hr', 'zones']);
+				A.side($('#panel'), ['form', 'main', 'hr', 'zones']);
 				A.change((what) => {
 					more = { main: 0, kg: 0 };
 					if (what === 'sport') k = 0;

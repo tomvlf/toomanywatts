@@ -59,6 +59,19 @@
 			.block:not(.open) .inside {
 				display: none;
 			}
+			/* Zones are never cut off: on a short screen the page grows instead. */
+			main:has(.power.open, .heart.open) {
+				height: auto;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.power.open,
+			.heart.open {
+				flex: 1 0 auto;
+			}
+			.power .inside,
+			.heart .inside {
+				padding-bottom: 0.75rem;
+			}
 			.big {
 				font-size: clamp(3rem, 15vw, 4.5rem);
 				font-weight: 700;
@@ -188,7 +201,8 @@
 				font-weight: 600;
 			}
 			@media (min-width: 900px) {
-				main {
+				main,
+				main:has(.power.open, .heart.open) {
 					height: 100dvh;
 					flex-direction: row;
 				}
@@ -209,6 +223,10 @@
 				}
 				.block.open {
 					flex: 2.6 1 0;
+				}
+				.power .inside,
+				.heart .inside {
+					padding-bottom: 0;
 				}
 				.block:not(.open) .head {
 					flex-direction: column;
