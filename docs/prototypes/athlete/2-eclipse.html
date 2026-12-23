@@ -1,0 +1,224 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Eclipse</title>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..800&display=swap" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Urbanist';
+				--accent: #12324a;
+				--nav: #ffffff;
+				--sky: #1c3f5e;
+				--ink: #ffffff;
+			}
+			.sky {
+				position: relative;
+				height: min(calc(100dvh - var(--nav-h) - 128px), 640px);
+				min-height: 430px;
+				background: var(--sky);
+				color: var(--ink);
+				overflow: hidden;
+			}
+			.scene {
+				position: absolute;
+				inset: 0;
+				cursor: ew-resize;
+			}
+			.scene:focus-visible {
+				outline-color: var(--ink);
+				outline-offset: -6px;
+			}
+			.scene svg {
+				width: 100%;
+				height: 100%;
+			}
+			.over {
+				position: relative;
+				padding: 0.6rem var(--pad);
+				pointer-events: none;
+				--tool: color-mix(in srgb, var(--ink) 16%, transparent);
+				--on-tool: var(--ink);
+				--sport: var(--ink);
+				--on-sport: var(--sky);
+			}
+			.over .sport {
+				pointer-events: auto;
+			}
+			.over .top h1 {
+				font-size: 1.125rem;
+				font-weight: 650;
+				letter-spacing: 0;
+			}
+			.word {
+				margin-top: 0.35rem;
+				font-size: 2.75rem;
+				font-weight: 750;
+				line-height: 1;
+				letter-spacing: -0.035em;
+			}
+			.over p {
+				margin-top: 0.35rem;
+				font-size: 1.125rem;
+				font-weight: 550;
+			}
+			.under {
+				position: absolute;
+				inset: auto 0 0;
+				padding: 0 var(--pad) 1rem;
+				color: #fff;
+				pointer-events: none;
+				--dim: #fff;
+			}
+			.under dt {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				font-weight: 600;
+			}
+			.under dt::before {
+				content: '';
+				width: 12px;
+				height: 12px;
+				border-radius: 50%;
+				background: var(--c, transparent);
+				box-shadow: inset 0 0 0 1.5px var(--o, transparent);
+			}
+			.under div:nth-child(1) { --c: #ffd257; }
+			.under div:nth-child(2) { --c: #0a1623; --o: #fff; }
+			.under div:nth-child(3) dt::before { display: none; }
+			.under dd {
+				font-size: 2.125rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			.panel {
+				padding: 0.35rem var(--pad) 1rem;
+				background: #fff;
+			}
+			.panel .back {
+				width: 100%;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+				}
+				.sky {
+					height: 100dvh;
+				}
+				.word {
+					font-size: 5rem;
+				}
+				.over {
+					padding-top: 1.5rem;
+				}
+				.over .sport {
+					background: color-mix(in srgb, var(--ink) 16%, transparent);
+				}
+				.panel {
+					padding: 1.5rem 1.5rem;
+					align-content: end;
+				}
+				.under {
+					padding-bottom: 2rem;
+				}
+				.under .three {
+					max-width: 34rem;
+				}
+				.under dd {
+					font-size: 3rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.word {
+					font-size: 2.25rem;
+				}
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.sky {
+					transition: background-color 0.3s;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="sky" aria-label="Form">
+				<div class="scene"></div>
+				<div class="over">
+					<header class="top"><h1 id="day">Today</h1><span id="switch"></span></header>
+					<h2 class="word"></h2>
+					<p id="line"></p>
+				</div>
+				<dl class="three under"></dl>
+			</section>
+			<section class="panel" id="panel" aria-label="Thresholds"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, T, at, share, status, clamp, mix } = A;
+				const scene = $('.scene');
+				const sky = $('.sky');
+				let k = T;
+				const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+				const blend = (a, b, t) => `rgb(${hex(a).map((v, i) => Math.round(mix(v, hex(b)[i], t))).join(' ')})`;
+				/** From total eclipse to a clear morning, by form as a share of fitness. */
+				const SKY = [[-35, '#0e1c2f'], [-18, '#1b4160'], [-4, '#2c6e86'], [8, '#8fc8bd'], [24, '#fbe3a2'], [90, '#ffedc0']];
+				const skyAt = (s) => {
+					const i = clamp(SKY.findIndex(([to]) => to >= s), 1, SKY.length - 1);
+					const [[a, from], [b, to]] = [SKY[i - 1], SKY[i]];
+					return blend(from, to, clamp((s - a) / (b - a), 0, 1));
+				};
+				$('#switch').innerHTML = A.sportSwitch();
+				const list = A.days.map((d) => d.fitness);
+				let box;
+				const build = () => {
+					const [w, h] = [scene.clientWidth, scene.clientHeight];
+					const wide = w > 700;
+					const ground = h * (wide ? 0.24 : 0.27);
+					box = { w, h, ground, foot: h - ground, rise: h * 0.13, r: Math.min(w * 0.27, h * 0.205), y: h * (wide ? 0.46 : 0.475) };
+					const top = Math.max(...list);
+					box.curve = (i) => box.foot - (list[i] / top) * box.rise + box.rise * 0.45;
+					const hill = A.days.filter((d) => d.i % 3 === 0 || d.i === T).map((d) => `${A.n1((d.i / T) * w)} ${A.n1(box.curve(d.i))}`).join('L');
+					scene.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="glow"><stop offset="0.45" stop-color="#ffe59a" stop-opacity="0.75"/><stop offset="1" stop-color="#ffe59a" stop-opacity="0"/></radialGradient></defs><circle class="glow" fill="url(#glow)"/><circle class="sun" fill="#ffd257"/><circle class="moon"/><path class="hill" d="M0 ${h}L${hill}L${w} ${h}z"/><line class="stem" stroke="#fff" stroke-width="2"/><circle class="dot" r="9" fill="#fff"/></svg>`;
+				};
+				const set = (el, map) => Object.entries(map).forEach(([key, v]) => $(el, scene).setAttribute(key, A.n1(v)));
+				const draw = () => {
+					const d = at(k);
+					const s = d ? share(d) : 12;
+					const { w, r, y } = box;
+					const x = w * mix(0.4, 0.6, k / T);
+					const sun = d ? (r * d.fitness) / 52 : r * 0.35;
+					const moon = d ? (r * d.fatigue) / 52 : 0;
+					sky.style.setProperty('--sky', skyAt(s));
+					sky.style.setProperty('--ink', s > 3 ? '#10283a' : '#ffffff');
+					set('.sun', { cx: x, cy: y, r: sun });
+					set('.glow', { cx: x, cy: y, r: sun * 1.75 });
+					// The moon always sits a little to the left, so a slip of sun shows as long as there is form.
+					set('.moon', { cx: x - r * 0.3, cy: y + r * 0.16, r: moon });
+					$('.moon', scene).style.fill = `color-mix(in srgb, ${skyAt(s)} 58%, #0a1623)`;
+					$('.hill', scene).style.fill = `color-mix(in srgb, ${skyAt(s)} 18%, #0c2233)`;
+					const at_ = clamp((k / T) * w, 10, w - 10);
+					set('.dot', { cx: at_, cy: d ? box.curve(k) : -50 });
+					set('.stem', { x1: at_, x2: at_, y1: d ? box.curve(k) : 0, y2: d ? box.curve(k) - 26 : 0 });
+					$('#day').textContent = d ? A.when(k) : 'Athlete';
+					$('.word').textContent = status(d).word;
+					$('#line').textContent = status(d).line;
+					$('.under').innerHTML = A.three(d);
+				};
+				const panel = () => ($('#panel').innerHTML = A.rows(['main', 'hr', 'zones', 'kg']));
+				build();
+				if (A.has) A.slide(scene, { count: T + 1, get: () => k, set: (v) => ((k = v), draw()), label: 'Day', text: () => `${A.when(k)}: ${status(at(k)).word}` });
+				draw();
+				panel();
+				A.change(panel);
+				addEventListener('resize', () => (build(), draw()));
+			}
+		</script>
+	</body>
+</html>
