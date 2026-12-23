@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Athlete page — 10 redesign prototypes</title>
+<meta name="claude:search" content="Ten working prototypes for the athlete page of a cycling and running training app: Today first, Season ribbon, Instrument panel, Morning letter, Bento, Career card, Night cockpit, Scope, Atlas and One-pager. Same invented athlete throughout (form, FTP, zones, history). Includes research on other apps, a comparison table and a recommendation." />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+	:root {
+		--stage: #42556f;
+		--mint: #60edd1;
+		--ink: #102952;
+		--mute: #435977;
+		--line: #cad6e6;
+		--act: #154fbf;
+		color-scheme: light;
+	}
+	* { box-sizing: border-box; min-width: 0; }
+	body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.55 Figtree, system-ui, sans-serif; overflow-x: clip; }
+	.in { max-width: 1500px; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
+	h1, h2, h3, p, ul, ol { margin: 0; }
+	h1 { font-size: clamp(2rem, 4vw, 3.1rem); letter-spacing: -0.05em; line-height: 1.05; font-weight: 800; }
+	h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 0.9rem; font-weight: 800; }
+	a { color: var(--act); font-weight: 600; }
+	:focus-visible { outline: 3px solid #ffb366; outline-offset: 3px; }
+	.stage { background: var(--stage); color: #fff; padding: 2.2rem 0 2.6rem; }
+	.stage h1 { color: #fff; }
+	.stage .lede { max-width: 75ch; color: #d7e0ec; margin-top: 0.8rem; font-size: 1.05rem; }
+	.stage .lede b { color: var(--mint); }
+	.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+	.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 1.4rem; }
+	.pick label { font-weight: 650; font-size: 0.95rem; }
+	.pick select { min-height: 44px; padding: 0 0.8rem; border-radius: 0.7rem; border: 1.5px solid #8fa3b5; background: #fff; color: var(--ink); font: inherit; font-weight: 600; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 1.4rem; padding: 2rem 0 1rem; }
+	figure { margin: 0; background: #f4f7fa; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+	.frame { background: #fff; border-bottom: 1px solid var(--line); display: grid; place-items: center; padding: 0.8rem; }
+	.frame iframe { width: 390px; max-width: 100%; height: 620px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+	figcaption { padding: 0.8rem 1rem 1rem; display: grid; gap: 0.25rem; }
+	figcaption b { font-size: 1.05rem; }
+	figcaption .n { color: var(--mute); font-weight: 700; margin-right: 0.4rem; }
+	figcaption p { color: var(--mute); font-size: 0.9rem; }
+	figcaption a { font-size: 0.85rem; justify-self: start; }
+	section.block { padding: 1.6rem 0; }
+	table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+	th, td { text-align: start; padding: 0.6rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+	th { font-weight: 700; color: var(--mute); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; }
+	td:first-child { font-weight: 700; white-space: nowrap; }
+	.rec { background: var(--ink); color: #fff; border-radius: 18px; padding: 1.6rem clamp(1rem, 3vw, 2rem); margin: 1rem 0 2rem; }
+	.rec h2 { color: #fff; margin-top: 0; }
+	.rec a { color: var(--mint); }
+	.rec ol { padding-inline-start: 1.2rem; max-width: 85ch; }
+	.rec li { margin: 0.45rem 0; }
+	footer { color: var(--mute); font-size: 0.85rem; padding: 1rem 0 3rem; max-width: 90ch; }
+	.scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="stage">
+	<div class="in">
+		<div class="head">
+			<div>
+				<h1>Athlete page, ten ways</h1>
+				<p class="lede">
+					Ten self-contained directions for <code>/athlete</code>, all fed by the same invented
+					athlete (<code>shared/data.js</code>): Sam Rider, form <b>47.0 / 60.8 / −13.8</b>
+					(building), FTP 262 W, run history only 4 weeks old, a gran fondo in 120 days.
+					Styles come from the <b>coach-wizard</b> and <b>settings</b> prototype kits: Figtree,
+					tint chips, bottom sheets, the real app color tokens and the dark sidebar shell.
+					Open each in a phone-sized window (390 px) for the real feel, or pick a color scheme
+					to see every prototype in it.
+				</p>
+			</div>
+		</div>
+		<div class="pick">
+			<label for="scheme">Color scheme</label>
+			<select id="scheme"></select>
+			<span style="color:#d7e0ec;font-size:.9rem">applies to every frame below (postMessage, like the settings gallery)</span>
+		</div>
+	</div>
+</div>
+
+<div class="in">
+	<div class="grid" id="grid"></div>
+
+	<section class="block">
+		<h2>Compare</h2>
+		<div class="scroll">
+			<table>
+				<thead><tr><th>Prototype</th><th>One-line idea</th><th>Strength</th><th>Watch out</th></tr></thead>
+				<tbody id="compare"></tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="rec">
+		<h2>Recommendation</h2>
+		<p style="max-width:85ch;margin:0 0 .6rem">
+			Build on <b>p01 Today first</b> for phones: the day's form as three numbers with a plain
+			status note is what WHOOP, Garmin and Xert all lead with, and tabs keep the page from
+			becoming the current wall of stacked sections. Then borrow:
+		</p>
+		<ol>
+			<li><b>From p02:</b> the season ribbon — the PMC with the fresh window shaded and the goal flagged is the single most informative picture on the page.</li>
+			<li><b>From p03:</b> the annunciator lamps — data health (limited run history, activities left out) shown as shape + color + word, the biggest trust gain, cheap to build.</li>
+			<li><b>From p05:</b> tiles as doorways — progressive disclosure so new data gets a new tile instead of lengthening the page.</li>
+			<li><b>From p10:</b> the record-a-threshold sheet reached from one sticky primary action.</li>
+		</ol>
+		<p style="max-width:85ch;margin:.6rem 0 0">
+			Keep from the current page: the sport switch, the "not medical advice" label, missing
+			values as <code>--</code>, and threshold suggestions that only fill a form. Avoid: p04's
+			letter as the whole page (loveless for scanning numbers) and p07 as a default theme
+			(needs an AA contrast pass before it could ship).
+		</p>
+	</section>
+
+	<footer>
+		Sample athlete invented for these prototypes; every number is computed in
+		<code>shared/data.js</code> so all ten agree. Research sources and the full write-up are in
+		<code>../README.md</code>. Styles: <code>docs/prototypes/coach-wizard/base.css</code> and
+		<code>docs/prototypes/settings/shared/</code> (tokens copied from the app's real
+		<code>base.css</code>/<code>schemes.css</code>). No production code was changed.
+	</footer>
+</div>
+
+<script>
+	const items = [
+		['p01-today-first.html', 'p01 Today first', 'Form as three numbers + status note, sport chips, tabs, record sheet', 'The day at a glance; tabs instead of a wall', 'Tabs hide sections from scanners'],
+		['p02-season-ribbon.html', 'p02 Season ribbon', 'PMC ribbon with fresh window + goal flag, 26-week load ribbon, gauges below', 'The season in one picture', 'Dense on a small phone'],
+		['p03-instrument-panel.html', 'p03 Instrument panel', 'Dial gauges, annunciator lamps for data health, range faders', 'Trust: every data caveat is visible', 'Gauge-heavy; words must carry meaning'],
+		['p04-morning-letter.html', 'p04 Morning letter', 'The page as a dated note, numbers inline, rules as footnotes', 'Warm, readable, honest', 'Slow for scanning numbers'],
+		['p05-bento.html', 'p05 Bento', 'Tile dashboard; every tile opens a detail sheet', 'Progressive disclosure; easy to extend', 'Tiles can fragment attention'],
+		['p06-career-card.html', 'p06 Career card', 'Identity header + per-sport cards with trend and evidence', 'Answers "who am I as an athlete"', 'Header takes vertical space'],
+		['p07-night-cockpit.html', 'p07 Night cockpit', 'Dark volt scheme, glowing chart, lightened zone hues', 'The 2026 premium athletic look', 'Needs an AA contrast pass'],
+		['p08-chart-first.html', 'p08 Scope', 'Full-bleed PMC hero with range chips; numbers as a chip strip; tabs below', 'The chart deserves first place', 'Chart-first hides thresholds'],
+		['p09-split-rail.html', 'p09 Atlas', 'Sticky rail (gauges, sport, action, health) + section nav column', 'Desktop workbench; phone folds to summary', 'Rail costs width on tablets'],
+		['p10-one-pager.html', 'p10 One-pager', 'One calm column; accordions for thresholds, zones, history, record', 'Nothing hidden, nothing a wall', 'Long scroll on a phone']
+	];
+	document.getElementById('grid').innerHTML = items.map(([file, name, desc]) =>
+		`<figure><div class="frame"><iframe src="${file}" loading="lazy" title="${name}"></iframe></div>` +
+		`<figcaption><b><span class="n">${name.split(' ')[0]}</span>${name.split(' ').slice(1).join(' ')}</b><p>${desc}</p><a href="${file}" target="_blank">open full size ↗</a></figcaption></figure>`).join('');
+	document.getElementById('compare').innerHTML = items.map(([file, name, idea, strength, watch]) =>
+		`<tr><td><a href="${file}" target="_blank">${name}</a></td><td>${idea}</td><td>${strength}</td><td>${watch}</td></tr>`).join('');
+
+	/* scheme switcher: same postMessage pattern as the settings gallery */
+	const SCHEMES = [
+		['brand', 'Brand light (default)'], ['sage', 'Sage light'], ['paper', 'Warm paper'],
+		['slate', 'Slate night'], ['charcoal', 'Soft charcoal'], ['dusk', 'Dusk blue'],
+		['volt', 'Volt'], ['graphite', 'Graphite mono'], ['plum', 'Deep plum']
+	];
+	const sel = document.getElementById('scheme');
+	sel.innerHTML = SCHEMES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+	const paint = () => document.querySelectorAll('iframe').forEach((f) => f.contentWindow?.postMessage({ scheme: sel.value }, '*'));
+	sel.addEventListener('change', paint);
+	document.querySelectorAll('iframe').forEach((f) => f.addEventListener('load', paint));
+</script>
+</body>
+</html>

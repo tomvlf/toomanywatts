@@ -1,0 +1,229 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot D "Cockpit": the athlete page as a night instrument panel, after the reference
+     control-center craft (docs/prototypes/settings/6-control-center.html) — analog gauges with
+     colored bands and sweeping needles, a strip chart, and an annunciator light row for data
+     health. Needles sweep on load (reduced motion: instant). Standalone page: no app tokens,
+     no app shell. Hard rules kept: -- for missing values, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot D — Cockpit</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Inter Tight', system-ui, sans-serif;
+		--bg: #0d1117;
+		--ink: #e8edf2;
+		--soft: #8b98a8;
+		--line: #232d3a;
+		--card: #141b25;
+		--accent: #ffb454;
+		--on: #1a1205;
+		--tint: #1c2531;
+		--round: 16px;
+		--focus: #ffb454;
+	}
+	body { background: var(--bg); }
+	main { max-width: 46rem; margin-inline: auto; padding: 1.2rem clamp(1rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1rem; }
+	.pageHead { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+	.pageHead h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em; }
+	.pageHead h1 span { color: var(--accent); }
+	.pageHead p { color: var(--soft); font-size: 0.85rem; font-weight: 600; }
+	.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1.1rem 1.2rem; }
+	.panel h2 { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); margin-bottom: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1rem; }
+	.panel h2 span { white-space: nowrap; }
+	.panel h2 small { font-size: 0.75rem; letter-spacing: 0; text-transform: none; font-weight: 500; }
+	/* gauges */
+	.gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+	@media (max-width: 560px) { .gauges { grid-template-columns: 1fr; } }
+	.gauge { display: grid; justify-items: center; gap: 0.15rem; padding: 0.4rem 0 0.2rem; }
+	.gauge svg { width: min(100%, 170px); height: auto; }
+	.gauge b { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+	.gauge .lab { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
+	.gauge .st { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 600; margin-top: 0.2rem; }
+	.gauge .st i { width: 8px; height: 8px; border-radius: 50%; }
+	/* strip chart */
+	.chips button { background: var(--tint); color: var(--ink); }
+	.chips [aria-pressed='true'] { background: var(--accent); color: var(--on); }
+	/* annunciator lights */
+	.lights { display: grid; grid-template-columns: 1fr; gap: 0.6rem; }
+	@media (min-width: 560px) { .lights { grid-template-columns: 1fr 1fr; } }
+	.light { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.55rem; align-items: center; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: #10161f; }
+	.light .bulb { width: 12px; height: 12px; border-radius: 50%; grid-row: span 2; }
+	.light[data-state='clear'] .bulb { background: #4ade80; box-shadow: 0 0 10px #4ade8088; }
+	.light[data-state='caution'] .bulb { background: #fbbf24; box-shadow: 0 0 10px #fbbf2488; }
+	.light[data-state='unknown'] .bulb { background: #4b5563; }
+	.light b { font-size: 0.8rem; font-weight: 650; }
+	.light .txt { font-size: 0.72rem; color: var(--soft); grid-column: 2; }
+	.status { font-size: 0.95rem; }
+	.status small { display: block; margin-top: 0.3rem; color: var(--soft); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<main>
+	<header class="pageHead">
+		<h1>SAM RIDER <span>·</span> COCKPIT</h1>
+		<p id="goalLine"></p>
+	</header>
+
+	<section class="panel" aria-labelledby="gaugesH">
+		<h2 id="gaugesH"><span>Form instruments</span> <small id="asOf"></small></h2>
+		<div class="gauges" id="gauges"></div>
+		<p class="status" id="status" style="margin-top:.8rem"></p>
+	</section>
+
+	<section class="panel" aria-labelledby="stripH">
+		<h2 id="stripH"><span>Load over time</span> <small>CTL amber · ATL blue · TSB bars</small></h2>
+		<div class="chips" id="rangeChips" role="group" aria-label="Time range" style="margin-bottom:.7rem"></div>
+		<div id="strip"></div>
+	</section>
+
+	<section class="panel" aria-labelledby="lightsH">
+		<h2 id="lightsH"><span>Annunciator</span> <small>data health</small></h2>
+		<div class="lights" id="lights"></div>
+	</section>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+		const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+		$('goalLine').textContent = `${A.goal.name} · ${A.goal.days} days`;
+		$('asOf').textContent = `${A.todayLabel} · not medical advice`;
+
+		/* ---------- analog gauges ---------- */
+		const STATUS_COLOR = {
+			'High risk': '#f87171', 'Very high': '#f87171', High: '#fb923c',
+			'Optimal training': '#4ade80', Balanced: '#4ade80', Fresh: '#4ade80', Recovered: '#4ade80',
+			'Grey zone': '#fbbf24', Transition: '#8b98a8', Rising: '#ffb454', 'Rising fast': '#ffb454',
+			Steady: '#8b98a8', Falling: '#fb923c'
+		};
+		const colorOf = (word) => STATUS_COLOR[word] ?? '#8b98a8';
+		const CX = 85, CY = 92, R = 64, START = 135, SWEEP = 270;
+		const pt = (share, radius = R) => {
+			const a = ((START + SWEEP * share) * Math.PI) / 180;
+			return [CX + radius * Math.cos(a), CY + radius * Math.sin(a)];
+		};
+		const arc = (from, to, radius = R) => {
+			const [x1, y1] = pt(from, radius), [x2, y2] = pt(to, radius);
+			const large = (to - from) * SWEEP > 180 ? 1 : 0;
+			return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${radius} ${radius} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+		};
+		function gaugeSVG(g, id) {
+			let out = `<svg viewBox="0 0 170 150" role="img" aria-label="${g.name}: ${g.signed ? F.signed(g.value) : F.n1(g.value)}, ${g.status ?? '--'}">`;
+			// band arcs
+			for (const b of g.bands) {
+				const word = g.name === 'Fitness' ? g.status : bandWord(g, b);
+				out += `<path d="${arc(b.from, b.to)}" fill="none" stroke="${colorOf(word)}" stroke-width="11" stroke-linecap="butt" opacity=".85"/>`;
+			}
+			// ticks
+			for (let i = 0; i <= 10; i++) {
+				const [x1, y1] = pt(i / 10, R + 8), [x2, y2] = pt(i / 10, R + (i % 5 === 0 ? 15 : 12));
+				out += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="#3a4757" stroke-width="${i % 5 === 0 ? 2.5 : 1.5}"/>`;
+			}
+			out += `<path id="needle-${id}" d="" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
+			out += `<circle cx="${CX}" cy="${CY}" r="7" fill="#fff"/><circle cx="${CX}" cy="${CY}" r="3" fill="#0d1117"/>`;
+			return out + '</svg>';
+		}
+		// the word a band belongs to (bands carry zone numbers; map back via the gauge's own bands list)
+		function bandWord(g, band) {
+			const all = g.name === 'Form'
+				? ['High risk', 'Optimal training', 'Grey zone', 'Fresh', 'Transition']
+				: g.name === 'Fatigue'
+					? ['Recovered', 'Balanced', 'High', 'Very high']
+					: [g.status];
+			// bands are stored in order; find index by identity
+			const idx = g.bands.indexOf(band);
+			return all[idx] ?? g.status;
+		}
+		const KEYS = ['fitness', 'fatigue', 'form'];
+		$('gauges').innerHTML = KEYS.map((k) => {
+			const g = A.gauges[k];
+			const shown = g.signed ? F.signed(g.value) : F.n1(g.value);
+			return `<div class="gauge">${gaugeSVG(g, k)}<b id="val-${k}">${shown}</b><span class="lab">${g.name} · ${g.abbr}</span>` +
+				`<span class="st"><i style="background:${colorOf(g.status)}"></i>${g.status ?? '--'}</span></div>`;
+		}).join('');
+
+		/* needles sweep from zero to their position on load */
+		function sweep() {
+			const targets = KEYS.map((k) => A.gauges[k].position ?? 0);
+			const began = performance.now(), TIME = 950;
+			const set = (shares) => {
+				KEYS.forEach((k, i) => {
+					const [x, y] = pt(shares[i], R - 14);
+					const n = document.getElementById(`needle-${k}`);
+					if (n) n.setAttribute('d', `M${CX} ${CY}L${x.toFixed(1)} ${y.toFixed(1)}`);
+				});
+			};
+			if (still.matches) return set(targets);
+			const tick = (now) => {
+				const t = Math.min(1, (now - began) / TIME), e = 1 - (1 - t) ** 3;
+				set(targets.map((v) => v * e));
+				if (t < 1) requestAnimationFrame(tick);
+			};
+			requestAnimationFrame(tick);
+		}
+		sweep();
+
+		$('status').innerHTML = `<b style="color:${colorOf(A.form.status.label)}">${A.form.status.label}.</b> ${A.form.status.description}` +
+			`<small>Rule-based estimate, not medical advice. ${A.form.leftOut} activity without a load score is left out. Missing values show --.</small>`;
+
+		/* ---------- strip chart (own drawing, explicit cockpit colors) ---------- */
+		let range = '6w';
+		const C_CTL = '#ffb454', C_ATL = '#7dd3fc', C_TSB = '#64748b';
+		function strip() {
+			const days = A.window(range);
+			const w = 640, h = 190, pad = 26;
+			const n = days.length;
+			const yMax = Math.max(...days.map((d) => Math.max(d.ctl, d.atl)), 1) * 1.15;
+			const yMin = Math.min(...days.map((d) => d.tsb), 0) * 1.2;
+			const X = (i) => pad + (i / Math.max(1, n - 1)) * (w - pad * 2);
+			const Y = (v) => h - pad - ((v - yMin) / (yMax - yMin)) * (h - pad * 2);
+			let out = `<svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;height:auto" role="img" aria-label="Fitness, fatigue and form from ${F.date(days[0].day)} to ${F.date(days[n - 1].day)}">`;
+			out += `<rect x="0" y="0" width="${w}" height="${h}" fill="#10161f" rx="10"/>`;
+			// gridlines
+			for (let i = 0; i <= 4; i++) {
+				const y = pad + (i / 4) * (h - pad * 2);
+				out += `<path d="M${pad} ${y.toFixed(1)}H${w - pad}" stroke="#1e2836" stroke-width="1"/>`;
+			}
+			if (yMin < 0) out += `<path d="M${pad} ${Y(0).toFixed(1)}H${w - pad}" stroke="#3a4757" stroke-width="1" stroke-dasharray="4 4"/>`;
+			// TSB bars
+			const bw = Math.max(1.5, ((w - pad * 2) / n) * 0.5);
+			days.forEach((d, i) => {
+				const y0 = Y(0), y1 = Y(d.tsb);
+				out += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y1 - y0).toFixed(1)}" fill="${C_TSB}" opacity=".5"/>`;
+			});
+			const line = (key, color, width) =>
+				`<polyline points="${days.map((d, i) => `${X(i).toFixed(1)},${Y(d[key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+			out += line('atl', C_ATL, 2) + line('ctl', C_CTL, 2.5);
+			// end labels
+			const last = days[n - 1];
+			out += `<text x="${(X(n - 1) - 4).toFixed(1)}" y="${(Y(last.ctl) - 8).toFixed(1)}" font-size="11" font-weight="700" fill="${C_CTL}" text-anchor="end">${F.n1(last.ctl)}</text>`;
+			out += `<text x="${pad}" y="${h - 8}" font-size="10" fill="#8b98a8">${F.date(days[0].day)}</text>`;
+			out += `<text x="${w - pad}" y="${h - 8}" font-size="10" fill="#8b98a8" text-anchor="end">${F.date(last.day)}</text>`;
+			$('strip').innerHTML = out + '</svg>';
+		}
+		$('rangeChips').innerHTML = A.ranges.slice(0, 4).map((r) =>
+			`<button data-range="${r.id}" aria-pressed="${r.id === range}">${r.label}</button>`).join('');
+		$('rangeChips').addEventListener('click', (e) => {
+			const b = e.target.closest('[data-range]');
+			if (!b) return;
+			range = b.dataset.range;
+			[...$('rangeChips').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+			strip();
+		});
+		strip();
+
+		/* ---------- annunciator ---------- */
+		$('lights').innerHTML = A.lamps.map((l) =>
+			`<div class="light" data-state="${l.state}"><span class="bulb"></span><b>${l.name}</b><span class="txt">${l.text}</span></div>`).join('');
+	})();
+</script>
+</body>
+</html>

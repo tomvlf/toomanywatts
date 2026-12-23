@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot H "Then · Now · Next": threshold progression as three connected cards per sport
+     (after the reference three-plan comparison, docs/prototypes/coach-wizard/8-three-plans.html):
+     where the number was, where it is, and what recent efforts suggest — the NEXT card is
+     dashed and marked "not saved". Below, the fitness (CTL) slope over 3 months. Standalone
+     page: no app tokens, no app shell. Hard rules kept: -- for missing values, suggestions
+     never saved without review, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot H — Then · Now · Next</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Schibsted Grotesk', system-ui, sans-serif;
+		--bg: #f7f7f5;
+		--ink: #1e2a32;
+		--soft: #6b7a86;
+		--line: #e3e6e8;
+		--card: #ffffff;
+		--accent: #4f46e5;
+		--on: #fff;
+		--tint: #eef0fe;
+		--round: 14px;
+		--focus: #4f46e5;
+	}
+	body { background: var(--bg); }
+	main { max-width: 44rem; margin-inline: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1.6rem; align-content: start; }
+	.pageHead h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+	.pageHead h1 i { font-style: normal; color: var(--accent); }
+	.pageHead p { color: var(--soft); font-size: .9rem; margin-top: .3rem; max-width: 56ch; }
+	section h2 { font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-bottom: .7rem; display: flex; align-items: baseline; gap: .6rem; }
+	section h2 b { color: var(--ink); font-size: .95rem; letter-spacing: 0; text-transform: none; }
+	/* three connected cards */
+	.trio { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: .4rem; }
+	.arrow { align-self: center; color: #b6c0c9; font-size: 1.1rem; font-weight: 700; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: .8rem .75rem; display: grid; gap: .3rem; align-content: start; }
+	.card .when { font-size: .64rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+	.card .val { font-size: clamp(1.15rem, 4.6vw, 1.5rem); font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+	.card .src { font-size: .72rem; color: var(--soft); line-height: 1.4; }
+	.card .tag { justify-self: start; font-size: .66rem; font-weight: 700; padding: .14rem .5rem; border-radius: 99px; background: #f0f2f4; color: var(--soft); }
+	.card.now { border-color: var(--ink); box-shadow: 0 8px 24px -18px rgb(30 42 50 / .5); }
+	.card.now .when { color: var(--ink); }
+	.card.next { border: 1.5px dashed var(--accent); background: var(--tint); }
+	.card.next .when, .card.next .val { color: var(--accent); }
+	.card.next .tag { background: #e0e3fd; color: var(--accent); }
+	.card .val.mute { color: #aab4bd; }
+	.note { font-size: .8rem; color: var(--soft); margin-top: .55rem; line-height: 1.5; }
+	.note b { color: var(--ink); }
+	/* fitness slope */
+	.slope { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem 1.1rem .8rem; }
+	.slope .head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+	.slope .head b { font-size: .95rem; }
+	.slope .head span { font-size: .8rem; color: var(--soft); }
+	.foot { color: var(--soft); font-size: .78rem; text-align: center; }
+	@media (max-width: 420px) {
+		.card { padding: .65rem .55rem; }
+		.card .src { font-size: .66rem; }
+	}
+</style>
+</head>
+<body>
+<main>
+	<header class="pageHead">
+		<h1>Then <i>·</i> Now <i>·</i> Next</h1>
+		<p>Where your thresholds were, where they are today, and what your recent efforts suggest. A suggestion is never saved without your review.</p>
+	</header>
+
+	<section aria-labelledby="rideH">
+		<h2 id="rideH"><b>Ride</b> threshold power</h2>
+		<div class="trio" id="rideTrio"></div>
+		<p class="note" id="rideNote"></p>
+	</section>
+
+	<section aria-labelledby="runH">
+		<h2 id="runH"><b>Run</b> threshold pace</h2>
+		<div class="trio" id="runTrio"></div>
+		<p class="note" id="runNote"></p>
+	</section>
+
+	<section aria-labelledby="slopeH">
+		<h2 id="slopeH"><b>Fitness</b> the slope behind the numbers</h2>
+		<div class="slope">
+			<div class="head"><b>CTL, last 3 months</b><span id="slopeMeta"></span></div>
+			<div id="slopeChart"></div>
+		</div>
+	</section>
+
+	<p class="foot">Rule-based estimates from your local log · not medical advice · -- means no data</p>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+
+		const card = (when, val, src, tag, cls = '', mute = false) => `
+			<div class="card ${cls}">
+				<span class="when">${when}</span>
+				<span class="val${mute ? ' mute' : ''}">${val}</span>
+				<span class="src">${src}</span>
+				<span class="tag">${tag}</span>
+			</div>`;
+		const ARROW = '<span class="arrow" aria-hidden="true">→</span>';
+
+		/* ride: 241 → 262 → suggested 268 */
+		const rf = A.thresholds.ride.facts[0];
+		const earlier = A.history.filter((h) => h.sport === 'Ride' && h.field === 'FTP');
+		const first = earlier[earlier.length - 1]; // oldest
+		$('rideTrio').innerHTML =
+			card('Then', first.value, `${first.source} · ${first.date}`, '90+ days ago', '', false) + ARROW +
+			card('Now', rf.display, `${rf.source} · ${rf.date}`, rf.change, 'now') + ARROW +
+			card('Next', A.suggestion.ride.display, A.suggestion.ride.from, 'suggestion · not saved', 'next');
+		$('rideNote').innerHTML = `Threshold heart rate: <b>${A.thresholds.ride.facts[1].display}</b> (${A.thresholds.ride.facts[1].days} days old, ${A.thresholds.ride.facts[1].source.toLowerCase()}). ` +
+			`The suggested <b>${A.suggestion.ride.display}</b> comes from ${A.suggestion.ride.from.toLowerCase()} — ${A.suggestion.ride.note}. Review it with your coach before it changes your zones.`;
+
+		/* run: -- → 4:52 → -- (honest) */
+		const nf = A.thresholds.run.facts[0];
+		$('runTrio').innerHTML =
+			card('Then', '--', 'no earlier run test on file', 'no data', '', true) + ARROW +
+			card('Now', F.pace(nf.value), `${nf.source} · ${nf.date}`, nf.change, 'now') + ARROW +
+			card('Next', '--', 'run history too short to suggest', 'no suggestion', 'next', true);
+		$('runNote').innerHTML = `Threshold heart rate: <b>${A.thresholds.run.facts[1].display}</b> (${A.thresholds.run.facts[1].days} days old). ` +
+			`Only four weeks of run history exist, so there is no earlier value and no suggestion yet — both show <b>--</b> rather than a guess.`;
+
+		/* CTL slope, last 3 months */
+		const days = A.window('3m');
+		const w = 640, h = 150, pad = 14;
+		const n = days.length;
+		const yMax = Math.max(...days.map((d) => d.ctl)) * 1.15;
+		const X = (i) => pad + (i / (n - 1)) * (w - pad * 2);
+		const Y = (v) => h - pad - (v / yMax) * (h - pad * 2);
+		const pts = days.map((d, i) => `${X(i).toFixed(1)},${Y(d.ctl).toFixed(1)}`).join(' ');
+		const firstCtl = days[0].ctl, lastCtl = days[n - 1].ctl;
+		$('slopeChart').innerHTML = `
+			<svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;height:auto" role="img" aria-label="Fitness (CTL) from ${F.n1(firstCtl)} to ${F.n1(lastCtl)} over the last 3 months">
+				<polygon points="${pad},${h - pad} ${pts} ${w - pad},${h - pad}" fill="#4f46e5" opacity=".08"/>
+				<polyline points="${pts}" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+				<circle cx="${X(n - 1).toFixed(1)}" cy="${Y(lastCtl).toFixed(1)}" r="4.5" fill="#4f46e5"/>
+				<text x="${pad}" y="${(Y(firstCtl) - 8).toFixed(1)}" font-size="11" font-weight="700" fill="#6b7a86">${F.n1(firstCtl)}</text>
+				<text x="${(X(n - 1) - 6).toFixed(1)}" y="${(Y(lastCtl) - 10).toFixed(1)}" font-size="12" font-weight="800" fill="#1e2a32" text-anchor="end">${F.n1(lastCtl)}</text>
+				<text x="${pad}" y="${h - 2}" font-size="10" fill="#6b7a86">${F.date(days[0].day)}</text>
+				<text x="${w - pad}" y="${h - 2}" font-size="10" fill="#6b7a86" text-anchor="end">${F.date(days[n - 1].day)}</text>
+			</svg>`;
+		const rampWord = A.form.ramp > 1 ? 'rising' : A.form.ramp >= -1 ? 'steady' : 'falling';
+		$('slopeMeta').textContent = `${F.signed(A.form.ramp)} per week · ${rampWord} · goal in ${A.goal.days} days`;
+	})();
+</script>
+</body>
+</html>

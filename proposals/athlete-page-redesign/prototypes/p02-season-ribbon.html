@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p02 "The season as a climb": the fitness curve drawn as the front hill of a landscape —
+     the poster-climb technique (docs/prototypes/coach-wizard/11-poster-climb.html + worlds.js)
+     applied to PMC data: smooth Hermite outline, layered ground bands, a road along the CTL
+     line, start circle, goal flag, phase marks, canvas-measured pills. Range chips morph the
+     hill with a requestAnimationFrame ease-out (reduced motion: instant). Floating .spot
+     pills (settings 9-the-bike) carry today's numbers over the scene; the content sheet
+     overlaps the scene with a rounded top, as in poster-climb. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p02 The season as a climb — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	/* This prototype's own world: sunset climb palette + Familjen Grotesk.
+	   Only applies while no explicit color scheme is set, so the gallery switcher wins. */
+	:root:not([data-color-scheme]) {
+		--font: 'Familjen Grotesk', system-ui, sans-serif;
+		--action: #c65f45;
+		--color-action-soft: color-mix(in srgb, var(--action) 12%, var(--color-surface));
+		--color-action-strong: color-mix(in srgb, var(--action) 80%, #000);
+	}
+	body { background: var(--color-bg); }
+	/* The scene: sky, art, name and floating spots */
+	.scene {
+		position: relative;
+		overflow: hidden;
+		background: #ffd08a;
+		color: #3a1f0b;
+	}
+	.scene #art { position: absolute; inset: 0; }
+	.scene #art svg { width: 100%; height: 100%; display: block; }
+	.sceneTop {
+		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: clamp(1rem, 3vw, 1.6rem) clamp(1rem, 3vw, 2.5rem) 0;
+	}
+	.sceneTop h1 { font-size: clamp(1.05rem, 2.5vw, 1.3rem); font-weight: 700; letter-spacing: -0.02em; }
+	.sceneTop .goal { font-size: 0.9rem; font-weight: 600; opacity: 0.85; text-align: right; }
+	#name {
+		position: relative;
+		z-index: 2;
+		padding: 0.4rem clamp(1rem, 3vw, 2.5rem) 0;
+		font-size: clamp(2rem, 6vw, 3.4rem);
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: -0.03em;
+		text-wrap: balance;
+	}
+	#sub { position: relative; z-index: 2; padding: 0.35rem clamp(1rem, 3vw, 2.5rem) 0; font-weight: 600; font-size: 0.95rem; opacity: 0.85; }
+	.scene .spot { background: #fff; color: #17212b; box-shadow: 0 0 0 1.5px rgb(23 33 43 / 0.25), 0 6px 18px rgb(23 33 43 / 0.18); }
+	.scene .spot small { color: #55616d; }
+	.scene .spot i { background: #f6e7d8; color: #8a3b41; }
+	.scene .spot.on i { background: #c65f45; color: #fff; }
+	/* The content sheet overlaps the scene with a rounded top (poster-climb) */
+	main {
+		position: relative;
+		z-index: 3;
+		max-width: none;
+		margin: -26px 0 0;
+		padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+		border-radius: 26px 26px 0 0;
+		background: var(--color-bg);
+	}
+	.sheetIn { max-width: 76rem; margin-inline: auto; display: grid; gap: 1rem; }
+	main > .sheetIn > * + * { margin-top: 0; }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.4rem; }
+	.fact h3 .num { font-size: 1.25rem; font-weight: 800; }
+	.note { background: var(--color-action-soft); color: var(--color-action-strong); border-radius: var(--r); padding: 0.9rem 1.1rem; font-weight: 600; }
+	.note small { display: block; font-weight: 500; color: var(--color-muted); margin-top: 0.3rem; }
+	@media (max-width: 699px) {
+		.scene { min-height: 340px; }
+		#name { font-size: clamp(1.8rem, 9vw, 2.6rem); }
+	}
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+
+<header class="scene" id="scene">
+	<div id="art" aria-hidden="true"></div>
+	<div class="sceneTop">
+		<h1>Athlete</h1>
+		<p class="goal" id="goalLine"></p>
+	</div>
+	<p id="name">The season as a climb</p>
+	<p id="sub"></p>
+	<span class="spot on" id="spotFit" style="left: 22%; top: 34%"></span>
+	<span class="spot" id="spotForm" style="left: 74%; top: 26%"></span>
+</header>
+
+<main>
+	<div class="sheetIn">
+		<section class="card" aria-labelledby="rangeH">
+			<h2 id="rangeH" tabindex="-1">Shape the hill <span class="mute small">range changes redraw the season</span></h2>
+			<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+			<p class="mute small" id="rangeNote" aria-live="polite" style="margin-top:.6rem"></p>
+		</section>
+
+		<section class="card">
+			<h2>Today <span class="mute small" id="asOf"></span></h2>
+			<div class="gauges" id="gauges"></div>
+			<p class="note" id="statusNote"></p>
+		</section>
+
+		<div class="grid">
+			<section class="card" id="thrRide"></section>
+			<section class="card" id="thrRun"></section>
+			<section class="card wide">
+				<h2>Weekly load <span class="mute small">against the plan's suggested range</span></h2>
+				<div id="weekChart"></div>
+			</section>
+			<section class="card wide">
+				<h2>Ride power zones <span class="mute small">last 7 days</span></h2>
+				<div id="zoneBar"></div>
+				<div id="zoneRows" style="margin-top:.7rem"></div>
+			</section>
+			<section class="card wide">
+				<h2>Data health</h2>
+				<div class="lamps" id="lamps"></div>
+			</section>
+		</div>
+	</div>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let range = '6m';
+
+	$('#goalLine').innerHTML = `${A.goal.name}<br>${A.goal.km} km · ${A.goal.date} · ${A.goal.days} days`;
+	$('#sub').textContent = `Fitness ${F.n1(A.form.ctl)} today · ${A.form.status.label.toLowerCase()} · ${A.form.source}`;
+
+	/* floating spots over the scene (settings 9-the-bike pattern) */
+	$('#spotFit').innerHTML = `<i>${ico('power', 20)}</i><span><b>${F.n1(A.form.ctl)}</b><small>Fitness · ${A.gauges.fitness.status}</small></span>`;
+	$('#spotForm').innerHTML = `<i>${ico('heart', 20)}</i><span><b>${F.signed(A.form.tsb)}</b><small>Form · ${A.gauges.form.status}</small></span>`;
+
+	/* the hill: phases from the data (recovery weeks are load < 300) */
+	function phasesOf(days) {
+		const weeks = [];
+		for (let i = 0; i < days.length; i += 7) {
+			const slice = days.slice(i, i + 7);
+			weeks.push(slice.reduce((a, d) => a + d.load, 0));
+		}
+		const rec = weeks.filter((l) => l < 300).length;
+		const share = weeks.length ? rec / weeks.length : 0;
+		return share > 0.04 && share < 0.96
+			? [{ name: 'Build', share: 1 - share }, { name: 'Recovery', share }]
+			: [{ name: 'Build', share: 1 }];
+	}
+	function hillOpts(days) {
+		const last = days[days.length - 1];
+		return {
+			phases: phasesOf(days),
+			peakLabel: `Fitness ${F.n1(last.ctl)}`,
+			goal: 'Goal ' + A.goal.date.replace('Sun ', ''),
+			label: `Your season as a climb: fitness from ${F.date(days[0].day)} to ${F.date(last.day)}, goal ${A.goal.date}`
+		};
+	}
+	function paintHill(animate) {
+		const days = A.window(range);
+		const art = $('#art');
+		if (animate) S.climbMorph(art, days, hillOpts(days));
+		else art.innerHTML = S.climb(days, hillOpts(days));
+		const first = days[0], last = days[days.length - 1];
+		$('#rangeNote').textContent = `${F.date(first.day)} – ${F.date(last.day)} · ${days.length} days · hill height is fitness (CTL), the road follows it, the flag is the goal.`;
+	}
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		paintHill(true);
+	});
+	paintHill(false);
+	new ResizeObserver(() => paintHill(false)).observe($('#scene'));
+
+	/* below the scene */
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#gauges').innerHTML = ['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('');
+	$('#statusNote').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+		`<small>Form ${F.signed(A.form.tsb)} sits in the “${A.gauges.form.status}” band. ${A.form.leftOut} activity without a load score is left out.</small>`;
+
+	const thrCard = (k) => {
+		const t = A.thresholds[k];
+		return `<h2>${t.sport} thresholds <span class="mute small">${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited — 4 weeks'}</span></h2>` +
+			t.facts.map((f) => `<div class="fact"><h3>${f.name}<span class="num">${f.display}</span></h3><dl class="kv"><dt>Set by</dt><dd>${f.source}, ${f.date}</dd><dt>Age</dt><dd>${f.days} days</dd><dt>90-day change</dt><dd>${f.change}</dd></dl></div>`).join('');
+	};
+	$('#thrRide').innerHTML = thrCard('ride');
+	$('#thrRun').innerHTML = thrCard('run');
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+	$('#zoneBar').innerHTML = S.zoneBar(A.zones.ride.power);
+	$('#zoneRows').innerHTML = S.zoneRows(A.zones.ride.power);
+	$('#lamps').innerHTML = A.lamps.map((l) =>
+		`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b><span>${l.text}</span></div>`).join('');
+</script>
+</body>
+</html>

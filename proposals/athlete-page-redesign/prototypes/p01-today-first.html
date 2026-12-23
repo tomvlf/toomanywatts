@@ -1,0 +1,210 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p01 "Today first": the day's form as the hero (three numbers + a plain status note),
+     sport chips, then tabs (Overview / Thresholds / Zones / History) instead of one long
+     scroll, and a bottom sheet for recording a threshold. Ideas from coach prototype 1
+     (Clear desk), WHOOP's three-number morning screen and the settings kit's tabs/sheet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p01 Today first — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	.hero { gap: 1rem; }
+	.hero .stats b { font-size: 2rem; }
+	.note { background: var(--color-action-soft); color: var(--color-action-strong); border-radius: var(--r); padding: 0.9rem 1.1rem; font-weight: 600; }
+	.note small { display: block; font-weight: 500; color: var(--color-muted); margin-top: 0.3rem; }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; }
+	.fact h3 .num { font-size: 1.3rem; font-weight: 800; }
+	.fact + .fact { border-top: 1px solid var(--color-border); padding-top: 0.9rem; }
+	.suggest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; background: var(--color-warn-soft); border-radius: var(--r); padding: 0.8rem 1rem; }
+	.view[hidden] { display: none; }
+	main > * + * { margin-top: 1rem; }
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; margin-bottom: 1.2rem; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<div class="chips" id="sportChips" role="group" aria-label="Sport"></div>
+	</header>
+
+	<section class="card hero" aria-labelledby="todayH">
+		<h2 id="todayH">Today <span class="mute small" id="asOf"></span></h2>
+		<div class="stats" id="heroStats"></div>
+		<p class="note" id="statusNote"></p>
+		<p class="mute small" id="sourceNote"></p>
+	</section>
+
+	<div class="tabs" role="tablist" aria-label="Sections" id="tabs">
+		<button role="tab" aria-selected="true" data-view="v-over">Overview</button>
+		<button role="tab" aria-selected="false" data-view="v-thr">Thresholds</button>
+		<button role="tab" aria-selected="false" data-view="v-zones">Zones</button>
+		<button role="tab" aria-selected="false" data-view="v-hist">History</button>
+	</div>
+
+	<div class="view" id="v-over">
+		<section class="card">
+			<h2>Fitness, fatigue and form <span class="mute small">over time</span></h2>
+			<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+			<div id="pmcLegend"></div>
+			<div id="pmcChart"></div>
+		</section>
+		<section class="card">
+			<h2>Weekly load <span class="mute small">last 12 weeks</span></h2>
+			<div id="weekChart"></div>
+		</section>
+		<section class="card" id="suggestCard"></section>
+	</div>
+
+	<div class="view" id="v-thr" hidden><div class="grid" id="thrGrid"></div></div>
+	<div class="view" id="v-zones" hidden><div class="grid" id="zoneGrid"></div></div>
+	<div class="view" id="v-hist" hidden>
+		<section class="card"><h2>Threshold history</h2><div id="histTable" style="overflow-x:auto"></div></section>
+	</div>
+
+	<footer class="stick">
+		<button class="primary" id="openSheet">Record a threshold</button>
+	</footer>
+</main>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetH">
+	<div class="sheet-top">
+		<h2 id="sheetH">Record a threshold</h2>
+		<button class="icon-x" id="closeSheet" aria-label="Close">✕</button>
+	</div>
+	<p class="mute small">Dated here only; a ride cockpit never edits these. Saving appends a new entry — old ones stay in history.</p>
+	<label class="field">Sport
+		<select id="fSport"><option>Ride</option><option>Run</option></select>
+	</label>
+	<label class="field">What
+		<select id="fField"><option>FTP (W)</option><option>Threshold heart rate (bpm)</option><option>Threshold pace (min/km)</option></select>
+	</label>
+	<label class="field">Value
+		<input id="fValue" inputmode="decimal" placeholder="e.g. 265" />
+	</label>
+	<label class="field">Set by
+		<select id="fSource"><option>Ramp test</option><option>Best effort</option><option>Field test</option><option>Manual entry</option></select>
+	</label>
+	<button class="primary" id="saveBtn">Save entry</button>
+</dialog>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let sport = 'all';
+	let range = '3m';
+
+	/* sport chips */
+	const sports = [['all', 'All sports'], ['ride', 'Ride'], ['run', 'Run']];
+	$('#sportChips').innerHTML = sports.map(([id, label]) =>
+		`<button aria-pressed="${id === sport}" data-sport="${id}">${label}</button>`).join('');
+	$('#sportChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-sport]');
+		if (!b) return;
+		sport = b.dataset.sport;
+		$$('#sportChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderSportViews();
+	});
+
+	/* hero: the day's form, always every sport */
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#heroStats').innerHTML = [
+		['Fitness', F.n1(A.form.ctl), A.gauges.fitness.status],
+		['Fatigue', F.n1(A.form.atl), A.gauges.fatigue.status],
+		['Form', F.signed(A.form.tsb), A.gauges.form.status]
+	].map(([label, value, word]) =>
+		`<div class="stat"><b>${value}</b><span>${label} · ${word}</span></div>`).join('');
+	$('#statusNote').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+		`<small>${A.form.leftOut ? A.form.leftOut + ' activity without a load score is left out of these numbers. ' : ''}Counts every sport: ${A.form.source}.</small>`;
+	$('#sourceNote').textContent = 'Rule-based estimate, not medical advice.';
+
+	/* range chips + PMC chart */
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		const days = A.window(range);
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(days, { label: 'Fitness, fatigue and form by day' });
+	}
+	renderPmc();
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+
+	/* suggestion card */
+	function renderSuggest() {
+		const s = sport === 'run' ? A.suggestion.run : A.suggestion.ride;
+		const el = $('#suggestCard');
+		if (sport === 'all' || sport === 'ride') {
+			el.innerHTML = `<h2>What recent efforts suggest</h2>` +
+				`<div class="suggest"><div><b>FTP ${s.display}</b><br><span class="mute small">${s.from} · ${s.note}</span></div>` +
+				`<button class="btn pri" data-use>Review</button></div>` +
+				`<p class="mute small">A suggestion only fills the form above; nothing is saved until you save it.</p>`;
+		} else {
+			el.innerHTML = `<h2>What recent efforts suggest</h2><p class="mute">--</p>` +
+				`<p class="mute small">Run history is only 4 weeks old, so no honest suggestion yet.</p>`;
+		}
+	}
+	document.addEventListener('click', (e) => {
+		if (e.target.closest('[data-use]')) { $('#openSheet').click(); }
+	});
+
+	/* sport-filtered views */
+	const factBlock = (f) => `<div class="fact"><h3>${f.name}<span class="num">${f.display}</span></h3>` +
+		`<dl class="kv"><dt>Set by</dt><dd>${f.source}, ${f.date}</dd><dt>Age</dt><dd>${f.days} days</dd><dt>90-day change</dt><dd>${f.change}</dd></dl></div>`;
+	function renderSportViews() {
+		const keys = sport === 'all' ? ['ride', 'run'] : [sport];
+		$('#thrGrid').innerHTML = keys.map((k) => {
+			const t = A.thresholds[k];
+			return `<section class="card"><h2>${t.sport} <span class="mute small">${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited'}</span></h2>` +
+				t.facts.map(factBlock).join('') + `</section>`;
+		}).join('');
+		$('#zoneGrid').innerHTML = keys.map((k) => {
+			const z = A.zones[k];
+			const sets = k === 'ride'
+				? [['Power zones', z.power], ['Heart rate zones', z.hr]]
+				: [['Pace zones', z.pace], ['Heart rate zones', z.hr]];
+			return sets.map(([label, zs]) =>
+				`<section class="card"><h2>${A.thresholds[k].sport} · ${label} <span class="mute small">last 7 days</span></h2>${S.zoneBar(zs)}${S.zoneRows(zs)}</section>`).join('');
+		}).join('');
+		const rows = A.history.filter((h) => sport === 'all' || h.sport.toLowerCase() === sport);
+		$('#histTable').innerHTML = `<table><thead><tr><th>Date</th><th>Sport</th><th>Field</th><th class="num">Value</th><th>Source</th></tr></thead><tbody>` +
+			rows.map((h) => `<tr><td>${h.date}</td><td>${h.sport}</td><td>${h.field}</td><td class="num">${h.value}</td><td>${h.source}</td></tr>`).join('') +
+			`</tbody></table>`;
+		renderSuggest();
+	}
+	renderSportViews();
+
+	/* tabs */
+	$('#tabs').addEventListener('click', (e) => {
+		const b = e.target.closest('button[role="tab"]');
+		if (!b) return;
+		$$('#tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+		$$('.view').forEach((v) => (v.hidden = v.id !== b.dataset.view));
+	});
+
+	/* bottom sheet */
+	const sheet = $('#sheet');
+	$('#openSheet').addEventListener('click', () => sheet.showModal());
+	$('#closeSheet').addEventListener('click', () => sheet.close());
+	$('#saveBtn').addEventListener('click', () => sheet.close());
+</script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot B "The rider": the athlete as a hand-drawn cyclist on a green landscape, ported from
+     the reference craft (docs/prototypes/settings/9-the-bike.html): limbs as round-capped
+     strokes, jersey as a filled blob, wheels with spokes; floating .spot pills anchored to the
+     picture via getScreenCTM (they sit on the thing they describe at any viewport, and collapse
+     to icon circles on phones); tapping a spot or a row opens that section below. Standalone
+     page: no app tokens, no app shell. Hard rules kept: missing values show --, not medical
+     advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot B — The rider</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Instrument Sans', system-ui, sans-serif;
+		--bg: #fbfdf9;
+		--ink: #1d3312;
+		--soft: #5c6b52;
+		--line: #dde5d6;
+		--accent: #c65f45;
+		--on: #fff;
+		--tint: color-mix(in srgb, var(--accent) 9%, #fff);
+		--round: 16px;
+	}
+	.pageHead {
+		max-width: 56rem;
+		margin-inline: auto;
+		padding: clamp(1.1rem, 3vw, 2rem) clamp(1.1rem, 3vw, 2rem) 0.9rem;
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.pageHead h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+	.pageHead .sub { margin-top: 0.35rem; font-weight: 600; color: var(--soft); font-size: 0.95rem; }
+	.pageHead .goal { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 650; color: var(--soft); white-space: nowrap; }
+	.pageHead .goal svg { width: 15px; height: 15px; color: var(--accent); }
+	@media (max-width: 719px) {
+		.pageHead { flex-direction: column; align-items: flex-start; gap: 0.45rem; }
+		.pageHead .goal { white-space: normal; }
+	}
+	.stage {
+		position: relative;
+		max-width: 56rem;
+		margin-inline: auto;
+		background: #e7efe2;
+		border-radius: 0;
+		overflow: hidden;
+	}
+	@media (min-width: 720px) {
+		.stage { border-radius: 22px; margin-inline: auto; width: min(100% - 2.2rem, 56rem); }
+	}
+	.stage svg.scene { display: block; width: 100%; height: auto; }
+	/* spots collapse to icon circles on phones (the-bike) */
+	@media (max-width: 719px) {
+		.spot { padding: 0; min-height: 0; background: transparent; box-shadow: none; }
+		.spot i { width: 46px; height: 46px; background: var(--bg); box-shadow: 0 0 0 1.5px var(--line), 0 4px 12px rgb(29 51 18 / 0.18); }
+		.spot.on i { background: var(--accent); }
+		.spot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+		.spot[aria-current='true'] i, .spot:hover i { box-shadow: 0 0 0 3px var(--accent); }
+	}
+	main { max-width: 56rem; margin-inline: auto; padding: 1.2rem clamp(1.1rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1.1rem; }
+	/* the plain list below the scene: same sections, scannable (the-bike .rest) */
+	.rest { display: grid; gap: 0.15rem; }
+	.rest button {
+		width: 100%;
+		min-height: 60px;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 0 0.8rem;
+		align-items: center;
+		align-content: center;
+		text-align: left;
+		padding: 0.35rem 0.4rem;
+		border-radius: 12px;
+	}
+	.rest button:hover { background: var(--tint); }
+	.rest svg { grid-row: span 2; width: 22px; height: 22px; color: var(--accent); }
+	.rest b { font-weight: 650; line-height: 1.3; }
+	.rest small { color: var(--soft); font-size: 0.88rem; }
+	.rest [aria-current='true'] b { text-decoration: underline 3px var(--accent); text-underline-offset: 0.25em; }
+	.rest .warn svg { color: #b45309; }
+	/* the open section */
+	.panel { border: 1px solid var(--line); border-radius: var(--round); padding: 1.1rem 1.2rem; background: #fff; }
+	.panel h2 { font-size: 1.15rem; font-weight: 750; letter-spacing: -0.02em; margin-bottom: 0.7rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+	.panel h2 small { font-weight: 500; font-size: 0.8rem; }
+	.panel h2:focus-visible { outline: none; }
+	.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+	.stat b { display: block; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+	.stat span { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
+	.status { margin-top: 0.9rem; font-size: 1rem; }
+	.status small { display: block; margin-top: 0.35rem; }
+	.fact { padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+	.fact:last-child { border-bottom: 0; }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.95rem; }
+	.fact h3 .num { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+	.fact p { font-size: 0.85rem; color: var(--soft); margin-top: 0.15rem; }
+	.zrows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.55rem; align-items: baseline; padding: 0.3rem 0; font-size: 0.88rem; }
+	.zrows .dot { width: 10px; height: 10px; border-radius: 3px; align-self: center; }
+	.zrows .rng { display: block; color: var(--soft); font-size: 0.76rem; }
+	.zrows .min { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 0.85rem; }
+	.goalBand { display: flex; gap: 0.8rem; align-items: flex-start; background: var(--tint); border-radius: var(--round); padding: 1rem 1.1rem; }
+	.goalBand svg { width: 22px; height: 22px; color: var(--accent); flex: none; margin-top: 0.15rem; }
+	.goalBand b { font-size: 1.05rem; }
+	.goalBand p { font-size: 0.92rem; margin-top: 0.15rem; }
+	.goalBand small { display: block; margin-top: 0.25rem; }
+</style>
+</head>
+<body>
+<header class="pageHead">
+	<div>
+		<h1>Sam Rider</h1>
+		<p class="sub" id="sub"></p>
+	</div>
+	<p class="goal" id="goalLine"></p>
+</header>
+
+<div class="stage" id="stage">
+	<svg class="scene" id="scene" role="img" aria-label="Sam Rider on a road through green hills, with the goal flag on the horizon"></svg>
+	<div id="spots"></div>
+</div>
+
+<main>
+	<ul class="rest" id="rest" aria-label="Athlete sections"></ul>
+	<section class="panel" id="panel" aria-live="polite"></section>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+		const small = matchMedia('(max-width: 719px)');
+
+		/* ---------- icons ---------- */
+		const svg = (body, fill = false) =>
+			`<svg viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${body}</svg>`;
+		const I = {
+			bolt: svg('<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>', true),
+			heart: svg('<path d="M12 20s-7-4.6-9-9C1.5 7.5 4 4 7.5 4c2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.4-9 9-9 9z"/>', true),
+			gauge: svg('<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-6"/><path d="M2 19h20"/>'),
+			chart: svg('<path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/>'),
+			layers: svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
+			flag: svg('<path d="M6 21V4m0 1h11l-2.5 4L17 13H6"/>'),
+			shield: svg('<path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/>')
+		};
+
+		$('sub').textContent = `Fitness ${F.n1(A.form.ctl)} · ${A.form.status.label.toLowerCase()} · ride + run load`;
+		$('goalLine').innerHTML = `${I.flag}<span>${A.goal.name} · ${A.goal.days} days</span>`;
+
+		/* ---------- the scene: a rider on a road through green hills ---------- */
+		const SKIN = '#d9a066', SHORTS = '#2e3b28', INK = '#1d3312';
+		function wheel(cx, cy) {
+			const spokes = Array.from({ length: 8 }, (_, i) => {
+				const a = (i * Math.PI) / 4;
+				return `M${cx} ${cy}L${(cx + 66 * Math.cos(a)).toFixed(1)} ${(cy + 66 * Math.sin(a)).toFixed(1)}`;
+			}).join('');
+			return `<circle cx="${cx}" cy="${cy}" r="72" fill="none" stroke="${INK}" stroke-width="9"/>` +
+				`<path d="${spokes}" stroke="${INK}" stroke-width="2" opacity=".3"/>` +
+				`<circle cx="${cx}" cy="${cy}" r="7" fill="${INK}"/>`;
+		}
+		function drawScene() {
+			const vb = small.matches ? '100 30 600 490' : '0 0 800 520';
+			$('scene').setAttribute('viewBox', vb);
+			$('scene').innerHTML = `
+				<rect x="0" y="0" width="800" height="520" fill="#e7efe2"/>
+				<circle cx="655" cy="105" r="44" fill="#fff3d6"/>
+				<path d="M0 296C90 252 180 286 280 264S470 236 580 262 720 250 800 272V520H0z" fill="#c2d8b8"/>
+				<path d="M0 352C110 318 230 344 350 326S590 296 800 336V520H0z" fill="#9dbf8e"/>
+				<path d="M660 332v-34" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>
+				<path d="M660 298h-24l6 8-6 8h24z" fill="#d8321f"/>
+				<path d="M0 404C130 380 260 398 400 386S660 366 800 392V520H0z" fill="#6f9e63"/>
+				<rect x="0" y="440" width="800" height="36" fill="#f4f1e4"/>
+				<path d="M0 458H800" stroke="#d9d2ba" stroke-width="3" stroke-dasharray="20 18"/>
+				<rect x="0" y="476" width="800" height="44" fill="#4c7a45"/>
+				<!-- data health: a cloud, a dashed line, a box on the verge (the-bike pattern) -->
+				<g transform="translate(20 0)">
+				<path d="M126 196a16 16 0 0 1 3-31 22 22 0 0 1 42-6 18 18 0 0 1 3 37z" fill="#fff" stroke="#b9c8ae" stroke-width="2.5"/>
+				<path d="M150 200V372" stroke="#b9c8ae" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 10"/>
+				<rect x="108" y="372" width="84" height="56" rx="9" fill="#fff" stroke="#b9c8ae" stroke-width="2.5"/>
+				<circle cx="128" cy="400" r="6" fill="#2f9e6e"/><circle cx="150" cy="400" r="6" fill="#e8a13c"/><circle cx="172" cy="400" r="6" fill="#e8a13c"/>
+				</g>
+				<!-- the rider, mirrored to face the goal flag on the right -->
+				<g transform="translate(800 0) scale(-1 1)">
+				${wheel(520, 376)}${wheel(250, 376)}
+				<g opacity=".45" stroke-linecap="round" stroke-linejoin="round" fill="none">
+					<path d="M468 236L418 300" stroke="${SHORTS}" stroke-width="21"/>
+					<path d="M418 300L408 366" stroke="${SKIN}" stroke-width="13"/>
+					<path d="M372 162L332 198L292 238" stroke="${SKIN}" stroke-width="12"/>
+				</g>
+				<rect x="396" y="360" width="24" height="11" rx="5" fill="${INK}" opacity=".45"/>
+				<g fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M430 391L470 250"/><path d="M470 250L298 256"/><path d="M430 391L298 256"/>
+					<path d="M430 391L520 376"/><path d="M470 250L520 376"/><path d="M298 256L250 376"/>
+					<path d="M470 250L478 240"/><path d="M298 256L290 236"/>
+					<path d="M290 236q-16 6-12 26" stroke-width="7"/>
+				</g>
+				<rect x="456" y="232" width="46" height="10" rx="5" fill="${INK}"/>
+				<circle cx="430" cy="391" r="15" fill="#f4f1e4" stroke="${INK}" stroke-width="5"/>
+				<path d="M430 391L452 412" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
+				<rect x="444" y="406" width="18" height="8" rx="3" fill="${INK}"/>
+				<path d="M330 140L356 164" stroke="${SKIN}" stroke-width="13" stroke-linecap="round"/>
+				<path d="M480 236C468 196 432 166 384 156 356 150 336 164 342 188 350 216 404 242 452 248 470 250 480 244 480 236z" fill="var(--accent)"/>
+				<circle cx="325" cy="126" r="19" fill="${SKIN}"/>
+				<path d="M304 126a21 21 0 0 1 42 0z" fill="${INK}"/>
+				<path d="M304 126h-9" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+				<g stroke-linecap="round" stroke-linejoin="round" fill="none">
+					<path d="M476 240L448 312" stroke="${SHORTS}" stroke-width="23"/>
+					<path d="M448 312L452 412" stroke="${SKIN}" stroke-width="14"/>
+					<path d="M362 168L318 204" stroke="var(--accent)" stroke-width="16"/>
+					<path d="M318 204L284 242" stroke="${SKIN}" stroke-width="12"/>
+				</g>
+				<rect x="440" y="406" width="26" height="12" rx="5" fill="${INK}"/>
+				</g>`;
+		}
+
+		/* ---------- spots, anchored to the picture via getScreenCTM (the-bike) ---------- */
+		const SPOTS = [
+			{ id: 'fitness', icon: 'bolt', x: 390, y: 195, px: 390, py: 195, t: 'Fitness', v: () => `${F.n1(A.form.ctl)} · ${A.gauges.fitness.status.toLowerCase()}`, on: true },
+			{ id: 'form', icon: 'heart', x: 475, y: 84, px: 540, py: 100, t: 'Form', v: () => `${F.signed(A.form.tsb)} · ${A.gauges.form.status.toLowerCase()}` },
+			{ id: 'thresholds', icon: 'gauge', x: 340, y: 428, px: 340, py: 428, t: 'Thresholds', v: () => `FTP ${A.thresholds.ride.facts[0].display}` },
+			{ id: 'goal', icon: 'flag', x: 660, y: 278, px: 636, py: 272, t: 'Goal', v: () => `${A.goal.days} days · ${A.goal.km} km` },
+			{ id: 'health', icon: 'shield', x: 170, y: 400, px: 190, py: 400, t: 'Data health', v: () => '2 cautions · 1 unknown', warn: true }
+		];
+		let sel = 'today';
+		$('spots').innerHTML = SPOTS.map((s) =>
+			`<button type="button" class="spot ${s.on ? 'on' : ''} ${s.warn ? 'warn' : ''}" data-spot="${s.id}" style="left:var(--x-${s.id});top:var(--y-${s.id})" aria-label="${s.t}: ${s.v()} — show section"><i>${I[s.icon]}</i><span><b>${s.t}</b><small>${s.v()}</small></span></button>`).join('');
+
+		function place() {
+			drawScene();
+			const m = $('scene').getScreenCTM(), box = $('stage').getBoundingClientRect();
+			for (const s of SPOTS) {
+				const x = small.matches ? s.px : s.x, y = small.matches ? s.py : s.y;
+				$('stage').style.setProperty(`--x-${s.id}`, `${m.a * x + m.e - box.left}px`);
+				$('stage').style.setProperty(`--y-${s.id}`, `${m.d * y + m.f - box.top}px`);
+			}
+		}
+
+		/* ---------- sections below: plain list + one open panel ---------- */
+		const SECTIONS = [
+			{ id: 'today', icon: 'bolt', t: 'Today', v: () => `Fitness ${F.n1(A.form.ctl)} · Form ${F.signed(A.form.tsb)}` },
+			{ id: 'thresholds', icon: 'gauge', t: 'Thresholds', v: () => `FTP ${A.thresholds.ride.facts[0].display} · run ${A.thresholds.run.facts[0].display}` },
+			{ id: 'weekly', icon: 'chart', t: 'Weekly load', v: () => `${A.weekly[A.weekly.length - 1].load} this week · plan band ${A.suggestedRange[0]}–${A.suggestedRange[1]}` },
+			{ id: 'zones', icon: 'layers', t: 'Power zones', v: () => 'Last 7 days on the bike' },
+			{ id: 'goal', icon: 'flag', t: 'Goal', v: () => `${A.goal.name} · ${A.goal.days} days` },
+			{ id: 'health', icon: 'shield', t: 'Data health', v: () => '2 cautions · 1 unknown', warn: true }
+		];
+		$('rest').innerHTML = SECTIONS.map((s) =>
+			`<li><button type="button" data-sec="${s.id}" class="${s.warn ? 'warn' : ''}" ${s.id === sel ? 'aria-current="true"' : ''}>${I[s.icon]}<b>${s.t}</b><small>${s.v()}</small></button></li>`).join('');
+
+		const ZC = ['#9db8c9', '#5b8fc9', '#7fb069', '#e8c05a', '#e8913c', '#d8532f', '#a02c1e'];
+		function weeklyBars() {
+			const W = 320, H = 130, base = 112, max = Math.max(A.suggestedRange[1], ...A.weekly.map((w) => w.load)) * 1.12;
+			const y = (v) => base - (v / max) * (base - 14), bw = W / A.weekly.length;
+			let out = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Weekly load against the plan's band">`;
+			out += `<rect x="0" y="${y(A.suggestedRange[1]).toFixed(1)}" width="${W}" height="${(y(A.suggestedRange[0]) - y(A.suggestedRange[1])).toFixed(1)}" fill="var(--tint)"/>`;
+			A.weekly.forEach((wk, i) => {
+				out += `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" y="${y(wk.load).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${(base - y(wk.load)).toFixed(1)}" rx="4" fill="var(--accent)" opacity="${wk.partial ? 0.5 : wk.recovery ? 0.38 : 1}"/>`;
+			});
+			return out + `<text x="2" y="${H - 2}" font-size="10" fill="var(--soft)">${A.weekly[0].label}</text><text x="${W - 2}" y="${H - 2}" font-size="10" fill="var(--soft)" text-anchor="end">this week</text></svg>`;
+		}
+		const PANELS = {
+			today: () => `<h2 tabindex="-1">Today <small>${A.todayLabel} · not medical advice</small></h2>
+				<div class="stats">${[['Fitness', F.n1(A.form.ctl), 'CTL'], ['Fatigue', F.n1(A.form.atl), 'ATL'], ['Form', F.signed(A.form.tsb), 'TSB']]
+					.map(([n, v, a]) => `<div class="stat"><b>${v}</b><span>${n} · ${a}</span></div>`).join('')}</div>
+				<p class="status"><b>${A.form.status.label}.</b> ${A.form.status.description}<small>Rule-based estimate, not medical advice. ${A.form.leftOut} activity without a load score is left out.</small></p>`,
+			thresholds: () => `<h2 tabindex="-1">Thresholds <small>in effect today</small></h2>` +
+				['ride', 'run'].map((k) => A.thresholds[k].facts.map((fc) =>
+					`<div class="fact"><h3>${A.thresholds[k].sport} · ${fc.name}<span class="num">${fc.display}</span></h3><p>Set by ${fc.source.toLowerCase()}, ${fc.date} · ${fc.change}</p></div>`).join('')).join('') +
+				`<p><small>Run history is 4 weeks — run thresholds carry low confidence.</small></p>`,
+			weekly: () => `<h2 tabindex="-1">Weekly load <small>plan band ${A.suggestedRange[0]}–${A.suggestedRange[1]}</small></h2>${weeklyBars()}<p><small>Dimmed bars are recovery weeks; the pale bar is the week still running.</small></p>`,
+			zones: () => `<h2 tabindex="-1">Ride power zones <small>last 7 days</small></h2><ul class="zrows">` +
+				A.zones.ride.power.map((z, i) => `<li><span class="dot" style="background:${ZC[i]}"></span><span>${z.name}<span class="rng">${z.range}</span></span><span class="min">${z.min} min</span></li>`).join('') + '</ul>',
+			goal: () => `<h2 tabindex="-1">Goal</h2><div class="goalBand">${I.flag}<div><b>${A.goal.name}</b><p>${A.goal.km} km · ${A.goal.date} · ${A.goal.days} days out</p><small>Priority ${A.goal.priority} · ${A.goal.taperDays}-day taper</small></div></div>`,
+			health: () => `<h2 tabindex="-1">Data health</h2>` + A.lamps.map((l) =>
+				`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b><span class="txt">${l.text}</span></div>`).join('')
+		};
+		function select(id, focus) {
+			sel = id;
+			document.querySelectorAll('[data-sec]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.sec === id)));
+			document.querySelectorAll('[data-spot]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.spot === id)));
+			$('panel').innerHTML = PANELS[id]();
+			if (focus) {
+				$('panel').querySelector('h2').focus({ preventScroll: true });
+				$('panel').scrollIntoView({ block: 'nearest', behavior: small.matches ? 'smooth' : 'auto' });
+			}
+		}
+		$('rest').addEventListener('click', (e) => {
+			const b = e.target.closest('[data-sec]');
+			if (b) select(b.dataset.sec, true);
+		});
+		$('spots').addEventListener('click', (e) => {
+			const b = e.target.closest('[data-spot]');
+			if (b) select(b.dataset.spot, true);
+		});
+
+		select(sel, false);
+		place();
+		new ResizeObserver(place).observe($('stage'));
+		small.addEventListener('change', place);
+		document.fonts.ready.then(place);
+	})();
+</script>
+</body>
+</html>

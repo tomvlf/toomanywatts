@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot C "Postcard": today's form as weather on a shareable postcard, after the reference
+     poster craft (docs/prototypes/coach-wizard/scenes.js): flat layered landscape, sun, clouds,
+     road — the sky follows the training-status word. Flip the card for the numbers on the back.
+     Standalone page: no app tokens, no app shell. Hard rules kept: -- for missing values,
+     rule-based output marked not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot C — Postcard</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Red Hat Display', system-ui, sans-serif;
+		--bg: #f4ede3;
+		--ink: #2b2118;
+		--soft: #7a6a58;
+		--line: #e2d5c3;
+		--accent: #b4552d;
+		--on: #fff;
+		--tint: color-mix(in srgb, var(--accent) 10%, #fff);
+		--round: 18px;
+	}
+	main { max-width: 30rem; margin-inline: auto; padding: 1.4rem clamp(1rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1.1rem; justify-items: center; }
+	.pageHead { text-align: center; }
+	.pageHead h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+	.pageHead p { color: var(--soft); font-weight: 600; font-size: 0.92rem; margin-top: 0.25rem; }
+	/* the postcard: two faces, flip on demand */
+	.flip { perspective: 1400px; width: min(100%, 24rem); }
+	.inner { position: relative; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+	.flip[data-side='back'] .inner { transform: rotateY(180deg); }
+	.face { backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: var(--round); overflow: hidden; box-shadow: 0 1px 2px rgb(43 33 24 / 0.08), 0 18px 40px -18px rgb(43 33 24 / 0.35); }
+	.front { position: relative; aspect-ratio: 390 / 560; }
+	.front > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.back { position: absolute; inset: 0; transform: rotateY(180deg); background: #fdf8ef; border: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
+	/* front overlay type */
+	.overlay { position: absolute; inset: 0; padding: 1.2rem 1.3rem; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+	.kicker { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
+	.word { font-size: clamp(2.6rem, 11vw, 3.4rem); font-weight: 900; letter-spacing: -0.03em; line-height: 0.95; text-wrap: balance; }
+	.who { font-size: 0.95rem; font-weight: 700; margin-top: 0.4rem; opacity: 0.9; }
+	.stamp { align-self: flex-end; width: 4.2rem; padding: 0.45rem 0.3rem; border: 2px dashed currentColor; border-radius: 6px; text-align: center; font-size: 0.68rem; font-weight: 700; line-height: 1.25; opacity: 0.9; }
+	.stamp svg { width: 20px; height: 20px; margin: 0 auto 0.2rem; }
+	/* back face content */
+	.back .half { padding: 1.1rem 1rem; display: grid; gap: 0.5rem; align-content: start; }
+	.back .half + .half { border-left: 1px solid var(--line); }
+	.back h2 { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
+	.back .to { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+	.back p { font-size: 0.88rem; line-height: 1.45; }
+	.back .nums { display: grid; gap: 0.45rem; }
+	.back .nums div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; font-size: 0.88rem; }
+	.back .nums b { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.back small { font-size: 0.75rem; color: var(--soft); line-height: 1.4; }
+	/* controls */
+	.controls { display: grid; gap: 0.7rem; justify-items: center; width: 100%; }
+	.chips { justify-content: center; }
+	button.primary { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 48px; padding: 0 1.3rem; border-radius: 99px; background: var(--accent); color: var(--on); font-weight: 700; font-size: 0.95rem; }
+	.note { font-size: 0.82rem; color: var(--soft); text-align: center; max-width: 34ch; }
+</style>
+</head>
+<body>
+<main>
+	<header class="pageHead">
+		<h1>Sam Rider</h1>
+		<p id="sub"></p>
+	</header>
+
+	<div class="flip" id="flip" data-side="front">
+		<div class="inner">
+			<div class="face front" id="front">
+				<svg id="art" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label=""></svg>
+				<div class="overlay" id="overlay"></div>
+			</div>
+			<div class="face back" id="back"></div>
+		</div>
+	</div>
+
+	<div class="controls">
+		<button class="primary" id="flipBtn" type="button">See the back</button>
+		<div class="chips" id="weatherChips" role="group" aria-label="Preview another sky"></div>
+		<p class="note" id="note" aria-live="polite"></p>
+	</div>
+</main>
+
+<script src="shared/data.js"></script>
+<script src="pilot-world.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F, W = window.W;
+		const $ = (id) => document.getElementById(id);
+		const { p, c, r, row, cloud, flag } = W;
+
+		$('sub').textContent = `Fitness ${F.n1(A.form.ctl)} · form ${F.signed(A.form.tsb)} · ${A.form.status.label.toLowerCase()}`;
+
+		/* ---------- the sky follows the training-status word ---------- */
+		const HILL_D = [
+			'M0 330C60 292 120 318 180 292S300 262 390 300V560H0z',
+			'M0 400C80 356 160 392 240 366S340 350 390 372V560H0z',
+			'M0 470C90 432 190 462 270 442S360 438 390 446V560H0z'
+		];
+		const ROAD_D = 'M196 560C210 520 160 496 190 466S280 430 262 398 190 372 206 344';
+		const WEATHER = {
+			Building: {
+				sky: '#ffd08a', fg: '#3a1f0b', sun: [296, 236, 54, '#fff1d0'],
+				hills: ['#f0955c', '#c65f45', '#8a3b41'], road: '#ffe9c9',
+				extra: (u) => cloud(60, 150, 0.9, '#fff6e3') + cloud(250, 110, 0.7, '#fff6e3')
+			},
+			Fresh: {
+				sky: '#8fd0ee', fg: '#0c2a3a', sun: [86, 120, 34, '#fff8d6'],
+				hills: ['#8bb84f', '#5f9a4a', '#2f6b4a'], road: '#f4f1e4',
+				extra: () => cloud(230, 140, 1, '#e6f6fd') + cloud(90, 190, 0.7, '#e6f6fd')
+			},
+			Peaking: {
+				sky: '#8fd0ee', fg: '#0c2a3a', sun: [300, 110, 40, '#fff8d6'],
+				hills: ['#a8c77c', '#6d9b5a', '#3c6e43'], road: '#f3e3b2',
+				extra: () => cloud(70, 130, 0.9, '#e6f6fd')
+			},
+			Maintaining: {
+				sky: '#f7dcae', fg: '#4a3520', sun: [200, 150, 46, '#ffe27a'],
+				hills: ['#e39a7c', '#c97b5e', '#7a2c3e'], road: '#fff3d6',
+				extra: () => cloud(280, 120, 0.8, '#fdf0dc')
+			},
+			Recovering: {
+				sky: '#e9e4fb', fg: '#24164f', sun: [100, 140, 36, '#fbb13c'],
+				hills: ['#b8acef', '#9a8ae0', '#5a45b8'], road: '#efeafd',
+				extra: () => cloud(250, 130, 0.9, '#f4f1fd') + c(320, 90, 3, '#fff') + c(340, 110, 2, '#fff') + c(300, 70, 2, '#fff')
+			},
+			Rebuilding: {
+				sky: '#dfe8e6', fg: '#2c3a36', sun: [290, 160, 30, '#f4f1e4'],
+				hills: ['#b7c9c2', '#93aaa1', '#5f7a70'], road: '#f4f1e4',
+				extra: () => r(0, 300, 390, 14, '#eef4f2', 7) + r(0, 340, 390, 10, '#eef4f2', 5) + cloud(80, 120, 0.8, '#f4f8f6')
+			},
+			Overreaching: {
+				sky: '#b8c4cc', fg: '#1c2830', sun: null,
+				hills: ['#8fa3ad', '#6b8290', '#42586a'], road: '#d7dee3',
+				extra: () =>
+					cloud(70, 130, 1.1, '#9fb0ba') + cloud(250, 100, 0.9, '#9fb0ba') +
+					row(14, (i) => `<path d="M${20 + i * 27} ${180 + (i % 3) * 22}l-7 18" stroke="#7d93a1" stroke-width="3" stroke-linecap="round"/>`)
+			},
+			Detrained: {
+				sky: '#c9c2b8', fg: '#2e2a24', sun: null,
+				hills: ['#a89f92', '#857c6f', '#5c5548'], road: '#ddd6ca',
+				extra: () => cloud(120, 140, 1, '#b5aca0') + row(6, (i) => W.pine(40 + i * 62, 470, 60 + (i % 3) * 18, '#5c5548'))
+			}
+		};
+		let weather = A.form.status.label;
+		if (!WEATHER[weather]) weather = 'Maintaining';
+
+		function paint() {
+			const w = WEATHER[weather];
+			const art =
+				(w.sun ? c(w.sun[0], w.sun[1], w.sun[2], w.sun[3]) : '') +
+				w.extra() +
+				HILL_D.map((d, i) => p(d, w.hills[i])).join('') +
+				`<path d="${ROAD_D}" fill="none" stroke="${w.road}" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 15"/>` +
+				flag(330, 352, w.fg, '#d8321f');
+			$('art').innerHTML = art;
+			$('art').setAttribute('aria-label', `Postcard landscape: ${weather.toLowerCase()} sky over green hills, with the goal flag on the horizon`);
+			$('front').style.background = w.sky;
+			$('front').style.color = w.fg;
+			$('overlay').innerHTML =
+				`<div><p class="kicker">Greetings from</p><p class="word">${weather}</p><p class="who">Sam Rider · fitness ${F.n1(A.form.ctl)} · form ${F.signed(A.form.tsb)}</p></div>` +
+				`<div class="stamp">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4m0 1h11l-2.5 4L17 13H6"/></svg>'}${A.goal.date.replace('Sun ', '').toUpperCase()}<br>${A.goal.km} KM</div>`;
+			$('note').textContent =
+				weather === A.form.status.label
+					? 'The sky follows your training-status word. Flip the card for the numbers.'
+					: `Previewing “${weather}” — your status today is “${A.form.status.label}”.`;
+			[...$('weatherChips').children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.w === weather)));
+		}
+
+		/* ---------- the back: the numbers, honestly ---------- */
+		$('back').innerHTML =
+			`<div class="half"><h2>To</h2><p class="to">Sam Rider</p><p>${A.goal.name}<br>${A.goal.km} km · ${A.goal.date}<br>${A.goal.days} days out</p>` +
+			`<h2 style="margin-top:.6rem">Today</h2><p>${A.todayLabel}</p><small>${A.form.source}</small></div>` +
+			`<div class="half"><h2>Form</h2><div class="nums">` +
+			[['Fitness (CTL)', F.n1(A.form.ctl)], ['Fatigue (ATL)', F.n1(A.form.atl)], ['Form (TSB)', F.signed(A.form.tsb)],
+				['Status', A.form.status.label], ['Suggested FTP', A.suggestion.ride ? A.suggestion.ride.display + ' *' : '--'],
+				['Suggested run pace', A.suggestion.run ? A.suggestion.run.display : '--']]
+				.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('') +
+			`</div><small>* Suggestion from a recent effort — never saved without review.<br>Rule-based estimate, not medical advice. -- means no data.</small></div>`;
+
+		/* ---------- controls ---------- */
+		$('weatherChips').innerHTML = Object.keys(WEATHER).map((k) =>
+			`<button data-w="${k}" aria-pressed="${k === weather}">${k}</button>`).join('');
+		$('weatherChips').addEventListener('click', (e) => {
+			const b = e.target.closest('[data-w]');
+			if (!b) return;
+			weather = b.dataset.w;
+			paint();
+		});
+		$('flipBtn').addEventListener('click', () => {
+			const back = $('flip').dataset.side !== 'back';
+			$('flip').dataset.side = back ? 'back' : 'front';
+			$('flipBtn').textContent = back ? 'See the front' : 'See the back';
+		});
+		paint();
+	})();
+</script>
+</body>
+</html>

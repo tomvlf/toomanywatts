@@ -1,0 +1,155 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot E "Morning letter": the athlete page as a one-page editorial briefing, after the
+     reference craft (docs/prototypes/coach-wizard) — cream paper, a serif display face, a
+     hand-drawn line-art sunrise, a drop cap, and short paragraphs that each answer one
+     question: how am I doing, are my numbers fresh, am I on track for the goal, what should
+     I do next. Standalone page: no app tokens, no app shell. Hard rules kept: -- for missing
+     values, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot E — Morning letter</title>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Spectral', Georgia, serif;
+		--bg: #f7f1e5;
+		--ink: #2b2118;
+		--soft: #8a7a68;
+		--line: #e3d8c6;
+		--accent: #b4552d;
+		--round: 4px;
+		--focus: #b4552d;
+	}
+	body { background: var(--bg); color: var(--ink); }
+	main { max-width: 34rem; margin-inline: auto; padding: 2rem clamp(1.2rem, 4vw, 2rem) 4rem; }
+	.masthead { text-align: center; margin-bottom: 2rem; }
+	.masthead svg { width: min(100%, 22rem); height: auto; display: block; margin-inline: auto; }
+	.dateline { font-family: 'Inter', sans-serif; font-size: .72rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); text-align: center; margin-top: .4rem; }
+	.kicker { font-family: 'Inter', sans-serif; font-size: .72rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-top: 1.8rem; }
+	h1 { font-size: clamp(2rem, 7vw, 2.6rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin: 1.6rem 0 .2rem; }
+	h1 em { font-style: italic; color: var(--accent); }
+	.lede { font-size: 1.06rem; line-height: 1.75; color: #4a3d30; }
+	.lede::first-letter {
+		font-size: 3.4em; font-weight: 600; float: left; line-height: .82;
+		padding: .06em .12em 0 0; color: var(--accent);
+	}
+	section { margin-top: 1.9rem; }
+	h2 { font-family: 'Inter', sans-serif; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--soft); margin-bottom: .55rem; display: flex; align-items: center; gap: .7rem; }
+	h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+	p { font-size: 1rem; line-height: 1.75; margin: 0 0 .8rem; color: #3d3226; }
+	.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1.4rem 2rem; margin: .4rem 0 .2rem; }
+	.fact b { display: block; font-size: 1.5rem; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+	.fact span { font-family: 'Inter', sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+	.fact small { display: block; font-family: 'Inter', sans-serif; font-size: .72rem; color: var(--soft); margin-top: .15rem; }
+	.pending { border-left: 3px solid var(--accent); padding: .1rem 0 .1rem .9rem; font-style: italic; color: #4a3d30; }
+	.missing { color: var(--soft); }
+	.signoff { margin-top: 2.4rem; padding-top: 1.1rem; border-top: 1px solid var(--line); font-style: italic; color: var(--soft); font-size: .95rem; }
+	.signoff span { display: block; font-family: 'Inter', sans-serif; font-style: normal; font-size: .72rem; margin-top: .35rem; }
+</style>
+</head>
+<body>
+<main>
+	<div class="masthead">
+		<svg viewBox="0 0 320 120" role="img" aria-label="Line drawing of a sunrise over hills">
+			<g fill="none" stroke="#b4552d" stroke-width="1.6" stroke-linecap="round">
+				<path d="M20 96 H300" stroke="#8a7a68"/>
+				<path d="M96 96 A64 64 0 0 1 224 96" />
+				<path d="M160 18 v-10 M118 30 l-7 -8 M202 30 l7 -8 M92 58 h-12 M228 58 h12" stroke-width="1.4"/>
+				<path d="M20 96 C 70 78, 110 88, 150 96" stroke="#8a7a68" stroke-width="1.3"/>
+				<path d="M170 96 C 210 82, 260 90, 300 96" stroke="#8a7a68" stroke-width="1.3"/>
+				<path d="M60 108 h40 M140 108 h30 M210 108 h50" stroke="#c9bba5" stroke-width="1.2"/>
+			</g>
+			<circle cx="160" cy="66" r="4" fill="#b4552d"/>
+		</svg>
+		<p class="dateline" id="dateline"></p>
+	</div>
+
+	<p class="kicker" id="kicker"></p>
+	<h1>Good morning, <em>Sam.</em></h1>
+	<p class="lede" id="lede"></p>
+
+	<section aria-labelledby="numbersH">
+		<h2 id="numbersH">Your numbers today</h2>
+		<div class="facts" id="facts"></div>
+	</section>
+
+	<section aria-labelledby="freshH">
+		<h2 id="freshH">Are your thresholds fresh?</h2>
+		<div id="fresh"></div>
+	</section>
+
+	<section aria-labelledby="goalH">
+		<h2 id="goalH">The road to your goal</h2>
+		<div id="goalText"></div>
+	</section>
+
+	<section aria-labelledby="nextH">
+		<h2 id="nextH">What recent efforts suggest</h2>
+		<div id="next"></div>
+	</section>
+
+	<section aria-labelledby="honestH">
+		<h2 id="honestH">What I could not read</h2>
+		<div id="honest"></div>
+	</section>
+
+	<p class="signoff">— Your coach
+		<span>Rule-based estimates from your training log. Not medical advice.</span>
+	</p>
+</main>
+
+<script src="shared/data.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F;
+		const $ = (id) => document.getElementById(id);
+
+		$('dateline').textContent = `${A.todayLabel} · week of ${A.weekly[A.weekly.length - 1].label}`;
+
+		const st = A.form.status;
+		$('kicker').textContent = `Today’s form · ${st.label}`;
+		$('lede').textContent =
+			`${st.description} Today fitness (CTL) stands at ${F.n1(A.form.ctl)}, ` +
+			`form (TSB) at ${F.signed(A.form.tsb)}, and fatigue (ATL) at ${F.n1(A.form.atl)}.`;
+
+		$('facts').innerHTML = [
+			['Fitness · CTL', F.n1(A.form.ctl), `Ramp ${F.signed(A.form.ramp)} per week`],
+			['Form · TSB', F.signed(A.form.tsb), A.gauges.form.status ?? '--'],
+			['Ride FTP', A.thresholds.ride.facts[0].display, `${A.thresholds.ride.facts[0].days} days old`],
+			['Run threshold pace', A.thresholds.run.facts[0].display, `${A.thresholds.run.facts[0].days} days old`]
+		].map(([label, value, note]) =>
+			`<div class="fact"><span>${label}</span><b>${value}</b><small>${note}</small></div>`).join('');
+
+		const ride = A.thresholds.ride.facts, run = A.thresholds.run.facts;
+		$('fresh').innerHTML =
+			`<p>Your ride FTP of <b>${ride[0].display}</b> was set ${ride[0].days} days ago by ${ride[0].source.toLowerCase()} ` +
+			`(${ride[0].change}); threshold heart rate ${ride[1].display} is ${ride[1].days} days old. ` +
+			`Your run thresholds are newer: pace ${run[0].display} and heart rate ${run[1].display}, both ${run[0].days} days old, ` +
+			`but they rest on only four weeks of run history, so treat them as provisional.</p>`;
+
+		const g = A.goal;
+		$('goalText').innerHTML =
+			`<p><b>${g.name}</b> — ${g.km} km on ${g.date}, priority ${g.priority}. That is <b>${g.days} days</b> away, ` +
+			`with a ${g.taperDays}-day taper at the end. Your plan suggests ${A.suggestedRange[0]}–${A.suggestedRange[1]} load per week; ` +
+			`last week you logged ${A.weekly[A.weekly.length - 2].load}, and this week is still running at ${A.weekly[A.weekly.length - 1].load} so far.</p>`;
+
+		const s = A.suggestion;
+		$('next').innerHTML = s.ride
+			? `<p class="pending">A 20-min best effort on 12 Dec points to a ride FTP of <b>${s.ride.display}</b> ` +
+				`(${s.ride.note}). Nothing is saved — review it with your coach before it changes your zones.<br>` +
+				`For running there is no suggestion yet: <span class="missing">--</span>, because four weeks of history is too short to trust.</p>`
+			: `<p class="pending">No suggestion yet: <span class="missing">--</span>.</p>`;
+
+		const cautions = A.lamps.filter((l) => l.state !== 'clear');
+		const sentences = cautions.map((l) => l.text.charAt(0).toUpperCase() + l.text.slice(1) + '.');
+		$('honest').innerHTML =
+			`<p>${A.form.leftOut} activity has no load score and is left out of every chart above — it shows as ` +
+			`<span class="missing">--</span>, never as zero. ${sentences.join(' ')}</p>`;
+	})();
+</script>
+</body>
+</html>

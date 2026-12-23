@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p06 "Career card": who you are first — identity header with goal and snapshot numbers,
+     then one card per sport with its threshold, trend, zones and evidence, then form and
+     load below. Idea from TrainerRoad's Career page and Strava's per-sport stats. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p06 Career card — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	header.page { margin-bottom: 1.2rem; }
+	.idcard { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.4rem; }
+	.avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--action); color: var(--color-on-action); font-weight: 800; font-size: 1.4rem; flex: none; }
+	.idcard h1 { font-size: 1.7rem; }
+	.idcard .goal { color: var(--color-muted); font-size: 0.92rem; font-weight: 600; }
+	.snap { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.8rem 1rem; width: 100%; border-top: 1px solid var(--color-border); padding-top: 1rem; }
+	.sportcard h2 { display: flex; align-items: center; gap: 0.5rem; }
+	.sportcard .big { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+	.sportcard .trend { font-weight: 650; font-size: 0.9rem; }
+	main > * + * { margin-top: 1rem; }
+	.lampInline { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 600; }
+	.lampInline .dot { width: 12px; height: 12px; flex: none; }
+	.lampInline[data-state='clear'] .dot { background: var(--color-ok); border-radius: 50%; }
+	.lampInline[data-state='caution'] .dot { background: var(--color-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<section class="card idcard" aria-labelledby="nameH">
+			<span class="avatar" aria-hidden="true">SR</span>
+			<div style="flex:1 1 12rem">
+				<h1 id="nameH">Sam Rider</h1>
+				<p class="goal" id="goalLine"></p>
+				<div class="chips" style="margin-top:.5rem" id="sportTags"></div>
+			</div>
+			<div class="snap" id="snap"></div>
+		</section>
+	</header>
+
+	<div class="grid" id="sportCards"></div>
+
+	<section class="card">
+		<h2>Today’s form <span class="mute small" id="asOf"></span></h2>
+		<div class="gauges" id="gauges"></div>
+		<p class="mute small" id="statusLine"></p>
+	</section>
+
+	<section class="card">
+		<h2>Fitness, fatigue and form <span class="mute small">over time</span></h2>
+		<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+		<div id="pmcLegend"></div>
+		<div id="pmcChart"></div>
+	</section>
+
+	<section class="card">
+		<h2>Weekly load <span class="mute small">last 12 weeks</span></h2>
+		<div id="weekChart"></div>
+	</section>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let range = '3m';
+
+	$('#goalLine').textContent = `${A.goal.name} · ${A.goal.km} km · ${A.goal.date} · priority ${A.goal.priority} · ${A.goal.days} days to go`;
+	$('#sportTags').innerHTML = A.identity.sports.map((s) => `<span class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.3rem .8rem;font-size:.8rem;font-weight:650">${s}</span>`).join('');
+	$('#snap').innerHTML = [
+		['FTP', '262 W'], ['Power / weight', A.identity.wpkg + ' W/kg'], ['Weight', A.identity.weight + ' kg'],
+		['Threshold pace', '4:52 /km'], ['Fitness (CTL)', F.n1(A.form.ctl)]
+	].map(([label, v]) => `<div class="stat"><b>${v}</b><span>${label}</span></div>`).join('');
+
+	/* one card per sport: threshold, trend, evidence, zones, suggestion */
+	function sportCard(k) {
+		const t = A.thresholds[k];
+		const prime = t.facts[0];
+		const zs = k === 'ride' ? A.zones.ride.power : A.zones.run.pace;
+		const zLabel = k === 'ride' ? 'Power zones' : 'Pace zones';
+		const s = A.suggestion[k];
+		const lamp = t.evidence === 'sufficient'
+			? `<span class="lampInline" data-state="clear"><span class="dot"></span>History sufficient</span>`
+			: `<span class="lampInline" data-state="caution"><span class="dot"></span>History limited — 4 weeks, low confidence</span>`;
+		return `<section class="card sportcard">
+			<h2>${ico(k === 'ride' ? 'bike' : 'activities', 20)} ${t.sport} ${lamp}</h2>
+			<div><div class="big">${prime.display}</div>
+			<div class="trend">${prime.name} · <span class="${prime.earlier === null ? 'mute' : 'ok'}">${prime.change}</span></div></div>
+			<dl class="kv">
+				<dt>Set by</dt><dd>${prime.source}, ${prime.date}</dd>
+				<dt>Age</dt><dd>${prime.days} days</dd>
+				<dt>${t.facts[1].name}</dt><dd>${t.facts[1].display}</dd>
+			</dl>
+			<div><h3 style="margin-bottom:.4rem">${zLabel} · last 7 days</h3>${S.zoneBar(zs, 12)}</div>
+			${s
+				? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;background:var(--color-warn-soft);border-radius:var(--r);padding:.7rem 1rem"><div><b>${s.display} suggested</b><br><span class="mute small">${s.from} · ${s.note}</span></div><button class="btn pri" onclick="alert('Fills the record form — nothing saved without review')">Review</button></div>`
+				: `<p class="mute small">Suggestion: <b>--</b> — history too short for an honest one.</p>`}
+		</section>`;
+	}
+	$('#sportCards').innerHTML = sportCard('ride') + sportCard('run');
+
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#gauges').innerHTML = ['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('');
+	$('#statusLine').textContent = `${A.form.status.label} — ${A.form.status.description} ${A.form.source}.`;
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range));
+	}
+	renderPmc();
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+</script>
+</body>
+</html>

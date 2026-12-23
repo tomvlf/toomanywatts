@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p10 "One-pager": a single calm column — hero numbers, a plain note, the chart, then
+     accordions for thresholds, zones, history and recording. Nothing hides behind tabs;
+     nothing is a wall either. Idea from activity prototype p10 (accordion one-pager). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p10 One-pager — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	.column { max-width: 46rem; margin-inline: auto; display: grid; gap: 1rem; }
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; }
+	.hero .stats b { font-size: 2.1rem; }
+	.note { background: var(--color-action-soft); color: var(--color-action-strong); border-radius: var(--r); padding: 0.9rem 1.1rem; font-weight: 600; }
+	.note small { display: block; font-weight: 500; color: var(--color-muted); margin-top: 0.3rem; }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.4rem; }
+	.fact h3 .num { font-size: 1.25rem; font-weight: 800; }
+	.suggest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; background: var(--color-warn-soft); border-radius: var(--r); padding: 0.8rem 1rem; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<div class="column">
+		<header class="page">
+			<h1>Athlete</h1>
+			<div class="chips" id="sportChips" role="group" aria-label="Sport"></div>
+		</header>
+
+		<section class="card hero" aria-labelledby="heroH">
+			<h2 id="heroH">Today <span class="mute small" id="asOf"></span></h2>
+			<div class="stats" id="heroStats"></div>
+			<p class="note" id="statusNote"></p>
+		</section>
+
+		<section class="card" aria-labelledby="chartH">
+			<h2 id="chartH">Fitness, fatigue and form <span class="mute small">every sport</span></h2>
+			<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+			<div id="pmcLegend"></div>
+			<div id="pmcChart"></div>
+		</section>
+
+		<section class="card" aria-labelledby="weekH">
+			<h2 id="weekH">Weekly load <span class="mute small">vs suggested range</span></h2>
+			<div id="weekChart"></div>
+		</section>
+
+		<div class="card" style="padding:0 1.4rem">
+			<details class="acc" open>
+				<summary>Thresholds in effect</summary>
+				<div class="acc-body" id="thrBody"></div>
+			</details>
+			<details class="acc">
+				<summary>Training zones · last 7 days</summary>
+				<div class="acc-body" id="zoneBody"></div>
+			</details>
+			<details class="acc">
+				<summary>Threshold history</summary>
+				<div class="acc-body" id="histBody" style="overflow-x:auto"></div>
+			</details>
+			<details class="acc" id="accRecord">
+				<summary>Record a threshold</summary>
+				<div class="acc-body">
+					<p class="mute small">Dated here only; saving appends a new entry — old ones stay in history.</p>
+					<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))">
+						<label class="field">Sport<select><option>Ride</option><option>Run</option></select></label>
+						<label class="field">What<select><option>FTP (W)</option><option>Threshold HR (bpm)</option><option>Threshold pace</option></select></label>
+						<label class="field">Value<input inputmode="decimal" placeholder="e.g. 265" /></label>
+					</div>
+					<button class="btn pri" onclick="alert('Appends a dated entry; nothing overwrites history')">Save entry</button>
+				</div>
+			</details>
+		</div>
+
+		<footer class="stick">
+			<button class="primary" id="toRecord">Record a threshold</button>
+		</footer>
+	</div>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let sport = 'all';
+	let range = '3m';
+
+	const sports = [['all', 'All sports'], ['ride', 'Ride'], ['run', 'Run']];
+	$('#sportChips').innerHTML = sports.map(([id, label]) =>
+		`<button aria-pressed="${id === sport}" data-sport="${id}">${label}</button>`).join('');
+	$('#sportChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-sport]');
+		if (!b) return;
+		sport = b.dataset.sport;
+		$$('#sportChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderSport();
+	});
+
+	$('#asOf').textContent = A.form.asOf + ' · not medical advice';
+	$('#heroStats').innerHTML = [
+		['Fitness', F.n1(A.form.ctl), A.gauges.fitness.status],
+		['Fatigue', F.n1(A.form.atl), A.gauges.fatigue.status],
+		['Form', F.signed(A.form.tsb), A.gauges.form.status]
+	].map(([label, v, word]) => `<div class="stat"><b>${v}</b><span>${label} · ${word}</span></div>`).join('');
+	$('#statusNote').innerHTML = `<b>${A.form.status.label}.</b> ${A.form.status.description}` +
+		`<small>${A.form.source}. ${A.form.leftOut} activity without a load score is left out of these numbers.</small>`;
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range));
+	}
+	renderPmc();
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+
+	function renderSport() {
+		const keys = sport === 'all' ? ['ride', 'run'] : [sport];
+		$('#thrBody').innerHTML = keys.map((k) => {
+			const t = A.thresholds[k];
+			const s = A.suggestion[k];
+			return `<h3>${t.sport} <span class="mute small">${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited — 4 weeks'}</span></h3>` +
+				t.facts.map((f) => `<div class="fact"><h3>${f.name}<span class="num">${f.display}</span></h3><dl class="kv"><dt>Set by</dt><dd>${f.source}, ${f.date}</dd><dt>Age</dt><dd>${f.days} days</dd><dt>90-day change</dt><dd>${f.change}</dd></dl></div>`).join('') +
+				(s
+					? `<div class="suggest" style="margin-top:.6rem"><div><b>${s.display} suggested</b><br><span class="mute small">${s.from} · ${s.note}</span></div><button class="btn pri" onclick="document.getElementById('accRecord').open=true;document.getElementById('accRecord').scrollIntoView({behavior:'smooth'})">Review</button></div>`
+					: `<p class="mute small" style="margin-top:.6rem">Suggestion: <b>--</b> — history too short for an honest one.</p>`);
+		}).join('');
+		$('#zoneBody').innerHTML = keys.map((k) => {
+			const z = A.zones[k];
+			const sets = k === 'ride' ? [['Power zones', z.power], ['Heart rate zones', z.hr]] : [['Pace zones', z.pace], ['Heart rate zones', z.hr]];
+			return sets.map(([label, zs]) =>
+				`<h3>${A.thresholds[k].sport} · ${label}</h3>${S.zoneBar(zs)}${S.zoneRows(zs)}`).join('');
+		}).join('');
+		const rows = A.history.filter((h) => sport === 'all' || h.sport.toLowerCase() === sport);
+		$('#histBody').innerHTML = `<table><thead><tr><th>Date</th><th>Sport</th><th>Field</th><th class="num">Value</th><th>Source</th></tr></thead><tbody>` +
+			rows.map((h) => `<tr><td>${h.date}</td><td>${h.sport}</td><td>${h.field}</td><td class="num">${h.value}</td><td>${h.source}</td></tr>`).join('') + `</tbody></table>`;
+	}
+	renderSport();
+
+	$('#toRecord').addEventListener('click', () => {
+		const acc = $('#accRecord');
+		acc.open = true;
+		acc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
+</script>
+</body>
+</html>

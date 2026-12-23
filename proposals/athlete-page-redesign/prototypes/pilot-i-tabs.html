@@ -1,0 +1,228 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Pilot I "Tabs": the athlete page as four focused tabs — Ride, Run, Load, Goal — each with
+     its own accent color and an illustrated scene band (after the reference landscape craft,
+     docs/prototypes/coach-wizard/scenes.js, via pilot-world.js). One sport or question per
+     tab keeps every screen short. Standalone page: no app tokens, no app shell. Hard rules
+     kept: -- for missing values, suggestions not saved, not medical advice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pilot I — Tabs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="pilot-base.css" />
+<style>
+	:root {
+		--font: 'Hanken Grotesk', system-ui, sans-serif;
+		--bg: #f4f6f8;
+		--ink: #1c2b36;
+		--soft: #647585;
+		--line: #e0e7ec;
+		--card: #ffffff;
+		--accent: #e8913c;
+		--on: #fff;
+		--tint: #fdf1e3;
+		--round: 16px;
+		--focus: #1c2b36;
+	}
+	body { background: var(--bg); }
+	main { max-width: 42rem; margin-inline: auto; padding: 1.3rem clamp(.9rem, 3vw, 2rem) 3.5rem; display: grid; gap: 1rem; align-content: start; }
+	.pageHead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+	.pageHead h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; }
+	.pageHead p { color: var(--soft); font-size: .85rem; }
+	/* tab bar */
+	[role='tablist'] { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; background: #e9eef2; padding: .3rem; border-radius: 14px; }
+	[role='tab'] { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: .88rem; color: var(--soft); padding: .55rem 0; border-radius: 10px; cursor: pointer; min-height: 44px; }
+	[role='tab'][aria-selected='true'] { background: var(--card); color: var(--ink); box-shadow: 0 2px 8px -4px rgb(28 43 54 / .3); }
+	[role='tab']:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+	/* scene band per tab */
+	.band { position: relative; border-radius: var(--round); overflow: hidden; }
+	.band svg { display: block; width: 100%; height: auto; }
+	.band .over { position: absolute; inset: 0; padding: .9rem 1.1rem; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: .5rem; pointer-events: none; }
+	.band .over .k { font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+	.band .over .big { font-size: clamp(1.7rem, 7vw, 2.3rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+	.band .over .sub { font-size: .78rem; font-weight: 700; background: rgb(255 255 255 / .85); color: #1c2b36; padding: .28rem .75rem; border-radius: 99px; box-shadow: 0 2px 10px -4px rgb(28 43 54 / .25); }
+	/* content cards */
+	.cards { display: grid; gap: .7rem; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: .95rem 1.1rem; }
+	.card h3 { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-bottom: .55rem; }
+	.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .4rem 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
+	.kv:last-child { border-bottom: 0; }
+	.kv span { color: var(--soft); }
+	.kv b { font-variant-numeric: tabular-nums; text-align: right; }
+	.zones { display: grid; gap: .4rem; }
+	.zone { display: grid; grid-template-columns: 6.5rem 1fr 3.4rem; align-items: center; gap: .6rem; font-size: .78rem; }
+	.zone span { color: var(--soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.zone .track { height: 9px; background: #eef2f5; border-radius: 99px; overflow: hidden; }
+	.zone .fill { height: 100%; border-radius: 99px; }
+	.zone b { text-align: right; font-variant-numeric: tabular-nums; }
+	.note { font-size: .8rem; color: var(--soft); line-height: 1.55; }
+	.note b { color: var(--ink); }
+	.pill { display: inline-block; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: .15rem .55rem; border-radius: 99px; background: var(--tint); color: var(--accent); }
+	.foot { color: var(--soft); font-size: .78rem; text-align: center; }
+	[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+	<header class="pageHead">
+		<h1 id="title"></h1>
+		<p id="sub"></p>
+	</header>
+
+	<div role="tablist" aria-label="Athlete sections" id="tabs"></div>
+
+	<div id="panels"></div>
+
+	<p class="foot">Rule-based estimates from your local log · not medical advice · -- means no data</p>
+</main>
+
+<script src="shared/data.js"></script>
+<script src="pilot-world.js"></script>
+<script>
+	(() => {
+		const A = window.ATH, F = window.F, W = window.W;
+		const $ = (id) => document.getElementById(id);
+		const { p, c, cloud, pine, row, f } = W;
+
+		$('title').textContent = A.identity.name;
+		$('sub').textContent = `${A.todayLabel} · ${A.form.status.label} · CTL ${F.n1(A.form.ctl)} · TSB ${F.signed(A.form.tsb)}`;
+
+		const TABS = [
+			{ id: 'ride', label: 'Ride', accent: '#e8913c', tint: '#fdf1e3', sky: '#fde8cf', hill1: '#f0b57e', hill2: '#c65f45', ink: '#5a2c10' },
+			{ id: 'run', label: 'Run', accent: '#5b8fc9', tint: '#e8f1fa', sky: '#dcebf7', hill1: '#9dc0e0', hill2: '#3f6ea8', ink: '#12324f' },
+			{ id: 'load', label: 'Load', accent: '#5f9a4a', tint: '#eaf4e4', sky: '#e2f0da', hill1: '#a9cf94', hill2: '#4a7c3a', ink: '#1e3d14' },
+			{ id: 'goal', label: 'Goal', accent: '#8a5cf6', tint: '#f0eafd', sky: '#e9e0fb', hill1: '#c3aef0', hill2: '#6a45c4', ink: '#2d1a5e' }
+		];
+
+		/* illustrated scene band, tinted per tab */
+		function band(t, kicker, big, sub) {
+			const svg = `
+				<svg viewBox="0 0 400 130" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${t.label} scene">
+					<rect width="400" height="130" fill="${t.sky}"/>
+					${c(330, 34, 17, '#fff6dd')}
+					${cloud(70, 40, 0.5, '#ffffffd9')}
+					${p('M0 130 L0 94 Q100 66 200 88 T400 80 V130 z', t.hill1)}
+					${p('M0 130 L0 110 Q140 86 260 106 T400 102 V130 z', t.hill2)}
+					${row(3, (i) => pine(30 + i * 34 + 10 * W.mix(i, 19), 116 - i * 3, 13 + 4 * W.mix(i, 31), t.ink))}
+				</svg>`;
+			return `<div class="band" style="color:${t.ink}">${svg}<div class="over">
+				<div><p class="k">${kicker}</p><p class="big">${big}</p></div>
+				<p class="sub">${sub}</p>
+			</div></div>`;
+		}
+
+		const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+		const zoneRows = (zones, color) => {
+			const max = Math.max(...zones.map((z) => z.min), 1);
+			return `<div class="zones">${zones.map((z) => `
+				<div class="zone"><span>${z.name}</span><div class="track"><div class="fill" style="width:${(z.min / max) * 100}%;background:${color}"></div></div><b>${F.min(z.min)}</b></div>`).join('')}</div>`;
+		};
+
+		/* ---- panel content per tab ---- */
+		const rf = A.thresholds.ride.facts, nf = A.thresholds.run.facts;
+		const days3m = A.window('3m');
+		function pmcChart() {
+			const w = 640, h = 180, pad = 16, n = days3m.length;
+			const yMax = Math.max(...days3m.map((d) => Math.max(d.ctl, d.atl))) * 1.15;
+			const yMin = Math.min(...days3m.map((d) => d.tsb), 0) * 1.25;
+			const X = (i) => pad + (i / (n - 1)) * (w - pad * 2);
+			const Y = (v) => h - pad - ((v - yMin) / (yMax - yMin)) * (h - pad * 2);
+			const line = (key, color, wd) => `<polyline points="${days3m.map((d, i) => `${X(i).toFixed(1)},${Y(d[key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${wd}" stroke-linejoin="round" stroke-linecap="round"/>`;
+			let s = `<svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;height:auto" role="img" aria-label="Fitness, fatigue and form over 3 months">`;
+			if (yMin < 0) s += `<path d="M${pad} ${Y(0).toFixed(1)}H${w - pad}" stroke="#c9d4dc" stroke-dasharray="4 4"/>`;
+			const bw = Math.max(1.5, ((w - pad * 2) / n) * 0.45);
+			days3m.forEach((d, i) => {
+				const y0 = Y(0), y1 = Y(d.tsb);
+				s += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y1 - y0).toFixed(1)}" fill="#94a7b5" opacity=".45"/>`;
+			});
+			s += line('atl', '#5b8fc9', 2) + line('ctl', '#e8913c', 2.5);
+			s += `<text x="${pad}" y="${h - 3}" font-size="10" fill="#647585">${F.date(days3m[0].day)}</text><text x="${w - pad}" y="${h - 3}" font-size="10" fill="#647585" text-anchor="end">${F.date(days3m[n - 1].day)}</text>`;
+			return s + '</svg>';
+		}
+		function weeklyBars() {
+			const max = Math.max(...A.weekly.map((w) => w.load), A.suggestedRange[1]) * 1.1;
+			const H = 90;
+			return `<div class="zones" style="gap:.3rem">${A.weekly.map((w) => `
+				<div class="zone" style="grid-template-columns:3.6rem 1fr 3rem"><span>${w.label}</span>
+				<div class="track" style="height:12px;position:relative">
+					<div style="position:absolute;left:${(A.suggestedRange[0] / max) * 100}%;width:${((A.suggestedRange[1] - A.suggestedRange[0]) / max) * 100}%;top:0;bottom:0;background:#5f9a4a38"></div>
+					<div class="fill" style="width:${(w.load / max) * 100}%;background:${w.recovery ? '#94a7b5' : '#5f9a4a'};opacity:${w.partial ? 0.55 : 1}"></div>
+				</div><b>${w.load}</b></div>`).join('')}</div>
+				<p class="note" style="margin-top:.5rem">Green band = the plan’s suggested weekly range (${A.suggestedRange[0]}–${A.suggestedRange[1]}). Grey = recovery week. Faded = current week, still running.</p>`;
+		}
+
+		const PANELS = {
+			ride: (t) => band(t, 'Ride · threshold power', rf[0].display, `${rf[0].source} · ${rf[0].days} days ago · ${rf[0].change}`) + `
+				<div class="cards" style="margin-top:.7rem">
+					<div class="card"><h3>Thresholds in effect</h3>
+						${kv('FTP', rf[0].display)}${kv('Threshold HR', rf[1].display)}${kv('Set by', `${rf[0].source}, ${rf[0].date}`)}
+					</div>
+					<div class="card"><h3>Power zones · last 7 days</h3>${zoneRows(A.zones.ride.power, t.accent)}</div>
+					<div class="card"><h3>What recent efforts suggest</h3>
+						<p class="note">A 20-min best effort on 12 Dec points to <b>${A.suggestion.ride.display}</b> (${A.suggestion.ride.note}). <span class="pill">not saved</span><br>Nothing changes without your review.</p>
+					</div>
+				</div>`,
+			run: (t) => band(t, 'Run · threshold pace', nf[0].display, `${nf[0].source} · ${nf[0].days} days ago · ${nf[0].change}`) + `
+				<div class="cards" style="margin-top:.7rem">
+					<div class="card"><h3>Thresholds in effect</h3>
+						${kv('Threshold pace', nf[0].display)}${kv('Threshold HR', nf[1].display)}${kv('Set by', `${nf[0].source}, ${nf[0].date}`)}
+					</div>
+					<div class="card"><h3>Pace zones · last 7 days</h3>${zoneRows(A.zones.run.pace, t.accent)}</div>
+					<div class="card"><h3>Confidence</h3>
+						<p class="note">Only <b>4 weeks</b> of run history exist, so run load and thresholds carry low confidence. No suggestion yet: <b>--</b>, not a guess.</p>
+					</div>
+				</div>`,
+			load: (t) => band(t, 'Load · form today', A.form.status.label, `CTL ${F.n1(A.form.ctl)} · ATL ${F.n1(A.form.atl)} · TSB ${F.signed(A.form.tsb)}`) + `
+				<div class="cards" style="margin-top:.7rem">
+					<div class="card"><h3>Fitness, fatigue, form · 3 months</h3>${pmcChart()}
+						<p class="note" style="margin-top:.4rem"><b style="color:#e8913c">CTL</b> fitness · <b style="color:#5b8fc9">ATL</b> fatigue · grey bars <b>TSB</b> form. ${A.form.leftOut} activity without a load score is left out.</p>
+					</div>
+					<div class="card"><h3>Weekly load · 12 weeks</h3>${weeklyBars()}</div>
+				</div>`,
+			goal: (t) => band(t, `Goal · priority ${A.goal.priority}`, A.goal.name, `${A.goal.km} km · ${A.goal.date} · ${A.goal.days} days out`) + `
+				<div class="cards" style="margin-top:.7rem">
+					<div class="card"><h3>The plan</h3>
+						${kv('Event', `${A.goal.km} km gran fondo`)}${kv('Date', A.goal.date)}${kv('Days out', String(A.goal.days))}${kv('Taper', `${A.goal.taperDays} days`)}${kv('Suggested weekly load', `${A.suggestedRange[0]}–${A.suggestedRange[1]}`)}
+					</div>
+					<div class="card"><h3>Are you on track?</h3>
+						<p class="note">Fitness is <b>${F.n1(A.form.ctl)}</b> and ${A.form.ramp > 1 ? 'rising' : 'steady'} at <b>${F.signed(A.form.ramp)}</b> per week; last week you logged <b>${A.weekly[A.weekly.length - 2].load}</b> against a suggested ${A.suggestedRange[0]}–${A.suggestedRange[1]}. Form today: <b>${A.form.status.label.toLowerCase()}</b>.</p>
+					</div>
+				</div>`
+		};
+
+		/* ---- tab wiring ---- */
+		let current = 'ride';
+		$('tabs').innerHTML = TABS.map((t) =>
+			`<button role="tab" id="tab-${t.id}" aria-selected="${t.id === current}" aria-controls="panel-${t.id}" data-tab="${t.id}">${t.label}</button>`).join('');
+		$('panels').innerHTML = TABS.map((t) =>
+			`<div role="tabpanel" id="panel-${t.id}" aria-labelledby="tab-${t.id}" data-panel="${t.id}" ${t.id === current ? '' : 'hidden'}>${PANELS[t.id](t)}</div>`).join('');
+
+		function select(id, focus = false) {
+			current = id;
+			const t = TABS.find((x) => x.id === id);
+			document.documentElement.style.setProperty('--accent', t.accent);
+			document.documentElement.style.setProperty('--tint', t.tint);
+			[...$('tabs').children].forEach((b) => {
+				const on = b.dataset.tab === id;
+				b.setAttribute('aria-selected', String(on));
+				b.tabIndex = on ? 0 : -1;
+				if (on && focus) b.focus();
+			});
+			[...$('panels').children].forEach((p) => { p.hidden = p.dataset.panel !== id; });
+		}
+		$('tabs').addEventListener('click', (e) => {
+			const b = e.target.closest('[role="tab"]');
+			if (b) select(b.dataset.tab);
+		});
+		$('tabs').addEventListener('keydown', (e) => {
+			const i = TABS.findIndex((t) => t.id === current);
+			if (e.key === 'ArrowRight') { e.preventDefault(); select(TABS[(i + 1) % TABS.length].id, true); }
+			if (e.key === 'ArrowLeft') { e.preventDefault(); select(TABS[(i + TABS.length - 1) % TABS.length].id, true); }
+		});
+		select(current);
+	})();
+</script>
+</body>
+</html>

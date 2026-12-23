@@ -1,0 +1,180 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- p09 "Atlas": a sticky left rail (mini gauges, sport switch, the one primary action, data
+     health) beside a scrolling column with a section nav. On a phone the rail folds into a
+     top summary and the section nav scrolls sideways. Idea from activity prototype p09
+     (split rail) and settings prototype 2 (two panes). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>p09 Atlas — athlete page prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="shared/tokens.css" />
+<link rel="stylesheet" href="shared/kit.css" />
+<style>
+	.layout { display: grid; grid-template-columns: 1fr; gap: 1.2rem; align-items: start; }
+	@media (min-width: 960px) {
+		.layout { grid-template-columns: 19rem 1fr; }
+		.rail { position: sticky; top: 1rem; }
+	}
+	.rail { display: grid; gap: 1rem; }
+	.rail .card { padding: 1.1rem 1.2rem; }
+	.rail .gauges { grid-template-columns: repeat(3, 1fr); }
+	.rail .gauge .gval { font-size: 1.05rem; }
+	.rail .gauge .gname, .rail .gauge .gstatus { font-size: 0.68rem; }
+	.sectionNav { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.4rem; scrollbar-width: none; }
+	.sectionNav::-webkit-scrollbar { display: none; }
+	.sectionNav a { flex: none; }
+	main > * + * { margin-top: 1rem; }
+	section.block { scroll-margin-top: 1rem; }
+	section.block + section.block { margin-top: 1.2rem; }
+	header.page { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; margin-bottom: 1.2rem; }
+	.fact h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.4rem; }
+	.fact h3 .num { font-size: 1.25rem; font-weight: 800; }
+</style>
+</head>
+<body>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<main>
+	<header class="page">
+		<h1>Athlete</h1>
+		<span class="mute small" id="goalLine"></span>
+	</header>
+
+	<div class="layout">
+		<aside class="rail" aria-label="Summary and actions">
+			<section class="card">
+				<h2 style="font-size:1rem">Today <span class="mute small" id="asOf"></span></h2>
+				<div class="gauges" id="railGauges"></div>
+				<p class="mute small" id="railStatus" style="margin-top:.5rem"></p>
+			</section>
+			<section class="card">
+				<h2 style="font-size:1rem">Sport</h2>
+				<div class="chips" id="sportChips" role="group" aria-label="Sport"></div>
+			</section>
+			<button class="primary" onclick="document.getElementById('s-record').scrollIntoView({behavior:'smooth'})">Record a threshold</button>
+			<section class="card">
+				<h2 style="font-size:1rem">Data health</h2>
+				<div class="lamps" id="railLamps"></div>
+			</section>
+		</aside>
+
+		<div>
+			<nav class="sectionNav chips" aria-label="Sections" id="sectionNav">
+				<a href="#s-form" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">Form over time</a>
+				<a href="#s-thr" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">Thresholds</a>
+				<a href="#s-zones" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">Zones</a>
+				<a href="#s-week" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">Weekly load</a>
+				<a href="#s-hist" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">History</a>
+				<a href="#s-record" class="chip" style="background:var(--color-action-soft);color:var(--color-action-strong);border-radius:99px;padding:.5rem 1rem;font-size:.88rem;font-weight:650;text-decoration:none">Record</a>
+			</nav>
+
+			<section class="block card" id="s-form" style="margin-top:1rem">
+				<h2>Form over time <span class="mute small">every sport</span></h2>
+				<div class="chips" id="rangeChips" role="group" aria-label="Time range"></div>
+				<div id="pmcLegend"></div>
+				<div id="pmcChart"></div>
+			</section>
+
+			<section class="block" id="s-thr">
+				<div class="grid" id="thrGrid"></div>
+			</section>
+
+			<section class="block" id="s-zones">
+				<div class="grid" id="zoneGrid"></div>
+			</section>
+
+			<section class="block card" id="s-week">
+				<h2>Weekly load <span class="mute small">vs the plan's suggested range</span></h2>
+				<div id="weekChart"></div>
+			</section>
+
+			<section class="block card" id="s-hist">
+				<h2>Threshold history</h2>
+				<div id="histTable" style="overflow-x:auto"></div>
+			</section>
+
+			<section class="block card" id="s-record">
+				<h2>Record a threshold</h2>
+				<p class="mute small">Dated here only; saving appends a new entry — old ones stay in history.</p>
+				<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))">
+					<label class="field">Sport<select id="rSport"><option>Ride</option><option>Run</option></select></label>
+					<label class="field">What<select><option>FTP (W)</option><option>Threshold HR (bpm)</option><option>Threshold pace</option></select></label>
+					<label class="field">Value<input inputmode="decimal" placeholder="e.g. 265" /></label>
+					<label class="field">Set by<select><option>Ramp test</option><option>Best effort</option><option>Manual entry</option></select></label>
+				</div>
+				<button class="btn pri" onclick="alert('Appends a dated entry; nothing overwrites history')">Save entry</button>
+			</section>
+		</div>
+	</div>
+</main>
+
+<script src="shared/kit.js"></script>
+<script src="shared/data.js"></script>
+<script>
+	const A = window.ATH, F = window.F, S = window.S;
+	$('#nav').innerHTML = shell('athlete');
+	let sport = 'all';
+	let range = '3m';
+
+	$('#goalLine').textContent = `${A.goal.name} · ${A.goal.date} · ${A.goal.days} days`;
+	$('#asOf').textContent = A.form.asOf;
+	$('#railGauges').innerHTML = ['fitness', 'form', 'fatigue'].map((k) => S.gaugeHTML(A.gauges[k])).join('');
+	$('#railStatus').textContent = `${A.form.status.label} — form ${F.signed(A.form.tsb)} (${A.gauges.form.status}). Not medical advice.`;
+	$('#railLamps').innerHTML = A.lamps.map((l) =>
+		`<div class="lamp" data-state="${l.state}"><span class="dot"></span><b>${l.name}</b></div>`).join('');
+
+	const sports = [['all', 'All'], ['ride', 'Ride'], ['run', 'Run']];
+	$('#sportChips').innerHTML = sports.map(([id, label]) =>
+		`<button aria-pressed="${id === sport}" data-sport="${id}">${label}</button>`).join('');
+	$('#sportChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-sport]');
+		if (!b) return;
+		sport = b.dataset.sport;
+		$$('#sportChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderSport();
+	});
+
+	$('#rangeChips').innerHTML = A.ranges.map((r) =>
+		`<button aria-pressed="${r.id === range}" data-range="${r.id}">${r.label}</button>`).join('');
+	$('#rangeChips').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-range]');
+		if (!b) return;
+		range = b.dataset.range;
+		$$('#rangeChips button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		renderPmc();
+	});
+	function renderPmc() {
+		$('#pmcLegend').innerHTML = S.legend([
+			['var(--color-series-1)', 'Fitness (CTL)'],
+			['var(--color-series-2)', 'Fatigue (ATL)'],
+			['var(--color-series-3)', 'Form (TSB)']
+		]);
+		$('#pmcChart').innerHTML = S.pmc(A.window(range));
+	}
+	renderPmc();
+
+	function renderSport() {
+		const keys = sport === 'all' ? ['ride', 'run'] : [sport];
+		$('#thrGrid').innerHTML = keys.map((k) => {
+			const t = A.thresholds[k];
+			return `<section class="card"><h2>${t.sport} <span class="mute small">${t.evidence === 'sufficient' ? 'history sufficient' : 'history limited'}</span></h2>` +
+				t.facts.map((f) => `<div class="fact"><h3>${f.name}<span class="num">${f.display}</span></h3><dl class="kv"><dt>Set by</dt><dd>${f.source}, ${f.date}</dd><dt>Age</dt><dd>${f.days} days</dd><dt>90-day change</dt><dd>${f.change}</dd></dl></div>`).join('') +
+				`</section>`;
+		}).join('');
+		$('#zoneGrid').innerHTML = keys.map((k) => {
+			const z = A.zones[k];
+			const sets = k === 'ride' ? [['Power zones', z.power], ['Heart rate zones', z.hr]] : [['Pace zones', z.pace], ['Heart rate zones', z.hr]];
+			return sets.map(([label, zs]) =>
+				`<section class="card"><h2>${A.thresholds[k].sport} · ${label} <span class="mute small">last 7 days</span></h2>${S.zoneBar(zs)}${S.zoneRows(zs)}</section>`).join('');
+		}).join('');
+		const rows = A.history.filter((h) => sport === 'all' || h.sport.toLowerCase() === sport);
+		$('#histTable').innerHTML = `<table><thead><tr><th>Date</th><th>Sport</th><th>Field</th><th class="num">Value</th><th>Source</th></tr></thead><tbody>` +
+			rows.map((h) => `<tr><td>${h.date}</td><td>${h.sport}</td><td>${h.field}</td><td class="num">${h.value}</td><td>${h.source}</td></tr>`).join('') + `</tbody></table>`;
+	}
+	renderSport();
+	$('#weekChart').innerHTML = S.weekBars(A.weekly, { range: A.suggestedRange });
+</script>
+</body>
+</html>
