@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { RoadOverview, RoadWeek } from '../../application/queries/coach-road';
-	import { toRoadSeason, roadHeading } from '../../application/queries/coach-road';
+	import type { RoadOverview } from '../../application/queries/coach-road';
+	import { toRoadSeason } from '../../application/queries/coach-road';
 	import type { CoachNote } from '../../application/queries/coach-note';
 	import type { PosterId } from '../posters/poster';
 	import { tone } from '../posters/poster';
-	import type { GoalTemplate } from '../../application/dto';
+	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import { POINTS } from '../posters/ridge';
 	import RoadScene from './RoadScene.svelte';
 	import TodayCard from './TodayCard.svelte';
 	import CoachSheet from './CoachSheet.svelte';
@@ -18,8 +19,9 @@
 	let {
 		overview,
 		art,
-		goalTemplates = [],
 		note = null,
+		form = null,
+		readWorkout,
 		onStart,
 		onSeeRide,
 		onOpenWorkout,
@@ -32,8 +34,14 @@
 	}: {
 		overview: RoadOverview;
 		art: PosterId;
-		goalTemplates?: readonly GoalTemplate[];
 		note?: CoachNote | null;
+		form?: CombinedFormDto | null;
+		readWorkout?: (
+			id: string
+		) => Promise<{
+			title: string | null;
+			blocks: { minutes: number; from: number; to: number }[] | null;
+		}>;
 		onStart?: () => void;
 		onSeeRide?: () => void;
 		onOpenWorkout?: () => void;
@@ -46,12 +54,15 @@
 	} = $props();
 
 	const season = $derived(toRoadSeason(overview));
-	const heading = $derived(roadHeading(overview.goal, overview.goal.date));
 
 	// The week under the bike, for the side panel and popup.
 	let shownWeek = $state<number | null>(null);
 	let sheetOpen = $state(false);
 	let sheetTitle = $state('');
+	let scene: RoadScene | undefined = $state();
+	let coachWidth = $state(0);
+	// The breakpoint follows the page's own width (plan section 3), not the window's.
+	const narrow = $derived(coachWidth > 0 && coachWidth < 692);
 
 	// Set when the bike moves to a new week.
 	$effect(() => {
@@ -64,6 +75,11 @@
 		shownWeek !== null && shownWeek < overview.weeks.length ? overview.weeks[shownWeek] : null
 	);
 
+	// The rider's point on the small season hill.
+	const hillMe = $derived(
+		Math.max(0, Math.min(POINTS - 1, Math.round((season.now / (overview.weeks.length + 1)) * (POINTS - 1))))
+	);
+
 	function onRoadWeekChange(week: number) {
 		shownWeek = week;
 		onWeekChange?.(week);
@@ -73,7 +89,7 @@
 		shownWeek = week;
 		onStopTap?.(week);
 		// On narrow, open the popup for that week.
-		if (typeof innerWidth !== 'undefined' && innerWidth < 900) {
+		if (narrow) {
 			openSheet(week);
 		}
 	}
@@ -88,6 +104,11 @@
 		sheetOpen = false;
 	}
 
+	/** Focus the road's heading; the route calls it after a new plan is saved. */
+	export function focusHeading() {
+		scene?.focusHeading();
+	}
+
 	// Set CSS custom properties for the poster colors.
 	const sky = $derived(`var(--poster-${tone(art, 'sky')})`);
 	const onSky = $derived(`var(--poster-${tone(art, 'ink')})`);
@@ -100,6 +121,7 @@
 
 <div
 	class="coach"
+	bind:clientWidth={coachWidth}
 	style:--sky={sky}
 	style:--on-sky={onSky}
 	style:--g1={g1}
@@ -109,6 +131,7 @@
 	style:--ink={ink}
 >
 	<RoadScene
+		bind:this={scene}
 		{art}
 		{season}
 		goalName={overview.goal.name}
@@ -116,8 +139,11 @@
 		goalDays={overview.daysToGoal}
 		weeks={overview.weeks}
 		currentWeek={overview.current}
+		sport={overview.sport}
+		rideToken="{overview.planId}:{overview.revision}"
 		onWeekChange={onRoadWeekChange}
 		onStopTap={onStopTapHandler}
+		onPlan={onPlan}
 	/>
 	<div class="panel">
 		<TodayCard
@@ -135,9 +161,16 @@
 				goalName={overview.goal.name}
 				goalLabel={overview.goal.date}
 				facts={overview.facts}
+				{art}
+				weeks={overview.weeks}
+				current={overview.current}
+				me={hillMe}
+				{form}
+				{readWorkout}
 				onturn={(by) => {
 					const next = Math.max(0, Math.min(overview.weeks.length, (shownWeek ?? 0) + by));
 					shownWeek = next;
+					scene?.goToWeek(next);
 					onWeekChange?.(next);
 				}}
 				onfeel={onFeel}
@@ -145,25 +178,32 @@
 			/>
 		</aside>
 	</div>
-</div>
 
-<CoachSheet bind:open={sheetOpen} title={sheetTitle} onclose={closeSheet}>
-	<WeekDetails
-		week={currentRoadWeek}
-		isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
-		goalName={overview.goal.name}
-		goalLabel={overview.goal.date}
-		facts={overview.facts}
-		onturn={(by) => {
-			const next = Math.max(0, Math.min(overview.weeks.length, (shownWeek ?? 0) + by));
-			shownWeek = next;
-			sheetTitle = next >= overview.weeks.length ? overview.goal.name : `Week ${next + 1}`;
-			onWeekChange?.(next);
-		}}
-		onfeel={onFeel}
-		onwhy={onWhy}
-	/>
-</CoachSheet>
+	<CoachSheet bind:open={sheetOpen} title={sheetTitle} onclose={closeSheet}>
+		<WeekDetails
+			week={currentRoadWeek}
+			isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
+			goalName={overview.goal.name}
+			goalLabel={overview.goal.date}
+			facts={overview.facts}
+			{art}
+			weeks={overview.weeks}
+			current={overview.current}
+			me={hillMe}
+			{form}
+			{readWorkout}
+			onturn={(by) => {
+				const next = Math.max(0, Math.min(overview.weeks.length, (shownWeek ?? 0) + by));
+				shownWeek = next;
+				sheetTitle = next >= overview.weeks.length ? overview.goal.name : `Week ${next + 1}`;
+				scene?.goToWeek(next);
+				onWeekChange?.(next);
+			}}
+			onfeel={onFeel}
+			onwhy={onWhy}
+		/>
+	</CoachSheet>
+</div>
 
 <style>
 	.coach {
@@ -184,7 +224,7 @@
 	.side {
 		display: none;
 	}
-	@media (min-width: 900px) {
+	@container coach (min-width: 43.25rem) {
 		.panel {
 			inset: 0 0 0 auto;
 			width: 27rem;

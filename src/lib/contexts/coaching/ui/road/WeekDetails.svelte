@@ -1,9 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { RoadWeek, RoadDay } from '../../application/queries/coach-road';
-	import { hours, clock, kindLabel } from '../../application/queries/coach-road';
+	import type { RoadWeek } from '../../application/queries/coach-road';
+	import { hours } from '../../application/queries/coach-road';
+	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import type { PosterId } from '../posters/poster';
 	import WeekStrip from './WeekStrip.svelte';
 	import EffortShape from './EffortShape.svelte';
+	import SeasonHill from './SeasonHill.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 
 	/**
@@ -16,6 +19,12 @@
 		goalName,
 		goalLabel,
 		facts,
+		art = 'gran-fondo',
+		weeks = [],
+		current = null,
+		me = 0,
+		form = null,
+		readWorkout,
 		onturn,
 		onfeel,
 		onwhy
@@ -25,6 +34,17 @@
 		goalName?: string;
 		goalLabel?: string;
 		facts?: { biggestWeek: number; goalAsks: number | null; longestSession: number; longestLabel: string };
+		art?: PosterId;
+		weeks?: readonly RoadWeek[];
+		current?: number | null;
+		me?: number;
+		form?: CombinedFormDto | null;
+		readWorkout?: (
+			id: string
+		) => Promise<{
+			title: string | null;
+			blocks: { minutes: number; from: number; to: number }[] | null;
+		}>;
 		onturn?: (by: number) => void;
 		onfeel?: () => void;
 		onwhy?: () => void;
@@ -47,6 +67,26 @@
 	const selectedDay = $derived(
 		week ? week.days[picked ?? (week.current ? week.days.findIndex((d) => d.today) : longestDayIndex(week))] : null
 	);
+
+	// The selected day's workout as effort blocks, read once per workout and cached by the route.
+	let shape = $state<{ title: string | null; blocks: { minutes: number; from: number; to: number }[] | null } | null>(
+		null
+	);
+	$effect(() => {
+		const id = selectedDay?.session?.workoutId;
+		if (!id || !readWorkout) {
+			shape = null;
+			return;
+		}
+		let live = true;
+		shape = null;
+		void readWorkout(id).then((read) => {
+			if (live) shape = read;
+		});
+		return () => {
+			live = false;
+		};
+	});
 
 	function longestDayIndex(w: RoadWeek): number {
 		let best = 0;
@@ -89,10 +129,9 @@
 		{#if selectedDay}
 			<h3>{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session ? selectedDay.session.kind : 'rest'}</h3>
 			{#if selectedDay.session}
-				<EffortShape
-					blocks={[{ minutes: selectedDay.session.minutes, from: 50, to: 75 }]}
-					label={selectedDay.session.title ?? undefined}
-				/>
+				{#if shape?.blocks}
+					<EffortShape blocks={shape.blocks} label={shape.title ?? undefined} />
+				{/if}
 				<dl class="facts">
 					<div><dt>Time</dt><dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd></div>
 					<div><dt>Load</dt><dd>{selectedDay.session.load ?? '--'}</dd></div>
@@ -106,6 +145,9 @@
 	{/if}
 
 	<h3>Your season</h3>
+	{#if weeks.length}
+		<SeasonHill {art} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
+	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">
 			<div><dt>Biggest week</dt><dd>{hours(facts.biggestWeek)}</dd></div>
@@ -116,6 +158,20 @@
 
 	{#if week?.current}
 		<h3>How you are doing</h3>
+		<dl class="facts">
+			<div><dt>Fitness</dt><dd>{form?.ctl != null ? Math.round(form.ctl) : '--'}</dd></div>
+			<div><dt>Fatigue</dt><dd>{form?.atl != null ? Math.round(form.atl) : '--'}</dd></div>
+			<div>
+				<dt>Form</dt>
+				<dd>
+					{form?.tsb == null
+						? '--'
+						: form.tsb < 0
+							? `−${Math.abs(Math.round(form.tsb))}`
+							: Math.round(form.tsb)}
+				</dd>
+			</div>
+		</dl>
 		<div class="rows">
 			<button class="row" onclick={onfeel}>
 				<b>How do you feel?</b>

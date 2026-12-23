@@ -21,8 +21,7 @@
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
-	import type { PlanCalendarWeek } from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import { shiftDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
+	import { shiftDay, type PlanCalendarDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import { application, bus, selectedSport } from '$lib/composition';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { sportId, type SportId } from '$lib/shared-kernel/sports';
@@ -31,10 +30,21 @@
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
 	import CoachSheet from '$lib/contexts/coaching/ui/road/CoachSheet.svelte';
+	import CoachIcon from '$lib/contexts/coaching/ui/road/CoachIcon.svelte';
+	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
+	import GoalWarnings from '$lib/contexts/coaching/ui/GoalWarnings.svelte';
+	import RoadReport from '$lib/contexts/coaching/ui/RoadReport.svelte';
+	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
+	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
+	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
+	import { workoutProfile } from '$lib/contexts/workouts/module';
+	import { tileGeometry } from '$lib/contexts/workouts/ui/viz/tile';
 	import { buildRoadOverview, type RoadOverview } from '$lib/contexts/coaching/application/queries/coach-road';
 	import { coachNote, whyThisDay } from '$lib/contexts/coaching/application/queries/coach-note';
+	import { daysUntil } from '$lib/contexts/coaching/application/queries/coach-summary';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
-	import type { DoneActivity } from '$lib/contexts/coaching/domain/model';
+	/** A saved activity on the calendar, read through the plan calendar query (never domain). */
+	type DoneActivity = PlanCalendarDay['activities'][number];
 	import type { PosterId } from '$lib/contexts/coaching/ui/posters/poster';
 	import { posterFor, posterGoals } from '$lib/contexts/coaching/ui/posters/poster';
 
@@ -57,8 +67,6 @@
 	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
 	// Form adds every sport's load up: fatigue from a ride carries into the next run.
 	let form: CombinedFormDto | null = null;
-	let week: PlanCalendarWeek | null = null;
-	let weekError = '';
 	/** Threshold estimates more than 2% away from the saved value, per planned sport. */
 	let moved: { sport: SportId; text: string }[] = [];
 	/** Heart rate at effort and decoupling per planned sport; shown only, never planned on. */
@@ -76,6 +84,8 @@
 	let allActivities: readonly DoneActivity[] = [];
 	/** Which sheet is open on the Coach page. */
 	let coachSheet: 'feel' | 'why' | 'plan' | null = null;
+	/** Which row of "Your plan" is open below it; sheets stack, closing one shows the one below. */
+	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
 		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
@@ -95,18 +105,14 @@
 	};
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
+	$: report = overview && !goalDirected ? roadReport(overview.audit) : null;
 	async function loadSummary(value: CoachOverviewDto | null) {
 		if (!value) return;
 		try {
 			const app = await application();
-			const [read, calendar] = await Promise.all([
-				app.combinedForm(),
-				app.planCalendar(value.decision.date, value.decision.date)
-			]);
+			const read = await app.combinedForm();
 			if (overview?.plan.id !== value.plan.id) return;
 			form = read.ok ? read.value : null;
-			if (calendar.ok) week = calendar.value.weeks[0] ?? null;
-			else weekError = calendar.error;
 			// The plan's sports: its days and its sessions, whichever names them.
 			const sports = [
 				...new Set([
@@ -128,8 +134,8 @@
 				const text = view.ok ? estimateText(view.value) : null;
 				return view.ok && text ? [{ sport: view.value.sport, text }] : [];
 			});
-		} catch (error) {
-			if (overview?.plan.id === value.plan.id) weekError = String(error);
+		} catch {
+			// A side read failed: that part shows `--`, the rest still shows.
 		}
 	}
 	$: void loadSummary(overview);
@@ -220,8 +226,8 @@
 	}
 	$: void loadRoadOverview(overview);
 
-	// Bleed on when the road shows.
-	$: setBleed(state === 'ready' && !!roadOverview);
+	// Bleed on when the road shows, off while the setup page is open.
+	$: setBleed(state === 'ready' && !!roadOverview && !changing);
 
 	// Determine the art for the road from the plan's goal template.
 	$: art = (() => {
@@ -231,25 +237,41 @@
 		return found?.art ?? (overview.plan.planningMode === 'goal-directed' ? ('gran-fondo' as PosterId) : ('fitness' as PosterId));
 	})();
 
-	// The note under today's card.
+	// The note under today's card (plan 4.4): first match wins, missing values never fabricated.
 	$: note = (() => {
 		if (!roadOverview || !overview) return null;
 		const card = roadOverview.card;
-		const stateMap: Record<string, 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over'> = {
-			'ride': 'ride',
-			'done': 'done',
-			'rest': 'rest',
-			'held': 'held',
-			'not-started': 'not-started',
-			'goal-day': 'goal-day',
-			'over': 'over'
-		};
+		const today = overview.decision.date;
+		const sport = sportId(overview.decision.session?.sport ?? 'ride');
+		const rides = allActivities.filter((a) => !a.simulated && a.sport === sport);
+		const lastRide = rides.reduce<string | null>(
+			(latest, a) => (a.day < today && (latest === null || a.day > latest) ? a.day : latest),
+			null
+		);
+		const wellness = inputs?.wellness ?? null;
+		const checkedInToday = !!wellness && wellness.id === today;
+		const hooper =
+			wellness &&
+			wellness.sleep !== null &&
+			wellness.fatigue !== null &&
+			wellness.stress !== null &&
+			wellness.soreness !== null
+				? wellness.sleep + wellness.fatigue + wellness.stress + wellness.soreness
+				: null;
+		const withheld = [
+			...overview.decision.appliedRules,
+			...(overview.decision.session?.appliedRules ?? [])
+		].some((rule) => rule.id === 'missing-or-limited-evidence');
 		return coachNote({
-			state: stateMap[card.state] ?? 'rest',
+			state: card.state,
 			launchError: launchError || undefined,
+			withheldRule: withheld ? 'missing-or-limited-evidence' : undefined,
+			daysSinceLastRide: lastRide ? daysUntil(today, lastRide) : null,
+			hasAnyRide: rides.length > 0,
 			warnings: goalWarnings?.warnings ?? [],
-			checkin: inputs?.wellness ? { soreness: inputs.wellness.soreness, wellness: null } : null,
-			checkedInToday: false
+			checkin: checkedInToday && wellness ? { soreness: wellness.soreness, wellness: hooper } : null,
+			checksFailed: goalDirected && goalWarningsError !== '',
+			checkedInToday
 		});
 	})();
 
@@ -278,6 +300,54 @@
 
 	// Opening today's workout also stores a library copy, so it can be ridden offline later.
 	let workout: { id: string; title: string | null; error: string | null } | null = null;
+
+	/**
+	 * Title and effort blocks of a planned workout, read once per workout by stable ID
+	 * (plan 4.2). Percent targets draw at their percent (floored at 27); watts and pace
+	 * draw at the tile's height times 100, full strength from zone 3; a block without
+	 * any target draws at 27, half strength. No profile: no blocks, the numbers stay.
+	 */
+	const workoutBlocks: Record<
+		string,
+		Promise<{
+			title: string | null;
+			blocks: { minutes: number; from: number; to: number }[] | null;
+		}>
+	> = {};
+	function readWorkout(id: string) {
+		const cached = workoutBlocks[id];
+		if (cached) return cached;
+		const read = (async () => {
+			const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
+			const found = await app.get(id);
+			const title = found.ok ? found.value.name : null;
+			if (!profile.ok) return { title, blocks: null };
+			const p = profile.value;
+			const tiles = tileGeometry(p, 300, 100);
+			const blocks = p.segments.map((segment, i) => {
+				const minutes = (segment.end - segment.start) / 60;
+				if (segment.from.percent !== null || segment.to.percent !== null) {
+					const from = Math.max(27, segment.from.percent ?? segment.to.percent ?? 27);
+					const to = Math.max(27, segment.to.percent ?? from);
+					return { minutes, from, to };
+				}
+				if (segment.fromValue === null && segment.toValue === null) {
+					return { minutes, from: 27, to: 27 };
+				}
+				const tile = tiles[i];
+				let from = Math.max(27, 100 - tile.points[1][1]);
+				let to = Math.max(27, 100 - tile.points[2][1]);
+				if (segment.zone !== null && segment.zone >= 3) {
+					from = Math.max(from, 80);
+					to = Math.max(to, 80);
+				}
+				return { minutes, from, to };
+			});
+			return { title, blocks };
+		})().catch(() => ({ title: null, blocks: null }));
+		workoutBlocks[id] = read;
+		return read;
+	}
 
 	async function loadWorkout(id: string | null) {
 		if (!id || workout?.id === id) return;
@@ -448,6 +518,7 @@
 			});
 		return () => {
 			active = false;
+			setBleed(false);
 			for (const stop of unsubscribe) stop();
 		};
 	});
@@ -496,10 +567,9 @@
 			resetMessage = '';
 			changing = false;
 			state = 'ready';
-			// The setup is gone, and the focus with it: bring the new plan into view.
+			// The setup is gone, and the focus with it: bring the new road's heading into view.
 			await tick();
-			climbTitle?.focus({ preventScroll: true });
-			climbTitle?.closest('section')?.scrollIntoView({ block: 'center' });
+			road?.focusHeading();
 		} catch (cause) {
 			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
 			state = 'error';
@@ -534,8 +604,6 @@
 			overviewVersion += 1;
 			overview = null;
 			workout = null;
-			week = null;
-			weekError = '';
 			form = null;
 			aerobic = [];
 			moved = [];
@@ -557,7 +625,7 @@
 	 * and its history stay saved; the coach always shows the newest plan.
 	 */
 	let changing = false;
-	let climbTitle: HTMLHeadingElement | undefined;
+	let road: CoachRoad | undefined;
 
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved
@@ -624,12 +692,33 @@
 			<p role="status">Loading…</p>
 		{/if}
 	</section>
+{:else if overview && changing}
+	<section class="changing" aria-labelledby="changing-heading">
+		<h2 id="changing-heading" class="visually-hidden">Change goal or days</h2>
+		<button class="row back" onclick={() => (changing = false)}>
+			<CoachIcon name="back" size={20} />
+			<b>Back</b>
+		</button>
+		{#key overview.plan.id}
+			<PlanSetup
+				create={createPlan}
+				preview={previewPlan}
+				{createGoal}
+				{previewGoal}
+				{goalTemplates}
+				{history}
+				current={overview.plan}
+			/>
+		{/key}
+	</section>
 {:else if overview && roadOverview}
 	<CoachRoad
+		bind:this={road}
 		overview={roadOverview}
 		{art}
-		{goalTemplates}
 		{note}
+		form={form}
+		{readWorkout}
 		onStart={() => overview && openSession(overview.plan.id, overview.decision.session?.id ?? '')}
 		onSeeRide={() => {
 			if (!overview) return;
@@ -657,7 +746,11 @@
 			onclose={() => (coachSheet = null)}
 		>
 			{#if inputs}
-				<WellnessCheckIn current={inputs.wellness} save={saveWellness} />
+				<WellnessCheckIn
+					current={inputs.wellness}
+					save={saveWellness}
+					onsaved={() => (coachSheet = null)}
+				/>
 			{:else}
 				<p role="alert">{inputsError || 'Loading…'}</p>
 			{/if}
@@ -680,29 +773,143 @@
 		<CoachSheet
 			title="Your plan"
 			open={coachSheet === 'plan'}
-			onclose={() => (coachSheet = null)}
+			onclose={() => {
+				coachSheet = null;
+				planSheet = null;
+			}}
 		>
+			{#if form}
+				<dl class="facts">
+					<div><dt>Fitness</dt><dd>{form.ctl !== null ? Math.round(form.ctl) : '--'}</dd></div>
+					<div><dt>Fatigue</dt><dd>{form.atl !== null ? Math.round(form.atl) : '--'}</dd></div>
+					<div>
+						<dt>Form</dt>
+						<dd>
+							{form.tsb === null
+								? '--'
+								: form.tsb < 0
+									? `−${Math.abs(Math.round(form.tsb))}`
+									: Math.round(form.tsb)}
+						</dd>
+					</div>
+				</dl>
+			{/if}
 			<div class="rows">
-				<button class="row" onclick={() => { coachSheet = null; changing = true; }}>
+				<button
+					class="row"
+					onclick={() => {
+						coachSheet = null;
+						planSheet = null;
+						changing = true;
+					}}
+				>
 					<b>Change goal or days</b>
 				</button>
-				<button class="row" onclick={() => { coachSheet = null; }}>
+				<button class="row" onclick={() => (planSheet = 'weeks')}>
 					<b>All {overview?.plan.weeks.length ?? 0} weeks</b>
 				</button>
-				<button class="row" onclick={() => { coachSheet = null; }}>
+				<button class="row" onclick={() => (planSheet = 'checks')}>
 					<b>Checks</b>
 				</button>
-				<button class="row" onclick={() => { coachSheet = null; }}>
+				<button class="row" onclick={() => (planSheet = 'heart')}>
 					<b>Heart rate</b>
 				</button>
-				<button class="row" onclick={() => { coachSheet = null; }}>
+				<button class="row" onclick={() => (planSheet = 'coverage')}>
 					<b>Recording coverage</b>
 				</button>
-				<button class="row" onclick={() => { coachSheet = null; }}>
+				{#if !goalDirected}
+					<button class="row" onclick={() => (planSheet = 'missed')}>
+						<b>Missed sessions</b>
+					</button>
+				{/if}
+				<button class="row" onclick={() => (planSheet = 'reset')}>
 					<b>Reset plan</b>
 				</button>
 			</div>
 		</CoachSheet>
+		{#if planSheet === 'weeks' && overview}
+			<CoachSheet
+				title="All {overview.plan.weeks.length} weeks"
+				open={true}
+				onclose={() => (planSheet = null)}
+			>
+				<PlanView plan={overview.plan} audit={overview.audit} />
+			</CoachSheet>
+		{:else if planSheet === 'checks' && overview}
+			<CoachSheet title="Checks" open={true} onclose={() => (planSheet = null)}>
+				{#if goalDirected}
+					<GoalWarnings
+						view={goalWarnings}
+						checking={goalWarningsChecking}
+						error={goalWarningsError}
+						recheck={recheckGoalWarnings}
+					/>
+				{:else if report}
+					<RoadReport {report} />
+				{/if}
+			</CoachSheet>
+		{:else if planSheet === 'heart'}
+			<CoachSheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
+				{#if aerobic.length}
+					<dl class="aerobic">
+						{#each aerobic as { sport, signals } (sport)}
+							{#if signals.offsets.length}
+								<div>
+									<dt>{sportLabel(sport)} heart rate vs usual</dt>
+									<dd class="value">{signed(signals.offsets[0].bpm)}</dd>
+									{#if signals.raised}<dd>Last 3 at least 5 bpm above</dd>{/if}
+								</div>
+							{/if}
+							{#if signals.decoupling}
+								<div>
+									<dt>{sportLabel(sport)} decoupling</dt>
+									<dd class="value">{signals.decoupling.percent}%</dd>
+									<dd>
+										{new Date(signals.decoupling.at).toISOString().slice(0, 10)} · {longDuration(
+											signals.decoupling.durationMinutes
+										)} · {signals.decoupling.underMark ? 'under 5%' : '5% or more'}
+									</dd>
+								</div>
+							{/if}
+						{/each}
+					</dl>
+				{:else if !moved.length}
+					<p class="muted">--</p>
+				{/if}
+				{#each moved as item (item.sport)}
+					<p class="estimates">
+						<a href={resolve('/athlete')} onclick={() => (selectedSport.id = item.sport)}>
+							New estimate: {item.text}
+						</a>
+					</p>
+				{/each}
+			</CoachSheet>
+		{:else if planSheet === 'coverage' && overview}
+			<CoachSheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
+				{#if inputs}
+					<RecordingCoverage
+						current={inputs.coverage}
+						today={overview.decision.date}
+						save={saveCoverage}
+					/>
+				{:else}
+					<p role="alert">{inputsError || 'Loading…'}</p>
+				{/if}
+			</CoachSheet>
+		{:else if planSheet === 'missed' && overview}
+			<CoachSheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
+				<ConfirmMissedSessions
+					plan={overview.plan}
+					audit={overview.audit}
+					today={overview.decision.date}
+					adapt={adaptMissedSessions}
+				/>
+			</CoachSheet>
+		{:else if planSheet === 'reset'}
+			<CoachSheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
+				<ResetPlan {resetPlan} />
+			</CoachSheet>
+		{/if}
 	{/if}
 {:else if overview && roadOverviewError}
 	<p role="alert">{roadOverviewError}</p>
@@ -748,49 +955,6 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	.road-ahead {
-		margin-top: 1.25rem;
-		padding: 1rem clamp(0.75rem, 3vw, 1.5rem) 0.75rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 16px;
-	}
-	.climb-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		gap: 1rem;
-	}
-	.climb-head h2 {
-		font-size: clamp(1.35rem, 4vw, 1.9rem);
-		line-height: 1.1;
-		margin: 0.15rem 0 0.35rem;
-		max-width: 24ch;
-	}
-	.goal {
-		font-weight: 600;
-		margin: 0;
-	}
-	.sentence {
-		font-size: 1.1rem;
-		font-weight: 600;
-		margin: 0.5rem 0 0.25rem;
-	}
-	.tools-heading {
-		margin: 2rem 0 0;
-		font-size: 1.15rem;
-	}
-	.more {
-		margin-top: 0.75rem;
-		padding-top: 0.75rem;
-		border-top: 1px solid var(--color-rule);
-	}
-	.more summary {
-		/* Keep display: list-item so the open/closed marker stays visible. */
-		padding-block: 0.6rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
 	.rows {
 		display: grid;
 	}
@@ -812,5 +976,34 @@
 	}
 	.row b {
 		font-weight: 650;
+	}
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.75rem;
+		margin: 0 0 0.75rem;
+	}
+	.facts dt {
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+	.facts dd {
+		margin: 0;
+		font-size: 1.375rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.muted {
+		color: var(--color-muted);
+	}
+	.estimates {
+		margin: 0.5rem 0 0;
+	}
+	.changing {
+		margin-top: 1.25rem;
+	}
+	.back {
+		border-top: 0;
+		margin-bottom: 0.75rem;
 	}
 </style>

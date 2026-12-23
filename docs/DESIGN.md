@@ -299,6 +299,49 @@ skyline in zone colors, with its target dashed, takes the map's place.
   while the rest still shows.
 - The moving cursor is its own layer, so sliding never redraws the map or the chart.
 
+## Pull the road: the coach page
+
+`/coach` has its own design, chosen by the owner from eleven prototypes: prototype 11, "Pull the
+road", pinned at commit `c9fe5e4` as `docs/prototypes/coach-page/11-pull-the-road.html`, with
+`core.js`, `base.css`, `art.css` and `art.js` beside it (that folder is still in the tree; the
+activity page's prototype lives on only in git history). The build plan is
+`proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly. Where it and the
+seven rules disagree, this section wins, for this page only.
+
+**Layout.** While a plan shows, the page is full bleed: it fills the room the app's top bar, tab bar
+and sidebar leave, and the road takes all of it. The road is a real vertical scroller with a sticky
+stage: you pull the land towards the bike, which keeps its height, and letting go rolls to the
+nearest week. Today's card sits at the bottom on phones; from 692 px of page width a 27 rem panel
+stands on the right, the card on top and the week under the bike below it. The week's details open
+as a sheet on narrow and stand in that panel on wide. Sheets are real `<dialog>`s with
+`showModal()`: from below on narrow (at most 88dvh), from the right on wide (27 rem). Escape and a
+tap beside a sheet close it, and focus returns to the control that opened it.
+
+**What differs from the rules above**
+
+- Rule 1: no stats strip, primary chart and sortable table. The road and today's card answer one
+  question — what today asks of you — and a week's days are buttons on the road and in the week
+  strip, not a table.
+- Rule 2: no customize drawer. The plan's tools (change goal or days, all weeks, checks, heart rate,
+  recording coverage, reset plan) live in the "Your plan" sheet behind the round button in the
+  heading.
+- Rule 4: this is not a workout-time screen, but its movement is capped all the same: the road
+  redraws at most once per animation frame, and `prefers-reduced-motion` removes the opening ride,
+  smooth scrolling, the bike's tilt and the far land's shift.
+- Rule 7: minimal text and real numbers, `--` for a missing value. Colors come from the poster
+  tokens (`--poster-*` in base.css), set on `.coach` for the plan's goal template, never as
+  literals; type inside `.coach` runs at line-height 1.4 against the app root's 1.55.
+
+**What stays the same**
+
+- A missing value shows `--`; a failed read says so while the rest of the page still shows. Nothing
+  is zero-filled, and no failure is shown as success.
+- Keyboard: the arrow keys move the road one week (quick presses add up), Escape closes every sheet,
+  and focus returns to where it was.
+- Targets are at least 44 px, focus is visible, and reduced motion is respected everywhere.
+- Colors stay tokens, checked for AA contrast in every scheme by `tests/agentic/color-tokens.test.ts`
+  and `tests/agentic/color-schemes.test.ts`.
+
 ## Rules by context
 
 | Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
@@ -308,7 +351,7 @@ skyline in zone colors, with its target dashed, takes the map's place.
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
 | analysis               | `/climbs`, `/heatmap`, `/athlete`; `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
-| coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
+| coaching               | `/coach` (Pull the road), plan and session review                     | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                        |
 | ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
 | app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
 

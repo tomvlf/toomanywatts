@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
 	import { WORLDS, finishShapes } from '../posters/worlds';
 	import { paint } from '../posters/shapes';

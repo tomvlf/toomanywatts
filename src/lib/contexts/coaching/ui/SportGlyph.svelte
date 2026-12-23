@@ -4,14 +4,14 @@
 	 * A small decorative mark for a session's sport. The sport is always named in text beside
 	 * it, so the glyph is hidden from assistive technology and never carries meaning alone.
 	 */
-	let { sport }: { sport: string } = $props();
+	let { sport, size = 16 }: { sport: string; size?: number } = $props();
 </script>
 
 <svg
 	class="glyph"
 	viewBox="0 0 24 24"
-	width="16"
-	height="16"
+	width={size}
+	height={size}
 	aria-hidden="true"
 	focusable="false"
 	fill="none"

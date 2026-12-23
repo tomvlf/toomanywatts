@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { RoadCard } from '../../application/queries/coach-road';
 	import CoachIcon from './CoachIcon.svelte';
 
@@ -60,13 +59,13 @@
 				{buttonLabel}
 			</button>
 		{:else if card.button === 'ride'}
-			<a class="go quiet" href={resolve('/activity/[id]', { id: '' })} onclick={onSeeRide}>
+			<button class="go quiet" onclick={onSeeRide}>
 				{buttonLabel}
-			</a>
+			</button>
 		{:else if card.button === 'open'}
-			<a class="go quiet" href={card.href ?? '#'} onclick={onOpenWorkout}>
+			<button class="go quiet" onclick={onOpenWorkout}>
 				{buttonLabel}
-			</a>
+			</button>
 		{:else if card.button === 'new-goal'}
 			<button class="go quiet" onclick={onNewGoal}>{buttonLabel}</button>
 		{/if}
@@ -80,7 +79,7 @@
 		padding: 1.1rem 1.1rem 0.25rem;
 		border-radius: 26px;
 		background: var(--color-surface);
-		box-shadow: 0 10px 30px var(--color-lift, rgb(0 0 0 / 0.3));
+		box-shadow: 0 10px 30px var(--color-lift);
 		position: relative;
 	}
 	.name {

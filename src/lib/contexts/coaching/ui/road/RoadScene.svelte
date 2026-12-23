@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { RoadSeason, RoadSize, RoadFrame, RoadStop } from './road';
-	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace, spot } from './road';
+	import type { RoadSeason, RoadSize, RoadFrame } from './road';
+	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
+	import { hours } from '../../application/queries/coach-road';
 	import { WORLDS, finishShapes } from '../posters/worlds';
-	import { paint, type Paint } from '../posters/shapes';
+	import { paint } from '../posters/shapes';
 	import Shapes from '../posters/Shapes.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import SportGlyph from '../SportGlyph.svelte';
 	import type { PosterId } from '../posters/poster';
-	import { tone } from '../posters/poster';
 
 	/**
 	 * The road: a real vertical scroller with a sticky stage. The bike keeps its height;
@@ -24,8 +24,11 @@
 		goalDays,
 		weeks,
 		currentWeek,
+		sport = 'ride',
+		rideToken = '',
 		onWeekChange,
-		onStopTap
+		onStopTap,
+		onPlan
 	}: {
 		art: PosterId;
 		season: RoadSeason;
@@ -34,14 +37,18 @@
 		goalDays: number;
 		weeks: readonly { n: number; minutes: number; done: number | null; current: boolean; phase: string }[];
 		currentWeek: number | null;
+		/** The plan's first sport: the rider and the stop under the bike show it. */
+		sport?: string;
+		/** Plan id and revision; the opening ride runs once per token. */
+		rideToken?: string;
 		onWeekChange?: (week: number) => void;
 		onStopTap?: (week: number) => void;
+		onPlan?: () => void;
 	} = $props();
 
 	const calm = $derived(
 		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 	);
-	const wide = $derived(typeof innerWidth !== 'undefined' && innerWidth >= 900);
 
 	let pull: HTMLDivElement;
 	let stage: HTMLDivElement;
@@ -49,6 +56,8 @@
 	let headHeight = $state(0);
 	let pullWidth = $state(0);
 	let pullHeight = $state(0);
+	// The breakpoint follows the page's own width (plan section 3), not the window's.
+	const wide = $derived(pullWidth >= 692);
 
 	const goal = $derived(goalPlace(season));
 	const now = $derived(season.now);
@@ -57,6 +66,10 @@
 	let run = $state(0);
 	let size = $state<RoadSize | null>(null);
 	let frame = $state.raw<RoadFrame | null>(null);
+	/** The bike's place on the road, kept reactive for the "Back to today" pill. */
+	let at = $state(1);
+	/** The last week reported to the parent, so a still bike does not re-report. */
+	let reported = $state(-1);
 
 	const place = $derived(() => {
 		if (!size || !pull) return now;
@@ -76,8 +89,16 @@
 
 	function draw() {
 		if (!size) return;
-		const at = place();
+		at = place();
 		frame = roadFrame(size, season, at);
+		// Report the week under the bike, but not during the opening ride.
+		if (run <= 0) {
+			const under = weekUnder(season, at);
+			if (under !== reported) {
+				reported = under;
+				onWeekChange?.(under);
+			}
+		}
 	}
 
 	let rafId = 0;
@@ -86,17 +107,18 @@
 		rafId = requestAnimationFrame(draw);
 	}
 
-	// Scroll handling
+	// Scroll handling: draw at most once per frame; settle when the scroll ends.
+	// Browsers with scrollend get the event; the 120 ms timer is the fallback.
+	let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
 	function onScroll() {
 		redraw();
+		if (scrollEndTimer) clearTimeout(scrollEndTimer);
+		scrollEndTimer = setTimeout(() => settle(), 120);
 	}
-
-	let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
 	function onScrollEnd() {
 		if (scrollEndTimer) clearTimeout(scrollEndTimer);
-		scrollEndTimer = setTimeout(() => {
-			settle();
-		}, 120);
+		scrollEndTimer = null;
+		settle();
 	}
 
 	// Keyboard navigation
@@ -156,21 +178,39 @@
 		onStopTap?.(weekIndex);
 	}
 
-	// Opening ride: once per plan, ride from week 1 to today.
+	// Opening ride: once per plan (rideToken), ride from week 1 to today.
 	onMount(() => {
 		measure();
 		draw();
-		if (!calm && season.started) {
-			const began = performance.now();
-			const ride = (time: number) => {
-				const t = Math.min(1, Math.max(0, (time - began - 150) / 1500));
-				run = t < 1 ? (now - 1) * (1 - t) ** 3 : 0;
-				draw();
-				if (t < 1) requestAnimationFrame(ride);
-			};
-			requestAnimationFrame(ride);
-		}
 	});
+
+	let ridden = $state('');
+	$effect(() => {
+		if (!rideToken || rideToken === ridden || !size) return;
+		ridden = rideToken;
+		if (calm || !season.started) return;
+		const began = performance.now();
+		const ride = (time: number) => {
+			const t = Math.min(1, Math.max(0, (time - began - 150) / 1500));
+			run = t < 1 ? (now - 1) * (1 - t) ** 3 : 0;
+			draw();
+			if (t < 1) requestAnimationFrame(ride);
+		};
+		requestAnimationFrame(ride);
+	});
+
+	/** Roll the road so the bike stands at the given week (0-based); the week arrows use it. */
+	export function goToWeek(week: number) {
+		if (!size) return;
+		const target = week === currentWeek ? now : Math.min(goal, Math.max(1, week + 1));
+		goTo(target);
+	}
+
+	let headingEl: HTMLHeadingElement;
+	/** Focus the road's heading after a new plan replaces the setup (plan section 8). */
+	export function focusHeading() {
+		headingEl?.focus({ preventScroll: true });
+	}
 
 	// Resize handling
 	$effect(() => {
@@ -184,15 +224,6 @@
 
 	const world = $derived(WORLDS[art]);
 	const paintRoad = $derived(paint(world.road));
-
-	// Helper for tone colors
-	function mix(a: number, b: number, share: number): string {
-		const s = Math.min(1, Math.max(0, share));
-		return `color-mix(in oklab, var(--g${a}), var(--g${b}) ${Math.round(s * 100)}%)`;
-	}
-	function toneColor(s: number): string {
-		return s < 0.72 ? mix(1, 2, (s - 0.24) / 0.48) : mix(2, 3, (s - 0.72) / 0.4);
-	}
 </script>
 
 <div
@@ -204,6 +235,7 @@
 	role="group"
 	aria-label="Your season as a road. Arrow up looks ahead, arrow down looks back."
 	onscroll={onScroll}
+	onscrollend={onScrollEnd}
 	onkeydown={onKeydown}
 	onpointerdown={onPointerDown}
 >
@@ -263,11 +295,14 @@
 							style:--s={stop.scale}
 							style:z-index={stop.here ? 1 : 0}
 							onclick={() => onStopClick(stop.index)}
-							aria-label="Week {stop.index + 1}"
+							aria-label="Week {stop.index + 1}{stop.here ? ', this week' : ''}, {weeks[stop.index]
+								?.phase ?? ''}, {hours(weeks[stop.index]?.done ?? null)} of {hours(
+								weeks[stop.index]?.minutes ?? null
+							)}"
 						>
 							<i>
 								{#if stop.here}
-									<SportGlyph sport="ride" />
+									<!-- Empty under the bike: the rider marks the place. -->
 								{:else if stop.index < (currentWeek ?? 0)}
 									<CoachIcon name="check" size={18} />
 								{:else}
@@ -280,7 +315,7 @@
 								{:else if stop.index === currentWeek}
 									Today
 								{:else}
-									{weeks[stop.index]?.minutes ?? 0} min
+									{hours(weeks[stop.index]?.minutes ?? null)}
 								{/if}
 							</span>
 						</button>
@@ -298,18 +333,33 @@
 					id="rider"
 					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm ? 0 : frame.rider.turn}deg)"
 				>
-					<SportGlyph sport="ride" />
+					<SportGlyph {sport} size={34} />
 				</span>
 			{/if}
 			<header class="head" bind:clientHeight={headHeight}>
 				<div>
-					<h1>{goalName}</h1>
-					<p>{goalDays} days to go</p>
+					<h1 bind:this={headingEl} tabindex="-1">{goalName}</h1>
+					<p>
+						{goalDays > 1
+							? `${goalDays} days to go`
+							: goalDays === 1
+								? '1 day to go'
+								: goalDays === 0
+									? 'Today'
+									: `${-goalDays} ${goalDays === -1 ? 'day' : 'days'} ago`}
+					</p>
 				</div>
-				<button class="round" aria-label="Your plan">
+				<button class="round" aria-label="Your plan" onclick={onPlan}>
 					<CoachIcon name="plan" />
 				</button>
 			</header>
+			<button
+				class="pill back"
+				hidden={Math.abs(at - now) < 0.5 || run > 0}
+				onclick={() => goTo(now)}
+			>
+				Back to today
+			</button>
 		</div>
 	</div>
 </div>
@@ -357,7 +407,7 @@
 		color: var(--on-sky, var(--color-text));
 	}
 	h1 {
-		font-size: clamp(2rem, 9.4vw, 3.4rem);
+		font-size: clamp(2rem, 9.4cqi, 3.4rem);
 		font-weight: 800;
 		line-height: 0.98;
 		margin: 0;
@@ -454,5 +504,36 @@
 		color: var(--ink, var(--color-text));
 		border: 0;
 		cursor: pointer;
+	}
+	.pill.back {
+		position: absolute;
+		z-index: 4;
+		right: var(--pad, 1.25rem);
+		top: 4.75rem;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 1rem;
+		border-radius: 99px;
+		border: 0;
+		background: var(--paper, var(--color-surface));
+		color: var(--ink, var(--color-text));
+		font-size: 0.9375rem;
+		font-weight: 600;
+		white-space: nowrap;
+		box-shadow: 0 2px 10px var(--color-lift-soft);
+		cursor: pointer;
+	}
+	.pill.back[hidden] {
+		display: none;
+	}
+	/* Wide: the road leaves 27rem for the panel (plan section 3). */
+	@container coach (min-width: 43.25rem) {
+		.pull {
+			right: 27rem;
+		}
+		.pill.back {
+			top: 6rem;
+		}
 	}
 </style>

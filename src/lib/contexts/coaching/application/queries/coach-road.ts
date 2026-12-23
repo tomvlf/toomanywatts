@@ -99,6 +99,11 @@ export type RoadFacts = Readonly<{
 
 export type RoadOverview = Readonly<{
 	goal: GoalEvent;
+	/** The plan's id and revision: the opening ride runs once per revision. */
+	planId: ID;
+	revision: number;
+	/** The plan's first sport: the rider glyph and the sport words follow it. */
+	sport: SportId;
 	/** Whole days to the goal (negative when past). */
 	daysToGoal: number;
 	weeks: readonly RoadWeek[];
@@ -124,9 +129,7 @@ export type NextSession = Readonly<{
 	sport: SportId;
 }>;
 
-const DAY_MS = 86_400_000;
 const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const toDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** Format minutes the prototype's `hm` way: "1 h 15", "45 min", "--" for null. */
 export function hours(minutes: number | null): string {
@@ -314,6 +317,11 @@ export function buildRoadOverview(input: {
 
 	return {
 		goal: plan.goal,
+		planId: plan.id,
+		revision: plan.revision,
+		sport: sportId(
+			allSessions[0]?.sport ?? plan.availability.find((day) => day.minutes > 0)?.sport ?? 'ride'
+		),
 		daysToGoal: daysUntil(plan.goal.date, today),
 		weeks: roadWeeks,
 		current,
