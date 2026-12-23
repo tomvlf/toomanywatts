@@ -5,7 +5,7 @@ import type { PlanPreviewWeek } from './preview-week';
 export type SetupDay = Readonly<{
 	/** 0 = Sunday, 6 = Saturday. */
 	weekday: number;
-	/** `long` is the week's one longest session; the others go by their intensity. */
+	/** `long` is a session that clearly outlasts the week's others; those go by intensity. */
 	kind: 'long' | 'hard' | 'easy';
 	minutes: number;
 }>;
@@ -24,6 +24,9 @@ export type SetupSeason = Readonly<{
 	emptyDays: number;
 }>;
 
+/** How far the longest session outlasts the next one before its day is called the long day. */
+const LONG = 1.25;
+
 /** Summarise previewed weeks for the plan setup. Nothing here is planned or rounded up. */
 export function setupSeason(
 	weeks: readonly PlanPreviewWeek[],
@@ -38,10 +41,8 @@ export function setupSeason(
 	);
 	const lengths = weeks.flatMap((week) => week.planned.map((session) => session.minutes));
 	const planned = biggest?.planned ?? [];
-	const top = Math.max(0, ...planned.map((session) => session.minutes));
-	// One session, or two equally long ones, have no long day to point at.
-	const hasLong =
-		planned.length > 1 && planned.filter((session) => session.minutes === top).length === 1;
+	const [top = 0, next = top] = planned.map((session) => session.minutes).sort((a, b) => b - a);
+	const hasLong = top >= next * LONG;
 	return {
 		weeks,
 		peak: biggest && { week: biggest.number, minutes: biggest.scheduledMinutes },

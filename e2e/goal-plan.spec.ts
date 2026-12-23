@@ -22,44 +22,131 @@ async function readState(page: Page) {
 	});
 }
 
-test('creates a goal-directed plan from the goal form', async ({ page }) => {
+/** Noon on 21 December 2026, with a running clock: the newest plan is the last one saved. */
+const noon = () => {
+	Date.now = () => Date.UTC(2026, 11, 21, 12) + Math.round(performance.now());
+};
+
+test('creates a plan for an event in three taps and saves what it showed', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
-	await page.addInitScript(() => {
-		Date.now = () => Date.UTC(2026, 11, 21, 12);
-	});
+	await page.addInitScript(noon);
 	await page.goto('/coach');
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 
-	// Choose goal-based coaching explicitly.
-	await page.getByRole('radio', { name: /Goal-based coaching/ }).check();
+	// One question at a time on a phone: the poster, then its day, then your days.
+	await page.getByRole('button', { name: /^Gran fondo/ }).click();
+	await expect(page.getByRole('heading', { name: 'When is it?' })).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Where are you headed?' })).toBeHidden();
+	await expect(page.getByRole('img', { name: 'Season climb, not planned yet' })).toBeVisible();
+	await page.getByRole('button', { name: /18 March 2027/ }).click();
+	await expect(page.getByRole('heading', { name: 'Which days can you train?' })).toBeFocused();
 
-	// Fill the goal form: name and template (the form pre-selects the first
-	// approved template); weekdays default to Tue/Thu/Sat.
-	await page.getByLabel('Goal name').fill('Gran Fondo Sportive');
-	const template = page.getByLabel('Goal template');
-	await expect(template).not.toHaveValue('');
+	// The season is drawn from the planner: the goal, the gap to it and what each day becomes.
+	const said = page.getByRole('status').filter({ hasText: 'Biggest week' });
+	await expect(said).toContainText(/Biggest week .+ of 9 h\. Longest ride .+ of 4 h\./);
+	const week = page.getByRole('group', { name: 'Training days' });
+	await expect(week.getByRole('button', { pressed: true })).toHaveCount(3);
+	for (const day of ['Tuesday', 'Thursday', 'Saturday'])
+		await expect(week.getByRole('button', { name: new RegExp(`^${day}, `) })).toHaveAccessibleName(
+			/, (long|hard|easy), \d/
+		);
+	const before = await said.textContent();
+	await week.getByRole('button', { name: 'Sunday' }).click();
+	await expect(said).not.toHaveText(before!);
+	expect((await readState(page)).plans).toHaveLength(0);
 
-	// Preview the assessment before creating.
-	await page.getByRole('button', { name: 'Preview assessment' }).click();
-	const create = page.getByRole('button', { name: 'Create goal plan' });
-	await expect(create).toBeEnabled();
+	await page.getByText('Season details', { exact: true }).click();
+	const shown = await page
+		.getByRole('table', { name: 'Weeks' })
+		.locator('tbody td:nth-child(4)')
+		.allTextContents();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+	await page.getByRole('button', { name: 'Create plan' }).click();
 
-	await create.click();
-
-	// The plan is saved as goal-directed with a template and a generated audit.
-	await expect
-		.poll(async () => (await readState(page)).plans.length)
-		.toBe(1);
+	// The plan is saved as goal-directed with its template and a generated audit.
+	await expect.poll(async () => (await readState(page)).plans.length).toBe(1);
 	const { plans, audit } = await readState(page);
 	const plan = plans[0];
 	expect(plan.planningMode).toBe('goal-directed');
-	expect(plan.goalTemplateId).toBeTruthy();
-	expect(plan.goal.name).toBe('Gran Fondo Sportive');
-	expect(plan.goalDays.length).toBeGreaterThan(0);
+	expect(plan.goalTemplateId).toBe('gran-fondo');
+	expect(plan.goal).toMatchObject({ name: 'Gran fondo', date: '2027-03-18' });
+	expect(plan.goalDays.map((day: { weekday: number }) => day.weekday)).toEqual([2, 4, 6, 0]);
+	expect(
+		plan.weeks.map((item: { scheduledMinutes: number }) =>
+			String(Math.round(item.scheduledMinutes))
+		)
+	).toEqual(shown);
 	expect(audit.some((entry: { kind: string }) => entry.kind === 'plan-generated')).toBe(true);
 
-	// The coach page now shows the saved goal plan, not the creation form.
+	// The coach page now shows the saved plan, not the setup.
 	await expect(page.getByRole('heading', { name: 'New plan' })).toHaveCount(0);
+});
+
+test('keeps every answer in reach on a wide screen and by keyboard', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.addInitScript(noon);
+	await page.goto('/coach');
+	await page.getByRole('button', { name: /^Marathon/ }).focus();
+	await page.keyboard.press('Enter');
+	for (const name of ['Where are you headed?', 'When is it?', 'Which days can you train?'])
+		await expect(page.getByRole('heading', { name })).toBeVisible();
+
+	// The calendar has one tab stop; arrows and Page Down move it, never before tomorrow.
+	const calendar = page.getByRole('table', { name: 'Goal date' });
+	await calendar.locator('button[tabindex="0"]').focus();
+	await page.keyboard.press('PageDown');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator(':focus')).toHaveAccessibleName(/April 2027/);
+	await page.keyboard.press('Enter');
+	const picked = calendar.getByRole('button', { pressed: true });
+	await expect(picked).toBeFocused();
+	for (let i = 0; i < 6; i++) await page.keyboard.press('PageUp');
+	await expect(page.locator(':focus')).toHaveAccessibleName(/22 December 2026/);
+	await expect(page.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+
+	// Another poster keeps the date and days and plans that goal instead.
+	const said = page.getByRole('status').filter({ hasText: 'Biggest week' });
+	await expect(said).toContainText('Longest run');
+	await page.getByRole('button', { name: /^Mountain stage race/ }).click();
+	await expect(said).toContainText('Longest ride');
+	await expect(said).toContainText('of 12 h');
+});
+
+test('changes a fitness plan into an event with a finishing time in mind', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.addInitScript(noon);
+	await page.goto('/coach');
+	await page.getByRole('button', { name: /^Get fitter/ }).click();
+	await page.getByRole('button', { name: /18 March 2027/ }).click();
+	await page.getByRole('button', { name: 'Create plan' }).click();
+	await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+
+	await page.getByText('Change goal or days').click();
+	const change = page.locator('details').filter({ has: page.getByText('Change goal or days') });
+	await change.getByRole('button', { name: 'Back to the date' }).click();
+	await change.getByRole('button', { name: 'Back to the goals' }).click();
+	await change.getByRole('button', { name: /^Gran fondo/ }).click();
+	await change.getByRole('button', { name: 'Options' }).click();
+	await change.getByRole('radio', { name: 'Go for a time' }).check();
+	await change.getByRole('button', { name: 'Done' }).click();
+	await expect(change.getByRole('status').filter({ hasText: 'of 11 h' })).toBeVisible();
+	await change.getByRole('button', { name: 'Change plan' }).click();
+
+	await expect.poll(async () => (await readState(page)).plans.length).toBe(2);
+	const { plans } = await readState(page);
+	const event = plans.find((plan) => plan.planningMode === 'goal-directed');
+	const fitness = plans.find((plan) => plan.planningMode !== 'goal-directed');
+	// The change starts tomorrow and keeps the earlier plan.
+	expect(event).toMatchObject({
+		goalTemplateId: 'gran-fondo-perform',
+		startDate: '2026-12-22',
+		replaces: fitness.id
+	});
+	expect(fitness.goal.name).toBe('Get fitter');
+	// The setup closes and the coach shows the new plan.
+	await expect(change).not.toHaveAttribute('open');
+	await expect(page.getByText(/^Gran fondo in 87 days/)).toBeInViewport();
+	await expect(page.getByRole('heading', { name: 'The climb starts in 1 day' })).toBeFocused();
 });
 
 test('rechecks a goal-directed plan through the wellness trigger without legacy writes', async ({
@@ -86,7 +173,12 @@ test('rechecks a goal-directed plan through the wellness trigger without legacy 
 		const plan = {
 			id: 'goal-plan',
 			goal: { id: 'goal', name: 'Goal fondo', date: '2027-03-01', priority: 'B' },
-			goalRequirements: { sport: 'ride', targetElevationM: null, surface: 'road', terrain: 'rolling' },
+			goalRequirements: {
+				sport: 'ride',
+				targetElevationM: null,
+				surface: 'road',
+				terrain: 'rolling'
+			},
 			goalDays: [{ weekday: 3, sport: 'ride' }],
 			goalTemplateId: 'gran-fondo',
 			startDate: today,
@@ -172,7 +264,9 @@ test('rechecks a goal-directed plan through the wellness trigger without legacy 
 	// The recheck evaluated goal warnings (a standalone audit, no plan write from
 	// the warning itself) and left the plan intact or adapted it cleanly.
 	await expect
-		.poll(async () => (await readState(page)).audit.some((e: { kind: string }) => e.kind === 'goal-warnings'))
+		.poll(async () =>
+			(await readState(page)).audit.some((e: { kind: string }) => e.kind === 'goal-warnings')
+		)
 		.toBe(true);
 	const after = await readState(page);
 	const plan = after.plans.find((p: { id: string }) => p.id === 'goal-plan');

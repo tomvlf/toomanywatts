@@ -572,7 +572,7 @@ async function compose() {
 	const reset = bindings.resetCoachingPlan(bindings.planRepository, bus);
 	// The preview runs the same planner in its worker; it saves nothing and emits nothing.
 	const preview = bindings.previewPlan(workoutCatalog, container.clock, undefined, planInWorker);
-	// Goal-based coaching (opt-in beside legacy): real 56-day history through the
+	// Goal-based coaching (every plan for an event): real 56-day history through the
 	// Analysis ACL and the real Workouts catalog through the goal-catalog ACL, so
 	// specificity metadata stays authored-only and unmatched slots stay honestly empty.
 	// Generation, preview and adaptation run in the goal planning worker, off the main thread.

@@ -1,0 +1,189 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { tick, untrack } from 'svelte';
+	import { addMonths, monthGrid, monthOf, moveDay } from './month-grid';
+
+	/**
+	 * One month of days to pick from. Arrow keys move by day and week, Page Up and Page Down by
+	 * month; only one day is in the tab order. Days before `min` cannot be picked.
+	 */
+	let {
+		value,
+		min,
+		start,
+		label,
+		pick
+	}: {
+		value: string | null;
+		/** The first day that can be picked. */
+		min: string;
+		/** The day the calendar opens on when nothing is picked. */
+		start: string;
+		label: string;
+		pick: (day: string) => void;
+	} = $props();
+
+	const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+	const say = (day: string, options: Intl.DateTimeFormatOptions) =>
+		new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
+
+	const latest = (a: string, b: string) => (a > b ? a : b);
+	/** The day the keyboard is on; its month is the one shown. */
+	let focused = $state(untrack(() => latest(value ?? start, min)));
+	// A date typed elsewhere moves the calendar along.
+	$effect(() => {
+		if (value) focused = value;
+	});
+	const month = $derived(monthOf(focused));
+	const weeks = $derived(monthGrid(month));
+	let grid = $state<HTMLTableElement>();
+
+	const turn = (months: number) => (focused = latest(addMonths(focused, months), min));
+	async function onkeydown(event: KeyboardEvent) {
+		const next = moveDay(focused, event.key);
+		if (!next) return;
+		event.preventDefault();
+		focused = latest(next, min);
+		await tick();
+		grid?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+	}
+</script>
+
+<div class="month">
+	<div class="top">
+		<button
+			type="button"
+			class="turn"
+			aria-label="Previous month"
+			disabled={month <= monthOf(min)}
+			onclick={() => turn(-1)}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+		</button>
+		<strong aria-live="polite">{say(focused, { month: 'long', year: 'numeric' })}</strong>
+		<button type="button" class="turn" aria-label="Next month" onclick={() => turn(1)}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+		</button>
+	</div>
+	<table aria-label={label} bind:this={grid}>
+		<thead>
+			<tr>
+				{#each WEEKDAYS as day (day)}<th scope="col" abbr={day}>{day.slice(0, 2)}</th>{/each}
+			</tr>
+		</thead>
+		<tbody>
+			{#each weeks as week, index (index)}
+				<tr>
+					{#each week as day, column (column)}
+						<td>
+							{#if day}
+								<button
+									type="button"
+									class="day"
+									tabindex={day === focused ? 0 : -1}
+									aria-pressed={day === value}
+									aria-label={say(day, {
+										weekday: 'long',
+										day: 'numeric',
+										month: 'long',
+										year: 'numeric'
+									})}
+									disabled={day < min}
+									{onkeydown}
+									onclick={() => {
+										focused = day;
+										pick(day);
+									}}
+								>
+									{Number(day.slice(8))}
+								</button>
+							{/if}
+						</td>
+					{/each}
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+</div>
+
+<style>
+	/* Six rows always, so nothing jumps while you leaf through months. */
+	.month {
+		min-height: 21.5rem;
+	}
+	.top {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		text-align: center;
+	}
+	strong {
+		font-size: 1.0625rem;
+	}
+	button {
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+	}
+	.turn {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border-radius: 50%;
+	}
+	.turn:hover:not(:disabled) {
+		background: var(--color-surface-sunken);
+	}
+	.turn svg {
+		width: 1.4rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	table {
+		width: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+	}
+	th {
+		padding: 0.35rem 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+	td {
+		padding: 0;
+		text-align: center;
+	}
+	.day {
+		width: 100%;
+		max-width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border-radius: 50%;
+		font-weight: 600;
+	}
+	.day:hover:not(:disabled, [aria-pressed='true']) {
+		background: var(--color-surface-sunken);
+	}
+	button:disabled {
+		color: var(--color-muted);
+		font-weight: 400;
+		opacity: 0.55;
+		cursor: default;
+	}
+	.day[aria-pressed='true'] {
+		background: var(--accent, var(--action));
+		color: var(--on-accent, var(--color-on-action));
+	}
+	button:focus-visible {
+		outline-width: 3px;
+		outline-offset: 1px;
+	}
+</style>

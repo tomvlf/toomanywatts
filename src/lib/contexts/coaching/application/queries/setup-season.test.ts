@@ -82,13 +82,13 @@ it('describes the biggest week day by day, with one long day', () => {
 	expect(season.emptyDays).toBe(2);
 });
 
-it('names no long day for a single session or two equal ones', () => {
+it('names no long day for a single session or one hardly longer than the next', () => {
 	expect(setupSeason([week(0, '2027-01-04', [session('2027-01-05', 60)])]).days).toEqual([
 		{ weekday: 2, kind: 'easy', minutes: 60 }
 	]);
 	expect(
 		setupSeason([
-			week(0, '2027-01-04', [session('2027-01-05', 60), session('2027-01-07', 60, 'hard')])
+			week(0, '2027-01-04', [session('2027-01-05', 60), session('2027-01-07', 66, 'hard')])
 		]).days.map((day) => day.kind)
 	).toEqual(['easy', 'hard']);
 });

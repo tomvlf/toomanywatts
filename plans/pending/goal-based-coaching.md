@@ -10,6 +10,11 @@ dispatch. `TODO.md` tracks the verified current state; `proposals/todo-reconcili
 records the 2026-12-23 code reconciliation. Remaining work: GB 7.1 (activity-driven replanning
 E2E) and GB 7.2 (full gate and staged rollout).
 
+Changed on 2026-12-23 by the poster setup (`PlanSetup`): the athlete no longer chooses a mode. The
+goal does: a goal with an event is planned by the goal-based planner, "Get fitter" by the legacy
+one. This replaces the "Coaching modes" and "Rollout default" decisions below, and `PlanModeSelect`,
+`GoalForm`, `LegacyPlanForm` and `GoalAssessmentView` are gone. Saved plans keep their mode.
+
 Original status at 2026-12-22: the phase 0–4 and session 1–4 cores are merged on local
 `main`; sessions 1–2 are on `origin/main`, while sessions 3–4 (`eeb0da9`, `2717252`) were not yet
 pushed at the time. Sessions 5–6 were open. The session branch/blocker table, session notes and the

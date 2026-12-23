@@ -12,7 +12,7 @@ export type {
 	PlanningEvidence
 } from '../domain/model';
 /**
- * Weekly minute ranges per volume tier. Re-exported for the create form's limits;
+ * Weekly minute ranges per volume tier. Re-exported for readers outside the domain;
  * both ends are ceilings and honesty floors in the planner, not quotas.
  */
 export { VOLUME_TIERS } from '../domain/services/season-planner';
