@@ -6,10 +6,9 @@ branch that finishes it.
 Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [named climbs](plans/pending/named-climbs.md) (NC),
 [goal-based coaching](plans/pending/goal-based-coaching.md) (GB),
-[goal-coaching sessions](plans/pending/goal-based-coaching-sessions.md),
 [question-driven coach research](proposals/question-driven-coach/README.md),
 [code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done),
-[code review 2026-12-22](plans/pending/code-review-2026-12-22.md) (done).
+[code review 2026-12-22](plans/archive/code-review-2026-12-22.md) (done).
 
 ## December backlog
 
@@ -95,7 +94,7 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 2026-12-22. GB 6.1 is merged locally through feature commit `2717252`, also not pushed.
 Session 5 retains the open goal-sport history, null-default question intake and
 general-versus-specific matching corrections; see the
-[session plan](plans/pending/goal-based-coaching-sessions.md).
+[session plan](plans/pending/goal-based-coaching.md#sessions).
 
 ## Code review 2026-12-18
 

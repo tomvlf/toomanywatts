@@ -2,10 +2,11 @@
 
 Ticket: `TODO.md` (GB). Context: `coaching`, with public contracts from `analysis`, `workouts`,
 `persistence` and `ai-chat`.
-Status: **in progress 2026-12-22.** The phase 0–4 and session 1–3 cores are merged on local
-`main`; sessions 1–2 are on `origin/main`, while session 3 (`eeb0da9`) is not yet pushed. Sessions 4–6
-are open. See `plans/pending/goal-based-coaching-sessions.md` for the current branch/blocker
-table and verification record. Researched on `main` @ `a37b734`.
+Status: **in progress 2026-12-22.** The phase 0–4 and session 1–4 cores are merged on local
+`main`; sessions 1–2 are on `origin/main`, while sessions 3–4 (`eeb0da9`, `2717252`) are not yet
+pushed. Sessions 5–6 are open. The session branch/blocker table, session notes and the prompts for
+the remaining sessions live in the [Sessions](#sessions) section below. Researched on `main` @
+`a37b734`.
 
 This plan records the product and architecture decisions from the goal-based coaching design
 discussion. It is a plan, not approval to change production behaviour. Numeric goal-template
@@ -35,7 +36,7 @@ heuristics require the phase-0 gate before they are implemented.
 
 The question-driven rows are requirements from the 2026-12-22 research proposal, not owner
 approval for new goal templates or numeric constants. Open product choices remain listed in
-`proposals/question-driven-coach/README.md` and the session plan.
+`proposals/question-driven-coach/README.md` and the [Sessions](#sessions) section below.
 
 Non-goals:
 
@@ -556,8 +557,260 @@ The feature is done only when:
 | 6 Warning-only guardrails, replanning and AI | GB 6.1 merged locally in session 4 (`2717252`), not pushed; GB 6.2/6.3 open in session 5 |
 | 7 Persistence, verification and rollout      | open; session 6 blocked by session 5 and final integration |
 
-Current session branches, blockers and done criteria are maintained in
-`plans/pending/goal-based-coaching-sessions.md`.
+Current session branches, blockers, notes and done criteria are maintained in the
+[Sessions](#sessions) section below.
+
+## Sessions
+
+Each session below is self-contained: its own branch, its own commit, its own verification. Start
+a session by copying the prompt under "Session N" into a new agent session. The original parallel
+workstreams (section 5) are no longer the execution mode: sessions 1–4 are completed and sessions
+5–6 run sequentially from the current integrated `main`.
+
+### Progress (2026-12-22)
+
+| Session | Branch | Blocked by | Done when | Status |
+| ------- | ------ | ---------- | --------- | ------ |
+| 1 — Composition wiring | `vibe/goal-coaching-wiring` | — | GoalForm shows real data; save works | **Done:** merged to main (`5d521b5`); open corrections are in session 5 |
+| 2 — Planning worker | `vibe/goal-coaching-worker` | — | Generation runs off the main thread | **Done:** merged (`9d5ad79`) and on `origin/main` |
+| 3 — Workout metadata + ACL | `vibe/goal-coaching-workouts` | after 1 — satisfied | Planner matches authored surface/terrain/elevation; existing workouts remain usable | **Done locally:** merged (`eeb0da9`), not yet pushed; no template values authored |
+| 4 — Warning-only guardrails | `vibe/goal-coaching-warnings` | after 1 — satisfied | Warnings without mutation or revision bump; legacy mutation stays out of goal plans | **Done locally:** merged to main via `2717252`; not yet pushed |
+| 5 — Replanning + AI contract | `vibe/goal-coaching-replan-ai` | after 1 + 4 — satisfied | Replan after activity; AI dispatches on mode; history, `PlanGenerated` and specificity matching are correct | **Open / next:** branch from current main |
+| 6 — Persistence + E2E + rollout | `vibe/goal-coaching-persistence` | after everything | Backup round-trip, E2E and `check:prepush` green | **Open:** waits for session 5 and final integration |
+
+Earlier completed: the core of phases 0–4 domain/app via `vibe/goal-based-coaching-phase0`
+(`37fb9ba`..`22f17ce`) and the 4.3 UI via PR #24 (`6bf6e92`, feature commit `2a365c2`).
+
+Baseline at this plan update: `npx vitest run src/lib/contexts/coaching src/lib/contexts/workouts`
+→ **69 test files, 439 tests passed**. This does not replace the full `check:prepush` gate from
+session 6.
+
+### Session notes (completed sessions)
+
+**Session 4 notes:** goal plans now have a pure warning evaluator for the existing nine guardrail
+checks and an idempotent standalone `goal-warnings` audit. Breaches become `warning`, missing data
+`unavailable`; the use case has no EventBus and makes no plan-revision write. Composition
+temporarily splits legacy adaptation from goal warnings and the repository refuses legacy
+revision writes when the stored plan is goal-directed. The persistent banner offers
+warning/unavailable text and a keyboard recheck, without a safe/approved label. Unit tests prove
+identical plan JSON, replay without a new evidence read, no `PlanAdapted` and unchanged legacy
+behaviour; the mocked browser flow also includes a real wellness save. Verification on feature
+commit `2717252`: full `check:prepush` green with lint/Svelte, 2173 unit tests and coverage, 43
+agentic tests, build, 12 PWA tests, container build and a clean Trivy scan. No template constants
+or workout metadata authored.
+
+**Session 3 notes:** workouts now carry optional authored `surface`/`terrain`/`elevationM` metadata
+and `scalableMinutes` variants (validated in `ReadWorkoutCatalog`: known values, positive finite
+minutes; malformed rows fail the query). Library rows keep everything null — outdoor specificity
+is never derived from indoor %FTP templates, names or tags. The new Coaching ACL
+`infrastructure/acl/goal-workout-catalog-reader.ts` consumes the public Workouts query and
+replaces the in-memory `MemoryGoalWorkoutCatalog` in composition. The planner reports a
+`specificity-gap` rule when the goal asks for goal-specific training but no catalog workout with
+authored metadata honestly covers every requested dimension (coverage reuses the ranking
+comparisons — exact surface/terrain match, elevation within the specificity-score band — so no
+new thresholds); rule documented in `docs/coach-evidence.md` and `GOAL_RULE_IDS`. Sport matching
+now normalizes legacy spellings (`Ride`/`Run`) via `sportId`, like the legacy season planner —
+otherwise builtins would never match against a `ride` goal. Owner decisions: plumbing only (no
+template metadata authored yet) and scalable variants under the same stable ID. Verification:
+`npm run check:prepush` (lint, 2154 unit tests with coverage gate, agentic, build, 12 PWA e2e,
+container). Note: main itself was under the coaching coverage floor (95.58% < 96%) after session
+2; this branch restores it to 96.44% by testing previously untested planner paths (scalable
+variants, ranking tie-breaks, calendar gap).
+
+**Session 2 notes:** `GenerateGoalPlan` and `PreviewGoalPlan` now run the planner through an
+optional `runPlan` runner; composition binds `goalPlanInWorker` (new
+`infrastructure/goal-plan-in-worker.ts` + `workers/goal-planner.worker.ts`, worker-rpc
+Request/Response). Without `Worker` (tests) the planner runs synchronously; on a worker failure
+the adapter falls back to the same deterministic planner with audit rule
+`goal-planner-worker-fallback` (row added to `docs/coach-evidence.md`). The planner is
+dynamically imported in both paths so the main thread does not parse it while the worker
+generates; the build emits the worker as its own bundle. Determinism is tested via the real
+worker module code (worker result == synchronous result). Verification: `npm run check` (lint,
+2132 unit tests, agentic boundaries + evidence, static build).
+
+**Session 1 notes:** the branch built on `vibe/goal-based-coaching-ui` (`755f15c`), not on plain
+main — main only had the phase-0 stub UI; the 4.3 dispatcher (`createGoal`/`previewGoal` props) was
+on the UI branch. Once 4.3 was merged, the branch merged cleanly on top. In addition, (after
+owner approval) the save shape was fixed: `GenerateGoalPlan` now stores the prescribed sessions in
+`plan.weeks` via the new `goal-plan-record.ts` builder, typed against `Plan`/`PlanGeneratedAuditEntry`
+(no more `as never`). `Plan` has optional goal fields (`planningMode`, `dateFrame`, `timeZone`,
+`goalRequirements`, `goalDays`, `goalAssessment`); absent = legacy. Template matching lives in
+`goal-templates.ts` (sport + intent; unknown → `goal-template-unavailable`). Verification: lint,
+2123 unit tests, agentic evidence tests, and a one-off browser session that proved the flow (mode
+choice → real GoalForm → preview with real 56-day history → save with `planningMode:
+'goal-directed'` in IndexedDB). The 3 failing e2e tests in `coaching.spec.ts` (ride-recording
+flows) failed identically on the base commit — existing problem, not caused by this change.
+
+### Open corrections after sessions 1–3 (mandatory for the remaining sessions)
+
+- ~~The workout catalog is the empty `MemoryGoalWorkoutCatalog`~~ — resolved in session 3:
+  composition now uses the real `goalWorkoutCatalogReader` ACL.
+- `demonstratedFromHistory` still picks the first sorted sport/method entry, not necessarily the
+  goal sport. Session 5 must filter Assess/Preview/Generate/Replan on the goal sport and a
+  compatible load method; missing data stays null and another sport may never serve as evidence.
+- `GenerateGoalPlan` does not emit `PlanGenerated` yet and automatic flows do not yet dispatch on
+  plan mode. Session 4 added a temporary guard so legacy mutation skips goal plans; session 5
+  replaces it with full mode dispatch and emits `PlanGenerated` only after the atomic save.
+- ~~Goal plans do not run in a worker~~ — resolved in session 2 (`43857ca`).
+- `GoalForm.svelte` defaults `surface` and `terrain` to `road`/`rolling`. For the question-driven
+  flow, optional specificity questions must default to `null`/"Any" and only get a value after an
+  explicit athlete choice; otherwise a fabricated specificity requirement and a misleading gap
+  arise.
+- The planner can select an unlabelled workout while also reporting a `specificity-gap`. Session
+  5 must separate general and goal-specific roles: existing indoor workouts remain usable for
+  general training, but null metadata never counts as an honest match for a specifically
+  requested surface/terrain/elevation.
+- The question-driven coach remains a front-end on existing planners and catalog data, not a new
+  template-authoring project. General questions use the existing legacy planner or an
+  owner-approved goal template; otherwise `goal-template-unavailable` follows. No runtime web
+  searches and no LLM-generated workouts, metadata or constants. See
+  `proposals/question-driven-coach/README.md` for the research and open product choices.
+
+### On main
+
+Domain model, ports + fakes, UTC/local calendar (DST-safe), Analysis 56-day goal-history query +
+Coaching ACL, goal assessment, trajectory, goal slots, session prescription, season planner, use
+cases (AssessGoal, PreviewGoalPlan, GenerateGoalPlan), PlanModeSelect, GoalForm,
+GoalAssessmentView, guardrail-evaluators, composition seam, planning worker and the real
+goal-catalog ACL. The verification baseline is at the top of this section; the session notes keep
+their historical verification results.
+
+### Session 5 — Goal replanning and AI contract (phase 6, part 2) — next
+
+**Goal:** goal plans replan after new activities; AI can create and manage plans through an
+explicit `planningMode`. This session also resolves the open history, event and specificity
+corrections from sessions 1–3 before the question-driven flow is rolled out.
+
+**Branch:** `vibe/goal-coaching-replan-ai` (from `main`)
+
+**What:**
+1. Create the `ReplanGoalFutureWeeks` use case: after an activity, refresh the 56-day history,
+   recompute demonstrated capacity and gaps, and recalculate future goal weeks. Preserve
+   historical, completed, missed and withheld sessions. Warning evaluation never blocks the
+   replan.
+2. Register the replan in the existing `CoachingAutomation` queue.
+3. AI contract (GB 6.3): add `planningMode` to `create_plan`. Never infer it from the goal name.
+   Validate goal requirements and weekdays without minutes in goal-directed mode. Dispatch
+   generation, preview, replanning and warnings on the saved plan mode.
+4. `revise_plan` stays on stable catalog workout IDs and existing audit rules.
+5. Filter `demonstratedFromHistory` in Assess/Preview/Generate/Replan on the goal sport and a
+   compatible load method. Another sport or method never yields demonstrated capacity; missing
+   values stay null.
+6. Emit `PlanGenerated` after the atomic plan+audit save and dispatch generation, preview,
+   replanning, warnings and automation on the saved mode. This replaces session 4's temporary
+   guard; legacy automation stays on its existing path.
+7. Make the question-driven intake honest and template-free: optional surface/terrain questions
+   default to `null`/"Any"; general questions use the legacy planner or an owner-approved goal
+   template. Existing workouts remain candidates for general roles; null metadata never fulfils a
+   specific surface/terrain/elevation role. Pass existing catalog fields such as
+   emphasis/loadMethod through the port and ACL when the ranking needs them — without authoring
+   new template values.
+8. Optional free-text AI intake uses structured output for the same typed input, with local
+   validation and explicit disclosure. No runtime web searches and no LLM-generated workout
+   steps, IDs, metadata or constants.
+
+**Files:**
+- `src/lib/contexts/coaching/application/use-cases/ReplanGoalFutureWeeks.ts` (new)
+- `src/lib/contexts/coaching/application/use-cases/GoalPlan.ts` and `CoachingAutomation.ts`
+- `src/lib/contexts/coaching/domain/services/goal-assessment.ts` and `goal-season-planner.ts`
+- `src/lib/contexts/coaching/domain/goal-ports.ts` and the goal-catalog ACL
+- `src/lib/contexts/coaching/ui/GoalForm.svelte`
+- `src/lib/composition.ts` and `src/lib/composition/goal-coaching.ts`
+- `src/lib/contexts/ai-chat/` (command contract change)
+
+**Acceptance:**
+- Replan after an activity refreshes history and recalculates the future
+- Historical sessions are preserved
+- AI `create_plan` requires an explicit `planningMode`
+- AI dispatches on the saved plan mode
+- Legacy automation path unchanged
+- Mixed history uses only the goal sport/compatible method; `PlanGenerated` follows only after
+  the atomic save
+- Optional specificity questions default to null/"Any"; general workouts remain usable and null
+  metadata is never counted as a specific match
+- Question-driven unit/integration tests prove that no template authoring, runtime web searches
+  or LLM-generated workouts/metadata/constants are needed
+
+**Verification:**
+```sh
+npm run lint
+CTX=coaching npx vitest run src/lib/contexts/coaching
+npm run test:agentic
+```
+
+**Prompt for a new session:**
+> Add goal replanning, correctness fixes and AI mode dispatch. Create
+> `ReplanGoalFutureWeeks`: after an activity, refresh the 56-day history,
+> recompute demonstrated capacity and gaps, and recalculate future goal weeks while
+> preserving historical, completed, missed and withheld sessions. Register it in
+> `CoachingAutomation`. Filter demonstrated history by goal sport and compatible load
+> method in every goal use case. Emit `PlanGenerated` only after the atomic save and dispatch
+> generation/preview/replanning/warnings/automation by saved plan mode, replacing session
+> 4's temporary guard. Add required explicit `planningMode` to AI `create_plan`; never infer
+> it from the goal name. Default optional specificity questions to null/Any, keep existing
+> workouts eligible for general roles, and never count null metadata as a specific match.
+> Pass existing catalog fields needed for ranking through the public port/ACL without
+> authoring template values. Optional free-text AI intake uses validated structured output
+> only; no runtime web search or LLM-generated workouts, metadata or constants. Legacy
+> automation and AI paths stay unchanged.
+
+### Session 6 — Persistence, E2E and rollout (phase 7)
+
+**Goal:** goal fields survive backup/restore; E2E covers the flow; staged rollout with legacy as
+the default.
+
+**Branch:** `vibe/goal-coaching-persistence` (from `main`)
+
+**What:**
+1. Round-trip all optional goal fields (`planningMode`, `dateFrame`, `timeZone`,
+   `goalRequirements`, `goalAssessment`) through backup/restore. Old backups remain readable.
+   Optional JSON fields need no IndexedDB version bump (current version: 29). If a new
+   store/index is needed: coordinated append-only migration at version 30.
+2. Create `e2e/goal-coaching.spec.ts`: mode choice, question-driven input with null/"Any"
+   specificity defaults, weekdays-only input, preview, save, reload, warnings and
+   activity-driven replanning. Use the real existing catalog without template authoring and
+   include mixed-sport history plus an honest specificity gap.
+3. Verify offline PWA behaviour.
+4. Update `CONTEXT.md`, ubiquitous language and evidence docs.
+5. Staged rollout: legacy remains the default, goal-based is opt-in. Old plans open in legacy
+   mode. Mode switching creates a replacement plan with `replaces`.
+
+**Files:**
+- `src/lib/contexts/persistence/` (backup/restore changes)
+- `e2e/goal-coaching.spec.ts` (new)
+- `src/lib/contexts/coaching/CONTEXT.md` (change)
+- `docs/ubiquitous-language.md` (change)
+
+**Acceptance:**
+- Backup/restore round-trip preserves mode, timezone and goal data
+- Old backups remain readable
+- E2E flow passes (HTTPS dev), including question-driven planning with existing workouts
+  without template authoring and without null metadata counting as specificity
+- Offline PWA works with the existing catalog
+- `npm run check:prepush` passes
+
+**Verification:**
+```sh
+npm run lint
+npm run build
+npm run test:e2e:pwa   # requires fresh build
+npm run check:prepush
+```
+
+**Prompt for a new session:**
+> Implement persistence and E2E for goal-based coaching. Round-trip all
+> optional goal plan fields (`planningMode`, `dateFrame`, `timeZone`,
+> `goalRequirements`, `goalAssessment`) through backup/restore; old
+> backups must remain readable. Optional JSON fields need no IndexedDB
+> version bump (current version 29); if a new store/index is required,
+> use a coordinated append-only migration at version 30. Create
+> `e2e/goal-coaching.spec.ts` covering: mode choice, question-driven input with null/Any
+> specificity defaults, weekdays-only input, preview, save, reload, warnings, and
+> activity-driven replanning. Use the real existing catalog without template authoring,
+> include mixed-sport history, and prove null metadata never counts as specificity. Verify
+> offline PWA behaviour with the existing catalog. Update `CONTEXT.md` and ubiquitous
+> language docs. Legacy remains the rollout default. Run `npm run check:prepush` before
+> committing.
 
 ## Next implementation gate
 
