@@ -8,6 +8,7 @@
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
+	import { bleed as coachBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
 	import BackgroundFailures from '$lib/contexts/app-shell/ui/BackgroundFailures.svelte';
@@ -91,7 +92,7 @@
 		location.assign(to.url);
 	});
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
-	const bleed = $derived(page.route.id === '/activity/[id]');
+	const bleed = $derived(page.route.id === '/activity/[id]' || coachBleed.on);
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {
 		const event = install;

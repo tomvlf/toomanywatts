@@ -245,6 +245,10 @@
 	--poster-fitness-ground-1: #c93f22;
 	--poster-fitness-ground-2: #8f2412;
 	--poster-fitness-ground-3: #5b140a;
+	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
+	--color-lift: rgb(0 0 0 / 0.3);
+	--color-lift-soft: rgb(0 0 0 / 0.2);
+	--color-veil: rgb(10 16 30 / 0.5);
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {
