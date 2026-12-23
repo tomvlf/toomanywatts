@@ -23,7 +23,6 @@
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
-	import RampTestPreview from '$lib/contexts/coaching/ui/RampTestPreview.svelte';
 	import RecordingCoverage from '$lib/contexts/analysis/ui/RecordingCoverage.svelte';
 	import WellnessCheckIn from '$lib/contexts/analysis/ui/WellnessCheckIn.svelte';
 	import type {
@@ -471,7 +470,6 @@
 
 <section class="page-heading" aria-labelledby="page-title">
 	<h1 id="page-title">Coach</h1>
-	<p>Rule-based · not medical advice</p>
 </section>
 
 {#if state === 'loading'}
@@ -635,13 +633,6 @@
 	</details>
 {/if}
 
-<details class="more">
-	<summary>Ramp test</summary>
-	<RampTestPreview />
-</details>
-
-<p class="advisor"><a href={resolve('/chat')}>AI advisor</a> (read-only)</p>
-
 <style>
 	.aerobic {
 		display: grid;
@@ -668,11 +659,6 @@
 	}
 	.page-heading {
 		max-width: 62ch;
-	}
-	.page-heading p {
-		margin: 0.3rem 0 0;
-		color: var(--color-muted);
-		font-size: 0.95rem;
 	}
 	.empty {
 		margin-top: 1.25rem;
@@ -727,11 +713,5 @@
 		padding-block: 0.6rem;
 		font-weight: 600;
 		cursor: pointer;
-	}
-	.advisor {
-		margin-top: 1.5rem;
-		padding-top: 0.75rem;
-		border-top: 1px solid var(--color-rule);
-		max-width: 65ch;
 	}
 </style>

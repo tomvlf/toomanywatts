@@ -492,41 +492,6 @@ test('creates a plan capped by its days with the selected periodization and goal
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
-test('previews bounded ramp steps without requiring a plan or saving settings', async ({
-	page
-}) => {
-	await page.goto('/coach');
-	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
-	await expand(page, 'Ramp test');
-	await page.getByText('Ramp test preview', { exact: true }).click();
-	await page.getByLabel('FTP (W)').fill('250');
-	await page.getByLabel('Max (W)').fill('115');
-	await page.getByRole('button', { name: 'Preview', exact: true }).click();
-	await expect(
-		page.locator('details').filter({ hasText: 'Ramp test preview' }).getByRole('alert')
-	).toContainText('does not allow a warm-up and an effort');
-	await page.getByLabel('Max (W)').fill('130');
-	await page.getByRole('button', { name: 'Preview', exact: true }).click();
-	const steps = page.getByRole('list', { name: 'Ramp steps' });
-	await expect(steps.getByRole('listitem')).toHaveText([
-		'Warm-up: 5 min at 115 W',
-		'Effort: 1 min at 130 W'
-	]);
-	await page.getByRole('combobox', { name: 'Type', exact: true }).selectOption('ramp-lite');
-	await expect(steps).toHaveCount(0);
-	await page.getByRole('button', { name: 'Preview', exact: true }).click();
-	await expect(steps.getByRole('listitem')).toHaveText([
-		'Warm-up: 5 min at 115 W',
-		'Effort: 1 min at 123 W',
-		'Effort: 1 min at 130 W'
-	]);
-	await page.reload();
-	await expand(page, 'Ramp test');
-	await page.getByText('Ramp test preview', { exact: true }).click();
-	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
-	await expect(steps).toHaveCount(0);
-});
-
 test('previews FTP only for an explicitly selected test effort on a saved ride', async ({
 	page
 }) => {
