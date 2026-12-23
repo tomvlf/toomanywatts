@@ -561,6 +561,7 @@ test('previews FTP only for an explicitly selected test effort on a saved ride',
 		db.close();
 	});
 	await page.reload();
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
 	await page.getByText('Estimate FTP', { exact: true }).click();
 	const effort = page.getByRole('combobox', { name: 'Test', exact: true });
 	await expect(effort).toHaveValue('');
@@ -573,22 +574,22 @@ test('previews FTP only for an explicitly selected test effort on a saved ride',
 	await effort.selectOption('eight-minute');
 	await page.getByRole('button', { name: 'Estimate', exact: true }).click();
 	await expect(page.getByRole('status').filter({ hasText: /^\s*FTP --/ })).toContainText('--');
-	const effortRating = page.getByRole('region', { name: 'How hard was this session?' });
-	await expect(effortRating.getByText('Saved: --')).toBeVisible();
-	await effortRating.getByRole('radio', { name: '7, Very hard' }).check();
-	await effortRating.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(effortRating.getByText('Saved.')).toBeVisible();
+	await page.goto('/activity/test-effort');
+	const effortRating = page.getByRole('region', { name: 'How did it feel?' });
+	await expect(effortRating).toContainText('Not rated');
+	await effortRating.getByRole('button', { name: '7, Very hard' }).click();
+	await expect(effortRating).toContainText('7, very hard');
 	await page.reload();
-	await expect(effortRating.getByText('Saved: 7')).toBeVisible();
+	await expect(effortRating).toContainText('7, very hard');
 	await page.goto('/activity/simulated-effort');
 	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'How did it feel?' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	await expect(page.getByRole('region', { name: 'Against your recent best' })).toBeVisible();
 	await expect(page.getByText('Estimate FTP', { exact: true })).toHaveCount(0);
-	await expect(page.getByRole('region', { name: 'How hard was this session?' })).toHaveCount(0);
 });
 
-test('the effort rating opens on a guess from intensity and saves it only on Save', async ({
-	page
-}) => {
+test('the effort rating outlines a guess from intensity and saves only a tap', async ({ page }) => {
 	await page.goto('/activity/tempo-ride');
 	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
 	await page.evaluate(async () => {
@@ -613,15 +614,17 @@ test('the effort rating opens on a guess from intensity and saves it only on Sav
 		db.close();
 	});
 	await page.reload();
-	const rating = page.getByRole('region', { name: 'How hard was this session?' });
-	await expect(rating.getByRole('radio', { name: '4, Somewhat hard' })).toBeChecked();
-	await expect(rating.getByText('Saved: --')).toBeVisible();
+	const rating = page.getByRole('region', { name: 'How did it feel?' });
+	// The guess is only outlined: nothing is pressed, and nothing is stored by looking at it.
+	const guess = rating.getByRole('button', { name: '4, Somewhat hard' });
+	await expect(guess).toHaveClass(/guess/);
+	await expect(guess).toHaveAttribute('aria-pressed', 'false');
 	await page.reload();
-	await expect(rating.getByText('Saved: --')).toBeVisible();
-	await rating.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(rating.getByText('Saved.')).toBeVisible();
+	await expect(rating).toContainText('Not rated');
+	await guess.click();
+	await expect(rating).toContainText('4, somewhat hard');
 	await page.reload();
-	await expect(rating.getByText('Saved: 4')).toBeVisible();
+	await expect(guess).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('records the recommended session and shows completion with its review after reload', async ({

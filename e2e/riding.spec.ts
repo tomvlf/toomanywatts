@@ -67,11 +67,10 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 	await expect(page.getByText('5:00 min/km', { exact: true })).toBeVisible();
 	await expect(page.locator('main')).not.toContainText(/power|FTP|\bW\b/i);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
-	await expect(
-		page.getByRole('heading', { level: 1, name: /^Run, .* \(simulated\)$/ })
-	).toBeVisible();
-	await expect(page.getByText('On this device only')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Run (simulated)' })).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
+	await page.getByRole('button', { name: 'How this is calculated' }).click();
+	await expect(page.getByText('On this device only')).toBeVisible();
 });
 
 test('saves a ride after the rider empties a threshold field', async ({ page }) => {
@@ -174,7 +173,7 @@ test('opens the saved activity after a save without asking to leave', async ({ p
 	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Finish and save' }).click();
 	await expect(page).toHaveURL(/\/activity\//);
-	await expect(page.getByText('On this device only')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
 
 test('keeps the screen on only for a rider who opted in, and lets go after the ride', async ({
@@ -245,7 +244,7 @@ test('recovers a ride whose tab was closed before it was saved', async ({ contex
 	await expect(prompt).toContainText('simulated');
 	await prompt.getByRole('button', { name: 'Save this ride' }).click();
 	await expect(next).toHaveURL(/\/activity\//);
-	await expect(next.getByText('On this device only')).toBeVisible();
+	await expect(next.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 
 	// A saved ride is no longer offered.
 	await next.goto('/player');

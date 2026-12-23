@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CREDITS } from './credits';
 
 const SPDX = /^(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|ODbL-1\.0|GPL-3\.0-only|AGPL-3\.0-only)$/;
+/** The Open Font License covers typefaces only (THIRD-PARTY.md, Fonts). */
+const FONT = /^@fontsource(-variable)?\//;
 const pkg: { license: string; dependencies: Record<string, string> } = JSON.parse(
 	readFileSync('package.json', 'utf8')
 );
@@ -20,7 +22,8 @@ describe('credits', () => {
 
 	it('gives every entry a known SPDX id and an https link', () => {
 		for (const entry of [...CREDITS.data, ...CREDITS.ported, ...CREDITS.libraries]) {
-			expect(entry.license, entry.name).toMatch(SPDX);
+			if (FONT.test(entry.name)) expect(entry.license, entry.name).toBe('OFL-1.1');
+			else expect(entry.license, entry.name).toMatch(SPDX);
 			expect(entry.url, entry.name).toMatch(/^https:\/\//);
 		}
 	});

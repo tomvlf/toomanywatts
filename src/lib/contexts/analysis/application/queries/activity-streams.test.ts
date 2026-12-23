@@ -87,14 +87,33 @@ it('summarizes what was measured with the FTP it is given', async () => {
 	});
 });
 
-it('summarizes a selected range', async () => {
+it('summarizes the spans asked for, in their order', async () => {
 	const { open } = setup();
 	const opened = await open('ride');
 	if (!opened.ok || !opened.value) throw Error('not opened');
-	expect(await opened.value.range(1, 3)).toMatchObject({
+	const spans = [
+		{ from: 1, to: 3 },
+		{ from: 0, to: 1 }
+	];
+	expect(await opened.value.ranges(spans)).toMatchObject({
 		ok: true,
-		value: { stats: { seconds: 2, avgPower: 250 } }
+		value: [{ stats: { seconds: 2, avgPower: 250 } }, { stats: { seconds: 1, avgPower: 100 } }]
 	});
+});
+
+it('finds best efforts, heart rate zones and land for the opened activity', async () => {
+	const { open } = setup();
+	const opened = await open('ride');
+	if (!opened.ok || !opened.value) throw Error('not opened');
+	expect(await opened.value.bests([1, 60])).toMatchObject({
+		ok: true,
+		value: [{ seconds: 1, value: 300 }]
+	});
+	expect(await opened.value.heartZones([{ low: null, high: null }])).toEqual({
+		ok: true,
+		value: null
+	});
+	expect(await opened.value.land([])).toEqual({ ok: true, value: null });
 });
 
 it('bins the power of the opened activity', async () => {

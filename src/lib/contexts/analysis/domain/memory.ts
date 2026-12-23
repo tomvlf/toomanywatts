@@ -7,6 +7,9 @@ import type { MorningReading } from './morning';
 import { lapStats } from './activity-streams/laps';
 import { rangeSummary, splits, timeline } from './activity-streams/timeline';
 import { distribution } from './activity-streams/distribution';
+import { bestSpans } from './activity-streams/efforts';
+import { heartZoneSeconds } from './activity-streams/heart-zones';
+import { land } from './activity-streams/land';
 import { measuredSummary } from './activity-streams/measured';
 import type {
 	ActivityStreamsInput,
@@ -237,9 +240,21 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 			inputs.push(input);
 			return ok(measuredSummary(input.samples, ftp));
 		},
-		async range(input, from, to) {
+		async ranges(input, spans) {
 			inputs.push(input);
-			return ok(rangeSummary(input.samples, input.targets, from, to));
+			return ok(spans.map(({ from, to }) => rangeSummary(input.samples, input.targets, from, to)));
+		},
+		async bests(input, durations) {
+			inputs.push(input);
+			return ok(bestSpans(input.samples, durations));
+		},
+		async heartZones(input, zones) {
+			inputs.push(input);
+			return ok(heartZoneSeconds(input.samples, zones));
+		},
+		async land(input, points) {
+			inputs.push(input);
+			return ok(land(points));
 		},
 		async distribution(input, budget) {
 			inputs.push(input);

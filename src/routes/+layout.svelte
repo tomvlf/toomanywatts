@@ -90,6 +90,8 @@
 		cancel();
 		location.assign(to.url);
 	});
+	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
+	const bleed = $derived(page.route.id === '/activity/[id]');
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {
 		const event = install;
@@ -104,9 +106,9 @@
 
 <svelte:window onbeforeinstallprompt={offer} />
 <a class="skip-link" href="#main-content">Skip to content</a>
-<Backdrop hidden={page.url.pathname.startsWith('/player')} />
+<Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
 {#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}
-<main id="main-content" class="wrap" tabindex="-1">
+<main id="main-content" class="wrap" class:bleed tabindex="-1">
 	<ConnectionStatus />
 	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
 	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->

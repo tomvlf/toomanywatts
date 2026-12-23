@@ -6,7 +6,8 @@ import type {
 	Track,
 	TrackCensus,
 	TrackCensusReader,
-	TrackRepository
+	TrackRepository,
+	TrackStartReader
 } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	AthleteClimbRepository,
@@ -520,6 +521,72 @@ export const getClimb =
 			});
 		} catch (error) {
 			return err(`Cannot read climb ${id}: ${String(error)}`);
+		}
+	};
+
+/** One climb as ridden on one activity, beside the ride before it over the same climb. */
+export type RideClimbDto = Readonly<{
+	id: ID;
+	name: string;
+	/** Inclusive fix indexes in the track's flattened points, to place it on the ride. */
+	startIdx: number;
+	endIdx: number;
+	distanceM: number;
+	gainM: number;
+	avgGrade: number;
+	durationMs: number | null;
+	/** The last timed ascent on an earlier ride; null when there is none. */
+	previous: Readonly<{ durationMs: number; dateMs: number }> | null;
+}>;
+
+/** What the climbs of one ride read: the stored climbs, their names and when rides started. */
+export type RideClimbDependencies = Omit<ClimbListDependencies, 'tracks'> &
+	Readonly<{ trackStarts: TrackStartReader }>;
+
+/**
+ * The climbs of one ride in the order ridden, each with the last ascent on an earlier ride.
+ * Rides without a known start cannot be called earlier, so they are never compared with.
+ */
+export const getRideClimbs =
+	(deps: RideClimbDependencies) =>
+	async (trackId: ID): Promise<Result<readonly RideClimbDto[]>> => {
+		try {
+			const { rows, namedAttempts, athleteClimbs } = await readClimbList(deps);
+			const own = rows.filter((row) => row.trackId === trackId);
+			if (!own.length) return ok([]);
+			const starts = await deps.trackStarts.starts();
+			if (!starts.ok) return starts;
+			const names = naming(rows, namedAttempts, athleteClimbs);
+			const groups = groupClimbs(rows);
+			const startedAt = starts.value.get(trackId);
+			return ok(
+				own
+					.sort((a, b) => a.startIdx - b.startIdx)
+					.map((climb) => {
+						const members = groups.get(groupOf(climb)) ?? [climb];
+						let previous: RideClimbDto['previous'] = null;
+						for (const member of members) {
+							const dateMs = starts.value.get(member.trackId);
+							if (member.trackId === trackId || member.elapsedMs == null) continue;
+							if (dateMs === undefined || startedAt === undefined || dateMs >= startedAt) continue;
+							if (!previous || dateMs > previous.dateMs)
+								previous = { durationMs: member.elapsedMs, dateMs };
+						}
+						return {
+							id: climb.id,
+							name: resolveGroupName(members, names, climb).name,
+							startIdx: climb.startIdx,
+							endIdx: climb.endIdx,
+							distanceM: climb.lengthM,
+							gainM: climb.gain,
+							avgGrade: climb.avgGrade,
+							durationMs: climb.elapsedMs ?? null,
+							previous
+						};
+					})
+			);
+		} catch (error) {
+			return err(`Cannot read the climbs of this ride: ${String(error)}`);
 		}
 	};
 

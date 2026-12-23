@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { getClimb, getClimbAttempts, getClimbOverview, getClimbs, readClimbs } from './climbs';
+import {
+	getClimb,
+	getClimbAttempts,
+	getClimbOverview,
+	getClimbs,
+	getRideClimbs,
+	readClimbs
+} from './climbs';
 import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
 import {
@@ -352,9 +359,7 @@ describe('climb group collapse', () => {
 			climbs: memoryClimbRepository(rows),
 			census: unreadCensus
 		})();
-		expect(overview).toEqual(
-			ok(expect.objectContaining({ total: 2, totalGainM: 63 + 59 + 120 }))
-		);
+		expect(overview).toEqual(ok(expect.objectContaining({ total: 2, totalGainM: 63 + 59 + 120 })));
 		// The distance filter drops group g1 (representative 700 m), not just one ascent.
 		const filtered = await getClimbOverview({
 			climbs: memoryClimbRepository(rows),
@@ -502,10 +507,7 @@ describe('athlete-named climbs', () => {
 	it('names the group entry from a catalog pass on any of its ascents', async () => {
 		// The representative ascent has no catalog pass; its sibling in the group does.
 		const list = getClimbs({
-			climbs: memoryClimbRepository([
-				grouped('t1:0-50', 't1', 'g'),
-				grouped('t2:0-50', 't2', 'g')
-			]),
+			climbs: memoryClimbRepository([grouped('t1:0-50', 't1', 'g'), grouped('t2:0-50', 't2', 'g')]),
 			namedAttempts: memoryNamedClimbAttemptRepository([
 				attempt('t2', 'osm:berendries', 'Berendries')
 			])
@@ -552,5 +554,63 @@ describe('athlete-named climbs', () => {
 			ok: true,
 			value: { name: 'Climb 1', nameSource: 'auto' }
 		});
+	});
+});
+
+describe('getRideClimbs', () => {
+	const ascent = (id: string, trackId: string, extra: Partial<StoredClimb> = {}): StoredClimb => ({
+		...climb(id, trackId),
+		groupId: 'hill',
+		elapsedMs: 600_000,
+		...extra
+	});
+	const starts = (dates: Record<string, number>) => ({
+		starts: async () => ok(new Map(Object.entries(dates)))
+	});
+
+	it('lists the climbs in ride order beside the last ascent on an earlier ride', async () => {
+		const rows = [
+			ascent('second', 'today', { groupId: 'other', startIdx: 90, endIdx: 120 }),
+			ascent('first', 'today', { elapsedMs: 580_000 }),
+			ascent('again', 'today', { startIdx: 60, endIdx: 80 }),
+			ascent('old', 'spring', { elapsedMs: 640_000 }),
+			ascent('recent', 'autumn', { elapsedMs: 612_000 }),
+			ascent('untimed', 'winter', { elapsedMs: null }),
+			ascent('later', 'tomorrow'),
+			ascent('undated', 'unknown')
+		];
+		const read = getRideClimbs({
+			climbs: memoryClimbRepository(rows),
+			trackStarts: starts({ spring: 100, autumn: 200, winter: 250, today: 300, tomorrow: 400 })
+		});
+		const found = await read('today');
+		if (!found.ok) throw Error(found.error);
+		expect(found.value.map(({ id, name }) => [id, name])).toEqual([
+			['first', 'Climb 1'],
+			['again', 'Climb 2'],
+			['second', 'Climb 3']
+		]);
+		// An untimed, later or undated ride is never the comparison, nor is this ride itself.
+		expect(found.value[0]).toMatchObject({
+			durationMs: 580_000,
+			previous: { durationMs: 612_000, dateMs: 200 }
+		});
+		expect(found.value[2].previous).toBeNull();
+	});
+
+	it('compares nothing when this ride has no known start, and lists none without climbs', async () => {
+		const climbs = memoryClimbRepository([ascent('a', 'today'), ascent('b', 'spring')]);
+		const undated = await getRideClimbs({ climbs, trackStarts: starts({ spring: 1 }) })('today');
+		expect(undated.ok && undated.value[0].previous).toBeNull();
+		expect(await getRideClimbs({ climbs, trackStarts: starts({}) })('nowhere')).toEqual({
+			ok: true,
+			value: []
+		});
+	});
+
+	it('reports unreadable start times instead of dropping the comparison', async () => {
+		const climbs = memoryClimbRepository([ascent('a', 'today')]);
+		const read = getRideClimbs({ climbs, trackStarts: { starts: async () => err('closed') } });
+		expect(await read('today')).toEqual({ ok: false, error: 'closed' });
 	});
 });

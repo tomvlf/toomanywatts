@@ -6,6 +6,9 @@ import type { LapStats } from './activity-streams/laps';
 import type { RangeSummary, Split, Timeline } from './activity-streams/timeline';
 import type { MeasuredSummary } from './activity-streams/measured';
 import type { Distribution } from './activity-streams/distribution';
+import type { BestSpan } from './activity-streams/efforts';
+import type { HeartBounds } from './activity-streams/heart-zones';
+import type { Land, LandPoint } from './activity-streams/land';
 import type {
 	Observation,
 	Recording,
@@ -400,6 +403,9 @@ export type ActivityStreamsInput = Readonly<{
 	steps?: readonly (number | null)[];
 }>;
 
+/** A stretch of the session clock, in seconds since the first sample. */
+export type TimeSpan = Readonly<{ from: number; to: number }>;
+
 /** Computations over one activity's samples, off the main thread in the browser. */
 export interface ActivityStreamsPort {
 	/** Measured stats per lap, laps given by their step index in ride order. */
@@ -413,8 +419,17 @@ export interface ActivityStreamsPort {
 	splits(input: ActivityStreamsInput, length: number): Promise<Result<Split[]>>;
 	/** Whole-activity averages, peaks, NP and seven power zones of the given FTP. */
 	measured(input: ActivityStreamsInput, ftp: number | null): Promise<Result<MeasuredSummary>>;
-	/** Averages and NP between two session-clock seconds the athlete selected. */
-	range(input: ActivityStreamsInput, from: number, to: number): Promise<Result<RangeSummary>>;
+	/** Averages and NP of each span, in the order asked: a selection, or every row of a list. */
+	ranges(input: ActivityStreamsInput, spans: readonly TimeSpan[]): Promise<Result<RangeSummary[]>>;
+	/** Where the best average power of each duration happened. */
+	bests(input: ActivityStreamsInput, durations: readonly number[]): Promise<Result<BestSpan[]>>;
+	/** Seconds in each heart rate zone; null without a heart rate reading. */
+	heartZones(
+		input: ActivityStreamsInput,
+		zones: readonly HeartBounds[]
+	): Promise<Result<number[] | null>>;
+	/** The contour land around the route; null without measured altitudes. */
+	land(input: ActivityStreamsInput, points: readonly LandPoint[]): Promise<Result<Land | null>>;
 	/** Time in power bins and heart rate against power; null without power readings. */
 	distribution(input: ActivityStreamsInput, budget: number): Promise<Result<Distribution | null>>;
 }

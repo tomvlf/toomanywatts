@@ -23,6 +23,14 @@ async function seed(page: Page, rows: Record<string, readonly Record<string, unk
 // Dates render in the viewer's locale and zone; pin both so the assertions are exact.
 test.use({ locale: 'en-GB', timezoneId: 'Europe/Brussels' });
 
+/** The denser charts and tables open from the bottom of the sheet. */
+async function openTables(page: Page) {
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	const tables = page.getByRole('dialog', { name: 'Charts and tables' });
+	await expect(tables).toBeVisible();
+	return tables;
+}
+
 const day = 86_400_000;
 const at = (date: string) => Date.parse(`${date}T17:00:00Z`);
 
@@ -71,16 +79,23 @@ test('summary, time in zones, calculation notes and walking to the next activity
 	});
 	await page.reload();
 
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Ride, .*10 Dec 2026/);
-	const summary = page.getByRole('definition');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ride');
+	await expect(page.getByText('Thu 10 Dec 2026, 18:00')).toBeVisible();
 	const strip = page.getByLabel('Activity summary');
 	await expect(strip).toContainText('1:01:15');
-	await expect(strip).toContainText('48 powerTSS');
-	await expect(strip).toContainText('3.2%');
-	await expect(strip).toContainText('6 / 10');
-	await expect(summary.filter({ hasText: '3675 s' })).toHaveCount(0);
+	await expect(strip).toContainText('48');
+	// No power was measured: the average is missing, not zero.
+	await expect(strip).toContainText('--');
+	await expect(page.getByRole('definition').filter({ hasText: '3.2%' })).toHaveCount(1);
+	const rating = page.getByRole('region', { name: 'How did it feel?' });
+	await expect(rating.getByRole('button', { name: /^6, / })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(page.getByRole('region', { name: 'Time in zones' })).toContainText('Endurance');
 
 	// Time in zones: one table whose rows name the zone, the FTP range in watts and the time.
+	await openTables(page);
 	const zones = page.getByRole('region', { name: 'Where the time went' });
 	await expect(zones).toContainText('Most time in Z1-Z2 Recovery and endurance: 30:00 of 1:00:00');
 	const rows = zones.locator('tbody tr');
@@ -97,20 +112,22 @@ test('summary, time in zones, calculation notes and walking to the next activity
 	await expect(rows.first()).toContainText('Z5+ VO2max and above');
 
 	// Calculation notes name the FTP used and its dated source.
-	await page.getByText('Details').click();
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'How this is calculated' }).click();
 	await expect(page.getByText('250 W (Athlete history from 1 Dec 2026)')).toBeVisible();
 	await expect(page.getByText(/powerTSS: power against FTP/)).toBeVisible();
+	await expect(page.getByText('On this device only')).toBeVisible();
+	await page.getByRole('button', { name: 'Close' }).click();
 
 	// Walking stays on this route but loads the newer activity.
 	const walk = page.getByRole('navigation', { name: 'Other activities' });
 	await expect(walk.getByRole('link', { name: /^Older: Run/ })).toBeVisible();
 	await walk.getByRole('link', { name: /Newer: Ride/ }).click();
 	await expect(page).toHaveURL(/\/activity\/ride-new$/);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/12 Dec 2026/);
+	await expect(page.getByText(/12 Dec 2026/)).toBeVisible();
 	await expect(page.getByLabel('Activity summary')).toContainText('20:00');
-	await expect(page.getByRole('navigation', { name: 'Other activities' })).not.toContainText(
-		'Newer'
-	);
+	await expect(walk.getByRole('link', { name: /^Newer/ })).toHaveCount(0);
+	await expect(walk.getByRole('button', { name: 'No newer activity' })).toBeDisabled();
 });
 
 test('a ride that followed a workout lists each step with its measured averages', async ({
@@ -191,6 +208,21 @@ test('a ride that followed a workout lists each step with its measured averages'
 	});
 	await page.reload();
 
+	// The sheet lists the steps beside the last time; choosing one selects it in the readout.
+	const intervals = page.getByRole('group', { name: 'Intervals' });
+	await expect(intervals.getByRole('button')).toHaveCount(3);
+	const interval = intervals.getByRole('button', { name: /^Interval 1/ });
+	await expect(interval).toContainText('Target 200 W');
+	await expect(interval).toContainText('+20 W');
+	await interval.click();
+	await expect(interval).toHaveAttribute('aria-pressed', 'true');
+	const readout = page.getByRole('group', { name: 'Readings' });
+	await expect(readout).toContainText('Interval 1');
+	await expect(readout).toContainText('210 W');
+	await page.keyboard.press('Escape');
+	await expect(readout).toContainText('Whole ride');
+
+	await openTables(page);
 	const section = page.getByRole('region', { name: 'How the workout went' });
 	await expect(section).toContainText('Short threshold: 2 of 3 steps completed.');
 	const rows = section.locator('tbody tr');
@@ -216,7 +248,7 @@ test('a ride that followed a workout lists each step with its measured averages'
 	const earlierRows = earlier.locator('tbody tr');
 	await expect(earlierRows).toHaveCount(3);
 	await expect(earlierRows.nth(0)).toContainText('This ride');
-	await expect(earlierRows.nth(1)).toContainText('Sat, 5 Dec 2026, 18:00');
+	await expect(earlierRows.nth(1)).toContainText('Sat 5 Dec 2026, 18:00');
 	await expect(earlierRows.nth(1)).toContainText('3:00');
 	await expect(earlierRows.nth(2).getByRole('cell').nth(1)).toHaveText('--');
 	// Sorting by power puts the highest first and keeps the missing value last.
@@ -228,18 +260,19 @@ test('a ride that followed a workout lists each step with its measured averages'
 	const chart = page.getByRole('slider', { name: /Activity timeline/ });
 	await chart.focus();
 	await chart.press('Home');
-	const readout = page.getByRole('region', { name: 'Through the activity' });
-	await expect(readout).toContainText(
+	const through = page.getByRole('region', { name: 'Through the activity' });
+	await expect(through).toContainText(
 		'0:00 · Lap 1 · Power 100 W · Target 100 W · Heart rate 120 bpm · Cadence 90 rpm'
 	);
 	await chart.press('End');
-	await expect(readout).toContainText(
+	await expect(through).toContainText(
 		'2:59 · Lap 3 · Power -- · Target 100 W · Heart rate 160 bpm'
 	);
 	await expect(page.getByRole('region', { name: 'Splits' })).toHaveCount(0);
 
 	// A ride saved before steps were kept still lists its laps, with averages as --.
 	await page.goto('/activity/older-ride');
+	await openTables(page);
 	const older = page.getByRole('region', { name: 'How the workout went' });
 	await expect(older.locator('tbody tr')).toHaveCount(3);
 	await expect(older.locator('tbody tr').nth(1).getByRole('cell').nth(2)).toHaveText('--');
@@ -296,6 +329,33 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	});
 	await page.reload();
 
+	// One line under the map reads any moment; the dot on the route follows it.
+	const slide = page.getByRole('slider', { name: 'Elevation; slide to move along the ride' });
+	await slide.focus();
+	await slide.press('Home');
+	await slide.press('PageUp');
+	const moment = page.getByRole('group', { name: 'Readings' });
+	await expect(moment).toContainText('150 W');
+	await expect(moment).toContainText('130 bpm');
+	await expect(moment).toContainText('101 m');
+	await expect(page.locator('.map .dot')).toBeVisible();
+	// Two marks select what lies between them, and the readout then averages it.
+	await slide.press('Enter');
+	await slide.press('PageUp');
+	await slide.press('Enter');
+	await expect(moment).toContainText(/0\.\d km to 0\.\d km/);
+	await expect(page.locator('.map .dot')).toHaveCount(0);
+	await moment.getByRole('button', { name: 'Clear' }).click();
+	await expect(moment).toContainText('Whole ride');
+	const colors = page.getByRole('group', { name: 'Color the route by' });
+	await expect(colors.getByRole('button', { name: 'Gradient' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await colors.getByRole('button', { name: 'Speed' }).click();
+	await expect(page.getByText('Fast', { exact: true })).toBeVisible();
+
+	await openTables(page);
 	const timeline = page.getByRole('region', { name: 'Through the activity' });
 	await expect(timeline.getByLabel('Chart lines')).toHaveText(
 		/Power\s+Heart rate\s+Speed\s+Elevation/
@@ -307,10 +367,6 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await expect(timeline).toContainText(
 		'0:18 · Power 150 W · Heart rate 130 bpm · Speed 28.8 km/h · Elevation 102 m'
 	);
-	// The map follows the crosshair with one dot.
-	const map = page.getByRole('region', { name: 'Where' });
-	await expect(map.locator('.tmw-position-dot')).toHaveCount(1);
-
 	// Enter at two points selects a span; the worker summarizes it.
 	await chart.press('Home');
 	await chart.press('Enter');
@@ -337,16 +393,6 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await expect(rows.first()).toContainText('200 W');
 	await expect(rows.last()).toContainText('5:00–6:00');
 
-	// Whole-activity numbers from the samples; no cadence sensor, so no cadence row.
-	const measured = page.getByLabel('Measured over the whole activity');
-	await expect(measured).toContainText('Average power 175 W');
-	await expect(measured).toContainText('Max power 200 W');
-	await expect(measured).toContainText('Work 21 kJ');
-	await expect(measured).toContainText('Average heart rate 130 bpm');
-	await expect(measured).toContainText('Max speed 28.8 km/h');
-	await expect(measured).toContainText('Normalized power --');
-	await expect(measured).not.toContainText('cadence');
-
 	// Seven zones of the FTP the analysis used, computed from the samples.
 	const zones = page.getByRole('region', { name: 'Where the time went' });
 	await expect(zones.locator('tbody tr')).toHaveCount(7);
@@ -356,6 +402,18 @@ test('a free ride draws its timeline and lists splits, skipping a pause', async 
 	await expect(zones.locator('tbody tr').nth(3)).toContainText('Z4 Threshold');
 	await expect(zones.locator('tbody tr').nth(3)).toContainText('1:00');
 	await expect(zones.locator('tbody tr').nth(6)).toContainText('0:00');
+
+	// Whole-activity numbers from the samples; what no sensor measured stays --.
+	await page.keyboard.press('Escape');
+	const number = (name: string) =>
+		page.locator('dl > div').filter({ has: page.getByText(name, { exact: true }) });
+	await expect(number('Average power')).toContainText('175 W');
+	await expect(number('Highest power')).toContainText('200 W');
+	await expect(number('Work')).toContainText('21 kJ');
+	await expect(number('Average heart rate')).toContainText('130 bpm');
+	await expect(number('Top speed')).toContainText('28.8 km/h');
+	await expect(number('Normalized power')).toContainText('--');
+	await expect(number('Average cadence')).toContainText('--');
 
 	await page.goto('/activity/summary-only');
 	await expect(page.getByText('No samples', { exact: true })).toBeVisible();
@@ -404,6 +462,10 @@ test('the power curve sits beside the best of the 42 days before', async ({ page
 	});
 	await page.reload();
 
+	const efforts = page.getByRole('region', { name: 'Best efforts' });
+	await expect(efforts).toContainText('+100 W, best');
+	await expect(efforts).toContainText('80%');
+	await openTables(page);
 	const section = page.getByRole('region', { name: 'Against your recent best' });
 	await expect(section).toContainText('Higher than anything in the 42 days before at 5 s.');
 	const rows = section.locator('tbody tr');
@@ -440,6 +502,7 @@ test('the customize drawer hides chart lines and adds the power views', async ({
 	});
 	await page.reload();
 
+	await openTables(page);
 	const customize = page.getByRole('button', { name: 'Customize' });
 	await customize.click();
 	const drawer = page.getByRole('dialog', { name: 'Customize activity' });
@@ -492,6 +555,58 @@ test('the customize drawer hides chart lines and adds the power views', async ({
 	await page.keyboard.press('Escape');
 	await expect(drawer).toBeHidden();
 	await page.reload();
+	await openTables(page);
 	await expect(page.getByRole('button', { name: 'Customize', exact: true })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Heart rate against power' })).toHaveCount(0);
+});
+
+test('on a phone the sheet steps through three heights and rates in one tap', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/activity/short-ride');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	await seed(page, {
+		'analysis.recordings': [
+			{ id: 'short-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 10 }
+		],
+		'analysis.samples': [
+			{
+				id: 'short-ride',
+				samples: Array.from({ length: 600 }, (_, i) => ({
+					at: i * 1000,
+					power: 180,
+					hr: 130,
+					cadence: 85,
+					speedMps: null,
+					grade: null
+				}))
+			}
+		]
+	});
+	await page.reload();
+
+	const grip = page.getByRole('button', { name: 'Resize the sheet' });
+	await expect(page.getByRole('slider').first()).toBeVisible();
+	/** Share of the page the sheet covers, once it stopped moving. */
+	const covers = () =>
+		grip.evaluate((el) => el.parentElement!.clientHeight / el.closest('.page')!.clientHeight);
+	await expect.poll(covers).toBeLessThan(0.56);
+	await grip.press('Enter');
+	await expect.poll(covers).toBeCloseTo(0.62, 1);
+	await expect.poll(covers).toBeGreaterThan(0.6);
+	await grip.press('Enter');
+	await expect.poll(covers).toBeGreaterThan(0.9);
+	await expect(page.getByRole('heading', { name: 'All numbers' })).toBeVisible();
+
+	const rating = page.getByRole('region', { name: 'How did it feel?' });
+	await expect(rating).toContainText('Not rated');
+	await rating.getByRole('button', { name: /^7, / }).click();
+	await expect(rating).toContainText('7, very hard');
+	await page.reload();
+	await expect(rating).toContainText('7, very hard');
+	// Tapping the same number again takes the rating back.
+	await rating.getByRole('button', { name: /^7, / }).click();
+	await expect(rating).toContainText('Not rated');
+
+	// The page itself never scrolls sideways; only the sheet scrolls.
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

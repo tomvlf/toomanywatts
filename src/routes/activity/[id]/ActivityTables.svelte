@@ -1,0 +1,83 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
+	import {
+		CURVE_WINDOW_DAYS,
+		EARLIER_RIDES,
+		type ActivityDetailDto
+	} from '$lib/contexts/analysis/application/queries/activity-detail';
+	import { readSavedPowerEfforts } from '$lib/contexts/analysis/application/queries/saved-power-efforts';
+	import CurveComparison from '$lib/contexts/analysis/ui/activity/CurveComparison.svelte';
+	import EarlierRides from '$lib/contexts/analysis/ui/activity/EarlierRides.svelte';
+	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
+	import PowerBandsTable from '$lib/contexts/analysis/ui/activity/PowerBandsTable.svelte';
+	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
+	import { formatDay } from '$lib/contexts/analysis/ui/activity/when';
+	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
+	import ActivityExplorer from './ActivityExplorer.svelte';
+	import type { ActivityPicture } from './load-activity';
+
+	/**
+	 * The long form behind the sheet: every channel on one timeline and a sortable table for
+	 * each chart (DESIGN.md rule 6). Loaded when it is opened.
+	 */
+	let { detail, picture }: { detail: ActivityDetailDto; picture: ActivityPicture } = $props();
+
+	const record = $derived(detail.recording);
+	const watts = $derived(detail.sport?.unit === 'watts');
+	const ftp = $derived(detail.notes?.ftp.value ?? null);
+	const efforts = $derived(readSavedPowerEfforts(record));
+	const previous = $derived(picture.earlier?.previous ?? null);
+	const splits = $derived(
+		picture.streams && picture.timeline && !picture.workout ? picture.streams.splits() : null
+	);
+</script>
+
+{#if picture.streams && picture.timeline}
+	<ActivityExplorer
+		line={picture.timeline}
+		streams={picture.streams}
+		joined={picture.joined}
+		{watts}
+	/>
+{/if}
+{#if picture.workout}
+	<LapsTable
+		name={picture.workout.name}
+		laps={picture.workout.record.laps}
+		steps={picture.workout.steps}
+		ftp={picture.workout.record.ftp}
+		stats={picture.lapStats}
+		problem={picture.workout.problem}
+		previous={previous && { ...previous, when: formatDay(previous.recordedAt) }}
+	/>
+	{#if picture.earlier}
+		<EarlierRides
+			rides={picture.earlier.rides}
+			current={{ activeSeconds: detail.activeSeconds, tss: record.tss ?? null }}
+			limit={EARLIER_RIDES}
+		/>
+	{/if}
+{/if}
+{#await splits then result}
+	{#if result?.ok && result.value.rows.length}
+		<SplitsTable length={result.value.length} rows={result.value.rows} power={watts} />
+	{:else if result && !result.ok}
+		<p role="alert">Couldn’t compute the splits: {result.error}</p>
+	{/if}
+{/await}
+{#if watts}
+	<!-- Seven zones from the samples when they exist; the four stored bands otherwise. -->
+	<PowerBandsTable
+		bands={picture.measured?.zones ?? detail.powerBands}
+		{ftp}
+		analyzed={!!record.analysis}
+	/>
+{/if}
+<ActivityMetrics {record} summary={false} />
+{#if watts && detail.curve}
+	<CurveComparison rows={detail.curve} days={CURVE_WINDOW_DAYS} />
+{/if}
+{#if efforts}
+	<SavedEffortFtpPreview {efforts} />
+{/if}

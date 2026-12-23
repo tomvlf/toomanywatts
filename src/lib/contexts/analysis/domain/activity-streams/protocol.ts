@@ -4,7 +4,10 @@ import { lapStats } from './laps';
 import { rangeSummary, splits, timeline } from './timeline';
 import { measuredSummary } from './measured';
 import { distribution } from './distribution';
-import type { ActivityStreamsInput } from '../ports';
+import { bestSpans } from './efforts';
+import { heartZoneSeconds, type HeartBounds } from './heart-zones';
+import { land, type LandPoint } from './land';
+import type { ActivityStreamsInput, TimeSpan } from '../ports';
 
 /**
  * Messages to the activity worker. `load` replaces the one activity it holds and gets no
@@ -17,7 +20,10 @@ export type ActivityMessage =
 	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
 	| Readonly<{ type: 'splits'; id: ID; length: number }>
 	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>
-	| Readonly<{ type: 'range'; id: ID; from: number; to: number }>
+	| Readonly<{ type: 'ranges'; id: ID; spans: readonly TimeSpan[] }>
+	| Readonly<{ type: 'bests'; id: ID; durations: readonly number[] }>
+	| Readonly<{ type: 'heartZones'; id: ID; zones: readonly HeartBounds[] }>
+	| Readonly<{ type: 'land'; id: ID; points: readonly LandPoint[] }>
 	| Readonly<{ type: 'distribution'; id: ID; budget: number }>;
 
 /** The error a stream request gets before the worker has an activity. */
@@ -42,8 +48,16 @@ export function activityHandler() {
 					return ok(splits(loaded.samples, loaded.targets, message.length));
 				case 'measured':
 					return ok(measuredSummary(loaded.samples, message.ftp));
-				case 'range':
-					return ok(rangeSummary(loaded.samples, loaded.targets, message.from, message.to));
+				case 'ranges': {
+					const { samples, targets } = loaded;
+					return ok(message.spans.map(({ from, to }) => rangeSummary(samples, targets, from, to)));
+				}
+				case 'bests':
+					return ok(bestSpans(loaded.samples, message.durations));
+				case 'heartZones':
+					return ok(heartZoneSeconds(loaded.samples, message.zones));
+				case 'land':
+					return ok(land(message.points));
 				case 'distribution':
 					return ok(distribution(loaded.samples, message.budget));
 			}

@@ -22,12 +22,21 @@ const base = rules(readFileSync('src/routes/base.css', 'utf8')).find((rule) =>
 )!;
 const schemeRules = rules(readFileSync('src/routes/schemes.css', 'utf8'));
 const schemes = COLOR_SCHEME_CHOICES.filter((choice) => choice !== 'system');
-const palette = (scheme: string): Tokens =>
-	Object.assign(
+/** A scheme's tokens as the browser resolves them: a token may point at another one. */
+const palette = (scheme: string): Tokens => {
+	const tokens: Tokens = Object.assign(
 		{},
 		base.tokens,
 		...schemeRules.filter((rule) => rule.schemes.includes(scheme)).map((rule) => rule.tokens)
 	);
+	const resolve = (value: string, depth = 0): string => {
+		const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+		if (!name) return value;
+		if (depth > 4 || !(name in tokens)) throw new Error(`cannot resolve ${value}`);
+		return resolve(tokens[name]!, depth + 1);
+	};
+	return Object.fromEntries(Object.entries(tokens).map(([name, value]) => [name, resolve(value)]));
+};
 
 function luminance(hex: string) {
 	const match = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -108,6 +117,23 @@ const pairs: [string, string, number][] = [
 		`--color-heat-${n}`,
 		TEXT
 	]),
+	['--color-sheet-surface', '--color-sheet-ink', TEXT],
+	...['--color-sheet-surface', '--color-sheet-soft'].flatMap((bg): [string, string, number][] => [
+		['--color-sheet-ink', bg, TEXT],
+		['--color-sheet-muted', bg, TEXT],
+		['--color-sheet-good', bg, TEXT],
+		['--color-sheet-bad', bg, TEXT]
+	]),
+	...['power', 'hr', 'speed', 'cadence', 'elevation'].map((name): [string, string, number] => [
+		`--color-sheet-${name}`,
+		'--color-sheet-surface',
+		MARK
+	]),
+	['--color-sheet-ink', '--color-sheet-stage', TEXT],
+	['--color-sheet-muted', '--color-sheet-stage', TEXT],
+	['--color-sheet-ink', '--color-sheet-casing', TEXT],
+	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
+	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],

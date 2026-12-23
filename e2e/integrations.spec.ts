@@ -130,6 +130,7 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 		]
 	});
 	await page.goto('/activity/ride-up');
+	await page.getByRole('button', { name: 'Send to Intervals.icu' }).click();
 	const upload = page.getByRole('region', { name: 'Intervals.icu' });
 	await expect(upload).toContainText('Sends samples and GPS track');
 	await upload.getByRole('button', { name: 'Upload', exact: true }).click();

@@ -60,7 +60,7 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 		.getByRole('link')
 		.first()
 		.click();
-	await page.getByRole('link', { name: 'View GPS track' }).click();
+	await page.getByRole('link', { name: 'Open GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	const trackUrl = page.url();
 	await expect(page.locator('img.leaflet-tile-loaded').first()).toBeVisible();

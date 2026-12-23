@@ -17,6 +17,16 @@ in this repository. No Garmin SDK, zwoparse, zwiftout or other reference-only so
 | [xmldom/xmldom](https://github.com/xmldom/xmldom)               | `@xmldom/xmldom@0.9.12`, `0af8cf829d8a92bbac612903422c6947f5458f06`  | Local XML DOM in codec workers and Node tests; parsing stops on XML warnings/errors             | [MIT](https://github.com/xmldom/xmldom/blob/0af8cf829d8a92bbac612903422c6947f5458f06/LICENSE)                |
 | [101arrowz/fflate](https://github.com/101arrowz/fflate)         | Existing `fflate@0.8.4`, `f64ca79db88dbb021bd9f16191dbe212ed66515d`  | Incremental raw DEFLATE decoding and ZIP construction                                           | [MIT](https://github.com/101arrowz/fflate/blob/f64ca79db88dbb021bd9f16191dbe212ed66515d/LICENSE)             |
 
+## Fonts
+
+A font is data the app ships unchanged, not code it links to. Fonts may use the SIL Open Font
+License (OFL-1.1), which allows bundling with any software as long as the license travels along; it
+does in `static/licenses.txt`. Fonts are self-hosted, never loaded from a font service.
+
+| Source                                                    | Pinned release / commit                  | What is used                                                                         | License                                                             |
+| --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [usted/Albert-Sans](https://github.com/usted/Albert-Sans) | `@fontsource-variable/albert-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt) |
+
 ## Workout library and schema
 
 | Source                                                                                          | Pinned release / commit                                     | What is used                                                                                                                                                                                                                       | License                                                                                                              |
@@ -41,16 +51,16 @@ must not be extended, and no new non-permissive source may be added (enforced by
 AGPL-3.0-only; v2 must not import from it. No code from dvmarinoff/Auuki has been
 copied.
 
-| Source | License (SPDX) | Commit | Path | What was taken | Used in |
-| --- | --- | --- | --- | --- | --- |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/reconnector.js` | Reconnect policy: immediate first attempt, delays 1/2/5/10/30 s with the last repeating, close semantics | `src/lib/contexts/devices/domain/services/reconnector.ts` |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/ftms/*.js`, `test/ble/ftms.test.js`, `test/ble/indoor-bike-data.test.js` | FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces | `src/lib/contexts/devices/infrastructure/acl/ftms.ts`, `__fixtures__/ftms.json` |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/hrs/`, `src/ble/cscs/`, `src/ble/cps/`, matching tests | HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces | `src/lib/contexts/devices/infrastructure/acl/gatt-sensors.ts`, `__fixtures__/gatt-sensors.json` |
-| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) | GPL-3.0-only | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/tacxneo2/tacxneo2.cpp` | FE-C tunnel UUIDs, page 49 (ERG) and page 51 (grade) frame layouts | `src/lib/contexts/devices/infrastructure/acl/fec.ts`, `gateways/ble/fec.ts` |
-| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1) | AGPL-3.0-only | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js` | ANT message framing, page 48 resistance scaling, page 16 byte trace | `__fixtures__/fec.json` |
-| [pingec/downsample-lttb](https://github.com/pingec/downsample-lttb) | MIT | `e6473596fbd969f3afb0f457cc4790b0a9b42790` | npm package `downsample-lttb@0.0.1` | Largest-Triangle-Three-Buckets display downsampling (Steinarsson's algorithm) | `src/lib/contexts/outdoor/application/queries/display-path.ts`, `src/lib/contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain.ts` |
-| [YusufEminoglu/trackclean_sdk](https://github.com/YusufEminoglu/trackclean_sdk) | MIT | `7219e6fb5302e5bcada5f04c664be2f5500fb386` | `tests/test_track_clean.py` (`test_remove_outliers_spike_and_burst`, `test_remove_outliers_teleport_and_bad_first_point`), `src/trackclean/modes.py` | Kinematic gate on implied speed with a sigma-noise allowance; spike bursts dropped; persistent displacement treated as a teleport that re-anchors instead of bridging; ported as streaming scenarios | `src/lib/contexts/outdoor/domain/tracking.ts`, `tracking.test.ts` |
-| [aihtn2708/gpx-climb-analyzer](https://github.com/aihtn2708/gpx-climb-analyzer) | MIT | `3cf17b07dc951a965f43fc44049f7e04c638fa8e` | `src/core/profile.js`, `src/core/segments.js`, `src/core/stats.js` | Climb detection pipeline: even 10 m resampling, centered moving-average smoothing, hysteresis turning points, small-dip merging, lead-in/run-out trimming; per-climb length, rise and average grade, steepest 100 m/500 m/1 km windows with positions, FIETS index and Strava-style categories. Its missing-elevation backfill, OSM/OpenTopoMap tiles and Open-Meteo elevation API were deliberately not ported: this app only uses the track's own smoothed altitude and a blank offline basemap | `src/lib/contexts/analysis/domain/terrain/climbs.ts`, `stats.ts` |
+| Source                                                                          | License (SPDX) | Commit                                     | Path                                                                                                                                                 | What was taken                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Used in                                                                                                                                          |
+| ------------------------------------------------------------------------------- | -------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | AGPL-3.0-only  | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/reconnector.js`                                                                                                                             | Reconnect policy: immediate first attempt, delays 1/2/5/10/30 s with the last repeating, close semantics                                                                                                                                                                                                                                                                                                                                                                                          | `src/lib/contexts/devices/domain/services/reconnector.ts`                                                                                        |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | AGPL-3.0-only  | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/ftms/*.js`, `test/ble/ftms.test.js`, `test/ble/indoor-bike-data.test.js`                                                                    | FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces                                                                                                                                                                                                                                                                                                                                                                                    | `src/lib/contexts/devices/infrastructure/acl/ftms.ts`, `__fixtures__/ftms.json`                                                                  |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | AGPL-3.0-only  | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/hrs/`, `src/ble/cscs/`, `src/ble/cps/`, matching tests                                                                                      | HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces                                                                                                                                                                                                                                                                                                                                                                                                                          | `src/lib/contexts/devices/infrastructure/acl/gatt-sensors.ts`, `__fixtures__/gatt-sensors.json`                                                  |
+| [cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift)           | GPL-3.0-only   | `d4a43ffccdb2069373fa2875ed6dd6339615ee8f` | `src/devices/tacxneo2/tacxneo2.cpp`                                                                                                                  | FE-C tunnel UUIDs, page 49 (ERG) and page 51 (grade) frame layouts                                                                                                                                                                                                                                                                                                                                                                                                                                | `src/lib/contexts/devices/infrastructure/acl/fec.ts`, `gateways/ble/fec.ts`                                                                      |
+| [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) (v1)          | AGPL-3.0-only  | `9bf6f11137225389d60159fcc7fff9e82bbe52e3` | `src/ble/fec/`, `test/ant/fec.test.js`                                                                                                               | ANT message framing, page 48 resistance scaling, page 16 byte trace                                                                                                                                                                                                                                                                                                                                                                                                                               | `__fixtures__/fec.json`                                                                                                                          |
+| [pingec/downsample-lttb](https://github.com/pingec/downsample-lttb)             | MIT            | `e6473596fbd969f3afb0f457cc4790b0a9b42790` | npm package `downsample-lttb@0.0.1`                                                                                                                  | Largest-Triangle-Three-Buckets display downsampling (Steinarsson's algorithm)                                                                                                                                                                                                                                                                                                                                                                                                                     | `src/lib/contexts/outdoor/application/queries/display-path.ts`, `src/lib/contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain.ts` |
+| [YusufEminoglu/trackclean_sdk](https://github.com/YusufEminoglu/trackclean_sdk) | MIT            | `7219e6fb5302e5bcada5f04c664be2f5500fb386` | `tests/test_track_clean.py` (`test_remove_outliers_spike_and_burst`, `test_remove_outliers_teleport_and_bad_first_point`), `src/trackclean/modes.py` | Kinematic gate on implied speed with a sigma-noise allowance; spike bursts dropped; persistent displacement treated as a teleport that re-anchors instead of bridging; ported as streaming scenarios                                                                                                                                                                                                                                                                                              | `src/lib/contexts/outdoor/domain/tracking.ts`, `tracking.test.ts`                                                                                |
+| [aihtn2708/gpx-climb-analyzer](https://github.com/aihtn2708/gpx-climb-analyzer) | MIT            | `3cf17b07dc951a965f43fc44049f7e04c638fa8e` | `src/core/profile.js`, `src/core/segments.js`, `src/core/stats.js`                                                                                   | Climb detection pipeline: even 10 m resampling, centered moving-average smoothing, hysteresis turning points, small-dip merging, lead-in/run-out trimming; per-climb length, rise and average grade, steepest 100 m/500 m/1 km windows with positions, FIETS index and Strava-style categories. Its missing-elevation backfill, OSM/OpenTopoMap tiles and Open-Meteo elevation API were deliberately not ported: this app only uses the track's own smoothed altitude and a blank offline basemap | `src/lib/contexts/analysis/domain/terrain/climbs.ts`, `stats.ts`                                                                                 |
 
 Reference only for terrain, nothing copied: evanjt/tracematch (recurring-trace matching
 ideas; the point-to-polyline and Hausdorff matching in `matchSegments.ts` is original code),
@@ -68,53 +78,53 @@ The coaching context records its own provenance in
 
 ## Data sources
 
-| Source | Pinned release / commit | What is used | License |
-| --- | --- | --- | --- |
-| [CycleTrip European Road Cycling Climbs Dataset](https://github.com/cycletrip/european-climbs-dataset) | `02251d7`, v1.0.0 | Licensed climb names, variants, published stats and 200 m foot-to-top geometry; imported into per-country packs | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Belgian and Sault maintainer exports | Curated Belgian foot-to-top geometry and Sault additions; no proprietary climb catalogue is used | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/) |
+| Source                                                                                                 | Pinned release / commit              | What is used                                                                                                    | License                                                   |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [CycleTrip European Road Cycling Climbs Dataset](https://github.com/cycletrip/european-climbs-dataset) | `02251d7`, v1.0.0                    | Licensed climb names, variants, published stats and 200 m foot-to-top geometry; imported into per-country packs | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright)                                               | Belgian and Sault maintainer exports | Curated Belgian foot-to-top geometry and Sault additions; no proprietary climb catalogue is used                | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/)    |
 
 ## Dependency licenses
 
 All direct dependencies, checked against the npm registry (2026-12-12). Every one is
 permissive; nothing copyleft is bundled or built into the shipped app.
 
-| Package | Kind | License (SPDX) |
-| --- | --- | --- |
-| @tmcw/togeojson | runtime | BSD-2-Clause |
-| @xmldom/xmldom | runtime | MIT |
-| fit-file-parser | runtime | MIT |
-| browser-fs-access | runtime | Apache-2.0 |
-| fflate | runtime | MIT |
-| idb | runtime | ISC |
-| leaflet | runtime | BSD-2-Clause |
-| downsample-lttb | runtime | MIT |
-| zod | runtime | MIT |
-| @eslint/js | dev | MIT |
-| @playwright/test | dev | Apache-2.0 |
-| @sveltejs/adapter-static | dev | MIT |
-| @sveltejs/kit | dev | MIT |
-| @sveltejs/vite-plugin-svelte | dev | MIT |
-| @types/leaflet | dev | MIT |
-| @types/node | dev | MIT |
-| @vite-pwa/sveltekit | dev | MIT |
-| @vitejs/plugin-basic-ssl | dev | MIT |
-| @vitest/coverage-v8 | dev | MIT |
-| eslint | dev | MIT |
-| eslint-config-prettier | dev | MIT |
-| eslint-import-resolver-typescript | dev | ISC |
-| eslint-plugin-import-x | dev | MIT |
-| eslint-plugin-svelte | dev | MIT |
-| fake-indexeddb | dev | Apache-2.0 |
-| globals | dev | MIT |
-| jsdom | dev | MIT |
-| prettier | dev | MIT |
-| prettier-plugin-svelte | dev | MIT |
-| svelte | dev | MIT |
-| svelte-check | dev | MIT |
-| typescript | dev | Apache-2.0 |
-| typescript-eslint | dev | MIT |
-| vite | dev | MIT |
-| vitest | dev | MIT |
-| workbox-precaching | dev | MIT |
-| workbox-routing | dev | MIT |
-| workbox-strategies | dev | MIT |
+| Package                           | Kind    | License (SPDX) |
+| --------------------------------- | ------- | -------------- |
+| @tmcw/togeojson                   | runtime | BSD-2-Clause   |
+| @xmldom/xmldom                    | runtime | MIT            |
+| fit-file-parser                   | runtime | MIT            |
+| browser-fs-access                 | runtime | Apache-2.0     |
+| fflate                            | runtime | MIT            |
+| idb                               | runtime | ISC            |
+| leaflet                           | runtime | BSD-2-Clause   |
+| downsample-lttb                   | runtime | MIT            |
+| zod                               | runtime | MIT            |
+| @eslint/js                        | dev     | MIT            |
+| @playwright/test                  | dev     | Apache-2.0     |
+| @sveltejs/adapter-static          | dev     | MIT            |
+| @sveltejs/kit                     | dev     | MIT            |
+| @sveltejs/vite-plugin-svelte      | dev     | MIT            |
+| @types/leaflet                    | dev     | MIT            |
+| @types/node                       | dev     | MIT            |
+| @vite-pwa/sveltekit               | dev     | MIT            |
+| @vitejs/plugin-basic-ssl          | dev     | MIT            |
+| @vitest/coverage-v8               | dev     | MIT            |
+| eslint                            | dev     | MIT            |
+| eslint-config-prettier            | dev     | MIT            |
+| eslint-import-resolver-typescript | dev     | ISC            |
+| eslint-plugin-import-x            | dev     | MIT            |
+| eslint-plugin-svelte              | dev     | MIT            |
+| fake-indexeddb                    | dev     | Apache-2.0     |
+| globals                           | dev     | MIT            |
+| jsdom                             | dev     | MIT            |
+| prettier                          | dev     | MIT            |
+| prettier-plugin-svelte            | dev     | MIT            |
+| svelte                            | dev     | MIT            |
+| svelte-check                      | dev     | MIT            |
+| typescript                        | dev     | Apache-2.0     |
+| typescript-eslint                 | dev     | MIT            |
+| vite                              | dev     | MIT            |
+| vitest                            | dev     | MIT            |
+| workbox-precaching                | dev     | MIT            |
+| workbox-routing                   | dev     | MIT            |
+| workbox-strategies                | dev     | MIT            |

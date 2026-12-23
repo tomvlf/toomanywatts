@@ -76,7 +76,10 @@ import type { ReviewSession } from './contexts/coaching/application/use-cases/Re
 import { AdaptAfterMissedSessions } from './contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 import { AdaptGoalPlan } from './contexts/coaching/application/use-cases/AdaptGoalPlan';
 import type { GeneratePlan } from './contexts/coaching/application/use-cases/GeneratePlan';
-import { RevisePlan, type RevisePlanInput } from './contexts/coaching/application/use-cases/RevisePlan';
+import {
+	RevisePlan,
+	type RevisePlanInput
+} from './contexts/coaching/application/use-cases/RevisePlan';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
@@ -99,7 +102,11 @@ import { locationGateway } from './contexts/devices/infrastructure/gateways/loca
 import { providerGateway } from './contexts/ai-chat/infrastructure/gateways/provider';
 import { localAiKeyStore } from './contexts/ai-chat/infrastructure/repositories/ai-key.local';
 import type { AdvisorApp, AiChatApp } from './contexts/ai-chat/module';
-import type { AskOptions, CreatePlanCommand, RevisePlanCommand } from './contexts/ai-chat/domain/model';
+import type {
+	AskOptions,
+	CreatePlanCommand,
+	RevisePlanCommand
+} from './contexts/ai-chat/domain/model';
 import { analysisRecordingReader } from './contexts/coaching/infrastructure/acl/analysis-recording-reader';
 import { analysisAdaptationEvidenceReader } from './contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
 import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
@@ -579,7 +586,9 @@ async function compose() {
 	const goalHistory = analysisGoalHistoryReader(
 		readGoalHistory(bindings.recordingRepository, container.clock)
 	);
-	const goalCatalog = goalWorkoutCatalogReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary));
+	const goalCatalog = goalWorkoutCatalogReader(
+		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
+	);
 	const goalCoaching = composeGoalCoaching({
 		history: goalHistory,
 		catalog: goalCatalog,
@@ -680,6 +689,13 @@ async function compose() {
 		namedAttempts: terrain.namedAttempts,
 		athleteClimbs: terrain.athleteClimbs,
 		census: trackCensusReader(recordStore('outdoor.tracks'))
+	});
+	// The activity page's climbs; earlier rides are dated from the tracks' index alone.
+	const getRideClimbs = bindings.analysisTerrainQueries.getRideClimbs({
+		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
+		trackStarts: trackStartReader()
 	});
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
@@ -1074,6 +1090,8 @@ async function compose() {
 		getClimbRideProfile,
 		getClimbAttempts,
 		getClimbOverview,
+		/** The climbs of one ride, each beside the last ascent on an earlier ride. */
+		getRideClimbs,
 		readSegments,
 		readSegmentHistory,
 		getNamedClimbs,
@@ -1209,10 +1227,7 @@ const advisorGateway = () =>
 	});
 /** The tool-enabled advisor, loaded only by the chat page; tools read through public queries. */
 export const advisor = loadOnce<AdvisorApp>(() =>
-	Promise.all([
-		import('./contexts/ai-chat/module'),
-		application()
-	]).then(([mod, app]) =>
+	Promise.all([import('./contexts/ai-chat/module'), application()]).then(([mod, app]) =>
 		mod.advisor({
 			gateway: advisorGateway(),
 			riding: () => rideInProgress,

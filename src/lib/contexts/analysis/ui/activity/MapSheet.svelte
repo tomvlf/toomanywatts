@@ -1,0 +1,700 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import '@fontsource-variable/albert-sans';
+	import type { Snippet } from 'svelte';
+	import type { Result } from '$lib/shared-kernel/types';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import type { Land, RangeSummary, TimeSpan } from '../../application/queries/activity-streams';
+	import type { RoutePlane } from '../../application/queries/route-spans';
+	import RouteMap from './RouteMap.svelte';
+	import SheetChart from './SheetChart.svelte';
+	import SheetEfforts from './SheetEfforts.svelte';
+	import SheetNumbers from './SheetNumbers.svelte';
+	import SheetReadout from './SheetReadout.svelte';
+	import SheetRowList from './SheetRowList.svelte';
+	import SheetZones from './SheetZones.svelte';
+	import type { Lane, Pad } from './sheet-chart';
+	import { SheetFocus, type Pickable } from './sheet-focus.svelte';
+	import { channelName, show, text, type SheetChannel } from './sheet-format';
+	import { colorKey, type MapName, type RouteColor } from './sheet-map';
+	import type { EffortRow, NamedNumber, NumberGroup, ZoneBar } from './sheet-numbers';
+	import { averageOf, type SheetRows } from './sheet-rows';
+	import { bucketAt, covered, has, mainChannel, placeOf, type SheetSeries } from './sheet-series';
+
+	/**
+	 * The activity as a map with a sheet over it (DESIGN.md "Map and sheet"): the route fills the
+	 * page, the numbers slide over it, and one line below reads what the pointer or the selection
+	 * is on. Without a route the workout's own skyline takes the map's place.
+	 */
+	let {
+		title,
+		when,
+		older,
+		newer,
+		headline,
+		activity,
+		pace,
+		series,
+		plane,
+		land,
+		names,
+		whole,
+		rows,
+		zones,
+		zoneOf,
+		efforts,
+		groups,
+		summarize,
+		nothing,
+		notices,
+		rating,
+		links
+	}: {
+		title: string;
+		when: string;
+		older: Readonly<{ href: string; label: string }> | null;
+		newer: Readonly<{ href: string; label: string }> | null;
+		headline: readonly NamedNumber[];
+		/** "ride", "run": what "Whole ..." means. */
+		activity: string;
+		/** Speed reads as pace in this sport. */
+		pace: boolean;
+		/** Null while the samples load and for an activity without any. */
+		series: SheetSeries | null;
+		plane: RoutePlane | null;
+		land: Land | null;
+		names: readonly MapName[];
+		/** Averages of the whole activity; elevation holds the metres climbed. */
+		whole: Readonly<Record<SheetChannel, number | null>>;
+		rows: SheetRows | null;
+		zones: readonly ZoneBar[];
+		/** Zone (1 to 7) of a reading of the skyline's channel; null without thresholds. */
+		zoneOf: ((value: number) => number) | null;
+		efforts: readonly EffortRow[];
+		groups: readonly NumberGroup[];
+		summarize: (span: TimeSpan) => Promise<Result<RangeSummary>>;
+		/** Why there is nothing to draw, once that is known. */
+		nothing: string | null;
+		notices: Snippet;
+		rating: Snippet;
+		links: Snippet;
+	} = $props();
+
+	/** From this width the sheet stands beside the route instead of over it. */
+	const WIDE = 900;
+	const PEEK = 330;
+
+	let width = $state(0);
+	let height = $state(0);
+	const wide = $derived(width >= WIDE);
+	const focus = new SheetFocus(() => series?.duration ?? 0);
+
+	const main = $derived<SheetChannel>(series ? mainChannel(series) : 'power');
+	const colors = $derived.by(() => {
+		if (!series || !plane) return [];
+		const labels: [RouteColor, string][] = [
+			['grade', 'Gradient'],
+			['power', 'Power'],
+			['hr', 'Heart rate'],
+			['speed', pace ? 'Pace' : 'Speed']
+		];
+		return labels.filter(([color]) => series[color].some((value) => value !== null));
+	});
+	let chosen = $state<RouteColor | null>(null);
+	/** Hills colour a ride, pace a run; the rest is one tap away. */
+	const color = $derived<RouteColor>(
+		chosen ??
+			(colors.find(([name]) => name === (pace ? 'speed' : 'grade')) ?? colors[0])?.[0] ??
+			'speed'
+	);
+
+	/** The skyline's channel when there is no route. */
+	const skyline = $derived<SheetChannel>(
+		series && !has(series, 'power') && has(series, 'hr') ? 'hr' : main
+	);
+	const lane = $derived.by((): Lane => {
+		if (!series) return { channel: 'elevation', kind: 'area' };
+		if (has(series, 'elevation')) return { channel: 'elevation', kind: 'area' };
+		if (plane) return { channel: main, kind: 'area' };
+		const other = (['hr', 'cadence', 'speed'] as const).find(
+			(channel) => channel !== skyline && has(series, channel)
+		);
+		return { channel: other ?? skyline, kind: 'line' };
+	});
+	const picks = $derived<readonly Pickable[]>(rows?.rows ?? []);
+
+	/* The selected span's averages come from the worker; only the newest request matters. */
+	let summary = $state.raw<RangeSummary | null>(null);
+	let problem = $state('');
+	let asking = false;
+	let waiting: TimeSpan | null = null;
+	async function ask(span: TimeSpan) {
+		if (asking) {
+			waiting = span;
+			return;
+		}
+		asking = true;
+		const result = await summarize(span);
+		asking = false;
+		if (focus.range) {
+			summary = result.ok ? result.value : null;
+			problem = result.ok ? '' : result.error;
+		}
+		const next = waiting;
+		waiting = null;
+		if (next && focus.range) void ask(next);
+	}
+	$effect(() => {
+		if (focus.range) return void ask(focus.range);
+		summary = null;
+		problem = '';
+	});
+
+	const scope = $derived.by(() => {
+		if (!series) return '';
+		const at = (second: number) => placeOf(series, second);
+		if (focus.mark !== null) return `From ${at(focus.mark)}`;
+		if (focus.cursor !== null)
+			return series.route
+				? `${at(focus.cursor)}, ${formatClock(focus.cursor)}`
+				: formatClock(focus.cursor);
+		if (focus.range)
+			return focus.picked?.name ?? `${at(focus.range.from)} to ${at(focus.range.to)}`;
+		return `Whole ${activity}`;
+	});
+	const readout = $derived.by(() => {
+		if (!series) return [];
+		const channels = new Set<SheetChannel>([main, 'hr', plane ? 'elevation' : 'cadence']);
+		const moment = focus.cursor === null ? null : bucketAt(series, focus.cursor);
+		const span = focus.range && covered(series, focus.range);
+		return [...channels]
+			.filter((channel) => has(series, channel))
+			.map((channel) => {
+				const value =
+					moment !== null
+						? series[channel][moment]
+						: !span
+							? whole[channel]
+							: channel === 'elevation'
+								? span.climbed
+								: averageOf(channel, summary, span.metres);
+				return {
+					channel,
+					name:
+						channel === 'elevation' && moment === null ? 'Climbing' : channelName(channel, pace),
+					shown: show(channel, value, pace)
+				};
+			});
+	});
+	const spoken = $derived(
+		`${scope}: ${readout.map(({ name, shown }) => `${name} ${text(shown)}`).join(', ')}`
+	);
+
+	/* The sheet on a phone: three heights. Tap the handle to step, or drag it. */
+	let sheet = $state<HTMLElement>();
+	let stop = $state(0);
+	/** Height under the finger; null while the sheet rests at one of its stops. */
+	let pulled = $state<number | null>(null);
+	let pull: { y: number; height: number; moved: boolean } | null = null;
+	const stops = $derived([
+		Math.min(PEEK, Math.round(height * 0.55)),
+		Math.round(height * 0.62),
+		height - 12
+	]);
+	/** The map makes room for the height the sheet rests at, not for every step of a drag. */
+	const settled = $derived(stops[stop]);
+	const shownHeight = $derived(pulled ?? settled);
+
+	function grab(event: PointerEvent) {
+		pull = { y: event.clientY, height: sheet!.clientHeight, moved: false };
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+	}
+	function drag(event: PointerEvent) {
+		if (!pull) return;
+		const by = pull.y - event.clientY;
+		if (Math.abs(by) > 4) pull.moved = true;
+		if (pull.moved) pulled = Math.min(height - 12, Math.max(200, pull.height + by));
+	}
+	function drop() {
+		if (pulled === null) return;
+		const gaps = stops.map((height) => Math.abs(height - pulled!));
+		stop = gaps.indexOf(Math.min(...gaps));
+		pulled = null;
+	}
+	function step() {
+		// A drag ends in a click too; only a tap or a key press steps.
+		if (!pull?.moved) stop = (stop + 1) % stops.length;
+		pull = null;
+	}
+
+	const mapPad = $derived<Pad>(
+		wide
+			? { l: 470, r: 60, t: 60, b: 230 }
+			: { l: 34, r: 34, t: 116, b: Math.min(settled, stops[1]) + 24 }
+	);
+	const stagePad = $derived<Pad>(
+		wide ? { l: 470, r: 40, t: 90, b: 0 } : { l: 0, r: 0, t: 30, b: stops[0] }
+	);
+
+	function escape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+		focus.clear();
+	}
+</script>
+
+<svelte:window onkeydown={escape} />
+
+{#snippet strip(series: SheetSeries)}
+	<div class="strip">
+		<SheetReadout
+			{scope}
+			values={readout}
+			onclear={focus.range || focus.mark !== null ? () => focus.clear() : null}
+		/>
+		{#if problem}<p role="alert">Couldn’t summarize the selection: {problem}</p>{/if}
+		<SheetChart
+			{series}
+			{lane}
+			{picks}
+			{focus}
+			height={wide ? 118 : 84}
+			label={`${channelName(lane.channel, pace)}; slide to move along the ${activity}`}
+			valueText={spoken}
+		/>
+	</div>
+{/snippet}
+
+{#snippet neighbour(link: { href: string; label: string } | null, rel: 'prev' | 'next')}
+	{@const word = rel === 'prev' ? 'Older' : 'Newer'}
+	{@const icon = rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
+	{#if link}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve (resolved by the page) -->
+		<a href={link.href} {rel} aria-label={`${word}: ${link.label}`} title={link.label}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+		</a>
+	{:else}
+		<button type="button" disabled aria-label={`No ${word.toLowerCase()} activity`}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+		</button>
+	{/if}
+{/snippet}
+
+<div class="page" class:wide bind:clientWidth={width} bind:clientHeight={height}>
+	<div class="stage" class:flat={!plane && (series || nothing)}>
+		{#if series && plane}
+			<RouteMap
+				{series}
+				{plane}
+				{land}
+				{color}
+				{names}
+				{focus}
+				pad={mapPad}
+				corner={wide ? { width: 400, height: 116 } : { width: 0, height: 0 }}
+				label={`Map of ${title}`}
+			/>
+		{:else if series}
+			<SheetChart
+				{series}
+				lane={{ channel: skyline, kind: 'zones', target: skyline === 'power' }}
+				{picks}
+				{focus}
+				{zoneOf}
+				axis={false}
+				pad={stagePad}
+				height={wide ? height - 206 : height}
+				label={`${channelName(skyline, pace)}; slide to move through the ${activity}`}
+				valueText={spoken}
+			/>
+		{:else if nothing}
+			<p class="nothing">{nothing}</p>
+		{/if}
+	</div>
+	{#if colors.length}
+		<div class="color" role="group" aria-label="Color the route by">
+			{#each colors as [name, label] (name)}
+				<button type="button" aria-pressed={color === name} onclick={() => (chosen = name)}>
+					{label}
+				</button>
+			{/each}
+		</div>
+		<div class="key">
+			{#each colorKey(color) as [label, token] (token)}
+				<span><i style:background={`var(${token})`}></i>{label}</span>
+			{/each}
+		</div>
+	{/if}
+	<div
+		class="sheet"
+		class:dragging={pulled !== null}
+		bind:this={sheet}
+		style:--height={`${shownHeight}px`}
+	>
+		{#if !wide}
+			<button
+				type="button"
+				class="grab"
+				aria-label="Resize the sheet"
+				onpointerdown={grab}
+				onpointermove={drag}
+				onpointerup={drop}
+				onpointercancel={drop}
+				onclick={step}
+			></button>
+			{#if series}{@render strip(series)}{/if}
+		{/if}
+		<div class="scroll">
+			<div class="top">
+				<div>
+					<h1>{title}</h1>
+					<p class="when">{when}</p>
+				</div>
+				<nav class="walk" aria-label="Other activities">
+					{@render neighbour(older, 'prev')}
+					{@render neighbour(newer, 'next')}
+				</nav>
+			</div>
+			<dl class="three" aria-label="Activity summary">
+				{#each headline as [name, value] (name)}
+					<div>
+						<dt>{name}</dt>
+						<dd>{value}</dd>
+					</div>
+				{/each}
+			</dl>
+			{@render notices()}
+			{@render rating()}
+			{#if rows?.rows.length}
+				<SheetRowList
+					list={rows}
+					channel={main}
+					channelLabel={channelName(main, pace)}
+					{pace}
+					{focus}
+				/>
+			{/if}
+			{#if zones.length}<SheetZones {zones} />{/if}
+			{#if efforts.length}<SheetEfforts {efforts} {focus} />{/if}
+			<SheetNumbers {groups} />
+			<div class="links">{@render links()}</div>
+		</div>
+	</div>
+	{#if wide && series}{@render strip(series)}{/if}
+</div>
+
+<style>
+	.page {
+		/* The app's own parts inside this page (dialogs, tables) take its palette too. */
+		--color-text: var(--color-sheet-ink);
+		--color-text-strong: var(--color-sheet-ink);
+		--color-muted: var(--color-sheet-muted);
+		--color-chart-ink: var(--color-sheet-muted);
+		--color-surface: var(--color-sheet-surface);
+		--color-surface-sunken: var(--color-sheet-soft);
+		--color-surface-raised: var(--color-sheet-surface);
+		--color-border: var(--color-sheet-line);
+		--color-border-soft: var(--color-sheet-line);
+		--color-rule: var(--color-sheet-line);
+		--action: var(--color-sheet-ink);
+		--color-on-action: var(--color-sheet-surface);
+		--color-focus: var(--color-sheet-ink);
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		margin: 0;
+		overflow: hidden;
+		isolation: isolate;
+		container: sheet-page / inline-size;
+		background: var(--color-sheet-land-1);
+		color: var(--color-sheet-ink);
+		font:
+			16px/1.5 'Albert Sans Variable',
+			system-ui,
+			sans-serif;
+		font-variant-numeric: tabular-nums;
+		-webkit-font-smoothing: antialiased;
+	}
+	.page :global(:focus-visible) {
+		outline: 3px solid var(--color-sheet-ink);
+		outline-offset: 2px;
+		border-radius: 6px;
+	}
+	.page :global(h2) {
+		margin: 1.6rem 0 0.4rem;
+		font-size: 1.1rem;
+		font-weight: 700;
+		letter-spacing: normal;
+	}
+	.stage {
+		position: absolute;
+		inset: 0;
+	}
+	.flat {
+		background: var(--color-sheet-stage);
+	}
+	.nothing {
+		position: absolute;
+		inset: 30% 0 auto;
+		margin: 0;
+		max-width: none;
+		color: var(--color-sheet-muted);
+		text-align: center;
+	}
+	.wide .nothing {
+		left: 450px;
+	}
+	.sheet {
+		position: absolute;
+		z-index: 3;
+		inset: auto 0 0;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		height: var(--height);
+		padding-top: 10px;
+		border-radius: 20px 20px 0 0;
+		background: var(--color-sheet-surface);
+		box-shadow: 0 6px 32px var(--color-sheet-shadow);
+	}
+	.wide .sheet {
+		inset: 20px auto 20px 20px;
+		width: 410px;
+		height: auto;
+		padding-top: 1.25rem;
+		border-radius: 18px;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.sheet:not(.dragging) {
+			transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+		}
+		.page :global(button) {
+			transition:
+				background-color 0.15s,
+				color 0.15s;
+		}
+	}
+	.grab {
+		flex: none;
+		display: block;
+		width: 100%;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: grab;
+		touch-action: none;
+	}
+	.grab::before {
+		content: '';
+		display: block;
+		width: 40px;
+		height: 5px;
+		margin: 0 auto;
+		border-radius: 3px;
+		background: var(--color-sheet-grab);
+	}
+	.grab:focus-visible {
+		outline-offset: -3px;
+	}
+	.scroll {
+		flex: 1;
+		min-height: 0;
+		padding: 0 1.25rem 1.5rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: start;
+	}
+	h1 {
+		margin: 0;
+		font-size: 1.7rem;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+		overflow-wrap: anywhere;
+	}
+	.when {
+		margin: 0.2rem 0 0;
+		color: var(--color-sheet-muted);
+		font-size: 15px;
+	}
+	.walk {
+		display: flex;
+		flex: none;
+		gap: 0.25rem;
+	}
+	.walk :is(a, button) {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: inherit;
+	}
+	.walk a:hover {
+		background: var(--color-sheet-soft);
+	}
+	.walk button:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.walk svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.three {
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		justify-content: space-between;
+		margin: 0.9rem 0 1rem;
+	}
+	.three div {
+		display: flex;
+		flex-direction: column-reverse;
+	}
+	.three dd {
+		margin: 0;
+		font-size: 1.6rem;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+	}
+	.three dt {
+		color: var(--color-sheet-muted);
+		font-size: 14px;
+	}
+	.strip {
+		flex: none;
+		padding: 0.35rem 1.25rem 0;
+		background: var(--color-sheet-surface);
+	}
+	.wide > .strip {
+		position: absolute;
+		inset: auto 20px 20px 450px;
+		padding: 0.5rem 1.25rem 0.25rem;
+		border-radius: 18px;
+		box-shadow: 0 6px 32px var(--color-sheet-shadow);
+	}
+	.strip p {
+		margin: 0 0 0.35rem;
+	}
+	.color {
+		position: absolute;
+		z-index: 2;
+		left: 10px;
+		top: 10px;
+		display: flex;
+		padding: 4px;
+		border-radius: 99px;
+		background: var(--color-sheet-surface);
+		box-shadow: 0 2px 12px var(--color-sheet-shadow);
+	}
+	.color button {
+		min-height: 44px;
+		padding: 0 0.75rem;
+		border: 0;
+		border-radius: 99px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.color button[aria-pressed='true'] {
+		background: var(--color-sheet-ink);
+		color: var(--color-sheet-surface);
+	}
+	.wide .color {
+		left: auto;
+		right: 20px;
+		top: 20px;
+	}
+	.wide .color button {
+		min-height: 40px;
+		padding: 0 0.9rem;
+		font-size: 15px;
+	}
+	.key {
+		position: absolute;
+		z-index: 2;
+		left: 12px;
+		top: 68px;
+		display: flex;
+		flex-wrap: wrap;
+		box-sizing: border-box;
+		max-width: calc(100% - 24px);
+		gap: 0 0.6rem;
+		padding: 0.3rem 0.7rem;
+		border-radius: 16px;
+		background: var(--color-sheet-veil);
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.wide .key {
+		left: auto;
+		right: 24px;
+		top: 80px;
+		gap: 0 0.9rem;
+		padding: 0.35rem 0.9rem;
+		font-size: 14px;
+	}
+	.key span {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		white-space: nowrap;
+	}
+	.key i {
+		width: 14px;
+		height: 5px;
+		border-radius: 3px;
+	}
+	/* The narrowest phones: the key stays on one line, clear of the route. */
+	@container sheet-page (max-width: 345px) {
+		.key {
+			gap: 0 0.35rem;
+			padding: 0.3rem 0.5rem;
+			font-size: 12px;
+		}
+		.key span {
+			gap: 0.25rem;
+		}
+		.key i {
+			width: 10px;
+		}
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 1.5rem;
+	}
+	.links :global(:is(a, button).pill) {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 1rem;
+		border: 0;
+		border-radius: 99px;
+		background: var(--color-sheet-soft);
+		color: inherit;
+		font: inherit;
+		font-weight: 500;
+		text-decoration: none;
+	}
+	.links :global(:is(a, button).pill:hover) {
+		background: var(--color-sheet-line);
+	}
+</style>

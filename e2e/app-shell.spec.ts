@@ -32,7 +32,7 @@ async function importTrack(page: Page) {
 		.getByRole('link')
 		.first()
 		.click();
-	await page.getByRole('link', { name: 'View GPS track' }).click();
+	await page.getByRole('link', { name: 'Open GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	return page.url();
