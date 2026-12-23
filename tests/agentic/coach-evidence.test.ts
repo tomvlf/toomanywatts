@@ -135,6 +135,8 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['guardrail-hrv-below-baseline', ['0.5', '60-day']],
 		['polarization-cap', ['z4+']],
 		['goal-template-match', ['versioned', 'goal-template-unavailable']],
+		['goal-taper', ['last 7 days', '55%', '41-60%', 'last two days', 'Bosquet 2007']],
+		['hard-spacing', ['last two days before the goal']],
 		['goal-assessment', ['required', 'demonstrated', 'projected']],
 		['goal-warning-only', ['never', 'revision']]
 	];
@@ -148,6 +150,8 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['MISS_GRACE_DAYS', 'src/lib/contexts/coaching/domain/services/inferred-miss.ts'],
 		['HRV_SWC', 'src/lib/contexts/coaching/domain/services/hrv-baseline.ts'],
 		['TWENTY_MINUTE_FACTOR', 'src/lib/contexts/analysis/domain/ftp-estimate.ts'],
+		['TAPER_TARGET_DEFAULT', 'src/lib/contexts/coaching/domain/services/phase-policy.ts'],
+		['TAPER_HARD_FREE_DAYS', 'src/lib/contexts/coaching/domain/services/phase-policy.ts'],
 		['GOAL_HISTORY_DAYS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_WEEKLY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_LONGEST_SESSION_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],

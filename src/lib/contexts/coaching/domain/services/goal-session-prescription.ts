@@ -18,12 +18,18 @@
  * lands on the consecutive day. Guardrail warnings about
  * hard-day spacing are expected and warning-only; the athlete stays in control.
  *
+ * In the taper the roles come from goal-taper.ts instead, for single-day and
+ * multi-day goals alike: every session is TAPER_TARGET_DEFAULT of the same role's
+ * normal length, and only the taper's one hard session stays hard.
+ *
  * Pure functions: deterministic, no I/O, no clock reads.
  */
 
 import type { CapacityVector, GoalSessionRole } from '../goal-model';
 import type { GoalSlot } from './goal-slots';
+import type { GoalTaper } from './goal-taper';
 import type { TrajectoryWeekTarget } from './goal-trajectory';
+import { TAPER_TARGET_DEFAULT } from './phase-policy';
 
 /** A prescribed session for one slot. */
 export type GoalPrescription = Readonly<{
@@ -37,15 +43,24 @@ export type GoalPrescription = Readonly<{
 	appliedRules: readonly { id: string; explanation: string }[];
 }>;
 
+/** Shortest session a taper prescribes, the floor recovery sessions already have. */
+const SHORTEST_SESSION = 20;
+
 /**
  * Prescribe sessions for one week of slots given the week's trajectory target.
+ * `slotsPerWeek` is the number of selected weekdays, so a week cut short by the
+ * goal does not give its few sessions a whole week's minutes. `taper` holds the
+ * roles of the taper days; a week that touches it is sized from `weekTarget` like
+ * a normal week, and only its taper days are shortened.
  * Deterministic: same inputs always produce the same output.
  */
 export function prescribeWeek(
 	slots: readonly GoalSlot[],
 	weekTarget: TrajectoryWeekTarget,
 	demonstrated: CapacityVector,
-	stages = 1
+	stages = 1,
+	slotsPerWeek = slots.length,
+	taper?: GoalTaper
 ): readonly GoalPrescription[] {
 	if (slots.length === 0) return [];
 
@@ -58,13 +73,20 @@ export function prescribeWeek(
 
 	for (let i = 0; i < sorted.length; i++) {
 		const slot = sorted[i]!;
+		const taperRole = taper?.roles.get(slot.date);
+		if (taperRole) {
+			prescriptions.push(
+				prescribeTaperSession(slot, taperRole, target, demonstrated, slotsPerWeek)
+			);
+			continue;
+		}
 		const role =
 			stages > 1
 				? assignMultiDayRole(sorted, i, target, demonstrated, usedRoles)
 				: assignRole(sorted.length, i, target, demonstrated, usedRoles);
 		usedRoles.add(role);
 
-		const minutes = deriveMinutes(role, target, demonstrated, sorted.length);
+		const minutes = deriveMinutes(role, target, demonstrated, slotsPerWeek);
 		const intensity = deriveIntensity(role, target);
 
 		prescriptions.push({
@@ -90,6 +112,38 @@ export function prescribeWeek(
 	}
 
 	return prescriptions;
+}
+
+/**
+ * One taper session: its role's normal length cut to the taper share. Everything is
+ * easy except the taper's one hard session, which needs an intensity target.
+ */
+function prescribeTaperSession(
+	slot: GoalSlot,
+	assigned: GoalSessionRole,
+	target: CapacityVector,
+	demonstrated: CapacityVector,
+	slotsPerWeek: number
+): GoalPrescription {
+	const role =
+		assigned === 'intensity' && !((target.intensityMinutes ?? 0) > 0) ? 'endurance' : assigned;
+	const lengthOf = (of: GoalSessionRole) => deriveMinutes(of, target, demonstrated, slotsPerWeek);
+	// With one session a week the recovery share exceeds the long session; the last one stays short.
+	const normal = role === 'recovery' ? Math.min(lengthOf(role), lengthOf('long')) : lengthOf(role);
+	const minutes = Math.max(SHORTEST_SESSION, Math.round(normal * TAPER_TARGET_DEFAULT));
+	const intensity = role === 'intensity' ? 'hard' : 'easy';
+	return {
+		slot,
+		role,
+		minutes,
+		intensity,
+		appliedRules: [
+			{
+				id: 'goal-taper',
+				explanation: `Taper session on ${slot.date}: role '${role}', ${minutes} min, cut to ${Math.round(TAPER_TARGET_DEFAULT * 100)}% of its normal ${normal} min but never under ${SHORTEST_SESSION}${intensity === 'hard' ? "; the taper's only hard session" : ', easy'}.`
+			}
+		]
+	};
 }
 
 /** Next calendar day of a YYYY-MM-DD string (zone-independent day arithmetic). */

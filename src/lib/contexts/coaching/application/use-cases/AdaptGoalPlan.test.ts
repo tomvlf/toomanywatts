@@ -181,6 +181,45 @@ describe('AdaptGoalPlan', () => {
 		expect(rebuiltPhases.has('taper')).toBe(true);
 	});
 
+	it.each(['2027-01-06', '2027-01-11', '2027-01-13', '2027-01-15'])(
+		'keeps the taper of the saved plan when it is recalculated on %s',
+		async (today) => {
+			// Goal on Monday 2027-01-18: the taper is 11-17 January, Thursday 14 its one hard day.
+			const catalog = new MemoryGoalWorkoutCatalog(
+				(['easy', 'hard'] as const).flatMap((intensity) =>
+					Array.from({ length: 40 }, (_, i) => ({
+						id: `${intensity}-${20 + i * 5}`,
+						sport: 'ride',
+						minutes: 20 + i * 5,
+						intensity,
+						estimatedTss: null
+					}))
+				)
+			);
+			const repo = new MemoryPlanRepository();
+			const plan = await seedGoalPlan(repo);
+			const result = await AdaptGoalPlan({
+				repo,
+				history: new MemoryGoalHistoryReader(history(300)),
+				catalog,
+				clock: fixedClock(Date.parse(`${today}T12:00:00Z`)),
+				bus: new EventBus()
+			})({ planId: plan.id }, { id: 'adapt-taper', explanation: 'New ride.' });
+			if (!result.ok) throw Error(result.error);
+			const saved = await repo.get(plan.id);
+			if (!saved.ok || !saved.value) throw Error('plan missing');
+			const lastWeek = saved.value.weeks.at(-1)!;
+			const rebuilt = lastWeek.sessions.filter((session) => session.date > today);
+			expect(
+				rebuilt.filter((session) => session.intensity === 'hard').map((session) => session.date)
+			).toEqual(today < '2027-01-14' ? ['2027-01-14'] : []);
+			expect(Math.max(...rebuilt.map((session) => session.minutes))).toBeLessThanOrEqual(70);
+			// The week from 4 January is a normal week, the last one 55% of it.
+			expect(lastWeek.targetMinutes).toBe(165);
+			if (today < '2027-01-11') expect(saved.value.weeks[2]!.targetMinutes).toBe(300);
+		}
+	);
+
 	it('rejects legacy plans and unknown templates', async () => {
 		const repo = new MemoryPlanRepository();
 		const legacyInput: GeneratePlanInput = {
