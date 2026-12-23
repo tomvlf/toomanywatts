@@ -4,7 +4,7 @@ import type { GeneratePlanInput } from '../contexts/coaching/domain/model';
 import { getGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
 import { sportId } from '../shared-kernel/sports';
 import { err, type Result } from '../shared-kernel/types';
-import type { GoalPlanFormInput } from './goal-coaching';
+import type { GoalPlanFormInput } from '../contexts/coaching/application/dto';
 
 /**
  * Map the explicit AI planning mode to the existing legacy or goal-directed

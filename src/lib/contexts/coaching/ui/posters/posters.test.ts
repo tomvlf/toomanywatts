@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
+import { POSTER_ART } from './art';
+import { POSTERS, posterFor, posterGoals, tone, type PosterId } from './poster';
+import type { Shape } from './shapes';
+import { WORLDS, finishShapes } from './worlds';
+
+const css = readFileSync('src/routes/base.css', 'utf8');
+const tokens = new Set([...css.matchAll(/--poster-([\w-]+):/g)].map((match) => match[1]!));
+const ids = Object.keys(POSTERS) as PosterId[];
+const paints = (shapes: readonly Shape[]) =>
+	shapes.flatMap((shape) => [shape.fill, shape.stroke].filter((name) => name !== undefined));
+
+describe('posterGoals', () => {
+	it('gives every approved template a poster of its own, and training without an event last', () => {
+		const goals = posterGoals(GOAL_TEMPLATES);
+		expect(goals.map((goal) => goal.id)).toEqual(ids);
+		expect(goals.at(-1)).toMatchObject({ name: 'Get fitter', template: null });
+		for (const template of GOAL_TEMPLATES) expect(posterFor(goals, template.id)).toBeDefined();
+	});
+
+	it('offers a faster aim on its event instead of a second poster', () => {
+		const goals = posterGoals(GOAL_TEMPLATES);
+		expect(goals[0]!.template?.id).toBe('gran-fondo');
+		expect(goals[0]!.faster?.id).toBe('gran-fondo-perform');
+		expect(posterFor(goals, 'gran-fondo-perform')).toBe(goals[0]);
+		expect(goals.slice(1).every((goal) => goal.faster === null)).toBe(true);
+	});
+
+	it('still shows a template that has no art yet, under its own name', () => {
+		const triathlon = { ...GOAL_TEMPLATES[0]!, id: 'triathlon', name: 'Triathlon' };
+		const goals = posterGoals([...GOAL_TEMPLATES, triathlon]);
+		expect(goals).toHaveLength(ids.length + 1);
+		expect(goals.at(-2)).toMatchObject({ id: 'triathlon', name: 'Triathlon', size: '' });
+		// A faster aim whose event is gone stands on its own rather than disappearing.
+		expect(posterGoals([GOAL_TEMPLATES[1]!])[0]!.template?.id).toBe('gran-fondo-perform');
+	});
+});
+
+describe('poster art', () => {
+	const phone = { w: 360, h: 260, u: 0.85, far: 120 };
+	const desk = { w: 1100, h: 380, u: 1, far: 170 };
+	const ground = { y: () => 200, free: () => true };
+
+	it.each(ids)('%s paints only with tokens that base.css defines', (id) => {
+		const world = WORLDS[id];
+		const used = [
+			...paints(POSTER_ART[id]),
+			...[phone, desk].flatMap((view) => [
+				...paints(world.back(view)),
+				...paints(world.stand?.(view, ground) ?? [])
+			]),
+			...paints(finishShapes(world, 100, 100)),
+			world.road,
+			...[world.dashes, world.lanes].filter((name) => name !== undefined),
+			...['sky', 'ink', 'glow', 'ground-1', 'ground-2', 'ground-3'].map((role) => tone(id, role))
+		];
+		expect(used.filter((name) => !tokens.has(name))).toEqual([]);
+	});
+
+	it.each(ids)('%s draws finite numbers at phone and desktop sizes', (id) => {
+		const world = WORLDS[id];
+		const drawn = [phone, desk].flatMap((view) => [
+			...world.back(view),
+			...(world.stand?.(view, ground) ?? [])
+		]);
+		expect(drawn.length).toBeGreaterThan(0);
+		for (const shape of [...POSTER_ART[id], ...drawn])
+			expect(`${shape.d} ${shape.transform ?? ''}`).not.toMatch(/NaN|undefined|Infinity/);
+	});
+
+	it('defines no poster token that nothing uses', () => {
+		const used = new Set([
+			'paper',
+			'ink',
+			...ids.flatMap((id) => [
+				...paints(POSTER_ART[id]),
+				...paints(WORLDS[id].back(desk)),
+				...paints(WORLDS[id].stand?.(desk, ground) ?? []),
+				...paints(finishShapes(WORLDS[id], 0, 0)),
+				WORLDS[id].road,
+				...['sky', 'ink', 'glow', 'ground-1', 'ground-2', 'ground-3'].map((role) => tone(id, role))
+			])
+		]);
+		expect([...tokens].filter((name) => !used.has(name))).toEqual([]);
+	});
+});

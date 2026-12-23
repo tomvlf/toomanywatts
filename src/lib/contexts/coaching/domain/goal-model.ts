@@ -6,14 +6,15 @@ import type { AuditSource } from './model';
 /**
  * Goal-based coaching domain model (GB 1.1).
  *
- * Goal-based coaching is opt-in beside legacy coaching. The athlete picks a
- * structured goal, start date, goal date and recurring weekdays — no minutes
- * are entered. The coach proposes session role, duration, intensity and
- * workout for every selected local weekday. Goal guardrails are warning-only:
- * they never block, mutate, replace, withhold or replan a goal plan.
+ * Goal-based coaching plans an event; a plan without one stays with the legacy
+ * season planner. The athlete picks a structured goal, start date, goal date and
+ * recurring weekdays — no minutes are entered. The coach proposes session role,
+ * duration, intensity and workout for every selected local weekday. Goal
+ * guardrails are warning-only: they never block, mutate, replace, withhold or
+ * replan a goal plan.
  */
 
-/** The athlete explicitly chooses legacy or goal-based coaching before creating a plan. */
+/** Which planner made a plan; the goal the athlete picks decides it. */
 export type PlanningMode = 'legacy' | 'goal-directed';
 
 /** Structured goal input for goal-based coaching. The athlete chooses an approved

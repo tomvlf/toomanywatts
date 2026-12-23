@@ -5,7 +5,8 @@
  *
  * One registration function keeps the existing composition facade small.
  * Goal-based use cases, ports and workers register here as they land in
- * fases 1–6. The mode dispatcher in the UI calls through this seam.
+ * fases 1–6. The plan setup in the UI calls through this seam: an event goal is
+ * planned here, a plan without an event by the legacy season planner.
  *
  * Domain modules must not import sibling-context internals. UI calls
  * application use cases and queries only. Workers receive clone-safe domain
@@ -15,18 +16,14 @@
 import type { PlanningMode } from '../contexts/coaching/application/dto';
 import type { ID, ClockPort, Result } from '../shared-kernel/types';
 import type { EventBus } from '../shared-kernel/events';
-import type { AuditSource } from '../contexts/coaching/domain/model';
-import type {
-	GoalAvailableDay,
-	GoalRequirements,
-	GoalTemplate
-} from '../contexts/coaching/domain/goal-model';
+import type { GoalTemplate } from '../contexts/coaching/domain/goal-model';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../contexts/coaching/domain/goal-ports';
 import type { PlanRepository } from '../contexts/coaching/domain/ports';
 import {
 	AssessGoal,
 	PreviewGoalPlan,
 	GenerateGoalPlan,
+	type GoalPlanFormInput,
 	type GoalPlanPreview,
 	type GoalPlanRunner
 } from '../contexts/coaching/application/use-cases/GoalPlan';
@@ -68,30 +65,10 @@ export function resetGoalCoachingForTests(): void {
 	registrations.length = 0;
 }
 
-/**
- * The goal form's input, as the CreatePlan dispatcher passes it through.
- * Structurally the same shape GoalForm.svelte builds; kept here so the
- * composition root never imports a component. The athlete chooses a template
- * explicitly by id; the goal's sport comes from that template.
- */
-export type GoalPlanFormInput = Readonly<{
-	goalName: string;
-	templateId: string;
-	goal: GoalRequirements;
-	startDate: string;
-	goalDate: string;
-	timeZone: string;
-	days: readonly GoalAvailableDay[];
-	/** The plan this one replaces after a mode switch; the old plan stays saved. */
-	replaces?: ID;
-	/** AI-authored plans record who asked; absent on the athlete's own form. */
-	source?: AuditSource;
-}>;
-
 /** The goal-based use cases and form-level commands, bound to real ports. */
 export type GoalCoaching = Readonly<{
 	assess: ReturnType<typeof AssessGoal>;
-	/** Every owner-approved template the form offers, in stable order. */
+	/** Every owner-approved template the plan setup offers, in stable order. */
 	templates: readonly GoalTemplate[];
 	/** Read-only preview: assessment plus proposed sessions. Saves nothing. */
 	previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;

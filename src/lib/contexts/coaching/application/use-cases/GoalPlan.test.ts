@@ -333,6 +333,32 @@ describe('PreviewGoalPlan', () => {
 		if (!latest.ok) throw new Error('latest read failed');
 		expect(latest.value).toBeNull();
 	});
+
+	it('previews the very weeks generation then saves, across the clock change', async () => {
+		const { plans, preview, generate } = deps(new MemoryGoalHistoryReader(rideHistory));
+		const local = { ...input, goalDate: '2027-04-18', timeZone: 'Europe/Brussels' };
+		const previewed = await preview({
+			goal,
+			template: GRAN_FONDO_TEMPLATE,
+			startDay: local.startDate,
+			goalDay: local.goalDate,
+			timeZone: local.timeZone,
+			days
+		});
+		expect(await generate(local)).toEqual(ok('plan-1'));
+		const saved = await plans.get('plan-1');
+		if (!previewed.ok || !saved.ok || !saved.value) throw Error('expected a preview and a plan');
+		const { weeks, sessions, emptySlots } = previewed.value;
+		expect(weeks.map((week) => [week.startDate, week.phase, week.scheduledMinutes])).toEqual(
+			saved.value.weeks.map((week) => [week.startDate, week.phase, week.scheduledMinutes])
+		);
+		expect(weeks.flatMap((week) => week.planned)).toHaveLength(sessions.length);
+		expect(weeks.reduce((sum, week) => sum + week.emptyDays, 0)).toBe(emptySlots.length);
+		// Only the chosen weekdays train, also in the week the clocks change (2027-03-28).
+		expect(new Set(weeks.flatMap((week) => week.planned.map((day) => day.weekday)))).toEqual(
+			new Set([2, 4, 6])
+		);
+	});
 });
 
 describe('AssessGoal', () => {

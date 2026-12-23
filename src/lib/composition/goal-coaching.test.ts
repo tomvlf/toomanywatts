@@ -4,6 +4,7 @@ import { fixedClock } from '../shared-kernel/types';
 import { EventBus } from '../shared-kernel/events';
 import type { GoalRequirements } from '../contexts/coaching/domain/goal-model';
 import type { GoalWorkoutReference } from '../contexts/coaching/domain/goal-ports';
+import type { GoalPlanFormInput } from '../contexts/coaching/application/dto';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../contexts/coaching/domain/goal-memory';
 import { MemoryPlanRepository } from '../contexts/coaching/domain/memory';
 import {
@@ -11,8 +12,7 @@ import {
 	goalCoachingRegistrations,
 	hasGoalCoachingMode,
 	registerGoalCoaching,
-	resetGoalCoachingForTests,
-	type GoalPlanFormInput
+	resetGoalCoachingForTests
 } from './goal-coaching';
 
 describe('goal-coaching composition seam', () => {

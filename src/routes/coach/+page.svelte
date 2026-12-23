@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
@@ -18,9 +18,8 @@
 	import { seasonClimb } from '$lib/contexts/coaching/application/queries/season-climb';
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
-	import CreatePlan from '$lib/contexts/coaching/ui/CreatePlan.svelte';
-	import type { GoalTemplate } from '$lib/contexts/coaching/application/dto';
-	import type { GoalFormInput } from '$lib/contexts/coaching/ui/GoalForm.svelte';
+	import PlanSetup from '$lib/contexts/coaching/ui/PlanSetup.svelte';
+	import type { GoalPlanFormInput, GoalTemplate } from '$lib/contexts/coaching/application/dto';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
@@ -57,10 +56,10 @@
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
 	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
 	let inputsError = '';
-	// Saved history prefill's the create form's advisory preview; generation re-reads it at submit.
+	// Saved history feeds the setup's preview; generation re-reads it at submit.
 	let history: readonly PlanningEvidence[] | null = null;
 	let historyError = '';
-	// Undefined until read, so the first plan's form starts from your usual days.
+	// Undefined until read, so the first plan's setup starts from your usual days.
 	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
 	let suggestionError = '';
 	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
@@ -76,7 +75,7 @@
 	let goalWarningsChecking = false;
 	let goalWarningsError = '';
 	let goalWarningsRequest = 0;
-	/** Owner-approved goal templates for the goal-based plan form. */
+	/** Owner-approved goal templates; the plan setup shows a poster for each. */
 	let goalTemplates: readonly GoalTemplate[] = [];
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 	const longDuration = (minutes: number) =>
@@ -285,11 +284,7 @@
 			bus.on('PlanEvidenceRefreshed', planChanged),
 			bus.on('PlanReplanned', planChanged),
 			bus.on('GoalWarningsEvaluated', ({ planId, revision }) => {
-				if (
-					active &&
-					overview?.plan.id === planId &&
-					overview.plan.revision === revision
-				)
+				if (active && overview?.plan.id === planId && overview.plan.revision === revision)
 					void loadGoalWarnings(overview, false);
 			})
 		];
@@ -365,53 +360,47 @@
 	}
 
 	/**
-	 * Create the plan and then display its saved overview. If only the refresh
-	 * fails, show a load error instead of leaving the create form open for retry.
+	 * Display the plan that was just saved. If only this refresh fails, show a load error
+	 * instead of leaving the setup open for a second try.
 	 */
-	async function createPlan(input: GeneratePlanInput): Promise<Result<void>> {
-		const app = await application();
-		const created = await app.generatePlan(input);
-		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+	async function showSavedPlan(): Promise<void> {
 		try {
-			const refreshed = await app.coachOverview();
+			const refreshed = await (await application()).coachOverview();
 			if (!refreshed.ok || !refreshed.value)
 				throw new Error(refreshed.ok ? 'The saved plan was not found.' : refreshed.error);
 			overviewVersion += 1;
 			overview = refreshed.value;
 			resetMessage = '';
+			changing = false;
 			state = 'ready';
+			// The setup is gone, and the focus with it: bring the new plan into view.
+			await tick();
+			climbTitle?.focus({ preventScroll: true });
+			climbTitle?.closest('section')?.scrollIntoView({ block: 'center' });
 		} catch (cause) {
 			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
 			state = 'error';
 		}
+	}
+
+	/** Create a plan without an event, then show it. */
+	async function createPlan(input: GeneratePlanInput): Promise<Result<void>> {
+		const created = await (await application()).generatePlan(input);
+		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+		await showSavedPlan();
 		return ok(undefined);
 	}
 
-	/** Goal-based preview: read-only assessment and proposed sessions from composition. */
-	async function previewGoal(input: GoalFormInput) {
+	/** Preview an event's plan: a read-only assessment and the weeks it would save. */
+	async function previewGoal(input: GoalPlanFormInput) {
 		return (await application()).previewGoalPlan(input);
 	}
 
-	/**
-	 * Create the goal-based plan and then display its saved overview, exactly
-	 * like a legacy create; a refresh failure shows a load error, not a retry form.
-	 */
-	async function createGoal(input: GoalFormInput): Promise<Result<string>> {
-		const app = await application();
-		const created = await app.createGoalPlan(input);
-		if (!created.ok) return err(`Couldn't create a goal plan. ${created.error}`);
-		try {
-			const refreshed = await app.coachOverview();
-			if (!refreshed.ok || !refreshed.value)
-				throw new Error(refreshed.ok ? 'The saved plan was not found.' : refreshed.error);
-			overviewVersion += 1;
-			overview = refreshed.value;
-			resetMessage = '';
-			state = 'ready';
-		} catch (cause) {
-			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
-			state = 'error';
-		}
+	/** Create an event's plan, then show it like any other. */
+	async function createGoal(input: GoalPlanFormInput): Promise<Result<string>> {
+		const created = await (await application()).createGoalPlan(input);
+		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+		await showSavedPlan();
 		return created;
 	}
 
@@ -440,18 +429,12 @@
 		}
 	}
 
-	/** The change form is open; it closes once a replacement plan is saved. */
-	let changing = false;
-
 	/**
-	 * Save a plan that replaces the current one from its start date, then show it. The
-	 * earlier plan and its history stay saved; the coach always shows the newest plan.
+	 * The change setup is open; it closes once a replacement plan is saved. The earlier plan
+	 * and its history stay saved; the coach always shows the newest plan.
 	 */
-	async function replacePlan(input: GeneratePlanInput): Promise<Result<void>> {
-		const result = await createPlan(input);
-		if (result.ok && state === 'ready') changing = false;
-		return result;
-	}
+	let changing = false;
+	let climbTitle: HTMLHeadingElement | undefined;
 
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved
@@ -497,7 +480,7 @@
 	<p role="alert">{errorMessage}</p>
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
-		<h2 id="empty-heading">New plan</h2>
+		<h2 id="empty-heading" class="visually-hidden">New plan</h2>
 		{#if resetMessage}<p role="status">{resetMessage}</p>{/if}
 		{#if historyError}
 			<p role="alert">{historyError}</p>
@@ -505,15 +488,15 @@
 		{#if suggestionError}
 			<p role="alert">{suggestionError}</p>
 		{/if}
-		{#if suggestedDays}
-			<CreatePlan
+		{#if suggestedDays && goalTemplates.length}
+			<PlanSetup
 				create={createPlan}
 				preview={previewPlan}
-				{history}
-				suggested={suggestedDays}
 				{createGoal}
 				{previewGoal}
-				goalTemplates={goalTemplates}
+				{goalTemplates}
+				{history}
+				suggested={suggestedDays}
 			/>
 		{:else}
 			<p role="status">Loading…</p>
@@ -523,7 +506,7 @@
 	<section class="road-ahead" aria-labelledby="climb-heading">
 		<div class="climb-head">
 			<div>
-				<h2 id="climb-heading">{climbHeading}</h2>
+				<h2 id="climb-heading" tabindex="-1" bind:this={climbTitle}>{climbHeading}</h2>
 				<p class="goal">
 					{goalCountdown(overview.plan.goal, overview.decision.date)} · {overview.plan.goal.date}
 				</p>
@@ -607,19 +590,19 @@
 		{/each}
 	</section>
 	<h2 class="tools-heading">Plan tools</h2>
-	<!-- Built only while open, so the page does not run the planner for a closed form. -->
+	<!-- Built only while open, so the page does not run the planner for a closed setup. -->
 	<details class="more" bind:open={changing}>
 		<summary>Change goal or days</summary>
 		{#if changing}
 			{#key overview.plan.id}
-				<CreatePlan
-					create={replacePlan}
+				<PlanSetup
+					create={createPlan}
 					preview={previewPlan}
-					{history}
-					current={overview.plan}
 					{createGoal}
 					{previewGoal}
-					goalTemplates={goalTemplates}
+					{goalTemplates}
+					{history}
+					current={overview.plan}
 				/>
 			{/key}
 		{/if}
@@ -692,12 +675,15 @@
 		font-size: 0.95rem;
 	}
 	.empty {
-		margin-top: 2rem;
-		padding: 1.25rem 0;
-		border-block: 1px solid var(--color-rule);
+		margin-top: 1.25rem;
 	}
-	.empty h2 {
-		font-size: clamp(1.35rem, 3.5vw, 1.8rem);
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.road-ahead {
 		margin-top: 1.25rem;

@@ -1,32 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
-import type { AppliedRule, GeneratePlanInput, Phase, Plan } from '../../domain/model';
+import type { AppliedRule, GeneratePlanInput, Plan } from '../../domain/model';
 import type { Clock, WorkoutCatalog } from '../../domain/ports';
 import type { buildSeasonPlan } from '../../domain/services/season-planner';
 import { VOLUME_TIERS, weeklyCeiling } from '../../domain/services/season-planner';
 import { taperDays } from '../../domain/services/phase-policy';
-
-/** One previewed week: what the coach would target and what whole workouts would fill. */
-export type PlanPreviewWeek = Readonly<{
-	/** 1-based week number from the plan start. */
-	number: number;
-	startDate: string;
-	endDate: string;
-	/** Calendar days in the week; only the last one may be shorter than seven. */
-	days: number;
-	phase: Phase;
-	/** The week's minute budget after ramp, recovery and taper rules. */
-	targetMinutes: number;
-	/** Minutes of the whole workouts that fit; never above the target. */
-	scheduledMinutes: number;
-	/** Scheduled minutes of hard sessions, part of `scheduledMinutes`. */
-	hardMinutes: number;
-	sessions: number;
-	hardSessions: number;
-	/** Available days left empty because no whole workout fitted. */
-	emptyDays: number;
-}>;
+import { previewWeek, type PlanPreviewWeek } from '../queries/preview-week';
 
 /**
  * The season the coach would generate from these options, before anything is saved.
@@ -71,22 +51,13 @@ type SeasonPlanner = (
 
 /** Project a generated plan onto the weekly bars, totals and notes the preview draws. */
 export function projectPreview(input: GeneratePlanInput, plan: Plan): PlanPreviewDto {
-	const weeks = plan.weeks.map((week, index): PlanPreviewWeek => {
-		const hard = week.sessions.filter((session) => session.intensity === 'hard');
-		return {
-			number: index + 1,
-			startDate: week.startDate,
-			endDate: week.endDate,
-			days: Math.round((Date.parse(week.endDate) - Date.parse(week.startDate)) / 86_400_000) + 1,
-			phase: week.phase,
-			targetMinutes: week.targetMinutes,
-			scheduledMinutes: week.scheduledMinutes,
-			hardMinutes: hard.reduce((sum, session) => sum + session.minutes, 0),
-			sessions: week.sessions.length,
-			hardSessions: hard.length,
-			emptyDays: week.appliedRules.filter((rule) => rule.id === 'no-fitting-workout').length
-		};
-	});
+	const weeks = plan.weeks.map((week, index) =>
+		previewWeek(
+			week,
+			index,
+			week.appliedRules.filter((rule) => rule.id === 'no-fitting-workout').length
+		)
+	);
 	const peak = weeks.reduce<PlanPreviewWeek | null>(
 		(best, week) =>
 			week.scheduledMinutes > 0 && (!best || week.scheduledMinutes > best.scheduledMinutes)
