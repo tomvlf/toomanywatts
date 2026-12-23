@@ -8,7 +8,8 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [goal-based coaching](plans/pending/goal-based-coaching.md) (GB),
 [goal-coaching sessions](plans/pending/goal-based-coaching-sessions.md),
 [question-driven coach research](proposals/question-driven-coach/README.md),
-[code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done).
+[code review 2026-12-18](plans/archive/code-review-2026-12-18.md) (CR, done),
+[code review 2026-12-22](plans/pending/code-review-2026-12-22.md) (done).
 
 ## December backlog
 
