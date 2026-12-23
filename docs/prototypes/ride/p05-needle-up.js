@@ -119,7 +119,7 @@
   .ride5 { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) min(62vh, 50vw) minmax(0, 1fr); gap: 28px 40px; padding: 28px 56px 36px; }
   .dial { grid-column: 2; grid-row: 1; margin: 0 -40px; }
   .time5 { grid-column: 1; grid-row: 1; flex-direction: column; justify-content: center; align-items: flex-start; gap: 5dvh; }
-  .time5 b { font-size: min(11.500vw, 21dvh); } .time5 p + p { text-align: left; } .time5 p + p b { font-size: min(6vw, 11dvh); }
+  .time5 b { font-size: min(9.600vw, 18dvh); } .time5 p + p { text-align: left; } .time5 p + p b { font-size: min(6vw, 11dvh); }
   .time5 span { font-size: 24px; }
   .more5 { grid-column: 3; grid-row: 1; flex-direction: column; justify-content: center; align-items: flex-end; gap: 4dvh; border: 0; font-size: 24px; text-align: right; }
   .more5 b { display: block; margin: 0; font-size: min(7.500vw, 14dvh); line-height: 0.95; letter-spacing: -0.02em; }

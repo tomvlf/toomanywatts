@@ -22,6 +22,8 @@
 .line.now .huge small { display: inline; color: inherit; font-size: 0.5em; font-weight: 700; letter-spacing: -0.02em; margin-left: 0.08em; }
 .line.now .huge { font-size: min(25vw, 14dvh); line-height: 1; font-weight: 800; letter-spacing: -0.055em; margin-top: 4px; }
 .line.now .huge b { font-weight: inherit; }
+.line.now .huge b small { font-size: 0.3em; }
+.line.now .huge.units { font-size: min(22vw, 13dvh); }
 .line.now .huge i { font-style: normal; font-size: 0.55em; letter-spacing: -0.04em; font-weight: 750; }
 .line .jump { padding: 10px 18px; border-radius: 22px; background: var(--ink); color: #fff; font-size: 17px; letter-spacing: 0; font-weight: 650; }
 .foot6 { background: #fff; border-radius: 26px 26px 0 0; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
@@ -34,12 +36,12 @@
 @media (min-width: 900px) {
   .ride6 { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 380px; }
   .roll { padding: 0 56px; } .line { min-height: 88px; font-size: 44px; } .line span { font-size: 32px; } .line small { font-size: 19px; }
-  .line.now { padding: 28px 36px 32px; border-radius: 34px; } .line.now .row span { font-size: 38px; } .line.now .huge { font-size: min(15vw, 26dvh); }
-  .foot6 { border-radius: 0; padding: 48px 40px 36px; align-content: space-between; } .foot6 dl { flex-direction: column; gap: 4dvh; } .foot6 dt { font-size: 21px; } .foot6 dd { font-size: min(7.500vw, 13dvh); }
+  .line.now { padding: 28px 36px 32px; border-radius: 34px; } .line.now .row span { font-size: 38px; } .line.now .huge, .line.now .huge.units { font-size: min(15vw, 26dvh); }
+  .foot6 { border-radius: 0; padding: 48px 40px 36px; align-content: space-between; } .foot6 dl { flex-direction: column; gap: 4dvh; } .foot6 dt { font-size: 21px; } .foot6 dd { font-size: min(6.600vw, 12dvh); }
   .keys { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } .keys button { min-height: 72px; } .keys .main { grid-column: 1 / -1; min-height: 84px; font-size: 24px; }
 }
 @media (max-height: 480px) {
-  .ride6 { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 300px; } .line { min-height: 46px; font-size: 22px; } .line span { font-size: 17px; } .line small { display: none; } .line.now { padding: 10px 18px 12px; } .line.now .huge { font-size: 34dvh; margin: 0; }
+  .ride6 { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 300px; } .line { min-height: 46px; font-size: 22px; } .line span { font-size: 17px; } .line small { display: none; } .line.now { padding: 10px 18px 12px; } .line.now .huge, .line.now .huge.units { font-size: 34dvh; margin: 0; }
   .foot6 { border-radius: 0; padding: 14px 18px; align-content: space-between; } .foot6 dd { font-size: 30px; } .keys { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 8px; } .keys button { min-height: 50px; } .keys .main { grid-column: 1 / -1; } .keys.few { grid-template-columns: 1fr 1fr; }
 }
 .start6 { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px 16px 8px; gap: 4px; }
@@ -78,8 +80,8 @@
 			const title = (p) => (w ? `${R.askText(p)} W` : kind === 'climb' ? `${F.one(p.grade)}%` : p.name);
 			const nowHtml = {
 				workout: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge"><b data-v="power"></b><i data-v="left"></i></div>`,
-				climb: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge"><b><i style="font-size:1em;letter-spacing:inherit" data-v="grade"></i><small>%</small></b><i><i style="font-size:1em" data-v="part"></i><small data-v="partUnit"></small></i></div>`,
-				outside: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge"><b><i style="font-size:1em;letter-spacing:inherit" data-v="kmhInt"></i><small>km/h</small></b><i><i style="font-size:1em" data-v="part"></i><small data-v="partUnit"></small></i></div>`
+				climb: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge units"><b><i style="font-size:1em;letter-spacing:inherit" data-v="grade"></i><small>%</small></b><i><i style="font-size:1em" data-v="part"></i><small data-v="partUnit"></small></i></div>`,
+				outside: `<div class="row"><span data-v="lead"></span><span data-v="side"></span></div><div class="row huge units"><b><i style="font-size:1em;letter-spacing:inherit" data-v="kmhInt"></i><small>km/h</small></b><i><i style="font-size:1em" data-v="part"></i><small data-v="partUnit"></small></i></div>`
 			}[kind];
 			function draw(jump) {
 				const { i } = R.v;

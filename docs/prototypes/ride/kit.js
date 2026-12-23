@@ -74,6 +74,7 @@
 			allLeft: w ? F.clock(v.left) : `${F.km(v.left)} km`,
 			grade: v.grade === null ? '--' : F.one(v.grade).replace('-', '−'),
 			kmh: F.one(v.kmh),
+			kmhInt: F.int(v.kmh),
 			avgKmh: F.one(v.avgKmh),
 			km: v.kind === 'workout' ? '--' : F.km(s.x),
 			up: F.int(v.up),

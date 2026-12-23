@@ -37,8 +37,7 @@ K.proto({
   .band { padding: 0 48px; }
   .band.top { margin: 16px 0 0; }
   .band .n span { font-size: 22px; }
-  .n b { font-size: min(14.800vw, 31dvh); }
-  .wide b { font-size: min(14.800vw, 31dvh); }
+  .n b { font-size: min(13.200vw, 29dvh); }
   .low { grid-column: 1; }
   .low b { font-size: min(10vw, 19dvh); }
   .ride1 .strip { grid-column: 1 / -1; height: 84px; margin: 0 48px; }
@@ -136,8 +135,8 @@ K.proto({
 			`<p class="n"><span>${label}</span><b><i data-v="${key}" style="font-style:normal"></i>${unit ? `<small>${unit}</small>` : ''}</b></p>`;
 		const top = {
 			workout: n('Target', 'target') + n('You', 'power'),
-			climb: n('Gradient', 'grade') + n('Power', 'power'),
-			outside: n('Speed', 'kmh') + n('Power', 'power')
+			climb: n('Gradient, %', 'grade') + n('Power', 'power'),
+			outside: n('Speed', 'kmhInt') + n('Power', 'power')
 		}[kind];
 		const mid = {
 			workout: n('Time left', 'left'),

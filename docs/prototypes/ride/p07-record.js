@@ -82,6 +82,7 @@
 .disc { position: relative; } .disc canvas { position: absolute; inset: 0 -16px; width: calc(100% + 32px); height: 100%; }
 .disc .hub { position: absolute; inset: 6px 0 -6px; display: grid; place-content: center; text-align: center; container-type: size; pointer-events: none; }
 .disc .hub b { font-size: min(25cqw, 25cqh); line-height: 0.88; font-weight: 700; letter-spacing: -0.04em; }
+.disc .hub.off b, .disc .hub.off span { color: #ffd166; }
 .disc .hub span { font-size: min(9.500cqw, 9.500cqh); line-height: 1.1; font-weight: 600; }
 .track { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .track b { display: block; font-size: 27px; line-height: 1.1; font-weight: 650; } .track span { font-size: 18px; line-height: 1.3; color: var(--muted); }
@@ -155,7 +156,9 @@
 				tick() {
 					const x = K.values();
 					const { v, s } = R;
-					x.of = `of ${x.target} W`;
+					const off = v.feel === 'under' || v.feel === 'over';
+					x.of = off ? `${Math.abs(v.off)} W ${v.feel}` : `of ${x.target} W`;
+					K.$('.hub', root).classList.toggle('off', off);
 					x.title = w ? v.part.name : kind === 'climb' ? `${x.grade}%` : v.part.name;
 					x.sub = w
 						? v.feel === 'under'

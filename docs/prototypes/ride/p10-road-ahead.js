@@ -155,7 +155,7 @@
 		// Your place on the road: feet just above the tiles.
 		const me = (eye * F0) / (h * (w > h ? 0.9 : 0.775) - top);
 		if (v.target !== null) {
-			const gap = R.clamp((e.target - e.power) * 0.17, -3.4, 16);
+			const gap = R.clamp((e.target - e.power) * 0.17, -1.3, 16);
 			const z = me + gap;
 			const pace = () => cyclist(c, X(z, 1.25), Y(z), (F0 / z) * 1.9, '#fff', '#13263a', clock * 0.8, v.target);
 			const you = () => cyclist(c, X(me, -1.15), Y(me), (F0 / me) * 1.9, '#e8483f', '#13263a', clock * 0.8);

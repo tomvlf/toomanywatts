@@ -80,6 +80,8 @@
 .say .one { font-size: min(17.500vw, 9.800dvh); text-wrap: balance; }
 .say .two { font-size: min(15vw, 8.400dvh); }
 .say .three { font-size: min(8.600vw, 5dvh); line-height: 1.08; letter-spacing: -0.03em; }
+.say .three span { box-decoration-break: clone; -webkit-box-decoration-break: clone; } .say .three.off span { background: var(--fore); color: var(--back); padding: 0.02em 0.16em 0.06em; margin-left: -0.16em; }
+.say .three { text-wrap: balance; }
 .say .four { font-size: min(6.600vw, 4dvh); line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
 .say[data-mood='soon'] .one { font-size: min(13.500vw, 8dvh); } .say[data-mood='soon'] .two { font-size: min(44vw, 24dvh); line-height: 0.6; }
 .body9 { padding: 0 22px 12px; font-size: 20px; line-height: 1.3; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -89,11 +91,15 @@
 .verbs button { flex: 1; min-height: 78px; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; } .verbs button + button { border-left: 3px solid var(--fore); } .verbs button:active { background: rgb(128 128 128 / 0.25); } .verbs .main { flex: 1.4; font-size: 22px; font-weight: 800; background: var(--fore); color: var(--back); }
 .verbs button:focus-visible { outline-color: currentColor; outline-offset: -8px; }
 @media (min-width: 900px) {
-  .say .words { padding: 36px 56px 0; grid-template-rows: 1.1fr 1fr 0.75fr 0.6fr; } .say .one { font-size: min(9.400vw, 19dvh); white-space: nowrap; } .say .two { font-size: min(9.400vw, 19dvh); } .say .three { font-size: min(4.600vw, 9dvh); } .say .four { font-size: min(3vw, 6dvh); }
+  .say .words { padding: 36px 56px 0; grid-template-rows: 1.1fr 1fr 0.75fr 0.6fr; } .say .one { font-size: min(9.400vw, 19dvh); white-space: nowrap; } .say .two { font-size: min(9.400vw, 19dvh); } .say .three { font-size: min(4.600vw, 9dvh); } .say .three span { box-decoration-break: clone; -webkit-box-decoration-break: clone; } .say .three.off span { background: var(--fore); color: var(--back); padding: 0.02em 0.16em 0.06em; margin-left: -0.16em; }
+.say .three { text-wrap: balance; }
+.say .four { font-size: min(3vw, 6dvh); }
   .say[data-mood='soon'] .one { font-size: min(7.400vw, 15dvh); } .say[data-mood='soon'] .two { font-size: min(20vw, 38dvh); }
   .body9 { padding: 0 56px 22px; font-size: 26px; } .body9 b { font-size: 48px; } .verbs button { min-height: 88px; font-size: 24px; } .verbs .main { font-size: 28px; }
 }
-@media (max-height: 480px) { .say .words { padding: 10px 24px 0; grid-template-rows: 1.1fr 1.1fr 0.7fr 0.6fr; } .say .one, .say .two { font-size: 19dvh; white-space: nowrap; } .say .three { font-size: 9dvh; } .say .four { font-size: 7dvh; } .say[data-mood='soon'] .two { font-size: 40dvh; } .say[data-mood='soon'] .one { font-size: 15dvh; } .body9 { padding: 0 24px 6px; font-size: 16px; } .body9 b { font-size: 22px; } .body9 button { min-height: 44px; } .verbs button { min-height: 50px; } }
+@media (max-height: 480px) { .say .words { padding: 10px 24px 0; grid-template-rows: 1.1fr 1.1fr 0.7fr 0.6fr; } .say .one, .say .two { font-size: 19dvh; white-space: nowrap; } .say .three { font-size: 9dvh; } .say .three span { box-decoration-break: clone; -webkit-box-decoration-break: clone; } .say .three.off span { background: var(--fore); color: var(--back); padding: 0.02em 0.16em 0.06em; margin-left: -0.16em; }
+.say .three { text-wrap: balance; }
+.say .four { font-size: 7dvh; } .say[data-mood='soon'] .two { font-size: 40dvh; } .say[data-mood='soon'] .one { font-size: 15dvh; } .body9 { padding: 0 24px 6px; font-size: 16px; } .body9 b { font-size: 22px; } .body9 button { min-height: 44px; } .verbs button { min-height: 50px; } }
 .start9 { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
 .start9 .tell { padding: 28px 22px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
 .start9 h1 { font-size: min(15.500vw, 9dvh); line-height: 0.98; font-weight: 800; letter-spacing: -0.045em; text-wrap: balance; }
@@ -117,9 +123,9 @@
 				climb: '<button data-do="gear-down" aria-label="Easier gear">Easier</button><button class="main" data-do="pause">Pause</button><button data-do="gear-up" aria-label="Harder gear">Harder</button>',
 				outside: '<button class="main" data-do="pause">Pause</button>'
 			}[kind];
-			root.innerHTML = `<div class="say"><div class="words"><p class="one"></p><p class="two"></p><p class="three"></p><p class="four"></p></div><div class="body9"><span>Heart <b data-v="hr"></b></span><span>Cadence <b data-v="cad"></b></span><button data-do="aloud" aria-pressed="${aloud}">${K.icon('sound', 22)}Speak</button></div><div class="verbs">${verbs}</div></div>`;
+			root.innerHTML = `<div class="say"><div class="words"><p class="one"></p><p class="two"></p><p class="three"><span></span></p><p class="four"></p></div><div class="body9"><span>Heart <b data-v="hr"></b></span><span>Cadence <b data-v="cad"></b></span><button data-do="aloud" aria-pressed="${aloud}">${K.icon('sound', 22)}Speak</button></div><div class="verbs">${verbs}</div></div>`;
 			const say = K.$('.say', root);
-			const line = Object.fromEntries(['one', 'two', 'three', 'four'].map((k) => [k, K.$(`.${k}`, root)]));
+			const line = Object.fromEntries(['one', 'two', 'three span', 'four'].map((k) => [k.split(' ')[0], K.$(`.${k}`, root)]));
 			return {
 				do(what) {
 					if (what !== 'aloud') return false;
@@ -134,6 +140,7 @@
 					const t = words();
 					say.dataset.mood = t.mood;
 					for (const k of Object.keys(line)) K.set(line[k], t[k]);
+					line.three.parentElement.classList.toggle('off', t.mood !== 'soon' && (R.v.feel === 'under' || R.v.feel === 'over'));
 					const [deep] = K.mood();
 					const look = { work: [deep, '#fff'], easy: ['#fff', '#1a1a1a'], soon: ['#1a1a1a', '#fff'] }[t.mood];
 					say.style.setProperty('--back', look[0]);

@@ -243,8 +243,8 @@
 .ride3 .up { display: flex; justify-content: space-between; align-items: flex-start; }
 .ride3 .up p + p { text-align: right; }
 .ride3 b { display: block; font-weight: 800; letter-spacing: -0.035em; line-height: 0.92; }
-.ride3 .up b { font-size: min(22vw, 14dvh); }
-.ride3 .up p + p b { font-size: min(17vw, 11dvh); line-height: 1.19; }
+.ride3 .up b { font-size: min(20vw, 13dvh); }
+.ride3 .up p + p b { font-size: min(15.500vw, 10dvh); line-height: 1.2; }
 .ride3 .up span { font-size: 22px; line-height: 1.25; font-weight: 650; }
 .ride3 .up small { font-size: 0.4em; letter-spacing: 0; font-weight: 700; margin-left: 0.1em; }
 .ride3 .off { display: inline-block; padding: 2px 10px; margin-left: -10px; border-radius: 8px; background: transparent; }
@@ -315,7 +315,7 @@
 				outside: li('power', 'Power') + li('hr', 'Heart') + li('t', 'Time')
 			}[kind];
 			const keys = {
-				workout: `<button data-do="easier">Easier</button><button class="main" data-do="pause">${K.icon('pause')}Pause</button><button data-do="harder">Harder</button><button data-do="skip">Skip</button>`,
+				workout: `<button data-do="easier" aria-label="Easier">${K.icon('minus')}</button><button class="main" data-do="pause">${K.icon('pause')}Pause</button><button data-do="harder" aria-label="Harder">${K.icon('plus')}</button><button data-do="skip" aria-label="Skip">${K.icon('skip')}</button>`,
 				climb: `<button data-do="gear-down" aria-label="Easier gear">${K.icon('minus')}</button><button class="main" data-do="pause">${K.icon('pause')}Pause</button><button data-do="gear-up" aria-label="Harder gear">${K.icon('plus')}</button>`,
 				outside: `<button class="main" data-do="pause">${K.icon('pause')}Pause</button>`
 			}[kind];
