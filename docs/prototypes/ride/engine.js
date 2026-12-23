@@ -603,8 +603,9 @@
 				return {
 					part: p,
 					sec: rows.length,
-					avg: Math.round(got),
-					hr: Math.round(mean(rows, 'h')),
+					// A step that was skipped has no reading, which is not the same as 0 W.
+					avg: rows.length ? Math.round(got) : null,
+					hr: rows.length ? Math.round(mean(rows, 'h')) : null,
 					goal,
 					hit: goal === null ? null : Math.abs(got - goal) <= Math.max(8, goal * 0.05)
 				};
