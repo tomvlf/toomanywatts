@@ -81,11 +81,12 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* Home banner: a fixed dark panel in every scheme. */
+	/* Home banner and the Settings panel: a fixed dark panel in every scheme. */
 	--color-brand-bg: #16366a;
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
 	--color-brand-on-accent: #102952;
+	--color-brand-danger: #ffb3ab;
 	/* Climb grade bands (under 3%, 3-6, 6-9, 9-12, 12-16, 16% or more), 3:1 on bg and surface. */
 	--color-grade-1: #6e6e6e;
 	--color-grade-2: #1f8a2b;

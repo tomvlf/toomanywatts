@@ -9,6 +9,7 @@ import { connectionBoard } from './domain/services/connection-board';
 import { ScanDevices } from './application/use-cases/ScanDevices';
 import { ConnectDevice } from './application/use-cases/ConnectDevice';
 import { ReconnectSavedDevices } from './application/use-cases/ReconnectSavedDevices';
+import { ReopenDevice } from './application/use-cases/ReopenDevice';
 import { ConnectAnyDevice } from './application/use-cases/ConnectAnyDevice';
 import { DisconnectDevice } from './application/use-cases/DisconnectDevice';
 import { SetTrainerMode } from './application/use-cases/SetTrainerMode';
@@ -58,6 +59,8 @@ export function devices({
 		connectAny: ConnectAnyDevice({ ...deps, detector: bluetooth?.detector }),
 		/** On Start: reopen remembered devices the browser still permits, without a picker. */
 		reconnectSaved: ReconnectSavedDevices(deps),
+		/** From a tap: reopen one remembered device, with the picker only when it needs one. */
+		reopen: ReopenDevice(deps),
 		disconnect: DisconnectDevice(deps),
 		setMode: SetTrainerMode(deps),
 		forget: ForgetDevice(deps),

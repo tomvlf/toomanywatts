@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { encodeFit } from '../src/lib/formats/fit';
+import { closeSettings, openSettings } from './settings-panel';
 
 test('GPS and a paired footpod produce a saved graded pace load and progress without power', async ({
 	page
@@ -53,13 +54,14 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 			}
 		});
 	});
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption('rscs');
 	await page.getByRole('button', { name: 'Connect type' }).click();
 	await expect(page.getByRole('article', { name: 'Test footpod' }).getByRole('status')).toHaveText(
 		'Connected'
 	);
+	await closeSettings(page);
 	await page.getByRole('link', { name: 'Train', exact: true }).click();
 	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
@@ -291,7 +293,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 			'8:13 min'
 		]);
 
-	await page.goto('/settings');
+	await openSettings(page, 'climbs');
 	const downloaded = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export CSV' }).click();
 	const download = await downloaded;
@@ -334,8 +336,8 @@ test('the heatmap draws two scripted tracks as lines and serves repeats from the
 	]);
 	// The heatmap page itself has no rebuild control.
 	await expect(page.getByRole('button', { name: 'Rebuild' })).toHaveCount(0);
-	await page.goto('/settings');
-	const recalculate = page.getByRole('region', { name: 'Recalculate' });
+	const analysis = await openSettings(page, 'analysis');
+	const recalculate = analysis.getByRole('region', { name: 'Recalculate' });
 	await recalculate.getByLabel('Load and power').uncheck();
 	await recalculate.getByLabel('Heatmap').check();
 	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
@@ -433,7 +435,7 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	await page.goto('/athlete');
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
 	await expect(thresholds.getByText('No thresholds.')).toBeVisible();
-	await page.goto('/settings');
+	await openSettings(page, 'import');
 	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'steady.fit',
 		mimeType: 'application/octet-stream',
@@ -746,16 +748,16 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 test('an imported activity is analyzed in the background and its page reads the stored result', async ({
 	page
 }) => {
-	await page.goto('/settings');
+	const panel = await openSettings(page, 'import');
 	const fit = await readFile('src/lib/formats/__fixtures__/ride.fit');
 	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'morning_ride.fit',
 		mimeType: 'application/octet-stream',
 		buffer: fit
 	});
-	await expect(page.getByText('1 imported')).toBeVisible();
-	const status = page.getByRole('region', { name: 'Analysis', exact: true });
-	await expect(status.getByText('Done', { exact: true })).toBeVisible();
+	await expect(panel.getByText('1 imported')).toBeVisible();
+	// The map behind the panel follows the background analysis.
+	await expect(page.getByRole('link', { name: /^Analysis/ })).toContainText('Done');
 	await page.getByRole('link', { name: 'View', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await page

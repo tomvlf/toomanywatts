@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openSettings } from '../e2e/settings-panel';
 
 test('imports a Strava archive fully offline from the precached shell', async ({ page }) => {
-	await page.goto('/settings');
+	await openSettings(page, 'import');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	await page.context().setOffline(true);
 	try {
