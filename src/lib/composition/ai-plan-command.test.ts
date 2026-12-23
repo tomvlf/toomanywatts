@@ -4,7 +4,7 @@ import { ok } from '../shared-kernel/types';
 import type { CreatePlanCommand } from '../contexts/ai-chat/domain/model';
 import type { GeneratePlanInput } from '../contexts/coaching/domain/model';
 import { createPlanFromAi } from './ai-plan-command';
-import type { GoalPlanFormInput } from './goal-coaching';
+import type { GoalPlanFormInput } from '../contexts/coaching/application/dto';
 
 const legacyCommand: CreatePlanCommand = {
 	planningMode: 'legacy',

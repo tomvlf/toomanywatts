@@ -52,15 +52,8 @@ export function buildGoalPlanRecord(
 	evidence: PlanningEvidence,
 	generatedAt: number
 ): GoalPlanRecord {
-	// The phase-policy season of the stored plan. Goal plans are saved with
-	// linear periodization and priority B (below), and the policy derives every
-	// week and session phase from its distance to the goal day.
-	const season: PhaseSeason = {
-		startDate: input.startDate,
-		goal: { date: input.goalDate, priority: 'B' },
-		periodization: 'linear'
-	};
-	const weeks = buildWeeks(input, result, season);
+	const season = goalSeason(input);
+	const weeks = goalPlanWeeks(input, result);
 	const workoutIds = [...new Set(result.sessions.map((session) => session.workoutId))].sort();
 
 	const plan: Plan = {
@@ -111,15 +104,29 @@ export function buildGoalPlanRecord(
 }
 
 /**
- * One PlanWeek per trajectory week, holding that week's prescribed sessions.
- * Weeks without a fitting workout keep their target and stay empty, exactly
- * as the preview reported them; no session is invented to fill a slot.
+ * The phase-policy season of the stored plan. Goal plans are saved with linear
+ * periodization and priority B, and the policy derives every week and session
+ * phase from its distance to the goal day.
  */
-function buildWeeks(
-	input: GenerateGoalPlanInput & { template: GoalTemplate },
-	result: GoalPlanResult,
-	season: PhaseSeason
+const goalSeason = (
+	input: Pick<GenerateGoalPlanInput, 'startDate' | 'goalDate'>
+): PhaseSeason => ({
+	startDate: input.startDate,
+	goal: { date: input.goalDate, priority: 'B' },
+	periodization: 'linear'
+});
+
+/**
+ * One PlanWeek per trajectory week, holding that week's prescribed sessions.
+ * Weeks without a fitting workout keep their target and stay empty; no session
+ * is invented to fill a slot. The preview draws these same weeks, so what the
+ * athlete sees is what is saved.
+ */
+export function goalPlanWeeks(
+	input: Pick<GenerateGoalPlanInput, 'id' | 'startDate' | 'goalDate' | 'timeZone'>,
+	result: GoalPlanResult
 ): readonly PlanWeek[] {
+	const season = goalSeason(input);
 	const sessionsByWeek = new Map<number, PlannedSession[]>();
 	for (const session of result.sessions) {
 		const weekIndex = Math.floor(

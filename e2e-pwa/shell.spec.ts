@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
+import { openSettings } from '../e2e/settings-panel';
 test('installable shell stays private and usable offline', async ({ page, context, baseURL }) => {
 	const outside: string[] = [];
 	context.on('request', (request) => {
@@ -226,7 +227,7 @@ test('the heatmap keeps serving its cached route lines offline', async ({ page, 
 	});
 	// Seeded straight into storage, so no import event refreshed the cache: the heatmap
 	// recalculation in Settings drops it, and the next visit builds it again.
-	await page.goto('/settings');
+	await openSettings(page, 'analysis');
 	const recalculate = page.getByRole('region', { name: 'Recalculate' });
 	await recalculate.getByLabel('Load and power').uncheck();
 	await recalculate.getByLabel('Heatmap').check();

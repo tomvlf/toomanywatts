@@ -131,6 +131,14 @@ describe('calendarDayWeekday', () => {
 		expect(calendarDayWeekday('2026-12-21', 'Europe/Amsterdam')).toBe(1);
 		expect(calendarDayWeekday('2026-12-21', 'America/New_York')).toBe(1);
 	});
+
+	it('keeps the weekday on the day the clocks change', () => {
+		// All four are Sundays; local midnight and noon have different offsets on them.
+		expect(calendarDayWeekday('2027-03-28', 'Europe/Brussels')).toBe(0);
+		expect(calendarDayWeekday('2027-10-31', 'Europe/Brussels')).toBe(0);
+		expect(calendarDayWeekday('2027-03-14', 'America/New_York')).toBe(0);
+		expect(calendarDayWeekday('2027-09-26', 'Pacific/Auckland')).toBe(0);
+	});
 });
 
 describe('isValidCalendarDay', () => {

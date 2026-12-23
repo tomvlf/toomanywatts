@@ -130,7 +130,7 @@ replayed tool call. Composition serializes it with the automatic coaching writes
 
 ### Implemented use case: PreviewPlan
 
-- Read-only twin of GeneratePlan for the create form: the same catalog snapshot, clock
+- Read-only twin of GeneratePlan for the plan setup: the same catalog snapshot, clock
   reading and planner (in the planning worker in the browser), with the page's saved
   history applied through `withPlanningEvidence`. Nothing is stored and no event is
   published; planner and catalog errors are returned unchanged.
@@ -139,19 +139,35 @@ replayed tool call. Composition serializes it with the automatic coaching writes
   ceiling (`weeklyCeiling`, shared with the planner), legacy tier or null, confidence, ramp, taper days
   and the plan-level rules worth stating (volume-feasibility, missing-evidence,
   short-lead-time, estimated-threshold) in the planner's own words.
-- The form recomputes it 300 ms after the options settle and drops a slower, older
-  answer. `SeasonPreview` draws the scheduled minutes as the same climb profile as the
-  Coach page (`climbWeeks`), marks the picked week, and keeps the stats, a range-input week
-  picker with a readout of target, scheduled and hard minutes, and a sortable table of
-  the same values.
-- Setup is one screen: the climb preview on top (beside the options when the form is at
-  least 56rem wide), then Goal, Training days and Season shape. Training days are seven
-  rows of minutes (empty is a day off) with the sport as pills and a bar per day on one
-  scale, and the total reads as "Up to N min a week". Goal priority is a collapsed
-  section of radio cards (B unless opened and changed); periodization is radio cards. Each
-  periodization card shows its stages as a strip sized by share of the pre-taper weeks
-  (`seasonShapes`, read from `PERIODIZATION_TEMPLATES`); the strip states the phase split
-  only, because the templates do not shape volume.
+
+### Plan setup on the Coach page (`PlanSetup`)
+
+- Three answers and nothing else: a poster per goal (every template in
+  `GOAL_TEMPLATES`, plus "Get fitter" without an event), its day, and the weekdays you
+  can train. The first plan and "Change goal or days" use the same setup; a change
+  starts from the saved plan and begins tomorrow, so today's session stays as it was.
+- The goal picks the planner, so there is no question about planning modes. An event is
+  planned by `CreateGoalPlan` toward what its template asks for, from weekdays alone.
+  "Get fitter" is planned by `GeneratePlan` within each day's minutes and sport, which
+  the setup then asks for. The gran fondo's two templates are one poster with an aim.
+- Everything with a usable default waits in the Options drawer: aim, goal name, start
+  and goal date and, for "Get fitter", importance (B until changed) and season shape
+  (linear, or pyramidal when every day is a run, until chosen). Each shape is drawn as a
+  strip by its share of the weeks before the taper (`seasonShapes`, read from
+  `PERIODIZATION_TEMPLATES`): the phase split only, as the templates do not shape volume.
+- The preview is the plan. `PreviewPlan` and `PreviewGoalPlan` run the same planner in
+  the same worker as saving does, 250 ms after the answers settle; a slower, older
+  answer is dropped. `setupSeason` turns the weeks into the picture: the scheduled
+  minutes per week are the front hill, a dotted line marks the week the goal asks for
+  when the plan stays below it, and each weekday shows what it holds in the biggest
+  week. A day is "Long" only when its session is at least a quarter longer than the
+  next longest; otherwise it is "Hard" or "Easy".
+- Until the planner answers, the hill is a dotted sketch without numbers, never an
+  estimate. "Season details" holds every value of the picture: totals, goal against
+  recent weeks against this plan, the planner's notes and a sortable table of weeks.
+- Posters are drawn shapes in `ui/posters` with their colours in the `--poster-*` tokens.
+  A new template works without one: it borrows the gran fondo's landscape under its own
+  name until it gets art in `art.ts`, `worlds.ts` and `poster.ts`.
 
 ### Implemented use case: GetTodaysSession
 

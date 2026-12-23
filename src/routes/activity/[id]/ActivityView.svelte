@@ -141,7 +141,7 @@
 		{#if job?.state === 'failed'}
 			<p role="alert">
 				Couldn’t analyze this activity: {job.error ?? 'no reason recorded'}. Retry it in
-				<a href={resolve('/settings')}>Settings</a>.
+				<a href={resolve('/settings#analysis')}>Settings</a>.
 			</p>
 		{:else if job}
 			<p role="status">Analyzing…</p>

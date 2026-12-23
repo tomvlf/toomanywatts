@@ -12,17 +12,19 @@ export type {
 	PlanningEvidence
 } from '../domain/model';
 /**
- * Weekly minute ranges per volume tier. Re-exported for the create form's limits;
+ * Weekly minute ranges per volume tier. Re-exported for readers outside the domain;
  * both ends are ceilings and honesty floors in the planner, not quotas.
  */
 export { VOLUME_TIERS } from '../domain/services/season-planner';
-export type { PlanPreviewDto, PlanPreviewWeek } from './use-cases/PreviewPlan';
+export type { PlanPreviewDto } from './use-cases/PreviewPlan';
+export type { PlanPreviewWeek, PreviewSession } from './queries/preview-week';
+export type { SetupDay, SetupSeason } from './queries/setup-season';
 export { resetToken } from '../domain/confirmation';
 
 /**
- * The athlete explicitly chooses legacy or goal-based coaching before creating
- * a plan (GB 0.3 / GB 4.3). Legacy remains the rollout default; goal-based is
- * opt-in. Plans without a stored mode are interpreted as 'legacy'.
+ * Which planner made a plan. The goal the athlete picks decides it (GB 4.3): an
+ * event uses goal-directed planning, getting fitter without an event the legacy
+ * season planner. Plans without a stored mode are interpreted as 'legacy'.
  * Defined in the domain model; re-exported here for the UI layer.
  */
 export type { PlanningMode } from '../domain/goal-model';
@@ -40,8 +42,13 @@ export type {
 	GuardrailWarning
 } from '../domain/goal-model';
 
-/** Goal plan preview result, re-exported for the UI layer. */
-export type { GoalPlanPreview, AssessGoalInput, PreviewGoalPlanInput } from './use-cases/GoalPlan';
+/** Goal plan request and preview, re-exported for the UI layer. */
+export type {
+	GoalPlanFormInput,
+	GoalPlanPreview,
+	AssessGoalInput,
+	PreviewGoalPlanInput
+} from './use-cases/GoalPlan';
 
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{

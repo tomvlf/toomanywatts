@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
+import { openSettings } from '../e2e/settings-panel';
 
 /** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */
 const PNG = Buffer.from(
@@ -40,17 +41,18 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-	await page.goto('/settings');
+	await openSettings(page, 'map');
 	await page.getByLabel('OpenStreetMap tiles').check();
 	await expect(page.getByText('Tiles on')).toBeVisible();
 
 	// Import one GPX ride and open its saved track, the page with a map.
+	const panel = await openSettings(page, 'import');
 	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
 		name: 'cached.gpx',
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(GPX, 'utf8')
 	});
-	await expect(page.getByText('1 imported')).toBeVisible();
+	await expect(panel.getByText('1 imported')).toBeVisible();
 	await page.getByRole('link', { name: 'View', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await page
@@ -85,7 +87,7 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	expect(fetched).toBe(before);
 
 	// Opting out, even offline, deletes every kept tile.
-	await page.goto('/settings');
+	await openSettings(page, 'map');
 	await page.getByLabel('OpenStreetMap tiles').uncheck();
 	await expect(page.getByText('Tiles off')).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Map background' }).getByRole('alert')).toHaveText(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import type { ID } from '$lib/shared-kernel/types';
 import { manualClock } from '../../../domain/ports';
 import type { SensorSample } from '../../../domain/model';
 import fixtures from '../../__fixtures__/gatt-sensors.json';
@@ -50,6 +51,13 @@ describe('GATT sensor gateways', () => {
 		expect(pod.samples).toEqual(
 			running.footpod.map(({ expected }) => ({ at: 0, ...expected, hr: null, power: null }))
 		);
+	});
+
+	it('knows which devices the browser still permits, without opening the picker', async () => {
+		const hr = sensor(HeartRateGateway, GATT.heartRate);
+		expect(await hr.gateway.permitted?.('sensor-1' as ID)).toBe(true);
+		expect(await hr.gateway.permitted?.('forgotten' as ID)).toBe(false);
+		expect(hr.bluetooth.requests).toEqual([]);
 	});
 
 	it('streams heart rate only and offers no trainer control', async () => {

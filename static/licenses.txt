@@ -213,7 +213,7 @@ Too Many Watts (Apache-2.0)
 OpenStreetMap (ODbL-1.0)
 ==============================================================================
 
-© OpenStreetMap contributors. Map tiles, only after you turn them on under Data & privacy. Every map credits them in its corner.
+© OpenStreetMap contributors. Map tiles, only after you turn them on in Settings. Every map credits them in its corner.
 https://www.openstreetmap.org/copyright
 
 ==============================================================================

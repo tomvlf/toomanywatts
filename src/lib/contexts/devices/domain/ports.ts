@@ -34,6 +34,8 @@ export interface DeviceGateway {
 	readonly protocol: Protocol;
 	/** Yields what the user picked in the browser prompt; never connects silently. */
 	scan(filter?: ScanFilter): AsyncIterable<DeviceInfo>;
+	/** True when connect() can open this device without a new pick; absent means it always can. */
+	permitted?(deviceId: ID): Promise<boolean>;
 	/** Open a selected or previously permitted device and report its negotiated capabilities. */
 	connect(deviceId: ID): Promise<Result<Connection>>;
 	/** Close intentionally without reporting a link loss to the reconnector. */

@@ -1,0 +1,858 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { flushSync, tick, untrack } from 'svelte';
+	import { addDaysToCalendarDay, epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
+	import type { SportId } from '$lib/shared-kernel/sports';
+	import type { Result } from '$lib/shared-kernel/types';
+	import {
+		sportLabel,
+		type GeneratePlanInput,
+		type GoalPlanFormInput,
+		type GoalPlanPreview,
+		type GoalTemplate,
+		type PlanDto,
+		type PlanningEvidence,
+		type PlanPreviewDto
+	} from '../application/dto';
+	import { planningEvidenceFor } from '../application/queries/planning-history';
+	import { setupSeason } from '../application/queries/setup-season';
+	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
+	import DayLimits from './DayLimits.svelte';
+	import MonthPicker from './MonthPicker.svelte';
+	import PlanOptions from './PlanOptions.svelte';
+	import SeasonDetails from './SeasonDetails.svelte';
+	import WeekPicker from './WeekPicker.svelte';
+	import { hours } from './duration';
+	import { planSportOptions } from './plan-sports';
+	import PosterScene from './posters/PosterScene.svelte';
+	import Shapes from './posters/Shapes.svelte';
+	import { POSTER_ART, POSTER_BOX } from './posters/art';
+	import { posterFor, posterGoals, tone, type PosterGoal } from './posters/poster';
+	import { paint } from './posters/shapes';
+	import { WEEK } from './weekdays';
+
+	/**
+	 * Plan setup as a poster you climb: pick a goal, pick its day, pick your days. The tapped
+	 * poster becomes the landscape and the season its front hill, redrawn from the planner on
+	 * every answer; nothing is saved until Create plan. The goal decides the planner: an event is
+	 * planned toward what its template asks for, getting fitter within the minutes of each day.
+	 * On a wide screen all three answers stay in reach at once.
+	 */
+	let {
+		create,
+		preview,
+		createGoal,
+		previewGoal,
+		goalTemplates,
+		history = null,
+		current = null,
+		suggested = []
+	}: {
+		/** Save a plan without an event. */
+		create: (input: GeneratePlanInput) => Promise<Result<void>>;
+		/** The season these answers would generate, from the same planner; nothing is saved. */
+		preview: (input: GeneratePlanInput) => Promise<Result<PlanPreviewDto>>;
+		/** Save a plan for an event. */
+		createGoal: (input: GoalPlanFormInput) => Promise<Result<string>>;
+		previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;
+		/** Owner-approved goal templates; each one has a poster. */
+		goalTemplates: readonly GoalTemplate[];
+		/** Every sport's saved history for this page; composition re-reads it when generating. */
+		history?: readonly PlanningEvidence[] | null;
+		/** Set to change a saved plan: the setup starts from it and the new plan replaces it. */
+		current?: PlanDto | null;
+		/** Training days read from recent history; a first plan starts from them. */
+		suggested?: GeneratePlanInput['availability'];
+	} = $props();
+
+	type Step = 'goal' | 'date' | 'days';
+	const SHEET_OVERLAP = 26;
+	/** Hours at which a plan without an event fills the scene; a bigger week raises the scale. */
+	const FITNESS_SCALE = 300;
+	/** Where the calendar opens: about a season away. */
+	const SEASON_DAYS = 84;
+
+	// Offered from the sport registry: a sport added later appears with no change here.
+	const sportOptions = planSportOptions();
+	const goals = $derived(posterGoals(goalTemplates));
+
+	// Read once: the page rebuilds the setup when the saved plan changes.
+	const saved = untrack(() => current);
+	const zone = saved?.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+	const now = Date.now();
+	const savedPoster = untrack(() =>
+		!saved
+			? undefined
+			: saved.planningMode === 'goal-directed'
+				? posterFor(goals, saved.goalTemplateId ?? '')
+				: goals.find((item) => !item.template)
+	);
+
+	let goalId = $state<string | null>(savedPoster?.id ?? null);
+	const goal = $derived(goals.find((item) => item.id === goalId) ?? null);
+	let fast = $state(!!saved && savedPoster?.faster?.id === saved.goalTemplateId);
+	const template = $derived(goal && ((fast && goal.faster) || goal.template));
+
+	// An event is planned in the athlete's local calendar, a plan without one in the season
+	// planner's UTC calendar. A change starts tomorrow, so today's session, done or not, stays
+	// with the saved plan.
+	const firstDay = $derived(
+		addDaysToCalendarDay(epochToCalendarDay(now, template ? zone : 'UTC'), saved ? 1 : 0, 'UTC')
+	);
+	let startChosen = $state('');
+	const start = $derived(startChosen || firstDay);
+	let date = $state(untrack(() => (saved && saved.goal.date > firstDay ? saved.goal.date : '')));
+	let name = $state(saved?.goal.name ?? '');
+	const planName = $derived(name.trim() || (goal?.name ?? ''));
+
+	const known = untrack(() => (saved?.availability.length ? saved.availability : suggested));
+	const usualDays = saved?.goalDays ?? known;
+	let days = $state<number[]>(
+		usualDays.length ? [...new Set(usualDays.map((day) => day.weekday))] : [2, 4, 6]
+	);
+	let minutes = $state<Record<number, number | null>>(
+		Object.fromEntries(
+			WEEK.map(({ weekday }) => [
+				weekday,
+				known.find((day) => day.weekday === weekday)?.minutes ?? 60
+			])
+		)
+	);
+	let sports = $state<Record<number, SportId>>(
+		Object.fromEntries(
+			WEEK.map(({ weekday }) => [
+				weekday,
+				known.find((day) => day.weekday === weekday)?.sport ?? sportOptions[0]!.value
+			])
+		)
+	);
+	const chosenDays = $derived(WEEK.filter((day) => days.includes(day.weekday)));
+
+	// An important goal unless the athlete says otherwise.
+	let priority = $state<GeneratePlanInput['goal']['priority']>(saved?.goal.priority ?? 'B');
+	const availability = $derived(
+		chosenDays.map(({ weekday }) => ({
+			weekday,
+			minutes: minutes[weekday] ?? 0,
+			sport: sports[weekday]!
+		}))
+	);
+	// Each chosen sport is planned from its own history, never another sport's.
+	const chosenSports = $derived(
+		sportOptions.filter((option) => availability.some((day) => day.sport === option.value))
+	);
+	// Until the athlete picks one, run-only plans are pyramidal: mostly easy running with a
+	// moderate share of threshold work, the most common distribution in distance runners.
+	let shapeChosen = $state<GeneratePlanInput['periodization'] | null>(
+		saved && saved.planningMode !== 'goal-directed' ? saved.periodization : null
+	);
+	const periodization = $derived(
+		shapeChosen ??
+			(chosenSports.length > 0 && chosenSports.every((option) => option.value === 'run')
+				? 'pyramidal'
+				: 'linear')
+	);
+	const recent = $derived(
+		chosenSports.map((option) => ({
+			noun: option.noun,
+			minutes: history
+				? (planningEvidenceFor(history, option.value, option.method)?.recentWeeklyMinutes ?? null)
+				: null
+		}))
+	);
+	// Each day's minutes are a maximum, so the week's ceiling is their total.
+	const most = $derived(availability.reduce((sum, day) => sum + day.minutes, 0));
+
+	/** What is still missing or wrong in the answers, in the words the athlete sees. */
+	const missing = $derived.by(() => {
+		if (!date) return 'Pick a date.';
+		if (date <= start) return 'The goal date must be after the start date.';
+		if (!days.length) return 'Pick a training day.';
+		if (template) return '';
+		const off = availability.find(
+			(day) => !Number.isInteger(day.minutes) || day.minutes < 1 || day.minutes > 1440
+		);
+		if (off)
+			return `${WEEK.find((day) => day.weekday === off.weekday)!.label}: enter 1 to 1440 whole minutes.`;
+		const capacity = EstimateCapacity({
+			effort: null,
+			ramp: null,
+			volume: {
+				requestedMinutes: most,
+				availableMinutes: most,
+				// One unknown sport makes the average unknown rather than understated.
+				recentWeeklyMinutes: recent.every((item) => item.minutes !== null)
+					? recent.reduce((sum, item) => sum + item.minutes!, 0)
+					: null
+			}
+		});
+		return capacity.ok ? '' : capacity.error;
+	});
+
+	/** The request for an event; the goal's days carry no sport, so the template's applies. */
+	const eventRequest = (goalName: string): GoalPlanFormInput => ({
+		goalName,
+		templateId: template!.id,
+		goal: { sport: template!.sport },
+		startDate: start,
+		goalDate: date,
+		timeZone: zone,
+		days: chosenDays.map(({ weekday }) => ({ weekday })),
+		...(saved && { replaces: saved.id })
+	});
+
+	/**
+	 * The request without an event. Its evidence is the no-history placeholder for the first
+	 * chosen sport: composition replaces it with saved history, one entry per sport. The goal and
+	 * dates identify the plan without randomness; a change, which may repeat the same goal and
+	 * start, adds the time it was saved.
+	 */
+	function fitnessRequest(goalName: string, at?: number): GeneratePlanInput {
+		const base = `${chosenSports.map((item) => item.value).join('+')}:${start}:${date}:${encodeURIComponent(goalName)}`;
+		const id = saved && at !== undefined ? `${base}:${at}` : base;
+		const primary = chosenSports[0]!;
+		return {
+			id,
+			goal: { id: `${id}-goal`, name: goalName, date, priority },
+			startDate: start,
+			availability,
+			periodization,
+			...(saved && { replaces: saved.id }),
+			evidence: {
+				sport: primary.value,
+				loadMethod: primary.method,
+				asOf: null,
+				sufficiency: 'missing',
+				ftpWatts: null,
+				recentWeeklyMinutes: null,
+				recentWeeklyTss: null,
+				longestSessionMinutes: null
+			}
+		};
+	}
+
+	type Planned =
+		| Readonly<{ event: true; value: GoalPlanPreview }>
+		| Readonly<{ event: false; value: PlanPreviewDto }>;
+	let planned = $state.raw<Planned | null>(null);
+	let previewError = $state('');
+	let updating = $state(false);
+	let previews = 0;
+	/** One preview of the current answers, or null while something is missing. */
+	const ask = $derived.by((): (() => Promise<Result<Planned>>) | null => {
+		if (!goal || missing) return null;
+		// The name changes nothing about the season, so typing it asks for no new preview.
+		if (template) {
+			const input = eventRequest('Goal');
+			return async () => {
+				const result = await previewGoal(input);
+				return result.ok ? { ok: true, value: { event: true, value: result.value } } : result;
+			};
+		}
+		const input = fitnessRequest('Goal');
+		return async () => {
+			const result = await preview(input);
+			return result.ok ? { ok: true, value: { event: false, value: result.value } } : result;
+		};
+	});
+	// Ask shortly after the answers settle; an older, slower preview never wins.
+	$effect(() => {
+		const run = ask;
+		const ticket = ++previews;
+		previewError = '';
+		updating = !!run;
+		if (!run) {
+			planned = null;
+			return;
+		}
+		const timer = setTimeout(async () => {
+			let failure = '';
+			let next: Planned | null = null;
+			try {
+				const result = await run();
+				if (result.ok) next = result.value;
+				else failure = result.error;
+			} catch (cause) {
+				failure = String(cause);
+			}
+			if (ticket !== previews) return;
+			planned = next;
+			previewError = failure;
+			updating = false;
+		}, 250);
+		return () => clearTimeout(timer);
+	});
+
+	const season = $derived(
+		!planned
+			? null
+			: planned.event
+				? setupSeason(planned.value.weeks, {
+						weeklyMinutes: planned.value.assessment.required.weeklyMinutes,
+						longestMinutes: planned.value.assessment.required.longestSessionMinutes
+					})
+				: setupSeason(planned.value.weeks)
+	);
+	const full = $derived(
+		Math.max(season?.peak?.minutes ?? 0, season?.required?.weeklyMinutes ?? FITNESS_SCALE)
+	);
+	const session = $derived(template ? sportLabel(template.sport).toLowerCase() : 'session');
+	/** "6 h 58", or "6 h 58 of 9 h" when the goal asks for more than the plan reaches. */
+	const reach = (value: number, wanted: number | null | undefined) =>
+		wanted != null && value < wanted ? `${hours(value)} of ${hours(wanted)}` : hours(value);
+
+	/** What these answers lead to, in one line under the week. */
+	const outcome = $derived.by(() => {
+		if (missing) return missing;
+		if (!season) return 'Planning…';
+		if (!season.peak || season.longestMinutes === null) return 'No workout fits these days.';
+		const { peak, longestMinutes, required, emptyDays } = season;
+		const empty = `${emptyDays} ${emptyDays === 1 ? 'day stays' : 'days stay'} empty: no ${session} fits.`;
+		return [
+			`Biggest week ${reach(peak.minutes, required?.weeklyMinutes)}.`,
+			`Longest ${session} ${reach(longestMinutes, required?.longestMinutes)}.`,
+			...(emptyDays ? [empty] : [])
+		].join(' ');
+	});
+
+	let step = $state<Step>(untrack(() => (!savedPoster ? 'goal' : date ? 'days' : 'date')));
+	/** The poster that is about to become the scene, or was it a moment ago. */
+	let morphing = $state<string | null>(null);
+	let root = $state<HTMLElement>();
+	let options = $state<PlanOptions>();
+	let head = $state(0);
+
+	const goalOf = (item: PosterGoal | null, role: string) =>
+		item ? paint(tone(item.art, role)) : undefined;
+
+	/**
+	 * Open a step. Where its question was hidden before, there is room for one at a time: the
+	 * focus moves to it, and the scene to the top so the whole answer fits below.
+	 */
+	async function show(next: Step) {
+		const section = () => root?.querySelector<HTMLElement>(`[data-section="${next}"]`);
+		const hidden = !section()?.offsetParent;
+		step = next;
+		await tick();
+		if (!hidden) return;
+		section()?.querySelector('h3')?.focus({ preventScroll: true });
+		if (root && (next !== 'goal' || root.getBoundingClientRect().top < 0)) root.scrollIntoView();
+	}
+
+	/** Let the poster grow into the scene, or back, where the browser can and motion is welcome. */
+	function morph(change: () => Promise<void>, before: string | null, after: string | null) {
+		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			void change();
+			return;
+		}
+		flushSync(() => (morphing = before));
+		const transition = document.startViewTransition(async () => {
+			morphing = after;
+			await change();
+		});
+		// A skipped transition still made the change; only its animation is missing.
+		transition.ready.catch(() => {});
+		void transition.finished.finally(() => (morphing = null));
+	}
+
+	function choose(item: PosterGoal) {
+		const next: Step = date ? 'days' : 'date';
+		const apply = async () => {
+			if (item.id !== goalId) {
+				goalId = item.id;
+				fast = false;
+				// A name belongs to the goal it was given to.
+				name = '';
+				planned = null;
+			}
+			await show(next);
+		};
+		if (step === 'goal') morph(apply, item.id, null);
+		else void apply();
+	}
+	function pickDate(day: string) {
+		date = day;
+		void show('days');
+	}
+	function back() {
+		if (step === 'days') void show('date');
+		else morph(() => show('goal'), null, goalId);
+	}
+	const toggle = (weekday: number) =>
+		(days = days.includes(weekday) ? days.filter((day) => day !== weekday) : [...days, weekday]);
+
+	let saving = $state(false);
+	let error = $state('');
+	$effect(() => {
+		// An answer changed: the last failure no longer describes this plan.
+		void ask;
+		untrack(() => (error = ''));
+	});
+	async function submit() {
+		if (saving || !goal || missing) return;
+		saving = true;
+		error = '';
+		try {
+			const result = template
+				? await createGoal(eventRequest(planName))
+				: await create(fitnessRequest(planName, Date.now()));
+			if (!result.ok) error = result.error;
+		} catch (cause) {
+			error = `Couldn't finish saving the plan. Refresh the page before trying again. ${String(cause)}`;
+		} finally {
+			saving = false;
+		}
+	}
+
+	const shortDate = (day: string) =>
+		new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
+			day: 'numeric',
+			month: 'short',
+			timeZone: 'UTC'
+		});
+</script>
+
+<div
+	class="setup"
+	data-step={step}
+	bind:this={root}
+	style:--sky={goalOf(goal, 'sky')}
+	style:--on-sky={goalOf(goal, 'ink')}
+	style:--deep={goalOf(goal, 'ground-3')}
+	style:--glow={goalOf(goal, 'glow')}
+>
+	<div class="card">
+		{#if goal && step !== 'goal'}
+			<div class="scene" style:view-transition-name={morphing ? null : 'setup-poster'}>
+				<PosterScene art={goal.art} {season} {full} title={head} overlap={SHEET_OVERLAP} />
+				<div class="head" bind:clientHeight={head}>
+					<div class="bar">
+						<button
+							type="button"
+							class="icon back"
+							aria-label={step === 'days' ? 'Back to the date' : 'Back to the goals'}
+							onclick={back}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+						</button>
+						{#if date && step === 'days'}
+							<button
+								type="button"
+								class="said"
+								aria-label={`Change the date, ${shortDate(date)}`}
+								onclick={() => void show('date')}
+							>
+								{shortDate(date)}
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="icon more"
+							aria-label="Options"
+							aria-haspopup="dialog"
+							onclick={() => options?.open()}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle
+									cx="9"
+									cy="17"
+									r="2"
+								/>
+							</svg>
+						</button>
+					</div>
+					<p class="name" style:--letters={planName.length}>{planName}</p>
+				</div>
+			</div>
+		{/if}
+
+		<div class="sheet">
+			<section data-section="goal" aria-labelledby="setup-goal">
+				<h3 id="setup-goal" tabindex="-1">Where are you headed?</h3>
+				<div class="wall">
+					{#each goals as item (item.id)}
+						<button
+							type="button"
+							class="poster"
+							aria-pressed={item.id === goalId}
+							disabled={saving}
+							style:--own-sky={goalOf(item, 'sky')}
+							style:--own-ink={goalOf(item, 'ink')}
+							style:--up={item.crop}
+							style:view-transition-name={morphing === item.id ? 'setup-poster' : null}
+							onclick={() => choose(item)}
+						>
+							<svg
+								viewBox={`0 0 ${POSTER_BOX.width} ${POSTER_BOX.height}`}
+								preserveAspectRatio="xMidYMax slice"
+								aria-hidden="true"
+							>
+								<Shapes shapes={POSTER_ART[item.art]} />
+							</svg>
+							<b>{item.name}</b>
+							{#if item.size}<small>{item.size}</small>{/if}
+						</button>
+					{/each}
+				</div>
+			</section>
+
+			{#if goal}
+				<section data-section="date" aria-labelledby="setup-date">
+					<h3 id="setup-date" tabindex="-1">{template ? 'When is it?' : 'Until when?'}</h3>
+					<MonthPicker
+						value={date || null}
+						min={addDaysToCalendarDay(start, 1, 'UTC')}
+						start={addDaysToCalendarDay(start, SEASON_DAYS, 'UTC')}
+						label="Goal date"
+						pick={pickDate}
+					/>
+				</section>
+
+				<section data-section="days" aria-labelledby="setup-days">
+					<h3 id="setup-days" tabindex="-1">Which days can you train?</h3>
+					<fieldset disabled={saving}>
+						<WeekPicker chosen={days} planned={season?.days ?? []} {toggle} />
+						{#if !template && days.length}
+							<DayLimits chosen={days} sports={sportOptions} bind:minutes bind:sport={sports} />
+						{/if}
+					</fieldset>
+					<div class="end">
+						{#if error || previewError}
+							<p role="alert">{error || previewError}</p>
+						{:else}
+							<p role="status" aria-busy={updating}>
+								{outcome}
+							</p>
+						{/if}
+						<button
+							type="button"
+							class="primary"
+							disabled={saving || !!missing}
+							onclick={() => void submit()}
+						>
+							{#if saving}Saving…{:else}{saved ? 'Change plan' : 'Create plan'}{/if}
+						</button>
+					</div>
+				</section>
+			{/if}
+		</div>
+	</div>
+
+	{#if season && planned && step !== 'goal'}
+		<SeasonDetails
+			{season}
+			confidence={planned.event ? planned.value.assessment.confidence : planned.value.confidence}
+			assessment={planned.event ? planned.value.assessment : null}
+			most={planned.event ? null : most}
+			recent={planned.event ? [] : recent}
+			notes={planned.event
+				? planned.value.appliedRules.filter((rule) => rule.id === 'goal-calendar-gap')
+				: planned.value.notes}
+		/>
+	{/if}
+
+	{#if goal}
+		<PlanOptions
+			bind:this={options}
+			bind:name
+			bind:start={() => start, (value) => (startChosen = value)}
+			bind:date
+			bind:fast
+			bind:priority
+			bind:periodization={() => periodization, (value) => (shapeChosen = value)}
+			usualName={goal.name}
+			aims={!!goal.faster}
+			fitness={!template}
+			dated={() => {
+				if (step === 'date' && date) void show('days');
+			}}
+		/>
+	{/if}
+</div>
+
+<style>
+	.setup {
+		/* The poster's own accent, readable on a light and on a dark surface. */
+		--accent: light-dark(var(--deep, var(--action)), var(--glow, var(--action)));
+		--on-accent: light-dark(var(--poster-paper), var(--poster-ink));
+		container: setup / inline-size;
+		scroll-margin-top: 0.75rem;
+	}
+	h3 {
+		margin: 0 0 0.9rem;
+		font-size: 1.5rem;
+		letter-spacing: -0.03em;
+		line-height: 1.15;
+		text-wrap: balance;
+	}
+	/* Questions take the focus when their step opens, for screen readers; they are no controls. */
+	h3:focus-visible {
+		outline: none;
+	}
+	fieldset {
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	/* The chosen poster as a landscape, with the answers on a sheet over its foot. */
+	[data-step='date'] .card,
+	[data-step='days'] .card {
+		overflow: hidden;
+		border: 1px solid var(--color-border);
+		border-radius: 1.75rem;
+		background: var(--color-surface);
+	}
+	/* As tall as leaves room for a month below it. */
+	.scene {
+		position: relative;
+		height: clamp(17rem, calc(100dvh - 30.5rem), 24rem);
+		background: var(--sky);
+		color: var(--on-sky);
+	}
+	.head {
+		position: relative;
+		padding: 0.75rem 1rem 0;
+	}
+	.bar {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.bar button {
+		height: 2.75rem;
+		border: 0;
+		border-radius: 99px;
+		background: var(--poster-paper);
+		color: var(--poster-ink);
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		padding: 0;
+	}
+	.icon svg {
+		width: 1.4rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.said {
+		padding: 0 1.1rem;
+		font-weight: 600;
+	}
+	.more {
+		margin-left: auto;
+	}
+	.name {
+		max-width: none;
+		margin: 0;
+		padding-top: 0.6rem;
+		overflow: hidden;
+		font-size: clamp(1.125rem, calc((100cqi - 2.5rem) / (var(--letters) * 0.56)), 2.75rem);
+		font-weight: 750;
+		letter-spacing: -0.03em;
+		line-height: 1.1;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	[data-step='date'] .sheet,
+	[data-step='days'] .sheet {
+		position: relative;
+		margin-top: -26px;
+		padding: 1.4rem 1rem 1rem;
+		border-radius: 1.6rem 1.6rem 0 0;
+		background: var(--color-surface);
+	}
+
+	/* Every goal at once; each poster is its goal's button. */
+	.wall {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		grid-auto-rows: 8.75rem;
+		gap: 0.625rem;
+	}
+	.poster {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		min-width: 0;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.25rem;
+		background: var(--own-sky);
+		color: var(--own-ink);
+		text-align: left;
+	}
+	.poster svg {
+		position: absolute;
+		z-index: -1;
+		top: 0;
+		left: 0;
+		width: 100%;
+		aspect-ratio: 390 / 620;
+		margin-top: calc(var(--up) * -100%);
+	}
+	.poster b {
+		font-size: 1.25rem;
+		letter-spacing: -0.03em;
+		line-height: 1.05;
+		text-wrap: balance;
+	}
+	.poster small {
+		margin-top: 0.2rem;
+		font-size: 1rem;
+		font-weight: 500;
+	}
+	.poster[aria-pressed='true'] {
+		box-shadow:
+			0 0 0 3px var(--color-surface),
+			0 0 0 6px var(--accent);
+	}
+
+	.end {
+		display: grid;
+		gap: 0.85rem;
+		padding-top: 1rem;
+	}
+	.end p {
+		margin: 0;
+		font-size: 1.0625rem;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+	.primary {
+		min-height: 3.25rem;
+		border-radius: 1rem;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: 1.0625rem;
+	}
+	.primary:disabled {
+		background: var(--color-neutral-soft);
+		color: var(--color-neutral-text);
+		cursor: default;
+	}
+
+	/* One question at a time where there is room for one. */
+	[data-step='goal'] [data-section]:not([data-section='goal']) {
+		display: none;
+	}
+	@container setup (max-width: 57.99rem) {
+		[data-step='date'] [data-section]:not([data-section='date']),
+		[data-step='days'] [data-section]:not([data-section='days']) {
+			display: none;
+		}
+	}
+	@container setup (min-width: 30rem) {
+		.wall {
+			grid-template-columns: repeat(4, 1fr);
+			grid-auto-rows: 15rem;
+		}
+		.poster svg {
+			height: 100%;
+			aspect-ratio: auto;
+			margin: 0;
+		}
+		[data-section='date'],
+		[data-section='days'] {
+			width: min(100%, 34rem);
+			margin-inline: auto;
+		}
+	}
+	/* Room for all three: goal, date and days side by side under the season. */
+	@container setup (min-width: 58rem) {
+		h3 {
+			font-size: 1.35rem;
+		}
+		.scene {
+			height: 21rem;
+		}
+		.head {
+			padding: 1.1rem 2rem 0;
+		}
+		.bar {
+			position: absolute;
+			top: 1.1rem;
+			right: 2rem;
+		}
+		.back,
+		.said {
+			display: none;
+		}
+		.name {
+			padding: 0 4rem 0 0;
+			font-size: clamp(1.5rem, calc((100cqi - 9rem) / (var(--letters) * 0.56)), 4.25rem);
+		}
+		[data-step='date'] .sheet,
+		[data-step='days'] .sheet {
+			display: grid;
+			grid-template-columns: 1.1fr 1fr 1fr;
+			gap: 2.25rem;
+			padding: 1.75rem 2rem 2rem;
+		}
+		[data-section='date'],
+		[data-section='days'] {
+			width: auto;
+			margin: 0;
+			min-width: 0;
+		}
+		[data-step='goal'] h3 {
+			font-size: 2.25rem;
+		}
+		[data-step='goal'] .wall {
+			display: flex;
+		}
+		[data-step='goal'] .poster {
+			flex: 1 1 0;
+			height: 30rem;
+			padding: 1.1rem 0.8rem;
+			border-radius: 1.6rem;
+			transition: flex-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+		}
+		[data-step='goal'] .poster:hover,
+		[data-step='goal'] .poster:focus-visible {
+			flex-grow: 2.2;
+		}
+		[data-step='goal'] .poster b {
+			font-size: clamp(1.05rem, 1.75cqi, 1.9rem);
+		}
+		[data-step='date'] .wall,
+		[data-step='days'] .wall {
+			grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+			grid-auto-rows: 7.75rem;
+		}
+		[data-step='date'] .poster,
+		[data-step='days'] .poster {
+			padding: 0.6rem;
+			border-radius: 1rem;
+		}
+		[data-step='date'] .poster b,
+		[data-step='days'] .poster b {
+			font-size: 0.875rem;
+		}
+		/* As on a phone: the sky keeps room for the name above the subject. */
+		[data-step='date'] .poster svg,
+		[data-step='days'] .poster svg {
+			height: auto;
+			aspect-ratio: 390 / 620;
+			margin-top: calc(var(--up) * -100%);
+		}
+		[data-step='date'] .poster small,
+		[data-step='days'] .poster small {
+			display: none;
+		}
+	}
+
+	:global(::view-transition-group(setup-poster)) {
+		animation-duration: 0.42s;
+		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+</style>

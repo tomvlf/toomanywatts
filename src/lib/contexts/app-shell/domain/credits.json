@@ -10,7 +10,7 @@
 			"holder": "OpenStreetMap contributors",
 			"license": "ODbL-1.0",
 			"url": "https://www.openstreetmap.org/copyright",
-			"use": "Map tiles, only after you turn them on under Data & privacy. Every map credits them in its corner."
+			"use": "Map tiles, only after you turn them on in Settings. Every map credits them in its corner."
 		},
 		{
 			"name": "Domestique",

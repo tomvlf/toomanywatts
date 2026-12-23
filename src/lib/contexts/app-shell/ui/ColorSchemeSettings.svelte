@@ -3,6 +3,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ColorSchemeChoice, ColorSchemeDto } from '../application/dto';
 	import { applyColorScheme } from './color-scheme-dom';
+	import { COLOR_SCHEMES, colorSchemeName } from './color-scheme-names';
 
 	/**
 	 * Color scheme chooser: one radio per palette, each with a live preview drawn from the
@@ -17,21 +18,6 @@
 		chooseColorScheme: (choice: ColorSchemeChoice) => Result<ColorSchemeDto>;
 		apply?: (choice: ColorSchemeChoice) => unknown;
 	} = $props();
-
-	const OPTIONS: readonly (readonly [ColorSchemeChoice, string])[] = [
-		['system', 'Match device'],
-		['brand', 'Brand light'],
-		['sage', 'Sage light'],
-		['paper', 'Warm paper'],
-		['slate', 'Slate night'],
-		['charcoal', 'Soft charcoal'],
-		['dusk', 'Dusk blue'],
-		['volt', 'Volt'],
-		['graphite', 'Graphite mono'],
-		['plum', 'Deep plum']
-	];
-	const nameOf = (choice: ColorSchemeChoice) =>
-		OPTIONS.find(([value]) => value === choice)?.[1] ?? choice;
 
 	// localStorage is synchronous, so the stored choice is read once while mounting.
 	// svelte-ignore state_referenced_locally
@@ -55,7 +41,7 @@
 <section aria-labelledby="color-scheme-heading">
 	<h2 id="color-scheme-heading">Color scheme</h2>
 	<fieldset aria-labelledby="color-scheme-heading">
-		{#each OPTIONS as [value, label] (value)}
+		{#each COLOR_SCHEMES as [value, label] (value)}
 			<label class="option">
 				<span class="preview" aria-hidden="true">
 					{#each value === 'system' ? ['sage', 'slate'] : [value] as scheme (scheme)}
@@ -79,7 +65,7 @@
 			</label>
 		{/each}
 	</fieldset>
-	<p role="status">Color scheme: {nameOf(choice)}.</p>
+	<p role="status">Color scheme: {colorSchemeName(choice)}.</p>
 	<p role="alert">{error}</p>
 </section>
 

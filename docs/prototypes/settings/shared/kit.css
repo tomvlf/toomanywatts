@@ -463,7 +463,7 @@ summary::-webkit-details-marker {
 	color: var(--action);
 }
 
-/* Drawer: bottom sheet on phones, side panel on wide screens, as in the workout catalog. */
+/* Drawer: bottom sheet on phones, side panel on wide screens, as on Activities and Climbs. */
 .sheet {
 	position: fixed;
 	margin: 0;

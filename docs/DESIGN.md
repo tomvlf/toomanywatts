@@ -62,11 +62,12 @@ needs to finish the page's main task sits more than one level deep.
 
 **Why.** Phones give a fraction of the space, and hover does not exist on touch. Intervals.icu moved
 "all the settings in one place" into a per-page customise drawer, with the page's actions on a
-button a thumb can reach on phones. TMW already ships that pattern for the workout catalog.
+button a thumb can reach on phones. TMW ships that pattern on Activities and Climbs, and every
+Settings panel is one.
 
 **Do**
 
-- Reuse the catalog's customize drawer (`WorkoutCatalog`): a modal `<dialog>` that is a bottom sheet
+- Reuse the customize drawer of `ActivitiesPage` and `ClimbsPage`: a modal `<dialog>` that is a bottom sheet
   on phones and a side panel on wide screens; Escape closes it and focus returns to the opening
   button.
 - Disclose detail on click or tap, never on hover alone.
@@ -300,7 +301,7 @@ skyline in zone colors, with its target dashed, takes the map's place.
 
 | Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
 | ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home            | 1 (profile chart + calibrated stats row), 2 (catalog customize drawer is the reference), 6 (zone colors with names)                    |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home            | 1 (profile chart + calibrated stats row), 2 (progressive disclosure), 6 (zone colors with names)                                       |
 | riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |

@@ -138,24 +138,13 @@ export function calendarDayDiff(a: CalendarDay, b: CalendarDay, timeZone: string
 }
 
 /**
- * Get the weekday (0 = Sunday, 6 = Saturday) for a calendar day in a timezone.
+ * Get the weekday (0 = Sunday, 6 = Saturday) of a calendar day.
+ * A date has the same weekday in every zone, so this never goes through an epoch:
+ * local midnight on the day the clocks go forward resolves to the evening before.
  */
-export function calendarDayWeekday(day: CalendarDay, timeZone: string): number {
-	const epoch = calendarDayToEpoch(day, timeZone);
-	const parts = new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		weekday: 'short'
-	}).formatToParts(new Date(epoch));
-	const weekdayMap: Record<string, number> = {
-		Sun: 0,
-		Mon: 1,
-		Tue: 2,
-		Wed: 3,
-		Thu: 4,
-		Fri: 5,
-		Sat: 6
-	};
-	return weekdayMap[parts.find((p) => p.type === 'weekday')!.value]!;
+export function calendarDayWeekday(day: CalendarDay, _timeZone: string): number {
+	const [year, month, dayNum] = day.split('-').map(Number);
+	return new Date(Date.UTC(year, month - 1, dayNum, 12, 0, 0)).getUTCDay();
 }
 
 /**

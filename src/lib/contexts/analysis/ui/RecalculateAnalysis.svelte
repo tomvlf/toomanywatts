@@ -47,14 +47,14 @@
 				`climbs and segments for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`
 			);
 		const queued = parts.length
-			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Activity analysis.`
+			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Analysis.`
 			: '';
 		const heat = heatmap ? 'The heatmap is rebuilt the next time you open it.' : '';
 		successMessage = [ftpNote, queued, heat].filter(Boolean).join(' ');
 	}
 </script>
 
-<div class="recalculate">
+<section aria-label="Recalculate">
 	<form onsubmit={submit}>
 		<fieldset disabled={busy}>
 			<legend>Recalculate</legend>
@@ -89,7 +89,7 @@
 	</form>
 	{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
 	{#if successMessage}<p role="status" aria-live="polite">{successMessage}</p>{/if}
-</div>
+</section>
 
 <style>
 	fieldset {

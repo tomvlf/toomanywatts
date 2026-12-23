@@ -19,10 +19,10 @@ vi.mock('svelte/internal/init-operations', async () => {
 });
 
 import { createRawSnippet, flushSync, mount, unmount, type Component } from 'svelte';
-import DangerZone from './DangerZone.svelte';
+import FlowCard from './FlowCard.svelte';
+import FlowSwitch from './FlowSwitch.svelte';
 import SettingRow from './SettingRow.svelte';
-import SettingSection from './SettingSection.svelte';
-import SettingsNav from './SettingsNav.svelte';
+import SettingsPanel from './SettingsPanel.svelte';
 
 let view: Record<string, unknown> | undefined;
 afterEach(() => {
@@ -38,45 +38,6 @@ function render<Props extends Record<string, unknown>>(component: Component<Prop
 	return document.body;
 }
 const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
-
-it('labels each section card by its heading and gives it a jump-list anchor', () => {
-	const body = render(SettingSection, {
-		id: 'athlete',
-		title: 'Athlete',
-		description: 'What load, zones and the coach read.',
-		children: html('<p>Inner control</p>')
-	});
-	const section = body.querySelector('section')!;
-	expect(section.id).toBe('athlete');
-	const heading = document.getElementById(section.getAttribute('aria-labelledby')!);
-	expect(heading?.tagName).toBe('H2');
-	expect(heading?.textContent).toBe('Athlete');
-	expect(section.textContent).toContain('What load, zones and the coach read.');
-	expect(section.textContent).toContain('Inner control');
-	expect(section.classList.contains('danger')).toBe(false);
-});
-
-it('omits the description paragraph when a section has none', () => {
-	const body = render(SettingSection, {
-		id: 'app',
-		title: 'App',
-		children: html('<p>Rows</p>')
-	});
-	expect(body.querySelectorAll('section > p')).toHaveLength(0);
-});
-
-it('sets the danger zone apart under a worded heading', () => {
-	const body = render(DangerZone, { children: html('<form><button>Erase</button></form>') });
-	const section = body.querySelector('section')!;
-	expect(section.id).toBe('danger');
-	expect(section.classList.contains('danger')).toBe(true);
-	expect(document.getElementById(section.getAttribute('aria-labelledby')!)?.textContent).toBe(
-		'Danger zone'
-	);
-	// Never hidden: the action renders on load, not behind a disclosure.
-	expect(section.querySelector('button')?.textContent).toBe('Erase');
-	expect(section.querySelector('details')).toBeNull();
-});
 
 it('pairs a row label with its state, next step and action', () => {
 	const body = render(SettingRow, {
@@ -96,19 +57,78 @@ it('shows -- for a state that is not known, never an invented one', () => {
 	expect([...body.querySelectorAll('dd')].map((dd) => dd.textContent)).toEqual(['--']);
 });
 
-it('lists one fragment link per section in a labelled navigation landmark', () => {
-	const body = render(SettingsNav, {
-		sections: [
-			{ id: 'athlete', title: 'Athlete' },
-			{ id: 'danger', title: 'Danger zone' }
-		]
+it('makes a map card one link to its panel, with its state in words', () => {
+	const body = render(FlowCard, {
+		icon: 'tiles',
+		title: 'Map background',
+		panel: 'map',
+		state: { on: true, text: 'Map area and IP address' },
+		action: 'Open'
 	});
-	const nav = body.querySelector('nav')!;
-	expect(nav.getAttribute('aria-label')).toBe('Settings sections');
-	expect(
-		[...nav.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent])
-	).toEqual([
-		['#athlete', 'Athlete'],
-		['#danger', 'Danger zone']
-	]);
+	const link = body.querySelector('a')!;
+	expect(link.getAttribute('href')).toBe('#map');
+	expect(link.getAttribute('aria-haspopup')).toBe('dialog');
+	expect(link.textContent).toContain('Map area and IP address');
+	expect(body.querySelector('li')!.dataset.wire).toBe('on');
+	expect(body.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('switches through the callback and leaves the shown state to its owner', () => {
+	const asked: boolean[] = [];
+	const body = render(FlowSwitch, {
+		label: 'HRM-Dual',
+		on: false,
+		onchange: (on: boolean) => asked.push(on)
+	});
+	const button = body.querySelector('button')!;
+	expect(button.getAttribute('role')).toBe('switch');
+	expect(button.getAttribute('aria-label')).toBe('HRM-Dual');
+	button.click();
+	flushSync();
+	expect(asked).toEqual([true]);
+	// Nothing claims to be connected before it is.
+	expect(button.getAttribute('aria-checked')).toBe('false');
+});
+
+/** jsdom has no modal dialogs: keep the open attribute and the close event honest. */
+function modalDialogs() {
+	const { prototype } = HTMLDialogElement;
+	prototype.showModal = function () {
+		this.open = true;
+	};
+	prototype.close = function () {
+		this.open = false;
+		this.dispatchEvent(new Event('close'));
+	};
+}
+
+it('opens the panel the address names, labelled by its title, and asks to close it', () => {
+	modalDialogs();
+	let closes = 0;
+	const panel = (current: string) =>
+		render(SettingsPanel, {
+			id: 'bike',
+			title: 'Bike',
+			current,
+			onclose: () => closes++,
+			children: html('<p>Inner control</p>')
+		});
+	const closed = panel('storage').querySelector('dialog')!;
+	expect(closed.open).toBe(false);
+	expect(closed.textContent).not.toContain('Inner control');
+	unmount(view!);
+
+	const dialog = panel('bike').querySelector('dialog')!;
+	expect(dialog.open).toBe(true);
+	expect(dialog.textContent).toContain('Inner control');
+	expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe(
+		'Bike'
+	);
+	dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+	expect(closes).toBe(1);
+	// Escape asks the same way: the address closes the panel, not the browser.
+	const escape = new Event('cancel', { cancelable: true });
+	dialog.dispatchEvent(escape);
+	expect(escape.defaultPrevented).toBe(true);
+	expect(closes).toBe(2);
 });

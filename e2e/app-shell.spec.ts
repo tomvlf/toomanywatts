@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
+import { openSettings } from './settings-panel';
 
 /** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */
 const PNG = Buffer.from(
@@ -9,7 +10,7 @@ const PNG = Buffer.from(
 
 /** Import one GPX ride from Settings and open its saved track, the page with a map. */
 async function importTrack(page: Page) {
-	await page.goto('/settings');
+	const panel = await openSettings(page, 'import');
 	const gpx = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="e2e">
 	<trk><name>Tile loop</name><type>cycling</type><trkseg>
@@ -23,7 +24,7 @@ async function importTrack(page: Page) {
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx, 'utf8')
 	});
-	await expect(page.getByText('1 imported')).toBeVisible();
+	await expect(panel.getByText('1 imported')).toBeVisible();
 	await page.getByRole('link', { name: 'View', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await page
@@ -59,7 +60,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	expect(requested).toEqual([]);
 
 	// The disclosure names the host before the switch is used.
-	await page.goto('/settings');
+	await openSettings(page, 'map');
 	await expect(page.getByText('tile.openstreetmap.org')).toBeVisible();
 	const toggle = page.getByLabel('OpenStreetMap tiles');
 	await expect(toggle).not.toBeChecked();
@@ -92,7 +93,7 @@ test('maps request OpenStreetMap tiles only after the opt-in in Settings', async
 	tilesDown = false;
 
 	// Opting out again stops every tile request.
-	await page.goto('/settings');
+	await openSettings(page, 'map');
 	await page.getByLabel('OpenStreetMap tiles').uncheck();
 	await expect(page.getByText('Tiles off')).toBeVisible();
 	const before = requested.length;
@@ -135,9 +136,10 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
 	await expect(page.getByText(/Unsupported platform/i)).toHaveCount(0);
 
-	await page.goto('/settings');
-	await expect(page.getByText(/This browser cannot reach Bluetooth devices/i)).toBeVisible();
-	await expect(page.getByText(/Indoor rides still work/i)).toBeVisible();
+	const devices = await openSettings(page, 'devices');
+	await expect(devices.getByText(/This browser cannot reach Bluetooth devices/i)).toBeVisible();
+	const permissions = await openSettings(page, 'permissions');
+	await expect(permissions.getByText(/Indoor rides still work/i)).toBeVisible();
 
 	await page.goto('/player');
 	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
@@ -248,7 +250,7 @@ test('the color scheme follows the device until one is chosen, and the choice pe
 	page
 }) => {
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.goto('/settings');
+	await openSettings(page, 'colors');
 	const root = page.locator('html');
 	await expect(root).toHaveAttribute('data-color-scheme', 'slate');
 	await page.emulateMedia({ colorScheme: 'light' });
