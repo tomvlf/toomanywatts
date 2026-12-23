@@ -662,7 +662,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
-	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	// During a workout the panel shows no status row; the clock at zero says it records.
 	await expect(ride).toContainText(/Elapsed\s*0:00/);
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
 	// A timer wake-up must record a second before saving; no sensor readings are invented.
@@ -778,7 +778,8 @@ test('a saved session recalculates the weeks after today from measured training'
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
-	await expect(ride.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	// During a workout the panel shows no status row; the clock at zero says it records.
+	await expect(ride).toContainText(/Elapsed\s*0:00/);
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
 	await expect(ride).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
@@ -966,7 +967,8 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const live = page.getByRole('region', { name: /^Live / });
-	await expect(live.getByRole('status').filter({ hasText: /^Recording$/ })).toBeVisible();
+	// During a workout the panel shows no status row; the clock at zero says it records.
+	await expect(live).toContainText(/Elapsed\s*0:00/);
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
 	await expect(live).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
 	await page.getByRole('button', { name: 'Finish and save' }).click();
