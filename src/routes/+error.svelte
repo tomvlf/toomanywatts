@@ -22,7 +22,7 @@
 </script>
 
 <svelte:head>
-	<title>{page.status} · Too Many Watts</title>
+	<title>{page.status}</title>
 </svelte:head>
 
 <section class="error-page">
