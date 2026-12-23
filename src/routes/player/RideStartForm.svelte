@@ -106,6 +106,12 @@
 			session.error = pace ? 'Enter a positive pace as m:ss.' : 'Enter a positive FTP in watts.';
 			return;
 		}
+		// Native validation is off (novalidate), so this is the one place bad input is reported.
+		const hr = choices.hr;
+		if (hr != null && (!Number.isFinite(hr) || hr < 1)) {
+			session.error = 'Enter a positive threshold heart rate in bpm.';
+			return;
+		}
 		void session.start(() => prepare(value));
 	}
 
@@ -209,18 +215,17 @@
 		<p class="session-name">{workoutName}</p>
 	</div>
 {/if}
-<form class="start-form" onsubmit={start}>
+<form class="start-form" onsubmit={start} novalidate>
 	<fieldset disabled={session.busy}>
 		{#if !link}
 			<div class="group">
 				<p class="group-label" id="sport-label">Sport</p>
-				<div class="segmented" role="radiogroup" aria-labelledby="sport-label">
+				<div class="segmented" role="group" aria-labelledby="sport-label">
 					{#each sportOptions as option (option.id)}
 						<button
 							type="button"
 							class="segment"
-							role="radio"
-							aria-checked={sport === option.id}
+							aria-pressed={sport === option.id}
 							onclick={() => (sport = option.id)}
 						>
 							<span class="segment-icon" aria-hidden="true">
@@ -235,12 +240,11 @@
 		<div class="group-row">
 			<div class="group">
 				<p class="group-label" id="mode-label">Mode</p>
-				<div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+				<div class="segmented" role="group" aria-labelledby="mode-label">
 					<button
 						type="button"
 						class="segment"
-						role="radio"
-						aria-checked={mode === 'indoor'}
+						aria-pressed={mode === 'indoor'}
 						onclick={() => (mode = 'indoor')}
 					>
 						<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -252,8 +256,7 @@
 						<button
 							type="button"
 							class="segment"
-							role="radio"
-							aria-checked={mode === 'outdoor'}
+							aria-pressed={mode === 'outdoor'}
 							onclick={() => (mode = 'outdoor')}
 						>
 							<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -268,12 +271,11 @@
 			{#if !link}
 				<div class="group">
 					<p class="group-label" id="source-label">Sensor source</p>
-					<div class="segmented row" role="radiogroup" aria-labelledby="source-label">
+					<div class="segmented row" role="group" aria-labelledby="source-label">
 						<button
 							type="button"
 							class="segment"
-							role="radio"
-							aria-checked={!simulate}
+							aria-pressed={!simulate}
 							onclick={() => (simulate = false)}
 						>
 							<span>Devices</span>
@@ -281,8 +283,7 @@
 						<button
 							type="button"
 							class="segment"
-							role="radio"
-							aria-checked={simulate}
+							aria-pressed={simulate}
 							onclick={() => (simulate = true)}
 						>
 							<span>Simulator</span>
@@ -500,7 +501,7 @@
 	.segment:hover {
 		color: var(--color-text);
 	}
-	.segment[aria-checked='true'] {
+	.segment[aria-pressed='true'] {
 		background: var(--color-surface);
 		color: var(--color-text-strong);
 		box-shadow: 0 1px 2px var(--color-shadow-soft);

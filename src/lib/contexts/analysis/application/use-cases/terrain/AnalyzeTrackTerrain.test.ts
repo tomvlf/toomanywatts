@@ -95,7 +95,8 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => track,
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		expect(await analyze('track-1')).toEqual({ ok: true, value: undefined });
 		const rows = climbs.rows();
@@ -126,7 +127,8 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		await analyze('track-1');
 		await analyze('track-2');
@@ -176,7 +178,8 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		await analyze('one-hill');
 		await analyze('two-hills');
@@ -204,7 +207,8 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async (id) => tracks.get(id),
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		await analyze('short');
 		const known = segments.rows();
@@ -233,7 +237,8 @@ describe('AnalyzeTrackTerrain', () => {
 				trackOf(trackAlongLatitude({ spacingM: 10, count: 21, elevation: () => 0 }), 'tiny'),
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		expect(await analyze('tiny')).toEqual({ ok: true, value: undefined });
 		expect(segments.rows()).toEqual([]);
@@ -246,14 +251,16 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => undefined,
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		expect(await missing('nope')).toEqual({ ok: false, error: 'No saved track with this ID.' });
 		const failing = AnalyzeTrackTerrain({
 			readTrack: async () => trackOf(steadyClimbPoints(), 'track-1'),
 			climbs,
 			segments,
-			compute: async () => ({ ok: false, error: 'The terrain worker failed.' })
+			compute: async () => ({ ok: false, error: 'The terrain worker failed.' }),
+			newId: () => crypto.randomUUID()
 		});
 		expect(await failing('track-1')).toEqual({ ok: false, error: 'The terrain worker failed.' });
 		expect(climbs.rows()).toEqual([]);
@@ -300,7 +307,8 @@ describe('AnalyzeTrackTerrain', () => {
 			readTrack: async () => twoSegments,
 			climbs,
 			segments,
-			compute: computeWith(segments, climbs)
+			compute: computeWith(segments, climbs),
+			newId: () => crypto.randomUUID()
 		});
 		expect(await analyze('split')).toEqual({ ok: true, value: undefined });
 		// Two spans, the short one below the floor: one segment row, one climb row.

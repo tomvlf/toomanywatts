@@ -124,7 +124,8 @@ async function freshLedger() {
 		readTrack: async (id) => tracks.find((track) => track.id === id),
 		climbs: memoryClimbRepository(),
 		segments,
-		compute: computeWith(segments)
+		compute: computeWith(segments),
+		newId: () => crypto.randomUUID()
 	});
 	for (const track of [...tracks].sort((a, b) => a.startedAt - b.startedAt)) {
 		expect(await analyze(track.id)).toEqual(ok(undefined));
@@ -190,7 +191,8 @@ it('rebuilds a pre-fix segment ledger into the ledger a fresh analysis builds', 
 		readTrack: (id) => withTrainingDB((db) => db.get('outdoor.tracks', id)) as Promise<Track>,
 		climbs: climbRepository(),
 		segments,
-		compute: computeWith(segments)
+		compute: computeWith(segments),
+		newId: () => crypto.randomUUID()
 	});
 	const performance = vi.fn(async () => err('performance must not rerun'));
 	const queue = RunAnalysisQueue({

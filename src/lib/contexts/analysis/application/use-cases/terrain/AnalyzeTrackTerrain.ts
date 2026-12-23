@@ -117,6 +117,7 @@ export function AnalyzeTrackTerrain(deps: {
 	climbs: ClimbRepository;
 	segments: SegmentRepository;
 	compute: TerrainCompute;
+	newId: () => ID;
 }) {
 	return async (trackId: ID): Promise<Result<void>> => {
 		let track: Track | undefined;
@@ -174,7 +175,7 @@ export function AnalyzeTrackTerrain(deps: {
 					.filter((point) => point != null)
 					.map(({ lat, lng }) => ({ lat, lng }));
 				const saved = await deps.segments.save({
-					id: crypto.randomUUID(),
+					id: deps.newId(),
 					points: displayPath(path, MAX_SEGMENT_POINTS),
 					lengthM: length,
 					rides: [

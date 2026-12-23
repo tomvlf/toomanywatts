@@ -40,6 +40,13 @@ it('connects, streams samples and remembers the device', async () => {
 	]);
 	expect((await ConnectDevice(deps)('simulator', 'simulator')).ok).toBe(false);
 });
+it('replaces a protocol stuck in reconnecting with a new pick', async () => {
+	const { board, deps } = fixture();
+	board.set('simulator', { state: 'reconnecting', error: 'Link lost.' });
+	const result = await ConnectDevice(deps)('simulator', 'simulator');
+	expect(result).toMatchObject({ ok: true, value: { state: 'connected', protocol: 'simulator' } });
+});
+
 it('reports failed connections and unknown protocols honestly', async () => {
 	const { sim, board, deps } = fixture();
 	sim.failConnects(1, 'Bluetooth permission denied.');

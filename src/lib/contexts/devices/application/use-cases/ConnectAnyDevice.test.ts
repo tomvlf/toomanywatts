@@ -23,6 +23,20 @@ it('reports a cancelled picker or an unsupported device without connecting anyth
 	expect(await registry.list()).toEqual([]);
 });
 
+it('releases the picked link when the connect is refused', async () => {
+	const { deps, board } = fixture();
+	// A device is already connected on this protocol, so the new pick is refused.
+	board.set('simulator', { state: 'connected' });
+	let released = 0;
+	const detector = {
+		...memoryDetector(ok({ device: simulatedTrainer, protocol: 'simulator' })),
+		release: () => released++
+	};
+	const result = await ConnectAnyDevice({ ...deps, detector })();
+	expect(result).toEqual(err('Disconnect the current device first.'));
+	expect(released).toBe(1);
+});
+
 it('says how to continue when this browser cannot detect devices', async () => {
 	const { deps } = fixture();
 	expect(await ConnectAnyDevice(deps)()).toEqual(err(NO_DETECTION));

@@ -66,7 +66,14 @@ export function runWorkout(
 		(command) => cockpit.control(command.mode, command.value),
 		notify
 	);
-	if (run.ok) cockpit.follow(run.value);
+	if (run.ok) {
+		const followed = cockpit.follow(run.value);
+		if (!followed.ok) {
+			// The cockpit refused the controller: stop it rather than record a frozen workout.
+			run.value.stop();
+			return followed;
+		}
+	}
 	return run;
 }
 

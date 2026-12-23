@@ -29,7 +29,7 @@ function fakeCockpit() {
 		resume: vi.fn<Cockpit['resume']>(async () => ok(undefined)),
 		path: () => [],
 		where: () => null,
-		follow: vi.fn(),
+		follow: vi.fn(() => ok(undefined)),
 		followCourse: () => ok(undefined),
 		followShifting: () => ok(undefined),
 		onControllerButton: vi.fn<Cockpit['onControllerButton']>(() => () => {}),

@@ -13,7 +13,11 @@ export const ConnectDevice =
 		const gateway = gateways(protocol);
 		if (!gateway) return err(`${protocol} is not available in this browser.`);
 		const current = board.get(protocol)?.state;
-		if (current && current !== 'disconnected') return err('Disconnect the current device first.');
+		if (current && current !== 'disconnected' && current !== 'reconnecting')
+			return err('Disconnect the current device first.');
+		// A protocol stuck in reconnecting is replaced by a new pick: retire its retry loop and
+		// listeners before reserving the protocol again.
+		if (current === 'reconnecting') board.release(protocol);
 		// Reserve the protocol before awaiting GATT so a second request cannot claim it.
 		board.set(protocol, {
 			state: 'connecting',

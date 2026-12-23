@@ -88,15 +88,27 @@ export function keptWorker<Reply>(options: {
 		},
 		send(message, transfer = []) {
 			if (!worker) return err(options.failure);
-			worker.postMessage(message, transfer);
-			return ok(undefined);
+			try {
+				worker.postMessage(message, transfer);
+				return ok(undefined);
+			} catch (error) {
+				// A clone/transfer failure throws synchronously instead of rejecting.
+				return err(`${options.failure}: ${String(error)}`);
+			}
 		},
 		ask(message, transfer = []) {
 			if (!worker) return Promise.resolve(err(options.failure));
 			const running = worker;
 			return new Promise((resolve) => {
-				waiting.push(resolve);
-				running.postMessage(message, transfer);
+				try {
+					waiting.push(resolve);
+					running.postMessage(message, transfer);
+				} catch (error) {
+					// Settle this request and remove its resolver, so the positional reply
+					// matching stays aligned with the requests that were actually posted.
+					waiting.pop();
+					resolve(err(`${options.failure}: ${String(error)}`));
+				}
 			});
 		},
 		close() {

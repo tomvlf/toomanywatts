@@ -636,7 +636,8 @@ async function compose() {
 		readTrack,
 		climbs: terrain.climbs,
 		segments: terrain.segments,
-		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs })
+		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs }),
+		newId: () => crypto.randomUUID()
 	});
 	const namedCatalog = withAthleteClimbs(httpNamedClimbCatalog(), terrain.athleteClimbs);
 	const matchNamed = MatchNamedClimbs({

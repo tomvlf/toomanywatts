@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import type { LatLng } from '$lib/shared-kernel/value-objects';
 	import type { CircleMarker, Map as LeafletMap, Polyline, TileLayer } from 'leaflet';
 	import type { TileLayerDto } from '../application/dto';
@@ -106,6 +106,17 @@
 		leaflet = await import('leaflet');
 		if (!container?.isConnected) return;
 		map = leaflet.map(container, { attributionControl: false, zoomControl: true });
+	});
+
+	onDestroy(() => {
+		// Leaflet binds a window resize listener until remove(); without it every mount
+		// leaks its map, tile layer and overlays for the life of the page.
+		map?.remove();
+		map = undefined;
+		tileLayer = undefined;
+		trackLine = undefined;
+		routeLine = undefined;
+		dot = undefined;
 	});
 </script>
 
