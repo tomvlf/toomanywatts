@@ -106,7 +106,8 @@ import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructur
 import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
-import { composeGoalCoaching, type GoalPlanFormInput } from './composition/goal-coaching';
+import { composeGoalCoaching } from './composition/goal-coaching';
+import type { GoalPlanFormInput } from './contexts/coaching/application/dto';
 import { createPlanFromAi } from './composition/ai-plan-command';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
 import { readGoalWarnings as readGoalWarningAudit } from './contexts/coaching/application/queries/goal-warnings';

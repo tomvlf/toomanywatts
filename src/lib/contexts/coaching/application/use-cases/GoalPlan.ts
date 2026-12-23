@@ -22,7 +22,7 @@ import type {
 } from '../../domain/goal-model';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
 import type { PlanRepository } from '../../domain/ports';
-import type { PlanningEvidence } from '../../domain/model';
+import type { AuditSource, PlanningEvidence } from '../../domain/model';
 import {
 	assessGoal,
 	demonstratedFromHistory,
@@ -32,7 +32,8 @@ import { projectCapacity } from '../../domain/services/goal-trajectory';
 import type { GoalPlanInput, GoalPlanResult } from '../../domain/services/goal-season-planner';
 import type { GoalTemplate } from '../../domain/goal-model';
 import { epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
-import { buildGoalPlanRecord } from './goal-plan-record';
+import { buildGoalPlanRecord, goalPlanWeeks } from './goal-plan-record';
+import { previewWeek, type PlanPreviewWeek } from '../queries/preview-week';
 import '../../domain/events';
 
 /**
@@ -103,6 +104,24 @@ export function AssessGoal(deps: {
 	};
 }
 
+/**
+ * What the plan setup asks for a goal: a template chosen explicitly by id, the
+ * dates and the training days. The goal's sport comes from that template.
+ */
+export type GoalPlanFormInput = Readonly<{
+	goalName: string;
+	templateId: string;
+	goal: GoalRequirements;
+	startDate: string;
+	goalDate: string;
+	timeZone: string;
+	days: readonly GoalAvailableDay[];
+	/** The plan this one replaces; the old plan stays saved. */
+	replaces?: ID;
+	/** AI-authored plans record who asked; absent on the athlete's own setup. */
+	source?: AuditSource;
+}>;
+
 /** Input for goal plan preview. */
 export type PreviewGoalPlanInput = AssessGoalInput & {
 	workouts?: readonly import('../../domain/goal-ports').GoalWorkoutReference[];
@@ -111,6 +130,8 @@ export type PreviewGoalPlanInput = AssessGoalInput & {
 /** Preview result: assessment plus generated sessions (not saved). */
 export type GoalPlanPreview = Readonly<{
 	assessment: GoalAssessment;
+	/** The weeks generation would save, in the same shape as a fitness plan's preview. */
+	weeks: readonly PlanPreviewWeek[];
 	sessions: readonly GoalPlannedSession[];
 	emptySlots: readonly { date: string; rule: AppliedRule }[];
 	appliedRules: readonly AppliedRule[];
@@ -161,8 +182,26 @@ export function PreviewGoalPlan(deps: {
 			});
 			if (!planResult.ok) return err(`Goal plan preview failed: ${planResult.error}`);
 
+			const { emptySlots } = planResult.value;
+			const weeks = goalPlanWeeks(
+				{
+					id: 'preview',
+					startDate: input.startDay,
+					goalDate: input.goalDay,
+					timeZone: input.timeZone
+				},
+				planResult.value
+			).map((week, index) =>
+				previewWeek(
+					week,
+					index,
+					emptySlots.filter(({ date }) => date >= week.startDate && date <= week.endDate).length
+				)
+			);
+
 			return ok({
 				assessment,
+				weeks,
 				sessions: planResult.value.sessions,
 				emptySlots: planResult.value.emptySlots,
 				appliedRules: planResult.value.appliedRules
