@@ -115,8 +115,14 @@ const pairs: [string, string, number][] = [
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--color-brand-text', '--color-brand-bg', TEXT],
-	['--color-brand-on-accent', '--color-brand-accent', TEXT]
+	['--color-brand-on-accent', '--color-brand-accent', TEXT],
+	['--poster-ink', '--poster-paper', TEXT]
 ];
+
+/** The goal posters: every `--poster-<name>-sky` names one. */
+const posters = Object.keys(base.tokens).flatMap((token) =>
+	[...token.matchAll(/^--poster-(\w+)-sky$/g)].map((match) => match[1]!)
+);
 
 describe('color schemes', () => {
 	it('defines a stylesheet block for every scheme the domain offers, and no others', () => {
@@ -141,6 +147,34 @@ describe('color schemes', () => {
 			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, ground) }))
 			.filter(({ ratio }) => ratio < TEXT)
 			.map(({ fg, ratio }) => `${fg} over the motif: ${ratio.toFixed(2)} < ${TEXT}`);
+		expect(failures).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps every goal poster readable, also as an accent', (scheme) => {
+		const tokens = palette(scheme);
+		const surface = tokens['--color-surface']!;
+		const dark = luminance(surface) < 0.2;
+		expect(posters).toHaveLength(8);
+		const failures = posters
+			.flatMap((name): [string, string, number][] => {
+				const [sky, ink, deep, glow] = ['sky', 'ink', 'ground-3', 'glow'].map(
+					(role) => tokens[`--poster-${name}-${role}`]!
+				) as [string, string, string, string];
+				const paper = tokens['--poster-paper']!;
+				return [
+					[ink, sky, TEXT],
+					// Phase names stand on the deepest ground in every scheme.
+					[paper, deep, TEXT],
+					...((dark
+						? [
+								[glow, surface, MARK],
+								[tokens['--poster-ink']!, glow, TEXT]
+							]
+						: [[deep, surface, MARK]]) as [string, string, number][])
+				];
+			})
+			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(fg, bg) }))
+			.filter(({ ratio, min }) => ratio < min);
 		expect(failures).toEqual([]);
 	});
 

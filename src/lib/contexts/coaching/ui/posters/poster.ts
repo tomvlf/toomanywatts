@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { GoalTemplate } from '../../application/dto';
+import type { Paint } from './shapes';
+
+/** The goals that have a poster of their own; `fitness` is training without an event. */
+export type PosterId =
+	| 'gran-fondo'
+	| 'century'
+	| 'holiday-rides'
+	| 'mountain-stage-5'
+	| 'half-marathon'
+	| 'marathon'
+	| 'trail-stage-5'
+	| 'fitness';
+
+type Poster = Readonly<{
+	name: string;
+	size: string;
+	/** The start of this poster's `--poster-*` tokens. */
+	palette: string;
+	/** Share of the art above the button's top edge, so the subject shows below the title. */
+	crop: number;
+}>;
+
+/** Adding a goal takes a name, its art, a landscape and its colors; a test asks for all four. */
+export const POSTERS: Readonly<Record<PosterId, Poster>> = {
+	'gran-fondo': { name: 'Gran fondo', size: '120 km', palette: 'fondo', crop: 0.287 },
+	century: { name: '100 km ride', size: 'One day', palette: 'century', crop: 0.22 },
+	'holiday-rides': { name: 'Holiday rides', size: '60 km a day', palette: 'holiday', crop: 0.287 },
+	'mountain-stage-5': {
+		name: 'Mountain stage race',
+		size: '5 days',
+		palette: 'mountain',
+		crop: 0.17
+	},
+	'half-marathon': { name: 'Half marathon', size: '21 km', palette: 'half', crop: 0.287 },
+	marathon: { name: 'Marathon', size: '42 km', palette: 'marathon', crop: 0.22 },
+	'trail-stage-5': { name: 'Trail stage race', size: '5 days', palette: 'trail', crop: 0.287 },
+	fitness: { name: 'Get fitter', size: 'No event', palette: 'fitness', crop: 0.287 }
+};
+
+/** Templates that are another aim for the same event, offered as an option of its poster. */
+const FASTER: Readonly<Record<string, string>> = { 'gran-fondo': 'gran-fondo-perform' };
+
+/** One poster to choose, with the templates it stands for. */
+export type PosterGoal = Readonly<{
+	id: string;
+	art: PosterId;
+	name: string;
+	size: string;
+	crop: number;
+	/** The template that plans this goal; null for training without an event. */
+	template: GoalTemplate | null;
+	/** The same event with a finishing time in mind, when there is such a template. */
+	faster: GoalTemplate | null;
+}>;
+
+const isPoster = (id: string): id is PosterId => Object.hasOwn(POSTERS, id);
+
+/**
+ * The posters for the approved templates, in poster order, with training without an event last.
+ * A template without art of its own still gets a poster, under its own name, so a new goal is
+ * never missing from the setup.
+ */
+export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
+	const byId = new Map(templates.map((template) => [template.id, template]));
+	const variants = new Set(Object.values(FASTER));
+	const order = Object.keys(POSTERS);
+	const place = (id: string) => (isPoster(id) ? order.indexOf(id) : order.length);
+	const events = templates
+		.filter((template) => !variants.has(template.id) || !byId.has(baseOf(template.id)))
+		.sort((a, b) => place(a.id) - place(b.id))
+		.map((template): PosterGoal => {
+			const art = isPoster(template.id) ? template.id : 'gran-fondo';
+			const known = isPoster(template.id) ? POSTERS[template.id] : null;
+			return {
+				id: template.id,
+				art,
+				name: known?.name ?? template.name,
+				size: known?.size ?? '',
+				crop: POSTERS[art].crop,
+				template,
+				faster: byId.get(FASTER[template.id] ?? '') ?? null
+			};
+		});
+	const { name, size, crop } = POSTERS.fitness;
+	return [
+		...events,
+		{ id: 'fitness', art: 'fitness', name, size, crop, template: null, faster: null }
+	];
+}
+
+const baseOf = (id: string) => Object.keys(FASTER).find((base) => FASTER[base] === id) ?? '';
+
+/** The poster a saved plan's template belongs to; undefined when it no longer exists. */
+export const posterFor = (goals: readonly PosterGoal[], templateId: string) =>
+	goals.find((goal) => goal.template?.id === templateId || goal.faster?.id === templateId);
+
+/** A color of one poster, by role. */
+export const tone = (art: PosterId, role: string): Paint => `${POSTERS[art].palette}-${role}`;
