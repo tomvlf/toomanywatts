@@ -284,6 +284,20 @@ h2 {
 .skip-link:focus {
 	top: 1rem;
 }
+/* SvelteKit's route announcer hides itself with a static inline style attribute, which the app's
+   CSP (default-src 'self', no style-src) blocks in Firefox; hide it from the stylesheet instead.
+   It stays in the accessibility tree for the aria-live page-change announcement. */
+#svelte-announcer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	overflow: hidden;
+	white-space: nowrap;
+	width: 1px;
+	height: 1px;
+}
 @media (min-width: 700px) {
 	body {
 		padding-left: var(--sidebar-width);
