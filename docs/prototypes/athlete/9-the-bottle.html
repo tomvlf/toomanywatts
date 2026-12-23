@@ -31,6 +31,15 @@
 				--tool: #ffffff80;
 				--on-tool: var(--ink);
 				overflow: hidden;
+				isolation: isolate;
+				background: var(--bg);
+			}
+			#scene {
+				position: absolute;
+				z-index: -1;
+				inset: 0;
+				width: 100%;
+				height: 100%;
 			}
 			.table .top h1 {
 				font-size: 1.125rem;
@@ -178,6 +187,7 @@
 	<body>
 		<main>
 			<section class="table" aria-label="Form">
+				<svg id="scene" aria-hidden="true"></svg>
 				<header class="top">
 					<h1 id="when">Today</h1>
 					<span id="switch"></span>
@@ -240,6 +250,43 @@
 							text: () => `${$('#when').textContent}: ${status(ends[k]).word}`
 						});
 				};
+				/** A road bike on a road; one unit is a hundredth of its wheelbase. */
+				const bike = (w, h, ground) => {
+					const s = Math.min(w / 150, (ground * 0.68) / 97);
+					const spokes = Array.from({ length: 12 }, (_, i) => {
+						const a = (i * Math.PI) / 6;
+						return `M0 0L${A.n1(32 * Math.cos(a))} ${A.n1(32 * Math.sin(a))}`;
+					}).join('');
+					const wheel = (x) =>
+						`<g transform="translate(${x} 0)"><circle r="33" stroke-width="3.2"/><path d="${spokes}" stroke-width=".5"/><circle r="2.5" stroke-width="2"/></g>`;
+					return `<path d="M0 ${ground - h * 0.1}Q${w * 0.3} ${ground - h * 0.24} ${w * 0.6} ${ground - h * 0.1}T${w} ${ground - h * 0.14}V${h}H0z" fill="#c9e073"/>
+						<path d="M0 ${ground}H${w}V${h}H0z" fill="#9db3ad"/><path d="M0 ${(ground + h) / 2}H${w}" stroke="#fff" stroke-width="4" stroke-dasharray="34 26" opacity=".8"/>
+						<g transform="translate(${A.n1(w / 2 - 50 * s)} ${A.n1(ground - 34.6 * s)}) scale(${s.toFixed(3)})" fill="none" stroke="#b7d15e" stroke-linecap="round" stroke-linejoin="round">${wheel(0)}${wheel(100)}
+						<path d="M0 0L41 7L31 -46zM31 -46L83 -50M41 7L86 -40M83 -52L87 -38" stroke-width="3.6"/><path d="M87 -38Q91 -18 100 0M31 -46L28 -59M83 -52L81.5 -58L92 -60" stroke-width="2.6"/><path d="M20 -61Q28 -58 38 -61" stroke-width="4"/><path d="M92 -60H96C105 -60 105 -45 96 -45H91" stroke-width="2.8"/>
+						<circle cx="41" cy="7" r="9" stroke-width="2"/><path d="M41 7L52 20M48 21H57" stroke-width="2.6"/></g>`;
+				};
+				/** A running track, seen from the start line. */
+				const track = (w, h) => {
+					const sky = h * 0.44;
+					const far = w * 0.6;
+					const lanes = Array.from({ length: 9 }, (_, i) => {
+						const [a, b] = [far + (i - 4) * w * 0.022, far + (i - 4.8) * w * 0.27];
+						return `M${A.n1(a - 0.6)} ${sky}H${A.n1(a + 0.6)}L${A.n1(b + 4)} ${h}H${A.n1(b - 4)}z`;
+					}).join('');
+					return `<path d="M0 ${sky - h * 0.05}Q${w * 0.2} ${sky - h * 0.11} ${w * 0.45} ${sky - h * 0.05}T${w} ${sky - h * 0.07}V${h}H0z" fill="#9fd8b4"/><path d="M0 ${sky}H${w}V${h}H0z" fill="#7cc79a"/>
+						<path d="M${far - w * 0.088} ${sky}H${far + w * 0.088}L${far + w * 0.864} ${h}H${far - w * 1.296}z" fill="#b7a6f0"/><path d="${lanes}" fill="#fff"/>`;
+				};
+				const scene = () => {
+					const host = $('#scene');
+					const w = host.parentElement.clientWidth;
+					const h =
+						$('.shelf svg').getBoundingClientRect().bottom -
+						host.parentElement.getBoundingClientRect().top;
+					const ride = A.sport() === 'ride';
+					host.parentElement.style.setProperty('--bg', ride ? '#d6ea86' : '#dbe8ff');
+					host.setAttribute('viewBox', `0 0 ${w} ${host.parentElement.clientHeight}`);
+					host.innerHTML = ride ? bike(w, h, h - (innerWidth < 900 ? 44 : 64)) : track(w, h);
+				};
 				const draw = () => {
 					const d = A.has ? ends[k] : null;
 					const s = size(d);
@@ -265,8 +312,10 @@
 				};
 				shelf();
 				draw();
+				scene();
+				A.change((what) => what === 'sport' && scene());
 				A.side($('#panel'));
-				addEventListener('resize', () => (shelf(), draw()));
+				addEventListener('resize', () => (shelf(), draw(), scene()));
 			}
 		</script>
 	</body>
