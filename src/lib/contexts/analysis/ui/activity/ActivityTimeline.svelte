@@ -14,12 +14,9 @@
 	 */
 	let {
 		line,
-		oncursor,
 		onselect
 	}: {
 		line: Timeline;
-		/** The bucket under the crosshair, for views that follow it (the map). */
-		oncursor?: (index: number | null) => void;
 		/** A selected span in session-clock seconds; null when cleared. */
 		onselect?: (range: { from: number; to: number } | null) => void;
 	} = $props();
@@ -174,7 +171,6 @@
 
 	function move(to: number) {
 		index = Math.max(0, Math.min(last, to));
-		oncursor?.(index);
 		if (anchor !== null && dragging)
 			selection = { from: Math.min(anchor, index), to: Math.max(anchor, index) };
 	}
@@ -238,7 +234,6 @@
 			}
 		} else if (event.key === 'Escape') {
 			index = null;
-			oncursor?.(null);
 			clear();
 		} else return;
 		event.preventDefault();

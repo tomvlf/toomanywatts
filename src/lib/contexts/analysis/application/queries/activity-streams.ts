@@ -3,8 +3,12 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	ActivityStreamsInput,
 	ActivityStreamsPort,
-	RecordingSamplesReader
+	RecordingSamplesReader,
+	TimeSpan
 } from '../../domain/ports';
+import type { BestSpan } from '../../domain/activity-streams/efforts';
+import type { HeartBounds } from '../../domain/activity-streams/heart-zones';
+import type { Land, LandPoint } from '../../domain/activity-streams/land';
 import type { LapStats } from '../../domain/activity-streams/laps';
 import {
 	splitLength,
@@ -13,6 +17,15 @@ import {
 	type Timeline
 } from '../../domain/activity-streams/timeline';
 
+export type { TimeSpan } from '../../domain/ports';
+export type { BestSpan } from '../../domain/activity-streams/efforts';
+export {
+	LAND_POINTS,
+	LAND_SPAN,
+	type Land,
+	type LandBand,
+	type LandPoint
+} from '../../domain/activity-streams/land';
 export type { LapStats } from '../../domain/activity-streams/laps';
 export type {
 	RangeSummary,
@@ -51,8 +64,14 @@ export type ActivityStreams = Readonly<{
 	splits(): Promise<Result<{ length: number; rows: Split[] }>>;
 	/** Averages, peaks, NP, IF and seven power zones of `ftp` (the one the analysis used). */
 	measured(ftp: number | null): Promise<Result<MeasuredSummary>>;
-	/** Averages and NP between two session-clock seconds. */
-	range(from: number, to: number): Promise<Result<RangeSummary>>;
+	/** Averages and NP of each span, in the order asked. */
+	ranges(spans: readonly TimeSpan[]): Promise<Result<RangeSummary[]>>;
+	/** Where the best average power of each duration happened. */
+	bests(durations: readonly number[]): Promise<Result<BestSpan[]>>;
+	/** Seconds in each heart rate zone; null without a heart rate reading. */
+	heartZones(zones: readonly HeartBounds[]): Promise<Result<number[] | null>>;
+	/** The contour land around the route; null without measured altitudes. */
+	land(points: readonly LandPoint[]): Promise<Result<Land | null>>;
 	/** Time in power bins and heart rate against power; null without power readings. */
 	distribution(): Promise<Result<Distribution | null>>;
 }>;
@@ -91,7 +110,10 @@ export const openActivityStreams =
 				return rows.ok ? ok({ length, rows: rows.value }) : rows;
 			},
 			measured: (ftp) => port.measured(input, ftp),
-			range: (from, to) => port.range(input, from, to),
+			ranges: (spans) => port.ranges(input, spans),
+			bests: (durations) => port.bests(input, durations),
+			heartZones: (zones) => port.heartZones(input, zones),
+			land: (points) => port.land(input, points),
 			distribution: () => port.distribution(input, SCATTER_BUDGET)
 		});
 	};

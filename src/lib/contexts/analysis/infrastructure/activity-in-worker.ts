@@ -5,6 +5,8 @@ import type { LapStats } from '../domain/activity-streams/laps';
 import type { RangeSummary, Split, Timeline } from '../domain/activity-streams/timeline';
 import type { MeasuredSummary } from '../domain/activity-streams/measured';
 import type { Distribution } from '../domain/activity-streams/distribution';
+import type { BestSpan } from '../domain/activity-streams/efforts';
+import type { Land } from '../domain/activity-streams/land';
 import type { ActivityMessage } from '../domain/activity-streams/protocol';
 import { keptWorker, type WorkerLike } from './kept-worker';
 
@@ -47,7 +49,11 @@ export function activityStreamsInWorker(
 		timeline: (input, budget) => ask<Timeline>(input, { type: 'timeline', id: input.id, budget }),
 		splits: (input, length) => ask<Split[]>(input, { type: 'splits', id: input.id, length }),
 		measured: (input, ftp) => ask<MeasuredSummary>(input, { type: 'measured', id: input.id, ftp }),
-		range: (input, from, to) => ask<RangeSummary>(input, { type: 'range', id: input.id, from, to }),
+		ranges: (input, spans) => ask<RangeSummary[]>(input, { type: 'ranges', id: input.id, spans }),
+		bests: (input, durations) => ask<BestSpan[]>(input, { type: 'bests', id: input.id, durations }),
+		heartZones: (input, zones) =>
+			ask<number[] | null>(input, { type: 'heartZones', id: input.id, zones }),
+		land: (input, points) => ask<Land | null>(input, { type: 'land', id: input.id, points }),
 		distribution: (input, budget) =>
 			ask<Distribution | null>(input, { type: 'distribution', id: input.id, budget })
 	};

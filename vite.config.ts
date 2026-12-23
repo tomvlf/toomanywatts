@@ -9,7 +9,10 @@ import thresholds from './tests/coverage.json' with { type: 'json' };
 
 export default defineConfig(({ command, isPreview }) =>
 	isPreview
-		? { build: { outDir: 'build' }, preview: { host: '0.0.0.0', port: 4173, allowedHosts: ['coding.vanliefde.eu'] } }
+		? {
+				build: { outDir: 'build' },
+				preview: { host: '0.0.0.0', port: 4173, allowedHosts: ['coding.vanliefde.eu'] }
+			}
 		: {
 				resolve: { alias: { $lib: resolve('src/lib') } },
 				// Workers bundle their own packages; record them for licenses.txt like the client's.
@@ -30,6 +33,8 @@ export default defineConfig(({ command, isPreview }) =>
 							plugins: () => [bundledPackages()],
 							globPatterns: [
 								'client/_app/immutable/**/*.{js,css}',
+								// The activity page's typeface, self-hosted so it draws the same offline.
+								'client/_app/immutable/**/albert-sans-*.woff2',
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
 								// Licenses & credits in Settings links here; it must open offline too.

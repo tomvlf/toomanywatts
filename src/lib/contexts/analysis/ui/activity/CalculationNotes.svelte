@@ -5,7 +5,7 @@
 	import { formatDay, formatWhen } from './when';
 
 	/**
-	 * What the stored numbers rest on, one disclosure level down (DESIGN.md rules 2 and 7):
+	 * What the stored numbers rest on, behind "How this is calculated" (DESIGN.md rules 2 and 7):
 	 * when the analysis ran, which thresholds it used and where they came from, and the load
 	 * method. It explains; it never recalculates or changes anything.
 	 */
@@ -31,8 +31,7 @@
 	}
 </script>
 
-<details class="notes">
-	<summary>Details</summary>
+<div class="notes">
 	{#if detail.notesError}
 		<p role="alert">{detail.notesError}</p>
 	{:else if notes}
@@ -70,19 +69,9 @@
 			<p>Not analyzed yet.</p>
 		{/if}
 	{/if}
-</details>
+</div>
 
 <style>
-	.notes {
-		margin-block: 1.5rem;
-	}
-	summary {
-		/* Keep display: list-item so the open/closed marker stays visible. */
-		padding-block: 0.6rem;
-		cursor: pointer;
-		font-weight: 650;
-		color: var(--action);
-	}
 	dl {
 		display: grid;
 		gap: 0.4rem;

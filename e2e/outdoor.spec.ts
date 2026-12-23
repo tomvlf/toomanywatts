@@ -24,9 +24,9 @@ test('records, holds, resumes and saves a GPS track, kept offline', async ({ pag
 	await page.getByRole('button', { name: 'Resume GPS' }).click();
 	await expect(main).toContainText('Recording', { timeout: 15000 });
 	await page.getByRole('button', { name: 'Finish and save' }).click();
-	await expect(page.getByRole('link', { name: 'View GPS track' })).toBeVisible({ timeout: 30000 });
+	await expect(page.getByRole('link', { name: 'Open GPS track' })).toBeVisible({ timeout: 30000 });
 	// Open the saved track once online: the dev server loads route chunks on first visit.
-	await page.getByRole('link', { name: 'View GPS track' }).click();
+	await page.getByRole('link', { name: 'Open GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
 	await expect(page.locator('main')).toContainText('Distance');
@@ -34,7 +34,7 @@ test('records, holds, resumes and saves a GPS track, kept offline', async ({ pag
 	// re-reads IndexedDB without touching the network.
 	await page.context().setOffline(true);
 	await page.goBack();
-	await expect(page.getByRole('heading', { level: 1, name: /^Ride, / })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: /^Ride/ })).toBeVisible();
 	await page.goForward();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();

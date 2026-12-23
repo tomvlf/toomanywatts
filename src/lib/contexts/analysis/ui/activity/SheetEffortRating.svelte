@@ -1,0 +1,131 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { Result } from '$lib/shared-kernel/types';
+
+	/**
+	 * How hard it felt, 1 to 10. One tap saves and tapping the saved number again clears it. The
+	 * guess from the activity's load only gets a ring: it is never saved without a tap. The
+	 * number fills in once it is stored, not before.
+	 */
+	let {
+		current,
+		guess = null,
+		save
+	}: {
+		/** Saved CR-10 rating; null or undefined when the athlete hasn't rated the session. */
+		current: number | null | undefined;
+		guess?: number | null;
+		save: (sessionRpe: number | null) => Promise<Result<unknown>>;
+	} = $props();
+
+	// Borg CR-10 anchors, used by the session-RPE method (Foster).
+	const ANCHORS = [
+		'Rest',
+		'Very easy',
+		'Easy',
+		'Moderate',
+		'Somewhat hard',
+		'Hard',
+		'Hard',
+		'Very hard',
+		'Very hard',
+		'Nearly maximal',
+		'Maximal'
+	];
+	const scale = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+	let saved = $state<number | null>((() => current ?? null)());
+	let saving = $state(false);
+	let error = $state('');
+	/** The one button Tab reaches; the arrows move between the others. */
+	let reach = $state<number>((() => current || guess || 1)());
+	let row = $state<HTMLElement>();
+
+	async function tap(value: number) {
+		if (saving) return;
+		const next = saved === value ? null : value;
+		saving = true;
+		error = '';
+		reach = value;
+		const result = await save(next);
+		saving = false;
+		if (result.ok) saved = next;
+		else error = `Couldn’t save the rating. ${result.error}`;
+	}
+
+	function walk(event: KeyboardEvent) {
+		const to = { ArrowRight: reach + 1, ArrowLeft: reach - 1, Home: 1, End: 10 }[event.key];
+		if (to === undefined) return;
+		event.preventDefault();
+		reach = Math.min(10, Math.max(1, to));
+		row?.querySelectorAll('button')[reach - 1]?.focus();
+	}
+</script>
+
+<section aria-labelledby="feel-heading">
+	<div class="top">
+		<b id="feel-heading">How did it feel?</b>
+		<output>{saved === null ? 'Not rated' : `${saved}, ${ANCHORS[saved]?.toLowerCase()}`}</output>
+	</div>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (arrows move between the buttons) -->
+	<div class="scale" role="group" aria-labelledby="feel-heading" bind:this={row} onkeydown={walk}>
+		{#each scale as value (value)}
+			<button
+				type="button"
+				tabindex={value === reach ? 0 : -1}
+				aria-label={`${value}, ${ANCHORS[value]}`}
+				aria-pressed={saved === value}
+				class:in={saved !== null && value <= saved}
+				class:guess={saved === null && value === guess}
+				onclick={() => tap(value)}
+			>
+				{value}
+			</button>
+		{/each}
+	</div>
+	{#if error}<p role="alert">{error}</p>{/if}
+</section>
+
+<style>
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 1rem;
+		margin-bottom: 0.5rem;
+	}
+	.top b {
+		font-weight: 600;
+	}
+	output {
+		color: var(--color-sheet-muted);
+	}
+	.scale {
+		display: grid;
+		grid-template-columns: repeat(10, minmax(0, 1fr));
+		gap: 3px;
+	}
+	button {
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: var(--color-sheet-soft);
+		color: inherit;
+		font: inherit;
+		font-weight: 500;
+	}
+	button:hover {
+		background: var(--color-sheet-line);
+	}
+	.guess {
+		box-shadow: inset 0 0 0 2px var(--color-sheet-ghost);
+	}
+	button.in {
+		background: var(--color-sheet-ink);
+		color: var(--color-sheet-surface);
+	}
+	p {
+		margin: 0.5rem 0 0;
+	}
+</style>

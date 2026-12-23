@@ -101,6 +101,47 @@
 	--color-actual-line: #8a4d00;
 	--color-highlight: #328aff;
 	--color-highlight-soft: rgb(50 138 255 / 0.35);
+	/*
+	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the page's own palette, the same
+	 * in every light scheme; the dark schemes take their surfaces from their own palette.
+	 */
+	--color-sheet-surface: #ffffff;
+	--color-sheet-ink: #14202b;
+	--color-sheet-muted: #55616d;
+	--color-sheet-line: #e0e5e9;
+	--color-sheet-soft: #f2f4f6;
+	--color-sheet-stage: #e9edf2;
+	--color-sheet-track: #e8ecef;
+	--color-sheet-grab: #b9c2ca;
+	--color-sheet-ghost: #9aa5af;
+	--color-sheet-shadow: rgb(20 32 43 / 0.2);
+	--color-sheet-veil: rgb(255 255 255 / 0.92);
+	--color-sheet-good: #0b7a5c;
+	--color-sheet-bad: #b3321c;
+	--color-sheet-power: #2b59d9;
+	--color-sheet-hr: #d42a4c;
+	--color-sheet-speed: #0b8570;
+	--color-sheet-cadence: #b26a00;
+	--color-sheet-elevation: #6f7b87;
+	/* The route by gradient: under 3%, 3 to 6, 6 to 9, over 9. The key and the rows say it in text. */
+	--color-sheet-grade-1: #23893a;
+	--color-sheet-grade-2: #d29a00;
+	--color-sheet-grade-3: #e4600c;
+	--color-sheet-grade-4: #bd1230;
+	/* The route by power, heart rate or speed, low to high: one hue, so order reads as order. */
+	--color-sheet-ramp-1: #a7c1f7;
+	--color-sheet-ramp-2: #7da2f0;
+	--color-sheet-ramp-3: #5080e6;
+	--color-sheet-ramp-4: #2b59d9;
+	--color-sheet-ramp-5: #15328a;
+	/* Contour land, low to high ground, with the casing that lifts the route off it. */
+	--color-sheet-land-1: #eff3ea;
+	--color-sheet-land-2: #e5ecdc;
+	--color-sheet-land-3: #d9e4cd;
+	--color-sheet-land-4: #ccdabd;
+	--color-sheet-land-5: #becfac;
+	--color-sheet-contour: rgb(72 98 58 / 0.26);
+	--color-sheet-casing: #ffffff;
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {
@@ -238,12 +279,37 @@ main.wrap:focus {
 	width: min(100%, 1100px);
 	padding-block: 0.5rem 1rem;
 }
+/*
+ * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or between
+ * the top bar and the tab bar on phones. App notices keep their own height above it.
+ */
+:root:has(main.bleed) body > div {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+	overflow: hidden;
+}
+main.wrap.bleed {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+}
+main.bleed > * {
+	flex: none;
+	margin-inline: 1rem;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
+	main.wrap.bleed {
+		margin-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+	}
 	html {
 		scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 	}
-	main.wrap {
+	main.wrap:not(.bleed) {
 		padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 	}
 	:root[data-ride-focus] main.wrap {

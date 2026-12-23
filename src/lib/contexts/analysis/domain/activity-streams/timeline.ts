@@ -157,6 +157,8 @@ export type RangeSummary = Readonly<{
 	to: number;
 	stats: LapStats;
 	normalizedPower: number | null;
+	/** Mean measured speed, km/h; null when no speed was recorded in the span. */
+	avgSpeed: number | null;
 }>;
 
 /** Summarize the samples from `from` up to `to` seconds after the first sample. */
@@ -182,10 +184,14 @@ export function rangeSummary(
 	const first = index(Math.max(0, Math.min(from, to)));
 	const last = index(Math.max(from, to));
 	const slice = samples.slice(first, last);
+	const speeds = slice.map((sample) => sample.speedMps).filter((value) => value !== null);
 	return {
 		from: Math.min(from, to),
 		to: Math.max(from, to),
 		stats: rangeStats(samples, targets, first, last),
-		normalizedPower: normalizedPower(slice.map(({ at, power }) => ({ at, value: power })))
+		normalizedPower: normalizedPower(slice.map(({ at, power }) => ({ at, value: power }))),
+		avgSpeed: speeds.length
+			? (speeds.reduce((sum, value) => sum + value, 0) / speeds.length) * 3.6
+			: null
 	};
 }

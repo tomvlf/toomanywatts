@@ -114,7 +114,7 @@ it('answers a measured summary in the worker', async () => {
 	});
 });
 
-it('summarizes a selected range in the worker', async () => {
+it('summarizes spans in the worker', async () => {
 	const port = activityStreamsInWorker(() => fakeWorker([]));
 	const ride = {
 		...input,
@@ -123,10 +123,36 @@ it('summarizes a selected range in the worker', async () => {
 			{ ...sample(300), at: 1000 }
 		]
 	};
-	expect(await port.range(ride, 1, 2)).toMatchObject({
+	expect(await port.ranges(ride, [{ from: 1, to: 2 }])).toMatchObject({
 		ok: true,
-		value: { from: 1, to: 2, stats: { avgPower: 300, avgTarget: 300 } }
+		value: [{ from: 1, to: 2, stats: { avgPower: 300, avgTarget: 300 } }]
 	});
+});
+
+it('answers best efforts, heart rate zones and land in the worker', async () => {
+	const port = activityStreamsInWorker(() => fakeWorker([]));
+	const ride = {
+		...input,
+		samples: [
+			{ ...sample(100), at: 0, hr: 120 },
+			{ ...sample(300), at: 1000, hr: 160 }
+		]
+	};
+	expect(await port.bests(ride, [1])).toEqual({
+		ok: true,
+		value: [{ seconds: 1, value: 300, from: 1, to: 2 }]
+	});
+	expect(
+		await port.heartZones(ride, [
+			{ low: null, high: 139 },
+			{ low: 140, high: null }
+		])
+	).toEqual({ ok: true, value: [1, 1] });
+	const land = await port.land(ride, [
+		{ x: -0.5, y: 0, alt: 100 },
+		{ x: 0.5, y: 0, alt: 300 }
+	]);
+	expect(land.ok && land.value?.bands).toHaveLength(8);
 });
 
 it('bins power and pairs it with heart rate in the worker', async () => {

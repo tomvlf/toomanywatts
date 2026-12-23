@@ -1,0 +1,197 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { application, integrations, selectedSport } from '$lib/composition';
+	import type {
+		ActivityDetailDto,
+		ActivityNeighbour
+	} from '$lib/contexts/analysis/application/queries/activity-detail';
+	import type { Land } from '$lib/contexts/analysis/application/queries/activity-streams';
+	import CalculationNotes from '$lib/contexts/analysis/ui/activity/CalculationNotes.svelte';
+	import MapSheet from '$lib/contexts/analysis/ui/activity/MapSheet.svelte';
+	import SheetDialog from '$lib/contexts/analysis/ui/activity/SheetDialog.svelte';
+	import SheetEffortRating from '$lib/contexts/analysis/ui/activity/SheetEffortRating.svelte';
+	import {
+		effortRows,
+		headline,
+		numberGroups,
+		sheetTotals
+	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
+	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
+	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
+	import { getSport, sportId } from '$lib/shared-kernel/sports';
+	import { loadActivity, loadLand, type ActivityPicture } from './load-activity';
+
+	/** One saved activity on the map and sheet, with what the app can do with it. */
+	let { detail }: { detail: ActivityDetailDto } = $props();
+
+	const record = $derived(detail.recording);
+	const pace = $derived(detail.sport?.unit === 'pace');
+	const sportLabel = $derived(detail.sport?.label ?? record.sport ?? 'Activity');
+
+	let picture = $state.raw<ActivityPicture | null>(null);
+	let land = $state.raw<Land | null>(null);
+	let failure = $state('');
+	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
+	let course = $state('');
+	/** Uploading needs a connected account; without one there is nothing to press. */
+	let connected = $state(false);
+	let job = $state<Readonly<{ state: string; error: string | null }> | null>(null);
+
+	$effect(() => {
+		let live = true;
+		void (async () => {
+			try {
+				const loaded = await loadActivity(detail);
+				if (!live) return;
+				picture = loaded;
+				const made = await loadLand(loaded);
+				if (live) land = made;
+			} catch (error) {
+				if (live) failure = `Couldn’t read this activity: ${String(error)}`;
+			}
+		})();
+		void (async () => {
+			const found = await (await import('$lib/activity')).readRideCourse(record.id);
+			if (!live) return;
+			if (!found.ok) failure = found.error;
+			else if (found.value)
+				course = `indoor on ${record.name ?? (found.value.kind === 'route' ? 'a route' : 'a climb')}`;
+		})();
+		void (async () => {
+			if (record.analysis) return;
+			const found = await (await application()).analysisJob('performance', record.id);
+			if (live && found.ok && found.value?.state !== 'done')
+				job = { state: found.value?.state ?? 'waiting', error: found.value?.lastError ?? null };
+		})();
+		void (async () => {
+			const connection = await (await integrations()).connection();
+			if (live) connected = connection.ok && connection.value !== null;
+		})();
+		return () => {
+			live = false;
+		};
+	});
+
+	const title = $derived(
+		`${record.name ?? picture?.workout?.name ?? sportLabel}${record.simulated ? ' (simulated)' : ''}`
+	);
+	const when = $derived(
+		[record.recordedAt == null ? null : formatWhen(record.recordedAt), course || null]
+			.filter(Boolean)
+			.join(', ')
+	);
+	const neighbour = (other: ActivityNeighbour | null) => {
+		if (!other) return null;
+		const sport = getSport(sportId(other.sport));
+		return {
+			href: resolve('/activity/[id]', { id: other.id }),
+			label: `${sport.ok ? sport.value.label : other.sport}, ${formatWhen(other.recordedAt)}`
+		};
+	};
+
+	const measured = $derived(picture?.measured ?? null);
+	const totals = $derived.by(() => {
+		const progress = picture?.series?.route?.progress;
+		const last = (progress?.metres.length ?? 0) - 1;
+		return sheetTotals(
+			detail,
+			progress && last >= 0
+				? {
+						metres: progress.metres[last],
+						climbedM: progress.measuredClimb ? progress.climbed[last] : null
+					}
+				: null
+		);
+	});
+	const nothing = $derived(picture && !picture.series ? 'No samples' : null);
+</script>
+
+<MapSheet
+	{title}
+	{when}
+	older={neighbour(detail.older)}
+	newer={neighbour(detail.newer)}
+	headline={headline(detail, totals, measured)}
+	activity={sportLabel.toLowerCase()}
+	{pace}
+	series={picture?.series ?? null}
+	plane={picture?.plane ?? null}
+	{land}
+	names={(picture?.climbs ?? []).map(({ name, span }) => ({ name, at: span.to }))}
+	whole={{
+		power: measured?.avgPower ?? null,
+		hr: measured?.avgHr ?? null,
+		speed: totals.speed,
+		cadence: measured?.avgCadence ?? null,
+		elevation: totals.climbedM
+	}}
+	rows={picture?.rows ?? null}
+	zones={picture?.zones ?? []}
+	zoneOf={picture?.zoneOf ?? null}
+	efforts={detail.curve ? effortRows(detail.curve, picture?.bests ?? []) : []}
+	groups={numberGroups(detail, totals, measured)}
+	summarize={async (span) => {
+		const answer = await picture!.streams!.ranges([span]);
+		return answer.ok ? { ok: true, value: answer.value[0] } : answer;
+	}}
+	{nothing}
+>
+	{#snippet notices()}
+		{#if job?.state === 'failed'}
+			<p role="alert">
+				Couldn’t analyze this activity: {job.error ?? 'no reason recorded'}. Retry it in
+				<a href={resolve('/settings')}>Settings</a>.
+			</p>
+		{:else if job}
+			<p role="status">Analyzing…</p>
+		{/if}
+		{#each [failure, ...(picture?.problems ?? [])].filter(Boolean) as problem (problem)}
+			<p role="alert">{problem}</p>
+		{/each}
+	{/snippet}
+	{#snippet rating()}
+		{#if !record.simulated}
+			<SheetEffortRating
+				current={record.sessionRpe}
+				guess={detail.rpeGuess}
+				save={(rpe) => application().then((app) => app.rateSessionEffort(record.id, rpe))}
+			/>
+		{/if}
+	{/snippet}
+	{#snippet links()}
+		{#if connected && !record.simulated}
+			<SheetDialog label="Send to Intervals.icu">
+				<UploadToIntervals
+					activityId={record.id}
+					readConnection={async () => (await integrations()).connection()}
+					readStatus={async (id) => (await integrations()).uploadStatus(id)}
+					upload={async (id) => (await integrations()).upload(id)}
+				/>
+			</SheetDialog>
+		{/if}
+		{#if record.trackId}
+			<a class="pill" href={resolve('/tracks/[id]', { id: record.trackId })}>Open GPS track</a>
+		{/if}
+		<a
+			class="pill"
+			href={resolve('/athlete')}
+			onclick={() => (selectedSport.id = sportId(record.sport))}
+		>
+			Fitness and form
+		</a>
+		{#if picture}
+			<SheetDialog label="Charts and tables" large>
+				{#await import('./ActivityTables.svelte') then { default: ActivityTables }}
+					<ActivityTables {detail} picture={picture!} />
+				{:catch error}
+					<p role="alert">Couldn’t load the charts: {String(error)}</p>
+				{/await}
+			</SheetDialog>
+		{/if}
+		<SheetDialog label="How this is calculated">
+			<CalculationNotes {detail} />
+			<p>On this device only</p>
+		</SheetDialog>
+	{/snippet}
+</MapSheet>

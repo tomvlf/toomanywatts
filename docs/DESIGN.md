@@ -258,6 +258,44 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 - Phrase advice as diagnosis or certainty.
 - Describe local storage as "saved" in a way that implies a cloud account.
 
+## Map and sheet: the activity page
+
+`/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2,
+[docs/prototypes/activity/p02-map-sheet.js](prototypes/activity/p02-map-sheet.js). The page follows
+that prototype exactly. Where it and the seven rules disagree, this section wins, for this page only.
+
+**Layout.** The route fills the page beside the app's navigation; the page itself never scrolls.
+From 900 px of page width a 410 px sheet stands on the left and one line chart lies along the bottom.
+Below that the sheet covers the bottom and holds the chart. It has three heights (at most 330 px,
+62%, full), stepped by a tap or a key on its handle, or dragged. Without a route the workout's
+skyline in zone colors, with its target dashed, takes the map's place.
+
+**What differs from the rules above**
+
+- Rule 1: the map comes first, then three headline numbers, then one list of the activity's own parts:
+  climbs, intervals, kilometres or equal times. The sheet's lists show the same data as the drawings;
+  the full sortable tables are in the "Charts and tables" dialog at the end of the sheet.
+- Rule 2: there is no customize drawer on the page itself. The four route colors are direct choices
+  on the map. The older drawer still belongs to the charts in "Charts and tables".
+- Rule 7: "On this device only" stands in the "How this is calculated" dialog. The disclosure before
+  an upload stays in the upload dialog, next to its button.
+- Color and type: the page has its own palette (`--color-sheet-*` in base.css), the same in every light
+  scheme, with one dark set for the dark schemes. Its typeface is Albert Sans, self-hosted and precached.
+  Neither is used on another page. Zone colors stay the app's own `--color-zone-*`.
+
+**What stays the same**
+
+- One focus: a place on the map, a moment on the chart and a row in a list are the same selection
+  (`SheetFocus`), and one readout names it. Nothing shows only on hover: the chart is a slider for the
+  arrow keys, Enter marks both ends of a span, Escape lets go.
+- The land around the route is drawn from the ride's own altitudes in the activity worker. No tiles,
+  no request. Without altitudes the ground is one plain tint.
+- "How did it feel?" saves on one tap, and the same tap again takes it back. A guess is only outlined; it
+  is never stored.
+- A missing value shows `--`, a missing load says why, a part of the page that cannot be read says so
+  while the rest still shows.
+- The moving cursor is its own layer, so sliding never redraws the map or the chart.
+
 ## Rules by context
 
 | Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
@@ -266,9 +304,9 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 | riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
-| analysis               | `/climbs`, `/heatmap`, `/activity/[id]`, `/athlete`                   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| analysis               | `/climbs`, `/heatmap`, `/athlete`; `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
-| ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                    |
+| ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
 | app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
 
 New screens follow these rules from the start. When a PR touches an existing screen that breaks

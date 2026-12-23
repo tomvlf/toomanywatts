@@ -72,6 +72,11 @@
 		}
 	],
 	"libraries": [
+		{
+			"name": "@fontsource-variable/albert-sans",
+			"license": "OFL-1.1",
+			"url": "https://github.com/usted/Albert-Sans"
+		},
 		{ "name": "@sveltejs/kit", "license": "MIT", "url": "https://github.com/sveltejs/kit" },
 		{
 			"name": "@tmcw/togeojson",

@@ -54,6 +54,41 @@
 	--color-grade-6: #ff8fb0;
 	--color-route-heat-low: #b8501a;
 	--color-route-heat-high: #ff7a2e;
+	/* Map and sheet: each dark scheme's own surfaces, with land and marks tuned for the dark. */
+	--color-sheet-surface: var(--color-surface);
+	--color-sheet-ink: var(--color-text-strong);
+	--color-sheet-muted: var(--color-muted);
+	--color-sheet-line: var(--color-border);
+	--color-sheet-soft: var(--color-surface-sunken);
+	--color-sheet-stage: var(--color-bg);
+	--color-sheet-track: var(--color-surface-sunken);
+	--color-sheet-grab: var(--color-control-border);
+	--color-sheet-ghost: #7d8894;
+	--color-sheet-shadow: rgb(0 0 0 / 0.5);
+	--color-sheet-veil: var(--color-surface);
+	--color-sheet-good: #5fd3b0;
+	--color-sheet-bad: #ff9a8a;
+	--color-sheet-power: #7fb0ff;
+	--color-sheet-hr: #ff8a9a;
+	--color-sheet-speed: #5fd3b0;
+	--color-sheet-cadence: #f0a35e;
+	--color-sheet-elevation: #a3b0bd;
+	--color-sheet-grade-1: #35b84a;
+	--color-sheet-grade-2: #ffd21a;
+	--color-sheet-grade-3: #ff8a12;
+	--color-sheet-grade-4: #ff5c5c;
+	--color-sheet-ramp-1: #4668ab;
+	--color-sheet-ramp-2: #5b86d6;
+	--color-sheet-ramp-3: #7fa9f2;
+	--color-sheet-ramp-4: #adc8fa;
+	--color-sheet-ramp-5: #e3edff;
+	--color-sheet-land-1: #151d1a;
+	--color-sheet-land-2: #1a2520;
+	--color-sheet-land-3: #202e27;
+	--color-sheet-land-4: #27392f;
+	--color-sheet-land-5: #2f4538;
+	--color-sheet-contour: rgb(186 214 176 / 0.17);
+	--color-sheet-casing: #0b1117;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */

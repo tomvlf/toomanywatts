@@ -84,7 +84,17 @@ describe('rangeSummary', () => {
 		expect(range.stats).toMatchObject({ seconds: 30, avgPower: 300, maxPower: 300 });
 		const short = rangeSummary(samples, undefined, 0, 10);
 		expect(short.normalizedPower).toBeNull();
+		expect(short.avgSpeed).toBeNull();
 		expect(short.stats.avgPower).toBe(100);
+	});
+
+	it('averages speed over the seconds that measured one', () => {
+		const samples = [
+			sample(0, 100, { speedMps: 5 }),
+			sample(1, 100),
+			sample(2, 100, { speedMps: 10 })
+		];
+		expect(rangeSummary(samples, undefined, 0, 3).avgSpeed).toBeCloseTo(27);
 	});
 
 	it('carries the first sample time so other streams can join the timeline', () => {

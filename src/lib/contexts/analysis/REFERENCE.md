@@ -249,10 +249,21 @@ section for the feature you are changing.
   the samples when the page opens, so nothing new is stored and no re-analysis is needed.
   Each second counts once, as for the stored zone minutes; without that FTP there are no
   zones or IF and the page shows the four stored bands.
-  Range: a span selected on the timeline (drag, or Enter at two points) is summarized in the
-  worker by session-clock seconds, with NP. `trackOnTimeline` joins a saved GPS track to
-  the timeline by time (nearest fix within 5 s or half a bucket, a GPS gap stays a gap):
-  elevation becomes a chart panel and the crosshair moves a dot on the opt-in map.
+  Ranges: spans are summarized in the worker by session-clock seconds, with NP and mean speed:
+  the one selected on the page and, in one request, every row of its list. `trackOnTimeline`
+  joins a saved GPS track to the timeline by time (nearest fix within 5 s or half a bucket, a GPS
+  gap stays a gap) and adds position, elevation, grade, GPS speed and `progress`: metres
+  travelled and climbed fix by fix, so a span's distance and climb are exact between buckets.
+- The activity page is the map and sheet of `docs/DESIGN.md`. `load-activity.ts` reads samples,
+  track, workout and climbs once; each part fails on its own and says so. The route is drawn on
+  a flat plane (`routePlane`) over contour land that the worker makes from at most 171 of the
+  ride's own altitudes, spread sideways by nearness (`land`): a picture, not a survey, no tiles. The
+  list holds the workout's steps; else, except in pace sports, the ride's climbs beside the
+  last earlier ascent (`getRideClimbs`); else kilometres (every one in pace sports, at most 12 rows
+  otherwise); else equal times. A step list without sections calls the easy steps before the first
+  and after the last interval warm-up and cool-down. Best efforts are the stored curve at seven
+  durations, placed on the ride by the worker (`bests`). Without power, time in zones counts
+  heart rate in the zones of the threshold the analysis used (`heartZones`).
 - The activity detail compares the power curve with the best of the same sport's earlier
   activities in the 42 days before (`curveComparison`), simulated ones excluded; an undated
   activity, or a duration nothing earlier recorded, has no best.
@@ -423,8 +434,9 @@ section for the feature you are changing.
   `raised` when all three are 5 bpm or more above. The newest session of 90 minutes or
   more shows its stored decoupling against Friel's 5%. No planning or guardrail rule reads
   either: heat, caffeine, illness or a sensor move heart rate as much as fatigue does.
-- An unrated activity's effort rating opens on a guess (`guessSessionRpe`, in the
+- An unrated activity's effort rating outlines a guess (`guessSessionRpe`, in the
   activity detail as `rpeGuess`): intensity factor sqrt(TSS / (hours x 100)) mapped onto
   CR-10 after Coggan's levels (under 0.56 is 1, 0.76 is 3, 0.91 is 4, 1.06 is 6, 1.21 is
   8, else 9), at least 7 with ten or more measured minutes above 105% of threshold. Only
-  pressing Save stores it; the RPE guardrail reads saved ratings only. No TSS, no guess.
+  a tap on a number stores it, and the same tap again clears it; the RPE guardrail reads saved
+  ratings only. No TSS, no guess.
