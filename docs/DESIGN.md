@@ -299,6 +299,43 @@ skyline in zone colors, with its target dashed, takes the map's place.
   while the rest still shows.
 - The moving cursor is its own layer, so sliding never redraws the map or the chart.
 
+## The bottle: the athlete page
+
+`/athlete` follows prototype 9 of `docs/prototypes/athlete/` ("The bottle"), chosen by the owner,
+the way `/activity/[id]` follows its prototype. Where it and the seven rules disagree, this
+section wins, for this page only.
+
+**Layout.** The page answers one question: how fit, how fresh, and how that changed over the
+year. The hero answers it with a bottle whose height is fitness (CTL) against the fittest of the
+last twelve month-ends and whose fill is form (TSB as a share of fitness), the status in words
+and the three numbers. A shelf of twelve bottles, one per month-end, is a slider (arrow keys,
+Home/End, Page Up/Down, drag) that moves the hero to that month. Behind the hero a hand-drawn
+scene: a road through the forest for a ride, a running track for a run. The sport switch in the
+header drives the scene and the thresholds; the bottle always counts every sport's load, because
+fatigue carries across sports. Beside the hero on wide screens, below it on phones, a panel of
+rows opens sheets: the sport's thresholds (FTP or threshold pace, threshold heart rate, weight)
+with their dated history, suggestions that only fill the form, a preview before saving, and the
+training zones.
+
+**What differs from the rules above**
+
+- Rule 1: the hero illustration and the shelf replace the stats-strip / primary-chart /
+  sortable-table arrangement. The shelf's data stands one disclosure down as a table (month,
+  fitness, fatigue, form).
+- Rule 2: the second level is the panel's sheets (a bottom sheet on phones, a side panel on wide
+  screens), not a customize drawer; nothing sits more than one level deep.
+- Rule 6: the bottle and the shelf are illustrations, not charts. The same numbers stand in the
+  hero's definition list and in the shelf's table, and the slider's value text names the selected
+  month and its status, so no meaning is carried by the drawing alone.
+
+**What stays the same**
+
+- Color: the hero world is fixed tokens (`--athlete-*` in base.css, like the goal posters);
+  everything else takes the chosen scheme's tokens. The AA pairs are checked in
+  `tests/agentic/color-schemes.test.ts`.
+- Missing values show `--`, an empty page says "No load yet", "not medical advice" stays on the
+  hero, suggestions never save by themselves, and removing a dated entry asks first.
+
 ## Rules by context
 
 | Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
@@ -307,7 +344,7 @@ skyline in zone colors, with its target dashed, takes the map's place.
 | riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
-| analysis               | `/climbs`, `/heatmap`, `/athlete`; `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach`, plan and session review                                     | 7 (deterministic, cited, not medical), 1 (today's session first), 2 (plan settings in the drawer)                                      |
 | ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
 | app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |

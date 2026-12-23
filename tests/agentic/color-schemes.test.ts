@@ -143,7 +143,17 @@ const pairs: [string, string, number][] = [
 	['--color-brand-text', '--color-brand-bg', TEXT],
 	['--color-brand-danger', '--color-brand-bg', TEXT],
 	['--color-brand-on-accent', '--color-brand-accent', TEXT],
-	['--poster-ink', '--poster-paper', TEXT]
+	['--poster-ink', '--poster-paper', TEXT],
+	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
+	['--athlete-ink', '--athlete-hero-ride', TEXT],
+	['--athlete-ink', '--athlete-hero-run', TEXT],
+	['--athlete-ink', '--athlete-ride-hill', TEXT],
+	['--athlete-ink', '--athlete-ride-ground', TEXT],
+	['--athlete-ink', '--athlete-ride-road', TEXT],
+	['--athlete-ink', '--athlete-run-sky', TEXT],
+	['--athlete-ink', '--athlete-run-ground', TEXT],
+	['--athlete-ink', '--athlete-run-track', TEXT],
+	['--athlete-drink', '--athlete-glass', MARK]
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
