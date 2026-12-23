@@ -24,16 +24,16 @@ Beside this plan:
 | `golden.mjs`         | Runs the prototype and compares it with `record.ts`, call by call. Run it once before you start: "52 of 52".                                                |
 | `shots.mjs`          | Photographs 12 states at 4 sizes (48 pictures) and writes the numbers behind them to `states.json`. `node proposals/ride-record-cockpit/shots.mjs <folder>` |
 
-## 0. Choices that belong to the owner
+## 0. What the owner decided
 
-Build the default. Name these four in your hand-over, because the owner has not confirmed them one by one.
+Decided on 2026-12-23. Build these; do not ask again.
 
-| Choice                         | Default, as in the prototype                                                                                                                                                                                              | Today                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| What Pause stops               | Everything: workout clock, recording and GPS. It is its own commit (phase 3), so it can be taken out: Pause then stops only the workout clock, the panel says "Recording goes on", and the rest of this plan still holds. | Only the workout clock; the recording goes on |
-| Finish and save                | Two steps: Finish shows the ride, Save ride stores it.                                                                                                                                                                    | One tap, then the activity page               |
-| Color schemes                  | One dark palette in every scheme.                                                                                                                                                                                         | The rider's chosen scheme                     |
-| The full map during a GPS ride | One tap away (section 5.3); the disc shows the track.                                                                                                                                                                     | Always below the numbers                      |
+| Subject                        | Decision                                                           | Today                                         |
+| ------------------------------ | ------------------------------------------------------------------ | --------------------------------------------- |
+| What Pause stops               | Everything: workout clock, recording and GPS (section 7).          | Only the workout clock; the recording goes on |
+| Finish and save                | Two steps: Finish shows the ride, Save ride stores it (section 8). | One tap, then the activity page               |
+| Color schemes                  | One dark palette in every scheme (section 3).                      | The rider's chosen scheme                     |
+| The full map during a GPS ride | One tap away (section 5.3); the disc shows the track.              | Always below the numbers                      |
 
 ## 1. Before you start
 
@@ -454,7 +454,7 @@ Only these. List them in your hand-over; the owner can still change them.
 - [ ] `npm run check` passes, and `npm run check:prepush` before a push. Report failures as they are, with what already
       failed on `main`.
 - [ ] DESIGN.md, CONTEXT.md and the self-check are done.
-- [ ] Your hand-over lists section 0, section 13, open questions and what you did not test.
+- [ ] Your hand-over lists section 13, open questions and what you did not test.
 
 Then ask the owner before merging into `main`, before pushing, and before deleting this folder and
 `docs/prototypes/ride`. Earlier prototypes were deleted once built and live on in git history.
