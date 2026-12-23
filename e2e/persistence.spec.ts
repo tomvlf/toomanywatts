@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { openSettings } from './settings-panel';
 
 test('the app asks for persistent storage at launch and offers a retry only after a refusal', async ({
 	page
@@ -19,8 +20,7 @@ test('the app asks for persistent storage at launch and offers a retry only afte
 			persist: { value: async () => ++state.requests > 1 }
 		});
 	});
-	await page.goto('/settings');
-	const storage = page.getByRole('region', { name: 'Storage' });
+	const storage = await openSettings(page, 'storage');
 	await expect(storage.getByRole('status')).toContainText('2 MB / 8 MB');
 	await expect(storage.getByRole('status')).toContainText('Not persistent (denied');
 	expect(
@@ -48,8 +48,7 @@ test('already persistent storage is not requested again and offers no button', a
 			persist: { value: async () => ++state.requests > 0 }
 		});
 	});
-	await page.goto('/settings');
-	const storage = page.getByRole('region', { name: 'Storage' });
+	const storage = await openSettings(page, 'storage');
 	await expect(storage.getByRole('status')).toContainText('Persistent');
 	await expect(storage.getByRole('button', { name: 'Make persistent' })).toHaveCount(0);
 	expect(
@@ -66,12 +65,14 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await page.goto('/library');
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await page.getByText('Choose type').click();
-	await page.getByRole('button', { name: 'Connect type' }).click();
-	const devices = page.getByRole('heading', { name: 'Known', exact: true });
-	await expect(devices).toBeVisible();
-	await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-	const backup = page.getByRole('region', { name: 'Backups' });
+	const picker = await openSettings(page, 'devices');
+	await picker.getByText('Choose type').click();
+	await picker.getByRole('button', { name: 'Connect type' }).click();
+	await picker.getByRole('button', { name: 'Disconnect', exact: true }).click();
+	// The map behind the panels keeps showing the remembered device.
+	const device = page.getByRole('switch', { name: 'Simulated trainer' });
+	await expect(device).toBeVisible();
+	const backup = await openSettings(page, 'backups');
 	const downloaded = page.waitForEvent('download');
 	await backup.getByRole('button', { name: 'Export backup' }).click();
 	const download = await downloaded;
@@ -88,11 +89,11 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	expect(stores['devices.saved']).toHaveLength(1);
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
 
-	const erase = page.getByRole('region', { name: 'Erase local data' });
+	const erase = await openSettings(page, 'erase');
 	const eraseButton = erase.getByRole('button', { name: 'Erase', exact: true });
 	await eraseButton.click();
 	await expect(erase.getByRole('alert')).toContainText('Type ERASE');
-	await expect(devices).toBeVisible();
+	await expect(device).toBeVisible();
 	await erase.getByLabel('Type ERASE to confirm').fill('ERASE');
 	const reloaded = page.waitForEvent('framenavigated', {
 		predicate: (frame) => frame === page.mainFrame()
@@ -100,7 +101,10 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await eraseButton.click();
 	await reloaded;
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-	await expect(devices).toBeHidden();
+	await expect(device).toBeHidden();
+	// The page comes back to the map, not to the word field.
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await openSettings(page, 'backups');
 
 	const restore = backup.getByRole('button', { name: 'Choose file' });
 	await restore.click();
@@ -111,16 +115,14 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	await restore.click();
 	await (await selected).setFiles(await download.path());
 	await expect(backup.getByRole('status')).toContainText('Backup restored: 4 data records');
-	await expect(page.getByRole('region', { name: 'Snapshots' }).getByRole('listitem')).toContainText(
-		'restore'
-	);
+	const snapshots = await openSettings(page, 'snapshots');
+	await expect(snapshots.getByRole('listitem')).toContainText('restore');
 	await page.reload();
-	await expect(devices).toBeVisible();
+	await expect(device).toBeVisible();
 });
 
 test('Settings saves, lists, and deletes a local recovery snapshot', async ({ page }) => {
-	await page.goto('/settings');
-	const section = page.getByRole('region', { name: 'Snapshots' });
+	const section = await openSettings(page, 'snapshots');
 	await expect(section.getByText('--', { exact: true })).toBeVisible();
 	await section.getByRole('button', { name: 'Create', exact: true }).click();
 	await expect(section.getByRole('status')).toHaveText('Recovery snapshot saved on this device.');
@@ -134,8 +136,7 @@ test('Settings saves, lists, and deletes a local recovery snapshot', async ({ pa
 });
 
 test('Settings requires confirmation to restore a selected snapshot', async ({ page }) => {
-	await page.goto('/settings');
-	const section = page.getByRole('region', { name: 'Snapshots' });
+	const section = await openSettings(page, 'snapshots');
 	await section.getByRole('button', { name: 'Create', exact: true }).click();
 	await section.getByRole('button', { name: 'Restore', exact: true }).click();
 	const input = section.getByLabel('Type RESTORE to confirm');

@@ -7,7 +7,7 @@ import { ConnectDevice } from './ConnectDevice';
 
 /** Shown when the browser has no Web Bluetooth, so automatic detection cannot run. */
 export const NO_DETECTION =
-	'Finding devices automatically needs Web Bluetooth. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS, or choose the type under Advanced.';
+	'Finding devices automatically needs Web Bluetooth. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS, or use Choose type.';
 
 /**
  * One Connect button for every kind of device: the browser picker offers every supported device,

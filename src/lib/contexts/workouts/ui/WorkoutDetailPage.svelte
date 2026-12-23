@@ -286,7 +286,7 @@
 
 			<div class="actions">
 				<button type="button" class="primary" onclick={() => openRide(opened.id)}>Open ride</button>
-				<a class="secondary" href={resolve('/settings')}>Connect devices</a>
+				<a class="secondary" href={resolve('/settings#devices')}>Connect devices</a>
 			</div>
 		</header>
 

@@ -1,14 +1,27 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
-	import BikeSetting from '$lib/contexts/riding/ui/BikeSetting.svelte';
-	import { bikeWeight, chooseBikeWeight } from '$lib/contexts/riding/module';
-	import { application, ai, bus, integrations, outdoor } from '$lib/composition';
-	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
-	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
+	import { page } from '$app/state';
+	import { application, ai, bus, devices, integrations, outdoor } from '$lib/composition';
+	import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
+	import type { AnalysisStatus } from '$lib/contexts/analysis/application/dto';
+	import type { ConnectionDto, SavedDevice } from '$lib/contexts/devices/application/dto';
+	import type { IntervalsConnection, SyncStatus } from '$lib/contexts/integrations/application/dto';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
+	import type {
+		SnapshotInfo,
+		StorageQuota as Quota
+	} from '$lib/contexts/persistence/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
+	import {
+		basemap,
+		chooseBasemap,
+		chooseColorScheme,
+		colorScheme,
+		credits
+	} from '$lib/contexts/app-shell/module';
 	import {
 		createSnapshot,
 		deleteSnapshot,
@@ -19,166 +32,533 @@
 		restoreSnapshot,
 		storageQuota
 	} from '$lib/contexts/persistence/module';
+	import { bikeWeight, chooseBikeWeight } from '$lib/contexts/riding/module';
+	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
+	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
+	import { ftpNotice } from '$lib/contexts/analysis/ui/ftp-notice';
+	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
+	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
+	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
+	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
+	import { colorSchemeName } from '$lib/contexts/app-shell/ui/color-scheme-names';
+	import CreditsSettings from '$lib/contexts/app-shell/ui/CreditsSettings.svelte';
+	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
+	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
+	import { pickerCancelled } from '$lib/contexts/devices/ui/permission-copy';
+	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
 	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
-	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
-	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
-	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
-	import CreditsSettings from '$lib/contexts/app-shell/ui/CreditsSettings.svelte';
-	import {
-		basemap,
-		chooseBasemap,
-		chooseColorScheme,
-		colorScheme,
-		credits
-	} from '$lib/contexts/app-shell/module';
-	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
-	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
-	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
+	import BikeSetting from '$lib/contexts/riding/ui/BikeSetting.svelte';
+	import { browserAppProbe, readAppStatus, type AppStatusRow } from '$lib/ui/settings/app-status';
 	import AppStatus from '$lib/ui/settings/AppStatus.svelte';
-	import DangerZone from '$lib/ui/settings/DangerZone.svelte';
+	import FlowCard from '$lib/ui/settings/FlowCard.svelte';
+	import FlowMap from '$lib/ui/settings/FlowMap.svelte';
+	import FlowSwitch from '$lib/ui/settings/FlowSwitch.svelte';
+	import {
+		aiCard,
+		analysisValue,
+		appValue,
+		bikeValue,
+		deviceCards,
+		importCard,
+		intervalsCard,
+		permissionsCard,
+		snapshotsValue,
+		storageValue,
+		tilesCard,
+		type DeviceCard,
+		type RunningImport
+	} from '$lib/ui/settings/live-values';
+	import {
+		readPermissions,
+		type PermissionProbe,
+		type PermissionRow
+	} from '$lib/ui/settings/permissions';
 	import PermissionStatus from '$lib/ui/settings/PermissionStatus.svelte';
-	import SettingSection from '$lib/ui/settings/SettingSection.svelte';
-	import SettingsNav from '$lib/ui/settings/SettingsNav.svelte';
+	import SettingIcon, { type SettingIconName } from '$lib/ui/settings/SettingIcon.svelte';
+	import SettingsPanel from '$lib/ui/settings/SettingsPanel.svelte';
 
-	/** Jump-list order is page order: what the athlete sets most often comes first. */
-	const sections = [
-		{ id: 'devices', title: 'Devices' },
-		{ id: 'bike', title: 'Bike' },
-		{ id: 'ai', title: 'AI assistant' },
-		{ id: 'intervals', title: 'Intervals.icu' },
-		{ id: 'activities', title: 'Activities' },
-		{ id: 'recalculate', title: 'Recalculate' },
-		{ id: 'data', title: 'Data & privacy' },
-		{ id: 'app', title: 'App' },
-		{ id: 'licenses', title: 'Licenses' },
-		{ id: 'danger', title: 'Danger zone' }
-	] as const;
+	/* The open panel is the fragment of the address: Back closes it, and links can open it. */
 
-	// A backup restore can replace snapshot metadata. Remount the list so old selections and
-	// confirmations cannot carry over to the newly restored data.
-	let restoreRevision = $state(0);
+	/** Erase reloads the page at its own address; come back to the map, not to its word field. */
+	let arrived = $state(page.url.hash !== '#erase');
+	const current = $derived(arrived ? page.url.hash.slice(1) : '');
+	/** The previous history entry is this page without a panel, so Back is a clean close. */
+	let opened = false;
+	/** One close at a time: a double click on Close must not go back twice and leave Settings. */
+	let closing = false;
+	const clear = () => goto(resolve('/settings'), { replace: true, reset: false });
+	function close() {
+		if (!page.url.hash || closing) return;
+		// The router records a clicked fragment on hashchange; going back before that gets lost.
+		if (history.state === null) return addEventListener('hashchange', close, { once: true });
+		closing = true;
+		if (opened) history.back();
+		else void clear().finally(() => (closing = false));
+	}
+	afterNavigate(() => {
+		if (arrived) return;
+		if (page.url.hash) void clear();
+		else arrived = true;
+	});
+
+	/* What the map shows. Null means not read yet and draws as `--`. */
+	let activities = $state<number | null>(null);
+	let quota = $state.raw<Result<Quota> | null>(null);
+	let analysis = $state.raw<Result<AnalysisStatus> | null>(null);
+	let snapshots = $state.raw<Result<SnapshotInfo[]> | null>(null);
+	let bike = $state.raw(bikeWeight()());
+	let scheme = $state.raw(colorScheme()());
+	let tiles = $state.raw(basemap()());
+	let app = $state.raw<AppStatusRow[] | null>(null);
+	let permissions = $state.raw<PermissionRow[] | null>(null);
+	let intervals = $state.raw<Result<IntervalsConnection | null> | null>(null);
+	let sync = $state.raw<SyncStatus | null>(null);
+	let assistant = $state.raw<Result<AiConnection | null> | null>(null);
+	let links = $state.raw<ConnectionDto[]>([]);
+	let saved = $state.raw<readonly SavedDevice[]>([]);
+	let running = $state.raw<RunningImport | null>(null);
+	let imported = $state<number | null>(null);
+	/** What the last automatic FTP estimate changed; empty until one ran. */
+	let notice = $state('');
+
+	const read = {
+		async activities() {
+			const all = await (await application()).activities();
+			if (all.ok) activities = all.value.length;
+		},
+		async storage() {
+			quota = await storageQuota()();
+		},
+		async analysis() {
+			analysis = await (await application()).analysisStatus();
+		},
+		async snapshots() {
+			snapshots = await listSnapshots()();
+		},
+		bike() {
+			bike = bikeWeight()();
+		},
+		scheme() {
+			scheme = colorScheme()();
+		},
+		tiles() {
+			tiles = basemap()();
+		},
+		async app() {
+			app = await readAppStatus(browserAppProbe());
+		},
+		async permissions() {
+			permissions = await readPermissions(navigator as unknown as PermissionProbe);
+		},
+		async intervals() {
+			const module = await integrations();
+			const status = await module.syncStatus();
+			sync = status.ok ? status.value : null;
+			intervals = await module.connection();
+		},
+		async assistant() {
+			assistant = await (await ai()).connection();
+		},
+		async devices() {
+			saved = await (await devices()).status.saved();
+		}
+	};
+	/** After a restore everything may differ, also what a panel has open. */
+	const readAll = () => Promise.all(Object.values(read).map((one) => one()));
+
+	/** Run a panel's command, then read again what the map shows about it. */
+	const thenRead =
+		<A extends unknown[], R>(run: (...args: A) => R, ...after: (() => unknown)[]) =>
+		(...args: A): R => {
+			const result = run(...args);
+			const reread = () => after.forEach((one) => void one());
+			void Promise.resolve(result).then(reread, reread);
+			return result;
+		};
+
+	onMount(() => {
+		void readAll();
+		let stopped = false;
+		let stopLinks = () => {};
+		void devices().then((module) => {
+			if (!stopped) stopLinks = module.status.subscribe((next) => (links = next));
+		});
+		// Analysis and import report per job; the map redraws at most every second and quarter.
+		let last = 0;
+		const calm = (ms: number, show: () => void) => {
+			const now = performance.now();
+			if (now - last < ms) return;
+			last = now;
+			show();
+		};
+		const stops = [
+			bus.on('AnalysisProgress', () => calm(1000, () => void read.analysis())),
+			bus.on('AnalysisQueueDrained', () => void read.analysis()),
+			bus.on('FtpEstimated', (event) => (notice = ftpNotice(event))),
+			bus.on('ImportDecoding', (reading) =>
+				calm(250, () => {
+					if (running) running = { ...running, reading };
+				})
+			),
+			bus.on('ImportProgress', (saving) =>
+				calm(250, () => {
+					if (running) running = { ...running, saving };
+				})
+			)
+		];
+		return () => {
+			stopped = true;
+			stopLinks();
+			for (const stop of stops) stop();
+		};
+	});
 
 	/**
 	 * Import one Strava archive or activity file. Composition is awaited first so the
 	 * background analysis already listens for the import events and holds during it.
 	 */
 	async function importActivities(source: ImportSource): Promise<Result<ImportSummary>> {
-		await application();
-		return (await outdoor()).importStravaArchive({ source });
+		running = { reading: null, saving: null };
+		imported = null;
+		try {
+			await application();
+			const result = await (await outdoor()).importStravaArchive({ source });
+			if (result.ok) imported = result.value.imported;
+			return result;
+		} finally {
+			running = null;
+			void read.activities();
+			void read.storage();
+			void read.analysis();
+		}
 	}
+
+	/** The device whose switch is waiting for the browser, and the last refusal per device. */
+	let switching = $state('');
+	let refused = $state<Record<string, string>>({});
+	const shown = $derived(deviceCards(links, saved));
+	const deviceState = (device: DeviceCard) =>
+		switching === device.id
+			? { on: false, text: 'Connecting…' }
+			: !device.on && refused[device.id]
+				? { on: false, text: refused[device.id]!, problem: true }
+				: device;
+	async function switchDevice(device: DeviceCard, on: boolean) {
+		switching = device.id;
+		delete refused[device.id];
+		const module = await devices();
+		const result = on
+			? await module.reopen(device.protocol, device.id)
+			: await module.disconnect(device.protocol);
+		if (!result.ok && !pickerCancelled(result.error)) refused[device.id] = result.error;
+		switching = '';
+		void read.devices();
+	}
+	const deviceIcon = ({ kind }: DeviceCard): SettingIconName =>
+		kind === 'trainer' ? 'bike' : kind === 'hr' ? 'heart' : kind === 'cps' ? 'power' : 'sensor';
+
+	// A backup restore can replace snapshot metadata. Remount the list so old selections and
+	// confirmations cannot carry over to the newly restored data.
+	let restoreRevision = $state(0);
+
+	const count = new Intl.NumberFormat();
+	const intervalsState = $derived(intervalsCard(intervals, sync));
+	const aiState = $derived(aiCard(assistant));
+	const tilesState = $derived(tilesCard(tiles));
+	const kept = $derived<[string, SettingIconName, string, string][]>([
+		['storage', 'storage', 'Storage', storageValue(quota)],
+		['analysis', 'analysis', 'Analysis', analysisValue(analysis)],
+		['snapshots', 'snapshots', 'Snapshots', snapshotsValue(snapshots)],
+		['bike', 'bike', 'Bike weight', bikeValue(bike)],
+		[
+			'colors',
+			'colors',
+			'Color scheme',
+			scheme.ok ? colorSchemeName(scheme.value.choice) : 'Can’t read'
+		],
+		['app', 'app', 'App', appValue(app)],
+		['licenses', 'licenses', 'Licenses', 'Apache 2.0']
+	]);
 </script>
 
+<svelte:window
+	onhashchange={(event) => {
+		opened = !new URL(event.oldURL).hash && !!page.url.hash;
+		closing = false;
+	}}
+/>
+<svelte:document
+	onvisibilitychange={() => {
+		// Permissions and updates change elsewhere while this tab is hidden.
+		if (document.visibilityState !== 'visible') return;
+		void read.permissions();
+		void read.app();
+	}}
+/>
+
 <h1>Settings</h1>
-<div class="layout">
-	<SettingsNav {sections} />
-	<div class="sections">
-		<SettingSection id="devices" title="Devices and permissions">
-			<DevicePicker />
-			<PermissionStatus />
-		</SettingSection>
+{#if notice}<p role="status">{notice}</p>{/if}
+<FlowMap>
+	{#snippet incoming()}
+		{#each shown.cards as device (device.id)}
+			<FlowCard
+				icon={deviceIcon(device)}
+				title={device.name}
+				panel="devices"
+				state={deviceState(device)}
+			>
+				{#snippet control()}
+					{#if device.usable}
+						<FlowSwitch
+							label={device.name}
+							on={device.on}
+							disabled={switching !== ''}
+							onchange={(on) => switchDevice(device, on)}
+						/>
+					{/if}
+				{/snippet}
+			</FlowCard>
+		{/each}
+		<FlowCard
+			icon="add"
+			title="Devices"
+			panel="devices"
+			state={{ on: false, text: shown.more ? `${shown.more} more` : 'Bluetooth or simulator' }}
+			action="Add"
+		/>
+		<FlowCard
+			icon="import"
+			title="Files"
+			panel="import"
+			state={importCard(running, imported)}
+			action="Import"
+		/>
+		<FlowCard
+			icon="permissions"
+			title="Permissions"
+			panel="permissions"
+			state={permissionsCard(permissions)}
+			action="Open"
+		/>
+	{/snippet}
 
-		<SettingSection id="bike" title="Bike">
-			<BikeSetting read={bikeWeight()} choose={chooseBikeWeight()} />
-		</SettingSection>
+	{#snippet here()}
+		<p class="total">
+			<span class="number">{activities === null ? '--' : count.format(activities)}</span>
+			{activities === 1 ? 'activity' : 'activities'}
+		</p>
+		<ul class="rows">
+			{#each kept as [id, icon, title, value] (id)}
+				<li>
+					<a href="#{id}" aria-haspopup="dialog">
+						<SettingIcon name={icon} /><span class="name">{title}</span><span>{value}</span>
+					</a>
+				</li>
+			{/each}
+			<li class="erase">
+				<a href="#erase" aria-haspopup="dialog">
+					<SettingIcon name="erase" /><span class="name">Erase local data</span>
+				</a>
+			</li>
+		</ul>
+	{/snippet}
 
-		<SettingSection id="ai" title="AI assistant">
-			<AiSettings
-				readConnection={async () => (await ai()).connection()}
-				connect={async (key, model) => (await ai()).connect(key, model)}
-				chooseModel={async (model) => (await ai()).chooseModel(model)}
-				disconnect={async () => (await ai()).disconnect()}
-			/>
-			<p class="links"><a href={resolve('/chat')}>Chat</a></p>
-		</SettingSection>
+	{#snippet outgoing()}
+		<FlowCard
+			icon="intervals"
+			title="Intervals.icu"
+			panel="intervals"
+			state={intervalsState}
+			action={intervals?.ok && intervals.value ? 'Open' : 'Connect'}
+		/>
+		<FlowCard
+			icon="ai"
+			title="AI assistant"
+			panel="ai"
+			state={aiState}
+			action={assistant?.ok && assistant.value ? 'Open' : 'Connect'}
+		/>
+		<FlowCard
+			icon="tiles"
+			title="Map background"
+			panel="map"
+			state={tilesState}
+			action={tilesState.on ? 'Open' : 'Turn on'}
+		/>
+		<FlowCard
+			icon="backup"
+			title="Backups"
+			panel="backups"
+			state={{ on: false, text: 'A file you keep' }}
+			action="Back up"
+		/>
+		<FlowCard
+			icon="climbs"
+			title="Climbs"
+			panel="climbs"
+			state={{ on: false, text: 'A CSV file you keep' }}
+			action="Export"
+		/>
+	{/snippet}
+</FlowMap>
 
-		<SettingSection id="intervals" title="Intervals.icu">
-			<IntervalsSettings
-				readConnection={async () => (await integrations()).connection()}
-				connect={async (key) => (await integrations()).connect(key)}
-				disconnect={async () => (await integrations()).disconnect()}
-				readImportStatus={async () => (await integrations()).importStatus()}
-				importHistory={async (input) => (await integrations()).importHistory(input)}
-				importThresholds={async () => (await integrations()).importThresholds()}
-				readSyncStatus={async () => (await integrations()).syncStatus()}
-			/>
-		</SettingSection>
+<SettingsPanel id="devices" title="Devices" {current} onclose={close}>
+	<DevicePicker onchange={(known) => (saved = known)} />
+</SettingsPanel>
+<SettingsPanel id="import" title="Import" {current} onclose={close} keep>
+	<StravaImport {importActivities} />
+</SettingsPanel>
+<SettingsPanel id="permissions" title="Permissions" {current} onclose={close}>
+	<PermissionStatus />
+</SettingsPanel>
 
-		<SettingSection id="activities" title="Activities">
-			<StravaImport {importActivities} />
-			<AnalysisQueueStatus
-				status={async () => (await application()).analysisStatus()}
-				retry={async () => (await application()).retryFailedAnalysis()}
-			/>
-		</SettingSection>
+<SettingsPanel id="storage" title="Storage" {current} onclose={close}>
+	<StorageQuota getQuota={thenRead(storageQuota(), read.storage)} />
+</SettingsPanel>
+<SettingsPanel id="analysis" title="Analysis" {current} onclose={close}>
+	<AnalysisQueueStatus
+		status={async () => (await application()).analysisStatus()}
+		retry={thenRead(async () => (await application()).retryFailedAnalysis(), read.analysis)}
+	/>
+	<RecalculateAnalysis
+		recalculate={thenRead(
+			async (choice) => (await application()).recalculateAnalysis(choice),
+			read.analysis
+		)}
+	/>
+</SettingsPanel>
+<SettingsPanel id="snapshots" title="Snapshots" {current} onclose={close}>
+	{#key restoreRevision}
+		<SnapshotsSettings
+			createSnapshot={thenRead(createSnapshot(bus), read.snapshots)}
+			deleteSnapshot={thenRead(deleteSnapshot(), read.snapshots)}
+			listSnapshots={listSnapshots()}
+			restoreSnapshot={thenRead(restoreSnapshot(), readAll)}
+		/>
+	{/key}
+</SettingsPanel>
+<SettingsPanel id="bike" title="Bike" {current} onclose={close}>
+	<BikeSetting read={bikeWeight()} choose={thenRead(chooseBikeWeight(), read.bike)} />
+</SettingsPanel>
+<SettingsPanel id="colors" title="Color scheme" {current} onclose={close}>
+	<ColorSchemeSettings
+		readColorScheme={colorScheme()}
+		chooseColorScheme={thenRead(chooseColorScheme(), read.scheme)}
+	/>
+</SettingsPanel>
+<SettingsPanel id="app" title="App" {current} onclose={close}>
+	<AppStatus />
+</SettingsPanel>
+<SettingsPanel id="licenses" title="Licenses & credits" {current} onclose={close}>
+	<CreditsSettings credits={credits()} />
+</SettingsPanel>
+<SettingsPanel id="erase" title="Erase local data" {current} onclose={close} keep>
+	<EraseSettings eraseAllData={eraseAllData()} />
+</SettingsPanel>
 
-		<SettingSection id="recalculate" title="Recalculate">
-			<RecalculateAnalysis
-				recalculate={async (choice) => (await application()).recalculateAnalysis(choice)}
-			/>
-		</SettingSection>
-
-		<SettingSection id="data" title="Data & privacy">
-			<StorageQuota getQuota={storageQuota()} />
-			<BackupSettings
-				exportBackup={exportBackup()}
-				importBackup={importBackup()}
-				onRestored={() => restoreRevision++}
-			/>
-			<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
-			{#key restoreRevision}
-				<SnapshotsSettings
-					createSnapshot={createSnapshot(bus)}
-					deleteSnapshot={deleteSnapshot()}
-					listSnapshots={listSnapshots()}
-					restoreSnapshot={restoreSnapshot()}
-				/>
-			{/key}
-			<BasemapSettings readBasemap={basemap()} chooseBasemap={chooseBasemap()} />
-		</SettingSection>
-
-		<SettingSection id="app" title="App">
-			<ColorSchemeSettings
-				readColorScheme={colorScheme()}
-				chooseColorScheme={chooseColorScheme()}
-			/>
-			<AppStatus />
-		</SettingSection>
-
-		<SettingSection id="licenses" title="Licenses & credits">
-			<CreditsSettings credits={credits()} />
-		</SettingSection>
-
-		<DangerZone>
-			<EraseSettings eraseAllData={eraseAllData()} />
-		</DangerZone>
-	</div>
-</div>
+<SettingsPanel id="intervals" title="Intervals.icu" {current} onclose={close} keep>
+	<IntervalsSettings
+		readConnection={async () => (await integrations()).connection()}
+		connect={thenRead(async (key) => (await integrations()).connect(key), read.intervals)}
+		disconnect={thenRead(async () => (await integrations()).disconnect(), read.intervals)}
+		readImportStatus={async () => (await integrations()).importStatus()}
+		importHistory={thenRead(
+			async (input) => (await integrations()).importHistory(input),
+			read.activities,
+			read.storage
+		)}
+		importThresholds={async () => (await integrations()).importThresholds()}
+		readSyncStatus={async () => (await integrations()).syncStatus()}
+	/>
+</SettingsPanel>
+<SettingsPanel id="ai" title="AI assistant" {current} onclose={close}>
+	<AiSettings
+		readConnection={async () => (await ai()).connection()}
+		connect={thenRead(async (key, model) => (await ai()).connect(key, model), read.assistant)}
+		chooseModel={async (model) => (await ai()).chooseModel(model)}
+		disconnect={thenRead(async () => (await ai()).disconnect(), read.assistant)}
+	/>
+	<p class="links"><a href={resolve('/chat')}>Chat</a></p>
+</SettingsPanel>
+<SettingsPanel id="map" title="Map background" {current} onclose={close}>
+	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />
+</SettingsPanel>
+<SettingsPanel id="backups" title="Backups" {current} onclose={close} keep>
+	<BackupSettings
+		exportBackup={exportBackup()}
+		importBackup={importBackup()}
+		onRestored={() => {
+			restoreRevision++;
+			void readAll();
+		}}
+	/>
+</SettingsPanel>
+<SettingsPanel id="climbs" title="Climbs" {current} onclose={close}>
+	<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
+</SettingsPanel>
 
 <style>
-	.layout {
-		display: grid;
-		min-width: 0;
-	}
-	.sections {
-		min-width: 0;
-	}
-	.links {
+	.total {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.25rem 1.5rem;
+		align-items: baseline;
+		gap: 0 0.6rem;
 		margin: 0;
+		font-size: 1.05rem;
 	}
-	.links a {
-		min-height: 48px;
+	.number {
+		font-size: clamp(2.6rem, 5vw, 3.8rem);
+		font-weight: 750;
+		letter-spacing: -0.055em;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
 	}
-	@media (min-width: 900px) {
-		.layout {
-			grid-template-columns: 12rem minmax(0, 1fr);
-			gap: 2rem;
-			align-items: start;
-		}
+	.rows {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.rows li {
+		border-block-start: 1px solid color-mix(in srgb, var(--color-brand-text) 25%, transparent);
+	}
+	.rows a {
+		display: flex;
+		gap: 0.9rem;
+		min-height: 52px;
+		padding-block: 0.35rem;
+		box-sizing: border-box;
+		color: var(--color-brand-text);
+		font-weight: 400;
+		line-height: 1.35;
+		text-decoration: none;
+	}
+	.rows a:hover .name {
+		text-decoration: underline;
+	}
+	.rows a > :global(svg) {
+		color: var(--color-brand-accent);
+	}
+	.rows a:focus-visible {
+		outline-color: var(--color-brand-accent);
+	}
+	.name {
+		flex: 1;
+		font-weight: 600;
+	}
+	.rows a > span:last-child:not(.name) {
+		text-align: end;
+	}
+	.rows .erase {
+		margin-block-start: 0.75rem;
+	}
+	.rows .erase a,
+	.rows .erase a > :global(svg) {
+		color: var(--color-brand-danger);
+	}
+	.links {
+		margin: 0;
 	}
 </style>

@@ -194,6 +194,8 @@ export function bleGateway(
 			known.set(picked.id as ID, picked);
 			yield info(picked);
 		},
+		/** Android forgets its permissions on reload, so a remembered device may need a new pick. */
+		permitted: async (deviceId) => !!(await find(deviceId)),
 		/** Rebuild profile state for a permitted device, retaining gateway subscribers across retries. */
 		async connect(deviceId) {
 			if (!bluetooth()) return err(UNSUPPORTED);

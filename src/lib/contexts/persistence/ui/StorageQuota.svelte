@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import type { StorageQuota } from '../application/dto';
 	import type { GetStorageQuota } from '../application/use-cases/GetStorageQuota';
+	import { bytes } from './bytes';
 
 	let { getQuota }: { getQuota: ReturnType<typeof GetStorageQuota> } = $props();
 	let quota = $state<StorageQuota>();
@@ -10,19 +11,6 @@
 	let pending = $state<'read' | 'request' | null>('read');
 	let error = $state('');
 	const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-	/** Format the estimate in decimal units while distinguishing unknown usage from zero bytes. */
-	function bytes(value: number | null) {
-		if (value === null) return '--';
-		const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-		let unit = 0;
-		while (value >= 1000 && unit < units.length - 1) {
-			value /= 1000;
-			unit++;
-		}
-		return `${number.format(value)} ${units[unit]}`;
-	}
 
 	/**
 	 * The app asks for protection at launch; Settings shows the outcome and offers a manual

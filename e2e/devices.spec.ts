@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
+import { openSettings } from './settings-panel';
 test('connect the simulator, set ERG 200 W and see the stream', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption('simulator');
 	await page.getByRole('button', { name: 'Connect type' }).click();
@@ -48,7 +49,7 @@ test('pair a running footpod and show speed and cadence without invented power',
 			}
 		});
 	});
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Running footpod (RSC)' });
 	await page.getByRole('button', { name: 'Connect type' }).click();
@@ -73,7 +74,7 @@ test('explains the picker first and keeps a cancelled picker from being a dead e
 			}
 		});
 	});
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Heart rate strap' });
 	const connect = page.getByRole('button', { name: 'Connect type' });
@@ -100,7 +101,7 @@ test.describe('real FTMS trainer', () => {
 	test.skip(!hardware, 'Set TMW_HARDWARE=1 and run headed with a trainer nearby.');
 	test('pick, connect, hold ERG 150 W', async ({ page }) => {
 		test.setTimeout(120_000);
-		await page.goto('/settings');
+		await openSettings(page, 'devices');
 		await page.getByText('Choose type').click();
 		await page.getByLabel('Device type').selectOption('ftms');
 		await page.getByRole('button', { name: 'Connect type' }).click();
@@ -119,8 +120,8 @@ test.describe('real FTMS trainer', () => {
 test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forgotten', async ({
 	page
 }) => {
-	await page.goto('/settings');
-	await expect(page.getByRole('button', { name: 'Connect a device' })).toBeVisible();
+	const panel = await openSettings(page, 'devices');
+	await expect(panel.getByRole('button', { name: 'Connect a device' })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -143,12 +144,14 @@ test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forg
 		db.close();
 	});
 	await page.reload();
-	const known = page.getByRole('listitem').filter({ hasText: 'KICKR CORE' });
+	const known = panel.getByRole('listitem').filter({ hasText: 'KICKR CORE' });
 	await expect(known).toContainText('no longer supported');
 	await expect(known).toContainText('Smart trainer or treadmill (FTMS)');
 	await expect(page.getByLabel('Device type').locator('option')).not.toContainText(['Wahoo KICKR']);
 	await known.getByRole('button', { name: 'Forget' }).click();
-	await expect(page.getByRole('listitem').filter({ hasText: 'KICKR CORE' })).toHaveCount(0);
+	await expect(panel.getByRole('listitem').filter({ hasText: 'KICKR CORE' })).toHaveCount(0);
+	// The map behind the panel forgets it too.
+	await expect(page.getByRole('link', { name: /KICKR CORE/ })).toHaveCount(0);
 });
 
 test('one Connect a device button detects a footpod without choosing a type', async ({ page }) => {
@@ -188,7 +191,7 @@ test('one Connect a device button detects a footpod without choosing a type', as
 			}
 		});
 	});
-	await page.goto('/settings');
+	const panel = await openSettings(page, 'devices');
 	const connect = page.getByRole('button', { name: 'Connect a device' });
 	await expect(connect).toHaveAccessibleDescription(
 		/nearby Bluetooth devices\. Readings stay on this device/
@@ -205,7 +208,7 @@ test('one Connect a device button detects a footpod without choosing a type', as
 	);
 	expect(requests).toHaveLength(1);
 	expect(requests[0]!.filters.length).toBeGreaterThanOrEqual(6);
-	await expect(page.getByRole('listitem').filter({ hasText: 'Footpod' })).toContainText(
+	await expect(panel.getByRole('listitem').filter({ hasText: 'Footpod' })).toContainText(
 		'Running footpod (RSC)'
 	);
 });
@@ -247,7 +250,7 @@ test('Start reconnects a remembered heart rate strap the browser still permits, 
 			}
 		});
 	});
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await expect(page.getByRole('button', { name: 'Connect a device' })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -321,7 +324,7 @@ test('connects an OpenBikeControl controller as buttons only and tells it which 
 			}
 		});
 	});
-	await page.goto('/settings');
+	await openSettings(page, 'devices');
 	await page.getByText('Choose type').click();
 	await page.getByLabel('Device type').selectOption({ label: 'Controller (OpenBikeControl)' });
 	await expect(

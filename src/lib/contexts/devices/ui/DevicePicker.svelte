@@ -14,6 +14,13 @@
 	import ConnectAnyButton from './ConnectAnyButton.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
 
+	let {
+		onchange
+	}: {
+		/** The remembered devices after one was added or forgotten. */
+		onchange?: (saved: readonly SavedDevice[]) => void;
+	} = $props();
+
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
 		ftms: 'Smart trainer or treadmill (FTMS)',
@@ -72,6 +79,11 @@
 		});
 		return () => stop();
 	});
+	/** Read the remembered devices again and tell the page around this picker. */
+	async function reread() {
+		saved = await (await devices()).status.saved();
+		onchange?.(saved);
+	}
 	/** Disable conflicting actions while a use case runs; expected failures arrive as Results. */
 	async function run(task: () => Promise<{ ok: boolean; error?: string }>, done = '') {
 		busy = true;
@@ -89,7 +101,7 @@
 			const found = await app.scan(chosen);
 			if (!found.ok) return found;
 			const result = await app.connect(chosen, found.value[0].id);
-			saved = await app.status.saved();
+			await reread();
 			return result;
 		});
 	/** End just the selected protocol's session, leaving its saved entry available. */
@@ -109,13 +121,13 @@
 	async function forget(id: string) {
 		const app = await devices();
 		await app.forget(id);
-		saved = await app.status.saved();
+		await reread();
 	}
 </script>
 
 <section aria-labelledby="devices-title">
 	<h2 id="devices-title">Devices</h2>
-	<ConnectAnyButton onchange={async () => (saved = await (await devices()).status.saved())} />
+	<ConnectAnyButton onchange={reread} />
 	<details class="advanced">
 		<summary>Choose type</summary>
 		<div class="row">
@@ -146,19 +158,27 @@
 			{#if row.protocol === 'obc'}
 				<p class="reason">Buttons only</p>
 			{:else}<dl>
-					<dt>Power</dt>
-					<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
-					<dt>Cadence</dt>
-					<dd data-metric="cadence">
-						{reading(
-							row.sample?.cadence ?? null,
-							row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
-						)}
-					</dd>
-					<dt>Heart rate</dt>
-					<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
-					<dt>Speed</dt>
-					<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
+					<div>
+						<dt>Power</dt>
+						<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
+					</div>
+					<div>
+						<dt>Cadence</dt>
+						<dd data-metric="cadence">
+							{reading(
+								row.sample?.cadence ?? null,
+								row.device?.kind === 'footpod' || row.capabilities?.speed ? 'spm' : 'rpm'
+							)}
+						</dd>
+					</div>
+					<div>
+						<dt>Heart rate</dt>
+						<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
+					</div>
+					<div>
+						<dt>Speed</dt>
+						<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
+					</div>
 				</dl>{/if}
 			{#if row.state !== 'disconnected'}
 				<button onclick={() => disconnect(row.protocol)} disabled={busy}>Disconnect</button>
@@ -193,11 +213,11 @@
 
 	{#if saved.length}
 		<h3>Known</h3>
-		<ul>
+		<ul class="known">
 			{#each saved as device (device.id)}
 				{@const retired = retiredProtocolNotice(device.protocol)}
 				<li>
-					{device.name} <small>{names[device.protocol] ?? '--'}</small>
+					<span>{device.name} <small>{names[device.protocol] ?? '--'}</small></span>
 					{#if retired}<p class="help">{retired}</p>{/if}
 					<button onclick={() => forget(device.id)}>Forget</button>
 				</li>
@@ -215,6 +235,36 @@
 		display: flex;
 		align-items: center;
 		cursor: pointer;
+		color: var(--action);
+		font-weight: 650;
+	}
+	.known {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.known li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+		padding-block: 0.5rem;
+		border-block-end: 1px solid var(--color-border);
+	}
+	.known span {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.known small {
+		display: block;
+		font-size: 0.9rem;
+		color: var(--color-muted);
+	}
+	.known button {
+		background: transparent;
+		border-color: var(--color-control-border);
+		color: var(--action);
 	}
 	.row {
 		display: flex;

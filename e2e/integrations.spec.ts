@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openSettings } from './settings-panel';
 
 /** Write rows into tmw stores after the app has opened (and so migrated) the database. */
 async function seed(page: Page, rows: Record<string, readonly Record<string, unknown>[]>) {
@@ -99,8 +100,7 @@ async function synced(sent: Request[]) {
 
 test('connect with a key, upload one chosen ride, then disconnect', async ({ page }) => {
 	const sent = await fakeIntervals(page);
-	await page.goto('/settings');
-	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	const card = await openSettings(page, 'intervals');
 	await expect(card).toContainText('sent only to intervals.icu');
 	const key = card.getByLabel('API key');
 	await key.fill('test-key-9876');
@@ -139,7 +139,7 @@ test('connect with a key, upload one chosen ride, then disconnect', async ({ pag
 	expect(new URL(post.url()).searchParams.get('external_id')).toBe('toomanywatts:ride-up');
 	expect(post.url()).not.toContain('test-key');
 
-	await page.goto('/settings');
+	await openSettings(page, 'intervals');
 	await card.getByRole('button', { name: 'Disconnect' }).click();
 	await expect(card.getByText(/^Disconnected\./)).toBeVisible();
 	expect(await page.evaluate(() => localStorage.getItem('tmw.intervals.connection'))).toBeNull();
@@ -151,8 +151,7 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 	const connectAt = new Date('2026-12-19T08:00:00');
 	await page.clock.install({ time: connectAt });
 	const sent = await fakeIntervals(page);
-	await page.goto('/settings');
-	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	const card = await openSettings(page, 'intervals');
 	await expect(card).toContainText('syncs activities, plans, thresholds and wellness');
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
@@ -232,8 +231,7 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 
 test('a refused key stores nothing and says why', async ({ page }) => {
 	await fakeIntervals(page);
-	await page.goto('/settings');
-	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	const card = await openSettings(page, 'intervals');
 	await card.getByLabel('API key').fill('wrong-key');
 	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByRole('alert')).toContainText('refused the API key');
@@ -268,8 +266,7 @@ test('imports history in windows, lists skips and continues without refetching',
 			file_type: 'fit'
 		}
 	]);
-	await page.goto('/settings');
-	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	const card = await openSettings(page, 'intervals');
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
 	// Connecting syncs the last week first; the Pool swim is older than that.
@@ -299,8 +296,7 @@ test('imports history in windows, lists skips and continues without refetching',
 });
 
 async function connect(page: Page) {
-	await page.goto('/settings');
-	const card = page.getByRole('region', { name: 'Intervals.icu', exact: true });
+	const card = await openSettings(page, 'intervals');
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
