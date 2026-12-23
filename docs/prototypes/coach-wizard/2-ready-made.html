@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Ready-made</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Outfit, system-ui, sans-serif;
+				--bg: #fff;
+				--ink: #0c2f38;
+				--soft: #4f6b72;
+				--line: #dbe6e8;
+				--accent: #ff9d3c;
+				--on: #2a1500;
+				--tint: #eaf3f4;
+				--round: 18px;
+				--focus: #0c2f38;
+			}
+			.top {
+				background: #0b4f5c;
+				color: #fff;
+				padding: 1.75rem 1.25rem 0;
+				--focus: #fff;
+			}
+			.head .icon {
+				flex: none;
+			}
+			.head {
+				display: flex;
+				justify-content: space-between;
+				align-items: start;
+				gap: 1rem;
+			}
+			h1 {
+				font-size: 2.375rem;
+				font-weight: 600;
+			}
+			.top p {
+				margin-top: 0.5rem;
+				color: #c9e2e6;
+				font-size: 1.0625rem;
+			}
+			.season {
+				margin-top: 1.5rem;
+			}
+			.season .bars {
+				height: 168px;
+				gap: 4px;
+			}
+			.season .bars i {
+				background: #5fa3ad;
+				border-radius: 6px 6px 0 0;
+				opacity: 1;
+			}
+			.season .bars [data-easier],
+			.season .bars [data-phase='Taper'] {
+				background: #357783;
+			}
+			.season .bars [data-peak] {
+				background: var(--accent);
+			}
+			.facts {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				padding: 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.facts div {
+				display: grid;
+			}
+			.facts dd {
+				order: -1;
+				font-size: 1.5rem;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+			}
+			.facts dt {
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			.row {
+				border-bottom: 1px solid var(--line);
+			}
+			.row > button {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				width: 100%;
+				min-height: 76px;
+				padding: 0.5rem 1.25rem;
+				text-align: left;
+			}
+			.row span {
+				display: grid;
+			}
+			.row b {
+				font-size: 1.25rem;
+				font-weight: 550;
+			}
+			.row svg {
+				transition: transform 0.2s;
+				color: var(--soft);
+			}
+			.row [aria-expanded='true'] svg {
+				transform: rotate(180deg);
+			}
+			.panel {
+				padding: 0.25rem 1.25rem 1.5rem;
+				animation: open 0.22s ease-out;
+			}
+			@keyframes open {
+				from {
+					opacity: 0;
+					transform: translateY(-8px);
+				}
+			}
+			.panel .goals {
+				grid-template-columns: 1fr 1fr;
+				gap: 0.5rem;
+			}
+			.panel .goals button {
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0;
+				align-content: center;
+				min-height: 84px;
+				background: var(--tint);
+			}
+			.panel .goals i {
+				display: none;
+			}
+			.panel .goals [aria-pressed='true'] {
+				background: #0b4f5c;
+				color: #fff;
+			}
+			.panel .chips {
+				margin-bottom: 1rem;
+			}
+			.days [aria-pressed='true'],
+			.cal-grid button[aria-pressed='true'],
+			.chips [aria-pressed='true'] {
+				background: #0b4f5c;
+				color: #fff;
+			}
+			.gap {
+				margin: 1rem 1.25rem 0;
+				padding: 1rem 1.25rem;
+				border-radius: var(--round);
+				background: #fff0df;
+				display: grid;
+				gap: 0.5rem;
+				justify-items: start;
+			}
+			.gap .link {
+				color: var(--ink);
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				padding: 1rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+				background: #fff;
+			}
+			.finish {
+				--accent: #0b4f5c;
+				--on: #fff;
+			}
+			@media (min-width: 900px) {
+				body {
+					display: grid;
+					grid-template-columns: 1.25fr 1fr;
+				}
+				.top {
+					display: flex;
+					flex-direction: column;
+					min-height: 100dvh;
+					padding: 4vw 4vw 0;
+					position: sticky;
+					top: 0;
+					height: 100dvh;
+				}
+				h1 {
+					font-size: 4rem;
+				}
+				.season {
+					margin-top: auto;
+				}
+				.season .bars {
+					height: 50vh;
+					gap: 6px;
+				}
+				.body {
+					padding: 2.5vw;
+					align-self: center;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<section class="top">
+			<div class="head">
+				<h1 id="title"></h1>
+				<button class="icon" id="more" type="button" aria-label="More options"></button>
+			</div>
+			<p id="why"></p>
+			<div class="season" id="season"></div>
+		</section>
+		<main class="body">
+			<dl class="facts" id="facts"></dl>
+			<div id="gap"></div>
+			<div id="rows"></div>
+			<div class="end"><button class="primary" id="go" type="button">Start this plan</button></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				// Nothing to fill in: a sound plan from recent riding is already on the page.
+				const s = T.fresh({ goal: 'fitness', date: T.add(T.today, 84) });
+				let open = null,
+					touched = false;
+				$('more').innerHTML = T.ICON.tune;
+				$('more').onclick = () => T.options(s, plan);
+				function plan() {
+					const p = T.plan(s);
+					$('go').disabled = !p;
+					$('title').textContent =
+						touched && p
+							? `${p.count} weeks to ${p.goal.fitness ? T.date(s.date, { day: 'numeric', month: 'long' }) : `your ${p.goal.name.toLowerCase()}`}`
+							: 'Your plan is ready';
+					$('why').textContent = touched ? '' : 'Built from your last 8 weeks. Change anything.';
+					if (!p) {
+						$('season').innerHTML = '';
+						$('facts').innerHTML = '';
+						$('gap').innerHTML = '';
+						return;
+					}
+					$('season').innerHTML = T.bars(p);
+					$('season').querySelectorAll('i')[p.peak.n - 1].dataset.peak = '';
+					$('facts').innerHTML = [
+						[p.count, 'weeks'],
+						[T.hm(p.weeks[0].minutes), 'first week'],
+						[T.hm(p.peak.minutes), 'biggest week']
+					]
+						.map(([v, k]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
+						.join('');
+					const v = T.verdict(s);
+					$('gap').innerHTML = v.ok
+						? ''
+						: `<div class="gap">${v.text}${v.fix ? `<button class="link" type="button">${v.fix.text}</button>` : ''}</div>`;
+					const fix = $('gap').querySelector('button');
+					if (fix)
+						fix.onclick = () => {
+							v.fix.apply();
+							draw();
+						};
+				}
+				function draw(focus) {
+					const g = T.goalOf(s);
+					const rows = [
+						['goal', 'Goal', g.name],
+						['date', g.fitness ? 'Until' : 'Event day', s.date ? T.long(s.date) : 'Pick a day'],
+						[
+							'days',
+							'Training days',
+							T.ordered(s.days)
+								.map((d) => T.NAMES[d].slice(0, 3))
+								.join(', ') || 'Pick a day'
+						]
+					];
+					$('rows').innerHTML = rows
+						.map(
+							([id, k, v]) =>
+								`<div class="row"><button type="button" data-row="${id}" aria-expanded="${open === id}"><span><small>${k}</small><b>${v}</b></span>${T.ICON.down}</button>${open === id ? '<div class="panel" id="panel"></div>' : ''}</div>`
+						)
+						.join('');
+					const panel = $('panel');
+					if (open === 'goal') {
+						panel.innerHTML = `<div class="goals">${T.goalButtons(s)}</div>`;
+						panel.onclick = (e) => {
+							const b = e.target.closest('[data-goal]');
+							if (!b) return;
+							touched = true;
+							s.goal = b.dataset.goal;
+							open = T.goalOf(s).fitness ? null : 'date';
+							draw(open ? '[data-row="date"]' : '[data-row="goal"]');
+						};
+					}
+					if (open === 'date')
+						T.calendar(panel, {
+							value: s.date,
+							pick: (d) => {
+								touched = true;
+								s.date = d;
+								open = null;
+								draw('[data-row="date"]');
+							}
+						});
+					if (open === 'days')
+						T.dayPicker(panel, s, () => {
+							touched = true;
+							plan();
+							$('rows').querySelector('[data-row="days"] b').textContent =
+								T.ordered(s.days)
+									.map((d) => T.NAMES[d].slice(0, 3))
+									.join(', ') || 'Pick a day';
+						});
+					plan();
+					if (focus) $('rows').querySelector(focus)?.focus();
+				}
+				$('rows').addEventListener('click', (e) => {
+					const b = e.target.closest('[data-row]');
+					if (!b) return;
+					open = open === b.dataset.row ? null : b.dataset.row;
+					draw(`[data-row="${b.dataset.row}"]`);
+				});
+				$('go').onclick = () => T.finish(s, 'Plan started');
+				draw();
+			}
+		</script>
+	</body>
+</html>

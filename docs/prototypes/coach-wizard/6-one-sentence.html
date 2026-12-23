@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One sentence</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Gabarito, system-ui, sans-serif;
+				--bg: #ffd43b;
+				--ink: #1d1a4b;
+				--soft: #57547e;
+				--line: #dddbee;
+				--accent: #1d1a4b;
+				--on: #ffd43b;
+				--tint: #efeefa;
+				--sheet: #fff;
+				--round: 16px;
+			}
+			body {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				padding: 0.75rem 1.25rem 0;
+			}
+			header {
+				display: flex;
+				justify-content: flex-end;
+			}
+			.say {
+				font-size: clamp(2.1rem, 9.7vw, 2.75rem);
+				font-weight: 500;
+				line-height: 1.28;
+				letter-spacing: -0.015em;
+				align-self: center;
+			}
+			.say button {
+				display: inline;
+				min-height: 44px;
+				padding: 0 0.08em;
+				font-weight: 700;
+				letter-spacing: inherit;
+				line-height: 1.12;
+				text-align: left;
+				box-shadow: inset 0 -0.09em var(--ink);
+				border-radius: 4px 4px 0 0;
+			}
+			.say .ask {
+				background: var(--ink);
+				color: var(--bg);
+				border-radius: 12px;
+				padding: 0.02em 0.3em 0.06em;
+				box-shadow: none;
+			}
+			.say button:not(.ask):hover {
+				background: #ffe47f;
+			}
+			.end {
+				position: sticky;
+				bottom: 0;
+				background: var(--bg);
+				padding: 1rem 0 max(1rem, env(safe-area-inset-bottom));
+				display: grid;
+				gap: 0.75rem;
+			}
+			.end .bars {
+				height: 72px;
+			}
+			.end p {
+				font-size: 1.0625rem;
+				font-weight: 500;
+			}
+			.end .primary:disabled {
+				background: #f0c118;
+				color: #57490a;
+			}
+			.finish {
+				--bg: #fff;
+				--on: #ffd43b;
+			}
+			@media (min-width: 900px) {
+				body {
+					padding: 2vw 5vw 0;
+				}
+				.say {
+					font-size: clamp(3.5rem, 6vw, 7rem);
+					max-width: 22ch;
+				}
+				.end {
+					grid-template-columns: 1.2fr 1fr 18rem;
+					align-items: end;
+					gap: 2.5vw;
+					padding-bottom: 2.5vw;
+				}
+				.end p {
+					font-size: 1.25rem;
+					align-self: center;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</header>
+		<main style="display: grid">
+			<h1 class="sr">New training plan</h1>
+			<p class="say" id="say"></p>
+		</main>
+		<div class="end">
+			<div id="season"></div>
+			<p id="text" aria-live="polite"></p>
+			<button class="primary" id="go" type="button">Create plan</button>
+		</div>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				$('more').innerHTML = T.ICON.tune;
+				$('more').onclick = () => T.options(s, draw);
+				const A = {
+					'gran-fondo': 'a gran fondo',
+					century: 'a 100 km ride',
+					'holiday-rides': 'holiday rides',
+					'mountain-stage-5': 'a mountain stage race',
+					'half-marathon': 'a half marathon',
+					marathon: 'a marathon',
+					'trail-stage-5': 'a trail stage race',
+					fitness: 'get fitter'
+				};
+				const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+				const days = () => {
+					if (!s.days.length) return 'which days';
+					if (s.days.length === 7) return 'every day';
+					if (same(s.days, [6, 0])) return 'weekends';
+					if (same(s.days, [1, 2, 3, 4, 5])) return 'weekdays';
+					return T.ordered(s.days)
+						.map((d) => T.NAMES[d].slice(0, 3))
+						.join(', ');
+				};
+				// Every blank is a button whose name also makes sense outside the sentence.
+				const blank = (key, name, text, filled, end = '') =>
+					`<button type="button" data-blank="${key}" class="${filled ? '' : 'ask'}" aria-label="${name}: ${filled ? text : 'not set'}">${text}${end}</button>`;
+				function draw() {
+					const g = T.goalOf(s),
+						p = T.plan(s),
+						v = T.verdict(s);
+					const goal = blank('goal', 'Goal', g ? A[g.id] : 'an event', g);
+					const date = blank(
+						'date',
+						g?.fitness ? 'Until' : 'Date',
+						s.date ? T.date(s.date, { day: 'numeric', month: 'long' }) : 'a day',
+						s.date
+					);
+					const week = blank('days', 'Training days', days(), s.days.length, '.');
+					$('say').innerHTML =
+						`${g?.fitness ? `I want to ${goal} by ${date}.` : `I’m training for ${goal} on ${date}.`} I can ${g ? T.verb(g) : 'train'} ${week}`;
+					$('season').innerHTML = p ? T.bars(p) : '';
+					$('text').innerHTML = p
+						? `${p.count} weeks. ${v.text}${v.fix ? ` <button type="button" class="link" id="fix">${v.fix.text}</button>` : ''}`
+						: '';
+					if (v?.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							draw();
+						};
+					$('go').disabled = !p;
+					$('go').onclick = () => T.finish(s);
+				}
+				$('say').onclick = (e) => {
+					const key = e.target.closest('[data-blank]')?.dataset.blank;
+					if (key === 'goal')
+						T.pickGoal(s, () => {
+							draw();
+							if (!s.date) T.pickDate(s, draw);
+						});
+					if (key === 'date') T.pickDate(s, draw);
+					if (key === 'days') T.pickDays(s, draw);
+				};
+				draw();
+			}
+		</script>
+	</body>
+</html>

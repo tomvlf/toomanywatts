@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One question</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: Figtree, system-ui, sans-serif;
+				--round: 16px;
+			}
+			body {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				padding: 0.75rem 1rem;
+			}
+			header .icon[hidden] {
+				display: grid;
+				visibility: hidden;
+			}
+			.track {
+				flex: 1;
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				gap: 6px;
+			}
+			.track i {
+				height: 6px;
+				border-radius: 6px;
+				background: var(--line);
+				overflow: hidden;
+			}
+			.track i::after {
+				content: '';
+				display: block;
+				height: 100%;
+				border-radius: 6px;
+				background: var(--accent);
+				transform: translateX(-101%);
+				transition: transform 0.35s ease-out;
+			}
+			.track .on::after {
+				transform: none;
+			}
+			main {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				padding: 0.75rem 1.25rem 0;
+			}
+			h1 {
+				font-size: 2.125rem;
+				font-weight: 800;
+				margin-bottom: 1.25rem;
+				outline: 0;
+			}
+			.step {
+				animation: in 0.28s ease-out;
+			}
+			@keyframes in {
+				from {
+					opacity: 0;
+					transform: translateX(28px);
+				}
+			}
+			.goals {
+				gap: 0.5rem;
+			}
+			.goals button {
+				min-height: 64px;
+				background: #f5f7fb;
+			}
+			.goals i {
+				color: var(--accent);
+			}
+			.goals [aria-pressed='true'] {
+				background: var(--accent);
+			}
+			.goals [aria-pressed='true'] i {
+				color: inherit;
+			}
+			.chips {
+				margin-bottom: 1.25rem;
+			}
+			.days {
+				gap: 0.5rem;
+			}
+			.days button {
+				min-height: 72px;
+			}
+			.usual {
+				margin-top: 1rem;
+				color: var(--soft);
+			}
+			footer {
+				position: sticky;
+				bottom: 0;
+				background: linear-gradient(#fff0, #fff 18px);
+				padding: 1.5rem 0 max(1rem, env(safe-area-inset-bottom));
+			}
+			.sum {
+				margin: 1.5rem 0;
+			}
+			.sum li {
+				display: grid;
+				grid-template-columns: 4.5rem 1fr auto;
+				align-items: center;
+				min-height: 56px;
+				border-top: 1px solid var(--line);
+			}
+			.sum span {
+				color: var(--soft);
+			}
+			.sum b {
+				font-weight: 650;
+			}
+			.verdict {
+				font-size: 1.125rem;
+				margin: 1rem 0;
+			}
+			.fix {
+				margin-top: 0.75rem;
+			}
+			.side {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				body {
+					grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				}
+				header {
+					grid-column: 1;
+					padding: 1.5rem 4vw;
+				}
+				main {
+					grid-column: 1;
+					padding: 1rem 4vw 0;
+				}
+				h1 {
+					font-size: 3rem;
+				}
+				.goals {
+					grid-template-columns: 1fr 1fr;
+				}
+				.side {
+					display: grid;
+					align-content: center;
+					gap: 1.5rem;
+					grid-column: 2;
+					grid-row: 1 / 3;
+					background: #2447f9;
+					color: #fff;
+					padding: 4vw;
+					--accent: #fff;
+				}
+				.side .big {
+					font-size: 3.5rem;
+					font-weight: 800;
+					line-height: 1;
+					letter-spacing: -0.03em;
+					min-height: 1em;
+				}
+				.side .bars {
+					height: 40vh;
+				}
+				.side p {
+					font-size: 1.25rem;
+					min-height: 3em;
+				}
+				.ghost {
+					height: 40vh;
+					display: flex;
+					align-items: flex-end;
+					gap: 3px;
+				}
+				.ghost i {
+					flex: 1;
+					height: 14%;
+					border-radius: 4px;
+					background: #ffffff40;
+				}
+				.main-bars {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<button class="icon" id="back" type="button" aria-label="Back"></button>
+			<div class="track" role="img" id="track"></div>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</header>
+		<main>
+			<div id="view"></div>
+			<footer id="foot"></footer>
+		</main>
+		<aside class="side" id="side" aria-label="Your plan so far"></aside>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				let step = 0;
+				$('back').innerHTML = T.ICON.back;
+				$('more').innerHTML = T.ICON.tune;
+				const go = (n) => {
+					step = n;
+					draw();
+					scrollTo(0, 0);
+					$('view').querySelector('h1').focus();
+				};
+				$('back').onclick = () => go(step - 1);
+				$('more').onclick = () => T.options(s, () => draw(true));
+				const title = (text) => `<h1 tabindex="-1">${text}</h1>`;
+				const next = (text, on, to) => {
+					$('foot').innerHTML =
+						`<button class="primary" type="button" ${on ? '' : 'disabled'}>${text}</button>`;
+					$('foot').firstChild.onclick = to;
+				};
+				function side() {
+					const p = T.plan(s),
+						g = T.goalOf(s);
+					$('side').innerHTML =
+						`<div class="big">${g ? g.name : 'Your plan'}</div>${p ? T.bars(p) : `<div class="ghost">${'<i></i>'.repeat(16)}</div>`}<p>${p ? `${p.count} weeks to ${T.short(s.date)}. ${T.verdict(s).text}` : ''}</p>`;
+				}
+				const steps = [
+					() => {
+						$('view').innerHTML =
+							`<div class="step">${title('What are you training for?')}<div class="goals">${T.goalButtons(s)}</div></div>`;
+						$('foot').innerHTML = '';
+						$('view').onclick = (e) => {
+							const b = e.target.closest('[data-goal]');
+							if (!b) return;
+							s.goal = b.dataset.goal;
+							b.setAttribute('aria-pressed', 'true');
+							side();
+							setTimeout(() => go(1), 160);
+						};
+					},
+					() => {
+						const fit = T.goalOf(s).fitness;
+						$('view').innerHTML =
+							`<div class="step">${title(fit ? 'For how long?' : 'When is it?')}${fit ? `<div class="chips">${T.SPANS.map((w) => `<button type="button" data-w="${w}">${w} weeks</button>`).join('')}</div>` : ''}<div id="cal"></div></div>`;
+						const set = (d) => {
+							s.date = d;
+							side();
+							next(`Next: training days`, true, () => go(2));
+						};
+						const cal = T.calendar($('cal'), { value: s.date, pick: set });
+						next('Next: training days', !!s.date, () => go(2));
+						$('view').onclick = (e) => {
+							const b = e.target.closest('[data-w]');
+							if (b) {
+								const d = T.add(s.start, b.dataset.w * 7);
+								cal.show(d);
+								set(d);
+							}
+						};
+					},
+					() => {
+						$('view').onclick = null;
+						$('view').innerHTML =
+							`<div class="step">${title('Which days can you train?')}<div id="days"></div><p class="usual">Your usual days are filled in.</p></div>`;
+						const label = () =>
+							next(s.days.length ? 'Next: your plan' : 'Pick a day', s.days.length > 0, () =>
+								go(3)
+							);
+						T.dayPicker($('days'), s, () => {
+							side();
+							label();
+						});
+						label();
+					},
+					() => {
+						const p = T.plan(s),
+							v = T.verdict(s);
+						$('view').innerHTML =
+							`<div class="step">${title(`${p.count} weeks to ${p.goal.fitness ? 'a fitter you' : `your ${p.goal.name.toLowerCase()}`}`)}
+							<div class="main-bars">${T.bars(p)}</div><p class="verdict">${v.text}</p>${v.fix ? `<div class="chips fix"><button type="button" data-fix>${v.fix.text}</button></div>` : ''}
+							<ul class="sum">${[
+								['Goal', p.goal.name, 0],
+								[p.goal.fitness ? 'Until' : 'Date', T.short(s.date), 1],
+								[
+									'Days',
+									T.ordered(s.days)
+										.map((d) => T.NAMES[d].slice(0, 3))
+										.join(', '),
+									2
+								]
+							]
+								.map(
+									([k, val, to]) =>
+										`<li><span>${k}</span><b>${val}</b><button class="link" type="button" data-to="${to}" aria-label="Change ${k.toLowerCase()}">Change</button></li>`
+								)
+								.join('')}</ul></div>`;
+						$('view').onclick = (e) => {
+							const b = e.target.closest('[data-to]');
+							if (b) go(Number(b.dataset.to));
+							if (e.target.closest('[data-fix]')) {
+								v.fix.apply();
+								draw(true);
+							}
+						};
+						next('Create plan', true, () => T.finish(s));
+					}
+				];
+				function draw() {
+					$('back').hidden = step === 0;
+					$('track').innerHTML = [0, 1, 2, 3]
+						.map((n) => `<i class="${n < step ? 'on' : ''}"></i>`)
+						.join('');
+					$('track').setAttribute('aria-label', `Step ${step + 1} of 4`);
+					requestAnimationFrame(() => $('track').children[step]?.classList.add('on'));
+					steps[step]();
+					side();
+				}
+				draw();
+			}
+		</script>
+	</body>
+</html>

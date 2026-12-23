@@ -1,0 +1,342 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The climb</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Albert Sans', system-ui, sans-serif;
+				--bg: #fff;
+				--ink: #143642;
+				--soft: #4d6871;
+				--line: #d9e5ea;
+				--accent: #cc3d16;
+				--tint: #edf4f7;
+				--round: 16px;
+			}
+			body {
+				display: grid;
+				grid-template-rows: 46dvh 1fr;
+			}
+			.scene {
+				position: relative;
+				background: #cbe9f7;
+				overflow: hidden;
+			}
+			.scene > svg {
+				width: 100%;
+				height: 100%;
+			}
+			.scene text {
+				font: 700 14px var(--font);
+				fill: #143642;
+			}
+			.scene .icon {
+				position: absolute;
+				top: 0.75rem;
+				right: 1rem;
+				background: #fff;
+			}
+			.said {
+				position: absolute;
+				top: 0.75rem;
+				left: 1.25rem;
+				right: 4.5rem;
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem;
+			}
+			.said button {
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: #fff;
+				font-weight: 650;
+			}
+			main {
+				position: relative;
+				background: #fff;
+				border-radius: 26px 26px 0 0;
+				margin-top: -26px;
+				padding: 1.5rem 1.25rem 0;
+				display: grid;
+				align-content: start;
+			}
+			h2 {
+				font-size: 1.75rem;
+				font-weight: 800;
+				margin-bottom: 1rem;
+			}
+			section {
+				display: none;
+			}
+			section.now {
+				display: block;
+				animation: up 0.25s ease-out;
+			}
+			@keyframes up {
+				from {
+					opacity: 0;
+					transform: translateY(14px);
+				}
+			}
+			.goals {
+				grid-template-columns: 1fr 1fr;
+				gap: 0.5rem;
+			}
+			.goals button {
+				grid-template-columns: 1.75rem 1fr;
+				min-height: 68px;
+				background: var(--tint);
+				padding: 0.4rem 0.75rem;
+				gap: 0 0.5rem;
+			}
+			.goals i {
+				grid-row: span 2;
+			}
+			.goals b {
+				align-self: end;
+				line-height: 1.15;
+			}
+			.goals small {
+				align-self: start;
+			}
+			.goals [aria-pressed='true'],
+			.days [aria-pressed='true'] {
+				background: var(--ink);
+				color: #fff;
+			}
+			.end {
+				display: none;
+				padding: 1.25rem 0 max(1rem, env(safe-area-inset-bottom));
+				gap: 0.85rem;
+			}
+			.end.now {
+				display: grid;
+			}
+			.end p {
+				font-size: 1.0625rem;
+			}
+			@media (min-width: 900px) {
+				body {
+					grid-template-rows: 48dvh auto;
+				}
+				.said {
+					left: 4vw;
+				}
+				main {
+					padding: 2rem 4vw 0;
+					grid-template-columns: 1.25fr 1fr 1fr;
+					gap: 0 4vw;
+				}
+				main > section {
+					display: block;
+					animation: none;
+				}
+				h2 {
+					font-size: 1.5rem;
+				}
+				.end {
+					display: grid;
+					grid-column: 3;
+					align-self: start;
+				}
+				#days-s {
+					grid-column: 3;
+					grid-row: 1;
+				}
+				#goal-s,
+				#date-s {
+					grid-row: 1 / 3;
+				}
+				.said {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="scene">
+			<svg id="scene" role="img" aria-label="Your season as a climb"></svg>
+			<div class="said" id="said"></div>
+			<button class="icon" id="more" type="button" aria-label="More options"></button>
+		</div>
+		<main>
+			<h1 class="sr">New training plan</h1>
+			<section id="goal-s">
+				<h2>Where are you headed?</h2>
+				<div class="goals" id="goals"></div>
+			</section>
+			<section id="date-s">
+				<h2 id="date-h">When is it?</h2>
+				<div id="cal"></div>
+			</section>
+			<section id="days-s">
+				<h2>Which days can you train?</h2>
+				<div id="days"></div>
+			</section>
+			<div class="end" id="end">
+				<p id="text" aria-live="polite"></p>
+				<button class="primary" id="go" type="button">Create plan</button>
+			</div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const T = window.TMW,
+					$ = (id) => document.getElementById(id);
+				const s = T.fresh();
+				const still = matchMedia('(prefers-reduced-motion: reduce)');
+				const N = 72;
+				let step = 'goal',
+					shape = Array(N).fill(0.1),
+					frame = 0;
+				$('more').innerHTML = T.ICON.tune;
+				$('more').onclick = () => T.options(s, draw);
+
+				/** The season's outline: hours per week, smoothed to a ridge of N points. */
+				function outline() {
+					const p = T.plan(s),
+						g = T.goalOf(s);
+					if (!g) return Array.from({ length: N }, (_, i) => 0.1 + 0.03 * Math.sin(i / 6));
+					const scale = 720;
+					const rise = p
+						? p.weeks.map((w) => w.minutes / scale)
+						: [0.3, 0.42, 0.38, 0.55, 0.62, 0.56, 0.8, 0.95, 0.9, 0.55].map(
+								(x) => (x * (g.week ?? 420)) / scale
+							);
+					const pts = [rise[0] * 0.72, ...rise, rise.at(-1) * 0.8];
+					return Array.from({ length: N }, (_, i) => {
+						const x = (i / (N - 1)) * (pts.length - 1),
+							a = Math.floor(x),
+							t = x - a,
+							e = t * t * (3 - 2 * t);
+						return pts[a] + ((pts[a + 1] ?? pts[a]) - pts[a]) * e;
+					});
+				}
+				function paint(points) {
+					const svg = $('scene'),
+						w = svg.clientWidth,
+						h = svg.clientHeight,
+						p = T.plan(s),
+						g = T.goalOf(s);
+					const wide = w > 700,
+						pad = 26,
+						base = h - (wide ? 24 : 58),
+						room = base - (wide ? 90 : 118);
+					const x = (i) => pad + (i / (N - 1)) * (w - pad * 2);
+					const y = (v) => base - Math.min(1, v) * room;
+					const line = points.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('L');
+					const top = points.indexOf(Math.max(...points));
+					const edge = x(N - 1),
+						last = y(points[N - 1]);
+					const ridge = (k, amp, off, fill) =>
+						`<path d="M0 ${h}${Array.from({ length: wide ? 25 : 9 }, (_, i, n = wide ? 24 : 8) => `L${(i / n) * w} ${h - k * h - amp * h * (0.5 + 0.5 * Math.sin(i * 0.9 + off)) * (0.6 + 0.4 * Math.sin(i * 2.1 + off))}`).join('')}L${w} ${h}z" fill="${fill}"/>`;
+					let marks = '';
+					if (p) {
+						let from = 0;
+						for (const phase of T.phases(p)) {
+							const mid = ((from + phase.weeks / 2) / p.count) * (N - 1),
+								px = x(mid);
+							if ((phase.weeks / p.count) * w > 44)
+								marks += `<text x="${px}" y="${Math.min(h - (wide ? 8 : 36), base + 14)}" text-anchor="middle" style="fill:#fff">${phase.name}</text>`;
+							from += phase.weeks;
+							if (from < p.count)
+								marks += `<path d="M${x((from / p.count) * (N - 1))} ${h}V${y(points[Math.round((from / p.count) * (N - 1))])}" stroke="#ffffff55" stroke-width="1.5" stroke-dasharray="3 5"/>`;
+						}
+					}
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					svg.innerHTML = `<circle cx="${w * 0.2}" cy="${h * 0.36}" r="${Math.min(34, h * 0.09)}" fill="#ffd95e"/>${ridge(0.32, 0.3, 1, '#a8d3e7')}${ridge(0.2, 0.26, 3.4, '#79b3cd')}
+						<path d="M0 ${h}V${y(points[0])}L${line}L${w} ${last}V${h}z" fill="${p ? '#1d5566' : '#4d8ba3'}"/>
+						<path d="M0 ${y(points[0])}L${line}L${w} ${last}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" ${p ? '' : 'stroke-dasharray="2 12" stroke-linecap="round"'}/>${marks}
+						<circle cx="${x(0)}" cy="${y(points[0])}" r="9" fill="#fff" stroke="#143642" stroke-width="4"/>
+						${g ? `<path d="M${edge} ${last}v-46" stroke="#143642" stroke-width="3.5" stroke-linecap="round"/><path d="M${edge} ${last - 46}h-32l8 10-8 10h32z" fill="#cc3d16"/>` : ''}
+						${p ? `<text x="${Math.min(w - 90, Math.max(50, x(top)))}" y="${y(points[top]) - 14}" text-anchor="middle">${T.hm(p.peak.minutes)} a week</text>` : g?.week ? `<text x="${x(top)}" y="${y(points[top]) - 14}" text-anchor="middle">${T.hm(g.week)} a week</text>` : ''}`;
+					svg.setAttribute(
+						'aria-label',
+						p
+							? `Your season as a climb: ${p.count} weeks, highest at ${T.hm(p.peak.minutes)} in week ${p.peak.n}`
+							: 'Your season as a climb, not drawn yet'
+					);
+				}
+				function climb() {
+					const from = shape,
+						to = outline(),
+						began = performance.now();
+					cancelAnimationFrame(frame);
+					if (still.matches) return paint((shape = to));
+					const tick = (now) => {
+						const t = Math.min(1, (now - began) / 520),
+							e = 1 - (1 - t) ** 3;
+						paint((shape = to.map((v, i) => from[i] + (v - from[i]) * e)));
+						if (t < 1) frame = requestAnimationFrame(tick);
+					};
+					frame = requestAnimationFrame(tick);
+				}
+				const show = (to) => {
+					step = to;
+					for (const id of ['goal', 'date', 'days'])
+						$(`${id}-s`).classList.toggle('now', id === step);
+					$('end').classList.toggle('now', step === 'days');
+				};
+				function draw() {
+					const g = T.goalOf(s),
+						v = T.verdict(s);
+					$('goals').innerHTML = T.goalButtons(s);
+					$('date-h').textContent = g?.fitness ? 'Until when?' : 'When is it?';
+					$('said').innerHTML = [g && ['goal', g.name], s.date && ['date', T.short(s.date)]]
+						.filter(Boolean)
+						.map(
+							([to, text]) =>
+								`<button type="button" data-to="${to}" aria-label="Change ${to}: ${text}">${text}</button>`
+						)
+						.join('');
+					$('text').innerHTML = v
+						? `${v.text}${v.fix ? ` <button type="button" class="link" id="fix">${v.fix.text}</button>` : ''}`
+						: !g
+							? 'Pick a goal.'
+							: !s.date
+								? 'Pick a date.'
+								: 'Pick a training day.';
+					if (v?.fix)
+						$('fix').onclick = () => {
+							v.fix.apply();
+							days();
+							draw();
+						};
+					$('go').disabled = !v;
+					climb();
+				}
+				const days = T.dayPicker($('days'), s, draw);
+				T.calendar($('cal'), {
+					value: s.date,
+					pick: (d) => {
+						s.date = d;
+						days();
+						draw();
+						show('days');
+					}
+				});
+				$('goals').onclick = (e) => {
+					const b = e.target.closest('[data-goal]');
+					if (!b) return;
+					s.goal = b.dataset.goal;
+					days();
+					draw();
+					show(s.date ? 'days' : 'date');
+				};
+				$('said').onclick = (e) => e.target.dataset.to && show(e.target.dataset.to);
+				$('go').onclick = () => T.finish(s);
+				new ResizeObserver(() => paint(shape)).observe($('scene'));
+				show('goal');
+				draw();
+			}
+		</script>
+	</body>
+</html>
