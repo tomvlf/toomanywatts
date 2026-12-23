@@ -220,19 +220,21 @@
 		{#if !link}
 			<div class="group">
 				<p class="group-label" id="sport-label">Sport</p>
-				<div class="segmented" role="group" aria-labelledby="sport-label">
+				<div class="segmented" role="radiogroup" aria-labelledby="sport-label">
 					{#each sportOptions as option (option.id)}
-						<button
-							type="button"
-							class="segment"
-							aria-pressed={sport === option.id}
-							onclick={() => (sport = option.id)}
-						>
+						<label class="segment">
+							<input
+								type="radio"
+								name="sport"
+								value={option.id}
+								checked={sport === option.id}
+								onchange={() => (sport = option.id)}
+							/>
 							<span class="segment-icon" aria-hidden="true">
 								<SportIcon sport={option.id} kind={null} label={option.label} />
 							</span>
 							<span>{option.label}</span>
-						</button>
+						</label>
 					{/each}
 				</div>
 			</div>
@@ -240,54 +242,62 @@
 		<div class="group-row">
 			<div class="group">
 				<p class="group-label" id="mode-label">Mode</p>
-				<div class="segmented" role="group" aria-labelledby="mode-label">
-					<button
-						type="button"
-						class="segment"
-						aria-pressed={mode === 'indoor'}
-						onclick={() => (mode = 'indoor')}
-					>
+				<div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+					<label class="segment">
+						<input
+							type="radio"
+							name="mode"
+							value="indoor"
+							checked={mode === 'indoor'}
+							onchange={() => (mode = 'indoor')}
+						/>
 						<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 							<path d="M4 11.5L12 5l8 6.5M6.5 10V20h11V10M10 20v-5.5h4V20" />
 						</svg>
 						<span>Indoor</span>
-					</button>
+					</label>
 					{#if descriptor.outdoorSensors.includes('gps')}
-						<button
-							type="button"
-							class="segment"
-							aria-pressed={mode === 'outdoor'}
-							onclick={() => (mode = 'outdoor')}
-						>
+						<label class="segment">
+							<input
+								type="radio"
+								name="mode"
+								value="outdoor"
+								checked={mode === 'outdoor'}
+								onchange={() => (mode = 'outdoor')}
+							/>
 							<svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 								<path d="M12 21s-6.5-5.7-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.3 12 21 12 21z" />
 								<circle cx="12" cy="10.5" r="2.3" />
 							</svg>
 							<span>Outdoor GPS</span>
-						</button>
+						</label>
 					{/if}
 				</div>
 			</div>
 			{#if !link}
 				<div class="group">
 					<p class="group-label" id="source-label">Sensor source</p>
-					<div class="segmented row" role="group" aria-labelledby="source-label">
-						<button
-							type="button"
-							class="segment"
-							aria-pressed={!simulate}
-							onclick={() => (simulate = false)}
-						>
+					<div class="segmented row" role="radiogroup" aria-labelledby="source-label">
+						<label class="segment">
+							<input
+								type="radio"
+								name="source"
+								value="devices"
+								checked={!simulate}
+								onchange={() => (simulate = false)}
+							/>
 							<span>Devices</span>
-						</button>
-						<button
-							type="button"
-							class="segment"
-							aria-pressed={simulate}
-							onclick={() => (simulate = true)}
-						>
+						</label>
+						<label class="segment">
+							<input
+								type="radio"
+								name="source"
+								value="simulator"
+								checked={simulate}
+								onchange={() => (simulate = true)}
+							/>
 							<span>Simulator</span>
-						</button>
+						</label>
 					</div>
 				</div>
 			{/if}
@@ -478,6 +488,7 @@
 		border-radius: 0.875rem;
 	}
 	.segment {
+		position: relative;
 		flex: 1;
 		display: flex;
 		flex-direction: column;
@@ -498,13 +509,27 @@
 		flex-direction: row;
 		min-height: 3rem;
 	}
+	/* The radio covers the whole segment, so the entire pill is the target. */
+	.segment input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
 	.segment:hover {
 		color: var(--color-text);
 	}
-	.segment[aria-pressed='true'] {
+	.segment:has(input:checked) {
 		background: var(--color-surface);
 		color: var(--color-text-strong);
 		box-shadow: 0 1px 2px var(--color-shadow-soft);
+	}
+	.segment:has(input:focus-visible) {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
 	}
 	.segment-icon {
 		width: 1.5rem;
