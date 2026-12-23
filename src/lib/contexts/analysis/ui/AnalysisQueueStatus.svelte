@@ -18,8 +18,6 @@
 	let loadError = $state('');
 	let retrying = $state(false);
 	let retryError = $state('');
-	/** What the last automatic FTP estimate changed, in plain words; empty until one ran. */
-	let ftpNotice = $state('');
 
 	async function load() {
 		const result = await status();
@@ -51,23 +49,15 @@
 			remaining = event.remaining;
 		});
 		const drained = bus.on('AnalysisQueueDrained', () => void load());
-		const estimated = bus.on('FtpEstimated', ({ changed, ftp, raised }) => {
-			const current = ftp === null ? 'no current FTP' : `current FTP ${ftp} W`;
-			ftpNotice = raised
-				? `A ride beat your FTP: ${current} (estimated). See Athlete.`
-				: `FTP estimated from your rides: ${changed} ${changed === 1 ? 'entry' : 'entries'} updated, ${current}. See Athlete.`;
-		});
 		return () => {
 			progress();
 			drained();
-			estimated();
 		};
 	});
 </script>
 
-<section class="analysis" aria-labelledby="analysis-heading">
+<section aria-labelledby="analysis-heading">
 	<h2 id="analysis-heading">Analysis</h2>
-	{#if ftpNotice}<p role="status">{ftpNotice}</p>{/if}
 	{#if loadError}
 		<p role="alert">{loadError}</p>
 	{:else if current === null}
@@ -101,15 +91,7 @@
 </section>
 
 <style>
-	.analysis {
-		margin-top: 2rem;
-		padding-block: 1.25rem;
-		border-block: 1px solid var(--color-rule);
-	}
-	.analysis h2 {
-		font-size: clamp(1.25rem, 3.5vw, 1.65rem);
-	}
-	.analysis h3 {
+	h3 {
 		font-size: 1.1rem;
 	}
 	ul {

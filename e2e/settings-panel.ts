@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Every Settings panel: its address and the title of its dialog. */
+export const PANELS = {
+	devices: 'Devices',
+	import: 'Import',
+	permissions: 'Permissions',
+	storage: 'Storage',
+	analysis: 'Analysis',
+	snapshots: 'Snapshots',
+	bike: 'Bike',
+	colors: 'Color scheme',
+	app: 'App',
+	licenses: 'Licenses & credits',
+	erase: 'Erase local data',
+	intervals: 'Intervals.icu',
+	ai: 'AI assistant',
+	map: 'Map background',
+	backups: 'Backups',
+	climbs: 'Climbs'
+} as const;
+export type PanelId = keyof typeof PANELS;
+
+/** The dialog of one panel, open or not. */
+export const settingsPanel = (page: Page, id: PanelId): Locator =>
+	page.getByRole('dialog', { name: PANELS[id], exact: true });
+
+/** Go straight to one Settings panel by its address. */
+export async function openSettings(page: Page, id: PanelId): Promise<Locator> {
+	await page.goto(`/settings#${id}`);
+	const panel = settingsPanel(page, id);
+	await expect(panel).toBeVisible();
+	return panel;
+}
+
+/** Close the open panel with the keyboard and wait for the map. */
+export async function closeSettings(page: Page): Promise<void> {
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+}

@@ -14,6 +14,13 @@
 	import ConnectAnyButton from './ConnectAnyButton.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
 
+	let {
+		onchange
+	}: {
+		/** The remembered devices after one was added or forgotten. */
+		onchange?: (saved: readonly SavedDevice[]) => void;
+	} = $props();
+
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
 		ftms: 'Smart trainer or treadmill (FTMS)',
@@ -72,6 +79,11 @@
 		});
 		return () => stop();
 	});
+	/** Read the remembered devices again and tell the page around this picker. */
+	async function reread() {
+		saved = await (await devices()).status.saved();
+		onchange?.(saved);
+	}
 	/** Disable conflicting actions while a use case runs; expected failures arrive as Results. */
 	async function run(task: () => Promise<{ ok: boolean; error?: string }>, done = '') {
 		busy = true;
@@ -89,7 +101,7 @@
 			const found = await app.scan(chosen);
 			if (!found.ok) return found;
 			const result = await app.connect(chosen, found.value[0].id);
-			saved = await app.status.saved();
+			await reread();
 			return result;
 		});
 	/** End just the selected protocol's session, leaving its saved entry available. */
@@ -109,13 +121,13 @@
 	async function forget(id: string) {
 		const app = await devices();
 		await app.forget(id);
-		saved = await app.status.saved();
+		await reread();
 	}
 </script>
 
 <section aria-labelledby="devices-title">
 	<h2 id="devices-title">Devices</h2>
-	<ConnectAnyButton onchange={async () => (saved = await (await devices()).status.saved())} />
+	<ConnectAnyButton onchange={reread} />
 	<details class="advanced">
 		<summary>Choose type</summary>
 		<div class="row">

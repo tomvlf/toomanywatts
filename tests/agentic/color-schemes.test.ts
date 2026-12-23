@@ -115,6 +115,7 @@ const pairs: [string, string, number][] = [
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--color-brand-text', '--color-brand-bg', TEXT],
+	['--color-brand-danger', '--color-brand-bg', TEXT],
 	['--color-brand-on-accent', '--color-brand-accent', TEXT]
 ];
 

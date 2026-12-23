@@ -33,17 +33,24 @@ and follows device switches while "system" is chosen; schemes.css does the rest.
 and the ride cockpit stay dark in every scheme. Each scheme also draws one faint inline-SVG sport motif behind the
 page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 
-Settings page: one route, grouped by what the athlete is trying to do, in this order: Athlete
-(dated thresholds, which load, zones and the coach read), Devices and permissions (pairing plus
-an honest granted, denied, ask-each-time or unsupported state for Bluetooth and location, read
-without prompting), AI assistant (provider state and what a key would send), Activities (import
-and the analysis queue), Data & privacy (local-only note, storage, backups, the climbs CSV export, snapshots, map
-tiles), App (color scheme, installed, offline-ready and update state), Licenses & credits and, last and apart, a Danger zone that
-holds erase. Every section is a card on one page with a jump list, so nothing sits more than one
-level deep and no section is hidden behind a tab. Each embedded control keeps its own save and
-its own typed confirmation; there is no global Save. Section shells live in `src/lib/ui/settings`
-and own no state; context components are embedded as they are. A setting with no real choice or
-no user is cut rather than shown disabled.
+Settings page: one route drawn as a map of the athlete's data. Comes in: remembered devices with
+their switch, files, permissions. Stays on this device: the activity count, then storage,
+analysis, snapshots, bike weight, color scheme, app, licenses and, last and apart, erase. Goes out:
+Intervals.icu, the AI assistant, map tiles, backups and the climbs CSV. Every card shows its live
+state in words, also a failure reason, and a line to the middle: solid when data may flow, dashed
+when not. The line repeats the words, so it is hidden from assistive technology. A card opens its
+panel and nothing else: a connection that sends data can only be turned on inside its panel, next
+to the disclosure of what leaves. The one control on the map is a device's switch, which reopens
+it without a prompt when the browser still permits it and with the browser's picker otherwise.
+
+Settings panels: each is a modal dialog, a bottom sheet on phones and a side panel from 700 px,
+addressed by the fragment (`/settings#devices`), so Back closes it and other pages can link to
+it. A panel mounts its control when it opens; import, Intervals.icu, backups and erase stay
+mounted after closing because their work goes on. Each embedded control keeps its own save and
+its own typed confirmation; there is no global Save. The page re-reads a card's value after its
+panel changed something. The map, cards, panel and value texts live in `src/lib/ui/settings`;
+context components are embedded as they are. A setting with no real choice or no user is cut
+rather than shown disabled.
 
 Updates: `register` tells the layout when a new version waits, handing it the one way to apply
 it. The tab reloads only once that version controls it, and only after its own request. A
