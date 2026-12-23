@@ -1,0 +1,295 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Drag the road</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			body {
+				background: var(--surface);
+			}
+			/* The whole season as a road you pull past; the bike stays in the middle and the week follows. */
+			.view {
+				position: relative;
+				flex: 1 0 240px;
+				overflow: hidden;
+			}
+			.view > .scene {
+				position: absolute;
+				inset: 0 -60px;
+			}
+			.pull {
+				position: absolute;
+				inset: 0;
+				overflow-x: auto;
+				overflow-y: hidden;
+				scrollbar-width: none;
+				cursor: grab;
+			}
+			.pull:focus-visible {
+				outline-offset: -4px;
+			}
+			.land {
+				height: 100%;
+				background: none;
+			}
+			.head {
+				position: absolute;
+				z-index: 2;
+				inset: 0 0 auto;
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0;
+				color: var(--on-sky);
+				pointer-events: none;
+			}
+			.head button {
+				pointer-events: auto;
+			}
+			h1 {
+				font-size: clamp(1.9rem, 8.4vw, 3rem);
+				font-weight: 750;
+			}
+			.head p {
+				font-weight: 600;
+				margin-top: 0.15rem;
+			}
+			.rider {
+				position: absolute;
+				z-index: 1;
+				left: 50%;
+				top: 0;
+				display: grid;
+				place-items: center;
+				width: 44px;
+				height: 44px;
+				margin: -46px 0 0 -22px;
+				border-radius: 50%;
+				background: var(--paper);
+				box-shadow: 0 0 0 3px var(--g3);
+				color: var(--ink);
+				pointer-events: none;
+			}
+			main {
+				position: relative;
+				display: grid;
+				gap: 1rem;
+				padding: 0.75rem var(--pad) 1rem;
+				background: var(--surface);
+			}
+			.bar {
+				display: flex;
+				align-items: center;
+				gap: 0.25rem;
+				margin-bottom: 0.4rem;
+			}
+			.bar > div {
+				flex: 1;
+				text-align: center;
+			}
+			.bar h2 {
+				font-size: 1.25rem;
+			}
+			.bar .round {
+				background: none;
+				color: var(--text);
+			}
+			.bar .round:disabled {
+				opacity: 0.3;
+			}
+			.do {
+				display: grid;
+				gap: 0.7rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--line);
+			}
+			.name {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 1rem;
+			}
+			.name h2,
+			.name b {
+				font-size: 1.75rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			.links {
+				display: flex;
+				justify-content: space-between;
+			}
+			.links button {
+				font-weight: 600;
+			}
+			/* On a short screen today comes before the week. */
+			@media (max-height: 719px) and (max-width: 899px) {
+				.do {
+					order: -1;
+					border: 0;
+					padding-top: 0.25rem;
+				}
+			}
+			.back {
+				position: absolute;
+				z-index: 3;
+				left: 50%;
+				bottom: 10px;
+				translate: -50% 0;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template-columns: 1fr 1fr;
+					gap: 4rem;
+					padding-block: 1.5rem;
+				}
+				.do {
+					order: -1;
+					border: 0;
+					padding: 0;
+					align-content: start;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<div class="view">
+			<div class="scene" id="far"></div>
+			<header class="head">
+				<div>
+					<h1 id="goal"></h1>
+					<p id="when"></p>
+				</div>
+				<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+			</header>
+			<div class="pull" tabindex="0" role="group" aria-label="Your season, scroll to look ahead">
+				<div class="scene land" id="land"></div>
+			</div>
+			<span class="rider" id="rider"></span>
+			<button class="pill back" id="back" hidden>Back to today</button>
+		</div>
+		<main>
+			<section aria-label="Week">
+				<div class="bar">
+					<button class="round" id="less" aria-label="Week before"></button>
+					<div aria-live="polite" id="which"></div>
+					<button class="round" id="more" aria-label="Week after"></button>
+				</div>
+				<div id="week"></div>
+			</section>
+			<section class="do" id="today" aria-live="polite"></section>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days to go`;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#less').innerHTML = C.icon.back(26);
+			$('#more').innerHTML = C.icon.next(26);
+			$('#rider').innerHTML = C.icon.bike(28);
+			const pull = $('.pull');
+			const land = $('#land');
+			const PER_WEEK = 104;
+			// Only the difference between the weeks counts here, so it gets the full height.
+			const season = C.outline.season();
+			const [low, high] = [Math.min(...season.slice(12, -6)), Math.max(...season)];
+			const heights = season.map((v) => Math.max(0, 0.06 + 0.94 * ((v - low) / (high - low))));
+			new C.Hill($('#far'), {
+				heights: C.outline.season(),
+				title: 84,
+				overlap: 0,
+				back: 'only',
+				still: true
+			});
+			const hill = new C.Hill(land, {
+				heights,
+				title: 84,
+				overlap: 0,
+				back: false,
+				bare: true,
+				still: true,
+				upTo: C.here,
+				spans: C.spans()
+			});
+			// The point of the outline under the bike, and the week it belongs to.
+			const last = C.N - 1;
+			const road = () => land.clientWidth - pull.clientWidth;
+			const point = () => Math.min(last, Math.max(0, (pull.scrollLeft / road()) * last));
+			const weekAt = (i) => Math.min(17, Math.max(1, Math.round((i / last) * 18)));
+			const goTo = (i, smooth = true) =>
+				pull.scrollTo({ left: (i / last) * road(), behavior: smooth ? 'smooth' : 'instant' });
+			let shown = 0;
+			function follow() {
+				const i = point();
+				const at = hill.place;
+				if (at) {
+					const [a, b] = [Math.floor(i), Math.ceil(i)];
+					$('#rider').style.transform =
+						`translateY(${at.ys[a] + (at.ys[b] - at.ys[a]) * (i - a)}px)`;
+				}
+				$('#far').style.transform = `translateX(${(0.5 - i / last) * 100}px)`;
+				$('#back').hidden = Math.abs(i - C.here) < 7;
+				const n = Math.abs(i - C.here) < 5 ? C.week.n : weekAt(i);
+				if (n === shown) return;
+				shown = n;
+				const item = C.weeks[n - 1];
+				$('#which').innerHTML =
+					`<h2>${item.current ? 'This week' : `Week ${n}`}</h2><p class="muted num">${item.current ? `${C.hm(item.done)} of ${C.hm(item.minutes)}` : `${item.from} to ${item.to}, ${C.hm(item.n < C.week.n ? item.done : item.minutes)}`}</p>`;
+				$('#week').innerHTML = C.weekHtml(undefined, item);
+				$('#week')
+					.querySelectorAll('.day')
+					.forEach((b) => (b.onclick = () => C.dayInfo(item.days[b.dataset.d])));
+				$('#less').disabled = n === 1;
+				$('#more').disabled = n === 17;
+			}
+			function size() {
+				const half = pull.clientWidth / 2;
+				const keep = shown ? point() : C.here;
+				land.style.width = `${PER_WEEK * 17 + half * 2}px`;
+				hill.set({ ...hill.options, pad: half });
+				goTo(keep, false);
+				follow();
+			}
+			new ResizeObserver(size).observe(pull);
+			pull.addEventListener('scroll', follow, { passive: true });
+			const turn = (by) => {
+				const n = Math.min(17, Math.max(1, shown + by));
+				goTo(n === C.week.n ? C.here : C.along(n - 1, 17));
+			};
+			$('#less').onclick = () => turn(-1);
+			$('#more').onclick = () => turn(1);
+			$('#back').onclick = () => goTo(C.here);
+			pull.onkeydown = (event) => {
+				const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+				if (by) {
+					event.preventDefault();
+					turn(by);
+				}
+			};
+			// A mouse pulls the road too; touch scrolls by itself.
+			let grip = null;
+			pull.onpointerdown = (event) =>
+				event.pointerType === 'mouse' &&
+				((grip = { x: event.clientX, left: pull.scrollLeft }),
+				pull.setPointerCapture(event.pointerId));
+			pull.onpointermove = (event) =>
+				grip && (pull.scrollLeft = grip.left + grip.x - event.clientX);
+			pull.onpointerup = pull.onpointercancel = () => (grip = null);
+			function today() {
+				const { title, big, sub } = C.headline;
+				$('#today').innerHTML =
+					`<div><div class="name"><h2>${title}</h2><b class="num">${big}</b></div><p class="muted">${C.state === 'ride' || C.state === 'held' ? 'Today. ' : ''}${sub}</p></div>${C.noteHtml()}${C.mainButton()}<div class="links"><button data-do="feel">How do you feel?</button><button data-do="why">Why this day</button></div>`;
+				C.wire();
+			}
+			C.change(today);
+			today();
+		</script>
+	</body>
+</html>

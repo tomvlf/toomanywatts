@@ -1,0 +1,264 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Roadbook</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* A rider's roadbook: one line down the page, a stop per ride, then a stop per week. */
+			.band {
+				height: 204px;
+			}
+			.band header {
+				position: relative;
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad);
+			}
+			h1 {
+				font-size: clamp(1.5rem, 6.9vw, 3rem);
+				font-weight: 750;
+			}
+			.band p {
+				font-weight: 600;
+				margin-top: 0.15rem;
+			}
+			main {
+				padding: 0.5rem var(--pad) 1.5rem;
+				background: var(--surface);
+			}
+			.stops {
+				--rail: 44px;
+				display: grid;
+			}
+			.stop {
+				position: relative;
+				display: grid;
+				grid-template-columns: 3.1rem 1fr auto;
+				align-items: center;
+				gap: 0.5rem;
+				width: 100%;
+				min-height: 54px;
+				padding-left: var(--rail);
+			}
+			/* The road: solid behind you, dotted ahead. */
+			.stops > li {
+				position: relative;
+			}
+			.stops > li::before {
+				content: '';
+				position: absolute;
+				z-index: 1;
+				left: 10px;
+				top: 0;
+				bottom: 0;
+				width: 6px;
+				background: radial-gradient(circle, var(--accent) 2.6px, transparent 3px) center / 6px 11px;
+			}
+			.stops > li.past::before {
+				background: var(--accent);
+			}
+			.stops > li:last-child::before {
+				bottom: 50%;
+			}
+			.node {
+				position: absolute;
+				z-index: 2;
+				left: 1px;
+				top: 50%;
+				display: grid;
+				place-items: center;
+				width: 24px;
+				height: 24px;
+				translate: 0 -50%;
+				border-radius: 50%;
+				background: var(--surface);
+				box-shadow: inset 0 0 0 3px var(--accent);
+				color: var(--accent);
+			}
+			.past .node {
+				background: var(--accent);
+				color: var(--on-accent);
+			}
+			.stop b {
+				font-weight: 650;
+			}
+			.stop .num {
+				font-weight: 600;
+			}
+			.now .box {
+				position: relative;
+				display: grid;
+				gap: 0.8rem;
+				margin: 0.5rem 0 0.5rem var(--rail);
+				padding: 1.1rem;
+				border-radius: 22px;
+				background: var(--g3);
+				color: var(--paper);
+			}
+			.now .node {
+				left: -4px;
+				width: 34px;
+				height: 34px;
+				background: var(--accent);
+				color: var(--on-accent);
+				box-shadow: 0 0 0 4px var(--surface);
+			}
+			.box h2 {
+				font-size: 2rem;
+				font-weight: 800;
+			}
+			.name {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 0 1rem;
+			}
+			.name b {
+				font-size: 1.5rem;
+			}
+			.links {
+				display: flex;
+				justify-content: space-between;
+				margin-bottom: -0.6rem;
+			}
+			.links button {
+				font-weight: 600;
+			}
+			.box .go.quiet {
+				background: none;
+				box-shadow: inset 0 0 0 2px var(--paper);
+				color: var(--paper);
+			}
+			h3 {
+				margin: 1.25rem 0 0.25rem;
+				font-size: 1.25rem;
+			}
+			.weeks .stop {
+				grid-template-columns: 4.6rem 1fr 4.2rem;
+				min-height: 46px;
+			}
+			.weeks .stop .num {
+				text-align: right;
+			}
+			.bar {
+				height: 12px;
+				border-radius: 4px;
+				background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+			}
+			.end .stop {
+				grid-template-columns: 1fr auto;
+				min-height: 76px;
+			}
+			.end .node {
+				color: var(--accent);
+			}
+			.end svg[data-art] {
+				width: 48px;
+				height: 64px;
+				border-radius: 8px;
+				background: var(--sky);
+			}
+			@media (min-width: 900px) {
+				.band {
+					height: 260px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: 1fr 1fr;
+					gap: 0 4rem;
+					padding-block: 1.25rem 2rem;
+					min-height: calc(100dvh - 260px);
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="scene band">
+			<header>
+				<div>
+					<h1 id="goal"></h1>
+					<p id="when"></p>
+				</div>
+				<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+			</header>
+		</div>
+		<main>
+			<section>
+				<h3>This week</h3>
+				<ol class="stops" id="days"></ol>
+			</section>
+			<section>
+				<h3>To the finish</h3>
+				<ol class="stops weeks" id="weeks"></ol>
+			</section>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days, week ${C.week.n} of ${C.weeks.length}`;
+			$('#plan').innerHTML = C.icon.plan();
+			new C.Hill($('.band'), {
+				heights: C.outline.season(),
+				title: 122,
+				overlap: 0,
+				bare: true,
+				upTo: C.here,
+				me: C.here
+			});
+			function draw() {
+				const { title, big, sub } = C.headline;
+				$('#days').innerHTML = C.week.days
+					.filter((item) => item.session || item.today)
+					.map((item) => {
+						const s = item.session;
+						if (item.today)
+							return `<li class="now"><div class="box on-art" aria-live="polite"><div><p>Today</p><div class="name"><h2>${title}</h2><b class="num">${big}</b></div><p>${sub}</p></div>${s ? C.shape(s, 'var(--glow)') : ''}${C.note()?.tone === 'warn' ? C.noteHtml() : ''}${C.mainButton()}<div class="links"><button data-do="feel">How do you feel?</button><button data-do="why">Why this day</button></div></div><span class="node">${C.icon.bike(22)}</span></li>`;
+						const past = item.date < C.today;
+						return `<li${past ? ' class="past"' : ''}><button class="stop" data-d="${item.d}"><b>${item.short}</b><span>${s.name}</span><span class="num">${s.status === 'missed' ? 'Not ridden' : C.hm(s.done ?? s.minutes)}</span><span class="node">${s.status === 'done' ? C.icon.check(14) : ''}</span></button></li>`;
+					})
+					.join('');
+				C.wire();
+				document
+					.querySelectorAll('#days [data-d]')
+					.forEach((b) => (b.onclick = () => C.dayInfo(C.week.days[b.dataset.d])));
+			}
+			$('#weeks').innerHTML =
+				C.weeks
+					.filter((item) => item.n > C.week.n)
+					.map(
+						(item) =>
+							`<li><button class="stop" data-n="${item.n}" aria-label="Week ${item.n}, ${C.hm(item.minutes)}"><b>Week ${item.n}</b><span class="bar" style="width:${(item.minutes / C.goal.peak) * 100}%"></span><span class="num">${C.hm(item.minutes)}</span><span class="node"></span></button></li>`
+					)
+					.join('') +
+				`<li class="end"><div class="stop"><div><b>${C.goal.name}</b><p class="muted">${C.goal.label}</p></div>${C.poster()}<span class="node"></span></div></li>`;
+			document.querySelectorAll('#weeks [data-n]').forEach((b) => {
+				b.onclick = () => {
+					const item = C.weeks[b.dataset.n - 1];
+					C.sheet(
+						`Week ${item.n}`,
+						`<p class="muted" style="margin-bottom:1rem">${item.from} to ${item.to}, ${C.hm(item.minutes)}</p>${C.weekHtml(undefined, item)}`,
+						(box) =>
+							box.querySelectorAll('.day').forEach(
+								(d) =>
+									(d.onclick = () => {
+										box.close();
+										C.dayInfo(item.days[d.dataset.d]);
+									})
+							)
+					);
+				};
+			});
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

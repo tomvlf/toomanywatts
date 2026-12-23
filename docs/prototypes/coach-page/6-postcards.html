@@ -1,0 +1,256 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Postcards</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* A deck of postcards, one per ride, cut from one long landscape. Today's is in front. */
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0.8rem;
+			}
+			h1 {
+				font-size: clamp(1.4rem, 7vw, 1.75rem);
+				font-weight: 750;
+			}
+			header .round {
+				background: var(--soft);
+				color: var(--text);
+			}
+			.deck {
+				--card: min(20.5rem, 100vw - 3.75rem);
+				position: relative;
+				display: flex;
+				gap: 12px;
+				flex: 1 0 400px;
+				padding-inline: calc((100vw - var(--side, 0px) - var(--card)) / 2);
+				overflow-x: auto;
+				scroll-snap-type: x mandatory;
+				scrollbar-width: none;
+			}
+			.card {
+				position: relative;
+				flex: 0 0 var(--card);
+				scroll-snap-align: center;
+				border-radius: 24px;
+				overflow: hidden;
+				background: var(--sky);
+			}
+			.card .scene,
+			.card > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.face {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				padding: 1.1rem 1.2rem 1.2rem;
+				color: var(--on-sky);
+			}
+			.face p {
+				font-weight: 600;
+			}
+			.face h2 {
+				margin-top: 0.15rem;
+				font-size: 2.1rem;
+				font-weight: 800;
+			}
+			.bottom {
+				margin-top: auto;
+				display: grid;
+				gap: 0.7rem;
+				color: var(--paper);
+			}
+			.bottom b {
+				font-size: 1.75rem;
+				line-height: 1.1;
+			}
+			.go.quiet {
+				background: none !important;
+				box-shadow: inset 0 0 0 2px var(--paper);
+				color: var(--paper) !important;
+			}
+			/* The postmark a ridden card gets. */
+			.mark {
+				position: absolute;
+				top: 1rem;
+				right: 1rem;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				width: 84px;
+				height: 84px;
+				border: 3px solid var(--on-sky);
+				border-radius: 50%;
+				color: var(--on-sky);
+				font-size: 0.875rem;
+				font-weight: 700;
+				line-height: 1.15;
+				rotate: -14deg;
+			}
+			main {
+				display: grid;
+				gap: 0.9rem;
+				padding: 0.9rem var(--pad) 0.5rem;
+			}
+			.feel {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				font-weight: 600;
+			}
+			@media (min-width: 900px) {
+				.deck {
+					--side: 208px;
+					--card: min(27rem, (100vw - 208px - 4rem) / 3);
+				}
+				main {
+					grid-template-columns: 2fr 1fr;
+					gap: 3rem;
+					align-items: center;
+					padding-block: 1.75rem;
+				}
+				main .rows {
+					order: 1;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<header>
+			<h1 id="goal"></h1>
+			<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+		</header>
+		<div class="deck on-art" tabindex="0" role="group" aria-label="Your rides"></div>
+		<main>
+			<section id="week" aria-label="This week"></section>
+			<div class="rows">
+				<button class="feel" data-do="feel">How do you feel?<span id="go"></span></button>
+			</div>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = `${C.goal.name}, ${C.goal.days} days`;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#go').innerHTML = C.icon.next();
+			const deck = $('.deck');
+			const cards = C.week.days.filter((d) => d.session || d.today);
+			const text = (item) => {
+				const s = item.session;
+				const { title, big, sub } = C.headline;
+				if (item.today)
+					return {
+						title,
+						big,
+						sub,
+						more: `${C.note()?.tone === 'warn' ? C.noteHtml() : ''}${C.mainButton()}`
+					};
+				const sub2 =
+					s.status === 'done' ? 'Ridden' : s.status === 'missed' ? 'Not ridden' : s.detail;
+				return { title: s.name, big: C.hm(s.done ?? s.minutes), sub: sub2, more: '' };
+			};
+			const faces = (item) => {
+				const t = text(item);
+				const done = item.session?.status === 'done';
+				return `<p>${item.today ? 'Today' : item.long}</p><h2>${t.title}</h2>${done ? `<span class="mark" aria-hidden="true">${C.icon.check(26)}<span>${item.label.split(' ').slice(1).join(' ').slice(0, 5)}</span></span>` : ''}${t.big ? '' : `<p>${t.sub}</p>`}<div class="bottom">${t.big ? `<div><b class="num">${t.big}</b><p>${t.sub}</p></div>` : ''}${t.more}</div>`;
+			};
+			deck.innerHTML =
+				cards
+					.map(
+						(item) =>
+							`<article class="card" data-d="${item.d}" aria-label="${item.long}"><div class="scene"></div><div class="face"></div></article>`
+					)
+					.join('') +
+				`<article class="card" aria-label="Your goal">${C.poster()}<div class="face"><p>${C.goal.label}</p><h2>${C.goal.name}</h2></div></article>`;
+			const hills = {};
+			/** The land rises to where the words on it begin. */
+			const land = (item) => $(`[data-d="${item.d}"] .bottom`, deck).offsetHeight + 8;
+			function draw() {
+				cards.forEach((item) => {
+					$(`[data-d="${item.d}"] .face`, deck).innerHTML = faces(item);
+					const hill = hills[item.d];
+					if (hill) hill.set({ ...hill.options, overlap: land(item) });
+				});
+				C.wire();
+			}
+			draw();
+			// Each card shows its own part of one landscape; the road runs on from card to card.
+			const wide = $('.card').clientWidth;
+			const step = wide + 12;
+			cards.forEach((item, i) => {
+				const s = item.session;
+				const past = item.date < C.today || s?.status === 'done';
+				hills[item.d] = new C.Hill($(`[data-d="${item.d}"] .scene`, deck), {
+					heights: s ? C.outline.workout(s) : C.outline.flat(),
+					title: 128,
+					overlap: land(item),
+					pad: 0,
+					finish: false,
+					bare: true,
+					still: true,
+					pan: { total: step * cards.length, at: step * i },
+					upTo: past ? C.N - 1 : item.today && !s ? 80 : item.today ? 12 : 0,
+					me: item.today && !past ? (s ? 12 : 80) : undefined,
+					label: s ? `${s.detail}, drawn as a road` : 'A flat road'
+				});
+			});
+			const show = (d, smooth) => {
+				const card = $(`.card[data-d="${d}"]`, deck);
+				deck.scrollTo({
+					left: card.offsetLeft - (deck.clientWidth - card.clientWidth) / 2,
+					behavior: smooth ? 'smooth' : 'instant'
+				});
+			};
+			let front = C.day.d;
+			function mark() {
+				$('#week').innerHTML = C.weekHtml(front === C.day.d ? undefined : front);
+				$('#week')
+					.querySelectorAll('.day')
+					.forEach(
+						(b) =>
+							(b.onclick = () =>
+								$(`.card[data-d="${b.dataset.d}"]`, deck)
+									? show(b.dataset.d, true)
+									: C.dayInfo(C.week.days[b.dataset.d]))
+					);
+			}
+			mark();
+			show(C.day.d);
+			deck.addEventListener(
+				'scroll',
+				() => {
+					const middle = deck.scrollLeft + deck.clientWidth / 2;
+					const near = [...deck.children].reduce((a, b) =>
+						Math.abs(a.offsetLeft + a.clientWidth / 2 - middle) <
+						Math.abs(b.offsetLeft + b.clientWidth / 2 - middle)
+							? a
+							: b
+					);
+					const d = near.dataset.d === undefined ? null : +near.dataset.d;
+					if (d !== front) {
+						const focused = document.activeElement?.closest?.('#week .day')?.dataset.d;
+						front = d;
+						mark();
+						if (focused) $(`#week [data-d="${focused}"]`).focus({ preventScroll: true });
+					}
+				},
+				{ passive: true }
+			);
+			C.change(draw);
+		</script>
+	</body>
+</html>

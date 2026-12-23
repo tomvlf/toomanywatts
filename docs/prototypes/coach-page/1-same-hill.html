@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Same hill</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			body {
+				background: var(--surface);
+			}
+			/* The plan setup's own screen, one step further: the hill now has you on it. */
+			.scene {
+				flex: 1 0 252px;
+			}
+			.head {
+				position: absolute;
+				inset: 0 0 auto;
+				z-index: 1;
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 1rem var(--pad) 0;
+			}
+			h1 {
+				font-size: clamp(1.9rem, 8.4vw, 3rem);
+				font-weight: 750;
+			}
+			.head p {
+				font-weight: 600;
+				margin-top: 0.15rem;
+			}
+			main {
+				position: relative;
+				margin-top: -26px;
+				padding: 1.25rem var(--pad) 1rem;
+				border-radius: 26px 26px 0 0;
+				background: var(--surface);
+				display: grid;
+				gap: 1.1rem;
+			}
+			.do {
+				display: grid;
+				gap: 0.7rem;
+			}
+			.name {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 1rem;
+			}
+			h2 {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			.name b {
+				font-size: 1.75rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+				white-space: nowrap;
+			}
+			.two {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				border-top: 1px solid var(--line);
+			}
+			.two button {
+				min-height: 52px;
+				font-weight: 600;
+				color: var(--text);
+			}
+			.two button + button {
+				text-align: right;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 4rem;
+					padding-block: 2rem;
+					align-content: start;
+				}
+				.two {
+					grid-column: 2;
+				}
+				.do {
+					grid-row: span 2;
+					align-content: start;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<div class="scene">
+			<header class="head">
+				<div>
+					<h1 id="goal"></h1>
+					<p id="when"></p>
+				</div>
+				<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+			</header>
+		</div>
+		<main>
+			<section class="do" aria-live="polite" id="today"></section>
+			<section id="week" aria-label="This week"></section>
+			<div class="two">
+				<button data-do="feel">How do you feel?</button>
+				<button data-do="why">Why this day</button>
+			</div>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#when').textContent = `${C.goal.days} days, week ${C.week.n} of ${C.weeks.length}`;
+			$('#plan').innerHTML = C.icon.plan();
+			new C.Hill($('.scene'), {
+				heights: C.outline.season(),
+				title: 84,
+				upTo: C.here,
+				me: C.here,
+				spans: C.spans()
+			});
+			let chosen = C.day.d;
+			function draw() {
+				const item = C.week.days[chosen];
+				const s = item.session;
+				const now = item.today;
+				const title = now ? C.headline.title : (s?.name ?? 'Rest day');
+				const big = now ? C.headline.big : s ? C.hm(s.done ?? s.minutes) : '';
+				const sub = now
+					? C.headline.sub
+					: s
+						? `${item.long}, ${s.status === 'done' ? 'done' : s.status === 'missed' ? 'not ridden' : s.detail.toLowerCase()}`
+						: item.long;
+				$('#today').innerHTML =
+					`<div><div class="name"><h2>${title}</h2><b class="num">${big}</b></div><p class="muted">${sub}</p></div>${now ? C.noteHtml() : ''}${s ? C.shape(s) : ''}${now ? C.mainButton() : s ? `<button class="go quiet" data-do="${s.status === 'done' ? 'ride' : 'open'}">${s.status === 'done' ? 'See the ride' : 'Open the workout'}</button>` : ''}`;
+				$('#week').innerHTML = C.weekHtml(chosen === C.day.d ? undefined : chosen);
+				C.wire();
+				$('#week')
+					.querySelectorAll('.day')
+					.forEach((b) => {
+						b.onclick = () => {
+							chosen = +b.dataset.d;
+							draw();
+							$(`#week [data-d="${chosen}"]`).focus();
+						};
+					});
+			}
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

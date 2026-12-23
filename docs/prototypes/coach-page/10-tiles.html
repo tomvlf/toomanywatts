@@ -1,0 +1,283 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tiles</title>
+		<link rel="stylesheet" href="art.css" />
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* Everything the coach knows on one screen: one big tile for today, small ones around it. */
+			main {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				grid-template-rows: auto 1fr;
+				flex: 1 0 auto;
+				gap: 10px;
+				padding: 1rem 0.9rem;
+			}
+			header {
+				grid-column: 1 / -1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding-inline: 0.35rem;
+			}
+			h1 {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			header .round {
+				background: var(--surface);
+				color: var(--text);
+			}
+			.tile {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				min-height: 160px;
+				padding: 0.9rem 1rem;
+				border-radius: 22px;
+				background: var(--surface);
+				overflow: hidden;
+				text-align: left;
+			}
+			.tile h2 {
+				font-size: 1.125rem;
+				font-weight: 700;
+			}
+			.wide {
+				grid-column: 1 / -1;
+			}
+			.now {
+				min-height: 288px;
+				padding: 0;
+				background: var(--sky);
+				color: var(--on-sky);
+			}
+			.now:has(.warn) {
+				min-height: 390px;
+			}
+			.now .scene {
+				position: absolute;
+				inset: 0;
+			}
+			.face {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				flex: 1;
+				padding: 1rem;
+			}
+			.face h2 {
+				font-size: 2rem;
+				font-weight: 800;
+			}
+			.face p {
+				font-weight: 600;
+			}
+			.foot {
+				margin-top: auto;
+				display: grid;
+				gap: 0.6rem;
+			}
+			.foot .go.quiet {
+				background: var(--paper);
+				box-shadow: none;
+				color: var(--ink);
+			}
+			.wk {
+				min-height: 0;
+				gap: 0.7rem;
+			}
+			.wk p {
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				font-weight: 600;
+			}
+			.bars {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				align-items: end;
+				gap: 5px;
+			}
+			.wk .day {
+				height: 92px;
+				box-shadow: none;
+				padding: 0;
+			}
+			.wk .day.today {
+				background: none;
+			}
+			.wk .day.today b {
+				padding: 2px 0.45rem;
+				border-radius: 99px;
+				background: var(--accent);
+				color: var(--on-accent);
+			}
+			.season {
+				padding: 0;
+				background: var(--sky);
+				color: var(--on-sky);
+			}
+			.season .scene {
+				position: absolute;
+				inset: 0;
+			}
+			.season span {
+				position: relative;
+				padding: 0.9rem 1rem;
+				font-size: 1.5rem;
+				font-weight: 800;
+				line-height: 1.05;
+			}
+			.form b {
+				margin-top: auto;
+				font-size: 1.5rem;
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+			}
+			.feel {
+				min-height: 60px;
+				flex-direction: row;
+				align-items: center;
+				justify-content: space-between;
+				font-weight: 700;
+				font-size: 1.125rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template-columns: 2fr 1fr 1fr;
+					grid-template-rows: auto minmax(0, 1fr) auto auto;
+					gap: 16px;
+					height: 100dvh;
+					min-height: 700px;
+					padding: 1.5rem 2rem 2rem;
+				}
+				.now {
+					grid-area: 2 / 1 / span 3;
+				}
+				.face {
+					padding: 1.5rem;
+				}
+				.face h2 {
+					font-size: 3rem;
+				}
+				.season {
+					grid-area: 2 / 2 / span 1 / span 2;
+					min-height: 0;
+				}
+				.wk {
+					grid-area: 3 / 2 / span 1 / span 2;
+				}
+				.form,
+				.feel {
+					grid-row: 4;
+					min-height: 130px;
+				}
+				.feel {
+					grid-column: 3;
+				}
+				.foot .go {
+					max-width: 24rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="fill">
+		<main>
+			<header>
+				<h1 id="goal"></h1>
+				<button class="round" data-do="plan" aria-label="Your plan" id="plan"></button>
+			</header>
+			<section class="tile wide now on-art">
+				<div class="scene"></div>
+				<div class="face" id="face" aria-live="polite"></div>
+			</section>
+			<section class="tile wide wk" aria-label="This week">
+				<p><span>This week</span><span class="num" id="sofar"></span></p>
+				<div id="week"></div>
+			</section>
+			<button class="tile season" id="season">
+				<div class="scene"></div>
+				<span id="left"></span>
+			</button>
+			<button class="tile form" id="form">
+				<h2>Form</h2>
+				<b id="word"></b>
+			</button>
+			<button class="tile wide feel" data-do="feel">How do you feel?<span id="go"></span></button>
+		</main>
+		<script src="art.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const C = Coach;
+			const { $ } = C;
+			$('#goal').textContent = C.goal.name;
+			$('#plan').innerHTML = C.icon.plan();
+			$('#go').innerHTML = C.icon.next();
+			$('#sofar').textContent = `${C.hm(C.week.done)} of ${C.hm(C.week.minutes)}`;
+			$('#left').innerHTML = `${C.goal.days} days`;
+			$('#word').textContent = C.form?.word ?? '--';
+			const s = C.day.session;
+			const land = {
+				heights: s ? C.outline.workout(s) : C.outline.flat(),
+				title: 100,
+				bare: true,
+				finish: Boolean(s),
+				upTo: C.state === 'done' ? C.N - 1 : s ? 0 : 80,
+				me: C.state === 'done' ? undefined : s ? 0 : 80,
+				label: s ? `Today's ride as a climb: ${s.detail}` : 'A flat road: rest day'
+			};
+			let hill;
+			new C.Hill($('.season .scene'), {
+				heights: C.outline.season(),
+				title: 82,
+				overlap: 0,
+				bare: true,
+				upTo: C.here,
+				me: C.here
+			});
+			$('#week').innerHTML = C.weekHtml();
+			$('#week')
+				.querySelectorAll('.day')
+				.forEach((b) => (b.onclick = () => C.dayInfo(C.week.days[b.dataset.d])));
+			$('#form').onclick = () =>
+				C.sheet(
+					'Form',
+					`<p>${C.form ? `${C.form.word}. You are carrying more load than you are used to, as planned.` : 'Not enough recent rides to tell.'}</p>${C.formFacts()}`
+				);
+			$('#season').onclick = () => {
+				C.sheet(
+					'Your season',
+					`<div class="scene" style="height:230px;border-radius:18px"></div>${C.seasonFacts()}`,
+					(box) =>
+						new C.Hill($('.scene', box), {
+							heights: C.outline.season(),
+							title: 20,
+							overlap: 0,
+							bare: true,
+							upTo: C.here,
+							me: C.here,
+							spans: C.spans(),
+							wanted: true
+						})
+				);
+			};
+			function draw() {
+				const { title, big, sub } = C.headline;
+				$('#face').innerHTML =
+					`<div><h2>${title}${big ? `, ${big}` : ''}</h2><p>${sub}</p></div><div class="foot">${C.note()?.tone === 'warn' ? C.noteHtml() : ''}${C.mainButton()}</div>`;
+				C.wire();
+				// The land rises to where the button and the coach's line begin.
+				const options = { ...land, overlap: Math.max(20, $('.foot').offsetHeight + 14) };
+				hill ? hill.set(options) : (hill = new C.Hill($('.now .scene'), options));
+			}
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>
