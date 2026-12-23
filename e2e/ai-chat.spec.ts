@@ -90,6 +90,7 @@ test('a create_plan tool call runs through the real coaching command', async ({ 
 	const iso = (date: Date) => date.toISOString().slice(0, 10);
 	const goal = new Date(today.getTime() + 180 * 24 * 60 * 60 * 1000);
 	const args = JSON.stringify({
+		planningMode: 'legacy',
 		goal: { name: 'Spring gran fondo', date: iso(goal), priority: 'B' },
 		startDate: iso(today),
 		availability: [
