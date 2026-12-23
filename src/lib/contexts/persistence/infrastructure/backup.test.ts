@@ -7,7 +7,8 @@ import type { BackupV3 } from '../domain/model';
 import { backupStores } from '../domain/model';
 import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
 import type { AuditEntry } from '../../coaching/domain/model';
-import { browserBackupStore, readBackupSource } from './backup';
+import { browserBackupStore, readBackupSource, selectExportSnapshots } from './backup';
+import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
@@ -435,6 +436,17 @@ it('accepts both track and route row generations and refuses rows with both or n
 	// The same holds for routes.
 	stores['outdoor.routes'] = [{ id: 'both-route', path: [], segments: [] }];
 	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.routes/);
+});
+
+it('bounds exported snapshots by bytes, newest first, and says when none fit', () => {
+	const row = (id: string, at: string, size: number) =>
+		({ id, at, reason: 'manual', bytes: new Uint8Array(size), sha256: 'x' }) as Snapshot;
+	const rows = [row('old', '2026-01-01', 60), row('new', '2026-01-03', 50), row('mid', '2026-01-02', 40)];
+	// Newest first: 50 + 40 fit in a budget of 90, the oldest 60 does not.
+	expect(selectExportSnapshots(rows, 90).map((row) => row.id)).toEqual(['new', 'mid']);
+	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
+	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(/export budget/);
+	expect(selectExportSnapshots([], 90)).toEqual([]);
 });
 
 it('round-trips one audit entry of every kind through export and restore', async () => {

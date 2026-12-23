@@ -84,7 +84,7 @@ export interface Schema extends DBSchema {
 	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
 	'outdoor.routes': Row<StoredRoute>;
 	'ai-chat.conversations': RepositoryRow<Reader<Conversation>>;
-	'persistence.snapshots': { key: string; value: Snapshot };
+	'persistence.snapshots': { key: string; value: Snapshot } & { indexes: { at: string } };
 	'persistence.migrations': { key: string; value: MigrationRecord };
 	'devices.saved': Row;
 }

@@ -13,7 +13,7 @@ import type { Schema } from './db';
 
 type SnapshotObjectStore = Pick<
 	IDBPObjectStore<Schema, readonly StoreNames<Schema>[], typeof snapshotsStore, 'readwrite'>,
-	'add' | 'delete' | 'getAll'
+	'add' | 'delete' | 'index'
 >;
 
 /** Collect store-keyed rows for export or recovery using the caller's single read transaction. */
@@ -59,9 +59,17 @@ export function newestFirst(a: Snapshot, b: Snapshot) {
 
 /**
  * Always keep the incoming checkpoint. Trim older existing copies in the caller's
- * transaction so a failed insert cannot leave history partially pruned.
+ * transaction so a failed insert cannot leave history partially pruned. Walks the `at`
+ * index newest-first and deletes by key, so stored gzip bytes are never deserialized.
  */
 export async function addBoundedSnapshot(store: SnapshotObjectStore, snapshot: Snapshot) {
-	const discard = (await store.getAll()).sort(newestFirst).slice(snapshotLimit - 1);
-	await Promise.all([store.add(snapshot), ...discard.map(({ id }) => store.delete(id))]);
+	let cursor = await store.index('at').openCursor(null, 'prev');
+	// Keep the newest snapshotLimit - 1 existing copies; everything older is discarded.
+	for (let kept = 0; cursor && kept < snapshotLimit - 1; kept++) cursor = await cursor.continue();
+	const discard: string[] = [];
+	while (cursor) {
+		discard.push(cursor.primaryKey as string);
+		cursor = await cursor.continue();
+	}
+	await Promise.all([store.add(snapshot), ...discard.map((key) => store.delete(key))]);
 }
