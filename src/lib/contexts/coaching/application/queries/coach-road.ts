@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type {
 	CoachDecision,
 	DoneActivity,
@@ -24,6 +24,8 @@ export type RoadDayKind = 'hard' | 'long' | 'easy';
 export type RoadDaySession = Readonly<{
 	id: ID;
 	workoutId: ID;
+	/** The session's sport, for labels and the rider glyph. */
+	sport: SportId;
 	kind: RoadDayKind;
 	/** Planned minutes. */
 	minutes: number;
@@ -119,6 +121,7 @@ export type NextSession = Readonly<{
 	when: string;
 	kind: RoadDayKind;
 	minutes: number;
+	sport: SportId;
 }>;
 
 const DAY_MS = 86_400_000;
@@ -220,6 +223,7 @@ export function buildRoadOverview(input: {
 				session = {
 					id: hardest.id,
 					workoutId: hardest.workoutId,
+					sport: sportId(hardest.sport ?? 'ride'),
 					kind,
 					minutes: totalMinutes,
 					done: ridden,
@@ -338,7 +342,7 @@ function buildCard(input: {
 		const days = daysUntil(firstWeek.startDate, today);
 		const firstDay = firstWeek.days.find((d) => d.session);
 		const sub = firstDay?.session
-			? `First: ${firstDay.date === shiftDay(today, 1) ? 'tomorrow' : firstDay.date}, ${kindLabel(firstDay.session.kind, firstDay.session.workoutId as SportId, sportLabel).toLowerCase()}, ${hours(firstDay.session.minutes)}`
+			? `First: ${firstDay.date === shiftDay(today, 1) ? 'tomorrow' : firstDay.date}, ${kindLabel(firstDay.session.kind, firstDay.session.sport, sportLabel).toLowerCase()}, ${hours(firstDay.session.minutes)}`
 			: '';
 		return {
 			state: 'not-started',
@@ -389,7 +393,7 @@ function buildCard(input: {
 		const title = titles.get(decision.session.workoutId) ?? '--';
 		return {
 			state: 'ride',
-			title: kindLabel(todaySession.kind, decision.session.sport ?? 'ride', sportLabel),
+			title: kindLabel(todaySession.kind, todaySession.sport, sportLabel),
 			big: hours(todaySession.minutes),
 			sub: title,
 			button: 'start',
@@ -402,11 +406,11 @@ function buildCard(input: {
 	if (doneSession) {
 		const next = findNextSession(weeks, today);
 		const sub = next
-			? `Next: ${next.when}, ${kindLabel(next.kind, 'ride', sportLabel).toLowerCase()}, ${hours(next.minutes)}`
+			? `Next: ${next.when}, ${kindLabel(next.kind, next.sport, sportLabel).toLowerCase()}, ${hours(next.minutes)}`
 			: `Next: ${plan.goal.name}, ${formatDate(goalDate)}`;
 		return {
 			state: 'done',
-			title: 'Ride done',
+			title: `${sportLabel(doneSession.sport)} done`,
 			big: hours(doneSession.done),
 			sub,
 			button: 'ride',
@@ -420,7 +424,7 @@ function buildCard(input: {
 			state: 'held',
 			title: 'Not today',
 			big: '',
-			sub: `Planned: ${kindLabel(todaySession.kind, 'ride', sportLabel).toLowerCase()}, ${hours(todaySession.minutes)}`,
+			sub: `Planned: ${kindLabel(todaySession.kind, todaySession.sport, sportLabel).toLowerCase()}, ${hours(todaySession.minutes)}`,
 			button: 'open',
 			href: `/workout/${todaySession.workoutId}`
 		};
@@ -429,7 +433,7 @@ function buildCard(input: {
 	// Rest: no session today.
 	const next = findNextSession(weeks, today);
 	const sub = next
-		? `Next: ${next.when}, ${kindLabel(next.kind, 'ride', sportLabel).toLowerCase()}, ${hours(next.minutes)}`
+		? `Next: ${next.when}, ${kindLabel(next.kind, next.sport, sportLabel).toLowerCase()}, ${hours(next.minutes)}`
 		: `Next: ${plan.goal.name}, ${formatDate(goalDate)}`;
 	return {
 		state: 'rest',
@@ -460,7 +464,8 @@ function findNextSession(weeks: readonly RoadWeek[], today: string): NextSession
 		date: next.date,
 		when,
 		kind: next.session.kind,
-		minutes: next.session.minutes
+		minutes: next.session.minutes,
+		sport: next.session.sport
 	};
 }
 
