@@ -266,7 +266,7 @@
 					}
 				} while (active && again);
 			} catch (error: unknown) {
-				if (!active || state === 'empty') return;
+				if (!active) return;
 				errorMessage = String(error);
 				state = 'error';
 			} finally {
