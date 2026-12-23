@@ -85,7 +85,7 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. The key is gone from this browser; your conversations stay.';
+		status = 'Disconnected. The key is gone from this browser; chats are not saved.';
 	}
 
 	const formatDate = (at: number) =>

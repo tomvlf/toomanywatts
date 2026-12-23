@@ -16,11 +16,7 @@ import { localPersistRequestLog } from './infrastructure/repositories/persist-re
 import { browserSnapshotStore } from './infrastructure/snapshots';
 
 export { register } from './infrastructure/module';
-export {
-	conversationRepository,
-	planRepository,
-	recordingRepository
-} from './infrastructure/repositories/training';
+export { planRepository, recordingRepository } from './infrastructure/repositories/training';
 
 let launchRequest: ReturnType<ReturnType<typeof EnsurePersistentStorage>> | undefined;
 /** Ask for persistent storage once per app launch; later callers share that one attempt. */

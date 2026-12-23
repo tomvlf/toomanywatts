@@ -8,7 +8,7 @@ import {
 } from 'idb';
 import type { Workout } from '../../workouts/application/dto';
 import type { PlanDto, AuditEntry } from '../../coaching/application/dto';
-import type { ChatRepository } from '../../ai-chat/domain/ports';
+import type { Conversation } from '../../ai-chat/application/dto';
 import type {
 	MorningReadingRepository,
 	RecordingCoverageRepository,
@@ -83,7 +83,7 @@ export interface Schema extends DBSchema {
 	'analysis.samples': Row<RecordingSamples>;
 	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
 	'outdoor.routes': Row<StoredRoute>;
-	'ai-chat.conversations': RepositoryRow<ChatRepository>;
+	'ai-chat.conversations': RepositoryRow<Reader<Conversation>>;
 	'persistence.snapshots': { key: string; value: Snapshot };
 	'persistence.migrations': { key: string; value: MigrationRecord };
 	'devices.saved': Row;

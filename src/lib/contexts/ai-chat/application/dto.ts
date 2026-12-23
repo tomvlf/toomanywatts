@@ -4,5 +4,6 @@ export type {
 	AiConnection,
 	AdvisorPart,
 	AskOptions,
-	AttachmentRef
+	AttachmentRef,
+	Conversation
 } from '../domain/model';

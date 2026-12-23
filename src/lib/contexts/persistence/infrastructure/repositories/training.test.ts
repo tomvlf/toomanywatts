@@ -6,19 +6,16 @@ import type { PlanDto } from '../../../coaching/application/dto';
 import { withTrainingDB } from '../db';
 import { readBackupSource } from '../backup';
 import { decodeBackup, encodeBackup } from '../workers/backup.codec.worker';
-import { conversationRepository, planRepository, recordingRepository } from './training';
+import { planRepository, recordingRepository } from './training';
 
 afterEach(async () => deleteDB('tmw'));
 
-it('reads each aggregate from its own store across connections', async () => {
+it('reads recordings from their own store across connections', async () => {
 	const id = 'same-id';
-	const conversation = { id, messages: [] };
 	const recording = { id, trackId: id };
 	await withTrainingDB(async (db) => {
-		await db.put('ai-chat.conversations', conversation);
 		await db.put('analysis.recordings', recording);
 	});
-	expect(await conversationRepository().get(id)).toEqual(conversation);
 	expect(await recordingRepository().list()).toEqual([{ ...recording, sport: 'ride' }]);
 });
 
