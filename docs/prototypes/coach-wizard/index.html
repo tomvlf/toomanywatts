@@ -4,10 +4,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Coach wizard: ten prototypes</title>
+		<title>Coach wizard: eleven prototypes</title>
 		<meta
 			name="claude:search"
-			content="A gallery of ten clickable prototypes for setting up a cycling or running training plan. Pick one from the list and try it live in a phone or desktop frame. Includes a recommendation, a comparison table, research findings and sources. Also called coach setup, plan builder or onboarding wizard redesign."
+			content="A gallery of eleven clickable prototypes for setting up a cycling or running training plan. Pick one from the list and try it live in a phone or desktop frame. Includes a recommendation, a comparison table, research findings and sources. Also called coach setup, plan builder or onboarding wizard redesign."
 		/>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
@@ -337,9 +337,9 @@
 	</head>
 	<body>
 		<header class="wrap">
-			<h1>Ten ways to set up a training plan</h1>
+			<h1>Eleven ways to set up a training plan</h1>
 			<p>
-				Each one asks the same three things: what for, when, and which days. All ten work, so try
+				Each one asks the same three things: what for, when, and which days. All eleven work, so try
 				them. The rider and the numbers are samples, and nothing is saved.
 			</p>
 		</header>
@@ -356,16 +356,20 @@
 		<main class="wrap">
 			<section class="pick">
 				<div>
-					<h2>My pick is The climb, with the week from Your week</h2>
+					<h2>My pick is now Poster climb</h2>
 					<p>
-						The climb needs three taps, and the season draws itself while you answer. It ends on the
-						picture your coach page already uses, so setup and plan feel like one thing. On a wide
-						screen all three questions sit side by side under the mountain.
+						It joins the drawings of Posters with the way The climb works. All eight goals are on
+						the first screen as posters. The one you tap grows into the scene, and your season rises
+						through it as the front hill, in that poster’s colours.
 					</p>
 					<p>
-						Its weak spot is the last step: plain day buttons don’t show what a week will feel like.
-						Your week solves that, because the coach fills each day you tap with an easy, hard or
-						long session.
+						It still takes three taps, and every answer changes the hill. If a plan falls short, a
+						dotted line shows how high the goal is. On a wide screen the posters stay next to the
+						date and the days, so you can switch goals and watch the scene change.
+					</p>
+					<p>
+						One weak spot remains from The climb: plain day buttons don’t show what a week will feel
+						like. The week from Your week would solve that.
 					</p>
 				</div>
 				<ul>
@@ -496,7 +500,7 @@
 						<h3>Chat forms are a poor fit</h3>
 						<p>
 							In one study of referral forms, the chat version scored 57 for usability against 76
-							for a single page. So none of the ten is a chat.
+							for a single page. So none of these is a chat.
 							<a href="https://humanfactors.jmir.org/2021/2/e25787/PDF">JMIR Human Factors</a>
 						</p>
 					</div>
@@ -660,21 +664,36 @@
 						'2 and 19 letters',
 						'Regular users, keyboards',
 						'Blank field; needs word lists for each language'
+					],
+					[
+						'poster-climb',
+						'Poster climb',
+						'The posters, with your season as the front hill',
+						'Prototypes 3 and 7 together',
+						'3',
+						'Making you want a goal, then showing the road to it',
+						'Each new goal needs a poster and a landscape'
 					]
 				];
 				const $ = (id) => document.getElementById(id);
 				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
 				const small = matchMedia('(max-width: 899px)');
-				let at = 6,
+				// The newest one first; the numbers stay as they were.
+				const ORDER = [10, ...LIST.keys()].filter((i, k) => !k || i !== 10);
+				let at = 10,
 					size = 'phone';
-				$('names').innerHTML = LIST.map(
-					([id, name, line], i) =>
-						`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
-				).join('');
-				$('rows').innerHTML = LIST.map(
-					([, name, , from, taps, good, bad], i) =>
-						`<tr><td>${i + 1}. ${name}</td><td>${from}</td><td>${taps}</td><td>${good}</td><td>${bad}</td></tr>`
-				).join('');
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , from, taps, good, bad], i]) =>
+							`<tr><td>${i + 1}. ${name}</td><td>${from}</td><td>${taps}</td><td>${good}</td><td>${bad}</td></tr>`
+					)
+					.join('');
 				function fit() {
 					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
 					const box = $('fit'),

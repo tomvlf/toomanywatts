@@ -18,7 +18,8 @@ const names = {
 	7: 'the-climb',
 	8: 'three-plans',
 	9: 'checkout',
-	10: 'just-type'
+	10: 'just-type',
+	11: 'poster-climb'
 };
 const at = (days) => {
 	const d = new Date();
@@ -111,28 +112,30 @@ for (const n of Object.keys(names).map(Number)) {
 		await page.context().close();
 	});
 }
-jobs.push(async () => {
-	// Keyboard only: goal, date and create with Tab, Enter and Escape.
-	const page = await open(9);
-	await page.locator('[data-goal="century"]').focus();
-	await page.keyboard.press('Enter');
-	await page.locator('[data-go="1"]').focus();
-	await page.keyboard.press('Enter');
-	await page.locator('.cal-grid button:not(:disabled)').first().focus();
-	await page.keyboard.press('Enter');
-	await page.locator('#more').focus();
-	await page.keyboard.press('Enter');
-	await page.locator('dialog[open]').waitFor();
-	await page.keyboard.press('Escape');
-	if (await page.locator('dialog[open]').count()) log.push('9 Escape does not close the sheet');
-	await page.locator('#go').focus();
-	await page.keyboard.press('Enter');
-	await page
-		.locator('.finish[open]')
-		.waitFor()
-		.catch(() => log.push('9 keyboard flow failed'));
-	await page.context().close();
-});
+for (const n of [9, 11])
+	jobs.push(async () => {
+		// Keyboard only: goal, date and create with Tab, Enter and Escape.
+		const page = await open(n);
+		await page.locator('[data-goal="century"]').focus();
+		await page.keyboard.press('Enter');
+		await page.locator('[data-go="1"]').focus();
+		await page.keyboard.press('Enter');
+		await page.locator('.cal-grid button:not(:disabled)').first().focus();
+		await page.keyboard.press('Enter');
+		await page.locator('#more').focus();
+		await page.keyboard.press('Enter');
+		await page.locator('dialog[open]').waitFor();
+		await page.keyboard.press('Escape');
+		if (await page.locator('dialog[open]').count())
+			log.push(`${n} Escape does not close the sheet`);
+		await page.locator('#go').focus();
+		await page.keyboard.press('Enter');
+		await page
+			.locator('.finish[open]')
+			.waitFor()
+			.catch(() => log.push(`${n} keyboard flow failed`));
+		await page.context().close();
+	});
 jobs.push(async () => {
 	const page = await open(10);
 	const y = new Date().getFullYear();
