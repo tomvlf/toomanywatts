@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
+import {
+	closeOptions,
+	discardRide,
+	finishRide,
+	openOptions,
+	pauseRecorded,
+	pauseRide,
+	saveRide,
+	startRide,
+	useSimulator
+} from './ride';
 
 /** Hide the page as the system does before it kills a tab, and wait for the recovery copy. */
 async function hidePage(page: Page) {
@@ -33,40 +44,59 @@ async function hidePage(page: Page) {
 test('defaults to cycling and routes only selected simulator controls', async ({ page }) => {
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	// The free ride's manual control lives in the sheet, opened from the pause panel.
+	await pauseRide(page);
+	await openOptions(page);
+	const sheet = page.getByRole('dialog', { name: 'Sensors and options' });
 	await page.getByLabel('Control').selectOption('erg');
 	await page.getByLabel('Target').fill('200');
 	await page.getByRole('button', { name: 'Apply target' }).click();
-	await expect(page.getByText('Accepted: ERG (W) 200', { exact: true })).toBeVisible();
-	// One tap (or key) steps and sends the target; no typing mid-interval.
-	await page.getByRole('button', { name: '+5 W' }).click();
-	await expect(page.getByText('Accepted: ERG (W) 205')).toBeVisible();
-	await page.locator('body').press('-');
-	await expect(page.getByText('Accepted: ERG (W) 200')).toBeVisible();
-	await expect(page.getByLabel('Target')).toHaveValue('200');
-	// An emptied target is no target: nothing to apply or step from.
+	await expect(sheet.getByText('Accepted: ERG (W) 200', { exact: true })).toBeVisible();
+	// An emptied target is no target: nothing to apply.
 	await page.getByLabel('Target').fill('');
 	await expect(page.getByRole('button', { name: 'Apply target' })).toBeDisabled();
-	await expect(page.getByRole('button', { name: '+5 W' })).toBeDisabled();
+	await page.getByLabel('Target').fill('200');
+	await page.getByRole('button', { name: 'Apply target' }).click();
+	await closeOptions(page);
+	await page.getByRole('button', { name: 'Resume' }).click();
+	// One tap (or key) steps and sends the target; no typing mid-interval.
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await page.getByRole('button', { name: 'More' }).click();
+	await expect(ride.getByText('Accepted: ERG (W) 205')).toBeVisible();
+	await page.locator('body').press('-');
+	await expect(ride.getByText('Accepted: ERG (W) 200')).toBeVisible();
 	// Discarding unsaved data takes a second, deliberate tap.
-	await page.getByRole('button', { name: 'Discard session' }).click();
-	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
-	await page.getByRole('button', { name: 'Keep recording' }).click();
+	await pauseRecorded(page);
+	await page.getByRole('button', { name: 'Discard', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Keep riding' })).toBeFocused();
+	await page.getByRole('button', { name: 'Keep riding' }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
-	await page.getByRole('button', { name: 'Discard session' }).click();
-	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await discardRide(page);
 	await expect(page.getByRole('region', { name: 'Live ride' })).toHaveCount(0);
+	// Running offers only the run's own controls, and no watts anywhere.
 	await page.getByRole('radio', { name: 'Run' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await openOptions(page);
+	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toBeVisible();
+	await expect(page.getByLabel('FTP (W)')).toHaveCount(0);
+	await closeOptions(page);
+	await startRide(page, 'free run');
+	await pauseRide(page);
+	await openOptions(page);
 	await expect(page.getByLabel('Control').locator('option')).toHaveText([
 		'Select control',
 		'Speed (km/h)',
 		'Incline (%)'
 	]);
-	await expect(page.getByText('5:00 min/km', { exact: true })).toBeVisible();
-	await expect(page.locator('main')).not.toContainText(/power|FTP|\bW\b/i);
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await closeOptions(page);
+	await page.getByRole('button', { name: 'Resume' }).click();
+	const main = page.getByRole('region', { name: 'Live ride' });
+	await expect(main).toContainText('min/km');
+	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page.getByRole('heading', { level: 1, name: 'Run (simulated)' })).toBeVisible();
 	await expect(page.getByText(/No eligible load method/)).toBeVisible();
 	await page.getByRole('button', { name: 'How this is calculated' }).click();
@@ -75,14 +105,16 @@ test('defaults to cycling and routes only selected simulator controls', async ({
 
 test('saves a ride after the rider empties a threshold field', async ({ page }) => {
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByText('More options').click();
+	await useSimulator(page);
+	await openOptions(page);
 	// An emptied number field is blank, not a threshold of nothing.
 	const hr = page.getByLabel('Threshold heart rate (bpm)');
 	await hr.fill('150');
 	await hr.fill('');
-	await page.getByRole('button', { name: 'Start ride' }).click();
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await closeOptions(page);
+	await startRide(page, 'free ride');
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
 
@@ -96,7 +128,7 @@ test('says when it cannot read the saved thresholds', async ({ page }) => {
 		};
 	});
 	await page.goto('/player');
-	await expect(page.getByText(/^Cannot read your threshold history: .*Simulated/)).toBeVisible();
+	await expect(page.getByText(/Simulated read failure/)).toBeVisible();
 });
 
 test('says when it cannot read the opened workout', async ({ page }) => {
@@ -111,7 +143,9 @@ test('says when it cannot read the opened workout', async ({ page }) => {
 	});
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
-	await expect(page.getByText(/^Cannot open workout: .*Simulated/)).toBeVisible();
+	// The failed read costs only its own record; the rest of the shelf still starts.
+	await expect(page.getByText(/Simulated read failure/)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start free ride' })).toBeEnabled();
 });
 
 test('holds navigation away from an unsaved ride until the rider confirms', async ({ page }) => {
@@ -119,44 +153,35 @@ test('holds navigation away from an unsaved ride until the rider confirms', asyn
 	// Arrive from another page so the back button stays inside the app.
 	await page.goto('/library');
 	await nav.getByRole('link', { name: 'Train', exact: true }).click();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	const ride = page.getByRole('region', { name: 'Live ride' });
 	await expect(ride).toBeVisible();
 
-	// The cockpit hides the app navigation while riding; App brings it back.
+	// The cockpit hides the app navigation while riding.
 	await expect(nav).toBeHidden();
-	await ride.getByRole('button', { name: 'App', exact: true }).click();
-	// A tap on the navigation mid-ride asks first; keeping the ride stays on the cockpit.
-	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
-	await expect(ride.getByText(/Leave and discard this unsaved ride/)).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Keep recording' })).toBeFocused();
-	await page.getByRole('button', { name: 'Keep recording' }).click();
+	// The back button is held the same way: the panel asks first.
+	await page.goBack();
+	await expect(page.getByText(/Discard this ride and leave/)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Keep riding' })).toBeFocused();
+	await page.getByRole('button', { name: 'Keep riding' }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await expect(ride).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeVisible();
 
-	// The back button is held the same way.
+	// Confirming discards the ride and continues to the page the rider chose.
 	await page.goBack();
-	await expect(ride.getByText(/Leave and discard this unsaved ride/)).toBeVisible();
-	await page.getByRole('button', { name: 'Keep recording' }).click();
-	await expect(ride).toBeVisible();
-
-	// Confirming discards the ride and continues to the chosen page.
-	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
 	await page.getByRole('button', { name: 'Discard and leave' }).click();
-	await expect(page).toHaveURL(/\/coach$/);
+	await expect(page).toHaveURL(/\/library$/);
 
 	// Once nothing is recording, navigation is free again.
-	await page.goto('/player');
 	await nav.getByRole('link', { name: 'Coach', exact: true }).click();
 	await expect(page).toHaveURL(/\/coach$/);
 });
 
 test('asks the browser to confirm closing the tab during an unsaved ride', async ({ page }) => {
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	const dialog = page.waitForEvent('dialog');
 	await page.close({ runBeforeUnload: true });
@@ -167,11 +192,11 @@ test('asks the browser to confirm closing the tab during an unsaved ride', async
 
 test('opens the saved activity after a save without asking to leave', async ({ page }) => {
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page).toHaveURL(/\/activity\//);
 	await expect(page.getByRole('heading', { level: 1, name: /\(simulated\)$/ })).toBeVisible();
 });
@@ -201,36 +226,35 @@ test('keeps the screen on only for a rider who opted in, and lets go after the r
 	});
 	const wakeLog = () => page.evaluate(() => (window as unknown as { wakeLog: string[] }).wakeLog);
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByText('More options').click();
+	await useSimulator(page);
+	await openOptions(page);
 	const keepOn = page.getByRole('checkbox', { name: /Keep screen on/ });
 	await expect(keepOn).not.toBeChecked();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await closeOptions(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	expect(await wakeLog()).toEqual([]);
-	await page.getByRole('button', { name: 'Discard session' }).click();
-	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await discardRide(page);
 
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await keepOn.check();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await closeOptions(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	await expect.poll(wakeLog).toEqual(['request screen']);
-	await page.getByRole('button', { name: 'Discard session' }).click();
-	await page.getByRole('button', { name: 'Yes, discard' }).click();
+	await discardRide(page);
 	await expect.poll(wakeLog).toEqual(['request screen', 'release']);
 
 	// The choice is remembered for the next visit on this device.
 	await page.reload();
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await expect(page.getByRole('checkbox', { name: /Keep screen on/ })).toBeChecked();
 });
 
 test('recovers a ride whose tab was closed before it was saved', async ({ context, page }) => {
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
-	await expect(page.getByRole('button', { name: 'Finish and save' })).toBeEnabled();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByText(/^0:0[3-9]$/)).toBeVisible();
 	// The system hides the page before killing it; the cockpit writes its recovery copy then.
 	await hidePage(page);
@@ -254,8 +278,8 @@ test('recovers a ride whose tab was closed before it was saved', async ({ contex
 
 test('discards an unsaved ride only after a second tap', async ({ context, page }) => {
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByText(/^0:0[2-9]$/)).toBeVisible();
 	await hidePage(page);
 	// While the first tab still records, another tab never offers its ride.
@@ -280,61 +304,55 @@ test('discards an unsaved ride only after a second tap', async ({ context, page 
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
-	await expect(page.getByText('Cadence ladder', { exact: true })).toBeVisible();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByText('More options').click();
+	await expect(page.getByRole('button', { name: 'Start Cadence ladder' })).toBeVisible();
+	await openOptions(page);
+	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('200');
-	// The beep choice is remembered on this device for the next ride.
-	const beep = page.getByLabel('Beep before step change');
+	// The sound choice is remembered on this device for the next ride.
+	const beep = page.getByRole('checkbox', { name: 'Sound cues' });
 	await expect(beep).not.toBeChecked();
 	await beep.check();
+	await closeOptions(page);
 	await page.reload();
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await expect(beep).toBeChecked();
 	await beep.uncheck();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
+	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('200');
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await closeOptions(page);
+	await startRide(page, 'Cadence ladder');
 
-	const workout = page.getByRole('region', { name: 'Workout' });
-	// The secondary step controls live in one disclosure below the primary actions.
-	await workout.getByText('More controls').click();
-	await expect(workout.getByText('Time left')).toBeVisible();
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	await expect(ride).toBeVisible();
 	// 50% of a 200 W FTP, sent to the trainer in ERG without a manual control.
-	await expect(workout.getByText('Target 100 W, 50% FTP', { exact: true })).toBeVisible();
-	await expect(workout.getByText('Next', { exact: true })).toBeVisible();
-	await expect(workout.getByText(/^130 W · /)).toBeVisible();
-	await expect(workout.getByRole('button', { name: 'ERG on' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
+	await expect(page.getByText('of 100 W', { exact: true })).toBeVisible();
+	await expect(page.getByText('then 130 W', { exact: true })).toBeVisible();
+	await expect(page.getByText('To go', { exact: true })).toBeVisible();
+	const intensity = page.getByRole('slider', { name: 'Intensity' });
+	await expect(intensity).toHaveValue('100');
 	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveCount(0);
 
 	// Keys after TrainerDay: arrows change intensity and move between steps.
 	await page.locator('body').press('ArrowUp');
-	await expect(workout.getByText('Intensity 101%')).toBeVisible();
-	await expect(workout.getByText(/^Target 101 W/)).toBeVisible();
-	await workout.getByRole('button', { name: 'Skip', exact: true }).click();
-	await expect(workout.getByText(/^Target 131 W/)).toBeVisible();
-	await workout.getByRole('button', { name: '+1 min' }).click();
-	await expect(workout.getByText(/^5:5\d$|^6:00$/)).toBeVisible();
-	await workout.getByRole('button', { name: 'Pause', exact: true }).click();
-	await expect(workout.getByRole('status')).toHaveText('Workout paused. The recording continues.');
-	await workout.getByRole('button', { name: 'Resume', exact: true }).click();
+	await expect(intensity).toHaveValue('101');
+	await expect(page.getByText('of 101 W', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Skip' }).click();
+	await expect(page.getByText('of 131 W', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'One minute more' }).click();
+	await expect(page.getByText(/^5:5\d$|^6:0\d$/)).toBeVisible();
+	await pauseRide(page);
+	await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+	await page.getByRole('button', { name: 'Resume' }).click();
 
 	// ERG off hands the trainer back to the rider at a stated resistance.
-	await workout.getByRole('button', { name: 'ERG on' }).click();
-	await expect(workout.getByRole('button', { name: 'ERG off' })).toHaveAttribute(
-		'aria-pressed',
-		'false'
-	);
-	await expect(workout.getByRole('status')).toHaveText('ERG off: you set the resistance.');
-	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveValue('resistance');
-	await expect(page.getByLabel('Target')).toHaveValue('20');
+	await page.locator('body').press('e');
+	await expect(page.getByText('ERG off: you set the resistance.')).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Resistance' })).toHaveValue('20');
 
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page.getByRole('heading', { name: /simulated/ })).toBeVisible();
 
 	// The saved session keeps the workout: laps, intensity history and a target per second.
@@ -370,15 +388,16 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 test('keeps percent targets and leaves ERG off without an FTP', async ({ page }) => {
 	await page.goto('/workouts/cadence');
 	await page.getByRole('button', { name: 'Open ride' }).click();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByText('More options').click();
+	await openOptions(page);
+	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('');
-	await page.getByRole('button', { name: 'Start ride' }).click();
-	const workout = page.getByRole('region', { name: 'Workout' });
-	await expect(workout.getByText('Target 50% FTP', { exact: true })).toBeVisible();
-	await workout.getByText('More controls').click();
-	await expect(workout.getByRole('button', { name: 'ERG off' })).toBeVisible();
-	await workout.getByRole('button', { name: 'ERG off' }).click();
-	await expect(workout.getByRole('alert')).toHaveText('ERG needs your FTP for this workout.');
-	await expect(page.getByRole('combobox', { name: /^Control/ })).toHaveValue('resistance');
+	await closeOptions(page);
+	await startRide(page, 'Cadence ladder');
+	await expect(page.getByText('of 50% FTP', { exact: true })).toBeVisible();
+	// ERG stays off; asking for it without an FTP is refused and said.
+	await expect(page.getByRole('slider', { name: 'Resistance' })).toBeVisible();
+	await page.locator('body').press('e');
+	await expect(
+		page.getByRole('region', { name: 'Live ride' }).getByRole('alert')
+	).toHaveText('ERG needs your FTP for this workout.');
 });
