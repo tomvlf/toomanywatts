@@ -274,11 +274,17 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
 - Compliance is the session status the coach already keeps (completed, missed, withheld);
   the calendar adds no rule. Activities come only through the `DoneActivityReader` port,
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).
-- `coach-summary.ts` holds the coach page's one-sentence status, the TSB band words (above
-  +5 fresh, -10 to +5 neutral, -30 to -10 building fitness, below heavy fatigue: estimates,
-  not readiness) and the goal countdown. The page feeds it Analysis's all-sports form
-  (`readCombinedForm`), not one sport's: fatigue from a ride carries into the next run. It is
-  shown only; no planning or adaptation rule reads CTL, ATL or TSB.
+- `ui/road/WeekStrip.svelte` draws seven `RoadDay`s, on the coach page and on Home. Its marks come
+  from `dayMark` (`coach-road.ts`): a check when done, `?` for a past session without a recording
+  (absence proves nothing), `×` only for a session with status `missed`, a hollow bar when held
+  back, a flag on the goal day.
+- Home's Today tile follows `road.card`, never a session picked from the calendar, and shows
+  `dayNote`'s warning. For goal plans it reads the evaluation of today (`warningsOfToday`)
+  and, when there is none yet, runs it as a visit to the coach page does: one audit row per plan
+  revision and day.
+- The form shown beside the plan is Analysis's all-sports form (`readCombinedForm`), not one
+  sport's: fatigue from a ride carries into the next run. It is shown only; no planning or
+  adaptation rule reads CTL, ATL or TSB.
 - Plan tools offer "Change goal or days": the same form, built only while open,
   starts from the saved plan's goal, days, priority and periodization with a start
   date of tomorrow. Saving generates a new plan with `replaces` set (rule

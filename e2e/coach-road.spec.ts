@@ -564,3 +564,25 @@ test.describe('target sizes', () => {
 		});
 	}
 });
+
+test('the week strip tells a day without a recording from a missed one', async ({ page }) => {
+	await page.setViewportSize({ width: 1392, height: 850 });
+	// The day after the hard ride of 4 February, which was never recorded.
+	await installCoachClock(page, '2027-02-05');
+	await seedCoachSeason(page);
+	const week = sidePanel(page).getByRole('group', { name: /^Week \d+$/ });
+	const open = week.getByRole('button', { name: '2027-02-04: hard ride, nothing recorded' });
+	await expect(open).toContainText('?', { timeout: 20_000 });
+	await expect(open).toContainText('--');
+	await expect(week).not.toContainText('missed');
+	await expect(
+		week.getByRole('button', { name: /2027-02-02: easy ride, done, 1:00/ })
+	).toBeVisible();
+
+	// Week 3 holds the session the athlete said was missed.
+	for (let i = 0; i < 4; i++)
+		await sidePanel(page).getByRole('button', { name: 'Week before' }).click();
+	const missed = week.getByRole('button', { name: '2027-01-07: hard ride, missed' });
+	await expect(missed).toBeVisible();
+	await expect(missed).not.toContainText('?');
+});

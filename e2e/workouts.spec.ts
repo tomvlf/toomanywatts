@@ -3,12 +3,18 @@ import { test, expect } from '@playwright/test';
 test('browse and reopen a saved workout on mobile', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/');
-	await page.getByRole('link', { name: 'Browse workouts' }).click();
-	await page.getByRole('link', { name: /Tempo repeats/ }).click();
-	await expect(page.getByText('Run · 35 min')).toBeVisible();
+	// The first visit offers the Library's efforts; one opens the Library on that effort.
+	await page.getByRole('region', { name: 'Workouts' }).getByRole('button', { name: 'Hard' }).click();
+	await expect(page).toHaveURL(/\/library$/);
+	await expect(
+		page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Hard' })
+	).toHaveAttribute('aria-pressed', 'true');
+	const workout = page.getByRole('region', { name: 'Workouts' }).getByRole('link').first();
+	const name = (await workout.innerText()).split(' · ')[0]!.trim();
+	await workout.click();
+	await expect(page.getByRole('heading', { name })).toBeVisible();
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Tempo repeats' })).toBeVisible();
-	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5);
+	await expect(page.getByRole('heading', { name })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 

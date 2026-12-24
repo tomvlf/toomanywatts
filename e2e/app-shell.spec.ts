@@ -133,7 +133,7 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	});
 
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
 	await expect(page.getByText(/Unsupported platform/i)).toHaveCount(0);
 
 	const devices = await openSettings(page, 'devices');
@@ -285,12 +285,10 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/');
-	const card = page.getByRole('region', { name: 'Form' });
-	await expect(card).toContainText('No load history yet.');
-	// The empty state names no sport: the next activity can be a ride, a run or any other.
-	await expect(card.getByRole('link', { name: 'Record an activity' })).toHaveAttribute(
+	// Without any load the bottle is empty and leads to the import.
+	await expect(page.getByRole('link', { name: 'No load yet Import rides' })).toHaveAttribute(
 		'href',
-		'/player'
+		'/settings#import'
 	);
 	// A ride on 10 December and a run the next day: one series across both sports.
 	await page.evaluate(async () => {
@@ -325,8 +323,7 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 	});
 	await page.reload();
 	// Today, the 12th, has no activity: a rest day that lets fatigue come down.
-	await expect(card).toContainText('-13TSB');
-	await expect(card).toContainText(
-		'Fitness 3 · fatigue 17, estimated from Ride and Run load (powerTSS and rTSS).'
-	);
+	const form = page.getByRole('link', { name: /Form/ });
+	await expect(form).toHaveAccessibleName(/Form −13$/);
+	await expect(form).toHaveAttribute('href', '/athlete');
 });

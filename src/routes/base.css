@@ -81,7 +81,7 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* Home banner and the Settings panel: a fixed dark panel in every scheme. */
+	/* The Settings panel: a fixed dark panel in every scheme. */
 	--color-brand-bg: #16366a;
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
@@ -145,8 +145,8 @@
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
-	 * Goal posters of the plan setup: flat landscapes with fixed colors in every scheme, like the
-	 * home banner. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
+	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
+	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
 	 * light surfaces and glow with the shared ink on dark ones.
 	 */
 	--poster-paper: #ffffff;

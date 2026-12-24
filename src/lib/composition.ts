@@ -1115,7 +1115,7 @@ async function compose() {
 		createGoalPlan: (input: GoalPlanFormInput) =>
 			coaching.serialize(() => goalCoaching.createGoal(input)),
 		/**
-		 * Goal-warnings evaluation from the coach page. The automatic recheck on a
+		 * Goal-warnings evaluation from the coach page and Home. The automatic recheck on a
 		 * page visit is keyed on the plan revision and local day, so an unchanged
 		 * plan on an unchanged day appends no new audit row; only the explicit
 		 * recheck button passes `manual` and keeps a fresh random audit id.
@@ -1132,7 +1132,7 @@ async function compose() {
 						: {
 								planId,
 								automatic: true,
-								explanation: 'Coach evaluated goal guardrails on the coach page.'
+								explanation: 'Coach evaluated goal guardrails for the day.'
 							}
 				)
 			),
