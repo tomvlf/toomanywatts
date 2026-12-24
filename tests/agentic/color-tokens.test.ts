@@ -16,7 +16,10 @@ const uiRoots = ['src/lib', 'src/routes'];
  */
 const dataScales: Record<string, RegExp> = {
 	'src/lib/contexts/analysis/ui/climbs/palette.ts': /./,
-	'src/lib/contexts/workouts/ui/viz/palette.ts': /./
+	'src/lib/contexts/workouts/ui/viz/palette.ts': /./,
+	// record.ts is copied unchanged from the proposal: it builds the label color from the
+	// dial's own numbers, never from a literal.
+	'src/lib/contexts/riding/ui/record/record.ts': /rgb\(\$\{dial\.rgb/
 };
 
 const sources = (path: string): string[] =>

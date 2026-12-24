@@ -45,6 +45,7 @@ const base: RunView = {
 	stepSeconds: 60,
 	elapsed: 0,
 	total: 60,
+	durations: [60],
 	target: { watts: 200, percent: 100, pace: null, hr: null },
 	cadence: null,
 	next: null,

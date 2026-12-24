@@ -15,6 +15,8 @@ const isOn = (read: Result<boolean>) => read.ok && read.value;
  */
 export class StartChoices {
 	threshold = $state('');
+	/** The simulator instead of real sensors; a planned session cannot be simulated. */
+	simulate = $state(false);
 	// An emptied number field binds null, so null is "blank" for both fields.
 	hr = $state<number | null>(null);
 	/** True when the fields hold the Athlete thresholds in effect today. */

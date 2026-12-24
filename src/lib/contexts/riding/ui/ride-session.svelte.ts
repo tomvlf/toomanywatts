@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { BeforeNavigate } from '$app/navigation';
-import type { Result } from '$lib/shared-kernel/types';
+import { ok, type Result } from '$lib/shared-kernel/types';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
-import type { Cockpit, LiveReading } from '$lib/activity';
+import type { Cockpit, FinishReview, LiveReading } from '$lib/activity';
 import {
 	accumulate,
 	CONTROL_LABELS,
@@ -79,10 +79,16 @@ export class RideSession {
 	totals = $state.raw<RideTotals>(NO_TOTALS);
 	// The FTP the session started with, for the zone pill; null without one.
 	ftp = $state<number | null>(null);
+	/** The sport's thresholds the ride started with (FTP, threshold pace); null until then. */
+	thresholds = $state<Parameters<Begin>[3] | null>(null);
 	mode = $state<'indoor' | 'outdoor'>('indoor');
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	busy = $state(false);
 	stopped = $state(false);
+	/** Set while the whole ride is paused: recording, workout clock and GPS watch all stop. */
+	paused = $state(false);
+	/** The finish screen's review, once the ride froze; null while riding. */
+	review = $state.raw<FinishReview | null>(null);
 	gpsHeld = $state(false);
 	error = $state('');
 	status = $state('');
@@ -134,6 +140,11 @@ export class RideSession {
 		return this.#disposed;
 	}
 
+	/** The sport this ride started with; '' before the first start. */
+	get sport() {
+		return this.#sport;
+	}
+
 	/**
 	 * Prepare and begin a ride as one busy step. `prepare` reads and checks what the start form
 	 * needs, reporting through `error`, and returns null to stay on the form.
@@ -155,6 +166,7 @@ export class RideSession {
 		const capture = await this.#deps.capture();
 		if (this.#disposed) return;
 		this.ftp = request.ftp;
+		this.thresholds = request.thresholds;
 		this.mode = request.mode;
 		this.#sport = request.sport;
 		this.#resistance = request.resistance;
@@ -197,7 +209,18 @@ export class RideSession {
 		// A connected controller steers what runs; a press with nothing to act on says so.
 		cockpit.onControllerButton((button, value) => {
 			if (this.stopped || this.active !== cockpit) return;
-			const ride = { shifting: this.shifting, course: this.course, workout: this.workout };
+			const ride = {
+				shifting: this.shifting,
+				course: this.course,
+				workout: this.workout,
+				// Pause and resume act on the whole ride, so the port starts the async pause and
+				// answers at once; a failed GPS hold is reported through `error` and stays paused.
+				pause: (paused: boolean) => {
+					if (paused) void this.pause();
+					else void this.proceed();
+					return ok(undefined);
+				}
+			};
 			const pressed = capture.pressControllerButton(cockpit, ride, button, value);
 			if (pressed.ok && pressed.value === null) return;
 			this.controllerNotice = pressed.ok ? '' : pressed.error;
@@ -259,6 +282,30 @@ export class RideSession {
 	#closeAudio() {
 		void this.audio?.close().catch(() => {});
 		this.audio = undefined;
+	}
+
+	/**
+	 * Freeze the ride for the finish screen: capture and the controllers stop, the screen lock
+	 * releases, and the review is computed once. The ride is retained for save or discard; a
+	 * failed freeze is reported and the ride goes on.
+	 */
+	async finish() {
+		if (!this.active || this.busy || this.stopped) return;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.finish();
+			if (!result.ok) this.error = result.error;
+			else {
+				this.review = result.value;
+				this.stopped = true;
+				this.#releaseScreen();
+			}
+		} catch (reason) {
+			this.error = `Cannot finish: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
 	}
 
 	/** Stop once, retain unsaved data on failure, and open the recording only after commit. */
@@ -392,11 +439,14 @@ export class RideSession {
 		this.active?.stop();
 		this.active = undefined;
 		this.stopped = false;
+		this.paused = false;
 		this.gpsHeld = false;
 		this.confirmDiscard = false;
 		this.error = this.status = '';
 		this.live = IDLE;
 		this.totals = NO_TOTALS;
+		this.thresholds = null;
+		this.review = null;
 		this.showApp = this.showDevices = false;
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.
@@ -407,6 +457,45 @@ export class RideSession {
 	keepRecording() {
 		this.leavingTo = null;
 		this.confirmDiscard = false;
+	}
+
+	/**
+	 * Pause the whole ride: the recording, the workout clock and, outside, the GPS watch. The
+	 * ride shows as paused at once; a failed GPS hold is reported and the ride stays paused.
+	 * Pausing twice, or after the ride stopped, does nothing.
+	 */
+	async pause() {
+		if (!this.active || this.busy || this.paused || this.stopped) return;
+		this.paused = true;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.pause();
+			if (!result.ok) this.error = result.error;
+		} catch (reason) {
+			this.error = `Cannot pause: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Restart a paused ride. A failed resume is reported and the ride stays paused. */
+	async proceed() {
+		if (!this.active || this.busy || !this.paused || this.stopped) return;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.proceed();
+			if (!result.ok) {
+				this.error = result.error;
+				return;
+			}
+			this.paused = false;
+		} catch (reason) {
+			this.error = `Cannot resume: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
 	}
 
 	/** Pause the GPS watch without storing anything; the ride itself keeps running. */
