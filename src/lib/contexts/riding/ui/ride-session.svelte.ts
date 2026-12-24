@@ -2,7 +2,7 @@
 import type { BeforeNavigate } from '$app/navigation';
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
-import type { Cockpit, LiveReading } from '$lib/activity';
+import type { Cockpit, FinishReview, LiveReading } from '$lib/activity';
 import {
 	accumulate,
 	CONTROL_LABELS,
@@ -87,6 +87,8 @@ export class RideSession {
 	stopped = $state(false);
 	/** Set while the whole ride is paused: recording, workout clock and GPS watch all stop. */
 	paused = $state(false);
+	/** The finish screen's review, once the ride froze; null while riding. */
+	review = $state.raw<FinishReview | null>(null);
 	gpsHeld = $state(false);
 	error = $state('');
 	status = $state('');
@@ -277,6 +279,30 @@ export class RideSession {
 		this.audio = undefined;
 	}
 
+	/**
+	 * Freeze the ride for the finish screen: capture and the controllers stop, the screen lock
+	 * releases, and the review is computed once. The ride is retained for save or discard; a
+	 * failed freeze is reported and the ride goes on.
+	 */
+	async finish() {
+		if (!this.active || this.busy || this.stopped) return;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.finish();
+			if (!result.ok) this.error = result.error;
+			else {
+				this.review = result.value;
+				this.stopped = true;
+				this.#releaseScreen();
+			}
+		} catch (reason) {
+			this.error = `Cannot finish: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
+	}
+
 	/** Stop once, retain unsaved data on failure, and open the recording only after commit. */
 	async save() {
 		if (!this.active || this.busy) return;
@@ -415,6 +441,7 @@ export class RideSession {
 		this.live = IDLE;
 		this.totals = NO_TOTALS;
 		this.thresholds = null;
+		this.review = null;
 		this.showApp = this.showDevices = false;
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.

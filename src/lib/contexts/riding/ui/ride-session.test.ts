@@ -27,6 +27,22 @@ function fakeCockpit() {
 	return {
 		stop: vi.fn(),
 		save: vi.fn<() => Promise<Result<string>>>(async () => ok('recording-1')),
+		finish: vi.fn<Cockpit['finish']>(async () =>
+			ok({
+				name: 'Pyramid',
+				workout: null,
+				steps: null,
+				durations: null,
+				figures: {
+					seconds: 60,
+					normalizedPower: null,
+					averagePower: null,
+					load: null,
+					distanceM: null,
+					climbedM: null
+				}
+			})
+		),
 		control: vi.fn<Cockpit['control']>(async () => ok(undefined)),
 		pause: vi.fn<Cockpit['pause']>(async () => ok(undefined)),
 		proceed: vi.fn<Cockpit['proceed']>(async () => ok(undefined)),
@@ -691,5 +707,43 @@ describe('RideSession', () => {
 		expect(other.session.paused).toBe(true);
 		other.session.discard();
 		expect(other.session.paused).toBe(false);
+	});
+
+	it('finishes into a review once, retains the ride for save or discard, and reports failures', async () => {
+		const idle = rig();
+		await idle.session.finish();
+		expect(idle.session.review).toBeNull();
+
+		const ride = await started();
+		await ride.session.finish();
+		expect(cockpit.finish).toHaveBeenCalledTimes(1);
+		expect(ride.session.review?.name).toBe('Pyramid');
+		expect(ride.session.stopped).toBe(true);
+		// Finishing twice does nothing.
+		await ride.session.finish();
+		expect(cockpit.finish).toHaveBeenCalledTimes(1);
+		// The frozen ride still saves through the same cockpit.
+		await ride.session.save();
+		expect(cockpit.save).toHaveBeenCalledTimes(1);
+
+		// A failed freeze is reported and the ride goes on.
+		const other = await started();
+		cockpit.finish.mockResolvedValueOnce(err('Cannot compute.'));
+		await other.session.finish();
+		expect(other.session.error).toBe('Cannot compute.');
+		expect(other.session.review).toBeNull();
+		expect(other.session.stopped).toBe(false);
+
+		cockpit.finish.mockRejectedValueOnce(new Error('boom'));
+		await other.session.finish();
+		expect(other.session.error).toBe('Cannot finish: Error: boom');
+
+		// Discarding forgets the review.
+		const third = await started();
+		await third.session.finish();
+		expect(third.session.review).not.toBeNull();
+		third.session.discard();
+		expect(third.session.review).toBeNull();
+		expect(third.session.stopped).toBe(false);
 	});
 });

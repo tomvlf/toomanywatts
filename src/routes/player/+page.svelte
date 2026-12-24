@@ -12,6 +12,7 @@
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
+	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { screenWake } from '$lib/contexts/riding/module';
@@ -64,6 +65,8 @@
 	let selected = $derived(getSport(sport));
 	let mode = $state<'indoor' | 'outdoor'>('indoor');
 	let simulate = $state(false);
+	/** The ridden line the finish screen engraves, handed over from the riding screen. */
+	let finishTrace = $state<readonly { x: number; value: number | null }[]>([]);
 
 	$effect(() => {
 		const id = workoutId;
@@ -152,12 +155,26 @@
 			{prescription}
 			{checkPlannedSession}
 		/>
+	{:else if session.review}
+		<!-- The frozen ride waits on its finish screen until saved or discarded. -->
+		<RideFinish
+			{session}
+			trace={finishTrace}
+			pace={descriptor.unit === 'pace'}
+			ondiscard={() => {
+				session.discard();
+				finishTrace = [];
+			}}
+		/>
 	{:else if session.workoutShown}
 		<!-- A running workout rides on the record; other rides keep the old cockpit for now. -->
 		<LiveRecord
 			{session}
 			pace={descriptor.unit === 'pace'}
-			onfinish={() => void session.save()}
+			onfinish={(trace) => {
+				finishTrace = trace;
+				void session.finish();
+			}}
 			onoptions={() => (session.showDevices = true)}
 		/>
 	{:else}

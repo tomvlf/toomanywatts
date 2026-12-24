@@ -28,8 +28,8 @@
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
-		/** The workout is over (or the rider paused) and asked to finish. */
-		onfinish: () => void;
+		/** The workout is over (or the rider paused) and asked to finish; gets the ridden line. */
+		onfinish: (trace: readonly { x: number; value: number | null }[]) => void;
 		/** Open the sensors and options sheet. */
 		onoptions: () => void;
 	} = $props();
@@ -290,7 +290,7 @@
 				class="main"
 				aria-label={model.large.name}
 				aria-keyshortcuts={model.large.keys || undefined}
-				onclick={() => (model.large.action === 'finish' ? onfinish() : act('pause'))}
+				onclick={() => (model.large.action === 'finish' ? onfinish(points) : act('pause'))}
 			>
 				{#if model.large.action === 'finish'}<Icon name="flag" size={36} />{:else}<Icon
 						name="pause"
@@ -318,7 +318,7 @@
 			</div>
 		{/if}
 		{#if panelOpen}
-			<PausePanel {session} {onfinish} {onoptions} />
+			<PausePanel {session} onfinish={() => onfinish(points)} {onoptions} />
 		{/if}
 	</div>
 {/if}

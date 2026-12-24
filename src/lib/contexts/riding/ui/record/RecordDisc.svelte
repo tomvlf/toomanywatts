@@ -222,7 +222,7 @@
 
 <div class="disc-wrap" bind:this={wrapper}>
 	<canvas class="disc-canvas" bind:this={canvas} aria-hidden="true"></canvas>
-	<div class="disc-label">
+	<div class="disc-label" class:empty={!label.value && !label.sub}>
 		<b class="disc-value">{label.value}</b>
 		<span class="disc-sub">{label.sub}</span>
 	</div>
@@ -251,6 +251,9 @@
 		container-type: size;
 		pointer-events: none;
 		color: var(--color-record-ink);
+	}
+	.disc-label.empty {
+		display: none;
 	}
 	.disc-value {
 		font-size: min(25cqw, 25cqh);
