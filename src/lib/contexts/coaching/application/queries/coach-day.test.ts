@@ -302,6 +302,6 @@ it('takes the warnings of an evaluation of today only', async () => {
 	const warnings = [{ id: 'w', ruleId: 'guardrail-soreness' }] as never;
 	const evaluation = { planId: 'plan', planRevision: 2, auditId: 'a', checkedAt: at, warnings };
 	expect(warningsOfToday(overview, evaluation)).toBe(warnings);
-	expect(warningsOfToday(overview, { ...evaluation, checkedAt: at - 86_400_000 })).toEqual([]);
-	expect(warningsOfToday(overview, null)).toEqual([]);
+	expect(warningsOfToday(overview, { ...evaluation, checkedAt: at - 86_400_000 })).toBeNull();
+	expect(warningsOfToday(overview, null)).toBeNull();
 });

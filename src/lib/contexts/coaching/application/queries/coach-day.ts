@@ -106,13 +106,13 @@ export function dayNote(
 	});
 }
 
-/** The warnings of an evaluation of today; an older one says nothing about today. */
+/** The warnings of an evaluation of today; null when today has none yet, for an older one says nothing. */
 export function warningsOfToday(
 	{ plan, decision }: CoachOverviewDto,
 	evaluation: GoalWarningsDto | null
-): readonly GuardrailWarning[] {
+): readonly GuardrailWarning[] | null {
 	const checked = evaluation && planDay(plan, evaluation.checkedAt);
-	return checked?.ok && checked.value === decision.date ? evaluation!.warnings : [];
+	return checked?.ok && checked.value === decision.date ? evaluation!.warnings : null;
 }
 
 /** The checks that fired in a run of today; an older run says nothing about today. */

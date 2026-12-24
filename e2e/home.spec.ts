@@ -65,6 +65,24 @@ test('Change opens the Library on the effort and length of today', async ({ page
 	).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a new day is checked on Home, without a visit to Coach', async ({ page }) => {
+	const checkIn = { sleep: 2, fatigue: 2, stress: 2, soreness: 6 };
+	// Coach was last open the day before.
+	await installCoachClock(page, '2027-02-03');
+	await seedCoachSeason(page, {
+		rows: {
+			'analysis.wellness': [
+				{ id: '2027-02-04', at: Date.parse('2027-02-04T08:00:00Z'), ...checkIn }
+			]
+		}
+	});
+	await expect(page.getByRole('heading', { name: 'Gran fondo' })).toBeVisible({ timeout: 20_000 });
+	await installCoachClock(page, '2027-02-04');
+	await page.goto('/');
+	await expect(today(page)).toContainText('Soreness 6 of 7: keep today easy.', { timeout: 20_000 });
+	await expect(today(page).getByRole('button', { name: 'Start' })).toBeVisible();
+});
+
 test('a session the coach holds back has no Start', async ({ page }) => {
 	const rule = { id: 'guardrail-soreness', explanation: 'Soreness 6 of 7.' };
 	await home(page, '2027-02-04', {

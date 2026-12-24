@@ -279,8 +279,9 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
   (absence proves nothing), `×` only for a session with status `missed`, a hollow bar when held
   back, a flag on the goal day.
 - Home's Today tile follows `road.card`, never a session picked from the calendar, and shows
-  `dayNote`'s warning. For goal plans it reads the evaluation of today (`warningsOfToday`) and
-  never evaluates: that stays with the coach page and the background.
+  `dayNote`'s warning. For goal plans it reads the evaluation of today (`warningsOfToday`)
+  and, when there is none yet, runs it as a visit to the coach page does: one audit row per plan
+  revision and day.
 - The form shown beside the plan is Analysis's all-sports form (`readCombinedForm`), not one
   sport's: fatigue from a ride carries into the next run. It is shown only; no planning or
   adaptation rule reads CTL, ATL or TSB.
