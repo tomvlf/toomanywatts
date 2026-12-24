@@ -36,7 +36,8 @@
 		history,
 		count,
 		threshold = null,
-		bias = 1
+		bias = 1,
+		flush = false
 	}: {
 		/** The disc to draw: its pieces, its length and where the ride is on it. */
 		disc: RideDisc;
@@ -58,6 +59,8 @@
 		threshold?: number | null;
 		/** The workout's intensity, 1 as prescribed. */
 		bias?: number;
+		/** Keep the canvas inside its cell; while riding it reaches 16 px past both sides. */
+		flush?: boolean;
 	} = $props();
 
 	let wrapper = $state<HTMLDivElement | null>(null);
@@ -75,7 +78,7 @@
 	let raf = 0;
 	let reduced = false;
 
-	const canvasSize = () => ({ w: size.w + 32, h: size.h + 32 });
+	const canvasSize = () => ({ w: size.w + (flush ? 0 : 32), h: size.h });
 
 	/** The engraved line, rebuilt when it grew, or the size, length or threshold changed. */
 	function groovePath(w: number, h: number): Path2D | null {
@@ -221,8 +224,8 @@
 </script>
 
 <div class="disc-wrap" bind:this={wrapper}>
-	<canvas class="disc-canvas" bind:this={canvas} aria-hidden="true"></canvas>
-	<div class="disc-label" class:empty={!label.value && !label.sub}>
+	<canvas class="disc-canvas" class:flush bind:this={canvas} aria-hidden="true"></canvas>
+	<div class="disc-label" class:aim={ring} class:empty={!label.value && !label.sub}>
 		<b class="disc-value">{label.value}</b>
 		<span class="disc-sub">{label.sub}</span>
 	</div>
@@ -238,9 +241,13 @@
 	}
 	.disc-canvas {
 		position: absolute;
-		inset: -16px;
+		inset: 0 -16px;
 		width: calc(100% + 32px);
-		height: calc(100% + 32px);
+		height: 100%;
+	}
+	.disc-canvas.flush {
+		inset: 0;
+		width: 100%;
 	}
 	.disc-label {
 		position: absolute;
@@ -267,5 +274,12 @@
 		line-height: 1.1;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
+	}
+	/* Inside the target ring there is a little less room. */
+	.aim .disc-value {
+		font-size: min(23cqw, 23cqh);
+	}
+	.aim .disc-sub {
+		font-size: min(8.5cqw, 8.5cqh);
 	}
 </style>

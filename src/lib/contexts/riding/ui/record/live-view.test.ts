@@ -45,7 +45,7 @@ const view = (over: Partial<RunView> = {}): RunView => ({
 	target: target({ watts: 250 }),
 	cadence: null,
 	next: { seconds: 300, target: target({ watts: 125 }), cadence: null },
-	bias: 1,
+	bias: 100,
 	erg: true,
 	paused: false,
 	done: false,
@@ -253,7 +253,7 @@ describe('workoutView', () => {
 			from: target({ watts: 150 }),
 			to: target({ watts: 125 })
 		});
-		const v = workoutView(state({ steps, view: view({ bias: 1.1 }) }));
+		const v = workoutView(state({ steps, view: view({ bias: 110 }) }));
 		expect(v.sub).toBe('then 165 to 138 W');
 	});
 
@@ -283,7 +283,7 @@ describe('workoutView', () => {
 				})
 			})
 		);
-		expect(v.label).toEqual({ value: '4:55 /km', sub: 'of 5:10 /km', ring: true });
+		expect(v.label).toEqual({ value: '4:55', sub: 'of 5:10 /km', ring: true });
 		// 15 s/km faster than asked, beyond the 3.3% slack (~10 s): judged.
 		expect(v.sub).toBe('0:15 faster');
 		expect(v.subStrong).toBe(true);

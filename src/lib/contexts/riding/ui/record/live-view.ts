@@ -133,6 +133,9 @@ export function paceText(secondsPerKm: number): string {
 	return formatPace(secondsPerKm).replace(' min/km', ' /km');
 }
 
+/** A pace without its unit, for the label: the line below it says "/km". */
+const paceValue = (secondsPerKm: number): string => paceText(secondsPerKm).replace(' /km', '');
+
 /** A resolved target as the cockpit says it: "250 W", "65% FTP", "6:20 /km". */
 export function targetText(target: RunView['target'], pace: boolean): string {
 	if (target.watts !== null) return `${Math.round(target.watts)} W`;
@@ -166,7 +169,7 @@ function nextLine(view: RunView, steps: readonly RunStep[] | null, pace: boolean
 		step.to.watts !== null &&
 		step.from.watts !== step.to.watts
 	)
-		return `then ${Math.round(step.from.watts * view.bias)} to ${Math.round(step.to.watts * view.bias)} W`;
+		return `then ${Math.round((step.from.watts * view.bias) / 100)} to ${Math.round((step.to.watts * view.bias) / 100)} W`;
 	return `then ${targetText(view.next.target, pace)}`;
 }
 
@@ -191,7 +194,7 @@ export function workoutView(s: WorkoutState): LiveView {
 	if (view.done) {
 		return {
 			label: {
-				value: pace && s.speedMps ? paceText(1000 / s.speedMps) : num(s.power),
+				value: pace ? (s.speedMps ? paceValue(1000 / s.speedMps) : '--') : num(s.power),
 				sub: pace ? '/km' : 'watts',
 				ring: false
 			},
@@ -223,7 +226,7 @@ export function workoutView(s: WorkoutState): LiveView {
 		}
 	} else if (target.pace !== null && s.speedMps !== null && s.speedMps > 0) {
 		const now = 1000 / s.speedMps;
-		label = { value: paceText(now), sub: `of ${paceText(target.pace)}`, ring: true };
+		label = { value: paceValue(now), sub: `of ${paceText(target.pace)}`, ring: true };
 		feel = feelOf({ value: now, target: target.pace }, paceSlack);
 		gap = Math.round(Math.abs(now - target.pace));
 	} else if (target.pace !== null) {

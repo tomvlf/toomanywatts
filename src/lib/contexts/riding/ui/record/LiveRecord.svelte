@@ -208,15 +208,31 @@
 		act(action);
 	}
 
-	/** The intensity slider sends on release, as one change against the current bias. */
-	function intensityChanged(event: Event) {
-		const workout = session.workout;
-		if (!workout || !view) return;
+	/** Where the rider's finger holds the slider; null when it follows the ride. */
+	let held = $state<number | null>(null);
+	let sentAt = 0;
+
+	/** While the slider moves the trainer follows, at most four times a second. */
+	function sliderMoved(event: Event) {
+		held = Number((event.target as HTMLInputElement).value);
+		if (model?.slider?.action !== 'intensity' || performance.now() - sentAt < 250) return;
+		sentAt = performance.now();
+		sendIntensity(held);
+	}
+
+	function sliderReleased(event: Event) {
 		const value = Number((event.target as HTMLInputElement).value);
-		const delta = value - view.bias;
-		if (!delta) return;
-		const result = workout.bias(delta);
-		if (!result.ok) refused = result.error;
+		held = null;
+		if (model?.slider?.action === 'intensity') sendIntensity(value);
+		else resistanceChanged(event);
+	}
+
+	/** Intensity goes out as one change against the workout's current bias. */
+	function sendIntensity(value: number) {
+		const workout = session.workout;
+		if (!workout || !view || value === view.bias) return;
+		const result = workout.bias(value - view.bias);
+		refused = result.ok ? '' : result.error;
 	}
 
 	/** The resistance slider hands the trainer to the rider at the chosen value, on release. */
@@ -224,6 +240,12 @@
 		session.command = 'resistance';
 		session.target = Number((event.target as HTMLInputElement).value);
 		void session.apply();
+	}
+
+	/** A figure as the prototype shows it: the number large, its unit for screen readers only. */
+	function split(value: string): [string, string] {
+		const at = value.indexOf(' ');
+		return at < 0 ? [value, ''] : [value.slice(0, at), value.slice(at)];
 	}
 
 	/** The slider's fill, as a share of its range. */
@@ -236,87 +258,87 @@
 
 {#if model && disc && view}
 	<div class="record">
-		<div class="disc-cell" inert={panelOpen}>
-			<RecordDisc
-				{disc}
-				ring={model.label.ring}
-				reading={dialReading}
-				slack={pace ? paceSlack : wattSlack}
-				label={{ value: model.label.value, sub: model.label.sub }}
-				history={points}
-				{count}
-				{threshold}
-				bias={view.bias}
-			/>
-		</div>
-		<p class="note" role={note?.alert ? 'alert' : 'status'} inert={panelOpen}>
-			{note?.text ?? ''}
-		</p>
-		<div class="track" inert={panelOpen}>
-			<div class="aim">
-				<h2>{model.title}</h2>
-				<p class:off={model.subStrong}>{model.sub}</p>
+		<div class="ride" inert={panelOpen}>
+			<div class="disc">
+				<RecordDisc
+					{disc}
+					ring={model.label.ring}
+					reading={dialReading}
+					slack={pace ? paceSlack : wattSlack}
+					label={{ value: model.label.value, sub: model.label.sub }}
+					history={points}
+					{count}
+					{threshold}
+					bias={view.bias / 100}
+				/>
 			</div>
-			<p class="big">
-				{model.big.value}{#if model.big.unit}<small>{model.big.unit}</small>{/if}
+			<!-- Always there, so a message is announced; without one it takes no room. -->
+			<p class="note" class:silent={!note} role={note?.alert ? 'alert' : 'status'}>
+				{note?.text ?? ''}
 			</p>
-		</div>
-		<dl class="duo" inert={panelOpen}>
-			{#each model.figures as figure (figure.label)}
-				<div>
-					<dt>{figure.label}</dt>
-					<dd>{figure.value}</dd>
+			<div class="track">
+				<div class="what">
+					<h2>{model.title}</h2>
+					<p class:off={model.subStrong}>{model.sub}</p>
 				</div>
-			{/each}
-		</dl>
-		<div class="deck" inert={panelOpen}>
-			{#each model.buttons as button (button.action)}
+				<p class="big">
+					{model.big.value}{#if model.big.unit}<small>{model.big.unit}</small>{/if}
+				</p>
+			</div>
+			<dl class="duo">
+				{#each model.figures as figure (figure.label)}
+					{@const [value, unit] = split(figure.value)}
+					<div>
+						<dt>{figure.label}</dt>
+						<dd>{value}{#if unit}<span class="unit">{unit}</span>{/if}</dd>
+					</div>
+				{/each}
+			</dl>
+			<div class="deck">
+				{#each model.buttons as button (button.action)}
+					<button
+						type="button"
+						class={button.action === 'back' || button.action === 'skip' ? button.action : 'plus'}
+						aria-label={button.name}
+						aria-keyshortcuts={button.keys || undefined}
+						onclick={() =>
+							act(button.action === 'back' ? 'back' : button.action === 'skip' ? 'skip' : 'extend')}
+					>
+						{#if button.action === 'back' || button.action === 'skip'}
+							<Icon name={button.action} size={30} />
+						{:else}{button.label}{/if}
+					</button>
+				{/each}
 				<button
 					type="button"
-					class="key"
-					class:plus={button.action === 'more'}
-					aria-label={button.name}
-					aria-keyshortcuts={button.keys || undefined}
-					onclick={() =>
-						act(button.action === 'back' ? 'back' : button.action === 'skip' ? 'skip' : 'extend')}
+					class="main"
+					aria-label={model.large.name}
+					aria-keyshortcuts={model.large.keys || undefined}
+					onclick={() => (model.large.action === 'finish' ? onfinish(points) : act('pause'))}
 				>
-					{#if button.action === 'back'}<Icon name="back" />{/if}
-					{#if button.action === 'skip'}<Icon name="skip" />{/if}
-					{#if button.action === 'more'}{button.label}{/if}
+					<Icon name={model.large.action === 'finish' ? 'flag' : 'pause'} size={44} />
 				</button>
-			{/each}
-			<button
-				type="button"
-				class="main"
-				aria-label={model.large.name}
-				aria-keyshortcuts={model.large.keys || undefined}
-				onclick={() => (model.large.action === 'finish' ? onfinish(points) : act('pause'))}
-			>
-				{#if model.large.action === 'finish'}<Icon name="flag" size={36} />{:else}<Icon
-						name="pause"
-						size={36}
-					/>{/if}
-			</button>
-		</div>
-		{#if model.slider}
-			<div class="vol" inert={panelOpen}>
-				<label for="record-slider">{model.slider.label}</label>
-				<input
-					id="record-slider"
-					bind:this={sliderEl}
-					type="range"
-					min={model.slider.min}
-					max={model.slider.max}
-					step={model.slider.step}
-					value={model.slider.value ?? model.slider.min}
-					style:--at={fill(model.slider.value ?? model.slider.min, model.slider.min, model.slider.max)}
-					onchange={model.slider.action === 'intensity' ? intensityChanged : resistanceChanged}
-				/>
-				<output for="record-slider">
-					{model.slider.value === null ? '--' : `${model.slider.value}%`}
-				</output>
 			</div>
-		{/if}
+			{#if model.slider}
+				{@const shown = held ?? model.slider.value}
+				<div class="vol">
+					<label for="record-slider">{model.slider.label}</label>
+					<input
+						id="record-slider"
+						bind:this={sliderEl}
+						type="range"
+						min={model.slider.min}
+						max={model.slider.max}
+						step={model.slider.step}
+						value={shown ?? model.slider.min}
+						style:--at={fill(shown ?? model.slider.min, model.slider.min, model.slider.max)}
+						oninput={sliderMoved}
+						onchange={sliderReleased}
+					/>
+					<output for="record-slider">{shown === null ? '--' : `${shown}%`}</output>
+				</div>
+			{/if}
+		</div>
 		{#if panelOpen}
 			<PausePanel {session} onfinish={() => onfinish(points)} {onoptions} />
 		{/if}
@@ -324,18 +346,17 @@
 {/if}
 
 <style>
+	/* The sizes are the prototype's (docs/prototypes/ride/p07-record.js), px / 16. */
 	.record {
 		container: record / size;
 		position: relative;
-		height: 100%;
-		display: grid;
-		grid-template-rows: minmax(0, 1fr) auto auto auto auto auto;
-		gap: 0.875rem;
-		padding: 0.5rem 1.375rem calc(1.125rem + env(safe-area-inset-bottom));
+		overflow: hidden;
 		background: var(--color-record-bg);
 		color: var(--color-record-ink);
 		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
+		line-height: 1.5;
+		user-select: none;
 		/* The app's own components read these tokens; the record repaints them for itself. */
 		--color-text: var(--color-record-ink);
 		--color-text-strong: var(--color-record-ink);
@@ -346,17 +367,37 @@
 		--color-on-action: var(--color-record-bg);
 		--color-focus: var(--color-record-mark);
 	}
-	.disc-cell {
+	.ride {
+		box-sizing: border-box;
+		height: 100%;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		grid-auto-rows: auto;
+		gap: 0.875rem;
+		padding: 0.5rem 1.375rem calc(1.125rem + env(safe-area-inset-bottom));
+	}
+	h2,
+	p,
+	dl,
+	dd {
+		margin: 0;
+		max-width: none;
+		letter-spacing: normal;
+	}
+	.disc {
 		position: relative;
+		min-width: 0;
 		min-height: 0;
 	}
 	.note {
-		margin: 0;
-		min-height: 2.5rem;
 		font-size: 1rem;
 		line-height: 1.25;
 		color: var(--color-record-muted);
 		text-align: center;
+	}
+	.note.silent {
+		position: absolute;
 	}
 	.note[role='alert'] {
 		color: var(--color-record-bad);
@@ -368,23 +409,20 @@
 		gap: 1rem;
 	}
 	.track h2 {
-		margin: 0;
 		font-size: 1.6875rem;
 		line-height: 1.1;
 		font-weight: 650;
 	}
-	.track .aim p {
-		margin: 0;
-		font-size: 1.125rem;
-		line-height: 1.3;
+	.what p {
+		font-size: 1.3125rem;
+		line-height: 1.4375rem;
 		color: var(--color-record-muted);
 	}
-	.track .aim p.off {
-		color: var(--color-record-ink);
+	.what .off {
+		color: var(--color-record-mark);
 		font-weight: 700;
 	}
 	.big {
-		margin: 0;
 		font-size: min(17cqw, 9cqh);
 		line-height: 0.86;
 		font-weight: 700;
@@ -399,8 +437,6 @@
 	.duo {
 		display: flex;
 		justify-content: space-between;
-		gap: 1rem;
-		margin: 0;
 		font-size: 1.125rem;
 		color: var(--color-record-muted);
 	}
@@ -409,51 +445,68 @@
 		align-items: baseline;
 		gap: 0.375rem;
 	}
-	.duo dt {
-		font-weight: 400;
-	}
 	.duo dd {
-		margin: 0;
-		color: var(--color-record-ink);
+		color: var(--color-record-mark);
 		font-size: 1.5rem;
 		font-weight: 650;
 	}
+	.unit {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	.deck {
-		display: flex;
-		justify-content: center;
+		display: grid;
+		grid-template-columns: 1fr auto auto auto 1fr;
 		align-items: center;
+		justify-items: center;
 		gap: 0.875rem;
 	}
 	.deck button {
 		width: 4.25rem;
 		height: 4.25rem;
-		border-radius: 2.125rem;
+		padding: 0;
 		border: 0;
+		border-radius: 50%;
 		display: grid;
 		place-items: center;
 		background: var(--color-record-key);
 		color: var(--color-record-ink);
 		cursor: pointer;
+		touch-action: manipulation;
 	}
 	.deck button:active {
 		background: var(--color-record-key-down);
 	}
-	.deck button.plus {
-		width: 3.75rem;
-		height: 3rem;
-		font-size: 1.0625rem;
-		font-weight: 650;
-		background: none;
+	/* Back, Pause, Skip, +1 min: Pause stays in the middle, whatever stands beside it. */
+	.deck .back {
+		grid-area: 1 / 2;
 	}
-	.deck button.plus:active {
-		background: var(--color-record-key);
-	}
-	.deck button.main {
+	.deck .main {
+		grid-area: 1 / 3;
 		width: 5.75rem;
 		height: 5.75rem;
-		border-radius: 2.875rem;
 		background: var(--color-record-ink);
 		color: var(--color-record-bg);
+	}
+	.deck .skip {
+		grid-area: 1 / 4;
+	}
+	.deck .plus {
+		grid-area: 1 / 5;
+		width: 3.75rem;
+		height: 3rem;
+		border-radius: 1.875rem;
+		font-size: 1.0625rem;
+		font-weight: 650;
+		white-space: nowrap;
+		background: none;
+	}
+	.deck .plus:active {
+		background: var(--color-record-key);
 	}
 	.deck button:focus-visible,
 	.vol input:focus-visible {
@@ -478,6 +531,8 @@
 		width: 100%;
 		height: 3rem;
 		margin: 0;
+		padding: 0;
+		border: 0;
 		background: none;
 		cursor: pointer;
 	}
@@ -515,22 +570,22 @@
 		background: var(--color-record-ink);
 	}
 	@container record (min-width: 900px) {
-		.record {
-			grid-template: 1fr auto auto auto auto auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr);
+		.ride {
+			grid-template: 1fr auto auto auto auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr);
 			gap: 1.875rem 4rem;
 			padding: 1.5rem 4.5rem 1.5rem 2.5rem;
 		}
-		.disc-cell {
+		.disc {
 			grid-row: 1 / -1;
 		}
 		.note {
-			grid-column: 2;
-			grid-row: 1;
+			grid-area: 1 / 2;
 			align-self: end;
+			font-size: 1.3125rem;
+			text-align: left;
 		}
 		.track {
-			grid-column: 2;
-			grid-row: 2;
+			grid-area: 2 / 2;
 			flex-direction: column-reverse;
 			align-items: flex-start;
 		}
@@ -540,12 +595,12 @@
 		.track h2 {
 			font-size: 2.375rem;
 		}
-		.track .aim p {
-			font-size: 1.5rem;
+		.what p {
+			font-size: 2rem;
+			line-height: 2.375rem;
 		}
 		.duo {
-			grid-column: 2;
-			grid-row: 3;
+			grid-area: 3 / 2;
 			font-size: clamp(1.0625rem, 1.55cqw, 1.375rem);
 			justify-content: flex-start;
 			gap: clamp(1.125rem, 2.7cqw, 2.5rem);
@@ -555,17 +610,15 @@
 			font-size: clamp(1.75rem, 2.8cqw, 2.5rem);
 		}
 		.deck {
-			grid-column: 2;
-			grid-row: 4;
-			justify-content: flex-start;
+			grid-area: 4 / 2;
+			justify-content: start;
+			grid-template-columns: repeat(5, auto);
 		}
-		.deck button.plus {
-			order: 5;
+		.deck .plus {
 			width: 5.625rem;
 		}
 		.vol {
-			grid-column: 2;
-			grid-row: 5;
+			grid-area: 5 / 2;
 			font-size: 1.3125rem;
 		}
 	}
@@ -577,33 +630,32 @@
 			width: 3.75rem;
 			height: 3.75rem;
 		}
-		.deck button.main {
+		.deck .main {
 			width: 5rem;
 			height: 5rem;
 		}
+		.deck .plus {
+			width: 3.75rem;
+			height: 3rem;
+		}
 	}
 	@container record (max-height: 480px) {
-		.record {
-			grid-template: 1fr auto auto auto auto 1fr / 46% minmax(0, 1fr);
+		.ride {
+			grid-template: 1fr auto auto auto 1fr / 46% minmax(0, 1fr);
 			gap: 0.5rem 1.375rem;
 			padding: 0.375rem 1.375rem;
 		}
-		.disc-cell {
+		.disc {
 			grid-row: 1 / -1;
 		}
 		.note {
-			grid-column: 2;
-			grid-row: 1;
+			grid-area: 1 / 2;
 			align-self: end;
-			min-height: 0;
-		}
-		.track,
-		.duo,
-		.deck {
-			grid-column: 2;
+			font-size: 1rem;
+			text-align: left;
 		}
 		.track {
-			grid-row: 2;
+			grid-area: 2 / 2;
 		}
 		.big {
 			font-size: 24cqh;
@@ -611,24 +663,26 @@
 		.track h2 {
 			font-size: 1.3125rem;
 		}
-		.track .aim p {
-			font-size: 0.9375rem;
+		.what p {
+			font-size: 1.125rem;
+			line-height: 1.25rem;
 		}
 		.duo {
-			grid-row: 3;
+			grid-area: 3 / 2;
 			font-size: 1rem;
 		}
 		.duo dd {
 			font-size: 1.3125rem;
 		}
 		.deck {
-			grid-row: 4;
+			grid-area: 4 / 2;
 		}
-		.deck button {
+		.deck .back,
+		.deck .skip {
 			width: 3.5rem;
 			height: 3.5rem;
 		}
-		.deck button.main {
+		.deck .main {
 			width: 4.5rem;
 			height: 4.5rem;
 		}
