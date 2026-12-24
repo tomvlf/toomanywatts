@@ -91,7 +91,8 @@
 	/** The course the shelf rides: the chosen one, else the first listed. */
 	const courseValue = $derived(
 		(choices?.courseChoice ||
-			(courses.length ? `${courses[0].source.kind}:${courses[0].source.id}` : '')) ?? ''
+			(courses.length ? `${courses[0].source.kind}:${courses[0].source.id}` : '')) ??
+			''
 	);
 
 	$effect(() => {
@@ -173,7 +174,7 @@
 		{#if simulatorOffered}
 			<label class="row">
 				<span>Simulator</span>
-				<input type="checkbox" role="switch" bind:checked={choices.simulate} />
+				<input type="checkbox" bind:checked={choices.simulate} />
 			</label>
 		{/if}
 		{#if courseOffered}
@@ -208,7 +209,7 @@
 			<label class="row">
 				<span>Virtual shifting</span>
 				<input
-					type="checkbox" role="switch"
+					type="checkbox"
 					bind:checked={choices.shiftingOn}
 					onchange={() => void choices.checkWeight()}
 				/>
@@ -232,7 +233,7 @@
 		<label class="row">
 			<span>Sound cues</span>
 			<input
-				type="checkbox" role="switch"
+				type="checkbox"
 				bind:checked={choices.beep}
 				onchange={() => remember(chooseCountdownBeep(), choices.beep)}
 			/>
@@ -240,7 +241,7 @@
 		<label class="row">
 			<span>Keep screen on</span>
 			<input
-				type="checkbox" role="switch"
+				type="checkbox"
 				bind:checked={choices.keepAwake}
 				onchange={() => remember(chooseKeepScreenOn(), choices.keepAwake)}
 			/>
@@ -267,7 +268,7 @@
 		{#if view && session.workout}
 			<label class="row">
 				<span>Trainer holds the target</span>
-				<input type="checkbox" role="switch" checked={view.erg} onchange={toggleErg} />
+				<input type="checkbox" checked={view.erg} onchange={toggleErg} />
 			</label>
 			{#if ergError}<p class="row message" role="alert">{ergError}</p>{/if}
 		{/if}
@@ -392,6 +393,29 @@
 		border: 0;
 		border-radius: 1.5rem;
 	}
+	/* The route import: its label above, the browser's file button as a pill. */
+	.connect :global(input[type='file']) {
+		width: 100%;
+		min-height: 3rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-record-muted);
+		font: inherit;
+		font-size: 1rem;
+	}
+	.connect :global(input[type='file']::file-selector-button) {
+		min-height: 3rem;
+		margin: 0 0.75rem 0 0;
+		padding: 0 1.25rem;
+		border: 0;
+		border-radius: 1.5rem;
+		background: var(--color-record-soft);
+		color: var(--color-record-ink);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
 	.connect :global(p) {
 		font-size: 1rem;
 		line-height: 1.3;
@@ -414,7 +438,7 @@
 		color: var(--color-record-muted);
 		cursor: default;
 	}
-	input[role='switch'] {
+	input[type='checkbox'] {
 		appearance: none;
 		flex: none;
 		position: relative;
@@ -428,7 +452,7 @@
 		cursor: pointer;
 		transition: background 0.15s;
 	}
-	input[role='switch']::after {
+	input[type='checkbox']::after {
 		content: '';
 		position: absolute;
 		inset: 0.25rem auto auto 0.25rem;
@@ -438,10 +462,10 @@
 		background: var(--color-record-mark);
 		transition: translate 0.15s;
 	}
-	input[role='switch']:checked {
+	input[type='checkbox']:checked {
 		background: var(--color-record-yes);
 	}
-	input[role='switch']:checked::after {
+	input[type='checkbox']:checked::after {
 		translate: 1.5rem 0;
 	}
 	select,
@@ -472,13 +496,13 @@
 	}
 	.icon:focus-visible,
 	.pill:focus-visible,
-	input[role='switch']:focus-visible {
+	input[type='checkbox']:focus-visible {
 		outline: 3px solid var(--color-record-mark);
 		outline-offset: 2px;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		input[role='switch'],
-		input[role='switch']::after {
+		input[type='checkbox'],
+		input[type='checkbox']::after {
 			transition: none;
 		}
 	}

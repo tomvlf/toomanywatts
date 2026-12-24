@@ -12,6 +12,9 @@ export const RECORD_TOKENS = {
 	fine: '--color-record-fine',
 	hub: '--color-record-panel',
 	mark: '--color-record-mark',
+	land: '--color-record-land',
+	track: '--color-record-track',
+	me: '--color-record-me',
 	on: '--color-record-on',
 	under: '--color-record-under',
 	over: '--color-record-over',
@@ -71,6 +74,7 @@ export function recordPaint(colors: RecordColors, road: boolean): RecordPaint {
 		fine: colors.fine,
 		hub: colors.hub,
 		mark: colors.mark,
+		map: { land: colors.land, track: colors.track, me: colors.me },
 		labels: {
 			on: parseRgb(colors.on),
 			under: parseRgb(colors.under),

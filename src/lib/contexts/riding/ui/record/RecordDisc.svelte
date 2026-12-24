@@ -93,7 +93,7 @@
 
 	/** The engraved line, rebuilt when it grew, or the size, length or threshold changed. */
 	function groovePath(w: number, h: number): Path2D | null {
-		if (threshold === null || threshold <= 0) return null;
+		if (threshold === null || threshold <= 0 || !count) return null;
 		if (count < seen) {
 			// A new ride on the same component: start the line over.
 			groove = new Groove();
@@ -134,8 +134,8 @@
 				pxPerM: 0.105 * dpr,
 				path: track.path,
 				position,
-				panel: paint.hub,
-				mark: paint.mark
+				mark: paint.mark,
+				...paint.map
 			});
 		}
 		mapKey = key;
@@ -179,7 +179,14 @@
 						draw: (pen, radius) => {
 							// record.ts's Pen omits drawImage; the real context has it.
 							const map = mapFor(radius);
-							if (map) (pen as unknown as CanvasRenderingContext2D).drawImage(map, -radius, -radius, radius * 2, radius * 2);
+							if (map)
+								(pen as unknown as CanvasRenderingContext2D).drawImage(
+									map,
+									-radius,
+									-radius,
+									radius * 2,
+									radius * 2
+								);
 						}
 					}
 				: ring

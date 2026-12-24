@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import '@fontsource-variable/gabarito';
-	import { formatMetres } from '$lib/shared-kernel/units';
+	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
+	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
 	import { elapsed, zoneOfPercent } from '../cockpit';
 	import { stepLength } from '../workout';
-	import { workoutDisc } from './ride-pieces';
+	import { workoutDisc, type RiddenRecord } from './ride-pieces';
 	import Icon from './Icon.svelte';
 	import RecordDisc from './RecordDisc.svelte';
 
@@ -17,13 +18,13 @@
 	 */
 	let {
 		session,
-		trace,
+		ridden,
 		pace,
 		ondiscard
 	}: {
 		session: RideSession;
-		/** The ridden line, one point per recorded second, from the riding screen. */
-		trace: readonly { x: number; value: number | null }[];
+		/** The ridden line and its record, from the riding screen. */
+		ridden: RiddenRecord | null;
 		/** Running: pace figures instead of watts. */
 		pace: boolean;
 		/** Discard the unsaved ride, after the rider confirmed. */
@@ -34,8 +35,10 @@
 	let disc = $derived(
 		review?.steps && review.durations
 			? workoutDisc(review.steps, review.durations, session.ftp, null)
-			: null
+			: (ridden?.disc ?? null)
 	);
+	let trace = $derived(ridden?.trace ?? []);
+	let kind = $derived(ridden?.kind ?? (review?.workout ? 'workout' : 'free'));
 	let threshold = $derived(
 		pace
 			? session.thresholds?.paceSeconds
@@ -44,21 +47,38 @@
 			: session.ftp
 	);
 
-	/** One line: the on-target count, or the average power when no interval had a watt target. */
+	/** The average power and speed, whichever was measured: "240 W average, 13.0 km/h". */
+	let averages = $derived.by(() => {
+		const f = review?.figures;
+		if (!f) return '';
+		const speed = f.distanceM && f.seconds ? f.distanceM / f.seconds : null;
+		const fast =
+			speed === null ? null : pace ? formatPace(1000 / speed) : `${(speed * 3.6).toFixed(1)} km/h`;
+		const power = f.averagePower === null || pace ? null : `${Math.round(f.averagePower)} W`;
+		if (power) return fast ? `${power} average, ${fast}` : `${power} average`;
+		return fast ? `${fast} average` : '';
+	});
+
+	/** One line: the on-target count, or the averages when no interval had a watt target. */
 	let line = $derived(
 		review?.workout?.onTarget
 			? `${review.workout.onTarget.count} of ${review.workout.onTarget.total} on target`
-			: review?.figures.averagePower !== null && review?.figures.averagePower !== undefined
-				? `${Math.round(review.figures.averagePower)} W average`
-				: ''
+			: averages
 	);
 
-	/** The three numbers: time, normalized power and load for a workout; distance, time, climbed else. */
+	/** The three numbers: what was trained for a workout or a free ride, the road covered else. */
 	let figures = $derived.by(() => {
 		const f = review?.figures;
 		if (!f) return [];
 		const time = { label: 'Time', value: elapsed(f.seconds) };
-		if (review?.workout) {
+		if (kind === 'free' && f.normalizedPower === null) {
+			return [
+				time,
+				{ label: 'Distance', value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
+				{ label: 'Load', value: f.load === null ? '--' : String(Math.round(f.load)) }
+			];
+		}
+		if (kind === 'workout' || kind === 'free') {
 			return [
 				time,
 				{
@@ -75,6 +95,17 @@
 		];
 	});
 
+	/** The mean watts a step prescribes, from its watts or from its share of FTP. */
+	function askedWatts(from: RunStep['from'], to: RunStep['to']): number | null {
+		const watts = (target: RunStep['from']) =>
+			target.watts ??
+			(target.percent !== null && session.ftp && !pace
+				? (target.percent * session.ftp) / 100
+				: null);
+		const [a, b] = [watts(from), watts(to)];
+		return a === null || b === null ? null : (a + b) / 2;
+	}
+
 	/** One interval row: its color, prescription, average and how it came to. */
 	let rows = $derived.by(() => {
 		const workout = review?.workout;
@@ -83,29 +114,26 @@
 		return workout.rows.map((row) => {
 			const step = steps[row.step];
 			// A skipped interval has no ridden target; it still shows what was asked.
-			const asked =
-				row.target ??
-				(step?.from.watts != null && step.to.watts !== null
-					? (step.from.watts + step.to.watts) / 2
-					: null);
-			const zone = asked !== null && session.ftp ? zoneOfPercent((asked / session.ftp) * 100) : null;
+			const asked = row.target ?? (step ? askedWatts(step.from, step.to) : null);
+			const zone =
+				asked !== null && session.ftp ? zoneOfPercent((asked / session.ftp) * 100) : null;
 			const judgement =
-				row.onTarget === true
-					? 'On target'
-					: row.onTarget === false && row.gap !== null
-						? `${row.gap < 0 ? '−' : '+'}${Math.abs(row.gap)} W`
-						: row.seconds === 0
-							? 'Skipped'
-							: row.cutShort
-								? 'Unfinished'
+				row.seconds === 0
+					? 'Skipped'
+					: row.cutShort
+						? 'Unfinished'
+						: row.onTarget === true
+							? 'On target'
+							: row.onTarget === false && row.gap !== null
+								? `${row.gap < 0 ? '−' : '+'}${Math.abs(row.gap)} W`
 								: '--';
 			return {
-					color: `var(--color-record-zone-${zone ?? 0})`,
-					prescription: `${asked === null ? `Interval ${row.interval}` : `${Math.round(asked)} W`} for ${stepLength(step?.seconds ?? row.seconds)}`,
-					average: row.average === null ? '--' : `${Math.round(row.average)} W`,
-					judgement,
-					good: row.onTarget === true
-				};
+				color: `var(--color-record-zone-${zone ?? 0})`,
+				prescription: `${asked === null ? `Interval ${row.interval}` : `${Math.round(asked)} W`} for ${stepLength(step?.seconds ?? row.seconds)}`,
+				average: row.average === null ? '--' : `${Math.round(row.average)} W`,
+				judgement,
+				good: row.onTarget === true && !row.cutShort
+			};
 		});
 	});
 
@@ -128,6 +156,7 @@
 					<RecordDisc
 						{disc}
 						flush
+						road={kind === 'course'}
 						ring={false}
 						reading={null}
 						label={{ value: '', sub: '' }}
@@ -140,14 +169,16 @@
 			<!-- A scrolling region needs to be reachable by keyboard. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div class="f-body" role="region" aria-label="Your ride" tabindex="0">
-				<h1>{review.name || 'Ride'}</h1>
+				<h1>{review.name || (kind === 'outside' ? 'Outside' : pace ? 'Free run' : 'Free ride')}</h1>
 				{#if line}<p class="f-line">{line}</p>{/if}
 				<dl class="f-big">
 					{#each figures as figure (figure.label)}
 						{@const [value, unit] = split(figure.value)}
 						<div>
 							<dt>{figure.label}</dt>
-							<dd>{value}{#if unit}<small>{unit}</small>{/if}</dd>
+							<dd>
+								{value}{#if unit}<small>{unit}</small>{/if}
+							</dd>
 						</div>
 					{/each}
 				</dl>
@@ -159,7 +190,9 @@
 								<i style:background={row.color}></i>
 								<span>{row.prescription}</span>
 								<b>{row.average}</b>
-								<em>{#if row.good}<Icon name="check" size={20} />{/if}{row.judgement}</em>
+								<em>
+									{#if row.good}<Icon name="check" size={20} />{/if}{row.judgement}
+								</em>
 							</li>
 						{/each}
 					</ul>
