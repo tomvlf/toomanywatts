@@ -47,7 +47,7 @@ const todaysSessions = ({ overview }: CoachDay): readonly PlannedSession[] =>
 		.filter((session) => session.date === overview.decision.date);
 
 /** The sport today is about: today's session, or the plan's first sport on a day without one. */
-const todaysSport = (day: CoachDay) =>
+export const todaysSport = (day: CoachDay) =>
 	sportId((day.overview.decision.session ?? todaysSessions(day)[0])?.sport ?? day.road.sport);
 
 /** Real activities of today's sport on earlier days. */
