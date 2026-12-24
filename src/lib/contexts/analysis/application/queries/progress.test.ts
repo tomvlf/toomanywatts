@@ -5,6 +5,7 @@ import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository } from '../../domain/memory';
 import {
 	computeAcwr,
+	estimateTimeConstants,
 	latestForm,
 	readActivity,
 	readCombinedForm,
@@ -293,4 +294,34 @@ it('computes ACWR from raw daily load with rolling averages', () => {
 		tsb: 0
 	}));
 	expect(computeAcwr(zeros)).toEqual({ acwr: null, zone: 'unknown' });
+});
+
+/** One activity a week with this load, from day 0. */
+const weekly = (loads: readonly number[]) =>
+	loads.map((tss, i) => ({ id: `w${i}`, tss, recordedAt: i * 7 * DAY }));
+
+it('keeps the default time constants until eight weeks with loads are known', () => {
+	const standard = { chronicDays: 42, acuteDays: 7 };
+	expect(estimateTimeConstants([])).toEqual(standard);
+	expect(estimateTimeConstants(weekly([50, 50, 50, 50]))).toEqual(standard);
+	// Two months apart, but only three weeks were trained.
+	const sparse = [0, 30, 60].map((day) => ({ id: `d${day}`, tss: 50, recordedAt: day * DAY }));
+	expect(estimateTimeConstants(sparse)).toEqual(standard);
+	// Weeks without any load say nothing about consistency.
+	expect(estimateTimeConstants(weekly(Array(12).fill(0)))).toEqual(standard);
+	// Simulated and unscored activities do not count.
+	expect(
+		estimateTimeConstants(weekly(Array(12).fill(50)).map((r) => ({ ...r, simulated: true })))
+	).toEqual(standard);
+});
+
+it('shortens the time constants for a long, steady history and lengthens them for an erratic one', () => {
+	expect(estimateTimeConstants(weekly(Array(60).fill(50)))).toEqual({
+		chronicDays: 35,
+		acuteDays: 5
+	});
+	const erratic = estimateTimeConstants(weekly([900, 1, 1, 1, 1, 1, 1, 1, 1]));
+	expect(erratic.chronicDays).toBeGreaterThan(48);
+	expect(erratic.chronicDays).toBeLessThanOrEqual(50);
+	expect(erratic.acuteDays).toBe(10);
 });
