@@ -40,7 +40,7 @@ import {
 	RecordThresholdEntry,
 	type ThresholdEntryInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
-import { RemoveThresholdEntry } from './contexts/analysis/application/use-cases/thresholds/RemoveThresholdEntry';
+import { EditThreshold } from './contexts/analysis/application/use-cases/thresholds/EditThreshold';
 import {
 	EstimateFtpHistory,
 	RaiseFtpFromRecording
@@ -58,7 +58,8 @@ import {
 	readHrEstimates,
 	readPaceEstimates,
 	readThresholdHistory,
-	readThresholdsInEffect
+	readThresholdsInEffect,
+	readWeightHistory
 } from './contexts/analysis/application/queries/thresholds';
 import { readCurrentZones } from './contexts/analysis/application/queries/zones';
 import { readAerobicSignals } from './contexts/analysis/application/queries/aerobic-signals';
@@ -115,6 +116,7 @@ import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructur
 import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
+import { workoutTitleReader } from './contexts/coaching/infrastructure/acl/workout-title-reader';
 import { composeGoalCoaching } from './composition/goal-coaching';
 import type { GoalPlanFormInput } from './contexts/coaching/application/dto';
 import { createPlanFromAi } from './composition/ai-plan-command';
@@ -134,6 +136,7 @@ import {
 	readActivityCalendar
 } from './contexts/analysis/application/queries/activity-calendar';
 import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-calendar';
+import { ReadCoachRoad } from './contexts/coaching/application/queries/read-coach-road';
 import { SuggestAvailability } from './contexts/coaching/application/queries/suggest-availability';
 import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
 import {
@@ -462,10 +465,14 @@ async function compose() {
 		plans: bindings.planRepository,
 		report: backgroundFailure
 	});
+	const doneActivities = analysisActivityReader(
+		readActivityCalendar(bindings.recordingRepository),
+		localDay
+	);
 	// Imported activities close the planned session of their day and sport.
 	const matchActivities = MatchActivitiesToPlan(
 		bindings.planRepository,
-		analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+		doneActivities,
 		analysisRecordingReader(
 			bindings.analysisRecordingQueries.readRecordingForCoaching(bindings.recordingRepository)
 		),
@@ -507,15 +514,7 @@ async function compose() {
 	);
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', {
-			legacy: (planId) => inferMisses(planId),
-			goal: (planId) =>
-				goalAdapt(
-					{ planId, missedSessionIds: [] },
-					{
-						id: `coverage:${container.clock.now()}`,
-						explanation: 'Coach replanned the remaining goal weeks after new recording coverage.'
-					}
-				)
+			legacy: (planId) => inferMisses(planId)
 		});
 	bus.on('RecordingCoverageDeclared', () => void inferLatest());
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
@@ -536,7 +535,7 @@ async function compose() {
 						// Goal plans replan their remaining weeks and recheck warnings after a
 						// review; legacy adaptation and replanning stay legacy-only.
 						const adapted = await goalAdapt(
-							{ planId: review.planId, missedSessionIds: [] },
+							{ planId: review.planId },
 							{
 								id: `review:${review.id}`,
 								explanation: `Coach replanned the remaining goal weeks after saved session review ${review.id}.`
@@ -619,11 +618,9 @@ async function compose() {
 		coaching.onLatest('Automatic coaching check failed', {
 			legacy: (planId) => adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation }),
 			goal: async (planId) => {
-				const adapted = await goalAdapt(
-					{ planId, missedSessionIds: [] },
-					{ id: `evidence:${evidenceId}`, explanation }
-				);
-				if (!adapted.ok) return adapted;
+				const adapted = await goalAdapt({ planId }, { id: `evidence:${evidenceId}`, explanation });
+				// The new evidence still changes the warnings when the weeks cannot be recalculated.
+				if (!adapted.ok) backgroundFailure(`Goal adaptation failed: ${adapted.error}`);
 				return runGoalWarnings({ planId, evaluationId: evidenceId, explanation });
 			}
 		});
@@ -638,11 +635,26 @@ async function compose() {
 	/**
 	 * Recalculate the newest plan's weeks after today from current history. A skipped
 	 * replan (no fresh measured volume) is not an error; failures never block the trigger.
+	 * Goal plans are recalculated by "recheck" instead, before their warnings.
 	 */
 	const replanLatest = (triggerId: ID, explanation: string) =>
 		coaching.onLatest('Coaching replan failed', {
-			legacy: (planId) => replan(planId, { id: triggerId, explanation }),
-			goal: (planId) => goalAdapt({ planId, missedSessionIds: [] }, { id: triggerId, explanation })
+			legacy: (planId) => replan(planId, { id: triggerId, explanation })
+		});
+	/**
+	 * Days pass while the app is closed, so a goal plan's 56-day history has moved on by the
+	 * time it opens. The audit ID is the local day: one recalculation a day is enough.
+	 */
+	const adaptOnOpen = () =>
+		coaching.onLatest('Goal adaptation failed', {
+			goal: (planId) =>
+				goalAdapt(
+					{ planId },
+					{
+						id: `opened:${localDay(container.clock.now())}`,
+						explanation: 'Coach recalculated the weeks after today when the app opened.'
+					}
+				)
 		});
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
@@ -971,7 +983,10 @@ async function compose() {
 	};
 	whenIdle(startup, 5000);
 	// Days pass while the app is closed: check for missed sessions once it is idle.
-	whenIdle(() => void inferLatest(), 5000);
+	whenIdle(() => {
+		void inferLatest();
+		void adaptOnOpen();
+	}, 5000);
 	startIntervalsSync();
 
 	// Saved workouts: a simple localStorage-backed list (Phase 7, simplified).
@@ -1062,10 +1077,11 @@ async function compose() {
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
-		planCalendar: GetPlanCalendar(
-			bindings.planRepository,
-			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
-			container.clock
+		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, container.clock),
+		/** The road, today's card and the activities behind them, for one loaded overview. */
+		coachRoad: ReadCoachRoad(
+			doneActivities,
+			workoutTitleReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary))
 		),
 		/**
 		 * Read the athlete's saved history at submit time, so a stale page can never
@@ -1124,15 +1140,12 @@ async function compose() {
 			readGoalWarningAudit(planRepository, planId, planRevision),
 		readPlanningEvidence: () => planningHistory.get(),
 		/** Usual training days from the last eight full weeks, for a first plan's form. */
-		suggestAvailability: SuggestAvailability(
-			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
-			container.clock,
-			localDay
-		),
+		suggestAvailability: SuggestAvailability(doneActivities, container.clock, localDay),
 		/** Reopen a session the coach paired with an activity by day; the pair is never made again. */
 		unlinkSessionMatch: (planId: ID, plannedSessionId: ID) =>
 			coaching.serialize(() => unlinkMatch(planId, plannedSessionId)),
-		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
+		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) =>
+			coaching.serialize(() => adapt(input)),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),
@@ -1175,6 +1188,8 @@ async function compose() {
 		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),
+		/** Every dated body weight, whichever sport's entry holds it. */
+		readWeightHistory: readWeightHistory(thresholds),
 		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */
 		readCurrentThresholds: (sport: string) =>
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
@@ -1199,7 +1214,8 @@ async function compose() {
 			container.clock
 		),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
-		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
+		/** Set or clear one value on one date; the date's other values stay. */
+		editThreshold: EditThreshold(thresholds, container.clock, bus),
 		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
 		readPaceEstimates: readPaceEstimates(bindings.recordingRepository, container.clock),
 		/** Save the pace estimate the athlete reviewed; a typed pace on that date is kept. */
@@ -1211,7 +1227,7 @@ async function compose() {
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {
-				const today = new Date(container.clock.now()).toISOString().slice(0, 10);
+				const today = localDay(container.clock.now());
 				const declared = await coverage.get();
 				if (!declared.ok) return declared;
 				return ok({ wellness: (await wellness.get(today)) ?? null, coverage: declared.value });

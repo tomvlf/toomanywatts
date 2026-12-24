@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../shared-kernel/types';
 import { EventBus } from '../shared-kernel/events';
 import type { GoalRequirements } from '../contexts/coaching/domain/goal-model';
@@ -7,60 +7,9 @@ import type { GoalWorkoutReference } from '../contexts/coaching/domain/goal-port
 import type { GoalPlanFormInput } from '../contexts/coaching/application/dto';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../contexts/coaching/domain/goal-memory';
 import { MemoryPlanRepository } from '../contexts/coaching/domain/memory';
-import {
-	composeGoalCoaching,
-	goalCoachingRegistrations,
-	hasGoalCoachingMode,
-	registerGoalCoaching,
-	resetGoalCoachingForTests
-} from './goal-coaching';
-
-describe('goal-coaching composition seam', () => {
-	beforeEach(() => {
-		resetGoalCoachingForTests();
-	});
-
-	it('starts with no registrations', () => {
-		expect(goalCoachingRegistrations()).toEqual([]);
-		expect(hasGoalCoachingMode('legacy')).toBe(false);
-		expect(hasGoalCoachingMode('goal-directed')).toBe(false);
-	});
-
-	it('registers a module and reports its modes', () => {
-		registerGoalCoaching({
-			name: 'goal-planner',
-			modes: ['goal-directed']
-		});
-		expect(goalCoachingRegistrations()).toHaveLength(1);
-		expect(hasGoalCoachingMode('goal-directed')).toBe(true);
-		expect(hasGoalCoachingMode('legacy')).toBe(false);
-	});
-
-	it('rejects duplicate registration names', () => {
-		registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
-		expect(() =>
-			registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] })
-		).toThrow('already registered');
-	});
-
-	it('supports multiple modules', () => {
-		registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
-		registerGoalCoaching({ name: 'goal-warnings', modes: ['goal-directed'] });
-		expect(goalCoachingRegistrations()).toHaveLength(2);
-	});
-
-	it('resets between tests', () => {
-		registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
-		resetGoalCoachingForTests();
-		expect(goalCoachingRegistrations()).toEqual([]);
-	});
-});
+import { composeGoalCoaching } from './goal-coaching';
 
 describe('composeGoalCoaching', () => {
-	beforeEach(() => {
-		resetGoalCoachingForTests();
-	});
-
 	const goal: GoalRequirements = {
 		sport: 'ride'
 	};
@@ -109,13 +58,6 @@ describe('composeGoalCoaching', () => {
 		});
 		return { plans, goalCoaching: coaching };
 	}
-
-	it('registers the goal-planner module for goal-directed mode', () => {
-		compose();
-		expect(hasGoalCoachingMode('goal-directed')).toBe(true);
-		expect(hasGoalCoachingMode('legacy')).toBe(false);
-		expect(goalCoachingRegistrations().map((r) => r.name)).toEqual(['goal-planner']);
-	});
 
 	it('previews the form input against the chosen template and real history', async () => {
 		const { goalCoaching } = compose();

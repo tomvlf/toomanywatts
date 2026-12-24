@@ -85,3 +85,16 @@ it('does not replace records or create a checkpoint if the snapshot digest is wr
 		expect(await db.count('persistence.snapshots')).toBe(1);
 	});
 });
+
+it('deletes the selected snapshot once and reports a stale selection', async () => {
+	const store = browserSnapshotStore(undefined, capture);
+	const kept = await store.create(at, 'manual');
+	const removed = await store.create('2026-02-01T00:00:00.000Z', 'manual');
+	if (!kept.ok || !removed.ok) throw Error('Could not prepare snapshot fixtures.');
+	expect(await store.delete(removed.value.id)).toEqual({ ok: true, value: undefined });
+	expect(await store.list()).toEqual({ ok: true, value: [kept.value] });
+	expect(await store.delete(removed.value.id)).toEqual({
+		ok: false,
+		error: 'Recovery snapshot not found.'
+	});
+});

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { encodeFit } from '../src/lib/formats/fit';
 import { closeSettings, openSettings } from './settings-panel';
@@ -386,9 +386,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await kg.getByRole('textbox', { name: 'Body weight' }).fill('heavy');
 	await kg.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await kg.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(kg.getByRole('alert')).toContainText(
-		'Enter body weight in kg, for example 72.5.'
-	);
+	await expect(kg.getByRole('alert')).toContainText('Enter body weight in kg, for example 72.5.');
 	await kg.getByRole('textbox', { name: 'Body weight' }).fill('72,5');
 	await kg.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(kg.getByRole('status')).toContainText('Saved · 2026-01-05');
@@ -424,11 +422,16 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	// A full load opens on the default sport; the ride entry is removed in its sheet.
 	await ftpRow.click();
 	const again = page.getByRole('dialog', { name: 'FTP' });
-	await again.getByRole('button', { name: 'Remove thresholds from 2026-01-05' }).click();
+	await again.getByRole('button', { name: 'Remove FTP from 2026-01-05' }).click();
 	await again.getByRole('button', { name: 'Remove 2026-01-05' }).click();
 	await expect(again.getByRole('status')).toContainText('Removed · 2026-01-05');
 	await page.keyboard.press('Escape');
 	await expect(ftpRow).toContainText('--');
+	// Only the FTP is gone: the heart rate and weight of that date stay.
+	await expect(panel.getByRole('button', { name: /^Threshold heart rate/ })).toContainText(
+		'170 bpm'
+	);
+	await expect(panel.getByRole('button', { name: /^Weight/ })).toContainText('72.5 kg');
 	await page.goto('/player');
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
@@ -927,4 +930,133 @@ test('Athlete fitness, fatigue and form count every sport’s load on each sport
 	await expect(sheet).toContainText('No threshold pace.');
 	await page.keyboard.press('Escape');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+/** Fourteen months of daily load, so the shelf holds its twelve bottles. */
+async function seedYear(page: Page) {
+	await page.goto('/athlete');
+	await expect(page.getByRole('heading', { name: 'No load yet' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('analysis.recordings', 'readwrite');
+			for (let i = 0; i < 420; i++)
+				tx.objectStore('analysis.recordings').put({
+					id: `r${i}`,
+					sport: 'ride',
+					recordedAt: Date.now() - i * 86_400_000,
+					durationMinutes: 60,
+					tss: 50 + (i % 60)
+				});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await expect(page.getByRole('slider', { name: 'Month' })).toBeVisible();
+}
+
+for (const [name, size] of [
+	['a phone', { width: 360, height: 740 }],
+	['a desktop', { width: 1440, height: 900 }]
+] as const)
+	test(`the Athlete hero keeps its bottle, shelf and table whole on ${name}`, async ({ page }) => {
+		await page.setViewportSize(size);
+		await seedYear(page);
+		const bottle = page.locator('svg.bottle');
+		const shelf = page.getByRole('slider', { name: 'Month' });
+		const box = async (target: Locator) => (await target.boundingBox())!;
+		const tall = (await box(bottle)).height;
+		expect(tall).toBeGreaterThan(250);
+		expect((await box(bottle)).y + tall).toBeLessThanOrEqual((await box(shelf)).y + 1);
+
+		// Every month's name stands under its own bottle, and a tap there picks that month.
+		const labels = shelf.locator('p span');
+		await expect(labels).toHaveCount(12);
+		const row = await box(shelf.locator('svg'));
+		const place = row.width / 12;
+		for (const i of [0, 5, 11]) {
+			const label = await box(labels.nth(i));
+			expect(Math.abs(label.x + label.width / 2 - (row.x + place * (i + 0.5)))).toBeLessThan(2);
+		}
+		const position = { x: place * 10.1 + 12, y: 20 };
+		await shelf.click({ position });
+		await expect(shelf).toHaveAttribute('aria-valuenow', '10');
+
+		// The opened table comes into view below the hero instead of squeezing the bottle.
+		await page.getByText('Table (12)').click();
+		await expect(page.getByRole('rowheader').first()).toBeInViewport();
+		expect((await box(bottle)).height).toBeCloseTo(tall, 0);
+		// Each row draws its icon and its arrow.
+		const panel = page.getByRole('region', { name: 'Training thresholds' });
+		for (const path of await panel.locator('.row svg path').all())
+			expect(await path.getAttribute('d')).toMatch(/^[Mm][\d ]/);
+	});
+
+test('Athlete sheets keep unsaved values on a tap inside, step from the value in effect and return focus', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/athlete');
+	const panel = page.getByRole('region', { name: 'Training thresholds' });
+	const row = panel.getByRole('button', { name: /^Weight/ });
+	const sheet = page.getByRole('dialog', { name: 'Body weight' });
+	const kg = sheet.getByRole('textbox', { name: 'Body weight' });
+	await page.getByRole('radio', { name: 'Run' }).check();
+	await row.click();
+	// Nothing to step from yet, so the buttons invent no value.
+	await expect(sheet.getByRole('button', { name: 'More' })).toBeDisabled();
+	await kg.fill('72.5');
+	const { x, y } = (await sheet.boundingBox())!;
+	await page.mouse.click(x + 6, y + 40);
+	await expect(kg).toHaveValue('72.5');
+	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(sheet.getByRole('status')).toContainText('Saved');
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(row).toBeFocused();
+
+	// Weight belongs to the athlete: on Ride the same entry is there to correct.
+	await page.getByRole('radio', { name: 'Ride' }).check();
+	await row.click();
+	await expect(kg).toHaveValue('72.5');
+	await sheet.getByRole('button', { name: 'Less' }).click();
+	await expect(kg).toHaveValue('72.4');
+	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(sheet.locator('.past li')).toHaveCount(1);
+	await expect(sheet.locator('.past li')).toContainText('72.4 kg');
+	// An earlier weight stays on the dial with its date, so saving twice changes nothing.
+	await kg.fill('74');
+	await sheet.getByLabel('From', { exact: true }).fill('2026-01-05');
+	for (let saves = 0; saves < 2; saves++) {
+		await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(sheet.getByRole('status')).toContainText('Saved · 2026-01-05');
+	}
+	await expect(kg).toHaveValue('74');
+	await expect(sheet.locator('.past li')).toHaveCount(2);
+	await expect(sheet.locator('.past li').last()).toContainText('74.0 kg');
+	await page.mouse.click(180, 5);
+	await expect(sheet).toBeHidden();
+	await expect(row).toContainText('72.4 kg');
+	await expect(row).toBeFocused();
+
+	// From the zones into a threshold and out again: focus is back on the page, not lost.
+	await panel.getByRole('button', { name: /^FTP/ }).click();
+	const ftp = page.getByRole('dialog', { name: 'FTP' });
+	await ftp.getByRole('textbox', { name: 'FTP' }).fill('250');
+	await ftp.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(ftp.getByRole('status')).toContainText('Saved');
+	await page.keyboard.press('Escape');
+	const zones = panel.getByRole('button', { name: /^Zones/ });
+	await zones.click();
+	await page.getByRole('dialog', { name: 'Zones' }).getByRole('button', { name: /^FTP/ }).click();
+	await expect(ftp).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(ftp).toBeHidden();
+	await expect(zones).toBeFocused();
 });

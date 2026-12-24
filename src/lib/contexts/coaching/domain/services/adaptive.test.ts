@@ -152,7 +152,6 @@ describe('adaptive reconciliation and guardrails', () => {
 			expect.arrayContaining([
 				'guardrail-yesterday-hard-unavailable',
 				'guardrail-high-zone-time-unavailable',
-				'guardrail-polarization-unavailable',
 				'guardrail-weekly-load-spike-unavailable',
 				'guardrail-soreness-unavailable',
 				'guardrail-hooper-unavailable',
@@ -358,12 +357,9 @@ describe('adaptive reconciliation and guardrails', () => {
 			rpeRuns
 		);
 		expect(unavailable.includes('guardrail-session-rpe-unavailable')).toBe(!rpeRuns);
-		expect(unavailable).toEqual(
-			expect.arrayContaining([
-				'guardrail-polarization-unavailable',
-				'guardrail-training-monotony-unavailable'
-			])
-		);
+		expect(unavailable).toContain('guardrail-training-monotony-unavailable');
+		// This plan has no zone targets, so there is no mix to compare or to miss.
+		expect(unavailable).not.toContain('guardrail-polarization-unavailable');
 		const today = result.value.plan.weeks
 			.flatMap((week) => week.sessions)
 			.find((session) => session.date === '2026-01-08');
@@ -457,6 +453,62 @@ describe('adaptive reconciliation and guardrails', () => {
 			.flatMap((week) => week.sessions)
 			.find((session) => session.date === '2026-01-08');
 		expect(today?.intensity).toBe('easy');
+	});
+
+	it('lowers two hard sessions for one zone-mix breach, not two more at every check', () => {
+		const seeded = seedPlan();
+		let position = 0;
+		const plan: Plan = {
+			...seeded,
+			polarizationTargets: { z1z2Percent: 80, z4plusPercent: 10 },
+			weeks: seeded.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session) =>
+					session.date > '2026-01-08' && position++ % 2 === 0
+						? { ...session, intensity: 'hard', workoutId: 'hard-30', minutes: 30, estimatedTss: 35 }
+						: session
+				)
+			}))
+		};
+		const check = (current: Plan) => {
+			const result = adaptPlan({
+				plan: current,
+				at,
+				confirmedMissedSessionIds: [],
+				evidence: {
+					...noEvidence,
+					recordingsComplete: true,
+					recordings: [
+						{
+							id: 'hard-mix',
+							recordedAt: Date.parse('2026-01-05T12:00:00Z'),
+							plannedSessionId: null,
+							durationMinutes: 100,
+							tss: 10,
+							zoneMinutesTotal: 100,
+							z1z2Minutes: 40,
+							z4plusMinutes: 40,
+							z5plusMinutes: 0,
+							sessionRpe: null
+						}
+					]
+				},
+				workouts
+			});
+			if (!result.ok) throw Error(result.error);
+			return result.value;
+		};
+		const first = check(plan);
+		const second = check(first.plan);
+		const lowered = (value: Plan) =>
+			value.weeks
+				.flatMap((week) => week.sessions)
+				.filter((session) =>
+					session.appliedRules.some(({ id }) => id === 'guardrail-polarization-breach')
+				).length;
+		expect(lowered(first.plan)).toBe(2);
+		expect(lowered(second.plan)).toBe(2);
+		expect(second.plan.revision).toBe(first.plan.revision);
 	});
 
 	it('reduces the next microcycle budget after a measured weekly load spike', () => {

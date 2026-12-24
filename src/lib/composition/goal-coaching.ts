@@ -3,9 +3,8 @@
 /**
  * Goal-based coaching composition seam (GB 0.3 / GB 1.x).
  *
- * One registration function keeps the existing composition facade small.
- * Goal-based use cases, ports and workers register here as they land in
- * fases 1–6. The plan setup in the UI calls through this seam: an event goal is
+ * Wires the goal-based use cases to their ports, which keeps the composition
+ * facade small. The plan setup in the UI calls through this seam: an event goal is
  * planned here, a plan without an event by the legacy season planner.
  *
  * Domain modules must not import sibling-context internals. UI calls
@@ -13,7 +12,6 @@
  * data and perform no storage writes or event publication.
  */
 
-import type { PlanningMode } from '../contexts/coaching/application/dto';
 import type { ID, ClockPort, Result } from '../shared-kernel/types';
 import type { EventBus } from '../shared-kernel/events';
 import type { GoalTemplate } from '../contexts/coaching/domain/goal-model';
@@ -27,43 +25,10 @@ import {
 	type GoalPlanPreview,
 	type GoalPlanRunner
 } from '../contexts/coaching/application/use-cases/GoalPlan';
-import { GOAL_TEMPLATES, getGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
-
-/** Registration surface for goal-based coaching modules. */
-export type GoalCoachingRegistration = {
-	/** The planning modes this registration handles. */
-	modes: readonly PlanningMode[];
-	/** Human-readable name for diagnostics. */
-	name: string;
-};
-
-const registrations: GoalCoachingRegistration[] = [];
-
-/**
- * Register a goal-based coaching module. Called from the composition root
- * as each fase lands. Duplicate names are rejected.
- */
-export function registerGoalCoaching(registration: GoalCoachingRegistration): void {
-	if (registrations.some((r) => r.name === registration.name)) {
-		throw new Error(`Goal coaching module "${registration.name}" is already registered.`);
-	}
-	registrations.push(registration);
-}
-
-/** All registered goal-based coaching modules. Read-only. */
-export function goalCoachingRegistrations(): readonly GoalCoachingRegistration[] {
-	return registrations;
-}
-
-/** Whether a planning mode has a registered goal-based handler. */
-export function hasGoalCoachingMode(mode: PlanningMode): boolean {
-	return registrations.some((r) => r.modes.includes(mode));
-}
-
-/** Reset registrations. For tests only. */
-export function resetGoalCoachingForTests(): void {
-	registrations.length = 0;
-}
+import {
+	GOAL_TEMPLATES,
+	getGoalTemplate
+} from '../contexts/coaching/domain/services/goal-templates';
 
 /** The goal-based use cases and form-level commands, bound to real ports. */
 export type GoalCoaching = Readonly<{
@@ -77,9 +42,8 @@ export type GoalCoaching = Readonly<{
 }>;
 
 /**
- * Wire the goal-based use cases to their ports and register the module.
- * One call from the composition root keeps the facade small. The workout
- * catalog comes from the Workouts goal-catalog ACL (fase 5). The athlete
+ * Wire the goal-based use cases to their ports. The workout
+ * catalog comes from the Workouts goal-catalog ACL. The athlete
  * chooses a template explicitly by id; an unknown id fails with
  * `goal-template-unavailable`, never invented constants, and the goal's
  * sport always comes from the chosen template.
@@ -109,8 +73,6 @@ export function composeGoalCoaching(deps: {
 		bus: deps.bus,
 		runPlan: deps.runPlan
 	});
-
-	registerGoalCoaching({ name: 'goal-planner', modes: ['goal-directed'] });
 
 	return {
 		assess,

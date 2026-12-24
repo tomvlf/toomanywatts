@@ -39,7 +39,11 @@
 		kind === 'power' ? zones.power : kind === 'pace' ? zones.pace : zones.heartRate
 	);
 	const available = $derived(
-		kind === 'power' ? zones.tables.power : kind === 'pace' ? zones.tables.pace : zones.tables.heartRate
+		kind === 'power'
+			? zones.tables.power
+			: kind === 'pace'
+				? zones.tables.pace
+				: zones.tables.heartRate
 	);
 </script>
 

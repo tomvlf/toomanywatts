@@ -102,13 +102,17 @@ describe('goal warning evaluation', () => {
 			expect.arrayContaining([
 				'guardrail-yesterday-hard-unavailable',
 				'guardrail-high-zone-time-unavailable',
-				'guardrail-polarization-unavailable',
 				'guardrail-weekly-load-spike-unavailable',
 				'guardrail-training-monotony-unavailable',
 				'guardrail-soreness-unavailable',
 				'guardrail-hooper-unavailable',
-				'guardrail-hrv-unavailable'
+				'guardrail-hrv-unavailable',
+				'guardrail-session-rpe-unavailable'
 			])
+		);
+		// This plan has no zone targets, so there is no mix to compare or to miss.
+		expect(first.map((warning) => warning.ruleId)).not.toContain(
+			'guardrail-polarization-unavailable'
 		);
 		expect(first.every((warning) => warning.planRevision === plan.revision)).toBe(true);
 		expect(
@@ -158,7 +162,7 @@ describe('goal warning evaluation', () => {
 				expect.objectContaining({
 					ruleId: 'guardrail-high-zone-time',
 					status: 'warning',
-					explanation: expect.stringContaining('fallback')
+					explanation: expect.stringContaining('30 minutes above 105%')
 				}),
 				expect.objectContaining({ ruleId: 'guardrail-soreness', status: 'warning' }),
 				expect.objectContaining({ ruleId: 'guardrail-hooper-load', status: 'warning' })
@@ -187,9 +191,8 @@ describe('goal warning evaluation', () => {
 	});
 
 	it('reports an unknown high-zone total as unavailable instead of a measured zero', () => {
-		// The only recording in the window has no Z5-Z7 minutes; its measured span
-		// lies after "now", so no in-window span exists and the fallback total is
-		// unknown. That must surface as unavailable, never as a passing zero.
+		// The only recording in the window has neither a span nor Z5-Z7 minutes. That must
+		// surface as unavailable, never as a passing zero.
 		const inWindow = AT - 60 * 60 * 1000;
 		const warnings = rules({
 			...noEvidence,
@@ -197,11 +200,7 @@ describe('goal warning evaluation', () => {
 			recordings: [
 				recording('unknown-total', inWindow, {
 					z5plusMinutes: null,
-					measuredHighZone: {
-						seconds: 1800,
-						firstAt: AT + 60_000,
-						lastAt: AT + 60_000 + 1800 * 1000
-					}
+					measuredHighZone: undefined
 				})
 			]
 		});
@@ -231,7 +230,7 @@ describe('goal warning evaluation', () => {
 			}
 		});
 		expect(result.ok).toBe(false);
-		if (!result.ok) expect(result.error).toContain('invalid high-zone measurements');
+		if (!result.ok) expect(result.error).toContain('bad-span contains invalid');
 	});
 
 	it('warns when measured polarization breaches explicit plan targets', () => {
@@ -388,6 +387,74 @@ describe('goal warning evaluation', () => {
 					status: 'warning'
 				})
 			])
+		);
+	});
+
+	it('compares yesterday with the scheduled load, since goal weeks have no TSS target', () => {
+		const session: PlannedSession = {
+			id: 'session',
+			date: '2026-01-06',
+			status: 'planned',
+			phase: 'base',
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			workoutId: 'hard-30',
+			minutes: 60,
+			intensity: 'hard',
+			estimatedTss: 210,
+			appliedRules: []
+		};
+		const plan: Plan = {
+			...goalPlan(),
+			weeks: [
+				{
+					id: 'week',
+					startDate: '2026-01-05',
+					endDate: '2026-01-11',
+					phase: 'base',
+					targetMinutes: 60,
+					scheduledMinutes: 60,
+					targetTss: null,
+					scheduledTss: 210,
+					sportLoads: [
+						{ sport: 'ride', loadMethod: 'powerTSS', targetTss: null, scheduledTss: 210 }
+					],
+					rampRate: 0,
+					sessions: [session],
+					appliedRules: []
+				}
+			]
+		};
+		// One seventh of 210 is 30 a day, so 46 is too much and 44 is not.
+		const ids = (tss: number) =>
+			rules(
+				{
+					...noEvidence,
+					recordingsComplete: true,
+					recordings: [recording('yesterday', Date.parse('2026-01-07T10:00:00Z'), { tss })]
+				},
+				plan
+			).map((warning) => warning.ruleId);
+		expect(ids(46)).toContain('guardrail-yesterday-hard');
+		expect(ids(44)).not.toContain('guardrail-yesterday-hard');
+		expect(ids(44)).not.toContain('guardrail-yesterday-hard-unavailable');
+	});
+
+	it('warns about three hard-rated days', () => {
+		const warnings = rules({
+			...noEvidence,
+			recordingsComplete: true,
+			recordings: [
+				recording('one', Date.parse('2026-01-06T10:00:00Z'), { sessionRpe: 8 }),
+				recording('two', Date.parse('2026-01-07T10:00:00Z'), { sessionRpe: 7 })
+			]
+		});
+		expect(warnings).toContainEqual(
+			expect.objectContaining({
+				ruleId: 'guardrail-high-session-rpe',
+				status: 'warning',
+				explanation: expect.stringContaining('7.5')
+			})
 		);
 	});
 

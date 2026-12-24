@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import HomeDashboard from '$lib/contexts/app-shell/ui/home/HomeDashboard.svelte';
-	import { combinedSource } from '$lib/contexts/analysis/ui/form-gauges';
+	import { combinedSource } from '$lib/contexts/analysis/ui/load-source';
 	import { getSport } from '$lib/shared-kernel/sports';
 	import {
 		localDay,

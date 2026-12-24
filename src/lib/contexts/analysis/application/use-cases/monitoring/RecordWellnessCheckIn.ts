@@ -3,6 +3,7 @@ import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { WellnessCheckIn } from '../../../domain/model';
 import type { WellnessRepository } from '../../../domain/ports';
+import { localDay } from '../../queries/activity-calendar';
 
 /** The four daily wellness answers on the Hooper 1 to 7 scale; null when left blank. */
 export type WellnessAnswers = Readonly<{
@@ -15,7 +16,8 @@ export type WellnessAnswers = Readonly<{
 const items = ['sleep', 'fatigue', 'stress', 'soreness'] as const;
 
 /**
- * Save today's Hooper check-in (1 = very good, 7 = very bad) under the UTC date.
+ * Save today's Hooper check-in (1 = very good, 7 = very bad) under the athlete's
+ * local date, the day the coach's checks read it on.
  * Skipped items stay null; at least one answer is required so an empty form
  * never looks like a completed check-in.
  */
@@ -31,7 +33,7 @@ export function RecordWellnessCheckIn(repo: WellnessRepository, clock: ClockPort
 		const at = clock.now();
 		if (!Number.isFinite(at)) return err('The clock returned an invalid time.');
 		const checkIn: WellnessCheckIn = {
-			id: new Date(at).toISOString().slice(0, 10),
+			id: localDay(at),
 			at,
 			sleep: answers.sleep,
 			fatigue: answers.fatigue,

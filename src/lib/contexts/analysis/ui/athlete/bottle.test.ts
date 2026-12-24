@@ -11,6 +11,7 @@ import {
 	formShare,
 	formStatus,
 	monthEnds,
+	shelfIndex,
 	showNumber,
 	trackScene,
 	whenLabel
@@ -58,8 +59,28 @@ describe('monthEnds', () => {
 		expect(ends.map(iso)).toEqual(['2026-01-31']);
 	});
 
+	it('leaves out days after today, from an activity with a wrong date', () => {
+		const ends = monthEnds(series('2026-01-15', '2028-05-10'), day('2026-02-10'));
+		expect(ends.map(iso)).toEqual(['2026-01-31', '2026-02-10']);
+	});
+
 	it('is empty without days', () => {
 		expect(monthEnds([], day('2026-01-01'))).toEqual([]);
+	});
+});
+
+describe('shelfIndex', () => {
+	it('picks the bottle under the pointer over its whole width', () => {
+		expect(shelfIndex(0, 1200, 12)).toBe(0);
+		expect(shelfIndex(99, 1200, 12)).toBe(0);
+		expect(shelfIndex(101, 1200, 12)).toBe(1);
+		expect(shelfIndex(1101, 1200, 12)).toBe(11);
+	});
+
+	it('stays on the shelf beyond its ends and without a measured width', () => {
+		expect(shelfIndex(-40, 1200, 12)).toBe(0);
+		expect(shelfIndex(1300, 1200, 12)).toBe(11);
+		expect(shelfIndex(10, 0, 12)).toBe(0);
 	});
 });
 
@@ -82,6 +103,11 @@ describe('formShare and formStatus', () => {
 		expect(at(5)).toBe('Fresh');
 		expect(at(20)).toBe('Very fresh');
 		expect(at(0)).toBe('In balance');
+	});
+
+	it('gives no verdict on too little fitness, such as a first ride', () => {
+		expect(formStatus(point('2026-01-01', 1.4, -7)).word).toBe('Little load');
+		expect(formStatus(point('2026-01-01', 5, -2)).word).toBe('Very tired');
 	});
 
 	it('has an honest empty state without a day or an estimate', () => {

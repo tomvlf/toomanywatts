@@ -18,9 +18,31 @@ const DAY_MS = 86_400_000;
 export type CalendarDay = string;
 
 /** Result of a timezone validation. */
-export type TimeZoneValidation =
-	| { ok: true; timeZone: string }
-	| { ok: false; error: string };
+export type TimeZoneValidation = { ok: true; timeZone: string } | { ok: false; error: string };
+
+/**
+ * One formatter per zone. Building one costs far more than using it, and planning a season
+ * asks for thousands of days. The reader's zone and the plans' zones are the only keys.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(timeZone: string): Intl.DateTimeFormat {
+	let found = formatters.get(timeZone);
+	if (!found) {
+		// The runtime throws RangeError for invalid IANA names.
+		found = new Intl.DateTimeFormat('en-US', {
+			timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			second: '2-digit',
+			hourCycle: 'h23'
+		});
+		formatters.set(timeZone, found);
+	}
+	return found;
+}
 
 /**
  * Validate an IANA timezone name. Returns an explicit error for missing or
@@ -31,8 +53,7 @@ export function validateTimeZone(timeZone: string | null | undefined): TimeZoneV
 		return { ok: false, error: 'Timezone is required for goal-based planning.' };
 	}
 	try {
-		// The runtime throws RangeError for invalid IANA names.
-		new Intl.DateTimeFormat('en-US', { timeZone }).format();
+		formatter(timeZone);
 		return { ok: true, timeZone: timeZone.trim() };
 	} catch {
 		return { ok: false, error: `Invalid IANA timezone: ${timeZone}` };
@@ -46,12 +67,7 @@ export function validateTimeZone(timeZone: string | null | undefined): TimeZoneV
 export function epochToCalendarDay(epochMs: number, timeZone: string): CalendarDay {
 	const validation = validateTimeZone(timeZone);
 	if (!validation.ok) throw new Error(validation.error);
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone: validation.timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(new Date(epochMs));
+	const parts = formatter(validation.timeZone).formatToParts(new Date(epochMs));
 	const year = parts.find((p) => p.type === 'year')!.value;
 	const month = parts.find((p) => p.type === 'month')!.value;
 	const day = parts.find((p) => p.type === 'day')!.value;
@@ -60,19 +76,20 @@ export function epochToCalendarDay(epochMs: number, timeZone: string): CalendarD
 
 /**
  * Convert a calendar day string to the epoch timestamp of its start (midnight)
- * in the given timezone. Handles DST: midnight may not exist on some days in
- * some zones; the runtime resolves to the first valid instant.
+ * in the given timezone. Where the clocks change at midnight, a repeated
+ * midnight counts from its first pass and a skipped one from the first
+ * instant that exists.
  */
 export function calendarDayToEpoch(day: CalendarDay, timeZone: string): number {
 	const validation = validateTimeZone(timeZone);
 	if (!validation.ok) throw new Error(validation.error);
-	// Parse as UTC noon to avoid DST edge cases, then adjust to local midnight.
 	const [year, month, dayNum] = day.split('-').map(Number);
-	// Use the runtime to find the correct UTC offset for this local midnight.
-	const utcNoon = Date.UTC(year, month - 1, dayNum, 12, 0, 0);
-	// Find the offset at UTC noon, then compute local midnight.
-	const offsetMs = getTimeZoneOffsetMs(utcNoon, validation.timeZone);
-	return Date.UTC(year, month - 1, dayNum, 0, 0, 0) - offsetMs;
+	const midnight = Date.UTC(year, month - 1, dayNum, 0, 0, 0);
+	const offset = (at: number) => getTimeZoneOffsetMs(at, validation.timeZone);
+	// The offset differs on either side of a clock change, so try the one before and after.
+	const starts = [offset(midnight - DAY_MS), offset(midnight + DAY_MS)].map((ms) => midnight - ms);
+	const real = starts.filter((start) => start + offset(start) === midnight);
+	return real.length ? Math.min(...real) : Math.max(...starts);
 }
 
 /**
@@ -82,23 +99,13 @@ export function calendarDayToEpoch(day: CalendarDay, timeZone: string): number {
 export function getTimeZoneOffsetMs(epochMs: number, timeZone: string): number {
 	const validation = validateTimeZone(timeZone);
 	if (!validation.ok) throw new Error(validation.error);
-	const dtf = new Intl.DateTimeFormat('en-US', {
-		timeZone: validation.timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit',
-		hour12: false
-	});
-	const parts = dtf.formatToParts(new Date(epochMs));
+	const parts = formatter(validation.timeZone).formatToParts(new Date(epochMs));
 	const get = (type: string) => parseInt(parts.find((p) => p.type === type)!.value, 10);
 	const asUTC = Date.UTC(
 		get('year'),
 		get('month') - 1,
 		get('day'),
-		get('hour') === 24 ? 0 : get('hour'),
+		get('hour'),
 		get('minute'),
 		get('second')
 	);
@@ -128,19 +135,21 @@ export function addDaysToCalendarDay(
 
 /**
  * Difference in calendar days between two day strings (b - a).
- * Positive when b is after a. Timezone-aware across DST.
+ * Positive when b is after a. The same in every zone, whatever the clocks do.
  */
 export function calendarDayDiff(a: CalendarDay, b: CalendarDay, timeZone: string): number {
-	const epochA = calendarDayToEpoch(a, timeZone);
-	const epochB = calendarDayToEpoch(b, timeZone);
-	// Round to nearest day to handle DST shifts (23/25-hour days).
-	return Math.round((epochB - epochA) / DAY_MS);
+	const validation = validateTimeZone(timeZone);
+	if (!validation.ok) throw new Error(validation.error);
+	const utc = (day: CalendarDay) => {
+		const [year, month, dayNum] = day.split('-').map(Number);
+		return Date.UTC(year, month - 1, dayNum);
+	};
+	return (utc(b) - utc(a)) / DAY_MS;
 }
 
 /**
  * Get the weekday (0 = Sunday, 6 = Saturday) of a calendar day.
- * A date has the same weekday in every zone, so this never goes through an epoch:
- * local midnight on the day the clocks go forward resolves to the evening before.
+ * A date has the same weekday in every zone, so this never goes through an epoch.
  */
 export function calendarDayWeekday(day: CalendarDay, _timeZone: string): number {
 	const [year, month, dayNum] = day.split('-').map(Number);

@@ -101,3 +101,24 @@ it('saves an optional body weight for any sport and checks its range', async () 
 	const without = await record(ride);
 	expect(without.ok && 'weightKg' in without.value).toBe(false);
 });
+
+it('keeps an unchanged estimate marked when another value of that date is saved', async () => {
+	const { repo, record } = setup();
+	await repo.save({
+		id: 'ride:2026-03-01',
+		sport: 'ride',
+		effectiveFrom: day('2026-03-01'),
+		ftp: 250,
+		paceSeconds: null,
+		hr: 165,
+		enteredAt: 1,
+		ftpOrigin: 'estimate',
+		hrOrigin: 'estimate'
+	});
+	// The FTP is carried over as is; the heart rate is a new, typed one.
+	const saved = await record({ ...ride, weightKg: 72 });
+	expect(saved).toMatchObject({ ok: true, value: { ftp: 250, ftpOrigin: 'estimate', hr: 170 } });
+	expect(saved.ok && saved.value).not.toHaveProperty('hrOrigin');
+	vi.spyOn(repo, 'get').mockRejectedValue(new Error('closed'));
+	expect((await record(ride)).ok).toBe(false);
+});

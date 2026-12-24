@@ -15,6 +15,8 @@
  */
 
 import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
+import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { GoalHistoryEntry } from '../../domain/goal-ports';
 import type {
 	Plan,
 	PlanGeneratedAuditEntry,
@@ -25,11 +27,13 @@ import type {
 import type {
 	GenerateGoalPlanInput,
 	GoalAssessment,
+	GoalPlannedSession,
 	GoalTemplate
 } from '../../domain/goal-model';
 import type { GoalPlanResult } from '../../domain/services/goal-season-planner';
 import { goalSeason } from '../../domain/services/goal-taper';
-import { phaseOnDate, phaseOnWeek } from '../../domain/services/phase-policy';
+import type { TrajectoryWeekTarget } from '../../domain/services/goal-trajectory';
+import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
 
 /** The record a goal-based generation saves atomically: plan plus audit. */
 export type GoalPlanRecord = Readonly<{
@@ -79,6 +83,7 @@ export function buildGoalPlanRecord(
 		goalRequirements: input.goal,
 		goalDays: input.days,
 		goalAssessment: assessment,
+		goalStart: assessment.demonstrated,
 		goalTemplateId: input.template.id,
 		...(input.replaces ? { replaces: input.replaces } : {})
 	};
@@ -101,6 +106,92 @@ export function buildGoalPlanRecord(
 }
 
 /**
+ * The goal sport's own history as plan evidence; another sport's history is never
+ * borrowed for it. Missing stays missing.
+ */
+export function goalEvidence(
+	history: readonly GoalHistoryEntry[],
+	sport: SportId,
+	today: string
+): PlanningEvidence {
+	const entry = history.find((item) => sportId(item.sport) === sportId(sport));
+	return {
+		sport,
+		...(entry ? { loadMethod: entry.loadMethod } : {}),
+		asOf: today,
+		sufficiency: entry ? 'limited' : 'missing',
+		ftpWatts: null,
+		recentWeeklyMinutes: entry?.weeklyMinutes ?? null,
+		recentWeeklyTss: entry?.weeklyTss ?? null,
+		longestSessionMinutes: entry?.longestSessionMinutes ?? null
+	};
+}
+
+/** One prescribed goal session in the plan's stored session shape. */
+export function toPlannedSession(session: GoalPlannedSession, season: PhaseSeason): PlannedSession {
+	return {
+		id: session.id,
+		date: session.date,
+		status: 'planned',
+		phase: phaseOnDate(season, session.date),
+		sport: session.sport,
+		...(session.loadMethod ? { loadMethod: session.loadMethod } : {}),
+		workoutId: session.workoutId,
+		minutes: session.minutes,
+		intensity: session.intensity,
+		estimatedTss: session.estimatedTss,
+		appliedRules: session.appliedRules
+	};
+}
+
+/** Seven-day plan week a date falls in, counted from the season's start. */
+export const goalWeekIndex = (season: PhaseSeason, date: string, timeZone: string): number =>
+	Math.floor(calendarDayDiff(season.startDate, date, timeZone) / 7);
+
+/** Assemble one stored week; its totals and ramp always follow from its sessions and target. */
+export function goalPlanWeek(input: {
+	id: string;
+	index: number;
+	season: PhaseSeason;
+	timeZone: string;
+	target: TrajectoryWeekTarget | undefined;
+	previousTarget: number | null;
+	sessions: readonly PlannedSession[];
+}): PlanWeek {
+	const { season, timeZone, target, previousTarget } = input;
+	const startDate = addDaysToCalendarDay(season.startDate, input.index * 7, timeZone);
+	const lastSlotDay = addDaysToCalendarDay(season.goal.date, -1, timeZone);
+	const lastWeekDay = addDaysToCalendarDay(startDate, 6, timeZone);
+	const endDate = lastWeekDay < lastSlotDay ? lastWeekDay : lastSlotDay;
+	const sessions = [...input.sessions].sort((a, b) =>
+		a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1
+	);
+	// Withheld and missed sessions stay in the week but are no longer scheduled.
+	const scheduled = sessions.filter(
+		(session) => session.status === 'planned' || session.status === 'completed'
+	);
+	const targetMinutes = target?.target.weeklyMinutes ?? 0;
+	return {
+		id: input.id,
+		startDate,
+		endDate,
+		phase: phaseOnWeek(season, startDate, endDate, timeZone),
+		targetMinutes,
+		scheduledMinutes: scheduled.reduce((sum, session) => sum + session.minutes, 0),
+		targetTss: null,
+		scheduledTss: scheduled.every((session) => session.estimatedTss !== null)
+			? scheduled.reduce((sum, session) => sum + session.estimatedTss!, 0)
+			: null,
+		rampRate:
+			previousTarget !== null && previousTarget > 0
+				? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 10
+				: 0,
+		sessions,
+		appliedRules: target?.appliedRules ?? []
+	};
+}
+
+/**
  * One PlanWeek per trajectory week, holding that week's prescribed sessions.
  * Weeks without a fitting workout keep their target and stay empty; no session
  * is invented to fill a slot. The preview draws these same weeks, so what the
@@ -110,69 +201,23 @@ export function goalPlanWeeks(
 	input: Pick<GenerateGoalPlanInput, 'id' | 'startDate' | 'goalDate' | 'timeZone'>,
 	result: GoalPlanResult
 ): readonly PlanWeek[] {
+	const { timeZone } = input;
 	const season = goalSeason(input.startDate, input.goalDate);
-	const sessionsByWeek = new Map<number, PlannedSession[]>();
-	for (const session of result.sessions) {
-		const weekIndex = Math.floor(
-			calendarDayDiff(input.startDate, session.date, input.timeZone) / 7
-		);
-		const planned: PlannedSession = {
-			id: session.id,
-			date: session.date,
-			status: 'planned',
-			phase: phaseOnDate(season, session.date),
-			sport: session.sport,
-			workoutId: session.workoutId,
-			minutes: session.minutes,
-			intensity: session.intensity,
-			estimatedTss: session.estimatedTss,
-			appliedRules: session.appliedRules
-		};
-		const bucket = sessionsByWeek.get(weekIndex);
-		if (bucket) bucket.push(planned);
-		else sessionsByWeek.set(weekIndex, [planned]);
-	}
-
-	const lastSlotDay = addDaysToCalendarDay(input.goalDate, -1, input.timeZone);
-	const weekCount = Math.max(
-		result.weeklyTargets.length,
-		...[-1, ...sessionsByWeek.keys()].map((index) => index + 1)
-	);
+	const sessions = result.sessions.map((session) => toPlannedSession(session, season));
 	const weeks: PlanWeek[] = [];
-	let previousTarget: number | null = null;
-	for (let index = 0; index < weekCount; index++) {
-		const target = result.weeklyTargets[index];
-		const weekStart = target?.weekStart ?? addDaysToCalendarDay(input.startDate, index * 7, input.timeZone);
-		const endDate = [addDaysToCalendarDay(weekStart, 6, input.timeZone), lastSlotDay].sort()[0]!;
-		const sessions = (sessionsByWeek.get(index) ?? []).sort((a, b) =>
-			a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1
+	for (const [index, target] of result.weeklyTargets.entries())
+		weeks.push(
+			goalPlanWeek({
+				id: `${input.id}:week:${index + 1}`,
+				index,
+				season,
+				timeZone,
+				target,
+				previousTarget: weeks.at(-1)?.targetMinutes ?? null,
+				sessions: sessions.filter(
+					(session) => goalWeekIndex(season, session.date, timeZone) === index
+				)
+			})
 		);
-		const targetMinutes = target?.target.weeklyMinutes ?? 0;
-		const scheduledMinutes = sessions.reduce((sum, session) => sum + session.minutes, 0);
-		const scheduledTss =
-			sessions.length === 0
-				? 0
-				: sessions.every((session) => session.estimatedTss !== null)
-					? sessions.reduce((sum, session) => sum + session.estimatedTss!, 0)
-					: null;
-		const rampRate =
-			previousTarget !== null && previousTarget > 0
-				? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 10
-				: 0;
-		previousTarget = targetMinutes;
-		weeks.push({
-			id: `${input.id}:week:${index + 1}`,
-			startDate: weekStart,
-			endDate,
-			phase: phaseOnWeek(season, weekStart, endDate, input.timeZone),
-			targetMinutes,
-			scheduledMinutes,
-			targetTss: null,
-			scheduledTss,
-			rampRate,
-			sessions,
-			appliedRules: target?.appliedRules ?? []
-		});
-	}
 	return weeks;
 }

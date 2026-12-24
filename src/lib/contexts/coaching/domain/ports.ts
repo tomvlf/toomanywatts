@@ -107,3 +107,12 @@ export interface DoneActivityReader {
 	/** Every saved activity with a calendar day; a read failure stays an error, never an empty list. */
 	list(): Promise<Result<readonly DoneActivity[]>>;
 }
+
+/**
+ * Workout titles by stable ID, so the Coach page can name what the plan references. Production:
+ * `acl/workout-title-reader.ts` over the Workouts catalog query.
+ */
+export interface WorkoutTitleReader {
+	/** Every known title; a workout without one is absent and shows as `--`. */
+	list(): Promise<Result<ReadonlyMap<ID, string>>>;
+}

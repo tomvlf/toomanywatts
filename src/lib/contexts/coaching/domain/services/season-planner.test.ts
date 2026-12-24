@@ -411,7 +411,8 @@ describe('coach plan review fixes', () => {
 		expect(scheduled[0]).toBe(60);
 		expect(scheduled.at(-1)).toBeGreaterThan(60);
 		// Growth stays bounded by the weekly target envelope.
-		for (const week of normal) expect(week.scheduledMinutes).toBeLessThanOrEqual(week.targetMinutes);
+		for (const week of normal)
+			expect(week.scheduledMinutes).toBeLessThanOrEqual(week.targetMinutes);
 	});
 
 	it('caps hard minutes toward declared polarization targets, and leaves taper its own limit', () => {
@@ -436,7 +437,9 @@ describe('coach plan review fixes', () => {
 		// Without declared targets the cap does not apply.
 		const without = plan({ goal });
 		expect(
-			without.weeks.flatMap((week) => week.appliedRules).some((item) => item.id === 'polarization-cap')
+			without.weeks
+				.flatMap((week) => week.appliedRules)
+				.some((item) => item.id === 'polarization-cap')
 		).toBe(false);
 	});
 

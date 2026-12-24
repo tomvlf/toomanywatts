@@ -105,3 +105,17 @@ it('rejects HTTP errors and corrupt index rows honestly', async () => {
 		error: 'Workout library index row 2 is invalid.'
 	});
 });
+
+it('never follows a redirect or fills the browser cache by default', async () => {
+	const fetched = vi.fn(async (_url: string, _init?: RequestInit) => new Response('[]'));
+	vi.stubGlobal('fetch', fetched);
+	try {
+		expect(await httpWorkoutLibrary().index()).toEqual({ ok: true, value: [] });
+		expect(fetched).toHaveBeenCalledWith(
+			'/workouts/index.json.gz',
+			expect.objectContaining({ redirect: 'error', cache: 'no-store' })
+		);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

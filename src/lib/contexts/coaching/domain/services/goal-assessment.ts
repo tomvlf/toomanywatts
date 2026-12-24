@@ -23,6 +23,7 @@ import type {
 } from '../goal-model';
 import type { GoalHistoryEntry } from '../goal-ports';
 import { GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS } from './goal-templates';
+import { projectCapacity } from './goal-trajectory';
 
 /** Fields compared between required and demonstrated/projected capacity. */
 const COMPARABLE_FIELDS = [
@@ -124,6 +125,36 @@ export function assessGoal(
 		status,
 		confidence,
 		assumptions
+	};
+}
+
+/** What a template asks, what the history shows, and the assessment of the two. */
+export type GoalBaseline = Readonly<{
+	required: CapacityVector;
+	demonstrated: CapacityVector;
+	assessment: GoalAssessment;
+}>;
+
+/** The one reading of template and history that every goal use case plans and assesses from. */
+export function goalBaseline(
+	template: GoalTemplate,
+	history: readonly GoalHistoryEntry[],
+	sport: SportId,
+	assumptions: readonly AppliedRule[] = []
+): GoalBaseline {
+	const required = requiredFromTemplate(template);
+	const demonstrated = demonstratedFromHistory(history, sport);
+	const activeWeeks = history.reduce((most, entry) => Math.max(most, entry.activeWeeks), 0);
+	return {
+		required,
+		demonstrated,
+		assessment: assessGoal(
+			required,
+			demonstrated,
+			projectCapacity(demonstrated, required, 1),
+			activeWeeks,
+			assumptions
+		)
 	};
 }
 

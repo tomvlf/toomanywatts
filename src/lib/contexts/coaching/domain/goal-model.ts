@@ -119,5 +119,6 @@ export type GoalPlannedSession = Readonly<{
 	minutes: number;
 	intensity: 'easy' | 'hard';
 	estimatedTss: number | null;
+	loadMethod?: LoadStrategy;
 	appliedRules: readonly AppliedRule[];
 }>;

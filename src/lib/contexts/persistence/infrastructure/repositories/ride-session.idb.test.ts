@@ -117,3 +117,28 @@ it('finds the session of a recording through its index, null for none', async ()
 	expect(rides.ok && rides.value.map((row) => row.recordingId).sort()).toEqual(['r1', 'r3']);
 	expect(await reader.withWorkout('library:none')).toEqual(ok([]));
 });
+
+it('lists which recording ran which workout, without rides that ran none', async () => {
+	const workout = {
+		ftp: 200,
+		laps: [{ index: 0, startedAt: 0, seconds: 1, extendedBy: 0, status: 'completed' as const }],
+		intensity: [{ at: 0, bias: 100 }],
+		targetWatts: [100],
+		steps: [0]
+	};
+	const ride = (id: string, workoutId?: string) => ({
+		id,
+		recordingId: `recording-${id}`,
+		mode: 'indoor' as const,
+		...(workoutId && { workout: { ...workout, workoutId } })
+	});
+	for (const session of [ride('1', 'library:b'), ride('2'), ride('3', 'library:a')])
+		expect(await rideSessionRepository().save(session)).toEqual(ok(undefined));
+
+	expect(await rideSessionReader().workoutSessions()).toEqual(
+		ok([
+			{ recordingId: 'recording-3', workoutId: 'library:a' },
+			{ recordingId: 'recording-1', workoutId: 'library:b' }
+		])
+	);
+});

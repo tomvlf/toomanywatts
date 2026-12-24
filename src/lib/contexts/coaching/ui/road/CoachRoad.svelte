@@ -63,7 +63,10 @@
 	let coachWidth = $state(0);
 	let cardHeight = $state(0);
 	// The breakpoint follows the page's own width (plan section 3), not the window's.
-	const narrow = $derived(coachWidth > 0 && coachWidth < 692);
+	const wide = $derived(coachWidth >= 692);
+	// On a phone app notices take height too: the heading always keeps room above the card,
+	// and the page scrolls instead (base.css, main.bleed).
+	const narrow = $derived(coachWidth > 0 && !wide);
 
 	// Set when the bike moves to a new week.
 	$effect(() => {
@@ -123,6 +126,7 @@
 <div
 	class="coach"
 	bind:clientWidth={coachWidth}
+	style:min-height={narrow ? `calc(${cardHeight}px + 5.75rem)` : undefined}
 	style:--sky={sky}
 	style:--on-sky={onSky}
 	style:--g1={g1}
@@ -143,6 +147,7 @@
 		sport={overview.sport}
 		rideToken={overview.planId}
 		{cardHeight}
+		{wide}
 		onWeekChange={onRoadWeekChange}
 		onStopTap={onStopTapHandler}
 		onPlan={onPlan}

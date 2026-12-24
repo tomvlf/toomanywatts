@@ -27,32 +27,10 @@ const noon = () => {
 	Date.now = () => Date.UTC(2026, 11, 21, 12) + Math.round(performance.now());
 };
 
-/**
- * The wellness check-in on the new Coach page lives in the "How do you feel?" sheet, opened
- * from the "How do you feel?" row of the week details. On a phone the week details are only
- * in the popup behind a tap on the week stop, but the stop renders underneath the Today card
- * (the road never measures the card's height — app bug), so the row is reached through the
- * wide side panel instead. The panel shows the week under the bike; when the road opens
- * parked at the goal (app bug) that is the goal view, and "Week before" turns it to the
- * current week. See the hand-over bug list.
- */
+/** Open the check-in from the current week: the panel's row, or the week popup on a phone. */
 async function openCheckIn(page: Page) {
-	await page.setViewportSize({ width: 1280, height: 900 });
 	const feel = page.getByRole('button', { name: 'How do you feel?' });
-	const weekBefore = page.getByRole('button', { name: 'Week before' });
-
-	// Turn the panel week by week until the current week (with its feel row) shows.
-	// The panel follows the week under the bike, which may be the goal view (the road
-	// opens parked at the goal — app bug) or any week after a background replan of the
-	// seeded plan (composition runs a missed-session check when idle), so walk back
-	// from wherever it stands; the current week is the first one and stops the loop.
-	for (let i = 0; i < 40; i++) {
-		if (await feel.isVisible().catch(() => false)) break;
-		if (!(await weekBefore.isEnabled().catch(() => false))) break;
-		await weekBefore.click();
-		await page.waitForTimeout(50);
-	}
-	await expect(feel).toBeVisible();
+	if (!(await feel.isVisible())) await page.getByRole('button', { name: /^Week \d+, this week/ }).click();
 	await feel.click();
 	await expect(page.getByRole('group', { name: 'How sore are your muscles?' })).toBeVisible();
 }
@@ -315,8 +293,7 @@ test('rechecks a goal-directed plan through the wellness trigger without legacy 
 	// never write a legacy adaptation audit shape or skip the goal path.
 	//
 	// The check-in moved from an on-page region into the "How do you feel?" sheet
-	// behind the week details; openCheckIn reaches it through the wide side panel
-	// (on a phone the week stop renders underneath the Today card — app bug).
+	// behind the week details.
 	await openCheckIn(page);
 	const soreness = page.getByRole('group', { name: 'How sore are your muscles?' });
 	await soreness.getByRole('radio', { name: '1 of 7, Not at all' }).check();

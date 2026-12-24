@@ -36,7 +36,7 @@
 		<path d={BOTTLE_BODY} />
 	</clipPath>
 </defs>
-{#each parts as part (part.d)}
+{#each parts as part, i (i)}
 	{#if part.stroke}
 		<path
 			d={part.d}
@@ -49,10 +49,19 @@
 		/>
 	{:else}
 		<path
+			class:level={wave && (part.role === 'drink' || part.role === 'foam')}
 			d={part.d}
+			style:d={wave ? `path("${part.d}")` : undefined}
 			fill="var({token[part.role]})"
 			opacity={part.opacity}
 			clip-path={part.clipped ? `url(#${clipId})` : undefined}
 		/>
 	{/if}
 {/each}
+
+<style>
+	/* The big bottle fills and empties between months; the shelf bottles stand still. */
+	.level {
+		transition: d 0.35s ease-out;
+	}
+</style>

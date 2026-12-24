@@ -1,8 +1,10 @@
 # Too Many Watts design rules
 
-These seven rules govern how every Too Many Watts screen is laid out, discloses detail, behaves
-offline, works mid-ride, asks for permissions, draws charts and speaks. They apply to new UI and to
-any existing screen a PR touches.
+"The look" says what a Too Many Watts page looks like. The seven rules after it say how a page is
+laid out, discloses detail, behaves offline, works mid-ride, asks for permissions, draws charts and
+speaks. Every new page follows both. So does a page that is redesigned. A small change to a page that
+still has the older look follows the seven rules and leaves its layout alone: a page is redesigned
+whole or not at all.
 
 Scope and precedence:
 
@@ -10,77 +12,210 @@ Scope and precedence:
   telemetry, local-only training data, null readings shown as `--`, typed confirmation, AA contrast,
   HTTPS Chromium only) are not restated as design options here; these rules describe how to meet
   them in the interface.
-- Visual identity (logo, palette, type scale, illustration) belongs to the brand guidelines
-  (`docs/brand-guidelines.md`, planned, not yet in the repository). This document does not define
-  brand tokens. Colors come only from the tokens in [src/routes/base.css](../src/routes/base.css)
-  (`--color-*`, `--action`), which [src/routes/schemes.css](../src/routes/schemes.css) overrides for
-  each selectable color scheme. Never write a literal color in a component: add a token to
-  base.css and give it a value in every scheme block that needs one. Canvas and Leaflet read tokens
-  through `cssColors` and redraw on `onColorSchemeChange` ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)).
-  `tests/agentic/color-tokens.test.ts` rejects literals and `tests/agentic/color-schemes.test.ts`
-  checks AA contrast in every scheme. The home banner is a fixed dark panel in every scheme; the ride cockpit and
-  climb pages follow the chosen scheme (a dark scheme suits riding at night).
+- Colors come only from the tokens in [src/routes/base.css](../src/routes/base.css), which
+  [src/routes/schemes.css](../src/routes/schemes.css) overrides for each selectable color scheme.
+  Never write a literal color in a component: add a token to base.css. A surface token gets a value in
+  every scheme block that needs one; a picture's tokens are fixed ("Color" below). Canvas and Leaflet
+  read tokens through `cssColors` and redraw on `onColorSchemeChange`
+  ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)). `tests/agentic/color-tokens.test.ts` rejects
+  literals and `tests/agentic/color-schemes.test.ts` checks AA contrast in every scheme.
+- The logo belongs to the brand guidelines (`docs/brand-guidelines.md`, planned, not yet in the
+  repository).
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 
+## The look
+
+Three pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
+design a new page.
+
+| Page         | Its question                | Its picture                                            | What you move          | See                                                                                        |
+| ------------ | --------------------------- | ------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------ |
+| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week | Pull the road          | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
+| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle    | Intensity, the buttons | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
+| Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher          | Slide along the months | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
+
+What they share: **one picture that is the data, a few large words and numbers, one obvious button,
+and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
+its own, from the world of riding and running, that answers its own question.
+
+Pages that are not about training data (settings, chat, privacy, an editor) need no picture. They take the
+type, shapes, color and movement below, and the seven rules.
+
+### Start here
+
+1. Write the page's question in one sentence. Two questions make two pages, or a page and a sheet.
+2. Find the picture in which the answer can be seen before anything is read, and say what each part of
+   it stands for ("height is fitness, fill is form"). If a part stands for nothing, it is scenery and
+   stays quiet. If the picture needs a legend, look for another one.
+3. Choose the one thing the rider moves (a week, a month, a length, a place) and let it move the
+   picture itself, not a control beside it.
+4. Give the answer in one to three words, then at most three numbers.
+5. Choose the one button. Put everything else in rows that open sheets.
+
+### Layout
+
+- **Edge to edge.** The page is full bleed: call `setBleed(true)` from `app-shell/ui/bleed.svelte.ts` in
+  the route, and `setBleed(false)` on leaving. The page's root then needs
+  `flex: 1; min-height: 0; margin-inline: 0`. No page margin, no width cap, no box around the picture.
+- **Phone.** The picture takes at least the upper half, with the title and the round tools on it.
+  Today's card, the rows or the controls sit at the bottom, where the thumb is. The first screen answers
+  the question without scrolling at 390 x 844 and still shows the button at 360 x 640.
+- **Wide**, from 43.25 rem of page width (a window of about 930 px): the picture takes all the room on the
+  left, a panel of 24 to 27 rem stands on the right at full height and scrolls by itself. The words and
+  numbers on the picture grow with it. Never a phone column in the middle of a wide screen.
+- **On its side** (at most 480 px high): picture left, controls right.
+- Use container queries on the page's root, because the navigation takes room from the window. A
+  container query restyles what is inside the container, never the container itself, so the element that
+  changes its grid is a child of the root.
+- Side padding is 1.25 rem on phones and 1.5 to 2 rem on wide. Space separates things first, a hairline
+  (`--color-border`) second, a box last. No cards in cards, no grid of equal tiles.
+
+### Type
+
+System font, tabular figures, few sizes with large steps between them. A page has its own typeface only
+when the owner chose a prototype with one: each is another file to host, license and precache.
+
+| Role                        | Phone                        | Wide                   | Weight  |
+| --------------------------- | ---------------------------- | ---------------------- | ------- |
+| The answer, or the title    | 2 to 2.75 rem, line height 1 | 3.4 to 4.5 rem         | 750-800 |
+| The live number of a ride   | `min(17cqw, 9cqh)`           | `min(14cqw, 25cqh)`    | 700     |
+| Numbers beside the answer   | 1.75 rem                     | 3 rem                  | 700     |
+| Name on a card, sheet title | 1.5 to 1.75 rem              | the same               | 700-750 |
+| Value in a row              | 1.1875 rem                   | the same               | 700     |
+| Text and labels             | 1 to 1.125 rem               | up to 1.375 rem on art | 400-600 |
+
+- Large text is set tight: letter spacing -0.02 to -0.04 em. The unit is smaller than its number (about
+  half) and stands right after it.
+- Emphasis is size and weight. No capitals for headings, no small gray label above every number, and
+  nothing under 0.875 rem.
+- A page title is visible only when it says something the navigation does not: the goal ("Gran fondo"),
+  the moment ("Today"), the state ("Training well"). Otherwise the `h1` is `.visually-hidden`.
+
+### Shapes
+
+| Part          | Form                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main button   | One per screen: filled, a pill, at least 54 px high, full width in a card or panel, 1.0625 to 1.125 rem, one or two words, an icon only if it is known. In a ride: a circle of 80 to 92 px. |
+| Second button | The same size, a soft fill or a 2 px inset line. Never two filled buttons side by side.                                                                                                     |
+| Round tool    | A circle of 44 px (48 px in a ride) with one icon and an accessible name. On the picture: paper, or half-transparent paper.                                                                 |
+| Switch        | Two or three icons or words in one pill, the chosen one filled with ink. Real radio buttons underneath.                                                                                     |
+| Card          | Radius 26 px, `--color-surface`, `0 10px 30px var(--color-lift)`. Only for what floats over a picture.                                                                                      |
+| Row           | At least 60 px, full width: icon, name, value, chevron. A hairline between rows, no box around them. The whole row is the button.                                                           |
+| Sheet         | A `<dialog>`: radius 24 px, from below on phones (at most 92 dvh), from the right at full height on wide (27 to 30 rem). See rule 2.                                                        |
+| Pill on art   | A short fact on the picture (a week, a time), filled with the darkest ground, paper text.                                                                                                   |
+| Icon          | One line, round ends, 2 to 2.4 px at 24 px, `currentColor`. No emoji as an icon.                                                                                                            |
+
+Only what floats has a shadow. No borders round cards, no gradients as decoration, no glass, no glow.
+
+### Color
+
+- **One world per page.** The picture has one strong sky or ground color and three to five flat tones of
+  the same family, from light and far to dark and near, plus one small loud accent (a flag, the drink).
+  Two pages next to each other in the navigation do not share a world.
+- **The picture is the same in every scheme.** Its tokens stand once in base.css, `--poster-*` for
+  landscapes or `--<page>-*`, and not in schemes.css. Everything on a surface (cards, rows, sheets) takes the
+  chosen scheme's `--color-*`, so it follows dark schemes.
+- **The accent comes from the picture.** The main button and the selected state take the darkest ground, or
+  on dark surfaces the light glow: `--accent: light-dark(var(--deep), var(--glow))`, with `--on-accent`, as in
+  `PlanSetup.svelte`, where `--deep` and `--glow` come from the poster. Set them once, on the page's root.
+- **Ink on art is one color**, checked against every tone it can stand on. Add each pair to
+  `color-schemes.test.ts`: 4.5:1 for text, 3:1 for marks. Where text cannot keep that, give it a pill.
+- Zone and grade colors keep their meaning and are used for nothing else.
+- The ride cockpit is the exception: the whole screen, controls too, has one dark palette in every scheme,
+  because it is read at a glance in a dark room or in the sun.
+
+### The picture
+
+- Flat shapes: filled paths, no outlines round everything, no photos, no 3D, no texture. Depth comes from
+  overlapping layers and paler distance. Landscapes use the shape helpers in `src/lib/ui/poster/`.
+- **The data draws it.** Every meaningful size, height, fill and position comes from a real value. A missing
+  value leaves that part out or empty and shows `--`; it never gets a plausible shape.
+- Scenery behind small or repeated parts is quiet: nothing busy behind the month bottles.
+- SVG for a still picture with up to a few hundred paths. Canvas 2D for anything that redraws during a
+  ride or has a point per sample.
+- The picture is `aria-hidden`; the words, the numbers and the slider beside it say the same (rule 6).
+
+### Movement
+
+- The picture answers the hand directly: it follows the finger, then settles on the nearest step. Under it
+  lies a real control, a scroller, an `<input type="range">` or a `role="slider"`, so arrow keys, Home and End
+  work and the value is spoken.
+- One change is one move of 0.25 to 0.45 s, easing out. At most one opening movement per visit, and it never
+  delays the content or a tap. Nothing loops, pulses or moves by itself.
+- With `prefers-reduced-motion` every change is instant. During a ride rule 4 decides.
+
+### Signs that it went wrong
+
+- It opens with a row of equal number tiles, or with a card per topic.
+- The picture could be removed and nobody would miss an answer.
+- It has the coach's hills or the athlete's bottle with other data in it.
+- There is a sentence on the page that explains the page.
+- Two buttons compete, or the button is below the first phone screen.
+- It is a centered column on a desktop.
+
+Before you show it, photograph it at 390 x 844, 360 x 640 and 1392 x 850, in a light and a dark scheme, with full,
+little and no data, and lay it beside the three pages above.
+
 ## 1. Page anatomy
 
-**Rule.** Every page answers one question. Its stats strip comes first, then one primary chart,
-then a sortable data table holding the same data as that chart. Arrange those three blocks along a
-Z-pattern: page title and stats strip across the top, the chart below, and the table or detail last.
+**Rule.** Every page answers one question, with one picture. The answer stands in words and at most
+three numbers on or beside it. One button does what most visits come for. The numbers behind the picture
+are one tap away, as rows, a sheet or a sortable table.
 
-**Why.** People scan dashboards rather than read them, so the three to five numbers that need
-attention belong where the eye starts. A screen that tries to answer several questions answers none
-of them well. "One or two chart types done well beat a dashboard full of metrics nobody asked for."
-The table is not an extra: it is the accessible alternative to the chart (rule 6) and the fastest
-way to find one exact value.
+**Why.** People scan a screen rather than read it, so the answer belongs where the eye starts. A
+screen that tries to answer several questions answers none of them well, and a picture is read faster
+than a row of figures. The table is not an extra: it is the accessible alternative to the picture
+(rule 6) and the fastest way to find one exact value.
 
 **Do**
 
-- Pair the chart with its table the way `/climbs` pairs the elevation profile with the sortable
-  climb table, and add the stats strip above it (totals such as climbs, total rise, steepest), which
-  `/climbs` does not have yet.
-- Keep the stats strip to three to seven values, each with its unit and, where it exists, a
-  comparison (previous period, target or direction).
-- Title charts with the question or the takeaway ("Where the climbs are"), not the data type
-  ("Elevation chart").
-- Let the table sort on every numeric column, with the sort state exposed via `aria-sort`.
+- Say the answer first, in plain words ("Training well", "Hard ride", "Interval 4 of 7"), then the
+  numbers, each with its unit or label.
+- Order the page: picture with the answer, the one button or card, the rows, the table last.
+- Let a table sort on every numeric column, with the sort state exposed via `aria-sort`, and hold the same
+  data as the picture or chart it belongs to.
+- Where exploring data is the page's whole purpose (an activity, a comparison), let the map or chart be the
+  picture: large, edge to edge, with the list beside or below it.
 
 **Don't**
 
-- Put two equal-weight charts side by side and leave the reader to work out which matters.
-- Offer a chart with no table, or a table that holds different data from its chart.
-- Push the key numbers below the fold behind a hero image or explanatory copy.
-- Draw more than four or five lines on one chart. Split the chart or let the user pick series in the
-  drawer (rule 2) instead.
+- Open with a stats strip, a dashboard of tiles or two charts of equal weight.
+- Offer a picture or chart with no list or table behind it, or one that holds different data.
+- Push the answer or the button below the first screen.
+- Draw more than four or five lines on one chart. Split it or let the user pick series.
+
+Pages with the older look (`/activities`, `/climbs`, `/heatmap` and others) keep their stats strip, chart and
+table until they are redesigned. New pages do not copy it.
 
 ## 2. Progressive disclosure
 
-**Rule.** Each page shows what most visits need. Settings, secondary metrics and optional series
-live in one per-page customize drawer. Advanced features live on secondary screens. Nothing a user
-needs to finish the page's main task sits more than one level deep.
+**Rule.** Each page shows what most visits need. Everything else is a row, a round button or a part of the
+picture that opens a sheet. Nothing a user needs to finish the page's main task sits more than one level
+deep. Advanced features live on secondary screens.
 
-**Why.** Phones give a fraction of the space, and hover does not exist on touch. Intervals.icu moved
-"all the settings in one place" into a per-page customise drawer, with the page's actions on a
-button a thumb can reach on phones. TMW ships that pattern on Activities and Climbs, and every
-Settings panel is one.
+**Why.** Phones give a fraction of the space, and hover does not exist on touch. A row that shows its value
+("FTP 255 W") already answers most visits; the sheet behind it is for changing it.
 
 **Do**
 
-- Reuse the customize drawer of `ActivitiesPage` and `ClimbsPage`: a modal `<dialog>` that is a bottom sheet
-  on phones and a side panel on wide screens; Escape closes it and focus returns to the opening
-  button.
+- Use a real `<dialog>` with `showModal()`: from below on phones, from the right on wide screens. The title takes
+  the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
+  returns to the opening control. `Sheet.svelte` of the Athlete page does all of this. A page in another
+  context that needs it moves it to `src/lib/ui/` first instead of writing another one.
+- Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
+- On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
-- Show active filters as removable chips next to the drawer button, so a filtered view never looks
-  like missing data.
+- On pages with filters or many series (Activities, Climbs), keep those in the one customize drawer, and show
+  active filters as removable chips next to its button, so a filtered view never looks like missing data.
 - Move rarely used tools (CSV export, re-analysis, import of a single file) to a secondary screen or
   the end of the page.
 
 **Don't**
 
 - Scatter settings across modals, kebab menus and inline toggles on the same page.
-- Hide anything critical (start, stop, save, a failure reason, a privacy disclosure) inside the drawer.
-- Nest a drawer inside a drawer or a menu inside a menu.
+- Hide anything critical (start, stop, save, a failure reason, a privacy disclosure) in a sheet.
+- Open a sheet from a sheet, or a menu inside a menu.
 - Remember a filter so silently that a later visit shows an apparently empty page. The explicit empty
   state must name the active filter.
 
@@ -118,9 +253,9 @@ constraint 4).
 
 **Rule.** The ride cockpit, the workout player and outdoor tracking work from one screen with
 minimal taps. They have touch targets of at least 48 px, text of at least 16 px in `rem` so system
-font scaling applies, and colours from the chosen scheme, AA in every scheme, so the rider picks a dark or
-light scheme for the light they ride in. Each state has one
-bold primary action.
+font scaling applies, and one dark palette in every scheme, AA throughout. Each state has one
+bold primary action. The owner chose the Record cockpit for these screens (`proposals/ride-record-cockpit`);
+until it replaces the current cockpit, that one keeps the chosen scheme's colors.
 
 **Why.** The rider is sweating, gloved, breathing hard, on a trainer in a dark pain cave or mounted
 on handlebars outdoors. Touch precision is poor and attention is elsewhere. The guidance is "One
@@ -133,10 +268,14 @@ advance exercises or change training targets to save taps."
 
 - Show elapsed or remaining time, current target, current power and the next step. Put everything
   else in the post-ride view.
+- Make the number the rider steers by the largest thing on the screen, and show how far it is from the
+  target in form as well as color and words ("34 W under").
+- Let the picture give way first when room is short; the numbers and the main button never shrink below their
+  minimum, and nothing scrolls.
 - Make the single primary action (Start, Pause, Resume, Finish) the largest control, in a fixed
   thumb-reachable position, and make destructive ones (Discard) need a second step.
 - Offer keyboard shortcuts for every in-ride action (Space to pause, arrows for target offset).
-- Use the chosen scheme's tokens with AA contrast in every scheme, and test it outdoors in daylight.
+- Check AA contrast in the palette, and test it outdoors in daylight.
 - Condense the post-ride summary so it is fully visible without scrolling, then link to analysis.
 
 **Don't**
@@ -148,8 +287,9 @@ advance exercises or change training targets to save taps."
   status row (recording state, simulated and local-only tags, App and Devices buttons) is hidden —
   the start form marks the simulated choice and the saved activity keeps the local-only marking.
   Start, pause/resume, finish, save, discard and failure reasons never hide.
-- Animate numbers, pulse backgrounds or add confetti. Respect `prefers-reduced-motion` everywhere and
-  keep motion out of ride screens entirely.
+- Animate numbers, pulse backgrounds or add confetti. The only movement allowed on a ride screen is a
+  reading that moves because it changed, such as the Record's label growing against its target ring. It
+  stops when the reading is steady, and `prefers-reduced-motion` makes it jump.
 - Auto-advance, auto-skip or rewrite targets on the rider's behalf.
   Steps that end when their prescribed time runs out are the workout itself, not an auto-advance.
   One deliberate exception is the **cadence bailout** in the workout player: under ERG, below 40 rpm
@@ -193,8 +333,8 @@ the action that needs them, not an app-wide block.
 
 **Rule.** Every chart meets AA: graphical elements at least 3:1 against their neighbors, text at
 least 4.5:1. Meaning is never carried by color alone; patterns, direct labels and zone names carry
-it too. Every chart has its data table. Legends and tooltips work from the keyboard, focus is
-visible, and reduced motion is respected.
+it too. Every chart, and every picture that shows data, has its data table or list. Legends and tooltips
+work from the keyboard, focus is visible, and reduced motion is respected.
 
 **Why.** WCAG requires "something beyond color is used to communicate meaning", and chart elements
 "should all achieve a minimum 3:1 contrast ratio with their neighboring elements". Interaction
@@ -210,7 +350,10 @@ color-only encoding creeps in.
 - Make legend entries buttons that toggle series, with `aria-pressed`, as the workout profile chart
   does. Make the hover readout reachable by arrow keys on the focused chart; no chart does that yet.
 - Give every canvas chart a text summary (`aria-label` or caption) stating its takeaway, plus the
-  adjacent table.
+  table.
+- Treat a picture that shows data as an illustration: hide it from screen readers, put the same facts in the
+  text beside it, and give what moves it a value text that names the moment and the answer ("March:
+  Training well").
 - Start bar and area magnitude axes at zero. Keep live charts on capped-window Canvas 2D, and
   expose the current value as a text readout, updated no faster than once a second, not per sample.
 
@@ -248,9 +391,8 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
   disclosure before an upload or LLM request with exactly what will be sent.
 - Write errors as cause plus next step: "Could not read the file: no timestamps. Export it again
   with timestamps."
-- Feel free to add icons, emoji and other visual touches (a sport icon beside an activity title, for
-  example), but treat them as a low priority. An icon may stand in for a word only when it has an
-  accessible name and a tooltip with that word; otherwise keep the text.
+- Let an icon stand in for a word only when it is known (play, pause, close, ride, run) or has a tooltip with
+  that word, and always give it an accessible name. Otherwise keep the text.
 
 **Don't**
 
@@ -263,7 +405,7 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 
 `/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2, now only
 in git history (`git show 57624c9:docs/prototypes/activity/p02-map-sheet.js`). The page follows that
-prototype exactly. Where it and the seven rules disagree, this section wins, for this page only.
+prototype exactly. Where it and the rest of this document disagree, this section wins, for this page only.
 
 **Layout.** The route fills the page beside the app's navigation; the page itself never scrolls.
 From 900 px of page width a 410 px sheet stands on the left and one line chart lies along the bottom.
@@ -273,11 +415,13 @@ skyline in zone colors, with its target dashed, takes the map's place.
 
 **What differs from the rules above**
 
+- The look: the sheet stands on the left on wide screens, and the picture is a map, with a chart along the
+  bottom.
 - Rule 1: the map comes first, then three headline numbers, then one list of the activity's own parts:
   climbs, intervals, kilometres or equal times. The sheet's lists show the same data as the drawings;
   the full sortable tables are in the "Charts and tables" dialog at the end of the sheet.
-- Rule 2: there is no customize drawer on the page itself. The four route colors are direct choices
-  on the map. The older drawer still belongs to the charts in "Charts and tables".
+- Rule 2: the four route colors are direct choices on the map. A customize drawer still belongs to the
+  charts in "Charts and tables".
 - Rule 7: "On this device only" stands in the "How this is calculated" dialog. The disclosure before
   an upload stays in the upload dialog, next to its button.
 - Color and type: the page has its own palette (`--color-sheet-*` in base.css), the same in every light
@@ -306,7 +450,7 @@ road", pinned at commit `c9fe5e4` as `docs/prototypes/coach-page/11-pull-the-roa
 `core.js`, `base.css`, `art.css` and `art.js` beside it (that folder is still in the tree; the
 activity page's prototype lives on only in git history). The build plan is
 `proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly. Where it and the
-seven rules disagree, this section wins, for this page only.
+rest of this document disagree, this section wins, for this page only.
 
 **Layout.** While a plan shows, the page is full bleed: it fills the room the app's top bar, tab bar
 and sidebar leave, and the road takes all of it. The road is a real vertical scroller with a sticky
@@ -319,12 +463,10 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 
 **What differs from the rules above**
 
-- Rule 1: no stats strip, primary chart and sortable table. The road and today's card answer one
-  question — what today asks of you — and a week's days are buttons on the road and in the week
-  strip, not a table.
-- Rule 2: no customize drawer. The plan's tools (change goal or days, all weeks, checks, heart rate,
-  recording coverage, reset plan) live in the "Your plan" sheet behind the round button in the
-  heading.
+- The look: the main button and the chosen day take the scheme's `--action`, not the poster's accent.
+- Rule 1: a week's days are buttons on the road and in the week strip, not a table.
+- Rule 2: the plan's tools (change goal or days, all weeks, checks, heart rate, recording coverage, reset
+  plan) live in the "Your plan" sheet behind the round button in the heading.
 - Rule 4: this is not a workout-time screen, but its movement is capped all the same: the road
   redraws at most once per animation frame, and `prefers-reduced-motion` removes the opening ride,
   smooth scrolling, the bike's tilt and the far land's shift.
@@ -341,10 +483,11 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 - Targets are at least 44 px, focus is visible, and reduced motion is respected everywhere.
 - Colors stay tokens, checked for AA contrast in every scheme by `tests/agentic/color-tokens.test.ts`
   and `tests/agentic/color-schemes.test.ts`.
+
 ## The bottle: the athlete page
 
 `/athlete` follows prototype 9 of `docs/prototypes/athlete/` ("The bottle"), chosen by the owner,
-the way `/activity/[id]` follows its prototype. Where it and the seven rules disagree, this
+the way `/activity/[id]` follows its prototype. Where it and the rest of this document disagree, this
 section wins, for this page only.
 
 **Layout.** The page answers one question: how fit, how fresh, and how that changed over the
@@ -361,11 +504,8 @@ training zones.
 
 **What differs from the rules above**
 
-- Rule 1: the hero illustration and the shelf replace the stats-strip / primary-chart /
-  sortable-table arrangement. The shelf's data stands one disclosure down as a table (month,
-  fitness, fatigue, form).
-- Rule 2: the second level is the panel's sheets (a bottom sheet on phones, a side panel on wide
-  screens), not a customize drawer; nothing sits more than one level deep.
+- The look: the main button takes the scheme's `--action`, not an accent from the hero.
+- Rule 1: the shelf's data stands one disclosure down as a table (month, fitness, fatigue, form).
 - Rule 6: the bottle and the shelf are illustrations, not charts. The same numbers stand in the
   hero's definition list and in the shelf's table, and the slider's value text names the selected
   month and its status, so no meaning is carried by the drawing alone.
@@ -376,23 +516,25 @@ training zones.
   everything else takes the chosen scheme's tokens. The AA pairs are checked in
   `tests/agentic/color-schemes.test.ts`.
 - Missing values show `--`, an empty page says "No load yet", "not medical advice" stays on the
-  hero, suggestions never save by themselves, and removing a dated entry asks first.
+  hero, suggestions never save by themselves, and removing a dated value asks first and
+  leaves the date's other values.
 
 ## Rules by context
 
-| Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home            | 1 (profile chart + calibrated stats row), 2 (progressive disclosure), 6 (zone colors with names)                                       |
-| riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
-| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
-| coaching               | `/coach` (Pull the road), plan and session review                     | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                        |
-| ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
-| app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
+| Context                | Surfaces                                                                         | Rules that matter most                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home                       | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                               |
+| riding (via app-shell) | `/player` cockpit and workout player                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)              |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                     |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                             |
+| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| coaching               | `/coach` (Pull the road), plan and session review                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                     |
+| ai-chat                | `/chat`, advisor panels                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                        |
+| app-shell              | navigation, install/update, platform warning, offline shell                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |
 
-New screens follow these rules from the start. When a PR touches an existing screen that breaks
-one, it fixes the violation in the touched area or records it in the PR as follow-up.
+New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
+one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.
+The look and rule 1 wait for that page's redesign.
 
 ## PR self-check
 
@@ -402,10 +544,11 @@ does not apply.
 ```markdown
 ### DESIGN.md self-check
 
-- [ ] 1 Anatomy: stats strip first, one primary chart answering one question, adjacent sortable table
-- [ ] 2 Disclosure: settings/secondary metrics in the page's customize drawer; nothing critical more than one level deep
+- [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own world, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
+- [ ] 1 Anatomy: one question, answered in words and at most three numbers on the first screen; list or table with the same data behind it
+- [ ] 2 Disclosure: the rest in rows and sheets (filters in the customize drawer); nothing critical more than one level deep
 - [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
-- [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, scheme tokens only, one primary action, no motion
+- [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, the ride palette, one primary action, only a changing reading moves
 - [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful
 - [ ] 6 Charts: ≥3:1 graphics / ≥4.5:1 text, not color alone, data table, keyboard legend and readout, reduced motion
 - [ ] 7 Tone: metrics first, plain completion copy, local-only and disclosure states visible

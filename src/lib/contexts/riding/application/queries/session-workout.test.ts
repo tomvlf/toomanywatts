@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRideSessionRepository } from '../../domain/memory';
-import { readSessionWorkout, readWorkoutRides } from './session-workout';
+import { readSessionWorkout, readWorkoutRides, readWorkoutSessions } from './session-workout';
 
 const workout = {
 	workoutId: 'library:x',
@@ -55,6 +55,21 @@ it('lists the rides that ran a workout, and only those', async () => {
 	expect(await read('library:none')).toEqual({ ok: true, value: [] });
 	vi.spyOn(sessions, 'withWorkout').mockRejectedValueOnce(Error('closed'));
 	expect(await read('library:x')).toMatchObject({
+		ok: false,
+		error: expect.stringContaining('closed')
+	});
+});
+
+it('pairs every recording with the workout it ran, and reports a closed store', async () => {
+	const sessions = new MemoryRideSessionRepository();
+	await sessions.save({ id: 's1', recordingId: 'r1', mode: 'indoor', workout });
+	await sessions.save({ id: 's2', recordingId: 'r2', mode: 'indoor' });
+	expect(await readWorkoutSessions(sessions)()).toEqual({
+		ok: true,
+		value: [{ recordingId: 'r1', workoutId: 'library:x' }]
+	});
+	vi.spyOn(sessions, 'workoutSessions').mockRejectedValueOnce(Error('closed'));
+	expect(await readWorkoutSessions(sessions)()).toMatchObject({
 		ok: false,
 		error: expect.stringContaining('closed')
 	});

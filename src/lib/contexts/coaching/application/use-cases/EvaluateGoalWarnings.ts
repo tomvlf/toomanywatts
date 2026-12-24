@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { GuardrailWarning } from '../../domain/goal-model';
 import type { GoalWarningAuditEntry } from '../../domain/model';
 import type { AdaptationEvidenceReader, Clock, PlanRepository } from '../../domain/ports';
-import { dateTimestamp } from '../../domain/services/dates';
 import { evaluateGoalWarnings } from '../../domain/services/goal-warnings';
-
-const DAY = 86_400_000;
+import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
+import { planCalendar } from '../../domain/services/plan-day';
 
 export type EvaluateGoalWarningsInput = Readonly<{
 	/** Omit to evaluate the newest saved plan. Legacy and absent plans return null. */
@@ -58,13 +56,10 @@ export const EvaluateGoalWarnings =
 			const plan = read.value;
 			if (!plan || plan.planningMode !== 'goal-directed') return ok(null);
 
-			// Goal plans store the athlete's local days (dateFrame 'local'); derive
-			// the day in the plan's timezone, never a UTC day.
-			const zone = validateTimeZone(plan.timeZone ?? 'UTC');
-			if (!zone.ok) return err(`Goal warnings require a valid plan timezone: ${zone.error}`);
-			const today = epochToCalendarDay(at, zone.timeZone);
-			const todayStart = dateTimestamp(today);
-			if (todayStart === null) return err('Goal warnings require a valid calendar day.');
+			// Goal plans store the athlete's local days, never UTC ones.
+			const calendar = planCalendar(plan, at);
+			if (!calendar.ok) return err(`Goal warnings need a valid day: ${calendar.error}`);
+			const { today } = calendar.value;
 
 			// Automatic rechecks are keyed on the plan revision and the local day, so
 			// an unchanged plan on an unchanged day replays the original audit instead
@@ -88,13 +83,7 @@ export const EvaluateGoalWarnings =
 					recorded: false
 				});
 
-			let evidenceFrom = todayStart - 14 * DAY;
-			const lastPlanWeek = [...plan.weeks]
-				.filter((week) => week.endDate < today)
-				.sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
-			const lastWeekStart = lastPlanWeek ? dateTimestamp(lastPlanWeek.startDate) : null;
-			if (lastWeekStart !== null && lastWeekStart < evidenceFrom) evidenceFrom = lastWeekStart;
-			const evidence = await evidenceReader.get(evidenceFrom, at);
+			const evidence = await evidenceReader.get(guardrailEvidenceFrom(plan, calendar.value), at);
 			if (!evidence.ok) return err(`Cannot read goal warning evidence: ${evidence.error}`);
 			const evaluated = evaluateGoalWarnings({ plan, evidence: evidence.value, at });
 			if (!evaluated.ok) return evaluated;

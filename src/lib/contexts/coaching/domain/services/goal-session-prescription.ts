@@ -26,6 +26,7 @@
  */
 
 import type { CapacityVector, GoalSessionRole } from '../goal-model';
+import { addDays } from './dates';
 import type { GoalSlot } from './goal-slots';
 import type { GoalTaper } from './goal-taper';
 import type { TrajectoryWeekTarget } from './goal-trajectory';
@@ -69,7 +70,7 @@ export function prescribeWeek(
 	const usedRoles = new Set<GoalSessionRole>();
 
 	// Sort slots by date for deterministic ordering.
-	const sorted = [...slots].sort((a, b) => a.date.localeCompare(b.date));
+	const sorted = [...slots].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
 	for (let i = 0; i < sorted.length; i++) {
 		const slot = sorted[i]!;
@@ -146,13 +147,6 @@ function prescribeTaperSession(
 	};
 }
 
-/** Next calendar day of a YYYY-MM-DD string (zone-independent day arithmetic). */
-function nextDay(date: string): string {
-	const [year, month, day] = date.split('-').map(Number);
-	const target = new Date(Date.UTC(year!, month! - 1, day! + 1, 12, 0, 0));
-	return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, '0')}-${String(target.getUTCDate()).padStart(2, '0')}`;
-}
-
 /**
  * Multi-day role assignment: the first slot takes the long session; when the
  * next selected day is the consecutive calendar day, the next hard role
@@ -169,7 +163,7 @@ function assignMultiDayRole(
 	if (index === 0 && !usedRoles.has('long')) return 'long';
 	const previous = sorted[index - 1];
 	const consecutive =
-		previous !== undefined && nextDay(previous.date) === sorted[index]!.date;
+		previous !== undefined && addDays(previous.date, 1) === sorted[index]!.date;
 	if (consecutive) {
 		if (!usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) return 'intensity';
 	}
@@ -211,7 +205,7 @@ function assignRole(
 /**
  * Derive session duration from the role and the week's trajectory target.
  * The long session gets the largest share; recovery the smallest.
- * Duration never exceeds what demonstrated capacity supports plus a margin.
+ * Demonstrated capacity only stands in when the trajectory names no weekly minutes.
  */
 function deriveMinutes(
 	role: GoalSessionRole,

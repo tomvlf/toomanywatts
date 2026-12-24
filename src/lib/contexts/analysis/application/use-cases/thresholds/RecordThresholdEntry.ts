@@ -4,6 +4,7 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { ThresholdHistoryRepository } from '../../../domain/ports';
 import {
+	keptOrigins,
 	parseUtcDate,
 	thresholdEntryId,
 	utcMidnight,
@@ -85,7 +86,8 @@ export function checkThresholdEntry(
 
 /**
  * Save the athlete's thresholds for one sport from a UTC date on (see checkThresholdEntry).
- * Saving the same sport and date again replaces that entry.
+ * Saving the same sport and date again replaces that entry; an estimate the caller carried
+ * over unchanged stays marked as an estimate, so estimation keeps maintaining it.
  */
 export function RecordThresholdEntry(
 	repo: ThresholdHistoryRepository,
@@ -97,7 +99,17 @@ export function RecordThresholdEntry(
 		const at = clock.now();
 		const checked = checkThresholdEntry(input, at, registry);
 		if (!checked.ok) return checked;
-		const entry: ThresholdEntry = { ...checked.value, enteredAt: at };
+		let stored: ThresholdEntry | undefined;
+		try {
+			stored = await repo.get(checked.value.id);
+		} catch (error) {
+			return err(`Cannot read your threshold history: ${String(error)}`);
+		}
+		const entry: ThresholdEntry = {
+			...checked.value,
+			enteredAt: at,
+			...keptOrigins(checked.value, stored)
+		};
 		const saved = await repo.save(entry);
 		if (!saved.ok) return saved;
 		bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });

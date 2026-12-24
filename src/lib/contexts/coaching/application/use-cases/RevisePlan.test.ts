@@ -224,3 +224,72 @@ it('validates the command before touching storage', async () => {
 	);
 	expect((await revise({ ...base, planId: 'missing' })).ok).toBe(false);
 });
+
+it('names every coach rule a harder revision goes past, and none for an easier one', async () => {
+	const { repo, plan } = await seed();
+	const [first, second] = plan.weeks[1]!.sessions;
+	const clock = fixedClock(Date.parse('2026-01-06T08:00:00Z'));
+	const eased: Plan = {
+		...plan,
+		id: 'eased',
+		weeks: plan.weeks.map((week) => ({
+			...week,
+			sessions: week.sessions.map((session) =>
+				session.id === first!.id
+					? {
+							...session,
+							date: second!.date,
+							intensity: 'easy' as const,
+							workoutId: 'easy-30',
+							minutes: 30,
+							appliedRules: [{ id: 'guardrail-soreness', explanation: 'Sore.' }]
+						}
+					: session.id === second!.id
+						? { ...session, intensity: 'hard' as const, workoutId: 'hard-60', minutes: 60 }
+						: session
+			)
+		}))
+	};
+	const seeded = await repo.saveGenerated(eased, {
+		id: 'eased:generated',
+		planId: 'eased',
+		at: 0,
+		kind: 'plan-generated',
+		explanation: 'fixture',
+		confidence: 'medium',
+		appliedRules: []
+	});
+	expect(seeded.ok).toBe(true);
+	const revise = RevisePlan(repo, catalog, clock, new EventBus());
+	const harder = await revise(
+		command(eased, { changes: [{ sessionId: first!.id, workoutId: 'hard-60' }] })
+	);
+	if (!harder.ok) throw Error(harder.error);
+	const ids = harder.value.audit.overriddenRules?.map(({ id }) => id);
+	expect(ids).toEqual(expect.arrayContaining(['guardrail-soreness', 'hard-spacing']));
+	expect(harder.value.audit.explanation).toContain('Overrides hard-spacing');
+
+	const saved = await repo.get('eased');
+	if (!saved.ok || !saved.value) throw Error('plan missing');
+	const easier = await revise(
+		command(saved.value, {
+			changes: [{ sessionId: first!.id, workoutId: 'easy-30' }],
+			source: { kind: 'ai', model: 'm', toolCallId: 'call-2' }
+		})
+	);
+	expect(easier.ok && easier.value.audit.overriddenRules).toEqual([]);
+});
+
+it('refuses to revise a planned session of an earlier day', async () => {
+	const { repo, plan } = await seed();
+	const session = firstPlanned(plan);
+	const result = await RevisePlan(
+		repo,
+		catalog,
+		fixedClock(Date.parse('2026-02-20T08:00:00Z')),
+		new EventBus()
+	)(command(plan));
+	expect(result).toEqual(
+		err(`Session ${session.id} is in the past; only today and later can be revised.`)
+	);
+});
