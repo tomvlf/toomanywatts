@@ -24,7 +24,7 @@ export type {
 	WorkoutShape
 } from '../domain/model';
 import type { Feel, PickableItem } from '../domain/services/picks';
-export { pickWorkouts, lengthCounts, type Feel } from '../domain/services/picks';
+export { pickWorkouts, lengthCounts, sliderMinutes, type Feel } from '../domain/services/picks';
 export { searchLibrary, withoutTerm } from '../domain/services/search';
 export { outlineBlocks, outlineOfSteps } from '../domain/services/outline';
 

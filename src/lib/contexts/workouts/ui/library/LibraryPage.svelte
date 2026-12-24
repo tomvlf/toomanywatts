@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { application } from '$lib/composition';
 	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -11,6 +12,7 @@
 		FEELS,
 		pickWorkouts,
 		lengthCounts,
+		sliderMinutes,
 		type Feel,
 		type LibraryDto,
 		type LibraryWorkoutDto
@@ -28,9 +30,11 @@
 	import LibrarySearch from './LibrarySearch.svelte';
 	import YoursSheet from './YoursSheet.svelte';
 
-	let sport = $state<SportId>('ride');
-	let feel = $state<Feel>('medium');
-	let minutes = $state(60);
+	/** What another page asked to open on, read once: later choices are the rider's own. */
+	const preset = page.state.library;
+	let sport = $state<SportId>(preset?.sport ?? 'ride');
+	let feel = $state<Feel>(preset?.feel ?? 'medium');
+	let minutes = $state(preset ? sliderMinutes(preset.minutes) : 60);
 	let result = $state<Result<LibraryDto> | null>(null);
 	let picks = $state<readonly LibraryWorkoutDto[]>([]);
 	let pickIndex = $state(0);

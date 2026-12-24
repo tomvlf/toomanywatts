@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
 	import type {
 		AdaptAfterMissedSessionsInput,
@@ -77,8 +78,18 @@
 	let coachSheet: 'feel' | 'why' | 'plan' | null = null;
 	/** Which row of "Your plan" is open below it; sheets stack, closing one shows the one below. */
 	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
+	/** The sheet another page asked for, opened once the plan shows; goal plans have none. */
+	let asked = page.state.coachSheet;
+	function openAsked() {
+		if (asked && !goalDirected) {
+			coachSheet = 'plan';
+			planSheet = asked;
+		}
+		asked = undefined;
+	}
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
+	$: if (overview && day) openAsked();
 	$: report = overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null;
 	async function loadSignals(value: CoachOverviewDto | null) {
 		if (!value) return;

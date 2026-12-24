@@ -121,6 +121,10 @@ export function pickWorkouts<T extends PickableItem>(
 	return picks;
 }
 
+/** A length on the library's slider: 20 to 180 minutes, by 5. */
+export const sliderMinutes = (minutes: number): number =>
+	Math.min(180, Math.max(20, Math.round(minutes / 5) * 5));
+
 /** 33 bins of workout counts by length, 20 to 180 min by 5. For the bars under the road. */
 export function lengthCounts<T extends PickableItem>(
 	items: readonly T[],
