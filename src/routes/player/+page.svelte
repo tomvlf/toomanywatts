@@ -196,6 +196,7 @@
 			}}
 			onoptions={() => (optionsOpen = true)}
 			onmap={() => (mapOpen = true)}
+			errorHelp={(error) => gpsHelp(error, true)}
 		/>
 	{/if}
 	{#if session.active}

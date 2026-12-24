@@ -6,7 +6,7 @@
  * here. Missing values are `--`, never a guess.
  */
 
-import { formatClock, formatMetres, formatPace, reading } from '$lib/shared-kernel/units';
+import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
 import { elapsed } from '../cockpit';
 import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
@@ -105,7 +105,32 @@ export type Label = Readonly<{
 	ring: boolean;
 }>;
 
-export type Figure = Readonly<{ label: string; value: string }>;
+export type Figure = Readonly<{
+	label: string;
+	/** The bare number on screen, or `--`; the prototype's figures row shows no units. */
+	value: string;
+	/** In the accessible name only, for screen readers; absent when nothing was measured. */
+	unit?: string;
+}>;
+
+/** A rounded reading as a figure: the number on screen, the unit in its name for screen readers. */
+function measured(label: string, value: number | null, unit: string): Figure {
+	return value === null
+		? { label, value: '--' }
+		: { label, value: String(Math.round(value)), unit };
+}
+
+/** A speed's number and unit, or null when not measured. */
+function speedParts(speedMps: number | null): { value: string; unit: string } | null {
+	if (speedMps === null) return null;
+	return { value: (Math.round(speedMps * 36) / 10).toFixed(1), unit: 'km/h' };
+}
+
+/** A speed as a figure: the number on screen, the unit in its name for screen readers. */
+function speedFigure(label: string, speedMps: number | null): Figure {
+	const parts = speedParts(speedMps);
+	return parts ? { label, ...parts } : { label, value: '--' };
+}
 
 /** The whole riding screen for one state of a ride. */
 export type LiveView = Readonly<{
@@ -146,6 +171,11 @@ export type WorkoutState = Readonly<{
 /** A pace as riders say it on the cockpit: "5:10 /km". */
 export function paceText(secondsPerKm: number): string {
 	return formatPace(secondsPerKm).replace(' min/km', ' /km');
+}
+
+/** A pace without its unit, for the label's large value; the sub names the unit: "5:10". */
+function paceValue(secondsPerKm: number): string {
+	return formatPace(secondsPerKm).replace(' min/km', '');
 }
 
 /** A resolved target as the cockpit says it: "250 W", "65% FTP", "6:20 /km". */
@@ -199,16 +229,16 @@ export function workoutView(s: WorkoutState): LiveView {
 	const pace = s.pace;
 	const cadenceUnit = pace ? 'spm' : 'rpm';
 	const figures = (): Figure[] => [
-		{ label: 'Cadence', value: reading(s.cadence === null ? null : Math.round(s.cadence), cadenceUnit) },
-		{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') }
+		measured('Cadence', s.cadence, cadenceUnit),
+		measured('Heart', s.hr, 'bpm')
 	];
 
 	if (view.done) {
 		return {
 			middle: 'label',
 			label: {
-				value: pace && s.speedMps ? paceText(1000 / s.speedMps) : num(s.power),
-				sub: pace ? '/km' : 'watts',
+				value: pace && s.speedMps ? paceValue(1000 / s.speedMps) : num(s.power),
+				sub: pace ? 'min/km' : 'watts',
 				ring: false
 			},
 			title: 'Workout done',
@@ -239,7 +269,7 @@ export function workoutView(s: WorkoutState): LiveView {
 		}
 	} else if (target.pace !== null && s.speedMps !== null && s.speedMps > 0) {
 		const now = 1000 / s.speedMps;
-		label = { value: paceText(now), sub: `of ${paceText(target.pace)}`, ring: true };
+		label = { value: paceValue(now), sub: `of ${paceText(target.pace)}`, ring: true };
 		feel = feelOf({ value: now, target: target.pace }, paceSlack);
 		gap = Math.round(Math.abs(now - target.pace));
 	} else if (target.pace !== null) {
@@ -250,8 +280,11 @@ export function workoutView(s: WorkoutState): LiveView {
 			sub: `of ${target.percent}% ${pace ? 'threshold' : 'FTP'}`,
 			ring: false
 		};
+	} else if (pace) {
+		// A running workout without a pace target still reads as pace; running has no power meter.
+		label = { value: s.speedMps ? paceValue(1000 / s.speedMps) : '--', sub: 'min/km', ring: false };
 	} else {
-		label = { value: num(s.power), sub: pace ? '/km' : 'watts', ring: false };
+		label = { value: num(s.power), sub: 'watts', ring: false };
 	}
 
 	// The line under the title: the under/over judgement while there is a reading to judge,
@@ -289,9 +322,11 @@ export function gradeText(grade: number): string {
 	return `${Math.round(grade * 10) / 10}%`;
 }
 
-/** A speed as the cockpit says it: "32.4 km/h", or `--` when not measured. */
-export function speedText(speedMps: number | null): string {
-	return speedMps === null ? '--' : `${(Math.round(speedMps * 36) / 10).toFixed(1)} km/h`;
+/** A distance as the large figure: the number on screen, the unit small beside it. */
+function distanceBig(metres: number): { value: string; unit: string } {
+	const text = formatMetres(metres);
+	const at = text.lastIndexOf(' ');
+	return at < 0 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) };
 }
 
 /** The state of a course ride the view is computed from. */
@@ -317,14 +352,9 @@ export type CourseState = Readonly<{
 export function courseView(s: CourseState): LiveView {
 	const snap = s.snapshot;
 	const figures = (): Figure[] => [
-		{
-			label: 'Cadence',
-			value: reading(s.cadence === null ? null : Math.round(s.cadence), s.pace ? 'spm' : 'rpm')
-		},
-		{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
-		s.shifting
-			? { label: 'Gear', value: s.shifting.label }
-			: { label: 'Speed', value: speedText(s.speedMps) }
+		measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
+		measured('Heart', s.hr, 'bpm'),
+		s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
 	];
 	if (snap.done) {
 		return {
@@ -346,7 +376,7 @@ export function courseView(s: CourseState): LiveView {
 		title: gradeText(snap.grade),
 		sub: s.nextGrade === null ? 'then Finish' : `then ${gradeText(s.nextGrade)}`,
 		subStrong: false,
-		big: { value: formatMetres(Math.max(0, snap.lengthM - snap.distanceM)), unit: '' },
+		big: distanceBig(Math.max(0, snap.lengthM - snap.distanceM)),
 		figures: figures(),
 		buttons: s.shifting
 			? [
@@ -386,7 +416,11 @@ export function freeView(s: FreeState): LiveView {
 	let label: Label;
 	if (erg) label = { value: num(s.power), sub: `of ${s.target} W`, ring: true };
 	else if (s.pace)
-		label = { value: s.speedMps ? paceText(1000 / s.speedMps) : '--', sub: '/km', ring: false };
+		label = {
+			value: s.speedMps ? paceValue(1000 / s.speedMps) : '--',
+			sub: 'min/km',
+			ring: false
+		};
 	else label = { value: num(s.power), sub: 'watts', ring: false };
 
 	// The line below the title: the distance, or the under/over judgement with a target.
@@ -420,14 +454,9 @@ export function freeView(s: FreeState): LiveView {
 		subStrong,
 		big: { value: elapsed(s.seconds), unit: '' },
 		figures: [
-			{
-				label: 'Cadence',
-				value: reading(s.cadence === null ? null : Math.round(s.cadence), s.pace ? 'spm' : 'rpm')
-			},
-			{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
-			s.shifting
-				? { label: 'Gear', value: s.shifting.label }
-				: { label: 'Speed', value: speedText(s.speedMps) }
+			measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
+			measured('Heart', s.hr, 'bpm'),
+			s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
 		],
 		buttons,
 		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
@@ -456,28 +485,24 @@ export type OutsideState = Readonly<{
 export function outsideView(s: OutsideState): LiveView {
 	const grade = s.grade === null ? '--' : gradeText(s.grade);
 	const distance = s.distanceM === null ? '--' : formatMetres(s.distanceM);
+	// The large figure: the speed, or the pace when running, its unit small beside it.
+	const big = s.pace
+		? s.speedMps
+			? { value: paceValue(1000 / s.speedMps), unit: '/km' }
+			: { value: '--', unit: '' }
+		: (speedParts(s.speedMps) ?? { value: '--', unit: '' });
 	return {
 		middle: 'map',
 		label: { value: '', sub: '', ring: false },
 		title: 'Outside',
 		sub: `${grade}, ${distance}`,
 		subStrong: false,
-		big: {
-			value: s.pace
-				? s.speedMps
-					? paceText(1000 / s.speedMps)
-					: '--'
-				: speedText(s.speedMps),
-			unit: ''
-		},
+		big,
 		figures: [
 			s.pace
-				? {
-						label: 'Cadence',
-						value: reading(s.cadence === null ? null : Math.round(s.cadence), 'spm')
-					}
-				: { label: 'Power', value: reading(s.power === null ? null : Math.round(s.power), 'W') },
-			{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
+				? measured('Cadence', s.cadence, 'spm')
+				: measured('Power', s.power, 'W'),
+			measured('Heart', s.hr, 'bpm'),
 			{ label: 'Time', value: elapsed(s.seconds) }
 		],
 		buttons: [{ action: 'map', label: '', name: 'Map', keys: '' }],

@@ -270,7 +270,11 @@
 
 <div class="disc-wrap" bind:this={wrapper}>
 	<canvas class="disc-canvas" bind:this={canvas} aria-hidden="true"></canvas>
-	<div class="disc-label" class:empty={!label.value && !label.sub}>
+	<div
+		class="disc-label"
+		class:aim={ring || label.sub.startsWith('of ')}
+		class:empty={!label.value && !label.sub}
+	>
 		<b class="disc-value">{label.value}</b>
 		<span class="disc-sub">{label.sub}</span>
 	</div>
@@ -302,6 +306,14 @@
 	}
 	.disc-label.empty {
 		display: none;
+	}
+	/* The prototype's smaller aim sizes sit on the label that reads against a target ("of 250 W"),
+	   whose sub is longer; a plain unit ("watts") keeps the larger size, as on its climb hub. */
+	.disc-label.aim .disc-value {
+		font-size: min(23cqw, 23cqh);
+	}
+	.disc-label.aim .disc-sub {
+		font-size: min(8.5cqw, 8.5cqh);
 	}
 	.disc-value {
 		font-size: min(25cqw, 25cqh);

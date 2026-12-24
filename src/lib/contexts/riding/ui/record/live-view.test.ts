@@ -12,7 +12,6 @@ import {
 	outsideView,
 	paceSlack,
 	paceText,
-	speedText,
 	stepTitle,
 	targetText,
 	workoutView,
@@ -217,8 +216,8 @@ describe('workoutView', () => {
 		expect(v.subStrong).toBe(false);
 		expect(v.big).toEqual({ value: '2:34', unit: '' });
 		expect(v.figures).toEqual([
-			{ label: 'Cadence', value: '88 rpm' },
-			{ label: 'Heart', value: '152 bpm' },
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
 			{ label: 'To go', value: '26:54' }
 		]);
 		expect(v.large).toEqual({ action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' });
@@ -281,6 +280,14 @@ describe('workoutView', () => {
 		expect(v.subStrong).toBe(false);
 	});
 
+	it('shows a running workout without a pace target as plain pace', () => {
+		const v = workoutView(
+			state({ pace: true, speedMps: 1000 / 302, view: view({ target: target(), next: null }) })
+		);
+		expect(v.label).toEqual({ value: '5:02', sub: 'min/km', ring: false });
+		expect(v.subStrong).toBe(false);
+	});
+
 	it('shows a running target as pace, judged in pace seconds', () => {
 		const v = workoutView(
 			state({
@@ -292,11 +299,11 @@ describe('workoutView', () => {
 				})
 			})
 		);
-		expect(v.label).toEqual({ value: '4:55 /km', sub: 'of 5:10 /km', ring: true });
+		expect(v.label).toEqual({ value: '4:55', sub: 'of 5:10 /km', ring: true });
 		// 15 s/km faster than asked, beyond the 3.3% slack (~10 s): judged.
 		expect(v.sub).toBe('0:15 faster');
 		expect(v.subStrong).toBe(true);
-		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88 spm' });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
 	});
 
 	it('calls a running ride slower when the pace is over the target', () => {
@@ -359,8 +366,8 @@ describe('workoutView', () => {
 		expect(v.sub).toBe('Keep riding or finish');
 		expect(v.big).toEqual({ value: '1:00:00', unit: '' });
 		expect(v.figures).toEqual([
-			{ label: 'Cadence', value: '88 rpm' },
-			{ label: 'Heart', value: '152 bpm' },
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
 			{ label: 'Time', value: '1:00:00' }
 		]);
 		expect(v.buttons).toEqual([]);
@@ -375,12 +382,10 @@ describe('paceSlack', () => {
 	});
 });
 
-describe('gradeText and speedText', () => {
-	it('says a grade to one decimal and a speed in km/h', () => {
+describe('gradeText', () => {
+	it('says a grade to one decimal', () => {
 		expect(gradeText(8.84)).toBe('8.8%');
 		expect(gradeText(-3.25)).toBe('-3.2%');
-		expect(speedText(9)).toBe('32.4 km/h');
-		expect(speedText(null)).toBe('--');
 	});
 });
 
@@ -427,11 +432,11 @@ describe('courseView', () => {
 		expect(v.label).toEqual({ value: '240', sub: 'watts', ring: false });
 		expect(v.title).toBe('8.8%');
 		expect(v.sub).toBe('then 6.1%');
-		expect(v.big).toEqual({ value: '8 km', unit: '' });
+		expect(v.big).toEqual({ value: '8', unit: 'km' });
 		expect(v.figures).toEqual([
-			{ label: 'Cadence', value: '88 rpm' },
-			{ label: 'Heart', value: '152 bpm' },
-			{ label: 'Speed', value: '23.4 km/h' }
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
+			{ label: 'Speed', value: '23.4', unit: 'km/h' }
 		]);
 		expect(v.buttons).toEqual([]);
 		expect(v.slider).toEqual({
@@ -537,8 +542,8 @@ describe('freeView', () => {
 	it('runs as pace: "Free run", the pace in the label and spm', () => {
 		const v = freeView(state({ pace: true, speedMps: 1000 / 302, command: null }));
 		expect(v.title).toBe('Free run');
-		expect(v.label).toEqual({ value: '5:02 /km', sub: '/km', ring: false });
-		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88 spm' });
+		expect(v.label).toEqual({ value: '5:02', sub: 'min/km', ring: false });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
 	});
 });
 
@@ -557,10 +562,10 @@ describe('outsideView', () => {
 		expect(v.middle).toBe('map');
 		expect(v.title).toBe('Outside');
 		expect(v.sub).toBe('7.9%, 11.5 km');
-		expect(v.big).toEqual({ value: '23.4 km/h', unit: '' });
+		expect(v.big).toEqual({ value: '23.4', unit: 'km/h' });
 		expect(v.figures).toEqual([
-			{ label: 'Power', value: '240 W' },
-			{ label: 'Heart', value: '152 bpm' },
+			{ label: 'Power', value: '240', unit: 'W' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
 			{ label: 'Time', value: '10:00' }
 		]);
 		expect(v.buttons).toEqual([{ action: 'map', label: '', name: 'Map', keys: '' }]);
@@ -579,8 +584,8 @@ describe('outsideView', () => {
 			distanceM: null
 		});
 		expect(v.sub).toBe('--, --');
-		expect(v.big.value).toBe('5:02 /km');
-		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88 spm' });
+		expect(v.big).toEqual({ value: '5:02', unit: '/km' });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
 		expect(v.figures[1]).toEqual({ label: 'Heart', value: '--' });
 	});
 });

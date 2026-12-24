@@ -33,7 +33,8 @@
 		pace,
 		onfinish,
 		onoptions,
-		onmap
+		onmap,
+		errorHelp = null
 	}: {
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
@@ -44,6 +45,11 @@
 		onoptions: () => void;
 		/** Open the full map (outside rides). */
 		onmap: () => void;
+		/**
+		 * The next step after a location error, from the route that combines the contexts;
+		 * appended to the session's error in the note while riding outside.
+		 */
+		errorHelp?: ((error: string) => string | null) | null;
 	} = $props();
 
 	let snapshot = $derived(session.snapshot);
@@ -219,9 +225,16 @@
 	/** An action the engine refused; gone after the next action. */
 	let refused = $state('');
 
+	/** The session's error, with the GPS help appended outside, as the note's first match asks. */
+	function rideError(): string {
+		if (!session.error || session.mode !== 'outdoor' || !errorHelp) return session.error;
+		const help = errorHelp(session.error);
+		return help ? `${session.error} ${help}` : session.error;
+	}
+
 	let note = $derived(
 		noteOf({
-			error: session.error,
+			error: rideError(),
 			trainer: snapshot?.trainer.error
 				? `Trainer: ${snapshot.trainer.error}`
 				: course?.trainer.error
@@ -454,7 +467,9 @@
 			{#each model.figures as figure (figure.label)}
 				<div>
 					<dt>{figure.label}</dt>
-					<dd>{figure.value}</dd>
+					<dd>
+						{figure.value}{#if figure.unit}<span class="visually-hidden"> {figure.unit}</span>{/if}
+					</dd>
 				</div>
 			{/each}
 		</dl>
@@ -581,6 +596,7 @@
 	}
 	.duo {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 1rem;
 		margin: 0;
@@ -600,6 +616,17 @@
 		color: var(--color-record-ink);
 		font-size: 1.5rem;
 		font-weight: 650;
+		/* A value never splits across lines: "--" stays whole, a figure wraps as one. */
+		white-space: nowrap;
+	}
+	/* The unit of a figure, for screen readers only; the row itself shows bare numbers. */
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.deck {
 		display: flex;
