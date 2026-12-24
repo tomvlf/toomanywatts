@@ -109,10 +109,9 @@ describe('shelfRecords', () => {
 		const today = { ...opened, id: 'today-s1', workoutId: 'w1' };
 		const other = { ...opened, id: 'today-s2', workoutId: 'w2' };
 		const free = freeRecord('ride', ride);
-		expect(shelfRecords({ opened, today, course: null, free, outside: null }).map((r) => r.id)).toEqual([
-			'opened-w1',
-			'free-ride'
-		]);
+		expect(
+			shelfRecords({ opened, today, course: null, free, outside: null }).map((r) => r.id)
+		).toEqual(['opened-w1', 'free-ride']);
 		expect(
 			shelfRecords({ opened, today: other, course: null, free, outside: null }).map((r) => r.id)
 		).toEqual(['opened-w1', 'today-s2', 'free-ride']);
@@ -134,7 +133,13 @@ describe('loadShelf', () => {
 		};
 	}
 
-	const input = { sport: 'ride', descriptor: ride, threshold: '250', courseChoice: '', gpsAvailable: true };
+	const input = {
+		sport: 'ride',
+		descriptor: ride,
+		threshold: '250',
+		courseChoice: '',
+		gpsAvailable: true
+	};
 
 	it('offers the free ride and outside when nothing else exists', async () => {
 		const state = await loadShelf(input, deps());
@@ -152,7 +157,31 @@ describe('loadShelf', () => {
 			sport: 'ride'
 		});
 		expect(state.records[0].disc?.pieces.length).toBe(2);
-		expect(state.openedSport).toBe('ride');
+		expect(state.leadSport).toBe('ride');
+	});
+
+	it('leads with the sport of an opened run, and keeps it off the ride shelf', async () => {
+		const running = deps({ getWorkout: async () => ok({ name: 'Cruise', sport: 'Run' }) });
+		const wrong = await loadShelf({ ...input, workoutLink: 'w1' }, running);
+		expect(wrong.leadSport).toBe('run');
+		expect(wrong.records.some((r) => r.kind === 'workout')).toBe(false);
+		expect(wrong.notices).toEqual([]);
+		const right = await loadShelf(
+			{ ...input, sport: 'run', descriptor: run, threshold: '4:30', workoutLink: 'w1' },
+			running
+		);
+		expect(right.records[0]).toMatchObject({ name: 'Cruise', sport: 'run' });
+	});
+
+	it('leads with the sport of today’s session when nothing was opened', async () => {
+		const today = { ...session('s1', 'w9', 45), sport: 'run' };
+		const planned = deps({ coachOverview: async () => ok({ decision: decision(today) }) });
+		const wrong = await loadShelf(input, planned);
+		expect(wrong.leadSport).toBe('run');
+		expect(wrong.records.some((r) => r.id === 'today-s1')).toBe(false);
+		const right = await loadShelf({ ...input, sport: 'run', descriptor: run }, planned);
+		expect(right.records[0]).toMatchObject({ id: 'today-s1', sport: 'run' });
+		expect((await loadShelf(input, deps())).leadSport).toBeNull();
 	});
 
 	it('checks the link against today’s recommendation and carries it on the first record', async () => {
@@ -229,7 +258,10 @@ describe('loadShelf', () => {
 	it('offers no course for a sport without slope, and says when listing fails', async () => {
 		const running = await loadShelf({ ...input, sport: 'run', descriptor: run }, deps());
 		expect(running.records.some((r) => r.kind === 'course')).toBe(false);
-		const failed = await loadShelf(input, deps({ listCourses: async () => err('Cannot list courses: gone') }));
+		const failed = await loadShelf(
+			input,
+			deps({ listCourses: async () => err('Cannot list courses: gone') })
+		);
 		expect(failed.records.some((r) => r.kind === 'course')).toBe(false);
 		expect(failed.notices).toEqual(['Cannot list courses: gone']);
 	});
@@ -237,7 +269,9 @@ describe('loadShelf', () => {
 
 describe('todayRecord', () => {
 	it('is null without a session or a workout', () => {
-		expect(todayRecord({ decision: decision(null), name: '', plan: plan('w', [60]), ftp: 250 })).toBeNull();
+		expect(
+			todayRecord({ decision: decision(null), name: '', plan: plan('w', [60]), ftp: 250 })
+		).toBeNull();
 	});
 });
 

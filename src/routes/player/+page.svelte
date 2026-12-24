@@ -59,6 +59,8 @@
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
 	let sport = $state(defaultSport);
+	/** The radios start on the sport of what the rider came for, once; then they are the rider's. */
+	let sportChosen = false;
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));
@@ -118,6 +120,18 @@
 		choices.prefill(selected.value);
 	});
 
+	/** A workout under the title the library gives it; a stored one keeps its own name. */
+	async function namedWorkout(id: string) {
+		const app = await application();
+		const found = await app.get(id);
+		if (!found.ok) return found;
+		const catalog = await app.listCatalog({ sport: found.value.sport }).catch(() => null);
+		const entry = catalog?.ok
+			? catalog.value.items.find((item) => item.id === id && item.source === 'library')
+			: undefined;
+		return ok({ name: entry?.title ?? found.value.name, sport: found.value.sport });
+	}
+
 	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
 	let shelf = $state.raw<ShelfState | null>(null);
 	let shelfLoading = $state(false);
@@ -138,7 +152,7 @@
 		const gen = ++loadGen;
 		shelfLoading = true;
 		void loadShelf(input, {
-			getWorkout: (id) => application().then((app) => app.get(id)),
+			getWorkout: namedWorkout,
 			loadPlan: (id, ftp) => import('$lib/activity').then((m) => m.loadWorkoutPlan(id, ftp)),
 			listCourses: () => import('$lib/activity').then((m) => m.listCourses()),
 			loadCourse: (source) => import('$lib/activity').then((m) => m.loadCourse(source)),
@@ -146,6 +160,13 @@
 		})
 			.then((state) => {
 				if (gen !== loadGen || session.disposed) return;
+				const lead = state.leadSport;
+				if (!sportChosen && lead && lead !== sport && getSport(lead).ok) {
+					// Loads again for that sport, with its own thresholds.
+					sportChosen = true;
+					sport = lead;
+					return;
+				}
 				shelf = state;
 				planError = state.planError;
 			})
@@ -255,32 +276,40 @@
 	<!-- The heading names the cockpit for screen readers in every state; the screen shows the record. -->
 	<h1 class="visually-hidden">{riding.ok ? riding.value.label : descriptor.label} cockpit</h1>
 	{#if !session.active}
-		<InterruptedRides
-			rides={unsaved.listed}
+		<StartShelf
+			records={shelf?.records ?? []}
 			busy={session.busy}
-			onsave={(id) => void unsaved.save(id)}
-			ondiscard={(id) => void unsaved.discard(id)}
-		/>
-		{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
-		{#if planError}
-			<p role="alert">{planError}</p>
-			<a href={resolve('/coach')}>Coach</a>
-		{/if}
-		{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
-		{#if shelf}
-			<StartShelf
-				records={shelf.records}
-				busy={session.busy}
-				bind:sport
-				showSport={!link}
-				{optionsLabel}
-				onplay={play}
-				onoptions={() => {
-					refusal = null;
-					optionsOpen = true;
-				}}
-			/>
-		{/if}
+			bind:sport={
+				() => sport,
+				(next) => {
+					sportChosen = true;
+					sport = next;
+				}
+			}
+			showSport={!link}
+			{optionsLabel}
+			onplay={play}
+			onoptions={() => {
+				refusal = null;
+				optionsOpen = true;
+			}}
+		>
+			{#snippet above()}
+				<InterruptedRides
+					rides={unsaved.listed}
+					busy={session.busy}
+					onsave={(id) => void unsaved.save(id)}
+					ondiscard={(id) => void unsaved.discard(id)}
+				/>
+				{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
+				{#if session.error}<p class="error" role="alert">{session.error}</p>
+					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
+				{#if planError}
+					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>Coach</a></p>
+				{/if}
+				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
+			{/snippet}
+		</StartShelf>
 	{:else if session.review}
 		<!-- The frozen ride waits on its finish screen until saved or discarded. -->
 		<RideFinish
@@ -335,10 +364,6 @@
 		</dialog>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
-{#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
-{#if session.error && !session.active && gpsHelp(session.error)}<p>
-		{gpsHelp(session.error)}
-	</p>{/if}
 
 <style>
 	.visually-hidden {
@@ -350,9 +375,13 @@
 		white-space: nowrap;
 	}
 	.notice {
-		margin: 0.25rem 1rem;
-		color: var(--color-muted);
-		font-size: 0.9375rem;
+		color: var(--color-record-muted);
+	}
+	.error {
+		color: var(--color-record-bad);
+	}
+	.error a {
+		color: var(--color-record-ink);
 	}
 	.map-dialog {
 		width: min(60rem, calc(100% - 2rem));
