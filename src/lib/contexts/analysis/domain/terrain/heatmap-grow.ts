@@ -9,7 +9,6 @@ import {
 	type HeatmapDetail
 } from './heatmap-detail';
 import { OVERVIEW_UNITS, type HeatmapOverview } from './heatmap-overview';
-import type { Rgb } from './heatmap-tiles';
 
 /**
  * Draws the heatmap page's roads as they were at one month. Every pass over a pixel is counted
@@ -18,6 +17,9 @@ import type { Rgb } from './heatmap-tiles';
  * piece of the world that has its street detail is drawn from that, and the others from the
  * overview until theirs arrives. Pure, so the worker runs it and tests check the pixels.
  */
+
+/** Red, green and blue, 0 to 255. */
+export type Rgb = readonly [number, number, number];
 
 /** The part of an overview that is drawn. */
 export type GrowRoads = Pick<HeatmapOverview, 'coords' | 'starts' | 'fresh' | 'ends' | 'pieces'>;

@@ -326,6 +326,28 @@ test('restoring a snapshot brings back the map of its rides', async ({ page }) =
 	await expect(sheet.getByRole('radio', { name: 'Run' })).toHaveCount(0);
 });
 
+test('recalculating prepares the map of every sport again', async ({ page }) => {
+	await openEmpty(page);
+	await seedTracks(page, [
+		{ id: 'a', lng: 3.6, on: new Date(lastYear, 2, 10, 10) },
+		{ id: 'b', sport: 'run', lng: 3.62, on: new Date(lastYear, 4, 5, 10) }
+	]);
+	await openSettings(page, 'analysis');
+	const recalculate = page.getByRole('region', { name: 'Recalculate' });
+	await recalculate.getByLabel('Load and power').uncheck();
+	await recalculate.getByLabel('Heatmap').check();
+	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
+	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
+	// Without a reload, which would prepare them as well.
+	await page.keyboard.press('Escape');
+	await page.getByRole('link', { name: 'Heatmap' }).click();
+	await expect(page.getByText('8.9 km of roads')).toBeVisible();
+	await page.getByRole('button', { name: 'All sports' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Sport' });
+	await expect(sheet.getByRole('radio', { name: 'Ride' })).toBeVisible();
+	await expect(sheet.getByRole('radio', { name: 'Run' })).toBeVisible();
+});
+
 /** One white pixel stands in for every OpenStreetMap tile: no real network. */
 const WHITE_TILE = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',

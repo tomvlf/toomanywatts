@@ -2,12 +2,6 @@
 import { decodePolyline } from '$lib/formats/polyline';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
-	createHeatmapLineBuilder,
-	heatmapLineTransfers,
-	type HeatmapLineBuilder,
-	type HeatmapLinesRequest
-} from '../../domain/terrain/heatmap-lines';
-import {
 	createHeatmapOverviewBuilder,
 	heatmapMapsTransfers,
 	type HeatmapOverviewBuilder,
@@ -15,12 +9,11 @@ import {
 } from '../../domain/terrain/heatmap-overview';
 
 /**
- * Heatmap builds, one at a time: the line index, or the overview the page opens with.
+ * Builds one heatmap at a time: the overview the page opens with and its street detail.
  * Stored polylines arrive in batches, are decoded here so the main thread never decodes a
  * track, and feed the domain builder. A track with a corrupt line is skipped whole, as the
  * track reader skips its row. The `-end` message gets the one reply.
  */
-let lines: Result<HeatmapLineBuilder> | null = null;
 let overview: Result<HeatmapOverviewBuilder> | null = null;
 
 /** One track's segments as lat,lng pairs, or null when any of its lines is corrupt. */
@@ -39,8 +32,8 @@ function decodeTrack(segments: readonly string[]): Float64Array[] | null {
 	return decoded;
 }
 
-/** One step of an overview build; the first refused activity ends it with that error. */
-function buildOverview(data: HeatmapOverviewRequest): void {
+/** One step of the build; the first refused activity ends it with that error. */
+self.onmessage = ({ data }: MessageEvent<HeatmapOverviewRequest>): void => {
 	if (data.kind === 'overview-begin') {
 		overview = createHeatmapOverviewBuilder({ sport: data.sport });
 		return;
@@ -59,30 +52,4 @@ function buildOverview(data: HeatmapOverviewRequest): void {
 	if (!finished.ok) return self.postMessage(finished);
 	const value = finished.value.finish();
 	self.postMessage(ok(value), { transfer: heatmapMapsTransfers(value) });
-}
-
-self.onmessage = ({ data }: MessageEvent<HeatmapLinesRequest | HeatmapOverviewRequest>): void => {
-	if (
-		data.kind === 'overview-begin' ||
-		data.kind === 'overview-add' ||
-		data.kind === 'overview-end'
-	)
-		return buildOverview(data);
-	if (data.kind === 'lines-begin') {
-		lines = createHeatmapLineBuilder({ sport: data.sport });
-		return;
-	}
-	if (data.kind === 'lines-add') {
-		if (!lines?.ok) return;
-		for (const segments of data.tracks) {
-			for (const coords of decodeTrack(segments) ?? []) lines.value.add(coords, [0]);
-		}
-		return;
-	}
-	const finished = lines?.ok
-		? lines.value.finish()
-		: (lines ?? err('No line index build to finish.'));
-	lines = null;
-	if (finished.ok) self.postMessage(finished, { transfer: heatmapLineTransfers(finished.value) });
-	else self.postMessage(finished);
 };

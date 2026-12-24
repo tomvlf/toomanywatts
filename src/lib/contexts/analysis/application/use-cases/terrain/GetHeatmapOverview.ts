@@ -3,14 +3,13 @@ import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapOverviewRepository } from '../../../domain/ports';
-import { heatmapInputHash } from '../../../domain/terrain/heatmap';
+import { heatmapInputHash, tracksOfSport } from '../../../domain/terrain/heatmap';
 import {
 	heatmapDetailId,
 	heatmapOverviewId,
 	type HeatmapMaps,
 	type StoredHeatmapOverview
 } from '../../../domain/terrain/heatmap-overview';
-import { tracksOfSport } from './GetHeatmapLines';
 
 /** One track's stored lines with the month it was ridden in, or null without a usable date. */
 export type DatedTrackLines = TrackLines & Readonly<{ month: number | null }>;

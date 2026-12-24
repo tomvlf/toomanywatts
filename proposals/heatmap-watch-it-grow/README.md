@@ -1,7 +1,6 @@
 # Build "Watch it grow": the heatmap page
 
-Status: **phases 1 to 4 built** on 2026-12-25; 1 to 3 are on local `main`, 4 on `analysis/heatmap-watch-it-grow`.
-Next is phase 5, the clean-up.
+Status: **built**, all five phases, on 2026-12-25. Section 11 says what was built differently and what was measured.
 Contexts: `analysis` (almost everything), `persistence` (one new store), `app-shell` (the tile switch, reused).
 Branch for the build: `analysis/heatmap-watch-it-grow`.
 
@@ -328,13 +327,13 @@ On 2026-12-24:
 
 ## 11. Progress
 
-| Phase           | Status      | Commit      | Measured  |
-| --------------- | ----------- | ----------- | --------- |
-| 1 The overview  | done        | this branch | see below |
-| 2 The page      | done        | this branch | see below |
-| 3 OpenStreetMap | done        | this branch | see below |
-| 4 Street detail | done        | this branch | see below |
-| 5 Clean up      | not started |             |           |
+| Phase           | Status | Commit      | Measured  |
+| --------------- | ------ | ----------- | --------- |
+| 1 The overview  | done   | this branch | see below |
+| 2 The page      | done   | this branch | see below |
+| 3 OpenStreetMap | done   | this branch | see below |
+| 4 Street detail | done   | this branch | see below |
+| 5 Clean up      | done   | this branch | see below |
 
 **Phase 1, as built.** Different from section 5.1, on purpose:
 
@@ -435,3 +434,21 @@ Measured with the setup above, 6 times slower CPU, unless it says desktop:
 | Stored, all sports and the separate ones          | 3.0 MB       | 8.8 MB (the old index: 19 MB and as much again) |
 
 Not tried on a real phone.
+
+**Phase 5, as built.** The old line index, its tile worker, `HeatmapMap.svelte`, the heat cells before that and the tokens
+`--color-route-heat-*` are gone.
+
+- What the new page and the activity map still need moved: the projection and the simplifier to
+  `domain/terrain/mercator.ts`, which sports have a heatmap to `domain/terrain/heatmap.ts`. The build worker is now
+  `heatmap-overview.codec.worker.ts`.
+- The stores `analysis.heatmap` and `analysis.heatmapLines` still exist, empty. Removing a store takes a migration, and
+  `analysis.heatmap` is part of the backup format. Until then `oldHeatmaps` empties both at the start and on recalculating.
+- **Recalculating the heatmap in Settings now rebuilds every sport at once, in the background.** It used to wait for the
+  next visit, which made only the map it opened with, so the other sports were missing from the list until a restart.
+
+![Phone: three years with OpenStreetMap and without, a few rides with tiles failed, no rides](built-phone.webp)
+
+![Desktop: three years with OpenStreetMap](built-desktop.webp)
+
+Photographed at 390 x 844, 360 x 640 and 1392 x 850 with tiles on, off and failed, with three years, three months and no
+rides: nothing scrolls sideways. The rider and the rides are invented. Not tried on a real phone.

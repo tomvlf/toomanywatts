@@ -363,7 +363,7 @@ test('Recalculate queues stored activities again and reports what it started', a
 	await section.getByRole('checkbox', { name: /Heatmap/ }).check();
 	await section.getByRole('button', { name: 'Recalculate' }).click();
 	await expect(section.getByRole('status')).toHaveText(
-		'Recalculating load and power for 1 activity in the background; progress shows under Analysis. The heatmap is rebuilt the next time you open it.'
+		'Recalculating load and power for 1 activity in the background; progress shows under Analysis. The heatmap is rebuilt in the background.'
 	);
 	await expect(analysis.getByText('Done', { exact: true })).toBeVisible();
 });

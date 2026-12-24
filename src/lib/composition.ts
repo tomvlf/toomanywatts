@@ -14,8 +14,6 @@ import type {
 	ClimbRepository,
 	NamedClimbAttemptRepository,
 	SegmentRepository,
-	HeatmapRepository,
-	HeatmapLineRepository,
 	HeatmapOverviewRepository,
 	AnalysisJobRepository,
 	RecordingAnalysisWriter,
@@ -266,9 +264,9 @@ export type TerrainRepositories = Readonly<{
 	/** Climbs the athlete named on this device; the named job matches them like the catalog. */
 	athleteClimbs: AthleteClimbRepository;
 	segments: SegmentRepository;
-	heatmap: HeatmapRepository;
-	heatmapLines: HeatmapLineRepository;
 	heatmapOverviews: HeatmapOverviewRepository;
+	/** What earlier versions stored for the heatmap; there is nothing left to do but empty it. */
+	oldHeatmaps: Pick<HeatmapOverviewRepository, 'clear'>;
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
@@ -839,7 +837,7 @@ async function compose() {
 		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
 	/** Drop everything derived from the tracks for the heatmap, the stores of old versions too. */
 	const clearHeatmaps = async (): Promise<Result<void>> => {
-		for (const cache of [terrain.heatmap, terrain.heatmapLines, terrain.heatmapOverviews]) {
+		for (const cache of [terrain.oldHeatmaps, terrain.heatmapOverviews]) {
 			const cleared = await cache.clear();
 			if (!cleared.ok) return cleared;
 		}
@@ -848,7 +846,14 @@ async function compose() {
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
-		heatmap: { clear: clearHeatmaps },
+		heatmap: {
+			async clear() {
+				const cleared = await clearHeatmaps();
+				// Every sport's map again, not only the one the next visit asks for.
+				if (cleared.ok) heatmapRefresh.request();
+				return cleared;
+			}
+		},
 		estimateFtp: async () => {
 			const estimated = await estimateFtp();
 			return estimated.ok
@@ -995,9 +1000,9 @@ async function compose() {
 			.then(async () => {
 				const maps = await terrain.heatmapOverviews.sports();
 				if (maps.ok && !heatmapsPrepared(maps.value)) heatmapRefresh.request();
-				// The line index of earlier versions, up to 40 MB that nothing reads any more.
-				const old = await terrain.heatmapLines.hasAny();
-				if (old.ok && old.value) await terrain.heatmapLines.clear();
+				// Up to 40 MB of earlier versions that nothing reads any more.
+				const emptied = await terrain.oldHeatmaps.clear();
+				if (!emptied.ok) backgroundFailure(emptied.error);
 			})
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};

@@ -3,7 +3,7 @@ import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapOverviewRepository } from '../../../domain/ports';
-import { ALL_SPORTS, isHeatmapSport } from '../../../domain/terrain/heatmap-lines';
+import { ALL_SPORTS, isHeatmapSport } from '../../../domain/terrain/heatmap';
 import { BuildHeatmapOverview, type HeatmapOverviewCompute } from './GetHeatmapOverview';
 
 /** What one refresh did: GPS sports seen, and maps it had to build (all sports is one more). */

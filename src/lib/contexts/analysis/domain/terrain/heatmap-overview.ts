@@ -2,7 +2,8 @@
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { createDetailPieces, DETAIL_ZOOM, type HeatmapDetail } from './heatmap-detail';
-import { ALL_SPORTS, HEATMAP_TILE_SIZE, mercator, simplifyIndices } from './heatmap-lines';
+import { ALL_SPORTS } from './heatmap';
+import { mercator, simplifyIndices, TILE_SIZE } from './mercator';
 import { createRoadGrid } from './new-road';
 
 /**
@@ -147,8 +148,8 @@ export function createHeatmapOverviewBuilder(input: {
 		if (!found.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
 	}
 	const budget = input.maxPoints ?? MAX_OVERVIEW_POINTS;
-	const tolerance = 1 / (HEATMAP_TILE_SIZE * 2 ** OVERVIEW_ZOOM);
-	const detailTolerance = 1 / (HEATMAP_TILE_SIZE * 2 ** DETAIL_ZOOM);
+	const tolerance = 1 / (TILE_SIZE * 2 ** OVERVIEW_ZOOM);
+	const detailTolerance = 1 / (TILE_SIZE * 2 ** DETAIL_ZOOM);
 	const detail = createDetailPieces(input.maxDetailPoints);
 	const grid = createRoadGrid();
 	const coords: number[] = [];

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { mercator } from './heatmap-lines';
+import { mercator } from './mercator';
 import {
 	createHeatmapOverviewBuilder,
 	heatmapDetailId,

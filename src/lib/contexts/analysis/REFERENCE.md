@@ -46,7 +46,7 @@ section for the feature you are changing.
   ImportFinished and ThresholdsChanged (which reruns that sport's recordings from the
   changed date on unless they carry session thresholds). Settings can recalculate on request
   (RecalculateAnalysis): every performance job, every terrain job, or both run again
-  from fresh attempts, and the heatmap cache can be dropped (rebuilt on the next visit).
+  from fresh attempts, and the heatmaps can be dropped (rebuilt in the background).
   For terrain the queue holds, waits for the running job and only then clears the
   segment ledger, so every track registers and matches segments again in start order
   and no job finishing late writes into the emptied ledger; until the rerun ends the
@@ -327,9 +327,7 @@ section for the feature you are changing.
   With OpenStreetMap on in Settings its tiles lie over the land, recoloured once each for
   the night (`ui/map/night.ts`); they are asked for after the roads show and only for a
   view that stands still, never for playing. A missing tile leaves the land.
-  Activities without a date count in the last month only. The earlier latitude-degree heat
-  cells keep their `analysis.heatmap` store until a migration removes it, and
-  recalculation still clears it. No Geolocation permission; only the opt-in tile requests
+  Activities without a date count in the last month only. No Geolocation permission; only the opt-in tile requests
   leave the device, and no heatmap data enters the precache.
 - The heatmap overview (BuildHeatmapOverview, GetHeatmapOverview) is the small file the
   page opens with. Per sport and for all sports it holds every road in month order, exact to one pixel at
@@ -342,7 +340,7 @@ section for the feature you are changing.
   athlete's local month at the start. A track without a start, before 1990 or more than a
   day ahead is undated: drawn last, in no month, its own kilometres apart. It also holds
   where most activities start and go, and stops at 1,000,000 points, saying so. A
-  worker (`heatmap-lines.codec.worker.ts`) decodes the stored lines and builds it, oldest
+  worker (`heatmap-overview.codec.worker.ts`) decodes the stored lines and builds it, oldest
   track first; a track with a corrupt line is skipped whole. It is stored in `analysis.heatmapMaps`, one row
   per sport, keyed by a hash of track, fix count and month; device-local and never backed
   up. The read serves the stored row at once, also during a refresh.
@@ -361,9 +359,9 @@ section for the feature you are changing.
   announces HeatmapRefreshed so an open page rereads. A restored backup or snapshot drops
   what was made from the old tracks and asks for a refresh too. The page reads through
   GetHeatmapOverview; only an empty store builds on the spot.
-- Nothing builds the earlier line index any more, and startup empties its store
-  `analysis.heatmapLines`; the store itself stays until a migration removes it. Its unused
-  code goes in phase 5 of the plan.
+- Two stores of earlier heatmaps are left, `analysis.heatmap` (heat cells) and
+  `analysis.heatmapLines` (a line index). Nothing reads or fills them; startup and
+  recalculation empty them (`oldHeatmaps`) until a migration removes them.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in

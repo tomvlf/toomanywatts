@@ -17,9 +17,6 @@ import type {
 	WellnessCheckIn
 } from './model';
 import type { StoredClimb, StoredSegment } from './terrain/rows';
-import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
-import type { StoredHeatmapLines } from './terrain/heatmap-lines';
-import { heatmapLinesCacheId } from './terrain/heatmap-lines';
 import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
 import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
@@ -40,73 +37,9 @@ export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/na
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
-export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
-/** Cache id builder shared with the storage adapter, so keys can never drift. */
-export { heatmapCacheId } from './terrain/heatmap';
-export type { StoredHeatmapLines } from './terrain/heatmap-lines';
-export { heatmapLinesCacheId } from './terrain/heatmap-lines';
 export type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
+/** Id builders shared with the storage adapter, so keys can never drift. */
 export { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
-
-/** Cached heatmap cells, one live entry per sport and resolution. */
-export interface HeatmapRepository {
-	/** The stored aggregate for this exact input, or null when it was never built or went stale. */
-	get(selection: HeatmapSelection, inputHash: string): Promise<Result<StoredHeatmap | null>>;
-	/** The live entry of one selection, whatever input it was built from; null when none. */
-	latest(selection: HeatmapSelection): Promise<Result<StoredHeatmap | null>>;
-	/** Replace the entry for one selection; a changed input hash supersedes the old cells. */
-	save(entry: StoredHeatmap): Promise<Result<void>>;
-	/** Drop every cached selection; derived data, so no typed confirmation is required. */
-	clear(): Promise<Result<void>>;
-}
-
-/** In-memory HeatmapRepository for tests: one entry per selection, stale hashes dropped. */
-export function memoryHeatmapRepository(): HeatmapRepository & {
-	/** Copied rows for assertions. */
-	rows(): StoredHeatmap[];
-} {
-	const stored: StoredHeatmap[] = [];
-	const slot = (entry: { sport: string; resolution: number }) =>
-		`${entry.resolution}:${entry.sport}`;
-	return {
-		async get(selection, inputHash) {
-			return ok(
-				stored.find((row) => slot(row) === slot(selection) && row.inputHash === inputHash) ?? null
-			);
-		},
-		async latest(selection) {
-			return ok(stored.find((row) => slot(row) === slot(selection)) ?? null);
-		},
-		async save(entry) {
-			const kept = stored.filter((row) => slot(row) !== slot(entry));
-			stored.length = 0;
-			stored.push(...kept, { ...entry });
-			return ok(undefined);
-		},
-		async clear() {
-			stored.length = 0;
-			return ok(undefined);
-		},
-		rows: () => [...stored]
-	};
-}
-
-/**
- * Cached line heatmap indexes, one live entry per sport. Kept on this device only: the
- * index is derived from the tracks and too large for a backup, so it is rebuilt instead.
- */
-export interface HeatmapLineRepository {
-	/** The index built from this exact input and version, or null. */
-	get(sport: SportId, inputHash: string): Promise<Result<StoredHeatmapLines | null>>;
-	/** This sport's live index at the current version, whatever input it was built from. */
-	latest(sport: SportId): Promise<Result<StoredHeatmapLines | null>>;
-	/** Whether any index is cached at all; false right after an update or a clear. */
-	hasAny(): Promise<Result<boolean>>;
-	/** Replace this sport's entry; other sports stay. */
-	save(entry: StoredHeatmapLines): Promise<Result<void>>;
-	/** Drop every cached index; derived data, so no confirmation is required. */
-	clear(): Promise<Result<void>>;
-}
 
 /**
  * The small overview the heatmap page opens with, one live row per sport, and its street
@@ -163,35 +96,6 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 		async clear() {
 			stored.clear();
 			pieces.clear();
-			return ok(undefined);
-		},
-		rows: () => [...stored.values()]
-	};
-}
-
-/** In-memory HeatmapLineRepository for tests: one entry per sport. */
-export function memoryHeatmapLineRepository(): HeatmapLineRepository & {
-	rows(): StoredHeatmapLines[];
-} {
-	const stored = new Map<string, StoredHeatmapLines>();
-	return {
-		async get(sport, inputHash) {
-			const row = stored.get(sport);
-			return ok(row && row.id === heatmapLinesCacheId(sport, inputHash) ? row : null);
-		},
-		async latest(sport) {
-			const row = stored.get(sport);
-			return ok(row && row.id.startsWith(heatmapLinesCacheId(sport, '')) ? row : null);
-		},
-		async hasAny() {
-			return ok(stored.size > 0);
-		},
-		async save(entry) {
-			stored.set(entry.sport, entry);
-			return ok(undefined);
-		},
-		async clear() {
-			stored.clear();
 			return ok(undefined);
 		},
 		rows: () => [...stored.values()]

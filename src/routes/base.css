@@ -94,9 +94,6 @@
 	--color-grade-4: #c05400;
 	--color-grade-5: #d11f1f;
 	--color-grade-6: #8a0024;
-	/* Route heatmap lines, fewer to more activities; the busy end is 3:1 on bg and surface. */
-	--color-route-heat-low: #ff9a52;
-	--color-route-heat-high: #c73600;
 	/* Workout profile chart lines, AA over the zone bands. */
 	--color-target-line: #12395e;
 	--color-actual-line: #8a4d00;
