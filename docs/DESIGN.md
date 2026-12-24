@@ -519,6 +519,38 @@ training zones.
   hero, suggestions never save by themselves, and removing a dated value asks first and
   leaves the date's other values.
 
+## Blocks and rail: the activities page
+
+`/activities` follows prototype 11 of `docs/prototypes/activities/` ("Blocks and rail"), chosen by
+the owner, the way `/activity/[id]` and `/athlete` follow theirs. The full plan lives in
+`proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
+this section wins, for this page only.
+
+**Layout.** The page answers two questions: how is it going, and where is that old ride. Week,
+month and year totals are always on top and are also the switch. Every activity is a block on a
+canvas, as tall as it was long. Below the blocks lies everything you ever did as a scrollable list
+with month headings, and a rail along the right edge takes you to any month. One `day` decides
+everything: the totals, the blocks, the list position and the rail agree on the same day.
+
+**What differs from the rules above**
+
+- Rule 1: blocks and totals come first; the list is the table. The picture (blocks on canvas) is
+  the data, and the list behind it carries every activity with its numbers.
+- Rule 2: no customize drawer. Search, filters, sort and column choice live in the Search dialog;
+  the Numbers dialog holds the period's totals, the split by kind and, for a year, the month list
+  and heatmap.
+- Color and type: the page has its own sport colors (`--color-activities-*` in base.css, with a
+  dark set in schemes.css) and self-hosts Figtree. The AA pairs are checked in
+  `tests/agentic/color-schemes.test.ts`.
+
+**What stays the same**
+
+- Missing values show `--`; a partial total carries a `+` and is read out as "at least".
+- Simulated activities are labelled and never counted in totals or drawn as blocks.
+- Undated activities sit at the end of the list under "No date".
+- The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
+- Back from an activity returns to the same period and place in the list; Back closes a dialog.
+
 ## Rules by context
 
 | Context                | Surfaces                                                                         | Rules that matter most                                                                                                                              |
@@ -527,7 +559,7 @@ training zones.
 | riding (via app-shell) | `/player` cockpit and workout player                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)              |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                     |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                             |
-| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart, blocks or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach` (Pull the road), plan and session review                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                     |
 | ai-chat                | `/chat`, advisor panels                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                        |
 | app-shell              | navigation, install/update, platform warning, offline shell                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |

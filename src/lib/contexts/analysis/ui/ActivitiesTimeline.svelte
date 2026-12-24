@@ -890,7 +890,7 @@
 	}
 
 	.block-button:hover {
-		background: rgb(0 0 0 / 0.05);
+		background: var(--color-shadow-soft);
 	}
 
 	.column-labels {

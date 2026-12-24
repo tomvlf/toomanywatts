@@ -1,7 +1,7 @@
 # Build "Blocks and rail": the activities page
 
-Status: **planned** on 2026-12-24 against `main` at `d7bda4c`. Nothing in the app is built yet.
-Context: `analysis`, with small changes in `app-shell` (layout, tokens, credits). Branch: `analysis/activities-page`.
+Status: **implemented** on 2026-12-24. The new page lives at `/activities` (commit `cb9b16e`).
+Context: `analysis`, with small changes in `app-shell` (layout, tokens, credits). Branch: `analysis/activities-blocks-and-rail`.
 
 The owner picked prototype 11, "Blocks and rail". `/activities` becomes one page that answers two questions: how is
 it going, and where is that old ride. Week, month and year totals are always on top and are also the switch. Every
