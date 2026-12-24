@@ -1,0 +1,281 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Month and day</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Figtree';
+				--title: 1.75rem;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.month {
+				flex: 1;
+				display: grid;
+				grid-template-rows: auto auto 1fr;
+				padding: 0.75rem 0.75rem 0;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding-left: 0.5rem;
+			}
+			header h1 {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			.sum {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				min-height: 44px;
+				padding: 0 0.5rem;
+				font-weight: 600;
+			}
+			.sum button {
+				display: flex;
+				align-items: center;
+				gap: 0.3rem;
+				font-weight: 650;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				grid-template-rows: 1.4rem;
+				grid-auto-rows: minmax(46px, 1fr);
+			}
+			.grid > span {
+				color: var(--muted);
+				font-size: 0.875rem;
+				font-weight: 600;
+				text-align: center;
+			}
+			.grid .tot {
+				display: none;
+			}
+			.day {
+				display: grid;
+				grid-template-rows: minmax(0, 1fr) 1.4rem;
+				justify-items: center;
+				gap: 3px;
+				padding: 3px 4px;
+				border-radius: 12px;
+				font-size: 0.9375rem;
+				font-weight: 600;
+				line-height: 1.4rem;
+			}
+			.day.off {
+				color: #5a656e;
+			}
+			.day.off .bar {
+				opacity: 0.35;
+			}
+			.day .n {
+				padding: 0 0.4rem;
+				border-radius: 99px;
+			}
+			.day.today .n {
+				background: var(--text);
+				color: #fff;
+			}
+			.day.sel {
+				background: #e9edf0;
+			}
+			.day .slot {
+				display: flex;
+				align-items: flex-end;
+				gap: 2px;
+				width: 100%;
+				height: 100%;
+			}
+			.day .bar {
+				flex: 1;
+				height: calc(var(--h) * 1%);
+				min-height: 7px;
+				border-radius: 6px 6px 2px 2px;
+				background: color-mix(in srgb, var(--kind) 34%, #fff);
+			}
+			.day .bar.done {
+				background: var(--kind);
+			}
+			.day .bar.missed {
+				height: 9px;
+				background: none;
+				border: 1.5px dashed #a9b2b9;
+			}
+			.day .bar em {
+				display: none;
+			}
+			.day .slot svg {
+				margin: auto;
+				color: var(--hard);
+			}
+			.card {
+				margin-top: 0.75rem;
+				padding: 1.1rem var(--pad) 1.25rem;
+				border-radius: 26px 26px 0 0;
+				background: #14181c;
+				--dim: #b9c3cb;
+				--accent: #fff;
+				--on-accent: #14181c;
+				--tool: #333c44;
+				--on-tool: #fff;
+				--long: #8f95ff;
+				--other: #b9add6;
+				color: #fff;
+			}
+			@media (max-height: 700px) {
+				.card .profile {
+					display: none;
+				}
+				.card {
+					padding-block: 0.7rem;
+				}
+				.card .acts {
+					margin-top: 0.6rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2.25rem;
+					--profile: 120px;
+				}
+				main {
+					flex-direction: row;
+					min-height: 100dvh;
+				}
+				.month {
+					flex: 1;
+					display: grid;
+					grid-template-rows: auto auto 1fr;
+					padding: 1.5rem 1.5rem 1.5rem 2rem;
+				}
+				header h1 {
+					font-size: 2.75rem;
+				}
+				.grid {
+					grid-template-columns: repeat(7, minmax(0, 1fr)) 5.5rem;
+					grid-template-rows: 1.75rem;
+					grid-auto-rows: minmax(0, 1fr);
+				}
+				.grid .tot {
+					display: grid;
+					place-content: center end;
+					justify-items: end;
+					color: var(--muted);
+					font-weight: 600;
+				}
+				.grid .tot b {
+					color: var(--text);
+					font-size: 1.125rem;
+				}
+				.day {
+					min-height: 84px;
+					grid-template-rows: minmax(0, 1fr) 1.6rem;
+					padding: 6px;
+					font-size: 1.0625rem;
+					border-radius: 16px;
+				}
+				.day .slot {
+					position: relative;
+				}
+				.day .bar {
+					min-height: 24px;
+					border-radius: 8px;
+				}
+				.day .bar em {
+					display: block;
+					padding: 1px 7px;
+					overflow: hidden;
+					font-size: 0.875rem;
+					line-height: 1.4rem;
+					white-space: nowrap;
+					color: #14181c;
+				}
+				.day .bar.done.k-long em {
+					color: #fff;
+				}
+				.day .bar.missed {
+					height: 24px;
+				}
+				.card {
+					flex: 0 0 25rem;
+					margin: 0;
+					padding: 2.5rem 2rem;
+					border-radius: 0;
+				}
+				.card .acts {
+					margin-top: 2rem;
+				}
+			}
+			.day.off .bar.k-long em {
+				color: #14181c;
+			}
+			.day.off .bar.done.k-long {
+				background: #a5a8ea;
+				opacity: 0.6;
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let sel = C.TODAY;
+				let month = sel.slice(0, 7);
+				const cell = (d) =>
+					`<button class="day${d.slice(0, 7) === month ? '' : ' off'}${d === C.TODAY ? ' today' : ''}${d === sel ? ' sel' : ''}" data-day="${d}" aria-label="${C.spoken(d)}" aria-pressed="${d === sel}"><span class="slot">${C.isGoal(d) ? C.icon('flag', 26, 2.6) : ''}${C.on(
+						d
+					)
+						.map(
+							(i) =>
+								`<i class="bar ${i.status} k-${i.effort}" ${C.drag(i)} style="--h:${Math.min(100, C.minutes(i) / 1.7)};view-transition-name:${i.id}"><em>${C.clock(C.minutes(i))}</em></i>`
+						)
+						.join('')}</span><span class="n">${+d.slice(8)}</span></button>`;
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					main.innerHTML = `<section class="month"><header><h1 aria-live="polite">${C.monthName(month)}</h1>${C.steps('month')}</header>
+			<p class="sum"><span>${C.weekName(w.from)}: <b>${C.weekText(w)}</b></span>${C.flag()}</p>
+			<div class="grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span aria-hidden="true">${x}</span>`).join('')}<span class="tot"></span>${C.weeksOf(
+				month
+			)
+				.map(
+					(m) =>
+						C.range(m, 7).map(cell).join('') +
+						`<span class="tot"><b>${C.weekSum(C.week(m))}</b></span>`
+				)
+				.join('')}</div></section>
+			<section class="card" aria-live="polite">${C.card(sel)}</section>`;
+				};
+				C.start({
+					draw,
+					pick(d) {
+						sel = d;
+						month = d.slice(0, 7);
+						draw();
+						main.querySelector(`.day[data-day="${d}"]`)?.focus({ preventScroll: true });
+					},
+					step(n) {
+						month = n ? C.shiftMonth(month, n) : C.TODAY.slice(0, 7);
+						if (!n) sel = C.TODAY;
+						draw();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,313 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>In bloom</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Nunito';
+				--bg: #a4dbf7;
+				--nav: #6b3a22;
+				--on-nav: #f3d9c8;
+				--here: #fff;
+				--text: #10312b;
+				--muted: #1f4c5c;
+				--tool: #ffffffa6;
+				--title: 1.5rem;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 560px;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.6rem 1rem 0;
+			}
+			header h1 {
+				font-size: 1.75rem;
+				font-weight: 850;
+			}
+			.beds {
+				flex: 1;
+				display: grid;
+				grid-auto-rows: minmax(0, 1fr);
+				gap: 0;
+				padding: 0 0.6rem 0.6rem;
+				min-height: 0;
+			}
+			.bed {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				position: relative;
+				min-height: 0;
+			}
+			.bed::after {
+				content: '';
+				position: absolute;
+				z-index: 0;
+				inset: auto 0 0;
+				height: 24px;
+				border-radius: 5px 5px 9px 9px;
+				background: #7d4327;
+				box-shadow:
+					0 5px 0 #a4dbf7,
+					inset 0 4px 0 #4c2a18;
+			}
+			.plot {
+				position: relative;
+				z-index: 1;
+				display: flex;
+				flex-direction: column;
+				justify-content: flex-end;
+				align-items: center;
+				padding: 0;
+				min-height: 0;
+			}
+			.plot .n {
+				display: grid;
+				place-items: center;
+				width: 100%;
+				height: 24px;
+				padding-top: 4px;
+				color: #fff;
+				font-size: 0.875rem;
+				font-weight: 750;
+				line-height: 1;
+			}
+			.plot.off .n {
+				color: #f3d9c8;
+			}
+			.plot.off .plant {
+				opacity: 0.45;
+			}
+			.plot.now .n {
+				height: 30px;
+				margin-bottom: -3px;
+				padding: 0;
+				border-radius: 8px;
+				background: #ffd94a;
+				color: #3a2200;
+			}
+			.plot.sel .plants {
+				background: #ffffff70;
+				border-radius: 12px 12px 0 0;
+			}
+			.plants {
+				flex: 1;
+				min-height: 0;
+				width: 100%;
+				display: flex;
+				justify-content: center;
+				align-items: flex-end;
+			}
+			.plant {
+				flex: 1;
+				height: 100%;
+				max-width: 74px;
+			}
+			.plot.sel:focus-visible {
+				outline-offset: -2px;
+			}
+			.tot {
+				display: none;
+			}
+			.panel {
+				padding: 0.9rem var(--pad) 1rem;
+				background: #6b3a22;
+				color: #fff;
+				--dim: #f3d9c8;
+				--accent: #ffd94a;
+				--on-accent: #3a2200;
+				--tool: #8c5438;
+				--on-tool: #fff;
+				--ok: #ffd94a;
+				--on-ok: #3a2200;
+			}
+			.panel .profile {
+				display: none;
+			}
+			.panel .wk {
+				display: flex;
+				justify-content: space-between;
+				font-weight: 700;
+				margin-bottom: 0.3rem;
+			}
+			.panel .wk button {
+				display: flex;
+				align-items: center;
+				gap: 0.3rem;
+				min-height: 44px;
+				margin-block: -12px;
+			}
+			@media (max-height: 700px) {
+				.panel .item p,
+				.panel .when {
+					display: none;
+				}
+				.panel .acts {
+					margin-top: 0.5rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2.25rem;
+					--profile: 110px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 25rem;
+					grid-template-rows: auto minmax(0, 1fr);
+					height: 100dvh;
+				}
+				header {
+					padding: 1.25rem 2rem 0;
+				}
+				header h1 {
+					font-size: 2.75rem;
+				}
+				.beds {
+					padding: 0 2rem 1.25rem;
+				}
+				.bed {
+					grid-template-columns: repeat(7, minmax(0, 1fr)) 5rem;
+				}
+				.bed::after {
+					right: 5rem;
+					height: 28px;
+				}
+				.plot .n {
+					height: 28px;
+					font-size: 1.0625rem;
+				}
+				.plot.now .n {
+					height: 34px;
+				}
+				.tot {
+					display: grid;
+					place-content: end;
+					font-size: 1.125rem;
+					font-weight: 800;
+				}
+				.plant {
+					max-width: 110px;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 3;
+					display: flex;
+					flex-direction: column;
+					justify-content: center;
+					padding: 2rem;
+					--bars: #ffd94a;
+				}
+				.panel .profile {
+					display: flex;
+				}
+				.panel .wk {
+					margin-bottom: 2.5rem;
+					font-size: 1.125rem;
+				}
+				.panel .acts {
+					margin-top: 1.75rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let sel = C.TODAY;
+				let month = sel.slice(0, 7);
+				const ring = (n, r, w, h, fill) =>
+					Array.from(
+						{ length: n },
+						(_, k) =>
+							`<ellipse cx="0" cy="${-r}" rx="${w}" ry="${h}" fill="${fill}" transform="rotate(${(k * 360) / n})"/>`
+					).join('');
+				const BLOOM = {
+					easy: () => ring(10, 8, 2.7, 5.5, '#fff') + '<circle r="4.600" fill="#ffc21a"/>',
+					run: () => ring(7, 6.5, 3.4, 5, '#4a5fe0') + '<circle r="3.400" fill="#ffe27a"/>',
+					long: () => ring(14, 12, 3, 6.5, '#ffbe0b') + '<circle r="8.500" fill="#5b2f12"/>',
+					hard: () =>
+						'<path d="M-10-10c0 12 3 18 10 18s10-6 10-18l-5 5-5-8-5 8z" fill="#e5233d"/><path d="M-4-9c0 9 1 15 4 17 3-2 4-8 4-17l-4-4z" fill="#ff5468"/>',
+					swim: () => ring(5, 6, 4, 6, '#ff8fc0') + '<circle r="3.400" fill="#fff3b0"/>'
+				};
+				const BUD = {
+					easy: '#fff',
+					run: '#4a5fe0',
+					long: '#ffbe0b',
+					hard: '#e5233d',
+					swim: '#ff8fc0'
+				};
+				/** Height is time. Done is in bloom, still to come is a bud, not done is bare soil with a sprout. */
+				const plant = (i, w = 50) => {
+					const tall = Math.min(66, 20 + C.minutes(i) * 0.27);
+					const lean = ((parseInt(i.id.replace(/\D/g, '')) * 37) % 9) - 4;
+					let body;
+					if (i.status === 'missed')
+						body =
+							'<path d="M0 0v-9M0-6c-5 0-7-3-7-6 4 0 7 2 7 6zM0-7c4 0 6-2 6-5-4 0-6 2-6 5z" fill="#4c9a3a" stroke="#4c9a3a" stroke-width="1.500"/>';
+					else if (i.kind === 'strength')
+						body = `<rect x="-7" y="-30" width="14" height="32" rx="7" fill="#2f8f5b"/><path d="M-7-13h-5v-8M7-9h5v-10" fill="none" stroke="#2f8f5b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${i.status === 'done' ? `<g transform="translate(0 -32) scale(.6)">${ring(6, 6, 3, 5, '#ff6fa5')}<circle r="3.500" fill="#ffe27a"/></g>` : ''}`;
+					else {
+						const top = -tall;
+						body = `<path d="M0 0Q${lean} ${top / 2} 0 ${top}" fill="none" stroke="#3c8a34" stroke-width="2.800"/><path d="M0-6c-9 0-13-5-13-11 8 0 13 4 13 11zM0-${tall * 0.42}c8 0 12-4 12-10-8 0-12 4-12 10z" fill="#4c9a3a"/>`;
+						body +=
+							i.status === 'done'
+								? `<g transform="translate(0 ${top}) rotate(${lean * 2})">${BLOOM[i.kind]()}</g>`
+								: `<g transform="translate(0 ${top})"><path d="M0-9c4 3 5 6 5 9 0 4-2 6-5 6s-5-2-5-6c0-3 1-6 5-9z" fill="${BUD[i.kind]}"/><path d="M-5.500-1c0 5 2 8 5.500 8s5.500-3 5.500-8l-5.500 4z" fill="#3c8a34"/></g>`;
+					}
+					return `<svg class="plant" viewBox="${-w / 2} -90 ${w} 90" preserveAspectRatio="xMidYMax meet" aria-hidden="true" ${C.drag(i)} style="view-transition-name:${i.id}">${body}</svg>`;
+				};
+				const tree =
+					'<svg class="plant" viewBox="-25 -90 50 90" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M-3 0h6l-1-40h-4z" fill="#6b3a22"/><circle cy="-54" r="21" fill="#2f8f5b"/><circle cx="-10" cy="-42" r="12" fill="#2f8f5b"/><circle cx="10" cy="-42" r="12" fill="#2f8f5b"/><g fill="#e5233d"><circle cx="-8" cy="-60" r="3.500"/><circle cx="8" cy="-54" r="3.500"/><circle cx="-10" cy="-43" r="3.500"/><circle cx="11" cy="-40" r="3.500"/><circle cx="1" cy="-46" r="3.500"/></g></svg>';
+				const plot = (d) =>
+					`<button class="plot${d.slice(0, 7) === month ? '' : ' off'}${d === C.TODAY ? ' now' : ''}${d === sel ? ' sel' : ''}" data-day="${d}" aria-label="${C.spoken(d)}" aria-pressed="${d === sel}"><span class="plants">${C.isGoal(d) ? tree : ''}${C.on(
+						d
+					)
+						.map((i, _, all) => plant(i, all.length > 1 ? 30 : 50))
+						.join('')}</span><span class="n">${+d.slice(8)}</span></button>`;
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					main.innerHTML = `<header><h1 aria-live="polite">${C.monthName(month)}</h1>${C.steps('month')}</header><div class="beds">${C.weeksOf(
+						month
+					)
+						.map(
+							(m) =>
+								`<div class="bed">${C.range(m, 7).map(plot).join('')}<span class="tot">${C.weekSum(C.week(m))}</span></div>`
+						)
+						.join('')}</div>
+			<section class="panel"><p class="wk"><span>${C.weekName(w.from)}: <b>${C.weekText(w)}</b></span>${C.flag()}</p><div class="card" aria-live="polite">${C.card(sel)}</div></section>`;
+				};
+				C.start({
+					draw,
+					pick(d) {
+						sel = d;
+						month = d.slice(0, 7);
+						draw();
+						main.querySelector(`.plot[data-day="${d}"]`)?.focus({ preventScroll: true });
+					},
+					step(n) {
+						month = n ? C.shiftMonth(month, n) : C.TODAY.slice(0, 7);
+						if (!n) sel = C.TODAY;
+						draw();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

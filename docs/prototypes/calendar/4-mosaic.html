@@ -1,0 +1,334 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Mosaic</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--easy: #58b7ff;
+				--long: #ffc22e;
+				--hard: #ff6442;
+				--other: #4fd39a;
+				--title: 1.75rem;
+			}
+			main {
+				padding: 0 0.6rem 1rem;
+			}
+			header {
+				position: sticky;
+				z-index: 5;
+				top: 0;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				height: 60px;
+				padding-left: 0.4rem;
+				background: #fff;
+			}
+			.flag {
+				gap: 0;
+				padding: 0 0.8rem;
+				border-radius: 99px;
+				background: var(--soft);
+			}
+			.flag svg {
+				display: none;
+			}
+			.away .flag,
+			main:not(.away) .now[data-step] {
+				display: none;
+			}
+			header h1 {
+				font-size: 1.625rem;
+				font-weight: 750;
+			}
+			.wk {
+				scroll-margin-top: 60px;
+				padding-bottom: 1.1rem;
+			}
+			.wk > h2 {
+				display: flex;
+				justify-content: space-between;
+				padding: 0 0.4rem 0.4rem;
+				font-size: 1.0625rem;
+				font-weight: 700;
+				letter-spacing: 0;
+			}
+			.wk > h2 b {
+				font-weight: 600;
+			}
+			.mosaic {
+				display: flex;
+				flex-direction: column;
+				gap: 5px;
+				height: 250px;
+			}
+			.now .mosaic {
+				height: calc(100dvh - var(--nav-h) - 60px - 32px - 54px);
+				min-height: 400px;
+			}
+			.band {
+				display: flex;
+				gap: 5px;
+				flex: var(--g) 1 0;
+			}
+			.tile {
+				position: relative;
+				flex: var(--g) 1 0;
+				min-width: 46px;
+				overflow: hidden;
+				border-radius: 14px;
+				padding: 0.5rem 0.65rem;
+				background: color-mix(in srgb, var(--kind) 30%, #fff);
+				cursor: pointer;
+			}
+			.tile.done {
+				background: var(--kind);
+			}
+			.tile.rest {
+				background: #eef0f2;
+				color: var(--muted);
+				padding-inline: 0.55rem;
+			}
+			.tile.missed {
+				background: none;
+				border: 2px dashed #b4bcc3;
+				color: var(--muted);
+			}
+			.tile .hit {
+				position: absolute;
+				inset: 0;
+				border-radius: inherit;
+			}
+			.tile .hit:focus-visible {
+				outline-offset: -4px;
+			}
+			.tile .d {
+				display: flex;
+				align-items: center;
+				gap: 0.3rem;
+				font-size: 0.9375rem;
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			.tile strong {
+				display: block;
+				font-size: 1.0625rem;
+				font-weight: 750;
+				line-height: 1.15;
+			}
+			.tile .t {
+				font-size: 1rem;
+				font-weight: 600;
+			}
+			.tile .profile {
+				position: absolute;
+				inset: auto 0.65rem 0;
+				height: 34%;
+				margin: 0;
+				pointer-events: none;
+			}
+			.tile.done .profile {
+				--bars: #14181c;
+				opacity: 0.22;
+			}
+			.tile.goal {
+				background: #14181c;
+				color: #fff;
+			}
+			.tile.today {
+				flex-grow: calc(var(--g) * 1.6);
+				padding: 0.9rem 1rem;
+				background: #14181c;
+				color: #fff;
+				cursor: default;
+				container-type: inline-size;
+			}
+			.today .card {
+				display: flex;
+				flex-direction: column;
+				height: 100%;
+				--bars: var(--hard);
+				--dim: #c3ccd3;
+				--accent: #fff;
+				--on-accent: #14181c;
+				--tool: #39424a;
+				--on-tool: #fff;
+				--ok: #4fd39a;
+				--on-ok: #14181c;
+			}
+			.today .acts {
+				margin-top: auto;
+			}
+			.today .acts .go {
+				min-height: 48px;
+				padding: 0 1.1rem;
+			}
+			.today .profile {
+				position: static;
+				flex: 0 1 60px;
+				min-height: 0;
+				margin-bottom: 0.6rem;
+			}
+			@media (max-height: 700px) {
+				.today .profile,
+				.today .when {
+					display: none;
+				}
+				.tile.today {
+					padding-block: 0.6rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2rem;
+				}
+				main {
+					padding: 0 2rem 2rem;
+				}
+				header {
+					height: 84px;
+					padding: 0;
+				}
+				header h1 {
+					font-size: 2.5rem;
+				}
+				.wk {
+					scroll-margin-top: 84px;
+				}
+				.mosaic {
+					flex-direction: row;
+					height: 21dvh;
+					min-height: 150px;
+				}
+				.now .mosaic {
+					height: 46dvh;
+					min-height: 330px;
+				}
+				.band {
+					flex-grow: var(--s);
+				}
+				.tile {
+					min-width: 104px;
+					padding: 0.8rem 0.9rem;
+				}
+				.tile strong {
+					font-size: 1.125rem;
+				}
+				.today .profile {
+					flex-basis: 170px;
+					height: 170px;
+					margin-top: auto;
+				}
+				.today .acts {
+					margin-top: 0.75rem;
+				}
+				.tile.today {
+					min-width: 290px;
+				}
+			}
+			@media (max-width: 899px) {
+				.tile.today {
+					min-width: 78%;
+				}
+			}
+			@media (min-width: 900px) {
+				.band:first-child {
+					min-width: 322px;
+				}
+				.band {
+					min-width: 214px;
+				}
+				.now .band:nth-child(2) {
+					min-width: 432px;
+				}
+				.tile.today {
+					min-width: 322px;
+				}
+				.today .card h2 {
+					white-space: nowrap;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				const first = C.add(C.monday(C.TODAY), -7 * 26);
+				const end = C.goal ? C.monday(C.GOAL) : C.add(C.monday(C.TODAY), 14);
+				const weeks = C.range(first, C.gap(first, end) + 1).filter((_, i) => i % 7 === 0);
+				const size = (d) =>
+					Math.max(
+						22,
+						C.on(d).reduce((s, i) => s + (i.status === 'missed' ? 30 : C.minutes(i)), 0) || 22,
+						C.isGoal(d) ? 200 : 0
+					);
+				const tile = (d) => {
+					const list = C.on(d);
+					const i = list[0];
+					const name = `<span class="d">${C.say(d, { weekday: 'short' })} ${+d.slice(8)}${i?.status === 'done' ? C.icon('check', 16, 3.2) : ''}</span>`;
+					if (d === C.TODAY)
+						return `<div class="tile today" style="--g:${Math.max(75, size(d))}" data-over="${d}"><div class="card">${C.card(d)}</div></div>`;
+					return `<div class="tile ${C.isGoal(d) ? 'goal' : i ? `k-${i.effort} ${i.status}` : 'rest'}" data-day="${d}" ${i ? C.drag(i) : ''} style="--g:${size(d)};${i ? `view-transition-name:${i.id}` : ''}"><button class="hit" aria-label="${C.spoken(d)}"></button>${name}${list.map((x) => `<strong>${x.name}</strong><span class="t">${x.status === 'missed' ? 'Not done' : C.time(C.minutes(x))}</span>`).join('')}${list.length === 1 && i.effort !== 'other' && i.status !== 'missed' ? C.profile(i) : ''}${C.isGoal(d) ? `<strong>${C.goal.name}</strong><span class="t">${C.daysLeft} days</span>` : ''}</div>`;
+				};
+				const band = (days) => {
+					const g = days.map(size);
+					return `<div class="band" style="--g:${Math.max(...g) * 0.75 + (days.includes(C.TODAY) ? 100 : 55)};--s:${g.reduce((a, b) => a + b) + (days.includes(C.TODAY) ? 60 : 0)}">${days.map(tile).join('')}</div>`;
+				};
+				const draw = () => {
+					const y = scrollY;
+					main.innerHTML = `<header><h1 aria-live="polite">${C.monthName(C.TODAY.slice(0, 7))}</h1>${C.steps('month').replace('<button class="now"', C.flag() + '<button class="now"')}</header>${weeks
+						.map((w) => {
+							const k = C.week(w);
+							return `<section class="wk${k.now ? ' now' : ''}" data-week="${w}"><h2><span>${C.weekName(w)}</span><b>${C.weekText(k)}</b></h2><div class="mosaic">${band(k.days.slice(0, 3)) + band(k.days.slice(3, 5)) + band(k.days.slice(5))}</div></section>`;
+						})
+						.join('')}`;
+					if (y) {
+						scrollTo(0, y);
+						spy();
+					}
+				};
+				const spy = () => {
+					const at = [...main.querySelectorAll('.wk')].findLast(
+						(s) => s.getBoundingClientRect().top < 120
+					);
+					if (at) {
+						main.classList.toggle('away', at.dataset.week !== C.monday(C.TODAY));
+						main.dataset.m = C.add(at.dataset.week, 3).slice(0, 7);
+						main.querySelector('h1').textContent = C.monthName(main.dataset.m);
+					}
+				};
+				const goto = (w) => main.querySelector(`[data-week="${w}"]`)?.scrollIntoView();
+				C.start({
+					draw,
+					goal: () => goto(C.monday(C.GOAL)),
+					step(n) {
+						goto(
+							n
+								? C.weeksOf(C.shiftMonth(main.dataset.m, n)).find(
+										(w) => C.add(w, 3).slice(0, 7) === C.shiftMonth(main.dataset.m, n)
+									)
+								: C.monday(C.TODAY)
+						);
+					}
+				});
+				if (C.state !== 'new') {
+					addEventListener('scroll', spy, { passive: true });
+					goto(C.monday(C.TODAY));
+					spy();
+				}
+			}
+		</script>
+	</body>
+</html>
