@@ -107,10 +107,12 @@ test('a connected OpenBikeControl controller shifts gears and buzzes once per sh
 
 	await page.goto('/athlete');
 	const thresholds = page.getByRole('region', { name: 'Training thresholds' });
-	await thresholds.getByLabel('From', { exact: true }).fill('2026-01-05');
-	await thresholds.getByLabel('Body weight (kg)').fill('72');
-	await thresholds.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(thresholds.getByText('Saved · 2026-01-05')).toBeVisible();
+	await thresholds.getByRole('button', { name: /^Weight/ }).click();
+	const weight = page.getByRole('dialog', { name: 'Body weight' });
+	await weight.getByRole('textbox', { name: 'Body weight' }).fill('72');
+	await weight.getByLabel('From', { exact: true }).fill('2026-01-05');
+	await weight.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(weight.getByText('Saved · 2026-01-05')).toBeVisible();
 
 	await page.goto('/player');
 	await page.getByRole('button', { name: 'Connect a device' }).click();

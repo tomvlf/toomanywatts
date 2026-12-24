@@ -2,53 +2,66 @@
 <script lang="ts">
 	// One sheet for the Athlete page's second level: a real <dialog> with showModal(), a bottom
 	// sheet on phones and a side panel from 900 px. Title focused on opening, Escape and a tap
-	// beside it close it, focus returns to where it came from (DESIGN.md rule 2 pattern).
-	import { onMount, type Snippet } from 'svelte';
+	// beside it close it, and the browser returns focus to where it came from.
+	import type { Snippet } from 'svelte';
 
 	let {
 		title,
 		open = $bindable(false),
-		onclose,
 		children
 	}: {
 		title: string;
 		open?: boolean;
-		onclose?: () => void;
 		children: Snippet;
 	} = $props();
 
 	let dialog = $state<HTMLDialogElement>();
-	let previousFocus: Element | null = null;
+	let heading = $state<HTMLElement>();
 
 	$effect(() => {
-		if (open && dialog && !dialog.open) {
-			previousFocus = document.activeElement;
+		if (!dialog || dialog.open === open) return;
+		if (open) {
 			dialog.showModal();
-			(dialog.querySelector('h2') as HTMLElement | null)?.focus();
-		}
-		if (!open && dialog?.open) dialog.close();
+			heading?.focus();
+		} else dialog.close();
 	});
 
-	function handleClose() {
-		open = false;
-		onclose?.();
-		(previousFocus as HTMLElement | null)?.focus?.();
+	/** Whether a pointer event fell on the backdrop: the dialog's own padding is not beside it. */
+	function beside(event: MouseEvent) {
+		if (event.target !== dialog) return false;
+		const { left, right, top, bottom } = dialog!.getBoundingClientRect();
+		const { clientX: x, clientY: y } = event;
+		return x < left || x > right || y < top || y > bottom;
 	}
-
-	function onClick(event: MouseEvent) {
-		if (event.target === dialog) handleClose();
-	}
-
-	onMount(() => () => {
-		if (dialog?.open) dialog.close();
-	});
+	/** A drag that starts inside, such as selecting a value, never closes the sheet. */
+	let pressedBeside = false;
 </script>
 
-<dialog bind:this={dialog} class="sheet" aria-label={title} onclick={onClick} onclose={handleClose}>
+<dialog
+	bind:this={dialog}
+	class="sheet"
+	aria-label={title}
+	onpointerdown={(event) => (pressedBeside = beside(event))}
+	onclick={(event) => {
+		if (pressedBeside && beside(event)) open = false;
+	}}
+	onclose={() => (open = false)}
+>
 	<div class="sheet-top">
-		<h2 tabindex="-1">{title}</h2>
-		<button type="button" class="round" aria-label="Close" onclick={handleClose}>
-			<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+		<h2 bind:this={heading} tabindex="-1">{title}</h2>
+		<button type="button" class="round" aria-label="Close" onclick={() => (open = false)}>
+			<svg
+				viewBox="0 0 24 24"
+				width="22"
+				height="22"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.4"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
+				<path d="M6 6l12 12M18 6 6 18" />
+			</svg>
 		</button>
 	</div>
 	<div class="body">
@@ -115,15 +128,41 @@
 			padding: 1.5rem;
 		}
 	}
+	/* In from its own edge and back out: up on phones, sideways as a side panel. */
 	@media (prefers-reduced-motion: no-preference) {
-		.sheet[open] {
-			animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+		.sheet {
+			--away: 0 100%;
+			translate: var(--away);
+			transition:
+				translate 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+				overlay 0.26s allow-discrete,
+				display 0.26s allow-discrete;
 		}
-		@keyframes rise {
-			from {
-				translate: 0 40px;
+		.sheet::backdrop {
+			opacity: 0;
+			transition:
+				opacity 0.26s,
+				overlay 0.26s allow-discrete,
+				display 0.26s allow-discrete;
+		}
+		.sheet[open] {
+			translate: 0 0;
+		}
+		.sheet[open]::backdrop {
+			opacity: 1;
+		}
+		@starting-style {
+			.sheet[open] {
+				translate: var(--away);
+			}
+			.sheet[open]::backdrop {
 				opacity: 0;
 			}
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
+		.sheet {
+			--away: 100% 0;
 		}
 	}
 </style>

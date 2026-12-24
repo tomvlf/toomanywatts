@@ -9,7 +9,8 @@ import {
 	readHrEstimates,
 	readPaceEstimates,
 	readThresholdHistory,
-	readThresholdsInEffect
+	readThresholdsInEffect,
+	readWeightHistory
 } from './thresholds';
 import { fixedClock } from '$lib/shared-kernel/types';
 
@@ -196,4 +197,19 @@ it('estimates run threshold heart rate at the threshold pace in effect', async (
 			bestTwenty: { ok: false }
 		}
 	});
+});
+
+it('lists body weight across sports, the one saved last first on a shared date', async () => {
+	const weighed = new MemoryThresholdHistoryRepository([
+		{ ...entry('ride', '2026-05-01', 260, null), weightKg: 73, enteredAt: 1 },
+		{ ...entry('run', '2026-05-01', null, 180), weightKg: 71, enteredAt: 2 },
+		{ ...entry('run', '2026-02-01', null, 180), weightKg: 74 },
+		entry('ride', '2026-06-01', 265, null)
+	]);
+	const history = await readWeightHistory(weighed)();
+	expect(history.ok && history.value.map((row) => row.weightKg)).toEqual([71, 73, 74]);
+	// The same order decides the weight in effect.
+	expect(await readBodyWeight(weighed)(day('2026-06-01'))).toEqual({ ok: true, value: 71 });
+	vi.spyOn(weighed, 'list').mockRejectedValue(new Error('closed'));
+	expect((await readWeightHistory(weighed)()).ok).toBe(false);
 });

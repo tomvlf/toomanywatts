@@ -11,20 +11,27 @@ const dateOf = (day: number) => new Date(day * DAY_MS);
 /**
  * The last day of each month the series covers, oldest first, at most twelve; the newest is
  * today, so the current month shows even mid-month. A series that starts mid-month contributes
- * that partial month's last day.
+ * that partial month's last day. Days after today (a wrong clock on a device) never count.
  */
 export function monthEnds(days: readonly PmcPoint[], today: number): PmcPoint[] {
 	return days
 		.filter(
 			(d) =>
-				d.day === today || dateOf(d.day + 1).getUTCMonth() !== dateOf(d.day).getUTCMonth()
+				d.day <= today &&
+				(d.day === today || dateOf(d.day + 1).getUTCMonth() !== dateOf(d.day).getUTCMonth())
 		)
 		.slice(-12);
 }
 
-/** Form as a share of fitness, in %: the bands the app's form gauges use. Null when unknown. */
+/**
+ * Below this fitness a share of a near-zero number says nothing (a first ride would read
+ * "Very tired"), so there is no form status yet.
+ */
+const MIN_FITNESS = 5;
+
+/** Form as a share of fitness, in %. Null when unknown or read against too little fitness. */
 export function formShare(point: PmcPoint | null): number | null {
-	if (!point || point.ctl === null || point.tsb === null || point.ctl <= 0) return null;
+	if (!point || point.ctl === null || point.tsb === null || point.ctl < MIN_FITNESS) return null;
 	return (point.tsb / point.ctl) * 100;
 }
 
@@ -32,8 +39,8 @@ export function formShare(point: PmcPoint | null): number | null {
 export type FormStatus = Readonly<{ word: string; line: string }>;
 
 /**
- * The bands, with the same boundaries as the app's form gauges (form-gauges.ts): form as a
- * share of fitness. The words are the prototype's; the boundaries are the app's.
+ * The bands Intervals.icu draws on its fitness chart: form as a share of fitness, in %. The
+ * words are the prototype's.
  */
 const BANDS: readonly { below: number; word: string; line: string }[] = [
 	{ below: -30, word: 'Very tired', line: 'Rest first' },
@@ -47,7 +54,10 @@ const BANDS: readonly { below: number; word: string; line: string }[] = [
 export function formStatus(point: PmcPoint | null): FormStatus {
 	if (!point) return { word: 'No load yet', line: 'Record or import an activity to start' };
 	const share = formShare(point);
-	if (share === null) return { word: '--', line: 'No estimate for this day' };
+	if (share === null)
+		return point.ctl === null || point.tsb === null
+			? { word: '--', line: 'No estimate for this day' }
+			: { word: 'Little load', line: 'Too little to judge form' };
 	return BANDS.find((band) => share < band.below)!;
 }
 
@@ -63,6 +73,12 @@ export function fittestEnd(ends: readonly PmcPoint[]): number {
 export function bottleSize(point: PmcPoint | null, most: number): number {
 	if (!point || point.ctl === null || most <= 0) return 0.62;
 	return point.ctl / most;
+}
+
+/** The shelf bottle under a point `x` along the shelf's `width`, of `count` equal places. */
+export function shelfIndex(x: number, width: number, count: number): number {
+	if (count <= 0 || width <= 0) return 0;
+	return Math.min(count - 1, Math.max(0, Math.floor((x / width) * count)));
 }
 
 /** Fuller is fresher: from 5% when worn out to 96% when rested; empty without an estimate. */
@@ -157,16 +173,7 @@ export function bottleParts(fill01: number, wave: boolean): BottlePart[] {
 /** A painted part of the scene, in paint order; the component maps roles to tokens. */
 export type ScenePart = Readonly<{
 	role:
-		| 'hill'
-		| 'far'
-		| 'ground'
-		| 'road'
-		| 'marking'
-		| 'trunk'
-		| 'near'
-		| 'sky'
-		| 'track'
-		| 'lane';
+		'hill' | 'far' | 'ground' | 'road' | 'marking' | 'trunk' | 'near' | 'sky' | 'track' | 'lane';
 	d: string;
 }>;
 

@@ -47,13 +47,52 @@ export type ThresholdEntry = Readonly<{
 	hrOrigin?: 'estimate';
 }>;
 
+/** The values one entry can hold. */
+export type ThresholdValueField = 'ftp' | 'paceSeconds' | 'hr' | 'weightKg';
+
+const origins = { ftp: 'ftpOrigin', paceSeconds: 'paceOrigin', hr: 'hrOrigin' } as const;
+
+/**
+ * The entry with one value typed or, with null, cleared. The other values keep their origin,
+ * so an estimate beside it stays an estimate. Null when no value is left.
+ */
+export function withThresholdValue(
+	entry: ThresholdEntry,
+	field: ThresholdValueField,
+	value: number | null,
+	at: number
+): ThresholdEntry | null {
+	const next = { ...entry, [field]: value };
+	if (field !== 'weightKg') delete next[origins[field]];
+	else if (value === null) delete next.weightKg;
+	if (value !== null) return { ...next, enteredAt: at };
+	const empty = next.ftp === null && next.paceSeconds === null && next.hr === null;
+	return empty && next.weightKg == null ? null : next;
+}
+
+/** The origins of `stored` that still hold for an entry carrying the same values over. */
+export function keptOrigins(
+	entry: Pick<ThresholdEntry, 'ftp' | 'paceSeconds' | 'hr'>,
+	stored: ThresholdEntry | undefined
+): Pick<ThresholdEntry, 'ftpOrigin' | 'paceOrigin' | 'hrOrigin'> {
+	const kept: { -readonly [K in 'ftpOrigin' | 'paceOrigin' | 'hrOrigin']?: 'estimate' } = {};
+	for (const field of fields) {
+		const origin = origins[field];
+		if (stored?.[origin] && entry[field] !== null && entry[field] === stored[field])
+			kept[origin] = stored[origin];
+	}
+	return kept;
+}
+
+/** Weighed entries of every sport, newest first; on one date the one saved last leads. */
+export const weighedEntries = (entries: readonly ThresholdEntry[]): ThresholdEntry[] =>
+	entries
+		.filter((entry) => entry.weightKg != null)
+		.sort((a, b) => b.effectiveFrom - a.effectiveFrom || b.enteredAt - a.enteredAt);
+
 /** The body weight in effect at one moment from the newest weighed entry of any sport; null if none. */
 export function bodyWeightAt(entries: readonly ThresholdEntry[], at: number): number | null {
-	let latest: ThresholdEntry | undefined;
-	for (const entry of entries)
-		if (entry.weightKg != null && entry.effectiveFrom <= at)
-			if (!latest || entry.effectiveFrom > latest.effectiveFrom) latest = entry;
-	return latest?.weightKg ?? null;
+	return weighedEntries(entries).find((entry) => entry.effectiveFrom <= at)?.weightKg ?? null;
 }
 
 /** Thresholds in effect at one moment, with the entries they came from for audit. */

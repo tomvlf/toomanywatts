@@ -353,7 +353,10 @@ section for the feature you are changing.
   the future; same date replaces). Each value resolves separately to the newest entry
   dated on or before the activity; a null value falls back to an earlier entry, and an
   activity older than every entry has none, so a later calibration is never applied
-  backwards. Resolution reports the source entry IDs for audit. Only the Athlete page edits
+  backwards. Resolution reports the source entry IDs for audit. An Athlete sheet sets or
+  clears one value (EditThreshold): the date's other values and their estimate marks stay,
+  and the entry goes with its last value. Body weight belongs to the athlete: the newest
+  entry of any sport applies, on one date the one saved last. Only the Athlete page edits
   the history: cockpit thresholds are prefilled from it but stay per session. Changes emit
   ThresholdsChanged with the sport and first affected date.
 - Training zones (readCurrentZones, display only): seven zones (1-4, 5a-5c) after Joe

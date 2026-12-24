@@ -341,6 +341,7 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 - Targets are at least 44 px, focus is visible, and reduced motion is respected everywhere.
 - Colors stay tokens, checked for AA contrast in every scheme by `tests/agentic/color-tokens.test.ts`
   and `tests/agentic/color-schemes.test.ts`.
+
 ## The bottle: the athlete page
 
 `/athlete` follows prototype 9 of `docs/prototypes/athlete/` ("The bottle"), chosen by the owner,
@@ -376,20 +377,21 @@ training zones.
   everything else takes the chosen scheme's tokens. The AA pairs are checked in
   `tests/agentic/color-schemes.test.ts`.
 - Missing values show `--`, an empty page says "No load yet", "not medical advice" stays on the
-  hero, suggestions never save by themselves, and removing a dated entry asks first.
+  hero, suggestions never save by themselves, and removing a dated value asks first and
+  leaves the date's other values.
 
 ## Rules by context
 
-| Context                | Surfaces                                                              | Rules that matter most                                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home            | 1 (profile chart + calibrated stats row), 2 (progressive disclosure), 6 (zone colors with names)                                       |
-| riding (via app-shell) | `/player` cockpit and workout player                                  | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit     | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings` | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
-| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet)   | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
-| coaching               | `/coach` (Pull the road), plan and session review                     | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                        |
-| ai-chat                | `/chat`, advisor panels                                               | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
-| app-shell              | navigation, install/update, platform warning, offline shell           | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
+| Context                | Surfaces                                                                         | Rules that matter most                                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home                       | 1 (profile chart + calibrated stats row), 2 (progressive disclosure), 6 (zone colors with names)                                       |
+| riding (via app-shell) | `/player` cockpit and workout player                                             | 4 (one screen, 48 px, no motion), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)        |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                |
+| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | 1 (chart + table pairing as on `/climbs`, plus the stats strip), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| coaching               | `/coach` (Pull the road), plan and session review                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                        |
+| ai-chat                | `/chat`, advisor panels                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                           |
+| app-shell              | navigation, install/update, platform warning, offline shell                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                      |
 
 New screens follow these rules from the start. When a PR touches an existing screen that breaks
 one, it fixes the violation in the touched area or records it in the PR as follow-up.
