@@ -264,7 +264,6 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 		const profile = PROFILES[source.workout.sport];
 		const emphasis = calibration.value.emphasis;
 		// Calibrate with the original title first (D4), then rename.
-		const originalTitle = source.workout.title;
 		const names = shortName(source.workout, emphasis);
 		const title = fullTitle(names.name, profile.sport, emphasis);
 		// Build the copy key from sport + flattened steps.

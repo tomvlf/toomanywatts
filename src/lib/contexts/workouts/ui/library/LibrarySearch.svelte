@@ -58,7 +58,7 @@
 
 	{#if result.terms.length > 0 || result.unknown.length > 0}
 		<div class="terms">
-			{#each result.terms as term}
+			{#each result.terms as term (term.from + term.text)}
 				<button
 					type="button"
 					class="chip"
@@ -68,7 +68,7 @@
 					{term.label} ×
 				</button>
 			{/each}
-			{#each result.unknown as word}
+			{#each result.unknown as word (word)}
 				<span class="unknown">
 					<s>{word}</s>
 					<span class="visually-hidden">not used</span>

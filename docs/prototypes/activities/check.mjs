@@ -42,9 +42,10 @@ const inspect = () => {
 		if (
 			el.scrollWidth > el.clientWidth + 2 &&
 			style.display !== 'inline' &&
-			style.overflow !== 'visible'
+			style.overflow !== 'visible' &&
+			style.webkitLineClamp === 'none'
 		)
-			style.webkitLineClamp === 'none' && found.push(`clipped "${name}"`);
+			found.push(`clipped "${name}"`);
 		if (!el.closest('svg') && parseFloat(style.fontSize) < 12.9)
 			found.push(`tiny ${style.fontSize} "${name}"`);
 	}

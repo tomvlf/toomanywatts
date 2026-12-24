@@ -156,7 +156,7 @@
 	});
 
 	$effect(() => {
-		feel;
+		void feel;
 		measure();
 	});
 
@@ -215,7 +215,7 @@
 
 		{#if counts.length}
 			<div class="bars" aria-hidden="true">
-				{#each counts as count, i}
+				{#each counts as count, i (i)}
 					{@const h = count ? 4 + 56 * Math.sqrt(count / maxCount) : 0}
 					{@const solid = Math.abs(i - (minutes - 20) / 5) <= 1}
 					<div

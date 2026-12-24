@@ -138,7 +138,7 @@ const RULES: readonly Rule[] = [
 		/\b(?:load|tss)\s*(\d+)\b|\b(\d+)\s*(?:load|tss)\b/,
 		([, a, b]) => ({
 			label: `Load ${a ?? b}`,
-			test: (item: PickableItem) =>
+			test: (_item: PickableItem) =>
 				// Load is not on PickableItem; handled by the query layer.
 				false
 		})

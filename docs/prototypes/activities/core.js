@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shared by the ten activities prototypes: three invented years of activities, week, month and
 // year totals, small drawings, and the three sheets every page can open (activity, period, search).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- global A is used by the prototype HTML pages
 const A = (() => {
 	const query = new URLSearchParams(location.search);
 	const state = query.get('state') ?? 'normal';

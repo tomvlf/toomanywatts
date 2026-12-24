@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
-	import type { LibraryWorkoutDto, LibraryDto } from '$lib/contexts/workouts/application/dto';
+	import type { LibraryWorkoutDto } from '$lib/contexts/workouts/application/dto';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { when } from './when';
 

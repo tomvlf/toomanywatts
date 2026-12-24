@@ -180,7 +180,7 @@ describe('describeWorkout', () => {
 	it('names a test workout', () => {
 		const w = workout([step(1200, 50), step(1200, 95)]);
 		const flat = flatten(w);
-		const [name, shape] = describeWorkout(flat, { sport: 'ride', emphasis: 'test' });
+		const [, shape] = describeWorkout(flat, { sport: 'ride', emphasis: 'test' });
 		expect(shape).toBe('test');
 	});
 });

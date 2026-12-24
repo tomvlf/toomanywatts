@@ -2,7 +2,7 @@
 // Names a workout from its own steps, because library titles repeat and are often wrong.
 // Ported from docs/prototypes/library/data.build.mjs (flatten, fold, describe, code).
 import type { Emphasis } from '$lib/contexts/workouts/domain/model';
-import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
+import { flattenSwf, percentOf, type SwfWorkout } from './swf';
 
 /** What the main part looks like. */
 export type WorkoutShape =
