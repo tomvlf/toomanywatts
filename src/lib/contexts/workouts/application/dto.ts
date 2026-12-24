@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-import { getSport, SPORTS, type LoadStrategy, type SportRegistry } from '$lib/shared-kernel/sports';
+import { getSport, SPORTS, type LoadStrategy, type SportRegistry, type SportId } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
+import type { ID } from '$lib/shared-kernel/types';
 import type {
 	Difficulty,
 	Emphasis,
 	Workout,
 	WorkoutStep,
 	WorkoutSurface,
-	WorkoutTerrain
+	WorkoutTerrain,
+	WorkoutShape
 } from '../domain/model';
 import { validateStep } from '../domain/services/targets';
+import type { PickableItem } from '../domain/services/picks';
 export type {
 	Workout,
 	WorkoutStep,
@@ -18,8 +21,12 @@ export type {
 	Emphasis,
 	LibraryCategory,
 	WorkoutSurface,
-	WorkoutTerrain
+	WorkoutTerrain,
+	WorkoutShape
 } from '../domain/model';
+export { pickWorkouts, lengthCounts, type Feel } from '../domain/services/picks';
+export { searchLibrary, withoutTerm } from '../domain/services/search';
+export { outlineBlocks, outlineOfSteps } from '../domain/services/outline';
 
 /** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {
@@ -59,6 +66,43 @@ export type WorkoutCatalogItemDto = Readonly<{
 /** Catalog plus whether the generated library could be read, so a local-only list is labelled. */
 export type WorkoutCatalogDto = Readonly<{
 	items: readonly WorkoutCatalogItemDto[];
+	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
+}>;
+
+/** One workout as the library page shows it. */
+export type LibraryWorkoutDto = Readonly<{
+	id: ID;
+	sport: SportId;
+	name: string;
+	/** Whole minutes. */
+	minutes: number;
+	/** Whole load points; null shows as `--`. */
+	load: number | null;
+	emphasis: Emphasis | null;
+	shape: WorkoutShape | null;
+	effortSeconds: number | null;
+	efforts: number | null;
+	outline: string | null;
+	/** Place in the index, the last tie-breaker. */
+	order: number;
+	/** library; own: made in the editor; basic: the three built-ins. */
+	source: 'library' | 'own' | 'basic';
+	/** Whether this is a local workout (for search matching). */
+	own: boolean;
+}>;
+
+/** The item shape the domain picking/searching services expect. */
+export type LibraryItem = PickableItem & {
+	readonly load: number | null;
+};
+
+export type LibraryDto = Readonly<{
+	/** Without copies. Empty when the library cannot be read. */
+	workouts: readonly LibraryWorkoutDto[];
+	/** This device's workouts: own first, then basic. */
+	local: readonly LibraryWorkoutDto[];
+	/** Copy ID to original ID, so a planned or saved copy still finds its row. */
+	copies: ReadonlyMap<ID, ID>;
 	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 

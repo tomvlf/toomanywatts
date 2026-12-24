@@ -39,6 +39,12 @@ it('resolves watts for a relative ride when the athlete FTP is wired in', async 
 });
 
 const entry: CatalogEntry = {
+	name: 'Tempo 60',
+	shape: null,
+	effortSeconds: null,
+	efforts: null,
+	outline: null,
+	copyOf: null,
 	id: 'library:tempo-60',
 	sport: 'ride',
 	title: 'Tempo 60',

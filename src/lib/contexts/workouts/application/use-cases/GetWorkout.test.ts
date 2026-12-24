@@ -25,6 +25,12 @@ it('reports missing IDs', async () => {
 });
 
 const entry: CatalogEntry = {
+	name: 'Test',
+	shape: null,
+	effortSeconds: null,
+	efforts: null,
+	outline: null,
+	copyOf: null,
 	id: 'library:endurance-60',
 	sport: 'ride',
 	title: 'Endurance 60',

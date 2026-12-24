@@ -2,6 +2,12 @@
 import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
+import {
+	outlineOf,
+	shortName,
+	fullTitle,
+	type WorkoutShape
+} from './workout-naming';
 
 /** The categories the workout library is grouped and loaded by, in display order. */
 export const INDEX_CATEGORIES = [
@@ -41,12 +47,23 @@ export type Calibration = Readonly<{
 	emphasis: Emphasis | null;
 }>;
 
-/** One workout in the library list: its summary and calibration, without the full SWF. */
+/** One workout in the library list: its summary, calibration and generated names/drawings. */
 export type IndexEntry = Readonly<
 	{
 		id: string;
 		sport: 'ride' | 'run';
+		/** The complete title (D2), for every other screen. */
 		title: string;
+		/** The short name (D2), for the library where the effort stands beside it. Originals only. */
+		name?: string;
+		shape?: WorkoutShape;
+		/** Length of one effort; the whole workout for 'steady', 0 for 'test'. */
+		effortSeconds?: number;
+		efforts?: number;
+		/** Every step in order, seconds and % of threshold, with repeats folded. */
+		outline?: string;
+		/** Copies only: the ID of the first row with the same sport and steps (D3). */
+		copyOf?: string;
 		category: IndexCategory;
 		loadMethod: 'powerTSS' | 'rTSS';
 		tags: readonly string[];
@@ -224,6 +241,7 @@ const isCategory = (value: string): value is IndexCategory =>
 /**
  * Calibrate every source into a sorted, deterministic index. Duplicate IDs, unknown
  * categories and uncalibratable workouts reject the whole build so nothing ships half-indexed.
+ * Copies (same sport and steps) are kept with `copyOf` pointing at the first row (D3).
  */
 export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<WorkoutIndex> {
 	const seen = new Set<string>();
@@ -232,6 +250,8 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 		IndexCategory,
 		Record<string, SwfWorkout>
 	>;
+	// Detect copies by sport + flattened steps (D3). The first row in index order wins.
+	const copyKeys = new Map<string, string>();
 	for (const source of [...sources].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
 		if (!/^library:[a-z0-9][a-z0-9_.-]*$/.test(source.id))
 			return err(`Invalid workout ID: ${source.id}`);
@@ -242,15 +262,40 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 		const calibration = calibrate(source.workout, source.category);
 		if (!calibration.ok) return err(`${source.id}: ${calibration.error}`);
 		const profile = PROFILES[source.workout.sport];
-		entries.push({
+		const emphasis = calibration.value.emphasis;
+		// Calibrate with the original title first (D4), then rename.
+		const originalTitle = source.workout.title;
+		const names = shortName(source.workout, emphasis);
+		const title = fullTitle(names.name, profile.sport, emphasis);
+		// Build the copy key from sport + flattened steps.
+		const flat = flattenSwf(source.workout);
+		const stepKey = flat.ok
+			? `${profile.sport}:${JSON.stringify(flat.value.map((s) => [s.seconds, s.intensity ? JSON.stringify(s.intensity) : null]))}`
+			: `${profile.sport}:${source.id}`;
+		const copyOf = copyKeys.get(stepKey) ?? null;
+		if (!copyOf) copyKeys.set(stepKey, source.id);
+		const outline = outlineOf(source.workout);
+		// Only originals get the generated names and drawings (D3).
+		const naming = copyOf
+			? { copyOf }
+			: {
+					name: names.name,
+					shape: names.shape,
+					effortSeconds: names.effortSeconds,
+					efforts: names.efforts,
+					...(outline ? { outline } : {})
+				};
+		const entry: IndexEntry = {
 			id: source.id,
 			sport: profile.sport,
-			title: source.workout.title,
+			title,
 			category: source.category,
 			loadMethod: profile.loadMethod,
 			tags: [...(source.tags ?? [])],
-			...calibration.value
-		});
+			...calibration.value,
+			...naming
+		};
+		entries.push(entry);
 		chunks[source.category][source.id] = source.workout;
 	}
 	return ok({ entries, chunks });

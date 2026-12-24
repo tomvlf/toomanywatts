@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PlanPreviewWeek } from '../../application/dto';
 import { PHASES } from '../season-chart';
-import { n } from './shapes';
+import { n } from '$lib/ui/poster/shapes';
 
 /** Points along the season's outline; enough for smooth slopes on the widest screen. */
 export const POINTS = 160;

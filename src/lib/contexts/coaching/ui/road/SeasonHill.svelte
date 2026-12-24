@@ -2,9 +2,9 @@
 <script lang="ts">
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
 	import { WORLDS, finishShapes } from '../posters/worlds';
-	import { paint } from '../posters/shapes';
+	import { paint } from '$lib/ui/poster/shapes';
 	import { tone } from '../posters/poster';
-	import Shapes from '../posters/Shapes.svelte';
+	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 

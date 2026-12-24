@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { GoalTemplate } from '../../application/dto';
-import type { Paint } from './shapes';
+import type { Paint } from '$lib/ui/poster/shapes';
 
 /** The goals that have a poster of their own; `fitness` is training without an event. */
 export type PosterId =

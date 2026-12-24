@@ -245,6 +245,43 @@
 	--poster-fitness-ground-1: #c93f22;
 	--poster-fitness-ground-2: #8f2412;
 	--poster-fitness-ground-3: #5b140a;
+	/* Library page "All out" wall palette (D14): a wall between snowy peaks. */
+	--poster-wall-sky: #ff8a6b;
+	--poster-wall-glow: #ff8a6b;
+	--poster-wall-ink: #2d0b05;
+	--poster-wall-ground-1: #8f2412;
+	--poster-wall-ground-2: #5b140a;
+	--poster-wall-ground-3: #360a06;
+	--poster-wall-road: #ffe27a;
+	--poster-wall-flag: #ffe27a;
+	--poster-wall-snow-far: #ffe3d6;
+	--poster-wall-shade: #b93519;
+	/* Library page answer area: Start button colors (D14). */
+	--color-library-ink: #14212b;
+	--color-library-on-ink: #ffffff;
+	/*
+	 * Athlete page "The bottle" (docs/prototypes/athlete/9-the-bottle.html): the hero's own
+	 * world, fixed in every scheme like the goal posters. Ink is the text on the hero and over
+	 * the scene; drink and foam are the bottle's fill; glass and marking are white. The scene
+	 * roles are per sport: a road through the forest for a ride, a track for a run.
+	 */
+	--athlete-hero-ride: #d6ea86;
+	--athlete-hero-run: #dbe8ff;
+	--athlete-ink: #14323f;
+	--athlete-ink-soft: #285566;
+	--athlete-drink: #1477d4;
+	--athlete-drink-foam: #5db1ff;
+	--athlete-glass: #ffffff;
+	--athlete-marking: #ffffff;
+	--athlete-ride-hill: #bfdc7c;
+	--athlete-ride-far: #8fc46f;
+	--athlete-ride-ground: #a6d078;
+	--athlete-ride-near: #74b164;
+	--athlete-ride-road: #8b9ba1;
+	--athlete-ride-trunk: #8a6a45;
+	--athlete-run-sky: #9fd8b4;
+	--athlete-run-ground: #7cc79a;
+	--athlete-run-track: #b7a6f0;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);

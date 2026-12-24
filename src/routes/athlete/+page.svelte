@@ -1,263 +1,124 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	// The Athlete page, reimplemented as prototype 9 of docs/prototypes/athlete/ ("The bottle":
+	// hero with the bottle and the month shelf, panel rows opening sheets). Fitness, fatigue and
+	// form count every sport's load; thresholds, zones and weight follow the sport switch.
+	import { onMount } from 'svelte';
 	import { application, selectedSport } from '$lib/composition';
-	import PerformanceChart from '$lib/contexts/app-shell/ui/PerformanceChart.svelte';
-	import FormGauges from '$lib/contexts/analysis/ui/FormGauges.svelte';
-	import {
-		combinedSource,
-		formGauges,
-		PMC_RANGES,
-		pmcWindow,
-		type PmcRange
-	} from '$lib/contexts/analysis/ui/form-gauges';
-	import { latestForm, type PmcSeries } from '$lib/contexts/analysis/application/queries/progress';
-	import ThresholdHistory from '$lib/contexts/analysis/ui/ThresholdHistory.svelte';
-	import ThresholdSummary from '$lib/contexts/analysis/ui/ThresholdSummary.svelte';
-	import TrainingZones from '$lib/contexts/analysis/ui/TrainingZones.svelte';
+	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type {
-		EstimatedPaceInput,
 		EstimatedHrInput,
-		ThresholdEntryInput,
-		ThresholdSuggestion
+		EstimatedPaceInput,
+		ThresholdEntryInput
 	} from '$lib/contexts/analysis/application/dto';
-	import { getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	import type { PmcPoint } from '$lib/contexts/analysis/application/queries/progress';
+	import AthletePanel from '$lib/contexts/analysis/ui/athlete/AthletePanel.svelte';
+	import BottleHero from '$lib/contexts/analysis/ui/athlete/BottleHero.svelte';
+	import ThresholdSheet from '$lib/contexts/analysis/ui/athlete/ThresholdSheet.svelte';
+	import ZonesSheet from '$lib/contexts/analysis/ui/athlete/ZonesSheet.svelte';
+	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import type { ID } from '$lib/shared-kernel/types';
 
 	const sports = Object.values(SPORTS);
 	/**
-	 * The sport drives the thresholds strip, the zones and the history; fitness, fatigue and form
-	 * count every sport. It starts on the sport handed over by an activity page.
+	 * The sport drives the scene, the thresholds and the zones; the bottle always counts every
+	 * sport's load. It starts on the sport handed over by an activity page.
 	 */
 	let sport = $state<SportId>(selectedSport.id);
-	/** The chart's range; the gauges always show the newest day. */
-	let range = $state<PmcRange>('3m');
 	const today = Math.floor(Date.now() / 86_400_000);
-	const rangeName = (id: PmcRange) => PMC_RANGES.find((option) => option.id === id)!.name;
-	const label = (id: SportId) => {
-		const found = getSport(id);
-		return found.ok ? found.value.label : id;
-	};
-	/**
-	 * Fitness, fatigue and form belong to the athlete, not to one sport: every sport's load is
-	 * added up, because fatigue from a ride carries into the next run. Only thresholds and
-	 * zones follow the sport switch. The caption names what was added, so a sum of differently
-	 * measured loads never passes for one sport's load.
-	 */
-	type FormView =
-		| { ok: false; error: string }
-		| { ok: true; message: string }
-		| { ok: true; series: PmcSeries[]; source: string; several: boolean };
-	async function formView(): Promise<FormView> {
-		const result = await (await application()).combinedProgress();
-		if (!result.ok) return result;
-		const { sports, methods, pmc } = result.value;
-		if (!pmc.length)
-			return {
-				ok: true,
-				message: 'No load yet. Set a threshold below, then record or import an activity.'
-			};
-		return {
-			ok: true,
-			series: pmc,
-			source: combinedSource(sports, methods, label),
-			several: sports.length > 1
-		};
+	const todayIso = new Date().toISOString().slice(0, 10);
+
+	let days = $state<readonly PmcPoint[] | null>(null);
+	let loadError = $state<string | null>(null);
+
+	onMount(() => {
+		// The bottle page fills the space beside the navigation, like the Coach road.
+		setBleed(true);
+		void (async () => {
+			const result = await (await application()).combinedProgress();
+			if (!result.ok) loadError = result.error;
+			else days = result.value.pmc[0]?.days ?? [];
+		})();
+		return () => setBleed(false);
+	});
+
+	/* ---- the second level: one sheet at a time ---- */
+	let fieldOpen = $state(false);
+	let zonesOpen = $state(false);
+	let field = $state<'main' | 'hr' | 'kg'>('main');
+
+	function chooseSport(id: SportId) {
+		sport = id;
+		fieldOpen = false;
+		zonesOpen = false;
 	}
-	/** One read for the gauges and the chart; switching sport does not change it. */
-	const load = formView();
-	const dayLabel = (day: string) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'UTC'
-		});
-	let history = $state<ReturnType<typeof ThresholdHistory>>();
+	function openField(next: 'main' | 'hr' | 'kg') {
+		field = next;
+		zonesOpen = false;
+		fieldOpen = true;
+	}
 
 	/** Thresholds are dated here only; the cockpit's per-session values never edit them. */
-	const thresholds = {
-		today: new Date().toISOString().slice(0, 10),
-		history: async (id: string) => (await application()).readThresholdHistory(id),
+	const facade = {
+		history: async (id: SportId) => (await application()).readThresholdHistory(id),
+		overview: async (id: SportId) => (await application()).readThresholdOverview(id),
+		zones: async (id: SportId) => (await application()).readCurrentZones(id),
+		weight: async () => (await application()).readCurrentBodyWeight(),
+		preview: async (input: ThresholdEntryInput) => (await application()).previewThresholdEntry(input),
 		record: async (input: ThresholdEntryInput) => (await application()).recordThresholdEntry(input),
 		remove: async (id: ID) => (await application()).removeThresholdEntry(id),
-		preview: async (input: ThresholdEntryInput) =>
-			(await application()).previewThresholdEntry(input),
-		estimatePace: async (id: string) => (await application()).readPaceEstimates(id),
-		recordPace: async (input: EstimatedPaceInput) =>
-			(await application()).recordEstimatedPace(input),
-		estimateHr: async (id: string) => (await application()).readHrEstimates(id),
+		estimatePace: async (id: SportId) => (await application()).readPaceEstimates(id),
+		recordPace: async (input: EstimatedPaceInput) => (await application()).recordEstimatedPace(input),
+		estimateHr: async (id: SportId) => (await application()).readHrEstimates(id),
 		recordHr: async (input: EstimatedHrInput) => (await application()).recordEstimatedHr(input)
 	};
-
-	const use = (suggestion: ThresholdSuggestion, field: 'primary' | 'hr') =>
-		history?.fill(suggestion, field);
 </script>
 
-<header class="head">
-	<h1>Athlete</h1>
-	<fieldset class="switch">
-		<legend class="visually-hidden">Sport</legend>
-		{#each sports as option (option.id)}
-			<label>
-				<input type="radio" name="athlete-sport" value={option.id} bind:group={sport} />
-				<span>{option.label}</span>
-			</label>
-		{/each}
-	</fieldset>
-</header>
+<div class="athlete">
+	<BottleHero {days} {today} {sport} {sports} onSport={chooseSport} error={loadError} />
+	<AthletePanel
+		{sport}
+		overview={facade.overview}
+		zones={facade.zones}
+		weight={facade.weight}
+		onField={openField}
+		onZones={() => (zonesOpen = true)}
+	/>
+</div>
 
-<!-- Today first: the three gauges. The chart over time follows the thresholds below. -->
-<section class="form" aria-labelledby="form-heading">
-	<h2 id="form-heading">Fitness, fatigue and form</h2>
-	{#await load}<p role="status">Loading…</p>
-	{:then view}
-		{#if !view.ok}<p role="alert">{view.error}</p>
-		{:else if 'message' in view}<p>{view.message}</p>
-		{:else}
-			{@const latest = latestForm(sport, view.series)}
-			{#if latest}
-				<FormGauges {...formGauges(view.series[0]!.days)} />
-				<p class="as-of">
-					{dayLabel(latest.day)} · not medical advice
-				</p>
-			{/if}
-		{/if}
-	{:catch error}<p role="alert">{String(error)}</p>{/await}
-</section>
-
-<ThresholdSummary
+<ThresholdSheet
+	bind:open={fieldOpen}
 	{sport}
-	overview={async (id) => (await application()).readThresholdOverview(id)}
-	{use}
+	{field}
+	today={todayIso}
+	history={facade.history}
+	overview={facade.overview}
+	weight={facade.weight}
+	preview={facade.preview}
+	record={facade.record}
+	remove={facade.remove}
+	estimatePace={facade.estimatePace}
+	recordPace={facade.recordPace}
+	estimateHr={facade.estimateHr}
+	recordHr={facade.recordHr}
 />
-<TrainingZones {sport} zones={async (id) => (await application()).readCurrentZones(id)} />
-<ThresholdHistory bind:this={history} {sport} {...thresholds} />
-
-<!-- The same load history over time, in a range the athlete picks; shown once there is load. -->
-{#await load then view}
-	{#if view.ok && 'series' in view}
-		{@const shown = pmcWindow(view.series, range, today)}
-		{#if view.series.length}
-			<section class="form" aria-labelledby="pmc-heading">
-				<div class="form-head">
-					<h2 id="pmc-heading">Over time (PMC)</h2>
-					<fieldset class="switch range">
-						<legend class="visually-hidden">Time range</legend>
-						{#each PMC_RANGES as option (option.id)}
-							<label>
-								<input type="radio" name="pmc-range" value={option.id} bind:group={range} />
-								<span>{option.label}</span>
-							</label>
-						{/each}
-					</fieldset>
-				</div>
-				{#if !shown.length}
-					<p>No load in {rangeName(range)}.</p>
-				{:else}
-					{#each shown as entry (entry.method)}
-						{@const days = entry.days}
-						<PerformanceChart
-							time
-							labels={['CTL', 'ATL', 'TSB']}
-							table="Fitness (CTL), fatigue (ATL) and form (TSB) by day, {view.source}"
-							data={[
-								days.map((d) => d.day * 86400),
-								days.map((d) => d.ctl),
-								days.map((d) => d.atl),
-								days.map((d) => d.tsb)
-							]}
-						/>
-					{/each}
-				{/if}
-			</section>
-		{/if}
-	{/if}
-{/await}
+<ZonesSheet bind:open={zonesOpen} {sport} zones={facade.zones} onField={openField} />
 
 <style>
-	.head {
+	.athlete {
+		flex: 1;
+		min-height: 0;
+		margin-inline: 0;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1.5rem;
+		flex-direction: column;
+		overflow-y: auto;
 	}
-	.switch {
-		display: inline-flex;
-		margin: 0;
-		padding: 0;
-		border: 1px solid var(--color-control-border);
-		border-radius: 999px;
-		overflow: hidden;
-	}
-	.switch label {
-		position: relative;
-		display: flex;
-	}
-	.switch input {
-		position: absolute;
-		opacity: 0;
-		inset: 0;
-		margin: 0;
-		cursor: pointer;
-	}
-	.switch span {
-		min-height: 48px;
-		min-width: 5.5rem;
-		display: grid;
-		place-items: center;
-		padding: 0 1.1rem;
-		font-weight: 650;
-		color: var(--action);
-		background: var(--color-surface);
-	}
-	.switch input:checked + span {
-		color: var(--color-on-action);
-		background: var(--action);
-	}
-	.switch input:focus-visible + span {
-		outline: 3px solid var(--color-focus);
-		outline-offset: -5px;
-	}
-	/* One card each for today's gauges (top) and the PMC over time (under the thresholds). */
-	.form {
-		margin-block: 1rem 1.5rem;
-		padding: clamp(0.75rem, 3vw, 1.25rem);
-		border: 1px solid var(--color-border-soft);
-		border-radius: 0.75rem;
-		background: var(--color-surface);
-	}
-	.form-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		margin-bottom: 0.75rem;
-	}
-	.form h2 {
-		margin: 0;
-		font-size: 1.15rem;
-	}
-	/* Five short ranges fit a phone: narrower pills than the sport switch. */
-	.range span {
-		min-width: 0;
-		padding: 0 0.85rem;
-	}
-	#form-heading {
-		margin-bottom: 0.75rem;
-	}
-	.as-of {
-		margin: 0.5rem 0 0;
-		font-size: 0.9rem;
-		color: var(--color-muted);
-	}
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
+	@media (min-width: 900px) {
+		.athlete {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 24rem;
+			grid-template-rows: minmax(0, 1fr);
+			overflow: hidden;
+		}
 	}
 </style>

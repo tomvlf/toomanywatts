@@ -2,6 +2,18 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
+/** What the main part of a workout looks like, from its steps. Mirrored from formats. */
+export type WorkoutShape =
+	| 'steady'
+	| 'long'
+	| 'mid'
+	| 'short'
+	| 'burst'
+	| 'wave'
+	| 'ladder'
+	| 'mixed'
+	| 'test';
+
 /** What one step aims at: watts, a pace range or a heart-rate range. */
 export type StepTarget =
 	| Readonly<{ kind: 'power'; watts: number }>
@@ -101,11 +113,23 @@ export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 /**
  * One generated index row. Load and intensity are simulated at threshold = 100 at 1 s
  * resolution, so tssAtFtp and if hold for any athlete who follows the relative targets.
+ * The naming fields (name, shape, effortSeconds, efforts, outline, copyOf) are always
+ * present but null when the index predates them or the value is malformed (5.2).
  */
 export type CatalogEntry = Readonly<{
 	id: ID;
 	sport: SportId;
 	title: string;
+	/** Short name for the library; falls back to title when absent (5.2). */
+	name: string;
+	shape: WorkoutShape | null;
+	/** Length of one effort; the whole workout for 'steady', 0 for 'test'. */
+	effortSeconds: number | null;
+	efforts: number | null;
+	/** Every step in order, seconds and % of threshold, with repeats folded. */
+	outline: string | null;
+	/** Copies only: the ID of the first row with the same sport and steps (D3). */
+	copyOf: string | null;
 	category: LibraryCategory;
 	durationMin: number;
 	tssAtFtp: number | null;

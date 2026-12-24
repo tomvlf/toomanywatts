@@ -1,0 +1,417 @@
+// SPDX-License-Identifier: Apache-2.0
+// The four roads of the library page, in the flat style of the coach's posters.
+// Ported from docs/prototypes/library/scenes.js to typed, pure functions returning Shape[].
+import {
+	circle,
+	mix,
+	n,
+	path,
+	pine,
+	poplar,
+	rect,
+	row,
+	type Paint,
+	type Shape
+} from '$lib/ui/poster/shapes';
+
+/** A scene palette: token names, resolved to --poster-* variables. */
+export interface ScenePalette {
+	sky: Paint;
+	ink: Paint;
+	ground: [Paint, Paint, Paint];
+	road: Paint;
+	dashes?: Paint;
+	roadWidth: number;
+	reach: number;
+	flag?: Paint;
+	flagPole?: Paint;
+}
+
+/** The drawing box at one size. */
+export interface SceneBox {
+	w: number;
+	h: number;
+	/** Scale of the motifs. */
+	u: number;
+	/** The horizon, from the top. */
+	far: number;
+	/** Horizontal padding of the road. */
+	pad: number;
+	/** Foot of the road (y of share 0). */
+	low: number;
+	/** Pixels for one unit of road height. */
+	rise: number;
+	/** y of the foot of the scene (where the land meets the bottom controls). */
+	foot: number;
+	/** Top limit for the road; nothing goes above it. */
+	top?: number;
+	/** Thin mode for small drawings. */
+	thin?: boolean;
+}
+
+/** Where everything lies after placing the road. */
+export interface PlacedScene {
+	x: (share: number) => number;
+	y: (share: number) => number;
+	land: [string, string];
+	way: string;
+}
+
+type RoadFn = (t: number) => number;
+type BackFn = (box: SceneBox) => Shape[];
+type StandFn = (box: SceneBox, at: PlacedScene) => Shape[];
+type FrontFn = (box: SceneBox, at: PlacedScene) => Shape[];
+
+interface SceneDef {
+	palette: ScenePalette;
+	road: RoadFn;
+	back: BackFn;
+	stand?: StandFn;
+	front?: FrontFn;
+}
+
+/** One rolling line of hills across the whole width. */
+function hill(
+	box: SceneBox,
+	y: number,
+	amp: number,
+	wave: number,
+	off: number,
+	fill: Paint
+): Shape {
+	return path(
+		`M0 ${n(box.h)}${row(box.w / 12 + 2, (i) => {
+			const x = i * 12;
+			const swell =
+				Math.sin(x / (wave * box.u) + off) + 0.35 * Math.sin(x / (wave * 0.47 * box.u) + off * 2);
+			return `L${x} ${n(y - amp * box.u * (0.5 + 0.4 * swell))}`;
+		}).join('')}V${n(box.h)}z`,
+		fill
+	);
+}
+
+/** A cloud shape. */
+function cloud(x: number, y: number, u: number, fill: Paint): Shape {
+	return path(
+		`M${n(x)} ${n(y)}h${n(70 * u)}a${n(18 * u)} ${n(18 * u)} 0 0 0 0 ${n(-36 * u)} ${n(26 * u)} ${n(26 * u)} 0 0 0 ${n(-50 * u)} ${n(-6 * u)} ${n(22 * u)} ${n(22 * u)} 0 0 0 ${n(-20 * u)} ${n(42 * u)}z`,
+		fill
+	);
+}
+
+/** A rock peak: lit side, shaded side and a snowcap. */
+function peak(
+	x: number,
+	y: number,
+	left: number,
+	right: number,
+	base: number,
+	lit: Paint,
+	shade: Paint,
+	snow: Paint
+): Shape[] {
+	const at = (side: number, share: number) =>
+		`${n(x + side * share)} ${n(y + (base - y) * share)}`;
+	return [
+		path(`M${at(-left, 1)}L${at(0, 0)}L${at(right, 1)}z`, lit),
+		path(
+			`M${at(0, 0)}L${at(right, 1)}H${n(x - left * 0.12)}L${n(x + right * 0.1)} ${n(y + (base - y) * 0.6)}L${n(x - left * 0.06)} ${n(y + (base - y) * 0.34)}z`,
+			shade
+		),
+		path(
+			`M${at(0, 0)}L${at(-left, 0.24)}L${n(x - left * 0.1)} ${n(y + (base - y) * 0.18)}L${n(x - left * 0.02)} ${n(y + (base - y) * 0.3)}L${n(x + right * 0.08)} ${n(y + (base - y) * 0.19)}L${at(right, 0.27)}z`,
+			snow
+		)
+	];
+}
+
+/** A flag at the end of the road. */
+function flag(x: number, y: number, u: number, color: Paint, pole: Paint): Shape[] {
+	return [
+		{
+			d: `M${n(x)} ${n(y)}v${n(-58 * u)}`,
+			stroke: pole,
+			width: 3.5 * u
+		},
+		path(
+			`M${n(x)} ${n(y - 58 * u)}h${n(-26 * u)}l${n(7 * u)} ${n(8 * u)} ${n(-7 * u)} ${n(8 * u)}h${n(26 * u)}z`,
+			color
+		)
+	];
+}
+
+/** The four scenes, named after the Feel of the page. */
+export const SCENES: Record<string, SceneDef> = {
+	// Easy: a flat road through fields.
+	easy: {
+		palette: {
+			sky: 'century-sky',
+			ink: 'century-ink',
+			ground: ['century-ground-1', 'century-ground-2', 'century-ground-3'],
+			road: 'century-road',
+			dashes: 'paper',
+			roadWidth: 13,
+			reach: 0.3
+		},
+		road: () => 0.5,
+		back: (box) => [
+			circle(box.w * 0.83, box.far - 48 * box.u, 27 * box.u, 'century-sun'),
+			cloud(box.w * 0.52, box.far - 40 * box.u, 0.62 * box.u, 'century-cloud'),
+			...(box.far > 280 ? [cloud(box.w * 0.14, box.far - 12 * box.u, 0.8 * box.u, 'century-cloud')] : []),
+			hill(box, box.low - 44 * box.u, 14, 150, 0.6, 'century-field-1'),
+			hill(box, box.low - 33 * box.u, 10, 110, 3, 'century-field-2')
+		],
+		stand: (box, at) =>
+			[0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92, 0.98].map((atShare, i) =>
+				poplar(box.w * atShare, at.y(atShare) - 3, (42 + i * 6) * box.u, 'century-ground-3')
+			)
+	},
+	// Medium: a single track through a forest.
+	medium: {
+		palette: {
+			sky: 'trail-sky',
+			ink: 'trail-ink',
+			ground: ['trail-ground-1', 'trail-ground-2', 'trail-ground-3'],
+			road: 'trail-road',
+			roadWidth: 6,
+			reach: 0.62
+		},
+		road: (t) => 0.42 + 0.2 * Math.sin(t * 13 + 0.6) + 0.1 * Math.sin(t * 27 + 1) + 0.16 * t,
+		back: (box) => [
+			...row(box.w / (24 * box.u) + 1, (i) =>
+				pine(
+					i * 24 * box.u,
+					box.far + (22 + mix(i) * 12) * box.u,
+					(44 + mix(i, 31) * 34 + (i * 24 * box.u > box.w * 0.52 ? 34 : 0)) * box.u,
+					'trail-far-1'
+				)
+			),
+			rect(0, box.far + 14 * box.u, box.w, box.h, 'trail-far-1'),
+			...row(box.w / (34 * box.u) + 1, (i) =>
+				pine(
+					(i * 34 + 12) * box.u,
+					box.far + (52 + mix(i, 29) * 14) * box.u,
+					(54 + mix(i, 41) * 30 + ((i * 34 + 12) * box.u > box.w * 0.55 ? 38 : 0)) * box.u,
+					'trail-wood-1'
+				)
+			),
+			rect(0, box.far + 44 * box.u, box.w, box.h, 'trail-wood-1')
+		],
+		stand: (box, at) =>
+			[0.03, 0.12, 0.2, 0.33, 0.41, 0.55, 0.61, 0.72, 0.79, 0.9, 0.97].map((atShare, i) =>
+				pine(
+					box.w * atShare,
+					at.y(atShare) + 3,
+					(46 + mix(i, 37) * 34 + (atShare > 0.5 ? 26 : 0)) * box.u,
+					i % 2 ? 'trail-wood-2' : 'trail-ground-1'
+				)
+			),
+		front: (box, at) =>
+			[0.075, 0.27, 0.48, 0.665, 0.85].map((atShare, i) =>
+				pine(
+					box.w * atShare,
+					at.y(atShare) + (30 + mix(i) * 10) * box.u,
+					(50 + mix(i, 23) * 16) * box.u,
+					'trail-ground-3'
+				)
+			)
+	},
+	// Hard: a steady climb.
+	hard: {
+		palette: {
+			sky: 'fondo-sky',
+			ink: 'fondo-ink',
+			ground: ['fondo-ground-1', 'fondo-ground-2', 'fondo-ground-3'],
+			road: 'fondo-road',
+			roadWidth: 7,
+			reach: 1,
+			flag: 'fondo-flag',
+			flagPole: 'fondo-ground-3'
+		},
+		road: (t) => 0.04 + 0.9 * (t * t * (3 - 2 * t) * 0.55 + t * 0.45) + 0.025 * Math.sin(t * 17),
+		back: (box) => [
+			circle(box.w * 0.74, box.far - 34 * box.u, 52 * box.u, 'fondo-sun'),
+			hill(box, box.far + 30 * box.u, 66, 120, 4.6, 'fondo-hill-1'),
+			hill(box, box.far + 62 * box.u, 46, 90, 1.2, 'fondo-hill-2')
+		]
+	},
+	// All out: a wall between snowy peaks.
+	'all-out': {
+		palette: {
+			sky: 'wall-sky',
+			ink: 'wall-ink',
+			ground: ['wall-ground-1', 'wall-ground-2', 'wall-ground-3'],
+			road: 'wall-road',
+			roadWidth: 7,
+			reach: 1.75,
+			flag: 'wall-flag',
+			flagPole: 'wall-ink'
+		},
+		road: (t) => {
+			const at: [number, number][] = [
+				[0, 0.02],
+				[0.2, 0.05],
+				[0.36, 0.13],
+				[0.46, 0.16],
+				[0.58, 0.38],
+				[0.65, 0.42],
+				[0.77, 0.78],
+				[0.82, 0.81],
+				[0.91, 1],
+				[1, 1]
+			];
+			const i = Math.max(1, at.findIndex(([x]) => x >= t));
+			const [[x0, y0], [x1, y1]] = [at[i - 1], at[i]];
+			return y0 + ((y1 - y0) * (t - x0)) / (x1 - x0);
+		},
+		back: (box) => [
+			...peak(
+				box.w * 0.17,
+				box.far + 14 * box.u,
+				120 * box.u,
+				120 * box.u,
+				box.low + 20,
+				'wall-shade',
+				'wall-ground-1',
+				'wall-snow-far'
+			),
+			...peak(
+				box.w * 0.7,
+				box.far - 92 * box.u,
+				170 * box.u,
+				170 * box.u,
+				box.low + 20,
+				'wall-ground-1',
+				'wall-shade',
+				'paper'
+			),
+			...peak(
+				box.w * 0.46,
+				box.far - 18 * box.u,
+				125 * box.u,
+				125 * box.u,
+				box.low + 20,
+				'wall-ground-2',
+				'wall-shade',
+				'paper'
+			)
+		]
+	}
+};
+
+const POINTS = 120;
+
+/** The road profile: 121 values in 0..1 (× reach) for one scene. */
+export function profile(id: string): number[] {
+	const scene = SCENES[id];
+	if (!scene) return [];
+	return Array.from({ length: POINTS + 1 }, (_, i) => scene.road(i / POINTS) * scene.palette.reach);
+}
+
+function soften(list: number[], reach: number): number[] {
+	return list.map((_, i) => {
+		const part = list.slice(Math.max(0, i - reach), i + reach + 1);
+		return part.reduce((sum, value) => sum + value, 0) / part.length;
+	});
+}
+
+/** Place the road in the box: compute x/y functions and the land/way paths. */
+export function place(heights: number[], box: SceneBox): PlacedScene {
+	const { w, pad, low, rise, foot, top = -Infinity } = box;
+	const x = (share: number) => pad + share * (w - pad * 2);
+	// The highest road still ends below what stands at the top of the page.
+	const scale = Math.min(rise, (low - top) / Math.max(...heights, 0.001));
+	const ys = heights.map((value) => low - value * scale);
+	const y = (share: number) => {
+		const at = Math.min(1, Math.max(0, share)) * POINTS;
+		const i = Math.min(POINTS - 1, Math.floor(at));
+		return ys[i] + (ys[i + 1] - ys[i]) * (at - i);
+	};
+	const line = (list: number[]) =>
+		list.map((value, i) => `L${n(x(i / POINTS))} ${n(value)}`).join('');
+	const middle = soften(ys, 6).map((value, i) =>
+		Math.max(ys[i] + 12, value + (foot - value) * 0.5)
+	);
+	const land = (list: number[], bottom: number) =>
+		`M-9 ${n(bottom)}V${n(list[0])}${line(list)}L${n(w + 9)} ${n(list.at(-1)!)}V${n(bottom)}z`;
+	return {
+		x,
+		y,
+		land: [land(ys, foot + 400), land(middle, foot + 400)],
+		way: `M-9 ${n(ys[0])}${line(ys)}L${n(w + 9)} ${n(ys.at(-1)!)}`
+	};
+}
+
+/** The scenery behind the road; it does not change while the time does. */
+export function back(id: string, box: SceneBox): Shape[] {
+	const scene = SCENES[id];
+	if (!scene) return [];
+	return [rect(0, 0, box.w, box.h, scene.palette.sky), ...scene.back(box)];
+}
+
+/** What stands on the road's land, behind it. */
+export function stand(id: string, box: SceneBox, at: PlacedScene): Shape[] {
+	const scene = SCENES[id];
+	if (!scene.stand) return [];
+	return scene.stand(box, at);
+}
+
+/** What stands in front of the road. */
+export function front(id: string, box: SceneBox, at: PlacedScene): Shape[] {
+	const scene = SCENES[id];
+	if (!scene.front) return [];
+	return scene.front(box, at);
+}
+
+/** The land and its road. */
+export function land(id: string, box: SceneBox, at: PlacedScene): Shape[] {
+	const scene = SCENES[id];
+	if (!scene) return [];
+	const { ground, road, dashes, roadWidth, flag: flagColor, flagPole } = scene.palette;
+	const shapes: Shape[] = [
+		path(at.land[0], ground[0]),
+		path(at.land[1], ground[1]),
+		rect(-9, box.foot, box.w + 18, box.h, ground[2])
+	];
+	if (flagColor && flagPole && !box.thin) {
+		shapes.push(...flag(at.x(1) - 2, at.y(1), box.u, flagColor, flagPole));
+	}
+	const width = roadWidth * (box.thin ? 0.55 : 1);
+	shapes.push({
+		d: at.way,
+		stroke: road,
+		width
+	});
+	if (dashes) {
+		shapes.push({
+			d: at.way,
+			stroke: dashes,
+			width: width / 5,
+			dash: `${width * 0.8} ${width}`
+		});
+	}
+	return shapes;
+}
+
+/** The same place as a small picture, for a button. Returns shapes in a viewBox of w×h. */
+export function small(id: string, w: number, h: number): Shape[] {
+	const box: SceneBox = {
+		w,
+		h,
+		u: 0.42,
+		far: h * 0.42,
+		pad: 0,
+		low: h * 0.62,
+		rise: h * (id === 'all-out' ? 0.34 : 0.4),
+		foot: h * 0.62,
+		thin: true
+	};
+	const at = place(profile(id), box);
+	return [...back(id, box), ...stand(id, box, at), ...land(id, box, at)];
+}
+
+/** The ink and ground colors of a scene, for styling the page around it. */
+export function sceneColors(id: string): { ink: Paint; ground3: Paint } {
+	const scene = SCENES[id];
+	if (!scene) return { ink: 'ink', ground3: 'ground-3' };
+	return { ink: scene.palette.ink, ground3: scene.palette.ground[2] };
+}

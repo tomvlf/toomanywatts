@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
 import { POSTER_ART } from './art';
 import { POSTERS, posterFor, posterGoals, tone, type PosterId } from './poster';
-import type { Shape } from './shapes';
+import type { Shape } from '$lib/ui/poster/shapes';
 import { WORLDS, finishShapes } from './worlds';
 
 const css = readFileSync('src/routes/base.css', 'utf8');
@@ -82,7 +82,33 @@ describe('poster art', () => {
 				...paints(finishShapes(WORLDS[id], 0, 0)),
 				WORLDS[id].road,
 				...['sky', 'ink', 'glow', 'ground-1', 'ground-2', 'ground-3'].map((role) => tone(id, role))
-			])
+			]),
+			// Library page scenes (workouts/ui/library/scenes.ts) use the wall palette.
+			'wall-sky',
+			'wall-glow',
+			'wall-ink',
+			'wall-ground-1',
+			'wall-ground-2',
+			'wall-ground-3',
+			'wall-road',
+			'wall-flag',
+			'wall-snow-far',
+			'wall-shade',
+			// Library scenes also use century, trail and fondo tokens.
+			'century-sun',
+			'century-cloud',
+			'century-field-1',
+			'century-field-2',
+			'century-road',
+			'trail-far-1',
+			'trail-wood-1',
+			'trail-wood-2',
+			'trail-road',
+			'fondo-sun',
+			'fondo-hill-1',
+			'fondo-hill-2',
+			'fondo-road',
+			'fondo-flag'
 		]);
 		expect([...tokens].filter((name) => !used.has(name))).toEqual([]);
 	});

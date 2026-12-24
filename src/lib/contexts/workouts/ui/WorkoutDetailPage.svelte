@@ -15,16 +15,10 @@
 	 * Reference-style workout detail: a compact hero with exact metrics, a full-width
 	 * session-shape chart, and coach/structure cards below. It shares both workout detail
 	 * routes so the library and catalog never drift apart.
+	 * The title prefers the index entry (D5); stored workouts keep their stored name.
+	 * Back always goes to Library.
 	 */
-	let {
-		id,
-		backHref,
-		backLabel
-	}: {
-		id: string;
-		backHref: '/library' | '/workouts';
-		backLabel: string;
-	} = $props();
+	let { id }: { id: string } = $props();
 
 	let workout = $state<Result<WorkoutDto> | null>(null);
 	let profile = $state<Result<WorkoutProfileDto> | null>(null);
@@ -218,7 +212,7 @@
 </script>
 
 <div class="workout-detail-page">
-	<a class="back" href={resolve(backHref)}>{backLabel}</a>
+	<a class="back" href={resolve('/library')}>Library</a>
 	{#if workout === null}
 		<p role="status">Opening workout...</p>
 	{:else if !workout.ok}
@@ -238,7 +232,7 @@
 							: 'Workout'}
 					· {opened.sport === 'ride' ? 'Indoor cycling' : 'Running'}
 				</p>
-				<h2>{opened.name}</h2>
+				<h2>{entry?.title ?? opened.name}</h2>
 				<p class="status">
 					{opened.sportLabel} · {Math.round(opened.minutes)} min
 				</p>

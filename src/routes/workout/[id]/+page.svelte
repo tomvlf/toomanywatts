@@ -5,4 +5,4 @@
 	let id = $derived(page.params.id ?? '');
 </script>
 
-<WorkoutDetailPage {id} backHref="/library" backLabel="Workout library" />
+<WorkoutDetailPage {id} />
