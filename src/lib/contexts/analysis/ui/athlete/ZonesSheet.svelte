@@ -6,7 +6,7 @@
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { SportZones } from '../../application/dto';
-	import Sheet from './Sheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import ZonesView, { type ZoneKind } from './ZonesView.svelte';
 
 	let {

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// One sheet for the Athlete page's second level: a real <dialog> with showModal(), a bottom
-	// sheet on phones and a side panel from 900 px. Title focused on opening, Escape and a tap
-	// beside it close it, and the browser returns focus to where it came from.
+	// One sheet for a page's second level (DESIGN.md rule 2): a real <dialog> with showModal(), a
+	// bottom sheet on phones and a side panel from 900 px. Title focused on opening, Escape and a
+	// tap beside it close it, and the browser returns focus to where it came from.
 	import type { Snippet } from 'svelte';
 
 	let {

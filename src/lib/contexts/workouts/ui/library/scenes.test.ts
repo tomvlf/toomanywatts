@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	back,
+	behindWords,
 	front,
 	land,
 	place,
@@ -80,4 +81,39 @@ it('draws nothing for an unknown scene', () => {
 	expect(back('none', box)).toEqual([]);
 	expect(land('none', box, place(profile('easy'), box))).toEqual([]);
 	expect(sceneColors('none')).toEqual({ ink: 'ink', ground3: 'ground-3' });
+});
+
+describe('a landscape behind words', () => {
+	const tile = { w: 370, h: 300, top: 110, foot: 230, wide: false };
+	/** The highest point any land or road of these shapes reaches. */
+	const highest = (shapes: ReturnType<typeof behindWords>) =>
+		Math.min(
+			...shapes
+				.filter(({ stroke }) => stroke)
+				.flatMap(({ d }) => [...d.matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map((m) => Number(m[1])))
+		);
+
+	it.each(feels)('keeps the %s road below the words, on any tile', (id) => {
+		for (const box of [
+			tile,
+			{ ...tile, h: 240, top: 150, foot: 190 },
+			{ ...tile, w: 560, h: 420, foot: 340, wide: true }
+		]) {
+			const shapes = behindWords(id, box);
+			expect(highest(shapes)).toBeGreaterThan(box.top);
+			for (const { d } of shapes) expect(d).not.toMatch(/NaN|Infinity|undefined/);
+		}
+	});
+
+	it('draws no cloud behind the words, and no road on a day without one', () => {
+		expect(behindWords('easy', tile).some(({ fill }) => fill === 'century-cloud')).toBe(false);
+		expect(behindWords('easy', tile, false).some(({ stroke }) => stroke)).toBe(false);
+	});
+
+	it('leaves the flag out when it would reach into the words', () => {
+		const flagged = (box: typeof tile) =>
+			behindWords('hard', box).some(({ fill }) => fill === 'fondo-flag');
+		expect(flagged({ ...tile, top: 90 })).toBe(true);
+		expect(flagged({ ...tile, top: 190 })).toBe(false);
+	});
 });

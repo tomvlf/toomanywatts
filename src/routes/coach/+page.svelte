@@ -39,8 +39,7 @@
 	import AthleteSignals from '$lib/contexts/coaching/ui/AthleteSignals.svelte';
 	import FormFacts from '$lib/contexts/coaching/ui/road/FormFacts.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
-	import type { PosterId } from '$lib/contexts/coaching/ui/posters/poster';
-	import { posterFor, posterGoals } from '$lib/contexts/coaching/ui/posters/poster';
+	import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
 	import { readSignals, type PlanSignals } from './signals';
 	import { workoutBlockReader } from './workout-blocks';
 
@@ -122,12 +121,7 @@
 	$: setBleed(state === 'ready' && !!day && !changing);
 
 	// Determine the art for the road from the plan's goal template.
-	$: art = (() => {
-		if (!overview) return 'fitness' as PosterId;
-		const goals = posterGoals(goalTemplates);
-		const found = posterFor(goals, overview.plan.goalTemplateId ?? '');
-		return found?.art ?? (overview.plan.planningMode === 'goal-directed' ? ('gran-fondo' as PosterId) : ('fitness' as PosterId));
-	})();
+	$: art = overview ? planArt(goalTemplates, overview.plan) : 'fitness';
 
 	// An unread refresh leaves the last road in place and says so on the card.
 	$: note =

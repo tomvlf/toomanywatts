@@ -8,6 +8,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import {
+		FEELS,
 		pickWorkouts,
 		lengthCounts,
 		type Feel,
@@ -26,13 +27,6 @@
 	} from './scenes';
 	import LibrarySearch from './LibrarySearch.svelte';
 	import YoursSheet from './YoursSheet.svelte';
-
-	const FEELS: { id: Feel; label: string }[] = [
-		{ id: 'easy', label: 'Easy' },
-		{ id: 'medium', label: 'Medium' },
-		{ id: 'hard', label: 'Hard' },
-		{ id: 'all-out', label: 'All out' }
-	];
 
 	let sport = $state<SportId>('ride');
 	let feel = $state<Feel>('medium');
