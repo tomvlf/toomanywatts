@@ -6,9 +6,10 @@ test('installable shell stays private and usable offline', async ({ page, contex
 	context.on('request', (request) => {
 		if (new URL(request.url()).origin !== baseURL) outside.push(request.url());
 	});
-	// Home is the overview dashboard; the built-in workouts live on /workouts.
-	await page.goto('/workouts');
-	await expect(page.getByText('Cadence ladder')).toBeVisible();
+	// Home is the overview dashboard; the workouts live on /library.
+	await page.goto('/library');
+	const workouts = page.getByRole('region', { name: 'Workouts', exact: true });
+	await expect(workouts.getByRole('button', { name: 'Start' })).toBeVisible();
 	const cdp = await context.newCDPSession(page);
 	expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
 	const manifest = await page.evaluate(
@@ -52,10 +53,12 @@ test('installable shell stays private and usable offline', async ({ page, contex
 	expect(bytes).toBeGreaterThan(0);
 	await context.setOffline(true);
 	await page.reload();
-	await page.getByRole('link', { name: /Cadence ladder/ }).click();
-	await expect(page.getByText('Ride · 30 min')).toBeVisible();
+	await workouts.getByRole('listitem').first().getByRole('link').click();
+	await expect(page).toHaveURL(/\/workout\/[^/]+$/);
+	const steps = page.getByRole('main').locator('.structure li').first();
+	await expect(steps).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Ride · 30 min')).toBeVisible();
+	await expect(steps).toBeVisible();
 	expect(outside).toEqual([]);
 });
 test('named-climb packs stay available after they were fetched online', async ({
@@ -261,10 +264,10 @@ test('the calibrated library works offline without having been opened online', a
 
 	await context.setOffline(true);
 	await page.goto('/library');
-	const catalog = page.getByRole('region', { name: 'Calibrated workouts' });
-	await expect(catalog.getByText(/workouts match/)).toBeVisible();
-	const first = catalog.getByRole('listitem').first().getByRole('link');
-	await expect(first).toContainText(/\d+\s*TSS/);
+	const workouts = page.getByRole('region', { name: 'Workouts', exact: true });
+	await expect(workouts.getByText(/\d+ min · \w+ · \d+ load/)).toBeVisible();
+	const first = workouts.getByRole('listitem').first().getByRole('link');
+	await expect(first).toContainText(/\d+ min/);
 	// A category chunk also loads offline: the detail page shows the workout and its steps.
 	await first.click();
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
