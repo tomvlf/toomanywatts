@@ -76,6 +76,13 @@ Found by the behaviour audit before the old tests were deleted; none is in secti
 ## Not tested — the owner's part
 
 - Plan section 12.7: a real phone on a handlebar and a real trainer.
-- Section 12's pair-measuring against the prototype pictures was done in the earlier phases
-  (pictures in `start/` and `checkpoint/`).
+- Section 12.4 is proven: `golden.mjs` re-run on this branch — 52 of 52 frames, 32 658 canvas
+  calls identical to the prototype — and `record.test.ts` replays the golden frames in unit tests.
+- Section 12.1–12.3 (exact-numbers pictures at four sizes, side-by-side look, 1 px box
+  measurement) are **not** done: `record-shots.mjs` shot the riding, paused and finish screens at
+  phone size (`record/`) and they were looked at next to the prototype references — layout,
+  title row, figures, deck and slider correspond; remaining differences trace to the different
+  workout and ride (all steps skipped) and the allowed wording. The throwaway PYRAMID route with
+  the prototype's exact numbers and the 1 px measurement remain open, as do 12.5 (50 ms with the
+  processor 6x slower) and 12.6 (a 3-hour simulated ride).
 - `npm run check:prepush` (CI coverage floors, PWA, container) before pushing, per AGENTS.md.
