@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../e2e/settings-panel';
+import { closeOptions, openOptions } from '../e2e/ride';
 test('installable shell stays private and usable offline', async ({ page, context, baseURL }) => {
 	const outside: string[] = [];
 	context.on('request', (request) => {
@@ -279,4 +280,43 @@ test('the calibrated library works offline without having been opened online', a
 	await expect(firstStep).toContainText(/\d+:\d{2}/);
 	await expect(firstStep).toContainText(/%|W|bpm|min\/km/);
 	await expect(page.getByRole('main')).not.toContainText(/\d\.\d{4,}/);
+});
+
+test('a running simulated workout stays within the 50 ms task budget', async ({ page }) => {
+	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await page.getByRole('button', { name: 'Open ride' }).click();
+	await openOptions(page);
+	await page.getByRole('checkbox', { name: 'Simulator' }).check();
+	await page.getByLabel('FTP (W)').fill('250');
+	await closeOptions(page);
+	await page.getByRole('button', { name: /^Start (?!Free|Outside)/ }).first().click();
+	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	const durations = await page.evaluate(async () => {
+		const tasks: number[] = [];
+		const observer = new PerformanceObserver((list) =>
+			tasks.push(...list.getEntries().map((entry) => entry.duration))
+		);
+		observer.observe({ entryTypes: ['longtask'] });
+		await new Promise((resolve) => setTimeout(resolve, 3000));
+		observer.disconnect();
+		return tasks;
+	});
+	expect(Math.max(0, ...durations)).toBeLessThanOrEqual(50);
+});
+
+test('the record typeface loads offline', async ({ page, context }) => {
+	await page.goto('/player');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await context.setOffline(true);
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
+	const fonts = await page.evaluate(async () => {
+		await document.fonts.ready;
+		const faces = [...document.fonts].filter((face) => face.family.includes('Gabarito'));
+		return { count: faces.length, statuses: faces.map((face) => face.status) };
+	});
+	expect(fonts.count).toBeGreaterThan(0);
+	expect(fonts.statuses).toContain('loaded');
+	expect(fonts.statuses).not.toContain('error');
 });
