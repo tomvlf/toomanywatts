@@ -184,7 +184,7 @@
 		{/if}
 
 		<header class="top">
-			<h1>Library</h1>
+			<h1 class="visually-hidden">Library</h1>
 			<div class="tools">
 				<div class="sport-switch" role="group" aria-label="Sport">
 					{#each Object.values(SPORTS) as s (s.id)}
@@ -325,6 +325,7 @@
 		local={result.value.local}
 		allWorkouts={result.value.workouts}
 		{savedIds}
+		copies={result.value.copies}
 		{sport}
 		onclose={() => (showYours = false)}
 	/>

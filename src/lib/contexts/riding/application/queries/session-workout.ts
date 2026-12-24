@@ -42,3 +42,14 @@ export const readWorkoutRides =
 			return err(`Cannot read the earlier rides of this workout: ${String(error)}`);
 		}
 	};
+
+/** Which workouts were ridden, as { recordingId, workoutId } pairs. For the Recent list. */
+export const readWorkoutSessions =
+	(reader: RideSessionReader) =>
+	async (): Promise<Result<readonly { recordingId: ID; workoutId: ID }[]>> => {
+		try {
+			return await reader.workoutSessions();
+		} catch (error) {
+			return err(`Cannot read the recent workouts: ${String(error)}`);
+		}
+	};

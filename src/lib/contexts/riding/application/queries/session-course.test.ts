@@ -22,7 +22,8 @@ it('reads the course a ride followed, and null for a ride without one or an impo
 it('reports unreadable storage instead of an empty result', async () => {
 	const read = readSessionCourse({
 		forRecording: async () => err('Storage is unavailable.'),
-		withWorkout: async () => ok([])
+		withWorkout: async () => ok([]),
+		workoutSessions: async () => ok([])
 	});
 	expect(await read('r1')).toEqual(err('Storage is unavailable.'));
 });
@@ -32,7 +33,8 @@ it('reports a reader that throws instead of an empty result', async () => {
 		forRecording: async () => {
 			throw new Error('IndexedDB closed');
 		},
-		withWorkout: async () => ok([])
+		withWorkout: async () => ok([]),
+		workoutSessions: async () => ok([])
 	});
 	const result = await read('r1');
 	expect(result.ok).toBe(false);

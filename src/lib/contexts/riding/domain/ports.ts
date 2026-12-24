@@ -19,6 +19,11 @@ export interface RideSessionReader {
 	forRecording(recordingId: ID): Promise<Result<RideSession | null>>;
 	/** Every stored session that ran this workout, in no particular order. */
 	withWorkout(workoutId: ID): Promise<Result<RideSession[]>>;
+	/**
+	 * Every stored session that ran a workout, as { recordingId, workoutId } pairs.
+	 * Read with key cursors on the existing indexes, not by loading full rows.
+	 */
+	workoutSessions(): Promise<Result<readonly { recordingId: ID; workoutId: ID }[]>>;
 }
 
 /**

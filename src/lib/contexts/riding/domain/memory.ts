@@ -43,6 +43,17 @@ export class MemoryRideSessionRepository implements RideSessionRepository, RideS
 				.map((session) => structuredClone(session))
 		);
 	}
+
+	async workoutSessions(): Promise<Result<readonly { recordingId: string; workoutId: string }[]>> {
+		return ok(
+			[...this.sessions.values()]
+				.filter((session) => session.workout?.workoutId)
+				.map((session) => ({
+					recordingId: session.recordingId,
+					workoutId: session.workout!.workoutId
+				}))
+		);
+	}
 }
 
 /** Compare links and execution details after normalizing legacy sport omissions. */

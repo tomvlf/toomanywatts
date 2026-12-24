@@ -1,24 +1,29 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { LibraryWorkoutDto } from '$lib/contexts/workouts/application/dto';
+	import { application } from '$lib/composition';
+	import type { LibraryWorkoutDto, LibraryDto } from '$lib/contexts/workouts/application/dto';
 	import type { SportId } from '$lib/shared-kernel/sports';
+	import { when } from './when';
 
 	let {
 		local,
 		allWorkouts,
 		savedIds,
+		copies,
 		sport,
 		onclose
 	}: {
 		local: readonly LibraryWorkoutDto[];
 		allWorkouts: readonly LibraryWorkoutDto[];
 		savedIds: readonly string[];
+		copies: ReadonlyMap<string, string>;
 		sport: SportId;
 		onclose: () => void;
 	} = $props();
 
 	let dialogEl: HTMLDialogElement;
+	let recent = $state<{ workoutId: string; recordedAt: number }[]>([]);
 
 	const own = $derived(local.filter((item) => item.sport === sport && item.source === 'own'));
 	const basic = $derived(local.filter((item) => item.sport === sport && item.source === 'basic'));
@@ -28,8 +33,25 @@
 			.filter((w): w is LibraryWorkoutDto => w !== undefined && w.sport === sport)
 	);
 
+	// Resolve recent workouts: copies find their original through the copies map.
+	const recentItems = $derived(
+		recent
+			.map((entry) => {
+				const id = copies.get(entry.workoutId) ?? entry.workoutId;
+				const item = [...allWorkouts, ...local].find((w) => w.id === id);
+				return item && item.sport === sport ? { item, recordedAt: entry.recordedAt } : null;
+			})
+			.filter((entry): entry is { item: LibraryWorkoutDto; recordedAt: number } => entry !== null)
+	);
+
 	$effect(() => {
 		dialogEl?.showModal();
+		// Load recent workouts when the sheet opens, not with the page.
+		void (async () => {
+			const app = await application();
+			const result = await app.readRecentWorkouts(5);
+			if (result.ok) recent = result.value;
+		})();
 	});
 </script>
 
@@ -38,6 +60,19 @@
 		<h2>Yours</h2>
 		<button type="button" aria-label="Close" onclick={onclose}>Close</button>
 	</div>
+
+	{#if recentItems.length > 0}
+		<h3>Recent</h3>
+		<ul class="rows">
+			{#each recentItems as { item, recordedAt } (item.id)}
+				<li>
+					<a href={resolve('/workout/[id]', { id: item.id })}>
+						{item.name} · {when(recordedAt)}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
 	{#if saved.length > 0}
 		<h3>Saved</h3>

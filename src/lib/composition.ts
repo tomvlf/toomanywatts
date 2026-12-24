@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { recordStore, workoutStore } from './contexts/persistence/infrastructure/database';
 import { onUpgradeBlocked } from './contexts/persistence/infrastructure/db';
+import { rideSessionReader } from './contexts/persistence/infrastructure/repositories/ride-session.idb';
+import { readWorkoutSessions } from './contexts/riding/application/queries/session-workout';
 import type {
 	MorningReadingRepository,
 	RecordingCoverageRepository,
@@ -1006,6 +1008,40 @@ async function compose() {
 		unsaveWorkout: (id: string) => {
 			writeSaved(readSaved().filter((saved) => saved !== id));
 			return ok(undefined);
+		},
+		/**
+		 * Recent workouts: which workouts were ridden lately, newest first, each once.
+		 * Joins ride sessions (which workout) with recordings (when). Imports are ignored.
+		 * Phase 6.
+		 */
+		readRecentWorkouts: async (limit = 5) => {
+			const recordings = bindings.recordingRepository;
+			if (!recordings) return err('Recording storage is not ready.');
+			const sessions = await readWorkoutSessions(rideSessionReader())();
+			if (!sessions.ok) return sessions;
+			// Read recordedAt for each recording, newest first.
+			const withDates: { workoutId: string; recordedAt: number }[] = [];
+			for (const { recordingId, workoutId } of sessions.value) {
+				try {
+					const recording = await recordings.get(recordingId);
+					if (recording?.recordedAt) {
+						withDates.push({ workoutId, recordedAt: recording.recordedAt });
+					}
+				} catch {
+					// Skip unreadable recordings.
+				}
+			}
+			// Sort newest first, dedupe by workoutId, take the limit.
+			withDates.sort((a, b) => b.recordedAt - a.recordedAt);
+			const seen = new Set<string>();
+			const recent: { workoutId: string; recordedAt: number }[] = [];
+			for (const entry of withDates) {
+				if (seen.has(entry.workoutId)) continue;
+				seen.add(entry.workoutId);
+				recent.push(entry);
+				if (recent.length >= limit) break;
+			}
+			return ok(recent);
 		},
 		progress: readProgress(bindings.recordingRepository, container.clock),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */

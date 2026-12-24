@@ -106,6 +106,36 @@ export function rideSessionReader(): RideSessionReader {
 			} catch (error) {
 				return storageError('Reading the rides of a workout', error);
 			}
+		},
+		async workoutSessions() {
+			try {
+				// Read only the index keys, not the full rows (they hold per-second steps).
+				const pairs = await withTrainingDB(async (db) => {
+					const tx = db.transaction('riding.sessions', 'readonly');
+					const store = tx.objectStore('riding.sessions');
+					const index = store.index('workoutId');
+					const result: { recordingId: string; workoutId: string }[] = [];
+					let cursor = await index.openKeyCursor();
+					while (cursor) {
+						const workoutId = String(cursor.key);
+						const primaryKey = String(cursor.primaryKey);
+						// Read just the recordingId from the row, not the full session.
+						const row = await store.get(primaryKey);
+						if (row && typeof row === 'object' && 'recordingId' in row) {
+							result.push({
+								recordingId: String(row.recordingId),
+								workoutId
+							});
+						}
+						cursor = await cursor.continue();
+					}
+					await tx.done;
+					return result;
+				});
+				return ok(pairs);
+			} catch (error) {
+				return storageError('Reading workout sessions', error);
+			}
 		}
 	};
 }
