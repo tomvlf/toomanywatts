@@ -1,0 +1,302 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Time rail</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Hanken Grotesk';
+				--ride: #d1331c;
+				--run: #1457ff;
+				--swim: #00796b;
+				--gym: #6b7280;
+				--rail: 52px;
+			}
+			.bar {
+				position: sticky;
+				top: 0;
+				z-index: 5;
+				background: #14181c;
+				color: #fff;
+				--tool: #ffffff24;
+				--on-tool: #fff;
+			}
+			.bar .top {
+				padding: 0.35rem var(--pad) 0;
+			}
+			.now {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+			}
+			.now button {
+				padding: 0.4rem 0 0.75rem var(--pad);
+			}
+			.now span {
+				display: block;
+				color: #c0c8ce;
+				white-space: nowrap;
+			}
+			.now b {
+				font-size: 1.5rem;
+				font-weight: 750;
+				line-height: 1.15;
+				letter-spacing: -0.02em;
+				white-space: nowrap;
+			}
+			.log {
+				margin-right: var(--rail);
+				padding: 0 0 2rem var(--pad);
+			}
+			.month {
+				content-visibility: auto;
+			}
+			.month h2 {
+				height: 56px;
+				padding-top: 20px;
+				font-size: 1.375rem;
+			}
+			.line {
+				display: grid;
+				grid-template-columns: 2.6rem 2rem minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 0.6rem;
+				width: 100%;
+				height: 60px;
+			}
+			.line .d {
+				display: grid;
+				line-height: 1.05;
+			}
+			.line .d b {
+				font-size: 1.25rem;
+				font-weight: 750;
+			}
+			.line .d small,
+			.line .name small {
+				color: var(--muted);
+				font-size: 0.875rem;
+			}
+			.line .ic {
+				color: var(--sport);
+			}
+			.line .name {
+				display: grid;
+			}
+			.line .name b {
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				-webkit-line-clamp: 2;
+				overflow: hidden;
+				font-weight: 650;
+				line-height: 1.15;
+			}
+			.line .v {
+				font-weight: 700;
+				font-variant-numeric: tabular-nums;
+				text-align: right;
+				white-space: nowrap;
+			}
+			.line .x {
+				display: none;
+			}
+			.rail {
+				position: fixed;
+				z-index: 4;
+				right: 0;
+				top: var(--top, 130px);
+				bottom: calc(var(--nav-h) + 8px);
+				width: var(--rail);
+				touch-action: none;
+				cursor: ns-resize;
+			}
+			.rail:focus-visible {
+				outline-offset: -3px;
+			}
+			.rail i {
+				position: absolute;
+				right: 10px;
+				height: 3px;
+				border-radius: 2px;
+				background: #a5aeb5;
+				transform: translateY(-50%);
+			}
+			.rail em {
+				position: absolute;
+				right: 8px;
+				padding: 1px 3px;
+				background: #fff;
+				font-size: 0.875rem;
+				font-weight: 700;
+				transform: translateY(-50%);
+			}
+			.rail .here {
+				height: 5px;
+				background: #d1331c;
+			}
+			.bubble {
+				position: fixed;
+				z-index: 6;
+				right: calc(var(--rail) + 6px);
+				padding: 0.5rem 1rem;
+				border-radius: 99px;
+				background: #d1331c;
+				color: #fff;
+				font-weight: 700;
+				transform: translateY(-50%);
+				pointer-events: none;
+				opacity: 0;
+				transition: opacity 0.15s;
+			}
+			.bubble.on {
+				opacity: 1;
+			}
+			@media (min-width: 900px) {
+				:root {
+					--rail: 92px;
+				}
+				.now button {
+					padding-bottom: 1rem;
+				}
+				.now b {
+					font-size: 2.25rem;
+				}
+				.line {
+					grid-template-columns: 3rem 2rem minmax(0, 1fr) repeat(7, minmax(0, 6rem));
+					height: 52px;
+					border-radius: 8px;
+				}
+				.line:hover {
+					background: var(--soft);
+				}
+				.line .x {
+					display: block;
+					font-weight: 500;
+				}
+				.line .name small {
+					display: none;
+				}
+				.cols {
+					display: grid !important;
+					padding: 0.35rem var(--rail) 0.5rem var(--pad);
+					grid-template-columns: 3rem 2rem minmax(0, 1fr) repeat(7, minmax(0, 6rem));
+					gap: 0.6rem;
+					background: #fff;
+					color: var(--muted);
+					text-align: right;
+				}
+				.cols span:nth-child(-n + 3) {
+					text-align: left;
+				}
+			}
+			.cols {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				if (!A.all.length)
+					main.innerHTML = `<div style="padding: 0.5rem var(--pad)">${A.top()}</div>${A.empty()}`;
+				else {
+					const months = [];
+					for (let k = 0; k >= A.oldest.month; k--) {
+						const p = A.period('month', k);
+						if (p.list.length) months.push(p);
+					}
+					const high = matchMedia('(min-width: 900px)').matches ? 52 : 60;
+					const line = (a) =>
+						`<button class="line s-${a.sport}" data-id="${a.id}" data-date="${a.date}"><span class="d"><b>${+a.date.slice(8)}</b><small>${A.say(a.date, { weekday: 'short' })}</small></span><span class="ic">${A.icon(a.sport, 26)}</span><span class="name"><b>${A.esc(a.name)}</b><small>${a.km == null ? a.kind : A.f.time(a.min)}</small></span><span class="v">${A.main(a)}</span><span class="v x">${A.f.time(a.min)}</span><span class="v x">${A.f.up(a.up)}</span><span class="v x">${A.f.speed(a)}</span><span class="v x">${a.hr ?? '--'}</span><span class="v x">${a.watts ?? '--'}</span><span class="v x">${A.f.load(a.load)}</span></button>`;
+					main.innerHTML = `<div class="bar">${A.top()}<div class="now" role="group" aria-label="Totals"></div><div class="cols" aria-hidden="true"><span>Day</span><span></span><span></span><span>Distance</span><span>Time</span><span>Climbing</span><span>Speed</span><span>Heart rate</span><span>Power</span><span>Load</span></div></div><div class="log">${months.map((p) => `<section class="month" style="contain-intrinsic-size: auto ${56 + p.list.length * high}px"><h2>${p.title}</h2>${p.list.map(line).join('')}</section>`).join('')}</div><div class="rail" role="slider" tabindex="0" aria-label="Month"></div><div class="bubble" aria-hidden="true"></div>`;
+					const $ = (s) => main.querySelector(s);
+					const groups = [...main.querySelectorAll('.month')];
+					const rail = $('.rail');
+					const most = Math.max(...months.map((p) => p.sum.min));
+					rail.innerHTML =
+						months
+							.map((p, i) => {
+								const y = ((i + 0.5) / months.length) * 100;
+								const jan = i === 0 || p.from.slice(0, 4) !== months[i - 1].from.slice(0, 4);
+								return jan
+									? `<em style="top:${y}%">${p.from.slice(0, 4)}</em>`
+									: `<i style="top:${y}%;width:${8 + (p.sum.min / most) * 26}px"></i>`;
+							})
+							.join('') + '<i class="here"></i>';
+					let shown = '';
+					const now = () => {
+						const edge = $('.bar').offsetHeight;
+						document.documentElement.style.setProperty('--top', edge + 12 + 'px');
+						let i = groups.findIndex((g) => g.getBoundingClientRect().bottom > edge + 30);
+						if (i < 0) i = groups.length - 1;
+						const box = groups[i].getBoundingClientRect();
+						const n = Math.max(
+							0,
+							Math.min(months[i].list.length - 1, Math.floor((edge - box.top - 40) / high))
+						);
+						const { date } = months[i].list[n];
+						$('.here').style.cssText = `top:${((i + 0.5) / months.length) * 100}%;width:40px`;
+						Object.assign(rail, {
+							ariaValueMin: 0,
+							ariaValueMax: months.length - 1,
+							ariaValueNow: i,
+							ariaValueText: months[i].title
+						});
+						if (date === shown) return;
+						shown = date;
+						$('.now').innerHTML = ['week', 'month', 'year']
+							.map((u) => {
+								const k = A.at(u, date),
+									p = A.period(u, k);
+								return `<button data-period="${u}" data-k="${k}"><span>${u === 'month' ? A.say(p.from, { month: 'long' }) : p.title.replace(/ \d{4}$/, '')}</span><b>${A.f.time(p.sum.min ?? 0)}</b></button>`;
+							})
+							.join('');
+					};
+					const jump = (i) => {
+						i = Math.max(0, Math.min(months.length - 1, i));
+						scrollTo(
+							0,
+							i ? scrollY + groups[i].getBoundingClientRect().top - $('.bar').offsetHeight : 0
+						);
+						now();
+						return i;
+					};
+					const drag = (e) => {
+						const box = rail.getBoundingClientRect();
+						const i = jump(Math.floor(((e.clientY - box.top) / box.height) * months.length));
+						const b = $('.bubble');
+						b.textContent = months[i].title;
+						b.style.top = `${Math.max(box.top + 24, Math.min(e.clientY, box.bottom - 24))}px`;
+						b.classList.add('on');
+					};
+					rail.addEventListener('pointerdown', (e) => {
+						rail.setPointerCapture(e.pointerId);
+						drag(e);
+					});
+					rail.addEventListener('pointermove', (e) => e.buttons && drag(e));
+					rail.addEventListener('pointerup', () => $('.bubble').classList.remove('on'));
+					rail.addEventListener('keydown', (e) => {
+						const i = +rail.ariaValueNow;
+						const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: months.length - 1 }[e.key];
+						if (to != null) {
+							e.preventDefault();
+							jump(to);
+						}
+					});
+					addEventListener('scroll', now, { passive: true });
+					addEventListener('resize', now);
+					now();
+				}
+			}
+		</script>
+	</body>
+</html>

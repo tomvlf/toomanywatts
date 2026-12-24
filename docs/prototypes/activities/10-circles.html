@@ -1,0 +1,279 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Circles</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Rubik:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Rubik';
+				--bg: #2a1033;
+				--nav: #1e0a26;
+				--on-nav: #cdb8d6;
+				--here: #fff;
+				--text: #fff;
+				--muted: #d3bfdb;
+				--tool: #ffffff1f;
+				--accent: #ffe066;
+				--on-accent: #2a1033;
+				--focus: #ffe066;
+				--ride: #ff8a5c;
+				--run: #6fd3ff;
+				--swim: #7df0c0;
+				--gym: #e3a6ff;
+			}
+			.bar {
+				position: sticky;
+				top: 0;
+				z-index: 5;
+				padding: 0.35rem 1rem 0;
+				background: var(--bg);
+			}
+			.year {
+				display: grid;
+				grid-template-columns: 44px 1fr auto 44px;
+				align-items: center;
+				gap: 0.5rem;
+			}
+			.year button.t {
+				display: flex;
+				align-items: center;
+				gap: 0.75rem;
+			}
+			.year h2 {
+				font-size: 1.25rem;
+			}
+			.year b {
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			.months {
+				display: grid;
+				grid-template-columns: repeat(12, 1fr);
+				gap: 2px;
+				height: 74px;
+				margin-top: 0.25rem;
+			}
+			.months button {
+				display: grid;
+				grid-template-rows: 1fr 1.4rem;
+				align-items: end;
+				justify-items: center;
+				height: 74px;
+				border-radius: 6px;
+				color: var(--muted);
+				font-size: 0.875rem;
+				font-weight: 600;
+			}
+			.months i {
+				width: 100%;
+				min-height: 2px;
+				border-radius: 4px 4px 0 0;
+				background: #7b5a88;
+			}
+			.months .on {
+				color: #fff;
+			}
+			.months .on i {
+				background: var(--accent);
+			}
+			.days {
+				display: grid;
+				color: var(--muted);
+				font-size: 0.875rem;
+				text-align: center;
+				line-height: 1.9rem;
+				border-bottom: 1px solid #5b3a68;
+			}
+			.days,
+			.w {
+				grid-template-columns: repeat(7, 1fr);
+			}
+			.days span:first-child {
+				display: none;
+			}
+			.log {
+				padding: 0 1rem 2rem;
+			}
+			.m > .mt {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				width: 100%;
+				padding: 1rem 0 0;
+			}
+			.m h2 {
+				font-size: 1.75rem;
+				font-weight: 700;
+			}
+			.mt b {
+				font-size: 1.375rem;
+				font-weight: 600;
+			}
+			.w {
+				display: grid;
+			}
+			.w .wt {
+				grid-column: 1 / -1;
+				display: flex;
+				justify-content: space-between;
+				align-items: end;
+				color: var(--muted);
+			}
+			.w .wt b {
+				color: #fff;
+				font-weight: 600;
+			}
+			.day {
+				display: grid;
+				place-items: center;
+				height: 58px;
+				min-height: 0;
+			}
+			.day span {
+				display: grid;
+				place-items: center;
+				width: var(--s);
+				height: var(--s);
+				border-radius: 50%;
+				background: var(--sport);
+				color: #2a1033;
+				font-size: 0.875rem;
+				font-weight: 650;
+			}
+			.day.no {
+				color: #a58cb0;
+				font-size: 0.875rem;
+			}
+			.day.today span {
+				box-shadow:
+					0 0 0 3px var(--bg),
+					0 0 0 6px var(--accent);
+			}
+			.sheet {
+				--muted: #58616a;
+			}
+			@media (min-width: 900px) {
+				.days,
+				.w {
+					grid-template-columns: 11rem repeat(7, 1fr);
+				}
+				body {
+					--pad: 2rem;
+				}
+				.bar,
+				.log {
+					padding-inline: 2rem;
+				}
+				.w .wt {
+					grid-column: 1;
+					flex-direction: column;
+					justify-content: center;
+					align-items: start;
+				}
+				.wt b {
+					font-size: 1.375rem;
+				}
+				.day {
+					height: 104px;
+				}
+				.days span:first-child {
+					display: block;
+				}
+				.months {
+					max-width: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let year = +A.TODAY.slice(0, 4);
+				if (!A.all.length)
+					main.innerHTML = `<div style="padding: 0.5rem var(--pad)">${A.top()}</div>${A.empty()}`;
+				else {
+					main.innerHTML = '<div class="bar"></div><div class="log"></div>';
+					const [bar, log] = main.children;
+					const wide = matchMedia('(min-width: 900px)');
+					const dot = (d) => {
+						const list = A.between(d, d);
+						if (d > A.TODAY) return '<span></span>';
+						if (!list.length) return `<span class="day no">${+d.slice(8)}</span>`;
+						const s = A.sum(list);
+						const max = wide.matches ? 96 : 46;
+						const size = Math.max(max * 0.4, Math.min(max, Math.sqrt(s.min / 240) * max));
+						let to = 0;
+						const slices = list.map((a) => {
+							const from = to;
+							to += (a.min / s.min) * 100;
+							return `var(--${a.sport}) ${from}% ${to}%`;
+						});
+						const big = list.reduce((b, a) => (a.min > b.min ? a : b));
+						return `<button class="day${d === A.TODAY ? ' today' : ''}" data-day="${d}" aria-label="${A.f.day(d)}: ${list.map((a) => A.esc(a.name)).join(', ')}, ${A.f.time(s.min)}"><span style="--s:${size.toFixed(0)}px;background:conic-gradient(${slices.join(',')})">${size > (wide.matches ? 50 : 30) ? (big.km != null ? Math.round(big.km) : Math.round(s.min) + "'") : ''}</span></button>`;
+					};
+					const draw = () => {
+						const y = A.period('year', year - +A.TODAY.slice(0, 4));
+						const months = A.parts(y);
+						const most = Math.max(...months.map((m) => m.sum.min ?? 0), 1);
+						bar.innerHTML = `${A.top()}<div class="year"><button class="round" data-year="-1" aria-label="Earlier year" ${year <= 2024 ? 'disabled' : ''}>${A.icon('left')}</button><button class="t" data-period="year" data-k="${y.k}"><h2>${year}</h2><b>${A.f.time(y.sum.min ?? 0)}</b></button><span>${A.f.km(y.sum.km)}</span><button class="round" data-year="1" aria-label="Later year" ${y.k === 0 ? 'disabled' : ''}>${A.icon('right')}</button></div><div class="months" role="group" aria-label="Months">${months.map((m) => `<button data-month="${m.from}" aria-label="${A.say(m.from, { month: 'long' })}, ${A.f.time(m.sum.min ?? 0)}" ${m.future ? 'disabled' : ''}><i style="height:${((m.sum.min ?? 0) / most) * 100}%"></i>${m.label[0]}</button>`).join('')}</div><div class="days" aria-hidden="true"><span></span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div>`;
+						let html = '';
+						for (const m of [...months].reverse()) {
+							if (m.future) continue;
+							// A week belongs to the month its Thursday is in, so every week is shown once.
+							const weeks = [];
+							for (let d = A.monday(A.add(m.from, 6)); d <= m.to; d = A.add(d, 7))
+								if (A.add(d, 3) >= m.from && A.add(d, 3) <= m.to && d <= A.TODAY) weeks.unshift(d);
+							if (A.add(A.monday(m.from), 3) >= m.from && !weeks.includes(A.monday(m.from)))
+								weeks.push(A.monday(m.from));
+							html += `<section class="m" data-m="${m.from}"><button class="mt" data-period="month" data-k="${A.at('month', m.from)}"><h2>${A.say(m.from, { month: 'long' })}</h2><b>${A.f.time(m.sum.min ?? 0)}</b></button>${weeks
+								.map((d) => {
+									const k = A.at('week', d),
+										p = A.period('week', k);
+									return `<div class="w"><button class="wt" data-period="week" data-k="${k}"><span>${p.title.replace(/ \d{4}$/, '')}</span><b>${A.f.time(p.sum.min ?? 0)}</b></button>${Array.from({ length: 7 }, (_, i) => dot(A.add(d, i))).join('')}</div>`;
+								})
+								.join('')}</section>`;
+						}
+						log.innerHTML = html;
+						mark();
+					};
+					const mark = () => {
+						const edge = bar.offsetHeight + 40;
+						const m = [...log.children].find((s) => s.getBoundingClientRect().bottom > edge);
+						for (const b of bar.querySelectorAll('[data-month]'))
+							b.classList.toggle('on', b.dataset.month === m?.dataset.m);
+					};
+					A.on('[data-year]', (el) => {
+						year += +el.dataset.year;
+						draw();
+						scrollTo(0, 0);
+					});
+					A.on('[data-month]', (el) => {
+						const s = log.querySelector(`[data-m="${el.dataset.month}"]`);
+						scrollTo({
+							top: scrollY + s.getBoundingClientRect().top - bar.offsetHeight,
+							behavior: A.still ? 'auto' : 'smooth'
+						});
+					});
+					A.on('[data-day]', (el) => {
+						const list = A.between(el.dataset.day, el.dataset.day);
+						if (list.length === 1) return A.open(list[0].id);
+						A.openDay(el.dataset.day);
+					});
+					addEventListener('scroll', mark, { passive: true });
+					wide.addEventListener('change', draw);
+					draw();
+				}
+			}
+		</script>
+	</body>
+</html>

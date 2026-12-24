@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>In a sentence</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--bg: #c9b8ff;
+				--nav: #c9b8ff;
+				--on-nav: #3f3463;
+				--here: #14101f;
+				--text: #14101f;
+				--muted: #453a66;
+				--tool: #ffffff66;
+				--ride: #14101f;
+				--run: #14101f;
+				--swim: #14101f;
+				--gym: #14101f;
+			}
+			main {
+				padding: 0.5rem var(--pad) 2rem;
+			}
+			.line {
+				margin: 1.5rem 0 0;
+				font-size: clamp(2.6rem, 6.2vw, 5.25rem);
+				font-weight: 700;
+				line-height: 1.16;
+				letter-spacing: -0.045em;
+				text-wrap: balance;
+			}
+			.pick {
+				position: relative;
+				display: inline-block;
+				white-space: nowrap;
+				border-bottom: 4px solid;
+				line-height: 1.05;
+			}
+			.pick::after {
+				content: '';
+				display: inline-block;
+				width: 0.2em;
+				height: 0.2em;
+				margin: 0 0.05em 0.2em 0.16em;
+				border: solid;
+				border-width: 0 4px 4px 0;
+				transform: rotate(45deg);
+			}
+			.pick select {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				min-height: 44px;
+				opacity: 0;
+				font-size: 1rem;
+				cursor: pointer;
+			}
+			.pick:has(:focus-visible) {
+				outline: 3px solid var(--focus);
+				outline-offset: 4px;
+			}
+			.then {
+				margin: 1.25rem 0 0;
+				font-size: 1.25rem;
+				font-weight: 500;
+			}
+			.others {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				margin: 1.5rem 0 1rem;
+				border-radius: 20px;
+				background: #14101f;
+				color: #fff;
+			}
+			.others button {
+				padding: 0.75rem 0 0.75rem 1rem;
+			}
+			.others b {
+				display: block;
+				font-size: 1.375rem;
+				white-space: nowrap;
+			}
+			.others span {
+				color: #d6cbfb;
+			}
+			.others {
+				overflow: hidden;
+			}
+			.others [aria-pressed='true'] {
+				background: #fff;
+				color: #14101f;
+			}
+			.others [aria-pressed='true'] span {
+				color: #453a66;
+			}
+			@media (min-width: 900px) {
+				main {
+					padding-top: 1.25rem;
+				}
+				.line {
+					max-width: 17ch;
+					margin-top: 2.5rem;
+				}
+				.others {
+					max-width: 40rem;
+				}
+				.acts {
+					display: grid;
+					grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+					column-gap: 3rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				const pick = { when: 'week 0', sport: 'all', what: 'min' };
+				const WHAT = { min: 'time', km: 'distance', up: 'climbing' };
+				const DID = {
+					all: 'training',
+					ride: 'riding',
+					run: 'running',
+					swim: 'swimming',
+					gym: 'strength'
+				};
+				const option = (value, label, now) =>
+					`<option value="${value}" ${value === now ? 'selected' : ''}>${label}</option>`;
+				const choose = (key, label, text, options) =>
+					`<span class="pick"><span aria-hidden="true">${text}</span><select data-key="${key}" aria-label="${label}">${options}</select></span>`;
+				const draw = () => {
+					if (!A.all.length) return (main.innerHTML = A.top() + A.empty());
+					const [unit, k] = [pick.when.split(' ')[0], +pick.when.split(' ')[1]];
+					const p = A.period(unit, k, pick.sport);
+					const v = A.versus(p, pick.what);
+					const show = (s) =>
+						pick.what === 'min' ? A.f.time(s.min ?? 0) : A.f[pick.what](s[pick.what]);
+					const some = (u, n) =>
+						Array.from({ length: n }, (_, i) =>
+							option(`${u} ${-i}`, A.period(u, -i).title, pick.when)
+						).join('');
+					const when = `<optgroup label="Weeks">${some('week', 12)}</optgroup><optgroup label="Months">${some('month', 24)}</optgroup><optgroup label="Years">${some('year', 3)}</optgroup>`;
+					main.innerHTML = `${A.top()}<h2 class="line">${choose('when', 'Period', p.title, when)} you did ${choose(
+						'what',
+						'Measure',
+						show(p.sum),
+						Object.entries(WHAT)
+							.map(([id, t]) => option(id, t[0].toUpperCase() + t.slice(1), pick.what))
+							.join('')
+					)} of ${choose(
+						'sport',
+						'Sport',
+						DID[pick.sport],
+						Object.entries(DID)
+							.map(([id, t]) => option(id, t[0].toUpperCase() + t.slice(1), pick.sport))
+							.join('')
+					)}.</h2>
+						${v ? `<p class="then">${v.by ? `${v.text} ${v.up ? 'more' : 'less'} than` : 'The same as'} ${k === 0 ? `last ${unit} by now` : `the ${unit} before`}.</p>` : ''}
+						<div class="others" role="group" aria-label="Period">${['week', 'month', 'year']
+							.map((u) => {
+								const q = A.period(u, 0, pick.sport);
+								return `<button data-when="${u} 0" aria-pressed="${pick.when === `${u} 0`}"><span>${q.title}</span><b>${show(q.sum)}</b></button>`;
+							})
+							.join('')}</div>${A.rows(p.list.slice(0, 60))}`;
+				};
+				main.addEventListener('change', (e) => {
+					const { key } = e.target.dataset;
+					pick[key] = e.target.value;
+					draw();
+					main.querySelector(`[data-key="${key}"]`).focus({ preventScroll: true });
+				});
+				A.on('[data-when]', (el) => {
+					pick.when = el.dataset.when;
+					draw();
+				});
+				draw();
+			}
+		</script>
+	</body>
+</html>

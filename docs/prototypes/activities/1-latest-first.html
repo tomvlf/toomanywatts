@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Latest first</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk';
+				--hero: #ff7a59;
+				--nav: #fff;
+			}
+			.hero {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr) auto;
+				min-height: min(56dvh, 34rem);
+				padding: 0.75rem var(--pad) 1.25rem;
+				background: var(--hero);
+				--tool: #ffffff59;
+			}
+			.hero .card {
+				display: grid;
+				grid-template-rows: minmax(0, 1fr) auto;
+				width: 100%;
+			}
+			.hero .art {
+				display: grid;
+				place-items: center;
+				min-height: 0;
+			}
+			.hero .art svg {
+				width: 100%;
+				height: 100%;
+				max-height: 34dvh;
+			}
+			.hero h2 {
+				font-size: clamp(2rem, 4.5vw, 3.5rem);
+			}
+			.hero .facts {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0.25rem 1.25rem;
+				margin-top: 0.5rem;
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.spans {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				background: #14181c;
+				color: #fff;
+			}
+			.spans button {
+				display: grid;
+				gap: 0.15rem;
+				padding: 1rem 0 1rem 1rem;
+			}
+			.spans button + button {
+				border-left: 1px solid #3a4148;
+			}
+			.spans b {
+				font-size: 1.5rem;
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				white-space: nowrap;
+			}
+			.spans small {
+				color: #c3cad0;
+			}
+			.spans .bars {
+				height: 44px;
+				margin: 0.5rem 1rem 0 0;
+				--bar: #ff7a59;
+			}
+			.spans .bars span {
+				grid-template-rows: 1fr;
+			}
+			.spans .bars em {
+				display: none;
+			}
+			.spans .bars {
+				gap: 2px;
+			}
+			.spans .bars.u-month {
+				gap: 1px;
+			}
+			.spans .bars i {
+				border-radius: 1px;
+			}
+			.list {
+				padding: 0.5rem var(--pad) 2rem;
+			}
+			.list h3 {
+				display: flex;
+				justify-content: space-between;
+				padding: 1.25rem 0 0.25rem;
+				font-size: 1.25rem;
+			}
+			.list h3 span {
+				color: var(--muted);
+				font-weight: 500;
+				font-size: 1rem;
+				letter-spacing: 0;
+			}
+			.list .go {
+				width: 100%;
+				margin-top: 1rem;
+			}
+			@media (min-width: 900px) {
+				.front {
+					display: grid;
+					grid-template-columns: 1.7fr 1fr;
+					min-height: 72dvh;
+				}
+				.hero {
+					padding-top: 1.25rem;
+				}
+				.hero .art svg {
+					max-height: 40dvh;
+				}
+				.spans {
+					grid-template-columns: 1fr;
+				}
+				.spans button {
+					grid-template-columns: 1fr 1fr;
+					align-content: center;
+					padding: 1.25rem 2rem;
+					column-gap: 1rem;
+				}
+				.spans button + button {
+					border-left: 0;
+					border-top: 1px solid #3a4148;
+				}
+				.spans .bars {
+					grid-column: 2;
+					grid-row: 1 / 4;
+					height: 100%;
+					min-height: 72px;
+					margin: 0;
+				}
+				.spans b {
+					font-size: 2.25rem;
+				}
+				.spans .name {
+					font-size: 1.125rem;
+				}
+				.list .acts {
+					display: grid;
+					grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+					column-gap: 3rem;
+				}
+				.list .go {
+					width: auto;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let weeks = 5;
+				const draw = () => {
+					const [a] = A.all;
+					if (!a)
+						return (main.innerHTML = `<div style="padding: 0.75rem var(--pad)">${A.top()}</div>${A.empty()}`);
+					const spans = ['week', 'month', 'year'].map((u) => {
+						const p = A.period(u);
+						const v = A.versus(p);
+						return `<button data-period="${u}"><span class="name">${p.title}</span><b>${A.f.time(p.sum.min ?? 0)}</b><small>${A.f.km(p.sum.km)}</small>${A.bars(p)}</button>`;
+					});
+					let list = '';
+					for (let k = 0; k > -weeks; k--) {
+						const p = A.period('week', k);
+						const rest = p.list.filter((x) => x !== a);
+						if (rest.length)
+							list += `<h3>${p.title}<span>${A.f.time(p.sum.min)}</span></h3>${A.rows(rest)}`;
+					}
+					main.innerHTML = `<div class="front"><section class="hero">${A.top()}<button class="card" data-id="${a.id}"><span class="art">${A.glyph(a, 420, 260, 6)}</span><span><h2>${A.esc(a.name)}</h2><span class="facts"><span>${A.f.day(a.date)}</span><span>${A.f.km(a.km)}</span><span>${A.f.time(a.min)}</span><span>${A.f.up(a.up)}</span></span></span></button></section><section class="spans" aria-label="Totals">${spans.join('')}</section></div><section class="list">${list}<button class="go quiet" data-more>Show older</button></section>`;
+				};
+				A.on('[data-more]', () => {
+					weeks += 8;
+					draw();
+				});
+				draw();
+			}
+		</script>
+	</body>
+</html>

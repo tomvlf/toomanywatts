@@ -1,0 +1,208 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Three bands</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Gabarito';
+				--nav: #1c1440;
+				--on-nav: #cfc6f5;
+				--here: #fff;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
+				height: calc(100dvh - var(--nav-h));
+				background: #ffd23f;
+			}
+			main > .top {
+				padding: 0.5rem var(--pad);
+				--tool: #1c144014;
+			}
+			.bands {
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+			}
+			.band {
+				--muted: var(--ink2);
+				--bar: var(--ink);
+				--bar-text: var(--ink2);
+				--dim: var(--ink2);
+				display: flex;
+				flex-direction: column;
+				flex: 0 0 82px;
+				overflow: hidden;
+				background: var(--c);
+				color: var(--ink);
+				transition: flex-grow 0.4s cubic-bezier(0.3, 0.9, 0.3, 1);
+				--tool: var(--t);
+				--on-tool: var(--ink);
+				--text: var(--ink);
+			}
+			.band.on {
+				flex: 1 1 82px;
+			}
+			.week {
+				--c: #ffd23f;
+				--ink: #1c1440;
+				--ink2: #51461f;
+				--t: #1c144014;
+			}
+			.month {
+				--c: #ff8fab;
+				--ink: #1c1440;
+				--ink2: #552036;
+				--t: #1c144014;
+			}
+			.year {
+				--c: #4b2fd6;
+				--ink: #fff;
+				--ink2: #ddd6ff;
+				--t: #ffffff26;
+			}
+			.lid {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				flex: none;
+				width: 100%;
+				height: 82px;
+				padding: 0 var(--pad);
+				gap: 1rem;
+			}
+			.lid h2 {
+				font-size: 1.5rem;
+				font-weight: 700;
+			}
+			.lid b {
+				font-size: 2.25rem;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+				white-space: nowrap;
+			}
+			.in {
+				flex: 1;
+				overflow-y: auto;
+				min-height: 0;
+				padding: 0 var(--pad) 1rem;
+			}
+			.in .step {
+				gap: 1rem;
+				margin-bottom: 1rem;
+			}
+			.in .step .bars {
+				flex: 1;
+				margin: 0;
+			}
+			.in .step h2 {
+				display: none;
+			}
+			.in .bars {
+				height: 88px;
+				margin-bottom: 1rem;
+			}
+			.act {
+				--sport: var(--ink);
+			}
+			.in .totals {
+				margin-bottom: 0.5rem;
+				grid-template-columns: repeat(3, 1fr);
+			}
+			.in .totals div:first-child {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				main {
+					background: #fff;
+				}
+				.bands {
+					flex-direction: row;
+				}
+				.band {
+					flex: 1 1 17rem;
+				}
+				.band.on {
+					flex: 2.4 1 17rem;
+				}
+				.lid {
+					height: 132px;
+					grid-template-columns: 1fr;
+					align-content: center;
+					gap: 0;
+				}
+				.lid b {
+					font-size: 3.25rem;
+					line-height: 1;
+				}
+				.in .bars {
+					height: 20dvh;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.band {
+					flex-basis: 64px;
+				}
+				.band.on {
+					flex-basis: 64px;
+				}
+				.lid {
+					height: 64px;
+				}
+				.in .bars {
+					height: 56px;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.band {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let on = 'week';
+				const k = { week: 0, month: 0, year: 0 };
+				main.innerHTML = A.top() + (A.all.length ? '<div class="bands"></div>' : A.empty());
+				const wide = matchMedia('(min-width: 900px)');
+				const fill = (u) => {
+					const p = A.period(u, k[u]);
+					const el = main.querySelector(`.band.${u}`);
+					const open = on === u;
+					el.classList.toggle('on', open);
+					el.innerHTML = `<button class="lid" data-band="${u}" aria-expanded="${open}"><h2>${p.title}</h2><b>${A.f.time(p.sum.min ?? 0)}</b></button>${open || wide.matches ? `<div class="in">${open ? A.step(p).replace('</h2>', `</h2>${A.bars(p)}`) : A.bars(p)}${A.totals(p.sum)}${A.rows(p.list.slice(0, 80))}</div>` : ''}`;
+				};
+				const draw = () => ['week', 'month', 'year'].forEach(fill);
+				if (A.all.length) {
+					main.querySelector('.bands').innerHTML = ['week', 'month', 'year']
+						.map((u) => `<section class="band ${u}"></section>`)
+						.join('');
+					draw();
+					wide.addEventListener('change', draw);
+				}
+				A.on('[data-band]', (el) => {
+					on = el.dataset.band;
+					draw();
+					main.querySelector(`[data-band="${on}"]`).focus({ preventScroll: true });
+				});
+				A.on('.band [data-step]', (el) => {
+					k[on] += +el.dataset.step;
+					fill(on);
+				});
+			}
+		</script>
+	</body>
+</html>

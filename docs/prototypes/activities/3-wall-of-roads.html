@@ -1,0 +1,197 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Wall of roads</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Instrument Sans';
+				--ride: #e0331b;
+				--run: #1457ff;
+				--swim: #00897b;
+				--gym: #6b7280;
+			}
+			.bar {
+				position: sticky;
+				top: 0;
+				z-index: 5;
+				padding: 0.5rem var(--pad);
+				background: var(--bg);
+			}
+			.bar .seg {
+				margin-top: 0.25rem;
+			}
+			.group {
+				padding: 0 var(--pad) 2.25rem;
+				content-visibility: auto;
+				contain-intrinsic-size: auto 480px;
+			}
+			.group h2 {
+				width: 100%;
+			}
+			.group > button {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 0 1rem;
+				width: 100%;
+				padding: 0.5rem 0 0.75rem;
+			}
+			.group h2 {
+				width: auto;
+				font-size: 1.75rem;
+			}
+			.group p {
+				display: flex;
+				gap: 0.9rem;
+				font-weight: 600;
+				font-variant-numeric: tabular-nums;
+			}
+			.group p span + span {
+				color: var(--muted);
+				font-weight: 500;
+			}
+			.wall {
+				display: grid;
+				grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+			}
+			.wall button {
+				display: grid;
+				align-content: start;
+				color: var(--sport);
+				border-radius: 12px;
+			}
+			.wall button:hover {
+				background: var(--soft);
+			}
+			.wall svg {
+				width: 100%;
+				height: auto;
+				aspect-ratio: 1;
+			}
+			.wall b {
+				overflow: hidden;
+				padding-inline: 2px;
+				color: var(--text);
+				font-size: 1rem;
+				line-height: 1.25;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.wall small {
+				padding: 0 2px 0.75rem;
+				color: var(--muted);
+			}
+			.week {
+				--n: 2;
+				gap: 0 1rem;
+			}
+			.month {
+				--n: 5;
+				gap: 0.25rem;
+			}
+			.year {
+				--n: 9;
+			}
+			.year button {
+				min-height: 0;
+			}
+			.year.wall {
+				cursor: pointer;
+			}
+			.year.wall > span {
+				color: var(--sport);
+			}
+			@media (min-width: 900px) {
+				.bar {
+					display: flex;
+					gap: 2rem;
+					align-items: center;
+				}
+				.bar .top {
+					flex: 1;
+				}
+				.bar .seg {
+					width: 24rem;
+					margin: 0;
+				}
+				.week {
+					--n: 5;
+					gap: 0 2rem;
+				}
+				.month {
+					--n: 10;
+					gap: 0.75rem;
+				}
+				.year {
+					--n: 25;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let unit = 'week';
+				let shown = 6;
+				const empty = !A.all.length;
+				const draw = (to) => {
+					let html = `<div class="bar">${A.top()}${empty ? '' : A.seg(unit)}</div>`;
+					if (empty) return (main.innerHTML = html + A.empty());
+					const last = Math.max(
+						A.oldest[unit],
+						-(unit === 'week' ? shown : unit === 'month' ? Math.max(6, shown / 2) : 3) + 1
+					);
+					for (let k = 0; k >= last; k--) {
+						const p = A.period(unit, k);
+						if (!p.list.length && k) continue;
+						const line = { week: 3.2, month: 5, year: 9 }[unit];
+						const tile = (a) =>
+							unit === 'year'
+								? `<span class="s-${a.sport}">${A.glyph(a, 120, 120, line)}</span>`
+								: `<button class="s-${a.sport}" data-id="${a.id}" aria-label="${A.esc(a.name)}, ${A.f.day(a.date)}, ${A.main(a)}">${A.glyph(a, 120, 120, line)}${unit === 'week' ? `<b>${A.esc(a.name)}</b><small>${A.f.day(a.date).replace(/ \d.*/, '')}, ${A.main(a)}</small>` : ''}</button>`;
+						html += `<section class="group" data-from="${p.from}"><button data-period="${unit}" data-k="${k}"><h2>${p.title}</h2><p><span>${A.f.time(p.sum.min ?? 0)}</span><span>${A.f.km(p.sum.km)}</span><span>${A.f.up(p.sum.up)}</span></p></button><div class="wall ${unit}" ${unit === 'year' ? `data-year="${p.from.slice(0, 4)}"` : ''}>${p.list.map(tile).join('')}</div></section>`;
+					}
+					main.innerHTML =
+						html +
+						(unit !== 'year' && last > A.oldest[unit]
+							? '<div style="padding: 0 var(--pad) 2rem"><button class="go quiet" data-more>Show older</button></div>'
+							: '');
+					if (to)
+						[...main.querySelectorAll('.group')]
+							.find((g) => g.dataset.from <= to)
+							?.scrollIntoView();
+					else if (to !== null) scrollTo(0, 0);
+				};
+				A.on('.bar [data-unit]', (el) => {
+					unit = el.dataset.unit;
+					draw();
+				});
+				A.on('[data-more]', () => {
+					shown += 12;
+					draw(null);
+				});
+				// Tap the wall of a year to walk up to that place, by months.
+				A.on('[data-year]', (el, e) => {
+					const n = [...el.children].indexOf(e.target.closest('.wall > span'));
+					const list = A.between(`${el.dataset.year}-01-01`, `${el.dataset.year}-12-31`);
+					unit = 'month';
+					shown = 80;
+					draw(list[Math.max(0, n)].date);
+				});
+				draw();
+			}
+		</script>
+	</body>
+</html>
