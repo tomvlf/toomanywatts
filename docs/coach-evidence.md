@@ -20,7 +20,7 @@ Rules can say "unavailable": missing data never counts as zero, rest or a pass (
 
 ## Coach rules
 
-### Plan generation (`season-planner.ts`, `capacity.ts`, `PreviewPlan`, `ReplanFutureWeeks`, `EstimateCapacity`)
+### Plan generation (`season-planner.ts`, `season-input.ts`, `taper-target.ts`, `workout-choice.ts`, `capacity.ts`, `PreviewPlan`, `ReplanFutureWeeks`, `EstimateCapacity`)
 
 | Rule                         | What it does                                                                                                                                                | Basis                                                                                                                                   | Label          |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
@@ -224,13 +224,13 @@ Every exported constant in the estimate and coach method files.
 | `SUGGESTION_WEEKS`         | 8                      | `availability-suggestion.ts` | Two months of habit                                                                                                                                    | product choice |
 | `DAY_ON_WEEKS`             | 3                      | `availability-suggestion.ts` | A weekday trained in 3 of 8 weeks counts                                                                                                               | product choice |
 | `MIN_HISTORY_WEEKS`        | 4                      | `availability-suggestion.ts` | No suggestion from less than a month                                                                                                                   | product choice |
-| `SESSION_SPIKE_LIMITS`     | run: 1.1, default: 1.1 | `season-planner.ts`          | [Frandsen 2025] for running; same conservative limit for other sports (no evidence for higher limits)                                                  | published      |
-| `TAPER_REDUCTION_BAND`       | 0.41-0.60 | `season-planner.ts`          | Volume reduction band for the taper [Bosquet 2007]; where inside the band the plan lands is a product choice (see `taper-integrity`) | published |
-| `TAPER_FATIGUE_FRESH`         | 0.8 | `season-planner.ts`          | Acute:chronic load ratio at or below which the taper uses the band's smallest reduction; our mapping | product choice |
-| `TAPER_FATIGUE_FATIGUED`      | 1.6 | `season-planner.ts`          | Acute:chronic load ratio at or above which the taper uses the band's largest reduction; our mapping | product choice |
+| `SESSION_SPIKE_LIMITS`     | run: 1.1, default: 1.1 | `session-spike.ts`          | [Frandsen 2025] for running; same conservative limit for other sports (no evidence for higher limits)                                                  | published      |
+| `TAPER_REDUCTION_BAND`       | 0.41-0.60 | `taper-target.ts`          | Volume reduction band for the taper [Bosquet 2007]; where inside the band the plan lands is a product choice (see `taper-integrity`) | published |
+| `TAPER_FATIGUE_FRESH`         | 0.8 | `taper-target.ts`          | Acute:chronic load ratio at or below which the taper uses the band's smallest reduction; our mapping | product choice |
+| `TAPER_FATIGUE_FATIGUED`      | 1.6 | `taper-target.ts`          | Acute:chronic load ratio at or above which the taper uses the band's largest reduction; our mapping | product choice |
 | `TAPER_TARGET_DEFAULT`        | 0.55 | `phase-policy.ts`            | Taper target with no usable load history, and the share of a normal session every goal-plan taper session keeps: a 45% reduction, inside the [Bosquet 2007] band | product choice |
 | `TAPER_HARD_FREE_DAYS`        | 2 | `phase-policy.ts`               | Days right before the goal that never hold a hard session, in both planners; coaching convention, exact number ours | rule of thumb |
-| `VOLUME_TIERS`             | 240-900 min a week     | `season-planner.ts`          | Legacy plan tiers                                                                                                                                      | product choice |
+| `VOLUME_TIERS`             | 240-900 min a week     | `season-input.ts`          | Legacy plan tiers                                                                                                                                      | product choice |
 | `PERIODIZATION_TEMPLATES`  | five phase templates   | `phase-policy.ts`            | [Issurin 2010], [Seiler 2010]; phase lengths ours                                                                                                      | rule of thumb  |
 | `GOAL_HISTORY_DAYS`        | 56                     | `goal-templates.ts`          | Rolling local-day window for goal assessment, separate from the 28-day planning history; length is ours                                               | product choice |
 | `GOAL_TRAJECTORY_CHECKPOINTS` | 0.5, 0.85           | `goal-templates.ts`          | Fractions of the remaining horizon where capacity checkpoints are evaluated; positions are ours                                                        | product choice |

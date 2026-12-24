@@ -7,7 +7,6 @@ import {
 	isLongSession,
 	dayKind,
 	kindLabel,
-	roadHeading,
 	toRoadSeason
 } from './coach-road';
 import { recordedByDay } from './read-coach-road';
@@ -132,16 +131,6 @@ describe('kindLabel', () => {
 		expect(kindLabel('hard', 'ride', sportLabel)).toBe('Hard ride');
 		expect(kindLabel('long', 'run', sportLabel)).toBe('Long run');
 		expect(kindLabel('easy', 'ride', sportLabel)).toBe('Easy ride');
-	});
-});
-
-describe('roadHeading', () => {
-	it('formats days to go', () => {
-		const goal = { id: 'g' as ID, name: 'Gran fondo', date: '2027-04-18', priority: 'A' as const };
-		expect(roadHeading(goal, '2027-02-04').when).toBe('73 days to go');
-		expect(roadHeading(goal, '2027-04-17').when).toBe('1 day to go');
-		expect(roadHeading(goal, '2027-04-18').when).toBe('Today');
-		expect(roadHeading(goal, '2027-04-20').when).toBe('2 days ago');
 	});
 });
 

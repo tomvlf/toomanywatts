@@ -11,7 +11,8 @@ tool call (`source`) and every coach rule the change goes past (`overriddenRules
 stale expected revisions and past days, and returns the earlier audit on a replayed tool call.
 Later automatic replans keep a planned session the advisor changed (`advisorRevised`). Composition serializes it with the automatic coaching writes.
 
-- Pure `phase-policy` and `season-planner` services; injected clock, catalog and
+- Pure `phase-policy` and `season-planner` services (input checks in `season-input`, workout
+  selection in `workout-choice`, taper depth in `taper-target`); injected clock, catalog and
   repository; real shared EventBus. The clock is read once for a successful new
   generation. All calendar arithmetic is UTC and independent of host timezone.
 - `GeneratePlan` returns Result. Invalid input, unavailable storage/catalog,
@@ -565,8 +566,6 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
   ends before exceeding the ceiling or the scripted endpoint. Does not
   start a ride, control a trainer, or update FTP, targets or plans.
-- Coach can preview either ramp from a user-entered FTP and maximum target,
-  with or without a saved plan. Inputs and results are not saved.
 - Compares requested volume separately with calendar capacity and observed
   recent volume. Missing history stays null. Neither comparison predicts
   performance or determines whether the goal is attainable.

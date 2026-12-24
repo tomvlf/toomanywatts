@@ -423,17 +423,6 @@ function formatDate(date: string): string {
 	});
 }
 
-/** Heading for the road: goal name, then days to go. */
-export function roadHeading(goal: GoalEvent, today: string): { name: string; when: string } {
-	const days = daysUntil(goal.date, today);
-	let when: string;
-	if (days > 1) when = `${days} days to go`;
-	else if (days === 1) when = '1 day to go';
-	else if (days === 0) when = 'Today';
-	else when = `${-days} ${days === -1 ? 'day' : 'days'} ago`;
-	return { name: goal.name, when };
-}
-
 /** Build the RoadSeason for road.ts from the overview. */
 export function toRoadSeason(overview: RoadOverview): {
 	minutes: readonly number[];

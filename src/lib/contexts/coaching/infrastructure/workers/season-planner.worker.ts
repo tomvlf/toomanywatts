@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { buildSeasonPlan } from '../../domain/services/season-planner';
-import type { Continuation } from '../../domain/services/season-planner';
+import type { Continuation } from '../../domain/services/season-input';
 import type { GeneratePlanInput, WorkoutReference } from '../../domain/model';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
 

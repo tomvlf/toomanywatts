@@ -59,7 +59,8 @@ const METHOD_FILES = [
 	'src/lib/contexts/coaching/domain/services/hrv-baseline.ts',
 	'src/lib/contexts/coaching/domain/services/inferred-miss.ts',
 	'src/lib/contexts/coaching/domain/services/availability-suggestion.ts',
-	'src/lib/contexts/coaching/domain/services/season-planner.ts',
+	'src/lib/contexts/coaching/domain/services/season-input.ts',
+	'src/lib/contexts/coaching/domain/services/taper-target.ts',
 	'src/lib/contexts/coaching/domain/services/session-spike.ts',
 	'src/lib/contexts/coaching/domain/services/phase-policy.ts',
 	'src/lib/contexts/coaching/domain/services/goal-templates.ts'

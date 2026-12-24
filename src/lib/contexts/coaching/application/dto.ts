@@ -15,7 +15,7 @@ export type {
  * Weekly minute ranges per volume tier. Re-exported for readers outside the domain;
  * both ends are ceilings and honesty floors in the planner, not quotas.
  */
-export { VOLUME_TIERS } from '../domain/services/season-planner';
+export { VOLUME_TIERS } from '../domain/services/season-input';
 export type { PlanPreviewDto } from './use-cases/PreviewPlan';
 export type { PlanPreviewWeek, PreviewSession } from './queries/preview-week';
 export type { SetupDay, SetupSeason } from './queries/setup-season';

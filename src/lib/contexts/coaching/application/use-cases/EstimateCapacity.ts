@@ -20,9 +20,6 @@ export type EstimateCapacityInput = Readonly<{
 	volume: WeeklyVolumeInput;
 }>;
 
-/** Preview ramp steps independently of an effort or weekly volume assessment. */
-export const PreviewRampTest = (input: RampProtocolInput) => buildRampProtocol(input);
-
 /**
  * Combine three read-only assessments, returning the first validation error.
  * A missing effort or ramp reference still permits a volume comparison. The
