@@ -60,6 +60,7 @@
 				align-items: end;
 				gap: 1rem;
 				padding: 0.75rem var(--pad) 1.1rem;
+				background: rgb(27 15 42 / 0.86);
 				color: #fff4e0;
 			}
 			.play {
@@ -86,7 +87,7 @@
 				flex: 1;
 				height: max(3px, var(--h));
 				border-radius: 3px 3px 0 0;
-				background: #6b5486;
+				background: #7a6396;
 			}
 			.bars .on {
 				background: #ffcf7a;
@@ -113,6 +114,19 @@
 				outline: 3px solid var(--focus);
 				outline-offset: 4px;
 				border-radius: 4px;
+			}
+			.credit {
+				position: absolute;
+				z-index: 2;
+				right: 0;
+				bottom: 135px;
+				padding: 0.25rem 0.5rem;
+				background: rgb(27 15 42 / 0.8);
+				color: #fff4e0;
+				font-size: 0.75rem;
+			}
+			.credit a {
+				color: inherit;
 			}
 			.empty {
 				color: #fff4e0;
@@ -142,6 +156,9 @@
 				.rail {
 					height: 128px;
 				}
+				.credit {
+					bottom: 172px;
+				}
 				.zoom {
 					top: 0.75rem;
 					bottom: auto;
@@ -158,6 +175,11 @@
 				<p id="total"></p>
 				<p class="new" id="new"></p>
 			</div>
+			<p class="credit" id="credit" hidden>
+				<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+					>© OpenStreetMap contributors</a
+				><span id="gone" hidden> Tiles unavailable</span>
+			</p>
 			<div class="time">
 				<button type="button" class="play" id="play" aria-label="Play"></button>
 				<div class="rail">
@@ -168,12 +190,13 @@
 		</main>
 		<script src="data.js"></script>
 		<script src="core.js"></script>
+		<script src="ground.js"></script>
 		<script>
 			const { $, $$, last, rides, roads } = H;
 			if (!last) H.empty('Every ride lights up a road');
 			else {
 				$('.over').innerHTML = H.tools() + H.zoomer;
-				const glow = H.ramp('#7a4a72', '#c96a62', '#ffb45e', '#fff0c4');
+				const glow = H.ramp('#c8709c', '#dc7a70', '#ffb45e', '#fff0c4');
 				const start = new Date(rides[0].day);
 				// At least this whole year, so a new rider does not get one giant bar.
 				const zero = Math.min(start.getUTCFullYear() * 12 + start.getUTCMonth(), 2026 * 12);
@@ -184,10 +207,13 @@
 				at.max = months - 1;
 				at.value = months - 1;
 				let list, n, fresh, gain, sum;
+				const ground = groundUnder(['#241636', '#2a1b3f', '#302047', '#35264c'], () => map.draw());
 				const map = H.chart($('.map'), {
 					pad: () => (innerWidth < 900 ? [170, 0, 130, 0] : [40, 0, 150, 260]),
 					paint(pen, map) {
-						H.ground(pen, map, '#241636', '#342350', 5);
+						ground.paint(pen, map);
+						$('#credit').hidden = !['osm', 'failed'].includes(ground.mode);
+						$('#gone').hidden = !ground.failed;
 						const s = H.scale(map);
 						const most = 60;
 						H.strokes(pen, map, (id) => {
@@ -197,6 +223,8 @@
 							return [t, glow(t), (1.2 + t * 1.8) * s];
 						});
 						const dot = H.homeDot(pen, map, '#fff4e0', '#241636');
+						// Tiles carry their own names; without them the app has none.
+						if (ground.mode) return;
 						H.labels(pen, map, {
 							font: 'Sora',
 							color: '#cbbcdb',
