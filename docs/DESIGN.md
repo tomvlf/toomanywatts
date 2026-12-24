@@ -185,7 +185,7 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
 
-Pages with the older look (`/activities`, `/climbs`, `/heatmap` and others) keep their stats strip, chart and
+Pages with the older look (`/activities`, `/climbs` and others) keep their stats strip, chart and
 table until they are redesigned. New pages do not copy it.
 
 ## 2. Progressive disclosure
@@ -521,16 +521,16 @@ training zones.
 
 ## Rules by context
 
-| Context                | Surfaces                                                                         | Rules that matter most                                                                                                                              |
-| ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home                       | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                               |
-| riding (via app-shell) | `/player` cockpit and workout player                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)              |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                     |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                             |
-| analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
-| coaching               | `/coach` (Pull the road), plan and session review                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                     |
-| ai-chat                | `/chat`, advisor panels                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                        |
-| app-shell              | navigation, install/update, platform warning, offline shell                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |
+| Context                | Surfaces                                                                                         | Rules that matter most                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home                                       | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                               |
+| riding (via app-shell) | `/player` cockpit and workout player                                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)              |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                     |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                             |
+| analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
+| coaching               | `/coach` (Pull the road), plan and session review                                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                     |
+| ai-chat                | `/chat`, advisor panels                                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                        |
+| app-shell              | navigation, install/update, platform warning, offline shell                                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.

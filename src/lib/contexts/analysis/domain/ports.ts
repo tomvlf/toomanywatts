@@ -117,6 +117,8 @@ export interface HeatmapOverviewRepository {
 	has(sport: SportId, inputHash: string): Promise<Result<boolean>>;
 	/** This sport's live overview at the current version, whatever input it was built from. */
 	latest(sport: SportId): Promise<Result<StoredHeatmapOverview | null>>;
+	/** The sports with an overview at the current version, read from the keys alone. */
+	sports(): Promise<Result<readonly SportId[]>>;
 	/** Whether any overview is stored; false right after an update or a clear. */
 	hasAny(): Promise<Result<boolean>>;
 	/** Replace this sport's row, older versions included; other sports stay. */
@@ -137,6 +139,13 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 		async latest(sport) {
 			const row = stored.get(sport);
 			return ok(row?.id.startsWith(heatmapOverviewId(sport, '')) ? row : null);
+		},
+		async sports() {
+			return ok(
+				[...stored.values()]
+					.filter((row) => row.id.startsWith(heatmapOverviewId(row.sport, '')))
+					.map((row) => row.sport)
+			);
 		},
 		async hasAny() {
 			return ok(stored.size > 0);

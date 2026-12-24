@@ -192,11 +192,11 @@ test('a tab left on an older version asks for a reload and loads its next page w
 	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 });
 
-test('the heatmap keeps serving its cached route lines offline', async ({ page, context }) => {
+test('the heatmap keeps serving its stored roads offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	// Honest empty state before any track exists.
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText('Every ride lights up a road')).toBeVisible();
 	// Seed two scripted rides straight into the shared local database as legacy rows.
 	await page.evaluate(async () => {
 		const ride = (lng: number) =>
@@ -237,13 +237,14 @@ test('the heatmap keeps serving its cached route lines offline', async ({ page, 
 	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
 	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
 	await page.goto('/heatmap');
-	await expect(page.locator('.map canvas').first()).toBeVisible();
-	// Fully offline, the page reloads from the precached app and the local line cache;
-	// the worker never needs to run again for an unchanged track set.
+	await expect(page.getByText('8.9 km of roads')).toBeVisible();
+	await expect(page.locator('canvas.lines')).toBeVisible();
+	// Fully offline, the page reloads from the precached app and the stored overview.
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.locator('.map canvas').first()).toBeVisible();
-	await expect(page.getByText('No tracks yet.')).toHaveCount(0);
+	await expect(page.getByText('8.9 km of roads')).toBeVisible();
+	await expect(page.locator('canvas.lines')).toBeVisible();
+	await expect(page.getByText('Every ride lights up a road')).toHaveCount(0);
 });
 
 test('the calibrated library works offline without having been opened online', async ({

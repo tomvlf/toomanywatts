@@ -316,11 +316,18 @@ section for the feature you are changing.
 - The activity FTP preview reads only the saved 8- and 20-minute best mean
   power summaries from the worker. A missing duration stays null; no samples
   are rescanned. Non-cycling activities and simulations are excluded.
-- The route heatmap draws every saved track of one GPS sport as thin lines, stronger
-  where more rides share a road, on the blank offline basemap (or opted-in tiles). It
-  replaced the earlier latitude-degree heat cells; their `analysis.heatmap` store stays
-  until a migration removes it, and recalculation still clears it. No Geolocation
-  permission, nothing leaves the device, and no heatmap data enters the precache.
+- `/heatmap` ("Watch it grow", proposals/heatmap-watch-it-grow) draws every road ever ridden
+  and a timeline of the months it took. It opens from the heatmap overview below, on the
+  area where most activities start, at the last month. A worker
+  (`heatmap-grow.worker.ts`) counts the runs over each pixel up to the chosen month and
+  colours the count on a logarithmic scale, new road of that month in its own colour; one
+  month further only adds that month's runs. The page starts the worker while it reads and
+  only puts up finished pictures; while the map moves, the last picture and the drawn land
+  move along by CSS. The land is a repeating pattern that says nothing about the place.
+  Activities without a date count in the last month only. The earlier latitude-degree heat
+  cells keep their `analysis.heatmap` store until a migration removes it, and
+  recalculation still clears it. No Geolocation permission, nothing leaves the device, and
+  no heatmap data enters the precache.
 - The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
   Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
   13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
@@ -334,8 +341,7 @@ section for the feature you are changing.
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
 - The heatmap overview (BuildHeatmapOverview, GetHeatmapOverview) is the small file the
-  redesigned page will open with (proposals/heatmap-watch-it-grow); no page reads it yet.
-  Per sport and for all sports it holds every road in month order, exact to one pixel at
+  page opens with. Per sport and for all sports it holds every road in month order, exact to one pixel at
   zoom 12, each run marked new or known, and the kilometres of new road per month. New
   means that no earlier activity came within one cell of a zoom-20 grid (24 m at 51
   degrees north, 38 m at the equator), so two parallel roads that close are one road. New
@@ -354,14 +360,12 @@ section for the feature you are changing.
   counts and rebuilds each GPS sport's line index and overview whose input changed. It runs
   after an import finishes and after a saved track, once at startup when either is missing,
   never during a ride or an import (held until they end), one run at a time, and
-  announces HeatmapRefreshed so an open page rereads. The page reads through
-  ShowHeatmapLines: the newest cached index by key, without reading or hashing a track;
-  a visit during a refresh waits for it, and only an empty cache builds on the spot.
-- Heatmap tiles (256 px) are drawn in their own worker: each ride adds one pass per
-  pixel it crosses (1, 2 or 3 px wide by zoom), and passes map logarithmically from the
-  scheme's "fewer activities" colour, half see-through, to the solid "more activities"
-  colour at 20 passes, the same on every tile. The page places the finished pixels in a
-  Leaflet grid layer and recolours on a scheme change.
+  announces HeatmapRefreshed so an open page rereads. A restored backup or snapshot drops
+  what was made from the old tracks and asks for a refresh too. The page reads through
+  GetHeatmapOverview; only an empty store builds on the spot.
+- No page draws the line index any more. It and its tile worker (ShowHeatmapLines,
+  `heatmap-tiles.worker.ts`, `HeatmapMap.svelte`) stay until street detail replaces them
+  (phases 4 and 5 of the plan).
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in

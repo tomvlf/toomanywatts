@@ -156,6 +156,7 @@ import {
 	BuildHeatmapOverview,
 	GetHeatmapOverview
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapOverview';
+import { openHeatmapGrowInWorker } from './contexts/analysis/infrastructure/heatmap-grow-in-worker';
 import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
@@ -276,6 +277,8 @@ export type TerrainRepositories = Readonly<{
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
+/** Start the heatmap page's drawing worker; needs no data, so the page opens it first of all. */
+export const openHeatmapGrow = openHeatmapGrowInWorker;
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
 /** The wall clock every context is given here; it reads `Date.now` on each call, not at import. */
@@ -1224,6 +1227,8 @@ async function compose() {
 		getHeatmapLines,
 		/** One sport's roads by month, small enough to open the heatmap page with. */
 		getHeatmapOverview,
+		/** The sports that have such an overview, and so a map of their own; also `ALL_SPORTS`. */
+		listHeatmapSports: () => terrain.heatmapOverviews.sports(),
 		/** Draw heatmap tiles of one index in a worker; the index's buffers move there. */
 		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */

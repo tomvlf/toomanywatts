@@ -30,6 +30,19 @@ export function heatmapOverviewRepository(): HeatmapOverviewRepository {
 				return storageError('Reading the heatmap overview', error);
 			}
 		},
+		async sports() {
+			try {
+				const keys = await withTrainingDB((db) => db.getAllKeys(store));
+				return ok(
+					keys
+						.map((key) => ({ key: String(key), sport: String(key).split(':')[2] }))
+						.filter(({ key, sport }) => sport && key.startsWith(heatmapOverviewId(sport, '')))
+						.map(({ sport }) => sport)
+				);
+			} catch (error) {
+				return storageError('Reading the heatmap overviews', error);
+			}
+		},
 		async hasAny() {
 			try {
 				return ok((await withTrainingDB((db) => db.count(store))) > 0);

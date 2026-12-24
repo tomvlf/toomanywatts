@@ -1,6 +1,6 @@
 # Build "Watch it grow": the heatmap page
 
-Status: **phase 1 built** on 2026-12-24, on `analysis/heatmap-watch-it-grow`. The page itself has not changed yet.
+Status: **phases 1 and 2 built** on 2026-12-24, on `analysis/heatmap-watch-it-grow`. Next is phase 3, OpenStreetMap.
 Contexts: `analysis` (almost everything), `persistence` (one new store), `app-shell` (the tile switch, reused).
 Branch for the build: `analysis/heatmap-watch-it-grow`.
 
@@ -329,7 +329,7 @@ On 2026-12-24:
 | Phase           | Status      | Commit      | Measured  |
 | --------------- | ----------- | ----------- | --------- |
 | 1 The overview  | done        | this branch | see below |
-| 2 The page      | not started |             |           |
+| 2 The page      | done        | this branch | see below |
 | 3 OpenStreetMap | not started |             |           |
 | 4 Street detail | not started |             |           |
 | 5 Clean up      | not started |             |           |
@@ -349,3 +349,32 @@ Measured with the prototype's rider on a desktop, without slowing down: 0.33 MB 
 and about 3.3 s for nine, 4.6 to 7.1% under the known kilometres, 8.3% with a fix every 70 m. In a real browser a profile
 of the previous version with 356 activities had its three overviews 6.5 s after the first start, on any page, with no
 main-thread task over 50 ms from this work.
+
+**Phase 2, as built.** Different from sections 5.3 and 6, on purpose:
+
+- The map ends above the timeline instead of running under it, so no line is drawn that nobody sees.
+- While the map moves, the next picture is asked for as soon as the worker is free, at least 60 ms apart, instead of on a
+  fixed clock: a slow phone draws fewer pictures but does not lag.
+- The land is made at runtime by cutting 256 cells, which takes about a millisecond, so there is no committed polygon list
+  and no script. It is drawn once per map size, one square larger than the map, and then only moved by CSS. Redrawing it on
+  every frame cost up to 70 ms per frame at 6x.
+- The page starts the drawing worker before it reads the overview, and keeps that one worker for every sport.
+- The hand works on the bars themselves; the range input under them has the keyboard and the spoken value.
+- The month is the visible title. "Nothing new" keeps the colour of the words; only new road is teal.
+- Restoring a backup or snapshot now drops the old heatmaps and refreshes. On the way a bug surfaced that made it impossible
+  to restore any backup with a GPS ride: the check of `analysis.jobs` did not know the `named` jobs. Fixed, with a test
+  that covers every kind.
+
+Measured in turns with the old page and an empty one, 390 x 844 at density 2, headless Chromium on a desktop, main thread 6
+times slower, seven visits each, median. Not a real phone.
+
+|                                            | 3 years      | 9 years    |
+| ------------------------------------------ | ------------ | ---------- |
+| Lines visible                              | **569 ms**   | **662 ms** |
+| The old page, its first tile               | 646 ms       | 850 ms     |
+| Empty `/heatmap`                           | 451 ms       | 492 ms     |
+| Another month chosen until it shows, worst | 71 ms        | 81 ms      |
+| Tasks over 50 ms beyond those of app start | none         | none       |
+| First build after an update, not slowed    | not measured | 2.0 s      |
+
+Playing three years takes 9.4 s. With other work running on the machine every number rises, the old page's too.

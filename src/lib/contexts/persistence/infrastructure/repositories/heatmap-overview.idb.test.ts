@@ -33,6 +33,7 @@ it('keeps typed arrays, and one live overview per sport', async () => {
 	await overviews.save(row('run', 'ccc'));
 	await overviews.save(row('ride', 'bbb'));
 	expect(await overviews.hasAny()).toEqual(ok(true));
+	expect(await overviews.sports()).toEqual(ok(['ride', 'run']));
 	expect(await overviews.has('ride', 'aaa')).toEqual(ok(false));
 	expect(await overviews.has('ride', 'bbb')).toEqual(ok(true));
 	const read = await overviews.latest('ride');
@@ -48,6 +49,7 @@ it('does not serve an older version, and replaces it on the next save', async ()
 	const overviews = heatmapOverviewRepository();
 	await overviews.save({ ...row('ride', 'aaa'), id: 'overview:v0:ride:aaa' });
 	expect(await overviews.latest('ride')).toEqual(ok(null));
+	expect(await overviews.sports()).toEqual(ok([]));
 	await overviews.save(row('ride', 'aaa'));
 	expect(await withTrainingDB((db) => db.getAllKeys('analysis.heatmapMaps'))).toEqual([
 		heatmapOverviewId('ride', 'aaa')

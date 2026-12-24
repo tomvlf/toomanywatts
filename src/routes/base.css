@@ -282,6 +282,28 @@
 	--athlete-run-sky: #9fd8b4;
 	--athlete-run-ground: #7cc79a;
 	--athlete-run-track: #b7a6f0;
+	/*
+	 * Heatmap page "Watch it grow" (docs/prototypes/heatmap/3-watch-it-grow.html): a map at night,
+	 * the same in every scheme. Land is four close tones without a meaning; heat runs from ridden
+	 * once to ridden often; new is road never ridden before the shown month. Ink and year are
+	 * text, strip lies under the timeline, tool is a button on the map, and later marks the
+	 * months still to come.
+	 */
+	--heatmap-land-1: #241636;
+	--heatmap-land-2: #2a1b3f;
+	--heatmap-land-3: #302047;
+	--heatmap-land-4: #35264c;
+	--heatmap-heat-1: #c8709c;
+	--heatmap-heat-2: #dc7a70;
+	--heatmap-heat-3: #ffb45e;
+	--heatmap-heat-4: #fff0c4;
+	--heatmap-new: #7df0dc;
+	--heatmap-ink: #fff4e0;
+	--heatmap-year: #d3c7df;
+	--heatmap-strip: #1b0f2a;
+	--heatmap-tool: #3b2852;
+	--heatmap-play: #ffcf7a;
+	--heatmap-later: #7a6396;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);

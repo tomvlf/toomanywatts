@@ -154,6 +154,25 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
 	['--athlete-drink', '--athlete-glass', MARK],
+	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
+	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
+		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],
+		['--heatmap-new', `--heatmap-land-${n}`, TEXT],
+		...[1, 2, 3, 4].map((heat): [string, string, number] => [
+			`--heatmap-heat-${heat}`,
+			`--heatmap-land-${n}`,
+			MARK
+		])
+	]),
+	['--heatmap-ink', '--heatmap-tool', TEXT],
+	['--heatmap-year', '--heatmap-strip', TEXT],
+	['--heatmap-strip', '--heatmap-play', TEXT],
+	['--heatmap-play', '--heatmap-tool', MARK],
+	...['play', 'new', 'later'].map((mark): [string, string, number] => [
+		`--heatmap-${mark}`,
+		'--heatmap-strip',
+		MARK
+	]),
 	// The record cockpit: one dark palette in every scheme, so these pairs are the same
 	// everywhere. Ink is the text on the page, the panels, the keys and the label colors.
 	...[
@@ -171,13 +190,16 @@ const pairs: [string, string, number][] = [
 	['--color-record-bg', '--color-record-ink', TEXT],
 	['--color-record-bad', '--color-record-soft', TEXT],
 	['--color-record-bad', '--color-record-panel', TEXT],
-	...Array.from(
-		{ length: 8 },
-		(_, n): [string, string, number] => [`--color-record-zone-${n}`, '--color-record-vinyl', MARK]
-	),
-	...[1, 2, 3, 4].map(
-		(n): [string, string, number] => [`--color-record-road-${n}`, '--color-record-vinyl', MARK]
-	),
+	...Array.from({ length: 8 }, (_, n): [string, string, number] => [
+		`--color-record-zone-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
+	...[1, 2, 3, 4].map((n): [string, string, number] => [
+		`--color-record-road-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
 	['--color-record-mark', '--color-record-vinyl', MARK]
 ];
 

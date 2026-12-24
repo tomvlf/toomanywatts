@@ -91,6 +91,8 @@ export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/h
 /** The small file the heatmap page opens with: a sport's roads by month. */
 export type { HeatmapOverview, WorldBox } from '../domain/terrain/heatmap-overview';
 export type { HeatColours, HeatmapTileRenderer, Rgb } from '../domain/terrain/heatmap-tiles';
+/** Drawing those roads as they were at one month, in a worker. */
+export type { GrowColours, GrowRenderer } from '../domain/terrain/heatmap-grow';
 export { HEAT_SATURATION_PASSES } from '../domain/terrain/heatmap-tiles';
 export { HEATMAP_TILE_SIZE } from '../domain/terrain/heatmap-lines';
 

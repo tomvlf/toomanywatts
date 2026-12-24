@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import {
+	growTransfers,
+	type GrowRenderer,
+	type GrowReply,
+	type GrowRequest
+} from '../domain/terrain/heatmap-grow';
+
+/**
+ * Start the drawing worker. It can start before there are roads, so its code loads while they
+ * are read. A dead worker answers every open and later request with an error instead of
+ * leaving the page waiting.
+ */
+export function openHeatmapGrowInWorker(): Result<GrowRenderer> {
+	let worker: Worker;
+	try {
+		worker = new Worker(new URL('./workers/heatmap-grow.worker.ts', import.meta.url), {
+			type: 'module'
+		});
+	} catch (error) {
+		return err(`Cannot start the map worker: ${String(error)}`);
+	}
+	const waiting = new Map<number, (picture: Result<ImageBitmap>) => void>();
+	let nextId = 0;
+	let ended: Result<never> | null = null;
+	const end = (reason: string) => {
+		if (ended) return;
+		ended = err(reason);
+		worker.terminate();
+		for (const resolve of waiting.values()) resolve(ended);
+		waiting.clear();
+	};
+	worker.onmessage = ({ data }: MessageEvent<GrowReply>) => {
+		waiting.get(data.id)?.(data.picture);
+		waiting.delete(data.id);
+	};
+	worker.onerror = (event) => {
+		event.preventDefault();
+		end(event.message || 'The map worker failed.');
+	};
+	worker.onmessageerror = () => end('The map worker returned unreadable data.');
+	const send = (message: GrowRequest, transfer: Transferable[] = []) =>
+		worker.postMessage(message, transfer);
+	return ok({
+		setRoads(roads, colours) {
+			const { coords, starts, fresh } = roads;
+			if (!ended)
+				send({ kind: 'roads', roads: { coords, starts, fresh }, colours }, growTransfers(roads));
+		},
+		draw(frame) {
+			if (ended) return Promise.resolve(ended);
+			const id = nextId++;
+			return new Promise((resolve) => {
+				waiting.set(id, resolve);
+				send({ kind: 'frame', id, frame });
+			});
+		},
+		close: () => end('The map was closed.')
+	});
+}
