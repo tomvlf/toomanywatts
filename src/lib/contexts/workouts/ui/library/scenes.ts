@@ -109,8 +109,7 @@ function peak(
 	shade: Paint,
 	snow: Paint
 ): Shape[] {
-	const at = (side: number, share: number) =>
-		`${n(x + side * share)} ${n(y + (base - y) * share)}`;
+	const at = (side: number, share: number) => `${n(x + side * share)} ${n(y + (base - y) * share)}`;
 	return [
 		path(`M${at(-left, 1)}L${at(0, 0)}L${at(right, 1)}z`, lit),
 		path(
@@ -156,7 +155,9 @@ export const SCENES: Record<string, SceneDef> = {
 		back: (box) => [
 			circle(box.w * 0.83, box.far - 48 * box.u, 27 * box.u, 'century-sun'),
 			cloud(box.w * 0.52, box.far - 40 * box.u, 0.62 * box.u, 'century-cloud'),
-			...(box.far > 280 ? [cloud(box.w * 0.14, box.far - 12 * box.u, 0.8 * box.u, 'century-cloud')] : []),
+			...(box.far > 280
+				? [cloud(box.w * 0.14, box.far - 12 * box.u, 0.8 * box.u, 'century-cloud')]
+				: []),
 			hill(box, box.low - 44 * box.u, 14, 150, 0.6, 'century-field-1'),
 			hill(box, box.low - 33 * box.u, 10, 110, 3, 'century-field-2')
 		],
@@ -225,7 +226,7 @@ export const SCENES: Record<string, SceneDef> = {
 			roadWidth: 7,
 			reach: 1,
 			flag: 'fondo-flag',
-			flagPole: 'fondo-ground-3'
+			flagPole: 'fondo-ink'
 		},
 		road: (t) => 0.04 + 0.9 * (t * t * (3 - 2 * t) * 0.55 + t * 0.45) + 0.025 * Math.sin(t * 17),
 		back: (box) => [
@@ -259,7 +260,10 @@ export const SCENES: Record<string, SceneDef> = {
 				[0.91, 1],
 				[1, 1]
 			];
-			const i = Math.max(1, at.findIndex(([x]) => x >= t));
+			const i = Math.max(
+				1,
+				at.findIndex(([x]) => x >= t)
+			);
 			const [[x0, y0], [x1, y1]] = [at[i - 1], at[i]];
 			return y0 + ((y1 - y0) * (t - x0)) / (x1 - x0);
 		},
@@ -270,8 +274,8 @@ export const SCENES: Record<string, SceneDef> = {
 				120 * box.u,
 				120 * box.u,
 				box.low + 20,
-				'wall-shade',
-				'wall-ground-1',
+				'fitness-track-1',
+				'fitness-track-2',
 				'wall-snow-far'
 			),
 			...peak(
@@ -280,8 +284,8 @@ export const SCENES: Record<string, SceneDef> = {
 				170 * box.u,
 				170 * box.u,
 				box.low + 20,
-				'wall-ground-1',
-				'wall-shade',
+				'fitness-track-2',
+				'fitness-ground-1',
 				'paper'
 			),
 			...peak(
@@ -290,7 +294,7 @@ export const SCENES: Record<string, SceneDef> = {
 				125 * box.u,
 				125 * box.u,
 				box.low + 20,
-				'wall-ground-2',
+				'fitness-track-3',
 				'wall-shade',
 				'paper'
 			)
@@ -348,18 +352,24 @@ export function back(id: string, box: SceneBox): Shape[] {
 	return [rect(0, 0, box.w, box.h, scene.palette.sky), ...scene.back(box)];
 }
 
+/** The road under a share of the whole width: the road itself keeps a margin on both sides. */
+const across = (box: SceneBox, at: PlacedScene): PlacedScene => ({
+	...at,
+	y: (share) => at.y((share * box.w - box.pad) / (box.w - box.pad * 2))
+});
+
 /** What stands on the road's land, behind it. */
 export function stand(id: string, box: SceneBox, at: PlacedScene): Shape[] {
 	const scene = SCENES[id];
 	if (!scene.stand) return [];
-	return scene.stand(box, at);
+	return scene.stand(box, across(box, at));
 }
 
 /** What stands in front of the road. */
 export function front(id: string, box: SceneBox, at: PlacedScene): Shape[] {
 	const scene = SCENES[id];
 	if (!scene.front) return [];
-	return scene.front(box, at);
+	return scene.front(box, across(box, at));
 }
 
 /** The land and its road. */

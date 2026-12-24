@@ -54,21 +54,24 @@ publishes `WorkoutAdded` only after verifying the stored row.
   per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold
   speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
   targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
-  steps fail the profile instead of being smoothed. The `/workouts` pages render profiles as a
-  dependency-free Canvas 2D stepped target area with zone bands (LTTB-capped points, honest axis) and as
-  compact block tiles (`WorkoutTile`) in the catalog list. The catalog's filters sit in one
-  customize drawer (`ui/catalog-filters.ts` summarises them for the opener); an unfiltered sport
-  with no workouts gets an explicit empty state pointing to the editor, never a blank list.
+  steps fail the profile instead of being smoothed. The detail page renders profiles as a
+  dependency-free Canvas 2D stepped target area with zone bands (LTTB-capped points, honest axis);
+  the calendar uses compact block tiles (`WorkoutTile`).
 - Workout detail pages use the reference workout-layout: a hero metrics row, one large
   session-shape profile, and coach/structure cards. Ride profiles render zone-colored interval
   bars whose width follows duration and height follows target intensity; prescribed cadence
   appears as a separate stacked metric chart and in structure stages. Cadence is optional
   metadata from ZWO/SWF sources; missing cadence stays null and `Self-selected`, never zero.
-- The `/library` page retains the original local-plus-calibrated library list: local workouts
-  are shown by `WorkoutList`, calibrated workouts are filtered by `WorkoutCatalog`, and neither
-  list invents load or target measurements. Library and local IDs open one shared reference-style
-  detail page at `/workout/[id]` or `/workouts/[id]`, with the exact hero metrics, canvas profile,
-  training-load evidence and workout-structure cards.
+- `/library` (`ui/library/`) asks for a length and an effort and answers with one pick and more rows
+  (`pickWorkouts`); search and Yours (recent, saved, own, basics) are dialogs. `ReadLibrary` serves
+  it and turns the stored `Ride`/`Run` labels into sport IDs, because the page filters on those.
+  Every list uses `WorkoutRow`: names repeat, so a row always names the effort, and draws the
+  `outline` when there is one. Local rows never invent load, effort or target measurements.
+  The look is the prototype's to the pixel (`docs/prototypes/library/1-time-and-legs.html`, search
+  from `9-just-type.html`): `TimeAndEffort` draws the scene and lays the range input over it, and
+  `library.css` holds the shared type, controls and sheets, all under `.lib`. Small drawings use the
+  page's own bands (`viz/outline.ts`), where sweet spot has a color of its own.
+  `/workouts` and `/workouts/[id]` redirect to `/library` and `/workout/[id]`.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not

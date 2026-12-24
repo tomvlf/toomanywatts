@@ -134,6 +134,14 @@ const pairs: [string, string, number][] = [
 	['--color-sheet-ink', '--color-sheet-casing', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
+	...['--color-library-surface', '--color-library-soft'].flatMap(
+		(bg): [string, string, number][] => [
+			['--color-library-text', bg, TEXT],
+			['--color-library-muted', bg, TEXT],
+			['--color-library-focus', bg, MARK]
+		]
+	),
+	['--color-library-on-ink', '--color-library-ink', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
@@ -171,13 +179,16 @@ const pairs: [string, string, number][] = [
 	['--color-record-bg', '--color-record-ink', TEXT],
 	['--color-record-bad', '--color-record-soft', TEXT],
 	['--color-record-bad', '--color-record-panel', TEXT],
-	...Array.from(
-		{ length: 8 },
-		(_, n): [string, string, number] => [`--color-record-zone-${n}`, '--color-record-vinyl', MARK]
-	),
-	...[1, 2, 3, 4].map(
-		(n): [string, string, number] => [`--color-record-road-${n}`, '--color-record-vinyl', MARK]
-	),
+	...Array.from({ length: 8 }, (_, n): [string, string, number] => [
+		`--color-record-zone-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
+	...[1, 2, 3, 4].map((n): [string, string, number] => [
+		`--color-record-road-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
 	['--color-record-mark', '--color-record-vinyl', MARK]
 ];
 

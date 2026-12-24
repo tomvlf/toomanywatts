@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The query that serves the library page: library workouts without copies, plus local workouts.
+import { sportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { builtins, type CatalogEntry, type Workout } from '../../domain/model';
 import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
@@ -43,7 +44,8 @@ function fromLocal(workout: Workout, order: number, libraryAvailable: boolean): 
 	);
 	return {
 		id: workout.id,
-		sport: workout.sport,
+		// Built-ins and old rows are stored as `Ride`/`Run`; the page compares registry IDs.
+		sport: sportId(workout.sport),
 		name: workout.name,
 		minutes,
 		load: null,
@@ -64,8 +66,7 @@ function fromLocal(workout: Workout, order: number, libraryAvailable: boolean): 
  * When the library is unavailable, opened library workouts are listed as own (they still open offline).
  */
 export const readLibrary =
-	(reader: WorkoutReader, library?: WorkoutLibrary) =>
-	async (): Promise<Result<LibraryDto>> => {
+	(reader: WorkoutReader, library?: WorkoutLibrary) => async (): Promise<Result<LibraryDto>> => {
 		let workouts: readonly Workout[];
 		try {
 			workouts = await reader.list();

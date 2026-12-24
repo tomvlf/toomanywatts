@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { application } from '$lib/composition';
-	import type { LibraryWorkoutDto } from '$lib/contexts/workouts/application/dto';
 	import type { SportId } from '$lib/shared-kernel/sports';
-	import { when } from './when';
+	import type { LibraryWorkoutDto } from '../../application/dto';
+	import LibraryIcon from './LibraryIcon.svelte';
+	import { readRecent, type RecentWorkout } from './recent';
+	import WorkoutRow from './WorkoutRow.svelte';
 
 	let {
 		local,
@@ -22,157 +24,56 @@
 		onclose: () => void;
 	} = $props();
 
-	let dialogEl: HTMLDialogElement;
-	let recent = $state<{ workoutId: string; recordedAt: number }[]>([]);
+	let dialog: HTMLDialogElement;
+	let heading: HTMLElement;
+	let recent = $state.raw<readonly RecentWorkout[]>([]);
 
-	const own = $derived(local.filter((item) => item.sport === sport && item.source === 'own'));
-	const basic = $derived(local.filter((item) => item.sport === sport && item.source === 'basic'));
-	const saved = $derived(
-		savedIds
-			.map((id) => [...allWorkouts, ...local].find((w) => w.id === id || w.id === `library:${id}`))
-			.filter((w): w is LibraryWorkoutDto => w !== undefined && w.sport === sport)
-	);
+	const all = $derived([...allWorkouts, ...local]);
+	const here = $derived(local.filter((item) => item.sport === sport));
+	const groups = $derived([
+		{ title: 'Recent', rows: recent.map(({ item, when }) => ({ item, note: when })) },
+		{
+			title: 'Saved',
+			rows: savedIds
+				.map((id) => all.find((item) => item.id === id || item.id === `library:${id}`))
+				.filter((item) => item !== undefined && item.sport === sport)
+				.map((item) => ({ item: item!, note: undefined }))
+		},
+		{ title: 'Made by you', rows: rows(here.filter((item) => item.source === 'own')) },
+		{ title: 'Basics', rows: rows(here.filter((item) => item.source === 'basic')) }
+	]);
+	function rows(items: readonly LibraryWorkoutDto[]) {
+		return items.map((item) => ({ item, note: undefined }));
+	}
 
-	// Resolve recent workouts: copies find their original through the copies map.
-	const recentItems = $derived(
-		recent
-			.map((entry) => {
-				const id = copies.get(entry.workoutId) ?? entry.workoutId;
-				const item = [...allWorkouts, ...local].find((w) => w.id === id);
-				return item && item.sport === sport ? { item, recordedAt: entry.recordedAt } : null;
-			})
-			.filter((entry): entry is { item: LibraryWorkoutDto; recordedAt: number } => entry !== null)
-	);
-
-	$effect(() => {
-		dialogEl?.showModal();
-		// Load recent workouts when the sheet opens, not with the page.
-		void (async () => {
-			const app = await application();
-			const result = await app.readRecentWorkouts(5);
-			if (result.ok) recent = result.value;
-		})();
+	onMount(() => {
+		dialog.showModal();
+		heading.focus();
+		// Read when the sheet opens, not with the page.
+		void readRecent(all, copies, sport).then((found) => (recent = found));
 	});
 </script>
 
-<dialog bind:this={dialogEl} class="yours-sheet" onclose={onclose}>
-	<div class="sheet-header">
-		<h2>Yours</h2>
-		<button type="button" aria-label="Close" onclick={onclose}>Close</button>
+<dialog
+	bind:this={dialog}
+	class="sheet"
+	aria-labelledby="yours-heading"
+	{onclose}
+	onclick={(event) => event.target === dialog && dialog.close()}
+>
+	<div class="sheet-top">
+		<h2 id="yours-heading" tabindex="-1" bind:this={heading}>Yours</h2>
+		<button type="button" class="round" aria-label="Close" onclick={() => dialog.close()}>
+			<LibraryIcon name="close" />
+		</button>
 	</div>
-
-	{#if recentItems.length > 0}
-		<h3>Recent</h3>
-		<ul class="rows">
-			{#each recentItems as { item, recordedAt } (item.id)}
-				<li>
-					<a href={resolve('/workout/[id]', { id: item.id })}>
-						{item.name} · {when(recordedAt)}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	{#if saved.length > 0}
-		<h3>Saved</h3>
-		<ul class="rows">
-			{#each saved as item (item.id)}
-				<li>
-					<a href={resolve('/workout/[id]', { id: item.id })}>
-						{item.name} · {item.minutes} min
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	{#if own.length > 0}
-		<h3>Made by you</h3>
-		<ul class="rows">
-			{#each own as item (item.id)}
-				<li>
-					<a href={resolve('/workout/[id]', { id: item.id })}>
-						{item.name} · {item.minutes} min
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	{#if basic.length > 0}
-		<h3>Basics</h3>
-		<ul class="rows">
-			{#each basic as item (item.id)}
-				<li>
-					<a href={resolve('/workout/[id]', { id: item.id })}>
-						{item.name} · {item.minutes} min
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	<a class="create" href={resolve('/editor')}>Create workout</a>
+	{#each groups as { title, rows } (title)}
+		{#if rows.length}
+			<h3>{title}</h3>
+			<ul class="rows">
+				{#each rows as { item, note } (item.id)}<WorkoutRow {item} {note} />{/each}
+			</ul>
+		{/if}
+	{/each}
+	<a class="go quiet" href={resolve('/editor')}><LibraryIcon name="plus" />Create workout</a>
 </dialog>
-
-<style>
-	.yours-sheet {
-		width: 100%;
-		max-width: 28rem;
-		margin: auto auto 0;
-		padding: 1.25rem;
-		border: none;
-		border-radius: 1rem 1rem 0 0;
-		background: var(--color-surface);
-	}
-	.yours-sheet::backdrop {
-		background: var(--color-shadow);
-	}
-	.sheet-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 1rem;
-	}
-	.sheet-header h2 {
-		margin: 0;
-	}
-	.sheet-header button {
-		padding: 0.5rem 1rem;
-		border: none;
-		border-radius: 8px;
-		background: var(--color-surface-sunken);
-		cursor: pointer;
-	}
-	h3 {
-		margin: 1rem 0 0.5rem;
-		font-size: 0.9rem;
-		color: var(--color-muted);
-	}
-	.rows {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.rows li {
-		border-bottom: 1px solid var(--color-border-soft);
-	}
-	.rows a {
-		display: block;
-		padding: 0.75rem 0.25rem;
-		color: var(--color-text);
-		text-decoration: none;
-	}
-	.create {
-		display: block;
-		margin-top: 1rem;
-		padding: 0.75rem;
-		text-align: center;
-		border-radius: 8px;
-		background: var(--color-action-soft);
-		color: var(--color-action-strong);
-		text-decoration: none;
-		font-weight: 600;
-	}
-</style>

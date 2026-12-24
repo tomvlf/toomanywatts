@@ -54,6 +54,22 @@
 	--color-grade-6: #ff8fb0;
 	--color-route-heat-low: #b8501a;
 	--color-route-heat-high: #ff7a2e;
+	--color-library-ink: #ffffff;
+	--color-library-on-ink: #14212b;
+	--color-library-surface: #1c2024;
+	--color-library-text: #f1f4f6;
+	--color-library-muted: #a4aeb7;
+	--color-library-line: #2e343a;
+	--color-library-soft: #262b30;
+	--color-library-focus: #9cc2ff;
+	--color-library-zone-1: #8494a6;
+	--color-library-zone-2: #4a9ce6;
+	--color-library-zone-3: #4bb47f;
+	--color-library-zone-sweet: #bccd4a;
+	--color-library-zone-4: #edbd35;
+	--color-library-zone-5: #f28c42;
+	--color-library-zone-6: #e85a4a;
+	--color-library-zone-7: #ac62cb;
 	/* Map and sheet: each dark scheme's own surfaces, with land and marks tuned for the dark. */
 	--color-sheet-surface: var(--color-surface);
 	--color-sheet-ink: var(--color-text-strong);
