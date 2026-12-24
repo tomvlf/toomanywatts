@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -20,16 +21,11 @@
 		periodItems,
 		railDay,
 		railIndex,
-		railMarks,
 		railMonths,
 		stepPeriod,
 		zoomIn,
 		type ActivityListItemDto,
-		type Block,
 		type CalendarDay,
-		type MonthBox,
-		type Period,
-		type PeriodItem,
 		type Sizes,
 		type Unit,
 		type View
@@ -69,7 +65,7 @@
 	let items = $state<ActivityListItemDto[]>([]);
 	let status = $state('Reading activities...');
 	let error = $state('');
-	let hiddenSports = $state<Set<string>>(new Set());
+	let hiddenSports = new SvelteSet<string>();
 	let searchOpen = $state(false);
 	let numbersOpen = $state(false);
 	let dayDialogOpen = $state(false);
@@ -100,18 +96,8 @@
 
 	// Rail
 	const railMonthsList = $derived(railMonths(datedItems, today));
-	const railMinutes = $derived.by(() => {
-		const map = new Map<CalendarDay, number>();
-		for (const item of datedItems) {
-			if (item.simulated) continue;
-			const month = `${item.day.slice(0, 7)}-01`;
-			map.set(month, (map.get(month) ?? 0) + (item.minutes ?? 0));
-		}
-		return map;
-	});
-
 	// Sports present in the data
-	const sports = $derived([...new Set(items.map((item) => item.sport))]);
+	const sports = $derived([...new Set(items.map((item) => item.sport))])
 	const showSportButtons = $derived(sports.length > 1);
 
 	// Summary line parts
@@ -127,6 +113,14 @@
 	const weekSummary = $derived(periodSummary(visibleItems, periodAt('week', day), localDay));
 	const monthSummary = $derived(periodSummary(visibleItems, periodAt('month', day), localDay));
 	const yearSummary = $derived(periodSummary(visibleItems, periodAt('year', day), localDay));
+
+	const periodSummaries = $derived<
+		{ unit: Unit; summary: ReturnType<typeof periodSummary> }[]
+	>([
+		{ unit: 'week', summary: weekSummary },
+		{ unit: 'month', summary: monthSummary },
+		{ unit: 'year', summary: yearSummary }
+	]);
 
 	// --- Data loading ---
 	async function load() {
@@ -185,7 +179,7 @@
 		const dayItems = datedItems.filter((item) => item.day === date && !item.simulated);
 		if (dayItems.length === 0) return;
 		if (dayItems.length === 1) {
-			goto(resolve(`/activity/${dayItems[0].id}`));
+			goto(resolve('/activity/[id]', { id: dayItems[0].id }));
 		} else {
 			dayDialogDate = date;
 			dayDialogOpen = true;
@@ -194,10 +188,8 @@
 	}
 
 	function toggleSport(sport: string) {
-		const next = new Set(hiddenSports);
-		if (next.has(sport)) next.delete(sport);
-		else next.add(sport);
-		hiddenSports = next;
+		if (hiddenSports.has(sport)) hiddenSports.delete(sport);
+		else hiddenSports.add(sport);
 	}
 
 	// --- Scrolling ---
@@ -237,7 +229,7 @@
 
 	function onRailKey(event: KeyboardEvent) {
 		const currentIndex = railMonthsList.findIndex((m) => m.slice(0, 7) === day.slice(0, 7));
-		let nextIndex = currentIndex;
+		let nextIndex: number;
 		switch (event.key) {
 			case 'ArrowDown':
 				nextIndex = Math.min(railMonthsList.length - 1, currentIndex + 1);
@@ -289,15 +281,13 @@
 		};
 
 		// Group blocks by sport color and draw each as one path
-		const bySport = new Map<string, Block[]>();
+		const bySport: Record<string, typeof blocks> = {};
 		for (const block of blocks) {
 			const key = block.sport === 'ride' || block.sport === 'run' ? block.sport : 'other';
-			const list = bySport.get(key) ?? [];
-			list.push(block);
-			bySport.set(key, list);
+			(bySport[key] ??= []).push(block);
 		}
 
-		for (const [sport, sportBlocks] of bySport) {
+		for (const [sport, sportBlocks] of Object.entries(bySport)) {
 			ctx.fillStyle = colors[sport] ?? colors.other;
 			ctx.beginPath();
 			for (const block of sportBlocks) {
@@ -334,9 +324,9 @@
 			if (unit !== 'week') state.unit = unit;
 			if (day !== today) state.day = day;
 			const query = Object.keys(state).length ? `?${new URLSearchParams(state)}` : '';
-			const target = resolve(`/activities${query}`);
+			const target = resolve('/activities') + query;
 			if (target !== location.pathname + location.search) {
-				void goto(target, { replace: true, shallow: true });
+				history.replaceState(history.state, '', target);
 			}
 		}, 300);
 	});
@@ -389,12 +379,20 @@
 				>
 					<span aria-hidden="true">🔍</span>
 				</button>
+				<button
+					type="button"
+					class="round today-button"
+					aria-label="Today"
+					onclick={goToday}
+				>
+					<span aria-hidden="true">●</span>
+				</button>
 			</div>
 		</div>
 
 		<div class="totals" role="group" aria-label="Period">
-			{#each [['week', weekSummary], ['month', monthSummary], ['year', yearSummary]] as [u, s] (u)}
-				{@const p = periodAt(u as Unit, day)}
+			{#each periodSummaries as { unit: u, summary: s } (u)}
+				{@const p = periodAt(u, day)}
 				{@const time = formatTimePartial(
 					s.totals.movingSeconds.sum === null ? null : s.totals.movingSeconds.sum / 60,
 					s.totals.movingSeconds.missing,
@@ -405,7 +403,7 @@
 					class="total"
 					aria-pressed={unit === u}
 					aria-label={time.label}
-					onclick={() => tapTotal(u as Unit)}
+					onclick={() => tapTotal(u)}
 				>
 					<span class="total-name">{periodName(p, today, locale)}</span>
 					<span class="total-time">{time.text}</span>
@@ -466,12 +464,6 @@
 					<div class="block-buttons">
 						{#each spans as span, i (i)}
 							{@const col = columns[span.start]}
-							{@const colBlocks = blocks.filter((b) => {
-								const idx = unit === 'year'
-									? Number(b.id) % 12
-									: 0;
-								return true;
-							})}
 							<button
 								type="button"
 								class="block-button"
@@ -527,7 +519,7 @@
 						{#each datedItems.slice(box.first, box.first + box.count) as item (item.id)}
 							{@const dto = visibleItems.find((d) => d.id === item.id)}
 							{#if dto}
-								<a href={resolve(`/activity/${item.id}`)} class="activity-row">
+								<a href={resolve('/activity/[id]', { id: item.id })} class="activity-row">
 									<span class="row-day">{Number(item.day.slice(8, 10))}</span>
 									<span
 										class="row-icon"
@@ -555,7 +547,7 @@
 					<section class="month-section" aria-label="No date">
 						<h2 class="month-heading">No date</h2>
 						{#each undatedItems as item (item.id)}
-							<a href={resolve(`/activity/${item.id}`)} class="activity-row">
+							<a href={resolve('/activity/[id]', { id: item.id })} class="activity-row">
 								<span class="row-day">--</span>
 								<span
 									class="row-icon"
@@ -664,7 +656,7 @@
 				{@const dto = visibleItems.find((d) => d.id === item.id)}
 				{#if dto}
 					<li>
-						<a href={resolve(`/activity/${item.id}`)} class="activity-row">
+						<a href={resolve('/activity/[id]', { id: item.id })} class="activity-row">
 							<span
 								class="row-icon"
 								style:background={item.sport === 'ride'
