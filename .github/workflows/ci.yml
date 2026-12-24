@@ -49,7 +49,7 @@ jobs:
       # Each spec file reports its own result: one failing area must not cancel the others.
       fail-fast: false
       matrix:
-        context: [workouts, outdoor, ai-chat, coaching, coach-road, goal-plan, goal-warnings]
+        context: [workouts, analysis, outdoor, ai-chat, coaching, coach-road, goal-plan, goal-warnings]
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
