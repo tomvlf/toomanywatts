@@ -470,6 +470,12 @@ main.bleed > * {
 	flex: none;
 	margin-inline: 1rem;
 }
+/* The activities page fills the bleed area completely: no side margin, it grows. */
+main.bleed > .activities-timeline {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
 	main.wrap.bleed {
