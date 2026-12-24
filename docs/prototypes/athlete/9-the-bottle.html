@@ -13,10 +13,10 @@
 		<style>
 			:root {
 				--font: 'Lexend';
-				--bg: #f9b8c4;
-				--ink: #430718;
-				--drink: #d3134f;
-				--accent: #430718;
+				--bg: #d6ea86;
+				--ink: #14323f;
+				--drink: #1477d4;
+				--accent: #14323f;
 				--nav: #ffffff;
 			}
 			main {
@@ -31,6 +31,15 @@
 				--tool: #ffffff80;
 				--on-tool: var(--ink);
 				overflow: hidden;
+				isolation: isolate;
+				background: var(--bg);
+			}
+			#scene {
+				position: absolute;
+				z-index: -1;
+				inset: 0;
+				width: 100%;
+				height: 100%;
 			}
 			.table .top h1 {
 				font-size: 1.125rem;
@@ -178,6 +187,7 @@
 	<body>
 		<main>
 			<section class="table" aria-label="Form">
+				<svg id="scene" aria-hidden="true"></svg>
 				<header class="top">
 					<h1 id="when">Today</h1>
 					<span id="switch"></span>
@@ -215,9 +225,9 @@
 					const tilt = wave ? 5 : 0;
 					return `<defs><clipPath id="${id}"><path d="${BODY}"/></clipPath></defs>
 						<path d="${BODY}" fill="#fff" opacity=".78"/>
-						<g clip-path="url(#${id})"><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}V240H10z" fill="#d3134f"/><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}v6Q85 ${top + 6 + tilt * 2} 60 ${top + 6}T10 ${top + tilt + 7}z" fill="#ff5f8c"/><path d="M80 40H110V240H80z" fill="#430718" opacity=".1"/><path d="M31 56V104M31 144V206" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></g>
-						${wave ? [0.25, 0.5, 0.75].map((p) => `<path d="M${p === 0.5 ? 74 : 80} ${230 - p * 178}H92" stroke="#430718" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('') : ''}
-						<path d="M30 42V33a7 7 0 0 1 7-7H83a7 7 0 0 1 7 7V42z" fill="#430718"/><path d="M46 26V18a4 4 0 0 1 4-4H70a4 4 0 0 1 4 4V26z" fill="#6b1530"/><path d="M52 14V7a5 5 0 0 1 5-5H63a5 5 0 0 1 5 5V14z" fill="#d3134f"/>`;
+						<g clip-path="url(#${id})"><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}V240H10z" fill="#1477d4"/><path d="M10 ${top + tilt}Q35 ${top - tilt * 2} 60 ${top}T110 ${top - tilt}v6Q85 ${top + 6 + tilt * 2} 60 ${top + 6}T10 ${top + tilt + 7}z" fill="#5db1ff"/><path d="M80 40H110V240H80z" fill="#14323f" opacity=".1"/><path d="M31 56V104M31 144V206" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></g>
+						${wave ? [0.25, 0.5, 0.75].map((p) => `<path d="M${p === 0.5 ? 74 : 80} ${230 - p * 178}H92" stroke="#14323f" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('') : ''}
+						<path d="M30 42V33a7 7 0 0 1 7-7H83a7 7 0 0 1 7 7V42z" fill="#14323f"/><path d="M46 26V18a4 4 0 0 1 4-4H70a4 4 0 0 1 4 4V26z" fill="#285566"/><path d="M52 14V7a5 5 0 0 1 5-5H63a5 5 0 0 1 5 5V14z" fill="#1477d4"/>`;
 				};
 				const shelf = () => {
 					const host = $('.shelf');
@@ -240,13 +250,126 @@
 							text: () => `${$('#when').textContent}: ${status(ends[k]).word}`
 						});
 				};
+				/** A road through the forest, seen from the saddle. */
+				const forest = (w, h) => {
+					const sky = h * 0.44;
+					const deep = h - sky;
+					const X = (v) => A.n1(v * w);
+					const Y = (v) => A.n1(sky + v * deep);
+					/** A pine with its foot at x, y; the nearer, the bigger. */
+					const pine = (x, y, tall, color) => {
+						const [cx, foot, u] = [x * w, sky + y * deep, tall * h];
+						const tier = (top, low, half) =>
+							`M${A.n1(cx)} ${A.n1(foot - u * top)}L${A.n1(cx + u * half)} ${A.n1(foot - u * low)}H${A.n1(cx - u * half)}z`;
+						return `<path d="M${A.n1(cx - u * 0.03)} ${A.n1(foot)}V${A.n1(foot - u * 0.2)}H${A.n1(cx + u * 0.03)}V${A.n1(foot)}z" fill="#8a6a45"/><path d="${tier(1, 0.6, 0.15)}${tier(0.8, 0.36, 0.21)}${tier(0.58, 0.12, 0.27)}" fill="${color}"/>`;
+					};
+					const far = Array.from({ length: 17 }, (_, i) =>
+						pine(i / 16, 0.03, 0.07 + ((i * 7) % 5) * 0.012, '#8fc46f')
+					).join('');
+					const near = [
+						[0.04, 0.2, 0.2],
+						[0.2, 0.11, 0.14],
+						[0.34, 0.07, 0.11],
+						[0.8, 0.09, 0.15],
+						[0.97, 0.24, 0.3]
+					]
+						.map(([x, y, tall]) => pine(x, y, tall, '#74b164'))
+						.join('');
+					/** Both road edges as two curves each: x over the width, y from the horizon down. */
+					const LEFT = [
+						[
+							[0.585, 0],
+							[0.66, 0.1],
+							[0.4, 0.16],
+							[0.42, 0.3]
+						],
+						[
+							[0.42, 0.3],
+							[0.45, 0.5],
+							[0.3, 0.7],
+							[0.12, 1]
+						]
+					];
+					const RIGHT = [
+						[
+							[0.6, 0],
+							[0.71, 0.1],
+							[0.51, 0.18],
+							[0.56, 0.3]
+						],
+						[
+							[0.56, 0.3],
+							[0.66, 0.5],
+							[0.86, 0.7],
+							[0.95, 1]
+						]
+					];
+					const on = (edge, s) => {
+						const [q, u] = s < 1 ? [edge[0], s] : [edge[1], s - 1];
+						return [0, 1].map(
+							(n) =>
+								(1 - u) ** 3 * q[0][n] +
+								3 * (1 - u) ** 2 * u * q[1][n] +
+								3 * (1 - u) * u * u * q[2][n] +
+								u ** 3 * q[3][n]
+						);
+					};
+					/** The point a part of the way across the road. */
+					const across = (part, s) => {
+						const [l, r] = [on(LEFT, s), on(RIGHT, s)];
+						return `${X(l[0] + (r[0] - l[0]) * part)} ${Y(l[1] + (r[1] - l[1]) * part)}`;
+					};
+					/** A strip along the road; it gets wider towards you, like the road itself. */
+					const strip = (one, two, from = 0, to = 2) => {
+						const steps = Array.from({ length: 61 }, (_, i) => from + ((to - from) * i) / 60);
+						return `M${steps.map((s) => across(one, s)).join('L')}L${steps
+							.reverse()
+							.map((s) => across(two, s))
+							.join('L')}z`;
+					};
+					const dashes = [
+						[0.3, 0.45],
+						[0.6, 0.75],
+						[0.88, 1.01],
+						[1.12, 1.23],
+						[1.33, 1.45],
+						[1.55, 1.68],
+						[1.78, 1.92]
+					];
+					const road = `<path d="${strip(0, 1)}" fill="#8b9ba1"/><path d="${strip(0.04, 0.065)}${strip(0.935, 0.96)}${dashes.map(([from, to]) => strip(0.485, 0.515, from, to)).join('')}" fill="#fff"/>`;
+					return `<path d="M0 ${sky}V${h * 0.36}L${w * 0.2} ${h * 0.29}L${w * 0.36} ${h * 0.36}L${w * 0.62} ${h * 0.24}L${w * 0.84} ${h * 0.35}L${w} ${h * 0.3}V${sky}z" fill="#bfdc7c"/>
+						${far}<path d="M0 ${sky}H${w}V${h}H0z" fill="#a6d078"/>
+						${road}${near}`;
+				};
+				/** A running track, seen from the start line. */
+				const track = (w, h) => {
+					const sky = h * 0.44;
+					const far = w * 0.6;
+					const lanes = Array.from({ length: 9 }, (_, i) => {
+						const [a, b] = [far + (i - 4) * w * 0.022, far + (i - 4.8) * w * 0.27];
+						return `M${A.n1(a - 0.6)} ${sky}H${A.n1(a + 0.6)}L${A.n1(b + 4)} ${h}H${A.n1(b - 4)}z`;
+					}).join('');
+					return `<path d="M0 ${sky - h * 0.05}Q${w * 0.2} ${sky - h * 0.11} ${w * 0.45} ${sky - h * 0.05}T${w} ${sky - h * 0.07}V${h}H0z" fill="#9fd8b4"/><path d="M0 ${sky}H${w}V${h}H0z" fill="#7cc79a"/>
+						<path d="M${far - w * 0.088} ${sky}H${far + w * 0.088}L${far + w * 0.864} ${h}H${far - w * 1.296}z" fill="#b7a6f0"/><path d="${lanes}" fill="#fff"/>`;
+				};
+				const scene = () => {
+					const host = $('#scene');
+					const w = host.parentElement.clientWidth;
+					const h =
+						$('.shelf svg').getBoundingClientRect().bottom -
+						host.parentElement.getBoundingClientRect().top;
+					const ride = A.sport() === 'ride';
+					host.parentElement.style.setProperty('--bg', ride ? '#d6ea86' : '#dbe8ff');
+					host.setAttribute('viewBox', `0 0 ${w} ${host.parentElement.clientHeight}`);
+					host.innerHTML = ride ? forest(w, h) : track(w, h);
+				};
 				const draw = () => {
 					const d = A.has ? ends[k] : null;
 					const s = size(d);
 					// One box for every month, so a bigger bottle really is a bigger bottle.
 					$('#bottle').setAttribute('viewBox', '0 0 120 234');
 					$('#bottle').innerHTML =
-						`<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#430718" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
+						`<ellipse cx="60" cy="231" rx="${50 * s}" ry="3.5" fill="#14323f" opacity=".18"/><g transform="translate(${60 - 60 * s} ${232 - 232 * s}) scale(${s})">${drawing(d, 'big', true)}</g>`;
 					$('#when').textContent = !d
 						? 'Athlete'
 						: k === 11
@@ -265,8 +388,10 @@
 				};
 				shelf();
 				draw();
+				scene();
+				A.change((what) => what === 'sport' && scene());
 				A.side($('#panel'));
-				addEventListener('resize', () => (shelf(), draw()));
+				addEventListener('resize', () => (shelf(), draw(), scene()));
 			}
 		</script>
 	</body>
