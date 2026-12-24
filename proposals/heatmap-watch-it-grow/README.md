@@ -1,6 +1,7 @@
 # Build "Watch it grow": the heatmap page
 
-Status: **phases 1 and 2 built** on 2026-12-24, on `analysis/heatmap-watch-it-grow`. Next is phase 3, OpenStreetMap.
+Status: **phases 1 to 3 built** on 2026-12-24; 1 and 2 are on local `main`, 3 on `analysis/heatmap-watch-it-grow`.
+Next is phase 4, street detail.
 Contexts: `analysis` (almost everything), `persistence` (one new store), `app-shell` (the tile switch, reused).
 Branch for the build: `analysis/heatmap-watch-it-grow`.
 
@@ -215,16 +216,16 @@ A tab in the background stops playing. With more than 60 months, a bar is a quar
 
 New tokens `--heatmap-…` in `base.css`, once, not in `schemes.css`. Every pair goes into `color-schemes.test.ts`.
 
-| Token                  | Value                                   | For                                                 |
-| ---------------------- | --------------------------------------- | --------------------------------------------------- |
-| `land-1` to `land-4`   | `#241636` `#2a1b3f` `#302047` `#35264c` | Drawn land                                          |
-| `heat-1` to `heat-4`   | `#c8709c` `#dc7a70` `#ffb45e` `#fff0c4` | Ridden once to ridden often. At least 4.1:1 on land |
-| `new`                  | `#7df0dc`                               | New road, "7 km new", the chosen bar                |
-| `ink`, `year`          | `#fff4e0`, `#d3c7df`                    | Words, year numbers                                 |
-| `strip`                | `#1b0f2a`                               | Bottom strip, credit                                |
-| `tool`                 | `#3b2852`                               | Buttons on the map                                  |
-| `play`, `later`        | `#ffcf7a`, `#7a6396`                    | Play and past months; months still to come (3.5:1)  |
-| `night-1` to `night-3` | `#5c5c5c` `#a893c4` `#20122f`           | Darkening: dodge, multiply, screen                  |
+| Token                         | Value                                   | For                                                      |
+| ----------------------------- | --------------------------------------- | -------------------------------------------------------- |
+| `land-1` to `land-4`          | `#241636` `#2a1b3f` `#302047` `#35264c` | Drawn land                                               |
+| `heat-1` to `heat-4`          | `#c8709c` `#dc7a70` `#ffb45e` `#fff0c4` | Ridden once to ridden often. At least 4.1:1 on land      |
+| `new`                         | `#7df0dc`                               | New road, "7 km new", the chosen bar                     |
+| `ink`, `year`                 | `#fff4e0`, `#d3c7df`                    | Words, year numbers                                      |
+| `strip`                       | `#1b0f2a`                               | Bottom strip, credit                                     |
+| `tool`                        | `#3b2852`                               | Buttons on the map                                       |
+| `play`, `later`               | `#ffcf7a`, `#7a6396`                    | Play and past months; months still to come (3.5:1)       |
+| `night-ground`, `night-names` | `#20122f`, `#c3aede`                    | A white tile pixel, a black one. See section 11, phase 3 |
 
 On a darkened town the palest line reaches only **2.8:1**. Make `night-2` a little darker until it is 3:1 and the names on the
 tiles still read. Look at a city, a forest and a coast, not only at Flanders.
@@ -330,7 +331,7 @@ On 2026-12-24:
 | --------------- | ----------- | ----------- | --------- |
 | 1 The overview  | done        | this branch | see below |
 | 2 The page      | done        | this branch | see below |
-| 3 OpenStreetMap | not started |             |           |
+| 3 OpenStreetMap | done        | this branch | see below |
 | 4 Street detail | not started |             |           |
 | 5 Clean up      | not started |             |           |
 
@@ -378,3 +379,25 @@ times slower, seven visits each, median. Not a real phone.
 | First build after an update, not slowed    | not measured | 2.0 s      |
 
 Playing three years takes 9.4 s. With other work running on the machine every number rises, the old page's too.
+
+**Phase 3, as built.** Different from section 5.3 and 6.3, on purpose:
+
+- The five canvas fills came down to one straight line over a tile's brightness, so `ui/map/night.ts` looks each pixel up in
+  256 steps between two tokens. The line now bends: everything lighter than a motorway stays in the first quarter, and
+  names and borders get the rest. The palest ride is at least 3:1 on land, towns, woods, sea and motorways, checked in
+  `color-schemes.test.ts`; the prototype had 2.5:1 on woods and 1.9:1 on motorways.
+- Tiles lie on their own canvas of whole tiles at their own size (`ui/map/tile-ground.ts`). A new tile is copied in without
+  scaling, and moving or zooming only moves the canvas by CSS.
+- `sheet-tiles.ts` is now `ui/map/tiles.ts`, shared with the activity page. It kept every tile it ever loaded in memory;
+  now it keeps those in view and the last 64.
+- The first tiles wait until the roads are on screen, later ones until the map stood still for 150 ms. Without rides nothing
+  is asked for. Failed tiles are asked for again when the connection is back.
+
+Tiles on and off in turns, same setup as above, tiles answered from disk, so without the time of a real network:
+
+|                                        | 3 years          | 9 years                                                 |
+| -------------------------------------- | ---------------- | ------------------------------------------------------- |
+| Lines visible, tiles off / on          | 602 / **607 ms** | 691 / **699 ms**                                        |
+| One tile darkened, median / worst      | 3.7 / 7.4 ms     | 4.0 / 9.1 ms                                            |
+| Tasks over 50 ms after the lines       | none             | none                                                    |
+| Tasks over 50 ms, dragging and zooming | none             | none (one of 52 ms in an earlier run on a busy machine) |

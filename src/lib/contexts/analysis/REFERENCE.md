@@ -324,10 +324,13 @@ section for the feature you are changing.
   month further only adds that month's runs. The page starts the worker while it reads and
   only puts up finished pictures; while the map moves, the last picture and the drawn land
   move along by CSS. The land is a repeating pattern that says nothing about the place.
+  With OpenStreetMap on in Settings its tiles lie over the land, recoloured once each for
+  the night (`ui/map/night.ts`); they are asked for after the roads show and only for a
+  view that stands still, never for playing. A missing tile leaves the land.
   Activities without a date count in the last month only. The earlier latitude-degree heat
   cells keep their `analysis.heatmap` store until a migration removes it, and
-  recalculation still clears it. No Geolocation permission, nothing leaves the device, and
-  no heatmap data enters the precache.
+  recalculation still clears it. No Geolocation permission; only the opt-in tile requests
+  leave the device, and no heatmap data enters the precache.
 - The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
   Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
   13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a

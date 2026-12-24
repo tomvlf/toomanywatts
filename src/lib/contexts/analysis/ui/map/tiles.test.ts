@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { planeFrame, routePlane } from '../../application/queries/route-spans';
-import { placeRoute, toScreen } from './sheet-map';
+import { placeRoute, toScreen } from '../activity/sheet-map';
 import {
 	browserTile,
+	KEPT_TILES,
 	tileBox,
 	tileCover,
 	tileStore,
 	tileUrl,
 	type LoadTile,
 	type MapTile
-} from './sheet-tiles';
+} from './tiles';
 
 const pad = { l: 40, r: 40, t: 40, b: 40 };
 const view = { width: 600, height: 500 };
@@ -200,6 +201,21 @@ describe('tileStore', () => {
 		await flush();
 		expect(store.failed).toBe(false);
 		expect(store.drawable).toHaveLength(1);
+		store.close();
+	});
+
+	it('keeps a limited number of tiles that left the view, the latest ones', async () => {
+		const { load, requests } = fakeLoad();
+		const store = tileStore('https://tile.openstreetmap.org/{z}/{x}/{y}.png', load, () => {});
+		for (let x = 0; x < KEPT_TILES + 2; x++) {
+			store.show([{ z: 12, x, y: 0 }]);
+			await flush();
+		}
+		requests.length = 0;
+		store.show([{ z: 12, x: KEPT_TILES, y: 0 }]);
+		expect(requests).toEqual([]);
+		store.show([{ z: 12, x: 0, y: 0 }]);
+		expect(requests).toEqual(['https://tile.openstreetmap.org/12/0/0.png']);
 		store.close();
 	});
 

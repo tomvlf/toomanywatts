@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 import type { PlaneFrame } from '../../application/queries/route-spans';
-import type { Placement } from './sheet-map';
+
+/** Where the plane's origin lands on the screen, and its scale. */
+type Placement = Readonly<{ scale: number; left: number; top: number }>;
 
 /** One tile; x may lie outside the world, and its address wraps around. */
 export type MapTile = Readonly<{ z: number; x: number; y: number }>;
@@ -52,6 +54,9 @@ export function tileUrl(template: string, tile: MapTile): string {
 	const x = ((tile.x % wrap) + wrap) % wrap;
 	return template.replace('{z}', String(tile.z)).replace('{x}', String(x)).replace('{y}', String(tile.y));
 }
+
+/** Loaded tiles kept in memory after they left the view; the oldest go first. */
+export const KEPT_TILES = 64;
 
 export type LoadTile = (url: string, signal: AbortSignal) => Promise<CanvasImageSource>;
 
@@ -161,6 +166,14 @@ export function tileStore(
 					start(tile);
 				}
 			}
+			// What is in view counts as used last; of the rest only the latest stay.
+			for (const k of wanted) {
+				const entry = entries.get(k)!;
+				entries.delete(k);
+				entries.set(k, entry);
+			}
+			const spare = [...entries.keys()].filter((k) => !wanted.has(k));
+			for (const k of spare.slice(0, Math.max(0, spare.length - KEPT_TILES))) entries.delete(k);
 			failed = [...entries.values()].some((e) => e.state === 'failed' && inView(e.tile));
 		},
 		get drawable() {

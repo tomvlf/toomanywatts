@@ -236,3 +236,120 @@ test('restoring a snapshot brings back the map of its rides', async ({ page }) =
 	await expect(sheet.getByRole('radio', { name: 'Ride' })).toBeVisible();
 	await expect(sheet.getByRole('radio', { name: 'Run' })).toHaveCount(0);
 });
+
+/** One white pixel stands in for every OpenStreetMap tile: no real network. */
+const WHITE_TILE = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',
+	'base64'
+);
+/** The share of the map that shows a white tile in night colours, `--heatmap-night-ground`. */
+async function tiled(page: Page) {
+	const photo = await page.locator('.map').screenshot({
+		style: '.tools, .says, .credit { visibility: hidden !important }'
+	});
+	return page.evaluate(
+		async (bytes) => {
+			const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+			const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+			pen.drawImage(image, 0, 0);
+			const { data } = pen.getImageData(0, 0, image.width, image.height);
+			let count = 0;
+			for (let i = 0; i < data.length; i += 4)
+				if (data[i] === 32 && data[i + 1] === 18 && data[i + 2] === 47) count++;
+			return count / (data.length / 4);
+		},
+		[...photo]
+	);
+}
+
+test('OpenStreetMap lies under the roads only after the opt-in, and the land when it fails', async ({
+	page
+}) => {
+	const requested: string[] = [];
+	let hostUp = true;
+	await page.context().route('https://tile.openstreetmap.org/**', (route) => {
+		requested.push(route.request().url());
+		if (!hostUp) return route.abort('internetdisconnected');
+		return route.fulfill({
+			contentType: 'image/png',
+			body: WHITE_TILE,
+			headers: { 'access-control-allow-origin': '*' }
+		});
+	});
+	const map = page.getByRole('application', { name: 'Map of your roads' });
+	const credit = page.getByRole('link', { name: '© OpenStreetMap contributors' });
+	const choose = async (on: boolean) => {
+		await openSettings(page, 'map');
+		await page.getByLabel('OpenStreetMap tiles').setChecked(on);
+		await expect(page.getByText(on ? 'Tiles on' : 'Tiles off')).toBeVisible();
+		await page.goto('/heatmap');
+	};
+
+	// Off, the default: the drawn land, no credit and no request.
+	await openEmpty(page);
+	await seedTracks(page, [
+		{ id: 'a', lng: 3.6, on: new Date(lastYear, 2, 10, 10) },
+		{ id: 'b', lng: 3.62, on: new Date(lastYear, 4, 10, 10) }
+	]);
+	await page.reload();
+	await expect(page.getByText('8.9 km of roads')).toBeVisible();
+	await expect.poll(() => drawn(page)).toBeGreaterThan(500);
+	await page.getByRole('button', { name: 'Zoom out' }).click();
+	await page.waitForTimeout(400);
+	expect(requested).toEqual([]);
+	expect(await tiled(page)).toBe(0);
+	await expect(credit).toHaveCount(0);
+
+	// On: the darkened map fills the picture, the roads stay on top, and it is credited.
+	await choose(true);
+	await expect.poll(() => tiled(page)).toBeGreaterThan(0.9);
+	expect(await drawn(page)).toBeGreaterThan(500);
+	await expect(credit).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+	await expect(page.getByText('Tiles unavailable')).toHaveCount(0);
+	for (const url of requested)
+		expect(url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
+
+	// Playing through the months stays on the same map and asks for nothing.
+	const before = requested.length;
+	await page.getByRole('slider', { name: 'Month' }).press('Home');
+	await page.getByRole('button', { name: 'Play' }).click();
+	await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 12_000 });
+	expect(requested).toHaveLength(before);
+
+	// The host goes away: tiles that are there stay, and elsewhere the land shows and says so.
+	hostUp = false;
+	await map.focus();
+	await page.keyboard.press('-');
+	await page.keyboard.press('-');
+	await expect(page.getByText('Tiles unavailable')).toBeVisible();
+	expect(await drawn(page)).toBeGreaterThan(100);
+	// It is back: the same view fills up without a reload.
+	hostUp = true;
+	await page.evaluate(() => dispatchEvent(new Event('online')));
+	await expect.poll(() => tiled(page)).toBeGreaterThan(0.9);
+	await expect(page.getByText('Tiles unavailable')).toHaveCount(0);
+
+	// Off again: nothing is asked for any more.
+	await choose(false);
+	requested.length = 0;
+	await expect.poll(() => drawn(page)).toBeGreaterThan(500);
+	await page.getByRole('button', { name: 'Zoom out' }).click();
+	await page.waitForTimeout(400);
+	expect(requested).toEqual([]);
+	await expect(credit).toHaveCount(0);
+});
+
+test('without rides nobody is asked for a map', async ({ page }) => {
+	const requested: string[] = [];
+	await page.context().route('https://tile.openstreetmap.org/**', (route) => {
+		requested.push(route.request().url());
+		return route.abort();
+	});
+	await openSettings(page, 'map');
+	await page.getByLabel('OpenStreetMap tiles').check();
+	await expect(page.getByText('Tiles on')).toBeVisible();
+	await openEmpty(page);
+	await page.waitForTimeout(400);
+	expect(requested).toEqual([]);
+	await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveCount(0);
+});

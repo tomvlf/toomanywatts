@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The map of "Watch it grow": drawn land on this thread, the roads as finished pictures
-	// from a worker. While the map moves, the last picture moves along and the next one is
+	// The map of "Watch it grow": drawn land on this thread, OpenStreetMap over it when the
+	// athlete turned that on in Settings, and the roads as finished pictures from a worker. While the map moves, the last picture moves along and the next one is
 	// asked for as soon as the worker is free, so a slow phone draws fewer pictures instead
 	// of lagging behind the finger.
 	import { onMount } from 'svelte';
-	import { cssColors } from '$lib/ui/css-color';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
+	import { cssChannels, cssColors } from '$lib/ui/css-color';
 	import type { GrowRenderer, WorldBox } from '../../application/dto';
 	import { listenToMoves, ZOOM_STEP } from '../map/gestures';
+	import { tileGround } from '../map/tile-ground';
 	import {
 		between,
 		clampView,
@@ -27,6 +29,7 @@
 		known,
 		shown,
 		home,
+		tiles = null,
 		moved = $bindable(false),
 		onfail
 	}: {
@@ -39,6 +42,8 @@
 		shown: number;
 		/** Where the map opens; undefined while that is still being read, null when nowhere. */
 		home: WorldBox | null | undefined;
+		/** The opt-in map under the roads, or null for the drawn land alone. */
+		tiles?: TileLayerDto | null;
 		/** Whether the athlete moved the map away from where it opened. */
 		moved?: boolean;
 		onfail: (reason: string) => void;
@@ -53,9 +58,12 @@
 	/** Rest between two pictures while the map moves. */
 	const PAUSE_MS = 60;
 	const FLIGHT_MS = 420;
+	/** The map asks for tiles once it stood still this long. */
+	const REST_MS = 150;
 
 	let frame: HTMLElement;
 	let landCanvas: HTMLCanvasElement;
+	let tilesCanvas = $state<HTMLCanvasElement>();
 	let linesCanvas: HTMLCanvasElement;
 	let size: MapSize = { width: 0, height: 0 };
 	let view: MapView | null = null;
@@ -64,6 +72,18 @@
 	let drawn: { view: MapView; size: MapSize } | null = null;
 	let paintQueued = 0;
 	let flight = 0;
+
+	/* ---- OpenStreetMap: after the roads, and only for a view that stands still ---- */
+	let ground: ReturnType<typeof tileGround> | null = null;
+	let tilesDrawn = $state(0);
+	let tilesFailed = $state(false);
+	/** The first picture of the roads is up, or will never come. */
+	let roadsDone = false;
+	let rest: ReturnType<typeof setTimeout> | undefined;
+	function askTiles() {
+		clearTimeout(rest);
+		if (roadsDone && home && view && size.width) ground?.show(view, size);
+	}
 
 	/** Room for the words above the roads on a narrow map, and beside them on a wide one. */
 	const padding = () =>
@@ -83,6 +103,8 @@
 			paintQueued = 0;
 			if (!view || !size.width) return;
 			place(landCanvas, landPlace(view, size));
+			const under = ground?.place(view, size);
+			if (under && tilesCanvas) place(tilesCanvas, under);
 			if (!drawn) return;
 			place(linesCanvas, placement(drawn, view, size));
 		});
@@ -120,6 +142,14 @@
 			drawn = { view: at, size: box };
 			paint();
 		} else onfail(picture.error);
+		if (tiles && !roadsDone) {
+			// Once the roads are on screen, not in the frame that puts them there.
+			requestAnimationFrame(() => {
+				roadsDone = true;
+				clearTimeout(rest);
+				rest = setTimeout(askTiles);
+			});
+		}
 		if (!again) return;
 		again = false;
 		setTimeout(draw, PAUSE_MS);
@@ -130,6 +160,8 @@
 		view = next;
 		paint();
 		void draw();
+		clearTimeout(rest);
+		rest = setTimeout(askTiles, REST_MS);
 	}
 	/** Show a whole area: at once when opening, in one movement when asked for. */
 	function show(box: WorldBox, jump: boolean) {
@@ -198,9 +230,32 @@
 		});
 		observer.observe(frame);
 		const stopMoves = listenToMoves(frame, moves);
+		roadsDone = !renderer;
+		if (tiles && tilesCanvas) {
+			const night = cssColors(frame, {
+				ground: '--heatmap-night-ground',
+				names: '--heatmap-night-names'
+			});
+			ground = tileGround(
+				tilesCanvas,
+				tiles,
+				{ ground: cssChannels(night.ground), names: cssChannels(night.names) },
+				(state) => {
+					tilesDrawn = state.drawn;
+					tilesFailed = state.failed;
+					paint();
+				}
+			);
+		}
+		// Tiles that failed without a connection are asked for again when it is back.
+		addEventListener('online', askTiles);
 		return () => {
 			observer.disconnect();
 			stopMoves();
+			removeEventListener('online', askTiles);
+			clearTimeout(rest);
+			ground?.close();
+			ground = null;
 			cancelAnimationFrame(paintQueued);
 			cancelAnimationFrame(flight);
 		};
@@ -224,10 +279,19 @@
 	role="application"
 	aria-label="Map of your roads"
 	tabindex={home ? 0 : -1}
+	data-tiles={tilesDrawn}
 >
 	<canvas bind:this={landCanvas} aria-hidden="true"></canvas>
+	{#if tiles}<canvas bind:this={tilesCanvas} aria-hidden="true"></canvas>{/if}
 	<canvas class="lines" bind:this={linesCanvas} hidden={!home} aria-hidden="true"></canvas>
 </div>
+{#if tiles && home}
+	<p class="credit">
+		<a href={tiles.attributionUrl} target="_blank" rel="external noopener noreferrer">
+			{tiles.attribution}
+		</a><span role="status">{tilesFailed ? ' · Tiles unavailable' : ''}</span>
+	</p>
+{/if}
 
 <style>
 	.map {
@@ -255,5 +319,24 @@
 	}
 	.lines[hidden] {
 		display: none;
+	}
+	.credit {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		margin: 0;
+		padding: 0 8px;
+		border-start-start-radius: 8px;
+		background: var(--heatmap-strip);
+		color: var(--heatmap-year);
+		font-size: 13px;
+		line-height: 18px;
+	}
+	.credit a {
+		display: inline-block;
+		min-height: 0;
+		padding-block: 3px;
+		color: inherit;
+		font-weight: 500;
 	}
 </style>
