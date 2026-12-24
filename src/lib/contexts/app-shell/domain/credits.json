@@ -82,6 +82,11 @@
 			"license": "OFL-1.1",
 			"url": "https://github.com/naipefoundry/gabarito"
 		},
+		{
+			"name": "@fontsource-variable/rethink-sans",
+			"license": "OFL-1.1",
+			"url": "https://github.com/hans-thiessen/Rethink-Sans"
+		},
 		{ "name": "@sveltejs/kit", "license": "MIT", "url": "https://github.com/sveltejs/kit" },
 		{
 			"name": "@tmcw/togeojson",

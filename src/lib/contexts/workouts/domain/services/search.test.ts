@@ -8,6 +8,7 @@ const item = (values: Partial<PickableItem>): PickableItem => ({
 	id: `w${++order}`,
 	name: 'Workout',
 	minutes: 60,
+	load: null,
 	emphasis: null,
 	shape: null,
 	effortSeconds: null,
@@ -100,6 +101,12 @@ describe('searchLibrary', () => {
 		expect(labels(typed)).toContain(label);
 	});
 
+	it('finds a load within 5 points, however it is written, and never an unknown load', () => {
+		const loads = [54, 55, 65, 66, null].map((load) => item({ name: `Load ${load}`, load }));
+		for (const typed of ['load 60', 'tss 60', '60 load', '60 tss'])
+			expect(searchLibrary(loads, typed).hits.map(({ load }) => load)).toEqual([55, 65]);
+	});
+
 	it('names every term in the order it was typed', () => {
 		expect(labels('3 x 90 s vo2 for 45 min')).toEqual(['3 × 1:30', 'VO2 max', '45 min']);
 		expect(labels('load 60')).toEqual(['Load 60']);
@@ -116,7 +123,7 @@ describe('searchLibrary', () => {
 		const own = item({ name: 'My tempo ride', own: true });
 		const nearest = item({ name: 'A', emphasis: 'tempo', outline: '1@1' });
 		const fussier = item({ name: 'B', emphasis: 'tempo', outline: '1@1 2@2 3@3' });
-		const further = item({ name: 'C', emphasis: 'tempo', minutes: 64 });
+		const further = item({ name: 'C', emphasis: 'tempo', minutes: 65 });
 		const twin = item({ name: 'A', emphasis: 'tempo', outline: '1@1' });
 		const list = [further, fussier, nearest, twin, own];
 		expect(searchLibrary(list, 'tempo').hits).toEqual([own, further, nearest, fussier]);

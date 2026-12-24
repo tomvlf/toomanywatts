@@ -8,6 +8,7 @@
 	import type { WorkoutCatalogItemDto, WorkoutDto } from '../application/dto';
 	import type { WorkoutProfileDto, Zone } from '../application/queries/workout-profile';
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
+	import { emphasisLabels } from './emphasis';
 	import { formatClock, formatValue } from './viz/profile-chart';
 	import { segmentFill, unprescribedFill, zoneName } from './viz/palette';
 
@@ -26,16 +27,6 @@
 	let isSaved = $state(false);
 
 	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
-	const emphasisLabels: Record<string, string> = {
-		recovery: 'Recovery',
-		endurance: 'Endurance',
-		tempo: 'Tempo',
-		sweetspot: 'Sweet spot',
-		threshold: 'Threshold',
-		vo2: 'VO2 max',
-		anaerobic: 'Anaerobic',
-		test: 'Fitness test'
-	};
 
 	$effect(() => {
 		void id;
@@ -295,12 +286,7 @@
 
 			<div class="actions">
 				<button type="button" class="primary" onclick={() => openRide(opened.id)}>Open ride</button>
-				<button
-					type="button"
-					class="secondary"
-					aria-pressed={isSaved}
-					onclick={toggleSave}
-				>
+				<button type="button" class="secondary" aria-pressed={isSaved} onclick={toggleSave}>
 					{isSaved ? 'Saved' : 'Save'}
 				</button>
 				<a class="secondary" href={resolve('/settings#devices')}>Connect devices</a>

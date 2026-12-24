@@ -1,0 +1,168 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * The library's shared floor, from docs/prototypes/library/base.css: type, controls, rows and
+ * sheets. Everything hangs under .lib, so nothing here reaches another page.
+ */
+.lib {
+	--text: var(--color-library-text);
+	--muted: var(--color-library-muted);
+	--surface: var(--color-library-surface);
+	--line: var(--color-library-line);
+	--soft: var(--color-library-soft);
+	--accent: var(--color-library-ink);
+	--on-accent: var(--color-library-on-ink);
+	--pad: 1.25rem;
+	color: var(--text);
+	font:
+		16px/1.4 'Rethink Sans Variable',
+		system-ui,
+		sans-serif;
+}
+.lib,
+.lib *,
+.lib *::before,
+.lib *::after {
+	box-sizing: border-box;
+	min-width: 0;
+}
+.lib h1,
+.lib h2,
+.lib h3 {
+	margin: 0;
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+.lib p,
+.lib ul {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.lib button,
+.lib a,
+.lib input {
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	text-decoration: none;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+.lib em {
+	font-style: normal;
+	font-variant-numeric: tabular-nums;
+}
+.lib small {
+	font-size: 0.9375rem;
+}
+.lib :focus-visible {
+	outline: 3px solid var(--color-library-focus);
+	outline-offset: 2px;
+}
+.lib h2:focus-visible {
+	outline: none;
+}
+.lib .round,
+.lib .sport button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+}
+.lib .round,
+.lib .sport {
+	background: var(--tool, var(--soft));
+	color: var(--on-tool, var(--text));
+}
+.lib .go {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 54px;
+	padding: 0 1.25rem;
+	border-radius: 99px;
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-align: center;
+}
+.lib .go.quiet {
+	background: var(--soft);
+	color: var(--text);
+}
+.lib .rows {
+	display: grid;
+}
+
+/* A sheet from the bottom on a phone, at the right on a wide screen. */
+.lib .sheet {
+	width: 100%;
+	max-width: 100%;
+	max-height: 92dvh;
+	margin: auto 0 0;
+	padding: 1rem var(--pad) max(1.25rem, env(safe-area-inset-bottom));
+	border: 0;
+	border-radius: 24px 24px 0 0;
+	background: var(--surface);
+	color: var(--text);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.lib dialog::backdrop {
+	background: var(--color-library-veil);
+}
+.lib .sheet-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.lib .sheet-top h2 {
+	font-size: 1.75rem;
+	font-weight: 700;
+}
+.lib dialog h3 {
+	margin: 1.25rem 0 0.5rem;
+	font-size: 1.0625rem;
+	font-weight: 700;
+}
+.lib .sheet > .go {
+	width: 100%;
+	margin-top: 1.25rem;
+}
+@media (min-width: 1000px) {
+	.lib {
+		--pad: 2rem;
+	}
+}
+@media (min-width: 900px) {
+	.lib .sheet {
+		width: 30rem;
+		height: 100dvh;
+		max-height: none;
+		margin: 0 0 0 auto;
+		border-radius: 24px 0 0 24px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.lib .sheet[open] {
+		animation: library-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	@keyframes library-rise {
+		from {
+			translate: 0 40px;
+			opacity: 0;
+		}
+	}
+}

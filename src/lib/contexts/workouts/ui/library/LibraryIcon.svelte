@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts" module>
+	/** The prototype's icons as path data, on a 24 px grid. */
+	const ICONS = {
+		ride: {
+			d: 'M9 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM22 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9'
+		},
+		run: {
+			d: 'M16.3 4.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5'
+		},
+		mark: { d: 'M6 4h12v16.5l-6-4.5-6 4.5z' },
+		plus: { d: 'M12 5v14M5 12h14', width: 2.4 },
+		close: { d: 'M6 6l12 12M18 6 6 18', width: 2.4 },
+		search: { d: 'M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15 15l5 5', width: 2.4 },
+		mix: {
+			d: 'M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.7-1 3.6-2.4M13.5 9.3C14.4 8 15.4 7 17 7h3M17.5 4 20.5 7l-3 3M17.5 14l3 3-3 3'
+		},
+		play: { d: 'M7 4.5v15l12-7.5z', solid: true }
+	} as const;
+	export type LibraryIconName = keyof typeof ICONS;
+	/** The icon of a sport; a new sport without its own drawing shows none. */
+	export const sportIcon = (id: string): LibraryIconName | null =>
+		id === 'ride' || id === 'run' ? id : null;
+</script>
+
+<script lang="ts">
+	let { name, size = 22 }: { name: LibraryIconName; size?: number } = $props();
+	const icon = $derived<{ d: string; width?: number; solid?: boolean }>(ICONS[name]);
+</script>
+
+<svg
+	viewBox="0 0 24 24"
+	width={size}
+	height={size}
+	fill={icon.solid ? 'currentColor' : 'none'}
+	stroke={icon.solid ? 'none' : 'currentColor'}
+	stroke-width={icon.width ?? 2}
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<path d={icon.d} />
+</svg>
+
+<style>
+	svg {
+		display: block;
+		flex: none;
+	}
+</style>
