@@ -124,6 +124,30 @@ export function todayRecord(input: {
 	};
 }
 
+/**
+ * A planned session whose workout cannot be read: still offered, as an empty record. The ride
+ * records without steps, says so, and completes the session.
+ */
+export function unreadRecord(
+	planned: NonNullable<CoachDecision['session']>,
+	link: PlannedLink,
+	descriptor: SportDescriptor,
+	line: string
+): ShelfRecord {
+	return {
+		id: `planned-${planned.id}`,
+		kind: 'workout',
+		name: `Planned ${descriptor.label.toLowerCase()}`,
+		line,
+		sport: sportId(planned.sport),
+		mode: 'indoor',
+		workoutId: planned.workoutId ?? undefined,
+		plannedSession: link,
+		prescription: planned,
+		disc: null
+	};
+}
+
 /** The average gradient of a course as the shelf says it: "8.4 km at 6.7%". */
 export function courseLine(profile: CourseProfile): string {
 	const km = (profile.lengthM / 1000).toFixed(1);
@@ -305,6 +329,17 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		}
 	}
 
+	if (!opened && input.link && prescription?.workoutId) {
+		leadSport ??= sportId(prescription.sport);
+		if (sportId(prescription.sport) === input.sport)
+			opened = unreadRecord(
+				prescription,
+				input.link,
+				input.descriptor,
+				`${prescription.minutes} min`
+			);
+	}
+
 	// Today's planned session, unless the first record already is that workout.
 	let today: ShelfRecord | null = null;
 	const session = decision?.session;
@@ -330,6 +365,13 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 					ftp
 				});
 		}
+		if (!today)
+			today = unreadRecord(
+				session,
+				{ planId: decision.planId, plannedSessionId: session.id },
+				input.descriptor,
+				`Today, ${session.minutes} min`
+			);
 	}
 
 	// The course: the one chosen in the options, else the first listed; only with a slope.

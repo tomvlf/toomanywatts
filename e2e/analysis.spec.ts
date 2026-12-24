@@ -80,10 +80,18 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await expect(live).toContainText(/Time\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
 	await finishRide(page);
 	await saveRide(page);
-	await expect(main).toContainText('rTSS');
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.getByRole('button', { name: 'How this is calculated' }).click();
+	const notes = page.getByRole('dialog', { name: 'How this is calculated' });
+	await expect(notes).toContainText('rTSS');
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Charts and tables' })).toBeVisible();
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	const charts = page.getByRole('dialog', { name: 'Charts and tables' });
+	await expect(charts.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
+	await expect(charts).not.toContainText(/power|FTP|\bW\b/i);
+	await page.keyboard.press('Escape');
 	const saved = await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -117,7 +125,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(id).toBe(recording.id);
 	expect(samples.every((s) => s.power === null)).toBe(true);
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
-	await page.getByRole('link', { name: 'View fitness and form' }).click();
+	await page.getByRole('link', { name: 'Fitness and form' }).click();
 	// Fitness, fatigue and form live on Athlete, which opens on the activity's sport.
 	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
@@ -749,9 +757,11 @@ test('an imported activity is analyzed in the background and its page reads the 
 		.getByRole('link')
 		.first()
 		.click();
-	await expect(page.getByRole('heading', { name: 'Power curve' })).toBeVisible();
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	const charts = page.getByRole('dialog', { name: 'Charts and tables' });
+	await expect(charts.getByRole('heading', { name: 'Power curve' })).toBeVisible();
 	// The 1 s best effort exists only after the worker analyzed the stored samples.
-	await expect(page.locator('main')).toContainText('180 W');
+	await expect(charts).toContainText('180 W');
 	await expect(page.getByText('Analysis pending')).toHaveCount(0);
 });
 

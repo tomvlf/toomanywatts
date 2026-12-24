@@ -8,6 +8,7 @@
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
 	import { CONTROL_LABELS } from '$lib/contexts/riding/ui/cockpit';
+	import { paceText } from '$lib/contexts/riding/ui/record/live-view';
 	import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { chooseCountdownBeep, chooseKeepScreenOn } from '$lib/contexts/riding/module';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
@@ -141,6 +142,9 @@
 		const saved = save(on);
 		if (!saved.ok) session.error = saved.error;
 	}
+
+	/** The thresholds the ride on screen started with. */
+	const ridden = $derived(session.thresholds);
 </script>
 
 <dialog
@@ -304,8 +308,13 @@
 			{#if session.status}<p class="row message" role="status">{session.status}</p>{/if}
 		{/if}
 		<div class="row">
-			<span>FTP</span>
-			<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
+			{#if pace}
+				<span>Threshold pace</span>
+				<b>{ridden?.paceSeconds ? paceText(ridden.paceSeconds) : '--'}</b>
+			{:else}
+				<span>FTP</span>
+				<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
+			{/if}
 		</div>
 	{/if}
 </dialog>

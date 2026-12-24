@@ -237,6 +237,31 @@ describe('loadShelf', () => {
 		expect(state.records.map((r) => r.name)).toEqual(['Free ride', 'Outside']);
 	});
 
+	it('still offers a planned session whose workout cannot be read, and says why', async () => {
+		const unread = deps({
+			getWorkout: async () => err('Workout not found.'),
+			coachOverview: async () => ok({ decision: decision(session('s1', 'w9', 45)) })
+		});
+		const planned = { planId: 'p1', plannedSessionId: 's1' };
+		const linked = await loadShelf({ ...input, link: planned }, unread);
+		expect(linked.records[0]).toMatchObject({
+			name: 'Planned ride',
+			line: '45 min',
+			workoutId: 'w9',
+			plannedSession: planned,
+			prescription: { id: 's1' },
+			disc: null
+		});
+		expect(linked.notices).toEqual(['Workout not found.']);
+		expect(linked.records.filter((r) => r.kind === 'workout')).toHaveLength(1);
+		const today = await loadShelf(input, unread);
+		expect(today.records[0]).toMatchObject({
+			name: 'Planned ride',
+			line: 'Today, 45 min',
+			plannedSession: planned
+		});
+	});
+
 	it('offers the course when the trainer takes a slope, chosen or first', async () => {
 		const courses = [
 			{ source: { kind: 'route' as const, id: 'r1' }, name: 'Haute Folie', lengthM: null },
