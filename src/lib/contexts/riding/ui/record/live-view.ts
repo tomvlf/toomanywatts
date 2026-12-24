@@ -6,9 +6,12 @@
  * here. Missing values are `--`, never a guess.
  */
 
-import { formatClock, formatPace, reading } from '$lib/shared-kernel/units';
+import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
+import type { IndoorControl } from '$lib/shared-kernel/sports';
 import { elapsed } from '../cockpit';
 import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
+import type { CourseSnapshot } from '../../application/use-cases/RideCourse';
+import type { ShiftingSnapshot } from '../../application/use-cases/RideShifting';
 import type { StepRole } from '../../application/queries/workout-steps';
 import { feelOf, type Slack } from './record';
 
@@ -64,7 +67,17 @@ export function noteOf(s: NoteState): Note | null {
 
 /** One button beside the large one, or the large one itself. */
 export type Button = Readonly<{
-	action: 'back' | 'skip' | 'more' | 'pause' | 'finish' | 'map' | 'easier' | 'harder';
+	action:
+		| 'back'
+		| 'skip'
+		| 'extend'
+		| 'pause'
+		| 'finish'
+		| 'map'
+		| 'easier'
+		| 'harder'
+		| 'less'
+		| 'more';
 	/** Visible text; empty for an icon-only button. */
 	label: string;
 	/** Accessible name, with the unit where a reading has one. */
@@ -73,7 +86,7 @@ export type Button = Readonly<{
 	keys: string;
 }>;
 
-/** The slider under the buttons: the workout's intensity, or the resistance when ERG is off. */
+/** The slider under the buttons: the workout's intensity, the resistance when ERG is off, or the course's slope felt. */
 export type Slider = Readonly<{
 	action: 'intensity' | 'resistance' | 'slope';
 	label: string;
@@ -92,10 +105,37 @@ export type Label = Readonly<{
 	ring: boolean;
 }>;
 
-export type Figure = Readonly<{ label: string; value: string }>;
+export type Figure = Readonly<{
+	label: string;
+	/** The bare number on screen, or `--`; the prototype's figures row shows no units. */
+	value: string;
+	/** In the accessible name only, for screen readers; absent when nothing was measured. */
+	unit?: string;
+}>;
+
+/** A rounded reading as a figure: the number on screen, the unit in its name for screen readers. */
+function measured(label: string, value: number | null, unit: string): Figure {
+	return value === null
+		? { label, value: '--' }
+		: { label, value: String(Math.round(value)), unit };
+}
+
+/** A speed's number and unit, or null when not measured. */
+function speedParts(speedMps: number | null): { value: string; unit: string } | null {
+	if (speedMps === null) return null;
+	return { value: (Math.round(speedMps * 36) / 10).toFixed(1), unit: 'km/h' };
+}
+
+/** A speed as a figure: the number on screen, the unit in its name for screen readers. */
+function speedFigure(label: string, speedMps: number | null): Figure {
+	const parts = speedParts(speedMps);
+	return parts ? { label, ...parts } : { label, value: '--' };
+}
 
 /** The whole riding screen for one state of a ride. */
 export type LiveView = Readonly<{
+	/** What the middle of the record shows: the text label, or the ridden track outside. */
+	middle: 'label' | 'map';
 	label: Label;
 	title: string;
 	/** The line under the title; strong when it is the under/over judgement. */
@@ -133,8 +173,10 @@ export function paceText(secondsPerKm: number): string {
 	return formatPace(secondsPerKm).replace(' min/km', ' /km');
 }
 
-/** A pace without its unit, for the label: the line below it says "/km". */
-const paceValue = (secondsPerKm: number): string => paceText(secondsPerKm).replace(' /km', '');
+/** A pace without its unit, for the label's large value; the sub names the unit: "5:10". */
+function paceValue(secondsPerKm: number): string {
+	return formatPace(secondsPerKm).replace(' min/km', '');
+}
 
 /** A resolved target as the cockpit says it: "250 W", "65% FTP", "6:20 /km". */
 export function targetText(target: RunView['target'], pace: boolean): string {
@@ -187,15 +229,16 @@ export function workoutView(s: WorkoutState): LiveView {
 	const pace = s.pace;
 	const cadenceUnit = pace ? 'spm' : 'rpm';
 	const figures = (): Figure[] => [
-		{ label: 'Cadence', value: reading(s.cadence === null ? null : Math.round(s.cadence), cadenceUnit) },
-		{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') }
+		measured('Cadence', s.cadence, cadenceUnit),
+		measured('Heart', s.hr, 'bpm')
 	];
 
 	if (view.done) {
 		return {
+			middle: 'label',
 			label: {
 				value: pace ? (s.speedMps ? paceValue(1000 / s.speedMps) : '--') : num(s.power),
-				sub: pace ? '/km' : 'watts',
+				sub: pace ? 'min/km' : 'watts',
 				ring: false
 			},
 			title: 'Workout done',
@@ -237,8 +280,11 @@ export function workoutView(s: WorkoutState): LiveView {
 			sub: `of ${target.percent}% ${pace ? 'threshold' : 'FTP'}`,
 			ring: false
 		};
+	} else if (pace) {
+		// A running workout without a pace target still reads as pace; running has no power meter.
+		label = { value: s.speedMps ? paceValue(1000 / s.speedMps) : '--', sub: 'min/km', ring: false };
 	} else {
-		label = { value: num(s.power), sub: pace ? '/km' : 'watts', ring: false };
+		label = { value: num(s.power), sub: 'watts', ring: false };
 	}
 
 	// The line under the title: the under/over judgement while there is a reading to judge,
@@ -252,6 +298,7 @@ export function workoutView(s: WorkoutState): LiveView {
 	}
 
 	return {
+		middle: 'label',
 		label,
 		title: stepTitle(s.roles, view),
 		sub,
@@ -261,11 +308,205 @@ export function workoutView(s: WorkoutState): LiveView {
 		buttons: [
 			{ action: 'back', label: '', name: 'Back', keys: 'ArrowLeft' },
 			{ action: 'skip', label: '', name: 'Skip', keys: 'ArrowRight' },
-			{ action: 'more', label: '+1 min', name: 'One minute more', keys: '+' }
+			{ action: 'extend', label: '+1 min', name: 'One minute more', keys: '+' }
 		],
 		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
 		slider: view.erg
 			? { action: 'intensity', label: 'Intensity', min: 75, max: 125, step: 1, value: view.bias }
 			: { action: 'resistance', label: 'Resistance', min: 0, max: 100, step: 5, value: s.resistance }
+	};
+}
+
+/** A grade as the cockpit says it: "8.8%". */
+export function gradeText(grade: number): string {
+	return `${Math.round(grade * 10) / 10}%`;
+}
+
+/** A distance as the large figure: the number on screen, the unit small beside it. */
+function distanceBig(metres: number): { value: string; unit: string } {
+	const text = formatMetres(metres);
+	const at = text.lastIndexOf(' ');
+	return at < 0 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) };
+}
+
+/** The state of a course ride the view is computed from. */
+export type CourseState = Readonly<{
+	pace: boolean;
+	snapshot: CourseSnapshot;
+	/** The grade of the piece ahead; null at the end, so the line says "then Finish". */
+	nextGrade: number | null;
+	/** Virtual shifting beside the course; null without it. */
+	shifting: ShiftingSnapshot | null;
+	power: number | null;
+	cadence: number | null;
+	hr: number | null;
+	speedMps: number | null;
+	seconds: number;
+}>;
+
+/**
+ * The riding screen for a course: the power as plain watts, the grade under the rider as the
+ * title with the next piece's grade below, the distance left large, cadence, heart and gear or
+ * speed, the gear buttons with virtual shifting, and the slope-felt slider.
+ */
+export function courseView(s: CourseState): LiveView {
+	const snap = s.snapshot;
+	const figures = (): Figure[] => [
+		measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
+		measured('Heart', s.hr, 'bpm'),
+		s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
+	];
+	if (snap.done) {
+		return {
+			middle: 'label',
+			label: { value: num(s.power), sub: 'watts', ring: false },
+			title: 'Course done',
+			sub: 'Keep riding or finish',
+			subStrong: false,
+			big: { value: elapsed(s.seconds), unit: '' },
+			figures: figures(),
+			buttons: [],
+			large: { action: 'finish', label: 'Finish', name: 'Finish', keys: '' },
+			slider: null
+		};
+	}
+	return {
+		middle: 'label',
+		label: { value: num(s.power), sub: 'watts', ring: false },
+		title: gradeText(snap.grade),
+		sub: s.nextGrade === null ? 'then Finish' : `then ${gradeText(s.nextGrade)}`,
+		subStrong: false,
+		big: distanceBig(Math.max(0, snap.lengthM - snap.distanceM)),
+		figures: figures(),
+		buttons: s.shifting
+			? [
+					{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
+					{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+				]
+			: [],
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: { action: 'slope', label: 'Slope felt', min: 0, max: 100, step: 10, value: snap.difficulty }
+	};
+}
+
+/** The state of a ride without a plan. */
+export type FreeState = Readonly<{
+	pace: boolean;
+	/** Virtual shifting; null without it. */
+	shifting: ShiftingSnapshot | null;
+	/** The rider's own trainer control and the target the trainer accepted. */
+	command: IndoorControl | null;
+	target: number | null;
+	power: number | null;
+	speedMps: number | null;
+	cadence: number | null;
+	hr: number | null;
+	seconds: number;
+	distanceM: number | null;
+}>;
+
+/**
+ * The riding screen for a ride without a plan: plain watts (pace when running), or the power
+ * against the accepted ERG target with its ring and the under/over judgement; the distance
+ * below "Free ride" (or "Free run"); the ride time large; the gear buttons with virtual
+ * shifting, else the chosen control's less and more when one is set.
+ */
+export function freeView(s: FreeState): LiveView {
+	const erg = !s.pace && s.command === 'erg' && s.target !== null;
+	let label: Label;
+	if (erg) label = { value: num(s.power), sub: `of ${s.target} W`, ring: true };
+	else if (s.pace)
+		label = {
+			value: s.speedMps ? paceValue(1000 / s.speedMps) : '--',
+			sub: 'min/km',
+			ring: false
+		};
+	else label = { value: num(s.power), sub: 'watts', ring: false };
+
+	// The line below the title: the distance, or the under/over judgement with a target.
+	let sub = s.distanceM === null ? '--' : formatMetres(s.distanceM);
+	let subStrong = false;
+	if (erg && s.power !== null && s.target !== null) {
+		const feel = feelOf({ value: s.power, target: s.target });
+		if (feel !== 'on') {
+			sub = `${Math.round(Math.abs(s.power - s.target))} W ${feel}`;
+			subStrong = true;
+		}
+	}
+
+	const buttons: Button[] = s.shifting
+		? [
+				{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
+				{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+			]
+		: s.command
+			? [
+					{ action: 'less', label: '', name: 'Less', keys: '-' },
+					{ action: 'more', label: '', name: 'More', keys: '+' }
+				]
+			: [];
+
+	return {
+		middle: 'label',
+		label,
+		title: s.pace ? 'Free run' : 'Free ride',
+		sub,
+		subStrong,
+		big: { value: elapsed(s.seconds), unit: '' },
+		figures: [
+			measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
+			measured('Heart', s.hr, 'bpm'),
+			s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
+		],
+		buttons,
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: null
+	};
+}
+
+/** The state of an outside ride, where the app cannot know the road ahead. */
+export type OutsideState = Readonly<{
+	pace: boolean;
+	power: number | null;
+	speedMps: number | null;
+	cadence: number | null;
+	hr: number | null;
+	/** The grade under the rider, from the newest sample; null when unknown. */
+	grade: number | null;
+	seconds: number;
+	distanceM: number | null;
+}>;
+
+/**
+ * The riding screen outside: the ridden track in the label (the component draws it), "Outside"
+ * with the grade and distance below, the speed (pace when running) large, power or cadence,
+ * heart and time, and the Map button beside Pause.
+ */
+export function outsideView(s: OutsideState): LiveView {
+	const grade = s.grade === null ? '--' : gradeText(s.grade);
+	const distance = s.distanceM === null ? '--' : formatMetres(s.distanceM);
+	// The large figure: the speed, or the pace when running, its unit small beside it.
+	const big = s.pace
+		? s.speedMps
+			? { value: paceValue(1000 / s.speedMps), unit: '/km' }
+			: { value: '--', unit: '' }
+		: (speedParts(s.speedMps) ?? { value: '--', unit: '' });
+	return {
+		middle: 'map',
+		label: { value: '', sub: '', ring: false },
+		title: 'Outside',
+		sub: `${grade}, ${distance}`,
+		subStrong: false,
+		big,
+		figures: [
+			s.pace
+				? measured('Cadence', s.cadence, 'spm')
+				: measured('Power', s.power, 'W'),
+			measured('Heart', s.hr, 'bpm'),
+			{ label: 'Time', value: elapsed(s.seconds) }
+		],
+		buttons: [{ action: 'map', label: '', name: 'Map', keys: '' }],
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: null
 	};
 }

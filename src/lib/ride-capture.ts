@@ -335,6 +335,12 @@ export async function beginActivity(
 		forget();
 	};
 	// Every failed start releases what it acquired, the background-analysis hold included.
+	/** The last failure said to the page; a recovered GPS error lifts only its own note. */
+	let lastSaid = '';
+	const say = (message: string) => {
+		lastSaid = message;
+		report(message);
+	};
 	try {
 		const started = await startCockpit();
 		if (!started.ok) discard();
@@ -353,7 +359,7 @@ export async function beginActivity(
 			void hardware.reconnectSaved().then((result) => {
 				if (!result.ok) return;
 				for (const { name, error } of result.value.failed)
-					report(`Could not reconnect ${name}: ${error} Use Connect a device.`);
+					say(`Could not reconnect ${name}: ${error} Use Connect a device.`);
 			});
 		// Simulated speed needs a real mass: the athlete's weight plus the bike, else speed stays null.
 		const weight = simulate ? await app.readCurrentBodyWeight() : null;
@@ -391,7 +397,7 @@ export async function beginActivity(
 			browserClock,
 			{ session: active.session, started: active.started, simulated: simulate, thresholds },
 			active,
-			report
+			say
 		);
 		const unclaim = liveRides.claim(active.session.id);
 		let forgotten = false;
@@ -438,6 +444,8 @@ export async function beginActivity(
 		const steps: (number | null)[] = [];
 		let tracking: TrackingSession | undefined;
 		if (outdoor) {
+			/** A transient GPS error, lifted by the next good fix unless a newer failure replaced it. */
+			let gpsError: string | null = null;
 			const startedTracking = await (
 				await outdoorApp()
 			).start({
@@ -449,8 +457,15 @@ export async function beginActivity(
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
-				onBatch: (points) => append(active.points, points),
-				onError: report,
+				onBatch: (points) => {
+					if (gpsError !== null && lastSaid === gpsError) say('');
+					gpsError = null;
+					append(active.points, points);
+				},
+				onError: (message) => {
+					gpsError = message;
+					say(message);
+				},
 				// Waiting cannot fix a refusal; transient errors keep going to report.
 				onRefused: (message) => {
 					discard();
@@ -466,7 +481,7 @@ export async function beginActivity(
 			{ type: 'module' }
 		);
 		cleanup.push(() => timer.terminate());
-		timer.onerror = () => report('Timer unavailable. Stop and retry.');
+		timer.onerror = () => say('Timer unavailable. Stop and retry.');
 		// A worker tick is a wake-up, not proof a second was measured. Riding consults the clock.
 		timer.onmessage = () => {
 			if (paused) {

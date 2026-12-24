@@ -140,6 +140,11 @@ export class RideSession {
 		return this.#disposed;
 	}
 
+	/** The sport this ride started with; '' before the first start. */
+	get sport() {
+		return this.#sport;
+	}
+
 	/**
 	 * Prepare and begin a ride as one busy step. `prepare` reads and checks what the start form
 	 * needs, reporting through `error`, and returns null to stay on the form.

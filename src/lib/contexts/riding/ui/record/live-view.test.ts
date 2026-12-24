@@ -2,13 +2,21 @@
 import { describe, expect, it } from 'vitest';
 import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
 import type { StepRole } from '../../application/queries/workout-steps';
+import type { CourseSnapshot } from '../../application/use-cases/RideCourse';
+import type { ShiftingSnapshot } from '../../application/use-cases/RideShifting';
 import {
+	courseView,
+	freeView,
+	gradeText,
 	noteOf,
+	outsideView,
 	paceSlack,
 	paceText,
 	stepTitle,
 	targetText,
 	workoutView,
+	type CourseState,
+	type FreeState,
 	type NoteState,
 	type WorkoutState
 } from './live-view';
@@ -208,8 +216,8 @@ describe('workoutView', () => {
 		expect(v.subStrong).toBe(false);
 		expect(v.big).toEqual({ value: '2:34', unit: '' });
 		expect(v.figures).toEqual([
-			{ label: 'Cadence', value: '88 rpm' },
-			{ label: 'Heart', value: '152 bpm' },
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
 			{ label: 'To go', value: '26:54' }
 		]);
 		expect(v.large).toEqual({ action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' });
@@ -220,7 +228,7 @@ describe('workoutView', () => {
 			min: 75,
 			max: 125,
 			step: 1,
-			value: 1
+			value: 100
 		});
 	});
 
@@ -272,6 +280,14 @@ describe('workoutView', () => {
 		expect(v.subStrong).toBe(false);
 	});
 
+	it('shows a running workout without a pace target as plain pace', () => {
+		const v = workoutView(
+			state({ pace: true, speedMps: 1000 / 302, view: view({ target: target(), next: null }) })
+		);
+		expect(v.label).toEqual({ value: '5:02', sub: 'min/km', ring: false });
+		expect(v.subStrong).toBe(false);
+	});
+
 	it('shows a running target as pace, judged in pace seconds', () => {
 		const v = workoutView(
 			state({
@@ -287,7 +303,7 @@ describe('workoutView', () => {
 		// 15 s/km faster than asked, beyond the 3.3% slack (~10 s): judged.
 		expect(v.sub).toBe('0:15 faster');
 		expect(v.subStrong).toBe(true);
-		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88 spm' });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
 	});
 
 	it('calls a running ride slower when the pace is over the target', () => {
@@ -350,8 +366,8 @@ describe('workoutView', () => {
 		expect(v.sub).toBe('Keep riding or finish');
 		expect(v.big).toEqual({ value: '1:00:00', unit: '' });
 		expect(v.figures).toEqual([
-			{ label: 'Cadence', value: '88 rpm' },
-			{ label: 'Heart', value: '152 bpm' },
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
 			{ label: 'Time', value: '1:00:00' }
 		]);
 		expect(v.buttons).toEqual([]);
@@ -363,5 +379,213 @@ describe('workoutView', () => {
 describe('paceSlack', () => {
 	it('is a third of the pace gap’s 10%', () => {
 		expect(paceSlack(300)).toBeCloseTo(9.9);
+	});
+});
+
+describe('gradeText', () => {
+	it('says a grade to one decimal', () => {
+		expect(gradeText(8.84)).toBe('8.8%');
+		expect(gradeText(-3.25)).toBe('-3.2%');
+	});
+});
+
+describe('courseView', () => {
+	const snapshot = (over: Partial<CourseSnapshot> = {}): CourseSnapshot => ({
+		source: { kind: 'route', id: 'r1' },
+		name: 'Col',
+		lengthM: 10_000,
+		distanceM: 2000,
+		grade: 8.84,
+		difficulty: 50,
+		target: 4.4,
+		done: false,
+		trainer: { sent: null, error: null },
+		...over
+	});
+	const shifting = (): ShiftingSnapshot => ({
+		gear: 3,
+		label: '12/24',
+		gearCount: 24,
+		ratio: 2,
+		targetWatts: 200,
+		grade: 5,
+		limited: false,
+		bailout: { active: false, streak: 0, sensed: false },
+		trainer: { sent: null, error: null }
+	});
+	const state = (over: Partial<CourseState> = {}): CourseState => ({
+		pace: false,
+		snapshot: snapshot(),
+		nextGrade: 6.1,
+		shifting: null,
+		power: 240,
+		cadence: 88,
+		hr: 152,
+		speedMps: 6.5,
+		seconds: 600,
+		...over
+	});
+
+	it('shows the grade, the next piece, the distance left and the slope felt', () => {
+		const v = courseView(state());
+		expect(v.middle).toBe('label');
+		expect(v.label).toEqual({ value: '240', sub: 'watts', ring: false });
+		expect(v.title).toBe('8.8%');
+		expect(v.sub).toBe('then 6.1%');
+		expect(v.big).toEqual({ value: '8', unit: 'km' });
+		expect(v.figures).toEqual([
+			{ label: 'Cadence', value: '88', unit: 'rpm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
+			{ label: 'Speed', value: '23.4', unit: 'km/h' }
+		]);
+		expect(v.buttons).toEqual([]);
+		expect(v.slider).toEqual({
+			action: 'slope',
+			label: 'Slope felt',
+			min: 0,
+			max: 100,
+			step: 10,
+			value: 50
+		});
+	});
+
+	it('says "then Finish" at the end and shows the gear with virtual shifting', () => {
+		const v = courseView(state({ nextGrade: null, shifting: shifting() }));
+		expect(v.sub).toBe('then Finish');
+		expect(v.figures[2]).toEqual({ label: 'Gear', value: '12/24' });
+		expect(v.buttons.map((b) => b.name)).toEqual(['Easier gear', 'Harder gear']);
+	});
+
+	it('once the course is over: ride time large, Finish, no buttons or slider', () => {
+		const v = courseView(state({ snapshot: snapshot({ done: true }), seconds: 3600 }));
+		expect(v.title).toBe('Course done');
+		expect(v.sub).toBe('Keep riding or finish');
+		expect(v.big).toEqual({ value: '1:00:00', unit: '' });
+		expect(v.buttons).toEqual([]);
+		expect(v.large.action).toBe('finish');
+		expect(v.slider).toBeNull();
+	});
+
+	it('shows missing readings as `--`', () => {
+		const v = courseView(state({ power: null, cadence: null, hr: null, speedMps: null }));
+		expect(v.label.value).toBe('--');
+		expect(v.figures.map((f) => f.value)).toEqual(['--', '--', '--']);
+	});
+});
+
+describe('freeView', () => {
+	const state = (over: Partial<FreeState> = {}): FreeState => ({
+		pace: false,
+		shifting: null,
+		command: null,
+		target: null,
+		power: 240,
+		speedMps: 6.5,
+		cadence: 88,
+		hr: 152,
+		seconds: 600,
+		distanceM: 3900,
+		...over
+	});
+
+	it('shows plain watts, the distance below "Free ride" and the ride time', () => {
+		const v = freeView(state());
+		expect(v.label).toEqual({ value: '240', sub: 'watts', ring: false });
+		expect(v.title).toBe('Free ride');
+		expect(v.sub).toBe('3.9 km');
+		expect(v.subStrong).toBe(false);
+		expect(v.big).toEqual({ value: '10:00', unit: '' });
+		expect(v.buttons).toEqual([]);
+		expect(v.slider).toBeNull();
+	});
+
+	it('rings the accepted ERG target and judges under and over', () => {
+		const on = freeView(state({ command: 'erg', target: 200 }));
+		expect(on.label).toEqual({ value: '240', sub: 'of 200 W', ring: true });
+		expect(on.sub).toBe('40 W over');
+		expect(on.subStrong).toBe(true);
+		const under = freeView(state({ command: 'erg', target: 200, power: 160 }));
+		expect(under.sub).toBe('40 W under');
+		// Within the slack: the distance stays.
+		expect(freeView(state({ command: 'erg', target: 200, power: 205 })).sub).toBe('3.9 km');
+	});
+
+	it('offers the chosen control’s less and more only when one is set', () => {
+		expect(freeView(state({ command: 'erg', target: 200 })).buttons.map((b) => b.name)).toEqual([
+			'Less',
+			'More'
+		]);
+		expect(freeView(state({ command: 'resistance', target: 40 })).buttons).toHaveLength(2);
+		expect(freeView(state({ command: 'resistance', target: null })).buttons).toHaveLength(2);
+	});
+
+	it('shows the gear buttons with virtual shifting instead', () => {
+		const v = freeView(
+			state({
+				shifting: {
+					gear: 3,
+					label: '12/24',
+					gearCount: 24,
+					ratio: 2,
+					targetWatts: 200,
+					grade: 5,
+					limited: false,
+					bailout: { active: false, streak: 0, sensed: false },
+					trainer: { sent: null, error: null }
+				}
+			})
+		);
+		expect(v.buttons.map((b) => b.name)).toEqual(['Easier gear', 'Harder gear']);
+		expect(v.figures[2]).toEqual({ label: 'Gear', value: '12/24' });
+	});
+
+	it('runs as pace: "Free run", the pace in the label and spm', () => {
+		const v = freeView(state({ pace: true, speedMps: 1000 / 302, command: null }));
+		expect(v.title).toBe('Free run');
+		expect(v.label).toEqual({ value: '5:02', sub: 'min/km', ring: false });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
+	});
+});
+
+describe('outsideView', () => {
+	it('shows the track as the middle, grade and distance, speed and the Map button', () => {
+		const v = outsideView({
+			pace: false,
+			power: 240,
+			speedMps: 6.5,
+			cadence: 88,
+			hr: 152,
+			grade: 7.94,
+			seconds: 600,
+			distanceM: 11_500
+		});
+		expect(v.middle).toBe('map');
+		expect(v.title).toBe('Outside');
+		expect(v.sub).toBe('7.9%, 11.5 km');
+		expect(v.big).toEqual({ value: '23.4', unit: 'km/h' });
+		expect(v.figures).toEqual([
+			{ label: 'Power', value: '240', unit: 'W' },
+			{ label: 'Heart', value: '152', unit: 'bpm' },
+			{ label: 'Time', value: '10:00' }
+		]);
+		expect(v.buttons).toEqual([{ action: 'map', label: '', name: 'Map', keys: '' }]);
+		expect(v.slider).toBeNull();
+	});
+
+	it('runs as pace with cadence instead of power', () => {
+		const v = outsideView({
+			pace: true,
+			power: null,
+			speedMps: 1000 / 302,
+			cadence: 88,
+			hr: null,
+			grade: null,
+			seconds: 60,
+			distanceM: null
+		});
+		expect(v.sub).toBe('--, --');
+		expect(v.big).toEqual({ value: '5:02', unit: '/km' });
+		expect(v.figures[0]).toEqual({ label: 'Cadence', value: '88', unit: 'spm' });
+		expect(v.figures[1]).toEqual({ label: 'Heart', value: '--' });
 	});
 });
