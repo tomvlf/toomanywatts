@@ -493,6 +493,12 @@ main.bleed > * {
 	flex: none;
 	margin-inline: 1rem;
 }
+/* The record cockpit fills its bleed cell entirely, edge to edge. */
+main.bleed > .record {
+	flex: 1;
+	margin-inline: 0;
+	min-height: 0;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
 	main.wrap.bleed {
@@ -506,6 +512,12 @@ main.bleed > * {
 	}
 	:root[data-ride-focus] main.wrap {
 		padding-bottom: env(safe-area-inset-bottom);
+	}
+	/* While riding there is no navigation, so the room for the tab bar goes too. */
+	:root[data-ride-focus] main.wrap.bleed {
+		margin-bottom: 0;
+		padding: 0;
+		width: 100%;
 	}
 }
 

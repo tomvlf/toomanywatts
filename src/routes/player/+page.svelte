@@ -11,6 +11,8 @@
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
+	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
+	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { screenWake } from '$lib/contexts/riding/module';
 	import { application, selectedSport } from '$lib/composition';
@@ -150,8 +152,22 @@
 			{prescription}
 			{checkPlannedSession}
 		/>
+	{:else if session.workoutShown}
+		<!-- A running workout rides on the record; other rides keep the old cockpit for now. -->
+		<LiveRecord
+			{session}
+			pace={descriptor.unit === 'pace'}
+			onfinish={() => void session.save()}
+			onoptions={() => (session.showDevices = true)}
+		/>
 	{:else}
 		<RideCockpit {session} {descriptor} {mode} {simulate} {workoutName} {tiles} />
+	{/if}
+	{#if session.workoutShown && session.showDevices && !simulate}
+		<div class="record-devices">
+			<ConnectAnyButton />
+			<button type="button" onclick={() => (session.showDevices = false)}>Close</button>
+		</div>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
 {#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
@@ -167,5 +183,19 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	/* Interim devices strip until the record's options sheet exists (proposal phase 6). */
+	.record-devices {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 10;
+		display: grid;
+		gap: 0.75rem;
+		padding: 1rem;
+		padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+		background: var(--color-surface);
+		border-top: 1px solid var(--color-border);
 	}
 </style>

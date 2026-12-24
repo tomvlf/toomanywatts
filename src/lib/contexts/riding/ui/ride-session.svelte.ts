@@ -79,6 +79,8 @@ export class RideSession {
 	totals = $state.raw<RideTotals>(NO_TOTALS);
 	// The FTP the session started with, for the zone pill; null without one.
 	ftp = $state<number | null>(null);
+	/** The sport's thresholds the ride started with (FTP, threshold pace); null until then. */
+	thresholds = $state<Parameters<Begin>[3] | null>(null);
 	mode = $state<'indoor' | 'outdoor'>('indoor');
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	busy = $state(false);
@@ -157,6 +159,7 @@ export class RideSession {
 		const capture = await this.#deps.capture();
 		if (this.#disposed) return;
 		this.ftp = request.ftp;
+		this.thresholds = request.thresholds;
 		this.mode = request.mode;
 		this.#sport = request.sport;
 		this.#resistance = request.resistance;
@@ -411,6 +414,7 @@ export class RideSession {
 		this.error = this.status = '';
 		this.live = IDLE;
 		this.totals = NO_TOTALS;
+		this.thresholds = null;
 		this.showApp = this.showDevices = false;
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.

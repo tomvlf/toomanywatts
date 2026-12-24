@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Everything the riding screen shows for the state of a ride, as plain data: the label in the
+ * middle of the record, the title and its line, the large figure, the figures row, the buttons
+ * and the slider, and the one note line. The components only render this; the unit tests live
+ * here. Missing values are `--`, never a guess.
+ */
+
+import { formatClock, formatPace, reading } from '$lib/shared-kernel/units';
+import { elapsed } from '../cockpit';
+import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
+import type { StepRole } from '../../application/queries/workout-steps';
+import { feelOf, type Slack } from './record';
+
+/** A rounded reading without a unit, or `--` when it was not measured. */
+const num = (value: number | null): string => (value === null ? '--' : String(Math.round(value)));
+
+/** The note line: what it says, and whether it interrupts (role="alert") or waits (role="status"). */
+export type Note = Readonly<{ text: string; alert: boolean }>;
+
+/** Everything the note can draw on, already in the app's words. First match wins. */
+export type NoteState = Readonly<{
+	/** The session's error, with the GPS help appended outside. */
+	error: string;
+	/** The trainer refused a target, in today's words ("Trainer: …", "Shifting refused: …"). */
+	trainer: string | null;
+	/** An action was refused ("This step is about to end."); gone after the next action. */
+	refused: string | null;
+	/** The cadence bailout, of the workout or of virtual shifting. */
+	bailout: 'workout' | 'gears' | null;
+	waitingGps: boolean;
+	autoPaused: boolean;
+	workoutNotice: string;
+	controllerNotice: string;
+	/** ERG is off in a workout. */
+	ergOff: boolean;
+	/** The end of the gears ("Lowest gear: there is no easier one."). */
+	gearsEnd: string | null;
+	/** The session's status line ("Accepted: ERG (W) 205"). */
+	status: string;
+}>;
+
+/**
+ * What the note line says, in the proposal's priority order: errors first, then refusals, the
+ * bailout, GPS, the workout's and controller's notices, ERG off, and last the gears' end or the
+ * session's status. Null when there is nothing to say.
+ */
+export function noteOf(s: NoteState): Note | null {
+	if (s.error) return { text: s.error, alert: true };
+	if (s.trainer) return { text: s.trainer, alert: true };
+	if (s.refused) return { text: s.refused, alert: true };
+	if (s.bailout === 'workout')
+		return { text: 'Low cadence: light resistance until you pedal above 60 rpm.', alert: false };
+	if (s.bailout === 'gears') return { text: 'Pedal ≥ 60 rpm to resume ERG', alert: false };
+	if (s.waitingGps) return { text: 'Waiting for GPS', alert: false };
+	if (s.autoPaused) return { text: 'Auto-paused', alert: false };
+	if (s.workoutNotice) return { text: s.workoutNotice, alert: false };
+	if (s.controllerNotice) return { text: s.controllerNotice, alert: false };
+	if (s.ergOff) return { text: 'ERG off: you set the resistance.', alert: false };
+	if (s.gearsEnd) return { text: s.gearsEnd, alert: false };
+	if (s.status) return { text: s.status, alert: false };
+	return null;
+}
+
+/** One button beside the large one, or the large one itself. */
+export type Button = Readonly<{
+	action: 'back' | 'skip' | 'more' | 'pause' | 'finish' | 'map' | 'easier' | 'harder';
+	/** Visible text; empty for an icon-only button. */
+	label: string;
+	/** Accessible name, with the unit where a reading has one. */
+	name: string;
+	/** aria-keyshortcuts. */
+	keys: string;
+}>;
+
+/** The slider under the buttons: the workout's intensity, or the resistance when ERG is off. */
+export type Slider = Readonly<{
+	action: 'intensity' | 'resistance' | 'slope';
+	label: string;
+	min: number;
+	max: number;
+	step: number;
+	/** Null shows `--`: the trainer has not accepted a value yet. */
+	value: number | null;
+}>;
+
+/** The label in the middle of the record. */
+export type Label = Readonly<{
+	value: string;
+	sub: string;
+	/** Whether the white target ring is drawn; the dial exists only with it. */
+	ring: boolean;
+}>;
+
+export type Figure = Readonly<{ label: string; value: string }>;
+
+/** The whole riding screen for one state of a ride. */
+export type LiveView = Readonly<{
+	label: Label;
+	title: string;
+	/** The line under the title; strong when it is the under/over judgement. */
+	sub: string;
+	subStrong: boolean;
+	big: { value: string; unit: string };
+	figures: readonly Figure[];
+	/** Beside the large button. */
+	buttons: readonly Button[];
+	large: Button;
+	slider: Slider | null;
+}>;
+
+/** The state of a workout ride the view is computed from. */
+export type WorkoutState = Readonly<{
+	/** Running: pace and spm instead of watts and rpm. */
+	pace: boolean;
+	view: RunView;
+	/** The workout's steps, for ramp wording and step roles; null when none were kept. */
+	steps: readonly RunStep[] | null;
+	roles: readonly StepRole[] | null;
+	/** The reading in the label: mean power of the last seconds, or pace; null when not measured. */
+	power: number | null;
+	speedMps: number | null;
+	cadence: number | null;
+	hr: number | null;
+	/** Recorded seconds, for the ride time once the workout is over. */
+	seconds: number;
+	/** The resistance the trainer accepted while ERG is off; null until it did. */
+	resistance: number | null;
+}>;
+
+/** A pace as riders say it on the cockpit: "5:10 /km". */
+export function paceText(secondsPerKm: number): string {
+	return formatPace(secondsPerKm).replace(' min/km', ' /km');
+}
+
+/** A resolved target as the cockpit says it: "250 W", "65% FTP", "6:20 /km". */
+export function targetText(target: RunView['target'], pace: boolean): string {
+	if (target.watts !== null) return `${Math.round(target.watts)} W`;
+	if (target.percent !== null) return `${target.percent}% ${pace ? 'threshold' : 'FTP'}`;
+	if (target.pace !== null) return paceText(target.pace);
+	if (target.hr !== null) return `${Math.round(target.hr)} bpm`;
+	return '--';
+}
+
+/** The title of the current step: its role among the workout's intervals. */
+export function stepTitle(
+	roles: readonly StepRole[] | null,
+	view: RunView
+): string {
+	const role = roles?.[view.index];
+	const work = roles?.filter((r) => r.kind === 'work').length ?? 0;
+	if (!role || role.kind === 'unknown') return `Step ${view.index + 1} of ${view.count}`;
+	if (role.kind === 'work') return `Interval ${role.interval} of ${work}`;
+	if (role.kind === 'easy') return 'Easy';
+	if (role.kind === 'warmup') return 'Warm-up';
+	return 'Cool-down';
+}
+
+/** The line under the title: what comes next, or "then Finish" on the last step. */
+function nextLine(view: RunView, steps: readonly RunStep[] | null, pace: boolean): string {
+	if (!view.next) return 'then Finish';
+	const step = steps?.[view.index + 1];
+	if (
+		step &&
+		step.from.watts !== null &&
+		step.to.watts !== null &&
+		step.from.watts !== step.to.watts
+	)
+		return `then ${Math.round(step.from.watts * view.bias)} to ${Math.round(step.to.watts * view.bias)} W`;
+	return `then ${targetText(view.next.target, pace)}`;
+}
+
+/** How far a running target still counts as on it: a third of the pace gap's 10%. */
+export const paceSlack: Slack = (target) => target * 0.033;
+
+/**
+ * The riding screen for a workout ride: the label against its ring, the step's title and what
+ * comes next (or how far under or over the rider is), the time left in the step, cadence, heart
+ * and the time to go, the step buttons and the intensity slider. Once the workout is over the
+ * large button is Finish and there are no step buttons or slider.
+ */
+export function workoutView(s: WorkoutState): LiveView {
+	const { view } = s;
+	const pace = s.pace;
+	const cadenceUnit = pace ? 'spm' : 'rpm';
+	const figures = (): Figure[] => [
+		{ label: 'Cadence', value: reading(s.cadence === null ? null : Math.round(s.cadence), cadenceUnit) },
+		{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') }
+	];
+
+	if (view.done) {
+		return {
+			label: {
+				value: pace && s.speedMps ? paceText(1000 / s.speedMps) : num(s.power),
+				sub: pace ? '/km' : 'watts',
+				ring: false
+			},
+			title: 'Workout done',
+			sub: 'Keep riding or finish',
+			subStrong: false,
+			big: { value: elapsed(s.seconds), unit: '' },
+			figures: [...figures(), { label: 'Time', value: elapsed(s.seconds) }],
+			buttons: [],
+			large: { action: 'finish', label: 'Finish', name: 'Finish', keys: '' },
+			slider: null
+		};
+	}
+
+	// The label: the reading against the target, with a ring only while watts or pace are asked.
+	const target = view.target;
+	let label: Label;
+	let feel: 'under' | 'on' | 'over' | null = null;
+	let gap = 0;
+	if (target.watts !== null) {
+		label = {
+			value: num(s.power),
+			sub: `of ${Math.round(target.watts)} W`,
+			ring: true
+		};
+		if (s.power !== null) {
+			feel = feelOf({ value: s.power, target: target.watts });
+			gap = Math.round(Math.abs(s.power - target.watts));
+		}
+	} else if (target.pace !== null && s.speedMps !== null && s.speedMps > 0) {
+		const now = 1000 / s.speedMps;
+		label = { value: paceText(now), sub: `of ${paceText(target.pace)}`, ring: true };
+		feel = feelOf({ value: now, target: target.pace }, paceSlack);
+		gap = Math.round(Math.abs(now - target.pace));
+	} else if (target.pace !== null) {
+		label = { value: '--', sub: `of ${paceText(target.pace)}`, ring: true };
+	} else if (target.percent !== null) {
+		label = {
+			value: num(s.power),
+			sub: `of ${target.percent}% ${pace ? 'threshold' : 'FTP'}`,
+			ring: false
+		};
+	} else {
+		label = { value: num(s.power), sub: pace ? '/km' : 'watts', ring: false };
+	}
+
+	// The line under the title: the under/over judgement while there is a reading to judge,
+	// otherwise what comes next.
+	let sub = nextLine(view, s.steps, pace);
+	let subStrong = false;
+	if (feel === 'under' || feel === 'over') {
+		subStrong = true;
+		if (target.watts !== null) sub = `${gap} W ${feel}`;
+		else sub = `${formatClock(gap)} ${feel === 'under' ? 'faster' : 'slower'}`;
+	}
+
+	return {
+		label,
+		title: stepTitle(s.roles, view),
+		sub,
+		subStrong,
+		big: { value: elapsed(view.remaining), unit: '' },
+		figures: [...figures(), { label: 'To go', value: elapsed(Math.max(0, view.total - view.elapsed)) }],
+		buttons: [
+			{ action: 'back', label: '', name: 'Back', keys: 'ArrowLeft' },
+			{ action: 'skip', label: '', name: 'Skip', keys: 'ArrowRight' },
+			{ action: 'more', label: '+1 min', name: 'One minute more', keys: '+' }
+		],
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: view.erg
+			? { action: 'intensity', label: 'Intensity', min: 75, max: 125, step: 1, value: view.bias }
+			: { action: 'resistance', label: 'Resistance', min: 0, max: 100, step: 5, value: s.resistance }
+	};
+}
