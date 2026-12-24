@@ -150,7 +150,6 @@
 				position: relative;
 				flex: 1;
 				min-height: 170px;
-				background: #bfe6f7;
 			}
 			.land svg {
 				position: absolute;
@@ -161,14 +160,26 @@
 			.land p {
 				position: relative;
 				padding: 0.6rem var(--pad);
-				color: #12301b;
+				color: var(--ink);
 				font-weight: 600;
+			}
+			.land .gap {
+				position: absolute;
+				padding: 0 0.7rem;
+				border: 2px solid #fff;
+				border-radius: 99px;
+				font-weight: 700;
+				line-height: 28px;
+				font-variant-numeric: tabular-nums;
+				white-space: nowrap;
 			}
 			.land p b {
 				display: block;
-				font-size: 1.375rem;
-				font-weight: 750;
-				line-height: 1.2;
+				font-size: 1.75rem;
+				font-weight: 800;
+				word-spacing: 0.1em;
+				letter-spacing: -0.03em;
+				line-height: 1.1;
 			}
 			.pick {
 				display: flex;
@@ -177,7 +188,7 @@
 				overflow-x: auto;
 				scrollbar-width: none;
 				margin-top: -1px;
-				background: #12492b;
+				background: var(--front);
 			}
 			.pick button {
 				flex: none;
@@ -396,6 +407,7 @@
 			</section>
 		</main>
 		<script src="core.js"></script>
+		<script src="places.js"></script>
 		<script>
 			{
 				const {
@@ -535,7 +547,7 @@
 					const [name, metres, up] = places()[place[A.sport()]];
 					const [a, b] = [takes(T), takes(k)];
 					score(a === null ? '--' : clock(a), b === null ? '--' : clock(b));
-					view.innerHTML = `<div class="land"><svg aria-hidden="true"></svg><p><b>${name}</b>${(metres / 1000).toFixed(up && metres < 10000 ? 1 : 0)} km${up ? `, ${up} m up` : ''}</p></div><div class="pick" role="group" aria-label="Where">${places()
+					view.innerHTML = `<div class="land"><svg aria-hidden="true"></svg><p><b>${name}</b>${up ? `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km, ${up} m up` : ''}</p><span class="gap" hidden></span></div><div class="pick" role="group" aria-label="Where">${places()
 						.map(
 							([n], i) =>
 								`<button type="button" data-n="${i}" aria-pressed="${i === place[A.sport()]}">${n}</button>`
@@ -543,39 +555,83 @@
 						.join('')}</div>`;
 					const svg = $('.land svg');
 					const [w, h] = [svg.clientWidth, svg.clientHeight];
-					const wide = w > 700;
-					const base = h - (wide ? 34 : 20);
-					const [from, to] = [
-						[w * 0.07, base],
-						[w * (up ? 0.8 : 0.93), up ? h * (wide ? 0.24 : 0.36) : base]
-					];
-					const back = to[0] + (base - to[1]) * 0.6;
+					const scene = Places.poster(name, w, h);
+					const { points, u, wide } = scene;
+					view.style.setProperty('--ink', scene.ink);
+					view.style.setProperty('--front', scene.front);
 					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-					const hill = up
-						? `<path d="M${n1(from[0])} ${base}L${n1(to[0])} ${n1(to[1])}L${n1(back)} ${base}z" fill="#1c6f43"/><path d="M${n1(to[0])} ${n1(to[1])}L${n1(back)} ${base}H${n1(to[0] - (base - to[1]) * 0.15)}z" fill="#155a35"/>`
-						: '';
-					svg.innerHTML = `<path d="M0 ${h * 0.86}Q${w * 0.25} ${h * 0.6} ${w * 0.5} ${h * 0.78}T${w} ${h * 0.7}V${h}H0z" fill="#a5d9a4"/>${hill}<path d="M0 ${base}H${w}V${h}H0z" fill="#12492b"/>
-						<path d="M${from.map(n1)}L${to.map(n1)}" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M${n1(to[0])} ${n1(to[1])}v-46" stroke="#12301b" stroke-width="3"/><path d="M${n1(to[0])} ${n1(to[1] - 46)}l-24 7 24 8z" fill="#e4342b"/>
-						${b === null ? '' : `<circle class="b" r="12" fill="#123f47" stroke="#fff" stroke-width="3.5"/>`}${a === null ? '' : `<circle class="a" r="12" fill="#ff7350" stroke="#fff" stroke-width="3.5"/>`}`;
-					// The picture stops when the first one is up: the gap is what separates you.
-					const first = Math.min(a ?? Infinity, b ?? Infinity);
-					const put = (t) =>
+					const icon = ride() ? 'ride' : 'run';
+					const rider = (id, fill, ink, r) =>
+						`<g class="${id}"><circle r="${n1(r + 3)}" fill="#fff"/><circle r="${n1(r)}" fill="${fill}"/><g transform="translate(${n1(-r * 0.68)} ${n1(-r * 0.68)}) scale(${(r * 1.36) / 24})" style="color:${ink}">${A.icon[icon](24)}</g></g>`;
+					const big = clamp(17 * u, 13, 24);
+					svg.innerHTML = `${scene.art}<path class="edge" fill="${scene.edge}"/><path class="done" fill="${scene.road}"/><g class="ahead" fill="${scene.road}" stroke="${scene.edge}" stroke-width="${n1(2.4 * u)}" paint-order="stroke"></g>${scene.flag}${scene.fore}${b === null ? '' : rider('b', '#123f47', '#ffffff', big * 0.88)}${a === null ? '' : rider('a', '#ff7350', '#2c0b02', big)}`;
+					/** The road up to a point, wider towards you. */
+					const strip = (to, extra) => {
+						const [one, two] = [[], []];
+						for (let i = 0; i <= to; i++) {
+							const [p, q] = [points[Math.max(0, i - 1)], points[Math.min(600, i + 1)]];
+							const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+							const half = wide(points[i][1]) / 2 + extra;
+							const [dx, dy] = [((q[1] - p[1]) / long) * half, ((p[0] - q[0]) / long) * half];
+							one.push(`${n1(points[i][0] + dx)} ${n1(points[i][1] + dy)}`);
+							two.push(`${n1(points[i][0] - dx)} ${n1(points[i][1] - dy)}`);
+						}
+						return `M${one.join('L')}L${two.reverse().join('L')}z`;
+					};
+					const spot = (part) => points[Math.round(clamp(part, 0, 1) * 600)];
+					const times = [a, b].filter((s) => s !== null);
+					const [first, last] = [Math.min(...times), Math.max(...times)];
+					$('.gap').textContent = last > first ? `+${clock(last - first)}` : '';
+					// Everyone starts together; the picture stops when the first one is at the flag.
+					// The road behind the last one is solid, the road still ahead is dotted.
+					const put = (t) => {
+						const back = Math.round((first / last) * t * 600);
+						$('.edge', svg).setAttribute('d', strip(back, 1.6 * u));
+						$('.done', svg).setAttribute('d', strip(back, 0));
+						let dots = '';
+						let since = 0;
+						for (let i = back + 1; i <= 600; i++) {
+							since += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+							const r = wide(points[i][1]) * 0.42;
+							if (since < r * 4.2) continue;
+							since = 0;
+							dots += `<circle cx="${n1(points[i][0])}" cy="${n1(points[i][1])}" r="${n1(r)}"/>`;
+						}
+						$('.ahead', svg).innerHTML = dots;
 						[
 							['.a', a],
 							['.b', b]
-						].forEach(([id, s]) => {
-							if (s === null) return;
-							const part = (first / s) * t;
-							$(id, svg).setAttribute('cx', n1(mix(from[0], to[0], part)));
-							$(id, svg).setAttribute('cy', n1(mix(from[1], to[1], part)));
-						});
+						].forEach(
+							([id, s]) =>
+								s !== null &&
+								$(id, svg).setAttribute(
+									'transform',
+									`translate(${spot((first / s) * t)
+										.map(n1)
+										.join(' ')})`
+								)
+						);
+						// The gap sits next to the last one, on the side with room.
+						const [x, y] = spot((first / last) * t);
+						const gap = $('.gap');
+						gap.hidden = t < 1 || last === first;
+						const lead = spot(1);
+						const near = Math.abs(lead[1] - y) < 40;
+						const right = near ? x > lead[0] : x < w * 0.5;
+						const room = big + 10;
+						gap.style.left = `${n1(right ? Math.min(x + room, w - gap.offsetWidth - 8) : Math.max(8, x - room - gap.offsetWidth))}px`;
+						gap.style.top = `${n1(clamp(y - 15, 4, h - 34))}px`;
+					};
+					$('.gap').style.cssText =
+						b === last ? 'background:#123f47;color:#fff' : 'background:#ff7350;color:#2c0b02';
 					cancelAnimationFrame(frame);
 					if (A.still || !race) return put(1);
 					const start = performance.now();
 					const step = (now) => {
-						const t = clamp((now - start) / 900, 0, 1);
-						put(1 - (1 - t) ** 2);
-						if (t < 1 && svg.isConnected) frame = requestAnimationFrame(step);
+						const t = clamp((now - start) / 1400, 0, 1);
+						if (!svg.isConnected) return;
+						put(t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
+						if (t < 1) frame = requestAnimationFrame(step);
 					};
 					put(0);
 					frame = requestAnimationFrame(step);
