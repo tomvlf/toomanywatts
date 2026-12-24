@@ -108,6 +108,15 @@ export function courseDisc(
 	};
 }
 
+/** What the riding screen hands the finish screen: the ridden line and the record it was cut into. */
+export type RiddenRecord = Readonly<{
+	kind: 'workout' | 'course' | 'free' | 'outside';
+	/** One point per recorded second, in the disc's own measure. */
+	trace: readonly { x: number; value: number | null }[];
+	/** The disc of the ride, at rest. */
+	disc: RideDisc | null;
+}>;
+
 /** One ridden minute of a ride without a plan: its averages, null when nothing was measured. */
 export type MinuteReading = Readonly<{ power: number | null; speed: number | null }>;
 

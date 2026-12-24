@@ -53,7 +53,7 @@ const view = (over: Partial<RunView> = {}): RunView => ({
 	target: target({ watts: 250 }),
 	cadence: null,
 	next: { seconds: 300, target: target({ watts: 125 }), cadence: null },
-	bias: 1,
+	bias: 100,
 	erg: true,
 	paused: false,
 	done: false,
@@ -228,7 +228,7 @@ describe('workoutView', () => {
 			min: 75,
 			max: 125,
 			step: 1,
-			value: 1
+			value: 100
 		});
 	});
 
@@ -261,7 +261,7 @@ describe('workoutView', () => {
 			from: target({ watts: 150 }),
 			to: target({ watts: 125 })
 		});
-		const v = workoutView(state({ steps, view: view({ bias: 1.1 }) }));
+		const v = workoutView(state({ steps, view: view({ bias: 110 }) }));
 		expect(v.sub).toBe('then 165 to 138 W');
 	});
 

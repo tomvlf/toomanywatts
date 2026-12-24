@@ -266,9 +266,11 @@ test('the calibrated library works offline without having been opened online', a
 	await context.setOffline(true);
 	await page.goto('/library');
 	const workouts = page.getByRole('region', { name: 'Workouts', exact: true });
-	await expect(workouts.getByText(/\d+ min · \w+ · \d+ load/)).toBeVisible();
+	await expect(workouts.getByRole('link').first()).toHaveAccessibleName(
+		/, [\w ]+, (\d+ min|\d h.*), \d+ load$/
+	);
 	const first = workouts.getByRole('listitem').first().getByRole('link');
-	await expect(first).toContainText(/\d+ min/);
+	await expect(first).toHaveAccessibleName(/(\d+ min|\d h.*)$/);
 	// A category chunk also loads offline: the detail page shows the workout and its steps.
 	await first.click();
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

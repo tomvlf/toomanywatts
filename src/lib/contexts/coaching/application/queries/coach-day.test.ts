@@ -11,7 +11,7 @@ import type {
 	PlannedSession
 } from '../../domain/model';
 import type { CoachOverviewDto } from '../dto';
-import { dayNote, dayReasons, type CoachDay, type DayCheckIn } from './coach-day';
+import { dayNote, dayReasons, warningsOfToday, type CoachDay, type DayCheckIn } from './coach-day';
 import { ReadCoachRoad } from './read-coach-road';
 
 const TODAY = '2027-02-04';
@@ -210,7 +210,9 @@ describe('dayNote', () => {
 	it('ignores a check-in of another day and one without every answer', async () => {
 		const easy = session({ intensity: 'easy' });
 		const ready = await day({ sessions: [easy], decision: { session: easy } });
-		expect(dayNote(ready, { ...quiet, checkIn: checkIn({ at: Date.parse('2027-02-03T08:00:00Z') }) })).toBeNull();
+		expect(
+			dayNote(ready, { ...quiet, checkIn: checkIn({ at: Date.parse('2027-02-03T08:00:00Z') }) })
+		).toBeNull();
 		expect(dayNote(ready, { ...quiet, checkIn: checkIn({ stress: null, soreness: 1 }) })).toEqual({
 			tone: 'ok',
 			text: 'Nothing stands in the way today.'
@@ -293,4 +295,13 @@ describe('ReadCoachRoad', () => {
 		)(await overview());
 		expect(read.ok && read.value.road.weeks[0].days[3].session?.title).toBeNull();
 	});
+});
+
+it('takes the warnings of an evaluation of today only', async () => {
+	const { overview } = await day({});
+	const warnings = [{ id: 'w', ruleId: 'guardrail-soreness' }] as never;
+	const evaluation = { planId: 'plan', planRevision: 2, auditId: 'a', checkedAt: at, warnings };
+	expect(warningsOfToday(overview, evaluation)).toBe(warnings);
+	expect(warningsOfToday(overview, { ...evaluation, checkedAt: at - 86_400_000 })).toBeNull();
+	expect(warningsOfToday(overview, null)).toBeNull();
 });

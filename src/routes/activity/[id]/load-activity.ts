@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { application, outdoor } from '$lib/composition';
+import { application } from '$lib/composition';
 import type { EarlierWorkoutRides, RideWorkout } from '$lib/activity';
 import type { ActivityDetailDto } from '$lib/contexts/analysis/application/queries/activity-detail';
 import type {
 	ActivityStreams,
 	BestSpan,
-	Land,
 	LapStats,
 	MeasuredSummary,
 	RangeSummary,
@@ -14,18 +13,12 @@ import type {
 } from '$lib/contexts/analysis/application/queries/activity-streams';
 import {
 	distanceSpans,
-	landPoints,
 	placeClimbs,
-	planeFrame,
-	routePlane,
 	type PlaneFrame,
 	type PlacedClimb,
 	type RoutePlane
 } from '$lib/contexts/analysis/application/queries/route-spans';
-import {
-	trackOnTimeline,
-	type TrackOnTimeline
-} from '$lib/contexts/analysis/application/queries/track-timeline';
+import type { TrackOnTimeline } from '$lib/contexts/analysis/application/queries/track-timeline';
 import { zonesFor } from '$lib/contexts/analysis/application/queries/zones';
 import {
 	EFFORT_SECONDS,
@@ -44,11 +37,10 @@ import {
 import {
 	covered,
 	mainChannel,
-	sheetSeries,
 	type SheetSeries
 } from '$lib/contexts/analysis/ui/activity/sheet-series';
-import type { Track } from '$lib/contexts/outdoor/application/dto';
 import type { Result } from '$lib/shared-kernel/types';
+import { readTrack, routeOf } from '../route-picture';
 
 /** Rows of a list without its own parts: enough to compare, few enough to scan. */
 const SPLIT_ROWS = 12;
@@ -89,17 +81,6 @@ function collector() {
 			return null;
 		}
 	};
-}
-
-/** The saved GPS track, or why it cannot be shown. */
-async function readTrack(trackId: string | undefined): Promise<Result<Track | null>> {
-	if (!trackId) return { ok: true, value: null };
-	try {
-		const track = await (await outdoor()).getTrack(trackId);
-		return track ? { ok: true, value: track } : { ok: false, error: 'It is no longer stored.' };
-	} catch (error) {
-		return { ok: false, error: String(error) };
-	}
 }
 
 /**
@@ -160,10 +141,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	const timeline = take(await streams.timeline(), 'Couldn’t draw the activity');
 	if (!timeline?.x.length) return { ...nothing, earlier: await readEarlier() };
 	const measured = take(await streams.measured(ftp), 'Couldn’t summarize the samples');
-	const joined = track && trackOnTimeline(track, timeline);
-	const series = sheetSeries(timeline, joined);
-	const frame = series.route ? planeFrame(series.route.positions) : null;
-	const plane = series.route && frame ? routePlane(series.route.positions, frame) : null;
+	const { joined, series, frame, plane } = routeOf(timeline, track);
 	const climbs =
 		plane && track
 			? placeClimbs(track, timeline, take(foundClimbs, 'Couldn’t read the climbs') ?? [])
@@ -244,13 +222,4 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		earlier,
 		problems
 	};
-}
-
-/** The contour land around the route: decoration, so it comes after everything that is read. */
-export async function loadLand({ streams, plane, series }: ActivityPicture): Promise<Land | null> {
-	if (!streams || !plane || !series) return null;
-	const points = landPoints(plane, series.elevation);
-	if (points.length < 2) return null;
-	const made = await streams.land(points);
-	return made.ok ? made.value : null;
 }

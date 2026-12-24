@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { lengthCounts, pickWorkouts, type PickableItem } from './picks';
+import {
+	lengthCounts,
+	pickWorkouts,
+	popularWorkouts,
+	sliderMinutes,
+	type PickableItem
+} from './picks';
 
 let order = 0;
 const item = (values: Partial<PickableItem> = {}): PickableItem => ({
 	id: `w${++order}`,
 	name: `Workout ${order}`,
 	minutes: 60,
+	load: null,
 	emphasis: 'threshold',
 	shape: 'steady',
 	effortSeconds: 3600,
@@ -80,6 +87,28 @@ describe('pickWorkouts', () => {
 	});
 });
 
+it('suggests eight of about an hour, each effort in turn, never your own', () => {
+	const plain = [40, 65].flatMap((minutes) =>
+		(['threshold', 'endurance', 'vo2'] as const).flatMap((emphasis) => [
+			item({ minutes, emphasis }),
+			item({ minutes, emphasis })
+		])
+	);
+	const popular = popularWorkouts([
+		item({ own: true, emphasis: null }),
+		item({ minutes: 39 }),
+		item({ minutes: 66 }),
+		...plain
+	]);
+	expect(popular).toHaveLength(8);
+	expect(popular.slice(0, 3).map(({ emphasis }) => emphasis)).toEqual([
+		'endurance',
+		'threshold',
+		'vo2'
+	]);
+	expect(popular.every((workout) => plain.includes(workout))).toBe(true);
+});
+
 it('counts workouts per five minutes, with the ends holding everything beyond them', () => {
 	const counts = lengthCounts(
 		[10, 20, 62, 180, 300].map((minutes) => item({ minutes })).concat(item({ emphasis: 'tempo' })),
@@ -88,4 +117,8 @@ it('counts workouts per five minutes, with the ends holding everything beyond th
 	expect(counts).toHaveLength(33);
 	expect([counts[0], counts[8], counts[32]]).toEqual([2, 1, 2]);
 	expect(counts.reduce((sum, count) => sum + count, 0)).toBe(5);
+});
+
+it('rounds any length to a step of the slider', () => {
+	expect([62, 63, 75, 5, 240].map(sliderMinutes)).toEqual([60, 65, 75, 20, 180]);
 });

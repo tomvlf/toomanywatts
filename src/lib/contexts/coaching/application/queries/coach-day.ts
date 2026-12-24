@@ -12,6 +12,7 @@ import {
 	type WhyReason
 } from './coach-note';
 import type { RoadOverview } from './coach-road';
+import type { GoalWarningsDto } from './goal-warnings';
 import { daysUntil } from './coach-summary';
 import { shiftDay } from './plan-calendar';
 import { roadReport } from './road-report';
@@ -47,7 +48,7 @@ const todaysSessions = ({ overview }: CoachDay): readonly PlannedSession[] =>
 		.filter((session) => session.date === overview.decision.date);
 
 /** The sport today is about: today's session, or the plan's first sport on a day without one. */
-const todaysSport = (day: CoachDay) =>
+export const todaysSport = (day: CoachDay) =>
 	sportId((day.overview.decision.session ?? todaysSessions(day)[0])?.sport ?? day.road.sport);
 
 /** Real activities of today's sport on earlier days. */
@@ -103,6 +104,15 @@ export function dayNote(
 		checksFailed: state.checksFailed,
 		checkedInToday: checkIn !== null
 	});
+}
+
+/** The warnings of an evaluation of today; null when today has none yet, for an older one says nothing. */
+export function warningsOfToday(
+	{ plan, decision }: CoachOverviewDto,
+	evaluation: GoalWarningsDto | null
+): readonly GuardrailWarning[] | null {
+	const checked = evaluation && planDay(plan, evaluation.checkedAt);
+	return checked?.ok && checked.value === decision.date ? evaluation!.warnings : null;
 }
 
 /** The checks that fired in a run of today; an older run says nothing about today. */

@@ -91,7 +91,8 @@
 	/** The course the shelf rides: the chosen one, else the first listed. */
 	const courseValue = $derived(
 		(choices?.courseChoice ||
-			(courses.length ? `${courses[0].source.kind}:${courses[0].source.id}` : '')) ?? ''
+			(courses.length ? `${courses[0].source.kind}:${courses[0].source.id}` : '')) ??
+			''
 	);
 
 	$effect(() => {
@@ -154,7 +155,10 @@
 	</div>
 	{#each connected as row (row.protocol)}
 		<div class="row">
-			<span>{row.device?.name ?? names[row.protocol] ?? row.protocol}</span>
+			<span>
+				<b>{names[row.protocol] ?? row.protocol}</b>
+				{#if row.device?.name}<small>{row.device.name}</small>{/if}
+			</span>
 			<button type="button" class="pill" disabled={busy} onclick={() => disconnect(row.protocol)}>
 				Disconnect
 			</button>
@@ -162,7 +166,7 @@
 	{:else}
 		<p class="row quiet">No sensor connected.</p>
 	{/each}
-	<div class="row">
+	<div class="row connect">
 		<ConnectAnyButton />
 	</div>
 	{#if message}<p class="row message" role="status">{message}</p>{/if}
@@ -193,7 +197,7 @@
 				</div>
 			{/if}
 			{#if importRoute}
-				<div class="row">
+				<div class="row connect">
 					<GpxRouteImport {importRoute} onimported={onimported ?? undefined} />
 				</div>
 			{/if}
@@ -298,48 +302,59 @@
 		{/if}
 		<div class="row">
 			<span>FTP</span>
-			<span>{session.ftp === null ? '--' : `${session.ftp} W`}</span>
+			<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
 		</div>
 	{/if}
 </dialog>
 
 <style>
+	/* The prototype's sheet (docs/prototypes/ride/base.css), px / 16. */
 	.sheet {
-		width: min(27.5rem, calc(100% - 2rem));
-		max-height: min(80dvh, 40rem);
+		box-sizing: border-box;
+		width: min(27.5rem, 100%);
+		max-height: calc(100% - 2rem);
 		overflow-y: auto;
 		margin: auto;
-		padding: 1.5rem;
+		padding: 1.25rem 1.5rem 1.5rem;
 		border: 0;
-		border-radius: 1.5rem;
+		border-radius: 1.25rem;
 		background: var(--color-record-panel);
 		color: var(--color-record-ink);
 		font-family: 'Gabarito Variable', system-ui, sans-serif;
+		font-variant-numeric: tabular-nums;
+		--color-text: var(--color-record-ink);
+		--color-muted: var(--color-record-muted);
+		--action: var(--color-record-ink);
+		--color-on-action: var(--color-record-bg);
+		--color-focus: var(--color-record-mark);
 	}
 	.sheet::backdrop {
-		background: var(--color-shadow);
+		background: var(--color-record-veil);
 	}
 	.sheet-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
 		margin-bottom: 0.5rem;
 	}
 	.sheet-head h2 {
 		margin: 0;
 		font-size: 1.375rem;
-		font-weight: 650;
+		line-height: 1.2;
+		font-weight: 700;
+		letter-spacing: normal;
 	}
 	.icon {
-		min-width: 3rem;
-		min-height: 3rem;
+		width: 3rem;
+		height: 3rem;
+		margin-right: -0.75rem;
+		padding: 0;
 		display: grid;
 		place-items: center;
 		border: 0;
-		border-radius: 1rem;
+		border-radius: 1.5rem;
 		background: none;
-		color: var(--color-record-ink);
+		color: inherit;
 		cursor: pointer;
 	}
 	.row {
@@ -349,8 +364,18 @@
 		gap: 1rem;
 		min-height: 3.75rem;
 		margin: 0;
+		max-width: none;
 		border-top: 1px solid var(--color-record-soft);
 		font-size: 1.0625rem;
+	}
+	.row b {
+		font-weight: 650;
+	}
+	.row small {
+		display: block;
+		font-size: 1rem;
+		line-height: 1.3;
+		color: var(--color-record-muted);
 	}
 	.row.quiet,
 	.row.message {
@@ -359,13 +384,52 @@
 	.row.message[role='alert'] {
 		color: var(--color-record-bad);
 	}
+	.connect {
+		padding-block: 0.75rem;
+	}
+	.connect :global(button) {
+		min-height: 3rem;
+		padding: 0 1.25rem;
+		border: 0;
+		border-radius: 1.5rem;
+	}
+	/* The route import: its label above, the browser's file button as a pill. */
+	.connect :global(input[type='file']) {
+		width: 100%;
+		min-height: 3rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-record-muted);
+		font: inherit;
+		font-size: 1rem;
+	}
+	.connect :global(input[type='file']::file-selector-button) {
+		min-height: 3rem;
+		margin: 0 0.75rem 0 0;
+		padding: 0 1.25rem;
+		border: 0;
+		border-radius: 1.5rem;
+		background: var(--color-record-soft);
+		color: var(--color-record-ink);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.connect :global(p) {
+		font-size: 1rem;
+		line-height: 1.3;
+	}
+	.connect :global(p:empty) {
+		display: none;
+	}
 	.pill {
-		min-height: 2.75rem;
+		min-height: 3rem;
 		padding: 0 1rem;
 		border: 0;
-		border-radius: 1.375rem;
-		background: var(--color-record-key);
-		color: var(--color-record-ink);
+		border-radius: 1.5rem;
+		background: var(--color-record-soft);
+		color: inherit;
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -375,15 +439,43 @@
 		cursor: default;
 	}
 	input[type='checkbox'] {
-		width: 1.75rem;
-		height: 1.75rem;
-		accent-color: var(--color-record-yes);
+		appearance: none;
+		flex: none;
+		position: relative;
+		width: 3.5rem;
+		height: 2rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 1rem;
+		background: var(--color-record-no);
 		cursor: pointer;
+		transition: background 0.15s;
+	}
+	input[type='checkbox']::after {
+		content: '';
+		position: absolute;
+		inset: 0.25rem auto auto 0.25rem;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 0.75rem;
+		background: var(--color-record-mark);
+		transition: translate 0.15s;
+	}
+	input[type='checkbox']:checked {
+		background: var(--color-record-yes);
+	}
+	input[type='checkbox']:checked::after {
+		translate: 1.5rem 0;
 	}
 	select,
 	input[type='number'],
 	input[type='text'] {
-		min-height: 2.75rem;
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 60%;
+		min-height: 3rem;
+		margin: 0;
 		padding: 0 0.75rem;
 		border: 1px solid var(--color-record-soft);
 		border-radius: 0.75rem;
@@ -407,5 +499,19 @@
 	input[type='checkbox']:focus-visible {
 		outline: 3px solid var(--color-record-mark);
 		outline-offset: 2px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		input[type='checkbox'],
+		input[type='checkbox']::after {
+			transition: none;
+		}
+	}
+	@media (max-width: 600px) {
+		.sheet {
+			margin: auto 0 0;
+			width: 100%;
+			max-width: none;
+			border-radius: 1.25rem 1.25rem 0 0;
+		}
 	}
 </style>

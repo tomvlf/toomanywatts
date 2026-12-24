@@ -238,8 +238,11 @@ export type ShelfState = Readonly<{
 	planError: string;
 	/** One line per read that failed; each costs only its own record. */
 	notices: readonly string[];
-	/** The opened workout's sport, which the Ride/Run radios follow. */
-	openedSport: string | null;
+	/**
+	 * The sport of what the rider came for: the opened workout, else today's planned session.
+	 * The Ride/Run radios start on it, because the thresholds beside them belong to one sport.
+	 */
+	leadSport: string | null;
 }>;
 
 /** The threshold field parsed as FTP watts for a watts sport, else null. */
@@ -276,21 +279,24 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	// The first record: the planned session the page came with, else the opened workout.
 	const firstId = input.link ? prescription?.workoutId : input.workoutLink;
 	let opened: ShelfRecord | null = null;
-	let openedSport: string | null = null;
+	let leadSport: string | null = null;
 	if (firstId) {
 		const ftp = ftpFor(input.threshold, input.descriptor);
 		const meta = await deps.getWorkout(firstId).catch(() => null);
 		if (!meta?.ok) {
 			notices.push(meta ? meta.error : 'Cannot read the workout.');
 		} else {
-			openedSport = meta.value.sport;
-			const plan = await deps.loadPlan(firstId, ftp).catch(() => null);
-			if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
+			leadSport = sportId(meta.value.sport);
+			// Under the other sport's radio its thresholds would be read as watts, or as pace.
+			const plan =
+				leadSport === input.sport ? await deps.loadPlan(firstId, ftp).catch(() => null) : undefined;
+			if (plan === undefined) opened = null;
+			else if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
 			else
 				opened = openedRecord({
 					workoutId: firstId,
 					name: meta.value.name,
-					sport: meta.value.sport,
+					sport: leadSport,
 					plan: plan.value,
 					ftp,
 					link: input.link,
@@ -302,7 +308,13 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	// Today's planned session, unless the first record already is that workout.
 	let today: ShelfRecord | null = null;
 	const session = decision?.session;
-	if (decision && session?.workoutId && session.workoutId !== firstId) {
+	if (session) leadSport ??= sportId(session.sport);
+	if (
+		decision &&
+		session?.workoutId &&
+		session.workoutId !== firstId &&
+		sportId(session.sport) === input.sport
+	) {
 		const ftp = ftpFor(input.threshold, input.descriptor);
 		const meta = await deps.getWorkout(session.workoutId).catch(() => null);
 		if (!meta?.ok) {
@@ -354,6 +366,6 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		prescription,
 		planError,
 		notices,
-		openedSport
+		leadSport
 	};
 }

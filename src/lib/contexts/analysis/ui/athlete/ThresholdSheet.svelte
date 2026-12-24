@@ -25,7 +25,7 @@
 	} from '../../application/dto';
 	import HrEstimate from '../HrEstimate.svelte';
 	import PaceEstimate from '../PaceEstimate.svelte';
-	import Sheet from './Sheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 
 	let {
 		sport,

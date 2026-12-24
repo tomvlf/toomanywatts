@@ -4,7 +4,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { defaultSport, getSport } from '$lib/shared-kernel/sports';
+	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { err, ok } from '$lib/shared-kernel/types';
 	import type { ConnectionDto } from '$lib/contexts/devices/application/dto';
 	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
@@ -12,6 +12,7 @@
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
+	import type { RiddenRecord } from '$lib/contexts/riding/ui/record/ride-pieces';
 	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import RideOptions from './RideOptions.svelte';
@@ -57,14 +58,19 @@
 
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
-	let sport = $state(defaultSport);
+	let sport = $state(sportId(page.state.sport));
+	/**
+	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
+	 * A page that sends a sport has let the rider choose it already.
+	 */
+	let sportChosen = page.state.sport !== undefined;
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));
 	const gpsAvailable =
 		typeof navigator !== 'undefined' && isSecureContext && !!navigator.geolocation;
 	/** The ridden line the finish screen engraves, handed over from the riding screen. */
-	let finishTrace = $state<readonly { x: number; value: number | null }[]>([]);
+	let ridden = $state.raw<RiddenRecord | null>(null);
 	/** The sensors and options sheet, opened from the start shelf or the pause panel. */
 	let optionsOpen = $state(false);
 	/** Why the last start was refused over a field of the sheet; it opens with the message there. */
@@ -117,6 +123,18 @@
 		choices.prefill(selected.value);
 	});
 
+	/** A workout under the title the library gives it; a stored one keeps its own name. */
+	async function namedWorkout(id: string) {
+		const app = await application();
+		const found = await app.get(id);
+		if (!found.ok) return found;
+		const catalog = await app.listCatalog({ sport: found.value.sport }).catch(() => null);
+		const entry = catalog?.ok
+			? catalog.value.items.find((item) => item.id === id && item.source === 'library')
+			: undefined;
+		return ok({ name: entry?.title ?? found.value.name, sport: found.value.sport });
+	}
+
 	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
 	let shelf = $state.raw<ShelfState | null>(null);
 	let shelfLoading = $state(false);
@@ -137,7 +155,7 @@
 		const gen = ++loadGen;
 		shelfLoading = true;
 		void loadShelf(input, {
-			getWorkout: (id) => application().then((app) => app.get(id)),
+			getWorkout: namedWorkout,
 			loadPlan: (id, ftp) => import('$lib/activity').then((m) => m.loadWorkoutPlan(id, ftp)),
 			listCourses: () => import('$lib/activity').then((m) => m.listCourses()),
 			loadCourse: (source) => import('$lib/activity').then((m) => m.loadCourse(source)),
@@ -145,6 +163,13 @@
 		})
 			.then((state) => {
 				if (gen !== loadGen || session.disposed) return;
+				const lead = state.leadSport;
+				if (!sportChosen && lead && lead !== sport && getSport(lead).ok) {
+					// Loads again for that sport, with its own thresholds.
+					sportChosen = true;
+					sport = lead;
+					return;
+				}
 				shelf = state;
 				planError = state.planError;
 			})
@@ -254,41 +279,49 @@
 	<!-- The heading names the cockpit for screen readers in every state; the screen shows the record. -->
 	<h1 class="visually-hidden">{riding.ok ? riding.value.label : descriptor.label} cockpit</h1>
 	{#if !session.active}
-		<InterruptedRides
-			rides={unsaved.listed}
+		<StartShelf
+			records={shelf?.records ?? []}
 			busy={session.busy}
-			onsave={(id) => void unsaved.save(id)}
-			ondiscard={(id) => void unsaved.discard(id)}
-		/>
-		{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
-		{#if planError}
-			<p role="alert">{planError}</p>
-			<a href={resolve('/coach')}>Coach</a>
-		{/if}
-		{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
-		{#if shelf}
-			<StartShelf
-				records={shelf.records}
-				busy={session.busy}
-				bind:sport
-				showSport={!link}
-				{optionsLabel}
-				onplay={play}
-				onoptions={() => {
-					refusal = null;
-					optionsOpen = true;
-				}}
-			/>
-		{/if}
+			bind:sport={
+				() => sport,
+				(next) => {
+					sportChosen = true;
+					sport = next;
+				}
+			}
+			showSport={!link}
+			{optionsLabel}
+			onplay={play}
+			onoptions={() => {
+				refusal = null;
+				optionsOpen = true;
+			}}
+		>
+			{#snippet above()}
+				<InterruptedRides
+					rides={unsaved.listed}
+					busy={session.busy}
+					onsave={(id) => void unsaved.save(id)}
+					ondiscard={(id) => void unsaved.discard(id)}
+				/>
+				{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
+				{#if session.error}<p class="error" role="alert">{session.error}</p>
+					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
+				{#if planError}
+					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>Coach</a></p>
+				{/if}
+				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
+			{/snippet}
+		</StartShelf>
 	{:else if session.review}
 		<!-- The frozen ride waits on its finish screen until saved or discarded. -->
 		<RideFinish
 			{session}
-			trace={finishTrace}
+			{ridden}
 			pace={riding.ok && riding.value.unit === 'pace'}
 			ondiscard={() => {
 				session.discard();
-				finishTrace = [];
+				ridden = null;
 			}}
 		/>
 	{:else}
@@ -296,8 +329,8 @@
 		<LiveRecord
 			{session}
 			pace={riding.ok && riding.value.unit === 'pace'}
-			onfinish={(trace) => {
-				finishTrace = trace;
+			onfinish={(record) => {
+				ridden = record;
 				void session.finish();
 			}}
 			onoptions={() => (optionsOpen = true)}
@@ -334,10 +367,6 @@
 		</dialog>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
-{#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
-{#if session.error && !session.active && gpsHelp(session.error)}<p>
-		{gpsHelp(session.error)}
-	</p>{/if}
 
 <style>
 	.visually-hidden {
@@ -349,9 +378,13 @@
 		white-space: nowrap;
 	}
 	.notice {
-		margin: 0.25rem 1rem;
-		color: var(--color-muted);
-		font-size: 0.9375rem;
+		color: var(--color-record-muted);
+	}
+	.error {
+		color: var(--color-record-bad);
+	}
+	.error a {
+		color: var(--color-record-ink);
 	}
 	.map-dialog {
 		width: min(60rem, calc(100% - 2rem));

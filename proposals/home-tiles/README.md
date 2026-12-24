@@ -25,7 +25,7 @@ page it comes from. This plan maps it onto real data. It does not redesign anyth
 4. All nine schemes pass AA, everything works by keyboard, and nothing scrolls sideways at 360 px.
 5. A tile that cannot be read says so, and the others still work.
 6. At 6× slower CPU no main-thread task of the page passes 50 ms.
-7. Home itself saves nothing and makes no network request.
+7. Home saves nothing but the coach's check of the day (section 10) and makes no network request.
 
 ## 2. Facts about today
 
@@ -51,7 +51,7 @@ Settled. If one turns out to be impossible, stop and report it with evidence.
 | #   | Decision                                                                                                                                 | Why                                                                                                                   |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | D1  | Today follows the coach's card: `coachOverview()`, then `coachRoad(overview)`, then `road.card`. Never pick a session from the calendar. | Home, Coach and the player then agree.                                                                                |
-| D2  | Home only reads. `coachOverview()` may append its daily decision to the audit, as it does on `/coach` and `/player` today.               | The first screen should not change a plan.                                                                            |
+| D2  | Home changes no plan. `coachOverview()` may append its daily decision to the audit, as it does on `/coach` and `/player` today.          | The first screen should not change a plan.                                                                            |
 | D3  | Change, Pick one, Ride easy and Ride anyway open `/library`, preset through `page.state`, never the URL.                                 | The Library is the app's picker for time and effort; AGENTS.md rule 1 keeps training data out of URLs.                |
 | D4  | The landscape follows the coach's word: `hard` is the climb, `easy` and `long` the fields. The forest is for a day without a plan.       | The picture must not contradict the title. A sweet spot ride is "Medium" in the Library but "Hard ride" at the coach. |
 | D5  | The week is Monday to Sunday from `planCalendar`; each day's session comes from the road, by date.                                       | Works without a plan, and the kinds match Coach.                                                                      |
@@ -112,7 +112,8 @@ First match wins. `card` is `road.card`; `Ride` stands for the sport's own label
   sport, `easy`, 60. Pick one → the last activity's sport, `medium`, 60.
 - In state `ride`, a `dayNote` with tone `warn` adds one line with the warning sign. Tones `ok` and `muted` show nothing.
 - `dayNote` needs `readAthleteInputs().wellness` and, for a goal-directed plan,
-  `readGoalWarnings(plan.id, plan.revision)`. Only read them: evaluating stays with Coach and the background.
+  `readGoalWarnings(plan.id, plan.revision)`. Without an evaluation of today, Home runs it
+  (`evaluateGoalWarnings`, one audit row per plan revision and day; section 10).
   If either read fails, pass `checksFailed: true`; never drop a warning silently.
 - The words stay above the landscape. Measure where they end and draw from there, as `landscape()` does in the
   prototype. Leave the flag out when under 40 px of rise is left, and the easy scene's cloud always.
@@ -272,6 +273,7 @@ On 2026-12-24:
 
 1. **Streak**: it leaves Home. The calculation stays in the code (D13).
 2. **Coach's week strip** gets `?` and `×` too (D7).
+3. **The daily check**: Home runs it itself, because Start on Home skips the Coach page.
 
 Not asked separately, so keep the default: on a hard day in a Gran fondo plan two tiles are orange, because the
 app uses the same colors for both.

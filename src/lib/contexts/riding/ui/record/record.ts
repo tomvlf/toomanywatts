@@ -54,6 +54,8 @@ export type RecordPaint = Readonly<{
 	hub: string;
 	/** Needle, target ring and engraved line. */
 	mark: string;
+	/** The outside label's plain land, the ridden track and the rider. */
+	map: Readonly<{ land: string; track: string; me: string }>;
 	labels: Readonly<Record<Feel, Rgb>>;
 }>;
 

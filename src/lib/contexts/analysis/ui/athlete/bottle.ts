@@ -177,6 +177,27 @@ export type ScenePart = Readonly<{
 	d: string;
 }>;
 
+/** The base.css token of each scene role, per world. */
+export const SCENE_TOKENS: Readonly<
+	Record<'ride' | 'run', Readonly<Partial<Record<ScenePart['role'], string>>>>
+> = {
+	ride: {
+		hill: '--athlete-ride-hill',
+		far: '--athlete-ride-far',
+		ground: '--athlete-ride-ground',
+		road: '--athlete-ride-road',
+		marking: '--athlete-marking',
+		trunk: '--athlete-ride-trunk',
+		near: '--athlete-ride-near'
+	},
+	run: {
+		sky: '--athlete-run-sky',
+		ground: '--athlete-run-ground',
+		track: '--athlete-run-track',
+		lane: '--athlete-marking'
+	}
+};
+
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /** A road through the forest, seen from the saddle; `h` ends where the shelf begins. */

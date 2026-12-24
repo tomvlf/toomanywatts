@@ -24,6 +24,7 @@ export type LabelPen = Pick<
 	| 'strokeStyle'
 	| 'lineWidth'
 	| 'lineJoin'
+	| 'lineCap'
 	| 'arc'
 	| 'fill'
 	| 'save'
@@ -39,10 +40,14 @@ export type TrackLabelOptions = Readonly<{
 	pxPerM: number;
 	path: readonly LatLng[];
 	position: LatLng | null;
-	/** The panel color behind the track. */
-	panel: string;
-	/** The track and rider color. */
+	/** The plain ground behind the track; the app has no terrain to draw. */
+	land: string;
+	/** The ridden track. */
+	track: string;
+	/** The edge around the track and the rider. */
 	mark: string;
+	/** The rider. */
+	me: string;
 }>;
 
 /** The equirectangular distance between two positions, in metres. */
@@ -67,12 +72,13 @@ export function backPoint(path: readonly LatLng[], from: LatLng, metres: number)
 }
 
 /**
- * Draw the label map: the panel color, the track in `mark` north-up with the rider centered,
- * and the rider as an arrow along the last 60 m of track, or a dot without one.
+ * Draw the label map: plain land, the track north-up with a light edge and the rider centered,
+ * and the rider as an arrow along the last 60 m of track, or a dot without one. The widths are
+ * the prototype's, as shares of its 300 px map.
  */
 export function drawTrackLabel(c: LabelPen, o: TrackLabelOptions): void {
 	const half = o.size / 2;
-	c.fillStyle = o.panel;
+	c.fillStyle = o.land;
 	c.fillRect(0, 0, o.size, o.size);
 	const center = o.position ?? o.path.at(-1) ?? null;
 	if (!center) return;
@@ -83,38 +89,47 @@ export function drawTrackLabel(c: LabelPen, o: TrackLabelOptions): void {
 	});
 
 	if (o.path.length > 1) {
-		c.strokeStyle = o.mark;
-		c.lineWidth = Math.max(2, o.size / 96);
 		c.lineJoin = 'round';
+		c.lineCap = 'round';
 		c.beginPath();
 		o.path.forEach((point, i) => {
 			const q = project(point);
 			if (i === 0) c.moveTo(q.x, q.y);
 			else c.lineTo(q.x, q.y);
 		});
+		c.strokeStyle = o.mark;
+		c.lineWidth = (o.size * 11) / 300;
+		c.stroke();
+		c.strokeStyle = o.track;
+		c.lineWidth = (o.size * 6) / 300;
 		c.stroke();
 	}
 
-	c.fillStyle = o.mark;
+	c.fillStyle = o.me;
+	c.strokeStyle = o.mark;
+	c.lineWidth = o.size / 60;
 	const back = backPoint(o.path, center, ARROW_BACK_M);
 	if (!back) {
 		// Without 60 m of track there is no direction yet: a dot.
 		c.beginPath();
-		c.arc(half, half, Math.max(3, o.size / 32), 0, 7);
+		c.arc(half, half, o.size / 28, 0, 7);
+		c.stroke();
 		c.fill();
 		return;
 	}
 	const from = project(back);
 	const angle = Math.atan2(half - from.y, half - from.x);
-	const len = Math.max(8, o.size / 12);
+	const r = o.size / 22;
 	c.save();
 	c.translate(half, half);
 	c.rotate(angle);
 	c.beginPath();
-	c.moveTo(len, 0);
-	c.lineTo(-len * 0.6, len * 0.55);
-	c.lineTo(-len * 0.6, -len * 0.55);
+	c.moveTo(r * 1.25, 0);
+	c.lineTo(-r * 0.9, r * 0.95);
+	c.lineTo(-r * 0.4, 0);
+	c.lineTo(-r * 0.9, -r * 0.95);
 	c.closePath();
+	c.stroke();
 	c.fill();
 	c.restore();
 }

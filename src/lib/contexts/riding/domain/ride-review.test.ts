@@ -87,6 +87,14 @@ describe('reviewWorkout', () => {
 			[2, 150, true]
 		]);
 		expect(review.rows[0]).toMatchObject({ average: null, onTarget: null });
+		// Both count among the intervals asked for; neither was ridden to its end on target.
+		expect(review.onTarget).toEqual({ count: 0, total: 2 });
+	});
+
+	it('does not call an interval cut short for a missed second', () => {
+		const review = reviewWorkout(rode(1, 299, 250, 250), steps.slice(0, 2), durations);
+		expect(review.rows[0]).toMatchObject({ cutShort: false, onTarget: true });
+		expect(review.onTarget).toEqual({ count: 1, total: 1 });
 	});
 
 	it('never fills a missing reading with zero, and reports no target without watts', () => {

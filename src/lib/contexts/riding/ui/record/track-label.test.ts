@@ -11,6 +11,7 @@ function recordingPen() {
 		strokeStyle: '',
 		lineWidth: 1,
 		lineJoin: 'round',
+		lineCap: 'butt',
 		fillRect: (...args) => void ops.push(['fillRect', ...args]),
 		beginPath: () => void ops.push(['beginPath']),
 		moveTo: (...args) => void ops.push(['moveTo', ...args]),
@@ -57,12 +58,14 @@ describe('drawTrackLabel', () => {
 		pxPerM: 0.105,
 		path: [] as LatLng[],
 		position: null as LatLng | null,
-		panel: '#3d2248',
+		land: '#d1ddc4',
+		track: '#14202b',
 		mark: '#ffffff',
+		me: '#1c5ee0',
 		...over
 	});
 
-	it('fills the panel color and draws nothing without a position', () => {
+	it('fills the land and draws nothing without a position', () => {
 		const { pen, ops } = recordingPen();
 		drawTrackLabel(pen, options());
 		expect(ops).toEqual([['fillRect', 0, 0, 200, 200]]);

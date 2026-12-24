@@ -9,7 +9,7 @@
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
 	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { ALL_SPORTS, type GrowColours, type HeatmapOverview } from '../application/dto';
-	import Sheet from './athlete/Sheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import GrowMap from './heatmap/GrowMap.svelte';
 	import Timeline from './heatmap/Timeline.svelte';
 	import {

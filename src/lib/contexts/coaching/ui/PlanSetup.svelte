@@ -25,8 +25,7 @@
 	import { hours } from '../application/queries/duration';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
-	import { POSTER_ART, POSTER_BOX } from './posters/art';
+	import PosterTile from './posters/PosterTile.svelte';
 	import { posterFor, posterGoals, tone, type PosterGoal } from './posters/poster';
 	import { paint } from '$lib/ui/poster/shapes';
 	import { WEEK } from './weekdays';
@@ -471,27 +470,15 @@
 				<h3 id="setup-goal" tabindex="-1">Where are you headed?</h3>
 				<div class="wall">
 					{#each goals as item (item.id)}
-						<button
-							type="button"
-							class="poster"
-							aria-pressed={item.id === goalId}
+						<PosterTile
+							art={item.art}
+							name={item.name}
+							note={item.size}
+							pressed={item.id === goalId}
 							disabled={saving}
-							style:--own-sky={goalOf(item, 'sky')}
-							style:--own-ink={goalOf(item, 'ink')}
-							style:--up={item.crop}
-							style:view-transition-name={morphing === item.id ? 'setup-poster' : null}
+							transition={morphing === item.id ? 'setup-poster' : null}
 							onclick={() => choose(item)}
-						>
-							<svg
-								viewBox={`0 0 ${POSTER_BOX.width} ${POSTER_BOX.height}`}
-								preserveAspectRatio="xMidYMax slice"
-								aria-hidden="true"
-							>
-								<Shapes shapes={POSTER_ART[item.art]} />
-							</svg>
-							<b>{item.name}</b>
-							{#if item.size}<small>{item.size}</small>{/if}
-						</button>
+						/>
 					{/each}
 				</div>
 			</section>
@@ -677,41 +664,7 @@
 		grid-auto-rows: 8.75rem;
 		gap: 0.625rem;
 	}
-	.poster {
-		position: relative;
-		isolation: isolate;
-		display: flex;
-		flex-direction: column;
-		overflow: hidden;
-		min-width: 0;
-		padding: 0.75rem;
-		border: 0;
-		border-radius: 1.25rem;
-		background: var(--own-sky);
-		color: var(--own-ink);
-		text-align: left;
-	}
-	.poster svg {
-		position: absolute;
-		z-index: -1;
-		top: 0;
-		left: 0;
-		width: 100%;
-		aspect-ratio: 390 / 620;
-		margin-top: calc(var(--up) * -100%);
-	}
-	.poster b {
-		font-size: 1.25rem;
-		letter-spacing: -0.03em;
-		line-height: 1.05;
-		text-wrap: balance;
-	}
-	.poster small {
-		margin-top: 0.2rem;
-		font-size: 1rem;
-		font-weight: 500;
-	}
-	.poster[aria-pressed='true'] {
+	.wall :global(.poster[aria-pressed='true']) {
 		box-shadow:
 			0 0 0 3px var(--color-surface),
 			0 0 0 6px var(--accent);
@@ -756,7 +709,7 @@
 			grid-template-columns: repeat(4, 1fr);
 			grid-auto-rows: 15rem;
 		}
-		.poster svg {
+		.wall :global(.poster svg) {
 			height: 100%;
 			aspect-ratio: auto;
 			margin: 0;
@@ -810,18 +763,18 @@
 		[data-step='goal'] .wall {
 			display: flex;
 		}
-		[data-step='goal'] .poster {
+		[data-step='goal'] .wall :global(.poster) {
 			flex: 1 1 0;
 			height: 30rem;
 			padding: 1.1rem 0.8rem;
 			border-radius: 1.6rem;
 			transition: flex-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 		}
-		[data-step='goal'] .poster:hover,
-		[data-step='goal'] .poster:focus-visible {
+		[data-step='goal'] .wall :global(.poster:hover),
+		[data-step='goal'] .wall :global(.poster:focus-visible) {
 			flex-grow: 2.2;
 		}
-		[data-step='goal'] .poster b {
+		[data-step='goal'] .wall :global(.poster b) {
 			font-size: clamp(1.05rem, 1.75cqi, 1.9rem);
 		}
 		[data-step='date'] .wall,
@@ -829,24 +782,24 @@
 			grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
 			grid-auto-rows: 7.75rem;
 		}
-		[data-step='date'] .poster,
-		[data-step='days'] .poster {
+		[data-step='date'] .wall :global(.poster),
+		[data-step='days'] .wall :global(.poster) {
 			padding: 0.6rem;
 			border-radius: 1rem;
 		}
-		[data-step='date'] .poster b,
-		[data-step='days'] .poster b {
+		[data-step='date'] .wall :global(.poster b),
+		[data-step='days'] .wall :global(.poster b) {
 			font-size: 0.875rem;
 		}
 		/* As on a phone: the sky keeps room for the name above the subject. */
-		[data-step='date'] .poster svg,
-		[data-step='days'] .poster svg {
+		[data-step='date'] .wall :global(.poster svg),
+		[data-step='days'] .wall :global(.poster svg) {
 			height: auto;
 			aspect-ratio: 390 / 620;
 			margin-top: calc(var(--up) * -100%);
 		}
-		[data-step='date'] .poster small,
-		[data-step='days'] .poster small {
+		[data-step='date'] .wall :global(.poster small),
+		[data-step='days'] .wall :global(.poster small) {
 			display: none;
 		}
 	}

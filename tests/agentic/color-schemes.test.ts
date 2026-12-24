@@ -134,6 +134,14 @@ const pairs: [string, string, number][] = [
 	['--color-sheet-ink', '--color-sheet-casing', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
+	...['--color-library-surface', '--color-library-soft'].flatMap(
+		(bg): [string, string, number][] => [
+			['--color-library-text', bg, TEXT],
+			['--color-library-muted', bg, TEXT],
+			['--color-library-focus', bg, MARK]
+		]
+	),
+	['--color-library-on-ink', '--color-library-ink', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
@@ -231,6 +239,17 @@ describe('color schemes', () => {
 			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, ground) }))
 			.filter(({ ratio }) => ratio < TEXT)
 			.map(({ fg, ratio }) => `${fg} over the motif: ${ratio.toFixed(2)} < ${TEXT}`);
+		expect(failures).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps text readable on the tint of today in the week strip', (scheme) => {
+		const tokens = palette(scheme);
+		// WeekStrip.svelte: color-mix(in srgb, var(--action) 12%, var(--color-surface)).
+		const tint = blend(tokens['--color-surface']!, tokens['--action']!, 0.12);
+		const failures = ['--color-text', '--color-muted']
+			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, tint) }))
+			.filter(({ ratio }) => ratio < TEXT)
+			.map(({ fg, ratio }) => `${fg} on today: ${ratio.toFixed(2)} < ${TEXT}`);
 		expect(failures).toEqual([]);
 	});
 

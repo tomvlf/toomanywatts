@@ -81,7 +81,7 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* Home banner and the Settings panel: a fixed dark panel in every scheme. */
+	/* The Settings panel: a fixed dark panel in every scheme. */
 	--color-brand-bg: #16366a;
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
@@ -145,8 +145,8 @@
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
-	 * Goal posters of the plan setup: flat landscapes with fixed colors in every scheme, like the
-	 * home banner. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
+	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
+	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
 	 * light surfaces and glow with the shared ink on dark ones.
 	 */
 	--poster-paper: #ffffff;
@@ -256,9 +256,25 @@
 	--poster-wall-flag: #ffe27a;
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
-	/* Library page answer area: Start button colors (D14). */
+	/* Library page (docs/prototypes/library/base.css): its own surfaces, and effort colors with
+	   sweet spot apart. The dark values stand in schemes.css. */
 	--color-library-ink: #14212b;
 	--color-library-on-ink: #ffffff;
+	--color-library-surface: #ffffff;
+	--color-library-text: #15191d;
+	--color-library-muted: #59636c;
+	--color-library-line: #e3e7ea;
+	--color-library-soft: #f2f4f5;
+	--color-library-focus: #0b57d0;
+	--color-library-veil: rgb(10 14 20 / 0.5);
+	--color-library-zone-1: #97a6b8;
+	--color-library-zone-2: #2f86d4;
+	--color-library-zone-3: #35a06a;
+	--color-library-zone-sweet: #b2c22f;
+	--color-library-zone-4: #e8b21d;
+	--color-library-zone-5: #ee7d2b;
+	--color-library-zone-6: #d9402f;
+	--color-library-zone-7: #8f3bb0;
 	/*
 	 * Athlete page "The bottle" (docs/prototypes/athlete/9-the-bottle.html): the hero's own
 	 * world, fixed in every scheme like the goal posters. Ink is the text on the hero and over
@@ -330,6 +346,11 @@
 	--color-record-bad: #ffb0ac;
 	--color-record-yes: #3fae78;
 	--color-record-no: #8b96a0;
+	--color-record-land: #d1ddc4;
+	--color-record-track: #14202b;
+	--color-record-me: #1c5ee0;
+	--color-record-shade: rgb(10 16 24 / 0.35);
+	--color-record-veil: rgb(10 16 24 / 0.5);
 	--color-record-zone-0: #a99bb4;
 	--color-record-zone-1: #9d8fb5;
 	--color-record-zone-2: #5fa8ee;
@@ -523,6 +544,14 @@ main.bleed > .record {
 	margin-inline: 0;
 	min-height: 0;
 }
+/* The library draws to every edge and scrolls with the page; its scene is the top of the screen. */
+main.bleed > .lib {
+	flex: 1 0 auto;
+	margin-inline: 0;
+}
+:root:has(main.bleed > .lib) .topbar {
+	display: none;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
 	main.wrap.bleed {
@@ -537,12 +566,12 @@ main.bleed > .record {
 	:root[data-ride-focus] main.wrap {
 		padding-bottom: env(safe-area-inset-bottom);
 	}
-	/* While riding there is no navigation, so the room for the tab bar goes too. */
-	:root[data-ride-focus] main.wrap.bleed {
-		margin-bottom: 0;
-		padding: 0;
-		width: 100%;
-	}
+}
+/* While riding there is no navigation: the record takes the whole screen, at every width. */
+:root[data-ride-focus] main.wrap.bleed {
+	margin-bottom: 0;
+	padding: 0;
+	width: 100%;
 }
 
 /* DESIGN.md rule 6: with reduced motion, nothing animates or scrolls smoothly, maps included. */

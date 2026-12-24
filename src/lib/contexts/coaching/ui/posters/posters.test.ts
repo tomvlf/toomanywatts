@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
 import { POSTER_ART } from './art';
-import { POSTERS, posterFor, posterGoals, tone, type PosterId } from './poster';
+import { POSTERS, planArt, posterFor, posterGoals, tone, type PosterId } from './poster';
 import type { Shape } from '$lib/ui/poster/shapes';
 import { WORLDS, finishShapes } from './worlds';
 
@@ -37,6 +37,14 @@ describe('posterGoals', () => {
 		// A faster aim whose event is gone stands on its own rather than disappearing.
 		expect(posterGoals([GOAL_TEMPLATES[1]!])[0]!.template?.id).toBe('gran-fondo-perform');
 	});
+});
+
+it('gives a saved plan the art of its goal, and one without a known goal the art of its kind', () => {
+	const art = (plan: Parameters<typeof planArt>[1]) => planArt(GOAL_TEMPLATES, plan);
+	expect(art({ goalTemplateId: 'marathon', planningMode: 'goal-directed' })).toBe('marathon');
+	expect(art({ goalTemplateId: 'gone', planningMode: 'goal-directed' })).toBe('gran-fondo');
+	expect(art({ planningMode: 'legacy' })).toBe('fitness');
+	expect(art({})).toBe('fitness');
 });
 
 describe('poster art', () => {
