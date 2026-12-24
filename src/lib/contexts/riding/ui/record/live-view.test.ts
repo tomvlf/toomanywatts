@@ -7,6 +7,7 @@ import type { ShiftingSnapshot } from '../../application/use-cases/RideShifting'
 import {
 	courseView,
 	freeView,
+	gearsEndOf,
 	gradeText,
 	noteOf,
 	outsideView,
@@ -14,6 +15,7 @@ import {
 	paceText,
 	stepTitle,
 	targetText,
+	trainerRefusalOf,
 	workoutView,
 	type CourseState,
 	type FreeState,
@@ -172,6 +174,42 @@ describe('noteOf', () => {
 			text: 'Accepted: ERG (W) 205',
 			alert: false
 		});
+	});
+});
+
+describe('trainerRefusalOf', () => {
+	const refused = (error: string | null) => ({ trainer: { error } });
+
+	it('names the workout’s or course’s trainer first, then virtual shifting’s', () => {
+		expect(trainerRefusalOf(refused('busy'), refused('busy'), refused('busy'))).toBe(
+			'Trainer: busy'
+		);
+		expect(trainerRefusalOf(refused(null), refused('no slope'), refused('busy'))).toBe(
+			'Trainer: no slope'
+		);
+		expect(trainerRefusalOf(refused(null), refused(null), refused('Not permitted'))).toBe(
+			'Shifting refused: Not permitted'
+		);
+	});
+
+	it('is null when no trainer refused anything', () => {
+		expect(trainerRefusalOf(null, null, null)).toBeNull();
+		expect(trainerRefusalOf(refused(null), refused(null), refused(null))).toBeNull();
+	});
+});
+
+describe('gearsEndOf', () => {
+	const shifting = (gear: number, limited: boolean) =>
+		({ gear, limited }) as ShiftingSnapshot;
+
+	it('says the end of the table in words, at either end', () => {
+		expect(gearsEndOf(shifting(0, true))).toBe('Lowest gear: there is no easier one.');
+		expect(gearsEndOf(shifting(23, true))).toBe('Highest gear: there is no harder one.');
+	});
+
+	it('is null while a shift is still possible or there is no shifting', () => {
+		expect(gearsEndOf(shifting(12, false))).toBeNull();
+		expect(gearsEndOf(null)).toBeNull();
 	});
 });
 

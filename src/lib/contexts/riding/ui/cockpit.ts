@@ -19,15 +19,6 @@ export const CONTROL_LABELS: Record<IndoorControl, string> = {
 	incline: 'Incline (%)'
 };
 
-/** The unit of each trainer control's target. */
-export const CONTROL_UNITS: Record<IndoorControl, string> = {
-	erg: 'W',
-	resistance: '%',
-	slope: '%',
-	speed: 'km/h',
-	incline: '%'
-};
-
 /**
  * One tap of the cockpit's minus/plus buttons. Steps are the smallest change a rider
  * usually wants mid-interval; floors only stop impossible negative targets. Device limits
@@ -56,9 +47,6 @@ export function stepTarget(
 	const next = Math.round((target + direction * step) * 10) / 10;
 	return Math.min(max, Math.max(min, next));
 }
-
-/** The step size shown next to the buttons, e.g. "5 W" or "0.5 %". */
-export const stepSize = (control: IndoorControl) => steps[control].step;
 
 /**
  * Map a key press to a target step. Plain -, + and = only: arrows and space keep their
@@ -135,65 +123,12 @@ export function accumulate(
 	return next;
 }
 
-/** Energy in kJ for the cockpit; `--` when nothing was measured. */
-export const kilojoules = (joules: number | null) =>
-	joules == null ? '--' : `${Math.round(joules / 1000)} kJ`;
-/** Distance in km, two decimals under 10 km; `--` when not measured. */
-export const kilometres = (metres: number | null) =>
-	metres == null ? '--' : `${(metres / 1000).toFixed(metres < 10_000 ? 2 : 1)} km`;
-/** Speed in km/h from m/s; `--` when not measured. */
-export const speedLabel = (speedMps: number | null | undefined) =>
-	speedMps == null ? '--' : `${(speedMps * 3.6).toFixed(1)} km/h`;
-
-/**
- * How far the measurement is from the target, for the under/on/over gauge. `position` runs from
- * -1 (a full window under) to 1 (a full window over); within a third of the window counts as on.
- */
-export type Gap = Readonly<{
-	state: 'under' | 'on' | 'over';
-	position: number;
-	label: string;
-}>;
-
-function gapOf(delta: number, window: number, label: string): Gap {
-	const position = Math.max(-1, Math.min(1, delta / window));
-	const state = Math.abs(delta) <= window / 3 ? 'on' : delta < 0 ? 'under' : 'over';
-	return { state, position, label };
-}
-
-/** Power against a watt target, on a ±30 W window. Null without both values. */
-export function powerGap(power: number | null | undefined, target: number | null): Gap | null {
-	if (power == null || target == null || !Number.isFinite(power) || !(target > 0)) return null;
-	const delta = Math.round(power - target);
-	return gapOf(delta, 30, `${delta > 0 ? '+' : ''}${delta} W`);
-}
-
-/** Running speed against a target pace (s/km), on a ±10% window. Null without both values. */
-export function paceGap(
-	speedMps: number | null | undefined,
-	paceSeconds: number | null
-): Gap | null {
-	if (speedMps == null || paceSeconds == null || !(speedMps > 0) || !(paceSeconds > 0)) return null;
-	const target = 1000 / paceSeconds;
-	const percent = Math.round(((speedMps - target) / target) * 100);
-	return gapOf(percent, 10, `${percent > 0 ? '+' : ''}${percent}%`);
-}
-
 /**
  * Coggan power zone floors in % of FTP (Z2 to Z7), the same table Analysis uses for the
  * athlete's zones. Pace work uses the running floors of the workout profile.
  */
 const RIDE_FLOORS = [55, 76, 91, 106, 121, 151] as const;
 const RUN_FLOORS = [78, 88, 95, 101, 107, 116] as const;
-const ZONE_NAMES = [
-	'Recovery',
-	'Endurance',
-	'Tempo',
-	'Threshold',
-	'VO2max',
-	'Anaerobic',
-	'Neuromuscular'
-] as const;
 
 /** Zone 1-7 of an intensity in % of threshold; null when the intensity is unknown. */
 export function zoneOfPercent(
@@ -204,42 +139,4 @@ export function zoneOfPercent(
 	const floors = unit === 'watts' ? RIDE_FLOORS : RUN_FLOORS;
 	const above = floors.filter((floor) => percent >= floor).length;
 	return Math.min(above + 1, unit === 'watts' ? 7 : 6);
-}
-
-/** Zone 1-7 of live power against FTP; null without power or FTP. */
-export function powerZone(power: number | null | undefined, ftp: number | null): number | null {
-	if (power == null || ftp == null || !(ftp > 0)) return null;
-	return zoneOfPercent((power / ftp) * 100);
-}
-
-/** The top of the zone bar's last segment: Z7 has no ceiling, so the bar stops at 200% FTP. */
-const BAR_CEILING = 200;
-
-/**
- * Where live power sits on the cockpit's zone bar of seven equal segments, Z1 to Z7, from 0 to
- * 1: the zone picks the segment, the share of the zone's range the place within it. Null
- * without power or FTP, so the bar shows no marker rather than a guessed one.
- */
-export function zoneBarPosition(
-	power: number | null | undefined,
-	ftp: number | null
-): number | null {
-	if (power == null || !Number.isFinite(power) || power < 0) return null;
-	const zone = powerZone(power, ftp);
-	if (zone == null) return null;
-	const edges = [0, ...RIDE_FLOORS, BAR_CEILING];
-	const percent = (power / ftp!) * 100;
-	const floor = edges[zone - 1]!;
-	const within = Math.min(1, (percent - floor) / (edges[zone]! - floor));
-	return (zone - 1 + within) / 7;
-}
-
-/** "Z4 Threshold" for live power against FTP; null without power or FTP. */
-export function powerZoneLabel(
-	power: number | null | undefined,
-	ftp: number | null
-): string | null {
-	if (power == null || ftp == null || !(ftp > 0)) return null;
-	const zone = zoneOfPercent((power / ftp) * 100);
-	return zone == null ? null : `Z${zone} ${ZONE_NAMES[zone - 1]}`;
 }
