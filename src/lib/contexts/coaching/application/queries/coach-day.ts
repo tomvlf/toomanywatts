@@ -4,7 +4,13 @@ import type { GuardrailWarning } from '../../domain/goal-model';
 import type { AuditEntry, DoneActivity, PlannedSession } from '../../domain/model';
 import { planDay } from '../../domain/services/plan-day';
 import { sportLabel, type CoachOverviewDto } from '../dto';
-import { coachNote, whyThisDay, type CoachNote, type HeldCause, type WhyReason } from './coach-note';
+import {
+	coachNote,
+	whyThisDay,
+	type CoachNote,
+	type HeldCause,
+	type WhyReason
+} from './coach-note';
 import type { RoadOverview } from './coach-road';
 import { daysUntil } from './coach-summary';
 import { shiftDay } from './plan-calendar';
@@ -22,9 +28,9 @@ export type CoachDay = Readonly<{
 	activities: readonly DoneActivity[];
 }>;
 
-/** Today's check-in; `id` is the day it was given on. */
+/** The athlete's last check-in and when it was given. */
 export type DayCheckIn = Readonly<{
-	id: string;
+	at: number;
 	sleep: number | null;
 	fatigue: number | null;
 	stress: number | null;
@@ -75,7 +81,8 @@ export function dayNote(
 	const today = decision.date;
 	const rides = earlier(day);
 	const last = lastDay(rides);
-	const checkIn = state.checkIn?.id === today ? state.checkIn : null;
+	const answered = state.checkIn && planDay(plan, state.checkIn.at);
+	const checkIn = answered?.ok && answered.value === today ? state.checkIn : null;
 	const scores = checkIn && [checkIn.sleep, checkIn.fatigue, checkIn.stress, checkIn.soreness];
 	return coachNote({
 		state: day.road.card.state,
@@ -103,7 +110,7 @@ function firedToday(
 	{ plan, decision }: CoachOverviewDto,
 	audit: readonly AuditEntry[]
 ): readonly GuardrailWarning[] {
-	const report = roadReport(audit);
+	const report = roadReport(plan, audit);
 	if (report.checkedAt === null) return [];
 	const checked = planDay(plan, report.checkedAt);
 	if (!checked.ok || checked.value !== decision.date) return [];
@@ -165,9 +172,7 @@ export function dayReasons(day: CoachDay): readonly WhyReason[] {
 	const changedToday = audit.some((entry) => {
 		if (entry.kind !== 'plan-adapted' || entry.toRevision === entry.fromRevision) return false;
 		const at = planDay(plan, entry.at);
-		return (
-			at.ok && at.value === today && entry.changedSessionIds.some((id) => id !== session?.id)
-		);
+		return at.ok && at.value === today && entry.changedSessionIds.some((id) => id !== session?.id);
 	});
 	return whyThisDay({
 		state: road.card.state,

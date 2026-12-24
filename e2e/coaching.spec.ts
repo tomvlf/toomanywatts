@@ -370,7 +370,7 @@ test('reviews measured training load without confirming a missed session', async
 	await expect(todayCard(page).getByRole('heading', { name: 'Easy ride' })).toBeVisible();
 	await expect(weeks.getByText('Ride · hard · planned')).toHaveCount(0);
 	await expect(historyOf(weeks)).toContainText(
-		/guardrail-high-zone-time: Saved sessions show at least 25 minutes/
+		/guardrail-high-zone-time: At least 25 minutes above 105% of threshold/
 	);
 	await closeSheets(page);
 
@@ -786,7 +786,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(card.getByRole('heading', { name: 'Easy ride' })).toBeVisible();
 	weeks = await showPlan(page);
 	await expect(historyOf(weeks)).toContainText('guardrail-soreness');
-	await expect(historyOf(weeks)).toContainText(/Reported soreness is at least 6/);
+	await expect(historyOf(weeks)).toContainText(/guardrail-soreness: Soreness 6/);
 	await closeSheets(page);
 
 	await page.reload();
@@ -817,7 +817,7 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(automaticCheck).toContainText(`latest:review:latest-session:${recordingId}`);
 	await expect(automaticCheck).toContainText('No missed sessions were confirmed.');
 	await expect(automaticCheck).toContainText('guardrail-soreness:');
-	await expect(automaticCheck).toContainText('No eligible hard session remained to change.');
+	await expect(automaticCheck).toContainText('No hard session is scheduled today.');
 	await expect(automaticCheck.getByText('Plan reviewed', { exact: true })).toBeVisible();
 	await closeSheets(page);
 

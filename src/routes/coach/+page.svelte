@@ -80,7 +80,7 @@
 	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
-	$: report = overview && !goalDirected ? roadReport(overview.audit) : null;
+	$: report = overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null;
 	async function loadSignals(value: CoachOverviewDto | null) {
 		if (!value) return;
 		const read = await readSignals(await application(), value.plan);

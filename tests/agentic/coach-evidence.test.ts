@@ -31,9 +31,11 @@ const coaching = files.filter(
 function ruleIds(): Set<string> {
 	const id = `['\`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*)['\`]`;
 	const shapes = [
-		new RegExp(`\\b(?:rule|unavailable|keepTodayEasy)\\(\\s*${id}`, 'g'),
+		new RegExp(`\\b(?:rule|breach|unavailable|keepTodayEasy)\\(\\s*${id}`, 'g'),
 		new RegExp(`\\breduceSessions\\([^;]*?,\\s*\\d+,\\s*${id}`, 'g'),
 		new RegExp(`\\breplaceHardSession\\(\\s*[^,]+,\\s*${id}`, 'g'),
+		// The shared guardrail evaluators name their rule in the result.
+		new RegExp(`\\bruleId:\\s*${id},\\s*explanation`, 'g'),
 		// `id: 'a'` or `id: test ? 'a' : 'b'`, before its explanation; the test's own literals are skipped.
 		/\bid:\s*(?:[^,\n]*\?\s*)?(['`][a-z][a-z0-9-]*['`](?:\s*:\s*['`][a-z][a-z0-9-]*['`])?),\s*explanation\b/g
 	];

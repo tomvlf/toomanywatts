@@ -299,7 +299,8 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
 - `application/queries/road-report.ts` lists the nine checks the adaptation evaluates on
   every run (yesterday's load, 48-hour high-zone time, polarization, weekly load spike,
   monotony and strain, soreness, Hooper score, HRV, session RPE) with their state from the
-  newest guardrail run: fired, unavailable, otherwise clear. Legacy plans show it in the
+  newest guardrail run: fired, unavailable, otherwise clear. A plan without zone targets has
+  no polarization check. Legacy plans show it in the
   "Your plan" › "Checks" sheet; goal plans show `GoalWarnings` there instead. Evidence
   refreshes and replans save adaptation entries without running guardrails and are
   skipped. Before any run nothing is claimed. Each state has its own sign shape and word,
@@ -412,12 +413,14 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   recording/wellness coverage flags. Incomplete
   coverage or null measurements make the relevant guardrail unavailable rather
   than zero.
-- Evaluates the seven Domestique thresholds when the required inputs exist:
-  yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
-  TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
+- `domain/services/guardrails.ts` evaluates every guardrail once for both planning modes:
+  yesterday load, rolling 48-hour high-zone time, seven-day polarization, weekly TSS spike,
+  monotony and strain, same-day soreness, Hooper score, HRV and three-day session-RPE. The
+  thresholds are in `guardrail-evaluators.ts`, and `adaptation-evidence.ts` rejects malformed
+  evidence. Legacy adaptation acts on the findings, goal plans only show them. Applied
   and unavailable rules are both persisted in the adaptation audit.
 - HRV check (`domain/services/hrv-baseline.ts`, rule `guardrail-hrv-below-baseline`):
-  the 7-day mean of ln rMSSD below the 60-day mean minus half its standard deviation
+  the 7-day mean of ln rMSSD below the 60-day median minus half its robust (MAD-based) deviation
   replaces today's hard session with an existing easy one. Morning readings arrive with
   the evidence by local day, counted to `morningDay` (the window end's local day). It
   needs 14 readings in the 60 days, 3 in the last 7 and one in the last 3 days;
@@ -427,8 +430,8 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 - With incomplete history, the 48-hour check can still keep a planned hard
   session easy when non-overlapping saved summaries show at least 25 minutes
   above 105% of threshold: entered FTP on rides, hill-adjusted threshold speed
-  on runs. Spans of both sports add up. Only measured spans wholly
-  inside the window count. Less measured time does not clear the check.
+  on runs. Spans of both sports add up, and a span across the window's edge counts for the
+  part inside. Less measured time does not clear the check.
 - Load comparisons and monotony are evaluated per sport without adding or
   subtracting different methods. A breach protects the entire schedule,
   not just the triggering sport. Wellness, zone-time and RPE guardrails
@@ -472,7 +475,8 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 
 ### Implemented use case: EvaluateGoalWarnings
 
-- Evaluates the existing nine guardrail checks for the newest goal-directed plan without
+- Evaluates the shared guardrails (`domain/services/guardrails.ts`) for the newest
+  goal-directed plan, in the plan's own local days, without
   changing plan JSON, creating a revision, emitting `PlanAdapted` or calling a plan write.
   Breaches return `warning`; missing or incomplete evidence returns `unavailable` rather
   than zero. This is decision support, never a safe/approved label or medical assessment.

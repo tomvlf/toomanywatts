@@ -1234,7 +1234,7 @@ async function compose() {
 		/** Today's check-in and the coverage declaration, for prefilling the Coach inputs. */
 		readAthleteInputs: async () => {
 			try {
-				const today = new Date(container.clock.now()).toISOString().slice(0, 10);
+				const today = localDay(container.clock.now());
 				const declared = await coverage.get();
 				if (!declared.ok) return declared;
 				return ok({ wellness: (await wellness.get(today)) ?? null, coverage: declared.value });

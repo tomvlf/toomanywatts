@@ -120,7 +120,7 @@ async function day(input: {
 
 const quiet = { checkIn: null, goalWarnings: [], checksFailed: false, launchError: '' };
 const checkIn = (over: Partial<DayCheckIn> = {}): DayCheckIn => ({
-	id: TODAY,
+	at: Date.parse(`${TODAY}T08:00:00Z`),
 	sleep: 2,
 	fatigue: 2,
 	stress: 2,
@@ -210,7 +210,7 @@ describe('dayNote', () => {
 	it('ignores a check-in of another day and one without every answer', async () => {
 		const easy = session({ intensity: 'easy' });
 		const ready = await day({ sessions: [easy], decision: { session: easy } });
-		expect(dayNote(ready, { ...quiet, checkIn: checkIn({ id: '2027-02-03' }) })).toBeNull();
+		expect(dayNote(ready, { ...quiet, checkIn: checkIn({ at: Date.parse('2027-02-03T08:00:00Z') }) })).toBeNull();
 		expect(dayNote(ready, { ...quiet, checkIn: checkIn({ stress: null, soreness: 1 }) })).toEqual({
 			tone: 'ok',
 			text: 'Nothing stands in the way today.'
