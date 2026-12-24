@@ -13,6 +13,8 @@ import type {
 	WorkoutReference
 } from '../model';
 import { addDays, dateTimestamp, daysBetween, weekday } from './dates';
+import { advisorRevised } from './advisor-revision';
+import { sessionSpikeLimit, sessionSpikeReason } from './session-spike';
 import {
 	PERIODIZATION_TEMPLATES,
 	TAPER_HARD_FREE_DAYS,
@@ -154,35 +156,6 @@ export function weeklyCeiling(
 		input.volumeTier ? VOLUME_TIERS[input.volumeTier][1] : Infinity,
 		available
 	);
-}
-
-/**
- * Per-sport session spike limits: at most this much longer than the reference session.
- * Running has direct evidence [Frandsen 2025]. Other sports default to the same 1.1
- * conservative limit since evidence for higher limits is lacking.
- */
-export const SESSION_SPIKE_LIMITS: Readonly<Record<string, number>> = {
-	run: 1.1, // Direct evidence: 10% longer associated with overuse injuries
-	default: 1.1 // Conservative default for all other sports (same as running)
-};
-
-/** Get the session spike limit for a sport, falling back to the conservative default. */
-export function sessionSpikeLimit(sport: string): number {
-	return SESSION_SPIKE_LIMITS[sport] ?? SESSION_SPIKE_LIMITS.default!;
-}
-
-/** Explain the per-session cap honestly: minutes proxy distance, and the evidence is from running. */
-export function sessionSpikeReason(sport: string, reference: number, measured: boolean): string {
-	const limit = sessionSpikeLimit(sport);
-	const totalPct = Math.round(limit * 100);
-	const source = measured
-		? `the longest ${sport === 'run' ? 'run' : 'session in this sport'} of the prior 30 days or a planned session (${reference} min)`
-		: `a ${reference}-minute planning reference, because no recent session duration is measured`;
-	const evidence =
-		sport === 'run'
-			? 'In runners, single sessions more than 10% longer than the 30-day longest run were associated with more overuse injuries (Frandsen et al. 2025); minutes stand in for distance'
-			: 'No direct evidence for this sport; applies the running finding as a conservative heuristic based on [Frandsen 2025]';
-	return `Session duration is at most ${totalPct}% of ${source}. ${evidence}. A guardrail, not an injury prediction.`;
 }
 
 const EMPHASES: readonly TrainingEmphasis[] = [
@@ -468,6 +441,18 @@ export function buildSeasonPlan(
 				(TAPER_REDUCTION_BAND.min +
 					fatigueNorm * (TAPER_REDUCTION_BAND.max - TAPER_REDUCTION_BAND.min));
 
+	// Open sessions the AI advisor changed for the athlete stay as saved, and hard work is
+	// spaced around them on both sides.
+	const revisedLater = (session: PlannedSession) =>
+		from !== undefined &&
+		session.date >= from &&
+		session.status === 'planned' &&
+		advisorRevised(session);
+	const revisedHard = (continuation?.plan.weeks ?? [])
+		.flatMap((week) => week.sessions)
+		.filter((session) => revisedLater(session) && session.intensity === 'hard')
+		.map((session) => session.date);
+
 	for (let offset = 0; offset < total; offset += 7) {
 		const startDate = addDays(input.startDate, offset);
 		const endDate = addDays(input.startDate, Math.min(offset + 6, total - 1));
@@ -476,16 +461,18 @@ export function buildSeasonPlan(
 			return err(`The saved plan has no week starting ${startDate}; it cannot be replanned.`);
 		// Sessions before the replanning date stay exactly as saved, and so does a
 		// whole future week a guardrail reduced: replanning never undoes a reduction.
+		// Later sessions the advisor revised are kept too, and their days are not planned.
 		const guarded = from !== undefined && savedWeek!.endDate >= from && guardrailed(savedWeek!);
 		const kept =
 			from === undefined
 				? []
 				: guarded
 					? savedWeek!.sessions
-					: savedWeek!.sessions.filter((item) => item.date < from);
+					: savedWeek!.sessions.filter((item) => item.date < from || revisedLater(item));
+		const keptDates = new Set(kept.filter(revisedLater).map((session) => session.date));
 		for (const session of kept) {
 			uses.set(session.workoutId, (uses.get(session.workoutId) ?? 0) + 1);
-			if (session.intensity === 'hard' && counts(session)) {
+			if (session.intensity === 'hard' && counts(session) && !revisedLater(session)) {
 				lastHard = session.date;
 				lastHardEmphasis = emphasisOf.get(session.workoutId) ?? null;
 			}
@@ -532,7 +519,7 @@ export function buildSeasonPlan(
 			);
 		}
 		const slots = dates.flatMap((date) => {
-			if (from !== undefined && date < from) return [];
+			if ((from !== undefined && date < from) || keptDates.has(date)) return [];
 			const available = input.availability.find((day) => day.weekday === weekday(date));
 			return available
 				? [{ date, minutes: available.minutes, sport: sportId(available.sport) }]
@@ -716,7 +703,8 @@ export function buildSeasonPlan(
 					(sessionPhase === 'taper' &&
 						daysBetween(slot.date, input.goal.date) > TAPER_HARD_FREE_DAYS)) &&
 				hardCount < (phase === 'taper' ? 1 : 2) &&
-				(lastHard === null || daysBetween(lastHard, slot.date) >= 2);
+				(lastHard === null || daysBetween(lastHard, slot.date) >= 2) &&
+				revisedHard.every((date) => Math.abs(daysBetween(date, slot.date)) >= 2);
 			// Share remaining time across unvisited slots; a later slot can use
 			// slack only within its own availability and the session spike cap.
 			const spikeCap = Math.floor(longestReference * sessionSpikeLimit(slot.sport));
@@ -835,12 +823,15 @@ export function buildSeasonPlan(
 			if (remainingTss !== null && selected.estimatedTss !== null)
 				budget.remainingTss = remainingTss - selected.estimatedTss;
 		}
-		const scheduledMinutes = sessions.reduce((sum, session) => sum + session.minutes, 0);
+		sessions.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+		// Missed and withheld work stays listed but was not, and will not be, done.
+		const scheduled = sessions.filter(counts);
+		const scheduledMinutes = scheduled.reduce((sum, session) => sum + session.minutes, 0);
 		const sportLoads = budgets.map(({ sport, loadMethod, targetTss }) => ({
 			sport,
 			loadMethod,
 			targetTss,
-			scheduledTss: plannedLoad({ sport, loadMethod }, sessions)
+			scheduledTss: plannedLoad({ sport, loadMethod }, scheduled)
 		}));
 		const scheduledWeek: PlanWeek = {
 			id: `${input.id}:week-${weeks.length + 1}`,

@@ -336,6 +336,8 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		 * that made the change. Absent on deterministic coach writes.
 		 */
 		source?: AuditSource;
+		/** Coach rules an AI revision went past; absent on deterministic coach writes. */
+		overriddenRules?: readonly AppliedRule[];
 	}>;
 /** Standalone warning evaluation; this entry never changes the plan or its revision. */
 export type GoalWarningAuditEntry = AuditEntryBase &

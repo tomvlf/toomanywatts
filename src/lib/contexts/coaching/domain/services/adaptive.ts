@@ -752,7 +752,16 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		);
 		const reasonText = weeklyScaleReasons.map((item) => item.explanation).join(' ');
 		appliedRules.push(...weeklyScaleReasons);
-		if (nextWeek) {
+		// The same recordings are checked again after every activity, check-in and reading.
+		// A week keeps the one cut it has instead of losing another 15% each time.
+		if (nextWeek?.appliedRules.some(({ id }) => id === 'guardrail-weekly-load-reduction')) {
+			appliedRules.push(
+				rule(
+					'guardrail-weekly-load-reduction',
+					`${reasonText} The next microcycle already has its 15% reduction; it is not cut again.`
+				)
+			);
+		} else if (nextWeek) {
 			// One trigger scales every known sport target, without summing unlike methods.
 			const sportLoads = weekLoads(nextWeek).map((item) => ({
 				...item,

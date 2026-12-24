@@ -2,9 +2,9 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId, type SportRegistry } from '$lib/shared-kernel/sports';
-import { epochToCalendarDay, validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type { AppliedRule, CoachDecision, CoachDecisionAuditEntry, Plan } from '../../domain/model';
 import type { Clock, PlanRepository } from '../../domain/ports';
+import { planDay } from '../../domain/services/plan-day';
 import { comparable, evidenceFor, supportedOn } from '../../domain/services/sport-load';
 import '../../domain/events';
 
@@ -12,18 +12,12 @@ import '../../domain/events';
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
 
 /**
- * Choose from today's outstanding sessions without editing the plan. Goal plans
- * store the athlete's local days (dateFrame 'local'), so the day is derived in
- * the plan's timezone; legacy plans without a date frame keep UTC day labels.
- * The caller validates the timestamp and the plan's timezone. Session ID breaks
+ * Choose from the outstanding sessions of the plan's own day without editing the
+ * plan. Session ID breaks
  * ties independently of storage order; reconciled sessions can explain rest but
  * cannot be reused.
  */
-function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision {
-	const date =
-		plan.dateFrame === 'local'
-			? epochToCalendarDay(at, plan.timeZone ?? 'UTC')
-			: new Date(at).toISOString().slice(0, 10);
+function decide(plan: Plan, date: string, at: number, registry?: SportRegistry): CoachDecision {
 	const scheduled = plan.weeks
 		.flatMap((week) => week.sessions)
 		.filter((session) => session.date === date && session.status === 'planned')
@@ -39,15 +33,25 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 				return evidence && comparable(session, evidence) && supportedOn(evidence, date, registry);
 			})
 		: supportedOn(plan.evidence, date, registry);
-	const unsafeHardSession = scheduled.some(
-		(session) => session.intensity === 'hard' && !supportedEvidence
-	);
+	const hardToday = scheduled.some((session) => session.intensity === 'hard');
+	// Goal plans only warn: their hard session is offered and the athlete decides. Their
+	// confidence already says whether the 56-day history is long enough to plan from.
+	const warnOnly = plan.planningMode === 'goal-directed';
+	const unsafeHardSession = hardToday && !supportedEvidence && !warnOnly;
 	const session = unsafeHardSession
 		? (scheduled.find((item) => item.intensity === 'easy') ?? null)
 		: (scheduled[0] ?? null);
 	const appliedRules: AppliedRule[] = [];
 
-	if (!supportedEvidence) {
+	if (warnOnly) {
+		if (hardToday && plan.confidence === 'low')
+			appliedRules.push(
+				rule(
+					'goal-hard-session-warning',
+					'Too few recent training weeks are recorded to confirm that this hard session fits; a goal plan warns and leaves the choice to the athlete.'
+				)
+			);
+	} else if (!supportedEvidence) {
 		appliedRules.push(
 			rule(
 				'missing-or-limited-evidence',
@@ -96,7 +100,7 @@ function decide(plan: Plan, at: number, registry?: SportRegistry): CoachDecision
 		);
 	}
 
-	const confidence = supportedEvidence ? plan.confidence : 'low';
+	const confidence = supportedEvidence || warnOnly ? plan.confidence : 'low';
 	// A changed plan merits a new decision even on the same calendar date.
 	const id = `${plan.id}:decision:${plan.revision}:${date}`;
 	return {
@@ -124,19 +128,11 @@ export const GetTodaysSession =
 		if (!planResult.value) return err(`Plan ${planId} was not found.`);
 
 		const at = clock.now();
-		if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime()))
-			return err('Cannot make today decision: clock must supply a valid timestamp.');
-
 		const plan = planResult.value;
-		if (plan.dateFrame === 'local') {
-			// A goal plan restored from an older backup can carry a blank or
-			// invalid timezone; reject it instead of letting the calendar
-			// arithmetic throw.
-			const zone = validateTimeZone(plan.timeZone ?? 'UTC');
-			if (!zone.ok) return err(`Cannot make today decision: ${zone.error}`);
-		}
+		const today = planDay(plan, at);
+		if (!today.ok) return err(`Cannot make today decision: ${today.error}`);
 
-		const decision = decide(plan, at, registry);
+		const decision = decide(plan, today.value, at, registry);
 		const audit: CoachDecisionAuditEntry = {
 			id: decision.id,
 			planId: decision.planId,

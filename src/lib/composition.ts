@@ -507,15 +507,7 @@ async function compose() {
 	);
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', {
-			legacy: (planId) => inferMisses(planId),
-			goal: (planId) =>
-				goalAdapt(
-					{ planId, missedSessionIds: [] },
-					{
-						id: `coverage:${container.clock.now()}`,
-						explanation: 'Coach replanned the remaining goal weeks after new recording coverage.'
-					}
-				)
+			legacy: (planId) => inferMisses(planId)
 		});
 	bus.on('RecordingCoverageDeclared', () => void inferLatest());
 	// Review follows a committed save. A failed review is surfaced separately, not a failed save.
@@ -536,7 +528,7 @@ async function compose() {
 						// Goal plans replan their remaining weeks and recheck warnings after a
 						// review; legacy adaptation and replanning stay legacy-only.
 						const adapted = await goalAdapt(
-							{ planId: review.planId, missedSessionIds: [] },
+							{ planId: review.planId },
 							{
 								id: `review:${review.id}`,
 								explanation: `Coach replanned the remaining goal weeks after saved session review ${review.id}.`
@@ -620,7 +612,7 @@ async function compose() {
 			legacy: (planId) => adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation }),
 			goal: async (planId) => {
 				const adapted = await goalAdapt(
-					{ planId, missedSessionIds: [] },
+					{ planId },
 					{ id: `evidence:${evidenceId}`, explanation }
 				);
 				if (!adapted.ok) return adapted;
@@ -638,11 +630,26 @@ async function compose() {
 	/**
 	 * Recalculate the newest plan's weeks after today from current history. A skipped
 	 * replan (no fresh measured volume) is not an error; failures never block the trigger.
+	 * Goal plans are recalculated by "recheck" instead, before their warnings.
 	 */
 	const replanLatest = (triggerId: ID, explanation: string) =>
 		coaching.onLatest('Coaching replan failed', {
-			legacy: (planId) => replan(planId, { id: triggerId, explanation }),
-			goal: (planId) => goalAdapt({ planId, missedSessionIds: [] }, { id: triggerId, explanation })
+			legacy: (planId) => replan(planId, { id: triggerId, explanation })
+		});
+	/**
+	 * Days pass while the app is closed, so a goal plan's 56-day history has moved on by the
+	 * time it opens. The audit ID is the local day: one recalculation a day is enough.
+	 */
+	const adaptOnOpen = () =>
+		coaching.onLatest('Goal adaptation failed', {
+			goal: (planId) =>
+				goalAdapt(
+					{ planId },
+					{
+						id: `opened:${localDay(container.clock.now())}`,
+						explanation: 'Coach recalculated the weeks after today when the app opened.'
+					}
+				)
 		});
 	// Terrain analysis runs off the ride path, as one kind of background analysis job.
 	const terrain = bindings.terrain;
@@ -971,7 +978,10 @@ async function compose() {
 	};
 	whenIdle(startup, 5000);
 	// Days pass while the app is closed: check for missed sessions once it is idle.
-	whenIdle(() => void inferLatest(), 5000);
+	whenIdle(() => {
+		void inferLatest();
+		void adaptOnOpen();
+	}, 5000);
 	startIntervalsSync();
 
 	// Saved workouts: a simple localStorage-backed list (Phase 7, simplified).
@@ -1132,7 +1142,8 @@ async function compose() {
 		/** Reopen a session the coach paired with an activity by day; the pair is never made again. */
 		unlinkSessionMatch: (planId: ID, plannedSessionId: ID) =>
 			coaching.serialize(() => unlinkMatch(planId, plannedSessionId)),
-		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) => adapt(input),
+		adaptAfterMissedSessions: (input: Parameters<typeof adapt>[0]) =>
+			coaching.serialize(() => adapt(input)),
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),

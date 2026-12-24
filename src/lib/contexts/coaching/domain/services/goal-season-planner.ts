@@ -33,7 +33,7 @@ import {
 	touchesTaper
 } from './goal-taper';
 import type { PhaseSeason } from './phase-policy';
-import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
+import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 
 /** Result of goal plan generation. */
 export type GoalPlanResult = Readonly<{
@@ -41,7 +41,7 @@ export type GoalPlanResult = Readonly<{
 	sessions: readonly GoalPlannedSession[];
 	/** Slots that received no fitting workout, with the audit rule. */
 	emptySlots: readonly { date: string; rule: AppliedRule }[];
-	/** Weekly targets used for generation. */
+	/** Weekly targets from the plan week that contains the start day. */
 	weeklyTargets: readonly TrajectoryWeekTarget[];
 	/** All applied rules across the plan. */
 	appliedRules: readonly AppliedRule[];
@@ -60,8 +60,10 @@ export type GoalPlanInput = Readonly<{
 	/** Event length in consecutive days from the chosen template; defaults to 1 (single-day). */
 	stages?: number;
 	/**
-	 * The saved plan's season when only its remaining days are planned again, so the
-	 * taper keeps its place; defaults to a new plan from startDay to goalDay.
+	 * The saved plan's season when only its remaining days are planned again. Weeks,
+	 * session roles and the taper follow this season, so replanning halfway a week does
+	 * not turn its remaining days into a new week; defaults to a new plan from startDay
+	 * to goalDay.
 	 */
 	season?: PhaseSeason;
 }>;
@@ -72,11 +74,12 @@ export type GoalPlanInput = Readonly<{
  * an err Result, never thrown.
  *
  * Steps:
- * 1. Expand selected weekdays into dated slots (local timezone).
+ * 1. Expand selected weekdays into dated slots (local timezone), from the start of the
+ *    plan week that contains startDay.
  * 2. Compute weekly trajectory targets from demonstrated to required, then reduce
  *    the weeks that touch the taper to their share of the last normal week.
- * 3. Prescribe a role, duration and intensity per slot; taper days are shorter and
- *    easy except for one hard session.
+ * 3. Prescribe a role, duration and intensity per slot of the whole week, and keep the
+ *    slots from startDay on; taper days are shorter and easy except for one hard session.
  * 4. Match whole catalog workouts by sport, duration and intensity.
  * 5. Report empty slots and gaps instead of hiding them.
  */
@@ -84,16 +87,21 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts, stages = 1 } = input;
 
 	// Step 1: expand slots.
-	const slotsResult = expandGoalSlots(days, startDay, goalDay, timeZone);
+	const requested = expandGoalSlots(days, startDay, goalDay, timeZone);
+	if (!requested.ok) return err(requested.error);
+	const season = input.season ?? goalSeason(startDay, goalDay);
+	const firstDay = startDay > season.startDate ? startDay : season.startDate;
+	const elapsed = Math.floor(calendarDayDiff(season.startDate, firstDay, timeZone) / 7);
+	const weekStart = addDaysToCalendarDay(season.startDate, elapsed * 7, timeZone);
+	const slotsResult = expandGoalSlots(days, weekStart, goalDay, timeZone);
 	if (!slotsResult.ok) return err(slotsResult.error);
-	const slots = slotsResult.value;
-	const weeks = groupSlotsByWeek(slots, startDay, timeZone);
+	const weeks = groupSlotsByWeek(slotsResult.value, weekStart, timeZone);
 
 	// Step 2: compute trajectory.
-	const trajectoryResult = computeTrajectory(demonstrated, required, startDay, goalDay, timeZone);
+	const trajectoryResult = computeTrajectory(demonstrated, required, weekStart, goalDay, timeZone);
 	if (!trajectoryResult.ok) return err(trajectoryResult.error);
 	const trajectory = trajectoryResult.value;
-	const taperResult = planGoalTaper(days, input.season ?? goalSeason(startDay, goalDay), timeZone);
+	const taperResult = planGoalTaper(days, season, timeZone);
 	if (!taperResult.ok) return err(taperResult.error);
 	const taper = taperResult.value;
 	const weeklyTargets = taperTargets(trajectory, taper);
@@ -121,12 +129,13 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 		);
 
 		for (const prescription of prescriptions) {
+			if (prescription.slot.date < firstDay) continue;
 			allRules.push(...prescription.appliedRules);
 
 			const workout = matchWorkout(prescription, goal, workouts);
 			if (workout) {
 				sessions.push({
-					id: `${startDay}-${prescription.slot.date}-${prescription.role}`,
+					id: `${season.startDate}-${prescription.slot.date}-${prescription.role}`,
 					date: prescription.slot.date,
 					sport: sportId(prescription.slot.sport ?? goal.sport),
 					role: prescription.role,
@@ -134,6 +143,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 					minutes: workout.minutes,
 					intensity: workout.intensity,
 					estimatedTss: workout.estimatedTss,
+					...(workout.loadMethod ? { loadMethod: workout.loadMethod } : {}),
 					appliedRules: prescription.appliedRules
 				});
 			} else {
@@ -208,7 +218,10 @@ function matchWorkout(
 					(m) => Math.abs(m - prescription.minutes) <= tolerance
 				);
 				if (variant !== undefined) {
-					return { ...w, minutes: variant };
+					// The load of a longer or shorter variant scales with its minutes.
+					const estimatedTss =
+						w.estimatedTss === null ? null : Math.round((w.estimatedTss * variant) / w.minutes);
+					return { ...w, minutes: variant, estimatedTss };
 				}
 			}
 		}
@@ -220,7 +233,7 @@ function matchWorkout(
 		const durA = Math.abs(a.minutes - prescription.minutes);
 		const durB = Math.abs(b.minutes - prescription.minutes);
 		if (durA !== durB) return durA - durB;
-		return a.id.localeCompare(b.id);
+		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 	});
 
 	return ranked[0]!;
