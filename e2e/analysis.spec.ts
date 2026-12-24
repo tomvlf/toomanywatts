@@ -282,20 +282,19 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	]);
 	await page.reload();
 
-	// Each ride's climb row counts both ascents and shows the fastest ascent's own time,
-	// never the ride's duration (9:20 min).
+	// A hill ridden twice is one row: it counts both ascents and shows the fastest ascent's
+	// own time, never the ride's duration (9:20 min).
 	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
-	await expect(rows).toHaveCount(2);
-	for (const row of await rows.all())
-		await expect(row.getByRole('cell')).toHaveText([
-			'Climb 1',
-			'Cat 3',
-			'4940 m',
-			'296 m',
-			'6.0%',
-			'2',
-			'8:13 min'
-		]);
+	await expect(rows).toHaveCount(1);
+	await expect(rows.getByRole('cell')).toHaveText([
+		'Climb 1',
+		'Cat 3',
+		'4940 m',
+		'296 m',
+		'6.0%',
+		'2',
+		'8:13 min'
+	]);
 
 	await openSettings(page, 'climbs');
 	const downloaded = page.waitForEvent('download');
@@ -305,6 +304,9 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	const csv = await readFile(await download.path(), 'utf-8');
 	expect(csv.startsWith('id,name,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
+	// The export keeps every ascent, one line per ride.
+	const [, ...ascents] = csv.trim().split(/\r?\n/);
+	expect(ascents.map((line) => line.split(',')[2]).sort()).toEqual(['ride-a', 'ride-b']);
 	await expect(page.getByText('Climbs exported as climbs.csv.')).toBeVisible();
 });
 
