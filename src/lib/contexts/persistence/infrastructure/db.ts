@@ -25,8 +25,7 @@ import type {
 import type {
 	AnalysisJob,
 	RecordingSamples,
-	StoredHeatmap,
-	StoredHeatmapLines,
+	StoredHeatmapDetail,
 	StoredHeatmapOverview
 } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
@@ -73,9 +72,10 @@ export interface Schema extends DBSchema {
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
 	'analysis.segments': Row<StoredSegment>;
-	'analysis.heatmap': Row<StoredHeatmap>;
-	'analysis.heatmapLines': Row<StoredHeatmapLines>;
-	'analysis.heatmapMaps': Row<StoredHeatmapOverview>;
+	/** Of earlier versions: only emptied, see `oldHeatmaps`. */
+	'analysis.heatmap': Row<{ id: string }>;
+	'analysis.heatmapLines': Row<{ id: string }>;
+	'analysis.heatmapMaps': Row<StoredHeatmapOverview | StoredHeatmapDetail>;
 	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
 		indexes: { trackId: string; namedClimbId: string };
 	};

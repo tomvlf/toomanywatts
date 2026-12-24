@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { mercator } from './heatmap-lines';
+import { mercator } from './mercator';
 import {
 	createHeatmapOverviewBuilder,
-	heatmapOverviewTransfers,
+	heatmapDetailId,
+	heatmapMapsTransfers,
+	heatmapOverviewId,
 	OVERVIEW_UNITS,
 	type OverviewActivity
 } from './heatmap-overview';
@@ -13,8 +15,11 @@ const road = (metres: number, lat = 50.85, lng = 4.35) =>
 	Array.from({ length: metres / 10 + 1 }, (_, i) => [lat, lng + i * 0.0001425]).flat();
 const JAN = 2024 * 12;
 
-function build(activities: OverviewActivity[], maxPoints?: number) {
-	const builder = createHeatmapOverviewBuilder({ sport: 'ride', maxPoints });
+function buildMaps(
+	activities: OverviewActivity[],
+	limits: { maxPoints?: number; maxDetailPoints?: number } = {}
+) {
+	const builder = createHeatmapOverviewBuilder({ sport: 'ride', ...limits });
 	if (!builder.ok) throw Error(builder.error);
 	for (const activity of activities) {
 		const added = builder.value.add(activity);
@@ -22,6 +27,8 @@ function build(activities: OverviewActivity[], maxPoints?: number) {
 	}
 	return builder.value.finish();
 }
+const build = (activities: OverviewActivity[], maxPoints?: number) =>
+	buildMaps(activities, { maxPoints }).overview;
 
 describe('heatmap overview', () => {
 	it('files roads under their month and keeps empty months', () => {
@@ -144,7 +151,39 @@ describe('heatmap overview', () => {
 	});
 
 	it('hands over every buffer once', () => {
-		const overview = build([{ month: JAN, lines: [road(1000)] }]);
-		expect(new Set(heatmapOverviewTransfers(overview)).size).toBe(5);
+		const maps = buildMaps([{ month: JAN, lines: [road(1000)] }]);
+		expect(maps.details).toHaveLength(1);
+		expect(new Set(heatmapMapsTransfers(maps)).size).toBe(10);
+	});
+
+	it('gives the same runs again as street detail, in more points and under the same months', () => {
+		// 1 km on a road that swings 8 m to both sides: straight from afar, not in the street.
+		const winding = road(1000).map((v, i) => (i % 2 ? v : v + Math.sin(i / 6) * 0.00007));
+		const { overview, details } = buildMaps([
+			{ month: JAN, lines: [winding] },
+			{ month: JAN + 2, lines: [winding] },
+			{ month: null, lines: [winding] }
+		]);
+		expect([...overview.pieces]).toEqual([details[0].piece]);
+		expect(overview.coords).toHaveLength(3 * 4);
+		expect(details[0].coords.length).toBeGreaterThan(3 * 20);
+		expect([...details[0].fresh]).toEqual([1, 0, 0]);
+		expect([...details[0].ends]).toEqual([1, 1, 2]);
+	});
+
+	it('keeps every road when the exact points run out, only less exactly', () => {
+		const winding = road(1000).map((v, i) => (i % 2 ? v : v + Math.sin(i / 6) * 0.00007));
+		const activities = [
+			{ month: JAN, lines: [winding] },
+			{ month: JAN, lines: [winding] }
+		];
+		const { details, overview } = buildMaps(activities, { maxDetailPoints: 3 });
+		expect(details[0].starts).toHaveLength(2);
+		expect(details[0].coords.length / 2 - details[0].starts[1]).toBe(2);
+		expect(overview.capped).toBe(false);
+	});
+
+	it('files detail under its overview, so a new input or version misses', () => {
+		expect(heatmapDetailId(heatmapOverviewId('ride', 'abc'), 7)).toBe('detail:v2:ride:abc:7');
 	});
 });

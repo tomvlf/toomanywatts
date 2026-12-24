@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
+	detailTransfers,
 	growTransfers,
 	type GrowRenderer,
 	type GrowReply,
@@ -44,9 +45,15 @@ export function openHeatmapGrowInWorker(): Result<GrowRenderer> {
 		worker.postMessage(message, transfer);
 	return ok({
 		setRoads(roads, colours) {
-			const { coords, starts, fresh } = roads;
-			if (!ended)
-				send({ kind: 'roads', roads: { coords, starts, fresh }, colours }, growTransfers(roads));
+			const { coords, starts, fresh, ends, pieces } = roads;
+			if (ended) return;
+			const drawn = { coords, starts, fresh, ends, pieces };
+			send({ kind: 'roads', roads: drawn, colours }, growTransfers(roads));
+		},
+		setDetail({ piece, coords, starts, fresh, ends }) {
+			if (ended) return;
+			const detail = { piece, coords, starts, fresh, ends };
+			send({ kind: 'detail', detail }, detailTransfers(detail));
 		},
 		draw(frame) {
 			if (ended) return Promise.resolve(ended);
