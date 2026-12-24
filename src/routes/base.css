@@ -286,6 +286,40 @@
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);
 	--color-veil: rgb(10 16 30 / 0.5);
+	/*
+	 * The record: the ride cockpit (docs/prototypes/ride, prototype 7). One dark palette in
+	 * every scheme, like the goal posters: the rider does not pick a scheme for the pain cave.
+	 * Ink is the text on bg, panel, soft, key and the label colors; muted is the quiet text;
+	 * bad is the Discard text; zone and road colors are marks on the vinyl, never text.
+	 */
+	--color-record-bg: #2a1533;
+	--color-record-ink: #fdf4ff;
+	--color-record-muted: #cdb6d6;
+	--color-record-panel: #3d2248;
+	--color-record-soft: #56345f;
+	--color-record-key: #452852;
+	--color-record-key-down: #5b3869;
+	--color-record-vinyl: #1b0b22;
+	--color-record-fine: rgb(255 255 255 / 0.05);
+	--color-record-mark: #ffffff;
+	--color-record-on: #6d4489;
+	--color-record-under: #2662cd;
+	--color-record-over: #c9362c;
+	--color-record-bad: #ffb0ac;
+	--color-record-yes: #3fae78;
+	--color-record-no: #8b96a0;
+	--color-record-zone-0: #a99bb4;
+	--color-record-zone-1: #9d8fb5;
+	--color-record-zone-2: #5fa8ee;
+	--color-record-zone-3: #5fcf94;
+	--color-record-zone-4: #f3c04a;
+	--color-record-zone-5: #ff9350;
+	--color-record-zone-6: #ff6257;
+	--color-record-zone-7: #d17af0;
+	--color-record-road-1: #5fcf94;
+	--color-record-road-2: #f3c04a;
+	--color-record-road-3: #ff9350;
+	--color-record-road-4: #ff5a6e;
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {

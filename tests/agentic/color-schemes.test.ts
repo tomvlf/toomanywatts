@@ -153,7 +153,32 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-sky', TEXT],
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
-	['--athlete-drink', '--athlete-glass', MARK]
+	['--athlete-drink', '--athlete-glass', MARK],
+	// The record cockpit: one dark palette in every scheme, so these pairs are the same
+	// everywhere. Ink is the text on the page, the panels, the keys and the label colors.
+	...[
+		'--color-record-bg',
+		'--color-record-panel',
+		'--color-record-soft',
+		'--color-record-key',
+		'--color-record-key-down',
+		'--color-record-on',
+		'--color-record-under',
+		'--color-record-over'
+	].map((bg): [string, string, number] => ['--color-record-ink', bg, TEXT]),
+	['--color-record-muted', '--color-record-bg', TEXT],
+	['--color-record-muted', '--color-record-panel', TEXT],
+	['--color-record-bg', '--color-record-ink', TEXT],
+	['--color-record-bad', '--color-record-soft', TEXT],
+	['--color-record-bad', '--color-record-panel', TEXT],
+	...Array.from(
+		{ length: 8 },
+		(_, n): [string, string, number] => [`--color-record-zone-${n}`, '--color-record-vinyl', MARK]
+	),
+	...[1, 2, 3, 4].map(
+		(n): [string, string, number] => [`--color-record-road-${n}`, '--color-record-vinyl', MARK]
+	),
+	['--color-record-mark', '--color-record-vinyl', MARK]
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
