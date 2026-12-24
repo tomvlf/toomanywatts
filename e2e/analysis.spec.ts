@@ -8,7 +8,8 @@ import { closeSettings, openSettings } from './settings-panel';
 test('GPS and a paired footpod produce a saved graded pace load and progress without power', async ({
 	page
 }) => {
-	test.setTimeout(50000);
+	// It rides for 17 s and is the file's first test, so it also waits for a cold dev server.
+	test.setTimeout(90000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.addInitScript(() => {
 		const measurement = Object.assign(new EventTarget(), {
