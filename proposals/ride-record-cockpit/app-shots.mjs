@@ -3,6 +3,11 @@
 // ride, a free run and an outside ride on the record, at phone size. The prototype never drew
 // these, so the owner judges them here before the start shelf is built (phase 6).
 //
+// SUPERSEDED: this script still drives the phase-5 start form ("More options", "Start ride",
+// "Start with GPS"), which the record's start shelf and options sheet replaced. The checkpoint
+// pictures it took live in checkpoint/; start-shots.mjs and the e2e/ride.ts helpers drive the
+// current UI. Kept for history; the owner decides whether this folder stays (plan section 14).
+//
 // Shoots the production preview, not the dev server: dev cannot register its service worker
 // (dev-sw.js 404s) and the shell's "Offline support unavailable" banner would sit in every
 // picture. Usage:
