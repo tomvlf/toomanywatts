@@ -65,6 +65,29 @@ export function noteOf(s: NoteState): Note | null {
 	return null;
 }
 
+/**
+ * A trainer refusal in the app's words: the workout's or the course's trainer first, then
+ * virtual shifting's. Null when no trainer refused anything.
+ */
+export function trainerRefusalOf(
+	snapshot: { trainer: { error: string | null } } | null | undefined,
+	course: { trainer: { error: string | null } } | null | undefined,
+	shifting: { trainer: { error: string | null } } | null | undefined
+): string | null {
+	if (snapshot?.trainer.error) return `Trainer: ${snapshot.trainer.error}`;
+	if (course?.trainer.error) return `Trainer: ${course.trainer.error}`;
+	if (shifting?.trainer.error) return `Shifting refused: ${shifting.trainer.error}`;
+	return null;
+}
+
+/** The end of the gear table in words, or null while a shift is still possible. */
+export function gearsEndOf(shifting: ShiftingSnapshot | null): string | null {
+	if (!shifting?.limited) return null;
+	return shifting.gear === 0
+		? 'Lowest gear: there is no easier one.'
+		: 'Highest gear: there is no harder one.';
+}
+
 /** One button beside the large one, or the large one itself. */
 export type Button = Readonly<{
 	action:

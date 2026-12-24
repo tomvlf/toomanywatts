@@ -258,7 +258,7 @@ constraint 4).
 minimal taps. They have touch targets of at least 48 px, text of at least 16 px in `rem` so system
 font scaling applies, and one dark palette in every scheme, AA throughout. Each state has one
 bold primary action. The owner chose the Record cockpit for these screens (`proposals/ride-record-cockpit`);
-until it replaces the current cockpit, that one keeps the chosen scheme's colors.
+`/player` follows it — see "The record: the ride cockpit" below.
 
 **Why.** The rider is sweating, gloved, breathing hard, on a trainer in a dark pain cave or mounted
 on handlebars outdoors. Touch precision is poor and attention is elsewhere. The guidance is "One
@@ -283,13 +283,11 @@ advance exercises or change training targets to save taps."
 
 **Don't**
 
-- Require scrolling, a menu or a modal during an interval. Two deliberate exceptions on the ride
-  cockpit, reviewed with the rider-facing design: the secondary step controls (back, skip, +1 min,
-  intensity, ERG) sit in a single "More controls" disclosure below the primary actions, and each
-  also has a keyboard shortcut and a controller-button mapping; and while a workout runs, the top
-  status row (recording state, simulated and local-only tags, App and Devices buttons) is hidden —
-  the start form marks the simulated choice and the saved activity keeps the local-only marking.
-  Start, pause/resume, finish, save, discard and failure reasons never hide.
+- Require scrolling, a menu or a modal during an interval. On the record the secondary step
+  controls (back, skip, +1 min) stand beside Pause with the intensity or resistance slider below
+  them, and each also has a keyboard shortcut and a controller-button mapping; the sensors and
+  options sheet opens only from the start shelf or the pause panel, never over a running
+  interval. Start, pause/resume, finish, save, discard and failure reasons never hide.
 - Animate numbers, pulse backgrounds or add confetti. The only movement allowed on a ride screen is a
   reading that moves because it changed, such as the Record's label growing against its target ring. It
   stops when the reading is steady, and `prefers-reduced-motion` makes it jump.
@@ -522,12 +520,56 @@ training zones.
   hero, suggestions never save by themselves, and removing a dated value asks first and
   leaves the date's other values.
 
+## The record: the ride cockpit
+
+`/player` follows prototype 7 of `docs/prototypes/ride/` ("Record"), chosen by the owner, the way
+`/activity/[id]` follows its prototype. Where it and the rest of this document disagree, this
+section wins, for this page only.
+
+**Layout.** The start screen offers the records on a shelf — a free ride, a ride outside, the
+planned workout, the unsaved rides and up to five recent ones — each with its own Start button,
+beside Ride and Run radios and the app's own navigation. One button opens the sensors and options
+sheet: simulator, virtual shifting, sound cues, keep screen on, the trainer connection, FTP and
+the other thresholds, the course with its GPX import, body weight, and the manual control and
+target. Started, the ride fills the screen: the record — a canvas disc with the workout's steps
+or the course's road around its rim, the ridden track outside — the reading against its target
+ring in the middle, the title and its line, the large figure, the figures row (cadence, heart, to
+go, gear or speed), the step buttons beside Pause and the slider. Pause opens the panel over the
+lower half with Resume, Finish and a two-tap Discard; Finish opens the finish screen with the
+ridden record, Save ride and Discard. Saving opens the activity page.
+
+**What differs from the rules above**
+
+- The look: the app's own navigation stays on the start screen, and the record's breakpoints are
+  container queries with the prototype's numbers, not window ones.
+- Rule 4: the disc steps once a second instead of gliding, which is under 1 px; the sheet holds
+  more rows than the prototype, with one Connect button for every device and "Trainer holds the
+  target" only during a workout.
+- Wording: "Interval" for "Rung", "Normalized power" for "Weighted power", "on target" without
+  "efforts"; the note line and every row the prototype does not draw follow the app's words.
+- Outside: no road ahead, minutes instead of terrain, plain ground instead of contour land, and a
+  Map button that asks for tiles only when it opens.
+- After the last step the ride goes on until the rider finishes, so the cool-down is not thrown
+  away; the disc keeps today's zone limits, and an extended ramp holds its end value.
+- The finish screen lists the steps only for workouts, and saving opens the activity page instead
+  of a "Saved on this device" note. Text is at least 16 px.
+
+**What stays the same**
+
+- Touch targets of at least 48 px, one bold primary action per state, AA contrast in every scheme,
+  and `--` for every missing reading, never a zero or a guess.
+- Only the reading moves; `prefers-reduced-motion` makes it jump. Keyboard shortcuts for every
+  in-ride action, visible focus that returns after the sheet closes, and destructive actions that
+  need a second tap.
+- No update activates during a ride, no AI request leaves during one, and the wake lock and
+  high-accuracy GPS stay opt-in.
+
 ## Rules by context
 
 | Context                | Surfaces                                                                                         | Rules that matter most                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                             | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
-| riding (via app-shell) | `/player` cockpit and workout player                                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                        |
+| riding (via app-shell) | `/player` (The record)                                                                 | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect) |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
 | analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                           |

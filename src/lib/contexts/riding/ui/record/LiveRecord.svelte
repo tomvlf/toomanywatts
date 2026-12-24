@@ -9,9 +9,11 @@
 	import {
 		courseView,
 		freeView,
+		gearsEndOf,
 		noteOf,
 		outsideView,
 		paceSlack,
+		trainerRefusalOf,
 		workoutView,
 		type Button,
 		type LiveView
@@ -239,13 +241,7 @@
 	let note = $derived(
 		noteOf({
 			error: rideError(),
-			trainer: snapshot?.trainer.error
-				? `Trainer: ${snapshot.trainer.error}`
-				: course?.trainer.error
-					? `Trainer: ${course.trainer.error}`
-					: shifting?.trainer.error
-						? `Shifting refused: ${shifting.trainer.error}`
-						: null,
+			trainer: trainerRefusalOf(snapshot, course, shifting),
 			refused,
 			bailout: snapshot?.bailout.active ? 'workout' : shifting?.bailout.active ? 'gears' : null,
 			waitingGps: session.mode === 'outdoor' && live.fixes === 0 && !session.paused,
@@ -253,11 +249,7 @@
 			workoutNotice: session.workoutNotice,
 			controllerNotice: session.controllerNotice,
 			ergOff: !!view && !view.erg && !pace,
-			gearsEnd: shifting?.limited
-				? shifting.gear === 0
-					? 'Lowest gear: there is no easier one.'
-					: 'Highest gear: there is no harder one.'
-				: null,
+			gearsEnd: gearsEndOf(shifting),
 			status: session.status
 		})
 	);
