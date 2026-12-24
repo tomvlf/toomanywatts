@@ -123,7 +123,12 @@
 				</div>
 			{/each}
 		</div>
-		<button type="button" class="setup" onclick={onoptions}>
+		<button
+			type="button"
+			class="setup"
+			aria-label={`Sensors and options: ${optionsLabel}`}
+			onclick={onoptions}
+		>
 			<Icon name="tune" />
 			<span>{optionsLabel}</span>
 		</button>

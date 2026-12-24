@@ -8,6 +8,7 @@
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
 	import { CONTROL_LABELS } from '$lib/contexts/riding/ui/cockpit';
+	import { paceText } from '$lib/contexts/riding/ui/record/live-view';
 	import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { chooseCountdownBeep, chooseKeepScreenOn } from '$lib/contexts/riding/module';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
@@ -127,10 +128,13 @@
 		const workout = session.workout;
 		if (!workout || !view) return;
 		ergError = '';
-		const result = workout.erg(!view.erg);
+		// erg() publishes the new snapshot synchronously; the intended next state is captured
+		// here, because re-reading view.erg after the call would already show the new value.
+		const next = !view.erg;
+		const result = workout.erg(next);
 		if (!result.ok) ergError = result.error;
-		else if (view.erg) session.manualResistance();
-		else session.status = '';
+		else if (next) session.status = '';
+		else session.manualResistance();
 	}
 
 	/** A remembered checkbox: a storage failure is said, and the checkbox still works. */
@@ -138,6 +142,9 @@
 		const saved = save(on);
 		if (!saved.ok) session.error = saved.error;
 	}
+
+	/** The thresholds the ride on screen started with. */
+	const ridden = $derived(session.thresholds);
 </script>
 
 <dialog
@@ -301,8 +308,13 @@
 			{#if session.status}<p class="row message" role="status">{session.status}</p>{/if}
 		{/if}
 		<div class="row">
-			<span>FTP</span>
-			<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
+			{#if pace}
+				<span>Threshold pace</span>
+				<b>{ridden?.paceSeconds ? paceText(ridden.paceSeconds) : '--'}</b>
+			{:else}
+				<span>FTP</span>
+				<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
+			{/if}
 		</div>
 	{/if}
 </dialog>

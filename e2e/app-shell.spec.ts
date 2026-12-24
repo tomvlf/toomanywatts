@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
+import { startRide, useSimulator } from './ride';
 import { openSettings } from './settings-panel';
 
 /** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */
@@ -142,9 +143,8 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	await expect(permissions.getByText(/Indoor rides still work/i)).toBeVisible();
 
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await expect(page.getByRole('alert').filter({ hasText: 'GPS is unavailable' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Start outside' })).toBeDisabled();
 });
 
 test('a refused GPS permission explains how to retry and that indoor still works', async ({
@@ -162,10 +162,9 @@ test('a refused GPS permission explains how to retry and that indoor still works
 		});
 	});
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
-	await page.getByRole('button', { name: 'Start with GPS' }).click();
+	await startRide(page, 'outside');
 	// The refusal arrives after the ride started. It ends the ride before anything is kept
-	// and returns to the start form with the browser's words and the way forward.
+	// and returns to the start shelf with the browser's words and the way forward.
 	await expect(page.getByRole('alert').filter({ hasText: 'User denied Geolocation' })).toBeVisible({
 		timeout: 15000
 	});
@@ -173,11 +172,10 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	await expect(
 		page.getByText(/no track can be recorded.*site settings and start again.*Indoor/)
 	).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Start outside' })).toBeEnabled();
 	// Indoor still works without location.
-	await page.getByRole('radio', { name: 'Indoor' }).click();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 });
 
