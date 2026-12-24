@@ -13,7 +13,7 @@
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
 	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
-	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
+	import RideOptions from './RideOptions.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { screenWake } from '$lib/contexts/riding/module';
 	import { application, selectedSport } from '$lib/composition';
@@ -67,6 +67,8 @@
 	let simulate = $state(false);
 	/** The ridden line the finish screen engraves, handed over from the riding screen. */
 	let finishTrace = $state<readonly { x: number; value: number | null }[]>([]);
+	/** The sensors and options sheet, opened from the pause panel. */
+	let optionsOpen = $state(false);
 
 	$effect(() => {
 		const id = workoutId;
@@ -175,16 +177,13 @@
 				finishTrace = trace;
 				void session.finish();
 			}}
-			onoptions={() => (session.showDevices = true)}
+			onoptions={() => (optionsOpen = true)}
 		/>
 	{:else}
 		<RideCockpit {session} {descriptor} {mode} {simulate} {workoutName} {tiles} />
 	{/if}
-	{#if session.workoutShown && session.showDevices && !simulate}
-		<div class="record-devices">
-			<ConnectAnyButton />
-			<button type="button" onclick={() => (session.showDevices = false)}>Close</button>
-		</div>
+	{#if session.active}
+		<RideOptions {session} bind:open={optionsOpen} />
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
 {#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
@@ -200,19 +199,5 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
-	}
-	/* Interim devices strip until the record's options sheet exists (proposal phase 6). */
-	.record-devices {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 10;
-		display: grid;
-		gap: 0.75rem;
-		padding: 1rem;
-		padding-bottom: calc(1rem + env(safe-area-inset-bottom));
-		background: var(--color-surface);
-		border-top: 1px solid var(--color-border);
 	}
 </style>
