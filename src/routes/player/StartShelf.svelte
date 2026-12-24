@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import '@fontsource-variable/gabarito';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
@@ -11,8 +12,11 @@
 	 * The start shelf: "Up next" with the Ride/Run radios, the records on offer — each a disc at
 	 * rest with a play button in its label, its name and one line — and the button that opens the
 	 * sensors and options sheet, naming what is connected. Phones show one record and swipe;
-	 * from 900 px they stand side by side; more than three scroll sideways, and the arrow keys
-	 * move between the play buttons. While a start is busy every play button is disabled.
+	 * from 900 px, or on a phone on its side, they stand side by side; more than three scroll
+	 * sideways with the next one peeking in, and the arrow keys move between the play buttons.
+	 * While a start is busy every play button is disabled. The sizes are the prototype's
+	 * (docs/prototypes/ride/p07-record.js, px / 16). The root is the size container, so what
+	 * the queries change sits on `.stage` inside it: an element cannot query itself.
 	 * The root also carries the `record` class, so base.css lets it fill the bleed cell.
 	 */
 	let {
@@ -22,7 +26,8 @@
 		showSport,
 		optionsLabel,
 		onplay,
-		onoptions
+		onoptions,
+		above
 	}: {
 		records: readonly ShelfRecord[];
 		busy: boolean;
@@ -33,7 +38,16 @@
 		optionsLabel: string;
 		onplay: (record: ShelfRecord) => void;
 		onoptions: () => void;
+		/** Unsaved rides and messages, over the shelf. */
+		above?: Snippet;
 	} = $props();
+
+	let shelf = $state<HTMLDivElement | null>(null);
+	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
+	const first = $derived(records[0]?.id);
+	$effect(() => {
+		if (first && shelf) shelf.scrollLeft = 0;
+	});
 
 	/** The empty record: vinyl only. */
 	const EMPTY: RideDisc = { pieces: [], total: 3600, at: null };
@@ -42,9 +56,9 @@
 	function move(event: KeyboardEvent) {
 		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 		const shelf = (event.currentTarget as HTMLElement).closest('.shelf');
-		const buttons = [
-			...(shelf?.querySelectorAll<HTMLButtonElement>('.hit') ?? [])
-		].filter((button) => !button.disabled);
+		const buttons = [...(shelf?.querySelectorAll<HTMLButtonElement>('.hit') ?? [])].filter(
+			(button) => !button.disabled
+		);
 		const at = buttons.indexOf(event.currentTarget as HTMLButtonElement);
 		if (at < 0) return;
 		const next = buttons[at + (event.key === 'ArrowRight' ? 1 : -1)];
@@ -55,85 +69,114 @@
 </script>
 
 <div class="record start">
-	<div class="head">
-		<h2>Up next</h2>
-		{#if showSport}
-			<div class="sports" role="radiogroup" aria-label="Sport">
-				{#each Object.values(SPORTS) as option (option.id)}
-					<label class="sport">
-						<input
-							type="radio"
-							name="sport"
-							value={option.id}
-							checked={sport === option.id}
-							onchange={() => (sport = option.id)}
-						/>
-						<span>{option.label}</span>
-					</label>
-				{/each}
-			</div>
-		{/if}
-	</div>
-	<div class="shelf" role="list">
-		{#each records as record (record.id)}
-			<div class="album" role="listitem">
-				<div class="art">
-					<RecordDisc
-						disc={record.disc ?? EMPTY}
-						road={record.road ?? false}
-						ring={false}
-						reading={null}
-						label={{ value: '', sub: '' }}
-						history={[]}
-						count={0}
-					/>
-					<button
-						type="button"
-						class="hit"
-						aria-label={`Start ${record.name}`}
-						disabled={busy || !!record.reason}
-						onclick={() => onplay(record)}
-						onkeydown={move}
-					>
-						<Icon name="play" size={48} />
-					</button>
+	<div class="stage">
+		<div class="above">{@render above?.()}</div>
+		<div class="head">
+			<h2>Up next</h2>
+			{#if showSport}
+				<div class="sports" role="radiogroup" aria-label="Sport">
+					{#each Object.values(SPORTS) as option (option.id)}
+						<label class="sport">
+							<input
+								type="radio"
+								name="sport"
+								value={option.id}
+								checked={sport === option.id}
+								onchange={() => (sport = option.id)}
+							/>
+							<span>{option.label}</span>
+						</label>
+					{/each}
 				</div>
-				<p class="meta">
-					<b>{record.name}</b>
-					<span>{record.line}</span>
-				</p>
-				{#if record.reason}<p class="reason" role="alert">{record.reason}</p>{/if}
-			</div>
-		{/each}
+			{/if}
+		</div>
+		<div class="shelf" class:many={records.length > 3} role="list" bind:this={shelf}>
+			{#each records as record (record.id)}
+				<div class="album" role="listitem">
+					<div class="art">
+						<RecordDisc
+							disc={record.disc ?? EMPTY}
+							road={record.road ?? false}
+							ring={false}
+							reading={null}
+							label={{ value: '', sub: '' }}
+							history={[]}
+							count={0}
+							flush
+						/>
+						<button
+							type="button"
+							class="hit"
+							aria-label={`Start ${record.name}`}
+							disabled={busy || !!record.reason}
+							onclick={() => onplay(record)}
+							onkeydown={move}
+						>
+							<Icon name="play" size={48} />
+						</button>
+					</div>
+					<p class="meta">
+						<b title={record.name}>{record.name}</b>
+						<span>{record.line}</span>
+					</p>
+					{#if record.reason}<p class="reason" role="alert">{record.reason}</p>{/if}
+				</div>
+			{/each}
+		</div>
+		<button type="button" class="setup" onclick={onoptions}>
+			<Icon name="tune" />
+			<span>{optionsLabel}</span>
+		</button>
 	</div>
-	<button type="button" class="setup" onclick={onoptions}>
-		<Icon name="tune" size={20} />
-		{optionsLabel}
-	</button>
 </div>
 
 <style>
 	.start {
 		container: start / size;
-		height: 100%;
-		display: grid;
-		grid-template-rows: auto minmax(0, 1fr) auto;
-		padding: 0 0 0.375rem;
+		overflow-y: auto;
 		background: var(--color-record-bg);
 		color: var(--color-record-ink);
 		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
+		line-height: 1.5;
 		/* The app's own components read these tokens; the record repaints them for itself. */
 		--color-text: var(--color-record-ink);
 		--color-text-strong: var(--color-record-ink);
 		--color-muted: var(--color-record-muted);
 		--color-surface: var(--color-record-panel);
 		--color-border: var(--color-record-soft);
+		--color-warn-soft: var(--color-record-panel);
+		--color-warn-border: var(--color-record-soft);
+		--color-warn-text: var(--color-record-ink);
+		--color-danger: var(--color-record-bad);
 		--action: var(--color-record-ink);
 		--color-on-action: var(--color-record-bg);
 		--color-focus: var(--color-record-mark);
 	}
+	.stage {
+		box-sizing: border-box;
+		min-height: 100%;
+		height: 100%;
+		display: grid;
+		grid-template:
+			'above' auto
+			'head' auto
+			'shelf' minmax(0, 1fr)
+			'setup' auto / minmax(0, 1fr);
+		padding-bottom: 0.375rem;
+	}
+	/* An unsaved ride needs its room: the page scrolls rather than squeezing the records away. */
+	.stage:has(.above > :global(section)) {
+		height: auto;
+		grid-template-rows: auto auto minmax(20rem, 1fr) auto;
+	}
+	.above {
+		grid-area: above;
+		min-width: 0;
+		padding-inline: 1.375rem;
+	}
 	.head {
+		grid-area: head;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -144,23 +187,22 @@
 		margin: 0;
 		font-size: 1.375rem;
 		font-weight: 650;
+		letter-spacing: normal;
 	}
 	.sports {
 		display: flex;
-		gap: 0.25rem;
-		padding: 0.25rem;
 		background: var(--color-record-key);
-		border-radius: 0.875rem;
+		border-radius: 1.5rem;
 	}
 	.sport {
 		position: relative;
 		display: flex;
 		align-items: center;
-		min-height: 2.75rem;
-		padding: 0 1rem;
-		border-radius: 0.625rem;
+		min-height: 3rem;
+		padding: 0 1.125rem;
+		border-radius: 1.5rem;
 		color: var(--color-record-muted);
-		font-size: 1rem;
+		font-size: 1.0625rem;
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -181,24 +223,26 @@
 		outline: 3px solid var(--color-record-mark);
 		outline-offset: 2px;
 	}
+	/* The records share their rows, so a long name never makes one disc smaller than the next. */
 	.shelf {
-		display: flex;
-		gap: 0.625rem;
+		grid-area: shelf;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 100%;
+		grid-template-rows: minmax(0, 1fr) auto auto;
+		column-gap: 0.625rem;
 		padding: 0.5rem 8%;
 		overflow-x: auto;
 		scroll-snap-type: x mandatory;
 		scrollbar-width: none;
 	}
-	.shelf::-webkit-scrollbar {
-		display: none;
-	}
 	.album {
-		flex: 0 0 100%;
+		grid-row: span 3;
 		display: grid;
-		grid-template-rows: minmax(0, 1fr) auto auto;
+		grid-template-rows: subgrid;
+		min-width: 0;
 		scroll-snap-align: center;
 		text-align: center;
-		min-width: 0;
 	}
 	.art {
 		position: relative;
@@ -212,6 +256,7 @@
 		width: 6.5rem;
 		height: 6.5rem;
 		margin-top: 0.375rem;
+		padding: 0;
 		display: grid;
 		place-items: center;
 		border: 0;
@@ -221,7 +266,7 @@
 		cursor: pointer;
 	}
 	.hit:active:not(:disabled) {
-		background: var(--color-record-muted);
+		background: color-mix(in srgb, var(--color-record-ink) 55%, var(--color-record-muted));
 	}
 	.hit:disabled {
 		opacity: 0.45;
@@ -232,18 +277,26 @@
 		outline-offset: 3px;
 	}
 	.meta {
-		margin: 0.375rem 0 0.25rem;
+		margin: 0;
+		max-width: none;
 	}
 	.meta b {
-		display: block;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		padding-bottom: 0.1em;
+		margin-bottom: -0.1em;
 		font-size: 2.25rem;
 		line-height: 1.05;
 		font-weight: 700;
 		letter-spacing: -0.02em;
+		text-wrap: balance;
 	}
 	.meta span {
 		display: block;
-		margin-top: 0.375rem;
+		margin: 0.375rem 0 0.25rem;
 		font-size: 1.1875rem;
 		color: var(--color-record-muted);
 	}
@@ -251,10 +304,13 @@
 		margin: 0 auto;
 		max-width: 24rem;
 		font-size: 1rem;
+		line-height: 1.3;
 		color: var(--color-record-bad);
 	}
 	.setup {
+		grid-area: setup;
 		width: 100%;
+		min-width: 0;
 		min-height: 3.75rem;
 		display: flex;
 		align-items: center;
@@ -267,20 +323,38 @@
 		font-size: 1.0625rem;
 		cursor: pointer;
 	}
+	.setup span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.setup:focus-visible {
 		outline: 3px solid var(--color-record-mark);
 		outline-offset: -3px;
 	}
 	@container start (min-width: 900px) {
-		.start {
+		.stage {
 			padding: 2rem 2.5rem 1rem;
 		}
-		.shelf {
+		.above,
+		.head {
 			padding: 0;
-			gap: 2rem;
 		}
-		.album {
-			flex: 1 1 0;
+		.shelf {
+			grid-auto-columns: minmax(0, 1fr);
+			column-gap: 2rem;
+			padding: 0;
+		}
+		/* Three and a piece of the next one, so that it is seen to go on. */
+		.shelf.many {
+			grid-auto-columns: calc((100% - 6rem) / 3.25);
+			scroll-snap-type: x proximity;
+			scrollbar-width: thin;
+			scrollbar-color: var(--color-record-soft) transparent;
+		}
+		.many .album {
+			scroll-snap-align: start;
 		}
 		.meta b {
 			font-size: clamp(2rem, 3.2cqw, 3.25rem);
@@ -293,44 +367,72 @@
 			height: 8.25rem;
 		}
 	}
-	@container start (max-width: 380px) {
-		.meta b {
-			font-size: 1.75rem;
-		}
-		.meta span {
-			font-size: 1rem;
-		}
-		.hit {
-			width: 5rem;
-			height: 5rem;
-		}
-	}
-	@container start (max-height: 480px) {
+	/* The prototype has no heading here: the discs get the height, Ride and Run stand in the corner. */
+	@container start (min-width: 900px) and (min-height: 600px) {
 		.head {
-			padding-top: 0.25rem;
+			grid-area: shelf;
+			z-index: 1;
+			place-self: start end;
 		}
 		.head h2 {
-			font-size: 1.125rem;
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+	/* A phone on its side: no heading, and Ride and Run beside the sensors. */
+	@container start (max-height: 480px) {
+		.stage {
+			grid-template:
+				'above above above' auto
+				'shelf shelf shelf' minmax(0, 1fr)
+				'head setup .' auto / 1fr minmax(0, auto) 1fr;
+			padding: 0 0 0.375rem;
+		}
+		.stage:has(.above > :global(section)) {
+			grid-template-rows: auto minmax(14rem, 1fr) auto;
+		}
+		.head {
+			padding: 0 0 0 1.25rem;
+		}
+		.head h2 {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 		.shelf {
+			grid-auto-columns: minmax(0, 1fr);
+			column-gap: 0.625rem;
 			padding: 0.25rem 1.25rem;
 		}
-		.album {
-			flex: 1 1 0;
+		.shelf.many {
+			grid-auto-columns: calc((100% - 1.875rem) / 3.25);
+			scroll-snap-type: x proximity;
 		}
 		.meta b {
 			font-size: 1.375rem;
 		}
 		.meta span {
-			font-size: 0.9375rem;
-			margin-top: 0;
+			margin: 0;
+			font-size: 1rem;
 		}
 		.hit {
 			width: 3.75rem;
 			height: 3.75rem;
 		}
+		.hit :global(svg) {
+			width: 2rem;
+			height: 2rem;
+		}
 		.setup {
-			min-height: 2.75rem;
+			min-height: 3rem;
+			padding-block: 0;
 		}
 	}
 </style>
