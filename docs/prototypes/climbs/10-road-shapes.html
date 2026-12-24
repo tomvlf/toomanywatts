@@ -1,0 +1,152 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Road shapes</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk';
+				--text: #1b1b2f;
+				--muted: #5d5d74;
+				--accent: #1b1b2f;
+				--here: #1b1b2f;
+				--focus: #1b1b2f;
+				--soft: #f0f0f6;
+			}
+			.top {
+				padding: 0.75rem var(--pad) 0.6rem;
+			}
+			.top h1 {
+				font-size: 2rem;
+			}
+			.tools {
+				display: flex;
+				gap: 0.5rem;
+			}
+			.areas {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+			}
+			.area {
+				padding: 1.1rem var(--pad) 1.25rem;
+				background: var(--c);
+				color: var(--ink);
+				--focus: var(--ink);
+			}
+			.area h2 {
+				display: flex;
+				justify-content: space-between;
+				font-size: 1.5rem;
+			}
+			.area ul {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 0.9rem 0.5rem;
+				margin-top: 0.75rem;
+			}
+			.shape {
+				display: grid;
+				align-content: start;
+				width: 100%;
+				height: 100%;
+				line-height: 1.15;
+			}
+			.shape svg {
+				width: 100%;
+				height: auto;
+				max-width: 9.5rem;
+			}
+			.shape strong {
+				margin-top: 0.35rem;
+				font-size: 0.9375rem;
+				font-weight: 650;
+			}
+			.shape span {
+				font-variant-numeric: tabular-nums;
+			}
+			.wide {
+				grid-column: 1 / -1;
+			}
+			@media (min-width: 900px) {
+				.areas {
+					grid-template-columns: repeat(4, 1fr);
+					min-height: calc(100dvh - 4.5rem);
+				}
+				.area {
+					padding: 1.1rem 1.25rem;
+				}
+				.area ul {
+					grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr));
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="top">
+				<h1></h1>
+				<div class="tools"></div>
+			</div>
+			<div class="areas"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, climbs, ridden, REGIONS } = C;
+			const PAINT = {
+				flanders: ['#f7c531', '#1b1b2f'],
+				ardennes: ['#1f6b4f', '#ffffff'],
+				limburg: ['#f2803d', '#1b1b2f'],
+				vosges: ['#243b8f', '#ffffff'],
+				alps: ['#c8322f', '#ffffff'],
+				pyrenees: ['#7cc4e8', '#1b1b2f'],
+				italy: ['#5d2a78', '#ffffff'],
+				spain: ['#f6a9c0', '#1b1b2f']
+			};
+			$('.tools').innerHTML = C.searchButton();
+			$('h1').textContent = ridden.length
+				? `${ridden.length} of ${climbs.length} climbs`
+				: 'Climbs';
+			const shape = (c) => {
+				const p = C.roadPoints(c, 100, 9);
+				const d = C.toPath(p);
+				const [x, y] = p.at(-1);
+				return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${c.count ? 6 : 1.8}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x}" cy="${y}" r="${c.count ? 6.5 : 4}" fill="${c.count ? 'var(--c)' : 'currentColor'}" stroke="currentColor" stroke-width="3"/></svg>`;
+			};
+			const draw = () => {
+				const areas = Object.keys(REGIONS)
+					.map((id) => ({
+						id,
+						list: C.sorted(
+							climbs.filter((c) => c.region === id),
+							'often'
+						)
+					}))
+					.sort(
+						(a, b) =>
+							b.list.reduce((s, c) => s + c.count, 0) - a.list.reduce((s, c) => s + c.count, 0)
+					);
+				$('.areas').innerHTML = areas
+					.map(
+						({ id, list }) =>
+							`<section class="area" style="--c:${PAINT[id][0]};--ink:${PAINT[id][1]}"><h2><span>${REGIONS[id]}</span><span>${list.filter((c) => c.count).length}/${list.length}</span></h2><ul>${list
+								.map(
+									(c) =>
+										`<li><button type="button" class="shape" data-climb="${c.id}">${shape(c)}<strong>${C.nameOf(c)}</strong><span>${c.best ? C.clock(c.best.s) : C.length(c.m)}</span></button></li>`
+								)
+								.join('')}</ul></section>`
+					)
+					.join('');
+			};
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

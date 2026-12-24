@@ -1,0 +1,273 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Shape a hill</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Nunito Sans';
+				--text: #0f3327;
+				--muted: #4b665b;
+				--accent: #14533c;
+				--here: #14533c;
+				--focus: #0f3327;
+				--soft: #e8f2ec;
+				--line: #dbe8e0;
+			}
+			.stage {
+				position: relative;
+				height: min(62dvh, 34rem);
+				background: #a9dcf2;
+				overflow: hidden;
+			}
+			#scene {
+				position: absolute;
+				inset: 0;
+			}
+			#scene svg {
+				width: 100%;
+				height: 100%;
+			}
+			.top {
+				position: absolute;
+				inset: 0.75rem var(--pad) auto;
+				align-items: flex-start;
+			}
+			.top h1 {
+				font-size: clamp(2rem, 8.5vw, 3.5rem);
+				font-weight: 850;
+				line-height: 1;
+			}
+			.top p {
+				margin-top: 0.35rem;
+				font-weight: 600;
+			}
+			.tools {
+				display: flex;
+				gap: 0.5rem;
+			}
+			.tools .round {
+				background: #ffffff;
+			}
+			#grab {
+				position: absolute;
+				display: grid;
+				place-items: center;
+				width: 64px;
+				height: 64px;
+				margin: -32px 0 0 -32px;
+				border-radius: 50%;
+				background: #ffffff;
+				color: #14533c;
+				touch-action: none;
+				cursor: grab;
+			}
+			.steps {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.75rem;
+				padding: 0.9rem var(--pad) 0;
+			}
+			.step {
+				display: grid;
+				grid-template-columns: 44px 1fr 44px;
+				align-items: center;
+				border-radius: 99px;
+				background: var(--soft);
+				text-align: center;
+			}
+			.step span {
+				font-weight: 750;
+				line-height: 1.15;
+			}
+			.step .round {
+				background: none;
+			}
+			.hits {
+				padding: 0.75rem var(--pad) 1.5rem;
+			}
+			@media (min-width: 900px) {
+				body {
+					height: 100dvh;
+					overflow: hidden;
+				}
+				main {
+					display: grid;
+					grid-template-columns: 1fr 25rem;
+					grid-template-rows: auto 1fr;
+					height: 100dvh;
+				}
+				.stage {
+					grid-row: 1 / -1;
+					height: 100dvh;
+				}
+				.hits {
+					overflow-y: auto;
+				}
+				.steps {
+					padding-top: 1.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="stage">
+				<div id="scene"></div>
+				<div class="top">
+					<div>
+						<h1 aria-live="polite"></h1>
+						<p></p>
+					</div>
+					<div class="tools"></div>
+				</div>
+				<button
+					type="button"
+					id="grab"
+					aria-label="Pull the top. Left and right change the length, up and down the steepness"
+				></button>
+			</div>
+			<div class="steps"></div>
+			<ul class="hits rows"></ul>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, clamp, climbs, ridden, mix } = C;
+			const [L0, L1, G0, G1] = [350, 26000, 3, 14];
+			const start = C.sorted(ridden, 'recent')[0] ?? climbs.find((c) => c.id.startsWith('alpe'));
+			let len = start.m;
+			let steep = start.avg;
+			$('.tools').innerHTML = C.searchButton();
+			$('#grab').innerHTML = C.line(
+				'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+				30,
+				2.2
+			);
+			$('.steps').innerHTML = [
+				['len', 'Shorter', 'Longer'],
+				['steep', 'Flatter', 'Steeper']
+			]
+				.map(
+					([id, less, more]) =>
+						`<div class="step"><button type="button" class="round" data-step="${id}" data-by="-1" aria-label="${less}">${C.icon.minus()}</button><span id="${id}"></span><button type="button" class="round" data-step="${id}" data-by="1" aria-label="${more}">${C.icon.plus()}</button></div>`
+				)
+				.join('');
+			/** How far a climb is from the shape asked for: twice as long weighs like 4% steeper. */
+			const off = (c) => Math.hypot(Math.log2(c.m / len), (c.avg - steep) / 4);
+			let form = null;
+			let run = 0;
+			const area = () => {
+				const [w, h] = [$('.stage').clientWidth, $('.stage').clientHeight];
+				return { w, h, l: w * 0.3, r: w - 44, t: Math.max(150, h * 0.3), b: h - 105 };
+			};
+			const spot = () => {
+				const a = area();
+				return {
+					x: mix(a.l, a.r, Math.log(len / L0) / Math.log(L1 / L0)),
+					y: mix(a.b, a.t, clamp((steep - G0) / (G1 - G0), 0, 1))
+				};
+			};
+			const paint = () => {
+				const { w, h } = area();
+				const p = spot();
+				const ground = h - 46;
+				const pts = form.map((v, i) => [C.n1((i / 60) * p.x), C.n1(ground - v * (ground - p.y))]);
+				const road = C.toPath(pts);
+				const far = (seed, y, high) =>
+					`M0 ${h}` +
+					Array.from(
+						{ length: 25 },
+						(_, i) =>
+							`L${C.n1((i / 24) * w)} ${C.n1(y - high * (0.5 + 0.5 * Math.sin(i * 0.7 + seed) * Math.sin(i * 0.31 + seed * 2)))}`
+					).join('') +
+					`L${w} ${h}Z`;
+				const tree = (x, y, s, c) =>
+					`<path d="M${C.n1(x)} ${C.n1(y)}l${-9 * s} 0l${9 * s} ${-30 * s}l${9 * s} ${30 * s}z" fill="${c}"/>`;
+				let trees = '';
+				for (let i = 3; i < 57; i += 6) {
+					const [x, y] = pts[i];
+					if (ground - y > 46)
+						trees += tree(
+							x + 12,
+							y + 44 + ((i * 7) % 20),
+							0.8 + ((i * 13) % 5) / 10,
+							i % 4 ? '#2f7a55' : '#246647'
+						);
+				}
+				const down = `L${C.n1(p.x + 30)} ${C.n1(p.y + 6)}L${C.n1(p.x + (w - p.x) * 0.5 + 40)} ${C.n1(mix(p.y, ground, 0.45))}L${w + 60} ${ground}`;
+				$('#scene').innerHTML =
+					`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><circle cx="${w * 0.74}" cy="${h * 0.27}" r="34" fill="#fff3b8"/><path d="${far(1, h * 0.72, 90)}" fill="#8fcbd9"/><path d="${far(4, h * 0.82, 70)}" fill="#7dbda9"/><path d="${road}${down}L${w} ${h}L0 ${h}Z" fill="#4d9a6a"/>${trees}<path d="M0 ${ground + 5}${road.replace('M', 'L')}" transform="translate(0 0)" fill="none" stroke="#33453f" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="9 9"/><rect y="${ground + 8}" width="${w}" height="${h}" fill="#3a8259"/></svg>`;
+				$('#grab').style.left = `${p.x}px`;
+				$('#grab').style.top = `${p.y}px`;
+			};
+			let shown = '';
+			const draw = () => {
+				const list = [...climbs].sort((a, b) => off(a) - off(b));
+				const c = list[0];
+				const goal = c.up.map((v) => (v - c.foot) / (c.top - c.foot));
+				$('h1').textContent = C.nameOf(c);
+				$('.top p').textContent = c.count
+					? `Best ${C.clock(c.best.s)}`
+					: `Not ridden, about ${C.clock(c.now.s)}`;
+				$('#len').textContent = C.length(len);
+				$('#steep').textContent = C.pct(steep);
+				const near = list.filter((x, i) => i < 3 || off(x) < 0.75).slice(0, 8);
+				const key = near.map((x) => x.id + C.nameOf(x)).join();
+				if (key !== shown) $('.hits').innerHTML = near.map((x) => C.row(x)).join('');
+				shown = key;
+				cancelAnimationFrame(run);
+				if (!form || C.still) return ((form = goal), paint());
+				// The hill takes on the shape of the real climb.
+				const step = () => {
+					let rest = 0;
+					form = form.map(
+						(v, i) => ((rest = Math.max(rest, Math.abs(goal[i] - v))), v + (goal[i] - v) * 0.25)
+					);
+					paint();
+					if (rest > 0.004) run = requestAnimationFrame(step);
+				};
+				step();
+			};
+			const set = (l, g) => {
+				len = clamp(l, L0, L1);
+				steep = clamp(g, G0, G1);
+				draw();
+			};
+			const grab = $('#grab');
+			grab.onpointerdown = (event) => grab.setPointerCapture(event.pointerId);
+			grab.onpointermove = (event) => {
+				if (!event.buttons) return;
+				const a = area();
+				const box = $('.stage').getBoundingClientRect();
+				const x = clamp((event.clientX - box.left - a.l) / (a.r - a.l), 0, 1);
+				const y = clamp((a.b - (event.clientY - box.top)) / (a.b - a.t), 0, 1);
+				set(L0 * (L1 / L0) ** x, mix(G0, G1, y));
+			};
+			const by = { len: (d) => set(len * 1.25 ** d, steep), steep: (d) => set(len, steep + d) };
+			grab.onkeydown = (event) => {
+				const go = {
+					ArrowLeft: ['len', -1],
+					ArrowRight: ['len', 1],
+					ArrowUp: ['steep', 0.5],
+					ArrowDown: ['steep', -0.5]
+				}[event.key];
+				if (go) (event.preventDefault(), by[go[0]](go[1]));
+			};
+			$('.steps').onclick = (event) => {
+				const b = event.target.closest('[data-step]');
+				if (b) by[b.dataset.step](+b.dataset.by);
+			};
+			onresize = paint;
+			C.change(() => ((shown = ''), draw()));
+			draw();
+		</script>
+	</body>
+</html>

@@ -1,0 +1,348 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Race yourself</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Rethink Sans';
+				--bg: #ffffff;
+				--text: #0b2b33;
+				--muted: #47636b;
+				--accent: #0b6b5e;
+				--here: #0b6b5e;
+				--focus: #0b2b33;
+				--soft: #e4f3f0;
+				--line: #dbe9e8;
+			}
+			.race {
+				background: #9fe3d4;
+				padding: 0.75rem 0 0;
+			}
+			.race .top {
+				padding: 0 var(--pad);
+				align-items: flex-start;
+			}
+			.race .top h1 {
+				font-size: clamp(2rem, 8vw, 3rem);
+				font-weight: 800;
+			}
+			.race .round {
+				background: #ffffff;
+			}
+			.race .top p {
+				margin-top: 0.2rem;
+				font-size: 1.75rem;
+				font-weight: 750;
+				line-height: 1;
+				font-variant-numeric: tabular-nums;
+			}
+			#hill {
+				height: 270px;
+			}
+			#hill svg {
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			.play {
+				display: grid;
+				grid-template-columns: 56px 1fr;
+				align-items: center;
+				gap: 1rem;
+				padding: 0.75rem var(--pad);
+				background: #0b2b33;
+			}
+			.play .round {
+				width: 56px;
+				height: 56px;
+			}
+			.time {
+				position: relative;
+				height: 44px;
+				cursor: ew-resize;
+				--focus: #ffffff;
+			}
+			.time::before,
+			.time i {
+				content: '';
+				position: absolute;
+				left: 0;
+				top: 19px;
+				height: 6px;
+				border-radius: 9px;
+				background: #45636b;
+			}
+			.time::before {
+				width: 100%;
+			}
+			.time i {
+				background: #ffffff;
+			}
+			.time i::after {
+				content: '';
+				position: absolute;
+				right: -11px;
+				top: -8px;
+				width: 22px;
+				height: 22px;
+				border-radius: 50%;
+				background: #ffffff;
+			}
+			.who {
+				padding: 0.5rem var(--pad) 0;
+			}
+			.who li {
+				display: grid;
+				grid-template-columns: 22px 1fr auto 4.5rem;
+				align-items: center;
+				gap: 0.75rem;
+				min-height: 48px;
+				border-bottom: 1px solid var(--line);
+			}
+			.who i {
+				width: 20px;
+				height: 20px;
+				border-radius: 50%;
+				border: 3px solid #0b2b33;
+			}
+			.who b {
+				font-weight: 750;
+			}
+			.who small {
+				text-align: right;
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+			.others {
+				padding: 1.75rem var(--pad) 1.5rem;
+			}
+			.others h2 {
+				font-size: 1.375rem;
+			}
+			.others .go {
+				width: 100%;
+				margin-top: 1rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: 1fr 25rem;
+					height: 100dvh;
+				}
+				.main {
+					display: grid;
+					grid-template-rows: auto 1fr;
+					overflow-y: auto;
+				}
+				#hill {
+					height: 44vh;
+				}
+				.who ol {
+					columns: 2;
+					column-gap: 3rem;
+				}
+				.who li {
+					break-inside: avoid;
+				}
+				.others {
+					overflow-y: auto;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="main">
+				<section class="race" aria-label="Race">
+					<div class="top">
+						<div>
+							<h1></h1>
+							<p id="t"></p>
+						</div>
+						<span id="tool"></span>
+					</div>
+					<div id="hill"></div>
+					<div class="play">
+						<button type="button" class="round" id="go"></button>
+						<div class="time"><i></i></div>
+					</div>
+				</section>
+				<section class="who" aria-label="Order"><ol></ol></section>
+			</div>
+			<section class="others">
+				<h2></h2>
+				<ul class="rows"></ul>
+				<button type="button" class="go quiet" data-all>All climbs</button>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, clamp, clock, n1, ridden, climbs } = C;
+			$('#tool').innerHTML = C.searchButton();
+			let c = C.sorted(ridden, 'often')[0] ?? climbs.find((x) => x.id.startsWith('alpe'));
+			let riders = [];
+			let t = 0;
+			let end = 1;
+			let playing = false;
+			let last = 0;
+			const COLORS = ['#ffd319', '#ff6b4a', '#2f7de1', '#ffffff', '#b06ee0', '#f58fc0', '#0b6b5e'];
+			/** Best, latest, up to four more, and what you could do today. */
+			const field = () => {
+				const picks = [c.best, c.last, ...[...c.rides].reverse()].filter(Boolean);
+				riders = [...new Set(picks)].slice(0, 6).map((r) => ({
+					name: C.date(r.day),
+					note: r === c.best ? 'Best' : r === c.last ? 'Latest' : '',
+					s: r.s,
+					splits: r.splits
+				}));
+				riders.push({
+					name: 'Today',
+					note: 'Estimate',
+					s: c.now.s,
+					splits: c.now.splits,
+					ghost: true
+				});
+				riders.forEach((r, i) => (r.color = r.ghost ? '#ffffff' : COLORS[i]));
+				end = Math.max(...riders.map((r) => r.s));
+			};
+			/** Share of the climb done after `s` seconds. */
+			const part = (r, s) => {
+				if (s >= r.splits[60]) return 1;
+				let k = 1;
+				while (r.splits[k] < s) k++;
+				return (k - 1 + (s - r.splits[k - 1]) / (r.splits[k] - r.splits[k - 1])) / 60;
+			};
+			let pts = [];
+			const scene = () => {
+				const [w, h] = [$('#hill').clientWidth, $('#hill').clientHeight];
+				const [left, right, top, low] = [24, 48, 54, 26];
+				pts = c.up.map((v, i) => [
+					left + (i / 60) * (w - left - right),
+					h - low - ((v - c.foot) / (c.top - c.foot)) * (h - top - low)
+				]);
+				const line = C.toPath(pts.map((p) => p.map(n1)));
+				const [ex, ey] = pts[60];
+				$('#hill').innerHTML =
+					`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><circle cx="${n1(w * 0.2)}" cy="${n1(h * 0.34)}" r="26" fill="#fdf6d8"/><path d="M0 ${n1(h * 0.62)}Q${n1(w * 0.3)} ${n1(h * 0.36)} ${n1(w * 0.55)} ${n1(h * 0.6)}T${w} ${n1(h * 0.4)}V${h}H0Z" fill="#83d2c2"/><path d="M0 ${n1(pts[0][1])}${line.replace('M', 'L')}L${w} ${n1(ey)}V${h}H0Z" fill="#17796b"/><path d="M0 ${n1(pts[0][1])}${line.replace('M', 'L')}L${w} ${n1(ey)}" fill="none" stroke="#0b2b33" stroke-width="5" stroke-linejoin="round"/><path d="M${n1(ex)} ${n1(ey)}v-46h26l-7 9 7 9h-26" fill="#ffffff" stroke="#0b2b33" stroke-width="3" stroke-linejoin="round"/><g id="riders"></g></svg>`;
+			};
+			const tick = () => {
+				$('#t').textContent = clock(t);
+				$('.time i').style.width = `${(t / end) * 100}%`;
+				const now = riders.map((r) => ({ ...r, x: part(r, t) }));
+				const place = (x) => {
+					const k = Math.min(59, Math.floor(x * 60));
+					const f = x * 60 - k;
+					return [C.mix(pts[k][0], pts[k + 1][0], f), C.mix(pts[k][1], pts[k + 1][1], f)];
+				};
+				const seen = [];
+				// Slowest first, so the leader lies on top; close riders stack up.
+				$('#riders').innerHTML = [...now]
+					.sort((a, b) => a.x - b.x || b.s - a.s)
+					.map((r) => {
+						const [x, y] = place(r.x);
+						const pile = seen.filter((q) => Math.abs(q - x) < 9).length;
+						seen.push(x);
+						return `<circle cx="${n1(x)}" cy="${n1(y - 12 - pile * 9)}" r="10" fill="${r.color}" stroke="#0b2b33" stroke-width="3"${r.ghost ? ' stroke-dasharray="4 3"' : ''}/>`;
+					})
+					.join('');
+				const lead = Math.max(...now.map((r) => r.x));
+				const first = Math.min(...now.map((r) => r.s));
+				$('.who ol').innerHTML = [...now]
+					.sort((a, b) => b.x - a.x || a.s - b.s)
+					.map((r) => {
+						const gap =
+							t === 0 || r.x === 1
+								? r.s === first
+									? clock(r.s)
+									: t === 0
+										? clock(r.s)
+										: `+${clock(r.s - first)}`
+								: r.x === lead
+									? ''
+									: `${Math.round((lead - r.x) * c.m)} m`;
+						return `<li><i style="background:${r.color};${r.ghost ? 'border-style:dashed' : ''}"></i><span>${r.name}</span><b>${r.note}</b><small>${gap}</small></li>`;
+					})
+					.join('');
+			};
+			const show = () => {
+				$('#go').innerHTML = playing ? C.icon.pause(26) : C.icon.play(26);
+				$('#go').ariaLabel = playing ? 'Pause' : 'Play';
+			};
+			const run = (now) => {
+				if (!playing) return;
+				// Any climb takes 12 seconds to watch.
+				t = Math.min(end, t + (C.clamp(now - last, 0, 100) / 12000) * end);
+				last = now;
+				put(t);
+				if (t >= end) return ((playing = false), show());
+				requestAnimationFrame(run);
+			};
+			const start = () => {
+				if (t >= end) t = 0;
+				playing = !playing;
+				last = performance.now();
+				show();
+				if (playing) requestAnimationFrame(run);
+			};
+			$('#go').onclick = start;
+			const bar = $('.time');
+			let put = () => {};
+			const load = (next, go) => {
+				c = next;
+				t = 0;
+				playing = false;
+				field();
+				$('h1').textContent = C.nameOf(c);
+				scene();
+				C.slide(bar, {
+					count: 101,
+					get: () => Math.round((t / end) * 100),
+					set: (k) => ((t = (k / 100) * end), tick()),
+					label: 'Time in the race',
+					text: () => clock(t)
+				});
+				put = tick;
+				tick();
+				show();
+				rest();
+				if (go && !C.still) start();
+			};
+			bar.addEventListener('pointerdown', () => ((playing = false), show()));
+			const rest = () => {
+				const list = C.sorted(
+					ridden.length ? ridden.filter((x) => x.count > 1) : climbs,
+					ridden.length ? 'often' : 'high'
+				)
+					.filter((x) => x !== c)
+					.slice(0, 8);
+				$('.others h2').textContent = 'More races';
+				$('.others .rows').innerHTML = list
+					.map((x) =>
+						C.row(x, x.count ? `<b>${x.count}×</b>` : '').replace('data-climb', 'data-race')
+					)
+					.join('');
+			};
+			$('.others .rows').onclick = (event) => {
+				const b = event.target.closest('[data-race]');
+				if (!b) return;
+				scrollTo({ top: 0, behavior: C.still ? 'auto' : 'smooth' });
+				load(C.byId.get(b.dataset.race), true);
+			};
+			onresize = () => (scene(), tick());
+			C.change(() => (($('h1').textContent = C.nameOf(c)), rest()));
+			load(c);
+			// Opens halfway, so the first look already shows who is ahead.
+			t = end * 0.55;
+			tick();
+		</script>
+	</body>
+</html>

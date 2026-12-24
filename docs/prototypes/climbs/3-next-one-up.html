@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Next one up</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Bricolage Grotesque';
+				--text: #2b1747;
+				--muted: #6a5a80;
+				--accent: #2b1747;
+				--here: #2b1747;
+				--focus: #2b1747;
+				--soft: #f1ecf7;
+				--line: #e6def0;
+			}
+			body {
+				background: #ffffff;
+			}
+			.stage {
+				position: relative;
+				height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom));
+				min-height: 520px;
+				background: linear-gradient(#ffc9b5, #ffe3cf 70%);
+				overflow: hidden;
+			}
+			#hills {
+				position: absolute;
+				inset: 0;
+				touch-action: pan-y;
+				cursor: ew-resize;
+			}
+			#hills svg {
+				width: 100%;
+				height: 100%;
+			}
+			.top {
+				position: absolute;
+				inset: 0.75rem var(--pad) auto;
+				align-items: flex-start;
+				pointer-events: none;
+			}
+			.top button {
+				pointer-events: auto;
+			}
+			.tools {
+				display: flex;
+				gap: 0.5rem;
+			}
+			.tools .round {
+				background: #fff3ea;
+			}
+			h1 {
+				max-width: 12ch;
+				font-size: clamp(2.5rem, 10vw, 5rem) !important;
+				font-weight: 800 !important;
+				line-height: 0.95;
+				letter-spacing: -0.035em;
+			}
+			.stage .say {
+				margin-top: 0.6rem;
+				font-size: 1.125rem;
+				font-weight: 550;
+			}
+			.foot {
+				position: absolute;
+				inset: auto 0 0;
+				padding: 0 var(--pad) 1rem;
+				color: #ffffff;
+			}
+			.foot dl {
+				display: flex;
+				justify-content: space-between;
+				max-width: 34rem;
+				margin-bottom: 0.9rem;
+			}
+			.foot dt {
+				font-size: 0.9375rem;
+			}
+			.foot dd {
+				font-size: 1.5rem;
+				font-weight: 700;
+				line-height: 1.15;
+			}
+			.bar {
+				display: grid;
+				grid-template-columns: 52px 1fr 52px;
+				gap: 0.75rem;
+				max-width: 34rem;
+			}
+			.bar .round {
+				width: 52px;
+				height: 52px;
+				background: #ffffff;
+				color: var(--text);
+			}
+			.bar .go {
+				min-height: 52px;
+				background: #4b2c73;
+				color: #ffffff;
+			}
+		</style>
+	</head>
+	<body>
+		<main class="stage">
+			<div id="hills"></div>
+			<div class="top">
+				<div aria-live="polite">
+					<h1></h1>
+					<p class="say"></p>
+				</div>
+				<div class="tools"></div>
+			</div>
+			<div class="foot">
+				<dl></dl>
+				<div class="bar"></div>
+			</div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, clamp, ridden, climbs, mix } = C;
+			const hills = [...climbs].sort((a, b) => a.gain - b.gain);
+			let at = hills.indexOf(ridden.length ? C.sorted(ridden, 'recent')[0] : hills.at(-1));
+			let shown = null;
+			$('.tools').innerHTML = C.searchButton();
+			$('.bar').innerHTML =
+				`<button type="button" class="round" data-by="-1" aria-label="Smaller climb">${C.icon.back(24)}</button><button type="button" class="go" data-open>Open</button><button type="button" class="round" data-by="1" aria-label="Bigger climb">${C.icon.next(24)}</button>`;
+			const host = $('#hills');
+			const COLORS = ['#d98fa0', '#e8a9a8', '#f1bfb1', '#f6cebd', '#fad7c4'];
+			/** All hills start in the same corner, at one scale: that of the chosen one. */
+			const paint = (pos) => {
+				const [w, h] = [host.clientWidth, host.clientHeight];
+				const wide = w > 700;
+				const ground = h - 150;
+				const [i, t] = [Math.floor(pos), pos % 1];
+				const next = hills[Math.min(hills.length - 1, i + 1)];
+				const m = Math.exp(mix(Math.log(hills[i].m), Math.log(next.m), t));
+				const gain = Math.exp(mix(Math.log(hills[i].gain), Math.log(next.gain), t));
+				const kx = (w * (wide ? 0.55 : 0.68)) / m;
+				const ky = (h * (wide ? 0.44 : 0.36)) / gain;
+				const near = Math.round(pos);
+				const shape = (c, fill) => {
+					const pts = c.up.map((v, k) => [
+						C.n1((k / 60) * c.m * kx),
+						C.n1(ground - (v - c.foot) * ky)
+					]);
+					// Down the other side, a little steeper than up.
+					for (let k = 57; k >= 0; k -= 3)
+						pts.push([C.n1((c.m + (60 - k) * 0.011 * c.m) * kx), pts[k][1]]);
+					const cut = pts.findIndex(([x, y]) => x > w * 1.2 || y < -h);
+					const part = cut < 0 ? pts : pts.slice(0, cut + 1);
+					return `<path d="${C.toPath(part)}L${part.at(-1)[0]} ${h}L0 ${h}Z" fill="${fill}"/>`;
+				};
+				let html = '';
+				// Farther hills are paler; more than five would only be noise.
+				for (let k = Math.min(hills.length - 1, near + 5); k > near; k--)
+					html += shape(hills[k], COLORS[k - near - 1]);
+				const c = hills[near];
+				html += shape(c, c.count ? '#8a3d6e' : '#a8587c');
+				const top = [c.m * kx, ground - (c.top - c.foot) * ky];
+				html += `<rect y="${ground}" width="${w}" height="${h - ground}" fill="#2b1747"/>`;
+				html += `<g transform="translate(${C.n1(Math.min(top[0], w - 14))} ${C.n1(top[1])})"><path d="M0 0V-40" stroke="#2b1747" stroke-width="3"/><path d="M0-40H-26L-19-31.500L-26-23H0Z" fill="${c.count ? '#2b1747' : '#ffffff'}" stroke="#2b1747" stroke-width="2.500"/></g>`;
+				host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${html}</svg>`;
+			};
+			let run = 0;
+			const go = (to, quick) => {
+				at = clamp(to, 0, hills.length - 1);
+				const c = hills[at];
+				$('h1').textContent = C.nameOf(c);
+				$('.say').textContent = c.count
+					? `Ridden ${c.count === 1 ? 'once' : `${c.count} times`}, best ${C.clock(c.best.s)}`
+					: `Not ridden yet, about ${C.clock(c.now.s)}`;
+				$('.foot dl').innerHTML =
+					`<div><dt>Up</dt><dd>${C.metres(c.gain)} m</dd></div><div><dt>Length</dt><dd>${C.length(c.m)}</dd></div><div><dt>Average</dt><dd>${C.pct(c.avg)}</dd></div>`;
+				$('[data-by="-1"]').disabled = at === 0;
+				$('[data-by="1"]').disabled = at === hills.length - 1;
+				cancelAnimationFrame(run);
+				if (shown === null || C.still || quick) return paint((shown = at));
+				const from = shown;
+				const start = performance.now();
+				const step = (now) => {
+					const k = clamp((now - start) / 420, 0, 1);
+					paint((shown = mix(from, at, 1 - (1 - k) ** 3)));
+					if (k < 1) run = requestAnimationFrame(step);
+				};
+				run = requestAnimationFrame(step);
+			};
+			$('.bar').onclick = (event) => {
+				const b = event.target.closest('button');
+				if (b?.dataset.by) go(at + +b.dataset.by);
+				else if (b) C.openClimb(hills[at].id);
+			};
+			// Pull sideways: the next hill comes every 42 px.
+			let grip = null;
+			host.onpointerdown = (event) => {
+				grip = { x: event.clientX, at, moved: false };
+				host.setPointerCapture(event.pointerId);
+			};
+			host.onpointermove = (event) => {
+				if (!grip || !event.buttons) return;
+				const by = Math.round((grip.x - event.clientX) / 42);
+				if (by) grip.moved = true;
+				if (grip.at + by !== at) go(grip.at + by);
+			};
+			host.onpointerup = () => {
+				if (grip && !grip.moved) C.openClimb(hills[at].id);
+				grip = null;
+			};
+			onkeydown = (event) => {
+				if ($('dialog[open]')) return;
+				const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1 }[event.key];
+				if (by) (event.preventDefault(), go(at + by));
+			};
+			onresize = () => go(at, true);
+			C.change(() => go(at, true));
+			go(at);
+		</script>
+	</body>
+</html>

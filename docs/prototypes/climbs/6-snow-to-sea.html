@@ -1,0 +1,270 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>From snow to sea</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Outfit';
+				--text: #12303b;
+				--muted: #4c646d;
+				--accent: #12303b;
+				--here: #12303b;
+				--soft: #e9f1f3;
+				--focus: #12303b;
+			}
+			main {
+				position: relative;
+			}
+			#world {
+				position: relative;
+				overflow: hidden;
+			}
+			#world > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.sky {
+				position: fixed;
+				z-index: 5;
+				top: 0;
+				left: var(--side);
+				right: 0;
+				display: flex;
+				align-items: flex-start;
+				justify-content: space-between;
+				padding: 0.75rem var(--pad);
+				pointer-events: none;
+			}
+			.sky > * {
+				pointer-events: auto;
+			}
+			.alt {
+				padding: 0.45rem 1rem 0.5rem;
+				border-radius: 18px;
+				background: #ffffff;
+				line-height: 1.05;
+			}
+			.alt b {
+				display: block;
+				font-size: 2rem;
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			.sky .round {
+				background: #ffffff;
+			}
+			.sign {
+				position: absolute;
+				width: max-content;
+				display: grid;
+				grid-template-columns: auto auto;
+				align-items: center;
+				gap: 0 0.7rem;
+				min-height: 54px;
+				padding: 0.4rem 0.95rem 0.45rem;
+				border-radius: 12px;
+				background: #ffffff;
+				text-align: left;
+				translate: 0 -50%;
+				white-space: nowrap;
+			}
+			.sign.done {
+				background: #12303b;
+				color: #ffffff;
+			}
+			.sign strong {
+				font-weight: 650;
+				line-height: 1.2;
+			}
+			.sign small {
+				grid-column: 1;
+				line-height: 1.2;
+			}
+			.sign b {
+				grid-row: 1 / 3;
+				grid-column: 2;
+				font-size: 1.125rem;
+			}
+			.jump {
+				position: fixed;
+				z-index: 5;
+				right: 0.5rem;
+				top: 50%;
+				translate: 0 -50%;
+				display: grid;
+				gap: 4px;
+			}
+			.jump button {
+				width: 44px;
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
+				background: #ffffff;
+				font-weight: 700;
+				font-size: 0.9375rem;
+			}
+			.jump [aria-current='true'] {
+				background: #12303b;
+				color: #ffffff;
+			}
+			.key {
+				display: flex;
+				gap: 1rem;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1 class="sr">Climbs by height</h1>
+			<div class="sky">
+				<div class="alt"><b id="alt"></b><span id="band"></span></div>
+				<span id="tool"></span>
+			</div>
+			<div id="world"></div>
+			<nav class="jump" aria-label="Height"></nav>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, clamp, climbs, n1 } = C;
+			$('#tool').innerHTML = C.searchButton();
+			const world = $('#world');
+			const list = [...climbs].sort((a, b) => b.top - a.top);
+			const TOP = 3000;
+			const BANDS = [
+				[2500, 'Snow', '#eef4f7', '#ffffff'],
+				[1900, 'Bare rock', '#c4ced2', '#d5dddf'],
+				[1300, 'Meadows', '#a9cf8a', '#bcdc9e'],
+				[600, 'Forest', '#5fa06f', '#74b081'],
+				[0, 'Hills', '#d7dd7c', '#e3e796']
+			];
+			let height = 0;
+			let ys = [];
+			/** Height above the sea for a place on the page: the page is stretched where climbs crowd. */
+			const altitude = (y) => {
+				let k = 0;
+				while (k < ys.length - 2 && ys[k + 1][0] < y) k++;
+				const [[a, p], [b, q]] = [ys[k], ys[k + 1]];
+				return Math.max(0, p + (q - p) * clamp((y - a) / (b - a), 0, 1));
+			};
+			const yOf = (alt) => {
+				let k = 0;
+				while (k < ys.length - 2 && ys[k + 1][1] > alt) k++;
+				const [[a, p], [b, q]] = [ys[k], ys[k + 1]];
+				return a + (b - a) * clamp((p - alt) / (p - q || 1), 0, 1);
+			};
+			const draw = () => {
+				const w = world.clientWidth;
+				const wide = w > 800;
+				const lead = innerHeight * 0.34;
+				let y = lead;
+				ys = [[0, TOP]];
+				list.forEach((c, i) => {
+					if (i) y += Math.max(wide ? 74 : 86, (list[i - 1].top - c.top) * 0.42);
+					ys.push([y, c.top]);
+				});
+				height = y + 230;
+				ys.push([height - 90, 0]);
+				world.style.height = `${height}px`;
+				// The road winds down in the middle, signs on alternating sides.
+				const mid = wide ? w * 0.5 : w * 0.17;
+				const swing = wide ? Math.min(230, w * 0.18) : w * 0.09;
+				const roadX = (v) => mid + Math.sin(v / 150) * swing * (0.55 + 0.45 * Math.sin(v / 610));
+				const road = Array.from(
+					{ length: Math.ceil(height / 14) },
+					(_, i) => `${i ? 'L' : 'M'}${n1(roadX(i * 14 + lead * 0.6))} ${n1(i * 14 + lead * 0.6)}`
+				).join('');
+				let art = `<rect width="${w}" height="${height}" fill="#a8d8ea"/>`;
+				const ridge = (y0, seed, high) =>
+					`M0 ${height}` +
+					Array.from(
+						{ length: Math.ceil(w / 40) + 1 },
+						(_, i) =>
+							`L${i * 40} ${n1(y0 + Math.sin(i * 1.3 + seed) * high + Math.sin(i * 0.47 + seed * 3) * high)}`
+					).join('') +
+					`L${w} ${height}Z`;
+				art += `<path d="M0 ${height}L0 ${lead * 1.25}L${mid * 0.35} ${lead * 0.85}L${mid * 0.6} ${lead * 1.05}L${mid + 10} ${lead * 0.55}L${mid + (w - mid) * 0.35} ${lead * 0.95}L${mid + (w - mid) * 0.6} ${lead * 0.8}L${w} ${lead * 1.3}L${w} ${height}Z" fill="#eef4f7"/>`;
+				BANDS.slice(1).forEach(([least, , a, b], i) => {
+					const y0 = yOf(BANDS[i][0]);
+					art += `<path d="${ridge(y0 - 30, i, 14)}" fill="${b}"/><path d="${ridge(y0 + 26, i + 2, 17)}" fill="${a}"/>`;
+				});
+				// Trees and rocks beside the road, from the same rule every time.
+				for (let v = lead; v < height - 40; v += 37) {
+					const alt = altitude(v);
+					const hash = (k) => (((Math.sin(v * k + k) * 43758.5453) % 1) + 1) % 1;
+					const r = hash(12.9898);
+					const x = Math.round(hash(78.233) * w);
+					if (Math.abs(x - roadX(v)) < 46) continue;
+					if (alt < 1900 && alt > 420 && (alt < 1300 || r > 0.7)) {
+						const s = 0.8 + r * 0.7;
+						art += `<path d="M${x} ${v}l${n1(-11 * s)} 0l${n1(11 * s)} ${n1(-34 * s)}l${n1(11 * s)} ${n1(34 * s)}z" fill="${r > 0.5 ? '#3f8156' : '#4b8f62'}"/>`;
+					} else if (alt >= 1900 && alt < 2500 && r > 0.4)
+						art += `<path d="M${x} ${v}l9-13l12-3l11 16z" fill="#a4b2b8"/>`;
+					else if (alt <= 420 && r > 0.45)
+						art += `<path d="M${x} ${v}h54M${x + 8} ${v + 9}h54" stroke="#b9bf55" stroke-width="4" stroke-linecap="round"/>`;
+				}
+				art += `<path d="${road}" fill="none" stroke="#ffffff" stroke-width="26" stroke-linejoin="round"/><path d="${road}" fill="none" stroke="#5a6a72" stroke-width="20" stroke-linejoin="round"/><path d="${road}" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="12 14"/>`;
+				let signs = '';
+				list.forEach((c, i) => {
+					const at = ys[i + 1][0];
+					const x = roadX(at);
+					const right = !wide || i % 2 === 0;
+					art += `<circle cx="${n1(x)}" cy="${n1(at)}" r="8" fill="${c.count ? '#12303b' : '#ffffff'}" stroke="${c.count ? '#ffffff' : '#12303b'}" stroke-width="3"/>`;
+					signs += `<li><button type="button" class="sign${c.count ? ' done' : ''}" data-climb="${c.id}" style="top:${n1(at)}px;${right ? `left:${n1(x + 22)}px` : `right:${n1(w - x + 22)}px`}"><strong>${C.nameOf(c)}</strong><small>${C.metres(c.top)} m</small>${c.best ? `<b>${C.clock(c.best.s)}</b>` : ''}</button></li>`;
+				});
+				world.innerHTML = `<svg viewBox="0 0 ${w} ${height}" aria-hidden="true">${art}</svg><ul>${signs}</ul>`;
+				// A sign that would leave the screen moves in, over the road if it must.
+				$$('.sign').forEach((s) => {
+					const box = s.getBoundingClientRect();
+					const edge = document.documentElement.clientWidth;
+					const side = w < 800 ? 58 : 8;
+					if (box.right > edge - side || box.left < edge - w + 8) {
+						const left = clamp(box.left - (edge - w), 8, w - box.width - side);
+						s.style.right = 'auto';
+						s.style.left = `${n1(left)}px`;
+					}
+				});
+				read();
+			};
+			const middle = () => scrollY + innerHeight * 0.45;
+			const read = () => {
+				const alt = scrollY < 4 ? list[0].top : altitude(middle());
+				const band = BANDS.find(([least]) => alt >= least);
+				$('#alt').textContent = `${C.metres(alt)} m`;
+				$('#band').textContent = band[1];
+				$$('.jump button').forEach((b) =>
+					b.setAttribute('aria-current', +b.dataset.to === band[0])
+				);
+			};
+			$('.jump').innerHTML = BANDS.map(
+				([least, name]) =>
+					`<button type="button" data-to="${least}" aria-label="${name}">${least}</button>`
+			).join('');
+			$$('.jump button').forEach((b, i) => {
+				b.onclick = () => {
+					const first = list.findIndex((c) => c.top < (BANDS[i - 1]?.[0] ?? TOP));
+					scrollTo({
+						top: i ? ys[first + 1][0] - innerHeight * 0.4 : 0,
+						behavior: C.still ? 'auto' : 'smooth'
+					});
+				};
+			});
+			let width = 0;
+			onresize = () => width !== innerWidth && ((width = innerWidth), draw());
+			onscroll = read;
+			C.change(draw);
+			draw();
+			document.fonts?.ready.then(draw);
+		</script>
+	</body>
+</html>
