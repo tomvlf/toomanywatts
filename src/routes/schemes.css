@@ -90,6 +90,11 @@
 	--color-sheet-contour: rgb(186 214 176 / 0.17);
 	--color-sheet-casing: #0b1117;
 	--color-sheet-tile-wash: rgb(10 16 22 / 0.45);
+	/* Activities page sport colors, tuned for dark surfaces. */
+	--color-activities-ride: #cc7f00;
+	--color-activities-run: #ee4f7f;
+	--color-activities-other: #1097a9;
+	--color-activities-ink: #14181c;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */

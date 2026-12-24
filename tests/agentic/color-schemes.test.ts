@@ -153,7 +153,15 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-sky', TEXT],
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
-	['--athlete-drink', '--athlete-glass', MARK]
+	['--athlete-drink', '--athlete-glass', MARK],
+	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
+	['--color-activities-ride', '--color-surface', MARK],
+	['--color-activities-run', '--color-surface', MARK],
+	['--color-activities-other', '--color-surface', MARK],
+	['--color-activities-ink', '--color-activities-ride', TEXT],
+	['--color-activities-ink', '--color-activities-run', TEXT],
+	['--color-activities-ink', '--color-activities-other', TEXT],
+	['--color-surface', '--color-text-strong', TEXT]
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */

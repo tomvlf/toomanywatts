@@ -35,6 +35,8 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/_app/immutable/**/*.{js,css}',
 								// The activity page's typeface, self-hosted so it draws the same offline.
 								'client/_app/immutable/**/albert-sans-*.woff2',
+								// The activities page's typeface, self-hosted so it draws the same offline.
+								'client/_app/immutable/**/figtree-*.woff2',
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
 								// Licenses & credits in Settings links here; it must open offline too.

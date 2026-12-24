@@ -286,6 +286,15 @@
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);
 	--color-veil: rgb(10 16 30 / 0.5);
+	/*
+	 * Activities page "Blocks and rail" (proposals/activities-blocks-and-rail): sport colors
+	 * for blocks, icon tiles and sport buttons. Each is >= 3:1 on --color-surface in every
+	 * scheme; --color-activities-ink is >= 4.5:1 on each of the three.
+	 */
+	--color-activities-ride: #c97600;
+	--color-activities-run: #ec3f76;
+	--color-activities-other: #0a90a4;
+	--color-activities-ink: #14181c;
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {
