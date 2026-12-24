@@ -266,10 +266,12 @@ page's own data. Remove "as the home page does" from rule 7 only if it is no lon
 **Overlap**: `riding/record-cockpit` changes `/player` and `base.css`, `analysis/activities-blocks-and-rail` changes
 `color-schemes.test.ts`. Check whether they are merged, and rebase before phase 4.
 
-## 10. For the owner
+## 10. Answered by the owner
 
-Defaults apply unless the owner says otherwise.
+On 2026-12-24:
 
-1. **Streak**: it is on Home today and disappears. Default: gone, the calculation stays in the code.
-2. **Coach's week strip** also gets `?` and `×`. Default: yes.
-3. **Two orange tiles** on a hard day in a Gran fondo plan. Default: keep the app's own colors.
+1. **Streak**: it leaves Home. The calculation stays in the code (D13).
+2. **Coach's week strip** gets `?` and `×` too (D7).
+
+Not asked separately, so keep the default: on a hard day in a Gran fondo plan two tiles are orange, because the
+app uses the same colors for both.
