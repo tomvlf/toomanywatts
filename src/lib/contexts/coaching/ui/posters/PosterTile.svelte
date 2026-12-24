@@ -26,23 +26,13 @@
 		transition?: string | null;
 		onclick?: () => void;
 	} = $props();
+
+	const look = $derived(
+		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))};--up:${POSTERS[art].crop}`
+	);
 </script>
 
-<!-- `poster` is a stable class: the setup restyles its tiles per step. -->
-<svelte:element
-	this={href ? 'a' : 'button'}
-	class="poster"
-	{href}
-	type={href ? undefined : 'button'}
-	role={href ? 'link' : 'button'}
-	aria-pressed={pressed}
-	disabled={href ? undefined : disabled}
-	style:--own-sky={paint(tone(art, 'sky'))}
-	style:--own-ink={paint(tone(art, 'ink'))}
-	style:--up={POSTERS[art].crop}
-	style:view-transition-name={transition}
-	{onclick}
->
+{#snippet picture()}
 	<svg
 		viewBox={`0 0 ${POSTER_BOX.width} ${POSTER_BOX.height}`}
 		preserveAspectRatio="xMidYMax slice"
@@ -52,7 +42,27 @@
 	</svg>
 	<b>{name}</b>
 	{#if note}<small>{note}</small>{/if}
-</svelte:element>
+{/snippet}
+
+<!-- `poster` is a stable class: the setup restyles its tiles per step. -->
+{#if href}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the route resolves it -->
+	<a class="poster" {href} style={look} style:view-transition-name={transition}>
+		{@render picture()}
+	</a>
+{:else}
+	<button
+		type="button"
+		class="poster"
+		aria-pressed={pressed}
+		{disabled}
+		style={look}
+		style:view-transition-name={transition}
+		{onclick}
+	>
+		{@render picture()}
+	</button>
+{/if}
 
 <style>
 	.poster {

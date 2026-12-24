@@ -26,7 +26,7 @@ Scope and precedence:
 
 ## The look
 
-Three pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
+Four pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
 design a new page.
 
 | Page         | Its question                | Its picture                                            | What you move          | See                                                                                        |
@@ -34,6 +34,7 @@ design a new page.
 | Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week | Pull the road          | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle    | Intensity, the buttons | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
 | Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher          | Slide along the months | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
+| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages    | Nothing; tap a tile    | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -70,6 +71,8 @@ type, shapes, color and movement below, and the seven rules.
   changes its grid is a child of the root.
 - Side padding is 1.25 rem on phones and 1.5 to 2 rem on wide. Space separates things first, a hairline
   (`--color-border`) second, a box last. No cards in cards, no grid of equal tiles.
+  **Home is the one exception to tiles**: each of its tiles is another page's own picture with that page's
+  own data, and leads there. They differ in size, today's is by far the largest and holds the one button.
 
 ### Type
 
@@ -180,7 +183,7 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 
 **Don't**
 
-- Open with a stats strip, a dashboard of tiles or two charts of equal weight.
+- Open with a stats strip, a dashboard of tiles (Home apart, see Layout) or two charts of equal weight.
 - Offer a picture or chart with no list or table behind it, or one that holds different data.
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
@@ -201,8 +204,8 @@ deep. Advanced features live on secondary screens.
 
 - Use a real `<dialog>` with `showModal()`: from below on phones, from the right on wide screens. The title takes
   the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
-  returns to the opening control. `Sheet.svelte` of the Athlete page does all of this. A page in another
-  context that needs it moves it to `src/lib/ui/` first instead of writing another one.
+  returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this. Use it instead of writing
+  another one.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
@@ -523,14 +526,14 @@ training zones.
 
 | Context                | Surfaces                                                                         | Rules that matter most                                                                                                                              |
 | ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`, home                       | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                               |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                             | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                               |
 | riding (via app-shell) | `/player` cockpit and workout player                                             | 4 (one screen, 48 px, one dark palette, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)              |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                     |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                             |
 | analysis               | `/climbs`, `/heatmap`, `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude) |
 | coaching               | `/coach` (Pull the road), plan and session review                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                     |
 | ai-chat                | `/chat`, advisor panels                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                        |
-| app-shell              | navigation, install/update, platform warning, offline shell                      | 3 (custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell        | the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in)                                   |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.

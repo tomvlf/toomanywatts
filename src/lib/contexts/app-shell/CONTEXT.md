@@ -16,6 +16,15 @@ measured activities per second and a rounded time left, redrawn at most every 25
 honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
+Home: five tiles that are each another page's own picture with that page's data: today (the
+Library's landscape for the effort), the week (Coach's strip), form (Athlete's bottle), the goal (its
+poster) and the last activity (the activity page's route). `application/queries/home.ts` decides,
+purely, what they say; `ui/home/HomeTiles.svelte` is the grid only, and the route composes. Today
+follows the coach's card, so Home never offers a session the coach holds back. Home saves nothing,
+makes no request and draws no map tiles. Every tile fails alone: `--` in the tile, the cause above the
+grid, and an unreadable plan is never shown as a free day. Buttons pass what they carry to
+`/player`, `/library` and `/coach` in page state, never in the URL.
+
 Basemap: maps draw on the offline grid unless the athlete turns on OpenStreetMap tiles in
 Settings, after the disclosure of what the tile host learns. The choice is a closed provider
 list in the domain, each host matched by the CSP img-src in scripts/finalize.mjs, and it lives
@@ -29,7 +38,7 @@ port when tiles are turned off, and the local erase deletes every cache.
 Color scheme: ten closed choices, "system" (the default: Sage light on a light device, Slate
 night on a dark one) and nine palettes, stored in localStorage like the basemap: outside backups and
 cleared by erase. The layout applies it as data-color-scheme on the root before the first render
-and follows device switches while "system" is chosen; schemes.css does the rest. Hero, home banner
+and follows device switches while "system" is chosen; schemes.css does the rest. The Settings panel
 and the ride cockpit stay dark in every scheme. Each scheme also draws one faint inline-SVG sport motif behind the
 page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 

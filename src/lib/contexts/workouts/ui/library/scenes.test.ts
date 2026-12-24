@@ -55,6 +55,7 @@ describe.each(feels)('the %s road', (id) => {
 
 	it('gives the page the colors of its scene', () => {
 		expect(sceneColors(id)).toEqual({
+			sky: SCENES[id]!.palette.sky,
 			ink: SCENES[id]!.palette.ink,
 			ground3: SCENES[id]!.palette.ground[2]
 		});
@@ -80,11 +81,11 @@ it('draws nothing for an unknown scene', () => {
 	expect(profile('none')).toEqual([]);
 	expect(back('none', box)).toEqual([]);
 	expect(land('none', box, place(profile('easy'), box))).toEqual([]);
-	expect(sceneColors('none')).toEqual({ ink: 'ink', ground3: 'ground-3' });
+	expect(sceneColors('none')).toEqual({ sky: 'sky', ink: 'ink', ground3: 'ground-3' });
 });
 
 describe('a landscape behind words', () => {
-	const tile = { w: 370, h: 300, top: 110, foot: 230, wide: false };
+	const tile = { w: 370, h: 300, top: 110, right: 250, foot: 230, wide: false };
 	/** The highest point any land or road of these shapes reaches. */
 	const highest = (shapes: ReturnType<typeof behindWords>) =>
 		Math.min(
@@ -110,10 +111,21 @@ describe('a landscape behind words', () => {
 		expect(behindWords('easy', tile, false).some(({ stroke }) => stroke)).toBe(false);
 	});
 
+	it('sinks the sun only when it would shine through the words', () => {
+		const sunTop = (right: number) => {
+			const { d } = behindWords('hard', { ...tile, right }).find(
+				({ fill }) => fill === 'fondo-sun'
+			)!;
+			return Math.min(...[...d.matchAll(/-?[\d.]+/g)].map(Number).filter((_, i) => i === 1));
+		};
+		expect(sunTop(tile.w)).toBeGreaterThan(sunTop(40));
+	});
+
 	it('leaves the flag out when it would reach into the words', () => {
 		const flagged = (box: typeof tile) =>
 			behindWords('hard', box).some(({ fill }) => fill === 'fondo-flag');
 		expect(flagged({ ...tile, top: 90 })).toBe(true);
 		expect(flagged({ ...tile, top: 190 })).toBe(false);
+		expect(flagged({ ...tile, top: 90, right: tile.w })).toBe(false);
 	});
 });

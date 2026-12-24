@@ -12,6 +12,7 @@ import {
 	type WhyReason
 } from './coach-note';
 import type { RoadOverview } from './coach-road';
+import type { GoalWarningsDto } from './goal-warnings';
 import { daysUntil } from './coach-summary';
 import { shiftDay } from './plan-calendar';
 import { roadReport } from './road-report';
@@ -103,6 +104,15 @@ export function dayNote(
 		checksFailed: state.checksFailed,
 		checkedInToday: checkIn !== null
 	});
+}
+
+/** The warnings of an evaluation of today; an older one says nothing about today. */
+export function warningsOfToday(
+	{ plan, decision }: CoachOverviewDto,
+	evaluation: GoalWarningsDto | null
+): readonly GuardrailWarning[] {
+	const checked = evaluation && planDay(plan, evaluation.checkedAt);
+	return checked?.ok && checked.value === decision.date ? evaluation!.warnings : [];
 }
 
 /** The checks that fired in a run of today; an older run says nothing about today. */
