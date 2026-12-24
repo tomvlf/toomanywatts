@@ -1,0 +1,206 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Straight to it</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Figtree';
+				--accent: #1746d1;
+				--focus: #1746d1;
+				--here: #1746d1;
+				--text: #101c3d;
+				--muted: #56607a;
+				--line: #e4e8f1;
+				--soft: #eef2fa;
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			.last {
+				display: block;
+				width: calc(100% + 2 * var(--pad));
+				margin: 1rem calc(-1 * var(--pad)) 0;
+				background: #dfe8ff;
+				color: var(--text);
+				text-align: left;
+			}
+			.last .words {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0 1rem;
+				padding: 1rem var(--pad) 0;
+			}
+			.last h2 {
+				font-size: 1.75rem;
+				font-weight: 750;
+			}
+			.last .time {
+				text-align: right;
+				font-size: 1.75rem;
+				font-weight: 750;
+				line-height: 1.08;
+				letter-spacing: -0.02em;
+			}
+			.last p {
+				margin-top: 0.3rem;
+			}
+			.last p + p {
+				text-align: right;
+			}
+			.last .hill {
+				width: 100%;
+				height: 128px;
+			}
+			.tools-row {
+				margin: 1.25rem 0 0.25rem;
+			}
+			#one {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(22rem, 30rem) 1fr;
+					height: 100dvh;
+					padding: 0;
+				}
+				.left {
+					padding: 1.25rem var(--pad);
+					overflow-y: auto;
+				}
+				#one {
+					display: block;
+					padding: 1.75rem clamp(2rem, 4vw, 4rem);
+					background: #f4f7fd;
+					overflow-y: auto;
+				}
+				#one h2 {
+					margin-bottom: 0.9rem;
+					font-size: 2.75rem;
+					font-weight: 750;
+				}
+				#one h3 {
+					margin: 1.75rem 0 0.25rem;
+					font-size: 1.25rem;
+				}
+				#one .scrub .hill {
+					height: 34vh;
+				}
+				#one .facts {
+					justify-content: start;
+					gap: 3rem;
+				}
+				#one .facts dd {
+					font-size: 1.5rem;
+				}
+				#one .duo {
+					background: #e3eafa;
+				}
+				#one .pin::before {
+					border-color: #f4f7fd;
+				}
+				.row[aria-current='true'] {
+					margin-inline: -0.75rem;
+					padding-inline: 0.75rem;
+					width: calc(100% + 1.5rem);
+					border-color: transparent;
+					border-radius: 14px;
+					background: var(--soft);
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="left">
+				<h1 class="sr">Climbs</h1>
+				<label class="search" id="search"></label>
+				<div id="last"></div>
+				<div class="tools-row" id="tools"></div>
+				<ul class="rows" id="list"></ul>
+			</div>
+			<section id="one" aria-label="Climb"></section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, clock, ridden, open, climbs } = C;
+			const wide = matchMedia('(min-width: 900px)');
+			let tab = ridden.length ? 'yours' : 'open';
+			let sort = ridden.length ? 'recent' : 'high';
+			const newest = C.sorted(ridden, 'recent')[0];
+			let now = newest ?? C.sorted(open, 'high')[0];
+			$('#search').innerHTML =
+				`${C.icon.search()}<span class="sr">Search climbs</span><input type="search" placeholder="Find a climb" autocomplete="off" />`;
+			const drawLast = () => {
+				if (!newest) return;
+				const more = newest.last.s - newest.best.s;
+				$('#last').innerHTML =
+					`<button type="button" class="last" data-climb="${newest.id}"><span class="words"><h2>${C.nameOf(newest)}</h2><b class="time">${clock(newest.last.s)}</b><p>${C.ago(newest.last.day)}</p><p>${more ? `${more} s off your best` : 'Your best'}</p></span>${C.profile(newest, 480, 128)}</button>`;
+			};
+			$('#tools').innerHTML = `<div class="seg" role="group" aria-label="Show">${[
+				['yours', `Yours <small>${ridden.length}</small>`],
+				['open', `To ride <small>${open.length}</small>`]
+			]
+				.map(([id, name]) => `<button type="button" data-tab="${id}">${name}</button>`)
+				.join('')}</div><select aria-label="Order">${Object.entries(C.SORTS)
+				.map(
+					([id, [name]]) =>
+						`<option value="${id}"${id === sort ? ' selected' : ''}>${name}</option>`
+				)
+				.join('')}</select>`;
+			const input = $('#search input');
+			const drawList = () => {
+				const text = input.value.trim();
+				$('#last').hidden = $('#tools .seg').hidden = Boolean(text);
+				const list = C.sorted(text ? C.find(text) : tab === 'yours' ? ridden : open, sort);
+				// The last climb already stands above the list on a phone.
+				if (!text && tab === 'yours' && sort === 'recent' && !wide.matches) list.shift();
+				$('#list').innerHTML =
+					list.map((c) => C.row(c)).join('') ||
+					(text ? C.empty(text) : '<li class="none">No climbs yet</li>');
+				$$('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+				mark();
+			};
+			const mark = () =>
+				$$('#list .row').forEach(
+					(b) => wide.matches && b.setAttribute('aria-current', b.dataset.climb === now.id)
+				);
+			const drawOne = () => {
+				$('#one').innerHTML = `<h2>${C.nameOf(now)}</h2><div></div>`;
+				C.detail($('#one div'), now);
+			};
+			// A wide screen shows the climb beside the list instead of over it.
+			document.addEventListener(
+				'click',
+				(event) => {
+					const b = event.target.closest('main [data-climb]');
+					if (!b || !wide.matches) return;
+					event.stopPropagation();
+					now = C.byId.get(b.dataset.climb);
+					drawOne();
+					mark();
+				},
+				true
+			);
+			input.oninput = drawList;
+			$('#tools select').onchange = (event) => ((sort = event.target.value), drawList());
+			$$('[data-tab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.tab), drawList())));
+			wide.onchange = drawList;
+			C.change(
+				() => (drawLast(), drawList(), wide.matches && ($('#one h2').textContent = C.nameOf(now)))
+			);
+			drawLast();
+			drawList();
+			drawOne();
+		</script>
+	</body>
+</html>

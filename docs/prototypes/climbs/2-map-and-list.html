@@ -1,0 +1,509 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Map and list</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Instrument Sans';
+				--bg: #c5dfe6;
+				--accent: #c22f4e;
+				--focus: #14303a;
+				--here: #c22f4e;
+				--text: #14303a;
+				--muted: #50666f;
+				--soft: #eaf1f2;
+			}
+			body {
+				height: 100dvh;
+				overflow: hidden;
+			}
+			main {
+				position: relative;
+				height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom));
+				overflow: hidden;
+			}
+			canvas {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				touch-action: none;
+				cursor: grab;
+			}
+			canvas:focus-visible {
+				outline-offset: -4px;
+			}
+			.places {
+				position: absolute;
+				top: 0.75rem;
+				left: 0;
+				right: 0;
+				display: flex;
+				gap: 0.5rem;
+				padding: 4px var(--pad);
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.places button {
+				flex: none;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: #ffffff;
+				font-weight: 600;
+			}
+			.places .round {
+				padding: 0;
+			}
+			.places [aria-pressed='true'] {
+				background: var(--text);
+				color: #ffffff;
+			}
+			.zoom {
+				position: absolute;
+				right: 0.75rem;
+				top: 4.75rem;
+				display: grid;
+				border-radius: 22px;
+				background: #ffffff;
+			}
+			.zoom .round {
+				background: none;
+			}
+			.panel {
+				position: absolute;
+				inset: auto 0 0;
+				display: flex;
+				flex-direction: column;
+				height: 46%;
+				border-radius: 24px 24px 0 0;
+				background: #ffffff;
+				transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			.panel.tall {
+				height: 88%;
+			}
+			.panel.low {
+				height: 84px;
+			}
+			.panel header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.75rem var(--pad) 0.5rem;
+				touch-action: none;
+			}
+			.panel h2 {
+				font-size: 1.375rem;
+				font-weight: 700;
+			}
+			.panel header p {
+				color: var(--muted);
+			}
+			.panel ul {
+				flex: 1;
+				overflow-y: auto;
+				padding: 0 var(--pad) 1rem;
+			}
+			.row b {
+				color: var(--accent);
+			}
+			@media (min-width: 900px) {
+				.panel,
+				.panel.tall,
+				.panel.low {
+					inset: 1rem auto 1rem 1rem;
+					width: 23rem;
+					height: auto;
+					border-radius: 24px;
+				}
+				.panel header .round {
+					display: none;
+				}
+				.places {
+					left: 25rem;
+					padding-inline: 0 1rem;
+					flex-wrap: wrap;
+				}
+				.zoom {
+					top: auto;
+					bottom: 1.25rem;
+					right: 1.25rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.panel {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1 class="sr">Climbs</h1>
+			<canvas
+				tabindex="0"
+				role="application"
+				aria-label="Map of the climbs. Arrow keys move, plus and minus zoom. The list shows the same climbs."
+			></canvas>
+			<nav class="places" aria-label="Places"></nav>
+			<div class="zoom"></div>
+			<section class="panel" aria-label="Climbs on the map">
+				<header>
+					<div>
+						<h2 aria-live="polite"></h2>
+						<p></p>
+					</div>
+					<button type="button" class="round" aria-label="Bigger list"></button>
+				</header>
+				<ul class="rows"></ul>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, clamp, climbs, ridden, REGIONS } = C;
+			const canvas = $('canvas');
+			const pen = canvas.getContext('2d');
+			const wide = matchMedia('(min-width: 900px)');
+			const panel = $('.panel');
+			// Web Mercator, in units of one world.
+			const px = (lng) => lng / 360 + 0.5;
+			const py = (lat) =>
+				0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+			const roads = climbs.map((c) => ({ c, pts: c.road.map(([x, y]) => [px(x), py(y)]) }));
+			const land = new Path2D();
+			LAND.forEach((ring) => {
+				ring.forEach(([x, y], i) => land[i ? 'lineTo' : 'moveTo'](px(x), py(y)));
+				land.closePath();
+			});
+			const water = new Path2D();
+			WATER.forEach((run) =>
+				run.forEach(([x, y], i) => water[i ? 'lineTo' : 'moveTo'](px(x), py(y)))
+			);
+			// Towns to find your way by; the app would draw OpenStreetMap here when that is allowed.
+			const towns =
+				`Oudenaarde 50.844 3.604|Ronse 50.747 3.600|Geraardsbergen 50.774 3.878|Zottegem 50.869 3.811|Brakel 50.795 3.761|Ninove 50.836 4.024|Avelgem 50.776 3.445|Gavere 50.929 3.661|Gent 51.054 3.725 1|Brussels 50.847 4.352 1|Liège 50.633 5.568 1|Huy 50.519 5.239|Aywaille 50.474 5.677|Stavelot 50.395 5.931|Spa 50.492 5.864|Malmedy 50.427 6.028|Verviers 50.590 5.865|Maastricht 50.851 5.691 1|Valkenburg 50.865 5.832|Gulpen 50.815 5.888|Vaals 50.770 6.018|Heerlen 50.888 5.979|Aachen 50.776 6.084|Epen 50.776 5.913|Luxembourg 49.611 6.130 1|Mulhouse 47.750 7.336|Belfort 47.640 6.863|Remiremont 48.016 6.592|Thann 47.808 7.104|Colmar 48.079 7.358|Grenoble 45.188 5.724 1|Briançon 44.899 6.643|Bourg-d’Oisans 45.054 6.030|Barcelonnette 44.387 6.652|Annecy 45.899 6.129|Albertville 45.676 6.392|Carpentras 44.055 5.048|Gap 44.560 6.079|Lyon 45.764 4.836 1|Lourdes 43.095 -0.046|Pau 43.295 -0.371 1|Luchon 42.789 0.593|Bagnères 43.065 0.149|Laruns 42.988 -0.426|Bormio 46.467 10.370|Merano 46.671 11.160|Cortina 46.540 12.136|Tolmezzo 46.401 13.017|Susa 45.137 7.051|Turin 45.070 7.687 1|Bolzano 46.498 11.355 1|Milan 45.464 9.190 1|Oviedo 43.362 -5.849 1|Cangas 43.351 -5.130|Mieres 43.250 -5.777|Palma 39.570 2.650 1|Sóller 39.766 2.715|Paris 48.857 2.352 1|Barcelona 41.387 2.170 1|Toulouse 43.605 1.444 1|Madrid 40.417 -3.703 1`
+					.split('|')
+					.map((t) => {
+						const [, name, lat, lng, big] = /^(\D+) (\S+) (\S+)( 1)?$/.exec(t);
+						return { name, x: px(+lng), y: py(+lat), big: Boolean(big) };
+					});
+			let [w, h] = [0, 0];
+			let view = { x: 0.51, y: 0.34, z: 4000 };
+			let place = null;
+			let chosen = null;
+			/** The part of the map the list doesn't cover. */
+			const free = () =>
+				wide.matches
+					? { l: 420, r: w - 190, t: 130, b: h - 60 }
+					: { l: 34, r: w - 158, t: 90, b: h - Math.min(panel.offsetHeight, h * 0.5) - 20 };
+			const fit = (list, most = 9e5) => {
+				const pts = list.flatMap((r) => r.pts);
+				const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+				const [y0, y1] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+				const f = free();
+				const z = Math.min((f.r - f.l) / (x1 - x0), (f.b - f.t) / (y1 - y0), most);
+				return {
+					z,
+					x: (x0 + x1) / 2 + (w / 2 - (f.l + f.r) / 2) / z,
+					y: (y0 + y1) / 2 + (h / 2 - (f.t + f.b) / 2) / z
+				};
+			};
+			let trip = 0;
+			const fly = (to) => {
+				cancelAnimationFrame(trip);
+				if (C.still) return ((view = to), draw(true));
+				const from = { ...view };
+				const start = performance.now();
+				const go = (t) => {
+					const k = clamp((t - start) / 450, 0, 1);
+					const e = 1 - (1 - k) ** 3;
+					const z = from.z * (to.z / from.z) ** e;
+					// Keeps the end point steady while the zoom changes.
+					const m =
+						Math.abs(to.z - from.z) < 1 ? e : (1 / from.z - 1 / z) / (1 / from.z - 1 / to.z);
+					view = { z, x: C.mix(from.x, to.x, m), y: C.mix(from.y, to.y, m) };
+					draw(k === 1);
+					if (k < 1) trip = requestAnimationFrame(go);
+				};
+				trip = requestAnimationFrame(go);
+			};
+			const sx = (x) => (x - view.x) * view.z + w / 2;
+			const sy = (y) => (y - view.y) * view.z + h / 2;
+			let spots = [];
+			const draw = (list = true) => {
+				const dpr = Math.min(2, devicePixelRatio);
+				pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+				pen.fillStyle = '#c5dfe6';
+				pen.fillRect(0, 0, w, h);
+				pen.setTransform(
+					dpr * view.z,
+					0,
+					0,
+					dpr * view.z,
+					dpr * (w / 2 - view.x * view.z),
+					dpr * (h / 2 - view.y * view.z)
+				);
+				pen.fillStyle = '#f4f6ee';
+				pen.fill(land);
+				pen.strokeStyle = '#b9c6bd';
+				pen.lineWidth = 1.2 / view.z;
+				pen.stroke(land);
+				pen.strokeStyle = '#b4d5de';
+				pen.lineWidth = clamp(view.z / 30000, 1, 5) / view.z;
+				pen.stroke(water);
+				pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+				pen.lineCap = pen.lineJoin = 'round';
+				spots = roads.map((r) => ({ ...r, x: sx(r.pts.at(-1)[0]), y: sy(r.pts.at(-1)[1]) }));
+				const taken = [];
+				const near = spots.filter(
+					(s) => s.x > -200 && s.x < w + 200 && s.y > -200 && s.y < h + 200
+				);
+				// Ridden climbs last, so they lie on top.
+				near.sort(
+					(a, b) => (a.c === chosen) - (b.c === chosen) || Boolean(a.c.count) - Boolean(b.c.count)
+				);
+				for (const s of near) {
+					const color = s.c.count ? '#c22f4e' : '#5d7480';
+					const long = Math.hypot(s.x - sx(s.pts[0][0]), s.y - sy(s.pts[0][1])) > 14;
+					if (long) {
+						pen.beginPath();
+						s.pts.forEach((p, i) => pen[i ? 'lineTo' : 'moveTo'](sx(p[0]), sy(p[1])));
+						pen.strokeStyle = '#ffffff';
+						pen.lineWidth = s.c === chosen ? 11 : 8;
+						pen.stroke();
+						pen.strokeStyle = color;
+						pen.lineWidth = s.c === chosen ? 6 : 4;
+						pen.stroke();
+					}
+					pen.beginPath();
+					pen.arc(s.x, s.y, s.c === chosen ? 10 : 7, 0, 7);
+					pen.fillStyle = s.c.count ? color : '#ffffff';
+					pen.fill();
+					pen.strokeStyle = s.c.count ? '#ffffff' : color;
+					pen.lineWidth = 2.5;
+					pen.stroke();
+				}
+				// Names, most ridden first, where they fit.
+				pen.textBaseline = 'middle';
+				pen.font = '650 14px "Instrument Sans", system-ui, sans-serif';
+				const word = (text, x, y, ink = '#14303a') => {
+					const wide = pen.measureText(text).width;
+					const box = [x, y - 9, x + wide, y + 9];
+					if (
+						taken.some(
+							(t) => box[0] < t[2] + 4 && box[2] > t[0] - 4 && box[1] < t[3] && box[3] > t[1]
+						)
+					)
+						return;
+					taken.push(box);
+					pen.strokeStyle = '#f4f6ee';
+					pen.lineWidth = 4;
+					pen.strokeText(text, x, y);
+					pen.fillStyle = ink;
+					pen.fillText(text, x, y);
+				};
+				if (view.z > 26000)
+					[...near]
+						.sort(
+							(a, b) =>
+								(b.c === chosen) - (a.c === chosen) || b.c.count - a.c.count || b.c.gain - a.c.gain
+						)
+						.forEach((s) => word(C.nameOf(s.c), s.x + 13, s.y));
+				else
+					for (const [id, name] of Object.entries(REGIONS)) {
+						const group = spots.filter((s) => s.c.region === id);
+						const mid = group.reduce(
+							(m, s) => [m[0] + s.x / group.length, m[1] + s.y / group.length],
+							[0, 0]
+						);
+						word(name, clamp(mid[0] - 40, 8, w - 110), Math.min(...group.map((s) => s.y)) - 18);
+					}
+				pen.font = '500 13px "Instrument Sans", system-ui, sans-serif';
+				for (const t of towns) {
+					const [x, y] = [sx(t.x), sy(t.y)];
+					if ((!t.big && view.z < 40000) || x < 0 || x > w || y < 0 || y > h) continue;
+					if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < 14)) continue;
+					pen.fillStyle = '#5b6d66';
+					pen.fillRect(x - 2, y - 2, 4, 4);
+					word(t.name, x + 7, y, '#5b6d66');
+				}
+				if (list) drawList();
+			};
+			let shownKey = '';
+			const drawList = () => {
+				const f = free();
+				const seen = spots
+					.filter((s) =>
+						place
+							? s.c.region === place
+							: s.x > f.l - 25 && s.x < f.r + 130 && s.y > f.t - 30 && s.y < f.b + 25
+					)
+					.map((s) => s.c);
+				const list = C.sorted(seen, 'often');
+				const key = list.map((c) => c.id + C.nameOf(c)).join();
+				if (key === shownKey) return;
+				shownKey = key;
+				const done = list.filter((c) => c.count).length;
+				$('h2', panel).textContent = place
+					? REGIONS[place]
+					: list.length
+						? `${list.length} climbs here`
+						: 'No climbs here';
+				$('header p', panel).textContent = list.length
+					? `${done} of ${list.length} ridden`
+					: 'Zoom out or pick a place';
+				$('ul', panel).innerHTML = list.map((c) => C.row(c)).join('');
+				$('ul', panel).scrollTop = 0;
+			};
+			const go = (id) => {
+				place = id;
+				chosen = null;
+				shownKey = '';
+				$$('[data-place]').forEach((b) =>
+					b.setAttribute('aria-pressed', (b.dataset.place || null) === id)
+				);
+				fly(fit(id ? roads.filter((r) => r.c.region === id) : roads));
+			};
+			const free_ = () => {
+				place = null;
+				shownKey = '';
+				$$('[data-place]').forEach((b) => b.setAttribute('aria-pressed', false));
+			};
+			$('.places').innerHTML =
+				`${C.searchButton()}<button type="button" data-place="">Everywhere</button>` +
+				Object.entries(REGIONS)
+					.sort(
+						(a, b) =>
+							ridden.filter((c) => c.region === b[0]).reduce((s, c) => s + c.count, 0) -
+							ridden.filter((c) => c.region === a[0]).reduce((s, c) => s + c.count, 0)
+					)
+					.map(([id, name]) => `<button type="button" data-place="${id}">${name}</button>`)
+					.join('');
+			$$('[data-place]').forEach((b) => (b.onclick = () => go(b.dataset.place || null)));
+			const zoom = (by, x = w / 2, y = h / 2) => {
+				const z = clamp(view.z * by, 2500, 3e6);
+				view = {
+					z,
+					x: view.x + (x - w / 2) * (1 / view.z - 1 / z),
+					y: view.y + (y - h / 2) * (1 / view.z - 1 / z)
+				};
+				free_();
+				draw();
+			};
+			$('.zoom').innerHTML =
+				`<button type="button" class="round" data-by="2" aria-label="Zoom in">${C.icon.plus()}</button><button type="button" class="round" data-by=".5" aria-label="Zoom out">${C.icon.minus()}</button>`;
+			$$('[data-by]').forEach((b) => (b.onclick = () => zoom(+b.dataset.by)));
+			canvas.addEventListener(
+				'wheel',
+				(event) => (
+					event.preventDefault(),
+					zoom(2 ** (-event.deltaY / 300), event.offsetX, event.offsetY)
+				),
+				{ passive: false }
+			);
+			const down = new Map();
+			let moved = 0;
+			canvas.onpointerdown = (event) => {
+				canvas.setPointerCapture(event.pointerId);
+				down.set(event.pointerId, [event.offsetX, event.offsetY]);
+				if (down.size === 1) moved = 0;
+			};
+			canvas.onpointermove = (event) => {
+				const from = down.get(event.pointerId);
+				if (!from) return;
+				const to = [event.offsetX, event.offsetY];
+				moved += Math.hypot(to[0] - from[0], to[1] - from[1]);
+				if (down.size === 2) {
+					const other = [...down].find(([id]) => id !== event.pointerId)[1];
+					const gap = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]);
+					down.set(event.pointerId, to);
+					return zoom(gap(to) / (gap(from) || 1), other[0], other[1]);
+				}
+				down.set(event.pointerId, to);
+				view = {
+					...view,
+					x: view.x - (to[0] - from[0]) / view.z,
+					y: view.y - (to[1] - from[1]) / view.z
+				};
+				if (moved > 6 && place) free_();
+				draw();
+			};
+			canvas.onpointerup = canvas.onpointercancel = (event) => {
+				down.delete(event.pointerId);
+				if (moved > 8 || event.type !== 'pointerup') return;
+				const [x, y] = [event.offsetX, event.offsetY];
+				const hits = spots
+					.map((s) => ({
+						s,
+						d: Math.min(
+							Math.hypot(s.x - x, s.y - y),
+							...s.pts.map((p) => Math.hypot(sx(p[0]) - x, sy(p[1]) - y))
+						)
+					}))
+					.filter((o) => o.d < 24)
+					.sort((a, b) => a.d - b.d);
+				if (!hits.length) return;
+				// Too close together to tell apart: go nearer first.
+				if (hits.length > 2 && view.z < 26000) return go(hits[0].s.c.region);
+				chosen = hits[0].s.c;
+				draw();
+				C.openClimb(chosen.id);
+			};
+			canvas.onkeydown = (event) => {
+				const by = {
+					ArrowLeft: [-60, 0],
+					ArrowRight: [60, 0],
+					ArrowUp: [0, -60],
+					ArrowDown: [0, 60]
+				}[event.key];
+				if (by) {
+					event.preventDefault();
+					free_();
+					view = { ...view, x: view.x + by[0] / view.z, y: view.y + by[1] / view.z };
+					draw();
+				} else if ('+=-'.includes(event.key)) zoom(event.key === '-' ? 0.5 : 2);
+			};
+			const button = $('header .round', panel);
+			const size = (kind) => {
+				panel.classList.toggle('tall', kind === 'tall');
+				panel.classList.toggle('low', kind === 'low');
+				button.innerHTML = kind === 'tall' ? C.icon.down() : C.icon.up();
+				button.ariaLabel = kind === 'tall' ? 'Smaller list' : 'Bigger list';
+			};
+			button.onclick = () =>
+				size(panel.classList.contains('tall') ? '' : panel.classList.contains('low') ? '' : 'tall');
+			let grip = null;
+			$('header', panel).onpointerdown = (event) => (grip = event.clientY);
+			onpointerup = (event) => {
+				if (grip === null) return;
+				const by = event.clientY - grip;
+				grip = null;
+				if (Math.abs(by) < 30) return;
+				const [tall, low] = [panel.classList.contains('tall'), panel.classList.contains('low')];
+				size(by < 0 ? (low ? '' : 'tall') : tall ? '' : 'low');
+			};
+			size('');
+			const measure = () => {
+				[w, h] = [canvas.clientWidth, canvas.clientHeight];
+				const dpr = Math.min(2, devicePixelRatio);
+				[canvas.width, canvas.height] = [w * dpr, h * dpr];
+			};
+			onresize = () => (measure(), draw());
+			C.change(() => ((shownKey = ''), draw()));
+			measure();
+			const home = ridden.length ? $$('[data-place]')[1].dataset.place : null;
+			view = fit(home ? roads.filter((r) => r.c.region === home) : roads);
+			go(home);
+			document.fonts?.ready.then(() => draw(false));
+		</script>
+	</body>
+</html>

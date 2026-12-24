@@ -1,0 +1,169 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Kilometre stones</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Overpass';
+				--bg: #cfe9f3;
+				--text: #21303a;
+				--muted: #4d6270;
+				--accent: #21303a;
+				--here: #21303a;
+				--focus: #21303a;
+				--soft: #e6f0f4;
+				--line: #dfe8ec;
+				--tool: #ffffff;
+			}
+			main {
+				padding: 0.75rem 0 0;
+			}
+			.top {
+				padding: 0 var(--pad);
+			}
+			.top h1 {
+				font-size: 2.25rem;
+				font-weight: 850;
+			}
+			.verge {
+				position: relative;
+				padding-top: 1.25rem;
+			}
+			.verge h2 {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				padding: 0 var(--pad);
+				font-size: 1.375rem;
+				font-weight: 800;
+			}
+			.verge h2 small {
+				font-size: 1rem;
+				font-weight: 650;
+				letter-spacing: 0;
+			}
+			.stones {
+				position: relative;
+				display: flex;
+				gap: 1rem;
+				padding: 1rem var(--pad) 1.5rem;
+				overflow-x: auto;
+				scrollbar-width: none;
+				background: linear-gradient(
+					transparent calc(100% - 3.75rem),
+					#7fb55b 0 calc(100% - 1.25rem),
+					#6b7780 0
+				);
+			}
+			.stone {
+				flex: none;
+				display: flex;
+				flex-direction: column;
+				width: 132px;
+				height: 176px;
+				border-radius: 66px 66px 6px 6px;
+				background: #ffffff;
+				text-align: center;
+				overflow: hidden;
+			}
+			.stone .cap {
+				display: grid;
+				place-content: end center;
+				height: 62px;
+				padding-bottom: 6px;
+				background: #dbe2e6;
+				font-size: 1.125rem;
+				font-weight: 800;
+				line-height: 1.1;
+			}
+			.stone.done .cap {
+				background: #ffcb1f;
+			}
+			.stone strong {
+				display: grid;
+				place-items: center;
+				flex: 1;
+				padding: 0.35rem 0.5rem 0;
+				font-size: 1rem;
+				font-weight: 800;
+				line-height: 1.1;
+			}
+			.stone span {
+				font-size: 0.9375rem;
+				line-height: 1.25;
+			}
+			.stone b {
+				padding: 0.15rem 0 0.4rem;
+				font-size: 1.1875rem;
+				font-weight: 850;
+				line-height: 1.2;
+			}
+			.last {
+				background: #6b7780;
+				height: 1rem;
+			}
+			@media (min-width: 900px) {
+				.stone {
+					width: 148px;
+					height: 190px;
+					border-radius: 74px 74px 6px 6px;
+				}
+				.stones {
+					gap: 1.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="top">
+				<h1>Climbs</h1>
+				<span id="tool"></span>
+			</div>
+			<div id="all"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, climbs, REGIONS } = C;
+			$('#tool').innerHTML = C.searchButton();
+			const draw = () => {
+				const groups = Object.entries(REGIONS)
+					.map(([id, name]) => {
+						const list = C.sorted(
+							climbs.filter((c) => c.region === id),
+							'often'
+						);
+						return {
+							name,
+							list,
+							rides: list.reduce((s, c) => s + c.count, 0),
+							done: list.filter((c) => c.count).length
+						};
+					})
+					.sort((a, b) => b.rides - a.rides);
+				$('#all').innerHTML = groups
+					.map(
+						(g) =>
+							`<section class="verge"><h2>${g.name}<small>${g.done} of ${g.list.length}</small></h2><div class="stones">${g.list
+								.map(
+									(c) =>
+										`<button type="button" class="stone${c.count ? ' done' : ''}" data-climb="${c.id}"><span class="cap">${C.metres(c.top)} m</span><strong>${C.nameOf(c)}</strong><span>${C.length(c.m)}, ${c.avg.toFixed(0)}%</span><b>${c.best ? C.clock(c.best.s) : '&nbsp;'}</b></button>`
+								)
+								.join('')}</div></section>`
+					)
+					.join('');
+			};
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

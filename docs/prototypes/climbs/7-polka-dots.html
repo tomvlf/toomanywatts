@@ -1,0 +1,255 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Polka dots</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Hanken Grotesk';
+				--text: #1c1417;
+				--muted: #6a5a5f;
+				--accent: #d2142d;
+				--here: #d2142d;
+				--soft: #f6f0f1;
+				--line: #eee2e4;
+				--focus: #1c1417;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom));
+			}
+			.head {
+				padding: 0.75rem var(--pad) 0;
+			}
+			.head h1 {
+				font-size: 2.25rem;
+				font-weight: 850;
+			}
+			.head .seg {
+				max-width: 26rem;
+				margin: 0.5rem 0 0;
+			}
+			#dots {
+				position: relative;
+				overflow: hidden;
+			}
+			.dot {
+				position: absolute;
+				display: grid;
+				place-items: center;
+				min-height: 0;
+				border-radius: 50%;
+				background: #ffffff;
+				border: 2.5px solid #d2142d;
+				color: #b30f25;
+				font-weight: 700;
+				line-height: 1.05;
+				text-align: center;
+			}
+			.dot.done {
+				background: #d2142d;
+				color: #ffffff;
+			}
+			.dot[aria-pressed='true'] {
+				outline: 4px solid #1c1417;
+				outline-offset: 2px;
+				z-index: 2;
+			}
+			.dot span {
+				pointer-events: none;
+			}
+			.card {
+				display: grid;
+				grid-template-columns: 1fr auto auto;
+				align-items: center;
+				gap: 0 1rem;
+				width: 100%;
+				padding: 0.85rem var(--pad);
+				background: #1c1417;
+				color: #ffffff;
+				text-align: left;
+			}
+			.card strong {
+				display: block;
+				font-size: 1.375rem;
+				font-weight: 800;
+				line-height: 1.15;
+			}
+			.card b {
+				font-size: 1.625rem;
+				font-weight: 800;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.dot {
+					transition:
+						left 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+						top 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+						width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+						height 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+				}
+			}
+			@media (min-width: 900px) {
+				.head {
+					display: flex;
+					align-items: center;
+					gap: 2rem;
+				}
+				.head .top {
+					display: contents;
+				}
+				.head .seg {
+					flex: 0 1 26rem;
+					margin: 0;
+				}
+				.head #tool {
+					order: 3;
+					margin-left: auto;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="head">
+				<div class="top">
+					<h1></h1>
+					<span id="tool"></span>
+				</div>
+				<div class="seg" role="group" aria-label="Size of the dots"></div>
+			</div>
+			<div id="dots" role="group" aria-label="Climbs"></div>
+			<div id="card" aria-live="polite"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, climbs, ridden } = C;
+			$('#tool').innerHTML = C.searchButton();
+			$('h1').textContent = ridden.length ? `${ridden.length} climbed` : `${climbs.length} climbs`;
+			const BY = {
+				count: ['Times', (c) => c.count],
+				gain: ['Height', (c) => c.gain],
+				avg: ['Steepness', (c) => (c.avg - 2.5) ** 2]
+			};
+			let by = ridden.length ? 'count' : 'gain';
+			let chosen = C.sorted(ridden, 'recent')[0] ?? C.sorted(climbs, 'high')[0];
+			$('.seg').innerHTML = Object.entries(BY)
+				.filter(([id]) => ridden.length || id !== 'count')
+				.map(([id, [name]]) => `<button type="button" data-by="${id}">${name}</button>`)
+				.join('');
+			const host = $('#dots');
+			host.innerHTML = climbs
+				.map(
+					(c) =>
+						`<button type="button" class="dot${c.count ? ' done' : ''}" data-dot="${c.id}"><span></span></button>`
+				)
+				.join('');
+			/** Packs circles around the middle of a w by h box; each goes to the free spot nearest it. */
+			const pack = (radii, w, h) => {
+				const placed = [];
+				const flat = h / w;
+				for (const r of radii) {
+					let best = null;
+					const tryAt = (x, y) => {
+						const d = Math.hypot(x * flat, y);
+						if (
+							(best && d >= best.d) ||
+							placed.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 5)
+						)
+							return;
+						best = { x, y, d };
+					};
+					if (!placed.length) best = { x: 0, y: 0, d: 0 };
+					for (const p of placed)
+						for (let a = 0; a < 6.28; a += 0.13)
+							tryAt(p.x + (p.r + r + 5.5) * Math.cos(a), p.y + (p.r + r + 5.5) * Math.sin(a));
+					placed.push({ ...best, r });
+				}
+				return placed;
+			};
+			const draw = () => {
+				pick(chosen);
+				const [w, h] = [host.clientWidth, host.clientHeight];
+				const value = BY[by][1];
+				const list = [...climbs].sort((a, b) => value(b) - value(a) || b.gain - a.gain);
+				const most = value(list[0]);
+				// The largest dots that still fit the screen, with 22 px as the smallest radius.
+				let fit = null;
+				for (let top = Math.min(w, h) * 0.24; top >= 23; top *= 0.93) {
+					const radii = list.map((c) => Math.max(22, top * Math.sqrt(value(c) / most)));
+					if (radii.reduce((s, r) => s + (r + 2.5) ** 2 * Math.PI, 0) > w * h * 0.86) continue;
+					const spots = pack(radii, w, h);
+					fit = spots;
+					const [x0, x1] = [
+						Math.min(...spots.map((p) => p.x - p.r)),
+						Math.max(...spots.map((p) => p.x + p.r))
+					];
+					const [y0, y1] = [
+						Math.min(...spots.map((p) => p.y - p.r)),
+						Math.max(...spots.map((p) => p.y + p.r))
+					];
+					fit.shift_ = [(w - x0 - x1) / 2, (h - y0 - y1) / 2];
+					if (x1 - x0 <= w - 12 && y1 - y0 <= h - 12) break;
+				}
+				list.forEach((c, i) => {
+					const p = fit[i];
+					const el = $(`[data-dot="${c.id}"]`);
+					const label = {
+						count: c.count ? `${c.count}×` : '',
+						gain: `${C.metres(c.gain)} m`,
+						avg: `${c.avg.toFixed(0)}%`
+					}[by];
+					el.style.cssText = `left:${p.x - p.r + fit.shift_[0]}px;top:${p.y - p.r + fit.shift_[1]}px;width:${2 * p.r}px;height:${2 * p.r}px;font-size:${Math.min(20, Math.max(13, p.r * 0.29))}px`;
+					el.ariaLabel = `${C.fullName(c)}${label ? `, ${label}` : ''}`;
+					const name = C.nameOf(c).replace(
+						/^(Oude|Passo (di|dello)|Colle delle|Col (d’|de la|de|du|d’)|Monte|Côte de|Lagos de|Cime de la|La|Mont|Croix de) ?/,
+						''
+					);
+					const longest = Math.max(...name.split(' ').map((x) => x.length));
+					// A long word makes the letters smaller, down to 13 px; past that only the number stays.
+					const size = Math.min(
+						20,
+						Math.max(13, Math.min(p.r * 0.29, (p.r * 1.75) / longest / 0.56))
+					);
+					el.style.fontSize = `${size}px`;
+					const words =
+						longest * size * 0.56 < p.r * 1.76 &&
+						(name.length * size * 0.56 < p.r * 1.75 || p.r > 46) &&
+						p.r > 34;
+					el.firstChild.innerHTML = words
+						? `${name}<br>${label}`
+						: p.r > 21
+							? label.replace(' m', '')
+							: '';
+				});
+				$$('[data-by]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.by === by));
+			};
+			const pick = (c) => {
+				chosen = c;
+				$$('.dot').forEach((d) => d.setAttribute('aria-pressed', d.dataset.dot === c.id));
+				$('#card').innerHTML =
+					`<button type="button" class="card" data-climb="${c.id}"><span><strong>${C.nameOf(c)}</strong>${C.length(c.m)} at ${C.pct(c.avg)}</span><b>${c.best ? C.clock(c.best.s) : ''}</b>${C.icon.next(22)}</button>`;
+			};
+			host.onclick = (event) => {
+				const b = event.target.closest('.dot');
+				if (!b) return;
+				const c = C.byId.get(b.dataset.dot);
+				if (c === chosen) C.openClimb(c.id);
+				else pick(c);
+			};
+			$('.seg').onclick = (event) =>
+				event.target.dataset.by && ((by = event.target.dataset.by), draw());
+			onresize = draw;
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>

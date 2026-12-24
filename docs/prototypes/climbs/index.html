@@ -1,0 +1,822 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Climb page: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the climbs page of a cycling training app: your climbs, best times, records within reach, a map, and climbs still to ride. Pick one and try it live in a phone or desktop frame, with three years of rides, a few, or none. Includes a recommendation, a comparison table with taps counted per task, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#ffcb1f, #5a4500);
+				--accent: light-dark(#1f5f86, #8fcdf0);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Overpass',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Overpass',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 6) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to open your climbs</h1>
+			<p>
+				All ten work: tap, drag, search, name a climb. The roads, heights and gradients are real.
+				The rider and the times are samples, not yours.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="full">Three years of rides</option>
+						<option value="few">A few rides</option>
+						<option value="new">No rides yet</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Kilometre stones</h2>
+					<p>
+						Every cyclist knows these stones. Yours are yellow, the ones still to ride are grey.
+						Your own region comes first, and each stone says what you want to know: height, length,
+						steepness and your best time.
+					</p>
+					<p>
+						It has the most character of the clear ones, there is nothing to learn, and it needed
+						almost the fewest taps. It also has the same drawn look as your coach page.
+					</p>
+					<p>
+						Its weak spot: it doesn’t show how your last climb went. I would put the blue strip of
+						Straight to it on top.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Quickest and safest: Straight to it</h3>
+						Fewest taps of the ten. A big screen shows the list and the climb side by side.
+					</li>
+					<li>
+						<h3>Most motivating: Within reach</h3>
+						It tells you which records you can beat with the legs you have now.
+					</li>
+					<li>
+						<h3>Most beautiful: Next one up</h3>
+						One hill at a time, with the bigger ones waiting behind it. Slower for looking things
+						up.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to your last climb</th>
+								<th>Taps to a best time</th>
+								<th>Taps to what you could do today</th>
+								<th>Taps to name a climb</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted these on a phone; typing a name or scrolling counts as one. No people
+					have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>It opens with totals</h3>
+						<p>
+							Number of climbs, total gain, longest, hardest category. None of them helps you choose
+							a climb or tells you how you did.
+						</p>
+					</div>
+					<div>
+						<h3>Your climbs live on two pages</h3>
+						<p>
+							Climbs you rode are on one page, the famous ones on another, with their own list and
+							their own search.
+						</p>
+					</div>
+					<div>
+						<h3>Search is hidden</h3>
+						<p>You find a climb by name through Customize, in a panel with five filters.</p>
+					</div>
+					<div>
+						<h3>Nothing points forward</h3>
+						<p>No date of your last ride there, no record you could beat, no climb to ride next.</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Done and still to do belong together</h3>
+						<p>
+							Climbfinder shows which climbs you did and which are waiting, in one app with filters
+							and rankings. All ten pages do that too.
+							<a href="https://apps.apple.com/app/id6504290424">Climbfinder</a>
+						</p>
+					</div>
+					<div>
+						<h3>Riders want to know their time</h3>
+						<p>
+							Climbfinder shows potential times, and Velora works out Alpe d’Huez as 1:04:59 at 245
+							W. So every climb here says what you could do today.
+							<a href="https://veloracycling.com/tools/climb-time-calculator?climb=alpe-dhuez"
+								>Velora</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Color means steepness</h3>
+						<p>
+							Garmin and Hammerhead color a climb by gradient, from green to dark red. Riders
+							already read it that way, so the profiles here do the same.
+							<a href="https://the5krunner.com/garmin-features/navigation/climbpro/">the5krunner</a
+							>,
+							<a
+								href="https://road.cc/index.php/feature/garmin-vs-hammerhead-vs-bryton-climbing-features-291163/"
+								>road.cc</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>People sort on a few things</h3>
+						<p>
+							PJAMM ranks by difficulty, metres gained, highest top, length and steepness. The full
+							list offers those that fit, plus recent and most ridden.
+							<a href="https://pjammcycling.com/">PJAMM</a>
+						</p>
+					</div>
+					<div>
+						<h3>Every profile lies a little</h3>
+						<p>
+							Race profiles stretch the height, so hills look alike. Next one up draws all hills to
+							one scale, so you see what is really bigger.
+							<a href="https://inrng.com/2021/05/profiles/">Inner Ring</a>
+						</p>
+					</div>
+					<div>
+						<h3>Keep sheets short and closable</h3>
+						<p>
+							Nielsen Norman Group: give a bottom sheet a close button and never stack them. The
+							climb sheet keeps its close button in view while you scroll.
+							<a href="https://www.nngroup.com/articles/bottom-sheet/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>A map needs a list</h3>
+						<p>
+							A map alone shuts out people who use a keyboard or a screen reader. In Map and list
+							both always show the same climbs. That comes from the interface guidelines I worked
+							with.
+						</p>
+					</div>
+					<div>
+						<h3>Dragging needs a second way</h3>
+						<p>
+							Pulling a hill is fun, but not everyone can. Shape a hill also has plus and minus
+							buttons and arrow keys.
+							<a href="https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html"
+								>WCAG 2.2</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Some riders keep spreadsheets</h3>
+						<p>
+							One forum member built a sheet that adds up rides by month, bike and climb. The app
+							can do that work for you.
+							<a
+								href="https://www.bikeforums.net/general-cycling-discussion/119168-excel-spreadsheet.html"
+								>Bike Forums</a
+							>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					Climbfinder’s own website refused to be read, so that part comes from its App Store page.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs four">
+					<li>
+						<h3>Ready in the app</h3>
+						<p>
+							Your climbs with length, gain and best time, all your attempts, naming a climb, and
+							the catalog of known climbs.
+						</p>
+					</li>
+					<li>
+						<h3>Heights for climbs you haven’t ridden</h3>
+						<p>
+							The catalog has the road but no heights. I looked them up for these 50 in a European
+							height map. The real page needs that for the whole catalog.
+						</p>
+					</li>
+					<li>
+						<h3>Three small new things</h3>
+						<p>
+							Regions, a “want to ride” mark, and the estimate for today. The estimate uses your FTP
+							and weight, ignores wind and altitude, and must be checked against real rides.
+						</p>
+					</li>
+					<li>
+						<h3>Still to design</h3>
+						<p>
+							Dark mode and your nine color schemes. And hundreds of nameless hills: Straight to it
+							and Kilometre stones can grow, Polka dots and From snow to sea can’t.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="full">Three years of rides</option>
+					<option value="few">A few rides</option>
+					<option value="new">No rides yet</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'straight-to-it',
+						'Straight to it',
+						'Your last climb, a search field and one good list',
+						'Mail and music apps',
+						'0',
+						'0',
+						'2',
+						'4',
+						'Finding things fast',
+						'The least surprising of the ten'
+					],
+					[
+						'map-and-list',
+						'Map and list',
+						'Pick a place; the list follows the map',
+						'Map apps',
+						'1',
+						'0',
+						'3',
+						'5',
+						'Planning a trip',
+						'Without street tiles the map is bare'
+					],
+					[
+						'next-one-up',
+						'Next one up',
+						'One hill at a time, the bigger ones behind it',
+						'Race profiles, drawn to one scale',
+						'3',
+						'3',
+						'3',
+						'5',
+						'Feeling how big a climb really is',
+						'Slow for looking things up'
+					],
+					[
+						'within-reach',
+						'Within reach',
+						'The records you can beat today',
+						'The finish clock',
+						'3',
+						'0',
+						'3',
+						'5',
+						'Wanting to go out and ride',
+						'Stands or falls with a good estimate'
+					],
+					[
+						'shape-a-hill',
+						'Shape a hill',
+						'Pull the top: longer, steeper, and it finds the climb',
+						'Your pull-the-road coach page',
+						'1',
+						'3',
+						'3',
+						'3',
+						'Finding a hill that suits your training',
+						'Less useful if you know the name'
+					],
+					[
+						'snow-to-sea',
+						'From snow to sea',
+						'Ride down past every top, from 2,812 m to the hills',
+						'A mountain road',
+						'3',
+						'3',
+						'3',
+						'5',
+						'Browsing for fun',
+						'Long; your own small hills are at the bottom'
+					],
+					[
+						'polka-dots',
+						'Polka dots',
+						'Every climb is a dot; the more you ride it, the bigger',
+						'The mountain jersey',
+						'1',
+						'2',
+						'2',
+						'4',
+						'Seeing your habits at a glance',
+						'Crowded above about 60 climbs, and slow to draw'
+					],
+					[
+						'kilometre-stones',
+						'Kilometre stones',
+						'A stone for every climb, by region',
+						'French roadside stones',
+						'1',
+						'1',
+						'1',
+						'3',
+						'Clear and full of character',
+						'Your last ride isn’t on it yet'
+					],
+					[
+						'race-yourself',
+						'Race yourself',
+						'All your attempts ride up together',
+						'Racing against a ghost',
+						'3',
+						'3',
+						'3',
+						'5',
+						'Seeing where you win or lose time',
+						'Only fun on climbs you ride often'
+					],
+					[
+						'road-shapes',
+						'Road shapes',
+						'Each road drawn from above, thick once you rode it',
+						'Road map posters',
+						'1',
+						'0',
+						'3',
+						'3',
+						'Collecting a whole region',
+						'You must know a road to recognise its shape'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'full' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.filter((i) => LIST[i].length > 3)
+					.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

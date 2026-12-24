@@ -1,0 +1,215 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Within reach</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Archivo';
+				--bg: #ffd60a;
+				--text: #17150c;
+				--muted: #5a5231;
+				--line: #17150c26;
+				--accent: #17150c;
+				--here: #17150c;
+				--focus: #17150c;
+				--nav: #ffffff;
+				--tool: #ffffff;
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			.top h1 {
+				font-size: 1.125rem;
+				font-weight: 650;
+				letter-spacing: 0;
+			}
+			.gun {
+				display: grid;
+				width: 100%;
+				margin-top: 0.75rem;
+				text-align: left;
+			}
+			.gun h2 {
+				font-size: clamp(2.25rem, 10.5vw, 4.5rem);
+				font-weight: 850;
+				font-stretch: 88%;
+				line-height: 0.95;
+			}
+			.board {
+				display: inline-block;
+				justify-self: start;
+				margin-top: 1rem;
+				padding: 0.35rem 1.1rem 0.45rem;
+				border-radius: 14px;
+				background: #17150c;
+				color: #ffd60a;
+				font-size: clamp(4.75rem, 24vw, 9.5rem);
+				font-weight: 750;
+				font-stretch: 84%;
+				line-height: 0.95;
+				letter-spacing: -0.02em;
+				font-variant-numeric: tabular-nums;
+			}
+			.gun p {
+				margin-top: 0.8rem;
+				font-size: 1.125rem;
+				font-weight: 550;
+			}
+			.gun .hill {
+				width: 100%;
+				height: 92px;
+				margin-top: 1rem;
+			}
+			.list {
+				margin-top: 2rem;
+			}
+			.list h3 {
+				font-size: 1.375rem;
+				font-weight: 750;
+				margin-bottom: 0.25rem;
+			}
+			.gap {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				gap: 0.1rem 1rem;
+				width: 100%;
+				min-height: 72px;
+				padding: 0.6rem 0;
+				border-top: 1px solid var(--line);
+			}
+			.gap strong {
+				font-size: 1.125rem;
+				font-weight: 700;
+			}
+			.gap b {
+				text-align: right;
+				font-size: 1.375rem;
+				font-weight: 750;
+				font-stretch: 90%;
+			}
+			.gap small {
+				color: var(--muted);
+				font-size: 0.9375rem;
+			}
+			.gap small + small {
+				text-align: right;
+			}
+			.more {
+				margin-top: 1.25rem;
+				width: 100%;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: 1.15fr 1fr;
+					grid-template-rows: auto 1fr;
+					gap: 0 clamp(2rem, 5vw, 5rem);
+					height: 100dvh;
+					padding-block: 1.25rem 0;
+				}
+				.top {
+					grid-column: 1 / -1;
+				}
+				.gun {
+					align-content: start;
+					margin-top: 1.5rem;
+				}
+				.gun .hill {
+					height: 26vh;
+				}
+				.lists {
+					overflow-y: auto;
+					padding: 0 6px 2rem;
+				}
+				.list:first-child {
+					margin-top: 1.5rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="top">
+				<h1></h1>
+				<span id="tool"></span>
+			</div>
+			<div id="gun"></div>
+			<div class="lists"></div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, clock, ridden, open } = C;
+			const gain = (c) => c.spare / c.best.s;
+			$('#tool').innerHTML = C.searchButton();
+			const near = ridden.filter((c) => c.spare > 0).sort((a, b) => gain(b) - gain(a));
+			// The first one is a climb you know well: a record on a climb ridden once says little.
+			const lead = [...near].sort(
+				(a, b) => Math.min(b.count, 4) - Math.min(a.count, 4) || gain(b) - gain(a)
+			)[0];
+			const rest = near.filter((c) => c !== lead);
+			const safe = ridden.filter((c) => c.spare <= 0);
+			const fresh = [...open].sort(
+				(a, b) =>
+					C.wish.has(b.id) - C.wish.has(a.id) || (ridden.length ? a.gain - b.gain : b.gain - a.gain)
+			);
+			const spread = (s) =>
+				s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 && s < 600 ? ` ${s % 60} s` : ''}`;
+			const row = (c, right, under, left) =>
+				`<li><button type="button" class="gap" data-climb="${c.id}"><strong>${C.nameOf(c)}</strong><b>${right}</b><small>${left ?? c.side ?? ''}</small><small>${under}</small></button></li>`;
+			const list = (title, rows) =>
+				rows.length
+					? `<section class="list"><h3>${title}</h3><ul>${rows.join('')}</ul></section>`
+					: '';
+			const draw = () => {
+				const c = lead ?? fresh[0];
+				$('h1').textContent = lead
+					? `${near.length} records you can beat today`
+					: 'About how long you need';
+				$('#gun').innerHTML =
+					`<button type="button" class="gun" data-climb="${c.id}"><h2>${C.nameOf(c)}</h2><b class="board">${clock(c.now.s)}</b><p>${lead ? `Your best is ${clock(c.best.s)}, from ${C.date(c.best.day)}` : `${C.length(c.m)} at ${C.pct(c.avg)}`}</p>${C.profile(c, 600, 120, { fill: '#17150c' })}</button>`;
+				$('.lists').innerHTML =
+					list(
+						'Also within reach',
+						rest
+							.slice(0, 6)
+							.map((x) =>
+								row(x, clock(x.now.s), `${spread(x.spare)} faster`, `Best ${clock(x.best.s)}`)
+							)
+					) +
+					list(
+						'Hard to beat',
+						safe
+							.slice(0, 3)
+							.map((x) =>
+								row(
+									x,
+									clock(x.best.s),
+									x.spare ? `${spread(-x.spare)} short` : 'Level',
+									C.date(x.best.day)
+								)
+							)
+					) +
+					list(
+						lead ? 'Not ridden yet' : 'More climbs',
+						fresh
+							.filter((x) => x !== c)
+							.slice(0, 5)
+							.map((x) => row(x, clock(x.now.s), C.length(x.m), x.place))
+					) +
+					'<button type="button" class="go more" data-all>All climbs</button>';
+			};
+			C.change(draw);
+			draw();
+		</script>
+	</body>
+</html>
