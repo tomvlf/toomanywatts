@@ -308,6 +308,11 @@
 	--color-record-bad: #ffb0ac;
 	--color-record-yes: #3fae78;
 	--color-record-no: #8b96a0;
+	--color-record-land: #d1ddc4;
+	--color-record-track: #14202b;
+	--color-record-me: #1c5ee0;
+	--color-record-shade: rgb(10 16 24 / 0.35);
+	--color-record-veil: rgb(10 16 24 / 0.5);
 	--color-record-zone-0: #a99bb4;
 	--color-record-zone-1: #9d8fb5;
 	--color-record-zone-2: #5fa8ee;
@@ -515,12 +520,12 @@ main.bleed > .record {
 	:root[data-ride-focus] main.wrap {
 		padding-bottom: env(safe-area-inset-bottom);
 	}
-	/* While riding there is no navigation, so the room for the tab bar goes too. */
-	:root[data-ride-focus] main.wrap.bleed {
-		margin-bottom: 0;
-		padding: 0;
-		width: 100%;
-	}
+}
+/* While riding there is no navigation: the record takes the whole screen, at every width. */
+:root[data-ride-focus] main.wrap.bleed {
+	margin-bottom: 0;
+	padding: 0;
+	width: 100%;
 }
 
 /* DESIGN.md rule 6: with reduced motion, nothing animates or scrolls smoothly, maps included. */

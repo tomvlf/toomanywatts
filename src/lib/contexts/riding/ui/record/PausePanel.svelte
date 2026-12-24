@@ -47,22 +47,26 @@
 
 <section class="paused" aria-label="Ride paused">
 	<div class="p-head">
-		<h2>{session.paused ? 'Paused' : 'Still riding'}</h2>
+		<h2>
+			{#if !ask}Paused{:else if session.leavingTo}Discard this ride and leave?{:else}Discard this
+				ride?{/if}
+		</h2>
 		<p>{elapsed(session.live.seconds)}</p>
-		<button type="button" class="quiet icon" aria-label="Sensors and options" onclick={onoptions}>
-			<Icon name="tune" />
-		</button>
+		{#if !ask}
+			<button type="button" class="tune" aria-label="Sensors and options" onclick={onoptions}>
+				<Icon name="tune" />
+			</button>
+		{/if}
 	</div>
 	{#if ask}
-		<p class="ask" id="discard-question">
-			{session.leavingTo ? 'Discard this ride and leave?' : 'Discard this ride?'}
-		</p>
 		<button type="button" class="go" bind:this={goEl} onclick={keepRiding}>Keep riding</button>
-		<button type="button" class="quiet" onclick={() => session.discard()}>
+		<button type="button" class="quiet bad" onclick={() => session.discard()}>
 			{session.leavingTo ? 'Discard and leave' : 'Discard'}
 		</button>
 	{:else}
-		<button type="button" class="go" bind:this={goEl} onclick={resume}>Resume</button>
+		<button type="button" class="go" bind:this={goEl} onclick={resume}>
+			<Icon name="play" />Resume
+		</button>
 		<div class="p-two">
 			<button type="button" class="quiet" disabled={!recorded} onclick={onfinish}>Finish</button>
 			<button type="button" class="quiet" disabled={!recorded} onclick={() => (asked = true)}>
@@ -73,85 +77,111 @@
 </section>
 
 <style>
+	/* The prototype's pause panel (docs/prototypes/ride/base.css), px / 16. */
 	.paused {
 		position: absolute;
-		left: 0;
-		right: 0;
+		z-index: 20;
+		left: 50%;
 		bottom: 0;
-		margin-inline: auto;
+		translate: -50% 0;
+		box-sizing: border-box;
 		width: min(32.5rem, 100%);
 		display: grid;
 		gap: 0.75rem;
-		padding: 1.5rem;
-		padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+		padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+		border-radius: 1.5rem 1.5rem 0 0;
 		background: var(--color-record-panel);
 		color: var(--color-record-ink);
-		border-radius: 1.5rem 1.5rem 0 0;
-		box-shadow: 0 -0.5rem 2rem var(--color-shadow);
+		box-shadow: 0 0 60px var(--color-record-shade);
 	}
 	.p-head {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-height: 3rem;
+		font-size: 1.5rem;
+		line-height: 1.2;
 	}
 	.p-head h2 {
 		margin: 0;
-		font-size: 1.5rem;
-		font-weight: 650;
+		font-size: inherit;
+		font-weight: 700;
+		letter-spacing: normal;
 	}
 	.p-head p {
-		margin: 0;
-		flex: 1;
-		font-size: 1.125rem;
-		color: var(--color-record-muted);
-		font-variant-numeric: tabular-nums;
+		margin: 0 0 0 auto;
+		font-weight: 500;
 	}
-	.ask {
-		margin: 0;
-		font-size: 1.125rem;
+	button {
+		min-height: 3.75rem;
+		padding: 0 1.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.625rem;
+		border: 0;
+		border-radius: 1.875rem;
+		font: inherit;
+		line-height: 1.1;
+		cursor: pointer;
+		touch-action: manipulation;
 	}
 	.go {
-		min-height: 4.75rem;
-		border: 0;
-		border-radius: 1rem;
 		background: var(--color-record-ink);
 		color: var(--color-record-bg);
-		font-size: 1.5rem;
+		font-size: 1.25rem;
 		font-weight: 700;
-		font-family: inherit;
-		cursor: pointer;
 	}
 	.quiet {
-		min-height: 3.75rem;
-		border: 0;
-		border-radius: 1rem;
-		background: var(--color-record-key);
+		background: var(--color-record-soft);
 		color: var(--color-record-ink);
 		font-size: 1.125rem;
 		font-weight: 600;
-		font-family: inherit;
-		cursor: pointer;
 	}
-	.quiet:disabled {
-		background: var(--color-record-soft);
-		color: var(--color-record-muted);
+	.quiet.bad {
+		color: var(--color-record-bad);
+	}
+	button:disabled {
+		opacity: 0.55;
 		cursor: default;
 	}
-	.quiet.icon {
-		min-height: 3rem;
+	button:focus-visible {
+		outline: 3px solid var(--color-record-mark);
+		outline-offset: 2px;
+	}
+	.paused .go {
+		min-height: 4.75rem;
+		font-size: 1.5rem;
+	}
+	.tune {
 		width: 3rem;
-		display: grid;
-		place-items: center;
+		min-height: 3rem;
+		margin: 0 -0.625rem 0 -0.25rem;
+		padding: 0;
 		background: none;
+		color: inherit;
 	}
 	.p-two {
 		display: grid;
 		grid-template-columns: 1.7fr 1fr;
 		gap: 0.75rem;
 	}
-	.go:focus-visible,
-	.quiet:focus-visible {
-		outline: 3px solid var(--color-record-mark);
-		outline-offset: 2px;
+	@container record (min-width: 700px) {
+		.paused {
+			bottom: 1.5rem;
+			border-radius: 1.5rem;
+		}
+	}
+	@container record (max-height: 480px) {
+		.paused {
+			padding: 0.875rem 1rem;
+		}
+		.quiet {
+			min-height: 3.25rem;
+		}
+		.paused .go {
+			min-height: 3.75rem;
+		}
 	}
 </style>

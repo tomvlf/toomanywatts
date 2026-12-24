@@ -6,6 +6,9 @@ const colors = (over: Partial<RecordColors> = {}): RecordColors => ({
 	vinyl: '#1b0b22',
 	fine: 'rgb(255 255 255 / 0.05)',
 	hub: '#3d2248',
+	land: '#d1ddc4',
+	track: '#14202b',
+	me: '#1c5ee0',
 	mark: '#ffffff',
 	on: '#6d4489',
 	under: '#2662cd',
@@ -55,6 +58,7 @@ describe('recordPaint', () => {
 		expect(paint.vinyl).toBe('#1b0b22');
 		expect(paint.hub).toBe('#3d2248');
 		expect(paint.mark).toBe('#ffffff');
+		expect(paint.map).toEqual({ land: '#d1ddc4', track: '#14202b', me: '#1c5ee0' });
 		expect(paint.labels).toEqual({ on: [109, 68, 137], under: [38, 98, 205], over: [201, 54, 44] });
 	});
 

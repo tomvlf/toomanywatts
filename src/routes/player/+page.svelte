@@ -12,6 +12,7 @@
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
+	import type { RiddenRecord } from '$lib/contexts/riding/ui/record/ride-pieces';
 	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import RideOptions from './RideOptions.svelte';
@@ -64,7 +65,7 @@
 	const gpsAvailable =
 		typeof navigator !== 'undefined' && isSecureContext && !!navigator.geolocation;
 	/** The ridden line the finish screen engraves, handed over from the riding screen. */
-	let finishTrace = $state<readonly { x: number; value: number | null }[]>([]);
+	let ridden = $state.raw<RiddenRecord | null>(null);
 	/** The sensors and options sheet, opened from the start shelf or the pause panel. */
 	let optionsOpen = $state(false);
 	/** Why the last start was refused over a field of the sheet; it opens with the message there. */
@@ -284,11 +285,11 @@
 		<!-- The frozen ride waits on its finish screen until saved or discarded. -->
 		<RideFinish
 			{session}
-			trace={finishTrace}
+			{ridden}
 			pace={riding.ok && riding.value.unit === 'pace'}
 			ondiscard={() => {
 				session.discard();
-				finishTrace = [];
+				ridden = null;
 			}}
 		/>
 	{:else}
@@ -296,8 +297,8 @@
 		<LiveRecord
 			{session}
 			pace={riding.ok && riding.value.unit === 'pace'}
-			onfinish={(trace) => {
-				finishTrace = trace;
+			onfinish={(record) => {
+				ridden = record;
 				void session.finish();
 			}}
 			onoptions={() => (optionsOpen = true)}
