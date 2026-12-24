@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { application } from '$lib/composition';
@@ -155,9 +156,11 @@
 		load();
 	});
 
+	// Measure writes box, heights and placed and reads them back, so untrack keeps
+	// feel as the only dependency; reading them here would loop (RoadScene.svelte).
 	$effect(() => {
 		void feel;
-		measure();
+		untrack(measure);
 	});
 
 	$effect(() => {
