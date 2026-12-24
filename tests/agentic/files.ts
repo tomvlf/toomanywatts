@@ -12,7 +12,7 @@ export const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
 		// Comments can mention a module or a browser API without using it ("from `from`").
 		const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 		const imports = Array.from(
-			code.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"`]([^'"`]+)['"`]/g),
+			code.matchAll(/(?:(?<!['"`])\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"`]([^'"`]+)['"`]/g),
 			(match) => {
 				const spec = match[1].replace(/^(\$|#)lib\//, 'src/lib/');
 				return spec.startsWith('.')

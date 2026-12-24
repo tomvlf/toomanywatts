@@ -343,8 +343,8 @@
 		flex-direction: column;
 		padding: 0.75rem 1rem 2.5rem;
 		overflow: hidden;
-		background: var(--poster-century-ground-3, #2f6b4a);
-		color: var(--poster-century-ink, #0c2a3a);
+		background: var(--poster-century-ground-3);
+		color: var(--poster-century-ink);
 		min-height: 60dvh;
 	}
 	.scene {
@@ -364,7 +364,7 @@
 	.top h1 {
 		margin: 0;
 		font-size: 1.5rem;
-		color: #fff;
+		color: var(--poster-paper);
 	}
 	.tools {
 		display: flex;
@@ -379,22 +379,22 @@
 		padding: 0.4rem 0.8rem;
 		border: none;
 		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.2);
-		color: #fff;
+		background: color-mix(in srgb, var(--poster-paper) 20%, transparent);
+		color: var(--poster-paper);
 		font-size: 0.85rem;
 		cursor: pointer;
 		min-height: 44px;
 	}
 	.sport-switch button[aria-pressed='true'] {
-		background: #fff;
-		color: var(--poster-century-ink, #0c2a3a);
+		background: var(--poster-paper);
+		color: var(--poster-century-ink);
 	}
 	.round {
 		padding: 0.4rem 0.8rem;
 		border: none;
 		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.2);
-		color: #fff;
+		background: color-mix(in srgb, var(--poster-paper) 20%, transparent);
+		color: var(--poster-paper);
 		font-size: 0.85rem;
 		cursor: pointer;
 		min-height: 44px;
@@ -408,7 +408,7 @@
 		line-height: 0.95;
 		letter-spacing: -0.05em;
 		font-variant-numeric: tabular-nums;
-		color: #fff;
+		color: var(--poster-paper);
 		z-index: 1;
 		pointer-events: none;
 	}
@@ -426,7 +426,7 @@
 	}
 	.bar {
 		flex: 1;
-		background: #fff;
+		background: var(--poster-paper);
 		border-radius: 2px 2px 0 0;
 		min-height: 0;
 	}
@@ -451,9 +451,9 @@
 		width: 72px;
 		height: 44px;
 		border-radius: 99px;
-		background: #fff;
-		color: #17212b;
-		box-shadow: 0 0 0 4px var(--poster-century-ground-3, #2f6b4a);
+		background: var(--poster-paper);
+		color: var(--color-library-ink);
+		box-shadow: 0 0 0 4px var(--poster-century-ground-3);
 		pointer-events: none;
 		z-index: 3;
 		will-change: transform;
@@ -481,8 +481,8 @@
 		border: none;
 		border-radius: 16px;
 		overflow: hidden;
-		background: var(--poster-century-ground-3, #2f6b4a);
-		color: #fff;
+		background: var(--poster-century-ground-3);
+		color: var(--poster-paper);
 		font-weight: 650;
 		cursor: pointer;
 		min-height: 44px;
@@ -499,8 +499,8 @@
 	}
 	.feel button[aria-pressed='true'] {
 		box-shadow:
-			0 0 0 3px var(--poster-century-ground-3, #2f6b4a),
-			0 0 0 6px #fff;
+			0 0 0 3px var(--poster-century-ground-3),
+			0 0 0 6px var(--poster-paper);
 	}
 	.answer {
 		position: relative;
@@ -527,8 +527,8 @@
 		padding: 0.75rem 1.5rem;
 		border: none;
 		border-radius: 999px;
-		background: var(--color-library-ink, #14212b);
-		color: var(--color-library-on-ink, #fff);
+		background: var(--color-library-ink);
+		color: var(--color-library-on-ink);
 		font-weight: 650;
 		cursor: pointer;
 		min-height: 44px;

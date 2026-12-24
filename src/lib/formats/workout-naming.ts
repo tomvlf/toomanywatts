@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Names a workout from its own steps, because library titles repeat and are often wrong.
 // Ported from docs/prototypes/library/data.build.mjs (flatten, fold, describe, code).
-import type { Emphasis } from '$lib/contexts/workouts/domain/model';
 import { flattenSwf, percentOf, type SwfWorkout } from './swf';
+
+/** What a library workout mainly trains, from its calibration. */
+export type Emphasis =
+	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
 
 /** What the main part looks like. */
 export type WorkoutShape =
