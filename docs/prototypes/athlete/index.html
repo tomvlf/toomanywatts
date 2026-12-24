@@ -738,7 +738,8 @@
 						'2',
 						'Making the numbers mean something',
 						'The times are estimates'
-					]
+					],
+					['compare', 'Compare', 'A page of its own: you against you, on numbers, climbs and time']
 				];
 				const $ = (id) => document.getElementById(id);
 				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
@@ -754,7 +755,8 @@
 							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
 					)
 					.join('');
-				$('rows').innerHTML = ORDER.map((i) => [LIST[i], i])
+				$('rows').innerHTML = ORDER.filter((i) => LIST[i].length > 3)
+					.map((i) => [LIST[i], i])
 					.map(
 						([[, name, , ...cells], i]) =>
 							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`

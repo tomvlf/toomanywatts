@@ -334,10 +334,41 @@ async function walk(browser, file, view) {
 			if (now !== '270') throw new Error(`FTP is ${now}`);
 		}
 	};
+	/** Page 11 is a different page, so it has its own tasks. */
+	const compare = {
+		numbers: () => must('7'),
+		climb: async () => {
+			await tap('[data-what="real"]');
+			await must('1:49:');
+			await tap('[data-n]', 'Huez');
+			await must("Alpe d'Huez");
+		},
+		hold: async () => {
+			await tap('[data-what="howLong"]');
+			await drag('.scale', 40);
+			await must('4 h +');
+		},
+		month: async () => {
+			await tap('[data-what="howLong"]');
+			await tap('[data-k]', 'Month ago');
+			await must('23 November');
+		},
+		race: async () => {
+			await tap('[data-sport="run"]');
+			await tap('[data-what="real"]');
+			await tap('[data-n]', /^Marathon/);
+			await must('3:39:');
+		},
+		pace: async () => {
+			await tap('[data-sport="run"]');
+			await tap('[data-what="howLong"]');
+			await tap('[data-k]', 'Best');
+		}
+	};
 	const counts = {};
-	for (const [name, task] of Object.entries(tasks)) {
+	for (const [name, task] of Object.entries(n === 11 ? compare : tasks)) {
 		await open();
-		if (name === 'today') await look('open');
+		if (name === 'today' || name === 'numbers') await look('open');
 		taps = 0;
 		try {
 			await task();
