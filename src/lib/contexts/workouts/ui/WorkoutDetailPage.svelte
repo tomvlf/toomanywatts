@@ -235,7 +235,7 @@
 	{:else}
 		{@const opened = workout.value}
 		<p class="eyebrow">Know the work ahead</p>
-		<h1>Workout details</h1>
+		<h1 class="visually-hidden">Workout details</h1>
 
 		<header class="hero">
 			<div class="hero-copy">

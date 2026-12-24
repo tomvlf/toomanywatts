@@ -70,7 +70,7 @@
 	});
 </script>
 
-<h1>Heatmap</h1>
+<h1 class="visually-hidden">Heatmap</h1>
 {#if status}<p role="status">{status}</p>{/if}
 {#if error}<p role="alert">{error}</p>{/if}
 {#if result}

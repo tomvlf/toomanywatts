@@ -112,7 +112,7 @@
 </script>
 
 <section class="banner">
-	<h1>Today</h1>
+	<h1 class="visually-hidden">Today</h1>
 	<p>Your form, your next session and your week, kept on this device.</p>
 	<a href={resolve('/library')}>Browse workouts</a>
 	<svg viewBox="0 0 440 200" aria-hidden="true">

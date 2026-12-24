@@ -5,5 +5,5 @@
 </script>
 
 <a href={resolve('/library')}>Workout library</a>
-<h1>Workout editor</h1>
+<h1 class="visually-hidden">Workout editor</h1>
 <WorkoutEditor />

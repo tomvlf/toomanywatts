@@ -486,3 +486,13 @@ main.bleed > * {
 		scroll-behavior: auto !important;
 	}
 }
+
+/* Keep a heading in the accessibility tree while hiding it visually. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

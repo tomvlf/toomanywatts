@@ -56,7 +56,7 @@
 
 <div class="named-climbs-page">
 	<a href={resolve('/climbs')}>All climbs</a>
-	<h1>Named climbs</h1>
+	<h1 class="visually-hidden">Named climbs</h1>
 	{#if result === null}
 		<p role="status">Loading…</p>
 	{:else if !result.ok}

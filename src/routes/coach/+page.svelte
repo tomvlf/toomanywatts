@@ -706,9 +706,7 @@
 	}
 </script>
 
-<section class="page-heading" aria-labelledby="page-title">
-	<h1 id="page-title">Coach</h1>
-</section>
+<h1 class="visually-hidden">Coach</h1>
 
 {#if state === 'loading'}
 	<p role="status" aria-live="polite">Loading…</p>
@@ -986,9 +984,6 @@
 	.aerobic .value {
 		font-size: 1.4rem;
 		font-weight: 700;
-	}
-	.page-heading {
-		max-width: 62ch;
 	}
 	.empty {
 		margin-top: 1.25rem;

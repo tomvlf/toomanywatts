@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<h1>Privacy</h1>
+<h1 class="visually-hidden">Privacy</h1>
 <p class="updated">Last updated 22 December 2026</p>
 
 <p>

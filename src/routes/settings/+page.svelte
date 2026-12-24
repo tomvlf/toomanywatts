@@ -299,7 +299,7 @@
 	}}
 />
 
-<h1>Settings</h1>
+<h1 class="visually-hidden">Settings</h1>
 {#if notice}<p role="status">{notice}</p>{/if}
 <FlowMap>
 	{#snippet incoming()}

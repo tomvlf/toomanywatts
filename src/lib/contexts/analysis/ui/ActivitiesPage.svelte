@@ -174,7 +174,7 @@
 </script>
 
 <div class="activities-page" bind:this={root}>
-	<h1>Activities</h1>
+	<h1 class="visually-hidden">Activities</h1>
 
 	<div class="toolbar">
 		<div class="views" role="group" aria-label="Activities view">

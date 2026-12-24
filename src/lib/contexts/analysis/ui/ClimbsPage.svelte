@@ -106,7 +106,7 @@
 </script>
 
 <div class="climbs-page">
-	<h1>Climbs</h1>
+	<h1 class="visually-hidden">Climbs</h1>
 
 	{#snippet chipList()}
 		<ul class="chips" aria-label="Active climb filters">

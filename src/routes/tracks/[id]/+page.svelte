@@ -36,7 +36,7 @@
 	let totals = $derived(track ? readTrackTotals(track) : null);
 </script>
 
-<h1>Track</h1>
+<h1 class="visually-hidden">Track</h1>
 {#if missing}
 	<p role="alert">{missing}</p>
 {:else if track}

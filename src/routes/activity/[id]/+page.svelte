@@ -32,7 +32,7 @@
 	{/key}
 {:else}
 	<div class="message">
-		<h1>Activity</h1>
+		<h1 class="visually-hidden">Activity</h1>
 		{#if found}<p role="alert">{found.error}</p>{:else}<p role="status">Loading…</p>{/if}
 	</div>
 {/if}
