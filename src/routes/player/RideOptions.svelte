@@ -374,11 +374,39 @@
 		color: var(--color-record-muted);
 		cursor: default;
 	}
+	/* A switch, as the prototype draws it: grey off, green on, the knob gliding between. */
 	input[type='checkbox'] {
-		width: 1.75rem;
+		appearance: none;
+		flex: none;
+		position: relative;
+		width: 3.25rem;
 		height: 1.75rem;
-		accent-color: var(--color-record-yes);
+		margin: 0;
+		border-radius: 0.875rem;
+		background: var(--color-record-soft);
 		cursor: pointer;
+	}
+	input[type='checkbox']::before {
+		content: '';
+		position: absolute;
+		top: 0.25rem;
+		left: 0.25rem;
+		width: 1.25rem;
+		height: 1.25rem;
+		border-radius: 50%;
+		background: var(--color-record-ink);
+		transition: transform 0.15s ease;
+	}
+	input[type='checkbox']:checked {
+		background: var(--color-record-yes);
+	}
+	input[type='checkbox']:checked::before {
+		transform: translateX(1.5rem);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		input[type='checkbox']::before {
+			transition: none;
+		}
 	}
 	select,
 	input[type='number'],
