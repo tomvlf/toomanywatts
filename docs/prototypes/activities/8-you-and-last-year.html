@@ -1,0 +1,276 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>You and last year</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+				--f: #1ec98b;
+				--ink: #04140d;
+			}
+			b,
+			dd {
+				font-variant-numeric: normal;
+			}
+			main.behind {
+				--f: #ffc9d9;
+			}
+			.field {
+				display: flex;
+				flex-direction: column;
+				min-height: 60dvh;
+				padding: 0.5rem var(--pad) 0;
+				background: var(--f);
+				color: var(--ink);
+				--tool: #ffffff73;
+				transition: background 0.3s;
+			}
+			.head {
+				margin-top: 0.5rem;
+			}
+			.head b {
+				display: block;
+				font-size: clamp(2.9rem, 8vw, 6rem);
+				font-weight: 800;
+				line-height: 1;
+				letter-spacing: -0.05em;
+			}
+			.head p {
+				margin-top: 0.35rem;
+				font-size: 1.125rem;
+				font-weight: 550;
+			}
+			.plot {
+				position: relative;
+				flex: 1;
+				min-height: 210px;
+				margin: 0.5rem calc(-1 * var(--pad)) 0;
+				touch-action: pan-y;
+				cursor: ew-resize;
+			}
+			.plot:focus-visible {
+				outline-offset: -4px;
+			}
+			.plot svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.plot text {
+				font-size: 15px;
+				font-weight: 650;
+				fill: var(--ink);
+			}
+			.three {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				background: #04140d;
+				color: #fff;
+			}
+			.three button {
+				padding: 0.75rem 0 0.75rem 1rem;
+			}
+			.three b {
+				display: block;
+				font-size: 1.375rem;
+				line-height: 1.2;
+				white-space: nowrap;
+			}
+			.three span {
+				display: block;
+				color: #c5d6ce;
+			}
+			.three [aria-pressed='true'] {
+				background: var(--f);
+				color: var(--ink);
+			}
+			.three [aria-pressed='true'] span {
+				color: inherit;
+			}
+			.under {
+				padding: 1rem var(--pad) 2rem;
+			}
+			.chips {
+				margin-bottom: 0.5rem;
+			}
+			@media (min-width: 900px) {
+				.field {
+					min-height: 64dvh;
+				}
+				.three button {
+					padding: 1rem 2rem;
+				}
+				.three b {
+					font-size: 2rem;
+				}
+				.under .acts {
+					display: grid;
+					grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+					column-gap: 3rem;
+				}
+			}
+			@media (max-height: 700px) {
+				.field {
+					min-height: 0;
+				}
+				.plot {
+					flex: none;
+					height: 150px;
+					min-height: 0;
+				}
+				.head {
+					margin-top: 0;
+				}
+				.head b {
+					font-size: 2.5rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.field {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let unit = 'week',
+					key = 'min',
+					day = null;
+				const show = (v) => (key === 'min' ? A.f.time(v) : A.f[key](v));
+				const NAMES = { min: 'Time', km: 'Distance', up: 'Climbing' };
+				if (!A.all.length)
+					main.innerHTML = `<div style="padding: 0.5rem var(--pad)">${A.top()}</div>${A.empty()}`;
+				else {
+					main.innerHTML = `<section class="field">${A.top()}<div class="head" aria-live="polite"></div><div class="plot" role="slider" tabindex="0" aria-label="Day"><svg aria-hidden="true"></svg></div></section><div class="three" role="group" aria-label="Period"></div><section class="under"><div class="chips" role="group" aria-label="Measure">${Object.entries(
+						NAMES
+					)
+						.map(([id, t]) => `<button data-key="${id}" aria-pressed="${id === key}">${t}</button>`)
+						.join('')}</div><div class="list"></div></section>`;
+					const $ = (s) => main.querySelector(s);
+					/** Running total per day of this period and the one before. */
+					const lines = (u = unit) => {
+						const p = A.period(u),
+							q = A.period(u, -1);
+						const total = (x, stop) => {
+							let s = 0;
+							const out = [];
+							for (let d = x.from; d <= x.to && d <= stop; d = A.add(d, 1)) {
+								for (const a of x.list) if (a.date === d) s += a[key] ?? 0;
+								out.push(s);
+							}
+							return out;
+						};
+						return {
+							p,
+							now: total(p, A.TODAY),
+							was: total(q, '9999'),
+							days: Math.max(A.gap(p.from, p.to), A.gap(q.from, q.to)) + 1
+						};
+					};
+					const word = (by) =>
+						Math.abs(by) < 0.5 ? 'Level' : `${show(Math.abs(by))} ${by > 0 ? 'ahead' : 'behind'}`;
+					const draw = () => {
+						const { p, now, was, days } = lines();
+						const i = Math.min(day ?? now.length - 1, now.length - 1);
+						const by = now[i] - (was[Math.min(i, was.length - 1)] ?? 0);
+						main.classList.toggle('behind', by <= -0.5);
+						const date = A.add(p.from, i);
+						$('.head').innerHTML =
+							`<b>${word(by)}</b><p>${show(now[i])} against ${show(was[Math.min(i, was.length - 1)])} last ${unit}, ${i === now.length - 1 ? 'by now' : `on ${A.say(date, { day: 'numeric', month: 'short' })}`}</p>`;
+						const [w, h] = [$('.plot').clientWidth, $('.plot').clientHeight];
+						const most = Math.max(now.at(-1), was.at(-1), 1);
+						const x = (n) => 30 + (n * (w - 60)) / (days - 1),
+							y = (v) => h - 34 - (v / most) * (h - 74);
+						const path = (l) =>
+							'M' + l.map((v, n) => `${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join('L');
+						const both = now
+							.map((v, n) => [n, v])
+							.concat(now.map((_, n) => [n, was[Math.min(n, was.length - 1)]]).reverse());
+						const right = x(i) > w * 0.6;
+						$('.plot svg').innerHTML =
+							`<path d="M${both.map(([n, v]) => `${x(n)} ${y(v)}`).join('L')}Z" fill="#fff" opacity=".6"/><path d="M0 ${h - 33}H${w}" stroke="#04140d" stroke-width="2"/><path d="${path(was)}" fill="none" stroke="#04140d" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round"/><path d="${path(now)}" fill="none" stroke="#04140d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M${x(i)} ${y(now[i])}V${y(was[Math.min(i, was.length - 1)])}" stroke="#04140d" stroke-width="2"/><circle cx="${x(i)}" cy="${y(now[i])}" r="10" fill="#fff" stroke="#04140d" stroke-width="5"/><text x="${w - 24}" y="${Math.max(16, y(was.at(-1)) - 14)}" text-anchor="end">Last ${unit}</text>${Array.from(
+								{ length: unit === 'week' ? 7 : unit === 'month' ? 5 : 6 },
+								(_, n) => (unit === 'week' ? n : unit === 'month' ? n * 7 : Math.round(n * 60.9))
+							)
+								.map(
+									(n) =>
+										`<text x="${x(n)}" y="${h - 10}" text-anchor="middle">${A.say(A.add(p.from, n), unit === 'week' ? { weekday: 'short' } : unit === 'month' ? { day: 'numeric' } : { month: 'short' })}</text>`
+								)
+								.join('')}`;
+						Object.assign($('.plot'), {
+							ariaValueMin: 0,
+							ariaValueMax: now.length - 1,
+							ariaValueNow: i,
+							ariaValueText: `${A.f.day(date)}: ${word(by)}`
+						});
+						$('.three').innerHTML = ['week', 'month', 'year']
+							.map((u) => {
+								const l = lines(u);
+								const n = l.now.length - 1;
+								return `<button data-unit="${u}" aria-pressed="${u === unit}"><span>${l.p.title}</span><b>${show(l.now[n])}</b><span>${key === 'min' ? (l.now[n] >= (l.was[n] ?? 0) ? '+' : '−') + A.f.time(Math.abs(l.now[n] - (l.was[Math.min(n, l.was.length - 1)] ?? 0))) : word(l.now[n] - l.was[Math.min(n, l.was.length - 1)])}</span></button>`;
+							})
+							.join('');
+						$('.list').innerHTML =
+							`${A.rows(p.list.filter((a) => a.date <= date).slice(0, 40))}<button class="go quiet" data-period="${unit}" data-k="-1">${A.period(unit, -1).title}</button>`;
+					};
+					const at = (e) => {
+						const w = $('.plot').clientWidth;
+						const { days, now } = lines();
+						day = Math.max(
+							0,
+							Math.min(
+								now.length - 1,
+								Math.round(
+									((e.clientX - $('.plot').getBoundingClientRect().left - 30) / (w - 60)) *
+										(days - 1)
+								)
+							)
+						);
+						draw();
+					};
+					$('.plot').addEventListener('pointerdown', (e) => {
+						e.currentTarget.setPointerCapture(e.pointerId);
+						at(e);
+					});
+					$('.plot').addEventListener('pointermove', (e) => e.buttons && at(e));
+					$('.plot').addEventListener('keydown', (e) => {
+						const n = lines().now.length - 1,
+							i = day ?? n;
+						const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: n }[e.key];
+						if (to != null) {
+							e.preventDefault();
+							day = Math.max(0, Math.min(n, to));
+							draw();
+						}
+					});
+					A.on('[data-unit]', (el) => {
+						unit = el.dataset.unit;
+						day = null;
+						draw();
+					});
+					A.on('[data-key]', (el) => {
+						key = el.dataset.key;
+						for (const b of main.querySelectorAll('[data-key]')) b.ariaPressed = b === el;
+						draw();
+					});
+					addEventListener('resize', draw);
+					draw();
+				}
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,357 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Map and sheet</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Instrument Sans';
+				--ride: #d92f16;
+				--run: #1457ff;
+				--tool: #fff;
+			}
+			body {
+				overflow: hidden;
+			}
+			main {
+				position: relative;
+				height: calc(100dvh - var(--nav-h));
+				background: #e9eddc;
+				overflow: hidden;
+			}
+			.map {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.map .road {
+				fill: none;
+				stroke: var(--sport);
+				stroke-width: 3.5;
+				stroke-linejoin: round;
+				stroke-linecap: round;
+				vector-effect: non-scaling-stroke;
+				opacity: 0.85;
+			}
+			.map .road.dim {
+				opacity: 0.22;
+			}
+			.map .road.lit {
+				stroke-width: 6;
+				opacity: 1;
+			}
+			.map .hit {
+				fill: none;
+				stroke: #0000;
+				stroke-width: 26;
+				vector-effect: non-scaling-stroke;
+				cursor: pointer;
+				pointer-events: stroke;
+			}
+			main > .top {
+				position: absolute;
+				inset: 0 0 auto;
+				padding: 0.5rem var(--pad);
+			}
+			main > .top h1 {
+				padding: 0.35rem 1rem;
+				border-radius: 99px;
+				background: #fff;
+				font-size: 1.25rem;
+			}
+			.panel {
+				position: absolute;
+				inset: auto 0 0;
+				display: flex;
+				flex-direction: column;
+				height: var(--h, 50%);
+				border-radius: 24px 24px 0 0;
+				background: #fff;
+				box-shadow: 0 -4px 24px rgb(30 40 20 / 0.18);
+				transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			.panel.drag {
+				transition: none;
+			}
+			.grab {
+				display: grid;
+				place-items: center;
+				flex: none;
+				width: 100%;
+				height: 44px;
+				margin-bottom: -12px;
+				touch-action: none;
+				cursor: grab;
+			}
+			.grab::before {
+				content: '';
+				width: 44px;
+				height: 5px;
+				border-radius: 9px;
+				background: #a8b0b6;
+			}
+			.fixed {
+				flex: none;
+				padding: 0 var(--pad) 0.5rem;
+			}
+			.fixed .seg {
+				--tool: var(--soft);
+			}
+			.fixed .round {
+				background: var(--soft);
+			}
+			.fixed .step {
+				margin-top: 0.5rem;
+			}
+			.mid {
+				text-align: center;
+			}
+			.mid h2 {
+				font-size: 1.0625rem;
+				font-weight: 600;
+				letter-spacing: 0;
+			}
+			.mid b {
+				font-size: 2.25rem;
+				line-height: 1.05;
+				letter-spacing: -0.03em;
+			}
+			.mid p {
+				color: var(--muted);
+			}
+			.scroll {
+				flex: 1;
+				overflow-y: auto;
+				padding: 0 var(--pad) 1rem;
+				overscroll-behavior: contain;
+			}
+			@media (min-width: 900px) {
+				.panel {
+					inset: 1.25rem auto 1.25rem 1.25rem;
+					width: 25rem;
+					height: auto;
+					border-radius: 24px;
+					padding-top: 1.25rem;
+				}
+				.grab {
+					display: none;
+				}
+				main > .top {
+					left: 26rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.panel {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let unit = 'week',
+					k = 0,
+					size = 0.5,
+					view = null,
+					run = 0;
+				/** Invented country around the routes, in kilometres, north up. */
+				const mid = (n) => {
+					const p = A.shapes[n];
+					return [0, 1].map((i) => p.reduce((s, q) => s + q[i], 0) / p.length);
+				};
+				const far = (n) =>
+					A.shapes[n].reduce((b, p) => (Math.hypot(...p) > Math.hypot(...b) ? p : b));
+				const land = () => {
+					const r = A.rng(11);
+					const blob = ([x, y], rx, ry, n = 14) => {
+						const pts = Array.from({ length: n }, (_, i) => {
+							const a = (i / n) * 6.283,
+								q = 0.78 + r() * 0.4;
+							return [x + Math.cos(a) * rx * q, -y + Math.sin(a) * ry * q];
+						});
+						const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+						return (
+							`M${m(pts.at(-1), pts[0])}` +
+							pts.map((p, i) => `Q${p} ${m(p, pts[(i + 1) % n])}`).join('') +
+							'Z'
+						);
+					};
+					const [sx, sy] = far(5),
+						len = Math.hypot(sx, sy),
+						[ux, uy] = [sx / len, -sy / len];
+					const shore = Array.from({ length: 25 }, (_, i) => {
+						const t = (i - 12) * 14,
+							o = len * 0.985 + 3 * Math.sin(i * 1.3) + r() * 3 + Math.abs(i - 12) * 1.2;
+						return [ux * o - uy * t, uy * o + ux * t];
+					});
+					const sea = `M${shore.join('L')}L${ux * 400 - uy * 200} ${uy * 400 + ux * 200}L${ux * 400 + uy * 200} ${uy * 400 - ux * 200}Z`;
+					const woods = [
+						far(2),
+						mid(8),
+						mid(12),
+						far(6),
+						[-22, 9],
+						[9, -19],
+						[30, 16],
+						[-30, -20],
+						[-9, 26]
+					]
+						.map((p, i) => blob(p, 3 + (i % 3) * 1.8, 2.4 + (i % 4)))
+						.join('');
+					const [rx, ry] = mid(0);
+					const river = `M-90 ${-ry - 24}C-40 ${-ry - 22} ${rx - 14} ${-ry + 14} ${rx} ${-ry}S${rx + 22} ${-ry - 12} ${rx + 34} ${-ry + 8}S${ux * len} ${uy * len - 14} ${ux * len * 1.05} ${uy * len}`;
+					const roads = Array.from({ length: 9 }, (_, i) => {
+						const a = i * 0.7 + 0.3;
+						return `M${Math.cos(a) * -2} ${Math.sin(a) * 2}Q${Math.cos(a + 0.4) * 22} ${Math.sin(a + 0.4) * 22} ${Math.cos(a) * 90} ${Math.sin(a) * 90}`;
+					}).join('');
+					return `<path d="${woods}" fill="#cbdcae"/><path d="${blob(mid(3), 8, 6)}${blob(mid(4), 9, 7)}" fill="#dcdcc0"/><path d="${blob(mid(3), 4, 3)}${blob(mid(4), 5, 3.4)}" fill="#d0ceae"/><path d="${roads}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="${river}" fill="none" stroke="#8fc7e6" stroke-width="7" vector-effect="non-scaling-stroke"/><path d="${blob(mid(1), 2.6, 1.7)}${sea}" fill="#8fc7e6"/>`;
+				};
+				if (!A.all.length)
+					main.innerHTML = `<div style="padding: 3.5rem 0 0; background: #fff; height: 100%">${A.empty()}</div>${A.top()}`;
+				else {
+					main.innerHTML = `<svg class="map" role="group" aria-label="Routes" preserveAspectRatio="xMidYMid slice">${land()}<g class="roads"></g><g class="home"></g></svg>${A.top()}<section class="panel"><button class="grab" aria-label="Resize list"></button><div class="fixed"></div><div class="scroll"></div></section>`;
+					const $ = (s) => main.querySelector(s);
+					const wide = matchMedia('(min-width: 900px)');
+					const line = (n) =>
+						'M' + A.shapes[n].map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join('L');
+					/** Fit the routes into the part of the map the sheet leaves free. */
+					const fit = (list, jump) => {
+						const pts = list.flatMap((a) => A.shapes[a.route] ?? []);
+						if (!pts.length) pts.push([-8, -8], [8, 8]);
+						const [w, h] = [main.clientWidth, main.clientHeight];
+						const free = wide.matches
+							? [440, 70, w - 480, h - 110]
+							: [28, 72, w - 56, h * (1 - Math.min(size, 0.62)) - 96];
+						const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+						const [y0, y1] = [
+							Math.min(...pts.map((p) => -p[1])),
+							Math.max(...pts.map((p) => -p[1]))
+						];
+						const s = Math.max((x1 - x0) / free[2], (y1 - y0) / free[3], 0.012);
+						const to = [
+							(x0 + x1) / 2 - (free[0] + free[2] / 2) * s,
+							(y0 + y1) / 2 - (free[1] + free[3] / 2) * s,
+							w * s,
+							h * s
+						];
+						const from = view ?? to;
+						const start = performance.now(),
+							me = ++run;
+						const set = (v) => {
+							view = v;
+							$('.map').setAttribute('viewBox', v.map((n) => n.toFixed(3)).join(' '));
+							$('.home').innerHTML =
+								`<circle r="${(v[2] / w) * 8}" fill="#fff" stroke="#14181c" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+						};
+						const tick = (now) => {
+							if (me !== run) return;
+							const t = jump || A.still ? 1 : Math.min(1, (now - start) / 450),
+								e = 1 - (1 - t) ** 3;
+							set(from.map((v, i) => v + (to[i] - v) * e));
+							if (t < 1) requestAnimationFrame(tick);
+						};
+						tick(start);
+					};
+					const light = (id) => {
+						const a = A.all.find((x) => x.id === id);
+						for (const p of main.querySelectorAll('.road')) {
+							const on = a && p.dataset.n === String(a.route);
+							p.classList.toggle('lit', !!on);
+							p.classList.toggle('dim', !!a && a.route != null && !on);
+						}
+					};
+					const draw = (jump) => {
+						const p = A.period(unit, k);
+						const latest = new Map();
+						for (const a of p.list)
+							if (a.route != null && !latest.has(a.route)) latest.set(a.route, a);
+						$('.roads').innerHTML =
+							[...latest]
+								.map(([n, a]) => `<path class="road s-${a.sport}" data-n="${n}" d="${line(n)}"/>`)
+								.join('') +
+							[...latest]
+								.map(
+									([n, a]) =>
+										`<path class="hit" data-id="${a.id}" d="${line(n)}"><title>${A.esc(a.name)}</title></path>`
+								)
+								.join('');
+						const s = A.step(p).replace(
+							/<h2.*<\/h2>/,
+							`<div class="mid" aria-live="polite"><h2>${p.title}</h2><b>${A.f.time(p.sum.min ?? 0)}</b>${p.sum.n ? `<p>${A.f.km(p.sum.km)}, ${A.f.up(p.sum.up)} up</p>` : ''}</div>`
+						);
+						$('.fixed').innerHTML = A.seg(unit) + s;
+						$('.scroll').innerHTML = A.rows(p.list.slice(0, 80));
+						$('.scroll').scrollTop = 0;
+						fit(p.list, jump);
+					};
+					A.on('[data-unit]', (el) => {
+						unit = el.dataset.unit;
+						k = 0;
+						draw();
+					});
+					A.on('[data-step]', (el) => {
+						k += +el.dataset.step;
+						draw();
+					});
+					for (const [on, off] of [
+						['pointerover', 'pointerout'],
+						['focusin', 'focusout']
+					]) {
+						main.addEventListener(on, (e) => {
+							const el = e.target.closest('[data-id]');
+							if (el) light(el.dataset.id);
+						});
+						main.addEventListener(off, () => light(null));
+					}
+					const panel = $('.panel');
+					const settle = (to) => {
+						size = to;
+						panel.style.setProperty('--h', `${to * 100}%`);
+						fit(A.period(unit, k).list);
+					};
+					let from = null;
+					$('.grab').addEventListener('pointerdown', (e) => {
+						from = e.clientY;
+						e.currentTarget.setPointerCapture(e.pointerId);
+					});
+					$('.grab').addEventListener('pointermove', (e) => {
+						if (from == null || Math.abs(e.clientY - from) < 5) return;
+						panel.classList.add('drag');
+						size = Math.max(
+							0.3,
+							Math.min(0.92, 1 - (e.clientY - main.getBoundingClientRect().top) / main.clientHeight)
+						);
+						panel.style.setProperty('--h', `${size * 100}%`);
+					});
+					$('.grab').addEventListener('pointerup', () => {
+						if (from != null && panel.classList.contains('drag')) {
+							panel.classList.remove('drag');
+							settle(
+								[0.3, 0.5, 0.92].reduce((b, v) => (Math.abs(v - size) < Math.abs(b - size) ? v : b))
+							);
+							from = 'moved';
+						}
+					});
+					$('.grab').addEventListener('click', () => {
+						if (from !== 'moved') settle(size > 0.8 ? 0.5 : 0.92);
+						from = null;
+					});
+					addEventListener('resize', () => fit(A.period(unit, k).list, true));
+					draw(true);
+				}
+			}
+		</script>
+	</body>
+</html>

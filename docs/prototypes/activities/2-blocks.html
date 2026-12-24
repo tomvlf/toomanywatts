@@ -1,0 +1,322 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Blocks</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Figtree';
+				--ride: #e59400;
+				--run: #ff5c8a;
+				--swim: #12a5b8;
+				--gym: #7c5cff;
+				--bg: #fff;
+			}
+			main {
+				padding: 0.75rem var(--pad) 2rem;
+			}
+			main > .seg {
+				margin: 0.5rem 0 0.75rem;
+			}
+			.sum {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0 1.25rem;
+				margin: 0.75rem 0;
+			}
+			.sum b {
+				font-size: 3.25rem;
+				font-weight: 750;
+				line-height: 1;
+				letter-spacing: -0.04em;
+			}
+			.sum span {
+				color: var(--muted);
+				font-weight: 550;
+				white-space: nowrap;
+			}
+			.stage {
+				position: relative;
+				height: clamp(230px, 38dvh, 420px);
+				margin-bottom: 2rem;
+				border-bottom: 2px solid var(--text);
+			}
+			.block {
+				position: absolute;
+				left: 0;
+				bottom: 0;
+				transform-origin: 0 100%;
+				border-radius: var(--r, 6px);
+				background: var(--sport);
+				transition:
+					transform 0.5s cubic-bezier(0.3, 0.9, 0.3, 1),
+					width 0.5s cubic-bezier(0.3, 0.9, 0.3, 1),
+					height 0.5s cubic-bezier(0.3, 0.9, 0.3, 1),
+					opacity 0.25s;
+			}
+			.block.out {
+				opacity: 0;
+			}
+			.block span {
+				position: absolute;
+				inset: 0;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				color: #14181c;
+				font-size: 0.875rem;
+				font-weight: 700;
+				line-height: 1.15;
+				text-align: center;
+				opacity: 0;
+				transition: opacity 0.2s 0.2s;
+			}
+			.block.roomy span {
+				opacity: 1;
+			}
+			.cols {
+				position: absolute;
+				inset: 0 0 -1.9rem;
+				display: flex;
+			}
+			.cols button {
+				flex: 1 1 0;
+				display: flex;
+				align-items: flex-end;
+				justify-content: center;
+				border-radius: 8px;
+				color: var(--muted);
+				font-size: 0.875rem;
+				font-weight: 600;
+				line-height: 1.6rem;
+			}
+			.cols button:hover:not(:disabled) {
+				background: #14181c0d;
+			}
+			.cols button:disabled {
+				opacity: 1;
+			}
+			.cols .now {
+				color: var(--text);
+				font-weight: 800;
+			}
+			.key {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.25rem 1.1rem;
+				padding-top: 0.25rem;
+			}
+			.key button {
+				display: flex;
+				align-items: center;
+				gap: 0.45rem;
+				font-weight: 600;
+			}
+			.key i {
+				width: 16px;
+				height: 16px;
+				border-radius: 5px;
+				background: var(--sport);
+			}
+			.key [aria-pressed='false'] {
+				color: var(--muted);
+			}
+			.key [aria-pressed='false'] i {
+				opacity: 0.25;
+			}
+			.act .pic {
+				color: var(--text);
+				border-radius: 12px;
+				background: var(--sport);
+			}
+			.act .pic svg {
+				padding: 5px;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+					grid-template-rows: repeat(6, auto) 1fr;
+					gap: 0 3rem;
+					padding-top: 1.25rem;
+				}
+				main > * {
+					grid-column: 1;
+				}
+				main > .seg {
+					width: 24rem;
+				}
+				.stage {
+					height: calc(100dvh - 24rem);
+					min-height: 260px;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 9;
+					max-height: calc(100dvh - 2.5rem);
+					overflow-y: auto;
+					padding-inline: 4px;
+				}
+				.step {
+					width: 24rem;
+				}
+			}
+			@media (max-height: 700px) {
+				.stage {
+					height: 150px;
+				}
+				.sum {
+					margin: 0.35rem 0;
+				}
+				.sum b {
+					font-size: 2.5rem;
+				}
+				main > .seg {
+					margin: 0.25rem 0;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.block,
+				.block span {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let unit = 'week',
+					k = 0;
+				const off = new Set();
+				if (!A.all.length) main.innerHTML = A.top() + A.empty();
+				else {
+					main.innerHTML = `${A.top()}<div class="seg"></div><div class="step"></div><p class="sum"></p><div class="stage"><div class="cols"></div></div><div class="key" role="group" aria-label="Sports">${Object.entries(
+						A.SPORTS
+					)
+						.map(
+							([s, v]) =>
+								`<button class="s-${s}" data-sport="${s}" aria-pressed="true"><i></i>${v.label}</button>`
+						)
+						.join('')}</div><section class="panel"></section>`;
+					const $ = (s) => main.querySelector(s);
+					const stage = $('.stage');
+					const made = new Map();
+					/** In a month a finger needs more than a day's width, so each button is a week. */
+					const weeks = (cols) => {
+						const out = [];
+						cols.forEach((c, i) => {
+							if (!i || (!A.dow(c.from) && out.at(-1)[1].length > 1 && i < cols.length - 1))
+								out.push([i, []]);
+							out.at(-1)[1].push(c);
+						});
+						return out
+							.map(([i, days]) => {
+								const list = days.flatMap((c) => c.list);
+								return `<button data-col="${i + (days.length >> 1)}" style="flex-grow:${days.length};padding-left:2px;justify-content:start" class="${days.some((c) => c.now) ? 'now' : ''}" ${list.length ? '' : 'disabled'} aria-label="${A.f.day(days[0].from)} to ${A.f.day(days.at(-1).from)}, ${A.f.time(A.sum(list).min ?? 0)}">${days[0].label}</button>`;
+							})
+							.join('');
+					};
+					const draw = () => {
+						const p = A.period(unit, k);
+						p.list = p.list.filter((a) => !off.has(a.sport));
+						const s = A.sum(p.list);
+						$('.seg').outerHTML = A.seg(unit);
+						$('.step').outerHTML = A.step(p);
+						$('.sum').innerHTML =
+							`<b>${A.f.time(s.min ?? 0)}</b><span>${A.f.km(s.km)}</span><span>${A.f.up(s.up)}</span><span>${s.n} ${s.n === 1 ? 'activity' : 'activities'}</span>`;
+						const cols = A.parts(p);
+						$('.cols').innerHTML =
+							unit === 'month'
+								? weeks(cols)
+								: cols
+										.map(
+											(c, i) =>
+												`<button data-col="${i}" class="${c.now ? 'now' : ''}" ${c.list.length ? '' : 'disabled'} aria-label="${unit === 'year' ? A.say(c.from, { month: 'long' }) : A.f.day(c.from)}, ${A.f.time(c.sum.min ?? 0)}">${unit === 'year' && stage.clientWidth < 600 ? c.label[0] : c.label}</button>`
+										)
+										.join('');
+						const w = stage.clientWidth / cols.length;
+						const h = stage.clientHeight;
+						const pad =
+							unit === 'week'
+								? Math.min(6, w * 0.06)
+								: unit === 'month'
+									? 1.5
+									: Math.min(8, w * 0.1);
+						const most = Math.max(
+							unit === 'week' ? 180 : unit === 'month' ? 240 : 600,
+							...cols.map((c) => c.sum.min ?? 0)
+						);
+						const shown = new Set();
+						cols.forEach((c, i) => {
+							let y = 0;
+							for (const a of [...c.list].reverse()) {
+								shown.add(a.id);
+								let el = made.get(a.id);
+								const tall = (a.min / most) * (h - 8);
+								const gap = unit === 'year' ? 1 : 2;
+								if (!el) {
+									el = document.createElement('div');
+									el.className = `block s-${a.sport} out`;
+									el.ariaHidden = 'true';
+									el.innerHTML = `<span>${A.icon(a.sport, 22)}${A.main(a).replace(' km', '')}</span>`;
+									el.style.cssText = `width:${w - 2 * pad}px;height:${tall}px;transform:translate(${i * w + pad}px,40px)`;
+									stage.prepend(el);
+									made.set(a.id, el);
+									el.offsetWidth;
+								}
+								el.style.cssText = `width:${w - 2 * pad}px;height:${Math.max(1, tall - gap)}px;transform:translate(${i * w + pad}px,${-y}px);--r:${unit === 'week' ? 10 : unit === 'month' ? 3 : 2}px`;
+								el.className = `block s-${a.sport}${unit === 'week' && tall > 46 && w > 36 ? ' roomy' : ''}`;
+								y += tall;
+							}
+						});
+						for (const [id, el] of made)
+							if (!shown.has(id)) {
+								el.classList.add('out');
+								made.delete(id);
+								setTimeout(() => el.remove(), A.still ? 0 : 260);
+							}
+						$('.panel').innerHTML = A.rows(p.list.slice(0, 60));
+					};
+					A.on('[data-unit]', (el) => {
+						unit = el.dataset.unit;
+						k = 0;
+						draw();
+					});
+					A.on('[data-step]', (el) => {
+						k += +el.dataset.step;
+						draw();
+					});
+					A.on('[data-sport]', (el) => {
+						const s = el.dataset.sport;
+						off.has(s) ? off.delete(s) : off.add(s);
+						el.ariaPressed = !off.has(s);
+						draw();
+					});
+					// A year opens a month, a month opens a week, a day of the week opens its activity.
+					A.on('[data-col]', (el) => {
+						const c = A.parts(A.period(unit, k))[el.dataset.col];
+						if (unit === 'week')
+							return c.list.length > 1 ? A.openDay(c.from) : A.open(c.list[0].id);
+						unit = unit === 'year' ? 'month' : 'week';
+						k = A.at(unit, c.from);
+						draw();
+					});
+					addEventListener('resize', draw);
+					draw();
+				}
+			}
+		</script>
+	</body>
+</html>

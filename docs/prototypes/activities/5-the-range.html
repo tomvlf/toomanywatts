@@ -1,0 +1,286 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The range</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Outfit';
+				--nav: #1d3a3f;
+				--on-nav: #b9d0d1;
+				--here: #fff;
+				--ride: #b3341f;
+				--run: #1c5fa8;
+				--swim: #0a7568;
+				--gym: #6a3fae;
+			}
+			.scene {
+				position: relative;
+				height: 62dvh;
+				min-height: 380px;
+				overflow: hidden;
+				background: linear-gradient(#ffd9a0, #ffb48a 55%, #f58f7c);
+				touch-action: pan-y;
+			}
+			.scene > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.scene .top {
+				position: relative;
+				z-index: 1;
+				padding: 0.5rem var(--pad);
+				--tool: #ffffff73;
+			}
+			.say {
+				position: relative;
+				padding: 0 var(--pad);
+				pointer-events: none;
+			}
+			.say h2 {
+				font-size: 1.25rem;
+				font-weight: 600;
+				letter-spacing: 0;
+			}
+			.say b {
+				display: block;
+				font-size: clamp(3rem, 8vw, 5rem);
+				font-weight: 700;
+				line-height: 1;
+				letter-spacing: -0.04em;
+			}
+			.say p {
+				font-weight: 500;
+			}
+			.drag {
+				position: absolute;
+				inset: 40% 0 0;
+				cursor: ew-resize;
+				touch-action: pan-y;
+			}
+			.drag:focus-visible {
+				outline-offset: -4px;
+			}
+			.flag {
+				position: absolute;
+				width: 0;
+				pointer-events: none;
+			}
+			.flag::before {
+				content: '';
+				position: absolute;
+				left: -1.5px;
+				bottom: 0;
+				width: 3px;
+				height: 46px;
+				background: #14181c;
+			}
+			.flag::after {
+				content: '';
+				position: absolute;
+				left: 1px;
+				bottom: 26px;
+				width: 30px;
+				height: 20px;
+				background: #fff;
+				clip-path: polygon(0 0, 100% 50%, 0 100%);
+			}
+			.under {
+				padding: 1rem var(--pad) 2rem;
+			}
+			.tools {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				margin-bottom: 0.5rem;
+			}
+			.tools .seg {
+				flex: 1;
+			}
+			.tools .seg button {
+				padding: 0;
+			}
+			@media (min-width: 900px) {
+				.scene {
+					height: 66dvh;
+				}
+				.tools {
+					max-width: 30rem;
+				}
+				.under .acts {
+					display: grid;
+					grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+					column-gap: 3rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let unit = 'week',
+					k = 0,
+					tops = [];
+				let end = 0;
+				const wide = () => innerWidth > 899;
+				const COUNT = {
+					get week() {
+						return wide() ? 30 : 14;
+					},
+					get month() {
+						return wide() ? 24 : 12;
+					},
+					year: 3
+				};
+				if (!A.all.length)
+					main.innerHTML = `<div style="padding: 0.5rem var(--pad)">${A.top()}</div>${A.empty()}`;
+				else {
+					main.innerHTML = `<section class="scene">${A.top()}<svg aria-hidden="true" preserveAspectRatio="none"></svg><div class="say" aria-live="polite"></div><div class="drag" role="slider" tabindex="0" aria-label="Period"></div><div class="flag"></div></section><section class="under"><div class="tools"></div><div class="list"></div></section>`;
+					const $ = (s) => main.querySelector(s);
+					const scene = $('.scene');
+					const X = (i, n, w) => (n === 3 ? w * (0.2 + i * 0.3) : 26 + (i * (w - 52)) / (n - 1));
+					/** Straight, slightly broken slopes from valley to peak. */
+					const ridge = (ys, w, h, seed, n) => {
+						const r = A.rng(seed);
+						const pts = [[-20, ys[0] + 30]];
+						ys.forEach((y, i) => {
+							const x = X(i, n, w);
+							pts.push([x, y]);
+							if (i < n - 1) {
+								const [x2, y2] = [X(i + 1, n, w), ys[i + 1]];
+								const low =
+									(y + y2) / 2 +
+									Math.abs(y - y2) * 0.35 +
+									(n === 3 ? 70 : (h * 0.2) / Math.sqrt(n));
+								if (n < 30) pts.push([x + (x2 - x) * 0.22, y + (low - y) * (0.3 + r() * 0.2)]);
+								pts.push([x + (x2 - x) * (0.42 + r() * 0.16), Math.min(low, h - 24)]);
+								if (n < 30) pts.push([x + (x2 - x) * 0.8, y2 + (low - y2) * (0.3 + r() * 0.2)]);
+							}
+						});
+						pts.push([w + 20, ys.at(-1) + 40]);
+						return pts;
+					};
+					const path = (pts) =>
+						'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L');
+					const land = () => {
+						const [w, h] = [scene.clientWidth, scene.clientHeight];
+						const n = COUNT[unit];
+						const ps = Array.from(
+							{ length: n },
+							(_, i) => A.period(unit, end + i - n + 1).sum.min ?? 0
+						);
+						const back = Array.from({ length: n }, (_, i) =>
+							unit === 'year'
+								? 0
+								: (A.period(unit, end + i - n + 1 - (unit === 'week' ? 52 : 12)).sum.min ?? 0)
+						);
+						const most = Math.max(...ps, ...back, 1);
+						const [low, high] = [h - 44, h * 0.46];
+						const y = (v) => low - (v / most) * (low - high);
+						tops = ps.map((v, i) => [X(i, n, w), y(v)]);
+						const front = ridge(ps.map(y), w, h, 7, n);
+						const shade = tops.map(([x, t], i) => {
+							const at = front.findIndex((p) => p[0] === x && p[1] === t);
+							const end = front.slice(at, at + (n < 30 ? 3 : 2));
+							const [ex, ey] = end.at(-1);
+							return `M${x} ${t}${end
+								.slice(1)
+								.map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`)
+								.join('')}L${(x + (ex - x) * 0.25).toFixed(1)} ${(ey + 8).toFixed(1)}Z`;
+						});
+						const close = `L${w + 20} ${h}L-20 ${h}Z`;
+						$('.scene > svg').setAttribute('viewBox', `0 0 ${w} ${h}`);
+						$('.scene > svg').innerHTML =
+							`<circle cx="${w * 0.76}" cy="${h * 0.3}" r="${Math.min(w, h) * 0.12}" fill="#fff3d6"/>${
+								unit === 'year'
+									? ''
+									: `<path d="${path(
+											ridge(
+												back.map((v) => y(v) - 14),
+												w,
+												h,
+												3,
+												n
+											)
+										)}${close}" fill="#d9707a" opacity=".75"/>`
+							}<path d="${path(front)}${close}" fill="#2f6a6a"/><path d="${shade.join('')}" fill="#1f4d50"/><path d="M-20 ${h - 26}Q${w * 0.3} ${h - 46} ${w * 0.6} ${h - 24}T${w + 20} ${h - 34}V${h}H-20Z" fill="#1d3a3f"/>`;
+					};
+					const pick = () => {
+						const p = A.period(unit, k);
+						const [x, y] = tops[tops.length - 1 + k - end];
+						$('.flag').style.cssText =
+							`left:${x}px;top:${y}px;transform:scaleX(${x > scene.clientWidth - 40 ? -1 : 1})`;
+						$('.say').innerHTML =
+							`<h2>${p.title}</h2><b>${A.f.time(p.sum.min ?? 0)}</b>${p.sum.n ? `<p>${A.f.km(p.sum.km)}, ${A.f.up(p.sum.up)} up</p>` : ''}`;
+						const d = $('.drag');
+						d.ariaValueMin = A.oldest[unit];
+						d.ariaValueMax = 0;
+						d.ariaValueNow = k;
+						d.ariaValueText = `${p.title}, ${A.f.time(p.sum.min ?? 0)}`;
+						$('.tools').innerHTML =
+							`<button class="round" data-go="-1" aria-label="Earlier" ${k <= A.oldest[unit] ? 'disabled' : ''}>${A.icon('left')}</button>${A.seg(unit)}<button class="round" data-go="1" aria-label="Later" ${k === 0 ? 'disabled' : ''}>${A.icon('right')}</button>`;
+						$('.list').innerHTML = A.rows(p.list.slice(0, 60));
+					};
+					const go = (to) => {
+						to = Math.max(A.oldest[unit], Math.min(0, to));
+						if (to === k) return;
+						k = to;
+						// Walk past either edge and the view moves along.
+						const before = end;
+						end = Math.min(0, Math.max(k, Math.min(end, k + tops.length - 1)));
+						if (end !== before) land();
+						pick();
+					};
+					const draw = () => {
+						land();
+						pick();
+					};
+					const near = (e) => {
+						const x = e.clientX - scene.getBoundingClientRect().left;
+						go(
+							tops.reduce(
+								(best, t, i) => (Math.abs(t[0] - x) < Math.abs(tops[best][0] - x) ? i : best),
+								0
+							) -
+								tops.length +
+								1 +
+								end
+						);
+					};
+					$('.drag').addEventListener('pointerdown', (e) => {
+						e.currentTarget.setPointerCapture(e.pointerId);
+						near(e);
+					});
+					$('.drag').addEventListener('pointermove', (e) => e.buttons && near(e));
+					$('.drag').addEventListener('keydown', (e) => {
+						const by = { ArrowLeft: k - 1, ArrowRight: k + 1, Home: A.oldest[unit], End: 0 }[e.key];
+						if (by != null) {
+							e.preventDefault();
+							go(by);
+						}
+					});
+					A.on('[data-unit]', (el) => {
+						unit = el.dataset.unit;
+						k = end = 0;
+						draw();
+					});
+					A.on('[data-go]', (el) => go(k + +el.dataset.go));
+					addEventListener('resize', draw);
+					draw();
+				}
+			}
+		</script>
+	</body>
+</html>
