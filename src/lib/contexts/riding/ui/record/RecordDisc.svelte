@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { LatLng } from '$lib/shared-kernel/value-objects';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import {
 		dialRests,
@@ -18,6 +19,7 @@
 	} from './record';
 	import { recordPaint, RECORD_TOKENS } from './paint';
 	import type { RideDisc } from './ride-pieces';
+	import { drawTrackLabel } from './track-label';
 
 	/**
 	 * The record itself: the only component that touches a canvas. It draws the vinyl, the
@@ -36,7 +38,8 @@
 		history,
 		count,
 		threshold = null,
-		bias = 1
+		bias = 1,
+		track = null
 	}: {
 		/** The disc to draw: its pieces, its length and where the ride is on it. */
 		disc: RideDisc;
@@ -58,6 +61,11 @@
 		threshold?: number | null;
 		/** The workout's intensity, 1 as prescribed. */
 		bias?: number;
+		/**
+		 * The ridden track outside: drawn on its own small canvas once per second and copied into
+		 * the clipped hub, instead of the text label.
+		 */
+		track?: { path: readonly LatLng[]; position: LatLng | null } | null;
 	} = $props();
 
 	let wrapper = $state<HTMLDivElement | null>(null);
@@ -74,6 +82,9 @@
 	let pathKey = '';
 	let raf = 0;
 	let reduced = false;
+	// The track label's own small canvas, redrawn when the track or the hub size changes.
+	let mapCanvas: HTMLCanvasElement | null = null;
+	let mapKey = '';
 
 	const canvasSize = () => ({ w: size.w + 32, h: size.h + 32 });
 
@@ -100,6 +111,32 @@
 		path = next;
 		pathKey = key;
 		return path;
+	}
+
+	/** The track label's canvas for this hub radius, redrawn when the track or size changed. */
+	function mapFor(radius: number): HTMLCanvasElement | null {
+		if (!track || !paint) return null;
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		const size = Math.max(1, Math.ceil(radius * 2 * dpr));
+		const position = track.position;
+		const key = `${size}:${track.path.length}:${position?.lat},${position?.lng}`;
+		if (mapCanvas && key === mapKey) return mapCanvas;
+		if (!mapCanvas) mapCanvas = document.createElement('canvas');
+		mapCanvas.width = size;
+		mapCanvas.height = size;
+		const c = mapCanvas.getContext('2d');
+		if (c) {
+			drawTrackLabel(c, {
+				size,
+				pxPerM: 0.105 * dpr,
+				path: track.path,
+				position,
+				panel: paint.hub,
+				mark: paint.mark
+			});
+		}
+		mapKey = key;
+		return mapCanvas;
 	}
 
 	function draw() {
@@ -133,7 +170,18 @@
 			unplanned: disc.unplanned,
 			bias,
 			groove: groovePath(w, h),
-			middle: ring ? { kind: 'ring', dial } : { kind: 'plain' }
+			middle: track
+				? {
+						kind: 'map',
+						draw: (pen, radius) => {
+							// record.ts's Pen omits drawImage; the real context has it.
+							const map = mapFor(radius);
+							if (map) (pen as unknown as CanvasRenderingContext2D).drawImage(map, -radius, -radius, radius * 2, radius * 2);
+						}
+					}
+				: ring
+					? { kind: 'ring', dial }
+					: { kind: 'plain' }
 		};
 		drawRecord(c, frame, paint);
 	}
@@ -211,7 +259,7 @@
 
 	// One draw per reading, resize, action or color change; the glide draws its own frames.
 	$effect(() => {
-		void [disc, size, paint, history, count, threshold, ring, bias, road, label];
+		void [disc, size, paint, history, count, threshold, ring, bias, road, label, track];
 		draw();
 	});
 	$effect(() => {

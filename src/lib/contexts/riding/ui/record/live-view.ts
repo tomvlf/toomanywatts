@@ -6,9 +6,12 @@
  * here. Missing values are `--`, never a guess.
  */
 
-import { formatClock, formatPace, reading } from '$lib/shared-kernel/units';
+import { formatClock, formatMetres, formatPace, reading } from '$lib/shared-kernel/units';
+import type { IndoorControl } from '$lib/shared-kernel/sports';
 import { elapsed } from '../cockpit';
 import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
+import type { CourseSnapshot } from '../../application/use-cases/RideCourse';
+import type { ShiftingSnapshot } from '../../application/use-cases/RideShifting';
 import type { StepRole } from '../../application/queries/workout-steps';
 import { feelOf, type Slack } from './record';
 
@@ -64,7 +67,17 @@ export function noteOf(s: NoteState): Note | null {
 
 /** One button beside the large one, or the large one itself. */
 export type Button = Readonly<{
-	action: 'back' | 'skip' | 'more' | 'pause' | 'finish' | 'map' | 'easier' | 'harder';
+	action:
+		| 'back'
+		| 'skip'
+		| 'extend'
+		| 'pause'
+		| 'finish'
+		| 'map'
+		| 'easier'
+		| 'harder'
+		| 'less'
+		| 'more';
 	/** Visible text; empty for an icon-only button. */
 	label: string;
 	/** Accessible name, with the unit where a reading has one. */
@@ -73,7 +86,7 @@ export type Button = Readonly<{
 	keys: string;
 }>;
 
-/** The slider under the buttons: the workout's intensity, or the resistance when ERG is off. */
+/** The slider under the buttons: the workout's intensity, the resistance when ERG is off, or the course's slope felt. */
 export type Slider = Readonly<{
 	action: 'intensity' | 'resistance' | 'slope';
 	label: string;
@@ -96,6 +109,8 @@ export type Figure = Readonly<{ label: string; value: string }>;
 
 /** The whole riding screen for one state of a ride. */
 export type LiveView = Readonly<{
+	/** What the middle of the record shows: the text label, or the ridden track outside. */
+	middle: 'label' | 'map';
 	label: Label;
 	title: string;
 	/** The line under the title; strong when it is the under/over judgement. */
@@ -190,6 +205,7 @@ export function workoutView(s: WorkoutState): LiveView {
 
 	if (view.done) {
 		return {
+			middle: 'label',
 			label: {
 				value: pace && s.speedMps ? paceText(1000 / s.speedMps) : num(s.power),
 				sub: pace ? '/km' : 'watts',
@@ -249,6 +265,7 @@ export function workoutView(s: WorkoutState): LiveView {
 	}
 
 	return {
+		middle: 'label',
 		label,
 		title: stepTitle(s.roles, view),
 		sub,
@@ -258,11 +275,213 @@ export function workoutView(s: WorkoutState): LiveView {
 		buttons: [
 			{ action: 'back', label: '', name: 'Back', keys: 'ArrowLeft' },
 			{ action: 'skip', label: '', name: 'Skip', keys: 'ArrowRight' },
-			{ action: 'more', label: '+1 min', name: 'One minute more', keys: '+' }
+			{ action: 'extend', label: '+1 min', name: 'One minute more', keys: '+' }
 		],
 		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
 		slider: view.erg
 			? { action: 'intensity', label: 'Intensity', min: 75, max: 125, step: 1, value: view.bias }
 			: { action: 'resistance', label: 'Resistance', min: 0, max: 100, step: 5, value: s.resistance }
+	};
+}
+
+/** A grade as the cockpit says it: "8.8%". */
+export function gradeText(grade: number): string {
+	return `${Math.round(grade * 10) / 10}%`;
+}
+
+/** A speed as the cockpit says it: "32.4 km/h", or `--` when not measured. */
+export function speedText(speedMps: number | null): string {
+	return speedMps === null ? '--' : `${(Math.round(speedMps * 36) / 10).toFixed(1)} km/h`;
+}
+
+/** The state of a course ride the view is computed from. */
+export type CourseState = Readonly<{
+	pace: boolean;
+	snapshot: CourseSnapshot;
+	/** The grade of the piece ahead; null at the end, so the line says "then Finish". */
+	nextGrade: number | null;
+	/** Virtual shifting beside the course; null without it. */
+	shifting: ShiftingSnapshot | null;
+	power: number | null;
+	cadence: number | null;
+	hr: number | null;
+	speedMps: number | null;
+	seconds: number;
+}>;
+
+/**
+ * The riding screen for a course: the power as plain watts, the grade under the rider as the
+ * title with the next piece's grade below, the distance left large, cadence, heart and gear or
+ * speed, the gear buttons with virtual shifting, and the slope-felt slider.
+ */
+export function courseView(s: CourseState): LiveView {
+	const snap = s.snapshot;
+	const figures = (): Figure[] => [
+		{
+			label: 'Cadence',
+			value: reading(s.cadence === null ? null : Math.round(s.cadence), s.pace ? 'spm' : 'rpm')
+		},
+		{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
+		s.shifting
+			? { label: 'Gear', value: s.shifting.label }
+			: { label: 'Speed', value: speedText(s.speedMps) }
+	];
+	if (snap.done) {
+		return {
+			middle: 'label',
+			label: { value: num(s.power), sub: 'watts', ring: false },
+			title: 'Course done',
+			sub: 'Keep riding or finish',
+			subStrong: false,
+			big: { value: elapsed(s.seconds), unit: '' },
+			figures: figures(),
+			buttons: [],
+			large: { action: 'finish', label: 'Finish', name: 'Finish', keys: '' },
+			slider: null
+		};
+	}
+	return {
+		middle: 'label',
+		label: { value: num(s.power), sub: 'watts', ring: false },
+		title: gradeText(snap.grade),
+		sub: s.nextGrade === null ? 'then Finish' : `then ${gradeText(s.nextGrade)}`,
+		subStrong: false,
+		big: { value: formatMetres(Math.max(0, snap.lengthM - snap.distanceM)), unit: '' },
+		figures: figures(),
+		buttons: s.shifting
+			? [
+					{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
+					{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+				]
+			: [],
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: { action: 'slope', label: 'Slope felt', min: 0, max: 100, step: 10, value: snap.difficulty }
+	};
+}
+
+/** The state of a ride without a plan. */
+export type FreeState = Readonly<{
+	pace: boolean;
+	/** Virtual shifting; null without it. */
+	shifting: ShiftingSnapshot | null;
+	/** The rider's own trainer control and the target the trainer accepted. */
+	command: IndoorControl | null;
+	target: number | null;
+	power: number | null;
+	speedMps: number | null;
+	cadence: number | null;
+	hr: number | null;
+	seconds: number;
+	distanceM: number | null;
+}>;
+
+/**
+ * The riding screen for a ride without a plan: plain watts (pace when running), or the power
+ * against the accepted ERG target with its ring and the under/over judgement; the distance
+ * below "Free ride" (or "Free run"); the ride time large; the gear buttons with virtual
+ * shifting, else the chosen control's less and more when one is set.
+ */
+export function freeView(s: FreeState): LiveView {
+	const erg = !s.pace && s.command === 'erg' && s.target !== null;
+	let label: Label;
+	if (erg) label = { value: num(s.power), sub: `of ${s.target} W`, ring: true };
+	else if (s.pace)
+		label = { value: s.speedMps ? paceText(1000 / s.speedMps) : '--', sub: '/km', ring: false };
+	else label = { value: num(s.power), sub: 'watts', ring: false };
+
+	// The line below the title: the distance, or the under/over judgement with a target.
+	let sub = s.distanceM === null ? '--' : formatMetres(s.distanceM);
+	let subStrong = false;
+	if (erg && s.power !== null && s.target !== null) {
+		const feel = feelOf({ value: s.power, target: s.target });
+		if (feel !== 'on') {
+			sub = `${Math.round(Math.abs(s.power - s.target))} W ${feel}`;
+			subStrong = true;
+		}
+	}
+
+	const buttons: Button[] = s.shifting
+		? [
+				{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
+				{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+			]
+		: s.command
+			? [
+					{ action: 'less', label: '', name: 'Less', keys: '-' },
+					{ action: 'more', label: '', name: 'More', keys: '+' }
+				]
+			: [];
+
+	return {
+		middle: 'label',
+		label,
+		title: s.pace ? 'Free run' : 'Free ride',
+		sub,
+		subStrong,
+		big: { value: elapsed(s.seconds), unit: '' },
+		figures: [
+			{
+				label: 'Cadence',
+				value: reading(s.cadence === null ? null : Math.round(s.cadence), s.pace ? 'spm' : 'rpm')
+			},
+			{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
+			s.shifting
+				? { label: 'Gear', value: s.shifting.label }
+				: { label: 'Speed', value: speedText(s.speedMps) }
+		],
+		buttons,
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: null
+	};
+}
+
+/** The state of an outside ride, where the app cannot know the road ahead. */
+export type OutsideState = Readonly<{
+	pace: boolean;
+	power: number | null;
+	speedMps: number | null;
+	cadence: number | null;
+	hr: number | null;
+	/** The grade under the rider, from the newest sample; null when unknown. */
+	grade: number | null;
+	seconds: number;
+	distanceM: number | null;
+}>;
+
+/**
+ * The riding screen outside: the ridden track in the label (the component draws it), "Outside"
+ * with the grade and distance below, the speed (pace when running) large, power or cadence,
+ * heart and time, and the Map button beside Pause.
+ */
+export function outsideView(s: OutsideState): LiveView {
+	const grade = s.grade === null ? '--' : gradeText(s.grade);
+	const distance = s.distanceM === null ? '--' : formatMetres(s.distanceM);
+	return {
+		middle: 'map',
+		label: { value: '', sub: '', ring: false },
+		title: 'Outside',
+		sub: `${grade}, ${distance}`,
+		subStrong: false,
+		big: {
+			value: s.pace
+				? s.speedMps
+					? paceText(1000 / s.speedMps)
+					: '--'
+				: speedText(s.speedMps),
+			unit: ''
+		},
+		figures: [
+			s.pace
+				? {
+						label: 'Cadence',
+						value: reading(s.cadence === null ? null : Math.round(s.cadence), 'spm')
+					}
+				: { label: 'Power', value: reading(s.power === null ? null : Math.round(s.power), 'W') },
+			{ label: 'Heart', value: reading(s.hr === null ? null : Math.round(s.hr), 'bpm') },
+			{ label: 'Time', value: elapsed(s.seconds) }
+		],
+		buttons: [{ action: 'map', label: '', name: 'Map', keys: '' }],
+		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		slider: null
 	};
 }
