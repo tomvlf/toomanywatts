@@ -6,6 +6,7 @@ import {
 	type GrowFrame,
 	type GrowRoads
 } from './heatmap-grow';
+import { createDetailPieces, pieceKey } from './heatmap-detail';
 import { OVERVIEW_UNITS } from './heatmap-overview';
 
 const colours: GrowColours = {
@@ -28,6 +29,7 @@ const frame: GrowFrame = {
 	shown: 1
 };
 type Run = { points: [number, number][]; fresh?: boolean };
+/** One run per month. */
 function roads(runs: Run[]): GrowRoads {
 	const starts: number[] = [];
 	const coords: number[] = [];
@@ -39,7 +41,9 @@ function roads(runs: Run[]): GrowRoads {
 	return {
 		coords: Int32Array.from(coords),
 		starts: Uint32Array.from(starts),
-		fresh: Uint8Array.from(runs, (run) => (run.fresh ? 1 : 0))
+		fresh: Uint8Array.from(runs, (run) => (run.fresh ? 1 : 0)),
+		ends: Uint32Array.from(runs, (_, i) => i + 1),
+		pieces: Uint32Array.of()
 	};
 }
 const flat = (y: number, fresh = false): Run => ({
@@ -124,5 +128,95 @@ describe('createGrowDrawing', () => {
 	it('draws nothing before the first month', () => {
 		const pixels = createGrowDrawing(roads([flat(10, true)]), colours).draw({ ...frame, shown: 0 });
 		expect(pixels.every((v) => v === 0)).toBe(true);
+	});
+
+	it('adds activities without a date one step after the last month', () => {
+		const dated = roads([flat(5), flat(12)]);
+		const drawing = createGrowDrawing({ ...dated, ends: Uint32Array.of(1) }, colours);
+		expect(pixel(drawing.draw(frame), 15, 12)).toEqual(NOTHING);
+		expect(pixel(drawing.draw({ ...frame, known: 1, shown: 2 }), 15, 12)).toEqual(ONCE);
+	});
+});
+
+describe('street detail', () => {
+	/** Two pieces side by side; the seam runs down the middle of the picture. */
+	const [LEFT, RIGHT] = [pieceKey(1040, 680), pieceKey(1041, 680)];
+	const seam = 1041 / 2048;
+	const top = 680.5 / 2048;
+	const scale = 256 * 2 ** 14;
+	const street: GrowFrame = {
+		...frame,
+		scale,
+		left: seam - 20 / scale,
+		top: top - 10 / scale,
+		known: 1
+	};
+	/** A straight road across both pieces, `off` pixels under the middle. */
+	const across = (off: number) =>
+		[seam - 30 / scale, top + off / scale, seam + 30 / scale, top + off / scale].map((v) =>
+			Math.round(v * OVERVIEW_UNITS)
+		);
+	const overview = (...pieces: number[]): GrowRoads => ({
+		coords: Int32Array.from(across(0.5)),
+		starts: Uint32Array.of(0),
+		fresh: Uint8Array.of(0),
+		ends: Uint32Array.of(1),
+		pieces: Uint32Array.from(pieces)
+	});
+	/** The same road as street detail, `off` pixels lower, cut into its pieces. */
+	const detail = (off: number, piece: number) => {
+		const cut = createDetailPieces();
+		const [x1, y1, x2, y2] = across(off).map((v) => v / OVERVIEW_UNITS);
+		cut.add([x1, x2], [y1, y2], 0, false);
+		return cut.finish(1).find((found) => found.piece === piece)!;
+	};
+
+	it('draws the overview until a piece has its detail, without a gap at the seam', () => {
+		const drawing = createGrowDrawing(overview(LEFT, RIGHT), colours);
+		const before = drawing.draw(street);
+		for (let x = 0; x < 40; x++) expect(pixel(before, x, 10)).toEqual(ONCE);
+		drawing.setDetail(detail(5.5, RIGHT));
+		const half = drawing.draw(street);
+		for (let x = 0; x < 40; x++) {
+			expect(pixel(half, x, 10)).toEqual(x < 20 ? ONCE : NOTHING);
+			expect(pixel(half, x, 15)).toEqual(x < 20 ? NOTHING : ONCE);
+		}
+		drawing.setDetail(detail(5.5, LEFT));
+		const whole = drawing.draw(street);
+		for (let x = 0; x < 40; x++) expect(pixel(whole, x, 15)).toEqual(ONCE);
+	});
+
+	it('uses the overview alone when zoomed out', () => {
+		const drawing = createGrowDrawing(overview(LEFT, RIGHT), colours);
+		drawing.setDetail(detail(5.5, LEFT));
+		const far = 256 * 2 ** 12;
+		const pixels = drawing.draw({
+			...street,
+			scale: far,
+			left: seam - 20 / far,
+			top: top - 10 / far
+		});
+		expect(pixel(pixels, 19, 10)).toEqual(ONCE);
+	});
+
+	it('draws a street as wide as a road close by, and one ride once where it bends', () => {
+		const cut = createDetailPieces();
+		const zoom = 256 * 2 ** 18;
+		const at = (x: number, y: number) => [seam + x / zoom, top + y / zoom];
+		const corner = [at(5, 0.5), at(20, 0.5), at(20, 30.5)];
+		cut.add(
+			corner.map(([x]) => x),
+			corner.map(([, y]) => y),
+			0,
+			false
+		);
+		const drawing = createGrowDrawing(overview(RIGHT), colours);
+		drawing.setDetail(cut.finish(1)[0]);
+		const pixels = drawing.draw({ ...street, scale: zoom, left: seam, top: top - 10 / zoom });
+		// 6 m is about 16 pixels here; the line takes the middle of it.
+		const wide = Array.from({ length: 20 }, (_, y) => pixel(pixels, 8, y)).filter((p) => p[3]);
+		expect(wide.length).toBeGreaterThan(12);
+		for (let x = 0; x < 40; x++)
+			for (let y = 0; y < 20; y++) expect([ONCE, NOTHING]).toContainEqual(pixel(pixels, x, y));
 	});
 });

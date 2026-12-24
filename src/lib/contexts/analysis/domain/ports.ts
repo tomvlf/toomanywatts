@@ -20,8 +20,8 @@ import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 import type { StoredHeatmapLines } from './terrain/heatmap-lines';
 import { heatmapLinesCacheId } from './terrain/heatmap-lines';
-import type { StoredHeatmapOverview } from './terrain/heatmap-overview';
-import { heatmapOverviewId } from './terrain/heatmap-overview';
+import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
+import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
@@ -45,8 +45,8 @@ export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatma
 export { heatmapCacheId } from './terrain/heatmap';
 export type { StoredHeatmapLines } from './terrain/heatmap-lines';
 export { heatmapLinesCacheId } from './terrain/heatmap-lines';
-export type { StoredHeatmapOverview } from './terrain/heatmap-overview';
-export { heatmapOverviewId } from './terrain/heatmap-overview';
+export type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
+export { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 
 /** Cached heatmap cells, one live entry per sport and resolution. */
 export interface HeatmapRepository {
@@ -109,8 +109,8 @@ export interface HeatmapLineRepository {
 }
 
 /**
- * The small overview the heatmap page opens with, one live row per sport. Like the line
- * index it is derived from the tracks and stays on this device, outside backups.
+ * The small overview the heatmap page opens with, one live row per sport, and its street
+ * detail in pieces. Derived from the tracks, so it stays on this device, outside backups.
  */
 export interface HeatmapOverviewRepository {
 	/** Whether the overview for this exact input and version is stored; reads no row. */
@@ -119,11 +119,14 @@ export interface HeatmapOverviewRepository {
 	latest(sport: SportId): Promise<Result<StoredHeatmapOverview | null>>;
 	/** The sports with an overview at the current version, read from the keys alone. */
 	sports(): Promise<Result<readonly SportId[]>>;
-	/** Whether any overview is stored; false right after an update or a clear. */
-	hasAny(): Promise<Result<boolean>>;
-	/** Replace this sport's row, older versions included; other sports stay. */
-	save(overview: StoredHeatmapOverview): Promise<Result<void>>;
-	/** Drop every overview; derived data, so no confirmation is required. */
+	/** One piece of an overview's street detail; null when a newer overview replaced it. */
+	detail(overviewId: string, piece: number): Promise<Result<StoredHeatmapDetail | null>>;
+	/** Replace this sport's rows in one go, older versions included; other sports stay. */
+	save(
+		overview: StoredHeatmapOverview,
+		details: readonly StoredHeatmapDetail[]
+	): Promise<Result<void>>;
+	/** Drop every overview and its detail; derived data, so no confirmation is required. */
 	clear(): Promise<Result<void>>;
 }
 
@@ -132,6 +135,7 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 	rows(): StoredHeatmapOverview[];
 } {
 	const stored = new Map<string, StoredHeatmapOverview>();
+	const pieces = new Map<string, readonly StoredHeatmapDetail[]>();
 	return {
 		async has(sport, inputHash) {
 			return ok(stored.get(sport)?.id === heatmapOverviewId(sport, inputHash));
@@ -147,15 +151,18 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 					.map((row) => row.sport)
 			);
 		},
-		async hasAny() {
-			return ok(stored.size > 0);
+		async detail(overviewId, piece) {
+			const id = heatmapDetailId(overviewId, piece);
+			return ok([...pieces.values()].flat().find((row) => row.id === id) ?? null);
 		},
-		async save(overview) {
+		async save(overview, details) {
 			stored.set(overview.sport, overview);
+			pieces.set(overview.sport, details);
 			return ok(undefined);
 		},
 		async clear() {
 			stored.clear();
+			pieces.clear();
 			return ok(undefined);
 		},
 		rows: () => [...stored.values()]

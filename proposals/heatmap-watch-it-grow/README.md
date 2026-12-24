@@ -1,7 +1,7 @@
 # Build "Watch it grow": the heatmap page
 
-Status: **phases 1 to 3 built** on 2026-12-24; 1 and 2 are on local `main`, 3 on `analysis/heatmap-watch-it-grow`.
-Next is phase 4, street detail.
+Status: **phases 1 to 4 built** on 2026-12-25; 1 to 3 are on local `main`, 4 on `analysis/heatmap-watch-it-grow`.
+Next is phase 5, the clean-up.
 Contexts: `analysis` (almost everything), `persistence` (one new store), `app-shell` (the tile switch, reused).
 Branch for the build: `analysis/heatmap-watch-it-grow`.
 
@@ -133,6 +133,7 @@ export type HeatmapOverview = Readonly<{
 export type HeatmapDetail = Pick<HeatmapOverview, 'coords' | 'starts' | 'fresh' | 'ends'>;
 ```
 
+- Phase 4 built the detail rows differently: see "Phase 4, as built" in section 11.
 - The hash covers track ID, fix count and start time, so a corrected date rebuilds.
 - `replace(sport, rows)` writes the new rows and deletes that sport's old ones in one transaction. A page that then finds
   its detail gone reads the overview again.
@@ -332,7 +333,7 @@ On 2026-12-24:
 | 1 The overview  | done        | this branch | see below |
 | 2 The page      | done        | this branch | see below |
 | 3 OpenStreetMap | done        | this branch | see below |
-| 4 Street detail | not started |             |           |
+| 4 Street detail | done        | this branch | see below |
 | 5 Clean up      | not started |             |           |
 
 **Phase 1, as built.** Different from section 5.1, on purpose:
@@ -401,3 +402,36 @@ Tiles on and off in turns, same setup as above, tiles answered from disk, so wit
 | One tile darkened, median / worst      | 3.7 / 7.4 ms     | 4.0 / 9.1 ms                                            |
 | Tasks over 50 ms after the lines       | none             | none                                                    |
 | Tasks over 50 ms, dragging and zooming | none             | none (one of 52 ms in an earlier run on a busy machine) |
+
+**Phase 4, as built.** Zooming goes to 18 instead of 14, and from zoom 12.5 the roads are drawn from street detail.
+Different from section 5.1, on purpose:
+
+- **One accuracy instead of two bands**: 1 px at zoom 16, about 1.5 m. GPS knows no better, and one set is smaller than
+  two. Pieces are zoom-11 tiles, about 12 km wide, with 16-bit coordinates inside the piece.
+- `HeatmapDetail` is `{ piece, coords, starts, fresh, ends }`, `ends` per month as in the overview. The overview lists
+  which pieces exist, so the page never asks for one that does not. The version went to 2, so an update rebuilds.
+- An overview and its pieces are saved in one transaction, and a piece is found by its overview's id. When a refresh
+  replaced the overview meanwhile, the read gives null and the coarser lines stay until the page rereads.
+- The page reads the pieces in view plus a margin, one at a time, nearest to the middle first, each once. Until a piece
+  is there, and when it cannot be read, that part shows the overview's line. A failed read says "Streets show less exactly".
+- The budget is 4,000,000 points for each sport. After that, later rides are stored with the overview's coarser line, so a
+  road is never missing. Nine years take 0.76 million. The plan wanted the newest rides first, but new road is decided from
+  the oldest on, and the budget is five times what nine years need.
+- A road is drawn 6 m wide and never under 1.4 px, so close in it looks like a street instead of a bundle of threads.
+- The line index is no longer built, and its store is emptied at the first start.
+- At startup a refresh is asked for until one has finished completely (`heatmapsPrepared`). "Is anything stored" was not
+  enough: opening the page right after an update made only the all-sports map, and the separate sports stayed away.
+
+Measured with the setup above, 6 times slower CPU, unless it says desktop:
+
+|                                                   | 3 years      | 9 years                                         |
+| ------------------------------------------------- | ------------ | ----------------------------------------------- |
+| Lines visible on opening, tiles off / on          | 567 / 591 ms | 634 / 659 ms                                    |
+| Reading one piece, of which on the main thread    | not measured | 8 to 10 ms, 3 to 6 ms                           |
+| One picture at street level, worst                | not measured | 41 ms, in the worker                            |
+| One month further / back, zoomed in, desktop size | not measured | 22 / 64 ms at most                              |
+| Tasks over 50 ms: zooming, dragging, months       | none         | none                                            |
+| All maps ready after an update, desktop           | 1.6 s        | 4.2 s                                           |
+| Stored, all sports and the separate ones          | 3.0 MB       | 8.8 MB (the old index: 19 MB and as much again) |
+
+Not tried on a real phone.

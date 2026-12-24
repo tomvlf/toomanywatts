@@ -39,7 +39,7 @@ not read the whole file.
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmapLines ShowHeatmapLines BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
+  RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams

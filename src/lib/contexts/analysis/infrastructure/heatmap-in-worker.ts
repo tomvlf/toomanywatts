@@ -3,7 +3,7 @@ import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { HeatmapLineIndex, HeatmapLinesRequest } from '../domain/terrain/heatmap-lines';
-import type { HeatmapOverview, HeatmapOverviewRequest } from '../domain/terrain/heatmap-overview';
+import type { HeatmapMaps, HeatmapOverviewRequest } from '../domain/terrain/heatmap-overview';
 
 /** Fixes per worker message: large enough for throughput, bounded for low-power phones. */
 export const HEATMAP_BATCH_POINTS = 10_000;
@@ -23,12 +23,12 @@ export function buildHeatmapLinesInWorker(input: {
 	});
 }
 
-/** The same for the overview the page opens with; tracks come oldest first, undated last. */
+/** The same for the overview the page opens with and its street detail; tracks come oldest first, undated last. */
 export function buildHeatmapOverviewInWorker(input: {
 	sport: SportId;
 	tracks: readonly (TrackLines & Readonly<{ month: number | null }>)[];
-}): Promise<Result<HeatmapOverview>> {
-	return buildInWorker<(typeof input.tracks)[number], HeatmapOverviewRequest, HeatmapOverview>(
+}): Promise<Result<HeatmapMaps>> {
+	return buildInWorker<(typeof input.tracks)[number], HeatmapOverviewRequest, HeatmapMaps>(
 		input.tracks,
 		{
 			begin: { kind: 'overview-begin', sport: input.sport },

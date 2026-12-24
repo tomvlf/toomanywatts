@@ -2,24 +2,29 @@
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
-import type { HeatmapLineRepository, HeatmapOverviewRepository } from '../../../domain/ports';
+import type { HeatmapOverviewRepository } from '../../../domain/ports';
 import { ALL_SPORTS, isHeatmapSport } from '../../../domain/terrain/heatmap-lines';
-import { GetHeatmapLines, type HeatmapLinesCompute } from './GetHeatmapLines';
 import { BuildHeatmapOverview, type HeatmapOverviewCompute } from './GetHeatmapOverview';
 
 /** What one refresh did: GPS sports seen, and maps it had to build (all sports is one more). */
 export type HeatmapRefresh = Readonly<{ sports: number; built: number }>;
 
 /**
+ * Whether a whole refresh ever finished at this version, from the sports with a map. All
+ * sports comes last, so without it a refresh was cut off; on its own the page made it, while
+ * it opened before the first refresh.
+ */
+export const heatmapsPrepared = (sports: readonly SportId[]): boolean =>
+	sports.includes(ALL_SPORTS) && sports.length > 1;
+
+/**
  * Bring every sport's heatmap up to date in the background, so the page only reads.
- * The stored lines are read once, undecoded; each GPS sport's line index and overview are
- * rebuilt when their input changed and left alone when it did not. The all-sports ones are
- * kept current the same way whenever any GPS sport has tracks.
+ * The stored lines are read once, undecoded; each GPS sport's overview and street
+ * detail are rebuilt when their input changed and left alone when it did not. The all-sports
+ * ones are kept current the same way whenever any GPS sport has tracks.
  */
 export function RefreshHeatmaps(deps: {
 	readTracks: () => Promise<readonly TrackLines[]>;
-	cache: HeatmapLineRepository;
-	compute: HeatmapLinesCompute;
 	trackStarts: TrackStartReader;
 	overviews: HeatmapOverviewRepository;
 	computeOverview: HeatmapOverviewCompute;
@@ -35,12 +40,6 @@ export function RefreshHeatmaps(deps: {
 		const sports = [...new Set(tracks.map((track) => sportId(track.sport)))].filter(
 			(sport): sport is SportId => isHeatmapSport(sport)
 		);
-		const lines = GetHeatmapLines({
-			readTracks: async () => tracks,
-			cache: deps.cache,
-			compute: deps.compute,
-			clock: deps.clock
-		});
 		if (!sports.length) return ok({ sports: 0, built: 0 });
 		const starts = await deps.trackStarts.starts();
 		if (!starts.ok) return starts;
@@ -51,11 +50,9 @@ export function RefreshHeatmaps(deps: {
 		});
 		let built = 0;
 		for (const sport of [...sports, ALL_SPORTS]) {
-			const index = await lines(sport);
-			if (!index.ok) return index;
-			const small = await overview({ sport, tracks, starts: starts.value });
-			if (!small.ok) return small;
-			if (!index.value.cached || small.value.built) built++;
+			const done = await overview({ sport, tracks, starts: starts.value });
+			if (!done.ok) return done;
+			if (done.value.built) built++;
 		}
 		return ok({ sports: sports.length, built });
 	};

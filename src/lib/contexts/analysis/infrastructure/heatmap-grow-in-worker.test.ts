@@ -9,7 +9,9 @@ afterEach(() => vi.unstubAllGlobals());
 const roads = () => ({
 	coords: Int32Array.of(1, 1, 5, 5),
 	starts: Uint32Array.of(0),
-	fresh: Uint8Array.of(1)
+	fresh: Uint8Array.of(1),
+	ends: Uint32Array.of(1),
+	pieces: Uint32Array.of(7)
 });
 const colours = { heat: [[1, 2, 3]], fresh: [4, 5, 6] } as const;
 const frame: GrowFrame = {
@@ -57,8 +59,19 @@ it('moves the roads to the worker and pairs each answer with its request', async
 	expect(posted[0].transfer).toEqual([
 		given.coords.buffer,
 		given.starts.buffer,
-		given.fresh.buffer
+		given.fresh.buffer,
+		given.ends.buffer
 	]);
+	const detail = {
+		piece: 7,
+		coords: Uint16Array.of(1, 1, 5, 5),
+		starts: Uint32Array.of(0),
+		fresh: Uint8Array.of(1),
+		ends: Uint32Array.of(1)
+	};
+	opened.value.setDetail(detail);
+	expect(posted[1].message).toEqual({ kind: 'detail', detail });
+	expect(posted[1].transfer).toHaveLength(4);
 	const [first, second] = [opened.value.draw(frame), opened.value.draw({ ...frame, shown: 0 })];
 	const [a, b] = [{} as ImageBitmap, {} as ImageBitmap];
 	made[0].answer({ id: 1, picture: ok(b) });
@@ -76,6 +89,7 @@ it('answers open and later requests with the reason when the worker dies', async
 	expect(await open).toEqual(err('out of memory'));
 	expect(await opened.value.draw(frame)).toEqual(err('out of memory'));
 	opened.value.setRoads(roads(), colours);
+	opened.value.setDetail({ piece: 7, ...roads(), coords: Uint16Array.of(1, 1) });
 	expect(posted).toHaveLength(1);
 	opened.value.close();
 	expect(made[0].terminate).toHaveBeenCalledOnce();
