@@ -22,31 +22,9 @@ async function readState(page: Page) {
 	});
 }
 
-/**
- * App-shell notices sit above the full-bleed road and squeeze it; when the road gets
- * shorter than the Today card, the card overflows upward and covers the road header,
- * so the "Your plan" button can no longer be clicked (app bug, see hand-over).
- * Dismissing the notices keeps the header reachable.
- */
-async function dismissNotices(page: Page) {
-	const dismiss = page.getByRole('button', { name: 'Dismiss' });
-	for (let i = 0; i < (await dismiss.count()); i++) {
-		await dismiss
-			.nth(i)
-			.click({ timeout: 3000 })
-			.catch(() => {});
-	}
-	await page.waitForTimeout(300);
-}
-
 test('goal guardrails warn without changing the plan and recheck from the keyboard', async ({
 	page
 }) => {
-	test.info().annotations.push({
-		type: 'app-bug',
-		description:
-			'The page visit no longer evaluates the goal guardrails (proposals §4.5): no goal-warnings audit is written on load and the Checks sheet shows "--" until "Recheck warnings" is pressed. The soft assertion below encodes the intended behaviour; everything else in this test passes.'
-	});
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.addInitScript(() => {
 		Date.now = () => Date.UTC(2026, 11, 21, 12);
@@ -150,21 +128,10 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 	await page.reload();
 	await expect(page.getByRole('region', { name: 'Today' })).toBeVisible();
 
-	// APP BUG (hand-over): the page visit no longer evaluates the goal guardrails.
-	// The old page wrote a goal-warnings audit on every visit; proposals §4.5 requires
-	// the new page to evaluate automatically once per plan, revision and day, but
-	// src/routes/coach/+page.svelte never calls loadGoalWarnings on load, so the audit
-	// only appears from the "Recheck warnings" button below. Soft so the rest of the
-	// test still runs; it turns green once the visit evaluates again.
-	await expect.soft
+	// The visit itself evaluates the guardrails, once per plan, revision and day.
+	await expect
 		.poll(async () => (await readState(page)).audit.some((entry) => entry.kind === 'goal-warnings'))
 		.toBe(true);
-
-	// The idle missed-session check notices appear around now (requestIdleCallback with
-	// a 5 s timeout); give them a moment, then dismiss them so they cannot squeeze the
-	// road under the Today card before the header click.
-	await page.waitForTimeout(500);
-	await dismissNotices(page);
 
 	// The warnings moved from an on-page region into "Your plan" › "Checks".
 	await page.getByRole('button', { name: 'Your plan' }).click();
@@ -175,16 +142,6 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 
 	const banner = page.getByRole('region', { name: 'Guardrail warnings' });
 	await expect(banner).toBeVisible();
-
-	// Without the visit evaluation the sheet shows "--" until a recheck (same bug as
-	// above), so the keyboard recheck comes first here; the old test did it after
-	// reading the visit's audit.
-	const recheck = banner.getByRole('button', { name: 'Recheck warnings' });
-	await expect(recheck).toBeEnabled();
-	const box = await recheck.boundingBox();
-	expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-	await recheck.focus();
-	await page.keyboard.press('Enter');
 
 	// The warning list is collapsible; expand it before asserting its contents.
 	await expect(banner.locator('summary')).toBeVisible();
@@ -201,7 +158,10 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 	expect(initial.audit.some((entry) => entry.kind === 'goal-warnings')).toBe(true);
 	expect(initial.audit.some((entry) => entry.kind === 'plan-adapted')).toBe(false);
 
-	// A second keyboard recheck appends a fresh audit and still changes nothing.
+	// A keyboard recheck appends a fresh audit and still changes nothing.
+	const recheck = banner.getByRole('button', { name: 'Recheck warnings' });
+	await expect(recheck).toBeEnabled();
+	expect((await recheck.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 	const counted = initial.audit.filter((entry) => entry.kind === 'goal-warnings').length;
 	await recheck.focus();
 	await page.keyboard.press('Enter');
@@ -216,49 +176,28 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 	expect(after.plan.revision).toBe(1);
 	expect(after.audit.some((entry) => entry.kind === 'plan-adapted')).toBe(false);
 
-	// Close the Checks sheet and the Your plan sheet again.
+	// Close both sheets and check in again from the week under the bike. The seed has no goal
+	// requirements, so the app reports that it cannot recalculate the weeks: read and dismiss.
 	await page.keyboard.press('Escape');
-	await page.waitForTimeout(300);
+	await expect(banner).toBeHidden();
 	await page.keyboard.press('Escape');
-	await page.waitForTimeout(300);
-
-	// The check-in moved from an on-page region into the "How do you feel?" sheet
-	// behind the week details. On a phone the week stop renders underneath the Today
-	// card (the road never measures the card's height — app bug), so the row is
-	// reached through the wide side panel: "Week before" turns the panel from the
-	// goal view (the road opens parked at the goal — app bug) to the current week.
-	// This part comes last: resizing back from wide to narrow crashes the road
-	// (RangeError in the road geometry — app bug), and on wide the "Your plan"
-	// button is covered by the side panel (app bug), so the Checks sheet cannot be
-	// reopened after the save to re-assert the banner (see hand-over).
-	await page.setViewportSize({ width: 1280, height: 900 });
-	const feel = page.getByRole('button', { name: 'How do you feel?' });
-	const weekBefore = page.getByRole('button', { name: 'Week before' });
-	// Turn the panel week by week until the current week (with its feel row) shows; the
-	// panel follows the week under the bike, which may be the goal view (the road opens
-	// parked at the goal — app bug) or any week after a background replan of the seed.
-	for (let i = 0; i < 40; i++) {
-		if (await feel.isVisible().catch(() => false)) break;
-		if (!(await weekBefore.isEnabled().catch(() => false))) break;
-		await weekBefore.click();
-		await page.waitForTimeout(50);
-	}
-	await expect(feel).toBeVisible();
-	await feel.click();
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Dismiss' }).click();
+	await page.getByRole('button', { name: /^Week 1, this week/ }).click();
+	await page.getByRole('button', { name: 'How do you feel?' }).click();
 	const soreness = page.getByRole('group', { name: 'How sore are your muscles?' });
 	await soreness.getByRole('radio', { name: '1 of 7, Not at all' }).check();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	// The sheet closes on save; there is no "Saved." message anymore.
 	await expect(soreness).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
 
-	// APP BUG (hand-over): after the save the page neither re-evaluates nor re-reads
-	// the warnings (proposals §4.5 requires a re-read after every save), and for this
-	// seed the save's recheck cannot evaluate either (goal adaptation fails without
-	// goal requirements), so the warnings shown above stay on screen. The old page had
-	// the same known failure (proposals §1: "warnings stay on screen after a new
-	// check-in"). The banner cannot be re-asserted here: reopening Checks needs the
-	// "Your plan" button, which the side panel covers on wide (app bug) and which a
-	// resize back to narrow would crash the road to reach (app bug).
+	// The new answers replace the old warnings without a recheck.
+	await page.getByRole('button', { name: 'Your plan' }).click();
+	await page.getByRole('button', { name: 'Checks', exact: true }).click();
+	await expect(banner.locator('summary')).toBeVisible();
+	await banner.locator('summary').click();
+	await expect(banner.getByText(/Soreness 6/)).toHaveCount(0);
 
 	const saved = await readState(page);
 	expect(saved.plan).toEqual(before);

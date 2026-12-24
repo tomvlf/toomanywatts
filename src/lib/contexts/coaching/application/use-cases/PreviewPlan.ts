@@ -4,7 +4,7 @@ import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type { AppliedRule, GeneratePlanInput, Plan } from '../../domain/model';
 import type { Clock, WorkoutCatalog } from '../../domain/ports';
 import type { buildSeasonPlan } from '../../domain/services/season-planner';
-import { VOLUME_TIERS, weeklyCeiling } from '../../domain/services/season-planner';
+import { VOLUME_TIERS, weeklyCeiling } from '../../domain/services/season-input';
 import { taperDays } from '../../domain/services/phase-policy';
 import { previewWeek, type PlanPreviewWeek } from '../queries/preview-week';
 

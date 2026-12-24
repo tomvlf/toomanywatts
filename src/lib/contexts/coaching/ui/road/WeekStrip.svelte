@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadDay, RoadWeek } from '../../application/queries/coach-road';
-	import { clock } from '../../application/queries/coach-road';
+	import { kindLabel } from '../../application/queries/coach-road';
+	import { shortHours } from '../../application/queries/duration';
+	import { sportLabel } from '../../application/dto';
 	import CoachIcon from './CoachIcon.svelte';
 
 	/**
@@ -25,10 +27,11 @@
 	function dayLabel(day: RoadDay): string {
 		const s = day.session;
 		if (!s) return 'rest';
-		if (s.status === 'completed') return `${s.kind} ride, done, ${clock(s.done)}`;
-		if (s.status === 'missed') return `${s.kind} ride, not ridden`;
-		if (s.status === 'withheld') return `${s.kind} ride, held back`;
-		return `${s.kind} ride, ${clock(s.minutes)}`;
+		const name = kindLabel(s.kind, s.sport, sportLabel).toLowerCase();
+		if (s.status === 'completed') return `${name}, done, ${shortHours(s.done)}`;
+		if (s.status === 'missed') return `${name}, missed`;
+		if (s.status === 'withheld') return `${name}, held back`;
+		return `${name}, ${shortHours(s.minutes)}`;
 	}
 
 	function barHeight(day: RoadDay): number {
@@ -56,7 +59,7 @@
 						<CoachIcon name="check" size={16} />
 					{/if}
 				</i>
-				<span class="num">{clock(day.session.done ?? day.session.minutes)}</span>
+				<span class="num">{shortHours(day.session.done ?? day.session.minutes)}</span>
 			{:else}
 				<span></span>
 				<span class="num">Rest</span>

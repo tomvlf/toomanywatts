@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadWeek } from '../../application/queries/coach-road';
-	import { hours, kindLabel } from '../../application/queries/coach-road';
+	import { kindLabel } from '../../application/queries/coach-road';
+	import { hours } from '../../application/queries/duration';
 	import { sportLabel } from '../../application/dto';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { PosterId } from '../posters/poster';
@@ -9,6 +10,7 @@
 	import EffortShape from './EffortShape.svelte';
 	import SeasonHill from './SeasonHill.svelte';
 	import CoachIcon from './CoachIcon.svelte';
+	import FormFacts from './FormFacts.svelte';
 
 	/**
 	 * WeekDetails: one week or the goal. Used in the popup and in the desktop panel.
@@ -51,7 +53,9 @@
 		onwhy?: () => void;
 	} = $props();
 
-	let picked = $state<number | null>(null);
+	// The tapped day belongs to its week: another week starts at its own day again.
+	let tapped = $state<{ week: number; day: number } | null>(null);
+	const picked = $derived(tapped && tapped.week === week?.n ? tapped.day : null);
 
 	const title = $derived(
 		isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`
@@ -120,13 +124,13 @@
 			<CoachIcon name="back" size={24} />
 		</button>
 		<p class="num">{line}</p>
-		<button class="round" aria-label="Week after" onclick={() => onturn?.(1)}>
+		<button class="round" aria-label="Week after" disabled={isGoal} onclick={() => onturn?.(1)}>
 			<CoachIcon name="next" size={24} />
 		</button>
 	</div>
 
 	{#if week}
-		<WeekStrip {week} chosen={picked ?? undefined} ontap={(d) => (picked = d)} />
+		<WeekStrip {week} chosen={picked ?? undefined} ontap={(d) => (tapped = { week: week.n, day: d })} />
 		{#if selectedDay}
 			<h3>
 				{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session
@@ -139,7 +143,7 @@
 				{/if}
 				<dl class="facts">
 					<div><dt>Time</dt><dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd></div>
-					<div><dt>Load</dt><dd>{selectedDay.session.load ?? '--'}</dd></div>
+					<div><dt>Load</dt><dd>{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}</dd></div>
 					<div><dt>Effort</dt><dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd></div>
 				</dl>
 				{#if selectedDay.session.title}
@@ -163,20 +167,7 @@
 
 	{#if week?.current}
 		<h3>How you are doing</h3>
-		<dl class="facts">
-			<div><dt>Fitness</dt><dd>{form?.ctl != null ? Math.round(form.ctl) : '--'}</dd></div>
-			<div><dt>Fatigue</dt><dd>{form?.atl != null ? Math.round(form.atl) : '--'}</dd></div>
-			<div>
-				<dt>Form</dt>
-				<dd>
-					{form?.tsb == null
-						? '--'
-						: form.tsb < 0
-							? `−${Math.abs(Math.round(form.tsb))}`
-							: Math.round(form.tsb)}
-				</dd>
-			</div>
-		</dl>
+		<FormFacts {form} />
 		<div class="rows">
 			<button class="row" onclick={onfeel}>
 				<b>How do you feel?</b>

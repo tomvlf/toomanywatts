@@ -12,4 +12,5 @@ it('says minutes in hours, without a stray 60', () => {
 		'2 h'
 	]);
 	expect([45, 198.5, 240].map(shortHours)).toEqual(['45', '3:19', '4:00']);
+	expect([hours(null), shortHours(null)]).toEqual(['--', '--']);
 });

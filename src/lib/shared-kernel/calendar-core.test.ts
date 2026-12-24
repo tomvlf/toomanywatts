@@ -63,6 +63,21 @@ describe('calendarDayToEpoch', () => {
 		const epoch = calendarDayToEpoch(day, 'Europe/Amsterdam');
 		expect(epochToCalendarDay(epoch, 'Europe/Amsterdam')).toBe(day);
 	});
+
+	it.each([
+		['spring forward at 02:00', 'Europe/Brussels', '2026-03-29', '2026-03-28T23:00:00Z'],
+		['the day after', 'Europe/Brussels', '2026-03-30', '2026-03-29T22:00:00Z'],
+		['fall back at 03:00', 'Europe/Brussels', '2026-10-25', '2026-10-24T22:00:00Z'],
+		['the day after that', 'Europe/Brussels', '2026-10-26', '2026-10-25T23:00:00Z'],
+		['a skipped midnight', 'America/Santiago', '2026-09-06', '2026-09-06T04:00:00Z'],
+		['clocks back to 23:00', 'America/Santiago', '2026-04-05', '2026-04-05T04:00:00Z'],
+		['a repeated midnight', 'America/Havana', '2026-11-01', '2026-11-01T04:00:00Z']
+	])('starts the day at its real first moment: %s', (_, zone, day, start) => {
+		const epoch = calendarDayToEpoch(day, zone);
+		expect(new Date(epoch).toISOString()).toBe(new Date(start).toISOString());
+		expect(epochToCalendarDay(epoch, zone)).toBe(day);
+		expect(epochToCalendarDay(epoch - 1, zone)).not.toBe(day);
+	});
 });
 
 describe('addDaysToCalendarDay', () => {

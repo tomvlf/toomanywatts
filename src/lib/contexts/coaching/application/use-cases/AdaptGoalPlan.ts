@@ -2,7 +2,6 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
-	addDaysToCalendarDay,
 	calendarDayDiff,
 	epochToCalendarDay,
 	validateTimeZone
@@ -10,34 +9,24 @@ import {
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
 import type { PlanRepository } from '../../domain/ports';
-import type { GoalPlannedSession } from '../../domain/goal-model';
 import type {
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanWeek,
 	PlannedSession
 } from '../../domain/model';
+import { goalProgress, goalStart } from '../../domain/services/goal-progress';
 import { getGoalTemplate } from '../../domain/services/goal-templates';
-import {
-	assessGoal,
-	demonstratedFromHistory,
-	requiredFromTemplate
-} from '../../domain/services/goal-assessment';
-import { planGoalTaper, taperTargets } from '../../domain/services/goal-taper';
-import { computeTrajectory, projectCapacity } from '../../domain/services/goal-trajectory';
-import {
-	phaseOnDate,
-	phaseOnWeek,
-	type PhaseSeason
-} from '../../domain/services/phase-policy';
+import { advisorRevised } from '../../domain/services/advisor-revision';
+import { goalBaseline } from '../../domain/services/goal-assessment';
+import type { PhaseSeason } from '../../domain/services/phase-policy';
+import { goalEvidence, goalPlanWeek, goalWeekIndex, toPlannedSession } from './goal-plan-record';
 import type { GoalPlanRunner } from './GoalPlan';
 import '../../domain/events';
 
 /** Replan the remaining weeks of a goal-directed plan from updated history. */
 export type AdaptGoalPlanInput = Readonly<{
 	planId: ID;
-	/** Sessions explicitly confirmed as missed; absence of a recording is not confirmation. */
-	missedSessionIds?: readonly ID[];
 }>;
 
 /** The audit identity of one adaptation request. */
@@ -53,28 +42,12 @@ export type AdaptGoalPlanResult = Readonly<{
 const synchronousGoalPlan: GoalPlanRunner = async (input) =>
 	(await import('../../domain/services/goal-season-planner')).generateGoalPlan(input);
 
-/** Map one prescribed goal session to the plan's stored session shape. */
-function toPlannedSession(session: GoalPlannedSession, season: PhaseSeason): PlannedSession {
-	return {
-		id: session.id,
-		date: session.date,
-		status: 'planned',
-		phase: phaseOnDate(season, session.date),
-		sport: session.sport,
-		workoutId: session.workoutId,
-		minutes: session.minutes,
-		intensity: session.intensity,
-		estimatedTss: session.estimatedTss,
-		appliedRules: session.appliedRules
-	};
-}
-
 /**
  * Adapt a goal-directed plan: re-run the pure goal planner for the remaining slots
  * from the athlete's updated 56-day history, preserve every past session, and save
  * one new revision with an atomic adaptation audit. When the fresh prescription
- * matches the saved future sessions exactly, nothing is written. Past sessions are
- * never changed; the goal day itself never receives a session. Sessions dated today
+ * matches the saved future sessions exactly, nothing is written. Past sessions and
+ * sessions the AI advisor changed are kept; the goal day itself never receives a session. Sessions dated today
  * or earlier are kept exactly as saved, so a session completed earlier today is
  * never dropped by a rewrite.
  */
@@ -154,11 +127,19 @@ export function AdaptGoalPlan(deps: {
 		if (!historyResult.ok) return err(`Cannot read goal history: ${historyResult.error}`);
 		const catalogResult = await deps.catalog.list();
 		if (!catalogResult.ok) return err(`Cannot read the workout catalog: ${catalogResult.error}`);
-		const demonstrated = demonstratedFromHistory(
+		const { required, demonstrated, assessment } = goalBaseline(
+			template.value,
 			historyResult.value,
-			plan.goalRequirements.sport
+			plan.goalRequirements.sport,
+			[
+				{
+					id: 'goal-template-match',
+					explanation: `Template '${template.value.name}' v${template.value.version} reapplied during adaptation.`
+				}
+			]
 		);
-		const required = requiredFromTemplate(template.value);
+		// Before the first day the plan still starts from what the athlete shows now.
+		const started = today >= plan.startDate;
 		const runPlan = deps.runPlan ?? synchronousGoalPlan;
 		const planned = await runPlan({
 			goal: plan.goalRequirements,
@@ -170,124 +151,76 @@ export function AdaptGoalPlan(deps: {
 			required,
 			workouts: catalogResult.value,
 			stages: template.value.stages,
-			season
+			season,
+			...(started && { progress: goalProgress(plan, demonstrated, today) })
 		});
 		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
 		const result = planned.value;
 
-		const prescribed = result.sessions.map((session) => toPlannedSession(session, season));
 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
-		// Only sessions after today are regenerated. Every saved session dated
-		// today or earlier — including one completed earlier today — is kept
-		// exactly as saved, so a same-day review survives the rewrite.
-		const future = prescribed.filter((session) => session.date > today);
-		const savedFuture = savedSessions.filter((session) => session.date > today);
-		const signature = (sessions: readonly PlannedSession[]) =>
-			sessions
-				.map((s) => `${s.date}|${s.sport}|${s.workoutId ?? ''}|${s.minutes}|${s.intensity}`)
-				.sort();
-		if (JSON.stringify(signature(savedFuture)) === JSON.stringify(signature(future)))
+		// Only sessions after today are regenerated. Every saved session dated today or
+		// earlier, including one completed earlier today, is kept exactly as saved. So is a
+		// later one that is no longer open or that the advisor changed for the athlete.
+		const kept = savedSessions.filter(
+			(session) => session.date <= today || session.status !== 'planned' || advisorRevised(session)
+		);
+		const keptIds = new Set(kept.map((session) => session.id));
+		const keptDates = new Set(kept.map((session) => session.date));
+		const replaceable = savedSessions.filter((session) => !keptIds.has(session.id));
+		const signature = (session: PlannedSession) =>
+			`${session.date}|${session.sport}|${session.workoutId}|${session.minutes}|${session.intensity}`;
+		const unchanged = new Map(replaceable.map((session) => [signature(session), session]));
+		// A session whose prescription did not change keeps its saved ID and reasons.
+		const future = result.sessions
+			.filter((session) => session.date > today && !keptDates.has(session.date))
+			.map((session) => toPlannedSession(session, season))
+			.map((session) => unchanged.get(signature(session)) ?? session);
+		const savedSignatures = new Set(replaceable.map(signature));
+		const changed = future.filter((session) => !savedSignatures.has(signature(session)));
+		const futureDates = new Set(future.map((session) => session.date));
+		const removed = replaceable.filter((session) => !futureDates.has(session.date));
+		// Confidence decides whether a hard day carries a warning, so its change is saved too.
+		if (
+			changed.length === 0 &&
+			removed.length === 0 &&
+			assessment.confidence === plan.confidence
+		)
 			return ok(null);
 
-		// Rebuild weeks anchored at the plan's original start date. Weeks entirely
-		// before today stay saved; today's week keeps its saved sessions dated
-		// today or earlier and gains the new future ones; later weeks come from
-		// the fresh prescription.
-		const todayWeekIndex = Math.floor(calendarDayDiff(plan.startDate, today, timeZone) / 7);
-		const lastSlotDay = addDaysToCalendarDay(plan.goal.date, -1, timeZone);
-		const weekOf = (date: string) =>
-			Math.floor(calendarDayDiff(plan.startDate, date, timeZone) / 7);
-		const weekCount = Math.max(
-			plan.weeks.length,
-			todayWeekIndex + result.weeklyTargets.length,
-			...[-1, ...future.map((session) => weekOf(session.date))].map((index) => index + 1)
-		);
-		// The planner counts its weeks from today; the saved weeks keep the plan's own
-		// boundaries, so their targets, and their share of the taper, are read on those.
-		const taper = planGoalTaper(plan.goalDays, season, timeZone);
-		if (!taper.ok) return err(`Cannot adapt goal plan: ${taper.error}`);
-		const trajectory = computeTrajectory(demonstrated, required, today, plan.goal.date, timeZone);
-		if (!trajectory.ok) return err(`Cannot adapt goal plan: ${trajectory.error}`);
-		const targets = taperTargets(
-			Array.from({ length: weekCount - todayWeekIndex }, (_, index) => ({
-				...trajectory.value[Math.min(index, trajectory.value.length - 1)]!,
-				weekStart: addDaysToCalendarDay(plan.startDate, (todayWeekIndex + index) * 7, timeZone)
-			})),
-			taper.value
-		);
-		const weeks: PlanWeek[] = [];
-		let previousTarget: number | null = null;
-		for (let index = 0; index < weekCount; index++) {
-			const savedWeek = plan.weeks[index];
-			if (index < todayWeekIndex && savedWeek) {
-				weeks.push(savedWeek);
-				previousTarget = savedWeek.targetMinutes;
-				continue;
-			}
-			const weekStart = addDaysToCalendarDay(plan.startDate, index * 7, timeZone);
-			const target = targets[index - todayWeekIndex];
-			const sessions = [
-				...(index === todayWeekIndex
-					? savedSessions.filter((session) => session.date <= today && weekOf(session.date) === index)
-					: []),
-				...future.filter((session) => weekOf(session.date) === index)
-			].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
-			const targetMinutes = target?.target.weeklyMinutes ?? savedWeek?.targetMinutes ?? 0;
-			const scheduledMinutes = sessions.reduce((sum, session) => sum + session.minutes, 0);
-			const scheduledTss =
-				sessions.length === 0
-					? 0
-					: sessions.every((session) => session.estimatedTss !== null)
-						? sessions.reduce((sum, session) => sum + session.estimatedTss!, 0)
-						: null;
-			const rampRate =
-				previousTarget !== null && previousTarget > 0
-					? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 10
-					: 0;
-			previousTarget = targetMinutes;
-			const endDate = [addDaysToCalendarDay(weekStart, 6, timeZone), lastSlotDay].sort()[0]!;
-			weeks.push({
-				id: savedWeek?.id ?? `${plan.id}:week:${index + 1}`,
-				startDate: weekStart,
-				endDate,
-				phase: phaseOnWeek(season, weekStart, endDate, timeZone),
-				targetMinutes,
-				scheduledMinutes,
-				targetTss: null,
-				scheduledTss,
-				rampRate,
-				sessions,
-				appliedRules: target?.appliedRules ?? savedWeek?.appliedRules ?? []
-			});
+		// Weeks entirely before today stay saved; the current and later weeks take their
+		// targets from the fresh prescription, which counts the same plan weeks.
+		const sessions = [...kept, ...future];
+		const currentWeek = Math.max(0, goalWeekIndex(season, today, timeZone));
+		const weeks: PlanWeek[] = plan.weeks.slice(0, currentWeek);
+		for (const [offset, target] of result.weeklyTargets.entries()) {
+			const index = currentWeek + offset;
+			weeks.push(
+				goalPlanWeek({
+					id: plan.weeks[index]?.id ?? `${plan.id}:week:${index + 1}`,
+					index,
+					season,
+					timeZone,
+					target,
+					previousTarget: weeks.at(-1)?.targetMinutes ?? null,
+					sessions: sessions.filter(
+						(session) => goalWeekIndex(season, session.date, timeZone) === index
+					)
+				})
+			);
 		}
 
-		const activeWeeks = historyResult.value.reduce((max, entry) => Math.max(max, entry.activeWeeks), 0);
-		const assessment = assessGoal(
-			required,
-			demonstrated,
-			projectCapacity(demonstrated, required, 1.0),
-			activeWeeks,
-			[
-				{
-					id: 'goal-template-match',
-					explanation: `Template '${template.value.name}' v${template.value.version} reapplied during adaptation.`
-				}
-			]
-		);
 		const updated: Plan = {
 			...plan,
 			revision: plan.revision + 1,
+			evidence: goalEvidence(historyResult.value, plan.goalRequirements.sport, today),
 			weeks,
 			workoutIds: [
-				...new Set(
-					weeks.flatMap((week) =>
-						week.sessions.flatMap((session) => (session.workoutId ? [session.workoutId] : []))
-					)
-				)
+				...new Set(weeks.flatMap((week) => week.sessions.map((session) => session.workoutId)))
 			].sort(),
 			appliedRules: result.appliedRules,
 			confidence: assessment.confidence,
-			goalAssessment: assessment
+			goalAssessment: assessment,
+			goalStart: started ? goalStart(plan) : demonstrated
 		};
 		const auditEntry: PlanAdaptedAuditEntry = {
 			id: audit.id,
@@ -296,15 +229,25 @@ export function AdaptGoalPlan(deps: {
 			kind: 'plan-adapted',
 			fromRevision: plan.revision,
 			toRevision: updated.revision,
-			missedSessionIds: [...(input.missedSessionIds ?? [])].sort(),
-			changedSessionIds: future.map((session) => session.id),
-			unavailableRules: result.emptySlots.map((empty) => empty.rule),
+			missedSessionIds: [],
+			changedSessionIds: [
+				...new Set([...changed, ...removed].map((session) => session.id))
+			].sort(),
+			unavailableRules: result.emptySlots
+				.filter((empty) => empty.date > today)
+				.map((empty) => empty.rule),
 			confidence: updated.confidence,
 			explanation: audit.explanation,
 			appliedRules: result.appliedRules,
-			changes: result.sessions
-				.filter((session) => session.date > today)
-				.map((session) => `${session.date}: ${session.role}, ${session.minutes} min`)
+			changes: [
+				...changed.map((session) => ({
+					date: session.date,
+					text: `${session.intensity}, ${session.minutes} min`
+				})),
+				...removed.map((session) => ({ date: session.date, text: 'removed' }))
+			]
+				.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+				.map(({ date, text }) => `${date}: ${text}`)
 		};
 		const saved = await deps.repo.saveAdapted(updated, auditEntry, plan.revision);
 		if (!saved.ok) return err(`Cannot save goal adaptation: ${saved.error}`);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AppliedRule, AuditEntry, PlanAdaptedAuditEntry } from '../../domain/model';
+import type { AppliedRule, AuditEntry, Plan, PlanAdaptedAuditEntry } from '../../domain/model';
 
 /**
  * The guardrails as a road report: every check the adaptation evaluates, with its state from
@@ -88,15 +88,26 @@ export const ROAD_CHECKS: readonly Readonly<{
 	}
 ];
 
-/** Evidence refreshes and replans also save adaptation entries, without running guardrails. */
-const NOT_A_GUARDRAIL_RUN = new Set(['evidence-refreshed', 'plan-replanned']);
+/** These writes also save adaptation entries, without running guardrails. */
+const NOT_A_GUARDRAIL_RUN = new Set([
+	'evidence-refreshed',
+	'plan-replanned',
+	'match-undone',
+	'ai-revision'
+]);
 
 const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>
 	entry.kind === 'plan-adapted' &&
 	!entry.appliedRules.some((rule) => NOT_A_GUARDRAIL_RUN.has(rule.id));
 
-/** The road report from a plan's audit trail, in any order. */
-export function roadReport(audit: readonly AuditEntry[]): RoadReport {
+/**
+ * The road report from a plan's audit trail, in any order. A plan without zone targets has no
+ * mix to compare, so that check is left out instead of being called clear.
+ */
+export function roadReport(
+	plan: Pick<Plan, 'polarizationTargets'>,
+	audit: readonly AuditEntry[]
+): RoadReport {
 	const run = audit
 		.filter(isGuardrailRun)
 		.reduce<PlanAdaptedAuditEntry | null>(
@@ -108,13 +119,15 @@ export function roadReport(audit: readonly AuditEntry[]): RoadReport {
 		rules.find((rule) => ids.includes(rule.id)) ?? null;
 	return {
 		checkedAt: run.at,
-		checks: ROAD_CHECKS.map((check) => {
-			const fired = find(run.appliedRules, check.fired);
-			if (fired) return { id: check.id, name: check.name, state: 'fired', rule: fired };
-			const unavailable = find(run.unavailableRules, check.unavailable);
-			if (unavailable)
-				return { id: check.id, name: check.name, state: 'unavailable', rule: unavailable };
-			return { id: check.id, name: check.name, state: 'clear', rule: null };
-		})
+		checks: ROAD_CHECKS.filter(({ id }) => id !== 'polarization' || plan.polarizationTargets).map(
+			(check) => {
+				const fired = find(run.appliedRules, check.fired);
+				if (fired) return { id: check.id, name: check.name, state: 'fired', rule: fired };
+				const unavailable = find(run.unavailableRules, check.unavailable);
+				if (unavailable)
+					return { id: check.id, name: check.name, state: 'unavailable', rule: unavailable };
+				return { id: check.id, name: check.name, state: 'clear', rule: null };
+			}
+		)
 	};
 }

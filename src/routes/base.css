@@ -439,7 +439,8 @@ main.wrap:focus {
 }
 /*
  * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or between
- * the top bar and the tab bar on phones. App notices keep their own height above it.
+ * the top bar and the tab bar on phones. App notices keep their own height above it; when they
+ * leave less than the page needs, it scrolls.
  */
 :root:has(main.bleed) body > div {
 	display: flex;
@@ -452,6 +453,7 @@ main.wrap.bleed {
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
+	overflow-y: auto;
 	margin: 0;
 	padding: 0;
 }

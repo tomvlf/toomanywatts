@@ -5,9 +5,10 @@ import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryWellnessRepository } from '../../../domain/memory';
 import { RecordWellnessCheckIn } from './RecordWellnessCheckIn';
 
-const at = Date.parse('2026-01-08T21:30:00Z');
+// Half past midnight on the athlete's clock: still the day before in UTC, east of Greenwich.
+const at = new Date(2026, 0, 8, 0, 30).getTime();
 
-it('saves today under the UTC date, replaces an earlier same-day check-in and keeps skipped items null', async () => {
+it('saves today under the local date, replaces an earlier same-day check-in and keeps skipped items null', async () => {
 	const repo = new MemoryWellnessRepository();
 	const bus = new EventBus();
 	const checked = vi.fn();

@@ -9,8 +9,8 @@ import type {
 	Plan,
 	PlanWeek
 } from '../../domain/model';
-import type { GuardrailWarning } from '../../domain/goal-model';
 import { daysUntil } from './coach-summary';
+import { hours } from './duration';
 import { shiftDay } from './plan-calendar';
 
 /**
@@ -35,8 +35,10 @@ export type RoadDaySession = Readonly<{
 	load: number | null;
 	intensity: 'easy' | 'hard';
 	status: PlannedSession['status'];
-	/** The workout title, when loaded. */
+	/** The workout title, when known. */
 	title: string | null;
+	/** The saved activity that completed it, when known. */
+	recordingId: ID | null;
 }>;
 
 export type RoadDay = Readonly<{
@@ -82,8 +84,12 @@ export type RoadCard = Readonly<{
 	sub: string;
 	/** What the main button does, if any. */
 	button: 'start' | 'ride' | 'open' | 'new-goal' | null;
-	/** Where the button leads. */
-	href: string | null;
+	/** The planned session `start` records. */
+	sessionId: ID | null;
+	/** The workout `open` shows. */
+	workoutId: ID | null;
+	/** The saved activity `ride` shows. */
+	recordingId: ID | null;
 }>;
 
 export type RoadFacts = Readonly<{
@@ -131,24 +137,6 @@ export type NextSession = Readonly<{
 
 const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
-/** Format minutes the prototype's `hm` way: "1 h 15", "45 min", "--" for null. */
-export function hours(minutes: number | null): string {
-	if (minutes === null || minutes === undefined) return '--';
-	if (minutes < 60) return `${Math.round(minutes)} min`;
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
-}
-
-/** Format minutes as a clock: "1:15", "45". */
-export function clock(minutes: number | null): string {
-	if (minutes === null || minutes === undefined) return '--';
-	if (minutes < 60) return `${Math.round(minutes)}`;
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}:${String(m).padStart(2, '0')}`;
-}
-
 /** The LONG rule: the week's longest session and at least 1.25x the next one. */
 export function isLongSession(
 	session: PlannedSession,
@@ -185,8 +173,6 @@ export function buildRoadOverview(input: {
 	riddenByDate: ReadonlyMap<string, number | null>;
 	/** Workout titles by workout ID. */
 	titles: ReadonlyMap<ID, string | null>;
-	/** Goal warnings for the note. */
-	warnings?: readonly GuardrailWarning[];
 	sportLabel: (s: SportId) => string;
 }): RoadOverview {
 	const { plan, decision, activities, riddenByDate, titles, sportLabel: label } = input;
@@ -209,20 +195,17 @@ export function buildRoadOverview(input: {
 			let session: RoadDaySession | null = null;
 			if (sessions.length > 0) {
 				const totalMinutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
-				const hardest = sessions.reduce((a, b) =>
-					dayKind(b, week) === 'hard' || dayKind(a, week) !== 'hard' ? b : a
-				);
+				const rank = (item: PlannedSession) =>
+					['easy', 'long', 'hard'].indexOf(dayKind(item, week));
+				const hardest = sessions.reduce((a, b) => (rank(b) > rank(a) ? b : a));
 				const kind = dayKind(hardest, week);
 				const done = sessions.find((s) => s.status === 'completed');
-				const activity = done
-					? activities.find((a) => a.id === done.completedBy?.recordingId)
-					: activities.find((a) => a.day === date);
+				const activity = done && activities.find((a) => a.id === done.completedBy?.recordingId);
 				const ridden = done
 					? (activity?.durationMinutes ?? riddenByDate.get(date) ?? null)
 					: null;
-				const load = done
-					? (activity?.tss ?? hardest.estimatedTss)
-					: hardest.estimatedTss;
+				// A done session without a measured load shows none, never the estimate.
+				const load = done ? (activity?.tss ?? null) : hardest.estimatedTss;
 				session = {
 					id: hardest.id,
 					workoutId: hardest.workoutId,
@@ -233,7 +216,8 @@ export function buildRoadOverview(input: {
 					load,
 					intensity: hardest.intensity,
 					status: hardest.status,
-					title: titles.get(hardest.workoutId) ?? null
+					title: titles.get(hardest.workoutId) ?? null,
+					recordingId: done?.completedBy?.recordingId ?? null
 				};
 			}
 			const riddenMinutes = riddenByDate.has(date) ? riddenByDate.get(date)! : null;
@@ -246,19 +230,14 @@ export function buildRoadOverview(input: {
 				riddenMinutes
 			});
 		}
-		const doneValues = days
-			.flatMap((d) => d.session?.done != null ? [d.session.done] : [])
-			.concat(
-				days.flatMap((d) =>
-					d.riddenMinutes != null && !d.session ? [d.riddenMinutes] : []
-				)
-			);
-		const done =
-			doneValues.length > 0
-				? doneValues.reduce((a, b) => a + b, 0)
-				: days.some((d) => d.riddenMinutes !== null || d.session?.done != null)
-					? null
-					: 0;
+		// Every activity of the week counts, planned or not; unmeasured ones alone stay unknown.
+		const ridden = days
+			.map((day) => day.riddenMinutes ?? day.session?.done ?? null)
+			.filter((minutes) => minutes !== null);
+		const unmeasured = days.some(
+			(day) => riddenByDate.has(day.date) || day.session?.status === 'completed'
+		);
+		const done = ridden.length ? ridden.reduce((a, b) => a + b, 0) : unmeasured ? null : 0;
 		return {
 			n,
 			phase: week.phase,
@@ -333,6 +312,9 @@ export function buildRoadOverview(input: {
 	};
 }
 
+/** Nothing to open or start: the card's targets while a state has none. */
+const NO_TARGET = { button: null, sessionId: null, workoutId: null, recordingId: null } as const;
+
 function buildCard(input: {
 	plan: Plan;
 	decision: CoachDecision;
@@ -343,139 +325,94 @@ function buildCard(input: {
 }): RoadCard {
 	const { plan, decision, weeks, today, titles, sportLabel } = input;
 	const goalDate = plan.goal.date;
-	const firstWeek = weeks[0];
+	const firstDay = weeks[0]?.startDate;
+	const next = findNextSession(weeks, today);
+	const named = (kind: RoadDayKind, sport: SportId, minutes: number) =>
+		`${kindLabel(kind, sport, sportLabel).toLowerCase()}, ${hours(minutes)}`;
+	const nextLine = next && `${next.when}, ${named(next.kind, next.sport, next.minutes)}`;
+	const thenLine = `Next: ${nextLine ?? `${plan.goal.name}, ${formatDate(goalDate)}`}`;
 
-	// Not started: today is before the first week.
-	if (firstWeek && today < firstWeek.startDate) {
-		const days = daysUntil(firstWeek.startDate, today);
-		const firstDay = firstWeek.days.find((d) => d.session);
-		const sub = firstDay?.session
-			? `First: ${firstDay.date === shiftDay(today, 1) ? 'tomorrow' : firstDay.date}, ${kindLabel(firstDay.session.kind, firstDay.session.sport, sportLabel).toLowerCase()}, ${hours(firstDay.session.minutes)}`
-			: '';
+	if (firstDay && today < firstDay) {
+		const days = daysUntil(firstDay, today);
 		return {
 			state: 'not-started',
 			title: days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`,
 			big: '',
-			sub,
-			button: null,
-			href: null
+			sub: nextLine ? `First: ${nextLine}` : '',
+			...NO_TARGET
 		};
 	}
-
-	// Goal day.
-	if (today === goalDate && !decision.session) {
-		return {
-			state: 'goal-day',
-			title: 'Goal day',
-			big: '',
-			sub: plan.goal.name,
-			button: null,
-			href: null
-		};
-	}
-
-	// Over: today is after the goal's date.
-	if (today > goalDate) {
+	if (today === goalDate && !decision.session)
+		return { state: 'goal-day', title: 'Goal day', big: '', sub: plan.goal.name, ...NO_TARGET };
+	if (today > goalDate)
 		return {
 			state: 'over',
 			title: 'Season done',
 			big: '',
 			sub: `Goal was ${formatDate(goalDate)}`,
-			button: 'new-goal',
-			href: null
+			...NO_TARGET,
+			button: 'new-goal'
 		};
-	}
 
-	// Find today's session across all weeks.
-	let todaySession: RoadDaySession | null = null;
-	for (const week of weeks) {
-		const day = week.days.find((d) => d.today);
-		if (day?.session) {
-			todaySession = day.session;
-			break;
-		}
-	}
-
-	// Ride: decision.session is set.
-	if (decision.session && todaySession) {
-		const title = titles.get(decision.session.workoutId) ?? '--';
+	// The coach's own choice, which on a day with two sessions need not be the harder one.
+	const offered = decision.session;
+	if (offered) {
+		const week = plan.weeks.find((item) => item.sessions.some(({ id }) => id === offered.id));
+		const kind = week ? dayKind(offered, week) : offered.intensity;
 		return {
 			state: 'ride',
-			title: kindLabel(todaySession.kind, todaySession.sport, sportLabel),
-			big: hours(todaySession.minutes),
-			sub: title,
+			title: kindLabel(kind, sportId(offered.sport), sportLabel),
+			big: hours(offered.minutes),
+			sub: titles.get(offered.workoutId) ?? '--',
+			...NO_TARGET,
 			button: 'start',
-			href: '/player'
+			sessionId: offered.id
 		};
 	}
 
-	// Done: a session today is completed.
-	const doneSession = todaySession?.status === 'completed' ? todaySession : null;
-	if (doneSession) {
-		const next = findNextSession(weeks, today);
-		const sub = next
-			? `Next: ${next.when}, ${kindLabel(next.kind, next.sport, sportLabel).toLowerCase()}, ${hours(next.minutes)}`
-			: `Next: ${plan.goal.name}, ${formatDate(goalDate)}`;
+	const session = weeks.flatMap((week) => week.days).find((day) => day.today)?.session;
+	if (!session) return { state: 'rest', title: 'Rest day', big: '', sub: thenLine, ...NO_TARGET };
+	if (session.recordingId || session.status === 'completed')
 		return {
 			state: 'done',
-			title: `${sportLabel(doneSession.sport)} done`,
-			big: hours(doneSession.done),
-			sub,
-			button: 'ride',
-			href: '/activity/'
+			title: `${sportLabel(session.sport)} done`,
+			big: hours(session.done),
+			sub: thenLine,
+			...NO_TARGET,
+			// Older plans completed a session without saving which activity did it.
+			button: session.recordingId ? 'ride' : null,
+			recordingId: session.recordingId
 		};
-	}
-
-	// Held: a session today is planned, withheld or missed.
-	if (todaySession && (todaySession.status === 'planned' || todaySession.status === 'withheld' || todaySession.status === 'missed')) {
-		return {
-			state: 'held',
-			title: 'Not today',
-			big: '',
-			sub: `Planned: ${kindLabel(todaySession.kind, todaySession.sport, sportLabel).toLowerCase()}, ${hours(todaySession.minutes)}`,
-			button: 'open',
-			href: `/workout/${todaySession.workoutId}`
-		};
-	}
-
-	// Rest: no session today.
-	const next = findNextSession(weeks, today);
-	const sub = next
-		? `Next: ${next.when}, ${kindLabel(next.kind, next.sport, sportLabel).toLowerCase()}, ${hours(next.minutes)}`
-		: `Next: ${plan.goal.name}, ${formatDate(goalDate)}`;
 	return {
-		state: 'rest',
-		title: 'Rest day',
+		state: 'held',
+		title: 'Not today',
 		big: '',
-		sub,
-		button: null,
-		href: null
+		sub: `Planned: ${named(session.kind, session.sport, session.minutes)}`,
+		...NO_TARGET,
+		button: 'open',
+		workoutId: session.workoutId
 	};
 }
 
+/** The next day with a session still to do; missed and held ones are not coming. */
 function findNextSession(weeks: readonly RoadWeek[], today: string): NextSession | null {
-	const allDays = weeks.flatMap((w) => w.days);
-	const next = allDays.find((d) => d.date > today && d.session);
+	const next = weeks
+		.flatMap((week) => week.days)
+		.find((day) => day.date > today && day.session?.status === 'planned');
 	if (!next?.session) return null;
 	const days = daysUntil(next.date, today);
-	let when: string;
-	if (days === 1) when = 'tomorrow';
-	else if (days <= 6) {
-		when = new Date(parseDay(next.date)).toLocaleDateString('en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		});
-	} else {
-		when = formatDate(next.date);
-	}
+	const { kind, minutes, sport } = next.session;
 	return {
 		date: next.date,
-		when,
-		kind: next.session.kind,
-		minutes: next.session.minutes,
-		sport: next.session.sport
+		when: days === 1 ? 'tomorrow' : days <= 6 ? weekday(next.date) : formatDate(next.date),
+		kind,
+		minutes,
+		sport
 	};
 }
+
+const weekday = (date: string) =>
+	new Date(parseDay(date)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
 
 function formatDate(date: string): string {
 	return new Date(parseDay(date)).toLocaleDateString('en-GB', {
@@ -484,17 +421,6 @@ function formatDate(date: string): string {
 		month: 'long',
 		timeZone: 'UTC'
 	});
-}
-
-/** Heading for the road: goal name, then days to go. */
-export function roadHeading(goal: GoalEvent, today: string): { name: string; when: string } {
-	const days = daysUntil(goal.date, today);
-	let when: string;
-	if (days > 1) when = `${days} days to go`;
-	else if (days === 1) when = '1 day to go';
-	else if (days === 0) when = 'Today';
-	else when = `${-days} ${days === -1 ? 'day' : 'days'} ago`;
-	return { name: goal.name, when };
 }
 
 /** Build the RoadSeason for road.ts from the overview. */

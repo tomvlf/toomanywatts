@@ -20,13 +20,7 @@
 		WellnessCheckIn as CheckIn
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
-	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
-	import { shiftDay, type PlanCalendarDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import { application, bus, selectedSport } from '$lib/composition';
-	import { formatPace } from '$lib/shared-kernel/units';
-	import { sportId, type SportId } from '$lib/shared-kernel/sports';
-	import { sportLabel } from '$lib/contexts/coaching/application/dto';
-	import type { AerobicSignals, ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
 	import CoachSheet from '$lib/contexts/coaching/ui/road/CoachSheet.svelte';
@@ -37,16 +31,18 @@
 	import ConfirmMissedSessions from '$lib/contexts/coaching/ui/ConfirmMissedSessions.svelte';
 	import ResetPlan from '$lib/contexts/coaching/ui/ResetPlan.svelte';
 	import { roadReport } from '$lib/contexts/coaching/application/queries/road-report';
-	import { workoutProfile } from '$lib/contexts/workouts/module';
-	import { tileGeometry } from '$lib/contexts/workouts/ui/viz/tile';
-	import { buildRoadOverview, type RoadOverview } from '$lib/contexts/coaching/application/queries/coach-road';
-	import { coachNote, whyThisDay } from '$lib/contexts/coaching/application/queries/coach-note';
-	import { daysUntil } from '$lib/contexts/coaching/application/queries/coach-summary';
+	import {
+		dayNote,
+		dayReasons,
+		type CoachDay
+	} from '$lib/contexts/coaching/application/queries/coach-day';
+	import AthleteSignals from '$lib/contexts/coaching/ui/AthleteSignals.svelte';
+	import FormFacts from '$lib/contexts/coaching/ui/road/FormFacts.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
-	/** A saved activity on the calendar, read through the plan calendar query (never domain). */
-	type DoneActivity = PlanCalendarDay['activities'][number];
 	import type { PosterId } from '$lib/contexts/coaching/ui/posters/poster';
 	import { posterFor, posterGoals } from '$lib/contexts/coaching/ui/posters/poster';
+	import { readSignals, type PlanSignals } from './signals';
+	import { workoutBlockReader } from './workout-blocks';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -64,181 +60,66 @@
 	// Undefined until read, so the first plan's setup starts from your usual days.
 	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
 	let suggestionError = '';
-	// Form and this week load beside the overview; a failure shows `--`, never blocks the plan.
-	// Form adds every sport's load up: fatigue from a ride carries into the next run.
-	let form: CombinedFormDto | null = null;
-	/** Threshold estimates more than 2% away from the saved value, per planned sport. */
-	let moved: { sport: SportId; text: string }[] = [];
-	/** Heart rate at effort and decoupling per planned sport; shown only, never planned on. */
-	let aerobic: { sport: SportId; signals: AerobicSignals }[] = [];
+	// Form, heart rate and threshold estimates load beside the overview; a failure shows `--`.
+	let signals: PlanSignals = { form: null, aerobic: [], moved: [] };
 	let goalWarnings: GoalWarningsDto | null = null;
 	let goalWarningsChecking = false;
 	let goalWarningsError = '';
 	let goalWarningsRequest = 0;
 	/** Owner-approved goal templates; the plan setup shows a poster for each. */
 	let goalTemplates: readonly GoalTemplate[] = [];
-	/** The road overview for the Coach page; built when the plan calendar is loaded. */
-	let roadOverview: RoadOverview | null = null;
-	let roadOverviewError = '';
+	/** The day on the road with the activities behind it; read again for every overview. */
+	let day: CoachDay | null = null;
+	let dayError = '';
+	let dayRequest = 0;
 	/** Focus the road's heading once it exists after a save (the overview load is async). */
 	let focusRoad = false;
-	/** All activities in the plan's date range, for the road's ridden times. */
-	let allActivities: readonly DoneActivity[] = [];
 	/** Which sheet is open on the Coach page. */
 	let coachSheet: 'feel' | 'why' | 'plan' | null = null;
 	/** Which row of "Your plan" is open below it; sheets stack, closing one shows the one below. */
 	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
-	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
-	const longDuration = (minutes: number) =>
-		`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}`;
-	const estimateText = (view: ThresholdOverview) => {
-		const parts: string[] = [];
-		const differs = (comparison: string | null | undefined) =>
-			!!comparison && comparison !== 'similar';
-		if (view.suggestion && differs(view.suggestion.comparison))
-			parts.push(
-				view.unit === 'pace'
-					? `threshold pace ${formatPace(view.suggestion.value)}`
-					: `FTP ${view.suggestion.value} W`
-			);
-		if (view.hrSuggestion && differs(view.hrSuggestion.comparison))
-			parts.push(`threshold heart rate ${view.hrSuggestion.value} bpm`);
-		return parts.length ? `${sportLabel(view.sport)} ${parts.join(', ')}` : null;
-	};
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
-	$: report = overview && !goalDirected ? roadReport(overview.audit) : null;
-	async function loadSummary(value: CoachOverviewDto | null) {
+	$: report = overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null;
+	async function loadSignals(value: CoachOverviewDto | null) {
 		if (!value) return;
-		try {
-			const app = await application();
-			const read = await app.combinedForm();
-			if (overview?.plan.id !== value.plan.id) return;
-			form = read.ok ? read.value : null;
-			// The plan's sports: its days and its sessions, whichever names them.
-			const sports = [
-				...new Set([
-					...value.plan.availability.map((day) => sportId(day.sport)),
-					...value.plan.weeks.flatMap((w) => w.sessions.map((session) => sportId(session.sport)))
-				])
-			];
-			const [views, signals] = await Promise.all([
-				Promise.all(sports.map((sport) => app.readThresholdOverview(sport))),
-				Promise.all(sports.map((sport) => app.readAerobicSignals(sport)))
-			]);
-			if (overview?.plan.id !== value.plan.id) return;
-			aerobic = signals.flatMap((read, i) =>
-				read.ok && (read.value.offsets.length || read.value.decoupling)
-					? [{ sport: sports[i], signals: read.value }]
-					: []
-			);
-			moved = views.flatMap((view) => {
-				const text = view.ok ? estimateText(view.value) : null;
-				return view.ok && text ? [{ sport: view.value.sport, text }] : [];
-			});
-		} catch {
-			// A side read failed: that part shows `--`, the rest still shows.
-		}
+		const read = await readSignals(await application(), value.plan);
+		if (overview?.plan.id === value.plan.id) signals = read;
 	}
-	$: void loadSummary(overview);
+	$: void loadSignals(overview).catch(() => {
+		// The app did not start; the overview's own read reports that.
+	});
 	// Evaluate once per plan id, revision and day (the use case de-duplicates);
 	// the GoalWarningsEvaluated subscription below re-reads the newest after a check-in.
 	$: void loadGoalWarnings(overview);
 
-	/** Load the full plan calendar and build the road overview for the Coach page. */
-	async function loadRoadOverview(value: CoachOverviewDto | null) {
+	/** Read the road for an overview; a newer overview makes an older read's outcome void. */
+	async function loadDay(value: CoachOverviewDto | null) {
+		const request = ++dayRequest;
 		if (!value) {
-			roadOverview = null;
-			allActivities = [];
+			day = null;
+			dayError = '';
 			return;
 		}
 		try {
-			const app = await application();
-			const plan = value.plan;
-			const today = value.decision.date;
-			// Read the calendar from the earlier of plan start and 30 days before today,
-			// to the last week's end date. Split if longer than 400 days.
-			const from = plan.startDate < shiftDay(today, -30) ? plan.startDate : shiftDay(today, -30);
-			const lastWeek = plan.weeks[plan.weeks.length - 1];
-			const to = lastWeek?.endDate ?? plan.goal.date;
-			const days = Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
-			let activities: DoneActivity[] = [];
-			if (days <= 400) {
-				const calendar = await app.planCalendar(from, to);
-				if (calendar.ok) {
-					activities = calendar.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities));
-				} else {
-					roadOverviewError = calendar.error;
-				}
-			} else {
-				// Split into two reads.
-				const mid = shiftDay(from, 200);
-				const [c1, c2] = await Promise.all([app.planCalendar(from, mid), app.planCalendar(shiftDay(mid, 1), to)]);
-				if (c1.ok && c2.ok) {
-					activities = [
-						...c1.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities)),
-						...c2.value.weeks.flatMap((w) => w.days.flatMap((d) => d.activities))
-					];
-				} else if (!c1.ok) {
-					roadOverviewError = c1.error;
-				} else if (!c2.ok) {
-					roadOverviewError = c2.error;
-				}
-			}
-			if (overview?.plan.id !== value.plan.id) return;
-			allActivities = activities;
-
-			// Build ridden-by-date map.
-			const riddenByDate = new Map<string, number | null>();
-			for (const activity of activities) {
-				if (activity.simulated) continue;
-				const existing = riddenByDate.get(activity.day);
-				if (activity.durationMinutes != null) {
-					riddenByDate.set(activity.day, (existing ?? 0) + activity.durationMinutes);
-				} else if (existing === undefined) {
-					riddenByDate.set(activity.day, null);
-				}
-			}
-
-			// Build titles map from the workout catalog.
-			const titles = new Map<string, string | null>();
-			const workoutIds = new Set(plan.workoutIds);
-			for (const week of plan.weeks) {
-				for (const session of week.sessions) workoutIds.add(session.workoutId);
-			}
-			for (const id of workoutIds) {
-				try {
-					const result = await app.get(id);
-					titles.set(id, result.ok ? result.value.name : null);
-				} catch {
-					titles.set(id, null);
-				}
-			}
-
-			const overview_ = buildRoadOverview({
-				plan,
-				decision: value.decision,
-				activities,
-				riddenByDate,
-				titles,
-				sportLabel
-			});
-			roadOverview = overview_;
-			roadOverviewError = '';
+			const read = await (await application()).coachRoad(value);
+			if (request !== dayRequest) return;
+			if (read.ok) day = read.value;
+			dayError = read.ok ? '' : read.error;
 		} catch (error) {
-			if (overview?.plan.id === value.plan.id) roadOverviewError = String(error);
+			if (request === dayRequest) dayError = String(error);
 		}
 	}
-	$: void loadRoadOverview(overview);
+	$: void loadDay(overview);
 	// After a save, focus the road's heading once the road and its overview exist.
-	$: if (focusRoad && roadOverview && road) focusSavedRoad();
+	$: if (focusRoad && day && road) focusSavedRoad();
 	function focusSavedRoad() {
 		focusRoad = false;
 		road?.focusHeading();
 	}
 
 	// Bleed on when the road shows, off while the setup page is open.
-	$: setBleed(state === 'ready' && !!roadOverview && !changing);
+	$: setBleed(state === 'ready' && !!day && !changing);
 
 	// Determine the art for the road from the plan's goal template.
 	$: art = (() => {
@@ -248,149 +129,19 @@
 		return found?.art ?? (overview.plan.planningMode === 'goal-directed' ? ('gran-fondo' as PosterId) : ('fitness' as PosterId));
 	})();
 
-	// The note under today's card (plan 4.4): first match wins, missing values never fabricated.
-	$: note = (() => {
-		if (!roadOverview || !overview) return null;
-		const card = roadOverview.card;
-		const today = overview.decision.date;
-		const sport = sportId(overview.decision.session?.sport ?? 'ride');
-		const rides = allActivities.filter((a) => !a.simulated && a.sport === sport);
-		const lastRide = rides.reduce<string | null>(
-			(latest, a) => (a.day < today && (latest === null || a.day > latest) ? a.day : latest),
-			null
-		);
-		const wellness = inputs?.wellness ?? null;
-		const checkedInToday = !!wellness && wellness.id === today;
-		const hooper =
-			wellness &&
-			wellness.sleep !== null &&
-			wellness.fatigue !== null &&
-			wellness.stress !== null &&
-			wellness.soreness !== null
-				? wellness.sleep + wellness.fatigue + wellness.stress + wellness.soreness
-				: null;
-		const withheld = [
-			...overview.decision.appliedRules,
-			...(overview.decision.session?.appliedRules ?? [])
-		].some((rule) => rule.id === 'missing-or-limited-evidence');
-		// Plan 4.5: goal plans show GoalWarningsDto warnings; legacy plans show the
-		// road report's fired checks, mapped to the warning shape the note reads.
-		const plan = overview.plan;
-		const firedWarnings = goalDirected
-			? (goalWarnings?.warnings ?? [])
-			: (report?.checks.flatMap((check) =>
-					check.state === 'fired' && check.rule
-						? [
-								{
-									id: check.id,
-									ruleId: check.rule.id,
-									status: 'warning' as const,
-									explanation: check.rule.explanation,
-									planId: plan.id,
-									planRevision: plan.revision
-								}
-							]
-						: []
-				) ?? []);
-		return coachNote({
-			state: card.state,
-			launchError: launchError || undefined,
-			withheldRule: withheld ? 'missing-or-limited-evidence' : undefined,
-			daysSinceLastRide: lastRide ? daysUntil(today, lastRide) : null,
-			hasAnyRide: rides.length > 0,
-			warnings: firedWarnings,
-			checkin: checkedInToday && wellness ? { soreness: wellness.soreness, wellness: hooper } : null,
+	// An unread refresh leaves the last road in place and says so on the card.
+	$: note =
+		day &&
+		dayNote(day, {
+			checkIn: inputs?.wellness ?? null,
+			goalWarnings: goalWarnings?.warnings ?? [],
 			checksFailed: goalDirected && goalWarningsError !== '',
-			checkedInToday
+			launchError: launchError || dayError
 		});
-	})();
+	$: whyReasons = day ? dayReasons(day) : [];
 
-	// The reasons in "Why this day".
-	$: whyReasons = (() => {
-		if (!roadOverview || !overview) return [];
-		const card = roadOverview.card;
-		const currentWeek = roadOverview.current;
-		const week = currentWeek !== null ? roadOverview.weeks[currentWeek] : null;
-		const todayDay = week?.days.find((d) => d.today);
-		const session = todayDay?.session;
-		const hardRidesInWeek = week?.days.filter((d) => d.session?.kind === 'hard').length ?? 0;
-		return whyThisDay({
-			state: card.state as 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over',
-			weekNumber: (currentWeek ?? 0) + 1,
-			hardRidesInWeek,
-			isHardSession: session?.kind === 'hard',
-			isLongSession: session?.kind === 'long',
-			plannedMinutes: session?.minutes ?? null,
-			riddenMinutes: session?.done ?? null,
-			todayWeekday: todayDay ? new Date(todayDay.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : undefined
-		});
-	})();
-
-	// Opening today's workout also stores a library copy, so it can be ridden offline later.
-	let workout: { id: string; title: string | null; error: string | null } | null = null;
-
-	/**
-	 * Title and effort blocks of a planned workout, read once per workout by stable ID
-	 * (plan 4.2). Percent targets draw at their percent (floored at 27); watts and pace
-	 * draw at the tile's height times 100, full strength from zone 3; a block without
-	 * any target draws at 27, half strength. No profile: no blocks, the numbers stay.
-	 */
-	const workoutBlocks: Record<
-		string,
-		Promise<{
-			title: string | null;
-			blocks: { minutes: number; from: number; to: number }[] | null;
-		}>
-	> = {};
-	function readWorkout(id: string) {
-		const cached = workoutBlocks[id];
-		if (cached) return cached;
-		const read = (async () => {
-			const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
-			const found = await app.get(id);
-			const title = found.ok ? found.value.name : null;
-			if (!profile.ok) return { title, blocks: null };
-			const p = profile.value;
-			const tiles = tileGeometry(p, 300, 100);
-			const blocks = p.segments.map((segment, i) => {
-				const minutes = (segment.end - segment.start) / 60;
-				if (segment.from.percent !== null || segment.to.percent !== null) {
-					const from = Math.max(27, segment.from.percent ?? segment.to.percent ?? 27);
-					const to = Math.max(27, segment.to.percent ?? from);
-					return { minutes, from, to };
-				}
-				if (segment.fromValue === null && segment.toValue === null) {
-					return { minutes, from: 27, to: 27 };
-				}
-				const tile = tiles[i];
-				let from = Math.max(27, 100 - tile.points[1][1]);
-				let to = Math.max(27, 100 - tile.points[2][1]);
-				if (segment.zone !== null && segment.zone >= 3) {
-					from = Math.max(from, 80);
-					to = Math.max(to, 80);
-				}
-				return { minutes, from, to };
-			});
-			return { title, blocks };
-		})().catch(() => ({ title: null, blocks: null }));
-		workoutBlocks[id] = read;
-		return read;
-	}
-
-	async function loadWorkout(id: string | null) {
-		if (!id || workout?.id === id) return;
-		workout = { id, title: null, error: null };
-		try {
-			const result = await (await application()).get(id);
-			if (workout?.id !== id) return;
-			workout = result.ok
-				? { id, title: result.value.name, error: null }
-				: { id, title: null, error: result.error };
-		} catch (error) {
-			if (workout?.id === id) workout = { id, title: null, error: String(error) };
-		}
-	}
-	$: void loadWorkout(overview?.decision.session?.workoutId ?? null);
+	// Opening a planned workout also stores a library copy, so it can be ridden offline later.
+	const readWorkout = workoutBlockReader(application);
 
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
@@ -545,9 +296,13 @@
 				suggestedDays = [];
 				suggestionError = String(error);
 			});
-		void application().then((app) => {
-			if (active) goalTemplates = app.goalTemplates();
-		});
+		void application()
+			.then((app) => {
+				if (active) goalTemplates = app.goalTemplates();
+			})
+			.catch((error: unknown) => {
+				if (active) suggestionError = String(error);
+			});
 		void application()
 			.then((app) => app.readPlanningEvidence())
 			.then((result) => {
@@ -649,10 +404,7 @@
 			if (!result.ok) return result;
 			overviewVersion += 1;
 			overview = null;
-			workout = null;
-			form = null;
-			aerobic = [];
-			moved = [];
+			signals = { form: null, aerobic: [], moved: [] };
 			changing = false;
 			launchError = '';
 			errorMessage = '';
@@ -755,29 +507,19 @@
 			/>
 		{/key}
 	</section>
-{:else if overview && roadOverview}
+{:else if overview && day}
+	{@const { card } = day.road}
 	<CoachRoad
 		bind:this={road}
-		overview={roadOverview}
+		overview={day.road}
 		{art}
 		{note}
-		form={form}
+		form={signals.form}
 		{readWorkout}
-		onStart={() => overview && openSession(overview.plan.id, overview.decision.session?.id ?? '')}
-		onSeeRide={() => {
-			if (!overview) return;
-			const session = overview.decision.session;
-			if (session?.completedBy?.recordingId) {
-				goto(resolve('/activity/[id]', { id: session.completedBy.recordingId }));
-			}
-		}}
-		onOpenWorkout={() => {
-			if (!overview) return;
-			const session = overview.decision.session;
-			if (session?.workoutId) {
-				goto(resolve('/workout/[id]', { id: session.workoutId }));
-			}
-		}}
+		onStart={() => overview && card.sessionId && openSession(overview.plan.id, card.sessionId)}
+		onSeeRide={() =>
+			card.recordingId && goto(resolve('/activity/[id]', { id: card.recordingId }))}
+		onOpenWorkout={() => card.workoutId && goto(resolve('/workout/[id]', { id: card.workoutId }))}
 		onNewGoal={() => (changing = true)}
 		onPlan={() => (coachSheet = 'plan')}
 		onFeel={() => (coachSheet = 'feel')}
@@ -805,13 +547,11 @@
 			open={coachSheet === 'why'}
 			onclose={() => (coachSheet = null)}
 		>
-			{#if roadOverview && overview}
-				<ul class="rows">
-					{#each whyReasons as reason (reason.text)}
-						<li class="row">{reason.text}</li>
-					{/each}
-				</ul>
-			{/if}
+			<ul class="rows">
+				{#each whyReasons as reason (reason.text)}
+					<li class="row">{reason.text}</li>
+				{/each}
+			</ul>
 		</CoachSheet>
 	{:else if coachSheet === 'plan'}
 		<CoachSheet
@@ -822,22 +562,7 @@
 				planSheet = null;
 			}}
 		>
-			{#if form}
-				<dl class="facts">
-					<div><dt>Fitness</dt><dd>{form.ctl !== null ? Math.round(form.ctl) : '--'}</dd></div>
-					<div><dt>Fatigue</dt><dd>{form.atl !== null ? Math.round(form.atl) : '--'}</dd></div>
-					<div>
-						<dt>Form</dt>
-						<dd>
-							{form.tsb === null
-								? '--'
-								: form.tsb < 0
-									? `−${Math.abs(Math.round(form.tsb))}`
-									: Math.round(form.tsb)}
-						</dd>
-					</div>
-				</dl>
-			{/if}
+			{#if signals.form}<FormFacts form={signals.form} />{/if}
 			<div class="rows">
 				<button
 					class="row"
@@ -894,39 +619,11 @@
 			</CoachSheet>
 		{:else if planSheet === 'heart'}
 			<CoachSheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
-				{#if aerobic.length}
-					<dl class="aerobic">
-						{#each aerobic as { sport, signals } (sport)}
-							{#if signals.offsets.length}
-								<div>
-									<dt>{sportLabel(sport)} heart rate vs usual</dt>
-									<dd class="value">{signed(signals.offsets[0].bpm)}</dd>
-									{#if signals.raised}<dd>Last 3 at least 5 bpm above</dd>{/if}
-								</div>
-							{/if}
-							{#if signals.decoupling}
-								<div>
-									<dt>{sportLabel(sport)} decoupling</dt>
-									<dd class="value">{signals.decoupling.percent}%</dd>
-									<dd>
-										{new Date(signals.decoupling.at).toISOString().slice(0, 10)} · {longDuration(
-											signals.decoupling.durationMinutes
-										)} · {signals.decoupling.underMark ? 'under 5%' : '5% or more'}
-									</dd>
-								</div>
-							{/if}
-						{/each}
-					</dl>
-				{:else if !moved.length}
-					<p class="muted">--</p>
-				{/if}
-				{#each moved as item (item.sport)}
-					<p class="estimates">
-						<a href={resolve('/athlete')} onclick={() => (selectedSport.id = item.sport)}>
-							New estimate: {item.text}
-						</a>
-					</p>
-				{/each}
+				<AthleteSignals
+					aerobic={signals.aerobic}
+					moved={signals.moved}
+					onestimate={(sport) => (selectedSport.id = sport)}
+				/>
 			</CoachSheet>
 		{:else if planSheet === 'coverage' && overview}
 			<CoachSheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
@@ -955,36 +652,13 @@
 			</CoachSheet>
 		{/if}
 	{/if}
-{:else if overview && roadOverviewError}
-	<p role="alert">{roadOverviewError}</p>
+{:else if overview && dayError}
+	<p role="alert">{dayError}</p>
 {:else if overview}
 	<p role="status">Loading…</p>
 {/if}
 
 <style>
-	.aerobic {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-		gap: 0.75rem;
-		margin: 0.75rem 0 0;
-	}
-	.aerobic div {
-		padding: 0.75rem 1rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 8px;
-	}
-	.aerobic dt {
-		font-weight: 650;
-		color: var(--color-muted);
-	}
-	.aerobic dd {
-		margin: 0;
-	}
-	.aerobic .value {
-		font-size: 1.4rem;
-		font-weight: 700;
-	}
 	.empty {
 		margin-top: 1.25rem;
 	}
@@ -1018,28 +692,6 @@
 	}
 	.row b {
 		font-weight: 650;
-	}
-	.facts {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0.75rem;
-		margin: 0 0 0.75rem;
-	}
-	.facts dt {
-		color: var(--color-muted);
-		font-size: 0.9375rem;
-	}
-	.facts dd {
-		margin: 0;
-		font-size: 1.375rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-	.muted {
-		color: var(--color-muted);
-	}
-	.estimates {
-		margin: 0.5rem 0 0;
 	}
 	.changing {
 		margin-top: 1.25rem;
