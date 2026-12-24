@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLOR_SCHEME_CHOICES } from '../../src/lib/contexts/app-shell/domain/color-scheme';
+import { darken, nightSteps, type Channels } from '../../src/lib/contexts/analysis/ui/map/night';
 
 type Tokens = Record<string, string>;
 
@@ -288,5 +289,32 @@ describe('color schemes', () => {
 			.filter(({ ratio, min }) => ratio < min)
 			.map(({ fg, bg, min, ratio }) => `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
 		expect(failures).toEqual([]);
+	});
+
+	// Area colors of the standard OpenStreetMap style (openstreetmap-carto), light ones first.
+	it.each([
+		['land', '#f2efe9'],
+		['a town', '#e0dfdf'],
+		['grass', '#cdebb0'],
+		['the sea', '#aad3df'],
+		['a trunk road', '#f9b29c'],
+		['a forest', '#add19e'],
+		['a motorway', '#e892a2']
+	])('keeps every road of the heatmap visible over %s on a map at night', (_, day) => {
+		const tokens = palette('brand');
+		const channels = (hex: string) =>
+			[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Channels;
+		const pixel = new Uint8ClampedArray([...channels(day), 255]);
+		darken(
+			pixel,
+			nightSteps({
+				ground: channels(tokens['--heatmap-night-ground']!),
+				names: channels(tokens['--heatmap-night-names']!)
+			})
+		);
+		const ground =
+			'#' + [...pixel.slice(0, 3)].map((c) => c.toString(16).padStart(2, '0')).join('');
+		for (const road of ['heat-1', 'heat-2', 'heat-3', 'heat-4', 'new'])
+			expect(contrast(tokens[`--heatmap-${road}`]!, ground), road).toBeGreaterThanOrEqual(MARK);
 	});
 });

@@ -6,6 +6,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { application, bus, openHeatmapGrow } from '$lib/composition';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
 	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { ALL_SPORTS, type GrowColours, type HeatmapOverview } from '../application/dto';
@@ -21,6 +22,9 @@
 		wordsAt,
 		type Timeline as Months
 	} from './heatmap/timeline';
+
+	/** OpenStreetMap when the athlete turned it on in Settings. */
+	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 
 	/** What stays here of an overview; its roads move to the drawing worker. */
 	type Shown = Readonly<{
@@ -179,6 +183,7 @@
 				bind:moved
 				{renderer}
 				{roads}
+				{tiles}
 				known={runs.known}
 				shown={runs.shown}
 				home={shown ? shown.home : preparing || error ? null : undefined}

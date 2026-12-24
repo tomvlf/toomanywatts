@@ -49,7 +49,7 @@ Read these first:
 
 | File                                                           | Why                                                                                   |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `analysis/ui/activity/RouteMap.svelte`, `sheet-tiles.ts`       | A canvas map with optional OSM tiles. Reuse `tileCover`, `tileStore`, `browserTile`.  |
+| `analysis/ui/activity/RouteMap.svelte`, `ui/map/tiles.ts`      | A canvas map with optional OSM tiles. Reuse `tileCover`, `tileStore`, `browserTile`.  |
 | `analysis/ui/activity/MapSheet.svelte`                         | A sheet over a map: the drag (`grab`, `drag`, `drop`), heights and 900 px break.      |
 | `docs/DESIGN.md`, "Map and sheet"                              | How a page with its own look is described.                                            |
 | `analysis/application/queries/climbs.ts`                       | Groups of ascents, `resolveGroupName`, `namedFor`, `representative`.                  |

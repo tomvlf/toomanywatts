@@ -320,6 +320,9 @@
 	--heatmap-tool: #3b2852;
 	--heatmap-play: #ffcf7a;
 	--heatmap-later: #7a6396;
+	/* OpenStreetMap at night (ui/map/night.ts): its light ground, and its names. */
+	--heatmap-night-ground: #20122f;
+	--heatmap-night-names: #c3aede;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);
