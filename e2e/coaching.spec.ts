@@ -1417,3 +1417,33 @@ test('resets every coaching plan after exact typed confirmation and keeps activi
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+test('says so when activities cannot be read, instead of showing a road without them', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const getAll = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (...args) {
+			if (this.name === 'analysis.recordings' && sessionStorage.getItem('unreadable'))
+				throw new Error('Activities are unreadable.');
+			return getAll.apply(this, args as Parameters<typeof getAll>);
+		};
+	});
+	await page.goto('/coach');
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeAttached();
+	await seedPlans(page);
+
+	await page.evaluate(() => sessionStorage.setItem('unreadable', 'yes'));
+	await page.reload();
+	// Coach's own message; the app's banner about background work is there as well.
+	const message = page
+		.getByRole('alert')
+		.filter({ hasText: 'Activities are unreadable.', hasNotText: 'Background work failed' });
+	await expect(message).toBeVisible();
+	await expect(todayCard(page)).toHaveCount(0);
+
+	await page.evaluate(() => sessionStorage.removeItem('unreadable'));
+	await page.reload();
+	await expect(todayCard(page)).toBeVisible();
+	await expect(message).toHaveCount(0);
+});
