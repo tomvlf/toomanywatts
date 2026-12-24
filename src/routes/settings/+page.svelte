@@ -436,7 +436,7 @@
 			createSnapshot={thenRead(createSnapshot(bus), read.snapshots)}
 			deleteSnapshot={thenRead(deleteSnapshot(), read.snapshots)}
 			listSnapshots={listSnapshots()}
-			restoreSnapshot={thenRead(restoreSnapshot(), readAll)}
+			restoreSnapshot={thenRead(restoreSnapshot(bus), readAll)}
 		/>
 	{/key}
 </SettingsPanel>
@@ -489,7 +489,7 @@
 <SettingsPanel id="backups" title="Backups" {current} onclose={close} keep>
 	<BackupSettings
 		exportBackup={exportBackup()}
-		importBackup={importBackup()}
+		importBackup={importBackup(bus)}
 		onRestored={() => {
 			restoreRevision++;
 			void readAll();

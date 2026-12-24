@@ -6,7 +6,7 @@
 
 **Connection**: each tab (and each worker) shares one `tmw` connection through `withTrainingDB`, opened on first use. It closes when another tab upgrades or deletes the database and reopens on next use; a failed open is not cached. When an older tab will not let go, `onUpgradeBlocked` fires and the shell says to close the other tabs instead of waiting silently.
 
-**Local-only store**: `riding.checkpoints` holds slices of rides still recording (`riding-004`). It is not training data until the ride is saved, so backups, restores and snapshots skip it (`localOnlyStores`); the erase clears it with every other store. Its writes take the storage write lock. `analysis.heatmapLines` (`analysis-010`) and `analysis.heatmapMaps` (`analysis-015`) are local-only too: derived from the tracks and rebuilt in the background.
+**Local-only store**: `riding.checkpoints` holds slices of rides still recording (`riding-004`). It is not training data until the ride is saved, so backups, restores and snapshots skip it (`localOnlyStores`); the erase clears it with every other store. Its writes take the storage write lock. `analysis.heatmapLines` (`analysis-010`) and `analysis.heatmapMaps` (`analysis-015`) are local-only too: derived from the tracks and rebuilt in the background. A restore replaces the tracks, so it clears both in the same transaction.
 
 **Backup**: a local gzip JSON v3 file containing all IndexedDB stores except local-only ones in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
 
@@ -34,7 +34,7 @@ paths instead of by the whole-ride segment they lay on.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. At each launch while storage is not persistent, `EnsurePersistentStorage` calls `navigator.storage.persist()` once (Chromium grants or refuses silently, without a prompt) and keeps the outcome and date under the `tmw.storage.persist` localStorage key, outside backups and cleared by erase. Settings shows that outcome and offers **Request persistent storage** only while storage is not persistent. A denial is reported without changing the estimate into a success.
 
-- Events: SnapshotCreated
+- Events: SnapshotCreated TrainingDataRestored
 - Use cases: GetStorageQuota, ExportBackup, ImportBackup, CreateSnapshot, ListSnapshots, DeleteSnapshot, RestoreSnapshot, EraseAllData, EnsurePersistentStorage
 - Ports: BackupStore, DatabasePort, EraseStore, MigrationLog, PersistRequestLog, RecordStorePort, SnapshotStore, StorageQuotaPort
 

@@ -193,7 +193,7 @@ import { trackStartReader } from './contexts/persistence/infrastructure/reposito
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
 import type { IntegrationsApp } from './contexts/integrations/module';
-import { err, ok, type ID } from './shared-kernel/types';
+import { err, ok, type ID, type Result } from './shared-kernel/types';
 /** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
 /** One-shot route check; binding the gateway does not request location permission. */
@@ -858,19 +858,18 @@ async function compose() {
 	/** Report a rejected background step instead of leaving an unhandled rejection. */
 	const reportFailure = (prefix: string) => (error: unknown) =>
 		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
+	/** Drop everything derived from the tracks for the heatmap: cells, line index, overviews. */
+	const clearHeatmaps = async (): Promise<Result<void>> => {
+		for (const cache of [terrain.heatmap, terrain.heatmapLines, terrain.heatmapOverviews]) {
+			const cleared = await cache.clear();
+			if (!cleared.ok) return cleared;
+		}
+		return ok(undefined);
+	};
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
-		// Dropping the heatmap drops every cache: the cells, the line index and the overviews.
-		heatmap: {
-			clear: async () => {
-				for (const cache of [terrain.heatmap, terrain.heatmapLines, terrain.heatmapOverviews]) {
-					const cleared = await cache.clear();
-					if (!cleared.ok) return cleared;
-				}
-				return { ok: true, value: undefined };
-			}
-		},
+		heatmap: { clear: clearHeatmaps },
 		estimateFtp: async () => {
 			const estimated = await estimateFtp();
 			return estimated.ok
@@ -882,6 +881,18 @@ async function compose() {
 	// New tracks: prepare the heatmap now, so its page only reads. It needs the stored
 	// tracks only, not their terrain analysis, so it does not wait for the queue.
 	bus.on('TrackSaved', heatmapRefresh.request);
+	// The restore dropped the heatmaps of the replaced tracks. A refresh that was reading those
+	// tracks can still store one afterwards, so wait for it and drop them again before starting.
+	bus.on('TrainingDataRestored', () => {
+		void heatmapRefresh
+			.settled()
+			.then(clearHeatmaps)
+			.then((cleared) => {
+				if (!cleared.ok) backgroundFailure(`Cannot refresh the heatmap: ${cleared.error}`);
+				heatmapRefresh.request();
+			})
+			.catch(reportFailure('Cannot refresh the heatmap'));
+	});
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
 		void analysisQueue
