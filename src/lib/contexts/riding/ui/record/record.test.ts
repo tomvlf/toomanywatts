@@ -80,6 +80,7 @@ const paint = (road: boolean): RecordPaint => ({
 	fine: 'rgb(255 255 255 / 0.05)',
 	hub: '#3d2248',
 	mark: '#fff',
+	map: { land: 'land', track: 'track', me: 'me' },
 	labels: { on: [109, 68, 137], under: [38, 98, 205], over: [201, 54, 44] }
 });
 const zone = (share: number) =>

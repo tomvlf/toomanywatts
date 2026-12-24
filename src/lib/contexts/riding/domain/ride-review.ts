@@ -61,6 +61,9 @@ const WARMUP_MIN_SECONDS = 25;
 const onTarget = (average: number, target: number) =>
 	Math.abs(average - target) <= Math.max(8, target * 0.05);
 
+/** A complete interval may miss a second or two of recording; that does not cut it short. */
+const MISSED_SECONDS = 2;
+
 /**
  * What was ridden per interval, from the runs of steps in the recorded seconds — never from
  * the engine's log, which a step back rewrites. Each interval ridden twice has two rows; one
@@ -123,15 +126,17 @@ export function reviewWorkout(
 				gap: average !== null && mean !== null ? Math.round(average - mean) : null,
 				onTarget:
 					average !== null && mean !== null ? onTarget(average, mean) : null,
-				cutShort: length < (durations[index] ?? step.seconds)
+				cutShort: length + MISSED_SECONDS < (durations[index] ?? step.seconds)
 			});
 		}
 	});
 	const judged = rows.filter((row) => row.target !== null);
+	// A skipped interval still counts as asked for: seven intervals with one skipped is "6 of 7".
+	const skipped = rows.filter((row) => row.seconds === 0).length;
 	return {
 		rows,
 		onTarget: judged.length
-			? { count: judged.filter((row) => row.onTarget === true).length, total: judged.length }
+			? { count: judged.filter((row) => row.onTarget && !row.cutShort).length, total: judged.length + skipped }
 			: null
 	};
 }

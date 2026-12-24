@@ -16,7 +16,14 @@
 		type Button,
 		type LiveView
 	} from './live-view';
-	import { courseDisc, unplannedDisc, workoutDisc, type MinuteReading, type RideDisc } from './ride-pieces';
+	import {
+		courseDisc,
+		unplannedDisc,
+		workoutDisc,
+		type MinuteReading,
+		type RiddenRecord,
+		type RideDisc
+	} from './ride-pieces';
 	import RecordDisc from './RecordDisc.svelte';
 	import PausePanel from './PausePanel.svelte';
 	import Icon from './Icon.svelte';
@@ -39,8 +46,8 @@
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
-		/** The rider asked to finish; gets the ridden line for the finish screen. */
-		onfinish: (trace: readonly { x: number; value: number | null }[]) => void;
+		/** The rider asked to finish; gets the ridden record for the finish screen. */
+		onfinish: (ridden: RiddenRecord) => void;
 		/** Open the sensors and options sheet. */
 		onoptions: () => void;
 		/** Open the full map (outside rides). */
@@ -125,14 +132,10 @@
 			current.speedSum += sample.speedMps;
 			current.speedN++;
 		}
-		// The engraved line stops at the end of a workout or course; the label keeps reading.
-		if ((view && view.done) || (course && course.done)) return;
-		const x =
-			kind === 'workout'
-				? (plate.at ?? reading.seconds)
-				: kind === 'course'
-					? (course?.distanceM ?? reading.seconds)
-					: ((reading.seconds % 3600) + 3600) % 3600;
+		// The engraved line belongs to a workout's prescription, and stops at its end; the label
+		// keeps reading.
+		if (!view || view.done) return;
+		const x = plate.at ?? reading.seconds;
 		points.push({ x, value: pace ? sample.speedMps : sample.power });
 		count = points.length;
 	});
@@ -193,7 +196,8 @@
 	let dialReading = $derived.by((): Reading | null => {
 		if (view && model?.label.ring) {
 			const target = view.target;
-			if (target.watts !== null) return power === null ? null : { value: power, target: target.watts };
+			if (target.watts !== null)
+				return power === null ? null : { value: power, target: target.watts };
 			if (target.pace !== null) {
 				const speed = live.sample?.speedMps;
 				return speed ? { value: 1000 / speed, target: target.pace } : null;
@@ -243,11 +247,7 @@
 						? `Shifting refused: ${shifting.trainer.error}`
 						: null,
 			refused,
-			bailout: snapshot?.bailout.active
-				? 'workout'
-				: shifting?.bailout.active
-					? 'gears'
-					: null,
+			bailout: snapshot?.bailout.active ? 'workout' : shifting?.bailout.active ? 'gears' : null,
 			waitingGps: session.mode === 'outdoor' && live.fixes === 0 && !session.paused,
 			autoPaused: live.paused && !session.paused,
 			workoutNotice: session.workoutNotice,
@@ -311,6 +311,11 @@
 		}
 	}
 
+	/** Hand the ridden line and its record, at rest, to the finish screen. */
+	function finish() {
+		onfinish({ kind, trace: points, disc: disc && { ...disc, at: null } });
+	}
+
 	/** A deck button: gears shift, a free ride's control steps, the map opens. */
 	function actButton(action: Button['action']) {
 		refused = '';
@@ -318,7 +323,7 @@
 			case 'pause':
 				return void session.pause();
 			case 'finish':
-				return onfinish(points);
+				return finish();
 			case 'map':
 				return onmap();
 			case 'back':
@@ -427,7 +432,9 @@
 	}
 
 	/** The icon for a deck button. */
-	function iconFor(action: Button['action']): 'back' | 'skip' | 'minus' | 'plus' | 'pin' | 'pause' | 'flag' {
+	function iconFor(
+		action: Button['action']
+	): 'back' | 'skip' | 'minus' | 'plus' | 'pin' | 'pause' | 'flag' {
 		switch (action) {
 			case 'back':
 				return 'back';
@@ -452,7 +459,7 @@
 <svelte:window {onkeydown} />
 
 {#if model && disc}
-	<div class="record">
+	<div class="record" role="region" aria-label="Live ride">
 		<div class="ride" inert={panelOpen}>
 			<div class="disc">
 				<RecordDisc
@@ -486,7 +493,9 @@
 				{#each model.figures as figure (figure.label)}
 					<div>
 						<dt>{figure.label}</dt>
-						<dd>{figure.value}{#if figure.unit}<span class="unit"> {figure.unit}</span>{/if}</dd>
+						<dd>
+							{figure.value}{#if figure.unit}<span class="unit"> {figure.unit}</span>{/if}
+						</dd>
 					</div>
 				{/each}
 			</dl>
@@ -494,7 +503,9 @@
 				{#each model.buttons as button (button.action)}
 					<button
 						type="button"
-						class={placeOf(button.action)}
+						class:left={placeOf(button.action) === 'left'}
+						class:right={placeOf(button.action) === 'right'}
+						class:plus={placeOf(button.action) === 'plus'}
 						aria-label={button.name}
 						aria-keyshortcuts={button.keys || undefined}
 						onclick={() => actButton(button.action)}
@@ -536,7 +547,7 @@
 			{/if}
 		</div>
 		{#if panelOpen}
-			<PausePanel {session} onfinish={() => onfinish(points)} {onoptions} />
+			<PausePanel {session} onfinish={finish} {onoptions} />
 		{/if}
 	</div>
 {/if}
