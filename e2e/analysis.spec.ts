@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { closeOptions, finishRide, openOptions, saveRide, startRide } from './ride';
 import { readFile } from 'node:fs/promises';
 import { encodeFit } from '../src/lib/formats/fit';
 import { closeSettings, openSettings } from './settings-panel';
@@ -66,17 +67,19 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByRole('radio', { name: 'Run' }).click();
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await page.getByLabel('Threshold pace').fill('4:10');
-	await page.getByRole('button', { name: 'Start with GPS' }).click();
+	await closeOptions(page);
+	await startRide(page, 'outside');
 	const main = page.locator('main');
-	await expect(main).toContainText('176 spm');
-	await expect(main).toContainText('4:10 min/km');
-	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
-	await expect(main.getByRole('status').filter({ hasText: 'Recording' })).toBeVisible();
-	await expect(main).toContainText(/Elapsed\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	const live = page.getByRole('region', { name: 'Live ride' });
+	await expect(live.getByRole('heading', { name: 'Outside' })).toBeVisible();
+	await expect(live).toContainText('176 spm');
+	await expect(live).toContainText(/4:10\s*\/km/);
+	await expect(live).not.toContainText(/power|FTP|\bW\b/i);
+	await expect(live).toContainText(/Time\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
+	await finishRide(page);
+	await saveRide(page);
 	await expect(main).toContainText('rTSS');
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
@@ -353,10 +356,12 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await page.keyboard.press('Escape');
 
 	await page.goto('/player');
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
+	await closeOptions(page);
 	await page.getByRole('radio', { name: 'Run' }).click();
+	await openOptions(page);
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');
@@ -374,6 +379,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	);
 	await expect(panel.getByRole('button', { name: /^Weight/ })).toContainText('72.5 kg');
 	await page.goto('/player');
+	await openOptions(page);
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { closeOptions, finishRide, openOptions, saveRide } from './ride';
 
 /**
  * Coach page: "Pull the road". Once a plan exists the page is the road scene with the
@@ -283,6 +284,10 @@ async function openCheckIn(page: Page) {
 	await expect(feel).toBeVisible();
 	return feel;
 }
+
+/** The planned session's record: the first on the shelf, before the free ride and outside. */
+const plannedStart = (page: Page) =>
+	page.getByRole('button', { name: /^Start (?!free |outside)/i }).first();
 
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
 test("shows today's guidance and adapts only an explicitly confirmed missed session", async ({
@@ -720,11 +725,15 @@ test('records the recommended session and shows completion with its review after
 
 	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await expect(page.getByText('easy-30', { exact: true })).toBeVisible();
-	await expect(page.getByText('30 min planned')).toBeVisible();
-	await expect(page.getByLabel('Sensor source')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Start ride' }).click();
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	const planned = plannedStart(page).locator('xpath=ancestor::*[@role="listitem"]');
+	await expect(planned).toContainText('30 min');
+	// A planned session cannot be simulated.
+	await openOptions(page);
+	await expect(page.getByRole('checkbox', { name: 'Simulator' })).toHaveCount(0);
+	await closeOptions(page);
+	await plannedStart(page).click();
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
@@ -797,14 +806,17 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 
 	await card.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await plannedStart(page).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
-	// During a workout the panel shows no status row; the clock at zero says it records.
-	await expect(ride).toContainText(/Elapsed\s*0:00/);
+	// A workout counts down what is left; it moves only with recorded time.
+	const left = ride.getByText('To go', { exact: true }).locator('..');
+	await expect(left).toContainText(/\d+:\d{2}/);
+	const atStart = (await left.textContent())!;
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
 	// A timer wake-up must record a second before saving; no sensor readings are invented.
-	await expect(ride).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(left).not.toHaveText(atStart);
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 	const recordingId = new URL(page.url()).pathname.split('/').at(-1)!;
 
@@ -916,13 +928,16 @@ test('a saved session recalculates the weeks after today from measured training'
 	await page.reload();
 	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await plannedStart(page).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
-	// During a workout the panel shows no status row; the clock at zero says it records.
-	await expect(ride).toContainText(/Elapsed\s*0:00/);
+	// A workout counts down what is left; it moves only with recorded time.
+	const left = ride.getByText('To go', { exact: true }).locator('..');
+	await expect(left).toContainText(/\d+:\d{2}/);
+	const atStart = (await left.textContent())!;
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
-	await expect(ride).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(left).not.toHaveText(atStart);
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
@@ -1100,13 +1115,16 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await page.reload();
 	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await plannedStart(page).click();
 	const live = page.getByRole('region', { name: /^Live / });
-	// During a workout the panel shows no status row; the clock at zero says it records.
-	await expect(live).toContainText(/Elapsed\s*0:00/);
+	// A workout counts down what is left; it moves only with recorded time.
+	const left = live.getByText('To go', { exact: true }).locator('..');
+	await expect(left).toContainText(/\d+:\d{2}/);
+	const atStart = (await left.textContent())!;
 	await page.clock.setFixedTime(new Date('2026-12-12T12:00:02Z'));
-	await expect(live).toContainText(/Elapsed\s*(?!0:00)\d+:\d{2}/);
-	await page.getByRole('button', { name: 'Finish and save' }).click();
+	await expect(left).not.toHaveText(atStart);
+	await finishRide(page);
+	await saveRide(page);
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();

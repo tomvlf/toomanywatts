@@ -124,7 +124,8 @@ export class RideSession {
 	workoutShown = $derived(!!this.workout && !!this.snapshot && !this.stopped);
 
 	#deps: RideSessionDeps;
-	#sport = '';
+	// Reactive: the page derives the ridden sport's descriptor from it once a ride starts.
+	#sport = $state('');
 	#resistance = false;
 	#wake: { release(): void } | undefined;
 	/** Set once the recording is committed, so opening the saved activity is never held. */

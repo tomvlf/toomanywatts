@@ -292,6 +292,9 @@
 		}
 		const workout = session.workout;
 		if (!workout || !view) return;
+		// erg() publishes the new snapshot synchronously, so the intended next state is
+		// captured here: re-reading view.erg after the call would already show the new value.
+		const ergNext = !view.erg;
 		const result =
 			action === 'skip'
 				? workout.skip()
@@ -303,11 +306,11 @@
 							? workout.bias(1)
 							: action === 'easier'
 								? workout.bias(-1)
-								: workout.erg(!view.erg);
+								: workout.erg(ergNext);
 		if (!result.ok) refused = result.error;
 		else if (action === 'erg') {
-			if (view.erg) session.manualResistance();
-			else session.status = '';
+			if (ergNext) session.status = '';
+			else session.manualResistance();
 		}
 	}
 
@@ -494,7 +497,7 @@
 					<div>
 						<dt>{figure.label}</dt>
 						<dd>
-							{figure.value}{#if figure.unit}<span class="unit"> {figure.unit}</span>{/if}
+							{figure.value}{#if figure.unit}<span class="unit">{` ${figure.unit}`}</span>{/if}
 						</dd>
 					</div>
 				{/each}

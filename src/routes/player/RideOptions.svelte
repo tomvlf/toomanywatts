@@ -127,10 +127,13 @@
 		const workout = session.workout;
 		if (!workout || !view) return;
 		ergError = '';
-		const result = workout.erg(!view.erg);
+		// erg() publishes the new snapshot synchronously; the intended next state is captured
+		// here, because re-reading view.erg after the call would already show the new value.
+		const next = !view.erg;
+		const result = workout.erg(next);
 		if (!result.ok) ergError = result.error;
-		else if (view.erg) session.manualResistance();
-		else session.status = '';
+		else if (next) session.status = '';
+		else session.manualResistance();
 	}
 
 	/** A remembered checkbox: a storage failure is said, and the checkbox still works. */
