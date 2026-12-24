@@ -37,7 +37,7 @@ try {
 		if (!tokens.has(name)) tokens.set(name, value);
 	writeFileSync(
 		new URL('app.css', import.meta.url),
-		`/* SPDX-License-Identifier: Apache-2.0 */\n/* ${note} */\n:root {\n${[...tokens].map(([k, v]) => `\t${k}: ${v};`).join('\n')}\n}\n`
+		`/* SPDX-License-Identifier: Apache-2.0 */\n/* ${note} */\n:root {\n${[...tokens].map(([k, v]) => `\t${k}: ${v};`).join('\n')}\n}\n${readFileSync('src/routes/schemes.css', 'utf8')}`
 	);
 } finally {
 	rmSync(entry);
