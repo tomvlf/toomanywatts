@@ -59,6 +59,12 @@ jobs:
       - run: npm run test:e2e -- "e2e/$CTX.spec.ts"
         env:
           CTX: ${{ matrix.context }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.context }}
+          path: test-results/
+          if-no-files-found: ignore
   pwa:
     needs: build
     runs-on: ubuntu-latest
@@ -71,6 +77,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with: {name: dist, path: build}
       - run: npm run test:e2e:pwa
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-pwa
+          path: test-results/
+          if-no-files-found: ignore
   container:
     needs: lint
     runs-on: ubuntu-latest
