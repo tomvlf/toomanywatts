@@ -1,0 +1,785 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Compare</title>
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@500..800&display=swap"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* Today is always coral and on the left; the other you is always teal and on the right. */
+			:root {
+				--font: 'Rethink Sans';
+				--now: #ff7350;
+				--on-now: #2c0b02;
+				--then: #123f47;
+				--accent: #123f47;
+				--z6: #cb3524;
+				--nav: #ffffff;
+			}
+			main {
+				display: grid;
+				grid-template: 'head' auto 'what' auto 'stage' minmax(290px, 1fr) 'when' auto / minmax(
+						0,
+						1fr
+					);
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			.top {
+				grid-area: head;
+				padding: 0.5rem var(--pad) 0.25rem;
+			}
+			.what {
+				grid-area: what;
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 0.5rem;
+				padding: 0.25rem var(--pad) 0.75rem;
+			}
+			.what button {
+				display: grid;
+				justify-items: center;
+				align-content: center;
+				gap: 0.2rem;
+				min-height: 76px;
+				border-radius: 18px;
+				background: var(--soft);
+				font-weight: 650;
+			}
+			.what svg {
+				width: 44px;
+				height: 30px;
+			}
+			.what [aria-selected='true'] {
+				background: var(--accent);
+				color: #fff;
+			}
+			.stage {
+				grid-area: stage;
+				display: flex;
+				flex-direction: column;
+				overflow: hidden;
+			}
+			.score {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+			}
+			.score div {
+				padding: 0.6rem var(--pad) 0.5rem;
+				background: var(--now);
+				color: var(--on-now);
+				font-weight: 600;
+			}
+			.score div + div {
+				background: var(--then);
+				color: #fff;
+				text-align: right;
+			}
+			.score strong {
+				display: block;
+				font-size: clamp(2rem, 10.5vw, 2.75rem);
+				font-weight: 800;
+				line-height: 1.05;
+				letter-spacing: -0.04em;
+				word-spacing: 0.1em;
+				white-space: nowrap;
+			}
+			.view {
+				position: relative;
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+			}
+
+			/* Numbers */
+			.pull {
+				position: relative;
+				flex: 1;
+				display: flex;
+				background: var(--then);
+			}
+			.pull > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.lines {
+				position: relative;
+				flex: 1;
+				display: grid;
+				grid-auto-rows: 1fr;
+				padding-block: 0.4rem;
+			}
+			.lines li {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding-inline: var(--pad);
+				font-size: 1.25rem;
+				font-variant-numeric: tabular-nums;
+				color: #fff;
+			}
+			.lines span:first-child {
+				color: var(--on-now);
+			}
+			.lines .won {
+				font-size: 1.625rem;
+				font-weight: 800;
+			}
+			.lines b {
+				position: absolute;
+				left: calc(50% + var(--x) * 1%);
+				translate: -50% 0;
+				padding: 0.3rem 0.8rem;
+				border-radius: 99px;
+				background: #fff;
+				color: var(--then);
+				font-size: 0.9375rem;
+				font-weight: 650;
+				white-space: nowrap;
+			}
+
+			/* Climbs and races */
+			.land {
+				position: relative;
+				flex: 1;
+				min-height: 170px;
+				background: #bfe6f7;
+			}
+			.land svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.land p {
+				position: relative;
+				padding: 0.6rem var(--pad);
+				color: #12301b;
+				font-weight: 600;
+			}
+			.land p b {
+				display: block;
+				font-size: 1.375rem;
+				font-weight: 750;
+				line-height: 1.2;
+			}
+			.pick {
+				display: flex;
+				gap: 0.4rem;
+				padding: 0.6rem var(--pad);
+				overflow-x: auto;
+				scrollbar-width: none;
+				margin-top: -1px;
+				background: #12492b;
+			}
+			.pick button {
+				flex: none;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: #ffffff1f;
+				color: #fff;
+				font-weight: 600;
+				white-space: nowrap;
+			}
+			.pick [aria-pressed='true'] {
+				background: #fff;
+				color: #12301b;
+			}
+
+			/* How long */
+			.scale {
+				position: relative;
+				flex: 1;
+				display: flex;
+				flex-direction: column-reverse;
+				cursor: ns-resize;
+				user-select: none;
+			}
+			.scale:focus-visible {
+				outline-offset: -4px;
+				outline-color: #0b1620;
+			}
+			.band {
+				flex: 1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding-inline: var(--pad);
+				background: var(--c);
+				color: #0b1620;
+				font-variant-numeric: tabular-nums;
+			}
+			.band:nth-child(n + 6) {
+				color: #fff;
+			}
+			.band b {
+				font-weight: 700;
+			}
+			.band.under > * {
+				visibility: hidden;
+			}
+			.hand {
+				position: absolute;
+				inset-inline: 0.6rem;
+				bottom: var(--y);
+				translate: 0 50%;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				height: 60px;
+				padding: 0 0.9rem 0 1rem;
+				border-radius: 20px;
+				background: #fff;
+				color: #0b1620;
+				box-shadow: 0 6px 22px rgb(11 22 32 / 0.28);
+				font-weight: 650;
+				pointer-events: none;
+			}
+			.hand strong {
+				font-size: 2rem;
+				font-weight: 800;
+				letter-spacing: -0.03em;
+			}
+			.hand span {
+				display: flex;
+				align-items: center;
+				gap: 0.6rem;
+			}
+
+			/* The other you: any day of the past year, the same for all three */
+			.when {
+				grid-area: when;
+				padding: 0.6rem var(--pad) 0.75rem;
+			}
+			.track,
+			.track svg {
+				width: 100%;
+				height: 46px;
+				overflow: visible;
+				cursor: ew-resize;
+			}
+			.quick {
+				display: flex;
+				gap: 0.4rem;
+				margin-top: 0.6rem;
+			}
+			.quick button {
+				flex: 1;
+				border-radius: 99px;
+				background: var(--soft);
+				font-weight: 600;
+				text-align: center;
+				white-space: nowrap;
+			}
+			.quick [aria-pressed='true'] {
+				background: var(--accent);
+				color: #fff;
+			}
+			.empty {
+				margin: auto;
+				padding: 2rem;
+				font-size: 1.75rem;
+				font-weight: 700;
+				line-height: 1.15;
+				text-align: center;
+				text-wrap: balance;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template: 'head stage' auto 'what stage' auto 'when stage' 1fr / 23rem minmax(
+							0,
+							1fr
+						);
+					min-height: 100dvh;
+				}
+				.top {
+					padding: 1.5rem 1.5rem 1rem;
+				}
+				.what {
+					grid-template-columns: 1fr;
+					padding: 0 1.5rem;
+				}
+				.what button {
+					grid-template-columns: 64px 1fr;
+					justify-items: start;
+					align-items: center;
+					gap: 1rem;
+					min-height: 84px;
+					padding-inline: 1.25rem;
+					font-size: 1.375rem;
+				}
+				.what svg {
+					width: 64px;
+					height: 44px;
+				}
+				.when {
+					padding: 2rem 1.5rem;
+				}
+				.track,
+				.track svg {
+					height: 150px;
+				}
+				.score div {
+					padding-block: 1.5rem 1rem;
+					font-size: 1.25rem;
+				}
+				.score strong {
+					font-size: 5.5rem;
+				}
+				.lines li {
+					font-size: 1.875rem;
+				}
+				.lines .won {
+					font-size: 2.5rem;
+				}
+				.lines b {
+					font-size: 1.125rem;
+				}
+				.land p {
+					padding-top: 1.25rem;
+				}
+				.land p b {
+					font-size: 2.25rem;
+				}
+				.band {
+					justify-content: start;
+					font-size: 1.25rem;
+				}
+				.band b {
+					width: 10rem;
+				}
+				.hand {
+					inset-inline: auto 2rem;
+					width: 24rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.lines b {
+					padding-block: 0.1rem;
+				}
+				.lines li {
+					font-size: 1.125rem;
+				}
+				.lines .won {
+					font-size: 1.375rem;
+					line-height: 1.1;
+				}
+			}
+			@media (min-width: 900px) and (max-width: 1200px) {
+				.score strong {
+					font-size: 3.75rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header class="top">
+				<h1>Compare</h1>
+				<span id="switch"></span>
+			</header>
+			<div class="what" role="tablist" aria-label="Compare"></div>
+			<section class="stage" id="stage" role="tabpanel">
+				<div class="score" aria-live="polite"></div>
+				<div class="view"></div>
+			</section>
+			<section class="when" aria-label="The other you">
+				<div class="track"></div>
+				<div class="quick"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const {
+					$,
+					$$,
+					T,
+					at,
+					days,
+					held,
+					best,
+					hold,
+					lasts,
+					runTime,
+					clock,
+					round,
+					clamp,
+					mix,
+					n1
+				} = A;
+				const view = $('.view');
+				let what = 'numbers';
+				/** The day today is compared with; one choice for all three pictures. */
+				let k = 0;
+				let place = { ride: 0, run: 0 };
+				let spot = 0.36;
+				let frame;
+				const ride = () => A.sport() === 'ride';
+				const top = days.reduce((a, d) => (d.fitness > a.fitness ? d : a)).i;
+				const then = () => (k === T ? 'Today' : k === 0 ? 'A year ago' : A.date(k));
+				/** Nothing is known before the first threshold, so nothing is shown. */
+				const known = (i) => A.has && A.entries().some((e) => e.i <= i);
+				const score = (a, b) => {
+					$('.score').innerHTML =
+						`<div>Today<strong>${a}</strong></div><div>${then()}<strong>${b}</strong></div>`;
+				};
+
+				/* ---- numbers ---- */
+				const hours = (i) => {
+					const last = Math.max(i, 27);
+					return (
+						days.filter((d) => d.i > last - 28 && d.i <= last).reduce((s, d) => s + d.min, 0) / 240
+					);
+				};
+				const own = (i, fn) => (known(i) ? fn(held(i)) : null);
+				/** Name, value on a day, how to show it, and whether less is better. */
+				const LINES = {
+					ride: [
+						['Fitness', (i) => at(i).fitness, round],
+						['Hours a week', hours, (v) => v.toFixed(1)],
+						['FTP', (i) => own(i, (e) => e.main), String],
+						['W per kg', (i) => own(i, (e) => e.main / e.kg), (v) => v.toFixed(2)],
+						['Sprint', (i) => best(5, i), String],
+						['1 min', (i) => best(60, i), String],
+						['5 min', (i) => best(300, i), String]
+					],
+					run: [
+						['Fitness', (i) => at(i).fitness, round],
+						['Hours a week', hours, (v) => v.toFixed(1)],
+						['Pace', (i) => own(i, (e) => e.main), clock, true],
+						['5 km', (i) => own(i, () => runTime(5000, i)), clock, true],
+						['10 km', (i) => own(i, () => runTime(10000, i)), clock, true]
+					]
+				};
+				const numbers = () => {
+					const list = LINES[A.sport()].map(([name, read, show, less]) => {
+						const [a, b] = [read(T), read(k)];
+						const [x, y] = [a, b].map((v) => (v === null ? '--' : show(v)));
+						const none = a === null || b === null;
+						return {
+							name,
+							x,
+							y,
+							win: none || x === y ? 0 : (less ? a < b : a > b) ? 1 : -1,
+							by: none ? 0 : clamp(((less ? b / a : a / b) - 1) * 100, -25, 25) * 0.8
+						};
+					});
+					score(list.filter((l) => l.win > 0).length, list.filter((l) => l.win < 0).length);
+					view.innerHTML = `<div class="pull"><svg preserveAspectRatio="none" aria-hidden="true"></svg><ul class="lines">${list
+						.map(
+							(l) =>
+								`<li><span${l.win > 0 ? ' class="won"' : ''}>${l.x}</span><b style="--x:${clamp(l.by, -15, 15)}">${l.name}</b><span${l.win < 0 ? ' class="won"' : ''}>${l.y}</span></li>`
+						)
+						.join('')}</ul></div>`;
+					const [w, h] = [view.clientWidth, view.clientHeight];
+					const row = h / list.length;
+					const bend = Math.min(18, row * 0.3);
+					const x = (l) => n1(w * (0.5 + l.by / 100));
+					let d = `M0 0H${w / 2}C${w / 2} ${n1(bend)} ${x(list[0])} 0 ${x(list[0])} ${n1(bend)}`;
+					list.slice(0, -1).forEach((l, i) => {
+						const [y, next] = [row * (i + 1), x(list[i + 1])];
+						d += `V${n1(y - bend)}C${x(l)} ${n1(y)} ${next} ${n1(y)} ${next} ${n1(y + bend)}`;
+					});
+					$('.pull svg').setAttribute('viewBox', `0 0 ${w} ${h}`);
+					$('.pull svg').innerHTML = `<path d="${d}V${h}H0z" fill="var(--now)"/>`;
+				};
+
+				/* ---- climbs and races ---- */
+				const RIDES = [
+					['Mont Ventoux', 21000, 1569],
+					["Alpe d'Huez", 14400, 1103],
+					['Col du Galibier', 17000, 1168],
+					['Mur de Huy', 1391, 128],
+					['40 km flat', 40000, 0]
+				];
+				const RUNS = [
+					['5 km', 5000, 0],
+					['10 km', 10000, 0],
+					['Half marathon', 21097, 0],
+					['Marathon', 42195, 0]
+				];
+				const places = () => (ride() ? RIDES : RUNS);
+				/** Seconds for a ride on a day: the power held that long, against slope, tyres and air. */
+				const rideTime = ([, metres, up], i) => {
+					const mass = held(i).kg + 9;
+					const slope = up / metres;
+					const drag = up ? 0.36 : 0.3;
+					let s = 3000;
+					for (let n = 0; n < 30; n++) {
+						const watts = hold(s, i) * 0.942;
+						let [a, b] = [0.5, 25];
+						for (let j = 0; j < 40; j++) {
+							const v = (a + b) / 2;
+							if (v * (mass * 9.81 * (slope + 0.005) + 0.6 * drag * v * v) > watts) b = v;
+							else a = v;
+						}
+						s = (s + metres / a) / 2;
+					}
+					return s;
+				};
+				const takes = (i) =>
+					!known(i)
+						? null
+						: ride()
+							? rideTime(places()[place.ride], i)
+							: runTime(places()[place.run][1], i);
+				const real = (race) => {
+					const [name, metres, up] = places()[place[A.sport()]];
+					const [a, b] = [takes(T), takes(k)];
+					score(a === null ? '--' : clock(a), b === null ? '--' : clock(b));
+					view.innerHTML = `<div class="land"><svg aria-hidden="true"></svg><p><b>${name}</b>${(metres / 1000).toFixed(up && metres < 10000 ? 1 : 0)} km${up ? `, ${up} m up` : ''}</p></div><div class="pick" role="group" aria-label="Where">${places()
+						.map(
+							([n], i) =>
+								`<button type="button" data-n="${i}" aria-pressed="${i === place[A.sport()]}">${n}</button>`
+						)
+						.join('')}</div>`;
+					const svg = $('.land svg');
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					const wide = w > 700;
+					const base = h - (wide ? 34 : 20);
+					const [from, to] = [
+						[w * 0.07, base],
+						[w * (up ? 0.8 : 0.93), up ? h * (wide ? 0.24 : 0.36) : base]
+					];
+					const back = to[0] + (base - to[1]) * 0.6;
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const hill = up
+						? `<path d="M${n1(from[0])} ${base}L${n1(to[0])} ${n1(to[1])}L${n1(back)} ${base}z" fill="#1c6f43"/><path d="M${n1(to[0])} ${n1(to[1])}L${n1(back)} ${base}H${n1(to[0] - (base - to[1]) * 0.15)}z" fill="#155a35"/>`
+						: '';
+					svg.innerHTML = `<path d="M0 ${h * 0.86}Q${w * 0.25} ${h * 0.6} ${w * 0.5} ${h * 0.78}T${w} ${h * 0.7}V${h}H0z" fill="#a5d9a4"/>${hill}<path d="M0 ${base}H${w}V${h}H0z" fill="#12492b"/>
+						<path d="M${from.map(n1)}L${to.map(n1)}" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M${n1(to[0])} ${n1(to[1])}v-46" stroke="#12301b" stroke-width="3"/><path d="M${n1(to[0])} ${n1(to[1] - 46)}l-24 7 24 8z" fill="#e4342b"/>
+						${b === null ? '' : `<circle class="b" r="12" fill="#123f47" stroke="#fff" stroke-width="3.5"/>`}${a === null ? '' : `<circle class="a" r="12" fill="#ff7350" stroke="#fff" stroke-width="3.5"/>`}`;
+					// The picture stops when the first one is up: the gap is what separates you.
+					const first = Math.min(a ?? Infinity, b ?? Infinity);
+					const put = (t) =>
+						[
+							['.a', a],
+							['.b', b]
+						].forEach(([id, s]) => {
+							if (s === null) return;
+							const part = (first / s) * t;
+							$(id, svg).setAttribute('cx', n1(mix(from[0], to[0], part)));
+							$(id, svg).setAttribute('cy', n1(mix(from[1], to[1], part)));
+						});
+					cancelAnimationFrame(frame);
+					if (A.still || !race) return put(1);
+					const start = performance.now();
+					const step = (now) => {
+						const t = clamp((now - start) / 900, 0, 1);
+						put(1 - (1 - t) ** 2);
+						if (t < 1 && svg.isConnected) frame = requestAnimationFrame(step);
+					};
+					put(0);
+					frame = requestAnimationFrame(step);
+				};
+
+				/* ---- how long ---- */
+				/** Zone edges of today, very easy to sprint, in watts or in metres per second. */
+				const edges = () => {
+					const inner = A.zones()
+						.slice(1)
+						.map((z) => (ride() ? z.low : 1000 / z.low));
+					return ride() ? [70, ...inner, 890] : [1000 / 480, ...inner, 1000 / 170];
+				};
+				const runLasts = (speed, i) => {
+					let [a, b] = [260, 60000];
+					if (speed > a / runTime(a, i)) return 20;
+					if (speed < b / runTime(b, i)) return null;
+					for (let n = 0; n < 40; n++) {
+						const m = (a + b) / 2;
+						if (m / runTime(m, i) > speed) a = m;
+						else b = m;
+					}
+					return runTime(a, i);
+				};
+				const long = (s) =>
+					s === null || s > 4 * 3600
+						? '4 h +'
+						: s < 60
+							? `${Math.max(1, Math.round(s))} s`
+							: s < 600
+								? `${Math.round(s / 30) / 2} min`
+								: s < 5400
+									? `${Math.round(s / 60)} min`
+									: A.hm(Math.round(s / 600) * 10);
+				const effort = () => {
+					const list = edges();
+					const z = Math.min(6, Math.floor(spot * 7));
+					const v = mix(list[z], list[z + 1], spot * 7 - z);
+					const last = (i) => (!known(i) ? '--' : long(ride() ? lasts(v, i) : runLasts(v, i)));
+					return {
+						z,
+						show: ride() ? `${Math.round(v)} W` : `${clock(1000 / v)} /km`,
+						name: A.zones()[z].name,
+						now: last(T),
+						old: last(k)
+					};
+				};
+				const move = () => {
+					const e = effort();
+					const scale = $('.scale');
+					const h = scale.clientHeight;
+					const y = clamp(spot * h, 36, h - 36);
+					score(e.now, e.old);
+					$('.hand').style.setProperty('--y', `${n1(y)}px`);
+					$('.hand').innerHTML =
+						`<strong>${e.show}</strong><span>${e.name}${A.line('<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>', 26, 2.4)}</span>`;
+					if (innerWidth < 900)
+						$$('.band').forEach((el, i) => {
+							const middle = ((i + 0.5) / 7) * h;
+							el.classList.toggle('under', Math.abs(middle - y) < 42);
+						});
+				};
+				const howLong = () => {
+					view.innerHTML = `<div class="scale">${A.zones()
+						.map(
+							(z) =>
+								`<div class="band" style="--c:${z.color}"><b>${z.name}</b><span>${z.text}</span></div>`
+						)
+						.join('')}<div class="hand" aria-hidden="true"></div></div>`;
+					A.slide($('.scale'), {
+						vertical: true,
+						count: 201,
+						get: () => Math.round(spot * 200),
+						set: (v) => ((spot = v / 200), move()),
+						label: 'Effort',
+						text: () => {
+							const e = effort();
+							return `${e.show}, ${e.name}. Today ${e.now}, ${then()} ${e.old}`;
+						}
+					});
+					move();
+				};
+
+				/* ---- choosing ---- */
+				const SHOW = { numbers, real, howLong };
+				const TABS = () => [
+					[
+						'numbers',
+						'Numbers',
+						'<path d="M2 4H27V12H20V20H31V28H2z" fill="#ff7350"/><path d="M27 4H42V28H31V20H20V12H27z" fill="#3f8a96"/>'
+					],
+					ride()
+						? [
+								'real',
+								'Climbs',
+								'<path d="M2 28L28 4L42 28z" fill="#35a06a"/><path d="M2 28L28 4" stroke="#fff" stroke-width="3"/><circle cx="24" cy="7.500" r="4.500" fill="#ff7350"/><circle cx="13" cy="18" r="4.500" fill="#3f8a96"/>'
+							]
+						: [
+								'real',
+								'Races',
+								'<path d="M2 22H42V28H2z" fill="#35a06a"/><path d="M38 22V4M38 4l-12 4 12 4z" stroke="#e4342b" stroke-width="2" fill="#e4342b"/><circle cx="28" cy="20" r="4.500" fill="#ff7350"/><circle cx="13" cy="20" r="4.500" fill="#3f8a96"/>'
+							],
+					[
+						'howLong',
+						'How long',
+						'<circle cx="22" cy="18" r="11.5" fill="#fff" stroke="#3f8a96" stroke-width="3"/><path d="M22 18V6.5A11.5 11.5 0 0 1 32 23.8z" fill="#ff7350"/><path d="M18 2h8M22 2v4" stroke="#3f8a96" stroke-width="3"/>'
+					]
+				];
+				const tabs = () => {
+					$('.what').innerHTML = TABS()
+						.map(
+							([id, name, d]) =>
+								`<button type="button" role="tab" data-what="${id}" aria-controls="stage" aria-selected="${id === what}" tabindex="${id === what ? 0 : -1}"><svg viewBox="0 0 44 32" fill="none" aria-hidden="true">${d.replace(/(\.\d)00/g, '$1')}</svg>${name}</button>`
+						)
+						.join('');
+				};
+				const draw = (race) => SHOW[what](race);
+				const choose = (id, focus) => {
+					what = id;
+					tabs();
+					draw(true);
+					if (focus) $(`[data-what="${id}"]`).focus();
+				};
+				$('.what').onclick = (event) => {
+					const b = event.target.closest('[data-what]');
+					if (b && A.has) choose(b.dataset.what, true);
+				};
+				$('.what').onkeydown = (event) => {
+					const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+					if (!by || !A.has) return;
+					event.preventDefault();
+					const ids = Object.keys(SHOW);
+					choose(ids[(ids.indexOf(what) + by + 3) % 3], true);
+				};
+				view.addEventListener('click', (event) => {
+					const b = event.target.closest('[data-n]');
+					if (!b) return;
+					const left = $('.pick').scrollLeft;
+					place[A.sport()] = +b.dataset.n;
+					draw(true);
+					$('.pick').scrollLeft = left;
+					const now = $(`[data-n="${b.dataset.n}"]`);
+					now.focus({ preventScroll: true });
+					now.scrollIntoView({ block: 'nearest', inline: 'center' });
+				});
+				const track = () => {
+					const host = $('.track');
+					const [w, h] = [host.clientWidth, host.clientHeight];
+					const list = days.map((d) => d.fitness);
+					const high = Math.max(...list) * 1.1;
+					host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${A.path(list, w, h, 0, high)}L${w} ${h}L0 ${h}z" fill="#d5dfe1"/><circle cx="${w - 9}" cy="${n1(h - (list[T] / high) * h)}" r="7" fill="#ff7350" stroke="#fff" stroke-width="3"/><line y1="0" y2="${h}" stroke="#123f47" stroke-width="3"/><circle class="me" r="11" fill="#123f47" stroke="#fff" stroke-width="3.5"/></svg>`;
+					const put = () => {
+						const x = n1(clamp((k / T) * w, 11, w - 11));
+						for (const end of ['x1', 'x2']) $('line', host).setAttribute(end, x);
+						$('.me', host).setAttribute('cx', x);
+						$('.me', host).setAttribute('cy', n1(h - (list[k] / high) * h));
+						$$('[data-k]').forEach((b) => {
+							b.setAttribute('aria-pressed', +b.dataset.k === k);
+							b.disabled = !known(+b.dataset.k);
+						});
+					};
+					const set = A.slide(host, {
+						count: T + 1,
+						get: () => k,
+						set: (v) => ((k = v), put(), draw()),
+						label: 'Compare with',
+						text: () => A.date(k, true)
+					});
+					put();
+					$('.quick').onclick = (event) => {
+						if (!event.target.dataset.k) return;
+						set(+event.target.dataset.k);
+						draw(true);
+					};
+				};
+				$('#switch').innerHTML = A.sportSwitch();
+				tabs();
+				if (A.has && !known(k)) k = A.entries()[0].i;
+				if (A.has) {
+					$('.quick').innerHTML = [
+						[0, 'Year ago'],
+						[top, 'Best'],
+						[T - 30, 'Month ago']
+					]
+						.map(([i, name]) => `<button type="button" data-k="${i}">${name}</button>`)
+						.join('');
+					track();
+					draw(true);
+				} else {
+					$('.what').remove();
+					$('.when').remove();
+					$('.score').remove();
+					view.innerHTML = '<p class="empty">Ride for a month, then meet yourself here</p>';
+				}
+				A.change(() => {
+					if (!A.has) return;
+					// Start at the first day this sport has a number for.
+					if (!known(k)) k = A.entries()[0].i;
+					tabs();
+					track();
+					draw(true);
+				});
+				addEventListener('resize', () => A.has && (track(), draw()));
+			}
+		</script>
+	</body>
+</html>
