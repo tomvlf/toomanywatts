@@ -145,6 +145,24 @@
 	const boxes = $derived(monthBoxes(datedItems, sizes));
 	const undatedItems = $derived(visibleItems.filter((item) => item.recordedAt === null));
 
+	// --- List virtualization: only render rows for months near the viewport ---
+	let scrollTop = $state(0);
+	let viewportHeight = $state(800);
+	const VIRTUAL_WINDOW = 600; // px above and below the viewport
+
+	const visibleMonthIndexes = $derived.by(() => {
+		const start = scrollTop - VIRTUAL_WINDOW;
+		const end = scrollTop + viewportHeight + VIRTUAL_WINDOW;
+		const indexes: number[] = [];
+		for (let i = 0; i < boxes.length; i++) {
+			const box = boxes[i];
+			if (box.top + box.height >= start && box.top <= end) {
+				indexes.push(i);
+			}
+		}
+		return indexes;
+	});
+
 	// Rail
 	const railMonthsList = $derived(railMonths(datedItems, today));
 	const railMinutesMap = $derived.by(() => {
@@ -291,7 +309,10 @@
 	}
 
 	function onScroll() {
-		if (hold || !scrollEl) return;
+		if (!scrollEl) return;
+		scrollTop = scrollEl.scrollTop;
+		viewportHeight = scrollEl.clientHeight;
+		if (hold) return;
 		const y = scrollEl.scrollTop + sizes.row / 2;
 		const index = itemAt(boxes, sizes, y);
 		if (index >= 0 && index < datedItems.length) {
@@ -425,6 +446,10 @@
 	// --- Lifecycle ---
 	onMount(() => {
 		void load();
+		if (scrollEl) {
+			scrollTop = scrollEl.scrollTop;
+			viewportHeight = scrollEl.clientHeight;
+		}
 		const stop = bus.on('AnalysisQueueDrained', ({ analyzed }) => {
 			if (analyzed) void load();
 		});
@@ -595,7 +620,8 @@
 				aria-label="Activities"
 				tabindex="0"
 			>
-				{#each boxes as box (box.month)}
+				{#each boxes as box, boxIndex (box.month)}
+					{@const isVisible = visibleMonthIndexes.includes(boxIndex)}
 					<section
 						class="month-section"
 						style:height="{box.height}px"
@@ -608,31 +634,33 @@
 								timeZone: 'UTC'
 							})}
 						</h2>
-						{#each datedItems.slice(box.first, box.first + box.count) as item (item.id)}
-							{@const dto = visibleItems.find((d) => d.id === item.id)}
-							{#if dto}
-								<a href={resolve('/activity/[id]', { id: item.id })} class="activity-row">
-									<span class="row-day">{Number(item.day.slice(8, 10))}</span>
-									<span
-										class="row-icon"
-										style:background={item.sport === 'ride'
-											? 'var(--color-activities-ride)'
-											: item.sport === 'run'
-												? 'var(--color-activities-run)'
-												: 'var(--color-activities-other)'}
-									>
-										<SportIcon sport={item.sport} kind={dto.kind} label={dto.kindLabel} />
-									</span>
-									<span class="row-title">{dto.name ?? dto.kindLabel}</span>
-									<span class="row-time">
-										{item.minutes !== null ? formatTime(item.minutes, locale) : '--'}
-									</span>
-									{#if item.simulated}
-										<span class="row-tag">Simulated</span>
-									{/if}
-								</a>
-							{/if}
-						{/each}
+						{#if isVisible}
+							{#each datedItems.slice(box.first, box.first + box.count) as item (item.id)}
+								{@const dto = visibleItems.find((d) => d.id === item.id)}
+								{#if dto}
+									<a href={resolve('/activity/[id]', { id: item.id })} class="activity-row">
+										<span class="row-day">{Number(item.day.slice(8, 10))}</span>
+										<span
+											class="row-icon"
+											style:background={item.sport === 'ride'
+												? 'var(--color-activities-ride)'
+												: item.sport === 'run'
+													? 'var(--color-activities-run)'
+													: 'var(--color-activities-other)'}
+										>
+											<SportIcon sport={item.sport} kind={dto.kind} label={dto.kindLabel} />
+										</span>
+										<span class="row-title">{dto.name ?? dto.kindLabel}</span>
+										<span class="row-time">
+											{item.minutes !== null ? formatTime(item.minutes, locale) : '--'}
+										</span>
+										{#if item.simulated}
+											<span class="row-tag">Simulated</span>
+										{/if}
+									</a>
+								{/if}
+							{/each}
+						{/if}
 					</section>
 				{/each}
 				{#if undatedItems.length}
