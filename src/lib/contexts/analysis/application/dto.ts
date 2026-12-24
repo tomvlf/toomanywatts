@@ -26,6 +26,7 @@ export type {
 export { ANALYSIS_VERSION, PERFORMANCE_VERSION } from '../domain/jobs';
 export { withTrack as summaryWithTrack } from '../domain/activity-summary';
 export type { ActivitySummary, TrackTotalsInput } from '../domain/activity-summary';
+export type { ThresholdEditInput } from './use-cases/thresholds/EditThreshold';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
 export type { FtpEstimateOutcome, KnownEffort } from './use-cases/thresholds/EstimateFtp';
 export type {

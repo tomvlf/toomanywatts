@@ -3,13 +3,12 @@
 	// The sheet for one threshold field of the Athlete page (docs/prototypes/athlete/
 	// 9-the-bottle.html): the value in effect and its age, a suggestion that only fills the
 	// form, the value with step buttons, a start date, a preview of what saving would do,
-	// and the dated entries with remove. Saving merges into the entry of the same date, so
-	// editing one field never drops the day's other values. Estimates stay tools that save
-	// only when the athlete chooses one.
-	import { tick } from 'svelte';
+	// and the dated values with remove. Saving and removing touch this field only: a date's
+	// other values stay. Estimates stay tools that save only when the athlete chooses one.
+	import { tick, untrack } from 'svelte';
 	import { getSport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
-	import type { ID, Result } from '$lib/shared-kernel/types';
+	import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 	import type {
 		EstimatedHrInput,
 		EstimatedHrOutcome,
@@ -17,6 +16,7 @@
 		EstimatedPaceOutcome,
 		HrEstimates,
 		PaceEstimates,
+		ThresholdEditInput,
 		ThresholdEntry,
 		ThresholdEntryInput,
 		ThresholdFact,
@@ -32,12 +32,12 @@
 		field,
 		open = $bindable(false),
 		today,
-		history,
 		overview,
 		weight,
+		history,
+		weights,
 		preview,
-		record,
-		remove,
+		edit,
 		estimatePace,
 		recordPace,
 		estimateHr,
@@ -48,16 +48,19 @@
 		open?: boolean;
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
 		today: string;
+		/** What the page read for this sport; null while it still reads. */
+		overview: Result<ThresholdOverview> | null;
+		weight: Result<number | null> | null;
 		history: (sport: SportId) => Promise<Result<ThresholdEntry[]>>;
-		overview: (sport: SportId) => Promise<Result<ThresholdOverview>>;
-		weight: () => Promise<Result<number | null>>;
+		/** Every dated body weight, whichever sport's entry holds it. */
+		weights: () => Promise<Result<ThresholdEntry[]>>;
 		preview: (input: ThresholdEntryInput) => Promise<Result<ThresholdPreview>>;
-		record: (input: ThresholdEntryInput) => Promise<Result<ThresholdEntry>>;
-		remove: (id: ID) => Promise<Result<void>>;
-		estimatePace?: (sport: SportId) => Promise<Result<PaceEstimates>>;
-		recordPace?: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
-		estimateHr?: (sport: SportId) => Promise<Result<HrEstimates>>;
-		recordHr?: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
+		/** Set or clear one value on one date. */
+		edit: (input: ThresholdEditInput) => Promise<Result<ThresholdEntry | null>>;
+		estimatePace: (sport: SportId) => Promise<Result<PaceEstimates>>;
+		recordPace: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
+		estimateHr: (sport: SportId) => Promise<Result<HrEstimates>>;
+		recordHr: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
 	} = $props();
 
 	const descriptor = $derived(getSport(sport));
@@ -66,13 +69,23 @@
 	const label = $derived(descriptor.ok ? descriptor.value.label : sport);
 
 	const fieldName = $derived(
-		field === 'main' ? (pace ? 'Threshold pace' : 'FTP') : field === 'hr' ? 'Threshold heart rate' : 'Body weight'
+		field === 'main'
+			? pace
+				? 'Threshold pace'
+				: 'FTP'
+			: field === 'hr'
+				? 'Threshold heart rate'
+				: 'Body weight'
 	);
 	const unit = $derived(field === 'main' ? (pace ? '/km' : 'W') : field === 'hr' ? 'bpm' : 'kg');
 
+	/** The entry value this sheet edits. */
+	const valueField = $derived(
+		field === 'main' ? (pace ? 'paceSeconds' : 'ftp') : field === 'hr' ? 'hr' : 'weightKg'
+	);
+
+	/** Dated entries to edit, newest first: this sport's, or every sport's for body weight. */
 	let entries = $state.raw<ThresholdEntry[] | null>(null);
-	let view = $state.raw<ThresholdOverview | null>(null);
-	let currentWeight = $state<number | null>(null);
 	let loadError = $state('');
 	let value = $state('');
 	let from = $state('');
@@ -82,118 +95,127 @@
 	let errorMessage = $state('');
 	let successMessage = $state('');
 	let inputEl = $state<HTMLInputElement>();
+	let feedbackEl = $state<HTMLElement>();
 
 	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
-	const show = (v: number) => (field === 'main' && pace ? formatPace(v).replace(' min/km', '') : String(v));
+	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
+	/** A value as the dial shows it. */
+	const show = (v: number) =>
+		valueField === 'paceSeconds' ? clock(v) : valueField === 'weightKg' ? v.toFixed(1) : String(v);
 
+	const view = $derived(overview?.ok ? overview.value : null);
 	const fact = $derived<ThresholdFact | null>(
 		field === 'main' ? (view?.primary ?? null) : field === 'hr' ? (view?.hr ?? null) : null
 	);
+	const currentWeight = $derived(weight?.ok ? weight.value : null);
+	/** The value in effect now, which the dial starts on. */
+	const current = $derived(field === 'kg' ? currentWeight : (fact?.value ?? null));
 	const suggestion = $derived(
-		field === 'main' ? (view?.suggestion ?? null) : field === 'hr' ? (view?.hrSuggestion ?? null) : null
+		field === 'main' ? view?.suggestion : field === 'hr' ? view?.hrSuggestion : null
 	);
 	const showSuggestion = $derived(
-		suggestion && (!fact || suggestion.comparison !== 'similar') ? suggestion : null
+		suggestion && suggestion.comparison !== 'similar' ? suggestion : null
 	);
 
-	async function load(id: SportId) {
-		loadError = '';
-		const [h, o, w] = await Promise.all([history(id), overview(id), weight()]);
-		if (id !== sport) return;
-		if (!h.ok) {
-			entries = null;
-			loadError = `Couldn’t read your thresholds. ${h.error}`;
-		} else entries = h.value;
-		if (o.ok) view = o.value;
-		if (w.ok) currentWeight = w.value;
-		// Prefill the dial with the value in effect, until the athlete types.
-		if (!touched && fact) value = show(fact.value);
+	let loadTicket = 0;
+	async function load() {
+		const mine = ++loadTicket;
+		const read = await (field === 'kg' ? weights() : history(sport));
+		if (mine !== loadTicket) return;
+		loadError = read.ok ? '' : `Couldn’t read your thresholds. ${read.error}`;
+		entries = read.ok ? read.value : null;
 	}
 
-	// Opening the sheet loads its data and starts a clean form.
+	// Opening the sheet starts a clean form and reads the dated entries.
 	$effect(() => {
-		if (open) {
-			void [sport, field];
-			value = '';
+		if (!open) return;
+		void [sport, field];
+		untrack(() => {
 			from = today;
 			touched = false;
 			confirming = null;
-			errorMessage = successMessage = '';
+			errorMessage = successMessage = loadError = '';
 			entries = null;
-			view = null;
-			void load(sport);
-		}
+			void load();
+		});
+	});
+	// The dial follows the value in effect until the athlete changes it.
+	$effect(() => {
+		if (open && !touched) value = current === null ? '' : show(current);
 	});
 
 	/** Parse the dial; anything unreadable is reported, never guessed. */
 	function parse(): Result<number> {
 		const text = value.trim();
-		if (!text) return { ok: false, error: 'Enter a value.' };
-		if (field === 'main' && pace) {
+		if (!text) return err('Enter a value.');
+		if (valueField === 'paceSeconds') {
 			const parts = /^(\d+):([0-5]\d)$/.exec(text);
-			if (!parts) return { ok: false, error: 'Enter threshold pace as m:ss, for example 4:30.' };
-			return { ok: true, value: Number(parts[1]) * 60 + Number(parts[2]) };
+			return parts
+				? ok(Number(parts[1]) * 60 + Number(parts[2]))
+				: err('Enter threshold pace as m:ss, for example 4:30.');
 		}
-		const number = Number(field === 'kg' ? text.replace(',', '.') : text);
-		if (!Number.isFinite(number))
-			return {
-				ok: false,
-				error:
-					field === 'kg'
-						? 'Enter body weight in kg, for example 72.5.'
-						: field === 'hr'
-							? 'Enter threshold heart rate in bpm.'
-							: 'Enter FTP in whole watts.'
-			};
-		return { ok: true, value: number };
+		if (valueField === 'weightKg')
+			return /^\d+([.,]\d+)?$/.test(text)
+				? ok(Number(text.replace(',', '.')))
+				: err('Enter body weight in kg, for example 72.5.');
+		if (/^\d+$/.test(text)) return ok(Number(text));
+		return err(
+			valueField === 'hr' ? 'Enter threshold heart rate in whole bpm.' : 'Enter FTP in whole watts.'
+		);
 	}
+	const parsed = $derived(parse());
 
-	/**
-	 * The entry saving would write: this field's value, and the same date's other values
-	 * carried over, so editing one field never drops the day's others.
-	 */
-	function buildInput(): ThresholdEntryInput | null {
-		const parsed = parse();
-		if (!parsed.ok) return null;
-		const fromMs = Date.parse(`${from}T00:00:00Z`);
-		const sameDay = entries?.find((e) => e.effectiveFrom === fromMs);
-		const v = parsed.value;
+	const onDate = $derived(entries?.find((e) => isoDate(e.effectiveFrom) === from));
+	/** A weight corrected on its own date goes into the entry that holds it, of any sport. */
+	const target = $derived(field === 'kg' ? (onDate?.sport ?? sport) : sport);
+	const targetLabel = $derived.by(() => {
+		const found = getSport(target);
+		return found.ok ? found.value.label : target;
+	});
+
+	/** The date's entry as saving leaves it, for the preview. */
+	const input = $derived.by((): ThresholdEntryInput | null => {
+		if (!entries || !parsed.ok) return null;
 		return {
-			sport,
+			sport: target,
 			effectiveFrom: from,
-			ftp: field === 'main' && !pace ? v : (sameDay?.ftp ?? null),
-			paceSeconds: field === 'main' && pace ? v : (sameDay?.paceSeconds ?? null),
-			hr: field === 'hr' ? v : (sameDay?.hr ?? null),
-			weightKg: field === 'kg' ? v : (sameDay?.weightKg ?? null)
+			ftp: onDate?.ftp ?? null,
+			paceSeconds: onDate?.paceSeconds ?? null,
+			hr: onDate?.hr ?? null,
+			weightKg: onDate?.weightKg ?? null,
+			[valueField]: parsed.value
 		};
-	}
+	});
 
 	/* ---- the preview: what saving would do, read without saving ---- */
 	let previewed = $state.raw<Result<ThresholdPreview> | null>(null);
-	let ticket = 0;
 	$effect(() => {
-		const mine = ++ticket;
-		void [open, sport, field, from, value, entries];
-		if (!open) {
+		const asked = open ? input : null;
+		if (!asked) {
 			previewed = null;
 			return;
 		}
-		const input = buildInput();
-		if (!input) {
-			previewed = null;
-			return;
-		}
+		let stale = false;
 		const timer = setTimeout(async () => {
-			const result = await preview(input);
-			if (mine === ticket) previewed = result;
+			const result = await preview(asked);
+			if (!stale) previewed = result;
 		}, 250);
-		return () => clearTimeout(timer);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
 	});
 
 	const zoneThreshold = (z: ThresholdPreview['before']) =>
 		field === 'hr' ? z.heartRate?.threshold : pace ? z.pace?.threshold : z.power?.threshold;
 	const showZone = (v: number | null | undefined) =>
-		v === null || v === undefined ? '--' : field === 'hr' ? `${v} bpm` : pace ? formatPace(v) : `${v} W`;
+		v === null || v === undefined
+			? '--'
+			: field === 'hr'
+				? `${v} bpm`
+				: pace
+					? formatPace(v)
+					: `${v} W`;
 
 	/** The change over 90 days in plain words; pace is compared in seconds per km. */
 	function changeText(f: ThresholdFact): string {
@@ -206,16 +228,13 @@
 	}
 
 	/* ---- actions ---- */
+	/** One step from the dial, or from the value in effect; without either there is no start. */
+	const stepBase = $derived(parsed.ok ? parsed.value : current);
 	function step(by: number) {
-		const parsed = parse();
-		const base = parsed.ok ? parsed.value : (fact?.value ?? 0);
-		const next = base + by * (field === 'kg' ? 0.1 : 1);
-		value =
-			field === 'main' && pace
-				? formatPace(next).replace(' min/km', '')
-				: field === 'kg'
-					? next.toFixed(1)
-					: String(Math.round(next));
+		if (stepBase === null) return;
+		const next = stepBase + by * (field === 'kg' ? 0.1 : 1);
+		if (next <= 0) return;
+		value = show(next);
 		touched = true;
 	}
 
@@ -228,64 +247,67 @@
 		void tick().then(() => inputEl?.focus());
 	}
 
-	async function submit() {
+	/** Run one edit; the page rereads the values in effect when it announces the change. */
+	async function apply(change: ThresholdEditInput, done: string) {
 		if (busy) return;
-		errorMessage = successMessage = '';
-		const input = buildInput();
-		if (!input) {
-			const parsed = parse();
-			errorMessage = parsed.ok ? 'Enter a value.' : parsed.error;
-			return;
-		}
 		busy = true;
-		const result = await record(input);
+		errorMessage = successMessage = '';
+		const result = await edit(change);
 		busy = false;
-		if (!result.ok) {
-			errorMessage = result.error;
+		confirming = null;
+		if (result.ok) {
+			successMessage = `${done} · ${change.effectiveFrom}`;
+			// What was saved stays on the dial with its date; a removed value starts a fresh form.
+			touched = change.value !== null;
+			if (!touched) from = today;
+			await load();
+		} else errorMessage = result.error;
+	}
+
+	async function submit() {
+		if (busy || !entries) return;
+		if (!parsed.ok) {
+			successMessage = '';
+			errorMessage = parsed.error;
 			return;
 		}
-		successMessage = `Saved · ${isoDate(result.value.effectiveFrom)}`;
-		touched = true;
-		await load(sport);
+		await apply(
+			{ sport: target, effectiveFrom: from, field: valueField, value: parsed.value },
+			'Saved'
+		);
 	}
 
 	async function confirmRemove(entry: ThresholdEntry) {
-		if (busy) return;
-		busy = true;
-		errorMessage = successMessage = '';
-		const result = await remove(entry.id);
-		busy = false;
-		confirming = null;
-		if (!result.ok) {
-			errorMessage = result.error;
-			return;
-		}
-		successMessage = `Removed · ${isoDate(entry.effectiveFrom)}`;
-		await load(sport);
+		await apply(
+			{
+				sport: entry.sport,
+				effectiveFrom: isoDate(entry.effectiveFrom),
+				field: valueField,
+				value: null
+			},
+			'Removed'
+		);
+		// The button that had focus is gone with its row.
+		await tick();
+		feedbackEl?.focus();
 	}
 
-	/** The entries that carry this field, newest first. */
-	const past = $derived(
-		(entries ?? []).filter((e) =>
-			field === 'main' ? (pace ? e.paceSeconds : e.ftp) !== null : field === 'hr' ? e.hr !== null : e.weightKg != null
-		)
-	);
+	/** Keep the keyboard in the row when its button makes way for the question, and back. */
+	const takeFocus = (node: HTMLElement) => node.focus();
+	let returnTo = $state<ID | null>(null);
+
+	/** The entries that carry this value, newest first. */
+	const past = $derived((entries ?? []).filter((e) => e[valueField] != null));
 	const pastValue = (e: ThresholdEntry) =>
-		field === 'main'
+		valueField === 'paceSeconds' ? formatPace(e.paceSeconds) : `${show(e[valueField]!)} ${unit}`;
+	const estimated = (e: ThresholdEntry) =>
+		(field === 'main'
 			? pace
-				? formatPace(e.paceSeconds)
-				: `${e.ftp} W`
+				? e.paceOrigin
+				: e.ftpOrigin
 			: field === 'hr'
-				? `${e.hr} bpm`
-				: `${e.weightKg} kg`;
-	const pastOrigin = (e: ThresholdEntry) =>
-		field === 'main'
-			? pace
-				? e.paceOrigin === 'estimate'
-				: e.ftpOrigin === 'estimate'
-			: field === 'hr'
-				? e.hrOrigin === 'estimate'
-				: false;
+				? e.hrOrigin
+				: null) === 'estimate';
 </script>
 
 <Sheet bind:open title={fieldName}>
@@ -294,14 +316,33 @@
 	{:else}
 		{#if fact}
 			<dl class="fact">
-				<div><dt>In effect</dt><dd>{show(fact.value)} {unit}</dd></div>
-				<div><dt>Since</dt><dd>{isoDate(fact.since)}{fact.origin === 'estimate' ? ', estimated' : ''}</dd></div>
-				<div><dt>Change</dt><dd>{changeText(fact)}</dd></div>
-				{#if fact.stale}<div><dt>Age</dt><dd>Set {fact.ageDays} days ago</dd></div>{/if}
+				<div>
+					<dt>In effect</dt>
+					<dd>{show(fact.value)} {unit}</dd>
+				</div>
+				<div>
+					<dt>Since</dt>
+					<dd>{isoDate(fact.since)}{fact.origin === 'estimate' ? ', estimated' : ''}</dd>
+				</div>
+				<div>
+					<dt>Change</dt>
+					<dd>{changeText(fact)}</dd>
+				</div>
+				{#if fact.stale}<div>
+						<dt>Age</dt>
+						<dd>Set {fact.ageDays} days ago</dd>
+					</div>{/if}
 			</dl>
 		{:else if field === 'kg' && currentWeight !== null}
 			<dl class="fact">
-				<div><dt>In effect</dt><dd>{currentWeight.toFixed(1)} kg</dd></div>
+				<div>
+					<dt>In effect</dt>
+					<dd>{show(currentWeight)} kg</dd>
+				</div>
+				{#if past[0]}<div>
+						<dt>Since</dt>
+						<dd>{isoDate(past[0].effectiveFrom)}</dd>
+					</div>{/if}
 			</dl>
 		{/if}
 
@@ -311,19 +352,38 @@
 					<b>{show(showSuggestion.value)} {unit}</b>
 					<span>From {isoDate(showSuggestion.effectiveFrom)}, based on your last 90 days</span>
 				</p>
-				<button type="button" class="go" onclick={useSuggestion}>Use {show(showSuggestion.value)}</button>
+				<button type="button" class="go" onclick={useSuggestion}>
+					Use {show(showSuggestion.value)}
+				</button>
 			</div>
 		{/if}
 
-		<form onsubmit={(event) => { event.preventDefault(); void submit(); }}>
+		<form
+			onsubmit={(event) => {
+				event.preventDefault();
+				void submit();
+			}}
+		>
 			<div class="dial">
 				<button
 					type="button"
 					class="round"
+					disabled={stepBase === null}
 					aria-label={field === 'main' && pace ? 'Slower' : 'Less'}
 					onclick={() => step(field === 'main' && pace ? 1 : -1)}
 				>
-					<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+					<svg
+						viewBox="0 0 24 24"
+						width="22"
+						height="22"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="M5 12h14" />
+					</svg>
 				</button>
 				<label>
 					<input
@@ -339,49 +399,76 @@
 				<button
 					type="button"
 					class="round"
+					disabled={stepBase === null}
 					aria-label={field === 'main' && pace ? 'Faster' : 'More'}
 					onclick={() => step(field === 'main' && pace ? -1 : 1)}
 				>
-					<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+					<svg
+						viewBox="0 0 24 24"
+						width="22"
+						height="22"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="M12 5v14M5 12h14" />
+					</svg>
 				</button>
 			</div>
 			<label class="from">
 				From
-				<input type="date" max={today} required bind:value={from} onchange={() => (touched = true)} />
+				<input
+					type="date"
+					max={today}
+					required
+					bind:value={from}
+					onchange={() => (touched = true)}
+				/>
 			</label>
 
-			{#if previewed}
-				<div class="preview" aria-live="polite">
-					{#if !previewed.ok}
-						<p>{previewed.error}</p>
-					{:else}
-						{@const v = previewed.value}
-						{@const before = zoneThreshold(v.before)}
-						{@const after = zoneThreshold(v.after)}
-						<ul>
-							{#if v.replaces}
-								<li>Replaces {isoDate(v.replaces.effectiveFrom)}</li>
-							{/if}
-							<li>{v.nextFrom === null ? `${from} →` : `${from} → ${isoDate(v.nextFrom)}`}</li>
-							<li>
-								{v.rescored
-									? `Recalculates ${v.rescored} ${label} ${v.rescored === 1 ? 'activity' : 'activities'}`
-									: 'No load change'}
-							</li>
-							{#if field !== 'kg' && (before != null || after != null)}
+			<div aria-live="polite">
+				{#if previewed}
+					<div class="preview">
+						{#if !previewed.ok}
+							<p>{previewed.error}</p>
+						{:else}
+							{@const v = previewed.value}
+							{@const before = zoneThreshold(v.before)}
+							{@const after = zoneThreshold(v.after)}
+							<ul>
+								{#if v.replaces && v.replaces[valueField] != null}
+									<li>Replaces {isoDate(v.replaces.effectiveFrom)}</li>
+								{/if}
+								<li>{v.nextFrom === null ? `${from} →` : `${from} → ${isoDate(v.nextFrom)}`}</li>
 								<li>
-									Zones {before === after
-										? showZone(after)
-										: `${showZone(before)} → ${showZone(after)}`}
+									{v.rescored
+										? `Recalculates ${v.rescored} ${targetLabel} ${v.rescored === 1 ? 'activity' : 'activities'}`
+										: 'No load change'}
 								</li>
-							{/if}
-						</ul>
-					{/if}
-				</div>
-			{/if}
+								{#if field !== 'kg' && (before != null || after != null)}
+									<li>
+										Zones {before === after
+											? showZone(after)
+											: `${showZone(before)} → ${showZone(after)}`}
+									</li>
+								{/if}
+							</ul>
+						{/if}
+					</div>
+				{/if}
+			</div>
 
-			<button type="submit" class="go" disabled={busy || !from}>{busy ? 'Saving…' : 'Save'}</button>
+			<button type="submit" class="go" disabled={busy || !from || !entries}>
+				{busy ? 'Saving…' : 'Save'}
+			</button>
 		</form>
+
+		<div bind:this={feedbackEl} class="feedback" tabindex="-1">
+			{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
+			{#if successMessage}<p role="status">{successMessage}</p>{/if}
+		</div>
 
 		{#if past.length}
 			<h3>Earlier</h3>
@@ -390,21 +477,48 @@
 					{@const date = isoDate(entry.effectiveFrom)}
 					<li>
 						<span>{date}</span>
-						<b>{pastValue(entry)}{pastOrigin(entry) ? ' (estimated)' : ''}</b>
+						<b>{pastValue(entry)}{estimated(entry) ? ' (estimated)' : ''}</b>
 						{#if confirming === entry.id}
-							<button type="button" disabled={busy} onclick={() => void confirmRemove(entry)}>
+							<button
+								type="button"
+								disabled={busy}
+								onclick={() => void confirmRemove(entry)}
+								{@attach takeFocus}
+							>
 								Remove {date}
 							</button>
-							<button type="button" class="quiet" onclick={() => (confirming = null)}>Keep</button>
+							<button
+								type="button"
+								class="quiet"
+								onclick={() => {
+									returnTo = entry.id;
+									confirming = null;
+								}}
+							>
+								Keep
+							</button>
 						{:else}
 							<button
 								type="button"
 								class="round quiet"
-								aria-label="Remove thresholds from {date}"
+								aria-label="Remove {fieldName} from {date}"
 								disabled={busy}
 								onclick={() => (confirming = entry.id)}
+								{@attach returnTo === entry.id && takeFocus}
 							>
-								<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13" /></svg>
+								<svg
+									viewBox="0 0 24 24"
+									width="20"
+									height="20"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13" />
+								</svg>
 							</button>
 						{/if}
 					</li>
@@ -412,15 +526,13 @@
 			</ul>
 		{/if}
 
-		{#if field === 'main' && pace && estimatePace && recordPace && entries !== null}
-			<PaceEstimate {sport} {label} estimate={estimatePace} record={recordPace} saved={() => load(sport)} />
+		{#if field === 'main' && pace && entries}
+			<PaceEstimate {sport} {label} estimate={estimatePace} record={recordPace} saved={load} />
 		{/if}
-		{#if field === 'hr' && usesHr && estimateHr && recordHr && entries !== null}
-			<HrEstimate {sport} {label} estimate={estimateHr} record={recordHr} saved={() => load(sport)} />
+		{#if field === 'hr' && usesHr && entries}
+			<HrEstimate {sport} {label} estimate={estimateHr} record={recordHr} saved={load} />
 		{/if}
 	{/if}
-	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
-	{#if successMessage}<p class="feedback" role="status">{successMessage}</p>{/if}
 </Sheet>
 
 <style>
@@ -514,6 +626,10 @@
 		background: var(--color-surface-sunken);
 		color: var(--color-text);
 		cursor: pointer;
+	}
+	.round:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	.round:focus-visible,
 	.go:focus-visible,
@@ -620,5 +736,9 @@
 	}
 	.feedback {
 		font-weight: 600;
+		outline: none;
+	}
+	.feedback p {
+		margin: 0.75rem 0 0;
 	}
 </style>

@@ -40,7 +40,7 @@ import {
 	RecordThresholdEntry,
 	type ThresholdEntryInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
-import { RemoveThresholdEntry } from './contexts/analysis/application/use-cases/thresholds/RemoveThresholdEntry';
+import { EditThreshold } from './contexts/analysis/application/use-cases/thresholds/EditThreshold';
 import {
 	EstimateFtpHistory,
 	RaiseFtpFromRecording
@@ -58,7 +58,8 @@ import {
 	readHrEstimates,
 	readPaceEstimates,
 	readThresholdHistory,
-	readThresholdsInEffect
+	readThresholdsInEffect,
+	readWeightHistory
 } from './contexts/analysis/application/queries/thresholds';
 import { readCurrentZones } from './contexts/analysis/application/queries/zones';
 import { readAerobicSignals } from './contexts/analysis/application/queries/aerobic-signals';
@@ -617,10 +618,7 @@ async function compose() {
 		coaching.onLatest('Automatic coaching check failed', {
 			legacy: (planId) => adapt({ planId, missedSessionIds: [] }, { evidenceId, explanation }),
 			goal: async (planId) => {
-				const adapted = await goalAdapt(
-					{ planId },
-					{ id: `evidence:${evidenceId}`, explanation }
-				);
+				const adapted = await goalAdapt({ planId }, { id: `evidence:${evidenceId}`, explanation });
 				// The new evidence still changes the warnings when the weeks cannot be recalculated.
 				if (!adapted.ok) backgroundFailure(`Goal adaptation failed: ${adapted.error}`);
 				return runGoalWarnings({ planId, evaluationId: evidenceId, explanation });
@@ -1079,11 +1077,7 @@ async function compose() {
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
-		planCalendar: GetPlanCalendar(
-			bindings.planRepository,
-			doneActivities,
-			container.clock
-		),
+		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, container.clock),
 		/** The road, today's card and the activities behind them, for one loaded overview. */
 		coachRoad: ReadCoachRoad(
 			doneActivities,
@@ -1146,11 +1140,7 @@ async function compose() {
 			readGoalWarningAudit(planRepository, planId, planRevision),
 		readPlanningEvidence: () => planningHistory.get(),
 		/** Usual training days from the last eight full weeks, for a first plan's form. */
-		suggestAvailability: SuggestAvailability(
-			doneActivities,
-			container.clock,
-			localDay
-		),
+		suggestAvailability: SuggestAvailability(doneActivities, container.clock, localDay),
 		/** Reopen a session the coach paired with an activity by day; the pair is never made again. */
 		unlinkSessionMatch: (planId: ID, plannedSessionId: ID) =>
 			coaching.serialize(() => unlinkMatch(planId, plannedSessionId)),
@@ -1198,6 +1188,8 @@ async function compose() {
 		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),
+		/** Every dated body weight, whichever sport's entry holds it. */
+		readWeightHistory: readWeightHistory(thresholds),
 		/** The Athlete thresholds in effect for a sport now, for prefilling the cockpit. */
 		readCurrentThresholds: (sport: string) =>
 			readThresholdsInEffect(thresholds)(sport, container.clock.now()),
@@ -1222,7 +1214,8 @@ async function compose() {
 			container.clock
 		),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
-		removeThresholdEntry: RemoveThresholdEntry(thresholds, bus),
+		/** Set or clear one value on one date; the date's other values stay. */
+		editThreshold: EditThreshold(thresholds, container.clock, bus),
 		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
 		readPaceEstimates: readPaceEstimates(bindings.recordingRepository, container.clock),
 		/** Save the pace estimate the athlete reviewed; a typed pace on that date is kept. */

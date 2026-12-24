@@ -26,6 +26,7 @@ import {
 import {
 	bodyWeightAt,
 	resolveThresholds,
+	weighedEntries,
 	type ResolvedThresholds,
 	type ThresholdEntry
 } from '../../domain/thresholds';
@@ -43,6 +44,16 @@ export const readThresholdHistory =
 			);
 		} catch (error) {
 			return err(`Cannot read your threshold history: ${String(error)}`);
+		}
+	};
+
+/** Every entry with a body weight, newest first: weight belongs to the athlete, not to a sport. */
+export const readWeightHistory =
+	(repo: ThresholdHistoryRepository) => async (): Promise<Result<ThresholdEntry[]>> => {
+		try {
+			return ok(weighedEntries(await repo.list()));
+		} catch (error) {
+			return err(`Cannot read your body weight: ${String(error)}`);
 		}
 	};
 
