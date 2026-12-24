@@ -202,10 +202,13 @@ test('the disc, the title and Pause fit every screen without scrolling', async (
 			expect(box!.y).toBeGreaterThanOrEqual(0);
 			expect(box!.y + box!.height).toBeLessThanOrEqual(height);
 		}
-		const overflow = await page.evaluate(() => ({
-			x: document.scrollingElement.scrollWidth - window.innerWidth,
-			y: document.scrollingElement.scrollHeight - window.innerHeight
-		}));
+		const overflow = await page.evaluate(() => {
+			const root = document.scrollingElement ?? document.documentElement;
+			return {
+				x: root.scrollWidth - window.innerWidth,
+				y: root.scrollHeight - window.innerHeight
+			};
+		});
 		expect(overflow.x).toBeLessThanOrEqual(0);
 		expect(overflow.y).toBeLessThanOrEqual(0);
 		await discardRide(page);

@@ -70,9 +70,9 @@ export function noteOf(s: NoteState): Note | null {
  * virtual shifting's. Null when no trainer refused anything.
  */
 export function trainerRefusalOf(
-	snapshot: { trainer: { error: string | null } } | null,
-	course: { trainer: { error: string | null } } | null,
-	shifting: { trainer: { error: string | null } } | null
+	snapshot: { trainer: { error: string | null } } | null | undefined,
+	course: { trainer: { error: string | null } } | null | undefined,
+	shifting: { trainer: { error: string | null } } | null | undefined
 ): string | null {
 	if (snapshot?.trainer.error) return `Trainer: ${snapshot.trainer.error}`;
 	if (course?.trainer.error) return `Trainer: ${course.trainer.error}`;
