@@ -93,10 +93,7 @@
 	});
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
 	const bleed = $derived(
-		page.route.id === '/activity/[id]' ||
-			page.route.id === '/activities' ||
-			page.route.id === '/activities/next' ||
-			coachBleed.on
+		page.route.id === '/activity/[id]' || page.route.id === '/activities' || coachBleed.on
 	);
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */
 	async function promptInstall() {

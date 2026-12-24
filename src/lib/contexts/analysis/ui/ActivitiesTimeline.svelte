@@ -334,7 +334,7 @@
 			if (unit !== 'week') state.unit = unit;
 			if (day !== today) state.day = day;
 			const query = Object.keys(state).length ? `?${new URLSearchParams(state)}` : '';
-			const target = resolve(`/activities/next${query}`);
+			const target = resolve(`/activities${query}`);
 			if (target !== location.pathname + location.search) {
 				void goto(target, { replace: true, shallow: true });
 			}
