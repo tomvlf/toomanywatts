@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { decodePolyline, encodePolyline } from '$lib/formats/polyline';
 import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
-import { memoryHeatmapLineRepository } from '../../../domain/ports';
-import { ALL_SPORTS, buildHeatmapLineIndex } from '../../../domain/terrain/heatmap-lines';
 import {
-	GetHeatmapLines,
-	ShowHeatmapLines,
-	type HeatmapLinesCompute
-} from './GetHeatmapLines';
+	memoryHeatmapLineRepository,
+	memoryHeatmapOverviewRepository
+} from '../../../domain/ports';
+import { createHeatmapOverviewBuilder } from '../../../domain/terrain/heatmap-overview';
+import type { HeatmapOverviewCompute } from './GetHeatmapOverview';
+import { ALL_SPORTS, buildHeatmapLineIndex } from '../../../domain/terrain/heatmap-lines';
+import { GetHeatmapLines, ShowHeatmapLines, type HeatmapLinesCompute } from './GetHeatmapLines';
 import { RefreshHeatmaps } from './RefreshHeatmaps';
 
 const track = (id: string, points: number, sport = 'ride'): TrackLines => ({
@@ -22,6 +23,15 @@ const track = (id: string, points: number, sport = 'ride'): TrackLines => ({
 		)
 	]
 });
+
+/** The pure overview builder in place of the worker, every track on one short road. */
+const computeOverview: HeatmapOverviewCompute = async ({ sport, tracks }) => {
+	const builder = createHeatmapOverviewBuilder({ sport });
+	if (!builder.ok) return builder;
+	for (const { month } of tracks) builder.value.add({ month, lines: [[50, 4, 50, 4.01]] });
+	return ok(builder.value.finish());
+};
+const trackStarts = { starts: async () => ok(new Map([['a', Date.UTC(2024, 2, 10)]])) };
 
 /** The pure builder stands in for the worker; reads, builds and the lines it got are kept. */
 function setup(initial: TrackLines[]) {
@@ -44,16 +54,26 @@ function setup(initial: TrackLines[]) {
 		);
 	};
 	const cache = memoryHeatmapLineRepository();
+	const overviews = memoryHeatmapOverviewRepository();
 	const readTracks = async () => {
 		reads++;
 		return tracks;
 	};
-	const clock = fixedClock(1);
+	const clock = fixedClock(Date.UTC(2026, 0, 1));
 	const build = GetHeatmapLines({ readTracks, cache, compute, clock });
 	return {
-		refresh: RefreshHeatmaps({ readTracks, cache, compute, clock }),
+		refresh: RefreshHeatmaps({
+			readTracks,
+			cache,
+			compute,
+			clock,
+			trackStarts,
+			overviews,
+			computeOverview
+		}),
 		show: ShowHeatmapLines({ cache, build }),
 		cache,
+		overviews,
 		reads: () => reads,
 		builds: () => builds,
 		given,
@@ -102,14 +122,50 @@ describe('RefreshHeatmaps', () => {
 		expect(await s.refresh()).toEqual(ok({ sports: 2, built: 2 }));
 	});
 
+	it('prepares an overview per sport too, also when the line index was there already', async () => {
+		const s = setup([track('a', 20), track('b', 10, 'run')]);
+		await s.refresh();
+		expect(
+			s.overviews
+				.rows()
+				.map((row) => row.sport)
+				.sort()
+		).toEqual(['all', 'ride', 'run']);
+		// An app update brings overviews to a history whose line index is current.
+		await s.overviews.clear();
+		expect(await s.refresh()).toEqual(ok({ sports: 2, built: 3 }));
+		expect(s.builds()).toBe(3);
+		expect(await s.overviews.latest('ride')).toMatchObject({ value: { firstMonth: 24_290 } });
+	});
+
 	it('reports a failed build', async () => {
-		const failing = RefreshHeatmaps({
+		const deps = {
 			readTracks: async () => [track('a', 5)],
 			cache: memoryHeatmapLineRepository(),
 			compute: async () => err('The heatmap worker failed.'),
-			clock: fixedClock(1)
+			clock: fixedClock(1),
+			trackStarts,
+			overviews: memoryHeatmapOverviewRepository(),
+			computeOverview
+		};
+		expect(await RefreshHeatmaps(deps)()).toEqual(err('The heatmap worker failed.'));
+		const undated = { ...deps, trackStarts: { starts: async () => err('no starts') } };
+		expect(await RefreshHeatmaps(undated)()).toEqual(err('no starts'));
+	});
+
+	it('reports a failed overview, with the line index safely stored', async () => {
+		const cache = memoryHeatmapLineRepository();
+		const failing = RefreshHeatmaps({
+			readTracks: async () => [track('a', 5)],
+			cache,
+			compute: async ({ sport }) => buildHeatmapLineIndex({ sport }, []),
+			clock: fixedClock(1),
+			trackStarts,
+			overviews: memoryHeatmapOverviewRepository(),
+			computeOverview: async () => err('no overview')
 		});
-		expect(await failing()).toEqual({ ok: false, error: 'The heatmap worker failed.' });
+		expect(await failing()).toEqual(err('no overview'));
+		expect(cache.rows()).toHaveLength(1);
 	});
 });
 

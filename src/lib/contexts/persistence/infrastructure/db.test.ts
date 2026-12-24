@@ -59,6 +59,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.namedAttempts',
 			'analysis.athleteClimbs',
 			'analysis.morning',
+			'analysis.heatmapMaps',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
@@ -161,7 +162,8 @@ it('never reruns a migration whose version was renumbered after it applied', asy
 				appliedAt: '2025-06-01T00:00:00.000Z'
 			});
 		}, open);
-		expect(create).not.toHaveBeenCalled();
+		// Later migrations may add their own stores; this one is never created again.
+		expect(create.mock.calls.map(([name]) => name)).not.toContain(migrationsStore);
 	} finally {
 		create.mockRestore();
 	}

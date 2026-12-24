@@ -1,0 +1,238 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Squares</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Outfit';
+				--bg: #efeaff;
+				--text: #22104d;
+				--muted: #5e5080;
+				--soft: #f1edfb;
+				--accent: #22104d;
+				--here: #6a35e0;
+				--focus: #d6006c;
+				--shape: #6a35e0;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				display: grid;
+				grid-template-columns: auto 1fr;
+				align-items: center;
+				gap: 0 1.1rem;
+				padding: 1.1rem var(--pad) 1.25rem;
+				border-radius: 26px 26px 0 0;
+				background: #ffffff;
+			}
+			.size {
+				display: grid;
+				place-items: center;
+				width: 92px;
+				height: 92px;
+				border: 5px solid #d6006c;
+				border-radius: 8px;
+				font-size: 2.75rem;
+				font-weight: 750;
+				letter-spacing: -0.04em;
+			}
+			.card h2 {
+				font-size: 1.625rem;
+				font-weight: 700;
+			}
+			.card p {
+				margin-top: 0.2rem;
+				color: var(--muted);
+				font-size: 1.0625rem;
+			}
+			.card .go {
+				grid-column: 1 / -1;
+				margin-top: 1rem;
+			}
+			@media (min-width: 900px) {
+				.card {
+					inset: auto auto 1.5rem 1.5rem;
+					width: 25rem;
+					border-radius: 26px;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<h1 class="sr">Map</h1>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<section class="card" aria-live="polite"></section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last, roads, home } = H;
+			if (!last) H.empty('Your first ride fills the first squares');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				const Z = 2 ** 14; // the squares every tile game uses
+				const key = (x, y) => x * Z + y;
+				let n;
+				let tiles; // key -> number of rides
+				let best; // the biggest full square { x, y, size }
+				let next; // one bigger, with the fewest holes { x, y, size, holes }
+				let turn = -1;
+				const shade = H.ramp('#cdbbfb', '#9a74f2', '#5a26cf');
+				/** Squares each road touches; the same for every filter. */
+				for (const r of roads) {
+					const set = new Set();
+					for (let i = 0; i < r.line.length; i += 2) {
+						const j = Math.min(i + 2, r.line.length - 2);
+						for (let k = 0; k <= 6; k++)
+							set.add(
+								key(
+									Math.floor(H.mix(r.line[i], r.line[j], k / 6) * Z),
+									Math.floor(H.mix(r.line[i + 1], r.line[j + 1], k / 6) * Z)
+								)
+							);
+					}
+					r.tiles = [...set];
+				}
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [56, 0, $('.card').offsetHeight, 0] : [0, 0, 0, 0]),
+					paint(pen, map) {
+						H.ground(pen, map, '#efeaff', '#d3def6', 5);
+						const [x0, y0] = map.from(0, 0).map((v) => Math.floor(v * Z));
+						const [x1, y1] = map.from(map.w, map.h).map((v) => Math.floor(v * Z));
+						const side = map.k / Z;
+						const gap = side > 14 ? 1.5 : 0.5;
+						for (let x = x0; x <= x1; x++)
+							for (let y = y0; y <= y1; y++) {
+								const c = tiles.get(key(x, y));
+								if (!c) continue;
+								const [px, py] = map.at(x / Z, y / Z);
+								pen.fillStyle = shade(Math.min(1, Math.log(c) / Math.log(60)));
+								pen.beginPath();
+								pen.roundRect(
+									px + gap,
+									py + gap,
+									side - 2 * gap,
+									side - 2 * gap,
+									Math.min(4, side / 6)
+								);
+								pen.fill();
+							}
+						H.strokes(pen, map, (id) =>
+							n[id] ? [1, 'rgb(255 255 255 / 0.55)', 1.2 * H.scale(map)] : null
+						);
+						const frame = (s, dash) => {
+							const [px, py] = map.at(s.x / Z, s.y / Z);
+							pen.setLineDash(dash ? [10, 8] : []);
+							pen.strokeStyle = '#d6006c';
+							pen.lineWidth = dash ? 3 : 5;
+							pen.beginPath();
+							pen.roundRect(px, py, side * s.size, side * s.size, 4);
+							pen.stroke();
+							pen.setLineDash([]);
+						};
+						if (best.size && turn < 0) frame(best);
+						if (turn >= 0) {
+							frame(next, true);
+							next.holes.forEach(([x, y], i) => {
+								const [px, py] = map.at(x / Z, y / Z);
+								pen.fillStyle = i === turn ? '#d6006c' : '#ffb8dc';
+								pen.beginPath();
+								pen.roundRect(px + 1, py + 1, side - 2, side - 2, 4);
+								pen.fill();
+							});
+						}
+						const dot = H.homeDot(pen, map, '#22104d', '#ffffff');
+						H.labels(pen, map, {
+							font: 'Outfit',
+							color: '#22104d',
+							halo: '#ffffffc0',
+							most: 14,
+							keep: [dot]
+						});
+					},
+					tap(x, y) {
+						const id = key(Math.floor(x * Z), Math.floor(y * Z));
+						const on = roads.filter((r) => r.tiles.includes(id)).map((r) => r.id);
+						H.passes(`Near ${H.nearestPlace(x, y).name}`, H.ridesOn(on));
+					}
+				});
+				function load(moved) {
+					turn = -1;
+					n = H.count();
+					tiles = new Map();
+					for (const r of H.filtered(H.filter.region)) {
+						const mine = new Set(r.on.flatMap((id) => roads[id].tiles));
+						for (const t of mine) tiles.set(t, (tiles.get(t) ?? 0) + 1);
+					}
+					const all = [...tiles.keys()].map((t) => [Math.floor(t / Z), t % Z]);
+					best = { x: 0, y: 0, size: 0 };
+					const full = (x, y, size) => {
+						for (let i = 0; i < size; i++)
+							for (let j = 0; j < size; j++) if (!tiles.has(key(x + i, y + j))) return false;
+						return true;
+					};
+					for (const [x, y] of all)
+						while (full(x, y, best.size + 1)) best = { x, y, size: best.size + 1 };
+					next = { holes: { length: Infinity } };
+					const size = best.size + 1;
+					const seen = new Set();
+					for (const [tx, ty] of all)
+						for (const x of [tx - 1, tx])
+							for (const y of [ty - 1, ty]) {
+								if (seen.has(key(x, y))) continue;
+								seen.add(key(x, y));
+								const holes = [];
+								for (let i = 0; i < size; i++)
+									for (let j = 0; j < size; j++)
+										if (!tiles.has(key(x + i, y + j))) holes.push([x + i, y + j]);
+								if (holes.length < next.holes.length) next = { x, y, size, holes };
+							}
+					say();
+					if (moved) map.fit(H.focus());
+				}
+				function say() {
+					const size = best.size;
+					const hole = next.holes[turn];
+					if (!size) $('.card').innerHTML = '<p class="none">Nothing here.</p>';
+					else if (!hole)
+						$('.card').innerHTML =
+							`<b class="size">${size}</b><div><h2>Your biggest square</h2><p>${size} by ${size}, all ridden</p></div><button type="button" class="go" data-next>${next.holes.length} to go for ${size + 1} by ${size + 1}</button>`;
+					else {
+						const spot = H.nearestPlace((hole[0] + 0.5) / Z, (hole[1] + 0.5) / Z);
+						$('.card').innerHTML =
+							`<b class="size">${turn + 1}</b><div><h2>Near ${H.esc(spot.name)}</h2><p>${Math.round(H.away((hole[0] + 0.5) / Z, (hole[1] + 0.5) / Z))} km ${H.side((hole[0] + 0.5) / Z, (hole[1] + 0.5) / Z)}</p></div><button type="button" class="go" data-next>${turn + 1 < next.holes.length ? 'Next one' : 'Back to your square'}</button>`;
+					}
+					const go = $('[data-next]');
+					if (go)
+						go.onclick = () => {
+							turn = turn + 1 < next.holes.length ? turn + 1 : -1;
+							say();
+							const s = turn < 0 ? null : next;
+							map.fit(
+								s
+									? [(s.x - 1) / Z, (s.y - 1) / Z, (s.x + s.size + 1) / Z, (s.y + s.size + 1) / Z]
+									: H.focus()
+							);
+							$('[data-next]').focus();
+						};
+					map.draw();
+				}
+				H.onFilter(load);
+				H.useZoom(map);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

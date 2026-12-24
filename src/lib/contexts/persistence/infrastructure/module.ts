@@ -18,6 +18,7 @@ import {
 } from './repositories/terrain.idb';
 import { heatmapRepository } from './repositories/heatmap.idb';
 import { heatmapLineRepository } from './repositories/heatmap-lines.idb';
+import { heatmapOverviewRepository } from './repositories/heatmap-overview.idb';
 import {
 	analysisJobRepository,
 	recordingAnalysisWriter,
@@ -42,7 +43,8 @@ export function register(container: Container): void {
 		athleteClimbs: athleteClimbRepository(),
 		segments: segmentRepository(),
 		heatmap: heatmapRepository(),
-		heatmapLines: heatmapLineRepository()
+		heatmapLines: heatmapLineRepository(),
+		heatmapOverviews: heatmapOverviewRepository()
 	});
 	container.bindAnalysisJobRepositories({
 		jobs: analysisJobRepository(),

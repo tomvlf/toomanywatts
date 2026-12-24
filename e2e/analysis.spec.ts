@@ -144,10 +144,10 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await page.goto('/progress');
 	await expect(page).toHaveURL(/\/athlete$/);
 	await page.goto('/heatmap');
-	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Heatmap', level: 1 })).toBeAttached();
 	// The heatmap opens on every sport, so this run shows without choosing it.
-	await expect(page.getByLabel('Sport')).toHaveValue('all');
-	await expect(page.locator('.map')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'All sports' })).toBeVisible();
+	await expect(page.getByText(/km of roads/)).toBeVisible();
 });
 
 /** Metres per degree of latitude for the mean earth radius, matching the fixtures. */
@@ -295,65 +295,6 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	expect(csv.startsWith('id,name,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
 	await expect(page.getByText('Climbs exported as climbs.csv.')).toBeVisible();
-});
-
-/**
- * Points of a synthetic ride along one street, offset east per track: two separate
- * outings that never overlap, so the heat cells of each track stay distinct.
- */
-function streetRide(startAt: number, lng: number) {
-	return Array.from({ length: 200 }, (_, i) => ({
-		lat: i * 0.0002,
-		lng,
-		at: startAt + i * 1000,
-		elevation: null,
-		accuracy: null,
-		speedMps: 5,
-		paused: false,
-		grade: null
-	}));
-}
-
-test('the heatmap draws two scripted tracks as lines and serves repeats from the local cache', async ({
-	page
-}) => {
-	await page.setViewportSize({ width: 360, height: 740 });
-	await page.goto('/heatmap');
-	// Honest empty state: no saved track has ever been fabricated into a map.
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
-	// Seeded straight into storage, so no import event refreshed the cache: the heatmap
-	// recalculation in Settings drops it, and the next visit builds it again.
-	await seedTracks(page, [
-		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
-		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
-	]);
-	// The heatmap page itself has no rebuild control.
-	await expect(page.getByRole('button', { name: 'Rebuild' })).toHaveCount(0);
-	const analysis = await openSettings(page, 'analysis');
-	const recalculate = analysis.getByRole('region', { name: 'Recalculate' });
-	await recalculate.getByLabel('Load and power').uncheck();
-	await recalculate.getByLabel('Heatmap').check();
-	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
-	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
-	await page.goto('/heatmap');
-	// Title, then the map, then the sport picker.
-	const heading = page.getByRole('heading', { name: 'Heatmap' });
-	const map = page.locator('.map');
-	const picker = page.getByLabel('Sport');
-	await expect(map.locator('canvas').first()).toBeVisible();
-	const top = async (element: typeof map) => (await element.boundingBox())!.y;
-	expect(await top(heading)).toBeLessThan(await top(map));
-	expect(await top(map)).toBeLessThan(await top(picker));
-	await expect(page.getByText(/\d+ points/)).toHaveCount(0);
-	await expect(page.getByText('Fewer activities')).toBeVisible();
-	// Both tracks are rides, so rides alone draw a map too.
-	await picker.selectOption('ride');
-	await expect(map.locator('canvas').first()).toBeVisible();
-	// A sport without saved tracks stays empty, never a fake map.
-	await page.getByLabel('Sport').selectOption('run');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
-	// Back on every sport, the index is served from the local cache.
-	await page.getByLabel('Sport').selectOption('all');
 });
 
 test('dated thresholds entered on Athlete prefill the cockpit and can be removed', async ({

@@ -191,7 +191,7 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 	[
 		'analysis.jobs',
 		z.object({
-			kind: z.enum(['performance', 'terrain']),
+			kind: z.enum(['performance', 'terrain', 'named']),
 			targetId: nonempty,
 			state: z.enum(['pending', 'done', 'failed']),
 			version: z.int().check(z.minimum(0)),

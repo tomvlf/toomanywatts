@@ -1,0 +1,199 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Tap a road</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Hanken Grotesk';
+				--bg: #eaf0f1;
+				--text: #101d3a;
+				--muted: #505c74;
+				--soft: #eaeff3;
+				--accent: #16307a;
+				--here: #16307a;
+				--focus: #d6402b;
+				--shape: #d6402b;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0.75rem 0.75rem;
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				gap: 0.25rem 1rem;
+				padding: 1.1rem 1.25rem 1.25rem;
+				border-radius: 26px;
+				background: #ffffff;
+				box-shadow: 0 10px 30px rgb(16 29 58 / 0.18);
+			}
+			.card h2 {
+				font-size: 2rem;
+				font-weight: 750;
+				letter-spacing: -0.035em;
+			}
+			.card h2.name {
+				font-size: 1.5rem;
+			}
+			.card p {
+				grid-column: 1;
+				color: var(--muted);
+				font-size: 1.0625rem;
+			}
+			.card .shape {
+				grid-row: 1 / 3;
+				grid-column: 2;
+			}
+			.card .round {
+				grid-row: 1;
+				grid-column: 2;
+				align-self: start;
+			}
+			.card .go {
+				grid-column: 1 / -1;
+				margin-top: 0.9rem;
+			}
+			@media (min-width: 900px) {
+				.card {
+					inset: auto auto 1.5rem 1.5rem;
+					width: 23rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<h1 class="sr">Map</h1>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<section class="card" aria-live="polite"></section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last } = H;
+			if (!last) H.empty();
+			else {
+				const colour = H.ramp('#a9bfe0', '#4d74c4', '#16307a', '#0a1536');
+				let spot = null; // the point tapped: { x, y, list, on }
+				let n;
+				let most;
+				const card = $('.card');
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [60, 0, 210, 0] : [0, 0, 0, 200]),
+					paint(pen, map) {
+						H.ground(pen, map, '#eaf0f1', '#c4dbe6', 5);
+						const s = H.scale(map);
+						const recent = new Set(spot ? [] : last.on);
+						H.strokes(pen, map, (id) => {
+							if (spot)
+								return spot.on.has(id)
+									? [3, '#16307a', 3 * s]
+									: n[id]
+										? [1, '#ccd7e4', 1.2 * s]
+										: null;
+							if (recent.has(id)) return [99, '#d6402b', 3.4 * s];
+							if (!n[id]) return null;
+							const t = H.level(n[id], most);
+							return [t, colour(t), (1.3 + t * 2) * s];
+						});
+						const dot = H.homeDot(pen, map, '#101d3a', '#ffffff');
+						H.labels(pen, map, {
+							font: 'Hanken Grotesk',
+							color: '#3a4763',
+							halo: '#eaf0f1',
+							keep: [dot]
+						});
+						if (spot) {
+							const [x, y] = map.at(spot.x, spot.y);
+							pen.beginPath();
+							pen.arc(x, y, 11, 0, 7);
+							pen.fillStyle = '#d6402b';
+							pen.fill();
+							pen.lineWidth = 4;
+							pen.strokeStyle = '#ffffff';
+							pen.stroke();
+						}
+					},
+					tap(x, y) {
+						// A finger is wide: look 26 pixels round, then take the ride lines at the nearest road.
+						const wide = 26 / map.k / H.perMetre(y);
+						const near = H.roadsAt(x, y, wide).filter((r) => n[r.id]);
+						if (!near.length) return clear();
+						const road = near.reduce((a, b) => (H.gap(a.line, x, y) < H.gap(b.line, x, y) ? a : b));
+						put(...onLine(road.line, x, y));
+					}
+				});
+				/** The nearest point on a line. */
+				function onLine(line, x, y) {
+					let best = [Infinity];
+					for (let i = 2; i < line.length; i += 2) {
+						const [ax, ay, bx, by] = line.slice(i - 2, i + 2);
+						const t = H.clamp(
+							((x - ax) * (bx - ax) + (y - ay) * (by - ay)) /
+								((bx - ax) ** 2 + (by - ay) ** 2 || 1),
+							0,
+							1
+						);
+						const [px, py] = [ax + t * (bx - ax), ay + t * (by - ay)];
+						const d = Math.hypot(px - x, py - y);
+						if (d < best[0]) best = [d, px, py];
+					}
+					return best.slice(1);
+				}
+				function put(x, y, name) {
+					const here = H.roadsAt(x, y, name ? 700 : 40).map((r) => r.id);
+					const list = H.ridesOn(here);
+					spot = { x, y, list, name, on: new Set(list.flatMap((r) => r.on)) };
+					say();
+				}
+				function clear() {
+					spot = null;
+					say();
+				}
+				function say() {
+					if (spot) {
+						const { list, name } = spot;
+						card.innerHTML = `<h2>${list.length ? H.times(list.length) : 'Never'}</h2><button type="button" class="round" data-clear aria-label="Close">${H.icon('close')}</button><p>${name ? `${H.esc(name)}. ` : ''}${list.length ? `Last time ${H.whenIn(list[0].day)}` : ''}</p>${list.length ? `<button type="button" class="go" data-list>Show ${H.amount(list)}</button>` : ''}`;
+						$('[data-clear]').onclick = clear;
+						if (list.length)
+							$('[data-list]').onclick = () =>
+								H.passes(name ?? `Near ${H.nearestPlace(spot.x, spot.y).name}`, list);
+					} else
+						card.innerHTML = `<h2 class="name">${H.esc(last.name)}</h2>${H.shape(last, 60)}<p>${H.when(last.day)}, ${H.km(last.km)} km${last.newKm > 0.5 ? `<br />${H.km(last.newKm)} km of new roads` : ''}</p><button type="button" class="go" data-ride="${last.id}">Open ride</button>`;
+					map.draw();
+				}
+				const load = (moved) => {
+					n = H.count();
+					most = Math.max(...n);
+					if (spot) put(spot.x, spot.y, spot.name);
+					if (moved) {
+						clear();
+						map.fit(H.focus());
+					}
+					map.draw();
+				};
+				H.onFilter(load);
+				H.choose = (p) => {
+					if (p.region !== H.filter.region) H.setFilter({ region: p.region });
+					const r = 5e-5;
+					map.fit([p.x - r, p.y - r, p.x + r, p.y + r]);
+					put(p.x, p.y, p.name);
+				};
+				H.useZoom(map);
+				load();
+				say();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

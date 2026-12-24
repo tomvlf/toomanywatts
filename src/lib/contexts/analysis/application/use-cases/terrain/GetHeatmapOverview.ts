@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import type { SportId } from '$lib/shared-kernel/sports';
+import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
+import type { HeatmapOverviewRepository } from '../../../domain/ports';
+import { heatmapInputHash } from '../../../domain/terrain/heatmap';
+import { heatmapOverviewId, type HeatmapOverview } from '../../../domain/terrain/heatmap-overview';
+import { tracksOfSport } from './GetHeatmapLines';
+
+/** One track's stored lines with the month it was ridden in, or null without a usable date. */
+export type DatedTrackLines = TrackLines & Readonly<{ month: number | null }>;
+
+/** Off-thread overview build; injected so tests run the pure builder directly. */
+export type HeatmapOverviewCompute = (input: {
+	sport: SportId;
+	tracks: readonly DatedTrackLines[];
+}) => Promise<Result<HeatmapOverview>>;
+
+/** Bike computers without a clock count from 31 December 1989; nothing before 1990 is a date. */
+const FIRST_DATE = Date.UTC(1990, 0, 2);
+const DAY_MS = 86_400_000;
+
+/**
+ * Year * 12 + month on the athlete's own clock, as the Activities calendar counts days. Null
+ * for a start that cannot be real: missing, from a reset clock, or more than a day ahead.
+ */
+export function monthOfStart(startedAt: number | undefined, now: number): number | null {
+	if (startedAt === undefined || !(startedAt >= FIRST_DATE && startedAt <= now + DAY_MS))
+		return null;
+	const date = new Date(startedAt);
+	return date.getFullYear() * 12 + date.getMonth();
+}
+
+/**
+ * Bring one sport's stored overview up to date. The input is hashed by track, fix count and
+ * month, so an unchanged history neither decodes a line nor starts the worker. A sport
+ * without tracks gets an honest empty overview.
+ */
+export function BuildHeatmapOverview(deps: {
+	overviews: HeatmapOverviewRepository;
+	compute: HeatmapOverviewCompute;
+	clock: ClockPort;
+}) {
+	return async (input: {
+		sport: SportId;
+		/** Tracks of any sport; the sport's own are picked here. */
+		tracks: readonly TrackLines[];
+		starts: ReadonlyMap<string, number>;
+	}): Promise<Result<{ built: boolean }>> => {
+		const { sport, starts } = input;
+		const now = deps.clock.now();
+		const tracks = tracksOfSport(input.tracks, sport)
+			.map((track) => ({ ...track, month: monthOfStart(starts.get(track.id), now) }))
+			// Oldest first: what counts as new road depends on what came before.
+			.sort((a, b) => {
+				if (a.month === null || b.month === null)
+					return Number(a.month === null) - Number(b.month === null);
+				return starts.get(a.id)! - starts.get(b.id)!;
+			});
+		const inputHash = heatmapInputHash(
+			tracks.map((track) => ({ id: `${track.id}@${track.month ?? '-'}`, points: track.fixes }))
+		);
+		const current = await deps.overviews.has(sport, inputHash);
+		if (!current.ok) return current;
+		if (current.value) return ok({ built: false });
+		let computed: Result<HeatmapOverview>;
+		try {
+			computed = await deps.compute({ sport, tracks });
+		} catch (error) {
+			return err(`The heatmap worker failed: ${String(error)}`);
+		}
+		if (!computed.ok) return computed;
+		const saved = await deps.overviews.save({
+			...computed.value,
+			id: heatmapOverviewId(sport, inputHash),
+			builtAt: now
+		});
+		return saved.ok ? ok({ built: true }) : saved;
+	};
+}
+
+/**
+ * The heatmap page's first read: the stored overview at once, also while a refresh is
+ * running, because `HeatmapRefreshed` brings the newer one. Only without a stored overview
+ * does it wait for that refresh, and build one if there is still none.
+ */
+export function GetHeatmapOverview(deps: {
+	overviews: HeatmapOverviewRepository;
+	/** Settles when the refresh running now does. */
+	settled: () => Promise<void>;
+	readTracks: () => Promise<readonly TrackLines[]>;
+	trackStarts: TrackStartReader;
+	build: ReturnType<typeof BuildHeatmapOverview>;
+}) {
+	return async (sport: SportId): Promise<Result<HeatmapOverview>> => {
+		const stored = await deps.overviews.latest(sport);
+		if (!stored.ok) return stored;
+		if (stored.value) return ok(stored.value);
+		await deps.settled();
+		const refreshed = await deps.overviews.latest(sport);
+		if (!refreshed.ok) return refreshed;
+		if (refreshed.value) return ok(refreshed.value);
+		let tracks: readonly TrackLines[];
+		try {
+			tracks = await deps.readTracks();
+		} catch (error) {
+			return err(`Cannot read the saved tracks: ${String(error)}`);
+		}
+		const starts = await deps.trackStarts.starts();
+		if (!starts.ok) return starts;
+		const built = await deps.build({ sport, tracks, starts: starts.value });
+		if (!built.ok) return built;
+		const fresh = await deps.overviews.latest(sport);
+		if (!fresh.ok) return fresh;
+		return fresh.value ? ok(fresh.value) : err('The heatmap overview was not stored.');
+	};
+}
