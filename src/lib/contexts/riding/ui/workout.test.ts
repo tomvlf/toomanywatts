@@ -46,6 +46,7 @@ const view = (index: number, remaining: number, extra: Partial<RunView> = {}): R
 	stepSeconds: 60,
 	elapsed: 0,
 	total: 180,
+	durations: [60, 60, 60],
 	target: { watts: 200, percent: 100, pace: null, hr: null },
 	cadence: null,
 	next: null,

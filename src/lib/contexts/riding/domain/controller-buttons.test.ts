@@ -33,11 +33,14 @@ describe('controllerAction', () => {
 		expect(controllerAction(B.harder, 1, workout)).toEqual({ kind: 'intensity', by: 1 });
 	});
 
-	it('steers a workout with skip, back, pause and resume', () => {
+	it('steers a workout with skip and back, and pauses every ride', () => {
 		expect(controllerAction(B.skip, 1, workout)).toEqual({ kind: 'skip' });
 		expect(controllerAction(B.back, 1, workout)).toEqual({ kind: 'back' });
 		expect(controllerAction(B.pause, 1, workout)).toEqual({ kind: 'pause', paused: true });
 		expect(controllerAction(B.resume, 1, workout)).toEqual({ kind: 'pause', paused: false });
+		// Pause and resume act on a ride without a workout too.
+		expect(controllerAction(B.pause, 1, free)).toEqual({ kind: 'pause', paused: true });
+		expect(controllerAction(B.resume, 1, free)).toEqual({ kind: 'pause', paused: false });
 	});
 
 	it('says briefly when nothing on the cockpit takes the button', () => {

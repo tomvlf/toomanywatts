@@ -26,6 +26,7 @@ does in `static/licenses.txt`. Fonts are self-hosted, never loaded from a font s
 | Source                                                    | Pinned release / commit                  | What is used                                                                         | License                                                             |
 | --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | [usted/Albert-Sans](https://github.com/usted/Albert-Sans) | `@fontsource-variable/albert-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt) |
+| [naipefoundry/gabarito](https://github.com/naipefoundry/gabarito) | `@fontsource-variable/gabarito@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the ride cockpit only | [OFL-1.1](https://github.com/naipefoundry/gabarito/blob/main/OFL.txt) |
 
 ## Workout library and schema
 

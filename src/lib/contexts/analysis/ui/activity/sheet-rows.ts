@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatClock } from '$lib/shared-kernel/units';
+import { stepRoles } from '../../../riding/application/queries/workout-steps';
 import type { RunStep, WorkoutLap } from '../../../riding/application/dto';
 import type {
 	LapStats,
@@ -179,52 +180,6 @@ export function lapSpans(laps: readonly WorkoutLap[], runs: Timeline['laps']): (
 	return laps.map((lap) => queues.get(lap.index)?.shift() ?? null);
 }
 
-/** A step's effort as one number, to tell work from recovery: watts or a share of FTP. */
-const effort = (step: RunStep | undefined): number | null => {
-	if (!step) return null;
-	const middle = (from: number | null, to: number | null) =>
-		from === null ? null : (from + (to ?? from)) / 2;
-	return middle(step.from.watts, step.to.watts) ?? middle(step.from.percent, step.to.percent);
-};
-
-/**
- * Which laps are work. The warm-up and cool-down never are; between them, a step in the upper
- * half of the main set's range of targets is. A main set at one steady target is all work.
- */
-function workLaps(laps: readonly WorkoutLap[], steps: readonly RunStep[] | null): boolean[] {
-	const main = laps.map((lap) => {
-		const step = steps?.[lap.index];
-		return step?.phase === 'main' ? { effort: effort(step) } : null;
-	});
-	const efforts = main.flatMap((lap) => (lap?.effort == null ? [] : [lap.effort]));
-	const low = Math.min(...efforts);
-	const high = Math.max(...efforts);
-	const steady = !efforts.length || high < low * 1.15;
-	return main.map((lap) =>
-		lap === null ? false : steady || lap.effort === null || lap.effort >= (low + high) / 2
-	);
-}
-
-/**
- * Warm-up and cool-down by their section. A plain list of steps has no sections: there the easy
- * laps before the first interval are the warm-up and those after the last one the cool-down.
- */
-function phaseNames(
-	laps: readonly WorkoutLap[],
-	steps: readonly RunStep[] | null,
-	work: readonly boolean[]
-): (string | null)[] {
-	const phases = laps.map((lap) => steps?.[lap.index]?.phase ?? 'main');
-	const plain = steps !== null && phases.every((phase) => phase === 'main');
-	const first = work.indexOf(true);
-	const last = work.lastIndexOf(true);
-	return phases.map((phase, i) => {
-		if (phase === 'warmup' || (plain && i < first)) return 'Warm-up';
-		if (phase === 'cooldown' || (plain && first >= 0 && i > last)) return 'Cool-down';
-		return null;
-	});
-}
-
 /** The workout's steps as ridden, beside the same step last time; more power is better. */
 export function intervalRows(
 	workout: Readonly<{
@@ -240,26 +195,34 @@ export function intervalRows(
 	const { laps, steps, stats, ftp, previous } = workout;
 	const spans = lapSpans(laps, runs);
 	const before = previousPower(laps, previous);
-	const work = workLaps(laps, steps);
-	const phases = phaseNames(laps, steps, work);
-	let count = 0;
+	// The shared rule: the step of each lap, named as the cockpit names it.
+	const roles = stepRoles(steps === null ? null : laps.map((lap) => steps[lap.index]));
 	const rows = laps.map((lap, i): SheetRow => {
 		const step = steps?.[lap.index];
 		const measured = stats?.[i] ?? null;
 		const power = measured?.avgPower ?? null;
-		if (work[i]) count++;
+		const role = roles?.[i];
+		const work = role?.kind === 'work';
 		const name =
-			phases[i] ?? (step ? (work[i] ? `Interval ${count}` : 'Easy') : `Step ${lap.index + 1}`);
+			!role || role.kind === 'unknown'
+				? `Step ${lap.index + 1}`
+				: role.kind === 'warmup'
+					? 'Warm-up'
+					: role.kind === 'cooldown'
+						? 'Cool-down'
+						: role.kind === 'work'
+							? `Interval ${role.interval}`
+							: 'Easy';
 		const target = step ? targetLabel(step.from, step.to, ftp) : '--';
 		const state =
 			lap.status === 'completed' ? null : lap.status === 'skipped' ? 'Skipped' : 'Unfinished';
-		const sub = [work[i] && target !== '--' ? `Target ${target}` : null, state].filter(Boolean);
+		const sub = [work && target !== '--' ? `Target ${target}` : null, state].filter(Boolean);
 		const gap = power === null || before[i] === null ? null : Math.round(power) - before[i]!;
 		return {
 			id: `lap-${i}`,
 			name,
 			sub: sub.length ? sub.join(', ') : null,
-			kind: work[i] ? 'work' : 'easy',
+			kind: work ? 'work' : 'easy',
 			span: spans[i],
 			seconds: lap.seconds,
 			value: power,

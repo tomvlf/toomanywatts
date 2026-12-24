@@ -27,7 +27,25 @@ function fakeCockpit() {
 	return {
 		stop: vi.fn(),
 		save: vi.fn<() => Promise<Result<string>>>(async () => ok('recording-1')),
+		finish: vi.fn<Cockpit['finish']>(async () =>
+			ok({
+				name: 'Pyramid',
+				workout: null,
+				steps: null,
+				durations: null,
+				figures: {
+					seconds: 60,
+					normalizedPower: null,
+					averagePower: null,
+					load: null,
+					distanceM: null,
+					climbedM: null
+				}
+			})
+		),
 		control: vi.fn<Cockpit['control']>(async () => ok(undefined)),
+		pause: vi.fn<Cockpit['pause']>(async () => ok(undefined)),
+		proceed: vi.fn<Cockpit['proceed']>(async () => ok(undefined)),
 		hold: vi.fn<Cockpit['hold']>(async () => ok(undefined)),
 		resume: vi.fn<Cockpit['resume']>(async () => ok(undefined)),
 		path: () => [],
@@ -635,5 +653,97 @@ describe('RideSession', () => {
 		cockpit.resume.mockRejectedValueOnce(new Error('boom'));
 		await ride.session.resume();
 		expect(ride.session.error).toBe('Cannot resume GPS: Error: boom');
+	});
+
+	it('pauses the whole ride once, and resumes it, reporting failures either way', async () => {
+		const idle = rig();
+		await idle.session.pause();
+		await idle.session.proceed();
+		expect(idle.session.paused).toBe(false);
+
+		const ride = await started();
+		await ride.session.pause();
+		expect(ride.session.paused).toBe(true);
+		expect(cockpit.pause).toHaveBeenCalledTimes(1);
+		// Pausing twice does nothing.
+		await ride.session.pause();
+		expect(cockpit.pause).toHaveBeenCalledTimes(1);
+
+		await ride.session.proceed();
+		expect(ride.session.paused).toBe(false);
+		expect(cockpit.proceed).toHaveBeenCalledTimes(1);
+		// Resuming a ride that is not paused does nothing.
+		await ride.session.proceed();
+		expect(cockpit.proceed).toHaveBeenCalledTimes(1);
+
+		// A failed hold is reported and the ride stays paused.
+		cockpit.pause.mockResolvedValueOnce(err('Cannot hold GPS.'));
+		await ride.session.pause();
+		expect(ride.session.paused).toBe(true);
+		expect(ride.session.error).toBe('Cannot hold GPS.');
+
+		// A failed resume is reported and the ride stays paused.
+		cockpit.proceed.mockResolvedValueOnce(err('Cannot resume GPS.'));
+		await ride.session.proceed();
+		expect(ride.session.paused).toBe(true);
+		expect(ride.session.error).toBe('Cannot resume GPS.');
+
+		cockpit.proceed.mockRejectedValueOnce(new Error('boom'));
+		await ride.session.proceed();
+		expect(ride.session.paused).toBe(true);
+		expect(ride.session.error).toBe('Cannot resume: Error: boom');
+	});
+
+	it('does not pause a stopped ride, and forgets the pause on discard', async () => {
+		const ride = await started();
+		await ride.session.save();
+		expect(ride.session.stopped).toBe(true);
+		await ride.session.pause();
+		expect(cockpit.pause).not.toHaveBeenCalled();
+		expect(ride.session.paused).toBe(false);
+
+		const other = await started();
+		await other.session.pause();
+		expect(other.session.paused).toBe(true);
+		other.session.discard();
+		expect(other.session.paused).toBe(false);
+	});
+
+	it('finishes into a review once, retains the ride for save or discard, and reports failures', async () => {
+		const idle = rig();
+		await idle.session.finish();
+		expect(idle.session.review).toBeNull();
+
+		const ride = await started();
+		await ride.session.finish();
+		expect(cockpit.finish).toHaveBeenCalledTimes(1);
+		expect(ride.session.review?.name).toBe('Pyramid');
+		expect(ride.session.stopped).toBe(true);
+		// Finishing twice does nothing.
+		await ride.session.finish();
+		expect(cockpit.finish).toHaveBeenCalledTimes(1);
+		// The frozen ride still saves through the same cockpit.
+		await ride.session.save();
+		expect(cockpit.save).toHaveBeenCalledTimes(1);
+
+		// A failed freeze is reported and the ride goes on.
+		const other = await started();
+		cockpit.finish.mockResolvedValueOnce(err('Cannot compute.'));
+		await other.session.finish();
+		expect(other.session.error).toBe('Cannot compute.');
+		expect(other.session.review).toBeNull();
+		expect(other.session.stopped).toBe(false);
+
+		cockpit.finish.mockRejectedValueOnce(new Error('boom'));
+		await other.session.finish();
+		expect(other.session.error).toBe('Cannot finish: Error: boom');
+
+		// Discarding forgets the review.
+		const third = await started();
+		await third.session.finish();
+		expect(third.session.review).not.toBeNull();
+		third.session.discard();
+		expect(third.session.review).toBeNull();
+		expect(third.session.stopped).toBe(false);
 	});
 });
