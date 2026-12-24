@@ -193,6 +193,26 @@
 	const searchResultsShown = $derived(searchResults.slice(0, searchResultsLimit));
 	const searchFilterCount = $derived(activeFilterCount(searchFilters));
 
+	// --- Numbers dialog: month breakdown for year view ---
+	const yearMonthSummaries = $derived.by(() => {
+		if (unit !== 'year') return [];
+		const year = Number(day.slice(0, 4));
+		const result: { month: string; label: string; summary: ReturnType<typeof periodSummary> }[] = [];
+		for (let m = 1; m <= 12; m++) {
+			const monthDay = `${year}-${String(m).padStart(2, '0')}-01`;
+			const monthPeriod = periodAt('month', monthDay);
+			const monthSummary = periodSummary(visibleItems, monthPeriod, localDay);
+			if (monthSummary.totals.activities > 0 || monthDay.slice(0, 7) === today.slice(0, 7)) {
+				result.push({
+					month: monthDay,
+					label: new Date(`${monthDay}T00:00:00Z`).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' }),
+					summary: monthSummary
+				});
+			}
+		}
+		return result.reverse(); // newest first
+	});
+
 	// --- Data loading ---
 	async function load() {
 		try {
@@ -847,19 +867,49 @@
 		<h2>{periodName(period, today, locale)}</h2>
 		<dl class="numbers-grid">
 			<dt>Time</dt>
-			<dd>{formatTime(summary.totals.movingSeconds.sum === null ? null : summary.totals.movingSeconds.sum / 60, locale)}</dd>
+			<dd>{formatTime(summary.totals.movingSeconds.sum === null ? null : summary.totals.movingSeconds.sum / 60, locale)}{summary.totals.movingSeconds.missing > 0 ? '+' : ''}</dd>
 			<dt>Distance</dt>
-			<dd>{formatDistance(summary.totals.distanceM.sum === null ? null : summary.totals.distanceM.sum / 1000, locale)}</dd>
+			<dd>{formatDistance(summary.totals.distanceM.sum === null ? null : summary.totals.distanceM.sum / 1000, locale)}{summary.totals.distanceM.missing > 0 ? '+' : ''}</dd>
 			<dt>Climbing</dt>
-			<dd>{summary.totals.elevationGainM.sum === null ? '--' : `${Math.round(summary.totals.elevationGainM.sum).toLocaleString(locale)} m`}</dd>
+			<dd>{summary.totals.elevationGainM.sum === null ? '--' : `${Math.round(summary.totals.elevationGainM.sum).toLocaleString(locale)} m`}{summary.totals.elevationGainM.missing > 0 ? '+' : ''}</dd>
 			<dt>Load</dt>
-			<dd>{summary.totals.tss.sum === null ? '--' : Math.round(summary.totals.tss.sum).toLocaleString(locale)}</dd>
+			<dd>{summary.totals.tss.sum === null ? '--' : Math.round(summary.totals.tss.sum).toLocaleString(locale)}{summary.totals.tss.missing > 0 ? '+' : ''}</dd>
 			<dt>Active days</dt>
 			<dd>{summary.activeDays.size}</dd>
 			<dt>Activities</dt>
 			<dd>{formatCount(summary.totals.activities, locale)}</dd>
 		</dl>
-		{#if summary.kinds.length}
+		{#if summary.totals.movingSeconds.missing > 0 || summary.totals.distanceM.missing > 0 || summary.totals.elevationGainM.missing > 0 || summary.totals.tss.missing > 0}
+			<p class="measured-note">
+				{#if summary.totals.movingSeconds.missing > 0}
+					{summary.totals.activities - summary.totals.movingSeconds.missing} of {summary.totals.activities} measured time
+				{/if}
+			</p>
+		{/if}
+		{#if unit === 'year' && yearMonthSummaries.length > 0}
+			<h3>Months</h3>
+			<ul class="month-breakdown">
+				{#each yearMonthSummaries as { month, label, summary: ms } (month)}
+					<li>
+						<button
+							type="button"
+							class="month-link"
+							onclick={() => {
+								setView({ unit: 'month', day: month, hold: true });
+								numbersDialogEl?.close();
+								scrollToDay(month);
+							}}
+						>
+							{label}
+						</button>
+						<span class="month-stats">
+							{formatTime(ms.totals.movingSeconds.sum === null ? null : ms.totals.movingSeconds.sum / 60, locale)}
+							· {formatCount(ms.totals.activities, locale)}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{:else if summary.kinds.length}
 			<h3>By kind</h3>
 			<ul class="kind-list">
 				{#each summary.kinds as kind (kind.label)}
@@ -1470,6 +1520,50 @@
 	.kind-list .share {
 		color: var(--color-muted);
 		font-size: 0.85rem;
+	}
+
+	.measured-note {
+		margin: 0;
+		font-size: 0.8rem;
+		color: var(--color-muted);
+		font-style: italic;
+	}
+
+	.month-breakdown {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.month-breakdown li {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.5rem 0;
+		border-bottom: 1px solid var(--color-border-soft);
+	}
+
+	.month-link {
+		background: none;
+		border: none;
+		padding: 0;
+		color: var(--action);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: underline;
+		min-height: 44px;
+	}
+
+	.month-stats {
+		color: var(--color-muted);
+		font-size: 0.85rem;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 
 	.day-list {
