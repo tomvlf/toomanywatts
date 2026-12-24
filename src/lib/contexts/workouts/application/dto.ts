@@ -29,9 +29,30 @@ export type {
 	WorkoutTerrain,
 	WorkoutShape
 } from '../domain/model';
-export { pickWorkouts, popularWorkouts, lengthCounts, type Feel } from '../domain/services/picks';
+import type { Feel } from '../domain/services/picks';
+export {
+	pickWorkouts,
+	popularWorkouts,
+	lengthCounts,
+	sliderMinutes,
+	type Feel
+} from '../domain/services/picks';
 export { searchLibrary, withoutTerm } from '../domain/services/search';
 export { outlineBlocks, outlineOfSteps } from '../domain/services/outline';
+
+/** The four efforts of the library page, easiest first. */
+export const FEELS: readonly Readonly<{ id: Feel; label: string }>[] = [
+	{ id: 'easy', label: 'Easy' },
+	{ id: 'medium', label: 'Medium' },
+	{ id: 'hard', label: 'Hard' },
+	{ id: 'all-out', label: 'All out' }
+];
+
+/**
+ * What another page asks the library to open on. It travels as page state, never in the URL:
+ * a planned effort and length are training data.
+ */
+export type LibraryPreset = Readonly<{ sport: SportId; feel: Feel; minutes: number }>;
 
 /** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {

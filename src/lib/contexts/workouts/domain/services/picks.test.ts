@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { lengthCounts, pickWorkouts, popularWorkouts, type PickableItem } from './picks';
+import {
+	lengthCounts,
+	pickWorkouts,
+	popularWorkouts,
+	sliderMinutes,
+	type PickableItem
+} from './picks';
 
 let order = 0;
 const item = (values: Partial<PickableItem> = {}): PickableItem => ({
@@ -111,4 +117,8 @@ it('counts workouts per five minutes, with the ends holding everything beyond th
 	expect(counts).toHaveLength(33);
 	expect([counts[0], counts[8], counts[32]]).toEqual([2, 1, 2]);
 	expect(counts.reduce((sum, count) => sum + count, 0)).toBe(5);
+});
+
+it('rounds any length to a step of the slider', () => {
+	expect([62, 63, 75, 5, 240].map(sliderMinutes)).toEqual([60, 65, 75, 20, 180]);
 });

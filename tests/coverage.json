@@ -1,6 +1,6 @@
 {
 	"src/lib/contexts/app-shell/**/*.ts": {
-		"lines": 79
+		"lines": 98
 	},
 	"src/lib/contexts/riding/**/*.ts": {
 		"lines": 99
@@ -18,7 +18,7 @@
 		"lines": 100
 	},
 	"src/lib/contexts/analysis/**/*.ts": {
-		"lines": 95
+		"lines": 96
 	},
 	"src/lib/contexts/ai-chat/**/*.ts": {
 		"lines": 90

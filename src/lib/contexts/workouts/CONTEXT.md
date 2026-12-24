@@ -44,6 +44,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
   target TSS, then ID; unknown TSS sorts last. `ReadWorkoutCatalog` merges local rows with library
   rows (a library row wins for the same ID) and exposes `estimatedTss`, `loadMethod`, `if`
   (intensity factor), `difficulty` and `emphasis`; local rows keep null load and difficulty.
+- `/library` opens on a `LibraryPreset` (sport, effort, minutes) from page state when another page
+  sends one, read once; minutes snap to the slider (`sliderMinutes`). `ui/library/TodayTile.svelte`
+  draws Home's Today with the same landscapes (`behindWords`): it knows no coach types.
 - Offline: the service worker precaches `/workouts/*.json.gz`, so the catalog and library
   workouts load offline once the app is installed. Before the first install, or if a chunk cannot
   load, the catalog lists local workouts only and says the library is unavailable.

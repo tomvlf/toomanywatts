@@ -1,15 +1,21 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import LibraryPage, {
-		type LibraryChoice
-	} from '$lib/contexts/workouts/ui/library/LibraryPage.svelte';
+	import { page } from '$app/state';
+	import { sliderMinutes, type LibraryPreset } from '$lib/contexts/workouts/application/dto';
+	import LibraryPage from '$lib/contexts/workouts/ui/library/LibraryPage.svelte';
 
-	let choice = $state<LibraryChoice>({ sport: 'ride', feel: 'medium', minutes: 60 });
+	/** What another page asked to open on, read once: later choices are the rider's own. */
+	const preset = page.state.library;
+	let choice = $state({
+		sport: preset?.sport ?? 'ride',
+		feel: preset?.feel ?? 'medium',
+		minutes: preset ? sliderMinutes(preset.minutes) : 60
+	});
 
 	/** Back restores the last question; nothing about it is stored longer. */
 	export const snapshot = {
-		capture: (): LibraryChoice => $state.snapshot(choice),
-		restore: (before: LibraryChoice) => (choice = before)
+		capture: (): LibraryPreset => $state.snapshot(choice),
+		restore: (before: LibraryPreset) => (choice = { ...before })
 	};
 </script>
 

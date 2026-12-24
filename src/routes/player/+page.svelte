@@ -4,7 +4,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { defaultSport, getSport } from '$lib/shared-kernel/sports';
+	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { err, ok } from '$lib/shared-kernel/types';
 	import type { ConnectionDto } from '$lib/contexts/devices/application/dto';
 	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
@@ -58,9 +58,12 @@
 
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
-	let sport = $state(defaultSport);
-	/** The radios start on the sport of what the rider came for, once; then they are the rider's. */
-	let sportChosen = false;
+	let sport = $state(sportId(page.state.sport));
+	/**
+	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
+	 * A page that sends a sport has let the rider choose it already.
+	 */
+	let sportChosen = page.state.sport !== undefined;
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));

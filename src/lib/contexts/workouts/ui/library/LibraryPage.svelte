@@ -1,12 +1,4 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<script lang="ts" module>
-	import type { SportId } from '$lib/shared-kernel/sports';
-	import type { Feel } from '../../application/dto';
-
-	/** What the page is asked; Back restores it, nothing is stored longer. */
-	export type LibraryChoice = { sport: SportId; feel: Feel; minutes: number };
-</script>
-
 <script lang="ts">
 	import '@fontsource-variable/rethink-sans';
 	import './library.css';
@@ -16,7 +8,12 @@
 	import { application } from '$lib/composition';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
-	import { lengthCounts, pickWorkouts, type LibraryDto } from '../../application/dto';
+	import {
+		lengthCounts,
+		pickWorkouts,
+		type LibraryDto,
+		type LibraryPreset
+	} from '../../application/dto';
 	import { effortLabel } from '../emphasis';
 	import { hoursMinutes } from './length';
 	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
@@ -26,7 +23,8 @@
 	import WorkoutShape from './WorkoutShape.svelte';
 	import YoursSheet from './YoursSheet.svelte';
 
-	let { choice = $bindable() }: { choice: LibraryChoice } = $props();
+	/** What the page is asked. */
+	let { choice = $bindable() }: { choice: LibraryPreset } = $props();
 
 	let result = $state.raw<Result<LibraryDto> | null>(null);
 	let savedIds = $state.raw<readonly string[]>([]);
@@ -85,7 +83,7 @@
 					type="button"
 					aria-pressed={choice.sport === sport.id}
 					aria-label={sport.label}
-					onclick={() => (choice.sport = sport.id)}
+					onclick={() => (choice = { ...choice, sport: sport.id })}
 				>
 					{#if icon}<LibraryIcon name={icon} />{:else}{sport.label.slice(0, 2)}{/if}
 				</button>

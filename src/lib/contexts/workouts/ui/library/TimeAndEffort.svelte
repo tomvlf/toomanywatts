@@ -4,7 +4,7 @@
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import { paint, type Shape } from '$lib/ui/poster/shapes';
-	import type { Feel } from '../../application/dto';
+	import { FEELS, type Feel } from '../../application/dto';
 	import {
 		back,
 		front,
@@ -39,12 +39,6 @@
 		top: Snippet;
 	} = $props();
 
-	const FEELS: readonly { id: Feel; label: string }[] = [
-		{ id: 'easy', label: 'Easy' },
-		{ id: 'medium', label: 'Medium' },
-		{ id: 'hard', label: 'Hard' },
-		{ id: 'all-out', label: 'All out' }
-	];
 	/** The road's margin on both sides; the slider's thumb is as wide as the two together. */
 	const PAD = 42;
 	/** The slider starts below the page's buttons. */

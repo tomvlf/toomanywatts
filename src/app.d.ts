@@ -9,6 +9,12 @@ declare global {
 		interface PageState {
 			plannedSession?: { planId: string; plannedSessionId: string };
 			workoutId?: string;
+			/** The sport `/player` starts on, when no workout decides it. */
+			sport?: import('$lib/shared-kernel/sports').SportId;
+			/** What the Library opens on. */
+			library?: import('$lib/contexts/workouts/application/dto').LibraryPreset;
+			/** The sheet Coach opens on. */
+			coachSheet?: 'missed';
 		}
 		// interface Platform {}
 	}

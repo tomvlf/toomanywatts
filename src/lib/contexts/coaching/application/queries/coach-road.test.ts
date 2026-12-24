@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { ID } from '$lib/shared-kernel/types';
-import type { CoachDecision, DoneActivity, PlannedSession, Plan, PlanWeek } from '../../domain/model';
+import type {
+	CoachDecision,
+	DoneActivity,
+	PlannedSession,
+	Plan,
+	PlanWeek
+} from '../../domain/model';
 import {
 	buildRoadOverview,
+	dayMark,
 	isLongSession,
 	dayKind,
 	kindLabel,
@@ -304,7 +311,10 @@ describe('buildRoadOverview', () => {
 
 	it('after the goal: season done', () => {
 		const week = makeWeek({ startDate: '2027-04-16', endDate: '2027-04-18' });
-		const plan = makePlan({ weeks: [week], goal: { id: 'g' as ID, name: 'Gran fondo', date: '2027-04-18', priority: 'A' } });
+		const plan = makePlan({
+			weeks: [week],
+			goal: { id: 'g' as ID, name: 'Gran fondo', date: '2027-04-18', priority: 'A' }
+		});
 		const decision = makeDecision({ date: '2027-04-20' });
 		const overview = buildRoadOverview({
 			plan,
@@ -460,5 +470,79 @@ describe('toRoadSeason', () => {
 		expect(season.current).toBe(0);
 		expect(season.started).toBe(true);
 		expect(typeof season.now).toBe('number');
+	});
+});
+
+describe('dayMark', () => {
+	const today = '2027-02-04';
+	const [past, coming] = ['2027-02-02', '2027-02-06'];
+	const mark = (
+		date: string,
+		status: PlannedSession['status'] | null,
+		{ ridden = false, goal = false, offered = true } = {}
+	) => {
+		const session = status && makeSession({ date, status });
+		const { weeks } = buildRoadOverview({
+			plan: makePlan({ weeks: [makeWeek({ sessions: session ? [session] : [] })] }),
+			decision: makeDecision({ session: null }),
+			activities: [],
+			riddenByDate: new Map(),
+			titles: new Map(),
+			sportLabel
+		});
+		const day = weeks[0]!.days.find((item) => item.date === date)!;
+		return dayMark({ ...day, ridden, goal }, { today, offered });
+	};
+
+	it('keeps a session without a recording apart from a missed one', () => {
+		expect(mark(past, 'planned')).toBe('open');
+		expect(mark(past, 'missed')).toBe('missed');
+		expect(mark(today, 'planned')).toBe('planned');
+		expect(mark(coming, 'planned')).toBe('planned');
+	});
+
+	it('marks a day done by its session or by any recording, planned or not', () => {
+		expect(mark(past, 'completed')).toBe('done');
+		expect(mark(past, null, { ridden: true })).toBe('done');
+		expect(mark(past, 'planned', { ridden: true })).toBe('done');
+		// The coach has not paired today's activity: the session may still be to come.
+		expect(mark(today, 'planned', { ridden: true })).toBe('planned');
+		// What the athlete said about the session is not undone by another activity.
+		expect(mark(past, 'missed', { ridden: true })).toBe('missed');
+	});
+
+	it('shows what the coach holds back, today also before the plan says so', () => {
+		expect(mark(coming, 'withheld')).toBe('held');
+		expect(mark(today, 'planned', { offered: false })).toBe('held');
+	});
+
+	it('marks the goal and leaves an empty day empty', () => {
+		expect(mark(coming, null, { goal: true })).toBe('goal');
+		expect(mark(coming, null)).toBeNull();
+	});
+
+	it('is part of every day on the road', () => {
+		const session = makeSession({ date: today });
+		const build = (offered: PlannedSession | null) =>
+			buildRoadOverview({
+				plan: makePlan({ weeks: [makeWeek({ sessions: [session] })] }),
+				decision: makeDecision({ session: offered }),
+				activities: [],
+				riddenByDate: new Map([[past, null]]),
+				titles: new Map(),
+				sportLabel
+			}).weeks[0]!.days;
+		expect(build(session).map((day) => day.mark)).toEqual([
+			null,
+			'done',
+			null,
+			'planned',
+			null,
+			null,
+			null
+		]);
+		expect(build(null)[3]!.mark).toBe('held');
+		// An activity without a measured time is still an activity.
+		expect(build(session)[1]).toMatchObject({ ridden: true, riddenMinutes: null });
 	});
 });

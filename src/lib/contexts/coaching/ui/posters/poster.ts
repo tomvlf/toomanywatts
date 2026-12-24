@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { GoalTemplate } from '../../application/dto';
+import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { Paint } from '$lib/ui/poster/shapes';
 
 /** The goals that have a poster of their own; `fitness` is training without an event. */
@@ -48,7 +48,6 @@ export type PosterGoal = Readonly<{
 	art: PosterId;
 	name: string;
 	size: string;
-	crop: number;
 	/** The template that plans this goal; null for training without an event. */
 	template: GoalTemplate | null;
 	/** The same event with a finishing time in mind, when there is such a template. */
@@ -78,16 +77,12 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 				art,
 				name: known?.name ?? template.name,
 				size: known?.size ?? '',
-				crop: POSTERS[art].crop,
 				template,
 				faster: byId.get(FASTER[template.id] ?? '') ?? null
 			};
 		});
-	const { name, size, crop } = POSTERS.fitness;
-	return [
-		...events,
-		{ id: 'fitness', art: 'fitness', name, size, crop, template: null, faster: null }
-	];
+	const { name, size } = POSTERS.fitness;
+	return [...events, { id: 'fitness', art: 'fitness', name, size, template: null, faster: null }];
 }
 
 const baseOf = (id: string) => Object.keys(FASTER).find((base) => FASTER[base] === id) ?? '';
@@ -95,6 +90,14 @@ const baseOf = (id: string) => Object.keys(FASTER).find((base) => FASTER[base] =
 /** The poster a saved plan's template belongs to; undefined when it no longer exists. */
 export const posterFor = (goals: readonly PosterGoal[], templateId: string) =>
 	goals.find((goal) => goal.template?.id === templateId || goal.faster?.id === templateId);
+
+/** The art of a saved plan: its goal's poster, else the one for its kind of plan. */
+export const planArt = (
+	templates: readonly GoalTemplate[],
+	plan: Readonly<{ goalTemplateId?: string; planningMode?: PlanningMode }>
+): PosterId =>
+	posterFor(posterGoals(templates), plan.goalTemplateId ?? '')?.art ??
+	(plan.planningMode === 'goal-directed' ? 'gran-fondo' : 'fitness');
 
 /** A color of one poster, by role. */
 export const tone = (art: PosterId, role: string): Paint => `${POSTERS[art].palette}-${role}`;

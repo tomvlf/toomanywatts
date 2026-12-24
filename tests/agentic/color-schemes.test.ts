@@ -223,6 +223,17 @@ describe('color schemes', () => {
 		expect(failures).toEqual([]);
 	});
 
+	it.each(schemes)('%s keeps text readable on the tint of today in the week strip', (scheme) => {
+		const tokens = palette(scheme);
+		// WeekStrip.svelte: color-mix(in srgb, var(--action) 12%, var(--color-surface)).
+		const tint = blend(tokens['--color-surface']!, tokens['--action']!, 0.12);
+		const failures = ['--color-text', '--color-muted']
+			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, tint) }))
+			.filter(({ ratio }) => ratio < TEXT)
+			.map(({ fg, ratio }) => `${fg} on today: ${ratio.toFixed(2)} < ${TEXT}`);
+		expect(failures).toEqual([]);
+	});
+
 	it.each(schemes)('%s keeps every goal poster readable, also as an accent', (scheme) => {
 		const tokens = palette(scheme);
 		const surface = tokens['--color-surface']!;
