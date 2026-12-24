@@ -211,7 +211,7 @@ function nextLine(view: RunView, steps: readonly RunStep[] | null, pace: boolean
 		step.to.watts !== null &&
 		step.from.watts !== step.to.watts
 	)
-		return `then ${Math.round(step.from.watts * view.bias)} to ${Math.round(step.to.watts * view.bias)} W`;
+		return `then ${Math.round((step.from.watts * view.bias) / 100)} to ${Math.round((step.to.watts * view.bias) / 100)} W`;
 	return `then ${targetText(view.next.target, pace)}`;
 }
 
@@ -237,7 +237,7 @@ export function workoutView(s: WorkoutState): LiveView {
 		return {
 			middle: 'label',
 			label: {
-				value: pace && s.speedMps ? paceValue(1000 / s.speedMps) : num(s.power),
+				value: pace ? (s.speedMps ? paceValue(1000 / s.speedMps) : '--') : num(s.power),
 				sub: pace ? 'min/km' : 'watts',
 				ring: false
 			},

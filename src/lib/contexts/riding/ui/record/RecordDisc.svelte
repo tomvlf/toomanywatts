@@ -39,6 +39,7 @@
 		count,
 		threshold = null,
 		bias = 1,
+		flush = false,
 		track = null
 	}: {
 		/** The disc to draw: its pieces, its length and where the ride is on it. */
@@ -61,6 +62,8 @@
 		threshold?: number | null;
 		/** The workout's intensity, 1 as prescribed. */
 		bias?: number;
+		/** Keep the canvas inside its cell; while riding it reaches 16 px past both sides. */
+		flush?: boolean;
 		/**
 		 * The ridden track outside: drawn on its own small canvas once per second and copied into
 		 * the clipped hub, instead of the text label.
@@ -86,7 +89,7 @@
 	let mapCanvas: HTMLCanvasElement | null = null;
 	let mapKey = '';
 
-	const canvasSize = () => ({ w: size.w + 32, h: size.h + 32 });
+	const canvasSize = () => ({ w: size.w + (flush ? 0 : 32), h: size.h });
 
 	/** The engraved line, rebuilt when it grew, or the size, length or threshold changed. */
 	function groovePath(w: number, h: number): Path2D | null {
@@ -269,7 +272,7 @@
 </script>
 
 <div class="disc-wrap" bind:this={wrapper}>
-	<canvas class="disc-canvas" bind:this={canvas} aria-hidden="true"></canvas>
+	<canvas class="disc-canvas" class:flush bind:this={canvas} aria-hidden="true"></canvas>
 	<div
 		class="disc-label"
 		class:aim={ring || label.sub.startsWith('of ')}
@@ -290,9 +293,13 @@
 	}
 	.disc-canvas {
 		position: absolute;
-		inset: -16px;
+		inset: 0 -16px;
 		width: calc(100% + 32px);
-		height: calc(100% + 32px);
+		height: 100%;
+	}
+	.disc-canvas.flush {
+		inset: 0;
+		width: 100%;
 	}
 	.disc-label {
 		position: absolute;
