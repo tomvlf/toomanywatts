@@ -1,4 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts" module>
+	let nextSheetId = 1;
+	/** Unique per sheet: stacked sheets must not share the labelledby id. */
+	export function nextTitleId(): string {
+		const id = nextSheetId;
+		nextSheetId += 1;
+		return `sheet-title-${id}`;
+	}
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import CoachIcon from './CoachIcon.svelte';
@@ -22,6 +32,7 @@
 
 	let dialog: HTMLDialogElement;
 	let previousFocus: Element | null = null;
+	const titleId = nextTitleId();
 
 	$effect(() => {
 		if (open && dialog && !dialog.open) {
@@ -55,12 +66,12 @@
 <dialog
 	bind:this={dialog}
 	class="sheet"
-	aria-labelledby="sheet-title"
+	aria-labelledby={titleId}
 	onclick={onClick}
 	onclose={handleClose}
 >
 	<div class="sheet-top">
-		<h2 id="sheet-title" tabindex="-1">{title}</h2>
+		<h2 id={titleId} tabindex="-1">{title}</h2>
 		<button class="round" aria-label="Close" onclick={handleClose}>
 			<CoachIcon name="close" />
 		</button>
@@ -71,6 +82,7 @@
 <style>
 	.sheet {
 		border: 0;
+		box-sizing: border-box;
 		color: var(--color-text);
 		width: 100%;
 		max-width: 100%;

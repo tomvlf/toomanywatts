@@ -10,8 +10,7 @@ import {
 	dayKind,
 	kindLabel,
 	roadHeading,
-	toRoadSeason,
-	type RoadWeek
+	toRoadSeason
 } from './coach-road';
 
 const sportLabel = (s: string) => (s === 'run' ? 'Run' : 'Ride');

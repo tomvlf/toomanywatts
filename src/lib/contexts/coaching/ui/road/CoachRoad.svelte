@@ -61,6 +61,7 @@
 	let sheetTitle = $state('');
 	let scene: RoadScene | undefined = $state();
 	let coachWidth = $state(0);
+	let cardHeight = $state(0);
 	// The breakpoint follows the page's own width (plan section 3), not the window's.
 	const narrow = $derived(coachWidth > 0 && coachWidth < 692);
 
@@ -140,12 +141,14 @@
 		weeks={overview.weeks}
 		currentWeek={overview.current}
 		sport={overview.sport}
-		rideToken="{overview.planId}:{overview.revision}"
+		rideToken={overview.planId}
+		{cardHeight}
 		onWeekChange={onRoadWeekChange}
 		onStopTap={onStopTapHandler}
 		onPlan={onPlan}
 	/>
 	<div class="panel">
+		<div bind:clientHeight={cardHeight}>
 		<TodayCard
 			card={overview.card}
 			{note}
@@ -154,6 +157,7 @@
 			{onOpenWorkout}
 			{onNewGoal}
 		/>
+		</div>
 		<aside class="side" aria-label="The week under the bike">
 			<WeekDetails
 				week={currentRoadWeek}
@@ -227,6 +231,7 @@
 	@container coach (min-width: 43.25rem) {
 		.panel {
 			inset: 0 0 0 auto;
+			box-sizing: border-box;
 			width: 27rem;
 			padding: 1.75rem;
 			overflow-y: auto;

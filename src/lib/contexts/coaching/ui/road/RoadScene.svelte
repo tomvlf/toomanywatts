@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
 	import { hours } from '../../application/queries/coach-road';
@@ -26,6 +26,7 @@
 		currentWeek,
 		sport = 'ride',
 		rideToken = '',
+		cardHeight = 0,
 		onWeekChange,
 		onStopTap,
 		onPlan
@@ -39,6 +40,8 @@
 		currentWeek: number | null;
 		/** The plan's first sport: the rider and the stop under the bike show it. */
 		sport?: string;
+		/** Height of today's card: on narrow it sets the road's floor (plan section 13). */
+		cardHeight?: number;
 		/** Plan id and revision; the opening ride runs once per token. */
 		rideToken?: string;
 		onWeekChange?: (week: number) => void;
@@ -52,7 +55,6 @@
 
 	let pull: HTMLDivElement;
 	let stage: HTMLDivElement;
-	let cardHeight = $state(0);
 	let headHeight = $state(0);
 	let pullWidth = $state(0);
 	let pullHeight = $state(0);
@@ -179,8 +181,10 @@
 	}
 
 	// Opening ride: once per plan (rideToken), ride from week 1 to today.
+	// The raw scroll position starts at today; the ride animates the offset `run`.
 	onMount(() => {
-		measure();
+		// Layout does not exist yet here (dev-mode styles land after mount): the
+		// resize effect positions the road on its first run, when metrics are real.
 		draw();
 	});
 
@@ -212,13 +216,17 @@
 		headingEl?.focus({ preventScroll: true });
 	}
 
-	// Resize handling
+	// Resize handling. Only the pull's own size re-runs this: measure() writes a new
+	// size object and draw() writes the frame, so reading them here would loop.
 	$effect(() => {
-		if (pullWidth > 0 && pullHeight > 0) {
-			const at = size ? place() + run : now;
-			measure();
-			goTo(at, false);
-			draw();
+		if (pullWidth > 0 && pullHeight > 0 && cardHeight >= 0) {
+			untrack(() => {
+				// First measure: put the bike at today. Later runs keep the raw place.
+				const at = size ? place() + run : now;
+				measure();
+				goTo(at, false);
+				draw();
+			});
 		}
 	});
 
@@ -240,7 +248,7 @@
 	onpointerdown={onPointerDown}
 >
 	<div id="track">
-		<div class="stage" bind:this={stage} bind:clientHeight={headHeight}>
+		<div class="stage" bind:this={stage}>
 			<svg id="far" aria-hidden="true">
 				{#if size}
 					<g transform="translate(-40 0)">
@@ -312,6 +320,9 @@
 							<span style:opacity={stop.opacity}>
 								{#if stop.here}
 									<b>Week {stop.index + 1}</b>
+									{hours(weeks[stop.index]?.done ?? null)} of {hours(
+										weeks[stop.index]?.minutes ?? null
+									)}
 								{:else if stop.index === currentWeek}
 									Today
 								{:else}

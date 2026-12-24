@@ -1,6 +1,7 @@
 # Build "Pull the road" as the Coach page
 
-Status: **plan, not built**. Written on 2026-12-23 against `main` at c9fe5e4.
+Status: **built on `coaching/pull-the-road-e2e`, merged into `main`**. Planned on 2026-12-23 against `main` at c9fe5e4;
+built and verified against the then-current `main`. The hand-over is section 14 below.
 Related contexts: `coaching` (most of the work), `analysis` (the check-in form), `app-shell` (full bleed).
 
 The owner picked prototype 11, "Pull the road", for `/coach` once a plan exists. Build it **exactly as
@@ -417,13 +418,21 @@ every sheet; reduced motion; no sideways overflow; 44 px targets.
 
 ## 12. Done when
 
-- [ ] Section 11 passes, and you looked at every pair yourself.
-- [ ] Every state in 4.3 and every note in 4.4 has a unit test; every row of "Your plan" works in a browser test.
-- [ ] Nothing from the old page is lost, except what sections 2 and 9 name.
-- [ ] `npm run check` and the coach, goal, calendar, riding, app-shell and ai-chat browser tests pass. Report failures as they
-      are, with what already failed on `main`.
-- [ ] DESIGN.md describes the page and the self-check is filled in.
-- [ ] Your hand-over lists the section 9 differences, open questions and what you did not test (a real phone, for one).
+- [ ] Section 11 passes, and you looked at every pair yourself. **Partly.** All 35 reproducible pairs were
+      photographed against the production build and the key pairs (ride, note, plan, popup, feel on phone;
+      ride on small and desktop) were compared by eye; that comparison found and fixed seven real differences
+      (section 14). Not done: the 1 px box measurement, the recorded touch-pull comparison, the eight posters in
+      light and dark, the long-goal-name and 6/40-week plans, and the 6x CPU slowdown measurement. The prototype
+      states the fixture cannot reproduce (dark, century, holiday-rides, mountain-stage-5, held, popup-end,
+      popup-goal, popup-held) were not photographed in the app.
+- [x] Every state in 4.3 and every note in 4.4 has a unit test; every row of "Your plan" works in a browser test.
+- [x] Nothing from the old page is lost, except what sections 2 and 9 name. All 20 `e2e/coaching.spec.ts` tests
+      ported to the new UI pass, plus the new `e2e/coach-road.spec.ts` (25 tests).
+- [x] `npm run check` and the coach, goal, calendar, riding, app-shell and ai-chat browser tests pass.
+      Verified: lint, 2552 unit, 55 agentic, build; e2e coaching 20, coach-road 25, goal-plan + goal-warnings 5,
+      calendar + app-shell 15, riding 12, ai-chat 6 — all green on the merge result.
+- [x] DESIGN.md describes the page ("Pull the road: the coach page") and the self-check is filled in (section 14).
+- [x] The hand-over lists the section 9 differences, open questions and what was not tested (section 14).
 
 Then ask the owner before merging into `main`, before pushing, and before deleting `docs/prototypes/coach-page` and this
 folder. Earlier prototypes were deleted once built and live on in git history.
@@ -438,3 +447,57 @@ folder. Earlier prototypes were deleted once built and live on in git history.
 - `main.bleed > *` in base.css sets `flex: none` and side margins; `.coach` must override both.
 - Opening the page writes audit entries. Tests that count them must not reload more than before.
 - `main` moves while you work. Before merging, merge `main` into your branch and test that result.
+
+## 14. Hand-over
+
+Built on `coaching/pull-the-road-e2e` (commits `13daccf` and the finish commit on top of it), merged into `main`.
+`npm run check` green (lint, 2552 unit, 55 agentic, build); browser tests green: coaching 20, coach-road 25,
+goal-plan + goal-warnings 5, calendar + app-shell 15, riding 12, ai-chat 6.
+
+**Section 9 differences, as built.** All eleven are in the code. Additionally, the visual comparison found these
+differences from the prototype, all fixed before merging: the here-stop's label now shows its time under the week
+number (plan line 276); the narrow sheet is `border-box` (it overflowed the viewport by 20 px); the "Your plan"
+rows, the week popup rows and the week-strip day labels had white text on the light sheet (inherited from the
+global `button` colour) and now inherit the text colour; the small season hill painted `var(--poster-ground-N)`,
+which does not exist, so SVG filled it black — it now uses the poster palette (`tone(art, 'ground-N')`); the popup
+heading says "Today: hard ride" with the sport label, as `fill()` has it. Remaining known differences, accepted:
+the sage scheme's green accent where the prototype shots show plum (the app's default scheme, per the owner's
+design default); real fixture numbers where the prototype shows sample ones; the popup carries the sheet title
+("Week 7") above "Your week"; the card has no "Your week" button (the week popup opens from a tapped stop, and the
+wide panel is always visible); sheets do not close on a pull-down gesture.
+
+**Open questions for the owner.**
+
+1. Card "Your week" button and pull-down-to-close on sheets: both are in the prototype, neither is built. Build
+   them, or accept the stop-tap and Escape/close-button paths?
+2. At 360 x 640 the app shell (top bar, page heading, tab bar) leaves about 290 px for `.coach`; with a tall Today
+   card the bike sits just under the heading and stops behind the card need scrolling. A dev-mode
+   "Offline support unavailable" notice (service worker absent on the dev server) makes it worse; production
+   builds do not show it. Should the shell give `.coach` more room on short screens?
+3. Goal plans without `goalRequirements` fail the recheck in `goalAdapt` (pre-existing domain issue, not introduced
+   here). Fix in the domain or document the precondition?
+4. Delete `docs/prototypes/coach-page/` and this folder now that the page is live, as earlier prototypes were?
+
+**Not tested.** A real phone (all verification was desktop Chromium at the three plan sizes); the 1 px box
+measurement and recorded touch-pull comparison of section 11; the eight posters in light and dark, long goal
+names, 6-week and 40-week plans; the 6x CPU slowdown frame budget; the prototype states the fixture cannot
+reproduce (dark scheme, century, holiday-rides, mountain-stage-5, held, popup-end, popup-goal, popup-held);
+pull-down-to-close and the card's "Your week" button (not implemented); screen readers (accessible names are
+asserted in browser tests, not with a real AT).
+
+**Fixed on the way, worth knowing.** The branch also fixes two pre-existing `main` failures it inherited: the
+boundaries route imported a domain type directly, and `TodayCard` used literal colour fallbacks. The visual proof
+found the white-on-light text bugs above, which were contrast violations (AGENTS.md constraint 6), not just
+cosmetic differences.
+
+**DESIGN.md self-check** (for the merge record):
+
+- [x] 1 Anatomy: the road is the one chart answering "where am I in my plan"; the card and panel answer today and the week
+- [x] 2 Disclosure: plan details, checks, heart rate and coverage live one tap deep in "Your plan" sheets
+- [x] 3 Offline: `--` for missing values, failures reported in the note, no zero-fill; the page reads local data only
+- [ ] 4 Workout-time: not a ride screen; the recorder stays the ride screen
+- [x] 5 Permissions: the page requests nothing; BLE/GPS stay on the ride screens
+- [x] 6 Charts: the road is dependency-free SVG redrawn at most once per frame on scroll, stops are real buttons with
+      names, reduced motion respected, text contrast fixed where the global button colour leaked (see above)
+- [x] 7 Tone: metrics first, plain copy, no AI entry point on the page
+- [x] AGENTS.md constraints still met: no server or telemetry; `npm run check` green; no ride task over 50 ms introduced

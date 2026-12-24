@@ -483,48 +483,51 @@ export async function installCoachClock(page: Page, day: string = CLOCK_DAY): Pr
  */
 export async function seedCoachSeason(page: Page): Promise<void> {
 	await page.goto('/coach');
-	await page.waitForFunction(
-		() =>
-			new Promise<boolean>((resolve) => {
-				const request = indexedDB.open('tmw');
-				request.onupgradeneeded = () => {
-					// The database does not exist yet; never create it here, the app
-					// migrates it on boot.
-					request.transaction?.abort();
-					resolve(false);
-				};
-				request.onsuccess = () => {
-					const db = request.result;
-					const ready = db.objectStoreNames.contains('coaching.plan');
+	// Wait until the app has finished booting and migrating. Never open the database
+	// before that: an early open triggers onupgradeneeded and blocks or poisons the
+	// app's own migration ("No data stores are available for a snapshot"). The empty
+	// state's heading only renders after the first read, which runs after migrations;
+	// the road means a plan already exists.
+	await page
+		.getByRole('heading', { name: 'New plan' })
+		.or(page.locator('.pull'))
+		.first()
+		.waitFor({ timeout: 30_000 });
+	// The app migrates the database on boot, possibly version by version: retry the
+	// seed until every store it writes exists, instead of racing the migrations.
+	let lastError: unknown = null;
+	for (let attempt = 0; attempt < 40; attempt++) {
+		try {
+			await page.evaluate(
+				async ({ plan, audit, recordings }) => {
+					const request = indexedDB.open('tmw');
+					const db = await new Promise<IDBDatabase>((resolve, reject) => {
+						request.onsuccess = () => resolve(request.result);
+						request.onerror = () => reject(request.error);
+					});
+					const tx = db.transaction(
+						['coaching.plan', 'coaching.audit', 'analysis.recordings'],
+						'readwrite'
+					);
+					tx.objectStore('coaching.plan').put(plan);
+					tx.objectStore('coaching.audit').put(audit);
+					const store = tx.objectStore('analysis.recordings');
+					for (const recording of recordings) store.put(recording);
+					await new Promise<void>((resolve, reject) => {
+						tx.oncomplete = () => resolve();
+						tx.onerror = () => reject(tx.error);
+						tx.onabort = () => reject(tx.error);
+					});
 					db.close();
-					resolve(ready);
-				};
-				request.onerror = () => resolve(false);
-			})
-	);
-	await page.evaluate(
-		async ({ plan, audit, recordings }) => {
-			const request = indexedDB.open('tmw');
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			const tx = db.transaction(
-				['coaching.plan', 'coaching.audit', 'analysis.recordings'],
-				'readwrite'
+				},
+				{ plan: SEASON, audit: SEASON_AUDIT, recordings: SEASON_RECORDINGS }
 			);
-			tx.objectStore('coaching.plan').put(plan);
-			tx.objectStore('coaching.audit').put(audit);
-			const store = tx.objectStore('analysis.recordings');
-			for (const recording of recordings) store.put(recording);
-			await new Promise<void>((resolve, reject) => {
-				tx.oncomplete = () => resolve();
-				tx.onerror = () => reject(tx.error);
-				tx.onabort = () => reject(tx.error);
-			});
-			db.close();
-		},
-		{ plan: SEASON, audit: SEASON_AUDIT, recordings: SEASON_RECORDINGS }
-	);
-	await page.reload();
+			await page.reload();
+			return;
+		} catch (error) {
+			lastError = error;
+			await page.waitForTimeout(250);
+		}
+	}
+	throw lastError;
 }

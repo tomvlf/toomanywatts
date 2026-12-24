@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ID } from '$lib/shared-kernel/types';
-import type { CoachDecision, DoneActivity, PlannedSession, Plan } from '../../domain/model';
 import type { GuardrailWarning } from '../../domain/goal-model';
-import type { RoadDayKind, RoadWeek } from './coach-road';
-import { daysUntil } from './coach-summary';
-import { shiftDay } from './plan-calendar';
 
 /**
  * Pure: the one line under today's ride, and the reasons in "Why this day".
@@ -21,9 +16,6 @@ export type CoachNote = Readonly<{
 export type WhyReason = Readonly<{
 	text: string;
 }>;
-
-const SORENESS_LIMIT = 6;
-const WELLNESS_LIMIT = 21;
 
 /** The note under today's card. First match wins. */
 export function coachNote(input: {
@@ -137,10 +129,6 @@ export function whyThisDay(input: {
 	lastRideDate?: string;
 	/** Whether the plan has changed today. */
 	planChanged?: boolean;
-	/** The goal name and date. */
-	goalName?: string;
-	goalDate?: string;
-	today: string;
 }): WhyReason[] {
 	const reasons: WhyReason[] = [];
 	const {
@@ -158,10 +146,7 @@ export function whyThisDay(input: {
 		longThisWeek,
 		longWeekday,
 		lastRideDate,
-		planChanged,
-		goalName,
-		goalDate,
-		today
+		planChanged
 	} = input;
 
 	if (state === 'ride') {

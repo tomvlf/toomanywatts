@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadWeek } from '../../application/queries/coach-road';
-	import { hours } from '../../application/queries/coach-road';
+	import { hours, kindLabel } from '../../application/queries/coach-road';
+	import { sportLabel } from '../../application/dto';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { PosterId } from '../posters/poster';
 	import WeekStrip from './WeekStrip.svelte';
@@ -127,7 +128,11 @@
 	{#if week}
 		<WeekStrip {week} chosen={picked ?? undefined} ontap={(d) => (picked = d)} />
 		{#if selectedDay}
-			<h3>{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session ? selectedDay.session.kind : 'rest'}</h3>
+			<h3>
+				{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session
+					? kindLabel(selectedDay.session.kind, selectedDay.session.sport, sportLabel).toLowerCase()
+					: 'rest'}
+			</h3>
 			{#if selectedDay.session}
 				{#if shape?.blocks}
 					<EffortShape blocks={shape.blocks} label={shape.title ?? undefined} />
@@ -248,6 +253,7 @@
 		min-height: 56px;
 		border-top: 1px solid var(--color-border);
 		background: none;
+		color: inherit;
 		border-left: 0;
 		border-right: 0;
 		border-bottom: 0;

@@ -284,27 +284,25 @@ replayed tool call. Composition serializes it with the automatic coaching writes
 - Without a plan, `/coach` creates one from a single screen; the browser validates the
   required fields on Create plan and no planning rule changed.
 
-### Implemented queries: season climb and road report
+### Implemented queries: the coach road and the road report
 
-- `/coach` reads as a climb, in this order: the season profile with a kilometre stone,
-  today's session as a road sign, the road report, the check-in, this week, where you
-  stand, then the plan tools (missed sessions and replanning, whole plan and audit, reset, ramp
-  test). The AI advisor is a link to Chat, not a panel on the coach page.
-- `application/queries/season-climb.ts` draws each week at its scheduled minutes and grades
-  it by its ramp against the last full-load week on the climb grade bands
-  (`--color-grade-1..6`): a steady week (under 0.5%) is green, then the planner's 2.5% and
-  5% ramp ceilings and 10% are band edges; grey is only for easier weeks and the first
-  week, which has no ramp.
-  Recovery, taper and lighter weeks are hatched descents and never the reference, so the
-  return after a recovery week is not drawn as a spike. A display read model only: no
-  planning rule reads it and it claims nothing about safe progression.
+- `/coach` is the "Pull the road" page (proposals/coach-pull-the-road): the season as a
+  road you pull, today's card, the week under the bike in a panel or popup, and the plan
+  tools in the "Your plan" sheet (change goal or days, all weeks and history, checks,
+  heart rate, recording coverage, missed sessions for legacy plans, reset).
+- `application/queries/coach-road.ts` is the page's read model: plan weeks as seven-day
+  blocks from the start date, each day's kind (hard, long by the LONG rule, else easy),
+  today's card state (not started, goal day, over, ride, done, held, rest) and the season
+  facts. `application/queries/coach-note.ts` gives the one line under the card and the
+  "Why this day" reasons. Both are pure display read models: no planning rule reads them.
 - `application/queries/road-report.ts` lists the nine checks the adaptation evaluates on
   every run (yesterday's load, 48-hour high-zone time, polarization, weekly load spike,
   monotony and strain, soreness, Hooper score, HRV, session RPE) with their state from the
-  newest guardrail run: fired, unavailable, otherwise clear. Evidence refreshes and
-  replans save adaptation entries without running guardrails and are skipped. Before any
-  run nothing is claimed. Each state has its own sign shape and word, so unknown never
-  looks like clear.
+  newest guardrail run: fired, unavailable, otherwise clear. Legacy plans show it in the
+  "Your plan" › "Checks" sheet; goal plans show `GoalWarnings` there instead. Evidence
+  refreshes and replans save adaptation entries without running guardrails and are
+  skipped. Before any run nothing is claimed. Each state has its own sign shape and word,
+  so unknown never looks like clear.
 
 ### Implemented use case: GetCoachOverview
 

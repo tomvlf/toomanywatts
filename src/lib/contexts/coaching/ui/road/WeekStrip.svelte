@@ -80,6 +80,7 @@
 		height: 116px;
 		padding: 0.5rem 0;
 		border-radius: 14px;
+		color: inherit;
 		box-shadow: inset 0 0 0 1px var(--color-border);
 		font-size: 0.875rem;
 		line-height: 1.2;

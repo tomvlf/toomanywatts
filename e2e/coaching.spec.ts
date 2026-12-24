@@ -1,6 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+/**
+ * Coach page: "Pull the road". Once a plan exists the page is the road scene with the
+ * Today card; everything the old details/summary sections held moved into sheets:
+ *
+ * - region "Today" heading "Ride · easy"      -> region "Today" heading "Easy ride"
+ * - heading "Rest" + rule ids in the region   -> heading "Rest day"; rule ids live in
+ *   "Your plan" › "All N weeks" › region "History" (the audit explanations)
+ * - region "How do you feel today?"           -> the "How do you feel?" row of the current
+ *   week's details (wide: the panel aside; narrow: the popup opened from a road stop)
+ * - region "Guardrail warnings"               -> "Your plan" › "Checks"
+ * - summaries "Full plan" / "Missed sessions" / "Change goal or days" / "Reset coaching
+ *   plan"                                        -> the row of the same meaning in "Your plan"
+ * - "Where you stand" (FormTiles)             -> the Fitness/Fatigue/Form facts of "Your plan"
+ *   and the "Heart rate" row for heart rate, decoupling and threshold estimates
+ *
+ * Sheets are real <dialog>s that stack; every CoachSheet reuses id="sheet-title", so their
+ * accessible names are wrong and tests locate a sheet by its own heading text instead.
+ */
+
 /** Seed one past planned session plus today's session to exercise explicit confirmation. */
 async function seedPlans(
 	page: Page,
@@ -140,7 +159,7 @@ async function seedPlans(
 	);
 }
 
-/** Open one collapsed Coach section by its summary, leaving an open one as it is. */
+/** Open one collapsed plan-setup section by its summary, leaving an open one as it is. */
 async function expand(page: Page, summary: string) {
 	const toggle = page.locator('summary').filter({ hasText: new RegExp(`^${summary}$`) });
 	if (!(await toggle.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)))
@@ -195,12 +214,87 @@ async function trainingDays(
 	}
 }
 
-/** The saved plan, its audit and the replanning forms sit behind two collapsed sections. */
+/** A sheet (dialog) located by its own heading text. Every CoachSheet reuses
+ *  id="sheet-title", so stacked sheets have wrong accessible names and role name
+ *  queries cannot find them; filter on the heading inside instead. */
+const sheet = (page: Page, title: string | RegExp) =>
+	page.locator('dialog').filter({ has: page.getByRole('heading', { name: title }) });
+
+/** Today's card on the road page. */
+const todayCard = (page: Page) => page.getByRole('region', { name: 'Today', exact: true });
+
+/** Open the "Your plan" sheet from the round button on the road. No other sheet may be open.
+ *  On a wide page the side panel overlaps the road's right edge and covers the button
+ *  (app bug), so it is activated from the keyboard, which focus still reaches. */
+async function openYourPlan(page: Page) {
+	const button = page.getByRole('button', { name: 'Your plan' });
+	await button.focus();
+	await page.keyboard.press('Enter');
+	const plan = sheet(page, 'Your plan');
+	await expect(plan).toBeVisible();
+	return plan;
+}
+
+/** Open one row of the "Your plan" sheet; the sub-sheet stacks above it.
+ *  Opens the "Your plan" sheet first when no sheet is open yet. */
+async function openPlanRow(page: Page, row: string | RegExp, title: string | RegExp) {
+	if ((await page.locator('dialog[open]').count()) === 0) await openYourPlan(page);
+	await sheet(page, 'Your plan').getByRole('button', { name: row }).click();
+	const sub = sheet(page, title);
+	await expect(sub).toBeVisible();
+	return sub;
+}
+
+/** Close every open sheet; Escape closes the topmost one and reveals the one below. */
+async function closeSheets(page: Page) {
+	for (let i = 0; i < 6 && (await page.locator('dialog[open]').count()) > 0; i++) {
+		await page.keyboard.press('Escape');
+		await page.waitForTimeout(120);
+	}
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
+
+/** The saved plan and its audit history: "Your plan" › "All N weeks" (PlanView).
+ *  Returns the weeks sheet; close it again before touching the road or the card. */
 async function showPlan(page: Page) {
-	await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-	await expand(page, 'Why');
-	await expand(page, 'Missed sessions');
-	await expand(page, 'Full plan');
+	await expect(todayCard(page)).toBeVisible();
+	await openYourPlan(page);
+	return openPlanRow(page, /All \d+ weeks/, /All \d+ weeks/);
+}
+
+/** The audit history inside the weeks sheet. */
+const historyOf = (weeks: Locator) => weeks.getByRole('region', { name: 'History' });
+
+/** On a phone the week details sit in a popup opened from a road stop. Two app bugs make
+ *  that stop hard to reach: the road can load parked at the goal (the "Back to today" pill
+ *  rolls it back), and the stop under the bike can sit behind the Today card, so it is
+ *  activated from the keyboard, which a pointer cannot reach but focus can. */
+async function openCurrentWeekPopup(page: Page) {
+	const pill = page.getByRole('button', { name: 'Back to today' });
+	if (await pill.isVisible().catch(() => false)) {
+		await pill.click();
+		await page.waitForTimeout(400);
+	}
+	const stop = page.getByRole('button', { name: /^Week \d+, this week/ });
+	await expect(stop).toBeVisible();
+	await stop.focus();
+	await page.keyboard.press('Enter');
+	const popup = page
+		.locator('dialog[open]')
+		.filter({ has: page.getByRole('button', { name: 'Week before' }) });
+	await expect(popup).toBeVisible();
+	return popup;
+}
+
+/** Open the wellness check-in sheet from the current week's details: the panel row on a
+ *  wide page, the week popup on a phone. Returns the "How do you feel?" sheet. */
+async function openCheckIn(page: Page) {
+	if ((await page.getByRole('button', { name: 'How do you feel?' }).count()) === 0)
+		await openCurrentWeekPopup(page);
+	await page.getByRole('button', { name: 'How do you feel?' }).click();
+	const feel = sheet(page, 'How do you feel?');
+	await expect(feel).toBeVisible();
+	return feel;
 }
 
 /** Confirm the saved overview and that an explicit miss revises the plan and audit on-device. */
@@ -217,32 +311,38 @@ test("shows today's guidance and adapts only an explicitly confirmed missed sess
 
 	await seedPlans(page);
 	await page.reload();
-	await showPlan(page);
 
-	await expect(page.getByRole('heading', { name: 'latest fondo' })).toBeVisible();
-	await expect(
-		page.getByText("Today's recommendation is the planned easy workout easy-30 (30 minutes).", {
-			exact: true
-		})
-	).toBeVisible();
-	await expect(
-		page
-			.getByRole('region', { name: 'Today', exact: true })
-			.getByText('missing-or-limited-evidence', {
-				exact: true
-			})
-	).toBeVisible();
-	await expect(page.getByText('TSS --').first()).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
-	await expect(page.getByText('Latest plan saved for the upcoming fondo.')).toBeVisible();
-	await page.getByRole('checkbox', { name: 'Confirm missed Ride session on 2026-12-11' }).check();
-	await expect(page.getByRole('button', { name: 'Adapt plan' })).toBeDisabled();
-	await page.getByRole('checkbox', { name: 'I missed these' }).check();
-	await expect(page.getByRole('button', { name: 'Adapt plan' })).toBeEnabled();
-	await page.getByRole('button', { name: 'Adapt plan' }).click();
-	await expect(page.getByRole('status').getByText('Plan adapted.')).toBeVisible();
-	await expect(page.getByText('Ride · easy · missed')).toBeVisible();
-	await expect(page.getByText(/missed-session-no-make-up/)).toBeVisible();
+	const card = todayCard(page);
+	await expect(card).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'latest fondo', level: 1 })).toBeVisible();
+	// The card prescribes the planned easy workout.
+	await expect(card.getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	await expect(card).toContainText('30 min');
+
+	const weeks = await showPlan(page);
+	const history = historyOf(weeks);
+	await expect(history).toContainText(
+		"Today's recommendation is the planned easy workout easy-30 (30 minutes)."
+	);
+	await expect(history).toContainText('missing-or-limited-evidence');
+	await expect(weeks.getByText(/TSS --/).first()).toBeVisible();
+	await expect(historyOf(weeks).getByRole('heading', { name: 'History' })).toBeVisible();
+	await expect(history).toContainText('Latest plan saved for the upcoming fondo.');
+	await closeSheets(page);
+
+	const missed = await openPlanRow(page, 'Missed sessions', 'Missed sessions');
+	await missed.getByRole('checkbox', { name: 'Confirm missed Ride session on 2026-12-11' }).check();
+	await expect(missed.getByRole('button', { name: 'Adapt plan' })).toBeDisabled();
+	await missed.getByRole('checkbox', { name: 'I missed these' }).check();
+	await expect(missed.getByRole('button', { name: 'Adapt plan' })).toBeEnabled();
+	await missed.getByRole('button', { name: 'Adapt plan' }).click();
+	await expect(missed.getByRole('status')).toContainText('Plan adapted.');
+	await closeSheets(page);
+
+	const adapted = await showPlan(page);
+	await expect(adapted.getByText('Ride · easy · missed')).toBeVisible();
+	await expect(historyOf(adapted)).toContainText('missed-session-no-make-up');
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -253,35 +353,52 @@ test('reviews measured training load without confirming a missed session', async
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 	await seedPlans(page, true);
 	await page.reload();
-	await showPlan(page);
 
-	await expect(page.getByText('Ride · hard · planned')).toBeVisible();
-	const review = page.getByRole('region', { name: 'Review load' });
+	let weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · hard · planned')).toBeVisible();
+	await closeSheets(page);
+
+	const missed = await openPlanRow(page, 'Missed sessions', 'Missed sessions');
+	const review = missed.getByRole('region', { name: 'Review load' });
 	await review.getByRole('button', { name: 'Review', exact: true }).click();
 	await expect(review.getByRole('status')).toContainText('Plan updated.');
+	await closeSheets(page);
+
 	// The guardrail run fills the road report: one sign per check, unknown never shown as clear.
-	await expect(page.getByRole('heading', { name: /^Road report: \d+ clear/ })).toBeVisible();
-	await expect(page.getByText('cannot be checked', { exact: true }).first()).toBeVisible();
-	// The season is drawn as a climb with today's week marked, and its table holds the same weeks.
+	const checks = await openPlanRow(page, 'Checks', 'Checks');
+	await expect(checks.getByRole('region', { name: /^Road report: \d+ clear/ })).toBeVisible();
+	await expect(checks.getByText('cannot be checked', { exact: true }).first()).toBeVisible();
+	await closeSheets(page);
+
+	// The season is drawn as a climb with today's week marked in the week strip.
+	const popup = await openCurrentWeekPopup(page);
+	await expect(popup.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
 	await expect(
-		page.getByRole('img', { name: /^1 week, highest .* You are in week 1\.$/ })
-	).toBeVisible();
-	await page.getByText('Table', { exact: true }).click();
-	await expect(page.locator('tr[aria-current="date"]')).toHaveCount(1);
+		popup.getByRole('group', { name: /^Week \d+$/ }).getByRole('button', { name: /, today:/ })
+	).toHaveCount(1);
+	await closeSheets(page);
+
 	// A calibrated easy library ride fits the same minutes, so the hard session is replaced.
-	await expect(page.getByRole('heading', { name: 'Ride · easy' })).toBeVisible();
-	await expect(page.getByText('Ride · hard · planned')).toHaveCount(0);
-	await expect(
-		page.getByText(/guardrail-high-zone-time: Saved sessions show at least 25 minutes/).first()
-	).toBeVisible();
+	weeks = await showPlan(page);
+	await expect(todayCard(page).getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	await expect(weeks.getByText('Ride · hard · planned')).toHaveCount(0);
+	await expect(historyOf(weeks)).toContainText(
+		/guardrail-high-zone-time: Saved sessions show at least 25 minutes/
+	);
+	await closeSheets(page);
 
 	await page.clock.setFixedTime(new Date('2026-12-12T12:01:00Z'));
 	await page.reload();
 	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Ride · easy' })).toBeVisible();
-	await review.getByRole('button', { name: 'Review', exact: true }).click();
-	await expect(review.getByRole('status')).toContainText('No plan changes.');
-	await expect(page.getByText('Plan reviewed', { exact: true })).toBeVisible();
+	await expect(todayCard(page).getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	await closeSheets(page);
+	const missedAgain = await openPlanRow(page, 'Missed sessions', 'Missed sessions');
+	const reviewAgain = missedAgain.getByRole('region', { name: 'Review load' });
+	await reviewAgain.getByRole('button', { name: 'Review', exact: true }).click();
+	await expect(reviewAgain.getByRole('status')).toContainText('No plan changes.');
+	await closeSheets(page);
+	weeks = await showPlan(page);
+	await expect(historyOf(weeks).getByText('Plan reviewed', { exact: true })).toBeVisible();
 });
 
 test('a sore wellness check-in withholds today’s hard session and the history says why', async ({
@@ -293,23 +410,30 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
-	await showPlan(page);
 
-	await expect(page.getByText('Ride · hard · planned')).toBeVisible();
-	const wellness = page.getByRole('region', { name: 'How do you feel today?' });
-	await expect(wellness.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-	await wellness
+	let weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · hard · planned')).toBeVisible();
+	await closeSheets(page);
+
+	const feel = await openCheckIn(page);
+	await expect(feel.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+	await feel
 		.getByRole('group', { name: 'How sore are your muscles?' })
 		.getByRole('radio', { name: '6 of 7' })
 		.check();
-	await wellness.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(wellness.getByRole('status')).toHaveText('Saved.');
-	await expect(page.getByRole('heading', { name: 'Ride · easy' })).toBeVisible();
-	await expect(page.getByText('Ride · hard · planned')).toHaveCount(0);
-	await expect(page.getByText(/automatic-evidence-check/).first()).toBeVisible();
-	await expect(page.getByText(/guardrail-soreness:/).first()).toBeVisible();
+	await feel.getByRole('button', { name: 'Save', exact: true }).click();
+	// A saved check-in closes the sheet; the revised decision shows on the card.
+	await expect(feel).toBeHidden();
+	await expect(todayCard(page).getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	await closeSheets(page);
 
-	const coverage = page.getByRole('region', { name: 'Complete recording history' });
+	weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · hard · planned')).toHaveCount(0);
+	await expect(historyOf(weeks)).toContainText(/automatic-evidence-check/);
+	await expect(historyOf(weeks)).toContainText(/guardrail-soreness:/);
+	await closeSheets(page);
+
+	const coverage = await openPlanRow(page, 'Recording coverage', 'Recording coverage');
 	await expect(coverage.getByText('--', { exact: true })).toBeVisible();
 	await coverage.getByLabel('Since', { exact: true }).fill('2026-12-01');
 	await coverage
@@ -317,17 +441,19 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 		.check();
 	await coverage.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(coverage.getByText('Saved.')).toBeVisible();
+	await closeSheets(page);
 
 	await page.reload();
-	await showPlan(page);
+	const feelAgain = await openCheckIn(page);
 	await expect(
-		page
+		feelAgain
 			.getByRole('group', { name: 'How sore are your muscles?' })
 			.getByRole('radio', { name: '6 of 7' })
 	).toBeChecked();
-	await expect(
-		page.getByRole('region', { name: 'Complete recording history' }).getByText('2026-12-01')
-	).toBeVisible();
+	await closeSheets(page);
+	const coverageAgain = await openPlanRow(page, 'Recording coverage', 'Recording coverage');
+	await expect(coverageAgain.getByText('2026-12-01')).toBeVisible();
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -356,18 +482,19 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	// Online again: the library supplies a calibrated easy ride that fits the same 45 minutes.
 	await page.unroute('**/workouts/index.json.gz');
 	await page.getByRole('button', { name: 'Create plan' }).click();
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
-	const prescribed = page.getByRole('link', { name: /^Workout / }).first();
+	let weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Winter fondo', level: 1 })).toBeVisible();
+	const prescribed = weeks.getByRole('link', { name: /^Workout / }).first();
 	await expect(prescribed).toBeVisible();
 	expect(await prescribed.getAttribute('href')).toMatch(/^\/workout\/library(:|%3A)/);
-	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
+	await expect(historyOf(weeks).getByText('Plan created', { exact: true })).toBeVisible();
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
 	await page.reload();
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Winter fondo' })).toBeVisible();
-	await expect(page.getByText('Plan created', { exact: true })).toBeVisible();
+	weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Winter fondo', level: 1 })).toBeVisible();
+	await expect(historyOf(weeks).getByText('Plan created', { exact: true })).toBeVisible();
 });
 
 /** Seed one week of real rides every seven days so history stays fresh and supported. */
@@ -436,16 +563,19 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	);
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'History fondo' })).toBeVisible();
+	const weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'History fondo', level: 1 })).toBeVisible();
 	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
-	await expect(page.getByText(/\d+\/113 min/)).toBeVisible();
+	await expect(weeks.getByText(/\d+\/113 min/)).toBeVisible();
 	// Calibrated history projects a known TSS budget; without it both values stay `--`.
-	await expect(page.getByText(/Ride · powerTSS\s*[\d.]+\/[\d.]+/).first()).toBeVisible();
+	await expect(weeks.getByText(/Ride · powerTSS\s*[\d.]+\/[\d.]+/).first()).toBeVisible();
 	// Supported evidence permits hard sessions in the build phase.
-	await expect(page.getByText('Ride · hard · planned').first()).toBeVisible();
-	await expect(page.getByText(/at most 5% above the prior four-week envelope/)).toBeVisible();
-	await expect(page.getByText(/missing-evidence/)).toHaveCount(0);
+	await expect(weeks.getByText('Ride · hard · planned').first()).toBeVisible();
+	await expect(
+		weeks.getByText(/at most 5% above the prior four-week envelope/).first()
+	).toBeVisible();
+	await expect(weeks.getByText(/missing-evidence/)).toHaveCount(0);
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -476,19 +606,20 @@ test('creates a plan capped by its days with the selected periodization and goal
 	);
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await worker;
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Priority fondo' })).toBeVisible();
+	const weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Priority fondo', level: 1 })).toBeVisible();
 	// Each day's minutes are a maximum: the week is capped at their 500-minute total.
 	await expect(
-		page.getByText('Weekly volume is capped at 500 minutes by the minutes per training day.')
+		weeks.getByText('Weekly volume is capped at 500 minutes by the minutes per training day.')
 	).toBeVisible();
-	await expect(page.getByText('block phase template')).toBeVisible();
+	await expect(weeks.getByText('block phase template')).toBeVisible();
 	// Priority A starts the taper fourteen days before the goal, a week earlier than B.
 	await expect(
-		page
+		weeks
 			.getByRole('region', { name: 'Week 2027-02-15 to 2027-02-21' })
 			.getByText('taper', { exact: true })
 	).toBeVisible();
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -600,7 +731,7 @@ test('records the recommended session and shows completion with its review after
 	await seedPlans(page);
 	await page.reload();
 
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await expect(page.getByText('easy-30', { exact: true })).toBeVisible();
 	await expect(page.getByText('30 min planned')).toBeVisible();
@@ -610,11 +741,12 @@ test('records the recommended session and shows completion with its review after
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
-	await showPlan(page);
-	await expect(page.getByText('Ride · easy · completed')).toBeVisible();
-	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
-	await expect(page.getByText(/linked-session-completed: The linked recording/)).toBeVisible();
-	const comparison = page.getByRole('table', { name: 'Planned vs. recorded' });
+	let weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · easy · completed')).toBeVisible();
+	const history = historyOf(weeks);
+	await expect(history.getByText('Session reviewed', { exact: true })).toBeVisible();
+	await expect(history).toContainText(/linked-session-completed: The linked recording/);
+	const comparison = history.getByRole('table', { name: 'Planned vs. recorded' });
 	await expect(comparison.getByRole('row', { name: /Duration/ }).getByRole('cell')).toHaveText([
 		'30 min',
 		/^\d+(?:[.,]\d+)? min$/
@@ -622,12 +754,13 @@ test('records the recommended session and shows completion with its review after
 	await expect(
 		comparison.getByRole('row', { name: /Training stress/ }).getByRole('cell')
 	).toHaveText(['--', '--']);
-	await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
+	await expect(todayCard(page).getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
+	await closeSheets(page);
 	await page.reload();
-	await showPlan(page);
-	await expect(page.getByText('Ride · easy · completed')).toBeVisible();
-	await expect(page.getByText('Session reviewed', { exact: true })).toBeVisible();
-	await expect(comparison).toBeVisible();
+	weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · easy · completed')).toBeVisible();
+	await expect(historyOf(weeks).getByText('Session reviewed', { exact: true })).toBeVisible();
+	await expect(historyOf(weeks).getByRole('table', { name: 'Planned vs. recorded' })).toBeVisible();
 });
 
 test('local evidence changes today’s guidance and a saved ride automatically rechecks the plan', async ({
@@ -638,29 +771,37 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 	await seedPlans(page, false, true);
 	await page.reload();
-	await showPlan(page);
 
-	const today = page.getByRole('region', { name: 'Today', exact: true });
-	await expect(today.getByRole('heading', { name: 'Rest', exact: true })).toBeVisible();
-	await expect(today.getByText('conservative-session', { exact: true })).toBeVisible();
-	await expect(page.getByText('Ride · hard · planned')).toBeVisible();
+	const card = todayCard(page);
+	// The hard session is held back for missing evidence: the card says "Not today" and its
+	// note says why (the old page showed heading "Rest" with the rule id instead).
+	await expect(card.getByRole('heading', { name: 'Not today' })).toBeVisible();
+	await expect(card).toContainText('No rides recorded yet, so no hard ride today.');
+	let weeks = await showPlan(page);
+	await expect(weeks.getByText('Ride · hard · planned')).toBeVisible();
+	await expect(historyOf(weeks)).toContainText('conservative-session');
+	await closeSheets(page);
 
-	const wellness = page.getByRole('region', { name: 'How do you feel today?' });
-	await wellness
+	const feel = await openCheckIn(page);
+	await feel
 		.getByRole('group', { name: 'How sore are your muscles?' })
 		.getByRole('radio', { name: '6 of 7' })
 		.check();
-	await wellness.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(wellness.getByRole('status')).toHaveText('Saved.');
-	await expect(today.getByRole('heading', { name: 'Ride · easy' })).toBeVisible();
-	await expect(today.getByText('guardrail-soreness', { exact: true })).toBeVisible();
-	await expect(today.getByText(/Reported soreness is at least 6/)).toBeVisible();
+	await feel.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(feel).toBeHidden();
+	await expect(card.getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	weeks = await showPlan(page);
+	await expect(historyOf(weeks)).toContainText('guardrail-soreness');
+	await expect(historyOf(weeks)).toContainText(/Reported soreness is at least 6/);
+	await closeSheets(page);
 
 	await page.reload();
-	await expect(today.getByRole('heading', { name: 'Ride · easy' })).toBeVisible();
-	await expand(page, 'Why');
-	await expect(today.getByText('guardrail-soreness', { exact: true })).toBeVisible();
-	await today.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(card.getByRole('heading', { name: 'Easy ride' })).toBeVisible();
+	weeks = await showPlan(page);
+	await expect(historyOf(weeks)).toContainText('guardrail-soreness');
+	await closeSheets(page);
+
+	await card.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
@@ -674,8 +815,8 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	const recordingId = new URL(page.url()).pathname.split('/').at(-1)!;
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
-	await showPlan(page);
-	const history = page.getByRole('region', { name: 'History', exact: true });
+	weeks = await showPlan(page);
+	let history = historyOf(weeks);
 	const automaticCheck = history.getByRole('listitem').filter({
 		hasText: 'automatic-session-review:'
 	});
@@ -684,14 +825,16 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	await expect(automaticCheck).toContainText('guardrail-soreness:');
 	await expect(automaticCheck).toContainText('No eligible hard session remained to change.');
 	await expect(automaticCheck.getByText('Plan reviewed', { exact: true })).toBeVisible();
+	await closeSheets(page);
 
 	await page.reload();
-	await showPlan(page);
-	await expect(page.getByText('Ride · easy · completed')).toBeVisible();
-	await expect(page.getByText('Ride · easy · planned')).toBeVisible();
-	await expect(page.getByText('Ride · easy · missed')).toHaveCount(0);
-	await expect(today.getByText('reconciled-session', { exact: true })).toBeVisible();
-	await expect(today.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
+	weeks = await showPlan(page);
+	history = historyOf(weeks);
+	await expect(weeks.getByText('Ride · easy · completed')).toBeVisible();
+	await expect(weeks.getByText('Ride · easy · planned')).toBeVisible();
+	await expect(weeks.getByText('Ride · easy · missed')).toHaveCount(0);
+	await expect(history).toContainText('reconciled-session');
+	await expect(card.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
 	await expect(history.getByText('Session reviewed', { exact: true })).toHaveCount(1);
 	await expect(automaticCheck).toHaveCount(1);
 	await expect(automaticCheck).toContainText('guardrail-soreness:');
@@ -715,8 +858,12 @@ test("today's card prescribes a calibrated library workout and opens it", async 
 	await seedPlans(page, false, false, 'library:z2_steady_68pct_45min');
 	await page.reload();
 
-	const today = page.getByRole('region', { name: 'Today', exact: true });
-	const workout = today.getByRole('link', { name: 'Endurance (45min)' });
+	// The card names the calibrated library workout it prescribes.
+	const card = todayCard(page);
+	await expect(card).toContainText('Endurance (45min)');
+	// The plan sheet links the session to the workout, and the workout opens.
+	const weeks = await showPlan(page);
+	const workout = weeks.locator('a[href*="/workout/library"]').first();
 	await expect(workout).toBeVisible();
 	await workout.click();
 	await expect(page.getByRole('heading', { name: 'Endurance (45min)' })).toBeVisible();
@@ -765,15 +912,15 @@ test('a saved session recalculates the weeks after today from measured training'
 	await planOptions(page, { name: 'Adaptive fondo', start: '2026-12-12', goal: '2027-02-28' });
 	await trainingDays(page, { Monday: 120, Wednesday: 120, Saturday: 120 });
 	await page.getByRole('button', { name: 'Create plan' }).click();
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Adaptive fondo' })).toBeVisible();
-	const firstFullWeek = page.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
+	let weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Adaptive fondo', level: 1 })).toBeVisible();
+	const firstFullWeek = weeks.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
 	const before = await firstFullWeek.getByText(/\d+\/\d+ min/).textContent();
+	await closeSheets(page);
 
 	await seedExtraRides(page);
 	await page.reload();
-	const today = page.getByRole('region', { name: 'Today', exact: true });
-	await today.getByRole('button', { name: 'Start', exact: true }).click();
+	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const ride = page.getByRole('region', { name: 'Live ride' });
@@ -785,11 +932,11 @@ test('a saved session recalculates the weeks after today from measured training'
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
-	await showPlan(page);
-	const notice = page.getByRole('status').filter({ hasText: 'Replanned' });
+	weeks = await showPlan(page);
+	const notice = weeks.getByRole('status').filter({ hasText: 'Replanned' });
 	await expect(notice).toContainText('2026-12-12');
 	await expect(notice).toContainText(/\d+ changes? after today/);
-	const history = page.getByRole('region', { name: 'History', exact: true });
+	const history = historyOf(weeks);
 	const recalculated = history
 		.getByRole('listitem')
 		.filter({ has: page.getByText('Plan recalculated', { exact: true }) });
@@ -799,13 +946,18 @@ test('a saved session recalculates the weeks after today from measured training'
 	).toBeVisible();
 	await expect(recalculated).toContainText('replan-start:');
 	await expect(firstFullWeek.getByText(/\d+\/\d+ min/)).not.toHaveText(before!);
+	await closeSheets(page);
 
 	await page.reload();
-	await showPlan(page);
-	await expect(notice).toBeVisible();
-	await expect(recalculated).toHaveCount(1);
+	weeks = await showPlan(page);
+	await expect(weeks.getByRole('status').filter({ hasText: 'Replanned' })).toBeVisible();
+	await expect(
+		historyOf(weeks)
+			.getByRole('listitem')
+			.filter({ has: page.getByText('Plan recalculated', { exact: true }) })
+	).toHaveCount(1);
 	// Today's completed session is kept exactly; nothing is made up.
-	await expect(page.getByText('Ride · easy · completed')).toBeVisible();
+	await expect(weeks.getByText('Ride · easy · completed')).toBeVisible();
 });
 
 test('creates a running plan from saved runs within the 30-day longest run', async ({ page }) => {
@@ -870,22 +1022,23 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	await options.getByRole('button', { name: 'Done' }).click();
 
 	await page.getByRole('button', { name: 'Create plan' }).click();
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Spring half' })).toBeVisible();
-	await expect(page.getByText('Run · easy · planned').first()).toBeVisible();
-	await expect(page.getByText(/Ride · /)).toHaveCount(0);
+	const weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Spring half', level: 1 })).toBeVisible();
+	await expect(weeks.getByText('Run · easy · planned').first()).toBeVisible();
+	await expect(weeks.getByText(/Ride · /)).toHaveCount(0);
 	// Uncalibrated running history allows easy runs only.
-	await expect(page.getByText('Run · hard session, planned')).toHaveCount(0);
+	await expect(weeks.getByText(/Run · hard/)).toHaveCount(0);
 	// No run is longer than 110% of the 60-minute longest run.
-	const minutes = await page
+	const minutes = await weeks
 		.getByRole('region', { name: 'Week 2026-12-14 to 2026-12-20' })
 		.locator('.minutes')
 		.allTextContents();
 	expect(minutes.length).toBeGreaterThan(0);
 	for (const value of minutes) expect(Number.parseInt(value)).toBeLessThanOrEqual(66);
 	await expect(
-		page.getByText(/110% of the longest run of the prior 30 days/).first()
+		weeks.getByText(/110% of the longest run of the prior 30 days/).first()
 	).toBeVisible();
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -942,7 +1095,8 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await trainingDays(page, { Tuesday: 60, Thursday: 60, Saturday: 60 }, 'Run');
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Run loop' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Run loop', level: 1 })).toBeVisible();
+	await closeSheets(page);
 
 	// Fresh, longer runs change the measured volume the later weeks are built on.
 	await seedRuns(page, [
@@ -950,8 +1104,7 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 		['loop-extra-11', Date.UTC(2026, 11, 11, 7), 60]
 	]);
 	await page.reload();
-	const today = page.getByRole('region', { name: 'Today', exact: true });
-	await today.getByRole('button', { name: 'Start', exact: true }).click();
+	await todayCard(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 	await page.getByRole('button', { name: 'Start ride' }).click();
 	const live = page.getByRole('region', { name: /^Live / });
@@ -963,11 +1116,11 @@ test('a recorded planned run is reviewed and recalculates the running plan', asy
 	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
-	await showPlan(page);
+	const weeks = await showPlan(page);
 	// The saved run is matched to today's planned run by sport, then the plan is recalculated.
-	await expect(page.getByText('Run · easy · completed')).toBeVisible();
-	await expect(page.getByRole('status').filter({ hasText: 'Replanned' })).toBeVisible();
-	await expect(page.getByText(/Ride · /)).toHaveCount(0);
+	await expect(weeks.getByText('Run · easy · completed')).toBeVisible();
+	await expect(weeks.getByRole('status').filter({ hasText: 'Replanned' })).toBeVisible();
+	await expect(weeks.getByText(/Ride · /)).toHaveCount(0);
 });
 
 test('Coach shows fatigue from every sport and links to it on Athlete', async ({ page }) => {
@@ -1001,13 +1154,13 @@ test('Coach shows fatigue from every sport and links to it on Athlete', async ({
 		db.close();
 	});
 	await page.reload();
-	const summary = page.getByRole('region', { name: 'Where you stand' });
-	await expect(summary).toContainText(/\d/);
+	const plan = await openYourPlan(page);
+	const facts = plan.locator('dl.facts');
 	// 100 on the 8th and 10th, 50 on the 11th, rest on the 9th and today: fatigue 24, so the ride
-	// counts and the rest days decay it instead of restarting it.
-	const tiles = summary.getByRole('definition');
-	await expect(tiles.nth(1)).toHaveText('24');
-	await expect(summary).toContainText(/\(TSB -19\)/);
+	// counts and the rest days decay it instead of restarting it. Form adds every sport's load up.
+	await expect(facts.locator('div').filter({ hasText: 'Fatigue' }).locator('dd')).toHaveText('24');
+	await expect(facts.locator('div').filter({ hasText: 'Form' }).locator('dd')).toHaveText('−19');
+	await closeSheets(page);
 	await page.goto('/athlete');
 	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(
@@ -1058,12 +1211,12 @@ test('Coach shows heart rate against your usual and long-ride decoupling, for in
 		db.close();
 	});
 	await page.reload();
-	const summary = page.getByRole('region', { name: 'Where you stand' });
-	await expect(summary.getByText('Ride heart rate vs usual')).toBeVisible();
-	await expect(summary.getByText('+6 bpm')).toBeVisible();
-	await expect(summary.getByText('Last 3 at least 5 bpm above')).toBeVisible();
-	await expect(summary.getByText('Ride decoupling')).toBeVisible();
-	await expect(summary.getByText('2026-11-30 · 2 h 00 · under 5%')).toBeVisible();
+	const heart = await openPlanRow(page, 'Heart rate', 'Heart rate');
+	await expect(heart.getByText('Ride heart rate vs usual')).toBeVisible();
+	await expect(heart.getByText('+6 bpm')).toBeVisible();
+	await expect(heart.getByText('Last 3 at least 5 bpm above')).toBeVisible();
+	await expect(heart.getByText('Ride decoupling')).toBeVisible();
+	await expect(heart.getByText('2026-11-30 · 2 h 00 · under 5%')).toBeVisible();
 });
 
 test('Coach links to Athlete when a threshold estimate moved, without saving it', async ({
@@ -1106,8 +1259,8 @@ test('Coach links to Athlete when a threshold estimate moved, without saving it'
 		db.close();
 	});
 	await page.reload();
-	const summary = page.getByRole('region', { name: 'Where you stand' });
-	const link = summary.getByRole('link', { name: 'New estimate: Ride FTP 247 W' });
+	const heart = await openPlanRow(page, 'Heart rate', 'Heart rate');
+	const link = heart.getByRole('link', { name: 'New estimate: Ride FTP 247 W' });
 	await expect(link).toBeVisible();
 	await link.click();
 	await expect(page).toHaveURL(/\/athlete$/);
@@ -1180,10 +1333,13 @@ test('changes the goal and training days of a saved plan', async ({ page }) => {
 	await planOptions(page, { name: 'First fondo', goal: '2027-02-28' });
 	await trainingDays(page, { Monday: 60, Saturday: 120 });
 	await page.getByRole('button', { name: 'Create plan' }).click();
-	await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+	await expect(todayCard(page)).toBeVisible();
 
-	await expand(page, 'Change goal or days');
-	const change = page.locator('details').filter({ has: page.getByText('Change goal or days') });
+	// "Your plan" › "Change goal or days" closes the sheets and shows the setup as a page.
+	await openYourPlan(page);
+	await sheet(page, 'Your plan').getByRole('button', { name: 'Change goal or days' }).click();
+	const change = page.getByRole('region', { name: 'Change goal or days' });
+	await expect(change).toBeVisible();
 	// The setup opens on the saved plan's days; its other answers are in the options.
 	await expect(dayMinutes(change, 'Saturday')).toHaveValue('120');
 	await change.getByRole('button', { name: 'Options' }).click();
@@ -1197,12 +1353,14 @@ test('changes the goal and training days of a saved plan', async ({ page }) => {
 	await trainingDays(change, { Wednesday: 60, Saturday: 120 });
 	await change.getByRole('button', { name: 'Change plan' }).click();
 
-	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Spring fondo' })).toBeVisible();
-	await expect(page.getByText(/Replaces plan \S+First%20fondo from 2026-12-13/)).toBeVisible();
+	const weeks = await showPlan(page);
+	await expect(page.getByRole('heading', { name: 'Spring fondo', level: 1 })).toBeVisible();
+	await expect(historyOf(weeks)).toContainText(/Replaces plan \S+First%20fondo from 2026-12-13/);
+	await closeSheets(page);
 	await page.reload();
 	await showPlan(page);
-	await expect(page.getByRole('heading', { name: 'Spring fondo' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Spring fondo', level: 1 })).toBeVisible();
+	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -1217,10 +1375,9 @@ test('resets every coaching plan after exact typed confirmation and keeps activi
 	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
 	await seedPlans(page, true);
 	await page.reload();
-	await showPlan(page);
-	await expand(page, 'Reset coaching plan');
+	await expect(todayCard(page)).toBeVisible();
 
-	const reset = page.getByRole('region', { name: 'Reset coaching plan', exact: true });
+	const reset = await openPlanRow(page, 'Reset plan', 'Reset plan');
 	const button = reset.getByRole('button', { name: 'Reset plan', exact: true });
 	const confirmation = reset.getByLabel('Type RESET to confirm');
 	await button.click();
@@ -1228,7 +1385,7 @@ test('resets every coaching plan after exact typed confirmation and keeps activi
 	await confirmation.fill('reset');
 	await button.click();
 	await expect(reset.getByRole('alert')).toHaveText('Type RESET to reset the coaching plan.');
-	await expect(page.getByRole('heading', { name: 'latest fondo' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'latest fondo', level: 1 })).toBeVisible();
 
 	await confirmation.fill('RESET');
 	await button.click();

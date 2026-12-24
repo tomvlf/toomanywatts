@@ -31,7 +31,7 @@ No workout steps or foreign aggregates are stored in a plan.
 The implemented use cases and queries are specified in [REFERENCE.md](./REFERENCE.md):
 GeneratePlan (with the AI advisor's bound `RevisePlan` write), SuggestAvailability,
 PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCalendar,
-the season climb and road report queries, GetCoachOverview, ResetCoachingPlan,
+the coach road and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, InferMissedSessions,
 AdaptAfterMissedSessions, EvaluateGoalWarnings and EstimateCapacity, plus the
 deferred-integration notes.

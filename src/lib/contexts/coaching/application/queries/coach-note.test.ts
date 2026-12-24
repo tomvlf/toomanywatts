@@ -9,7 +9,7 @@ function makeWarning(ruleId: string, status: 'warning' | 'unavailable' = 'warnin
 		ruleId,
 		status,
 		explanation: '',
-		planId: 'p1' as any,
+		planId: 'p1',
 		planRevision: 1
 	};
 }
@@ -145,7 +145,6 @@ describe('whyThisDay', () => {
 			hardRidesInWeek: 1,
 			isHardSession: true,
 			isLongSession: false,
-			today: '2027-02-04'
 		});
 		expect(reasons[0].text).toBe('Week 7 has one hard ride, and this is it.');
 	});
@@ -157,7 +156,6 @@ describe('whyThisDay', () => {
 			hardRidesInWeek: 2,
 			isHardSession: true,
 			isLongSession: false,
-			today: '2027-02-04'
 		});
 		expect(reasons[0].text).toBe('Week 7 has 2 hard rides.');
 	});
@@ -170,7 +168,6 @@ describe('whyThisDay', () => {
 			isHardSession: true,
 			isLongSession: false,
 			daysSinceLastHard: 7,
-			today: '2027-02-04'
 		});
 		expect(reasons.some((r) => r.text === 'Your last hard ride was 7 days ago.')).toBe(true);
 	});
@@ -184,7 +181,6 @@ describe('whyThisDay', () => {
 			isLongSession: false,
 			plannedMinutes: 75,
 			longest30Days: 140,
-			today: '2027-02-04'
 		});
 		expect(
 			reasons.some((r) =>
@@ -203,7 +199,6 @@ describe('whyThisDay', () => {
 			plannedMinutes: 75,
 			riddenMinutes: 73,
 			planChanged: false,
-			today: '2027-02-04'
 		});
 		expect(reasons[0].text).toBe('Planned 1 h 15, ridden 1 h 13.');
 		expect(reasons[1].text).toBe('The rest of the week stays as planned.');
@@ -219,7 +214,6 @@ describe('whyThisDay', () => {
 			plannedMinutes: 75,
 			riddenMinutes: 73,
 			planChanged: true,
-			today: '2027-02-04'
 		});
 		expect(reasons.some((r) => r.text.includes('stays as planned'))).toBe(false);
 	});
@@ -232,7 +226,6 @@ describe('whyThisDay', () => {
 			isHardSession: false,
 			isLongSession: false,
 			todayWeekday: 'Friday',
-			today: '2027-02-05'
 		});
 		expect(reasons[0].text).toBe('No ride planned on Friday.');
 	});
@@ -248,7 +241,6 @@ describe('whyThisDay', () => {
 			yesterdayWasHard: true,
 			longThisWeek: true,
 			longWeekday: 'Sunday',
-			today: '2027-02-06'
 		});
 		expect(reasons.some((r) => r.text.includes('Yesterday was your hard ride.'))).toBe(true);
 		expect(reasons.some((r) => r.text.includes('Sunday is your long one.'))).toBe(true);
@@ -263,7 +255,6 @@ describe('whyThisDay', () => {
 			isLongSession: false,
 			lastRideDate: '2027-01-26',
 			planChanged: false,
-			today: '2027-02-04'
 		});
 		expect(reasons[0].text).toBe('No ride recorded since 26 January.');
 		expect(reasons[1].text).toBe('Without recent rides the coach gives no hard ones.');
@@ -277,7 +268,6 @@ describe('whyThisDay', () => {
 			hardRidesInWeek: 0,
 			isHardSession: false,
 			isLongSession: false,
-			today: '2027-02-04'
 		});
 		expect(reasons).toHaveLength(0);
 	});

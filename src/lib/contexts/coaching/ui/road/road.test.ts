@@ -118,4 +118,15 @@ describe('road geometry', () => {
 		expect(JSON.stringify(frame5)).not.toContain('NaN');
 		expect(frame5.stops.length + frame5.beads.length).toBeGreaterThan(0);
 	});
+
+	it('keeps a positive step when a tall card leaves no room on a short screen', () => {
+		// 360x640 with a tall Today card: the floor sits just under the heading.
+		const size = measureRoad(360, 390, 237, 78, false);
+		expect(size.rise).toBeGreaterThan(0);
+		expect(size.step).toBeGreaterThan(0);
+		const season: RoadSeason = { minutes: [100, 200, 300], current: 1, now: 2, started: true };
+		const frame = roadFrame(size, season, 2);
+		expect(JSON.stringify(frame)).not.toContain('NaN');
+		expect(frame.stops.length).toBeGreaterThan(0);
+	});
 });

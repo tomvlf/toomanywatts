@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { CoachOverviewDto, GeneratePlanInput } from '$lib/contexts/coaching/application/dto';
@@ -80,6 +80,8 @@
 	/** The road overview for the Coach page; built when the plan calendar is loaded. */
 	let roadOverview: RoadOverview | null = null;
 	let roadOverviewError = '';
+	/** Focus the road's heading once it exists after a save (the overview load is async). */
+	let focusRoad = false;
 	/** All activities in the plan's date range, for the road's ridden times. */
 	let allActivities: readonly DoneActivity[] = [];
 	/** Which sheet is open on the Coach page. */
@@ -139,6 +141,9 @@
 		}
 	}
 	$: void loadSummary(overview);
+	// Evaluate once per plan id, revision and day (the use case de-duplicates);
+	// the GoalWarningsEvaluated subscription below re-reads the newest after a check-in.
+	$: void loadGoalWarnings(overview);
 
 	/** Load the full plan calendar and build the road overview for the Coach page. */
 	async function loadRoadOverview(value: CoachOverviewDto | null) {
@@ -225,6 +230,12 @@
 		}
 	}
 	$: void loadRoadOverview(overview);
+	// After a save, focus the road's heading once the road and its overview exist.
+	$: if (focusRoad && roadOverview && road) focusSavedRoad();
+	function focusSavedRoad() {
+		focusRoad = false;
+		road?.focusHeading();
+	}
 
 	// Bleed on when the road shows, off while the setup page is open.
 	$: setBleed(state === 'ready' && !!roadOverview && !changing);
@@ -262,13 +273,32 @@
 			...overview.decision.appliedRules,
 			...(overview.decision.session?.appliedRules ?? [])
 		].some((rule) => rule.id === 'missing-or-limited-evidence');
+		// Plan 4.5: goal plans show GoalWarningsDto warnings; legacy plans show the
+		// road report's fired checks, mapped to the warning shape the note reads.
+		const plan = overview.plan;
+		const firedWarnings = goalDirected
+			? (goalWarnings?.warnings ?? [])
+			: (report?.checks.flatMap((check) =>
+					check.state === 'fired' && check.rule
+						? [
+								{
+									id: check.id,
+									ruleId: check.rule.id,
+									status: 'warning' as const,
+									explanation: check.rule.explanation,
+									planId: plan.id,
+									planRevision: plan.revision
+								}
+							]
+						: []
+				) ?? []);
 		return coachNote({
 			state: card.state,
 			launchError: launchError || undefined,
 			withheldRule: withheld ? 'missing-or-limited-evidence' : undefined,
 			daysSinceLastRide: lastRide ? daysUntil(today, lastRide) : null,
 			hasAnyRide: rides.length > 0,
-			warnings: goalWarnings?.warnings ?? [],
+			warnings: firedWarnings,
 			checkin: checkedInToday && wellness ? { soreness: wellness.soreness, wellness: hooper } : null,
 			checksFailed: goalDirected && goalWarningsError !== '',
 			checkedInToday
@@ -281,7 +311,6 @@
 		const card = roadOverview.card;
 		const currentWeek = roadOverview.current;
 		const week = currentWeek !== null ? roadOverview.weeks[currentWeek] : null;
-		const today = overview.decision.date;
 		const todayDay = week?.days.find((d) => d.today);
 		const session = todayDay?.session;
 		const hardRidesInWeek = week?.days.filter((d) => d.session?.kind === 'hard').length ?? 0;
@@ -293,8 +322,7 @@
 			isLongSession: session?.kind === 'long',
 			plannedMinutes: session?.minutes ?? null,
 			riddenMinutes: session?.done ?? null,
-			todayWeekday: todayDay ? new Date(todayDay.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : undefined,
-			today
+			todayWeekday: todayDay ? new Date(todayDay.date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : undefined
 		});
 	})();
 
@@ -391,9 +419,23 @@
 		goalWarningsError = '';
 		try {
 			const app = await application();
-			const result = evaluate
-				? await app.evaluateGoalWarnings(value.plan.id, manual)
-				: await app.readGoalWarnings(value.plan.id, value.plan.revision);
+			if (evaluate) {
+				// Ensure an audit exists for this plan, revision and day. A replay
+				// returns the original row, so what the page shows always comes from
+				// the newest read below, never from the replayed one (plan 4.5).
+				const evaluated = await app.evaluateGoalWarnings(value.plan.id, manual);
+				if (
+					request !== goalWarningsRequest ||
+					overview?.plan.id !== value.plan.id ||
+					overview.plan.revision !== value.plan.revision
+				)
+					return;
+				if (!evaluated.ok) {
+					goalWarningsError = evaluated.error;
+					return;
+				}
+			}
+			const result = await app.readGoalWarnings(value.plan.id, value.plan.revision);
 			if (
 				request !== goalWarningsRequest ||
 				overview?.plan.id !== value.plan.id ||
@@ -535,6 +577,10 @@
 			if (refreshed.ok && refreshed.value) overview = refreshed.value;
 			else
 				launchError = `Your input was saved, but Coach couldn't reload. Refresh to see the result.`;
+			// The note reads today's check-in from inputs: refresh them or it keeps
+			// the pre-save values.
+			const inputs2 = await app.readAthleteInputs();
+			if (inputs2.ok) inputs = inputs2.value;
 			return saved;
 		} catch (error) {
 			return err(error instanceof Error ? error.message : String(error));
@@ -567,9 +613,9 @@
 			resetMessage = '';
 			changing = false;
 			state = 'ready';
-			// The setup is gone, and the focus with it: bring the new road's heading into view.
-			await tick();
-			road?.focusHeading();
+			// The setup is gone, and the focus with it: the reactive block below brings
+			// the new road's heading into view once the road has rendered.
+			focusRoad = true;
 		} catch (cause) {
 			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
 			state = 'error';
@@ -966,6 +1012,7 @@
 		min-height: 56px;
 		border-top: 1px solid var(--color-border);
 		background: none;
+		color: inherit;
 		border-left: 0;
 		border-right: 0;
 		border-bottom: 0;

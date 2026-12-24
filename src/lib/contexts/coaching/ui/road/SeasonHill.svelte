@@ -3,6 +3,7 @@
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
 	import { WORLDS, finishShapes } from '../posters/worlds';
 	import { paint } from '../posters/shapes';
+	import { tone } from '../posters/poster';
 	import Shapes from '../posters/Shapes.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
@@ -83,7 +84,7 @@
 		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Your season as a climb">
 			<Shapes shapes={world.back(view)} />
 			{#each place.layers as layer, index (index)}
-				<path d={layer} fill={paint(`ground-${index + 1}`)} />
+				<path d={layer} fill={paint(tone(art, `ground-${index + 1}`))} />
 			{/each}
 			{#each phases as phase (phase.from)}
 				{#if phase.edge > 0 && phase.share * (w - pad * 2) > phase.name.length * 8 + 8}

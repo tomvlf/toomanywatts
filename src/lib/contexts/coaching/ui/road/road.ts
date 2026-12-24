@@ -102,8 +102,10 @@ export function measureRoad(
 	wide: boolean
 ): RoadSize {
 	const floor = wide ? h : h - card - 12;
-	const top = Math.max(head + 42, floor * 0.3);
 	const me = wide ? floor * 0.72 : Math.min(floor * 0.8, floor - 62);
+	// A tall card on a short screen can leave no room between the heading and the
+	// bike; keep a minimum rise so the step stays positive and the road scrollable.
+	const top = Math.min(Math.max(head + 42, floor * 0.3), me - 48);
 	const rise = me - top;
 	return {
 		w,
