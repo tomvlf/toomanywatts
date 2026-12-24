@@ -23,6 +23,7 @@ import {
 	validateTimeZone
 } from '$lib/shared-kernel/calendar-core';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { addDays } from './dates';
 
 /** A weekly target produced by the trajectory. */
 export type TrajectoryWeekTarget = Readonly<{
@@ -143,14 +144,4 @@ export function computeTrajectory(
 	}
 
 	return ok(targets);
-}
-
-/** Add days to a calendar day string using UTC arithmetic (zone-independent for day counts). */
-function addDays(day: string, days: number): string {
-	const [year, month, dayNum] = day.split('-').map(Number);
-	const target = new Date(Date.UTC(year, month - 1, dayNum + days, 12, 0, 0));
-	const y = target.getUTCFullYear();
-	const m = String(target.getUTCMonth() + 1).padStart(2, '0');
-	const d = String(target.getUTCDate()).padStart(2, '0');
-	return `${y}-${m}-${d}`;
 }

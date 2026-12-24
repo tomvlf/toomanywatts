@@ -232,3 +232,15 @@ it('reports bad ranges and unreadable activities instead of an empty calendar', 
 	)('2026-12-14', '2026-12-20');
 	expect(broken).toEqual({ ok: false, error: 'Cannot read your saved activities: disk' });
 });
+
+it('uses the plan’s own day, and still shows activities when its time zone is unreadable', async () => {
+	const late = fixedClock(Date.parse('2026-12-16T23:30:00Z'));
+	const today = async (timeZone: string) => {
+		const local: Plan = { ...plan([]), dateFrame: 'local', timeZone };
+		const query = GetPlanCalendar(await repoWith(local), memoryDoneActivityReader([]), late);
+		const result = await query('2026-12-14', '2026-12-20');
+		return result.ok && result.value.today;
+	};
+	expect(await today('Europe/Brussels')).toBe('2026-12-17');
+	expect(await today('Nowhere/None')).toBe('2026-12-16');
+});

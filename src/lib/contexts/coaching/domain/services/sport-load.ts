@@ -16,6 +16,7 @@ import type {
 	SportLoad
 } from '../model';
 import { dateTimestamp, daysBetween } from './dates';
+import { WEEKLY_LOAD_SPIKE_RATIO, YESTERDAY_HARD_FRACTION } from './guardrail-evaluators';
 
 /** Only legacy cycling data had a known load method without a method tag. */
 export function method(source: LoadSource): LoadStrategy {
@@ -130,14 +131,12 @@ export function loadSpikes(
 	for (const source of sources) {
 		const actual = recordings.filter((item) => sportId(item.sport) === source.sport);
 		const estimate = plannedLoad(source, planned);
-		// Protect low-volume days from a tiny denominator by using at least a
-		// seventh of the weekly target. The weekly check uses fitted workouts alone.
+		// Protect low-volume days from a tiny denominator: at least a seventh of the weekly
+		// target, or of the week's scheduled load when, as in a goal plan, it has no target.
+		// The weekly check uses fitted workouts alone.
+		const weekly = source.targetTss ?? source.scheduledTss;
 		const reference =
-			day && estimate !== null
-				? source.targetTss === null
-					? null
-					: Math.max(estimate, source.targetTss / 7)
-				: estimate;
+			day && estimate !== null ? Math.max(estimate, (weekly ?? 0) / 7) : estimate;
 		if (
 			reference === null ||
 			reference <= 0 ||
@@ -146,7 +145,8 @@ export function loadSpikes(
 			incomplete = true;
 			continue;
 		}
-		if (actual.reduce((sum, item) => sum + item.tss!, 0) / reference > 1.5)
+		const limit = day ? YESTERDAY_HARD_FRACTION : WEEKLY_LOAD_SPIKE_RATIO;
+		if (actual.reduce((sum, item) => sum + item.tss!, 0) / reference > limit)
 			breaches.push(`${source.sport} ${source.loadMethod}`);
 	}
 	return { incomplete, breaches };

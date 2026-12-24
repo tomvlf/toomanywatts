@@ -42,12 +42,6 @@ export const PHASES: Readonly<
 /** Whole minutes for display; the planner may schedule a library workout's half minute. */
 export const wholeMinutes = (minutes: number): number => Math.round(minutes);
 
-/** Minutes as `h:mm`, the way the rest of the coach states durations. */
-export function hoursMinutes(minutes: number): string {
-	const whole = Math.round(minutes);
-	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 /** A week's dates as "12–18 Feb", in UTC like the plan calendar. */
 export function weekRange(week: Pick<PlanPreviewWeek, 'startDate' | 'endDate'>): string {
 	const day = (date: string) =>

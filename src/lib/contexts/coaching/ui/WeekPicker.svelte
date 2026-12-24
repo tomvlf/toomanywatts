@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { SetupDay } from '../application/dto';
-	import { hours, shortHours } from './duration';
+	import { hours, shortHours } from '../application/queries/duration';
 	import { WEEK } from './weekdays';
 
 	/**

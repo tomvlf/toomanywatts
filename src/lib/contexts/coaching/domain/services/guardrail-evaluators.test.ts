@@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
 	evaluateHighZoneTime,
 	evaluateHooperLoad,
-	evaluateHrvBelowBaseline,
 	evaluateMonotony,
 	evaluatePolarization,
 	evaluateSoreness,
 	evaluateStrain,
-	evaluateWeeklyLoadSpike,
-	evaluateYesterdayHard,
 	FOSTER_STRAIN_LIMIT,
 	HIGH_ZONE_MINUTES_LIMIT,
 	HOOPER_LOAD_LIMIT,
 	MONOTONY_LIMIT,
+	SESSION_RPE_LIMIT,
 	SORENESS_LIMIT,
-	WEEKLY_LOAD_SPIKE_RATIO
+	WEEKLY_LOAD_REDUCTION,
+	WEEKLY_LOAD_SPIKE_RATIO,
+	YESTERDAY_HARD_FRACTION
 } from './guardrail-evaluators';
 
 describe('evaluateMonotony', () => {
@@ -92,26 +92,6 @@ describe('evaluateHighZoneTime', () => {
 	});
 });
 
-describe('evaluateWeeklyLoadSpike', () => {
-	it('breaches when measured exceeds ratio x planned', () => {
-		const result = evaluateWeeklyLoadSpike(200, 100, true);
-		expect(result.outcome).toBe('breach');
-		expect(result.ruleId).toBe('guardrail-weekly-load-spike');
-	});
-
-	it('passes when measured is within ratio', () => {
-		const result = evaluateWeeklyLoadSpike(140, 100, true);
-		expect(result.outcome).toBe('pass');
-	});
-
-	it('is unavailable without coverage or measured/planned load', () => {
-		expect(evaluateWeeklyLoadSpike(200, 100, false).outcome).toBe('unavailable');
-		expect(evaluateWeeklyLoadSpike(200, 0, true).outcome).toBe('unavailable');
-		expect(evaluateWeeklyLoadSpike(null, 100, true).outcome).toBe('unavailable');
-		expect(evaluateWeeklyLoadSpike(200, null, true).outcome).toBe('unavailable');
-	});
-});
-
 describe('evaluateSoreness', () => {
 	it('breaches at or above the limit', () => {
 		const result = evaluateSoreness(SORENESS_LIMIT);
@@ -146,44 +126,6 @@ describe('evaluateHooperLoad', () => {
 	});
 });
 
-describe('evaluateHrvBelowBaseline', () => {
-	it('breaches when today is below median - SWC', () => {
-		// median=4.5, SD=0.2, SWC=0.1, today=4.3 < 4.4
-		const result = evaluateHrvBelowBaseline(4.3, 4.5, 0.2);
-		expect(result.outcome).toBe('breach');
-		expect(result.ruleId).toBe('guardrail-hrv-below-baseline');
-	});
-
-	it('passes when today is within SWC', () => {
-		expect(evaluateHrvBelowBaseline(4.45, 4.5, 0.2).outcome).toBe('pass');
-	});
-
-	it('is unavailable when data is missing', () => {
-		expect(evaluateHrvBelowBaseline(null, 4.5, 0.2).outcome).toBe('unavailable');
-		expect(evaluateHrvBelowBaseline(4.5, null, 0.2).outcome).toBe('unavailable');
-		expect(evaluateHrvBelowBaseline(4.5, 4.5, null).outcome).toBe('unavailable');
-	});
-});
-
-describe('evaluateYesterdayHard', () => {
-	it('breaches when yesterday exceeds fraction x daily target', () => {
-		// week target 700, daily = 100, fraction 1.5 → threshold 150
-		const result = evaluateYesterdayHard(200, 700, true);
-		expect(result.outcome).toBe('breach');
-		expect(result.ruleId).toBe('guardrail-yesterday-hard');
-	});
-
-	it('passes when yesterday is under the threshold', () => {
-		expect(evaluateYesterdayHard(100, 700, true).outcome).toBe('pass');
-	});
-
-	it('is unavailable without coverage or targets', () => {
-		expect(evaluateYesterdayHard(200, 700, false).outcome).toBe('unavailable');
-		expect(evaluateYesterdayHard(null, 700, true).outcome).toBe('unavailable');
-		expect(evaluateYesterdayHard(200, null, true).outcome).toBe('unavailable');
-	});
-});
-
 describe('evaluatePolarization', () => {
 	it('breaches when Z4+ exceeds target + tolerance', () => {
 		// target Z4+ = 15%, tolerance 8 → breach above 23%
@@ -214,6 +156,9 @@ describe('exported constants', () => {
 		expect(FOSTER_STRAIN_LIMIT).toBe(1000);
 		expect(HIGH_ZONE_MINUTES_LIMIT).toBe(25);
 		expect(WEEKLY_LOAD_SPIKE_RATIO).toBe(1.5);
+		expect(WEEKLY_LOAD_REDUCTION).toBe(0.85);
+		expect(YESTERDAY_HARD_FRACTION).toBe(1.5);
+		expect(SESSION_RPE_LIMIT).toBe(7);
 		expect(SORENESS_LIMIT).toBe(6);
 		expect(HOOPER_LOAD_LIMIT).toBe(18);
 	});

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * Pure guardrail evaluators — measurements, thresholds and outcomes, separated
- * from plan mutation. Extracted from adaptive.ts so that goal-based coaching
- * warnings (GB 6.1) can reuse the same thresholds without duplicating them.
+ * Pure guardrail evaluators: thresholds and outcomes, separate from plan changes.
+ * `guardrails.ts` measures the evidence and calls them for both planning modes.
  *
  * Every rule and number here has its source and label in docs/coach-evidence.md.
  * These functions are pure: no Plan, no repository, no events, no clock reads.
@@ -11,7 +10,11 @@
  * to detect and report as `unavailable` (AGENTS.md rule 4).
  */
 
-/** Foster (1998) strain limit for the 14-day window treated as two weeks. */
+/**
+ * Foster (1998) strain = weekly load x monotony. The 14-day window counts as two weeks, so its
+ * weekly load is half the total and strain lands near half of a 7-day Foster strain: the limit
+ * is half the commonly cited 2000. An engineering heuristic, not a validated threshold.
+ */
 export const FOSTER_STRAIN_LIMIT = 1000;
 
 /** Domestique monotony threshold (Foster 1998 found individual thresholds). */
@@ -35,11 +38,11 @@ export const SORENESS_LIMIT = 6;
 /** Hooper load (sleep + fatigue + stress + soreness) threshold. */
 export const HOOPER_LOAD_LIMIT = 18;
 
-/** HRV smallest worthwhile change multiplier (0.5 x robust SD). */
-export const HRV_SWC_MULTIPLIER = 0.5;
-
-/** Yesterday-hard daily TSS threshold as a fraction of the week's target. */
+/** Yesterday's load threshold as a fraction of its planned or average daily load. */
 export const YESTERDAY_HARD_FRACTION = 1.5;
+
+/** Mean session RPE (CR-10) over three days that keeps today easy. */
+export const SESSION_RPE_LIMIT = 7;
 
 /** Polarization breach tolerances in percentage points. */
 export const POLARIZATION_Z4PLUS_TOLERANCE = 8;
@@ -119,7 +122,7 @@ export function evaluateStrain(dailyLoads: readonly number[]): GuardrailEvaluati
 		return {
 			outcome: 'breach',
 			ruleId: 'guardrail-training-strain',
-			explanation: `Foster weekly strain (${Math.round(strain)}) exceeded ${FOSTER_STRAIN_LIMIT}; an engineering heuristic, not a validated overreaching threshold.`
+			explanation: `Foster weekly strain (${Math.round(strain)}, weekly load ${Math.round(weeklyLoad)}) exceeded ${FOSTER_STRAIN_LIMIT}; an engineering heuristic, not a validated overreaching threshold.`
 		};
 	}
 	return {
@@ -144,7 +147,7 @@ export function evaluateHighZoneTime(
 		return {
 			outcome: 'breach',
 			ruleId: 'guardrail-high-zone-time',
-			explanation: `${Math.floor(measuredMinutes)} minutes above ${HIGH_ZONE_THRESHOLD * 100}% of threshold in the last 48 hours meets the ${HIGH_ZONE_MINUTES_LIMIT}-minute limit.`
+			explanation: `At least ${Math.floor(measuredMinutes)} minutes above ${HIGH_ZONE_THRESHOLD * 100}% of threshold (Z5-Z7 minutes where a session has only zones) in the last 48 hours meets the ${HIGH_ZONE_MINUTES_LIMIT}-minute limit.`
 		};
 	}
 	if (measuredMinutes === null || !coverageComplete || !zoneDataComplete) {
@@ -159,37 +162,6 @@ export function evaluateHighZoneTime(
 		outcome: 'pass',
 		ruleId: 'guardrail-high-zone-time',
 		explanation: `High-zone time (${Math.floor(measuredMinutes)} min) is under the ${HIGH_ZONE_MINUTES_LIMIT}-minute limit.`
-	};
-}
-
-/**
- * Weekly load spike: measured load vs planned load for the previous plan week.
- * Returns 'unavailable' when coverage or comparability is insufficient.
- */
-export function evaluateWeeklyLoadSpike(
-	measuredLoad: number | null,
-	plannedLoad: number | null,
-	coverageComplete: boolean
-): GuardrailEvaluation {
-	if (measuredLoad === null || plannedLoad === null || !coverageComplete || plannedLoad <= 0) {
-		return {
-			outcome: 'unavailable',
-			ruleId: 'guardrail-weekly-load-spike-unavailable',
-			explanation:
-				'Previous-plan-week comparison requires complete coverage and positive planned load.'
-		};
-	}
-	if (measuredLoad > plannedLoad * WEEKLY_LOAD_SPIKE_RATIO) {
-		return {
-			outcome: 'breach',
-			ruleId: 'guardrail-weekly-load-spike',
-			explanation: `Measured load (${Math.round(measuredLoad)}) exceeded ${WEEKLY_LOAD_SPIKE_RATIO}x planned (${Math.round(plannedLoad)}). Week-to-week change was not associated with injury (Frandsen 2025); ACWR lacks support (Impellizzeri 2020).`
-		};
-	}
-	return {
-		outcome: 'pass',
-		ruleId: 'guardrail-weekly-load-spike',
-		explanation: 'Measured load is within the weekly spike limit.'
 	};
 }
 
@@ -209,7 +181,7 @@ export function evaluateSoreness(soreness: number | null): GuardrailEvaluation {
 		return {
 			outcome: 'breach',
 			ruleId: 'guardrail-soreness',
-			explanation: `Soreness ${soreness} (1-7) meets the ${SORENESS_LIMIT} threshold; keep today easy.`
+			explanation: `Soreness ${soreness} (1-7) meets the ${SORENESS_LIMIT} threshold.`
 		};
 	}
 	return {
@@ -241,75 +213,13 @@ export function evaluateHooperLoad(
 		return {
 			outcome: 'breach',
 			ruleId: 'guardrail-hooper-load',
-			explanation: `Hooper load ${load} meets the ${HOOPER_LOAD_LIMIT} threshold; keep today easy.`
+			explanation: `Hooper load ${load} meets the ${HOOPER_LOAD_LIMIT} threshold.`
 		};
 	}
 	return {
 		outcome: 'pass',
 		ruleId: 'guardrail-hooper-load',
 		explanation: `Hooper load ${load} is below the ${HOOPER_LOAD_LIMIT} threshold.`
-	};
-}
-
-/**
- * HRV below baseline: today's ln rMSSD vs the rolling baseline.
- * Returns 'unavailable' when the baseline or today's reading is missing.
- */
-export function evaluateHrvBelowBaseline(
-	todayLnRmssd: number | null,
-	baselineMedian: number | null,
-	baselineRobustSd: number | null
-): GuardrailEvaluation {
-	if (todayLnRmssd === null || baselineMedian === null || baselineRobustSd === null) {
-		return {
-			outcome: 'unavailable',
-			ruleId: 'guardrail-hrv-unavailable',
-			explanation: 'HRV check requires a baseline and a recent reading.'
-		};
-	}
-	const swc = HRV_SWC_MULTIPLIER * baselineRobustSd;
-	if (todayLnRmssd < baselineMedian - swc) {
-		return {
-			outcome: 'breach',
-			ruleId: 'guardrail-hrv-below-baseline',
-			explanation: `Today's ln rMSSD (${todayLnRmssd.toFixed(2)}) is below the baseline median (${baselineMedian.toFixed(2)}) by more than the smallest worthwhile change (${swc.toFixed(2)}).`
-		};
-	}
-	return {
-		outcome: 'pass',
-		ruleId: 'guardrail-hrv-below-baseline',
-		explanation: "Today's HRV is within the baseline smallest worthwhile change."
-	};
-}
-
-/**
- * Yesterday-hard check: was yesterday's measured load above the threshold
- * fraction of the containing week's daily target?
- */
-export function evaluateYesterdayHard(
-	yesterdayTss: number | null,
-	weekTargetTss: number | null,
-	coverageComplete: boolean
-): GuardrailEvaluation {
-	if (!coverageComplete || yesterdayTss === null || weekTargetTss === null) {
-		return {
-			outcome: 'unavailable',
-			ruleId: 'guardrail-yesterday-hard-unavailable',
-			explanation: 'Yesterday-hard requires complete coverage, measured load and a weekly TSS target.'
-		};
-	}
-	const dailyTarget = weekTargetTss / 7;
-	if (yesterdayTss > dailyTarget * YESTERDAY_HARD_FRACTION) {
-		return {
-			outcome: 'breach',
-			ruleId: 'guardrail-yesterday-hard',
-			explanation: `Yesterday's load (${Math.round(yesterdayTss)} TSS) exceeded ${YESTERDAY_HARD_FRACTION}x the daily target (${Math.round(dailyTarget)}); keep today easy.`
-		};
-	}
-	return {
-		outcome: 'pass',
-		ruleId: 'guardrail-yesterday-hard',
-		explanation: "Yesterday's load is within the hard-session threshold."
 	};
 }
 
@@ -348,7 +258,7 @@ export function evaluatePolarization(
 	}
 	return {
 		outcome: 'pass',
-		ruleId: 'guardrail-polarization',
+		ruleId: 'guardrail-polarization-breach',
 		explanation: 'Measured zone distribution is within polarization targets.'
 	};
 }

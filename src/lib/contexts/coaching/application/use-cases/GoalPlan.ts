@@ -11,7 +11,6 @@
 
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	GoalAssessment,
 	GoalAvailableDay,
@@ -22,17 +21,12 @@ import type {
 } from '../../domain/goal-model';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
 import type { PlanRepository } from '../../domain/ports';
-import type { AuditSource, PlanningEvidence } from '../../domain/model';
-import {
-	assessGoal,
-	demonstratedFromHistory,
-	requiredFromTemplate
-} from '../../domain/services/goal-assessment';
-import { projectCapacity } from '../../domain/services/goal-trajectory';
+import type { AuditSource } from '../../domain/model';
+import { goalBaseline } from '../../domain/services/goal-assessment';
 import type { GoalPlanInput, GoalPlanResult } from '../../domain/services/goal-season-planner';
 import type { GoalTemplate } from '../../domain/goal-model';
 import { epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
-import { buildGoalPlanRecord, goalPlanWeeks } from './goal-plan-record';
+import { buildGoalPlanRecord, goalEvidence, goalPlanWeeks } from './goal-plan-record';
 import { previewWeek, type PlanPreviewWeek } from '../queries/preview-week';
 import '../../domain/events';
 
@@ -74,19 +68,7 @@ export function AssessGoal(deps: {
 			const historyResult = await deps.history.get(input.timeZone, today);
 			if (!historyResult.ok) return err(historyResult.error);
 
-			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
-
-			// Project capacity at the goal day (progress = 1.0).
-			const projected = projectCapacity(demonstrated, required, 1.0);
-
-			// Count active weeks from history for confidence.
-			const activeWeeks = historyResult.value.reduce(
-				(max, e) => Math.max(max, e.activeWeeks),
-				0
-			);
-
-			const assessment = assessGoal(required, demonstrated, projected, activeWeeks, [
+			const { assessment } = goalBaseline(input.template, historyResult.value, input.goal.sport, [
 				{
 					id: 'goal-template-match',
 					explanation: `Template '${input.template.name}' v${input.template.version} applied.`
@@ -159,15 +141,11 @@ export function PreviewGoalPlan(deps: {
 			if (!historyResult.ok) return err(historyResult.error);
 			if (!catalogResult.ok) return err(catalogResult.error);
 
-			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
-			const projected = projectCapacity(demonstrated, required, 1.0);
-			const activeWeeks = historyResult.value.reduce(
-				(max, e) => Math.max(max, e.activeWeeks),
-				0
+			const { required, demonstrated, assessment } = goalBaseline(
+				input.template,
+				historyResult.value,
+				input.goal.sport
 			);
-
-			const assessment = assessGoal(required, demonstrated, projected, activeWeeks);
 
 			const planResult = await runPlan({
 				goal: input.goal,
@@ -247,17 +225,10 @@ export function GenerateGoalPlan(deps: {
 			if (!historyResult.ok) return err(historyResult.error);
 			if (!catalogResult.ok) return err(catalogResult.error);
 
-			const required = requiredFromTemplate(input.template);
-			const demonstrated = demonstratedFromHistory(historyResult.value, input.goal.sport);
-			const activeWeeks = historyResult.value.reduce(
-				(max, e) => Math.max(max, e.activeWeeks),
-				0
-			);
-			const assessment = assessGoal(
-				required,
-				demonstrated,
-				projectCapacity(demonstrated, required, 1.0),
-				activeWeeks,
+			const { required, demonstrated, assessment } = goalBaseline(
+				input.template,
+				historyResult.value,
+				input.goal.sport,
 				[
 					{
 						id: 'goal-template-match',
@@ -279,21 +250,7 @@ export function GenerateGoalPlan(deps: {
 			});
 			if (!planResult.ok) return err(`Goal plan generation failed: ${planResult.error}`);
 
-			// The saved evidence describes the goal sport's own history; another
-			// sport's history is never borrowed for it. Missing stays missing.
-			const goalEntry = historyResult.value.find(
-				(entry) => sportId(entry.sport) === sportId(input.goal.sport)
-			);
-			const evidence: PlanningEvidence = {
-				sport: input.goal.sport,
-				...(goalEntry ? { loadMethod: goalEntry.loadMethod } : {}),
-				asOf: today,
-				sufficiency: goalEntry ? 'limited' : 'missing',
-				ftpWatts: null,
-				recentWeeklyMinutes: goalEntry?.weeklyMinutes ?? null,
-				recentWeeklyTss: goalEntry?.weeklyTss ?? null,
-				longestSessionMinutes: goalEntry?.longestSessionMinutes ?? null
-			};
+			const evidence = goalEvidence(historyResult.value, input.goal.sport, today);
 
 			const { plan, audit } = buildGoalPlanRecord(input, planResult.value, assessment, evidence, now);
 			const saveResult = await deps.plans.saveGenerated(plan, audit);

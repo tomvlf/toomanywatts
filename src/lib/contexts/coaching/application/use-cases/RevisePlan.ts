@@ -4,6 +4,8 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import type { Plan, PlanAdaptedAuditEntry, PlannedSession } from '../../domain/model';
 import type { Clock, PlanRepository, WorkoutCatalog } from '../../domain/ports';
 import { recalculateWeek } from '../../domain/services/adaptive';
+import { overriddenRules } from '../../domain/services/advisor-overrides';
+import { planDay } from '../../domain/services/plan-day';
 import '../../domain/events';
 
 /** One substitution the advisor asks for: a planned session takes a different catalog workout. */
@@ -35,7 +37,7 @@ export const MAX_REVISE_CHANGES = 10;
 /**
  * Revise a saved plan through the AI advisor's bound command port. Every change appends a
  * new revision atomically with its audit entry, which records the model and tool call;
- * in-place overwrites stay forbidden. A replayed tool call returns the earlier audit
+ * in-place overwrites stay forbidden. The audit also names every coach rule the change goes past. A replayed tool call returns the earlier audit
  * instead of writing twice, and a stale expected revision refuses the write.
  */
 export const RevisePlan =
@@ -72,6 +74,9 @@ export const RevisePlan =
 		if (plan.revision !== input.expectedRevision)
 			return err('The plan changed since it was read; read it again before revising.');
 
+		const today = planDay(plan, at);
+		if (!today.ok) return err(`Cannot revise the plan: ${today.error}`);
+
 		const references = await catalog.list();
 		if (!references.ok) return err(`Cannot load workout references: ${references.error}`);
 		const byId = new Map(references.value.map((reference) => [reference.id, reference]));
@@ -90,6 +95,8 @@ export const RevisePlan =
 				const session = week.sessions[index];
 				if (session.status !== 'planned')
 					return err(`Session ${session.id} is ${session.status}; only planned sessions can be revised.`);
+				if (session.date < today.value)
+					return err(`Session ${session.id} is in the past; only today and later can be revised.`);
 				if (session.workoutId === change.workoutId)
 					return err(`Session ${session.id} already uses workout ${change.workoutId}.`);
 				const reference = byId.get(change.workoutId);
@@ -131,9 +138,12 @@ export const RevisePlan =
 			...plan,
 			revision: plan.revision + 1,
 			weeks: revisedWeeks,
-			workoutIds: [...new Set(revisedWeeks.flatMap((week) => week.sessions.map((s) => s.workoutId)))],
+			workoutIds: [
+				...new Set(revisedWeeks.flatMap((week) => week.sessions.map((s) => s.workoutId)))
+			].sort(),
 			appliedRules: [...plan.appliedRules, rule]
 		};
+		const overridden = overriddenRules(plan, revisedWeeks, changedSessionIds);
 		const audit: PlanAdaptedAuditEntry = {
 			id: auditId,
 			planId: plan.id,
@@ -143,12 +153,17 @@ export const RevisePlan =
 			toRevision: revised.revision,
 			missedSessionIds: [],
 			changedSessionIds,
-			explanation: `${input.reason}\n${lines.join('\n')}`,
+			explanation: [
+				input.reason,
+				...lines,
+				...overridden.map((item) => `Overrides ${item.id}: ${item.explanation}`)
+			].join('\n'),
 			confidence: plan.confidence,
 			appliedRules: [rule],
 			unavailableRules: [],
 			changes: lines,
-			source: input.source
+			source: input.source,
+			overriddenRules: overridden
 		};
 		const saved = await repo.saveAdapted(revised, audit, plan.revision);
 		if (!saved.ok) return err(`Cannot save the revised plan: ${saved.error}`);

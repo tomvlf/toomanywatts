@@ -213,10 +213,13 @@ describe('AdaptGoalPlan', () => {
 			expect(
 				rebuilt.filter((session) => session.intensity === 'hard').map((session) => session.date)
 			).toEqual(today < '2027-01-14' ? ['2027-01-14'] : []);
-			expect(Math.max(...rebuilt.map((session) => session.minutes))).toBeLessThanOrEqual(70);
+			expect(Math.max(...rebuilt.map((session) => session.minutes))).toBeLessThanOrEqual(80);
 			// The week from 4 January is a normal week, the last one 55% of it.
-			expect(lastWeek.targetMinutes).toBe(165);
-			if (today < '2027-01-11') expect(saved.value.weeks[2]!.targetMinutes).toBe(300);
+			// This athlete keeps up, so every replan day finds the targets the plan was made with.
+			expect(lastWeek.targetMinutes).toBe(198);
+			expect(saved.value.weeks.map((week) => week.targetMinutes)).toEqual(
+				plan.weeks.map((week) => week.targetMinutes)
+			);
 		}
 	);
 

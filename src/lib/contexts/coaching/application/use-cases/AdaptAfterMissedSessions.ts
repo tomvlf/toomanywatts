@@ -10,9 +10,9 @@ import type {
 } from '../../domain/ports';
 import { adaptPlan } from '../../domain/services/adaptive';
 import { dateTimestamp } from '../../domain/services/dates';
+import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
+import { planCalendar } from '../../domain/services/plan-day';
 import '../../domain/events';
-
-const DAY = 86_400_000;
 
 /** Which sessions of which plan the athlete confirmed as missed. */
 export type AdaptAfterMissedSessionsInput = Readonly<{
@@ -104,7 +104,9 @@ export const AdaptAfterMissedSessions =
 		// Monotony needs fourteen complete UTC days; today's checks also need the partial day.
 		// Inferred misses are re-validated against their grace windows, which can reach
 		// further back, so the read extends to the oldest inferred session.
-		let evidenceFrom = Date.parse(`${date}T00:00:00Z`) - 14 * DAY;
+		const calendar = planCalendar({}, at);
+		if (!calendar.ok) return calendar;
+		let evidenceFrom = guardrailEvidenceFrom(planResult.value, calendar.value);
 		for (const id of input.inferredMissedSessionIds ?? []) {
 			const session = planResult.value.weeks
 				.flatMap((week) => week.sessions)

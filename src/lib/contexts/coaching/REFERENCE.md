@@ -7,10 +7,12 @@ Detail for the coaching context. The context map, glossary and invariants live i
 
 `RevisePlan` is the AI advisor's bound write command: it substitutes planned sessions with
 catalog workouts, appends a revision atomically with an audit entry naming the model and
-tool call (`source`), refuses stale expected revisions, and returns the earlier audit on a
-replayed tool call. Composition serializes it with the automatic coaching writes.
+tool call (`source`) and every coach rule the change goes past (`overriddenRules`), refuses
+stale expected revisions and past days, and returns the earlier audit on a replayed tool call.
+Later automatic replans keep a planned session the advisor changed (`advisorRevised`). Composition serializes it with the automatic coaching writes.
 
-- Pure `phase-policy` and `season-planner` services; injected clock, catalog and
+- Pure `phase-policy` and `season-planner` services (input checks in `season-input`, workout
+  selection in `workout-choice`, taper depth in `taper-target`); injected clock, catalog and
   repository; real shared EventBus. The clock is read once for a successful new
   generation. All calendar arithmetic is UTC and independent of host timezone.
 - `GeneratePlan` returns Result. Invalid input, unavailable storage/catalog,
@@ -223,14 +225,17 @@ replayed tool call. Composition serializes it with the automatic coaching writes
   tier and weekly limit, plus current evidence reread from Analysis. Legacy plans
   saved with a tier but before the limit was stored use their highest weekly
   target and say so (`legacy-weekly-limit`); plans capped by their days need none. The browser runs it in the planning worker.
-- The first recalculated week grows from the athlete's measured recent weekly
-  minutes, not from saved targets: less training lowers what follows, more
+- The first recalculated week grows from a level per sport (`domain/services/season-progress.ts`)
+  between the measured 28-day average and the last finished normal week. The average trails a
+  plan that builds and dips after a recovery week, so planning on from it alone would shrink the
+  plan of an athlete who does everything. The share of the asked minutes that was done decides
+  how far the level rises. Less training lowers what follows, more
   training raises it, both within the 5% (or 2.5%) ramp, availability (and a
   legacy tier and limit), session spike cap and hard-session spacing. A kept hard session
   counts for spacing and the weekly hard count; a missed one does not, and
   missed work is never made up. Only completed past sessions count as exposure
-  for the spike cap. Saved taper weeks only keep or lower their minutes and
-  TSS targets (`taper-maintained`). Increases are applied automatically, as the
+  for the spike cap. Once the taper has begun, its weeks only keep or lower their
+  minutes and TSS targets (`taper-maintained`). Increases are applied automatically, as the
   athlete chose, and listed.
 - Without fresh (at most seven days old) measured weekly minutes for every
   scheduled sport, or with no days left, the plan is kept and the result says
@@ -298,7 +303,8 @@ replayed tool call. Composition serializes it with the automatic coaching writes
 - `application/queries/road-report.ts` lists the nine checks the adaptation evaluates on
   every run (yesterday's load, 48-hour high-zone time, polarization, weekly load spike,
   monotony and strain, soreness, Hooper score, HRV, session RPE) with their state from the
-  newest guardrail run: fired, unavailable, otherwise clear. Legacy plans show it in the
+  newest guardrail run: fired, unavailable, otherwise clear. A plan without zone targets has
+  no polarization check. Legacy plans show it in the
   "Your plan" › "Checks" sheet; goal plans show `GoalWarnings` there instead. Evidence
   refreshes and replans save adaptation entries without running guardrails and are
   skipped. Before any run nothing is claimed. Each state has its own sign shape and word,
@@ -411,12 +417,14 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   recording/wellness coverage flags. Incomplete
   coverage or null measurements make the relevant guardrail unavailable rather
   than zero.
-- Evaluates the seven Domestique thresholds when the required inputs exist:
-  yesterday load, rolling 48-hour Z5-Z7 time, seven-day polarization, weekly
-  TSS spike, same-day soreness, Hooper score and three-day session-RPE. Applied
+- `domain/services/guardrails.ts` evaluates every guardrail once for both planning modes:
+  yesterday load, rolling 48-hour high-zone time, seven-day polarization, weekly TSS spike,
+  monotony and strain, same-day soreness, Hooper score, HRV and three-day session-RPE. The
+  thresholds are in `guardrail-evaluators.ts`, and `adaptation-evidence.ts` rejects malformed
+  evidence. Legacy adaptation acts on the findings, goal plans only show them. Applied
   and unavailable rules are both persisted in the adaptation audit.
 - HRV check (`domain/services/hrv-baseline.ts`, rule `guardrail-hrv-below-baseline`):
-  the 7-day mean of ln rMSSD below the 60-day mean minus half its standard deviation
+  the 7-day mean of ln rMSSD below the 60-day median minus half its robust (MAD-based) deviation
   replaces today's hard session with an existing easy one. Morning readings arrive with
   the evidence by local day, counted to `morningDay` (the window end's local day). It
   needs 14 readings in the 60 days, 3 in the last 7 and one in the last 3 days;
@@ -426,8 +434,8 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 - With incomplete history, the 48-hour check can still keep a planned hard
   session easy when non-overlapping saved summaries show at least 25 minutes
   above 105% of threshold: entered FTP on rides, hill-adjusted threshold speed
-  on runs. Spans of both sports add up. Only measured spans wholly
-  inside the window count. Less measured time does not clear the check.
+  on runs. Spans of both sports add up, and a span across the window's edge counts for the
+  part inside. Less measured time does not clear the check.
 - Load comparisons and monotony are evaluated per sport without adding or
   subtracting different methods. A breach protects the entire schedule,
   not just the triggering sport. Wellness, zone-time and RPE guardrails
@@ -439,11 +447,11 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
   next-microcycle reduction with the weekly-load-spike rule when both fire,
   as does the Foster strain index (weekly load x monotony over the same
-  fourteen-day per-sport series, above a 2000-unit engineering heuristic with
+  fourteen-day per-sport series, above a 1000-unit engineering heuristic with
   no validated source threshold). Strain is not evaluated for constant daily
   load, where the monotony breach already fires; its evidence gaps are the
-  monotony rule's. Each known sport budget is reduced once, even when
-  several sports trigger.
+  monotony rule's. Each known sport budget is reduced once per plan week, even when
+  several sports trigger or the same recordings are checked again.
 - Saves the new plan revision and audit atomically using an expected revision;
   emits `PlanAdapted` only after a successful save. Repeated identical requests
   are idempotent. Production composition supplies the public Analysis evidence
@@ -471,7 +479,8 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 
 ### Implemented use case: EvaluateGoalWarnings
 
-- Evaluates the existing nine guardrail checks for the newest goal-directed plan without
+- Evaluates the shared guardrails (`domain/services/guardrails.ts`) for the newest
+  goal-directed plan, in the plan's own local days, without
   changing plan JSON, creating a revision, emitting `PlanAdapted` or calling a plan write.
   Breaches return `warning`; missing or incomplete evidence returns `unavailable` rather
   than zero. This is decision support, never a safe/approved label or medical assessment.
@@ -520,6 +529,13 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   past sessions and gains the new future ones, later weeks come from the fresh
   prescription. Past sessions are never changed; the goal day never receives a session.
   The saved plan's season goes to the planner, so the taper keeps its days and its hard day.
+- The plan keeps its own line from the capacity it started with (`goalStart`) to the goal
+  (`domain/services/goal-progress.ts`, rule `goal-trajectory-continued`). The 56-day average
+  trails a plan that builds, so planning on from the average alone would stop the build for an
+  athlete who does everything. The share of the asked minutes that was done decides how far the
+  week's level lies between the average and the line. It is worked out from the start every
+  time, so repeated replans cannot compound. A plan saved before `goalStart` existed recovers it
+  from its first week.
 - When the fresh prescription matches the saved future sessions exactly, nothing is
   written (`null` result). Otherwise it saves one new revision with an atomic
   `plan-adapted` audit (trigger ID, explanation, changed sessions, unavailable rules)
@@ -529,16 +545,19 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   `InferMissedSessions`, `RefreshPlanEvidence`) refuse goal-directed plans with an
   error pointing to `AdaptGoalPlan`; the repository and memory backstops allow
   `plan-adapted` writes on goal plans, so the guard lives at the use-case level.
-- Explicitly confirmed missed sessions can be passed as `missedSessionIds` for the
-  audit; absence of a recording is never taken as confirmation.
+- Weeks and session roles always come from the plan's own seven-day weeks, so replanning
+  halfway a week keeps the roles of the days that are left. Sessions that are no longer
+  open, and open ones the AI advisor changed, stay as saved. A changed confidence alone
+  also saves a revision, because it decides whether hard days carry a warning.
 
 ### Planning-mode dispatch in coaching automation
 
 - `CoachingAutomation.onLatest(prefix, { legacy, goal })` dispatches each automatic
   trigger by the newest plan's `planningMode`: the `legacy` step runs for legacy
-  plans, the `goal` step for goal-directed plans. All composition triggers
-  (missed-session inference, review subscriber, evidence recheck, replan, session
-  matching) are wired with both steps.
+  plans, the `goal` step for goal-directed plans. An omitted step means nothing to do:
+  missed-session inference, evidence refresh and replanning are legacy-only, because the
+  evidence recheck already recalculates a goal plan before its warnings. Opening the app
+  recalculates a goal plan at most once per local day.
 - Goal-mode steps replan via `AdaptGoalPlan` and re-evaluate warnings via
   `EvaluateGoalWarnings`; legacy-mode steps keep their existing behavior unchanged.
 - Automatic writes share one queue, so adaptation, warnings and matching never
@@ -557,8 +576,6 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
   ends before exceeding the ceiling or the scripted endpoint. Does not
   start a ride, control a trainer, or update FTP, targets or plans.
-- Coach can preview either ramp from a user-entered FTP and maximum target,
-  with or without a saved plan. Inputs and results are not saved.
 - Compares requested volume separately with calendar capacity and observed
   recent volume. Missing history stays null. Neither comparison predicts
   performance or determines whether the goal is attainable.

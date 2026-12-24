@@ -58,6 +58,8 @@ export type GoalWorkoutReference = Readonly<{
 	minutes: number;
 	intensity: 'easy' | 'hard';
 	estimatedTss: number | null;
+	/** How the load was estimated; absent keeps it out of load comparisons outside cycling. */
+	loadMethod?: LoadStrategy;
 	/** Scalable duration variants with stable IDs; null when not scalable. */
 	scalableMinutes?: readonly number[];
 }>;
