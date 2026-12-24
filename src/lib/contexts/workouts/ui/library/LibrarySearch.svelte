@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -18,13 +18,11 @@
 	let {
 		items,
 		copies,
-		sport,
-		onclose
+		sport
 	}: {
 		items: readonly LibraryWorkoutDto[];
 		copies: ReadonlyMap<string, string>;
 		sport: SportId;
-		onclose: () => void;
 	} = $props();
 
 	/** Examples to start from; a sport without its own starts from an empty field. */
@@ -35,10 +33,19 @@
 	const PAGE = 24;
 
 	let dialog: HTMLDialogElement;
-	let field: HTMLInputElement;
+	let field: HTMLInputElement = $state()!;
 	let typed = $state('');
 	let pages = $state(1);
 	let recent = $state.raw<readonly RecentWorkout[]>([]);
+	/** The content exists only while the sheet is open; the dialog element itself stays
+	 *  mounted, so a fast close-then-reopen cannot lose the reopen the way a conditional
+	 *  remount could: the native close event arrives a task after the dialog has already
+	 *  closed, and a remount in between would either be cleared by that stale event or
+	 *  destroy the dialog before the browser has restored focus. */
+	let displayed = $state(false);
+	/** Set when an open request arrives while a close is still pending; the cancel
+	 *  handler then keeps the sheet open instead of closing it. */
+	let reopen = false;
 
 	const own = $derived(items.filter((item) => item.sport === sport));
 	const asked = $derived(typed.trim() !== '');
@@ -67,91 +74,136 @@
 		return () => observer.disconnect();
 	}
 
-	onMount(() => {
+	/** Open the sheet. Called by the page rather than mounted on demand, so the dialog
+	 *  element persists across closes and every open request reaches showModal directly. */
+	export async function open() {
+		if (dialog.open) {
+			// A close is still pending (Escape was pressed); the cancel handler honors this.
+			reopen = true;
+			return;
+		}
+		reopen = false;
+		// A fresh sheet per open, as a conditional remount gave: an Escape in a search
+		// field that still holds text clears the field instead of closing the dialog.
+		typed = '';
+		pages = 1;
+		recent = [];
+		displayed = true;
+		await tick();
 		dialog.showModal();
 		field.focus();
+		// Read when the sheet opens, not with the page.
 		void readRecent(items, copies, sport).then((found) => (recent = found));
-	});
+	}
 </script>
 
-<dialog bind:this={dialog} class="search" aria-labelledby="search-heading" {onclose}>
-	<div class="sheet-top">
-		<h2 id="search-heading">Search</h2>
-		<button type="button" class="round" aria-label="Close" onclick={() => dialog.close()}>
-			<LibraryIcon name="close" />
-		</button>
-	</div>
-	<div class="field">
-		<input
-			bind:this={field}
-			type="search"
-			placeholder="1 hour easy"
-			aria-label="Search workouts"
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			enterkeyhint="search"
-			bind:value={typed}
-			oninput={() => (pages = 1)}
-			{onkeydown}
-		/>
-		{#if asked}
-			<button type="button" class="round" aria-label="Clear" onclick={() => ask('')}>
+<dialog
+	bind:this={dialog}
+	class="search"
+	aria-labelledby="search-heading"
+	oncancel={(event) => {
+		// Close manually, in this task, so the browser's own close (a later task) never
+		// runs against a sheet that has since been asked to reopen.
+		event.preventDefault();
+		if (reopen) {
+			reopen = false;
+			field.focus();
+			return;
+		}
+		dialog.close();
+	}}
+	onclose={() => {
+		// A stale close event must not clear a sheet that has since reopened.
+		if (!dialog.open) displayed = false;
+	}}
+>
+	{#if displayed}
+		<div class="sheet-top">
+			<h2 id="search-heading">Search</h2>
+			<button
+				type="button"
+				class="round"
+				aria-label="Close"
+				onclick={() => {
+					reopen = false;
+					dialog.close();
+				}}
+			>
 				<LibraryIcon name="close" />
 			</button>
-		{/if}
-	</div>
-	<div class="read">
-		{#if asked}
-			{#each result.terms as term (term.from)}
-				<button
-					type="button"
-					class="got"
-					aria-label="Remove {term.label}"
-					onclick={() => ask(withoutTerm(typed, term).replace(/\s+/g, ' ').trim())}
-				>
-					{term.label}<LibraryIcon name="close" size={16} />
-				</button>
-			{/each}
-			{#each result.unknown as word, i (i)}
-				<s><span class="visually-hidden">Not used: </span>{word}</s>
-			{/each}
-		{:else}
-			{#each TRY[sport] ?? [] as example (example)}
-				<button type="button" onclick={() => ask(example)}>{example}</button>
-			{/each}
-		{/if}
-		<span class="n" role="status">
+		</div>
+		<div class="field">
+			<input
+				bind:this={field}
+				type="search"
+				placeholder="1 hour easy"
+				aria-label="Search workouts"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				enterkeyhint="search"
+				bind:value={typed}
+				oninput={() => (pages = 1)}
+				{onkeydown}
+			/>
 			{#if asked}
-				{result.hits.length.toLocaleString('en-GB')}<span class="visually-hidden">
-					{result.hits.length === 1 ? 'workout' : 'workouts'}
-				</span>
+				<button type="button" class="round" aria-label="Clear" onclick={() => ask('')}>
+					<LibraryIcon name="close" />
+				</button>
 			{/if}
-		</span>
-	</div>
-	{#if asked && !result.hits.length}
-		<p class="none">
-			{result.terms.length > 1
-				? 'No workout has all of these. Remove one.'
-				: 'Try a time, like 45 min, or an effort, like easy.'}
-		</p>
-	{:else if asked}
-		<ul class="rows">
-			{#each shown as item (item.id)}<WorkoutRow {item} large />{/each}
-		</ul>
-		{#if shown.length < result.hits.length}
-			{#key pages}<div {@attach end}></div>{/key}
+		</div>
+		<div class="read">
+			{#if asked}
+				{#each result.terms as term (term.from)}
+					<button
+						type="button"
+						class="got"
+						aria-label="Remove {term.label}"
+						onclick={() => ask(withoutTerm(typed, term).replace(/\s+/g, ' ').trim())}
+					>
+						{term.label}<LibraryIcon name="close" size={16} />
+					</button>
+				{/each}
+				{#each result.unknown as word, i (i)}
+					<s><span class="visually-hidden">Not used: </span>{word}</s>
+				{/each}
+			{:else}
+				{#each TRY[sport] ?? [] as example (example)}
+					<button type="button" onclick={() => ask(example)}>{example}</button>
+				{/each}
+			{/if}
+			<span class="n" role="status">
+				{#if asked}
+					{result.hits.length.toLocaleString('en-GB')}<span class="visually-hidden">
+						{result.hits.length === 1 ? 'workout' : 'workouts'}
+					</span>
+				{/if}
+			</span>
+		</div>
+		{#if asked && !result.hits.length}
+			<p class="none">
+				{result.terms.length > 1
+					? 'No workout has all of these. Remove one.'
+					: 'Try a time, like 45 min, or an effort, like easy.'}
+			</p>
+		{:else if asked}
+			<ul class="rows">
+				{#each shown as item (item.id)}<WorkoutRow {item} large />{/each}
+			</ul>
+			{#if shown.length < result.hits.length}
+				{#key pages}<div {@attach end}></div>{/key}
+			{/if}
+		{:else if recent.length}
+			<h3>Recent</h3>
+			<ul class="rows">
+				{#each recent as { item, when } (item.id)}<WorkoutRow {item} note={when} large />{/each}
+			</ul>
+		{:else if popular.length}
+			<h3>Popular lengths</h3>
+			<ul class="rows">
+				{#each popular as item (item.id)}<WorkoutRow {item} large />{/each}
+			</ul>
 		{/if}
-	{:else if recent.length}
-		<h3>Recent</h3>
-		<ul class="rows">
-			{#each recent as { item, when } (item.id)}<WorkoutRow {item} note={when} large />{/each}
-		</ul>
-	{:else if popular.length}
-		<h3>Popular lengths</h3>
-		<ul class="rows">
-			{#each popular as item (item.id)}<WorkoutRow {item} large />{/each}
-		</ul>
 	{/if}
 </dialog>
 
