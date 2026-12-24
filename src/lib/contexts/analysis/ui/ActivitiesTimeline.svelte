@@ -33,6 +33,14 @@
 	} from '../application/queries/activity-calendar';
 	import { periodSummary } from './activities/month-summary';
 	import {
+		NO_FILTERS,
+		activeFilterCount,
+		filterActivities,
+		sortActivities,
+		type ColumnKey,
+		type ListFilters
+	} from './activities/activity-list';
+	import {
 		blockButtonName,
 		formatCount,
 		formatDistance,
@@ -71,6 +79,9 @@
 	let numbersOpen = $state(false);
 	let dayDialogOpen = $state(false);
 	let dayDialogDate = $state<CalendarDay>('');
+	let searchFilters = $state<ListFilters>({ ...NO_FILTERS });
+	let searchSort = $state<{ key: ColumnKey; descending: boolean }>({ key: 'date', descending: true });
+	let searchResultsLimit = $state(50);
 	let root = $state<HTMLElement>();
 	let scrollEl = $state<HTMLElement>();
 	let canvasEl = $state<HTMLCanvasElement>();
@@ -172,6 +183,15 @@
 		{ unit: 'month', summary: monthSummary },
 		{ unit: 'year', summary: yearSummary }
 	]);
+
+	// --- Search ---
+	const searchResults = $derived.by(() => {
+		const filtered = filterActivities(visibleItems, searchFilters, localDay);
+		const sorted = sortActivities(filtered, searchSort.key, searchSort.descending);
+		return sorted;
+	});
+	const searchResultsShown = $derived(searchResults.slice(0, searchResultsLimit));
+	const searchFilterCount = $derived(activeFilterCount(searchFilters));
 
 	// --- Data loading ---
 	async function load() {
@@ -659,9 +679,162 @@
 
 <!-- Search dialog -->
 <dialog bind:this={searchDialogEl} class="dialog search-dialog" onclose={() => (searchOpen = false)}>
-	<div class="dialog-content">
+	<div class="dialog-content search-content">
 		<h2>Search</h2>
-		<p class="dialog-hint">Search and filters move here in a later phase.</p>
+		<input
+			type="search"
+			class="search-input"
+			placeholder="Title, sport, month, year..."
+			autocomplete="off"
+			value={searchFilters.search}
+			oninput={(e) => (searchFilters = { ...searchFilters, search: e.currentTarget.value })}
+		/>
+
+		<details class="search-filters" open={searchFilterCount > 0}>
+			<summary>Filters{searchFilterCount ? ` (${searchFilterCount})` : ''}</summary>
+			<div class="filter-grid">
+				<label>
+					From
+					<input
+						type="date"
+						value={searchFilters.from ?? ''}
+						onchange={(e) => (searchFilters = { ...searchFilters, from: e.currentTarget.value || null })}
+					/>
+				</label>
+				<label>
+					To
+					<input
+						type="date"
+						value={searchFilters.to ?? ''}
+						onchange={(e) => (searchFilters = { ...searchFilters, to: e.currentTarget.value || null })}
+					/>
+				</label>
+				<label>
+					Min km
+					<input
+						type="number"
+						inputmode="decimal"
+						min="0"
+						value={searchFilters.minKm ?? ''}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							searchFilters = { ...searchFilters, minKm: v ? Number(v) : null };
+						}}
+					/>
+				</label>
+				<label>
+					Max km
+					<input
+						type="number"
+						inputmode="decimal"
+						min="0"
+						value={searchFilters.maxKm ?? ''}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							searchFilters = { ...searchFilters, maxKm: v ? Number(v) : null };
+						}}
+					/>
+				</label>
+				<label>
+					Min climbing (m)
+					<input
+						type="number"
+						inputmode="numeric"
+						min="0"
+						value={searchFilters.minElevation ?? ''}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							searchFilters = { ...searchFilters, minElevation: v ? Number(v) : null };
+						}}
+					/>
+				</label>
+			</div>
+			{#if searchFilterCount > 0}
+				<button
+					type="button"
+					class="clear-filters"
+					onclick={() => (searchFilters = { ...NO_FILTERS })}
+				>
+					Clear all
+				</button>
+			{/if}
+		</details>
+
+		<div class="search-sort">
+			<label>
+				Sort
+				<select
+					value={`${searchSort.key}:${searchSort.descending}`}
+					onchange={(e) => {
+						const [key, desc] = e.currentTarget.value.split(':');
+						searchSort = { key: key as ColumnKey, descending: desc === 'true' };
+					}}
+				>
+					<option value="date:true">Newest</option>
+					<option value="date:false">Oldest</option>
+					<option value="moving:true">Longest</option>
+					<option value="distance:true">Farthest</option>
+					<option value="elevation:true">Most climbing</option>
+					<option value="load:true">Highest load</option>
+				</select>
+			</label>
+		</div>
+
+		<p class="search-count" role="status">
+			{formatCount(searchResults.length, locale)}
+			{#if searchResults.length > searchResultsShown.length}
+				(showing {searchResultsShown.length})
+			{/if}
+		</p>
+
+		{#if searchResultsShown.length === 0}
+			<p class="search-empty">No matches</p>
+		{:else}
+			<ul class="search-results">
+				{#each searchResultsShown as item (item.id)}
+					<li>
+						<a
+							href={resolve('/activity/[id]', { id: item.id })}
+							class="activity-row"
+							onclick={() => searchDialogEl?.close()}
+						>
+							<span class="row-day">
+								{item.recordedAt !== null
+									? new Date(item.recordedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+									: '--'}
+							</span>
+							<span
+								class="row-icon"
+								style:background={item.sport === 'ride'
+									? 'var(--color-activities-ride)'
+									: item.sport === 'run'
+										? 'var(--color-activities-run)'
+										: 'var(--color-activities-other)'}
+							>
+								<SportIcon sport={item.sport} kind={item.kind} label={item.kindLabel} />
+							</span>
+							<span class="row-title">{item.name ?? item.kindLabel}</span>
+							<span class="row-time">
+								{activityMinutes(item) !== null ? formatTime(activityMinutes(item), locale) : '--'}
+							</span>
+							{#if item.simulated}
+								<span class="row-tag">Simulated</span>
+							{/if}
+						</a>
+					</li>
+				{/each}
+			</ul>
+			{#if searchResults.length > searchResultsShown.length}
+				<button
+					type="button"
+					class="load-more"
+					onclick={() => (searchResultsLimit += 50)}
+				>
+					Show more
+				</button>
+			{/if}
+		{/if}
+
 		<form method="dialog">
 			<button>Close</button>
 		</form>
@@ -1130,6 +1303,132 @@
 	.dialog-hint {
 		color: var(--color-muted);
 		font-size: 0.9rem;
+	}
+
+	/* Search dialog */
+	.search-content {
+		width: min(92vw, 600px);
+	}
+
+	.search-input {
+		width: 100%;
+		box-sizing: border-box;
+		min-height: 48px;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 1rem;
+	}
+
+	.search-filters {
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		padding: 0.75rem;
+	}
+
+	.search-filters summary {
+		cursor: pointer;
+		font-weight: 600;
+		color: var(--color-text-strong);
+	}
+
+	.filter-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+		margin-top: 0.75rem;
+	}
+
+	.filter-grid label {
+		display: grid;
+		gap: 0.25rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--color-muted);
+	}
+
+	.filter-grid input {
+		min-height: 44px;
+		padding: 0.5rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.375rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	.clear-filters {
+		margin-top: 0.75rem;
+		background: none;
+		border: none;
+		color: var(--action);
+		text-decoration: underline;
+		cursor: pointer;
+		font: inherit;
+		min-height: 44px;
+	}
+
+	.search-sort {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.search-sort label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 600;
+		color: var(--color-muted);
+		font-size: 0.85rem;
+	}
+
+	.search-sort select {
+		min-height: 44px;
+		padding: 0.5rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.375rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+	}
+
+	.search-count {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.85rem;
+	}
+
+	.search-empty {
+		text-align: center;
+		color: var(--color-muted);
+		padding: 2rem;
+	}
+
+	.search-results {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		max-height: 50dvh;
+		overflow-y: auto;
+	}
+
+	.load-more {
+		width: 100%;
+		min-height: 44px;
+		margin-top: 0.5rem;
+		background: var(--color-surface-sunken);
+		color: var(--color-text-strong);
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		cursor: pointer;
+		font: inherit;
+		font-weight: 600;
 	}
 
 	.numbers-grid {
