@@ -225,14 +225,17 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
   tier and weekly limit, plus current evidence reread from Analysis. Legacy plans
   saved with a tier but before the limit was stored use their highest weekly
   target and say so (`legacy-weekly-limit`); plans capped by their days need none. The browser runs it in the planning worker.
-- The first recalculated week grows from the athlete's measured recent weekly
-  minutes, not from saved targets: less training lowers what follows, more
+- The first recalculated week grows from a level per sport (`domain/services/season-progress.ts`)
+  between the measured 28-day average and the last finished normal week. The average trails a
+  plan that builds and dips after a recovery week, so planning on from it alone would shrink the
+  plan of an athlete who does everything. The share of the asked minutes that was done decides
+  how far the level rises. Less training lowers what follows, more
   training raises it, both within the 5% (or 2.5%) ramp, availability (and a
   legacy tier and limit), session spike cap and hard-session spacing. A kept hard session
   counts for spacing and the weekly hard count; a missed one does not, and
   missed work is never made up. Only completed past sessions count as exposure
-  for the spike cap. Saved taper weeks only keep or lower their minutes and
-  TSS targets (`taper-maintained`). Increases are applied automatically, as the
+  for the spike cap. Once the taper has begun, its weeks only keep or lower their
+  minutes and TSS targets (`taper-maintained`). Increases are applied automatically, as the
   athlete chose, and listed.
 - Without fresh (at most seven days old) measured weekly minutes for every
   scheduled sport, or with no days left, the plan is kept and the result says

@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import {
-	getSport,
-	sportId,
-	type LoadStrategy,
-	type SportRegistry
-} from '$lib/shared-kernel/sports';
+import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	AppliedRule,
 	GeneratePlanInput,
 	Phase,
 	Plan,
 	PlannedSession,
-	PlanningEvidence,
 	PlanWeek,
 	WorkoutReference
 } from '../model';
@@ -26,20 +20,19 @@ import {
 	weeklyCeiling,
 	type Continuation
 } from './season-input';
+import {
+	RESTART_CEILING_MINUTES,
+	counts,
+	seasonStart,
+	type SeasonStart,
+	type SportProfile
+} from './season-progress';
 import { sessionSpikeLimit, sessionSpikeReason } from './session-spike';
 import { comparable, evidenceFor, method, plannedLoad, supportedOn } from './sport-load';
 import { taperTarget } from './taper-target';
 import { WorkoutChoice, compareId } from './workout-choice';
 
 // Every rule and number here has its source and label in docs/coach-evidence.md.
-
-/**
- * Minimum weekly minutes a sport starts from when replanning. A ramp from zero or near-zero
- * never reaches useful volume in reasonable time, so each sport has a floor. A sport without
- * any activity restarts from the conservative ceiling instead.
- */
-const MIN_STARTING_MINUTES = 30;
-const RESTART_CEILING_MINUTES = 90;
 
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
@@ -55,19 +48,6 @@ const guardrailed = (week: PlanWeek) =>
 	[...week.appliedRules, ...week.sessions.flatMap((session) => session.appliedRules)].some((item) =>
 		item.id.startsWith('guardrail-')
 	);
-
-/** Sessions that happened or may still happen; missed and withheld work never counts. */
-const counts = (session: PlannedSession) =>
-	session.status !== 'missed' && session.status !== 'withheld';
-
-/** One scheduled sport with the history the plan is allowed to use for it. */
-type SportProfile = Readonly<{
-	sport: string;
-	label: string;
-	evidence: PlanningEvidence | undefined;
-	calibrated: boolean;
-	loadMethod: LoadStrategy;
-}>;
 
 /** What stays the same for the whole season. */
 type Season = Readonly<{
@@ -85,6 +65,10 @@ type Season = Readonly<{
 	saved: Plan | null;
 	from: string | null;
 	revisedHard: readonly string[];
+	/** Replanning after the first taper day: what is left of the taper may only shrink. */
+	tapering: boolean;
+	/** Replanning: the level the plan continues from. */
+	start: SeasonStart | null;
 }>;
 
 /** What earlier weeks decided for the ones that follow. */
@@ -139,27 +123,9 @@ function sportProfiles(
 	return ok(profiles);
 }
 
-/**
- * Weekly minutes a replanned season starts from. Each sport gets its own floor, so one sport's
- * break does not mask another sport's active training, and the other way round.
- */
-function measuredStart(profiles: readonly SportProfile[]) {
-	const starts = profiles.map(({ sport, evidence }) => {
-		const measured = evidence?.recentWeeklyMinutes ?? 0;
-		return measured <= 0
-			? { sport, minutes: RESTART_CEILING_MINUTES, restarting: true }
-			: measured < MIN_STARTING_MINUTES
-				? { sport, minutes: MIN_STARTING_MINUTES, restarting: true }
-				: { sport, minutes: measured, restarting: false };
-	});
-	return {
-		minutes: total(starts.map((item) => item.minutes)),
-		restarting: starts.filter((item) => item.restarting).map((item) => item.sport)
-	};
-}
-
 /** The policies the whole plan follows, for its audit. */
-function seasonRules(season: Season, restarting: readonly string[]): AppliedRule[] {
+function seasonRules(season: Season): AppliedRule[] {
+	const restarting = season.start?.restarting ?? [];
 	const { input, capacity, rampRate, profiles } = season;
 	const tier = input.volumeTier ? VOLUME_TIERS[input.volumeTier] : null;
 	const capBy = [
@@ -200,7 +166,7 @@ function seasonRules(season: Season, restarting: readonly string[]): AppliedRule
 		rules.push(
 			rule(
 				'restart-after-break',
-				`${restarting.join(' and ')}: no or very low activity in the last four weeks; replanning restarts from a conservative floor (${RESTART_CEILING_MINUTES} min for zero activity, ${MIN_STARTING_MINUTES} min minimum for very low volume).`
+				`${restarting.join(' and ')}: no or very low activity in the last four weeks; replanning restarts from ${RESTART_CEILING_MINUTES} min a week, or from the plan's own first week when that was less.`
 			)
 		);
 	if (!season.supported)
@@ -301,13 +267,16 @@ function loadBudget(
 	const reference =
 		normal && frame.taper
 			? normal.scheduledTss
-			: (normal?.targetTss ?? evidence?.recentWeeklyTss ?? null);
+			: (normal?.targetTss ??
+				(season.start ? season.start.tss.get(sport) : evidence?.recentWeeklyTss) ??
+				null);
 	if (reference === null || !calibrated) return { ...profile, targetTss: null, remainingTss: null };
 	const envelope = frame.taper
 		? reference
 		: Math.max(reference, ...prior.flatMap((load) => load.targetTss ?? []));
-	// A replanned taper week keeps at most its saved load target for this sport.
-	const savedTss = (frame.taper ? loadOf(savedWeek)?.targetTss : null) ?? Infinity;
+	// A taper that has begun keeps at most its saved load target for this sport.
+	const savedTss =
+		(season.tapering && frame.taper ? loadOf(savedWeek)?.targetTss : null) ?? Infinity;
 	const targetTss = Math.min(Math.floor(envelope * frame.factor), savedTss);
 	const priorTss = prior.flatMap((load) => load.scheduledTss ?? []);
 	// Apply the extra scheduled-load cap only with a complete comparison period, with the
@@ -319,7 +288,8 @@ function loadBudget(
 			? (workout.estimatedTss ?? [])
 			: []
 	);
-	const highest = Math.max(...priorTss);
+	const continued = priorWeeks.length < 4 ? season.start?.tss.get(sport) : null;
+	const highest = Math.max(continued ?? 0, ...priorTss);
 	const fitted = Math.max(
 		Math.floor(highest * (1 + season.rampRate)),
 		highest + (steps.length ? Math.min(...steps) : 0)
@@ -336,7 +306,12 @@ function loadBudget(
 function openMinutes(season: Season, progress: Progress, targetMinutes: number): number {
 	const priorWeeks = progress.rampWeeks.slice(-4);
 	if (!priorWeeks.length) return targetMinutes;
-	const highest = Math.max(...priorWeeks.map((week) => week.scheduledMinutes));
+	// A replanned season has no generated weeks before its first one: the level it continues from
+	// stands in for them, so starting in a recovery week does not hold back the weeks after it.
+	const highest = Math.max(
+		...(priorWeeks.length < 4 && season.start ? [season.start.minutes] : []),
+		...priorWeeks.map((week) => week.scheduledMinutes)
+	);
 	const smallest = season.workouts.length
 		? Math.min(...season.workouts.map((workout) => workout.minutes))
 		: 0;
@@ -538,12 +513,22 @@ function planWeek(
 	let targetMinutes = Math.floor(
 		Math.min(
 			season.capacity,
-			keptMinutes + total(slots.map((slot) => slot.minutes)),
+			// Every training day of the week, also those already behind a replan: the target stays
+			// the week's own, and the next week grows from it.
+			Math.max(
+				keptMinutes,
+				total(
+					frame.dates.map(
+						(date) => input.availability.find((day) => day.weekday === weekday(date))?.minutes ?? 0
+					)
+				)
+			),
 			envelope * frame.factor
 		)
 	);
-	// Replanning maintains or reduces a saved taper; it never adds to it.
-	if (savedWeek && frame.taper && savedWeek.targetMinutes < targetMinutes) {
+	// Replanning maintains or reduces a taper that has begun; it never adds to it. Before that
+	// the taper follows the last normal week, or one low estimate months ahead would keep it low.
+	if (savedWeek && season.tapering && frame.taper && savedWeek.targetMinutes < targetMinutes) {
 		targetMinutes = savedWeek.targetMinutes;
 		rules.push(
 			rule(
@@ -654,6 +639,7 @@ function planWeeks(season: Season, startingMinutes: number): Result<PlanWeek[]> 
 			}
 			if (whole) {
 				progress.weeks.push(savedWeek);
+				if (savedWeek.phase === 'taper') progress.taperIndex += 1;
 				continue;
 			}
 		}
@@ -703,7 +689,7 @@ export function buildSeasonPlan(
 	// Minutes and hard-work limits protect the whole schedule. An unsupported sport triggers the
 	// conservative start, without discarding other sports' load data.
 	const supported = profiles.every((item) => item.calibrated);
-	// Replanning starts from measured recent volume, calibrated or not: time trained is observed,
+	// Replanning needs measured recent volume, calibrated or not: time trained is observed,
 	// not estimated. Missing data is not evidence of rest, so without a fresh measurement for
 	// every sport the saved plan stays.
 	if (
@@ -731,15 +717,16 @@ export function buildSeasonPlan(
 			'No easy workout is available. Supply an easy stable workout ID; sessions will not be fabricated.'
 		);
 	const start = continuation
-		? measuredStart(profiles)
-		: {
-				minutes: supported
-					? total(profiles.map((item) => item.evidence!.recentWeeklyMinutes!))
-					: RESTART_CEILING_MINUTES,
-				restarting: []
-			};
+		? seasonStart(profiles, workouts, continuation.plan, continuation.from)
+		: null;
+	const startingMinutes =
+		start?.minutes ??
+		(supported
+			? total(profiles.map((item) => item.evidence!.recentWeeklyMinutes!))
+			: RESTART_CEILING_MINUTES);
 	const days = daysBetween(input.startDate, input.goal.date);
-	const beforeTaper = daysBetween(input.startDate, addDays(input.goal.date, -taperDays(input)));
+	const taperStart = addDays(input.goal.date, -taperDays(input));
+	const beforeTaper = daysBetween(input.startDate, taperStart);
 	const from = continuation?.from ?? null;
 	const season: Season = {
 		input,
@@ -758,6 +745,8 @@ export function buildSeasonPlan(
 		taperWeekCount: Math.ceil((days - Math.floor(beforeTaper / 7) * 7) / 7),
 		saved: continuation?.plan ?? null,
 		from,
+		start,
+		tapering: from !== null && from > taperStart,
 		revisedHard:
 			continuation?.plan.weeks
 				.flatMap((week) => week.sessions)
@@ -766,14 +755,14 @@ export function buildSeasonPlan(
 				)
 				.map((session) => session.date) ?? []
 	};
-	const planned = planWeeks(season, start.minutes);
+	const planned = planWeeks(season, startingMinutes);
 	if (!planned.ok) return planned;
 	const weeks = planned.value;
 	if (weeks.every((week) => !week.sessions.length))
 		return err(
 			'No complete easy workout fits the plan. Increase availability or provide a shorter stable workout ID.'
 		);
-	const rules = seasonRules(season, start.restarting);
+	const rules = seasonRules(season);
 	if (input.replaces !== undefined)
 		rules.push(
 			rule(
@@ -781,11 +770,11 @@ export function buildSeasonPlan(
 				`Replaces plan ${input.replaces} from ${input.startDate} after a goal or training-day change. The earlier plan and its history stay saved.`
 			)
 		);
-	if (from !== null)
+	if (start)
 		rules.push(
 			rule(
 				'replan-start',
-				`Sessions before ${from} are kept as saved. Later weeks are recalculated from measured recent volume (${start.minutes} min/week), within the same ramp, session, spacing and taper limits. Missed work is not made up.`
+				`Sessions before ${from} are kept as saved. Later weeks continue from ${start.minutes} min/week: your measured recent volume, raised towards the last normal week by the ${Math.round(start.followed * 100)}% of asked minutes done in the last 28 days. They stay within the same ramp, session, spacing and taper limits. Missed work is not made up.`
 			)
 		);
 	return ok({

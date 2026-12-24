@@ -1500,8 +1500,9 @@
 				<h2 id="r-h"><span class="step">9</span>Replanning from tomorrow</h2>
 				<p class="sub">
 					After the guardrails, the coach recalculates every week from tomorrow (UTC) with the same
-					season planner. It starts from your <em>measured</em> weekly minutes, not from the old
-					targets. After 4 weeks without any activity that is zero, so it restarts from 90 minutes.
+					season planner. It starts between your <em>measured</em> weekly minutes and your last normal
+					week: the more of the asked minutes you did in the last 28 days, the closer to that week.
+					After a break it never restarts below 90 minutes, or your first week if that was less.
 				</p>
 				<div class="grid g2">
 					<div class="card">
@@ -1512,7 +1513,7 @@
 							<li>Any future week a guardrail changed, so a replan never undoes a reduction</li>
 							<li>Later sessions the AI advisor changed for you</li>
 							<li>Week and session IDs and the week boundaries</li>
-							<li>Taper weeks never go up (<code>taper-maintained</code>)</li>
+							<li>A taper that has begun never goes up (<code>taper-maintained</code>)</li>
 							<li>
 								In a plan for an event: the taper's days, its one hard day and its short last
 								session. The minutes stay on the plan's own line as far as you follow it
