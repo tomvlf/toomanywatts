@@ -20,6 +20,8 @@ import type { StoredClimb, StoredSegment } from './terrain/rows';
 import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
 import type { StoredHeatmapLines } from './terrain/heatmap-lines';
 import { heatmapLinesCacheId } from './terrain/heatmap-lines';
+import type { StoredHeatmapOverview } from './terrain/heatmap-overview';
+import { heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
@@ -43,6 +45,8 @@ export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatma
 export { heatmapCacheId } from './terrain/heatmap';
 export type { StoredHeatmapLines } from './terrain/heatmap-lines';
 export { heatmapLinesCacheId } from './terrain/heatmap-lines';
+export type { StoredHeatmapOverview } from './terrain/heatmap-overview';
+export { heatmapOverviewId } from './terrain/heatmap-overview';
 
 /** Cached heatmap cells, one live entry per sport and resolution. */
 export interface HeatmapRepository {
@@ -102,6 +106,51 @@ export interface HeatmapLineRepository {
 	save(entry: StoredHeatmapLines): Promise<Result<void>>;
 	/** Drop every cached index; derived data, so no confirmation is required. */
 	clear(): Promise<Result<void>>;
+}
+
+/**
+ * The small overview the heatmap page opens with, one live row per sport. Like the line
+ * index it is derived from the tracks and stays on this device, outside backups.
+ */
+export interface HeatmapOverviewRepository {
+	/** Whether the overview for this exact input and version is stored; reads no row. */
+	has(sport: SportId, inputHash: string): Promise<Result<boolean>>;
+	/** This sport's live overview at the current version, whatever input it was built from. */
+	latest(sport: SportId): Promise<Result<StoredHeatmapOverview | null>>;
+	/** Whether any overview is stored; false right after an update or a clear. */
+	hasAny(): Promise<Result<boolean>>;
+	/** Replace this sport's row, older versions included; other sports stay. */
+	save(overview: StoredHeatmapOverview): Promise<Result<void>>;
+	/** Drop every overview; derived data, so no confirmation is required. */
+	clear(): Promise<Result<void>>;
+}
+
+/** In-memory HeatmapOverviewRepository for tests: one row per sport. */
+export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
+	rows(): StoredHeatmapOverview[];
+} {
+	const stored = new Map<string, StoredHeatmapOverview>();
+	return {
+		async has(sport, inputHash) {
+			return ok(stored.get(sport)?.id === heatmapOverviewId(sport, inputHash));
+		},
+		async latest(sport) {
+			const row = stored.get(sport);
+			return ok(row?.id.startsWith(heatmapOverviewId(sport, '')) ? row : null);
+		},
+		async hasAny() {
+			return ok(stored.size > 0);
+		},
+		async save(overview) {
+			stored.set(overview.sport, overview);
+			return ok(undefined);
+		},
+		async clear() {
+			stored.clear();
+			return ok(undefined);
+		},
+		rows: () => [...stored.values()]
+	};
 }
 
 /** In-memory HeatmapLineRepository for tests: one entry per sport. */

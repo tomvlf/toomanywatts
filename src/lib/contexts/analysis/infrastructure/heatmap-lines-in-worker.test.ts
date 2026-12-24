@@ -7,7 +7,11 @@ import {
 	createHeatmapLineBuilder,
 	type HeatmapLinesRequest
 } from '../domain/terrain/heatmap-lines';
-import { buildHeatmapLinesInWorker, HEATMAP_BATCH_POINTS } from './heatmap-in-worker';
+import {
+	buildHeatmapLinesInWorker,
+	buildHeatmapOverviewInWorker,
+	HEATMAP_BATCH_POINTS
+} from './heatmap-in-worker';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -127,4 +131,32 @@ it('reports a spawn failure', async () => {
 		ok: false,
 		error: 'Cannot start the heatmap worker: Error: no workers'
 	});
+});
+
+it('sends an overview build its months in the same bounded batches', async () => {
+	const posted: unknown[] = [];
+	class FakeWorker {
+		onmessage: ((event: MessageEvent) => void) | null = null;
+		terminate() {}
+		postMessage(message: { kind: string }) {
+			posted.push(message);
+			if (message.kind === 'overview-end')
+				queueMicrotask(() =>
+					this.onmessage?.(new MessageEvent('message', { data: { ok: true, value: 'built' } }))
+				);
+		}
+	}
+	vi.stubGlobal('Worker', FakeWorker);
+	const a = { ...track('a', HEATMAP_BATCH_POINTS), month: 24_288 };
+	const b = { ...track('b', 10), month: null };
+	expect(await buildHeatmapOverviewInWorker({ sport: 'ride', tracks: [a, b] })).toEqual({
+		ok: true,
+		value: 'built'
+	});
+	expect(posted).toEqual([
+		{ kind: 'overview-begin', sport: 'ride' },
+		{ kind: 'overview-add', tracks: [{ month: 24_288, segments: a.segments }] },
+		{ kind: 'overview-add', tracks: [{ month: null, segments: b.segments }] },
+		{ kind: 'overview-end' }
+	]);
 });

@@ -1,6 +1,6 @@
 # Build "Watch it grow": the heatmap page
 
-Status: **planned** on 2026-12-24 against `main` at `bf2476f`. Nothing in the app is built yet.
+Status: **phase 1 built** on 2026-12-24, on `analysis/heatmap-watch-it-grow`. The page itself has not changed yet.
 Contexts: `analysis` (almost everything), `persistence` (one new store), `app-shell` (the tile switch, reused).
 Branch for the build: `analysis/heatmap-watch-it-grow`.
 
@@ -36,7 +36,7 @@ plain drawn land that looks like a map and claims nothing.
 ## 2. Before you start
 
 - `npm run route -- "heatmap watch it grow"`, then `src/lib/contexts/analysis/CONTEXT.md` and "The look" in `docs/DESIGN.md`.
-- Own worktree: `git worktree add ../tmw-heatmap-grow -b analysis/heatmap-watch-it-grow main`, then `npm install`.
+- Own worktree: `../tmw-heatmap-grow`, on that branch; it holds this plan and the prototype.
 - Phase 1 adds a migration under `persistence/migrations`. AGENTS.md asks for a coordinated PR.
 - Check whether `proposals/climbs-map-and-list` is being built. It also needs a canvas map with pan and zoom: share
   `ui/map/viewport.ts` (section 5.3) instead of writing it twice.
@@ -76,25 +76,25 @@ The new total of about 0.55 to 0.6 s is a sum, not yet measured in the app.
 
 ## 4. Decisions
 
-Settled, except where section 10 asks. If one turns out to be impossible, stop and report it with evidence.
+Settled. If one turns out to be impossible, stop and report it with evidence.
 
-| #   | Decision                                                                                                    | Why                                                                                                      |
-| --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| D1  | OpenStreetMap when the athlete turned it on in Settings. It stays off by default.                           | AGENTS.md rule 3: tile requests are opt-in, because the host sees the area and the IP address.           |
-| D2  | A round "Map" button on the page opens a sheet with the existing disclosure and switch (`BasemapSettings`). | Otherwise nobody finds the real map. The consent stays the same one.                                     |
-| D3  | Without tiles: flat land patches in four close tones. No lines, no water, no names.                         | It must look like a map without inventing a road or a river (AGENTS.md rule 4, DESIGN.md "The picture"). |
-| D4  | The land lies under the tiles at all times. A tile that is missing or failed simply shows it.               | One rule for off, loading, offline and failed. Good tiles stay when one fails.                           |
-| D5  | Each tile is darkened once, when it arrives, and kept that way.                                             | 4 ms per tile in its own task. Darkening the whole view would repeat on every pan.                       |
-| D6  | The page opens from a small overview, and reads street detail only when zoomed in past zoom 12.             | This is where the speed comes from.                                                                      |
-| D7  | The overview and the detail are made in the background after a ride or import, as the index is now.         | The page only reads.                                                                                     |
-| D8  | The page shows the stored overview at once, also during a refresh, and updates on `HeatmapRefreshed`.       | Opening right after a ride must be fast too.                                                             |
-| D9  | Own canvases, no Leaflet, on this page.                                                                     | Full control over the first frame, as on the activity page and in the climbs plan.                       |
-| D10 | It opens on the last month, complete, and nothing plays by itself.                                          | DESIGN.md "Movement". The picture is there at once.                                                      |
-| D11 | A month is the athlete's local month (`localDay`).                                                          | The same day as on Activities.                                                                           |
-| D12 | A track without a start time is drawn only in the last month and counts in no bar.                          | It has no place on a timeline. Inventing one is not allowed.                                             |
-| D13 | No marker for home.                                                                                         | The app does not know where home is, and a screenshot should not point at it.                            |
-| D14 | The picture has the same colors in every scheme; sheets follow the scheme.                                  | DESIGN.md "Color".                                                                                       |
-| D15 | System font, not the prototype's Sora.                                                                      | The owner asked the same for Home.                                                                       |
+| #   | Decision                                                                                              | Why                                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| D1  | OpenStreetMap when the athlete turned it on in Settings. It stays off by default.                     | AGENTS.md rule 3: tile requests are opt-in, because the host sees the area and the IP address.           |
+| D2  | No Map button on this page. The switch stays in Settings only.                                        | The owner's answer, section 10.                                                                          |
+| D3  | Without tiles: flat land patches in four close tones. No lines, no water, no names.                   | It must look like a map without inventing a road or a river (AGENTS.md rule 4, DESIGN.md "The picture"). |
+| D4  | The land lies under the tiles at all times. A tile that is missing or failed simply shows it.         | One rule for off, loading, offline and failed. Good tiles stay when one fails.                           |
+| D5  | Each tile is darkened once, when it arrives, and kept that way.                                       | 4 ms per tile in its own task. Darkening the whole view would repeat on every pan.                       |
+| D6  | The page opens from a small overview, and reads street detail only when zoomed in past zoom 12.       | This is where the speed comes from.                                                                      |
+| D7  | The overview and the detail are made in the background after a ride or import, as the index is now.   | The page only reads.                                                                                     |
+| D8  | The page shows the stored overview at once, also during a refresh, and updates on `HeatmapRefreshed`. | Opening right after a ride must be fast too.                                                             |
+| D9  | Own canvases, no Leaflet, on this page.                                                               | Full control over the first frame, as on the activity page and in the climbs plan.                       |
+| D10 | It opens on the last month, complete, and nothing plays by itself.                                    | DESIGN.md "Movement". The picture is there at once.                                                      |
+| D11 | A month is the athlete's local month (`localDay`).                                                    | The same day as on Activities.                                                                           |
+| D12 | A track without a start time is drawn only in the last month and counts in no bar.                    | It has no place on a timeline. Inventing one is not allowed.                                             |
+| D13 | No marker for home.                                                                                   | The app does not know where home is, and a screenshot should not point at it.                            |
+| D14 | The picture has the same colors in every scheme; sheets follow the scheme.                            | DESIGN.md "Color".                                                                                       |
+| D15 | System font, not the prototype's Sora.                                                                | The owner asked the same for Home.                                                                       |
 
 ## 5. How it works
 
@@ -193,7 +193,7 @@ const night =
 ### 6.1 Frame
 
 - Full bleed: `setBleed(true)` in the route and off on leaving. Layout and sizes from the prototype's `<style>`.
-- Top left the sport ("All sports"). Top right: Map, plus, minus. After moving the map also a round "Back" button to the
+- Top left the sport ("All sports"). Top right: plus, minus. After moving the map also a round "Back" button to the
   opening view.
 - Words: the month as the title, "1,100 km of roads", "7 km new" or "Nothing new". The `h1` is "Heatmap", visually
   hidden; the month is an `h2`.
@@ -207,7 +207,6 @@ const night =
 | Play      | From the first month, or from the chosen one if it is not the last. 260 ms per month, shorter with more than 38 months so it never takes over 10 s, at least 80 ms. Turns into Pause. |
 | Timeline  | An `<input type="range">` over the bars. Speaks "March 2025, 812 km of roads, 40 km new". At least this whole year, so a new rider does not get one giant bar.                        |
 | Sport     | Sheet: all sports, then each sport with tracks. Below it "Where I ride most" and "Everywhere", which move the map. "No date: 3 activities" if there are any.                          |
-| Map       | Sheet with `BasemapSettings`. The route passes it in, because analysis may not import app-shell UI. The map changes at once.                                                          |
 | The words | Open a sheet with a table: month, new km, total km. This is the table that DESIGN.md rule 6 asks for.                                                                                 |
 
 A tab in the background stops playing. With more than 60 months, a bar is a quarter year; the slider keeps its months.
@@ -248,7 +247,7 @@ tiles still read. Look at a city, a forest and a coast, not only at Flanders.
 2. No names on the drawn land.
 3. The year filter is gone: the timeline does that.
 4. No home marker (D13), system font (D15), the app's own navigation.
-5. New: the Map button, the Back button, the table.
+5. New: the Back button, the table.
 
 ## 8. Phases
 
@@ -270,9 +269,9 @@ Done when points 1, 2, 5, 6, 7 and 8 of section 1 hold. Measure as in section 3 
 
 ### Phase 3: OpenStreetMap
 
-Move `sheet-tiles.ts` to `ui/map/` (the activity page keeps working), add `night`, the credit, the Map sheet.
+Move `sheet-tiles.ts` to `ui/map/` (the activity page keeps working), add `night` and the credit.
 E2e with a mocked tile host, as in `e2e/app-shell.spec.ts`: off requests nothing; on requests only tile addresses, and only
-after the lines are drawn; failing tiles show the text and keep the lines; turning off in the sheet stops requests; playing
+after the lines are drawn; failing tiles show the text and keep the lines; turning it off in Settings stops requests; playing
 requests nothing.
 Done when points 3 and 4 hold, and `e2e/activity-detail.spec.ts` still passes.
 
@@ -317,20 +316,36 @@ Then `npm run check`, and before a push `npm run check:prepush`.
 - A `$state` proxy cannot go to a worker: use `$state.raw` for the overview.
 - Ports 5173 and 4173 may belong to another session. Use another port; never stop someone else's server.
 
-## 10. For the owner
+## 10. Answered by the owner
 
-These have a default, so the build can start without an answer.
+On 2026-12-24:
 
-1. **The Map button on the page (D2).** Default: yes.
-2. **Names without OpenStreetMap.** Default: none. The climbs plan makes a file with coast, rivers and towns
-   (`ground-*.json.gz`). Once that exists, this page can draw it on the land, also offline. It covers Europe only.
+1. **A Map button on the page**: no. OpenStreetMap is turned on in Settings only (D2).
+2. **No place names without OpenStreetMap**: fine. The climbs plan makes a file with coast, rivers and towns
+   (`ground-*.json.gz`, Europe only). Once that exists, this page could draw it on the land.
 
 ## 11. Progress
 
-| Phase           | Status      | Commit | Measured |
-| --------------- | ----------- | ------ | -------- |
-| 1 The overview  | not started |        |          |
-| 2 The page      | not started |        |          |
-| 3 OpenStreetMap | not started |        |          |
-| 4 Street detail | not started |        |          |
-| 5 Clean up      | not started |        |          |
+| Phase           | Status      | Commit      | Measured  |
+| --------------- | ----------- | ----------- | --------- |
+| 1 The overview  | done        | this branch | see below |
+| 2 The page      | not started |             |           |
+| 3 OpenStreetMap | not started |             |           |
+| 4 Street detail | not started |             |           |
+| 5 Clean up      | not started |             |           |
+
+**Phase 1, as built.** Different from section 5.1, on purpose:
+
+- The overview is its own build in the same worker file, not one pass with the line index: an app update must make
+  overviews for a history whose index is current, and the index goes away in phase 4.
+- Each leg is walked in pieces of at most one cell. The spike looked only at the fixes, so a device that writes one every
+  100 m would have left holes. A gap of 1 km without a fix ends the line.
+- `fresh` and `ends` as planned; `builtAt` and `id` are on the stored row. An empty history gives an overview with
+  `all: null` instead of `null`.
+- A start before 1990 (a reset clock) or more than a day ahead counts as undated. The hash holds the month, not the start.
+- The point budget is 1,000,000 and drops the newest lines when it runs out. Nine years use 114,000.
+
+Measured with the prototype's rider on a desktop, without slowing down: 0.33 MB and 0.6 to 0.9 s for three years, 0.95 MB
+and about 3.3 s for nine, 4.6 to 7.1% under the known kilometres, 8.3% with a fix every 70 m. In a real browser a profile
+of the previous version with 356 activities had its three overviews 6.5 s after the first start, on any page, with no
+main-thread task over 50 ms from this work.

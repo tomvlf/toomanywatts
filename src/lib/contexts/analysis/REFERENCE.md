@@ -333,11 +333,26 @@ section for the feature you are changing.
   is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
   that is never backed up (derived, and too large for JSON); erase clears it and
   dropping the heatmap cache drops it too.
+- The heatmap overview (BuildHeatmapOverview, GetHeatmapOverview) is the small file the
+  redesigned page will open with (proposals/heatmap-watch-it-grow); no page reads it yet.
+  Per sport and for all sports it holds every road in month order, exact to one pixel at
+  zoom 12, each run marked new or known, and the kilometres of new road per month. New
+  means that no earlier activity came within one cell of a zoom-20 grid (24 m at 51
+  degrees north, 38 m at the equator), so two parallel roads that close are one road. New
+  or known stretches under 60 m take their neighbour's label, a way back over a new road
+  adds no length, and nothing is drawn or counted across 1 km without a fix. Against an
+  invented rider with a known answer it finds 5 to 8% fewer kilometres. The month is the
+  athlete's local month at the start. A track without a start, before 1990 or more than a
+  day ahead is undated: drawn last, in no month, its own kilometres apart. It also holds
+  where most activities start and go, and stops at 1,000,000 points, saying so. The same
+  worker builds it, oldest track first. It is stored in `analysis.heatmapMaps`, one row
+  per sport, keyed by a hash of track, fix count and month; device-local like the line
+  index. The read serves the stored row at once, also during a refresh.
 - The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
   stored lines once through Outdoor's TrackLinesReader, in small pages and without
   decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
-  counts and rebuilds each GPS sport's line index whose input changed. It runs after an
-  import finishes and after a saved track, once at startup when the cache is empty,
+  counts and rebuilds each GPS sport's line index and overview whose input changed. It runs
+  after an import finishes and after a saved track, once at startup when either is missing,
   never during a ride or an import (held until they end), one run at a time, and
   announces HeatmapRefreshed so an open page rereads. The page reads through
   ShowHeatmapLines: the newest cached index by key, without reading or hashing a track;
