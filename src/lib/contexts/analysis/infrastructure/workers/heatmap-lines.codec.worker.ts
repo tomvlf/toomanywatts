@@ -9,7 +9,7 @@ import {
 } from '../../domain/terrain/heatmap-lines';
 import {
 	createHeatmapOverviewBuilder,
-	heatmapOverviewTransfers,
+	heatmapMapsTransfers,
 	type HeatmapOverviewBuilder,
 	type HeatmapOverviewRequest
 } from '../../domain/terrain/heatmap-overview';
@@ -58,7 +58,7 @@ function buildOverview(data: HeatmapOverviewRequest): void {
 	overview = null;
 	if (!finished.ok) return self.postMessage(finished);
 	const value = finished.value.finish();
-	self.postMessage(ok(value), { transfer: heatmapOverviewTransfers(value) });
+	self.postMessage(ok(value), { transfer: heatmapMapsTransfers(value) });
 }
 
 self.onmessage = ({ data }: MessageEvent<HeatmapLinesRequest | HeatmapOverviewRequest>): void => {

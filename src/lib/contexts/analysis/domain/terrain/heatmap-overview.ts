@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { createDetailPieces, DETAIL_ZOOM, type HeatmapDetail } from './heatmap-detail';
 import { ALL_SPORTS, HEATMAP_TILE_SIZE, mercator, simplifyIndices } from './heatmap-lines';
 import { createRoadGrid } from './new-road';
 
 /**
  * The small file the heatmap page opens with: every road of one sport in month order, thin
- * enough to read and draw at once, with the kilometres of new road per month. Street detail
- * stays in the line index. Pure and structured-clonable, so the heatmap worker builds it and
+ * enough to read and draw at once, with the kilometres of new road per month. The same runs
+ * come out a second time as street detail, in pieces of their own. Pure and structured-clonable, so the heatmap worker builds it and
  * the cache stores it. Sizes and timings: proposals/heatmap-watch-it-grow, section 3.
  */
 
 /** Bump when the stored shape or the rules for new road change, so old rows miss. */
-export const HEATMAP_OVERVIEW_VERSION = 1;
+export const HEATMAP_OVERVIEW_VERSION = 2;
 /** Coordinates are whole steps of this share of the world: under 4 cm. */
 export const OVERVIEW_UNITS = 2 ** 30;
 /** The deepest zoom the lines are exact for, to one pixel. */
@@ -46,6 +47,8 @@ export type HeatmapOverview = Readonly<{
 	home: WorldBox | null;
 	/** Everything drawn; null when nothing is. */
 	all: WorldBox | null;
+	/** The pieces that have street detail, by `pieceKey`; elsewhere there is no road. */
+	pieces: Uint32Array<ArrayBuffer>;
 	/** True when the point budget left the newest lines out. */
 	capped: boolean;
 }>;
@@ -63,6 +66,20 @@ export function heatmapOverviewId(sport: SportId, inputHash: string): string {
 	return `overview:v${HEATMAP_OVERVIEW_VERSION}:${sport}:${inputHash}`;
 }
 
+/** One stored piece of street detail; it lives and goes with its overview. */
+export type StoredHeatmapDetail = HeatmapDetail & Readonly<{ id: string }>;
+
+/** `detail:v<version>:<sport>:<inputHash>:<piece>`, from the id of the overview it belongs to. */
+export function heatmapDetailId(overviewId: string, piece: number): string {
+	return `${overviewId.replace(/^overview/, 'detail')}:${piece}`;
+}
+
+/** What one build makes of a sport's tracks: the overview and its street detail. */
+export type HeatmapMaps = Readonly<{
+	overview: HeatmapOverview;
+	details: readonly HeatmapDetail[];
+}>;
+
 /** One activity's GPS lines as lat,lng pairs, with its month or null when it has no date. */
 export type OverviewActivity = Readonly<{
 	month: number | null;
@@ -72,7 +89,7 @@ export type OverviewActivity = Readonly<{
 /** Takes activities oldest first, undated ones last. */
 export type HeatmapOverviewBuilder = Readonly<{
 	add(activity: OverviewActivity): Result<void>;
-	finish(): HeatmapOverview;
+	finish(): HeatmapMaps;
 }>;
 
 /** Home is looked for in tiles of this zoom, about 50 km wide at 51 degrees north. */
@@ -122,6 +139,7 @@ function homeBox(outings: readonly Outing[]): WorldBox | null {
 export function createHeatmapOverviewBuilder(input: {
 	sport: SportId;
 	maxPoints?: number;
+	maxDetailPoints?: number;
 }): Result<HeatmapOverviewBuilder> {
 	if (input.sport !== ALL_SPORTS) {
 		const found = getSport(input.sport);
@@ -130,6 +148,8 @@ export function createHeatmapOverviewBuilder(input: {
 	}
 	const budget = input.maxPoints ?? MAX_OVERVIEW_POINTS;
 	const tolerance = 1 / (HEATMAP_TILE_SIZE * 2 ** OVERVIEW_ZOOM);
+	const detailTolerance = 1 / (HEATMAP_TILE_SIZE * 2 ** DETAIL_ZOOM);
+	const detail = createDetailPieces(input.maxDetailPoints);
 	const grid = createRoadGrid();
 	const coords: number[] = [];
 	const starts: number[] = [];
@@ -191,7 +211,18 @@ export function createHeatmapOverviewBuilder(input: {
 				continue;
 			}
 			starts.push(coords.length / 2);
-			fresh.push(month !== null && stretch.fresh ? 1 : 0);
+			const isFresh = month !== null && stretch.fresh;
+			fresh.push(isFresh ? 1 : 0);
+			// Out of exact points, a street gets the line of the overview: less exact, not missing.
+			const exact = detail.isFull()
+				? kept
+				: simplifyIndices(stretch.xs, stretch.ys, detailTolerance);
+			detail.add(
+				exact.map((i) => stretch.xs[i]),
+				exact.map((i) => stretch.ys[i]),
+				month === null ? ends.length : ends.length - 1,
+				isFresh
+			);
 			for (const i of kept) {
 				const [x, y] = [stretch.xs[i], stretch.ys[i]];
 				coords.push(Math.round(x * OVERVIEW_UNITS), Math.round(y * OVERVIEW_UNITS));
@@ -208,28 +239,37 @@ export function createHeatmapOverviewBuilder(input: {
 
 	return ok({
 		add,
-		finish: () => ({
-			sport: input.sport,
-			firstMonth,
-			months: ends.length,
-			coords: Int32Array.from(coords),
-			starts: Uint32Array.from(starts),
-			fresh: Uint8Array.from(fresh),
-			ends: Uint32Array.from(ends),
-			gainKm: Float32Array.from(gainKm),
-			undated,
-			home: starts.length ? homeBox(outings) : null,
-			all: starts.length ? { west, north, east, south } : null,
-			capped
-		})
+		finish: () => {
+			const details = detail.finish(ends.length);
+			return {
+				overview: {
+					sport: input.sport,
+					firstMonth,
+					months: ends.length,
+					coords: Int32Array.from(coords),
+					starts: Uint32Array.from(starts),
+					fresh: Uint8Array.from(fresh),
+					ends: Uint32Array.from(ends),
+					gainKm: Float32Array.from(gainKm),
+					undated,
+					home: starts.length ? homeBox(outings) : null,
+					all: starts.length ? { west, north, east, south } : null,
+					pieces: Uint32Array.from(details, ({ piece }) => piece),
+					capped
+				},
+				details
+			};
+		}
 	});
 }
 
-/** The buffers of an overview, to transfer instead of copy between threads. */
-export function heatmapOverviewTransfers(overview: HeatmapOverview): ArrayBuffer[] {
-	return [overview.coords, overview.starts, overview.fresh, overview.ends, overview.gainKm].map(
-		(values) => values.buffer
-	);
+/** The buffers of a build, to transfer instead of copy between threads. */
+export function heatmapMapsTransfers({ overview, details }: HeatmapMaps): ArrayBuffer[] {
+	const { coords, starts, fresh, ends, gainKm, pieces } = overview;
+	return [
+		...[coords, starts, fresh, ends, gainKm, pieces],
+		...details.flatMap((d) => [d.coords, d.starts, d.fresh, d.ends])
+	].map((values) => values.buffer);
 }
 
 /**

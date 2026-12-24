@@ -3,10 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Result } from '$lib/shared-kernel/types';
 import { encodePolyline } from '$lib/formats/polyline';
 import type { HeatmapLineIndex, HeatmapLinesRequest } from '../../domain/terrain/heatmap-lines';
-import type {
-	HeatmapOverview,
-	HeatmapOverviewRequest
-} from '../../domain/terrain/heatmap-overview';
+import type { HeatmapMaps, HeatmapOverviewRequest } from '../../domain/terrain/heatmap-overview';
 
 /** Fresh module state per test: the worker keeps the active line build between messages. */
 async function loadWorker() {
@@ -86,7 +83,7 @@ it('refuses to finish a build that never began instead of faking an empty map', 
 
 const overviewReplies = () =>
 	(self as unknown as Replies).postMessage.mock.calls.map(
-		([value]) => value as Result<HeatmapOverview>
+		([value]) => value as Result<HeatmapMaps>
 	);
 
 it('builds an overview from dated tracks and skips a track with a corrupt line whole', async () => {
@@ -104,12 +101,14 @@ it('builds an overview from dated tracks and skips a track with a corrupt line w
 	send({ kind: 'overview-end' });
 	const [reply] = overviewReplies();
 	if (!reply.ok) throw Error(reply.error);
-	expect(reply.value).toMatchObject({ firstMonth: 24_288, months: 3 });
-	expect([...reply.value.fresh]).toEqual([1, 0, 1]);
+	const { overview, details } = reply.value;
+	expect(overview).toMatchObject({ firstMonth: 24_288, months: 3 });
+	expect([...overview.fresh]).toEqual([1, 0, 1]);
+	expect(details.map(({ piece }) => piece)).toEqual([...overview.pieces]);
 	const transfer = (
 		(self as unknown as Replies).postMessage.mock.calls[0][1] as { transfer: ArrayBuffer[] }
 	).transfer;
-	expect(transfer).toHaveLength(5);
+	expect(transfer).toHaveLength(6 + details.length * 4);
 });
 
 it('reports a refused overview once at the end, then starts clean', async () => {

@@ -149,26 +149,21 @@ import { activityStreamsInWorker } from './contexts/analysis/infrastructure/acti
 import { exportClimbsCsv } from './contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from './contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
-	GetHeatmapLines,
-	ShowHeatmapLines
-} from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
-import {
 	BuildHeatmapOverview,
 	GetHeatmapOverview
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapOverview';
 import { openHeatmapGrowInWorker } from './contexts/analysis/infrastructure/heatmap-grow-in-worker';
-import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
-import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
+import {
+	heatmapsPrepared,
+	RefreshHeatmaps
+} from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
 import { MatchActivitiesToPlan } from './contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import { UnlinkSessionMatch } from './contexts/coaching/application/use-cases/UnlinkSessionMatch';
 import { InferMissedSessions } from './contexts/coaching/application/use-cases/InferMissedSessions';
 import { ScheduleHeatmapRefresh } from './contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
-import {
-	buildHeatmapLinesInWorker,
-	buildHeatmapOverviewInWorker
-} from './contexts/analysis/infrastructure/heatmap-in-worker';
+import { buildHeatmapOverviewInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { httpNamedClimbCatalog } from './contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
 import { namedClimbsInWorker } from './contexts/analysis/infrastructure/named-climbs-in-worker';
 import { MatchNamedClimbs } from './contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
@@ -735,26 +730,12 @@ async function compose() {
 	};
 	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb(namedDependencies);
-	// The line heatmap reads the saved tracks' stored lines through Outdoor's paged reader,
-	// decodes and builds them in the heatmap worker and caches on this device; a changed
-	// track set invalidates through the hash.
+	// The heatmap reads the saved tracks' stored lines through Outdoor's paged reader, builds
+	// each sport's overview and street detail in the heatmap worker and keeps them on this
+	// device; a changed track set invalidates through the hash.
 	const readTrackLines = trackLinesReader(recordStore('outdoor.tracks')).lines;
-	const buildHeatmapLines = GetHeatmapLines({
-		readTracks: readTrackLines,
-		cache: terrain.heatmapLines,
-		compute: buildHeatmapLinesInWorker,
-		clock: container.clock
-	});
-	// The page only reads: the newest cached index, never the tracks. The refresh below
-	// keeps it current in the background after imports and saved rides.
-	const showHeatmapLines = ShowHeatmapLines({
-		cache: terrain.heatmapLines,
-		build: buildHeatmapLines
-	});
 	const refreshHeatmapCaches = RefreshHeatmaps({
 		readTracks: readTrackLines,
-		cache: terrain.heatmapLines,
-		compute: buildHeatmapLinesInWorker,
 		trackStarts: trackStartReader(),
 		overviews: terrain.heatmapOverviews,
 		computeOverview: buildHeatmapOverviewInWorker,
@@ -766,11 +747,6 @@ async function compose() {
 		bus,
 		report: backgroundFailure
 	});
-	/** A page visit during a refresh waits for it instead of building the same index again. */
-	const getHeatmapLines: typeof showHeatmapLines = async (sport) => {
-		await heatmapRefresh.settled();
-		return showHeatmapLines(sport);
-	};
 	/** The page's roads by month: the stored ones at once, never waiting for a refresh. */
 	const getHeatmapOverview = GetHeatmapOverview({
 		overviews: terrain.heatmapOverviews,
@@ -861,7 +837,7 @@ async function compose() {
 	/** Report a rejected background step instead of leaving an unhandled rejection. */
 	const reportFailure = (prefix: string) => (error: unknown) =>
 		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
-	/** Drop everything derived from the tracks for the heatmap: cells, line index, overviews. */
+	/** Drop everything derived from the tracks for the heatmap, the stores of old versions too. */
 	const clearHeatmaps = async (): Promise<Result<void>> => {
 		for (const cache of [terrain.heatmap, terrain.heatmapLines, terrain.heatmapOverviews]) {
 			const cleared = await cache.clear();
@@ -1016,9 +992,12 @@ async function compose() {
 	const startup = () => {
 		void analysisQueue
 			.kick()
-			.then(() => Promise.all([terrain.heatmapLines.hasAny(), terrain.heatmapOverviews.hasAny()]))
-			.then((caches) => {
-				if (caches.some((cached) => cached.ok && !cached.value)) heatmapRefresh.request();
+			.then(async () => {
+				const maps = await terrain.heatmapOverviews.sports();
+				if (maps.ok && !heatmapsPrepared(maps.value)) heatmapRefresh.request();
+				// The line index of earlier versions, up to 40 MB that nothing reads any more.
+				const old = await terrain.heatmapLines.hasAny();
+				if (old.ok && old.value) await terrain.heatmapLines.clear();
 			})
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
@@ -1223,14 +1202,12 @@ async function compose() {
 		/** Forget the athlete's name for a climb's group. */
 		removeClimbName,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
-		/** All saved tracks of one sport as heat cells, computed off the main thread. */
-		getHeatmapLines,
 		/** One sport's roads by month, small enough to open the heatmap page with. */
 		getHeatmapOverview,
+		/** One piece of the street detail that belongs to an overview, for a map zoomed in. */
+		getHeatmapDetail: terrain.heatmapOverviews.detail,
 		/** The sports that have such an overview, and so a map of their own; also `ALL_SPORTS`. */
 		listHeatmapSports: () => terrain.heatmapOverviews.sports(),
-		/** Draw heatmap tiles of one index in a worker; the index's buffers move there. */
-		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */
 		readThresholdHistory: readThresholdHistory(thresholds),
 		/** Every dated body weight, whichever sport's entry holds it. */

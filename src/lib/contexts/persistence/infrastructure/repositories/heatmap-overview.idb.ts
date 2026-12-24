@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok } from '$lib/shared-kernel/types';
 import type { HeatmapOverviewRepository } from '../../../analysis/domain/ports';
-import { heatmapOverviewId } from '../../../analysis/domain/ports';
+import { heatmapDetailId, heatmapOverviewId } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
 const store = 'analysis.heatmapMaps';
 
-/** Heatmap overviews in the shared training database, kept on this device only. */
+/** Heatmap overviews and their street detail in the shared training database, kept on this device only. */
 export function heatmapOverviewRepository(): HeatmapOverviewRepository {
 	return {
 		async has(sport, inputHash) {
@@ -25,7 +25,7 @@ export function heatmapOverviewRepository(): HeatmapOverviewRepository {
 				const [row] = await withTrainingDB((db) =>
 					db.getAll(store, IDBKeyRange.bound(prefix, `${prefix}\uffff`), 1)
 				);
-				return ok(row ?? null);
+				return ok(row && 'gainKm' in row ? row : null);
 			} catch (error) {
 				return storageError('Reading the heatmap overview', error);
 			}
@@ -43,29 +43,28 @@ export function heatmapOverviewRepository(): HeatmapOverviewRepository {
 				return storageError('Reading the heatmap overviews', error);
 			}
 		},
-		async hasAny() {
+		async detail(overviewId, piece) {
 			try {
-				return ok((await withTrainingDB((db) => db.count(store))) > 0);
+				const row = await withTrainingDB((db) => db.get(store, heatmapDetailId(overviewId, piece)));
+				return ok(row && 'piece' in row ? row : null);
 			} catch (error) {
-				return storageError('Reading the heatmap overview', error);
+				return storageError('Reading the street detail', error);
 			}
 		},
-		async save(overview) {
+		async save(overview, details) {
 			try {
 				await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(store, 'readwrite');
+						// A failed write below reports itself; this only keeps it from reporting twice.
+						tx.done.catch(() => {});
 						const keys = await tx.store.getAllKeys();
-						// IDs read `overview:v<version>:<sport>:<hash>`: older versions go too.
-						const old = keys.filter((key) => {
-							const [kind, , sport] = String(key).split(':');
-							return kind === 'overview' && sport === overview.sport && key !== overview.id;
-						});
-						await Promise.all([
-							tx.done,
-							...old.map((key) => tx.store.delete(key)),
-							tx.store.put(overview)
-						]);
+						// IDs read `<kind>:v<version>:<sport>:<hash>`: older versions go too.
+						const old = keys.filter((key) => String(key).split(':')[2] === overview.sport);
+						await Promise.all(old.map((key) => tx.store.delete(key)));
+						// One at a time: copying them all in one go would hold up the page.
+						for (const row of [...details, overview]) await tx.store.put(row);
+						await tx.done;
 					})
 				);
 				return ok(undefined);

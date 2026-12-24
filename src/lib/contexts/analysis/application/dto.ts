@@ -89,7 +89,13 @@ export type HeatmapLines = Readonly<{
 }>;
 export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/heatmap-lines';
 /** The small file the heatmap page opens with: a sport's roads by month. */
-export type { HeatmapOverview, WorldBox } from '../domain/terrain/heatmap-overview';
+export type {
+	HeatmapOverview,
+	StoredHeatmapDetail,
+	WorldBox
+} from '../domain/terrain/heatmap-overview';
+/** Zoomed in this far the map shows street detail, piece by piece. */
+export { DETAIL_SCALE, piecesIn } from '../domain/terrain/heatmap-detail';
 export type { HeatColours, HeatmapTileRenderer, Rgb } from '../domain/terrain/heatmap-tiles';
 /** Drawing those roads as they were at one month, in a worker. */
 export type { GrowColours, GrowRenderer } from '../domain/terrain/heatmap-grow';

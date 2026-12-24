@@ -27,6 +27,7 @@ import type {
 	RecordingSamples,
 	StoredHeatmap,
 	StoredHeatmapLines,
+	StoredHeatmapDetail,
 	StoredHeatmapOverview
 } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
@@ -75,7 +76,7 @@ export interface Schema extends DBSchema {
 	'analysis.segments': Row<StoredSegment>;
 	'analysis.heatmap': Row<StoredHeatmap>;
 	'analysis.heatmapLines': Row<StoredHeatmapLines>;
-	'analysis.heatmapMaps': Row<StoredHeatmapOverview>;
+	'analysis.heatmapMaps': Row<StoredHeatmapOverview | StoredHeatmapDetail>;
 	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
 		indexes: { trackId: string; namedClimbId: string };
 	};

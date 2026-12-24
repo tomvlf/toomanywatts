@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	// The map of "Watch it grow": drawn land on this thread, OpenStreetMap over it when the
-	// athlete turned that on in Settings, and the roads as finished pictures from a worker. While the map moves, the last picture moves along and the next one is
-	// asked for as soon as the worker is free, so a slow phone draws fewer pictures instead
-	// of lagging behind the finger.
+	// athlete turned that on in Settings, and the roads as finished pictures from a worker.
+	// While the map moves, the last picture moves along and the next one is asked for as soon
+	// as the worker is free, so a slow phone draws fewer pictures instead of lagging behind.
 	import { onMount } from 'svelte';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
@@ -26,6 +26,8 @@
 	let {
 		renderer,
 		roads,
+		details = 0,
+		onlook,
 		known,
 		shown,
 		home,
@@ -37,7 +39,11 @@
 		renderer: GrowRenderer | null;
 		/** How many sets of roads it was given; 0 before the first. */
 		roads: number;
-		/** The runs of the chosen month; see `runsAt`. */
+		/** How many pieces of street detail it was given. */
+		details?: number;
+		/** The map looks somewhere else, or at other roads. */
+		onlook?: (view: MapView, size: MapSize) => void;
+		/** The months up to the chosen one; see `monthsAt`. */
 		known: number;
 		shown: number;
 		/** Where the map opens; undefined while that is still being read, null when nowhere. */
@@ -49,8 +55,10 @@
 		onfail: (reason: string) => void;
 	} = $props();
 
-	/** The overview is exact to a pixel at zoom 12; closer than this it would show. */
-	const MAX_SCALE = zoomScale(14);
+	/** Single streets; closer in, a road is wider than what GPS knows about it. */
+	const MAX_SCALE = zoomScale(18);
+	/** An area is never opened closer than this, however short the ride. */
+	const FIT_SCALE = zoomScale(14);
 	/** Without any ride: plain land, somewhere. */
 	const NOWHERE: MapView = { x: 0.51, y: 0.33, scale: zoomScale(11) };
 	/** Pictures are drawn twice as fine as the screen counts, up to this many pixels. */
@@ -160,6 +168,7 @@
 		view = next;
 		paint();
 		void draw();
+		if (home) onlook?.(next, size);
 		clearTimeout(rest);
 		rest = setTimeout(askTiles, REST_MS);
 	}
@@ -167,7 +176,7 @@
 	function show(box: WorldBox, jump: boolean) {
 		cancelAnimationFrame(flight);
 		if (!size.width) return;
-		const to = fitBox(box, size, padding(), MAX_SCALE);
+		const to = fitBox(box, size, padding(), FIT_SCALE);
 		if (jump || !view || matchMedia('(prefers-reduced-motion: reduce)').matches) return look(to);
 		const from = view;
 		const start = performance.now();
@@ -266,7 +275,7 @@
 		open();
 	});
 	$effect(() => {
-		void [roads, known, shown];
+		void [roads, details, known, shown];
 		void draw();
 	});
 </script>

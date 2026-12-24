@@ -331,18 +331,6 @@ section for the feature you are changing.
   cells keep their `analysis.heatmap` store until a migration removes it, and
   recalculation still clears it. No Geolocation permission; only the opt-in tile requests
   leave the device, and no heatmap data enters the precache.
-- The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
-  Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
-  13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
-  tile reads only its own bucket and one ring around it. Each GPS segment is its own
-  polyline and a non-finite fix ends one, so gaps are never drawn. The heatmap worker
-  (`heatmap-lines.codec.worker.ts`) receives the stored polylines in batches of about
-  10,000 fixes, decodes them there (a track with a corrupt line is skipped whole), builds
-  the index and transfers its buffers back; the fix cap is the
-  same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
-  is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
-  that is never backed up (derived, and too large for JSON); erase clears it and
-  dropping the heatmap cache drops it too.
 - The heatmap overview (BuildHeatmapOverview, GetHeatmapOverview) is the small file the
   page opens with. Per sport and for all sports it holds every road in month order, exact to one pixel at
   zoom 12, each run marked new or known, and the kilometres of new road per month. New
@@ -353,22 +341,29 @@ section for the feature you are changing.
   invented rider with a known answer it finds 5 to 8% fewer kilometres. The month is the
   athlete's local month at the start. A track without a start, before 1990 or more than a
   day ahead is undated: drawn last, in no month, its own kilometres apart. It also holds
-  where most activities start and go, and stops at 1,000,000 points, saying so. The same
-  worker builds it, oldest track first. It is stored in `analysis.heatmapMaps`, one row
-  per sport, keyed by a hash of track, fix count and month; device-local like the line
-  index. The read serves the stored row at once, also during a refresh.
+  where most activities start and go, and stops at 1,000,000 points, saying so. A
+  worker (`heatmap-lines.codec.worker.ts`) decodes the stored lines and builds it, oldest
+  track first; a track with a corrupt line is skipped whole. It is stored in `analysis.heatmapMaps`, one row
+  per sport, keyed by a hash of track, fix count and month; device-local and never backed
+  up. The read serves the stored row at once, also during a refresh.
+- Street detail is what the page draws from zoom 12.5 on: the same runs, exact to one pixel at
+  zoom 16 (about 1.5 m), cut into pieces of one zoom-11 tile. It is built and saved together
+  with its overview, in the same store and transaction, and read by that overview's id; null
+  means a newer overview replaced it. The page reads the pieces around the view one at a
+  time, and a part without its piece shows the overview's line. A sport keeps up to
+  4,000,000 exact points; later rides then get the coarser line, so no road goes missing.
 - The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
   stored lines once through Outdoor's TrackLinesReader, in small pages and without
   decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
-  counts and rebuilds each GPS sport's line index and overview whose input changed. It runs
-  after an import finishes and after a saved track, once at startup when either is missing,
+  counts and rebuilds each GPS sport's overview and street detail when its input changed. It runs
+  after an import finishes and after a saved track, at startup until one refresh finished whole,
   never during a ride or an import (held until they end), one run at a time, and
   announces HeatmapRefreshed so an open page rereads. A restored backup or snapshot drops
   what was made from the old tracks and asks for a refresh too. The page reads through
   GetHeatmapOverview; only an empty store builds on the spot.
-- No page draws the line index any more. It and its tile worker (ShowHeatmapLines,
-  `heatmap-tiles.worker.ts`, `HeatmapMap.svelte`) stay until street detail replaces them
-  (phases 4 and 5 of the plan).
+- Nothing builds the earlier line index any more, and startup empties its store
+  `analysis.heatmapLines`; the store itself stays until a migration removes it. Its unused
+  code goes in phase 5 of the plan.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in

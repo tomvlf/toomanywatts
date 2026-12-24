@@ -3,17 +3,20 @@ import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from './settings-panel';
 
 /** One scripted street due north, 4.4 km long, ridden at 10 in the morning of a day. */
-type Outing = { id: string; sport?: string; lng: number; on?: Date };
+type Outing = { id: string; sport?: string; lng: number; on?: Date; sidestep?: number };
 
-/** Store saved tracks as a ride or import would; without `on` the track has no date. */
+/**
+ * Store saved tracks as a ride or import would; without `on` the track has no date. With a
+ * `sidestep` the street jumps that many degrees east and back, every 67 m.
+ */
 async function seedTracks(page: Page, outings: Outing[]) {
-	const rows = outings.map(({ id, sport = 'ride', lng, on }) => ({
+	const rows = outings.map(({ id, sport = 'ride', lng, on, sidestep = 0 }) => ({
 		id,
 		sport,
 		...(on && { startedAt: on.getTime() }),
 		points: Array.from({ length: 200 }, (_, i) => ({
 			lat: 50.8 + i * 0.0002,
-			lng,
+			lng: lng + (Math.floor(i / 3) % 2) * sidestep,
 			at: (on?.getTime() ?? 0) + i * 1000,
 			elevation: null,
 			accuracy: null,
@@ -167,6 +170,92 @@ test('the heatmap narrows to a sport and finds its way back after moving', async
 	await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Zoom out' }).click();
 	await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+});
+
+/** How many pixels wide the drawn roads are, from the most western to the most eastern one. */
+async function spread(page: Page) {
+	const photo = await page.locator('.map').screenshot({
+		// The focus ring runs along all four sides.
+		style: '.tools, .says { visibility: hidden !important } .map { outline: 0 !important }'
+	});
+	return page.evaluate(
+		async (bytes) => {
+			const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+			const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+			pen.drawImage(image, 0, 0);
+			const { data } = pen.getImageData(0, 0, image.width, image.height);
+			let [west, east] = [image.width, -1];
+			// The outer rows can hold a sliver of what lies above and below the map.
+			const row = image.width * 4;
+			for (let i = row; i < data.length - row; i += 4) {
+				if (data[i + 1] <= 90) continue;
+				const x = (i / 4) % image.width;
+				west = Math.min(west, x);
+				east = Math.max(east, x);
+			}
+			return Math.max(0, east - west + 1);
+		},
+		[...photo]
+	);
+}
+
+/** Change one heatmap store behind the app's back, and say how many rows it has then. */
+const storeRows = (page: Page, store: string, change?: 'add old row' | 'drop street detail') =>
+	page.evaluate(
+		async ([name, what]) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const count = await new Promise<number>((resolve, reject) => {
+				const tx = db.transaction(name!, 'readwrite');
+				const rows = tx.objectStore(name!);
+				if (what === 'add old row') rows.put({ id: 'ride:old', sport: 'ride' });
+				if (what === 'drop street detail')
+					rows.delete(IDBKeyRange.bound('detail:', 'detail:\uffff'));
+				const counted = rows.count();
+				tx.oncomplete = () => resolve(counted.result);
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+			return count;
+		},
+		[store, change] as const
+	);
+
+test('zoomed in, the roads follow the street, and coarser where that detail is gone', async ({
+	page
+}) => {
+	// A narrow map opens with the road across its middle, so zooming in stays on it.
+	await page.setViewportSize({ width: 360, height: 800 });
+	await openEmpty(page);
+	// 14 m aside: less than the overview keeps, much more than the street detail does.
+	await seedTracks(page, [
+		{ id: 'a', lng: 3.6, on: new Date(lastYear, 2, 10, 10), sidestep: 0.0002 }
+	]);
+	// What an earlier version left behind is cleaned up at the start.
+	expect(await storeRows(page, 'analysis.heatmapLines', 'add old row')).toBe(1);
+	await page.reload();
+	await expect(page.getByText(/km of roads/)).toBeVisible();
+	await expect.poll(() => storeRows(page, 'analysis.heatmapLines')).toBe(0);
+
+	const zoomIn = async () => {
+		await page.getByRole('application', { name: 'Map of your roads' }).focus();
+		for (let i = 0; i < 10; i++) await page.keyboard.press('+');
+	};
+	await zoomIn();
+	// At the closest zoom 14 m is some 37 px, and the road itself about 16.
+	await expect.poll(() => spread(page)).toBeGreaterThan(40);
+	expect(await spread(page)).toBeLessThan(70);
+	const overviews = await storeRows(page, 'analysis.heatmapMaps', 'drop street detail');
+	expect(overviews).toBeGreaterThan(0);
+	await page.reload();
+	await expect(page.getByText(/km of roads/)).toBeVisible();
+	await zoomIn();
+	await expect.poll(() => spread(page)).toBeLessThan(30);
+	expect(await spread(page)).toBeGreaterThan(5);
+	await expect(page.getByText(/Streets show less exactly/)).toHaveCount(0);
 });
 
 test('activities without any date still draw a map, without a timeline', async ({ page }) => {
