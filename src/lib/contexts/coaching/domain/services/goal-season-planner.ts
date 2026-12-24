@@ -24,6 +24,7 @@ import { sportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
 import { computeTrajectory, type TrajectoryWeekTarget } from './goal-trajectory';
+import { continuedCapacity, type GoalProgress } from './goal-progress';
 import { prescribeWeek, type GoalPrescription } from './goal-session-prescription';
 import {
 	goalSeason,
@@ -66,6 +67,8 @@ export type GoalPlanInput = Readonly<{
 	 * to goalDay.
 	 */
 	season?: PhaseSeason;
+	/** With a season: how far the athlete followed it, so the plan continues its own line. */
+	progress?: GoalProgress;
 }>;
 
 /**
@@ -76,7 +79,8 @@ export type GoalPlanInput = Readonly<{
  * Steps:
  * 1. Expand selected weekdays into dated slots (local timezone), from the start of the
  *    plan week that contains startDay.
- * 2. Compute weekly trajectory targets from demonstrated to required, then reduce
+ * 2. Compute weekly trajectory targets from demonstrated (or, replanning, from the plan's own
+ *    line as far as it was followed) to required, then reduce
  *    the weeks that touch the taper to their share of the last normal week.
  * 3. Prescribe a role, duration and intensity per slot of the whole week, and keep the
  *    slots from startDay on; taper days are shorter and easy except for one hard session.
@@ -98,12 +102,27 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const weeks = groupSlotsByWeek(slotsResult.value, weekStart, timeZone);
 
 	// Step 2: compute trajectory.
-	const trajectoryResult = computeTrajectory(demonstrated, required, weekStart, goalDay, timeZone);
-	if (!trajectoryResult.ok) return err(trajectoryResult.error);
-	const trajectory = trajectoryResult.value;
 	const taperResult = planGoalTaper(days, season, timeZone);
 	if (!taperResult.ok) return err(taperResult.error);
 	const taper = taperResult.value;
+	const allRules: AppliedRule[] = [];
+	let level = demonstrated;
+	if (input.progress) {
+		const { start, followed } = input.progress;
+		const line = computeTrajectory(start, required, season.startDate, goalDay, timeZone);
+		if (!line.ok) return err(line.error);
+		// Taper weeks keep the last normal week's level; the line does not climb through them.
+		const normal = line.value.findLastIndex((week) => !touchesTaper(taper, week.weekStart));
+		const index = Math.max(0, Math.min(elapsed, normal));
+		level = continuedCapacity(demonstrated, line.value[index]!.target, followed);
+		allRules.push({
+			id: 'goal-trajectory-continued',
+			explanation: `Week ${elapsed + 1} continues at ${level.weeklyMinutes ?? 0} min: ${Math.round(followed * 100)}% of the minutes asked in the last 56 days were done, between the measured ${demonstrated.weeklyMinutes ?? 0} min a week and the plan's own ${line.value[index]!.target.weeklyMinutes ?? 0} min.`
+		});
+	}
+	const trajectoryResult = computeTrajectory(level, required, weekStart, goalDay, timeZone);
+	if (!trajectoryResult.ok) return err(trajectoryResult.error);
+	const trajectory = trajectoryResult.value;
 	const weeklyTargets = taperTargets(trajectory, taper);
 	const normalWeek = normalWeekTarget(trajectory, taper);
 	const slotsPerWeek = new Set(days.map((day) => day.weekday)).size;
@@ -111,7 +130,6 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
 	const emptySlots: { date: string; rule: AppliedRule }[] = [];
-	const allRules: AppliedRule[] = [];
 
 	for (let weekIndex = 0; weekIndex < weeks.length; weekIndex++) {
 		const weekSlots = weeks[weekIndex]!;

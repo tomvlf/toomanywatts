@@ -526,6 +526,13 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   past sessions and gains the new future ones, later weeks come from the fresh
   prescription. Past sessions are never changed; the goal day never receives a session.
   The saved plan's season goes to the planner, so the taper keeps its days and its hard day.
+- The plan keeps its own line from the capacity it started with (`goalStart`) to the goal
+  (`domain/services/goal-progress.ts`, rule `goal-trajectory-continued`). The 56-day average
+  trails a plan that builds, so planning on from the average alone would stop the build for an
+  athlete who does everything. The share of the asked minutes that was done decides how far the
+  week's level lies between the average and the line. It is worked out from the start every
+  time, so repeated replans cannot compound. A plan saved before `goalStart` existed recovers it
+  from its first week.
 - When the fresh prescription matches the saved future sessions exactly, nothing is
   written (`null` result). Otherwise it saves one new revision with an atomic
   `plan-adapted` audit (trigger ID, explanation, changed sessions, unavailable rules)

@@ -15,6 +15,7 @@ import type {
 	PlanWeek,
 	PlannedSession
 } from '../../domain/model';
+import { goalProgress, goalStart } from '../../domain/services/goal-progress';
 import { getGoalTemplate } from '../../domain/services/goal-templates';
 import { advisorRevised } from '../../domain/services/advisor-revision';
 import { goalBaseline } from '../../domain/services/goal-assessment';
@@ -137,6 +138,8 @@ export function AdaptGoalPlan(deps: {
 				}
 			]
 		);
+		// Before the first day the plan still starts from what the athlete shows now.
+		const started = today >= plan.startDate;
 		const runPlan = deps.runPlan ?? synchronousGoalPlan;
 		const planned = await runPlan({
 			goal: plan.goalRequirements,
@@ -148,7 +151,8 @@ export function AdaptGoalPlan(deps: {
 			required,
 			workouts: catalogResult.value,
 			stages: template.value.stages,
-			season
+			season,
+			...(started && { progress: goalProgress(plan, demonstrated, today) })
 		});
 		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
 		const result = planned.value;
@@ -215,7 +219,8 @@ export function AdaptGoalPlan(deps: {
 			].sort(),
 			appliedRules: result.appliedRules,
 			confidence: assessment.confidence,
-			goalAssessment: assessment
+			goalAssessment: assessment,
+			goalStart: started ? goalStart(plan) : demonstrated
 		};
 		const auditEntry: PlanAdaptedAuditEntry = {
 			id: audit.id,

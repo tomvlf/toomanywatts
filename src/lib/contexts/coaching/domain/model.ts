@@ -2,6 +2,7 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type {
+	CapacityVector,
 	GoalAssessment,
 	GoalAvailableDay,
 	GoalRequirements,
@@ -183,6 +184,11 @@ export type Plan = Readonly<{
 	goalDays?: readonly GoalAvailableDay[];
 	/** The assessment the goal-based plan was generated from, gaps included. */
 	goalAssessment?: GoalAssessment;
+	/**
+	 * What the athlete had shown when the goal-based plan started: where its line to the goal
+	 * begins. Absent on plans saved before replanning continued that line.
+	 */
+	goalStart?: CapacityVector;
 	/** The template the goal-based plan was generated from; the change-goal form preselects it. */
 	goalTemplateId?: string;
 }>;

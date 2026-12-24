@@ -83,6 +83,7 @@ export function buildGoalPlanRecord(
 		goalRequirements: input.goal,
 		goalDays: input.days,
 		goalAssessment: assessment,
+		goalStart: assessment.demonstrated,
 		goalTemplateId: input.template.id,
 		...(input.replaces ? { replaces: input.replaces } : {})
 	};
