@@ -13,12 +13,12 @@
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
 	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
+	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import RideOptions from './RideOptions.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { screenWake } from '$lib/contexts/riding/module';
 	import { application, selectedSport } from '$lib/composition';
 	import RideStartForm from './RideStartForm.svelte';
-	import RideCockpit from './RideCockpit.svelte';
 	import { StartChoices } from './start-choices.svelte';
 	import { UnsavedRides } from './unsaved-rides.svelte';
 
@@ -69,6 +69,23 @@
 	let finishTrace = $state<readonly { x: number; value: number | null }[]>([]);
 	/** The sensors and options sheet, opened from the pause panel. */
 	let optionsOpen = $state(false);
+	/** The full map dialog, opened from an outside ride's Map button; Leaflet loads on first tap. */
+	let mapOpen = $state(false);
+	let mapDialog = $state<HTMLDialogElement | null>(null);
+	$effect(() => {
+		if (!mapDialog) return;
+		if (mapOpen && !mapDialog.open) mapDialog.showModal();
+		else if (!mapOpen && mapDialog.open) mapDialog.close();
+	});
+	/** The recorded line and position for the full map, redrawn once per tick. */
+	let mapPath = $derived.by(() => {
+		void session.live.fixes;
+		return session.active && mode === 'outdoor' ? session.active.path() : [];
+	});
+	let mapPosition = $derived.by(() => {
+		void session.live.fixes;
+		return mode === 'outdoor' && session.active ? session.active.where() : null;
+	});
 
 	$effect(() => {
 		const id = workoutId;
@@ -168,8 +185,8 @@
 				finishTrace = [];
 			}}
 		/>
-	{:else if session.workoutShown}
-		<!-- A running workout rides on the record; other rides keep the old cockpit for now. -->
+	{:else}
+		<!-- Every ride rides on the record now. -->
 		<LiveRecord
 			{session}
 			pace={descriptor.unit === 'pace'}
@@ -178,12 +195,25 @@
 				void session.finish();
 			}}
 			onoptions={() => (optionsOpen = true)}
+			onmap={() => (mapOpen = true)}
 		/>
-	{:else}
-		<RideCockpit {session} {descriptor} {mode} {simulate} {workoutName} {tiles} />
 	{/if}
 	{#if session.active}
-		<RideOptions {session} bind:open={optionsOpen} />
+		<RideOptions {session} controls={descriptor.indoorControl} bind:open={optionsOpen} />
+	{/if}
+	{#if mapOpen && session.active}
+		<dialog
+			bind:this={mapDialog}
+			class="map-dialog"
+			aria-label="Live map of the recording"
+			onclose={() => (mapOpen = false)}
+			onclick={(event) => {
+				if (event.target === mapDialog) mapOpen = false;
+			}}
+		>
+			<MapPane path={mapPath} position={mapPosition} {tiles} label="Live map of the recording" />
+			<button type="button" class="map-close" onclick={() => (mapOpen = false)}>Close</button>
+		</dialog>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
 {#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
@@ -199,5 +229,31 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	.map-dialog {
+		width: min(60rem, calc(100% - 2rem));
+		height: min(80dvh, 46rem);
+		padding: 0;
+		border: 0;
+		border-radius: 1rem;
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+	.map-dialog::backdrop {
+		background: var(--color-shadow);
+	}
+	.map-close {
+		position: absolute;
+		top: 0.75rem;
+		right: 0.75rem;
+		min-height: 3rem;
+		padding: 0 1rem;
+		border: 0;
+		border-radius: 1.5rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>

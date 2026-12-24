@@ -19,7 +19,11 @@ export const ICONS = {
 		{ circle: [16, 7, 2] },
 		{ circle: [8, 17, 2] }
 	],
-	flag: [{ d: 'M6 21V4h12l-3 4 3 4H6' }]
+	flag: [{ d: 'M6 21V4h12l-3 4 3 4H6' }],
+	pin: [
+		{ d: 'M12 21s-6.5-5.7-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.3 12 21 12 21z' },
+		{ circle: [12, 10.5, 2.3] }
+	]
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof ICONS;

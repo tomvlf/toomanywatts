@@ -6,73 +6,128 @@
 	import type { RideSession } from '../ride-session.svelte';
 	import { countdownCue, workoutKey, type WorkoutAction } from '../workout';
 	import { wattSlack, type Reading } from './record';
-	import { noteOf, paceSlack, workoutView } from './live-view';
-	import { workoutDisc } from './ride-pieces';
+	import {
+		courseView,
+		freeView,
+		noteOf,
+		outsideView,
+		paceSlack,
+		workoutView,
+		type Button,
+		type LiveView
+	} from './live-view';
+	import { courseDisc, unplannedDisc, workoutDisc, type MinuteReading, type RideDisc } from './ride-pieces';
 	import RecordDisc from './RecordDisc.svelte';
 	import PausePanel from './PausePanel.svelte';
 	import Icon from './Icon.svelte';
 
 	/**
-	 * The riding screen for a workout: the record with the prescription around its rim and the
-	 * ridden line engraved in the vinyl, the power label against its target ring, the step's
-	 * title and what comes next, the time left large, cadence, heart and time to go, the step
-	 * buttons beside Pause, and the intensity slider. All texts come from live-view.ts; this
-	 * component only renders them and forwards the rider's actions.
+	 * The riding screen for every ride: the record with the plan around its rim (or the ridden
+	 * minutes on a ride without one, or the track outside), the label against its target ring,
+	 * the title and its line, the large figure, the figures row, the buttons beside Pause and
+	 * the slider. All texts come from live-view.ts; this component only renders them and
+	 * forwards the rider's actions.
 	 */
 	let {
 		session,
 		pace,
 		onfinish,
-		onoptions
+		onoptions,
+		onmap
 	}: {
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
-		/** The workout is over (or the rider paused) and asked to finish; gets the ridden line. */
+		/** The rider asked to finish; gets the ridden line for the finish screen. */
 		onfinish: (trace: readonly { x: number; value: number | null }[]) => void;
 		/** Open the sensors and options sheet. */
 		onoptions: () => void;
+		/** Open the full map (outside rides). */
+		onmap: () => void;
 	} = $props();
 
 	let snapshot = $derived(session.snapshot);
 	let view = $derived(snapshot?.view ?? null);
+	let course = $derived(session.courseSnapshot ?? null);
+	let shifting = $derived(session.shiftingSnapshot ?? null);
 	let steps = $derived(session.steps);
 	let roles = $derived(stepRoles(steps));
 	let live = $derived(session.live);
 
-	let disc = $derived(
-		view
-			? workoutDisc(steps, view.durations, session.ftp, {
-					index: view.index,
-					inStep: view.inStep
-				})
-			: null
+	/** What kind of ride is on the record. */
+	let kind = $derived<'workout' | 'course' | 'free' | 'outside'>(
+		view ? 'workout' : course ? 'course' : session.mode === 'outdoor' ? 'outside' : 'free'
 	);
 
-	// The last three recorded seconds' power, for the label's reading; and one groove point per
-	// recorded second. Plain arrays: only `count` is reactive, so long rides stay cheap.
+	// The last three recorded seconds' power, for the label's reading; one groove point per
+	// recorded second; and the ridden minutes for a ride without a plan. Plain arrays: only
+	// `count` and `tick` are reactive, so long rides stay cheap.
 	let recent: (number | null)[] = [];
 	let points: { x: number; value: number | null }[] = [];
+	let minutes: MinuteReading[] = [];
+	let current = { index: -1, powerSum: 0, powerN: 0, speedSum: 0, speedN: 0 };
 	let count = $state(0);
 	let tick = $state(0);
 	let lastSeconds = -1;
 
+	/** The unplanned disc's minutes: the completed ones plus the minute being ridden. */
+	let riddenMinutes = $derived.by((): MinuteReading[] => {
+		void tick;
+		const now: MinuteReading = {
+			power: current.powerN ? current.powerSum / current.powerN : null,
+			speed: current.speedN ? current.speedSum / current.speedN : null
+		};
+		return current.index >= 0 ? [...minutes, now] : minutes;
+	});
+
+	let disc = $derived.by((): RideDisc | null => {
+		if (view) {
+			return workoutDisc(steps, view.durations, session.ftp, {
+				index: view.index,
+				inStep: view.inStep
+			});
+		}
+		if (course) return courseDisc(session.coursePoints, course.lengthM, course.distanceM);
+		return unplannedDisc(riddenMinutes, session.ftp, live.seconds);
+	});
+
 	$effect(() => {
-		const current = live;
-		const now = view;
+		const reading = live;
 		const plate = disc;
-		if (!now || !plate || !current.sample || current.seconds === lastSeconds) return;
-		lastSeconds = current.seconds;
-		const sample = current.sample;
+		if (!plate || !reading.sample || reading.seconds === lastSeconds) return;
+		lastSeconds = reading.seconds;
+		const sample = reading.sample;
 		recent.push(sample.power);
 		if (recent.length > 3) recent.shift();
 		tick++;
-		// The engraved line stops at the end of the workout; the label keeps reading.
-		if (now.done) return;
-		points.push({
-			x: plate.at ?? current.seconds,
-			value: pace ? sample.speedMps : sample.power
-		});
+		// The ridden minutes of a ride without a plan.
+		const index = Math.floor(reading.seconds / 60);
+		if (index !== current.index) {
+			if (current.index >= 0) {
+				minutes.push({
+					power: current.powerN ? current.powerSum / current.powerN : null,
+					speed: current.speedN ? current.speedSum / current.speedN : null
+				});
+			}
+			current = { index, powerSum: 0, powerN: 0, speedSum: 0, speedN: 0 };
+		}
+		if (sample.power !== null) {
+			current.powerSum += sample.power;
+			current.powerN++;
+		}
+		if (sample.speedMps !== null) {
+			current.speedSum += sample.speedMps;
+			current.speedN++;
+		}
+		// The engraved line stops at the end of a workout or course; the label keeps reading.
+		if ((view && view.done) || (course && course.done)) return;
+		const x =
+			kind === 'workout'
+				? (plate.at ?? reading.seconds)
+				: kind === 'course'
+					? (course?.distanceM ?? reading.seconds)
+					: ((reading.seconds % 3600) + 3600) % 3600;
+		points.push({ x, value: pace ? sample.speedMps : sample.power });
 		count = points.length;
 	});
 
@@ -83,31 +138,64 @@
 		return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 	});
 
-	let model = $derived(
-		view
-			? workoutView({
-					pace,
-					view,
-					steps,
-					roles,
-					power,
-					speedMps: live.sample?.speedMps ?? null,
-					cadence: live.sample?.cadence ?? null,
-					hr: live.sample?.hr ?? null,
-					seconds: live.seconds,
-					resistance: session.command === 'resistance' ? session.target : null
-				})
-			: null
-	);
+	/** The grade of the course piece ahead; null at the end, so the line says "then Finish". */
+	let nextGrade = $derived.by(() => {
+		if (!course) return null;
+		const ahead = session.coursePoints.find((point) => point.d > course.distanceM + 50);
+		return ahead ? ahead.grade : null;
+	});
+
+	let model = $derived.by((): LiveView | null => {
+		const sample = live.sample;
+		const common = {
+			power,
+			speedMps: sample?.speedMps ?? null,
+			cadence: sample?.cadence ?? null,
+			hr: sample?.hr ?? null,
+			seconds: live.seconds
+		};
+		if (view) {
+			return workoutView({
+				pace,
+				view,
+				steps,
+				roles,
+				...common,
+				resistance: session.command === 'resistance' ? session.target : null
+			});
+		}
+		if (course) return courseView({ pace, snapshot: course, nextGrade, shifting, ...common });
+		if (kind === 'outside') {
+			return outsideView({
+				pace,
+				...common,
+				grade: sample?.grade ?? null,
+				distanceM: session.totals.distanceM
+			});
+		}
+		return freeView({
+			pace,
+			shifting,
+			command: session.command ?? null,
+			target: session.target,
+			...common,
+			distanceM: session.totals.distanceM
+		});
+	});
 
 	/** What the label's dial follows; null while there is no reading, so nothing looks on target. */
 	let dialReading = $derived.by((): Reading | null => {
-		if (!view || !model?.label.ring) return null;
-		const target = view.target;
-		if (target.watts !== null) return power === null ? null : { value: power, target: target.watts };
-		if (target.pace !== null) {
-			const speed = live.sample?.speedMps;
-			return speed ? { value: 1000 / speed, target: target.pace } : null;
+		if (view && model?.label.ring) {
+			const target = view.target;
+			if (target.watts !== null) return power === null ? null : { value: power, target: target.watts };
+			if (target.pace !== null) {
+				const speed = live.sample?.speedMps;
+				return speed ? { value: 1000 / speed, target: target.pace } : null;
+			}
+			return null;
+		}
+		if (kind === 'free' && !pace && session.command === 'erg' && session.target !== null) {
+			return power === null ? null : { value: power, target: session.target };
 		}
 		return null;
 	});
@@ -121,26 +209,47 @@
 			: session.ftp
 	);
 
+	/** The ridden track outside, thinned by the recorder; redrawn once per tick. */
+	let track = $derived.by(() => {
+		void live.fixes;
+		if (kind !== 'outside' || !session.active) return null;
+		return { path: session.active.path(), position: session.active.where() };
+	});
+
 	/** An action the engine refused; gone after the next action. */
 	let refused = $state('');
 
 	let note = $derived(
 		noteOf({
 			error: session.error,
-			trainer: snapshot?.trainer.error ? `Trainer: ${snapshot.trainer.error}` : null,
+			trainer: snapshot?.trainer.error
+				? `Trainer: ${snapshot.trainer.error}`
+				: course?.trainer.error
+					? `Trainer: ${course.trainer.error}`
+					: shifting?.trainer.error
+						? `Shifting refused: ${shifting.trainer.error}`
+						: null,
 			refused,
-			bailout: snapshot?.bailout.active ? 'workout' : null,
+			bailout: snapshot?.bailout.active
+				? 'workout'
+				: shifting?.bailout.active
+					? 'gears'
+					: null,
 			waitingGps: session.mode === 'outdoor' && live.fixes === 0 && !session.paused,
 			autoPaused: live.paused && !session.paused,
 			workoutNotice: session.workoutNotice,
 			controllerNotice: session.controllerNotice,
 			ergOff: !!view && !view.erg && !pace,
-			gearsEnd: null,
+			gearsEnd: shifting?.limited
+				? shifting.gear === 0
+					? 'Lowest gear: there is no easier one.'
+					: 'Highest gear: there is no harder one.'
+				: null,
 			status: session.status
 		})
 	);
 
-	/** Opt-in countdown beeps. */
+	/** Opt-in countdown beeps, in a workout. */
 	let previous: RunView | null = null;
 	$effect(() => {
 		if (!view) return;
@@ -161,7 +270,8 @@
 		oscillator.stop(now + (cue === 'long' ? 0.45 : 0.12));
 	}
 
-	function act(action: WorkoutAction) {
+	/** A workout key or button action. */
+	function actWorkout(action: WorkoutAction) {
 		refused = '';
 		if (action === 'pause') {
 			void session.pause();
@@ -188,6 +298,32 @@
 		}
 	}
 
+	/** A deck button: gears shift, a free ride's control steps, the map opens. */
+	function actButton(action: Button['action']) {
+		refused = '';
+		switch (action) {
+			case 'pause':
+				return void session.pause();
+			case 'finish':
+				return onfinish(points);
+			case 'map':
+				return onmap();
+			case 'back':
+			case 'skip':
+			case 'extend':
+				return actWorkout(action);
+			case 'easier':
+			case 'harder': {
+				const direction = action === 'harder' ? 1 : -1;
+				if (session.shifting) return session.shifting.shift(direction);
+				return actWorkout(action);
+			}
+			case 'less':
+			case 'more':
+				return session.step(action === 'more' ? 1 : -1);
+		}
+	}
+
 	let sliderEl = $state<HTMLInputElement | null>(null);
 
 	/** The pause panel covers the screen while paused, and asks when a leave was attempted. */
@@ -195,17 +331,25 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		// The pause panel owns the keys while it is open; its buttons are focused.
-		if (panelOpen || !view || view.done) return;
-		// Space pauses every ride, even with the slider focused.
-		if (event.key === ' ' && event.target === sliderEl) {
+		if (panelOpen) return;
+		if (view) {
+			if (view.done) return;
+			// Space pauses every ride, even with the slider focused.
+			if (event.key === ' ' && event.target === sliderEl) {
+				event.preventDefault();
+				return void session.pause();
+			}
+			const action = workoutKey(event);
+			if (!action) return;
+			event.preventDefault();
+			return actWorkout(action);
+		}
+		// Every other ride: Space pauses, and the session keeps gears, difficulty and target keys.
+		const target = event.target as HTMLElement | null;
+		if (event.key === ' ' && !target?.closest('input, select, textarea, button')) {
 			event.preventDefault();
 			void session.pause();
-			return;
 		}
-		const action = workoutKey(event);
-		if (!action) return;
-		event.preventDefault();
-		act(action);
 	}
 
 	/** The intensity slider sends on release, as one change against the current bias. */
@@ -226,19 +370,63 @@
 		void session.apply();
 	}
 
+	/** The slope-felt slider moves the course's difficulty in tens, on release. */
+	function slopeChanged(event: Event) {
+		const controller = session.course;
+		if (!controller || !course) return;
+		const value = Number((event.target as HTMLInputElement).value);
+		const steps = Math.round((value - course.difficulty) / 10);
+		for (let i = 0; i < Math.abs(steps); i++) {
+			const result = steps > 0 ? controller.harder() : controller.easier();
+			if (!result.ok) {
+				refused = result.error;
+				return;
+			}
+		}
+	}
+
+	function sliderChanged(action: string, event: Event) {
+		if (action === 'intensity') intensityChanged(event);
+		else if (action === 'resistance') resistanceChanged(event);
+		else slopeChanged(event);
+	}
+
 	/** The slider's fill, as a share of its range. */
 	function fill(value: number, min: number, max: number): string {
 		return `${((value - min) / (max - min)) * 100}%`;
+	}
+
+	/** The icon for a deck button. */
+	function iconFor(action: Button['action']): 'back' | 'skip' | 'minus' | 'plus' | 'pin' | 'pause' | 'flag' {
+		switch (action) {
+			case 'back':
+				return 'back';
+			case 'skip':
+				return 'skip';
+			case 'easier':
+			case 'less':
+				return 'minus';
+			case 'harder':
+			case 'more':
+				return 'plus';
+			case 'map':
+				return 'pin';
+			case 'finish':
+				return 'flag';
+			default:
+				return 'pause';
+		}
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
-{#if model && disc && view}
+{#if model && disc}
 	<div class="record">
 		<div class="disc-cell" inert={panelOpen}>
 			<RecordDisc
 				{disc}
+				road={kind === 'course'}
 				ring={model.label.ring}
 				reading={dialReading}
 				slack={pace ? paceSlack : wattSlack}
@@ -246,7 +434,8 @@
 				history={points}
 				{count}
 				{threshold}
-				bias={view.bias}
+				bias={view?.bias ?? 1}
+				track={model.middle === 'map' ? track : null}
 			/>
 		</div>
 		<p class="note" role={note?.alert ? 'alert' : 'status'} inert={panelOpen}>
@@ -274,15 +463,12 @@
 				<button
 					type="button"
 					class="key"
-					class:plus={button.action === 'more'}
+					class:plus={button.action === 'extend'}
 					aria-label={button.name}
 					aria-keyshortcuts={button.keys || undefined}
-					onclick={() =>
-						act(button.action === 'back' ? 'back' : button.action === 'skip' ? 'skip' : 'extend')}
+					onclick={() => actButton(button.action)}
 				>
-					{#if button.action === 'back'}<Icon name="back" />{/if}
-					{#if button.action === 'skip'}<Icon name="skip" />{/if}
-					{#if button.action === 'more'}{button.label}{/if}
+					{#if button.label}{button.label}{:else}<Icon name={iconFor(button.action)} />{/if}
 				</button>
 			{/each}
 			<button
@@ -290,12 +476,9 @@
 				class="main"
 				aria-label={model.large.name}
 				aria-keyshortcuts={model.large.keys || undefined}
-				onclick={() => (model.large.action === 'finish' ? onfinish(points) : act('pause'))}
+				onclick={() => actButton(model.large.action)}
 			>
-				{#if model.large.action === 'finish'}<Icon name="flag" size={36} />{:else}<Icon
-						name="pause"
-						size={36}
-					/>{/if}
+				<Icon name={iconFor(model.large.action)} size={36} />
 			</button>
 		</div>
 		{#if model.slider}
@@ -310,7 +493,7 @@
 					step={model.slider.step}
 					value={model.slider.value ?? model.slider.min}
 					style:--at={fill(model.slider.value ?? model.slider.min, model.slider.min, model.slider.max)}
-					onchange={model.slider.action === 'intensity' ? intensityChanged : resistanceChanged}
+					onchange={(event) => sliderChanged(model.slider?.action ?? '', event)}
 				/>
 				<output for="record-slider">
 					{model.slider.value === null ? '--' : `${model.slider.value}%`}

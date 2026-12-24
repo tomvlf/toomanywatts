@@ -2,8 +2,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
+	import type { IndoorControl } from '$lib/shared-kernel/sports';
 	import type { ConnectionDto, Protocol } from '$lib/contexts/devices/application/dto';
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
+	import { CONTROL_LABELS } from '$lib/contexts/riding/ui/cockpit';
 	import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
 
@@ -15,9 +17,12 @@
 	 */
 	let {
 		session,
+		controls,
 		open = $bindable(false)
 	}: {
 		session: RideSession;
+		/** The sport's trainer controls, for the free ride's control and target row. */
+		controls: readonly IndoorControl[];
 		open?: boolean;
 	} = $props();
 
@@ -41,6 +46,14 @@
 
 	const connected = $derived(rows.filter((row) => row.state === 'connected'));
 	const view = $derived(session.snapshot?.view ?? null);
+	/** The control and target row belongs to a free indoor ride without gears. */
+	let manual = $derived(
+		session.mode === 'indoor' &&
+			controls.length > 0 &&
+			!session.workout &&
+			!session.course &&
+			!session.shifting
+	);
 
 	$effect(() => {
 		if (!dialog) return;
@@ -114,6 +127,34 @@
 			<input type="checkbox" checked={view.erg} onchange={toggleErg} />
 		</label>
 		{#if ergError}<p class="row message" role="alert">{ergError}</p>{/if}
+	{/if}
+	{#if manual}
+		<div class="row">
+			<label for="options-control">Control</label>
+			<select
+				id="options-control"
+				bind:value={session.command}
+				onchange={() => (session.target = null)}
+			>
+				<option value={undefined}>Select control</option>
+				{#each controls as key (key)}<option value={key}>{CONTROL_LABELS[key]}</option>{/each}
+			</select>
+		</div>
+		<div class="row">
+			<label for="options-target">Target</label>
+			<span class="target-field">
+				<input id="options-target" type="number" step="any" bind:value={session.target} />
+				<button
+					type="button"
+					class="pill"
+					disabled={session.busy || !session.command || session.target === null}
+					onclick={() => void session.apply()}
+				>
+					Apply target
+				</button>
+			</span>
+		</div>
+		{#if session.status}<p class="row message" role="status">{session.status}</p>{/if}
 	{/if}
 	<div class="row">
 		<span>FTP</span>
@@ -197,6 +238,24 @@
 		height: 1.75rem;
 		accent-color: var(--color-record-yes);
 		cursor: pointer;
+	}
+	select,
+	input[type='number'] {
+		min-height: 2.75rem;
+		padding: 0 0.75rem;
+		border: 1px solid var(--color-record-soft);
+		border-radius: 0.75rem;
+		background: var(--color-record-key);
+		color: var(--color-record-ink);
+		font: inherit;
+	}
+	input[type='number'] {
+		width: 6rem;
+	}
+	.target-field {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
 	}
 	.icon:focus-visible,
 	.pill:focus-visible,
