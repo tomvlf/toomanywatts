@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -21,6 +21,7 @@
 		periodItems,
 		railDay,
 		railIndex,
+		railMarks,
 		railMonths,
 		stepPeriod,
 		zoomIn,
@@ -89,6 +90,45 @@
 	const columns = $derived(columnsOf(period));
 	const spans = $derived(buttonSpans(period));
 
+	// Per-column time sums for block button labels
+	const columnMinutes = $derived.by(() => {
+		const sums = new Array(columns.length).fill(0);
+		const hasTime = new Array(columns.length).fill(false);
+		for (const item of datedItems) {
+			if (item.simulated || item.day < period.from || item.day > period.to) continue;
+			const idx =
+				unit === 'year'
+					? Number(item.day.slice(5, 7)) - 1
+					: Math.round(
+							(Date.parse(`${item.day}T00:00:00Z`) - Date.parse(`${period.from}T00:00:00Z`)) /
+								86_400_000
+							);
+			if (idx >= 0 && idx < sums.length) {
+				if (item.minutes !== null) {
+					sums[idx] += item.minutes;
+					hasTime[idx] = true;
+				}
+			}
+		}
+		return sums.map((sum, i) => (hasTime[i] ? sum : null));
+	});
+
+	// Per-button-span time sums (a button may cover multiple columns in month view)
+	const spanMinutes = $derived.by(() => {
+		return spans.map((span) => {
+			let total = 0;
+			let hasAny = false;
+			for (let i = span.start; i < span.start + span.count; i++) {
+				const m = columnMinutes[i];
+				if (m !== null) {
+					total += m;
+					hasAny = true;
+				}
+			}
+			return hasAny ? total : null;
+		});
+	});
+
 	// List geometry
 	const sizes: Sizes = { heading: 48, row: 64 };
 	const boxes = $derived(monthBoxes(datedItems, sizes));
@@ -96,6 +136,17 @@
 
 	// Rail
 	const railMonthsList = $derived(railMonths(datedItems, today));
+	const railMinutesMap = $derived.by(() => {
+		const map = new SvelteMap<CalendarDay, number>();
+		for (const item of datedItems) {
+			if (item.simulated) continue;
+			const month = `${item.day.slice(0, 7)}-01`;
+			map.set(month, (map.get(month) ?? 0) + (item.minutes ?? 0));
+		}
+		return map;
+	});
+	const railHeight = $derived(400); // approximate; updated on resize
+	const railMarksList = $derived(railMarks(railMonthsList, railMinutesMap, railHeight));
 	// Sports present in the data
 	const sports = $derived([...new Set(items.map((item) => item.sport))])
 	const showSportButtons = $derived(sports.length > 1);
@@ -464,12 +515,13 @@
 					<div class="block-buttons">
 						{#each spans as span, i (i)}
 							{@const col = columns[span.start]}
+							{@const lastCol = columns[span.start + span.count - 1] ?? col}
 							<button
 								type="button"
 								class="block-button"
 								style:left="{((span.start / columns.length) * 100).toFixed(4)}%"
 								style:width="{((span.count / columns.length) * 100).toFixed(4)}%"
-								aria-label={blockButtonName(unit, col.from, col.to, null, locale)}
+								aria-label={blockButtonName(unit, col.from, lastCol.to, spanMinutes[i], locale)}
 								onclick={() => tapColumn(span.start)}
 							></button>
 						{/each}
@@ -583,13 +635,22 @@
 				onpointerdown={onRailPointer}
 				onkeydown={onRailKey}
 			>
-				{#each railMonthsList as month, i (month)}
-					{@const isCurrent = month.slice(0, 7) === day.slice(0, 7)}
-					<span
-						class="rail-tick"
-						class:on={isCurrent}
-						style:top="{((i / railMonthsList.length) * 100).toFixed(4)}%"
-					></span>
+				{#each railMarksList as mark (mark.at)}
+					{#if mark.year}
+						<span
+							class="rail-year"
+							style:top="{(mark.at * 100).toFixed(4)}%"
+						>
+							{mark.year}
+						</span>
+					{:else}
+						<span
+							class="rail-tick"
+							class:on={railMonthsList[mark.start]?.slice(0, 7) === day.slice(0, 7)}
+							style:top="{(mark.at * 100).toFixed(4)}%"
+							style:height="{Math.max(2, mark.length * 20).toFixed(0)}px"
+						></span>
+					{/if}
 				{/each}
 			</nav>
 		{/if}
@@ -999,7 +1060,7 @@
 		top: 170px;
 		right: 0;
 		bottom: 0;
-		width: 24px;
+		width: 48px;
 		cursor: pointer;
 		touch-action: none;
 		z-index: 2;
@@ -1017,6 +1078,17 @@
 	.rail-tick.on {
 		background: var(--color-text-strong);
 		width: 16px;
+	}
+
+	.rail-year {
+		position: absolute;
+		right: 28px;
+		font-size: 0.65rem;
+		font-weight: 700;
+		color: var(--color-muted);
+		transform: translateY(-50%);
+		white-space: nowrap;
+		pointer-events: none;
 	}
 
 	/* Dialogs */
