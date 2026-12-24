@@ -394,20 +394,15 @@
 		<main class="wrap">
 			<section class="pick">
 				<div>
-					<h2>My pick is Today’s road</h2>
+					<h2>Chosen: Tiles</h2>
 					<p>
-						The hills are today’s workout: three hard blocks, three climbs. You see how tough the
-						day is before you read a word, and you can drag the rider along to see what each part
-						asks. Start is right below, then your week and four short lines.
+						Every tile is something the app already draws, and it opens the page it comes from: the
+						Library’s landscape for today, the Coach’s week, the Athlete’s bottle, the goal’s poster
+						and the map of the last ride.
 					</p>
 					<p>
-						It changes with the day. Easy, medium and hard each have their own landscape, a rest day
-						has a tent, and after your ride you stand at the flag. It is also closest to the coach
-						and library designs you already picked.
-					</p>
-					<p>
-						Its weak spot: on a hard day it looks a lot like your coach page. And the four lines at
-						the bottom are useful, not exciting.
+						<a href="tiles.html">See all nine situations and all nine color schemes</a>, also a
+						missed workout, a day the coach holds back and the goal day itself.
 					</p>
 				</div>
 				<ul>
@@ -589,8 +584,8 @@
 					<li>
 						<h3>Changing today is new</h3>
 						<p>
-							Only the AI advisor can swap a planned session now. You need a button for it that does
-							the same, with undo.
+							Tiles solves it without touching the plan: Change opens the Library, and another ride
+							of the same sport on the same day already counts as the planned one.
 						</p>
 					</li>
 					<li>
@@ -603,8 +598,8 @@
 					<li>
 						<h3>Left out or still to do</h3>
 						<p>
-							Your streak is on none of the ten. Dark mode, the nine colour schemes and a missed
-							workout are not designed.
+							Your streak is on none of the ten. Dark mode, the nine color schemes and a missed
+							workout are designed for Tiles only.
 						</p>
 					</li>
 				</ul>
@@ -728,13 +723,13 @@
 					[
 						'tiles',
 						'Tiles',
-						'One big tile for today, four small ones',
-						'Apple widgets',
+						'The app’s own bottle, poster and map on one page',
+						'Your own app',
 						'1',
-						'3',
+						'In the Library',
 						'1',
-						'Everything visible; easy to extend',
-						'Looks the most like other apps'
+						'Each tile looks like the page it opens',
+						'On a hard day, two tiles are orange'
 					]
 				];
 				const $ = (id) => document.getElementById(id);
@@ -743,7 +738,7 @@
 				const ORDER = [...LIST.keys()];
 				const picked = { state: 'ready' };
 				const address = () => `${file(at)}?state=${picked.state}`;
-				let at = 0,
+				let at = LIST.findIndex(([id]) => id === 'tiles'),
 					size = 'phone';
 				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
 					.map(

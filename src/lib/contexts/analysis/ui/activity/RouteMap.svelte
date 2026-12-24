@@ -20,7 +20,7 @@
 		type RouteColor
 	} from './sheet-map';
 	import { bucketAt, type SheetSeries } from './sheet-series';
-	import { browserTile, tileBox, tileCover, tileStore } from './sheet-tiles';
+	import { browserTile, tileBox, tileCover, tileStore } from '../map/tiles';
 
 	/**
 	 * The route on contour land made from its own altitudes, or on OpenStreetMap tiles when

@@ -25,3 +25,14 @@ export function onColorSchemeChange(callback: () => void): () => void {
 	});
 	return () => observer.disconnect();
 }
+
+/** A CSS color as red, green and blue, 0 to 255, for code that writes pixels itself. */
+export function cssChannels(color: string): readonly [number, number, number] {
+	const probe = document.createElement('canvas').getContext('2d');
+	if (!probe) return [0, 0, 0];
+	// Canvas normalises any opaque CSS color to a six-digit hex.
+	probe.fillStyle = color;
+	const hex = String(probe.fillStyle);
+	const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16) || 0;
+	return [channel(1), channel(3), channel(5)];
+}

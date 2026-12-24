@@ -4,20 +4,26 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { defaultSport, getSport, sportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { err, ok } from '$lib/shared-kernel/types';
-	import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
-	import { gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
+	import type { ConnectionDto } from '$lib/contexts/devices/application/dto';
+	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
+	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
+	import type { RiddenRecord } from '$lib/contexts/riding/ui/record/ride-pieces';
+	import RideFinish from '$lib/contexts/riding/ui/record/RideFinish.svelte';
+	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
+	import RideOptions from './RideOptions.svelte';
+	import StartShelf from './StartShelf.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { screenWake } from '$lib/contexts/riding/module';
-	import { application, selectedSport } from '$lib/composition';
-	import RideStartForm from './RideStartForm.svelte';
-	import RideCockpit from './RideCockpit.svelte';
+	import { application, devices, outdoor, selectedSport } from '$lib/composition';
 	import { StartChoices } from './start-choices.svelte';
 	import { UnsavedRides } from './unsaved-rides.svelte';
+	import { loadShelf, type ShelfRecord, type ShelfState } from './shelf';
+	import { prepareRide } from './prepare-ride';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
@@ -37,7 +43,7 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		go: (url) => goto(url)
 	});
-	/** The start form's choices live with the page, so a discarded ride returns to them. */
+	/** The start screen's choices live with the page, so a discarded ride returns to them. */
 	const choices = new StartChoices(session);
 	const unsaved = new UnsavedRides(session, openActivity);
 	onMount(() => unsaved.load());
@@ -52,41 +58,128 @@
 
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
-	let prescription = $state.raw<CoachDecision['session']>(null);
-	let checkingPlan = $state(false);
-	let planError = $state('');
-	/** The workout whose steps the cockpit runs: an opened workout or the planned session's. */
-	let workoutId = $derived(workoutLink ?? prescription?.workoutId);
-	let workoutName = $state('');
-	let sport = $state(defaultSport);
+	let sport = $state(sportId(page.state.sport));
+	/**
+	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
+	 * A page that sends a sport has let the rider choose it already.
+	 */
+	let sportChosen = page.state.sport !== undefined;
 	let selected = $derived(getSport(sport));
-	let mode = $state<'indoor' | 'outdoor'>('indoor');
-	let simulate = $state(false);
-
+	/** The sport the ride on screen runs, once one has started; the radios' before that. */
+	let riding = $derived(getSport(session.sport || sport));
+	const gpsAvailable =
+		typeof navigator !== 'undefined' && isSecureContext && !!navigator.geolocation;
+	/** The ridden line the finish screen engraves, handed over from the riding screen. */
+	let ridden = $state.raw<RiddenRecord | null>(null);
+	/** The sensors and options sheet, opened from the start shelf or the pause panel. */
+	let optionsOpen = $state(false);
+	/** Why the last start was refused over a field of the sheet; it opens with the message there. */
+	let refusal = $state<{ field: 'threshold' | 'course' | 'weight'; message: string } | null>(null);
+	/** The full map dialog, opened from an outside ride's Map button; Leaflet loads on first tap. */
+	let mapOpen = $state(false);
+	let mapDialog = $state<HTMLDialogElement | null>(null);
 	$effect(() => {
-		const id = workoutId;
-		if (!id) return;
-		void application()
-			.then((app) => app.get(id))
-			.then((result) => {
-				if (id !== workoutId) return;
-				if (!result.ok) {
-					if (!session.disposed) session.error = result.error;
-					return;
-				}
-				workoutName = result.value.name;
-				if (workoutLink) sport = sportId(result.value.sport);
-			})
-			.catch((cause: unknown) => {
-				if (!session.disposed) session.error = `Cannot read the workout: ${String(cause)}`;
-			});
+		if (!mapDialog) return;
+		if (mapOpen && !mapDialog.open) mapDialog.showModal();
+		else if (!mapOpen && mapDialog.open) mapDialog.close();
 	});
+	/** The recorded line and position for the full map, redrawn once per tick. */
+	let mapPath = $derived.by(() => {
+		void session.live.fixes;
+		return session.active && session.mode === 'outdoor' ? session.active.path() : [];
+	});
+	let mapPosition = $derived.by(() => {
+		void session.live.fixes;
+		return session.mode === 'outdoor' && session.active ? session.active.where() : null;
+	});
+
+	/** What the sheet's opener names: the connected sensors, the simulator, or none. */
+	let deviceRows = $state<ConnectionDto[]>([]);
+	onMount(() => {
+		let stop = () => {};
+		void devices().then((app) => {
+			stop = app.status.subscribe((next) => (deviceRows = next));
+		});
+		return () => stop();
+	});
+	let connectedNames = $derived(
+		deviceRows
+			.filter((row) => row.state === 'connected')
+			.map((row) => row.device?.name ?? row.protocol)
+	);
+	let optionsLabel = $derived(
+		choices.simulate
+			? 'Simulator'
+			: connectedNames.length
+				? connectedNames.join(', ')
+				: 'No sensors'
+	);
+
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
 	$effect(() => {
 		if (!selected.ok) return;
 		session.command = undefined;
 		session.target = null;
 		choices.prefill(selected.value);
+	});
+
+	/** A workout under the title the library gives it; a stored one keeps its own name. */
+	async function namedWorkout(id: string) {
+		const app = await application();
+		const found = await app.get(id);
+		if (!found.ok) return found;
+		const catalog = await app.listCatalog({ sport: found.value.sport }).catch(() => null);
+		const entry = catalog?.ok
+			? catalog.value.items.find((item) => item.id === id && item.source === 'library')
+			: undefined;
+		return ok({ name: entry?.title ?? found.value.name, sport: found.value.sport });
+	}
+
+	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
+	let shelf = $state.raw<ShelfState | null>(null);
+	let shelfLoading = $state(false);
+	let planError = $state('');
+	let loadGen = 0;
+	$effect(() => {
+		const descriptor = selected;
+		if (!descriptor.ok || session.active) return;
+		const input = {
+			workoutLink,
+			link,
+			sport,
+			descriptor: descriptor.value,
+			threshold: choices.threshold,
+			courseChoice: choices.courseChoice,
+			gpsAvailable
+		};
+		const gen = ++loadGen;
+		shelfLoading = true;
+		void loadShelf(input, {
+			getWorkout: namedWorkout,
+			loadPlan: (id, ftp) => import('$lib/activity').then((m) => m.loadWorkoutPlan(id, ftp)),
+			listCourses: () => import('$lib/activity').then((m) => m.listCourses()),
+			loadCourse: (source) => import('$lib/activity').then((m) => m.loadCourse(source)),
+			coachOverview: () => application().then((app) => app.coachOverview())
+		})
+			.then((state) => {
+				if (gen !== loadGen || session.disposed) return;
+				const lead = state.leadSport;
+				if (!sportChosen && lead && lead !== sport && getSport(lead).ok) {
+					// Loads again for that sport, with its own thresholds.
+					sportChosen = true;
+					sport = lead;
+					return;
+				}
+				shelf = state;
+				planError = state.planError;
+			})
+			.catch((cause: unknown) => {
+				if (gen !== loadGen || session.disposed) return;
+				planError = `Cannot load the start shelf: ${String(cause)}`;
+			})
+			.finally(() => {
+				if (gen === loadGen && !session.disposed) shelfLoading = false;
+			});
 	});
 
 	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
@@ -97,67 +190,183 @@
 			return err("This session is no longer today's recommendation.");
 		return ok(decision.session);
 	}
-	onMount(() => {
-		if (!link) return;
-		checkingPlan = true;
-		void checkPlannedSession(link)
-			.then((result) => {
-				if (session.disposed) return;
-				if (!result.ok) planError = result.error;
-				else {
-					prescription = result.value;
-					sport = sportId(result.value.sport);
-				}
+
+	/** Store a chosen GPX file as a route for indoor course rides; it never leaves the device. */
+	async function importRoute(xml: string) {
+		const app = await outdoor();
+		const imported = await app.importRoute({ id: crypto.randomUUID(), source: { xml } });
+		return imported.ok ? ok({ id: imported.value.id, name: imported.value.name }) : imported;
+	}
+	/** A stored route is offered at once: the shelf reloads around the new choice. */
+	function onImported(route: { id: string; name: string | null }) {
+		choices.courseChoice = `route:${route.id}`;
+	}
+
+	/**
+	 * Start the record the rider chose. The order before a start does not change: checks first,
+	 * sound inside the tap, then session.start. A refusal over a field of the options sheet opens
+	 * the sheet with the message at that field.
+	 */
+	function play(record: ShelfRecord) {
+		if (session.busy) return;
+		session.error = session.status = '';
+		refusal = null;
+		const found = getSport(record.sport);
+		if (!found.ok) {
+			session.error = found.error;
+			return;
+		}
+		const descriptor = found.value;
+		const pace = descriptor.unit === 'pace';
+		if (record.mode === 'outdoor' && !gpsAvailable) {
+			session.error = GPS_UNAVAILABLE;
+			return;
+		}
+		// Create audio inside the gesture, before any await, or the browser keeps it suspended.
+		if (choices.beep && record.workoutId && record.mode === 'indoor' && !session.audio) {
+			try {
+				session.audio = new AudioContext();
+			} catch (cause) {
+				session.error = `Sound is unavailable here: ${String(cause)}`;
+				return;
+			}
+		}
+		const threshold = choices.threshold;
+		const parts = /^(\d+):([0-5]\d)$/.exec(threshold);
+		const value = pace
+			? parts
+				? Number(parts[1]) * 60 + Number(parts[2])
+				: NaN
+			: Number(threshold);
+		if (threshold && (!Number.isFinite(value) || value <= 0)) {
+			refusal = {
+				field: 'threshold',
+				message: pace ? 'Enter a positive pace as m:ss.' : 'Enter a positive FTP in watts.'
+			};
+			optionsOpen = true;
+			return;
+		}
+		// Native validation is off, so this is the one place bad input is reported.
+		const hr = choices.hr;
+		if (hr != null && (!Number.isFinite(hr) || hr < 1)) {
+			refusal = { field: 'threshold', message: 'Enter a positive threshold heart rate in bpm.' };
+			optionsOpen = true;
+			return;
+		}
+		void session.start(() =>
+			prepareRide({
+				session,
+				choices,
+				record,
+				descriptor,
+				value,
+				checkPlannedSession,
+				onPlanError: (message) => (planError = message),
+				onSheetError: (field, message) => {
+					refusal = { field, message };
+					optionsOpen = true;
+				},
+				simulate: choices.simulate
 			})
-			.catch((cause: unknown) => {
-				if (!session.disposed) planError = String(cause);
-			})
-			.finally(() => {
-				if (!session.disposed) checkingPlan = false;
-			});
-	});
+		);
+	}
 </script>
 
 <svelte:window onkeydown={(event) => session.key(event)} />
 
 {#if selected.ok}
 	{@const descriptor = selected.value}
-	<!-- During a session the cockpit fills the screen; the heading stays for screen readers. -->
-	<h1 class:visually-hidden={!!session.active}>{descriptor.label} cockpit</h1>
-	{#if checkingPlan}
-		<p role="status">Checking your planned session...</p>
-	{:else if planError}
-		<p role="alert">{planError}</p>
-		<a href={resolve('/coach')}>Coach</a>
-	{:else if !session.active}
-		<InterruptedRides
-			rides={unsaved.listed}
+	<!-- The heading names the cockpit for screen readers in every state; the screen shows the record. -->
+	<h1 class="visually-hidden">{riding.ok ? riding.value.label : descriptor.label} cockpit</h1>
+	{#if !session.active}
+		<StartShelf
+			records={shelf?.records ?? []}
 			busy={session.busy}
-			onsave={(id) => void unsaved.save(id)}
-			ondiscard={(id) => void unsaved.discard(id)}
-		/>
-		<RideStartForm
+			bind:sport={
+				() => sport,
+				(next) => {
+					sportChosen = true;
+					sport = next;
+				}
+			}
+			showSport={!link}
+			{optionsLabel}
+			onplay={play}
+			onoptions={() => {
+				refusal = null;
+				optionsOpen = true;
+			}}
+		>
+			{#snippet above()}
+				<InterruptedRides
+					rides={unsaved.listed}
+					busy={session.busy}
+					onsave={(id) => void unsaved.save(id)}
+					ondiscard={(id) => void unsaved.discard(id)}
+				/>
+				{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
+				{#if session.error}<p class="error" role="alert">{session.error}</p>
+					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
+				{#if planError}
+					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>Coach</a></p>
+				{/if}
+				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
+			{/snippet}
+		</StartShelf>
+	{:else if session.review}
+		<!-- The frozen ride waits on its finish screen until saved or discarded. -->
+		<RideFinish
 			{session}
-			{choices}
-			{descriptor}
-			bind:sport
-			bind:mode
-			bind:simulate
-			bind:planError
-			{link}
-			{workoutId}
-			{workoutName}
-			{prescription}
-			{checkPlannedSession}
+			{ridden}
+			pace={riding.ok && riding.value.unit === 'pace'}
+			ondiscard={() => {
+				session.discard();
+				ridden = null;
+			}}
 		/>
 	{:else}
-		<RideCockpit {session} {descriptor} {mode} {simulate} {workoutName} {tiles} />
+		<!-- Every ride rides on the record now. -->
+		<LiveRecord
+			{session}
+			pace={riding.ok && riding.value.unit === 'pace'}
+			onfinish={(record) => {
+				ridden = record;
+				void session.finish();
+			}}
+			onoptions={() => (optionsOpen = true)}
+			onmap={() => (mapOpen = true)}
+			errorHelp={(error) => gpsHelp(error, true)}
+		/>
+	{/if}
+	<RideOptions
+		{session}
+		controls={riding.ok ? riding.value.indoorControl : []}
+		bind:open={optionsOpen}
+		choices={session.active ? null : choices}
+		pace={descriptor.unit === 'pace'}
+		simulatorOffered={!link}
+		courseOffered={descriptor.indoorControl.includes('slope')}
+		shiftingOffered={descriptor.indoorControl.includes('erg')}
+		courses={shelf?.courses ?? []}
+		{refusal}
+		importRoute={session.active ? null : importRoute}
+		onimported={session.active ? null : onImported}
+	/>
+	{#if mapOpen && session.active}
+		<dialog
+			bind:this={mapDialog}
+			class="map-dialog"
+			aria-label="Live map of the recording"
+			onclose={() => (mapOpen = false)}
+			onclick={(event) => {
+				if (event.target === mapDialog) mapOpen = false;
+			}}
+		>
+			<MapPane path={mapPath} position={mapPosition} {tiles} label="Live map of the recording" />
+			<button type="button" class="map-close" onclick={() => (mapOpen = false)}>Close</button>
+		</dialog>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}
-{#if session.error && !session.active}<p role="alert">{session.error}</p>{/if}
-{#if session.error && !session.active && mode === 'outdoor' && gpsHelp(session.error)}<p>
-		{gpsHelp(session.error)}
-	</p>{/if}
 
 <style>
 	.visually-hidden {
@@ -167,5 +376,40 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	.notice {
+		color: var(--color-record-muted);
+	}
+	.error {
+		color: var(--color-record-bad);
+	}
+	.error a {
+		color: var(--color-record-ink);
+	}
+	.map-dialog {
+		width: min(60rem, calc(100% - 2rem));
+		height: min(80dvh, 46rem);
+		padding: 0;
+		border: 0;
+		border-radius: 1rem;
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+	.map-dialog::backdrop {
+		background: var(--color-shadow);
+	}
+	.map-close {
+		position: absolute;
+		top: 0.75rem;
+		right: 0.75rem;
+		min-height: 3rem;
+		padding: 0 1rem;
+		border: 0;
+		border-radius: 1.5rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>

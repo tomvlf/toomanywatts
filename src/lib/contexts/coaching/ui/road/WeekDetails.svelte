@@ -130,12 +130,19 @@
 	</div>
 
 	{#if week}
-		<WeekStrip {week} chosen={picked ?? undefined} ontap={(d) => (tapped = { week: week.n, day: d })} />
+		<WeekStrip
+			days={week.days}
+			label="Week {week.n}"
+			chosen={picked}
+			ontap={(d) => (tapped = { week: week.n, day: d })}
+		/>
 		{#if selectedDay}
 			<h3>
 				{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session
 					? kindLabel(selectedDay.session.kind, selectedDay.session.sport, sportLabel).toLowerCase()
-					: 'rest'}
+					: selectedDay.ridden
+						? `not planned, ${hours(selectedDay.riddenMinutes)}`
+						: 'rest'}
 			</h3>
 			{#if selectedDay.session}
 				{#if shape?.blocks}

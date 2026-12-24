@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLOR_SCHEME_CHOICES } from '../../src/lib/contexts/app-shell/domain/color-scheme';
+import { darken, nightSteps, type Channels } from '../../src/lib/contexts/analysis/ui/map/night';
 
 type Tokens = Record<string, string>;
 
@@ -134,6 +135,14 @@ const pairs: [string, string, number][] = [
 	['--color-sheet-ink', '--color-sheet-casing', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
 	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
+	...['--color-library-surface', '--color-library-soft'].flatMap(
+		(bg): [string, string, number][] => [
+			['--color-library-text', bg, TEXT],
+			['--color-library-muted', bg, TEXT],
+			['--color-library-focus', bg, MARK]
+		]
+	),
+	['--color-library-on-ink', '--color-library-ink', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
@@ -161,7 +170,54 @@ const pairs: [string, string, number][] = [
 	['--color-activities-ink', '--color-activities-ride', TEXT],
 	['--color-activities-ink', '--color-activities-run', TEXT],
 	['--color-activities-ink', '--color-activities-other', TEXT],
-	['--color-surface', '--color-text-strong', TEXT]
+	['--color-surface', '--color-text-strong', TEXT],
+	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
+	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
+		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],
+		['--heatmap-new', `--heatmap-land-${n}`, TEXT],
+		...[1, 2, 3, 4].map((heat): [string, string, number] => [
+			`--heatmap-heat-${heat}`,
+			`--heatmap-land-${n}`,
+			MARK
+		])
+	]),
+	['--heatmap-ink', '--heatmap-tool', TEXT],
+	['--heatmap-year', '--heatmap-strip', TEXT],
+	['--heatmap-strip', '--heatmap-play', TEXT],
+	['--heatmap-play', '--heatmap-tool', MARK],
+	...['play', 'new', 'later'].map((mark): [string, string, number] => [
+		`--heatmap-${mark}`,
+		'--heatmap-strip',
+		MARK
+	]),
+	// The record cockpit: one dark palette in every scheme, so these pairs are the same
+	// everywhere. Ink is the text on the page, the panels, the keys and the label colors.
+	...[
+		'--color-record-bg',
+		'--color-record-panel',
+		'--color-record-soft',
+		'--color-record-key',
+		'--color-record-key-down',
+		'--color-record-on',
+		'--color-record-under',
+		'--color-record-over'
+	].map((bg): [string, string, number] => ['--color-record-ink', bg, TEXT]),
+	['--color-record-muted', '--color-record-bg', TEXT],
+	['--color-record-muted', '--color-record-panel', TEXT],
+	['--color-record-bg', '--color-record-ink', TEXT],
+	['--color-record-bad', '--color-record-soft', TEXT],
+	['--color-record-bad', '--color-record-panel', TEXT],
+	...Array.from({ length: 8 }, (_, n): [string, string, number] => [
+		`--color-record-zone-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
+	...[1, 2, 3, 4].map((n): [string, string, number] => [
+		`--color-record-road-${n}`,
+		'--color-record-vinyl',
+		MARK
+	]),
+	['--color-record-mark', '--color-record-vinyl', MARK]
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
@@ -192,6 +248,17 @@ describe('color schemes', () => {
 			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, ground) }))
 			.filter(({ ratio }) => ratio < TEXT)
 			.map(({ fg, ratio }) => `${fg} over the motif: ${ratio.toFixed(2)} < ${TEXT}`);
+		expect(failures).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps text readable on the tint of today in the week strip', (scheme) => {
+		const tokens = palette(scheme);
+		// WeekStrip.svelte: color-mix(in srgb, var(--action) 12%, var(--color-surface)).
+		const tint = blend(tokens['--color-surface']!, tokens['--action']!, 0.12);
+		const failures = ['--color-text', '--color-muted']
+			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, tint) }))
+			.filter(({ ratio }) => ratio < TEXT)
+			.map(({ fg, ratio }) => `${fg} on today: ${ratio.toFixed(2)} < ${TEXT}`);
 		expect(failures).toEqual([]);
 	});
 
@@ -230,5 +297,32 @@ describe('color schemes', () => {
 			.filter(({ ratio, min }) => ratio < min)
 			.map(({ fg, bg, min, ratio }) => `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
 		expect(failures).toEqual([]);
+	});
+
+	// Area colors of the standard OpenStreetMap style (openstreetmap-carto), light ones first.
+	it.each([
+		['land', '#f2efe9'],
+		['a town', '#e0dfdf'],
+		['grass', '#cdebb0'],
+		['the sea', '#aad3df'],
+		['a trunk road', '#f9b29c'],
+		['a forest', '#add19e'],
+		['a motorway', '#e892a2']
+	])('keeps every road of the heatmap visible over %s on a map at night', (_, day) => {
+		const tokens = palette('brand');
+		const channels = (hex: string) =>
+			[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Channels;
+		const pixel = new Uint8ClampedArray([...channels(day), 255]);
+		darken(
+			pixel,
+			nightSteps({
+				ground: channels(tokens['--heatmap-night-ground']!),
+				names: channels(tokens['--heatmap-night-names']!)
+			})
+		);
+		const ground =
+			'#' + [...pixel.slice(0, 3)].map((c) => c.toString(16).padStart(2, '0')).join('');
+		for (const road of ['heat-1', 'heat-2', 'heat-3', 'heat-4', 'new'])
+			expect(contrast(tokens[`--heatmap-${road}`]!, ground), road).toBeGreaterThanOrEqual(MARK);
 	});
 });

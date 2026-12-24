@@ -81,7 +81,7 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* Home banner and the Settings panel: a fixed dark panel in every scheme. */
+	/* The Settings panel: a fixed dark panel in every scheme. */
 	--color-brand-bg: #16366a;
 	--color-brand-text: #ffffff;
 	--color-brand-accent: #60edd1;
@@ -145,8 +145,8 @@
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
-	 * Goal posters of the plan setup: flat landscapes with fixed colors in every scheme, like the
-	 * home banner. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
+	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
+	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
 	 * light surfaces and glow with the shared ink on dark ones.
 	 */
 	--poster-paper: #ffffff;
@@ -256,9 +256,25 @@
 	--poster-wall-flag: #ffe27a;
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
-	/* Library page answer area: Start button colors (D14). */
+	/* Library page (docs/prototypes/library/base.css): its own surfaces, and effort colors with
+	   sweet spot apart. The dark values stand in schemes.css. */
 	--color-library-ink: #14212b;
 	--color-library-on-ink: #ffffff;
+	--color-library-surface: #ffffff;
+	--color-library-text: #15191d;
+	--color-library-muted: #59636c;
+	--color-library-line: #e3e7ea;
+	--color-library-soft: #f2f4f5;
+	--color-library-focus: #0b57d0;
+	--color-library-veil: rgb(10 14 20 / 0.5);
+	--color-library-zone-1: #97a6b8;
+	--color-library-zone-2: #2f86d4;
+	--color-library-zone-3: #35a06a;
+	--color-library-zone-sweet: #b2c22f;
+	--color-library-zone-4: #e8b21d;
+	--color-library-zone-5: #ee7d2b;
+	--color-library-zone-6: #d9402f;
+	--color-library-zone-7: #8f3bb0;
 	/*
 	 * Athlete page "The bottle" (docs/prototypes/athlete/9-the-bottle.html): the hero's own
 	 * world, fixed in every scheme like the goal posters. Ink is the text on the hero and over
@@ -282,6 +298,31 @@
 	--athlete-run-sky: #9fd8b4;
 	--athlete-run-ground: #7cc79a;
 	--athlete-run-track: #b7a6f0;
+	/*
+	 * Heatmap page "Watch it grow" (docs/prototypes/heatmap/3-watch-it-grow.html): a map at night,
+	 * the same in every scheme. Land is four close tones without a meaning; heat runs from ridden
+	 * once to ridden often; new is road never ridden before the shown month. Ink and year are
+	 * text, strip lies under the timeline, tool is a button on the map, and later marks the
+	 * months still to come.
+	 */
+	--heatmap-land-1: #241636;
+	--heatmap-land-2: #2a1b3f;
+	--heatmap-land-3: #302047;
+	--heatmap-land-4: #35264c;
+	--heatmap-heat-1: #c8709c;
+	--heatmap-heat-2: #dc7a70;
+	--heatmap-heat-3: #ffb45e;
+	--heatmap-heat-4: #fff0c4;
+	--heatmap-new: #7df0dc;
+	--heatmap-ink: #fff4e0;
+	--heatmap-year: #d3c7df;
+	--heatmap-strip: #1b0f2a;
+	--heatmap-tool: #3b2852;
+	--heatmap-play: #ffcf7a;
+	--heatmap-later: #7a6396;
+	/* OpenStreetMap at night (ui/map/night.ts): its light ground, and its names. */
+	--heatmap-night-ground: #20122f;
+	--heatmap-night-names: #c3aede;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);
@@ -295,6 +336,45 @@
 	--color-activities-run: #ec3f76;
 	--color-activities-other: #0a90a4;
 	--color-activities-ink: #14181c;
+	/*
+	 * The record: the ride cockpit (docs/prototypes/ride, prototype 7). One dark palette in
+	 * every scheme, like the goal posters: the rider does not pick a scheme for the pain cave.
+	 * Ink is the text on bg, panel, soft, key and the label colors; muted is the quiet text;
+	 * bad is the Discard text; zone and road colors are marks on the vinyl, never text.
+	 */
+	--color-record-bg: #2a1533;
+	--color-record-ink: #fdf4ff;
+	--color-record-muted: #cdb6d6;
+	--color-record-panel: #3d2248;
+	--color-record-soft: #56345f;
+	--color-record-key: #452852;
+	--color-record-key-down: #5b3869;
+	--color-record-vinyl: #1b0b22;
+	--color-record-fine: rgb(255 255 255 / 0.05);
+	--color-record-mark: #ffffff;
+	--color-record-on: #6d4489;
+	--color-record-under: #2662cd;
+	--color-record-over: #c9362c;
+	--color-record-bad: #ffb0ac;
+	--color-record-yes: #3fae78;
+	--color-record-no: #8b96a0;
+	--color-record-land: #d1ddc4;
+	--color-record-track: #14202b;
+	--color-record-me: #1c5ee0;
+	--color-record-shade: rgb(10 16 24 / 0.35);
+	--color-record-veil: rgb(10 16 24 / 0.5);
+	--color-record-zone-0: #a99bb4;
+	--color-record-zone-1: #9d8fb5;
+	--color-record-zone-2: #5fa8ee;
+	--color-record-zone-3: #5fcf94;
+	--color-record-zone-4: #f3c04a;
+	--color-record-zone-5: #ff9350;
+	--color-record-zone-6: #ff6257;
+	--color-record-zone-7: #d17af0;
+	--color-record-road-1: #5fcf94;
+	--color-record-road-2: #f3c04a;
+	--color-record-road-3: #ff9350;
+	--color-record-road-4: #ff5a6e;
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {
@@ -476,6 +556,20 @@ main.bleed > .activities-timeline {
 	min-height: 0;
 	margin: 0;
 }
+/* The record cockpit fills its bleed cell entirely, edge to edge. */
+main.bleed > .record {
+	flex: 1;
+	margin-inline: 0;
+	min-height: 0;
+}
+/* The library draws to every edge and scrolls with the page; its scene is the top of the screen. */
+main.bleed > .lib {
+	flex: 1 0 auto;
+	margin-inline: 0;
+}
+:root:has(main.bleed > .lib) .topbar {
+	display: none;
+}
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
 	main.wrap.bleed {
@@ -490,6 +584,12 @@ main.bleed > .activities-timeline {
 	:root[data-ride-focus] main.wrap {
 		padding-bottom: env(safe-area-inset-bottom);
 	}
+}
+/* While riding there is no navigation: the record takes the whole screen, at every width. */
+:root[data-ride-focus] main.wrap.bleed {
+	margin-bottom: 0;
+	padding: 0;
+	width: 100%;
 }
 
 /* DESIGN.md rule 6: with reduced motion, nothing animates or scrolls smoothly, maps included. */

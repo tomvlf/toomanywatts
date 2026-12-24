@@ -7,6 +7,7 @@ import type { BackupV3 } from '../domain/model';
 import { backupStores } from '../domain/model';
 import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
 import type { AuditEntry, Plan } from '../../coaching/domain/model';
+import { pendingJob, type AnalysisKind } from '../../analysis/domain/jobs';
 import { browserBackupStore, readBackupSource, selectExportSnapshots } from './backup';
 import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
@@ -322,6 +323,19 @@ it('rolls back every store and the checkpoint if a write in the restore transact
 	});
 });
 
+/** A heatmap this device made from the tracks a restore is about to replace. */
+async function staleHeatmap() {
+	await withTrainingDB(async (db) => {
+		await db.put('analysis.heatmapLines', { id: 'lines:v1:all:old' } as never);
+		await db.put('analysis.heatmapMaps', { id: 'overview:v1:all:old' } as never);
+	});
+	return () =>
+		withTrainingDB(async (db) => [
+			await db.count('analysis.heatmapLines'),
+			await db.count('analysis.heatmapMaps')
+		]);
+}
+
 it('round-trips real encoded track and route rows through a file restore and a recovery snapshot', async () => {
 	const track = encodeTrack({
 		id: 'track-1',
@@ -381,12 +395,14 @@ it('round-trips real encoded track and route rows through a file restore and a r
 		await db.clear('outdoor.tracks');
 		await db.clear('outdoor.routes');
 	});
+	const heatmaps = await staleHeatmap();
 	const imported = await browserBackupStore({
 		choose: async () => signedFile(payload),
 		decode: decodeBackup,
 		capture
 	}).importBackup(exportedAt);
 	expect(imported.ok).toBe(true);
+	expect(await heatmaps()).toEqual([0, 0]);
 	await withTrainingDB(async (db) => {
 		expect(await db.getAll('outdoor.tracks')).toEqual([track]);
 		expect(await db.getAll('outdoor.routes')).toEqual([route]);
@@ -399,11 +415,13 @@ it('round-trips real encoded track and route rows through a file restore and a r
 		await db.clear('outdoor.tracks');
 		await db.clear('outdoor.routes');
 	});
+	await staleHeatmap();
 	const restored = await browserSnapshotStore(undefined, capture, decodeSnapshot).restore(
 		snapshot.id,
 		exportedAt
 	);
 	expect(restored.ok).toBe(true);
+	expect(await heatmaps()).toEqual([0, 0]);
 	await withTrainingDB(async (db) => {
 		expect(await db.getAll('outdoor.tracks')).toEqual([track]);
 		expect(await db.getAll('outdoor.routes')).toEqual([route]);
@@ -441,11 +459,17 @@ it('accepts both track and route row generations and refuses rows with both or n
 it('bounds exported snapshots by bytes, newest first, and says when none fit', () => {
 	const row = (id: string, at: string, size: number) =>
 		({ id, at, reason: 'manual', bytes: new Uint8Array(size), sha256: 'x' }) as Snapshot;
-	const rows = [row('old', '2026-01-01', 60), row('new', '2026-01-03', 50), row('mid', '2026-01-02', 40)];
+	const rows = [
+		row('old', '2026-01-01', 60),
+		row('new', '2026-01-03', 50),
+		row('mid', '2026-01-02', 40)
+	];
 	// Newest first: 50 + 40 fit in a budget of 90, the oldest 60 does not.
 	expect(selectExportSnapshots(rows, 90).map((row) => row.id)).toEqual(['new', 'mid']);
 	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
-	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(/export budget/);
+	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(
+		/export budget/
+	);
 	expect(selectExportSnapshots([], 90)).toEqual([]);
 });
 
@@ -481,9 +505,24 @@ it('round-trips a goal-directed plan with all optional goal fields through expor
 		goalDays: [{ weekday: 2, sport: 'ride' }, { weekday: 4 }],
 		goalTemplateId: 'gran-fondo',
 		goalAssessment: {
-			required: { weeklyMinutes: 540, longestSessionMinutes: 240, intensityMinutes: 108, loadByMethod: [] },
-			demonstrated: { weeklyMinutes: 180, longestSessionMinutes: 150, intensityMinutes: 20, loadByMethod: [] },
-			projectedSchedule: { weeklyMinutes: 540, longestSessionMinutes: 240, intensityMinutes: 108, loadByMethod: [] },
+			required: {
+				weeklyMinutes: 540,
+				longestSessionMinutes: 240,
+				intensityMinutes: 108,
+				loadByMethod: []
+			},
+			demonstrated: {
+				weeklyMinutes: 180,
+				longestSessionMinutes: 150,
+				intensityMinutes: 20,
+				loadByMethod: []
+			},
+			projectedSchedule: {
+				weeklyMinutes: 540,
+				longestSessionMinutes: 240,
+				intensityMinutes: 108,
+				loadByMethod: []
+			},
 			gaps: [],
 			status: 'on-track',
 			confidence: 'medium',
@@ -504,6 +543,29 @@ it('round-trips a goal-directed plan with all optional goal fields through expor
 		expect(restored).toHaveLength(1);
 		expect(restored[0]).toEqual(goalPlan);
 	});
+});
+
+it('round-trips an analysis job of every kind, so a history with GPS rides can be restored', async () => {
+	// A new kind of job fails to compile here until it is listed, and to restore until allowed.
+	const kinds = { performance: true, terrain: true, named: true } satisfies Record<
+		AnalysisKind,
+		true
+	>;
+	const jobs = (Object.keys(kinds) as AnalysisKind[]).map((kind) => pendingJob(kind, 'ride-1', 1));
+	await withTrainingDB(async (db) => {
+		for (const job of jobs) await db.put('analysis.jobs', job);
+	});
+	const payload = await backupFixture();
+	await withTrainingDB((db) => db.clear('analysis.jobs'));
+	const imported = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(imported).toMatchObject({ ok: true });
+	const restored = await withTrainingDB((db) => db.getAll('analysis.jobs'));
+	expect(restored).toHaveLength(3);
+	expect(restored).toEqual(expect.arrayContaining(jobs));
 });
 
 it('round-trips one audit entry of every kind through export and restore', async () => {

@@ -1,0 +1,213 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Well worn</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk';
+				--bg: #b9e6cf;
+				--text: #0d3a30;
+				--muted: #41655b;
+				--soft: #e6f3ec;
+				--accent: #0d3a30;
+				--here: #0d3a30;
+				--focus: #b3261e;
+			}
+			.says {
+				position: absolute;
+				z-index: 1;
+				top: 4.4rem;
+				left: var(--pad);
+				pointer-events: none;
+			}
+			.says h1 {
+				font-size: 2.75rem;
+				font-weight: 700;
+				line-height: 0.95;
+				letter-spacing: -0.045em;
+			}
+			.says p {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				padding: 0.5rem var(--pad) 0.75rem;
+				border-radius: 26px 26px 0 0;
+				background: #ffffff;
+			}
+			.slide {
+				position: relative;
+				height: 62px;
+			}
+			.slide svg {
+				position: absolute;
+				inset: 8px 0 auto;
+				width: 100%;
+				height: 44px;
+			}
+			.slide input {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				opacity: 0;
+				cursor: ew-resize;
+			}
+			.slide:has(:focus-visible) {
+				outline: 3px solid var(--focus);
+				border-radius: 12px;
+			}
+			.knob {
+				position: absolute;
+				top: 12px;
+				width: 36px;
+				height: 36px;
+				margin-left: -18px;
+				border: 5px solid #ffffff;
+				border-radius: 50%;
+				background: #e4572e;
+				box-shadow: 0 2px 8px rgb(13 58 48 / 0.35);
+				pointer-events: none;
+			}
+			.ends {
+				display: flex;
+				justify-content: space-between;
+				color: var(--muted);
+				margin-bottom: 0.25rem;
+			}
+			.card .row {
+				grid-template-columns: 1fr auto;
+			}
+			@media (min-width: 900px) {
+				.says {
+					top: 5.5rem;
+				}
+				.says h1 {
+					font-size: 4.75rem;
+				}
+				.says p {
+					font-size: 1.375rem;
+				}
+				.card {
+					inset: auto auto 1.5rem 2rem;
+					width: 26rem;
+					border-radius: 26px;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<div class="says">
+				<h1 id="many"></h1>
+				<p id="long"></p>
+			</div>
+			<section class="card">
+				<div class="slide">
+					<svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
+						<path d="M0 21.4 100 12v20L0 22.6z" fill="#0d3a30" />
+					</svg>
+					<i class="knob"></i>
+					<input type="range" id="least" min="0" max="7" value="0" aria-label="How often" />
+				</div>
+				<p class="ends" aria-hidden="true"><span>Every road</span><span>Your favorites</span></p>
+				<button type="button" class="row" id="top"></button>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last, roads } = H;
+			if (!last) H.empty('Roads grow when you ride them');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				const STEPS = H.state === 'few' ? [1, 2, 3, 4] : [1, 2, 3, 5, 10, 20, 35, 50];
+				const slider = $('#least');
+				slider.max = STEPS.length - 1;
+				let n;
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [150, 0, 175, 0] : [0, 0, 0, 380]),
+					paint(pen, map) {
+						H.ground(pen, map, '#b9e6cf', '#8fd0dd', 6);
+						const least = STEPS[+slider.value];
+						const s = H.scale(map);
+						const wide = (id) => Math.round((0.8 + 0.8 * Math.sqrt(n[id])) * 2) / 2;
+						H.strokes(pen, map, (id) =>
+							!n[id]
+								? null
+								: n[id] >= least
+									? [wide(id), '#0d3a30', wide(id) * s]
+									: least > 1
+										? [0, '#98cdb5', 1.2 * s]
+										: null
+						);
+						const dot = H.homeDot(pen, map, '#e4572e', '#ffffff');
+						H.labels(pen, map, {
+							font: 'Familjen Grotesk',
+							color: '#0d3a30',
+							halo: '#b9e6cf',
+							size: 15,
+							keep: [dot],
+							most: 18
+						});
+					},
+					tap(x, y) {
+						const near = H.roadsAt(x, y, 26 / map.k / H.perMetre(y)).filter((r) => n[r.id]);
+						if (near.length)
+							H.passes(
+								`Near ${H.nearestPlace(x, y).name}`,
+								H.ridesOn(
+									near
+										.sort((a, b) => H.gap(a.line, x, y) - H.gap(b.line, x, y))
+										.slice(0, 1)
+										.map((r) => r.id)
+								)
+							);
+					}
+				});
+				function show() {
+					const least = STEPS[+slider.value];
+					const length = roads.reduce((sum, r) => sum + (n[r.id] >= least ? r.km : 0), 0);
+					$('#many').textContent =
+						least === 1 ? 'Every road' : least === 2 ? 'Twice or more' : `${least} times or more`;
+					$('#long').textContent = `${Math.round(length).toLocaleString('en-US')} km of roads`;
+					slider.setAttribute('aria-valuetext', $('#many').textContent);
+					const t = +slider.value / (STEPS.length - 1);
+					$('.knob').style.left = `calc(18px + ${t} * (100% - 36px))`;
+					map.draw();
+				}
+				function load(moved) {
+					n = H.count(H.filtered(H.filter.region));
+					const busy = roads.reduce((a, b) =>
+						n[a.id] * Math.min(1, a.km) >= n[b.id] * Math.min(1, b.km) ? a : b
+					);
+					const spot = H.nearestPlace(busy.line[0], busy.line[1]);
+					$('#top').innerHTML =
+						`<span><strong>Busiest road</strong><small>Near ${H.esc(spot.name)}</small></span><b>${H.times(n[busy.id])}</b>`;
+					$('#top').onclick = () => H.passes(`Near ${spot.name}`, H.ridesOn([busy.id]));
+					show();
+					if (moved) map.fit(H.focus());
+				}
+				slider.oninput = show;
+				H.onFilter(load);
+				H.useZoom(map);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

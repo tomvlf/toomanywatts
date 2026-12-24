@@ -18,6 +18,7 @@ const pages = readdirSync(fileURLToPath(here))
 	.filter((f) => /^\d+-.*\.html$/.test(f))
 	.filter((f) => !only.length || only.includes(f.split('-')[0]))
 	.sort((a, b) => parseInt(a) - parseInt(b));
+const SCHEMES = 'brand sage paper slate charcoal dusk volt graphite plum'.split(' ');
 const VIEWS = {
 	phone: { width: 390, height: 844 },
 	small: { width: 360, height: 640 },
@@ -266,7 +267,11 @@ async function walk(browser, file, view) {
 				await tap('[data-word="min"]');
 				await slide('.pick input', 45);
 			} else if (n === 6) await slide('#dial', 45);
-			else {
+			else if (n === 10) {
+				// Its Change button opens the app's Library, set to today's effort and length.
+				await tap('[data-go="Library"]');
+				return must('Library opens here');
+			} else {
 				await tap('[data-change], [data-tune]');
 				await tap('[data-min="45"]');
 				await tap('[data-use]');
@@ -287,7 +292,7 @@ async function walk(browser, file, view) {
 			} else if (n === 6) await tap('[data-go="Calendar"]');
 			else if (n === 9) await tap('[data-go="Calendar"]');
 			else if (n === 1 && view === 'small') await tap('[data-day="1"]');
-			else await tap('[data-last]');
+			else await tap(n === 10 ? '.last' : '[data-last]');
 			if (![6, 9].includes(n)) await must('25.4 km');
 		}
 	};
@@ -305,9 +310,19 @@ async function walk(browser, file, view) {
 		}
 		await look(name);
 	}
-	for (const query of ['?state=done', '?state=rest', '?state=new']) {
-		await open(query);
-		await look(query.replace(/\W+/g, '-').slice(1));
+	const more = ['warn', 'missed', 'held', 'goal', 'bare'];
+	for (const state of ['done', 'rest', 'new', ...(n === 10 ? more : [])]) {
+		await open(`?state=${state}`);
+		await look(`state-${state}`);
+	}
+	if (n === 10) {
+		await open('?state=missed');
+		await tap('[data-ask]');
+		await look('ask');
+		for (const scheme of SCHEMES) {
+			await open(`?state=missed&scheme=${scheme}`);
+			await look(`scheme-${scheme}`);
+		}
 	}
 	await context.close();
 	return { file, view, counts, issues };

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { getSport, SPORTS, type LoadStrategy, type SportRegistry, type SportId } from '$lib/shared-kernel/sports';
+import {
+	getSport,
+	SPORTS,
+	type LoadStrategy,
+	type SportRegistry,
+	type SportId
+} from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
 import type { ID } from '$lib/shared-kernel/types';
 import type {
@@ -12,7 +18,6 @@ import type {
 	WorkoutShape
 } from '../domain/model';
 import { validateStep } from '../domain/services/targets';
-import type { PickableItem } from '../domain/services/picks';
 export type {
 	Workout,
 	WorkoutStep,
@@ -24,9 +29,30 @@ export type {
 	WorkoutTerrain,
 	WorkoutShape
 } from '../domain/model';
-export { pickWorkouts, lengthCounts, type Feel } from '../domain/services/picks';
+import type { Feel } from '../domain/services/picks';
+export {
+	pickWorkouts,
+	popularWorkouts,
+	lengthCounts,
+	sliderMinutes,
+	type Feel
+} from '../domain/services/picks';
 export { searchLibrary, withoutTerm } from '../domain/services/search';
 export { outlineBlocks, outlineOfSteps } from '../domain/services/outline';
+
+/** The four efforts of the library page, easiest first. */
+export const FEELS: readonly Readonly<{ id: Feel; label: string }>[] = [
+	{ id: 'easy', label: 'Easy' },
+	{ id: 'medium', label: 'Medium' },
+	{ id: 'hard', label: 'Hard' },
+	{ id: 'all-out', label: 'All out' }
+];
+
+/**
+ * What another page asks the library to open on. It travels as page state, never in the URL:
+ * a planned effort and length are training data.
+ */
+export type LibraryPreset = Readonly<{ sport: SportId; feel: Feel; minutes: number }>;
 
 /** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {
@@ -90,11 +116,6 @@ export type LibraryWorkoutDto = Readonly<{
 	/** Whether this is a local workout (for search matching). */
 	own: boolean;
 }>;
-
-/** The item shape the domain picking/searching services expect. */
-export type LibraryItem = PickableItem & {
-	readonly load: number | null;
-};
 
 export type LibraryDto = Readonly<{
 	/** Without copies. Empty when the library cannot be read. */

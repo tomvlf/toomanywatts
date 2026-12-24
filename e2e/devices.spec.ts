@@ -274,7 +274,7 @@ test('Start reconnects a remembered heart rate strap the browser still permits, 
 		db.close();
 	});
 	await page.goto('/player');
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await page.getByRole('button', { name: 'Start free ride' }).click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	await expect
 		.poll(() =>

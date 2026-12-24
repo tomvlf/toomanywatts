@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { elapsed, shiftKey, stepKey, stepSize, stepTarget } from './cockpit';
+import {
+	accumulate,
+	elapsed,
+	NO_TOTALS,
+	shiftKey,
+	stepKey,
+	stepTarget,
+	zoneOfPercent
+} from './cockpit';
 
 describe('elapsed', () => {
 	it('formats minutes and seconds below an hour', () => {
@@ -42,10 +50,6 @@ describe('stepTarget', () => {
 		// An emptied number field binds null.
 		expect(stepTarget('erg', null, 1)).toBeNull();
 		expect(stepTarget('erg', NaN, 1)).toBeNull();
-	});
-	it('exposes the step size for the visible label', () => {
-		expect(stepSize('erg')).toBe(5);
-		expect(stepSize('slope')).toBe(0.5);
 	});
 });
 
@@ -94,74 +98,26 @@ describe('shiftKey', () => {
 });
 
 describe('ride totals', () => {
-	it('adds energy and distance from measured values over ride seconds only', async () => {
-		const { accumulate, NO_TOTALS, kilojoules, kilometres } = await import('./cockpit');
+	it('adds energy and distance from measured values over ride seconds only', () => {
 		let totals = accumulate(NO_TOTALS, { seconds: 1, paused: false, power: 200, speedMps: 10 });
 		totals = accumulate(totals, { seconds: 2, paused: false, power: 300, speedMps: null });
 		totals = accumulate(totals, { seconds: 3, paused: true, power: 900, speedMps: 50 });
 		totals = accumulate(totals, { seconds: 60, paused: false, power: 900, speedMps: 50 });
 		expect(totals).toEqual({ seconds: 60, energyJ: 500, distanceM: 10 });
-		expect([kilojoules(totals.energyJ), kilometres(totals.distanceM)]).toEqual(['1 kJ', '0.01 km']);
 	});
-	it('keeps energy unknown without a power reading', async () => {
-		const { accumulate, NO_TOTALS, kilojoules } = await import('./cockpit');
+	it('keeps energy unknown without a power reading', () => {
 		const totals = accumulate(NO_TOTALS, { seconds: 1, paused: false, power: null });
 		expect(totals.energyJ).toBeNull();
-		expect(kilojoules(totals.energyJ)).toBe('--');
 	});
 });
 
-describe('gap and zone', () => {
-	it('places power under, on or over a watt target on a ±30 W window', async () => {
-		const { powerGap } = await import('./cockpit');
-		expect(powerGap(200, 200)).toEqual({ state: 'on', position: 0, label: '0 W' });
-		expect(powerGap(209, 200)?.state).toBe('on');
-		expect(powerGap(185, 200)).toEqual({ state: 'under', position: -0.5, label: '-15 W' });
-		expect(powerGap(260, 200)).toEqual({ state: 'over', position: 1, label: '+60 W' });
-		expect(powerGap(null, 200)).toBeNull();
-		expect(powerGap(200, null)).toBeNull();
-	});
-	it('compares running speed with a target pace in percent', async () => {
-		const { paceGap } = await import('./cockpit');
-		// 300 s/km is 3.333 m/s; 3.5 m/s is 5% faster.
-		expect(paceGap(3.5, 300)).toEqual({ state: 'over', position: 0.5, label: '+5%' });
-		expect(paceGap(null, 300)).toBeNull();
-	});
-	it('names the zone of live power against FTP', async () => {
-		const { powerZoneLabel, zoneOfPercent } = await import('./cockpit');
-		expect(powerZoneLabel(200, 250)).toBe('Z3 Tempo');
-		expect(powerZoneLabel(100, 250)).toBe('Z1 Recovery');
-		expect(powerZoneLabel(350, 250)).toBe('Z6 Anaerobic');
-		expect(powerZoneLabel(400, 250)).toBe('Z7 Neuromuscular');
-		expect(powerZoneLabel(200, null)).toBeNull();
+describe('zoneOfPercent', () => {
+	it('names the zone of an intensity in % of threshold', () => {
 		expect([
 			zoneOfPercent(55),
 			zoneOfPercent(120),
 			zoneOfPercent(151),
 			zoneOfPercent(null)
 		]).toEqual([2, 5, 7, null]);
-	});
-	it('places live power on seven equal zone segments, capped at 200% FTP', async () => {
-		const { powerZone, zoneBarPosition } = await import('./cockpit');
-		expect(powerZone(200, 250)).toBe(3);
-		expect(powerZone(200, null)).toBeNull();
-		expect(zoneBarPosition(0, 200)).toBe(0);
-		// 55% FTP is the floor of Z2, the start of the second segment.
-		expect(zoneBarPosition(110, 200)).toBeCloseTo(1 / 7);
-		// Halfway through Z3 (76-91%): 83.5% FTP.
-		expect(zoneBarPosition(167, 200)).toBeCloseTo(2.5 / 7);
-		expect(zoneBarPosition(600, 200)).toBe(1);
-		expect(zoneBarPosition(null, 200)).toBeNull();
-		expect(zoneBarPosition(200, null)).toBeNull();
-		expect(zoneBarPosition(-5, 200)).toBeNull();
-	});
-});
-
-describe('labels', () => {
-	it('shows speed in km/h, or -- when nothing was measured', async () => {
-		const { speedLabel } = await import('./cockpit');
-		expect(speedLabel(10)).toBe('36.0 km/h');
-		expect(speedLabel(null)).toBe('--');
-		expect(speedLabel(undefined)).toBe('--');
 	});
 });

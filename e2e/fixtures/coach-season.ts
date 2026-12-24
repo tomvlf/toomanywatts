@@ -480,8 +480,21 @@ export async function installCoachClock(page: Page, day: string = CLOCK_DAY): Pr
  * road from real data. Opens /coach first and waits until the app has created and
  * migrated the database (the stores only exist after its migrations run).
  * Call `installCoachClock` before this so the reloaded page sees the fake clock.
+ * Another plan or other recordings take the season's place, and `rows` go into any
+ * other store beside them.
  */
-export async function seedCoachSeason(page: Page): Promise<void> {
+export async function seedCoachSeason(
+	page: Page,
+	{
+		plan = SEASON,
+		recordings = SEASON_RECORDINGS,
+		rows = {}
+	}: {
+		plan?: Plan;
+		recordings?: readonly Recording[];
+		rows?: Readonly<Record<string, readonly unknown[]>>;
+	} = {}
+): Promise<void> {
 	await page.goto('/coach');
 	// Wait until the app has finished booting and migrating. Never open the database
 	// before that: an early open triggers onupgradeneeded and blocks or poisons the
@@ -499,20 +512,22 @@ export async function seedCoachSeason(page: Page): Promise<void> {
 	for (let attempt = 0; attempt < 40; attempt++) {
 		try {
 			await page.evaluate(
-				async ({ plan, audit, recordings }) => {
+				async ({ plan, audit, recordings, rows }) => {
 					const request = indexedDB.open('tmw');
 					const db = await new Promise<IDBDatabase>((resolve, reject) => {
 						request.onsuccess = () => resolve(request.result);
 						request.onerror = () => reject(request.error);
 					});
 					const tx = db.transaction(
-						['coaching.plan', 'coaching.audit', 'analysis.recordings'],
+						['coaching.plan', 'coaching.audit', 'analysis.recordings', ...Object.keys(rows)],
 						'readwrite'
 					);
 					tx.objectStore('coaching.plan').put(plan);
 					tx.objectStore('coaching.audit').put(audit);
 					const store = tx.objectStore('analysis.recordings');
 					for (const recording of recordings) store.put(recording);
+					for (const [name, values] of Object.entries(rows))
+						for (const value of values) tx.objectStore(name).put(value);
 					await new Promise<void>((resolve, reject) => {
 						tx.oncomplete = () => resolve();
 						tx.onerror = () => reject(tx.error);
@@ -520,7 +535,7 @@ export async function seedCoachSeason(page: Page): Promise<void> {
 					});
 					db.close();
 				},
-				{ plan: SEASON, audit: SEASON_AUDIT, recordings: SEASON_RECORDINGS }
+				{ plan, audit: SEASON_AUDIT, recordings, rows }
 			);
 			await page.reload();
 			return;

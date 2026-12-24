@@ -1,23 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { daysUntil, formWord, goalCountdown } from './coach-summary';
+import { daysUntil } from './coach-summary';
 
-it('names form in the usual TSB bands and never guesses unknown form', () => {
-	expect([formWord(12), formWord(5), formWord(-10), formWord(-11), formWord(-31)]).toEqual([
-		'fresh',
-		'neutral',
-		'neutral',
-		'building fitness',
-		'carrying heavy fatigue'
-	]);
-	expect(formWord(null)).toBeNull();
-});
-
-it('counts down to the goal in whole UTC days', () => {
-	const goal = { id: 'g', name: 'Fondo', date: '2027-03-01', priority: 'A' } as const;
+it('counts whole UTC days to the goal, negative once it has passed', () => {
 	expect(daysUntil('2027-03-01', '2027-02-26')).toBe(3);
-	expect(goalCountdown(goal, '2027-02-26')).toBe('Fondo in 3 days');
-	expect(goalCountdown(goal, '2027-02-28')).toBe('Fondo tomorrow');
-	expect(goalCountdown(goal, '2027-03-01')).toBe('Fondo today');
-	expect(goalCountdown(goal, '2027-03-03')).toBe('Fondo was 2 days ago');
+	expect(daysUntil('2027-03-01', '2027-03-01')).toBe(0);
+	expect(daysUntil('2027-03-01', '2027-03-03')).toBe(-2);
 });

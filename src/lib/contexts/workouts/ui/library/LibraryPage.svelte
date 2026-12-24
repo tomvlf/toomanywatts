@@ -1,559 +1,329 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import '@fontsource-variable/rethink-sans';
+	import './library.css';
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { application } from '$lib/composition';
-	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	import { SPORTS } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import {
-		pickWorkouts,
 		lengthCounts,
-		type Feel,
+		pickWorkouts,
 		type LibraryDto,
-		type LibraryWorkoutDto
-	} from '$lib/contexts/workouts/application/dto';
-	import {
-		back,
-		land,
-		place,
-		profile,
-		small,
-		stand,
-		type SceneBox,
-		type PlacedScene
-	} from './scenes';
+		type LibraryPreset
+	} from '../../application/dto';
+	import { effortLabel } from '../emphasis';
+	import { hoursMinutes } from './length';
+	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
 	import LibrarySearch from './LibrarySearch.svelte';
+	import TimeAndEffort from './TimeAndEffort.svelte';
+	import WorkoutRow from './WorkoutRow.svelte';
+	import WorkoutShape from './WorkoutShape.svelte';
 	import YoursSheet from './YoursSheet.svelte';
 
-	const FEELS: { id: Feel; label: string }[] = [
-		{ id: 'easy', label: 'Easy' },
-		{ id: 'medium', label: 'Medium' },
-		{ id: 'hard', label: 'Hard' },
-		{ id: 'all-out', label: 'All out' }
-	];
+	/** What the page is asked. */
+	let { choice = $bindable() }: { choice: LibraryPreset } = $props();
 
-	let sport = $state<SportId>('ride');
-	let feel = $state<Feel>('medium');
-	let minutes = $state(60);
-	let result = $state<Result<LibraryDto> | null>(null);
-	let picks = $state<readonly LibraryWorkoutDto[]>([]);
-	let pickIndex = $state(0);
-	let loading = $state(true);
-	let showSearch = $state(false);
-	let showYours = $state(false);
-	let savedIds = $state<string[]>([]);
+	let result = $state.raw<Result<LibraryDto> | null>(null);
+	let savedIds = $state.raw<readonly string[]>([]);
+	let turn = $state(0);
+	let said = $state('');
+	/** The sheets stay mounted once the library has loaded and are opened imperatively,
+	 *  so a fast close-then-reopen cannot be lost to the native dialog's async close event. */
+	let searchSheet: LibrarySearch | undefined = $state();
+	let yoursSheet: YoursSheet | undefined = $state();
 
-	// Landscape drawing state
-	let box = $state<SceneBox | null>(null);
-	let placed = $state<PlacedScene | null>(null);
-	let heights = $state<number[]>([]);
-	let askEl: HTMLElement;
-	let riderEl: HTMLElement;
+	const library = $derived(result?.ok ? result.value : null);
+	const readable = $derived(!result || (result.ok && result.value.library.available));
+	const items = $derived(library?.workouts.filter((item) => item.sport === choice.sport) ?? []);
+	const counts = $derived(library ? lengthCounts(items, choice.feel) : []);
+	const picks = $derived(library ? pickWorkouts(items, choice.feel, choice.minutes) : []);
+	const current = $derived(picks[turn % picks.length] ?? null);
+	/** The other picks, starting after the current one. */
+	const others = $derived(picks.map((_, i) => picks[(turn + i + 1) % picks.length]!).slice(0, -1));
 
-	const current = $derived(picks[pickIndex] ?? null);
-	const sportItems = $derived(
-		result?.ok ? result.value.workouts.filter((w) => w.sport === sport) : []
-	);
-	const counts = $derived(result?.ok ? lengthCounts(sportItems, feel) : []);
-	const maxCount = $derived(counts.length ? Math.max(...counts) : 1);
-	const riderShare = $derived((minutes - 20) / 160);
+	// Another question starts at its first answer.
+	$effect(() => {
+		void [choice.sport, choice.feel, choice.minutes];
+		turn = 0;
+		said = '';
+	});
 
 	async function load() {
-		loading = true;
+		result = null;
 		const app = await application();
-		result = await app.readLibrary();
 		const saved = await app.readSavedWorkouts();
 		if (saved.ok) savedIds = saved.value;
-		loading = false;
-		updatePicks();
+		result = await app.readLibrary();
 	}
-
-	function updatePicks() {
-		if (!result?.ok) {
-			picks = [];
-			return;
-		}
-		picks = pickWorkouts(sportItems, feel, minutes);
-		pickIndex = 0;
-	}
-
-	function measure() {
-		if (!askEl) return;
-		const rect = askEl.getBoundingClientRect();
-		const w = rect.width;
-		const h = rect.height;
-		const pad = 42;
-		const foot = h - 140;
-		const low = foot - 14;
-		const number = 80;
-		const rise = Math.min(foot - 22 - number, w * 0.42);
-		box = {
-			w,
-			h,
-			u: Math.min(1.7, Math.max(0.8, rise / 105)),
-			far: number + (foot - number) * 0.3,
-			pad,
-			low,
-			rise,
-			foot
-		};
-		heights = profile(feel);
-		placed = box ? place(heights, box) : null;
-		updateRider();
-	}
-
-	function updateRider() {
-		if (!placed || !riderEl) return;
-		const x = placed.x(riderShare);
-		const y = placed.y(riderShare);
-		const lean = Math.atan2(
-			placed.y(riderShare + 0.02) - placed.y(riderShare - 0.02),
-			placed.x(riderShare + 0.02) - placed.x(riderShare - 0.02)
-		);
-		const up = 20;
-		riderEl.style.transform = `translate(${x + Math.sin(lean) * up}px, ${y - Math.cos(lean) * up}px) rotate(${Math.max(-0.45, Math.min(0.35, lean))}rad)`;
-	}
-
-	function onTimeInput(event: Event) {
-		const input = event.target as HTMLInputElement;
-		minutes = Number(input.value);
-		updatePicks();
-		updateRider();
-	}
-
-	function onFeelChange(id: Feel) {
-		feel = id;
-		heights = profile(feel);
-		if (box) placed = place(heights, box);
-		updatePicks();
-		updateRider();
-	}
-
-	function onSportChange(id: SportId) {
-		sport = id;
-		updatePicks();
-	}
+	onMount(() => void load());
 
 	function another() {
-		if (picks.length < 2) return;
-		pickIndex = (pickIndex + 1) % picks.length;
+		turn++;
+		const next = picks[turn % picks.length];
+		if (next) said = `${next.name}, ${effortLabel(next)}, ${hoursMinutes(next.minutes)}`;
 	}
 
-	async function startWorkout() {
-		if (!current) return;
-		await goto(resolve('/player'), { state: { workoutId: current.id } });
+	async function start() {
+		if (current) await goto(resolve('/player'), { state: { workoutId: current.id } });
 	}
-
-	function formatTime(min: number): string {
-		if (min >= 180) return '3 h +';
-		if (min < 60) return `${min} min`;
-		return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, '0')}` : ''}`;
-	}
-
-	$effect(() => {
-		load();
-	});
-
-	// Measure writes box, heights and placed and reads them back, so untrack keeps
-	// feel as the only dependency; reading them here would loop (RoadScene.svelte).
-	$effect(() => {
-		void feel;
-		untrack(measure);
-	});
-
-	$effect(() => {
-		if (typeof ResizeObserver !== 'undefined' && askEl) {
-			const observer = new ResizeObserver(() => measure());
-			observer.observe(askEl);
-			return () => observer.disconnect();
-		}
-	});
 </script>
 
 <svelte:head>
 	<title>Library</title>
 </svelte:head>
 
-<main class="library">
-	<section class="ask" bind:this={askEl} aria-label="Time and effort">
-		{#if box && placed}
-			<svg class="scene" viewBox="0 0 {box.w} {box.h}" aria-hidden="true" preserveAspectRatio="none">
-				<Shapes shapes={back(feel, box)} />
-				<Shapes shapes={stand(feel, box, placed)} />
-				<Shapes shapes={land(feel, box, placed)} />
-			</svg>
-		{/if}
-
-		<header class="top">
-			<h1 class="visually-hidden">Library</h1>
-			<div class="tools">
-				<div class="sport-switch" role="group" aria-label="Sport">
-					{#each Object.values(SPORTS) as s (s.id)}
-						<button
-							type="button"
-							aria-pressed={sport === s.id}
-							aria-label={s.label}
-							onclick={() => onSportChange(s.id)}
-						>
-							{s.label}
-						</button>
-					{/each}
-				</div>
-				<button type="button" class="round" aria-label="Search" onclick={() => (showSearch = true)}>
-					Search
-				</button>
-				<button type="button" class="round" aria-label="Yours" onclick={() => (showYours = true)}>
-					Yours
-				</button>
-			</div>
-		</header>
-
-		<label class="big" for="time" id="big">
-			{formatTime(minutes)}
-		</label>
-
-		<div class="climb"></div>
-
-		{#if counts.length}
-			<div class="bars" aria-hidden="true">
-				{#each counts as count, i (i)}
-					{@const h = count ? 4 + 56 * Math.sqrt(count / maxCount) : 0}
-					{@const solid = Math.abs(i - (minutes - 20) / 5) <= 1}
-					<div
-						class="bar"
-						style="height: {h}px; opacity: {solid ? 1 : 0.28}"
-					></div>
-				{/each}
-			</div>
-		{/if}
-
-		<input
-			id="time"
-			type="range"
-			min="20"
-			max="180"
-			step="5"
-			value={minutes}
-			aria-label="How long"
-			aria-valuetext={minutes >= 180 ? '3 h or more' : `${minutes} minutes`}
-			oninput={onTimeInput}
-		/>
-
-		<span class="rider" bind:this={riderEl} aria-hidden="true">
-			<span class="arrow">‹</span>
-			<span class="sport-icon">{sport === 'ride' ? '🚴' : '🏃'}</span>
-			<span class="arrow">›</span>
-		</span>
-
-		<div class="feel" role="group" aria-label="How hard">
-			{#each FEELS as f (f.id)}
+{#snippet tools()}
+	<h1>Library</h1>
+	<div class="tools">
+		<div class="sport" role="group" aria-label="Sport">
+			{#each Object.values(SPORTS) as sport (sport.id)}
+				{@const icon = sportIcon(sport.id)}
 				<button
 					type="button"
-					data-feel={f.id}
-					aria-pressed={feel === f.id}
-					onclick={() => onFeelChange(f.id)}
+					aria-pressed={choice.sport === sport.id}
+					aria-label={sport.label}
+					onclick={() => (choice = { ...choice, sport: sport.id })}
 				>
-					<svg viewBox="0 0 96 92" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
-						<Shapes shapes={small(f.id, 96, 92)} />
-					</svg>
-					<span>{f.label}</span>
+					{#if icon}<LibraryIcon name={icon} />{:else}{sport.label.slice(0, 2)}{/if}
 				</button>
 			{/each}
 		</div>
-	</section>
+		<button
+			type="button"
+			class="round"
+			aria-label="Search"
+			disabled={!library}
+			onclick={() => void searchSheet?.open()}
+		>
+			<LibraryIcon name="search" />
+		</button>
+		<button
+			type="button"
+			class="round"
+			aria-label="Yours"
+			disabled={!library}
+			onclick={() => void yoursSheet?.open()}
+		>
+			<LibraryIcon name="mark" />
+		</button>
+		<a class="round create" href={resolve('/editor')} aria-label="Create workout">
+			<LibraryIcon name="plus" />
+		</a>
+	</div>
+{/snippet}
 
-	<section class="answer" aria-label="Workouts">
-		{#if loading}
-			<div class="hero-loading"></div>
-		{:else if !result?.ok}
-			<p role="alert">The library is not on this device yet.</p>
-			<button type="button" onclick={load}>Try again</button>
-		{:else if !result.value.library.available}
-			<p role="status">The library is not on this device yet.</p>
-			<button type="button" onclick={load}>Try again</button>
-			{#if result.value.local.length}
-				<h3>Your workouts</h3>
-				<ul class="rows">
-					{#each result.value.local as item (item.id)}
-						<li>
-							<a href={resolve('/workout/[id]', { id: item.id })}>{item.name}</a>
-						</li>
-					{/each}
-				</ul>
+<div class="lib library">
+	{#if readable}
+		<div class="page">
+			<TimeAndEffort
+				sport={choice.sport}
+				bind:feel={choice.feel}
+				bind:minutes={choice.minutes}
+				{counts}
+				top={tools}
+			/>
+			<section class="answer" aria-label="Workouts" aria-busy={!result}>
+				{#if !result}
+					<div class="waiting"></div>
+				{:else if !current}
+					<p>No workouts here yet.</p>
+				{:else}
+					<a
+						class="hero"
+						href={resolve('/workout/[id]', { id: current.id })}
+						aria-label="{current.name}, {effortLabel(current)}, {hoursMinutes(
+							current.minutes
+						)}, {current.load ?? '--'} load"
+					>
+						<span class="shape">
+							<WorkoutShape item={current} width={600} height={120} gap={2} />
+						</span>
+						<b>{current.name}</b>
+						<em>{hoursMinutes(current.minutes)}</em>
+						<small>{effortLabel(current)}</small>
+						<small>{current.load ?? '--'} load</small>
+					</a>
+					<div class="act">
+						<button type="button" class="go" onclick={start}>
+							<LibraryIcon name="play" size={18} />Start
+						</button>
+						{#if picks.length > 1}
+							<button type="button" class="go quiet" onclick={another}>
+								<LibraryIcon name="mix" size={20} />Another
+							</button>
+						{/if}
+					</div>
+					<p class="visually-hidden" role="status">{said}</p>
+					<ul class="rows more">
+						{#each others as item (item.id)}<WorkoutRow {item} />{/each}
+					</ul>
+				{/if}
+			</section>
+		</div>
+	{:else}
+		<div class="missing">
+			<header class="top">{@render tools()}</header>
+			{#if result && !result.ok}
+				<p class="note" role="alert">{result.error}</p>
+			{:else}
+				<p class="note" role="status">The library is not on this device yet.</p>
 			{/if}
-		{:else if !current}
-			<p>No workouts here yet.</p>
-		{:else}
-			<div class="hero">
-				<h2>{current.name}</h2>
-				<p class="meta">
-					{current.minutes} min · {current.emphasis ?? (current.source === 'basic' ? 'Basic' : 'Your workout')}
-					{#if current.load !== null}· {current.load} load{/if}
-				</p>
-				<div class="act">
-					<button type="button" class="go" onclick={startWorkout}>Start</button>
-					{#if picks.length > 1}
-						<button type="button" class="go quiet" onclick={another}>Another</button>
-					{/if}
-				</div>
-			</div>
-
-			{#if picks.length > 1}
-				<ul class="rows">
-					{#each picks.filter((_, i) => i !== pickIndex) as item (item.id)}
-						<li>
-							<a href={resolve('/workout/[id]', { id: item.id })}>
-								{item.name} · {item.minutes} min
-							</a>
-						</li>
-					{/each}
-				</ul>
+			<button type="button" class="go" onclick={load}>Try again</button>
+			{#if library?.local.length}
+				<section aria-label="Workouts">
+					<h2>On this device</h2>
+					<ul class="rows">
+						{#each library.local as item (item.id)}<WorkoutRow {item} />{/each}
+					</ul>
+				</section>
 			{/if}
-		{/if}
-	</section>
-</main>
+		</div>
+	{/if}
 
-{#if showSearch && result?.ok}
-	<LibrarySearch
-		items={[...result.value.workouts, ...result.value.local]}
-		{sport}
-		onclose={() => (showSearch = false)}
-	/>
-{/if}
-
-{#if showYours && result?.ok}
-	<YoursSheet
-		local={result.value.local}
-		allWorkouts={result.value.workouts}
-		{savedIds}
-		copies={result.value.copies}
-		{sport}
-		onclose={() => (showYours = false)}
-	/>
-{/if}
+	{#if library}
+		<LibrarySearch
+			bind:this={searchSheet}
+			items={[...library.workouts, ...library.local]}
+			copies={library.copies}
+			sport={choice.sport}
+		/>
+		<YoursSheet
+			bind:this={yoursSheet}
+			local={library.local}
+			allWorkouts={library.workouts}
+			{savedIds}
+			copies={library.copies}
+			sport={choice.sport}
+		/>
+	{/if}
+</div>
 
 <style>
+	/* The numbers are the prototype's: docs/prototypes/library/1-time-and-legs.html. */
 	.library {
 		display: flex;
 		flex-direction: column;
-		min-height: 100dvh;
+		background: var(--surface);
 	}
-	.ask {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		padding: 0.75rem 1rem 2.5rem;
-		overflow: hidden;
-		background: var(--poster-century-ground-3);
-		color: var(--poster-century-ink);
-		min-height: 60dvh;
-	}
-	.scene {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-	}
-	.top {
-		position: relative;
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		z-index: 1;
-	}
-	.top h1 {
-		margin: 0;
-		font-size: 1.5rem;
-		color: var(--poster-paper);
+	h1 {
+		font-size: 1.75rem;
+		font-weight: 700;
 	}
 	.tools {
 		display: flex;
-		gap: 0.5rem;
-		align-items: center;
+		flex: none;
+		gap: 0.4rem;
+		margin-left: auto;
 	}
-	.sport-switch {
+	.sport {
 		display: flex;
-		gap: 0.25rem;
-	}
-	.sport-switch button {
-		padding: 0.4rem 0.8rem;
-		border: none;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--poster-paper) 20%, transparent);
-		color: var(--poster-paper);
-		font-size: 0.85rem;
-		cursor: pointer;
-		min-height: 44px;
-	}
-	.sport-switch button[aria-pressed='true'] {
-		background: var(--poster-paper);
-		color: var(--poster-century-ink);
-	}
-	.round {
-		padding: 0.4rem 0.8rem;
-		border: none;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--poster-paper) 20%, transparent);
-		color: var(--poster-paper);
-		font-size: 0.85rem;
-		cursor: pointer;
-		min-height: 44px;
-	}
-	.big {
-		position: relative;
-		display: block;
-		margin-top: 0.35rem;
-		font-size: clamp(4.25rem, 21vw, 6rem);
-		font-weight: 700;
-		line-height: 0.95;
-		letter-spacing: -0.05em;
-		font-variant-numeric: tabular-nums;
-		color: var(--poster-paper);
-		z-index: 1;
-		pointer-events: none;
-	}
-	.climb {
-		flex: 1 0 150px;
-	}
-	.bars {
-		position: relative;
-		display: flex;
-		align-items: flex-end;
-		gap: 2px;
-		height: 44px;
-		margin: 0.75rem 0;
-		z-index: 1;
-	}
-	.bar {
-		flex: 1;
-		background: var(--poster-paper);
-		border-radius: 2px 2px 0 0;
-		min-height: 0;
-	}
-	input[type='range'] {
-		position: absolute;
-		inset: 64px 0 auto;
-		width: 100%;
-		height: 200px;
-		margin: 0;
-		opacity: 0;
-		cursor: pointer;
-		z-index: 2;
-	}
-	.rider {
-		position: absolute;
-		top: 0;
-		left: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		width: 72px;
-		height: 44px;
 		border-radius: 99px;
-		background: var(--poster-paper);
-		color: var(--color-library-ink);
-		box-shadow: 0 0 0 4px var(--poster-century-ground-3);
-		pointer-events: none;
-		z-index: 3;
-		will-change: transform;
-		font-size: 1.2rem;
 	}
-	.rider .arrow {
-		font-size: 0.8rem;
-		opacity: 0.6;
+	.sport [aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--on-accent);
 	}
-	.feel {
-		position: relative;
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 8px;
-		margin-top: auto;
-		z-index: 1;
-	}
-	.feel button {
-		position: relative;
-		display: grid;
-		align-items: end;
-		justify-items: center;
-		height: 80px;
-		padding: 0 0 5px;
-		border: none;
-		border-radius: 16px;
-		overflow: hidden;
-		background: var(--poster-century-ground-3);
-		color: var(--poster-paper);
-		font-weight: 650;
-		cursor: pointer;
-		min-height: 44px;
-	}
-	.feel button svg {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-	}
-	.feel button span {
-		position: relative;
-		font-size: 0.8rem;
-	}
-	.feel button[aria-pressed='true'] {
-		box-shadow:
-			0 0 0 3px var(--poster-century-ground-3),
-			0 0 0 6px var(--poster-paper);
+	/* The narrowest phones have no room for it beside the title; Yours has it too. */
+	@media (max-width: 379px) {
+		.tools .create {
+			display: none;
+		}
 	}
 	.answer {
 		position: relative;
 		margin-top: -1.6rem;
-		padding: 1.25rem 1rem 1.5rem;
+		padding: 1.25rem var(--pad) 1.5rem;
 		border-radius: 26px 26px 0 0;
-		background: var(--color-surface);
-		z-index: 1;
+		background: var(--surface);
 	}
-	.hero h2 {
-		margin: 0;
-		font-size: 1.6rem;
+	.waiting {
+		min-height: 60dvh;
 	}
-	.hero .meta {
-		margin: 0.25rem 0;
-		color: var(--color-muted);
+	.hero {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.1rem 1rem;
+		width: 100%;
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
 	}
-	.act {
-		display: flex;
-		gap: 0.5rem;
-		margin: 0.9rem 0;
-	}
-	.act .go {
-		padding: 0.75rem 1.5rem;
-		border: none;
-		border-radius: 999px;
-		background: var(--color-library-ink);
-		color: var(--color-library-on-ink);
-		font-weight: 650;
-		cursor: pointer;
-		min-height: 44px;
-	}
-	.act .go.quiet {
-		background: var(--color-surface-sunken);
-		color: var(--color-text);
-	}
-	.rows {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.rows li {
-		padding: 0.5rem 0;
-		border-bottom: 1px solid var(--color-border-soft);
-	}
-	.rows a {
-		color: var(--color-text);
+	.hero:hover {
 		text-decoration: none;
 	}
-	.hero-loading {
-		height: 120px;
+	.hero .shape {
+		grid-column: 1 / -1;
+		height: 84px;
+		margin-bottom: 0.6rem;
+	}
+	.hero b,
+	.hero em {
+		font-size: 1.6rem;
+		font-weight: 700;
+		line-height: 1.15;
+	}
+	.hero b {
+		letter-spacing: -0.02em;
+	}
+	.hero small {
+		color: var(--muted);
+		font-size: 1rem;
+	}
+	.act {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.5rem;
+		margin: 0.9rem 0 1.25rem;
+	}
+	.missing {
+		padding: 1rem var(--pad);
+	}
+	.missing .top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-height: 48px;
+	}
+	.missing .note {
+		margin: 1rem 0 1.5rem;
+		font-size: 1.125rem;
+	}
+	.missing h2 {
+		margin: 1.5rem 0 0.5rem;
+		font-size: 1.0625rem;
+	}
+	@media (max-height: 700px) {
+		.hero .shape {
+			height: 56px;
+		}
+	}
+	@media (min-width: 1000px) {
+		.page {
+			flex: 1;
+			display: grid;
+			grid-template-columns: minmax(24rem, 5fr) 7fr;
+		}
+		.answer {
+			margin: 0;
+			padding: 2rem;
+			border-radius: 0;
+		}
+		.hero .shape {
+			height: 26dvh;
+		}
+		.hero b,
+		.hero em {
+			font-size: 2.5rem;
+		}
+		.act {
+			max-width: 28rem;
+		}
+		.more {
+			grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+			column-gap: 2rem;
+		}
 	}
 </style>

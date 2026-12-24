@@ -9,7 +9,7 @@
 		size = 24,
 		width = 2
 	}: {
-		name: 'check' | 'close' | 'next' | 'back' | 'up' | 'plan' | 'warn' | 'play' | 'bike';
+		name: 'check' | 'close' | 'next' | 'back' | 'up' | 'plan' | 'warn' | 'play' | 'bike' | 'flag';
 		size?: number;
 		width?: number;
 	} = $props();
@@ -48,6 +48,8 @@
 		<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1" />
 	{:else if name === 'play'}
 		<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none" />
+	{:else if name === 'flag'}
+		<path d="M6 21V4h12l-3 4 3 4H6" />
 	{:else if name === 'bike'}
 		<circle cx="5.5" cy="16.5" r="3.5" />
 		<circle cx="18.5" cy="16.5" r="3.5" />

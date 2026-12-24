@@ -165,16 +165,35 @@ test('the activity map keeps its viewed tiles offline', async ({ page, context }
 	});
 
 	await page.goto('/activity/pwa-ride');
-	// Wait for tiles to load and be cached.
-	await expect.poll(() => page.locator('.map').getAttribute('data-tiles')).not.toBe('0');
-	expect(addresses.length).toBeGreaterThan(0);
+	// Tiles arrive in waves: the map shows a new view 150 ms after the last placement or
+	// size change, and the service worker caches each tile after its request. Wait until
+	// the requests stop and the cache holds every one of them, twice in a row.
+	const cachedAddresses = () =>
+		page.evaluate(async () => {
+			if (!(await caches.has('tmw-tiles-v1'))) return [];
+			const keys = await (await caches.open('tmw-tiles-v1')).keys();
+			return keys.map((request) => request.url);
+		});
+	let seen = 0;
+	let stable = 0;
+	await expect
+		.poll(
+			async () => {
+				const cached = await cachedAddresses();
+				const settled =
+					addresses.length > 0 &&
+					addresses.length === seen &&
+					addresses.every((url) => cached.includes(url));
+				seen = addresses.length;
+				stable = settled ? stable + 1 : 0;
+				return stable >= 2;
+			},
+			{ intervals: [400], timeout: 20000 }
+		)
+		.toBe(true);
 
 	// The exact tile addresses are in the cache.
-	const cached = await page.evaluate(async () => {
-		if (!(await caches.has('tmw-tiles-v1'))) return [];
-		const keys = await (await caches.open('tmw-tiles-v1')).keys();
-		return keys.map((request) => request.url);
-	});
+	const cached = await cachedAddresses();
 	for (const url of addresses) expect(cached).toContain(url);
 
 	// Go offline and reload: the same view draws from the cache, no failure.

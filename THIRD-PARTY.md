@@ -23,10 +23,12 @@ A font is data the app ships unchanged, not code it links to. Fonts may use the 
 License (OFL-1.1), which allows bundling with any software as long as the license travels along; it
 does in `static/licenses.txt`. Fonts are self-hosted, never loaded from a font service.
 
-| Source                                                    | Pinned release / commit                  | What is used                                                                         | License                                                             |
-| --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [usted/Albert-Sans](https://github.com/usted/Albert-Sans) | `@fontsource-variable/albert-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt) |
-| [erikdkennedy/figtree](https://github.com/erikdkennedy/figtree) | `@fontsource-variable/figtree` | Latin variable WOFF2 files, unchanged, for the activities page only | [OFL-1.1](https://github.com/erikdkennedy/figtree/blob/master/OFL.txt) |
+| Source                                                                      | Pinned release / commit                   | What is used                                                                           | License                                                                |
+| --------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [usted/Albert-Sans](https://github.com/usted/Albert-Sans)                   | `@fontsource-variable/albert-sans@5.3.1`  | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only   | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt)    |
+| [erikdkennedy/figtree](https://github.com/erikdkennedy/figtree)             | `@fontsource-variable/figtree@5.3.1`      | Latin and Latin Extended variable WOFF2 files, unchanged, for the activities page only | [OFL-1.1](https://github.com/erikdkennedy/figtree/blob/master/OFL.txt) |
+| [naipefoundry/gabarito](https://github.com/naipefoundry/gabarito)           | `@fontsource-variable/gabarito@5.3.1`     | Latin and Latin Extended variable WOFF2 files, unchanged, for the ride cockpit only    | [OFL-1.1](https://github.com/naipefoundry/gabarito/blob/main/OFL.txt)  |
+| [hans-thiessen/Rethink-Sans](https://github.com/hans-thiessen/Rethink-Sans) | `@fontsource-variable/rethink-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the library page only    | [OFL-1.1](https://openfontlicense.org)                                 |
 
 ## Workout library and schema
 

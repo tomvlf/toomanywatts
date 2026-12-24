@@ -24,6 +24,16 @@ export type HeatmapLinesCompute = (input: {
 	tracks: readonly TrackLines[];
 }) => Promise<Result<HeatmapLineIndex>>;
 
+/** One sport's tracks, or every GPS sport's under `ALL_SPORTS`; unknown sports are left out. */
+export function tracksOfSport<Row extends TrackLines>(
+	tracks: readonly Row[],
+	sport: SportId
+): Row[] {
+	return tracks.filter((track) =>
+		sport === ALL_SPORTS ? isHeatmapSport(sportId(track.sport)) : sportId(track.sport) === sport
+	);
+}
+
 /**
  * Read one sport's line heatmap index, or every GPS sport's under `ALL_SPORTS` (sports
  * the registry does not know are left out). Saved tracks are hashed by id and stored fix count
@@ -40,9 +50,7 @@ export function GetHeatmapLines(deps: {
 	return async (sport: SportId): Promise<Result<HeatmapLines>> => {
 		let tracks: readonly TrackLines[];
 		try {
-			tracks = (await deps.readTracks()).filter((track) =>
-				sport === ALL_SPORTS ? isHeatmapSport(sportId(track.sport)) : sportId(track.sport) === sport
-			);
+			tracks = tracksOfSport(await deps.readTracks(), sport);
 		} catch (error) {
 			return err(`Cannot read the saved tracks: ${String(error)}`);
 		}

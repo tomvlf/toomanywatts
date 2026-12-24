@@ -9,12 +9,14 @@ import type { WorkoutController } from './RunWorkout';
 export type PressFeedback = 'single' | 'error';
 
 /**
- * What runs on the cockpit now, each part optional; a controller press acts only on what is there.
+ * What runs on the cockpit now, each part optional; a controller press acts only on what is
+ * there. `pause` stops and restarts the whole ride, so every ride has one.
  */
 export type RunningRide = Readonly<{
 	shifting?: ShiftingController;
 	course?: CourseController;
 	workout?: WorkoutController;
+	pause: (paused: boolean) => Result<void>;
 }>;
 
 /**
@@ -53,7 +55,7 @@ export function HandleControllerButton(ride: RunningRide) {
 			case 'back':
 				return done(ride.workout!.back());
 			case 'pause':
-				return done(ride.workout!.pause(action.paused));
+				return done(ride.pause(action.paused));
 		}
 	};
 }

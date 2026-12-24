@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
+import { startRide, useSimulator } from './ride';
 import { openSettings } from './settings-panel';
 
 /** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */
@@ -133,7 +134,7 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	});
 
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
 	await expect(page.getByText(/Unsupported platform/i)).toHaveCount(0);
 
 	const devices = await openSettings(page, 'devices');
@@ -142,9 +143,8 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	await expect(permissions.getByText(/Indoor rides still work/i)).toBeVisible();
 
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
 	await expect(page.getByRole('alert').filter({ hasText: 'GPS is unavailable' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Start outside' })).toBeDisabled();
 });
 
 test('a refused GPS permission explains how to retry and that indoor still works', async ({
@@ -162,10 +162,9 @@ test('a refused GPS permission explains how to retry and that indoor still works
 		});
 	});
 	await page.goto('/player');
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
-	await page.getByRole('button', { name: 'Start with GPS' }).click();
+	await startRide(page, 'outside');
 	// The refusal arrives after the ride started. It ends the ride before anything is kept
-	// and returns to the start form with the browser's words and the way forward.
+	// and returns to the start shelf with the browser's words and the way forward.
 	await expect(page.getByRole('alert').filter({ hasText: 'User denied Geolocation' })).toBeVisible({
 		timeout: 15000
 	});
@@ -173,11 +172,10 @@ test('a refused GPS permission explains how to retry and that indoor still works
 	await expect(
 		page.getByText(/no track can be recorded.*site settings and start again.*Indoor/)
 	).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start with GPS' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Start outside' })).toBeEnabled();
 	// Indoor still works without location.
-	await page.getByRole('radio', { name: 'Indoor' }).click();
-	await page.getByRole('radio', { name: 'Simulator' }).click();
-	await page.getByRole('button', { name: 'Start ride' }).click();
+	await useSimulator(page);
+	await startRide(page, 'free ride');
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 });
 
@@ -285,12 +283,10 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/');
-	const card = page.getByRole('region', { name: 'Form' });
-	await expect(card).toContainText('No load history yet.');
-	// The empty state names no sport: the next activity can be a ride, a run or any other.
-	await expect(card.getByRole('link', { name: 'Record an activity' })).toHaveAttribute(
+	// Without any load the bottle is empty and leads to the import.
+	await expect(page.getByRole('link', { name: 'No load yet Import rides' })).toHaveAttribute(
 		'href',
-		'/player'
+		'/settings#import'
 	);
 	// A ride on 10 December and a run the next day: one series across both sports.
 	await page.evaluate(async () => {
@@ -325,8 +321,7 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 	});
 	await page.reload();
 	// Today, the 12th, has no activity: a rest day that lets fatigue come down.
-	await expect(card).toContainText('-13TSB');
-	await expect(card).toContainText(
-		'Fitness 3 · fatigue 17, estimated from Ride and Run load (powerTSS and rTSS).'
-	);
+	const form = page.getByRole('link', { name: /Form/ });
+	await expect(form).toHaveAccessibleName(/Form −13$/);
+	await expect(form).toHaveAttribute('href', '/athlete');
 });

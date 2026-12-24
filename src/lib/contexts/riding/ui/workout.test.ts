@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	countdownCue,
-	profileBars,
-	profilePosition,
-	stepLength,
-	targetLabel,
-	workoutKey
-} from './workout';
+import { countdownCue, stepLength, workoutKey } from './workout';
 import type { RunView } from '../application/use-cases/RunWorkout';
 
 const key = (key: string, extra: Partial<Parameters<typeof workoutKey>[0]> = {}) =>
@@ -46,6 +39,7 @@ const view = (index: number, remaining: number, extra: Partial<RunView> = {}): R
 	stepSeconds: 60,
 	elapsed: 0,
 	total: 180,
+	durations: [60, 60, 60],
 	target: { watts: 200, percent: 100, pace: null, hr: null },
 	cadence: null,
 	next: null,
@@ -73,20 +67,6 @@ describe('countdownCue', () => {
 	});
 });
 
-describe('targetLabel', () => {
-	const none = { watts: null, percent: null, pace: null, hr: null };
-	it('prefers watts, then percent, pace and heart rate', () => {
-		expect(targetLabel({ ...none, watts: 250, percent: 100 })).toBe('250 W');
-		expect(targetLabel({ ...none, percent: 85 })).toBe('85% FTP');
-		expect(targetLabel({ ...none, percent: 85 }, 'pace')).toBe('85% threshold');
-		expect(targetLabel({ ...none, pace: 270 })).toBe('4:30 min/km');
-		expect(targetLabel({ ...none, hr: 151.6 })).toBe('152 bpm');
-	});
-	it('shows -- for a step without a target', () => {
-		expect(targetLabel(none)).toBe('--');
-	});
-});
-
 describe('stepLength', () => {
 	it('reads durations the way riders say them', () => {
 		expect(stepLength(45)).toBe('45 s');
@@ -95,86 +75,5 @@ describe('stepLength', () => {
 		expect(stepLength(3600)).toBe('1 h');
 		expect(stepLength(3900)).toBe('1 h 5 min');
 		expect(stepLength(-3)).toBe('0 s');
-	});
-});
-
-describe('profile strip', () => {
-	const none = { watts: null, percent: null, pace: null, hr: null };
-	const step = (seconds: number, from: number | null, to = from) => ({
-		seconds,
-		phase: 'main' as const,
-		from: { ...none, percent: from },
-		to: { ...none, percent: to },
-		cadence: null
-	});
-
-	it('lays steps out by duration with heights relative to the hardest one', () => {
-		expect(profileBars([step(60, 50, 100), step(120, 200), step(60, null)])).toEqual([
-			{ x0: 0, x1: 0.25, y0: 0.25, y1: 0.5 },
-			{ x0: 0.25, x1: 0.75, y0: 1, y1: 1 },
-			null
-		]);
-	});
-
-	it('draws runs by speed so faster paces stand taller', () => {
-		const pace = (seconds: number, value: number) => ({
-			seconds,
-			phase: 'main' as const,
-			from: { ...none, pace: value },
-			to: { ...none, pace: value },
-			cadence: null
-		});
-		const [easy, fast] = profileBars([pace(60, 400), pace(60, 200)]);
-		expect(easy!.y0).toBe(0.5);
-		expect(fast!.y0).toBe(1);
-	});
-
-	it('draws rides by watts', () => {
-		const watts = (seconds: number, value: number) => ({
-			seconds,
-			phase: 'main' as const,
-			from: { ...none, watts: value },
-			to: { ...none, watts: value },
-			cadence: null
-		});
-		const [easy, hard] = profileBars([watts(60, 100), watts(60, 400)]);
-		expect(easy!.y0).toBe(0.25);
-		expect(hard!.y0).toBe(1);
-	});
-
-	it('places the marker on the prescribed time line', () => {
-		const steps = [step(60, 50), step(60, 100)];
-		expect(profilePosition(steps, 0, 30)).toBe(0.25);
-		expect(profilePosition(steps, 1, 90)).toBe(1);
-		expect(profilePosition([], 0, 0)).toBe(0);
-	});
-});
-
-describe('profile zones and time axis', () => {
-	const none = { watts: null, percent: null, pace: null, hr: null };
-	const step = (from: number | null, to = from, watts: number | null = null) => ({
-		seconds: 60,
-		phase: 'main' as const,
-		from: { ...none, percent: from, watts },
-		to: { ...none, percent: to, watts },
-		cadence: null
-	});
-
-	it('colours steps by the zone of their average % FTP, and leaves watt-only steps neutral', async () => {
-		const { stepZones } = await import('./workout');
-		expect(stepZones([step(50), step(50, 100), step(95), step(null, null, 250)], 'watts')).toEqual([
-			1,
-			2,
-			4,
-			null
-		]);
-	});
-
-	it('labels whole minutes, at most five ticks', async () => {
-		const { profileTicks } = await import('./workout');
-		expect(profileTicks(0)).toEqual([]);
-		expect(profileTicks(240).map((tick) => tick.label)).toEqual(['0′', '1′', '2′', '3′']);
-		expect(profileTicks(3600).map((tick) => tick.label)).toEqual(['0′', '15′', '30′', '45′']);
-		expect(profileTicks(3600)[2].at).toBe(0.5);
 	});
 });

@@ -1,0 +1,282 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Lift the fog</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Bricolage Grotesque';
+				--bg: #cfd6e6;
+				--text: #1d2440;
+				--muted: #4d5674;
+				--soft: #e9ecf4;
+				--accent: #1f5a3d;
+				--here: #1f5a3d;
+				--focus: #1d2440;
+				--shape: #2c7a54;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				padding: 1.1rem var(--pad) 1.25rem;
+				border-radius: 26px 26px 0 0;
+				background: #ffffff;
+			}
+			.score {
+				display: flex;
+				align-items: baseline;
+				gap: 0.6rem;
+			}
+			.score b {
+				font-size: 3.25rem;
+				font-weight: 750;
+				line-height: 1;
+				letter-spacing: -0.04em;
+			}
+			.score b small {
+				margin-left: 0.06em;
+				font-size: 0.55em;
+				font-weight: 700;
+			}
+			.score span {
+				font-size: 1.125rem;
+			}
+			input[type='range'] {
+				width: 100%;
+				height: 44px;
+				margin: 0.25rem 0 0.5rem;
+				accent-color: var(--accent);
+			}
+			.next {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				gap: 0 1rem;
+				padding-top: 0.9rem;
+				border-top: 1px solid var(--line);
+			}
+			.next h2 {
+				font-size: 1.5rem;
+				font-weight: 700;
+			}
+			.next p {
+				color: var(--muted);
+			}
+			@media (min-width: 900px) {
+				.card {
+					inset: 0 0 0 auto;
+					width: 25rem;
+					display: flex;
+					flex-direction: column;
+					justify-content: center;
+					border-radius: 0;
+				}
+				.score {
+					display: block;
+				}
+				.score b {
+					display: block;
+					font-size: 6rem;
+				}
+				.score span {
+					font-size: 1.375rem;
+				}
+				input[type='range'] {
+					margin: 1.5rem 0 2rem;
+				}
+				.next {
+					padding-top: 2rem;
+				}
+				.next .go {
+					margin-top: 0.75rem;
+				}
+				.zoom {
+					right: 26.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<h1 class="sr">Map</h1>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<section class="card">
+				<p class="score"><b id="part"></b><span id="within"></span></p>
+				<input
+					type="range"
+					id="reach"
+					min="3"
+					max="25"
+					value="12"
+					aria-label="Distance from home"
+				/>
+				<div class="next" aria-live="polite">
+					<div>
+						<h2 id="where"></h2>
+						<p id="how"></p>
+					</div>
+					<button type="button" class="go" id="another">Another</button>
+				</div>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last, home } = H;
+			if (!last) H.empty('The fog lifts where you ride');
+			else {
+				const SEEN = 650; // metres on both sides of a road
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				let n;
+				let turn = 0;
+				let unseen = [];
+				let cells = [];
+				const reach = $('#reach');
+				const cloud = document.createElement('canvas');
+				const map = H.chart($('.map'), {
+					min: 6e4,
+					pad: () => (innerWidth < 900 ? [64, 0, $('.card').offsetHeight, 0] : [0, 400, 0, 0]),
+					paint(pen, map) {
+						H.ground(pen, map, '#7fc08f', '#5b9fc4', 5);
+						const s = H.scale(map);
+						H.strokes(pen, map, (id) =>
+							n[id] ? [1, '#f7fbe9', (n[id] > 8 ? 3.2 : 1.8) * s] : null
+						);
+						// Fog at half size: soft edges cost nothing and it stays quick on a phone.
+						const f = 0.5;
+						cloud.width = map.w * f;
+						cloud.height = map.h * f;
+						const mist = cloud.getContext('2d');
+						mist.setTransform(f, 0, 0, f, 0, 0);
+						mist.fillStyle = '#cfd6e6';
+						mist.fillRect(0, 0, map.w, map.h);
+						mist.globalCompositeOperation = 'destination-out';
+						const wide = map.metres(SEEN * 2);
+						for (const [part, alpha] of [
+							[1.25, 0.3],
+							[1.08, 0.45],
+							[0.9, 1]
+						])
+							H.strokes(mist, map, (id) =>
+								n[id] ? [1, `rgb(0 0 0 / ${alpha})`, wide * part] : null
+							);
+						pen.drawImage(cloud, 0, 0, map.w, map.h);
+						const [hx, hy] = map.at(...home);
+						pen.beginPath();
+						pen.arc(hx, hy, map.metres(reach.value * 1000), 0, 7);
+						pen.setLineDash([2, 9]);
+						pen.lineWidth = 3;
+						pen.lineCap = 'round';
+						pen.strokeStyle = '#1d2440';
+						pen.stroke();
+						pen.setLineDash([]);
+						const keep = [H.homeDot(pen, map, '#1d2440', '#ffffff')];
+						const goal = unseen[turn];
+						if (goal) {
+							const [x, y] = map.at(goal.x, goal.y);
+							pen.fillStyle = '#ffd23f';
+							pen.strokeStyle = '#1d2440';
+							pen.lineWidth = 3;
+							pen.beginPath();
+							pen.moveTo(x, y);
+							pen.bezierCurveTo(x - 6, y - 12, x - 15, y - 17, x - 15, y - 28);
+							pen.arc(x, y - 28, 15, Math.PI, 0);
+							pen.bezierCurveTo(x + 15, y - 17, x + 6, y - 12, x, y);
+							pen.fill();
+							pen.stroke();
+							keep.push([x - 18, y - 46, x + 18, y + 4]);
+						}
+						H.labels(pen, map, {
+							font: 'Bricolage Grotesque',
+							color: (p) => (H.through(p).some((id) => n[id]) ? '#0f3a25' : '#47506e'),
+							size: 14,
+							most: 22,
+							keep
+						});
+					}
+				});
+				/** Squares of 400 m round home: how far away, and seen or not. */
+				function look() {
+					n = H.count();
+					const step = 400 * H.perMetre(home[1]);
+					const span = 63;
+					const seen = new Set();
+					const wide = Math.ceil(SEEN / 400);
+					for (const r of H.roads) {
+						if (!n[r.id] || r.region !== H.HOME) continue;
+						for (let i = 0; i < r.line.length; i += 2) {
+							const j = Math.min(i + 2, r.line.length - 2);
+							const m =
+								Math.ceil(
+									Math.hypot(r.line[j] - r.line[i], r.line[j + 1] - r.line[i + 1]) / step
+								) || 1;
+							for (let k = 0; k < m; k++) {
+								const x = (H.mix(r.line[i], r.line[j], k / m) - home[0]) / step;
+								const y = (H.mix(r.line[i + 1], r.line[j + 1], k / m) - home[1]) / step;
+								for (let a = -wide; a <= wide; a++)
+									for (let b = -wide; b <= wide; b++) {
+										const [cx, cy] = [Math.round(x) + a, Math.round(y) + b];
+										if (Math.hypot(cx - x, cy - y) * 400 <= SEEN) seen.add(cx * 1000 + cy);
+									}
+							}
+						}
+					}
+					cells = [];
+					for (let x = -span; x <= span; x++)
+						for (let y = -span; y <= span; y++)
+							cells.push([Math.hypot(x, y) * 0.4, seen.has(x * 1000 + y)]);
+				}
+				function say(fly) {
+					const inside = cells.filter(([d]) => d <= reach.value);
+					$('#part').innerHTML =
+						`${Math.round((100 * inside.filter(([, s]) => s).length) / inside.length)}<small>%</small>`;
+					$('#within').textContent = `seen within ${reach.value} km of home`;
+					reach.setAttribute('aria-valuetext', `${reach.value} km`);
+					unseen = H.places
+						.filter(
+							(p) => p.region === H.HOME && p.km <= reach.value && !H.through(p).some((id) => n[id])
+						)
+						.sort((a, b) => a.km - b.km);
+					turn = unseen.length ? turn % unseen.length : 0;
+					const goal = unseen[turn];
+					$('#where').textContent = goal ? goal.name : 'All villages seen';
+					$('#how').textContent = goal ? `${Math.round(goal.km)} km ${H.side(goal.x, goal.y)}` : '';
+					$('#another').hidden = unseen.length < 2;
+					if (fly) frame();
+					map.draw();
+				}
+				const frame = (jump) => {
+					if (H.filter.region !== H.HOME) return map.fit(H.focus(), jump);
+					const r = reach.value * 1000 * H.perMetre(home[1]);
+					map.fit([home[0] - r, home[1] - r, home[0] + r, home[1] + r], jump);
+				};
+				reach.oninput = () => {
+					turn = 0;
+					say();
+					frame(true);
+				};
+				$('#another').onclick = () => {
+					turn++;
+					say(true);
+				};
+				H.onFilter((moved) => {
+					look();
+					say(moved);
+				});
+				H.useZoom(map);
+				look();
+				say();
+				frame(true);
+			}
+		</script>
+	</body>
+</html>

@@ -26,8 +26,14 @@ import { StartSession } from './contexts/riding/application/use-cases/StartSessi
 import { SaveSession } from './contexts/riding/application/use-cases/SaveSession';
 import {
 	type WorkoutController,
-	type WorkoutRecord
+	type WorkoutRecord,
+	type RunStep
 } from './contexts/riding/application/use-cases/RunWorkout';
+import {
+	reviewWorkout,
+	type WorkoutReview
+} from './contexts/riding/domain/ride-review';
+import { normalizedPower } from './shared-kernel/load-math';
 import { type CourseController } from './contexts/riding/application/use-cases/RideCourse';
 import { type PressFeedback } from './contexts/riding/application/use-cases/HandleControllerButton';
 import { type ShiftingController } from './contexts/riding/application/use-cases/RideShifting';
@@ -222,6 +228,27 @@ function splitSegments(points: readonly TrackPoint[]) {
  * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
  * stopped or saved through these calls.
  */
+/** What the finish screen shows before the ride is saved, computed once from frozen buffers. */
+export type FinishReview = Readonly<{
+	/** The ride's name: the workout's or course's title; empty for a free ride. */
+	name: string;
+	/** The workout's interval review; null without a workout. */
+	workout: WorkoutReview | null;
+	/** The prescription behind the review's rows and the disc at rest; null without a workout. */
+	steps: readonly RunStep[] | null;
+	/** The step durations with their extensions, for the disc at rest; null without a workout. */
+	durations: readonly number[] | null;
+	/** The ride's totals, from the same compute the save stores. */
+	figures: Readonly<{
+		seconds: number;
+		normalizedPower: number | null;
+		averagePower: number | null;
+		load: number | null;
+		distanceM: number | null;
+		climbedM: number | null;
+	}>;
+}>;
+
 export type Cockpit = {
 	/**
 	 * Release device listeners, GPS and timers without committing any measurements, and drop
@@ -230,6 +257,19 @@ export type Cockpit = {
 	stop(): void;
 	/** Stop capture and return the recording ID. On failure the caller can retry the same buffers. */
 	save(): Promise<Result<string>>;
+	/**
+	 * Freeze the ride and compute its review once, without saving. The finish screen shows the
+	 * review; a later save() stores the same computed result, so analysis never runs twice.
+	 * On failure nothing was frozen and the caller can retry.
+	 */
+	finish(): Promise<Result<FinishReview>>;
+	/**
+	 * Stop the whole ride: the recording, the workout clock and, outside, the GPS watch. The
+	 * seconds in between stay a gap. A failed GPS hold is reported and the ride stays paused.
+	 */
+	pause(): Promise<Result<void>>;
+	/** Restart a paused ride. A failed GPS resume is reported and the ride stays paused. */
+	proceed(): Promise<Result<void>>;
 	/** Ask for a device target; success does not imply that the athlete reached it. */
 	control(mode: IndoorControl, value: number): Promise<Result<void>>;
 	/** Stop the GPS watch without storing anything; the atomic save stays possible. */
@@ -295,6 +335,12 @@ export async function beginActivity(
 		forget();
 	};
 	// Every failed start releases what it acquired, the background-analysis hold included.
+	/** The last failure said to the page; a recovered GPS error lifts only its own note. */
+	let lastSaid = '';
+	const say = (message: string) => {
+		lastSaid = message;
+		report(message);
+	};
 	try {
 		const started = await startCockpit();
 		if (!started.ok) discard();
@@ -313,7 +359,7 @@ export async function beginActivity(
 			void hardware.reconnectSaved().then((result) => {
 				if (!result.ok) return;
 				for (const { name, error } of result.value.failed)
-					report(`Could not reconnect ${name}: ${error} Use Connect a device.`);
+					say(`Could not reconnect ${name}: ${error} Use Connect a device.`);
 			});
 		// Simulated speed needs a real mass: the athlete's weight plus the bike, else speed stays null.
 		const weight = simulate ? await app.readCurrentBodyWeight() : null;
@@ -351,7 +397,7 @@ export async function beginActivity(
 			browserClock,
 			{ session: active.session, started: active.started, simulated: simulate, thresholds },
 			active,
-			report
+			say
 		);
 		const unclaim = liveRides.claim(active.session.id);
 		let forgotten = false;
@@ -387,6 +433,8 @@ export async function beginActivity(
 		const livePath = liveDisplayPath();
 		/** A held GPS watch reports paused without waiting for the next processed point. */
 		let held = false;
+		/** Set while the whole ride is paused: no second is recorded, no target collected. */
+		let paused = false;
 		let workout: WorkoutController | undefined;
 		let course: CourseController | undefined;
 		let shifting: ShiftingController | undefined;
@@ -396,6 +444,8 @@ export async function beginActivity(
 		const steps: (number | null)[] = [];
 		let tracking: TrackingSession | undefined;
 		if (outdoor) {
+			/** A transient GPS error, lifted by the next good fix unless a newer failure replaced it. */
+			let gpsError: string | null = null;
 			const startedTracking = await (
 				await outdoorApp()
 			).start({
@@ -407,8 +457,15 @@ export async function beginActivity(
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
-				onBatch: (points) => append(active.points, points),
-				onError: report,
+				onBatch: (points) => {
+					if (gpsError !== null && lastSaid === gpsError) say('');
+					gpsError = null;
+					append(active.points, points);
+				},
+				onError: (message) => {
+					gpsError = message;
+					say(message);
+				},
 				// Waiting cannot fix a refusal; transient errors keep going to report.
 				onRefused: (message) => {
 					discard();
@@ -424,9 +481,20 @@ export async function beginActivity(
 			{ type: 'module' }
 		);
 		cleanup.push(() => timer.terminate());
-		timer.onerror = () => report('Timer unavailable. Stop and retry.');
+		timer.onerror = () => say('Timer unavailable. Stop and retry.');
 		// A worker tick is a wake-up, not proof a second was measured. Riding consults the clock.
 		timer.onmessage = () => {
+			if (paused) {
+				// No second is recorded while paused, so no target or step is collected and the
+				// arrays stay lined up with the samples. Every clock that measures since its own
+				// last tick is kept fresh, so resuming does not jump.
+				workout?.tick(null);
+				course?.tick(null);
+				shifting?.tick(null);
+				update({ seconds: active.samples.length, paused: true, fixes: active.points.length });
+				checkpoints.tick();
+				return;
+			}
 			// Read the target that applied to the second being recorded, then advance the workout.
 			const target = workout?.targetWatts() ?? null;
 			const step = workout?.stepIndex() ?? null;
@@ -456,97 +524,198 @@ export async function beginActivity(
 			speed: 'setSpeedTarget',
 			incline: 'setIncline'
 		} as const;
+		/** Frozen buffers and the one compute both the finish screen and a save read. */
+		let frozen: {
+			performance: Performance;
+			review: FinishReview;
+			workout: WorkoutRecord | undefined;
+			course: Readonly<{ source: CourseSource; name: string }> | undefined;
+		} | null = null;
+		/**
+		 * Freeze capture and compute once. The finish screen reads the review; save() stores
+		 * the same computed result, so the saved track and observations cannot drift and
+		 * analysis never runs twice. Retried after a failure, when nothing was frozen.
+		 */
+		const freeze = async (): Promise<Result<FinishReview>> => {
+			if (frozen) return ok(frozen.review);
+			// A held session flushes the fix buffer and stops the watch before the
+			// atomic save, so the last fixes are not lost and no paused row is stored.
+			if (tracking) {
+				const flushed = await tracking.hold();
+				if (!flushed.ok) return flushed;
+				held = true;
+			}
+			stop();
+			workout?.stop();
+			course?.stop();
+			shifting?.stop();
+			// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
+			await checkpoints.flush();
+			const computed = await analyze({
+				sport: active.session.sport,
+				registry: SPORTS,
+				samples: active.samples,
+				thresholds: withoutBlanks(thresholds)
+			});
+			if (!computed.ok) return computed;
+			// Pad or trim so the targets line up with the samples analysis keeps.
+			const aligned = active.samples.map((_, index) => targets[index] ?? null);
+			const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
+			const record = workout?.record(aligned, alignedSteps);
+			const courseInfo = course && {
+				source: course.snapshot().source,
+				name: course.snapshot().name
+			};
+			const prescription = workout?.steps() ?? null;
+			const durations = workout?.snapshot().view.durations ?? null;
+			const review: FinishReview = {
+				name: record
+					? ((await workoutTitle(record.workoutId)) ?? '')
+					: courseInfo
+						? courseInfo.name
+						: '',
+				workout:
+					prescription && durations
+						? reviewWorkout(
+								active.samples.map((sample, index) => ({
+									power: sample.power,
+									target: aligned[index] ?? null,
+									step: alignedSteps[index] ?? null
+								})),
+								prescription,
+								durations
+							)
+						: null,
+				steps: prescription,
+				durations,
+				figures: {
+					seconds: active.samples.length,
+					normalizedPower: normalizedPower(
+						active.samples.map((sample) => ({ at: sample.at, value: sample.power }))
+					),
+					averagePower: computed.value.summary?.avgPower ?? null,
+					load: computed.value.tss,
+					distanceM: computed.value.summary?.distanceM ?? null,
+					climbedM: computed.value.summary?.elevationGainM ?? null
+				}
+			};
+			frozen = { performance: computed.value, review, workout: record, course: courseInfo };
+			return ok(review);
+		};
 		return ok({
 			stop: discard,
+			finish: freeze,
 			/** Freeze capture before analysis so the saved track and observations cannot drift. */
 			save: async () => {
-				// A held session flushes the fix buffer and stops the watch before the
-				// atomic save, so the last fixes are not lost and no paused row is stored.
-				if (tracking) {
-					const flushed = await tracking.hold();
-					if (!flushed.ok) return flushed;
-					held = true;
-				}
-				stop();
-				workout?.stop();
-				course?.stop();
-				shifting?.stop();
-				// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
-				await checkpoints.flush();
-				// Pad or trim so the targets line up with the samples analysis keeps.
-				const aligned = active.samples.map((_, index) => targets[index] ?? null);
-				const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
+				const ready = await freeze();
+				if (!ready.ok) return ready;
+				const done = frozen;
+				if (!done) return err('Cannot finish activity: nothing was computed.');
 				const saved = await saveRecorded(
 					active,
 					thresholds,
 					SPORTS,
-					analyze,
+					() => Promise.resolve(ok(done.performance)),
 					simulate,
-					workout?.record(aligned, alignedSteps),
-					course && { source: course.snapshot().source, name: course.snapshot().name }
+					done.workout,
+					done.course
 				);
 				if (saved.ok) forget();
 				return saved;
 			},
-			/** Check session eligibility before dispatching to a simulator or a capable live device. */
-			control: (mode, value) =>
-				active.control(mode, value, async (key, amount) => {
-					if (simulator) return simulator[commands[key]](amount);
-					const device = hardware.status
-						.list()
-						.find(
-							(row) =>
-								row.protocol !== 'simulator' && row.state === 'connected' && row.capabilities?.[key]
-						);
-					if (!device) return err('Connect a compatible device in Settings first.');
-					return hardware.setMode(key, amount, device.protocol);
-				}),
-			hold: async () => {
-				if (!tracking) return err('No GPS session to pause.');
-				const result = await tracking.hold();
-				if (result.ok) held = true;
-				return result;
-			},
-			resume: async () => {
-				if (!tracking) return err('No GPS session to resume.');
-				const result = await tracking.resume();
-				if (result.ok) held = false;
-				return result;
-			},
-			path: () => livePath(active.points),
-			where: () => {
-				const last = active.points.at(-1);
-				return last ? { lat: last.lat, lng: last.lng } : null;
-			},
-			followCourse: (next) => {
-				if (outdoor) return err('A course is ridden indoors only.');
-				if (workout) return err('A course cannot run beside a workout.');
-				course = next;
-				return ok(undefined);
-			},
-			onControllerButton: (listener) => {
-				const off = bus.on('ControllerButton', ({ button, value }) => listener(button, value));
-				cleanup.push(off);
-				return off;
-			},
-			buzz: (pattern) => hardware.haptic(pattern),
-			followShifting: (next) => {
-				if (outdoor) return err('Virtual shifting works indoors only.');
-				if (workout) return err('Virtual shifting cannot run beside a workout.');
-				shifting = next;
-				return ok(undefined);
-			},
-			follow: (next) => {
-				if (outdoor) return err('A workout is ridden indoors only.');
-				if (course) return err('A workout cannot run beside a course.');
-				if (shifting) return err('A workout cannot run beside virtual shifting.');
-				workout = next;
-				// Seconds recorded before the workout started had no prescription.
-				targets.length = steps.length = active.samples.length;
-				targets.fill(null);
-				steps.fill(null);
-				return ok(undefined);
+		pause: async () => {
+			if (paused) return ok(undefined);
+			paused = true;
+			// The workout clock stops with the ride; the trainer keeps its last target.
+			workout?.pause(true);
+			if (tracking) {
+				const heldResult = await tracking.hold();
+				if (heldResult.ok) held = true;
+				else {
+					// The ride stays paused; the failed hold is reported, not undone.
+					await checkpoints.flush();
+					return heldResult;
+				}
 			}
+			// A rider may well close the tab here: the recovery copy gets the last seconds.
+			await checkpoints.flush();
+			return ok(undefined);
+		},
+		proceed: async () => {
+			if (!paused) return ok(undefined);
+			if (tracking && held) {
+				const resumed = await tracking.resume();
+				if (!resumed.ok) return resumed;
+				held = false;
+			}
+			// Reset every clock that measures since its own last tick while still paused,
+			// so the next tick counts only the time since the resume.
+			workout?.tick(null);
+			course?.tick(null);
+			shifting?.tick(null);
+			workout?.pause(false);
+			paused = false;
+			return ok(undefined);
+		},
+		/** Check session eligibility before dispatching to a simulator or a capable live device. */
+		control: (mode, value) =>
+			active.control(mode, value, async (key, amount) => {
+				if (simulator) return simulator[commands[key]](amount);
+				const device = hardware.status
+					.list()
+					.find(
+						(row) =>
+							row.protocol !== 'simulator' && row.state === 'connected' && row.capabilities?.[key]
+					);
+				if (!device) return err('Connect a compatible device in Settings first.');
+				return hardware.setMode(key, amount, device.protocol);
+			}),
+		hold: async () => {
+			if (!tracking) return err('No GPS session to pause.');
+			const result = await tracking.hold();
+			if (result.ok) held = true;
+			return result;
+		},
+		resume: async () => {
+			if (!tracking) return err('No GPS session to resume.');
+			const result = await tracking.resume();
+			if (result.ok) held = false;
+			return result;
+		},
+		path: () => livePath(active.points),
+		where: () => {
+			const last = active.points.at(-1);
+			return last ? { lat: last.lat, lng: last.lng } : null;
+		},
+		followCourse: (next) => {
+			if (outdoor) return err('A course is ridden indoors only.');
+			if (workout) return err('A course cannot run beside a workout.');
+			course = next;
+			return ok(undefined);
+		},
+		onControllerButton: (listener) => {
+			const off = bus.on('ControllerButton', ({ button, value }) => listener(button, value));
+			cleanup.push(off);
+			return off;
+		},
+		buzz: (pattern) => hardware.haptic(pattern),
+		followShifting: (next) => {
+			if (outdoor) return err('Virtual shifting works indoors only.');
+			if (workout) return err('Virtual shifting cannot run beside a workout.');
+			shifting = next;
+			return ok(undefined);
+		},
+		follow: (next) => {
+			if (outdoor) return err('A workout is ridden indoors only.');
+			if (course) return err('A workout cannot run beside a course.');
+			if (shifting) return err('A workout cannot run beside virtual shifting.');
+			workout = next;
+			// Seconds recorded before the workout started had no prescription.
+			targets.length = steps.length = active.samples.length;
+			targets.fill(null);
+			steps.fill(null);
+			return ok(undefined);
+		}
 		});
 	}
 }

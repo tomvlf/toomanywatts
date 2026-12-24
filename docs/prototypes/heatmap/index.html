@@ -1,0 +1,812 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Heatmap page: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the heatmap page of a cycling training app, made to work as its first page: tap a road, fog of war, a timeline, a compass, line thickness, tile squares, a metro map, fresh tracks, two years compared and a list of places. Try each live in a phone or desktop frame, with three years of rides, a few, or none. Includes a recommendation, a comparison table, research findings with sources and what it takes to build."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #0f1626);
+				--ink: light-dark(#101d3a, #edf1f8);
+				--soft: light-dark(#505c74, #a9b4c8);
+				--line: light-dark(#dbe2ec, #2b364d);
+				--tint: light-dark(#eef2f8, #1a2438);
+				--stage: light-dark(#c9d8ee, #24324f);
+				--accent: light-dark(#16307a, #a9c4f5);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Hanken Grotesk',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Hanken Grotesk',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #101d3a;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 4):nth-child(-n + 5) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to open your map</h1>
+			<p>
+				All ten work: drag, tap, search, filter. The roads and villages are real. The rider and the
+				356 rides and runs are made up, not yours.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="full">Three years of rides</option>
+						<option value="few">A few rides</option>
+						<option value="new">No rides yet</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Tap a road</h2>
+					<p>
+						It opens with something new every time: your last ride in red, and how many kilometres
+						of road were new. After that the map answers what everyone asks of it. Tap a road and
+						you see how often you came there, when you were last there, and where those rides went.
+					</p>
+					<p>There is nothing to learn, because it works like every map app.</p>
+					<p>
+						Its weak spot: it gives no idea for today. I would add the “Under the snow” list of
+						Fresh tracks, the places you haven’t been for months.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Best before a ride: Which way today?</h3>
+						One word, one loop, and you can go.
+					</li>
+					<li>
+						<h3>Hardest to put down: Lift the fog</h3>
+						You want that last grey patch gone.
+					</li>
+					<li>
+						<h3>Most beautiful: Watch it grow</h3>
+						Press play and your roads light up. It could also be a button on any of the others.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>What you move</th>
+								<th>Taps to your last ride</th>
+								<th>Taps to an idea for today</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted the taps on a phone. On every page it takes two to see how often you were
+					in a village, typing its name included, and three to show one year or only runs. No people
+					have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>Lines are only a picture</h3>
+						<p>
+							Tap a road and nothing happens. You can’t see which ride it was, or how often you came
+							there.
+						</p>
+					</div>
+					<div>
+						<h3>One trip abroad shrinks home</h3>
+						<p>
+							The map opens wide enough for everything you ever rode. After a week on Mallorca, home
+							is a dot.
+						</p>
+					</div>
+					<div>
+						<h3>No names, no dates</h3>
+						<p>
+							Without street tiles there is not one place name. You can pick a sport, but not a
+							year.
+						</p>
+					</div>
+					<div>
+						<h3>It says nothing</h3>
+						<p>
+							No last ride, no new roads, no idea for today. Nice to see once, no reason to come
+							back.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Riders want to know which ride it was</h3>
+						<p>
+							On Strava’s forum someone asks to drop a pin and get the rides that passed there.
+							Strava’s help page lists filters and colors, but nothing like that. Here a tap or a
+							search tells you on nearly every page.
+							<a
+								href="https://communityhub.strava.com/strava-features-chat-5/heatmap-activities-creating-the-heat-map-12825"
+								>Strava Community Hub</a
+							>,
+							<a href="https://support.strava.com/hc/en-us/articles/216918467-Personal-Heatmaps"
+								>Strava help</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Three filters are enough</h3>
+						<p>
+							Strava’s app filters on sport, on dates and on private rides or commutes. Everything
+							here is your own, so sport, year and region are left, in one panel.
+							<a href="https://support.strava.com/hc/en-us/articles/216918467-Personal-Heatmaps"
+								>Strava help</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>New roads pull people out</h3>
+						<p>
+							VeloViewer says its tile score rewards those “who explore new roads/trails rather
+							[than] doing the same old loops”. Squares is that game; Tap a road counts new
+							kilometres.
+							<a href="https://blog.veloviewer.com/veloviewer-explorer-score-and-max-square/"
+								>VeloViewer</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Clearing fog is addictive</h3>
+						<p>
+							That is the word a reviewer uses for Fog of World, where the map clears as you travel.
+							Some also ask it for a view of how often they came somewhere.
+							<a href="https://apps.apple.com/app/fog-of-world/id505367096">App Store</a>
+						</p>
+					</div>
+					<div>
+						<h3>Roads you haven’t ridden are hard</h3>
+						<p>
+							Wandrer shows them, but works them out on its servers from all roads on earth. This
+							app has no server, so the ten pages use villages and squares instead.
+							<a href="https://news.wandrer.earth/2026/01/30/wandrer-untraveled-roads.html"
+								>Wandrer</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>One color, from light to dark</h3>
+						<p>
+							In a study with 544 people, single scales were read better than rainbow colors for
+							most map questions. So more rides is always a darker, brighter or thicker line.
+							<a href="https://content.ieeevis.org/year/2021/paper_v-tvcg-9249052.html"
+								>Rainbow Dash, IEEE VIS</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>A map in a scrolling page gets in the way</h3>
+						<p>
+							People try to scroll and move the map instead. On all ten pages the screen stands
+							still and only a list scrolls.
+							<a href="https://www.nngroup.com/articles/mobile-maps-locations/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>Keep the map usable behind a card</h3>
+						<p>
+							A small card may stay open while you move the map. A big sheet needs a clear close
+							button, and never a second sheet on top.
+							<a href="https://www.nngroup.com/articles/bottom-sheet/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>Your map gives your home away</h3>
+						<p>
+							Researchers found home addresses through Strava’s public heatmap. Yours stays on your
+							device. If you ever share a picture of it, home should be left out first.
+							<a
+								href="https://cyclingweekly.com/news/stravas-global-heatmap-could-reveal-the-location-of-your-home-according-to-researchers"
+								>Cycling Weekly</a
+							>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					The Strava forum refused to be read in full, so that part comes from the search engine’s
+					summary. The same goes for the App Store reviews, the color study and Cycling Weekly.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<div class="finds four">
+					<div>
+						<h3>Which ride each line belongs to</h3>
+						<p>
+							Today the map only stores lines. A tap, the years, new roads and “how often” all need
+							the ride and its date with each line.
+						</p>
+					</div>
+					<div>
+						<h3>A small file with place names</h3>
+						<p>
+							For the regions you ride in, shipped with the app like the climbs. Then the map has
+							names without street tiles and without sending anything.
+						</p>
+					</div>
+					<div>
+						<h3>Home and regions</h3>
+						<p>
+							The app has to work out where most of your rides start, and see a trip abroad as a
+							separate region.
+						</p>
+					</div>
+					<div>
+						<h3>Still to design</h3>
+						<p>Dark mode, your nine color schemes, and sports other than riding and running.</p>
+					</div>
+				</div>
+				<p class="small">
+					Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
+					ODbL.
+				</p>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong
+				><select data-pick="state" aria-label="Situation">
+					<option value="full">Three years of rides</option>
+					<option value="few">A few rides</option>
+					<option value="new">No rides yet</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'tap-a-road',
+						'Tap a road',
+						'Your last ride on top; tap any road for how often and when',
+						'Any road',
+						'1',
+						'Look for yourself',
+						'Answering “when was I here?”',
+						'Gives no idea for today'
+					],
+					[
+						'lift-the-fog',
+						'Lift the fog',
+						'What you haven’t seen yet round home',
+						'The distance from home',
+						'2',
+						'0',
+						'Making you curious',
+						'Heaviest to draw; busy riders soon run out near home'
+					],
+					[
+						'watch-it-grow',
+						'Watch it grow',
+						'Play three years of new roads, month by month',
+						'The months',
+						'2',
+						'Look for yourself',
+						'Looking back, showing friends',
+						'Lovely once a month, less so every day'
+					],
+					[
+						'which-way-today',
+						'Which way today?',
+						'The direction you left alone longest, with a loop to ride',
+						'The compass',
+						'2',
+						'0',
+						'Deciding before you leave',
+						'Says little about single roads'
+					],
+					[
+						'well-worn',
+						'Well worn',
+						'The more you ride a road, the thicker it gets',
+						'How often',
+						'2',
+						'Look for yourself',
+						'Seeing your habits; clear without color',
+						'Near home the lines grow together'
+					],
+					[
+						'squares',
+						'Squares',
+						'The tile game: your biggest full square, and what is missing',
+						'The missing squares',
+						'2',
+						'1',
+						'Collecting, with a clear goal',
+						'Rewards odd detours'
+					],
+					[
+						'your-lines',
+						'Your lines',
+						'Your usual loops as a metro map',
+						'The line',
+						'2',
+						'0',
+						'Picking a loop you know',
+						'I drew this one by hand; doing it by itself is hard'
+					],
+					[
+						'fresh-tracks',
+						'Fresh tracks',
+						'Recent rides stand out, old ones snow in',
+						'How far back',
+						'2',
+						'0',
+						'Roads you forgot',
+						'Short rider histories look empty'
+					],
+					[
+						'then-and-now',
+						'Then and now',
+						'Two years on one map, with a divider',
+						'The divider',
+						'2',
+						'0',
+						'Seeing what changed this year',
+						'Needs two years of rides'
+					],
+					[
+						'places-you-know',
+						'Places you know',
+						'Every village you passed, as a road sign',
+						'The list',
+						'2',
+						'1',
+						'Looking something up',
+						'More list than map'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'full' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.filter((i) => LIST[i].length > 3)
+					.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>
