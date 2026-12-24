@@ -30,8 +30,10 @@
 	let savedIds = $state.raw<readonly string[]>([]);
 	let turn = $state(0);
 	let said = $state('');
-	let showSearch = $state(false);
-	let showYours = $state(false);
+	/** The sheets stay mounted once the library has loaded and are opened imperatively,
+	 *  so a fast close-then-reopen cannot be lost to the native dialog's async close event. */
+	let searchSheet: LibrarySearch | undefined = $state();
+	let yoursSheet: YoursSheet | undefined = $state();
 
 	const library = $derived(result?.ok ? result.value : null);
 	const readable = $derived(!result || (result.ok && result.value.library.available));
@@ -94,7 +96,7 @@
 			class="round"
 			aria-label="Search"
 			disabled={!library}
-			onclick={() => (showSearch = true)}
+			onclick={() => void searchSheet?.open()}
 		>
 			<LibraryIcon name="search" />
 		</button>
@@ -103,7 +105,7 @@
 			class="round"
 			aria-label="Yours"
 			disabled={!library}
-			onclick={() => (showYours = true)}
+			onclick={() => void yoursSheet?.open()}
 		>
 			<LibraryIcon name="mark" />
 		</button>
@@ -181,22 +183,20 @@
 		</div>
 	{/if}
 
-	{#if showSearch && library}
+	{#if library}
 		<LibrarySearch
+			bind:this={searchSheet}
 			items={[...library.workouts, ...library.local]}
 			copies={library.copies}
 			sport={choice.sport}
-			onclose={() => (showSearch = false)}
 		/>
-	{/if}
-	{#if showYours && library}
 		<YoursSheet
+			bind:this={yoursSheet}
 			local={library.local}
 			allWorkouts={library.workouts}
 			{savedIds}
 			copies={library.copies}
 			sport={choice.sport}
-			onclose={() => (showYours = false)}
 		/>
 	{/if}
 </div>
