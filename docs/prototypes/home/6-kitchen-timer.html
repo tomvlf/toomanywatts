@@ -1,0 +1,292 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Kitchen timer</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Albert Sans';
+				--bg: #cc3620;
+				--nav: #ffffff;
+				--text: #ffffff;
+				--accent: #2b0a05;
+				--on-accent: #fff;
+				--focus: #2b0a05;
+				--dial: min(88vw, calc(var(--full) - 21rem));
+			}
+			main {
+				display: grid;
+				align-content: space-between;
+				justify-items: center;
+				gap: 0.75rem;
+				min-height: var(--full);
+				padding: 1.25rem var(--pad) 0.75rem;
+			}
+			.top {
+				width: 100%;
+			}
+			h1 {
+				font-size: clamp(1.75rem, 8vw, 2.25rem);
+				font-weight: 800;
+			}
+			.dial {
+				position: relative;
+				width: var(--dial);
+				aspect-ratio: 1;
+				border-radius: 50%;
+				cursor: grab;
+				touch-action: none;
+			}
+			.dial svg {
+				width: 100%;
+				height: 100%;
+			}
+			.mid {
+				position: absolute;
+				inset: 26%;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				border-radius: 50%;
+				color: #2b0a05;
+				text-align: center;
+				pointer-events: none;
+			}
+			.mid b {
+				font-size: calc(var(--dial) * 0.12);
+				font-weight: 800;
+				line-height: 1;
+				letter-spacing: -0.04em;
+				white-space: nowrap;
+			}
+			.mid span {
+				margin-top: 0.3rem;
+				font-weight: 600;
+				font-size: 1.0625rem;
+				line-height: 1.2;
+			}
+			.set {
+				display: grid;
+				gap: 0.6rem;
+				width: 100%;
+				max-width: 30rem;
+			}
+			.levels {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				padding: 4px;
+				border-radius: 99px;
+				background: #a92a18;
+			}
+			.levels button {
+				min-height: 46px;
+				border-radius: 99px;
+				text-align: center;
+				font-weight: 700;
+			}
+			.levels [aria-pressed='true'] {
+				background: #fff;
+				color: #2b0a05;
+			}
+			.set .go {
+				min-height: 58px;
+			}
+			.set .go.quiet {
+				--quiet: #fff;
+				--on-quiet: #2b0a05;
+			}
+			.two {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.6rem;
+			}
+			.foot {
+				display: grid;
+				grid-template-columns: repeat(3, auto);
+				justify-content: space-between;
+				width: 100%;
+			}
+			.foot button {
+				display: grid;
+				align-content: center;
+				min-height: 50px;
+				font-size: 1rem;
+				font-weight: 600;
+			}
+			.foot b {
+				font-size: 1.1875rem;
+				font-weight: 800;
+			}
+			@media (min-width: 900px) {
+				:root {
+					--dial: min(43vw, calc(100dvh - 6rem));
+				}
+				main {
+					grid-template-columns: auto 1fr;
+					grid-template-rows: auto auto auto;
+					align-content: center;
+					gap: 2rem 4rem;
+					padding: 3rem;
+					justify-items: start;
+				}
+				.dial {
+					grid-row: 1 / 4;
+				}
+				h1 {
+					font-size: clamp(2.5rem, 4.4vw, 4rem);
+					max-width: 9ch;
+				}
+				.foot {
+					justify-content: start;
+					gap: 2.5rem;
+					white-space: nowrap;
+				}
+				.foot b {
+					font-size: 1.625rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<div class="top"><h1 id="ask"></h1></div>
+			<div
+				class="dial"
+				id="dial"
+				role="slider"
+				tabindex="0"
+				aria-label="Minutes"
+				aria-valuemin="20"
+				aria-valuemax="180"
+			></div>
+			<div class="set" id="set"></div>
+			<div class="foot" id="foot"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, hm, icon, n1 } = H;
+				let pick = null;
+				const planned = () => H.session();
+				const COLOR = { 1: '#b9c4cf', 2: '#5aaef0', 3: '#3fb37a', 4: '#f2b705', 5: '#ee7d2b' };
+				const spot = (min, r) => {
+					const a = (min / 90) * Math.PI - Math.PI / 2;
+					return [n1(200 + r * Math.cos(a)), n1(200 + r * Math.sin(a))];
+				};
+				const face = () => {
+					let from = 0;
+					const s = pick;
+					const wedge = s.steps
+						.map(([m, p]) => {
+							const [a, b] = [from, Math.min(from + m, 179.9)];
+							from += m;
+							const r = 94 + (p - 0.45) * 160;
+							return `<path d="M${spot(a, 88)}L${spot(a, r)}A${r} ${r} 0 ${b - a > 90 ? 1 : 0} 1 ${spot(b, r)}L${spot(b, 88)}A88 88 0 ${b - a > 90 ? 1 : 0} 0 ${spot(a, 88)}z" fill="${COLOR[H.zone(p).match(/\d/)[0]]}" stroke="#fff" stroke-width="2"/>`;
+						})
+						.join('');
+					const ticks = Array.from({ length: 36 }, (_, i) => {
+						const m = i * 5;
+						const big = m % 30 === 0;
+						return `<path d="M${spot(m, big ? 172 : 180)}L${spot(m, 188)}" stroke="#2b0a05" stroke-width="${big ? 4 : 2}" stroke-linecap="round"/>`;
+					}).join('');
+					const marks = [
+						[30, '30'],
+						[60, '1 h'],
+						[90, '1.5'],
+						[120, '2 h'],
+						[150, '2.5'],
+						[0, '3 h']
+					]
+						.map(([m, t]) => {
+							const [x, y] = spot(m, 155);
+							return m > s.min || (m === 0 && s.min < 170)
+								? `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#7a3a2e">${t}</text>`
+								: '';
+						})
+						.join('');
+					const [hx, hy] = spot(s.min, 176);
+					return `<svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="199" fill="#a82a17"/><circle cx="200" cy="200" r="192" fill="#fff"/>${ticks}${marks}${wedge}<circle cx="200" cy="200" r="84" fill="#fff"/><path d="M${spot(s.min, 90)}L${hx} ${hy}" stroke="#2b0a05" stroke-width="5"/><circle cx="${hx}" cy="${hy}" r="21" fill="#2b0a05"/><circle cx="${hx}" cy="${hy}" r="7" fill="#fff"/></svg><p class="mid"><b>${hm(s.min)}</b><span>${s.title}${s.sets ? `<br>${s.sets}` : ''}</span></p>`;
+				};
+				const paint = () => {
+					const dial = $('#dial');
+					dial.innerHTML = face();
+					dial.setAttribute('aria-valuenow', pick.min);
+					dial.setAttribute('aria-valuetext', `${hm(pick.min)}, ${pick.title}`);
+					$$('[data-level]').forEach((b) =>
+						b.setAttribute('aria-pressed', b.dataset.level === pick.effort)
+					);
+				};
+				H.draw(() => {
+					const [phase, week] = [H.phase(), H.week()];
+					pick =
+						planned() && phase === 'train'
+							? planned()
+							: H.build('ride', 'easy', phase === 'new' ? 30 : 45);
+					$('#ask').textContent = {
+						train: 'How long have you got?',
+						done: 'Done for today',
+						rest: 'Rest day',
+						new: 'How long have you got?'
+					}[phase];
+					$('#set').innerHTML = `<div class="levels" role="group" aria-label="Effort">${[
+						['easy', 'Easy'],
+						['medium', 'Medium'],
+						['hard', 'Hard']
+					]
+						.map(([v, t]) => `<button type="button" data-level="${v}">${t}</button>`)
+						.join(
+							''
+						)}</div>${phase === 'done' ? `<div class="two"><button type="button" class="go" data-last>See your ride</button><button type="button" class="go quiet" data-play>Go again</button></div>` : `<button type="button" class="go" data-play>${icon.play()}${phase === 'rest' ? 'Ride anyway' : 'Start'}</button>`}`;
+					$('#foot').innerHTML = H.known
+						? `<button type="button" data-go="Calendar"><b>${hm(week.done)}</b>of ${hm(week.plan)}</button><button type="button" data-form><b>${H.form.word}</b>Form</button><button type="button" data-go="Coach"><b>${H.goal.days} days</b>${H.goal.name}</button>`
+						: `<button type="button" data-go="Coach"><b>Plan</b>Make one</button><button type="button" data-go="Import"><b>Rides</b>Import</button><button type="button" data-go="Library"><b>Library</b>Browse</button>`;
+					paint();
+				});
+				const set = (min) => {
+					pick = H.build(pick.sport, pick.effort, H.clamp(Math.round(min / 5) * 5, 20, 180));
+					paint();
+				};
+				const turn = (e) => {
+					const r = $('#dial').getBoundingClientRect();
+					const a =
+						Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) +
+						Math.PI / 2;
+					const m = ((a / Math.PI) * 90 + 180) % 180;
+					if (pick.min > 135 && m < 45) return set(180);
+					if (pick.min < 45 && m > 135) return set(20);
+					set(m);
+				};
+				$('#dial').onpointerdown = (e) => {
+					$('#dial').setPointerCapture(e.pointerId);
+					turn(e);
+				};
+				$('#dial').onpointermove = (e) => $('#dial').hasPointerCapture(e.pointerId) && turn(e);
+				$('#dial').onkeydown = (e) => {
+					const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+					if (by) {
+						e.preventDefault();
+						set(pick.min + by);
+					}
+				};
+				$('#set').addEventListener('click', (e) => {
+					const b = e.target.closest('button');
+					if (b?.dataset.level) {
+						pick = H.build(pick.sport, b.dataset.level, pick.min);
+						paint();
+					}
+					if (b && 'play' in b.dataset) {
+						H.use(pick, true);
+						H.start();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

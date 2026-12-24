@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The bike room</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Figtree';
+				--wall: #f3c9a5;
+				--floor: #9a5b3c;
+				--text: #33190c;
+				--focus: #33190c;
+			}
+			main {
+				position: relative;
+				height: var(--full);
+				min-height: 32rem;
+				overflow: hidden;
+				background: linear-gradient(var(--wall) 0 68%, #6d3b26 68% 69.2%, var(--floor) 69.2%);
+			}
+			h1 {
+				position: absolute;
+				z-index: 2;
+				left: var(--pad);
+				top: 1rem;
+				font-size: 1.875rem;
+				font-weight: 800;
+			}
+			.thing {
+				position: absolute;
+				display: block;
+			}
+			.thing svg {
+				width: 100%;
+				height: auto;
+				overflow: visible;
+			}
+			.tag {
+				display: block;
+				width: max-content;
+				margin: 0.4rem auto 0;
+				padding: 0.2rem 0.6rem;
+				border-radius: 8px;
+				background: #fff;
+				color: #33190c;
+				font-size: 0.9375rem;
+				font-weight: 700;
+				line-height: 1.35;
+				text-align: center;
+			}
+			.window {
+				left: 6%;
+				top: 11%;
+				width: 38%;
+			}
+			.cal {
+				right: 6%;
+				top: 3.5%;
+				width: 41%;
+			}
+			.poster {
+				left: 8%;
+				top: 39%;
+				width: 24%;
+			}
+			.photo {
+				left: 38%;
+				top: 33.5%;
+				width: 25%;
+			}
+			.shelf {
+				right: 5%;
+				top: 30%;
+				width: 25%;
+			}
+			.bike {
+				left: 50%;
+				bottom: 23%;
+				width: min(92%, 27rem);
+				translate: -50% 0;
+			}
+			.card {
+				position: absolute;
+				z-index: 3;
+				inset: auto 0.75rem 0.75rem;
+				padding: 1rem;
+				border-radius: 22px;
+				background: #fff;
+				display: grid;
+				gap: 0.75rem;
+			}
+			.card > div {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				gap: 1rem;
+			}
+			.card h2 {
+				font-size: 1.5rem;
+				font-weight: 800;
+			}
+			.card b {
+				font-size: 1.25rem;
+				font-weight: 800;
+				white-space: nowrap;
+			}
+			.act {
+				display: grid !important;
+				grid-template-columns: 1fr auto;
+				gap: 0.6rem !important;
+			}
+			.card .go {
+				--accent: #c7371f;
+			}
+			.card .note {
+				margin-top: -0.6rem;
+			}
+			@media (min-width: 900px) {
+				h1 {
+					top: 2rem;
+					left: 3rem;
+					font-size: 2.5rem;
+				}
+				.window {
+					left: 4%;
+					top: 16%;
+					width: 17%;
+				}
+				.poster {
+					left: 26%;
+					top: 9%;
+					width: 13%;
+				}
+				.cal {
+					left: 44%;
+					right: auto;
+					top: 7%;
+					width: 20%;
+				}
+				.photo {
+					left: 69%;
+					top: 9%;
+					width: 12%;
+				}
+				.shelf {
+					right: 3%;
+					top: 16%;
+					width: 13%;
+				}
+				.bike {
+					bottom: 13%;
+					left: 37%;
+					width: min(48%, 37rem);
+				}
+				.card {
+					inset: auto 3rem 3rem auto;
+					width: 23rem;
+					padding: 1.5rem;
+				}
+				.tag {
+					font-size: 1.0625rem;
+				}
+			}
+			@media (max-width: 899px) and (max-height: 760px) {
+				.bike {
+					width: 66%;
+					bottom: 27%;
+				}
+				.tag {
+					font-size: 0.875rem;
+				}
+				.poster,
+				.photo {
+					width: 18%;
+				}
+				.shelf {
+					width: 19%;
+				}
+				.window,
+				.cal {
+					width: 34%;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<h1>Today</h1>
+			<div id="room"></div>
+			<div class="card" id="card"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, hm, icon } = H;
+				const COLOR = { easy: '#2f86d4', medium: '#35a06a', hard: '#c7371f' };
+				H.draw(() => {
+					const [phase, s, next, last, week] = [H.phase(), H.session(), H.next(), H.last, H.week()];
+					const root = document.documentElement.style;
+					const night = phase === 'rest';
+					for (const [k, v] of Object.entries(
+						night
+							? { wall: '#8f9bd0', floor: '#4a4f80' }
+							: phase === 'done'
+								? { wall: '#f6b48c', floor: '#8a4a33' }
+								: { wall: '#f3c9a5', floor: '#9a5b3c' }
+					))
+						root.setProperty(`--${k}`, v);
+					const sky = night ? '#26306b' : phase === 'done' ? '#ff9a6b' : '#a9dcf5';
+					const win = `<svg viewBox="0 0 150 130" aria-hidden="true"><rect width="150" height="130" rx="6" fill="#fff"/><rect x="8" y="8" width="134" height="114" fill="${sky}"/><circle cx="104" cy="${phase === 'done' ? 74 : 40}" r="15" fill="${night ? '#fff' : '#fff3c4'}"/><path d="M8 100Q45 60 78 90T142 78V122H8z" fill="${night ? '#3d4a94' : '#6fae62'}"/><path d="M71 8h8v114h-8zM8 60h134v7H8z" fill="#fff"/><rect x="-6" y="126" width="162" height="9" rx="3" fill="#fff"/></svg>`;
+					const cal = `<svg viewBox="0 0 160 120" aria-hidden="true"><rect y="4" width="160" height="116" rx="6" fill="#fff"/><path d="M0 10a6 6 0 0 1 6-6h148a6 6 0 0 1 6 6v20H0z" fill="#c7371f"/><circle cx="40" cy="6" r="5" fill="#33190c"/><circle cx="120" cy="6" r="5" fill="#33190c"/>${H.days
+						.slice(0, 7)
+						.map((d, i) => {
+							const m = H.known ? (d.did?.min ?? d.s?.min ?? 0) : 0;
+							const x = 14 + i * 22;
+							const h = m ? 12 + m * 0.36 : 4;
+							return `${i === H.T ? `<rect x="${x - 10}" y="34" width="20" height="82" rx="4" fill="#ffe6c9"/>` : ''}<rect x="${x - 6}" y="${108 - h}" width="12" height="${h}" rx="3" fill="${m ? COLOR[d.s?.effort ?? 'easy'] : '#d9cfc8'}" opacity="${d.did || !m || i >= H.T ? 1 : 0.4}"/>${d.did ? `<path d="M${x - 5} ${98 - h}l4 4 7-8" fill="none" stroke="#1d7a44" stroke-width="3" stroke-linecap="round"/>` : ''}`;
+						})
+						.join('')}</svg>`;
+					const poster = `<svg viewBox="0 0 90 120" aria-hidden="true"><rect width="90" height="120" fill="#ffd08a"/><circle cx="60" cy="38" r="16" fill="#fff1d0"/><path d="M0 84L34 40 58 70 72 56 90 80V120H0z" fill="#c65f45"/><path d="M0 100Q40 84 90 104V120H0z" fill="#6b2a3c"/><path d="M34 40V24h13l-4 4 4 4H34" fill="#d8321f" stroke="#33190c" stroke-width="1.500"/><path d="M38-3h14v7H38z" fill="#fff" opacity=".8"/></svg>`;
+					const photo = `<svg viewBox="0 0 100 84" aria-hidden="true"><rect width="100" height="84" rx="3" fill="#5a2f1c"/><rect x="7" y="7" width="86" height="70" fill="#e4efe0"/><g transform="translate(9 14) scale(.255)"><path d="M40 150C70 140 62 108 92 104S120 128 146 112 150 66 182 58s44 26 66 14 26-42 54-36 18 40 2 58-42 14-52 34-32 30-60 22-34-20-62-10-40 22-66 16-28-8-24-10z" fill="none" stroke="#1d5c3a" stroke-width="14"/></g></svg>`;
+					const full = H.known ? H.clamp(0.5 + H.form.form / 40, 0.12, 0.95) : 0;
+					const shelf = `<svg viewBox="0 0 100 96" aria-hidden="true"><path d="M36 14h28v8H36z" fill="#1c3f8f"/><path d="M42 4h16v10H42z" fill="#1c3f8f"/><path d="M32 24h36v18l-3 6 3 6v32H32V54l3-6-3-6z" fill="#f4faff"/><rect x="34" y="${86 - 58 * full}" width="32" height="${58 * full}" fill="#2f86d4"/><path d="M32 24h36v18l-3 6 3 6v32H32V54l3-6-3-6z" fill="none" stroke="#1c3f8f" stroke-width="2.500"/><rect y="86" width="100" height="9" rx="2" fill="#6d3b26"/></svg>`;
+					const wheel = (x) =>
+						`<circle cx="${x}" cy="126" r="47" fill="none" stroke="#1b1c22" stroke-width="8"/><circle cx="${x}" cy="126" r="41" fill="none" stroke="#e9eef0" stroke-width="2.500"/>${Array.from(
+							{ length: 9 },
+							(_, i) => {
+								const a = (i * Math.PI) / 9;
+								return `<path d="M${H.n1(x - 41 * Math.cos(a))} ${H.n1(126 - 41 * Math.sin(a))}L${H.n1(x + 41 * Math.cos(a))} ${H.n1(126 + 41 * Math.sin(a))}" stroke="#e9eef0" stroke-width="1"/>`;
+							}
+						).join('')}<circle cx="${x}" cy="126" r="5" fill="#1b1c22"/>`;
+					const bike = `<svg viewBox="0 0 330 190" aria-hidden="true"><ellipse cx="165" cy="180" rx="155" ry="9" fill="#000" opacity=".16"/><path d="M78 126L46 178H110z" fill="#3c4650"/><rect x="34" y="172" width="90" height="9" rx="4" fill="#262d34"/>${wheel(78)}${wheel(252)}<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M78 126L128 62 212 58 148 126z" stroke="#c7371f" stroke-width="9"/><path d="M78 126L148 126 124 46" stroke="#c7371f" stroke-width="8"/><path d="M208 42L214 66 252 126" stroke="#c7371f" stroke-width="8"/><path d="M108 44h32" stroke="#1b1c22" stroke-width="9"/><path d="M206 40h22c14 0 14 22 0 22" stroke="#1b1c22" stroke-width="7"/><path d="M148 126l16 24M156 151h16" stroke="#1b1c22" stroke-width="6"/></g><circle cx="148" cy="126" r="15" fill="none" stroke="#1b1c22" stroke-width="5"/>${phase === 'done' ? '<path d="M150 60c20-8 40 2 52-3l2 40c-16 8-30-4-52 4z" fill="#fff"/><path d="M152 88c20-8 34 2 52-4" stroke="#2f86d4" stroke-width="4" fill="none"/>' : ''}</svg>`;
+					const thing = (cls, what, name, art, tag) =>
+						`<button type="button" class="thing ${cls}" ${what} aria-label="${name}">${art}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
+					$('#room').innerHTML =
+						thing('window', 'data-go="Outside ride"', 'Ride outside', win, 'Outside') +
+						(H.known
+							? thing(
+									'cal',
+									'data-go="Calendar"',
+									`This week, ${hm(week.done)} of ${hm(week.plan)}`,
+									cal,
+									`${hm(week.done)} of ${hm(week.plan)}`
+								) +
+								thing(
+									'poster',
+									'data-go="Coach"',
+									`${H.goal.name}, ${H.goal.days} days`,
+									poster,
+									`${H.goal.days} days`
+								) +
+								thing(
+									'photo',
+									'data-last',
+									`Last ride, ${last.word}`,
+									photo,
+									last.word.replace(/day$/, 'day')
+								) +
+								thing(
+									'shelf',
+									'data-form',
+									`Form: ${H.form.word}`,
+									shelf,
+									H.form.word.replace('Training well', 'Going well')
+								)
+							: thing('cal', 'data-go="Coach"', 'Make a plan', cal, 'Make a plan') +
+								thing(
+									'photo',
+									'data-go="Import"',
+									'Import rides',
+									photo.replace(/<g.*<\/g>/, ''),
+									'Import rides'
+								)) +
+						thing('bike', 'data-start', 'Start', bike, '');
+					const row = (h, b, note, act) =>
+						`<div><h2>${h}</h2><b>${b}</b></div><p class="note">${note}</p><div class="act">${act}</div>`;
+					$('#card').innerHTML = {
+						train: () =>
+							row(
+								s.title,
+								hm(s.min),
+								s.detail,
+								`<button type="button" class="go" data-start>${icon.play()}Start</button><button type="button" class="go quiet" data-change>Change</button>`
+							),
+						done: () =>
+							row(
+								'Done',
+								hm(last.min),
+								last.line,
+								`<button type="button" class="go" data-last>See your ride</button><button type="button" class="go quiet" data-change>Again</button>`
+							),
+						rest: () =>
+							row(
+								'Rest day',
+								'',
+								next ? `${H.when(next)}: ${next.s.title.toLowerCase()}, ${hm(next.s.min)}` : '',
+								`<button type="button" class="go quiet" data-change>Ride anyway</button>`
+							),
+						new: () =>
+							row(
+								'Your bike room',
+								'',
+								'Jump on, or make a plan first',
+								`<button type="button" class="go" data-start>${icon.play()}Ride now</button><button type="button" class="go quiet" data-go="Coach">Plan</button>`
+							)
+					}[phase]();
+				});
+			}
+		</script>
+	</body>
+</html>

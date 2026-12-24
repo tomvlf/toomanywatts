@@ -1,0 +1,338 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Today's road</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Rubik';
+				--ink: #3a1f0b;
+			}
+			main {
+				display: grid;
+				grid-template-rows: minmax(15rem, 1fr) auto;
+				height: var(--full);
+				min-height: 35rem;
+			}
+			.scene {
+				position: relative;
+				overflow: hidden;
+				color: var(--ink);
+				touch-action: pan-y;
+			}
+			.scene > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.head {
+				position: absolute;
+				inset: 0 0 auto;
+				padding: 1.25rem var(--pad);
+				pointer-events: none;
+			}
+			h1 {
+				font-size: clamp(2.5rem, 11vw, 3.25rem);
+				font-weight: 700;
+			}
+			.head p {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+				font-weight: 500;
+			}
+			.rider {
+				position: absolute;
+				width: 56px;
+				height: 56px;
+				translate: -50% -78%;
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
+				background: #fff;
+				color: #15191d;
+				border: 4px solid var(--ink);
+				cursor: grab;
+				touch-action: none;
+			}
+			.say {
+				position: absolute;
+				translate: -50% 0;
+				padding: 0.3rem 0.75rem;
+				border-radius: 99px;
+				background: var(--ink);
+				color: #fff;
+				font-weight: 600;
+				white-space: nowrap;
+				pointer-events: none;
+			}
+			.panel {
+				position: relative;
+				padding: 1rem var(--pad) 0.5rem;
+				background: #fff;
+			}
+			.act {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.6rem;
+			}
+			.week {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				margin-top: 0.9rem;
+			}
+			.week button {
+				display: grid;
+				justify-items: center;
+				align-content: end;
+				gap: 0.35rem;
+				min-height: 64px;
+				font-size: 0.9375rem;
+				font-weight: 500;
+				color: var(--muted);
+			}
+			.week i {
+				display: grid;
+				place-items: center;
+				width: var(--s);
+				height: var(--s);
+				border-radius: 50%;
+				background: var(--c);
+				color: #fff;
+			}
+			.week .here {
+				color: var(--text);
+				font-weight: 700;
+			}
+			.lines {
+				display: grid;
+			}
+			.lines button {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				min-height: 46px;
+				border-top: 1px solid var(--line);
+			}
+			.lines span {
+				color: var(--muted);
+			}
+			.lines b {
+				font-weight: 600;
+			}
+			@media (min-width: 900px) {
+				.head {
+					padding: 2.5rem;
+				}
+				h1 {
+					font-size: 4.5rem;
+				}
+				.panel {
+					display: grid;
+					grid-template-columns: 20rem 1fr 20rem;
+					gap: 3rem;
+					align-items: center;
+					padding: 1.5rem 2.5rem;
+				}
+				.act {
+					grid-template-columns: 1fr;
+				}
+				.week {
+					margin: 0;
+				}
+				.lines button:first-child {
+					border: 0;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.lines [data-last] {
+					display: none;
+				}
+				main {
+					min-height: 32rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<section class="scene" id="scene"></section>
+			<section class="panel" id="panel"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, n1, icon, hm } = H;
+				const WORLD = {
+					easy: {
+						sky: '#8fd0ee',
+						ink: '#0c2a3a',
+						far: ['#a9cf6b', '#7db455'],
+						land: '#f2c744',
+						low: '#2f6b4a',
+						road: '#39414b',
+						sun: '#fff8d6'
+					},
+					medium: {
+						sky: '#d7e6a5',
+						ink: '#1d3312',
+						far: ['#b7d28c', '#7fab66'],
+						land: '#3c6e43',
+						low: '#1b3d2a',
+						road: '#f3e3b2',
+						sun: '#f1f5cf'
+					},
+					hard: {
+						sky: '#ffd08a',
+						ink: '#3a1f0b',
+						far: ['#f0955c', '#dd7a50'],
+						land: '#c65f45',
+						low: '#7a3040',
+						road: '#ffe9c9',
+						sun: '#fff1d0'
+					},
+					rest: {
+						sky: '#c9d5f5',
+						ink: '#1c2550',
+						far: ['#a3b3e6', '#7f91d2'],
+						land: '#5265b0',
+						low: '#36468c',
+						road: '#dfe6fb',
+						sun: '#ffffff'
+					},
+					new: {
+						sky: '#bfe8df',
+						ink: '#0d3a35',
+						far: ['#93d2c3', '#5fb5a3'],
+						land: '#2f8c7c',
+						low: '#1b6358',
+						road: '#eafaf5',
+						sun: '#ffffff'
+					}
+				};
+				const COLOR = { easy: '#2f86d4', medium: '#35a06a', hard: '#c4472e' };
+				let at = null;
+				const hill = (w, h, y, amp, wave, off) => {
+					let d = `M0 ${h}`;
+					for (let x = 0; x <= w + 12; x += 12)
+						d += `L${x} ${n1(y - amp * (Math.sin(x / wave + off) + 0.35 * Math.sin((x / wave) * 2.1 + off * 2)))}`;
+					return `${d}V${h}z`;
+				};
+				const pine = (x, y, s, fill) =>
+					`<path d="M${n1(x)} ${n1(y - s)}l${n1(s * 0.3)} ${n1(s * 0.55)}h${n1(-s * 0.13)}l${n1(s * 0.22)} ${n1(s * 0.45)}h${n1(-s * 0.78)}l${n1(s * 0.22)} ${n1(-s * 0.45)}h${n1(-s * 0.13)}z" fill="${fill}"/>`;
+				H.draw(() => {
+					const [phase, s, next, last, week] = [H.phase(), H.session(), H.next(), H.last, H.week()];
+					const ride = phase === 'done' ? H.today().s : s;
+					const look = ride?.effort ?? phase;
+					const c = WORLD[look];
+					const title = { train: s?.title, done: 'Done', rest: 'Rest day', new: 'Hello' }[phase];
+					const under = {
+						train: `${hm(s?.min ?? 0)} · ${s?.detail}`,
+						done: `${hm(last?.min ?? 0)} · ${last?.line}`,
+						rest: next && `${H.when(next)}: ${next.s.title.toLowerCase()}, ${hm(next.s.min)}`,
+						new: 'Where do you want to start?'
+					}[phase];
+					document.documentElement.style.setProperty('--ink', c.ink);
+					document.documentElement.style.setProperty('--accent', c.ink);
+					$('#scene').innerHTML =
+						`<svg aria-hidden="true"></svg><div class="head"><h1>${title}</h1><p>${under.replace(' · ', ', ')}</p></div>${phase === 'train' ? `<p class="say"></p><div class="rider" role="slider" tabindex="0" aria-label="Along the workout" aria-valuemin="0" aria-valuemax="${s.min}">${icon[s.sport](30)}</div>` : phase === 'done' ? `<div class="rider home" aria-hidden="true">${icon.check(28)}</div>` : ''}`;
+					const paint = () => {
+						const { clientWidth: w, clientHeight: h } = $('#scene');
+						const base = h * 0.8;
+						const rise = h * (w > 700 ? 0.42 : 0.36);
+						const pad = w > 700 ? 90 : 46;
+						const points = [];
+						if (ride) {
+							const raw = ride.steps.flatMap(([m, p]) => Array(m).fill(p));
+							for (let i = 0; i <= 150; i++) {
+								const m = (i / 150) * raw.length;
+								const reach = raw.length * 0.055;
+								let [sum, all] = [0, 0];
+								for (let k = Math.ceil(m - reach); k <= m + reach; k++) {
+									const near = 1 - Math.abs(k - m) / (reach + 1);
+									sum += near * raw[H.clamp(k, 0, raw.length - 1)];
+									all += near;
+								}
+								points.push((sum / all - 0.45) / 0.45);
+							}
+						} else for (let i = 0; i <= 150; i++) points.push(0.12 + 0.08 * Math.sin(i / 24));
+						const X = (t) => pad + t * (w - pad * 2);
+						const Y = (t) => base - points[Math.round(H.clamp(t, 0, 1) * 150)] * rise;
+						const way = `M-9 ${n1(Y(0))}${points.map((_, i) => `L${n1(X(i / 150))} ${n1(Y(i / 150))}`).join('')}L${w + 9} ${n1(Y(1))}`;
+						const sun =
+							look === 'rest' ? [w * 0.76, h * 0.42, 34] : [w * 0.76, h * 0.4, w > 700 ? 74 : 50];
+						const trees =
+							look === 'medium'
+								? Array.from({ length: Math.ceil(w / 30) }, (_, i) =>
+										pine(i * 30 + 8, h * 0.66, 50 + ((i * 37) % 34), i % 2 ? '#7fab66' : '#5c8f55')
+									).join('')
+								: '';
+						const end = [X(1), Y(1)];
+						const home = $('.home');
+						if (home) Object.assign(home.style, { left: `${X(0.93)}px`, top: `${Y(0.93)}px` });
+						$('#scene svg').setAttribute('viewBox', `0 0 ${w} ${h}`);
+						$('#scene svg').innerHTML =
+							`<rect width="${w}" height="${h}" fill="${c.sky}"/><circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="${c.sun}"/><path d="${hill(w, h, h * 0.55, h * 0.045, 90, 4.6)}" fill="${c.far[0]}"/><path d="${hill(w, h, h * 0.66, h * 0.04, 70, 1.2)}" fill="${c.far[1]}"/>${trees}<path d="${way}V${h}H-9z" fill="${c.land}"/><path d="${hill(w, h, h * 0.92, h * 0.02, 80, 2)}" fill="${c.low}"/><path d="${way}" fill="none" stroke="${c.road}" stroke-width="8" stroke-linejoin="round"/>${ride ? `<path d="M${end[0]} ${end[1]}v-52" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/><path d="M${end[0]} ${end[1] - 53}h28l-8 9 8 9h-28z" fill="#d8321f"/>` : ''}${phase === 'rest' ? `<path d="M${w * 0.22} ${Y(0.2) + 2}l34 -52 34 52z" fill="#ffd36b"/><path d="M${w * 0.22 + 34} ${Y(0.2) - 50}l-10 52h20z" fill="${c.ink}"/>` : ''}`;
+						const rider = $('.rider');
+						if (!rider || home) return;
+						const t = at ?? 0;
+						rider.style.left = `${X(t)}px`;
+						rider.style.top = `${Y(t)}px`;
+						const minute = Math.round(t * s.min);
+						let left = minute;
+						const step = s.steps.find(([m]) => (left -= m) < 0) ?? s.steps.at(-1);
+						const watts = `${Math.round((255 * step[1]) / 5) * 5} W`;
+						rider.setAttribute('aria-valuenow', minute);
+						rider.setAttribute('aria-valuetext', `${minute} min, ${watts}`);
+						const say = $('.say');
+						say.hidden = at === null;
+						say.textContent = s.sport === 'run' ? `${minute} min` : `${minute} min, ${watts}`;
+						say.style.left = `${H.clamp(X(t), 80, w - 80)}px`;
+						say.style.top = `${Y(t) + 22}px`;
+						const go = (v) => ((at = H.clamp(v, 0, 1)), paint());
+						rider.onpointerdown = (e) => rider.setPointerCapture(e.pointerId);
+						rider.onpointermove = (e) =>
+							rider.hasPointerCapture(e.pointerId) &&
+							go((e.clientX - $('#scene').getBoundingClientRect().left - pad) / (w - pad * 2));
+						rider.onkeydown = (e) => {
+							const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+							if (by) (e.preventDefault(), go(t + by / s.min));
+						};
+					};
+					at = null;
+					const act = {
+						train: `<button type="button" class="go" data-start>${icon.play()}Start</button><button type="button" class="go quiet" data-change>${icon.swap()}Change</button>`,
+						done: `<button type="button" class="go" data-last>See your ride</button><button type="button" class="go quiet" data-change>${icon.play()}Again</button>`,
+						rest: `<button type="button" class="go" data-go="Coach">See your plan</button><button type="button" class="go quiet" data-change>Ride anyway</button>`,
+						new: `<button type="button" class="go" data-start>${icon.play()}Ride now</button><button type="button" class="go quiet" data-go="Coach">Make a plan</button>`
+					}[phase];
+					$('#panel').innerHTML = `<div class="act">${act}</div>${
+						H.known
+							? `<div class="week">${H.days
+									.slice(0, 7)
+									.map((d) => {
+										const m = d.did?.min ?? d.s?.min ?? 0;
+										const e = d.s?.effort ?? 'easy';
+										return `<button type="button" data-day="${d.i}" class="${d.i === H.T ? 'here' : ''}" aria-label="${d.name}: ${d.did ? 'done, ' : ''}${d.s ? `${d.s.title}, ${hm(d.s.min)}` : 'rest'}"><i style="--s:${m ? 20 + Math.sqrt(m) * 1.5 : 8}px;--c:${m ? COLOR[e] : '#c9d1d6'}">${d.did ? icon.check(16) : ''}</i>${d.short}</button>`;
+									})
+									.join(
+										''
+									)}</div><div class="lines"><button type="button" data-go="Calendar"><span>This week</span><b>${hm(week.done)} of ${hm(week.plan)}</b></button><button type="button" data-form><span>Form</span><b>${H.form.word}</b></button><button type="button" data-last><span>Last ride</span><b>${last.word}, ${last.km} km</b></button><button type="button" data-go="Coach"><span>${H.goal.name}</span><b>${H.goal.days} days</b></button></div>`
+							: `<div></div><div class="lines"><button type="button" data-go="Import"><span>Bring your old rides</span>${icon.next()}</button><button type="button" data-go="Library"><span>Browse workouts</span>${icon.next()}</button></div>`
+					}`;
+					paint();
+					globalThis.repaint = paint;
+				});
+				new ResizeObserver(() => repaint()).observe($('#scene'));
+			}
+		</script>
+	</body>
+</html>

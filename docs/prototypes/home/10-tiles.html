@@ -1,0 +1,357 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tiles</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Wix Madefor Display';
+				--bg: #fff;
+				--text: #16202b;
+				--gap: 0.6rem;
+			}
+			main {
+				display: grid;
+				grid-template-columns: repeat(6, 1fr);
+				grid-template-rows: auto minmax(16rem, 2.3fr) minmax(8.5rem, 1fr) minmax(8.5rem, 1fr);
+				gap: var(--gap);
+				height: var(--full);
+				min-height: 41rem;
+				padding: 0.75rem 0.75rem 0.6rem;
+			}
+			h1 {
+				grid-column: 1 / -1;
+				padding: 0.25rem 0.5rem 0;
+				font-size: 1.75rem;
+				font-weight: 800;
+			}
+			.t {
+				position: relative;
+				overflow: hidden;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				border-radius: 22px;
+				padding: 0.9rem 1rem;
+				background: var(--c);
+				color: var(--i, #16202b);
+			}
+			.t > span {
+				position: relative;
+				font-weight: 600;
+			}
+			.t > b {
+				position: relative;
+				font-size: 1.375rem;
+				font-weight: 800;
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+			}
+			.t > b small {
+				display: block;
+				margin-top: 0.2rem;
+				font-size: 0.9375rem;
+				font-weight: 600;
+				letter-spacing: 0;
+			}
+			.hero {
+				grid-column: 1 / -1;
+				--c: #ff7d52;
+				padding: 1.1rem;
+				justify-content: flex-end;
+			}
+			.hero h2 {
+				font-size: clamp(2.2rem, 10.5vw, 2.9rem);
+				font-weight: 800;
+			}
+			.hero > p {
+				font-size: 1.0625rem;
+				font-weight: 600;
+				margin-top: 0.3rem;
+			}
+			.hero .wave {
+				position: absolute;
+				inset: 1.1rem 1.1rem auto;
+			}
+			.act {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.5rem;
+				margin-top: 0.9rem;
+			}
+			.act .go {
+				--accent: #16202b;
+				--quiet: rgb(255 255 255 / 0.6);
+				--on-quiet: #16202b;
+			}
+			.week {
+				grid-column: span 4;
+				--c: #dff1fd;
+			}
+			.form {
+				grid-column: span 2;
+				--c: #ffd84a;
+			}
+			.last {
+				grid-column: span 3;
+				--c: #cdeeb4;
+			}
+			.goal {
+				grid-column: span 3;
+				--c: #3b1d5e;
+				--i: #fff;
+				--focus: #ffd84a;
+			}
+			.cols {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				align-items: end;
+				gap: 0.35rem;
+				height: 46px;
+			}
+			.cols i {
+				height: var(--h);
+				min-height: 5px;
+				border-radius: 4px;
+				background: #a7cfe8;
+			}
+			.cols .did {
+				background: #1c6ea8;
+			}
+			.cols .now {
+				background: #ff7d52;
+			}
+			.last .map {
+				position: absolute;
+				inset: 24% 4% 34% 30%;
+			}
+			.goal svg {
+				position: absolute;
+				inset: auto 0 0;
+				width: 100%;
+				height: 72%;
+			}
+			.scale {
+				display: flex;
+				gap: 3px;
+			}
+			.scale i {
+				flex: 1;
+				height: 10px;
+				border-radius: 3px;
+				background: #e0b417;
+			}
+			.scale .on {
+				background: #16202b;
+			}
+			.form > b {
+				font-size: 1.1875rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					--gap: 1rem;
+					padding: 1.5rem 2rem;
+					grid-template-columns: repeat(12, 1fr);
+					grid-template-rows: auto 1.35fr 1fr;
+					min-height: 38rem;
+				}
+				h1 {
+					font-size: 2.25rem;
+				}
+				.hero {
+					grid-column: span 8;
+					padding: 2rem;
+				}
+				.hero h2 {
+					font-size: 4.5rem;
+				}
+				.hero > p {
+					font-size: 1.375rem;
+				}
+				.act {
+					grid-template-columns: 14rem auto;
+					justify-content: start;
+				}
+				.hero .wave {
+					inset: 2rem 2rem auto;
+				}
+				.goal {
+					grid-column: span 4;
+				}
+				.week {
+					grid-column: span 5;
+				}
+				.form {
+					grid-column: span 3;
+				}
+				.last {
+					grid-column: span 4;
+				}
+				.t:not(.hero) {
+					padding: 1.4rem 1.5rem;
+				}
+				.t > b {
+					font-size: 2rem;
+				}
+				.form > b {
+					font-size: 1.75rem;
+				}
+				.cols {
+					height: 80px;
+				}
+				.t > span {
+					font-size: 1.125rem;
+				}
+			}
+			@media (min-width: 900px) {
+				main {
+				}
+				.hero .wave {
+					left: 56%;
+				}
+				.hero .wave svg {
+					height: 14rem;
+				}
+				.hero {
+					justify-content: flex-end;
+				}
+			}
+			@media (max-width: 899px) and (max-height: 700px) {
+				main {
+					gap: 0.4rem;
+					min-height: 0;
+					grid-template-rows: auto minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr);
+					padding-block: 0.25rem 0.4rem;
+				}
+				h1 {
+					font-size: 1.375rem;
+				}
+				.t {
+					padding: 0.55rem 0.8rem;
+					border-radius: 16px;
+				}
+				.hero .wave {
+					display: none;
+				}
+				.hero h2 {
+					font-size: 2rem;
+				}
+				.act {
+					margin-top: 0.5rem;
+				}
+				.act .go {
+					min-height: 48px;
+				}
+				.cols {
+					height: 26px;
+				}
+				.t > b {
+					font-size: 1.1875rem;
+				}
+				.t > b small {
+					display: none;
+				}
+				.form > b {
+					font-size: 1rem;
+				}
+			}
+			@media (min-width: 900px) {
+				h1,
+				.hero,
+				.goal {
+					order: -1;
+				}
+				.goal svg {
+					height: 60%;
+				}
+			}
+			.t.wide {
+				grid-column: 1 / -1;
+			}
+			.t.half {
+				grid-column: span 3;
+			}
+			@media (min-width: 900px) {
+				.t.wide {
+					grid-column: span 4;
+				}
+				.t.half {
+					grid-column: span 6;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<h1 id="hi"></h1>
+			<section class="t hero" id="hero"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, hm, icon } = H;
+				const COLOR = {
+					hard: '#ff7d52',
+					medium: '#6fd39b',
+					easy: '#83c9f4',
+					rest: '#c4cdfa',
+					done: '#83dba4',
+					new: '#ff7d52'
+				};
+				H.draw(() => {
+					const [phase, s, week, next, last] = [H.phase(), H.session(), H.week(), H.next(), H.last];
+					$('#hi').textContent = H.known ? 'Today' : 'Welcome';
+					$('#hero').style.setProperty('--c', COLOR[phase === 'train' ? s.effort : phase]);
+					const hero = {
+						train: () => [
+							s.title,
+							`${hm(s.min)}, ${s.detail.toLowerCase()}`,
+							`<button type="button" class="go" data-start>${icon.play()}Start</button><button type="button" class="go quiet" data-change>Change</button>`
+						],
+						done: () => [
+							'Done',
+							`${hm(last.min)}, ${last.line}`,
+							`<button type="button" class="go" data-last>See your ride</button><button type="button" class="go quiet" data-change>Again</button>`
+						],
+						rest: () => [
+							'Rest day',
+							next ? `${H.when(next)}: ${next.s.title.toLowerCase()}, ${hm(next.s.min)}` : '',
+							`<button type="button" class="go" data-go="Coach">See your plan</button><button type="button" class="go quiet" data-change>Ride anyway</button>`
+						],
+						new: () => [
+							'Your first ride',
+							'No plan needed',
+							`<button type="button" class="go" data-start>${icon.play()}Ride now</button><button type="button" class="go quiet" data-change>Pick one</button>`
+						]
+					}[phase]();
+					const shape = phase === 'done' ? H.today().s : s;
+					$('#hero').innerHTML =
+						`${shape ? `<div class="wave">${H.bars(shape, innerWidth > 899 ? 130 : 84, 3, () => 'rgb(22 32 43 / .85)')}</div>` : ''}<h2>${hero[0]}</h2><p>${hero[1]}</p><div class="act">${hero[2]}</div>`;
+					document.querySelectorAll('button.t').forEach((b) => b.remove());
+					const peak =
+						'<svg viewBox="0 0 200 110" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100L60 50 88 72 140 12 200 74V110H0z" fill="#5d3190"/><path d="M0 110L70 74 120 92 200 60V110z" fill="#2a1246"/><path d="M140 12V-6h16l-5 5 5 5h-16" fill="#ff7d52" stroke="#fff" stroke-width="1.500"/></svg>';
+					const scale = H.known ? H.clamp(Math.round((H.form.form + 20) / 10), 0, 4) : 0;
+					const tiles = H.known
+						? `<button type="button" class="t week" data-go="Calendar"><span>This week</span><span class="cols" aria-hidden="true">${H.days
+								.slice(0, 7)
+								.map(
+									(d) =>
+										`<i class="${d.did ? 'did' : d.i === H.T ? 'now' : ''}" style="--h:${((d.did?.min ?? d.s?.min ?? 0) / 150) * 100}%"></i>`
+								)
+								.join(
+									''
+								)}</span><b>${hm(week.done)} of ${hm(week.plan)}</b></button><button type="button" class="t form" data-form><span>Form</span><span class="scale" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${i === scale ? 'on' : ''}"></i>`).join('')}</span><b>${H.form.word}</b></button><button type="button" class="t last" data-last><span>${last.word}</span><span class="map">${H.trace('#1f6b2e', 7)}</span><b>${last.km} km<small>${hm(last.min)}</small></b></button><button type="button" class="t goal" data-go="Coach">${peak}<span>${H.goal.name}</span><b>${H.goal.days} days</b></button>`
+						: `<button type="button" class="t goal wide" data-go="Coach">${peak}<span>Got a goal?</span><b>Make a plan</b></button><button type="button" class="t last half" data-go="Import"><span>Old rides</span><b>Import</b></button><button type="button" class="t week half" data-go="Library"><span>Library</span><b>Browse workouts</b></button>`;
+					$('#main').insertAdjacentHTML('beforeend', tiles);
+				});
+			}
+		</script>
+	</body>
+</html>
