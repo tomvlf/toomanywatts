@@ -23,6 +23,7 @@
 	let workout = $state<Result<WorkoutDto> | null>(null);
 	let profile = $state<Result<WorkoutProfileDto> | null>(null);
 	let entry = $state<WorkoutCatalogItemDto | null>(null);
+	let isSaved = $state(false);
 
 	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
 	const emphasisLabels: Record<string, string> = {
@@ -46,6 +47,8 @@
 			if (!active) return;
 			workout = opened;
 			if (!opened.ok) return;
+			const saved = await app.readSavedWorkouts();
+			if (active && saved.ok) isSaved = saved.value.includes(id);
 			const catalog = await app.listCatalog({ sport: opened.value.sport });
 			if (!active) return;
 			entry = catalog.ok
@@ -65,6 +68,18 @@
 	/** Open the recorder with a workout-state hint; the player preselects the same sport. */
 	async function openRide(workoutId: string) {
 		await goto(resolve('/player'), { state: { workoutId } });
+	}
+
+	/** Toggle the saved state of this workout (Phase 7). */
+	async function toggleSave() {
+		const app = await application();
+		if (isSaved) {
+			await app.unsaveWorkout(id);
+			isSaved = false;
+		} else {
+			await app.saveWorkoutForLater(id);
+			isSaved = true;
+		}
 	}
 
 	/** Count display stages from the profile segments, not from raw workout internals. */
@@ -280,6 +295,14 @@
 
 			<div class="actions">
 				<button type="button" class="primary" onclick={() => openRide(opened.id)}>Open ride</button>
+				<button
+					type="button"
+					class="secondary"
+					aria-pressed={isSaved}
+					onclick={toggleSave}
+				>
+					{isSaved ? 'Saved' : 'Save'}
+				</button>
 				<a class="secondary" href={resolve('/settings#devices')}>Connect devices</a>
 			</div>
 		</header>

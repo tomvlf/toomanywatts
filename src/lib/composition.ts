@@ -971,12 +971,42 @@ async function compose() {
 	// Days pass while the app is closed: check for missed sessions once it is idle.
 	whenIdle(() => void inferLatest(), 5000);
 	startIntervalsSync();
+
+	// Saved workouts: a simple localStorage-backed list (Phase 7, simplified).
+	const SAVED_KEY = 'tmw:saved-workouts';
+	const readSaved = (): string[] => {
+		try {
+			const raw = localStorage.getItem(SAVED_KEY);
+			return raw ? (JSON.parse(raw) as string[]) : [];
+		} catch {
+			return [];
+		}
+	};
+	const writeSaved = (ids: string[]) => {
+		try {
+			localStorage.setItem(SAVED_KEY, JSON.stringify(ids));
+		} catch {
+			// Storage unavailable; fail silently.
+		}
+	};
+
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		readLibrary: readLibrary(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
+		/** Saved workout IDs (Phase 7). */
+		readSavedWorkouts: () => ok(readSaved()),
+		saveWorkoutForLater: (id: string) => {
+			const ids = readSaved();
+			if (!ids.includes(id)) writeSaved([...ids, id]);
+			return ok(undefined);
+		},
+		unsaveWorkout: (id: string) => {
+			writeSaved(readSaved().filter((saved) => saved !== id));
+			return ok(undefined);
+		},
 		progress: readProgress(bindings.recordingRepository, container.clock),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
 		combinedProgress: readCombinedProgress(bindings.recordingRepository, container.clock),

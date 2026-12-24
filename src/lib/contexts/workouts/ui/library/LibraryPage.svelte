@@ -42,6 +42,7 @@
 	let loading = $state(true);
 	let showSearch = $state(false);
 	let showYours = $state(false);
+	let savedIds = $state<string[]>([]);
 
 	// Landscape drawing state
 	let box = $state<SceneBox | null>(null);
@@ -62,6 +63,8 @@
 		loading = true;
 		const app = await application();
 		result = await app.readLibrary();
+		const saved = await app.readSavedWorkouts();
+		if (saved.ok) savedIds = saved.value;
 		loading = false;
 		updatePicks();
 	}
@@ -318,7 +321,13 @@
 {/if}
 
 {#if showYours && result?.ok}
-	<YoursSheet local={result.value.local} {sport} onclose={() => (showYours = false)} />
+	<YoursSheet
+		local={result.value.local}
+		allWorkouts={result.value.workouts}
+		{savedIds}
+		{sport}
+		onclose={() => (showYours = false)}
+	/>
 {/if}
 
 <style>

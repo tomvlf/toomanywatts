@@ -6,10 +6,14 @@
 
 	let {
 		local,
+		allWorkouts,
+		savedIds,
 		sport,
 		onclose
 	}: {
 		local: readonly LibraryWorkoutDto[];
+		allWorkouts: readonly LibraryWorkoutDto[];
+		savedIds: readonly string[];
 		sport: SportId;
 		onclose: () => void;
 	} = $props();
@@ -18,6 +22,11 @@
 
 	const own = $derived(local.filter((item) => item.sport === sport && item.source === 'own'));
 	const basic = $derived(local.filter((item) => item.sport === sport && item.source === 'basic'));
+	const saved = $derived(
+		savedIds
+			.map((id) => [...allWorkouts, ...local].find((w) => w.id === id || w.id === `library:${id}`))
+			.filter((w): w is LibraryWorkoutDto => w !== undefined && w.sport === sport)
+	);
 
 	$effect(() => {
 		dialogEl?.showModal();
@@ -29,6 +38,19 @@
 		<h2>Yours</h2>
 		<button type="button" aria-label="Close" onclick={onclose}>Close</button>
 	</div>
+
+	{#if saved.length > 0}
+		<h3>Saved</h3>
+		<ul class="rows">
+			{#each saved as item (item.id)}
+				<li>
+					<a href={resolve('/workout/[id]', { id: item.id })}>
+						{item.name} · {item.minutes} min
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
 	{#if own.length > 0}
 		<h3>Made by you</h3>
