@@ -230,6 +230,13 @@ export type Cockpit = {
 	stop(): void;
 	/** Stop capture and return the recording ID. On failure the caller can retry the same buffers. */
 	save(): Promise<Result<string>>;
+	/**
+	 * Stop the whole ride: the recording, the workout clock and, outside, the GPS watch. The
+	 * seconds in between stay a gap. A failed GPS hold is reported and the ride stays paused.
+	 */
+	pause(): Promise<Result<void>>;
+	/** Restart a paused ride. A failed GPS resume is reported and the ride stays paused. */
+	proceed(): Promise<Result<void>>;
 	/** Ask for a device target; success does not imply that the athlete reached it. */
 	control(mode: IndoorControl, value: number): Promise<Result<void>>;
 	/** Stop the GPS watch without storing anything; the atomic save stays possible. */
@@ -387,6 +394,8 @@ export async function beginActivity(
 		const livePath = liveDisplayPath();
 		/** A held GPS watch reports paused without waiting for the next processed point. */
 		let held = false;
+		/** Set while the whole ride is paused: no second is recorded, no target collected. */
+		let paused = false;
 		let workout: WorkoutController | undefined;
 		let course: CourseController | undefined;
 		let shifting: ShiftingController | undefined;
@@ -427,6 +436,17 @@ export async function beginActivity(
 		timer.onerror = () => report('Timer unavailable. Stop and retry.');
 		// A worker tick is a wake-up, not proof a second was measured. Riding consults the clock.
 		timer.onmessage = () => {
+			if (paused) {
+				// No second is recorded while paused, so no target or step is collected and the
+				// arrays stay lined up with the samples. Every clock that measures since its own
+				// last tick is kept fresh, so resuming does not jump.
+				workout?.tick(null);
+				course?.tick(null);
+				shifting?.tick(null);
+				update({ seconds: active.samples.length, paused: true, fixes: active.points.length });
+				checkpoints.tick();
+				return;
+			}
 			// Read the target that applied to the second being recorded, then advance the workout.
 			const target = workout?.targetWatts() ?? null;
 			const step = workout?.stepIndex() ?? null;
@@ -487,6 +507,40 @@ export async function beginActivity(
 				);
 				if (saved.ok) forget();
 				return saved;
+			},
+			pause: async () => {
+				if (paused) return ok(undefined);
+				paused = true;
+				// The workout clock stops with the ride; the trainer keeps its last target.
+				workout?.pause(true);
+				if (tracking) {
+					const heldResult = await tracking.hold();
+					if (heldResult.ok) held = true;
+					else {
+						// The ride stays paused; the failed hold is reported, not undone.
+						await checkpoints.flush();
+						return heldResult;
+					}
+				}
+				// A rider may well close the tab here: the recovery copy gets the last seconds.
+				await checkpoints.flush();
+				return ok(undefined);
+			},
+			proceed: async () => {
+				if (!paused) return ok(undefined);
+				if (tracking && held) {
+					const resumed = await tracking.resume();
+					if (!resumed.ok) return resumed;
+					held = false;
+				}
+				// Reset every clock that measures since its own last tick while still paused,
+				// so the next tick counts only the time since the resume.
+				workout?.tick(null);
+				course?.tick(null);
+				shifting?.tick(null);
+				workout?.pause(false);
+				paused = false;
+				return ok(undefined);
 			},
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
 			control: (mode, value) =>

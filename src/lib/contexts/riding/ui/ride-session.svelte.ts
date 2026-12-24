@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { BeforeNavigate } from '$app/navigation';
-import type { Result } from '$lib/shared-kernel/types';
+import { ok, type Result } from '$lib/shared-kernel/types';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
 import type { Cockpit, LiveReading } from '$lib/activity';
 import {
@@ -83,6 +83,8 @@ export class RideSession {
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	busy = $state(false);
 	stopped = $state(false);
+	/** Set while the whole ride is paused: recording, workout clock and GPS watch all stop. */
+	paused = $state(false);
 	gpsHeld = $state(false);
 	error = $state('');
 	status = $state('');
@@ -197,7 +199,18 @@ export class RideSession {
 		// A connected controller steers what runs; a press with nothing to act on says so.
 		cockpit.onControllerButton((button, value) => {
 			if (this.stopped || this.active !== cockpit) return;
-			const ride = { shifting: this.shifting, course: this.course, workout: this.workout };
+			const ride = {
+				shifting: this.shifting,
+				course: this.course,
+				workout: this.workout,
+				// Pause and resume act on the whole ride, so the port starts the async pause and
+				// answers at once; a failed GPS hold is reported through `error` and stays paused.
+				pause: (paused: boolean) => {
+					if (paused) void this.pause();
+					else void this.proceed();
+					return ok(undefined);
+				}
+			};
 			const pressed = capture.pressControllerButton(cockpit, ride, button, value);
 			if (pressed.ok && pressed.value === null) return;
 			this.controllerNotice = pressed.ok ? '' : pressed.error;
@@ -392,6 +405,7 @@ export class RideSession {
 		this.active?.stop();
 		this.active = undefined;
 		this.stopped = false;
+		this.paused = false;
 		this.gpsHeld = false;
 		this.confirmDiscard = false;
 		this.error = this.status = '';
@@ -407,6 +421,45 @@ export class RideSession {
 	keepRecording() {
 		this.leavingTo = null;
 		this.confirmDiscard = false;
+	}
+
+	/**
+	 * Pause the whole ride: the recording, the workout clock and, outside, the GPS watch. The
+	 * ride shows as paused at once; a failed GPS hold is reported and the ride stays paused.
+	 * Pausing twice, or after the ride stopped, does nothing.
+	 */
+	async pause() {
+		if (!this.active || this.busy || this.paused || this.stopped) return;
+		this.paused = true;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.pause();
+			if (!result.ok) this.error = result.error;
+		} catch (reason) {
+			this.error = `Cannot pause: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Restart a paused ride. A failed resume is reported and the ride stays paused. */
+	async proceed() {
+		if (!this.active || this.busy || !this.paused || this.stopped) return;
+		this.busy = true;
+		this.error = '';
+		try {
+			const result = await this.active.proceed();
+			if (!result.ok) {
+				this.error = result.error;
+				return;
+			}
+			this.paused = false;
+		} catch (reason) {
+			this.error = `Cannot resume: ${String(reason)}`;
+		} finally {
+			this.busy = false;
+		}
 	}
 
 	/** Pause the GPS watch without storing anything; the ride itself keeps running. */
